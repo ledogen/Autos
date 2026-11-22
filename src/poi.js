@@ -68,6 +68,7 @@ export const POI_PARAMS = {
     poiPadGrowWid:    1.0,    // m added to every pad kind's depth
     poiDriveGrade:    0.15,   // the steepest the driveway may climb or fall (15 %, 8.5°)
     poiDriveW:        4.0,    // m — a driveway's width, unless the POI's parking spots or pumps span more of the road
+    poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
     // building could only stand dead centre with its yard split front and back. Square-ish corners
@@ -663,8 +664,7 @@ export function padKinds (P) {
         const key = slotPadKind(slot)
         if (!kinds.some(k => k.key === key)) kinds.push({ key, ...PAD_KINDS[key] })
     }
-    // FEAT-302: every kind grows by the same metres (half on each side)
-    return kinds.map(k => ({ ...k, halfLen: k.halfLen + (P.poiPadGrowLen ?? 0) / 2, halfWid: k.halfWid + (P.poiPadGrowWid ?? 0) / 2 }))
+    return kinds
 }
 
 /** The pad kind a roster slot needs: its model's named kind, else the standard lay-by. */
@@ -900,7 +900,7 @@ export class PoiSystem {
         const junctions = road.padReachNodes()
         for (const q of out) {
             // FEAT-302 (DEC-440): the driveway from the shoulder to the set-back pad. Nothing of the yard stands on it.
-            q.drive = this._driveway(q, P)
+            q.drive = this._driveway(road, q, P)
             if (q.drive) q.satellites = q.satellites.filter(sat => !(driveAt(q, sat.x - q.x, sat.z - q.z).sd <= SAT_SPOT_CLEAR + satReach(sat.key)))
             // FEAT-318 (DEC-474): every POI that answers the brake and brings no PARK box of its own (nor a drop zone)
             // parks on the shoulder in front of it. Nothing of its yard stands in the strip.
@@ -930,15 +930,6 @@ export class PoiSystem {
      * flag), a non-residence, or no viable spot. `junctions`: padReachNodes() before the POI pads are handed over.
      */
     /**
-     * FEAT-318 (DEC-474): POI `q`'s shoulder strip, SPOT_LEN along the road by SPOT_DEPTH across, its inner edge
-     * SPOT_CLEAR off the paved edge, in front of the pad. It is straight along the pad's tangent, so on a bend its inner
-     * corners swing toward the lane: it steps out by however far the nearest road comes inside that edge. The shoulder
-     * is 3.1 m to the pad's near edge, so the strip reaches ~0.5 m onto the pad; where the model stands on that edge
-     * (a barn on its farm pad), the strip slides along the road, 0.5 m at a time, to the first place clear of it.
-     * Returned in the MODEL frame, as an authored PARK box is, so dropZoneWorld, overDropZone, towSeat and the curtain
-     * read it as one.
-     */
-    /**
      * FEAT-302 (DEC-440): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back, or the camp,
      * whose pad keeps the road's height). It runs straight across the set-back, from a metre inside the shoulder edge to
      * the pad's near side. Along the road it spans every PARK box and PUMP ZONE the model declares, so a lot's every stall
@@ -946,9 +937,9 @@ export class PoiSystem {
      * can access all the spaces"); a POI with none gets one poiDriveW strip at the pad's middle. Always inside the pad's
      * length. A straight-across strip on a bend: the pad already sits on the bend's tangent, so the strip does too.
      */
-    _driveway (q, P) {
-        const setback = P.poiPadSetback ?? 0
-        if (!(setback > 0) || !q.halfLen || q.type === 'expeditionCamp') return null
+    _driveway (road, q, P) {
+        const setback = q.setback ?? 0
+        if (!(setback > 0)) return null
         const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
         const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2   // the model's X runs along the road
         const ox = (q.modelX ?? q.x) - q.x, oz = (q.modelZ ?? q.z) - q.z
@@ -963,10 +954,30 @@ export class PoiSystem {
         if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
         hw = Math.min(hw, q.halfLen)
         u = Math.max(-q.halfLen + hw, Math.min(q.halfLen - hw, u))
-        const vS = -(q.halfWid + P.poiPadGap + setback)
-        return { u, hw, v0: vS - 1, vS, y0: q.roadY ?? q.y }
+        // The road end, at both sides and the middle: from the nominal shoulder edge, step to where the nearest road's
+        // shoulder edge really is (one correction: the strip is at most a lot wide, so the bend is near-straight across it).
+        const edge = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5), vN = -(q.halfWid + P.poiPadGap + setback)
+        const us = [u - hw, u, u + hw], vs = [], ys = []
+        for (const uu of us) {
+            let v = vN
+            const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
+            const nr = road.queryNearest(x, z, edge + setback + 4)
+            if (nr?.point) v += edge - Math.hypot(nr.point.x - x, nr.point.z - z)
+            const y = road.sampleRoadTopY(q.x + q.tx * uu + q.nx * v, q.z + q.tz * uu + q.nz * v)
+            vs.push(v); ys.push(y != null && isFinite(y) ? y : q.roadY)
+        }
+        return { u, hw, v0: Math.min(...vs) - 1, us, vs, ys }
     }
 
+    /**
+     * FEAT-318 (DEC-474): POI `q`'s shoulder strip, SPOT_LEN along the road by SPOT_DEPTH across, its inner edge
+     * SPOT_CLEAR off the paved edge, in front of the pad. It is straight along the pad's tangent, so on a bend its inner
+     * corners swing toward the lane: it steps out by however far the nearest road comes inside that edge. The shoulder
+     * is 3.1 m to the pad's near edge, so the strip reaches ~0.5 m onto the pad; where the model stands on that edge
+     * (a barn on its farm pad), the strip slides along the road, 0.5 m at a time, to the first place clear of it.
+     * Returned in the MODEL frame, as an authored PARK box is, so dropZoneWorld, overDropZone, towSeat and the curtain
+     * read it as one.
+     */
     _shoulderStrip (road, q) {
         const edge = (RANGER_PARAMS.roadHalfWidth ?? 5) + SPOT_CLEAR, hl = SPOT_LEN / 2, hd = SPOT_DEPTH / 2
         const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
@@ -2076,13 +2087,18 @@ export class PoiSystem {
         const halfWidth     = P.roadHalfWidth     ?? 5
         const shoulderWidth = P.roadShoulderWidth ?? 2.5
         // The pad's own geometry, for _evaluate / _footprint (they read it off P).
-        // FEAT-302: padRise is how far the pad's height may stray from the road's (the driveway's climb over the
-        // set-back); only lay-by pads carry it, so a camp pad (which shares _evaluate) stays at the road's height.
+        // Lateral offset from the CENTERLINE to the pad centre: past the shoulder, past the gap (and FEAT-302's
+        // set-back), then half the pad. The pad's near edge therefore sits `poiPadGap + poiPadSetback` beyond the shoulder.
+        // FEAT-302 TIERS: the set-back, grown pad first; where neither side of the road takes one, today's lay-by
+        // (its size, at the road's height, no driveway), so the pool never loses a site to the rework. padRise is how far
+        // the pad's height may stray from the road's (the driveway's climb over the set-back); only a set-back pad has it,
+        // so a camp pad (which shares _evaluate) stays at the road's height.
+        const tier = (setback, hl, hwid) => ({ setback, lat: halfWidth + shoulderWidth + P.poiPadGap + setback + hwid,
+            K: { ...P, poiPadHalfLen: hl, poiPadHalfWid: hwid, padRise: setback * (P.poiDriveGrade ?? 0),
+                 poiMaxCutFill: setback > 0 ? P.poiSetbackMaxCutFill ?? P.poiMaxCutFill : P.poiMaxCutFill } })
         const setback = P.poiPadSetback ?? 0
-        const K = { ...P, poiPadHalfLen: kind.halfLen, poiPadHalfWid: kind.halfWid, padRise: setback * (P.poiDriveGrade ?? 0) }
-        // Lateral offset from the CENTERLINE to the pad centre: past the shoulder, past the gap and
-        // the set-back, then half the pad. The pad's near edge therefore sits `poiPadGap + poiPadSetback` beyond the shoulder.
-        const lat = halfWidth + shoulderWidth + P.poiPadGap + setback + kind.halfWid
+        const tiers = [tier(setback, kind.halfLen + (P.poiPadGrowLen ?? 0) / 2, kind.halfWid + (P.poiPadGrowWid ?? 0) / 2)]
+        if (setback > 0) tiers.push(tier(0, kind.halfLen, kind.halfWid))
         const ek = `${e.ka}|${e.kb}`
         const tag = kind.key === 'std' ? '' : `:${kind.key}`
         const rnd = mulberry32(hash32(`poi:${seed}:${ek}${tag}`))
@@ -2099,9 +2115,12 @@ export class PoiSystem {
             // a 1:1 cut bank, the other a 3:1 fill slope — so letting the terrain choose is both the
             // cheaper bench and the more believable siting. Emergent, not injected.
             let best = null
-            for (const side of [1, -1]) {
-                const cand = this._evaluate(road, ed, s, side, lat, K)
-                if (cand && (!best || cand.cut < best.cut)) best = cand
+            for (const k of tiers) {
+                for (const side of [1, -1]) {
+                    const cand = this._evaluate(road, ed, s, side, k.lat, k.K)
+                    if (cand && (!best || cand.cut < best.cut)) best = cand
+                }
+                if (best) { best.setback = k.setback; break }
             }
             if (!best) continue
             out.push({ id: `poi:${ek}${tag}@${out.length}`, index: -1, aId: e.a, bId: e.b, edge: ek,
@@ -2180,7 +2199,15 @@ export class PoiSystem {
                 gs.push(gy)
             }
             const rise = P.padRise ?? 0
-            if (rise > 0) y = Math.min(topY + rise, Math.max(topY - rise, (Math.min(...gs) + Math.max(...gs)) / 2))
+            if (rise > 0) {
+                // within rise of the road's top at the pad's middle AND both its ends, so a driveway as long as the pad
+                // (a lot's) keeps its grade on a graded road too; where the road climbs more than that, the ends' middle
+                const ends = [-1, 1].map(k => road.sampleRoadTopY(cp.x + tx * k * P.poiPadHalfLen + nx * edgeLat, cp.z + tz * k * P.poiPadHalfLen + nz * edgeLat))
+                const tops = [topY, ...ends.filter(e => e != null && isFinite(e))]
+                let lo = Math.max(...tops) - rise, hi = Math.min(...tops) + rise
+                if (lo > hi) lo = hi = (Math.max(...tops) + Math.min(...tops)) / 2
+                y = Math.min(hi, Math.max(lo, (Math.min(...gs) + Math.max(...gs)) / 2))
+            }
             for (const gy of gs) cut = Math.max(cut, Math.abs(gy - y))
             if (cut > P.poiMaxCutFill) return null
         }

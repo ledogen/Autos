@@ -263,6 +263,7 @@ let _rbGap = new Float64Array(16), _rbGrade = new Float64Array(16), _rbTaper = n
 // its camber, and the same seed drives identically in free roam and story mode. Gated by the
 // resolved lateral distance, so it holds for every pad position without per-pad tuning.
 const POI_ROAD_FEATHER = 2.0
+const DRIVE_FEATHER = 0.5   // FEAT-302: the same hand-over for a POI driveway (see _poiPadCarve)
 // roadQuality imported for SURF-06 D-03: pothole severity uses the same per-stretch
 // quality hook as markings. Importing from road-quality.js (not road-mesh.js) avoids
 // the road-mesh.js → terrain.js → road.js chain issues.
@@ -10863,22 +10864,25 @@ export class RoadSystem {
         // beyond it. smoothstep so the handoff is C1, not just C0.
         const gateLat = halfWidth + shoulderWidth
         if (latDist <= gateLat) return null
-        const gu = Math.min(1, (latDist - gateLat) / POI_ROAD_FEATHER)
-        const gate = gu * gu * (3 - 2 * gu)
 
         const reachCap = PAD_RIM_HOLD + shoulderWidth + maxToe
-        let best = null, bestSd = Infinity, bestY = 0
+        let best = null, bestSd = Infinity, bestY = 0, onDrive = false
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
             const rough = q.halfLen + q.halfWid + reachCap + 1
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             const sd = padSd(q, dx, dz)
-            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y }
+            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; onDrive = false }
             // FEAT-302: the pad's driveway is part of its bench, graded on its own ramp (road-carve.js driveAt).
             const dr = driveAt(q, dx, dz)
-            if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y }
+            if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y; onDrive = true }
         }
         if (!best || bestSd > reachCap) return null
+        // FEAT-302: a driveway takes its authority over DRIVE_FEATHER, not the bench's 2 m: its ramp starts at the
+        // shoulder edge at the road's own height, so a short hand-over keeps the whole set-back for the climb instead of
+        // sagging into the road's bank across the first 2 m. Still zero at and inside the shoulder edge.
+        const gu = Math.min(1, (latDist - gateLat) / (onDrive ? DRIVE_FEATHER : POI_ROAD_FEATHER))
+        const gate = gu * gu * (3 - 2 * gu)
 
         const designY = bestY - clearanceMargin
 

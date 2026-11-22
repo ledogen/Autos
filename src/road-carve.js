@@ -61,10 +61,11 @@ export function padSd(q, dx, dz) {
 
 /**
  * FEAT-302 (DEC-440): pad q's DRIVEWAY, the graded strip from the road's shoulder edge to the pad's near side. A plain
- * rectangle in the pad's frame: u along the road tangent (tx, tz), v along the pad's outward normal (nx, nz), so the
- * pad's near side is v = −halfWid. q.drive = { u, hw, v0, vS, y0 }: centre u ± hw along the road, v from v0 (a metre
- * inside the shoulder edge, where the road gate holds the carve to zero anyway) to −halfWid. Its design top runs
- * straight from y0 (the road's top at the shoulder edge) at v = vS to q.y at the pad, flat outside that span.
+ * rectangle in the pad's frame: u along the pad tangent (tx, tz), v along its outward normal (nx, nz), so the pad's near
+ * side is v = −halfWid. q.drive = { u, hw, v0, us, vs, ys }: centre u ± hw along the road, v from v0 (inside the road's
+ * shoulder edge everywhere across it, where the road gate holds the carve to zero anyway) to −halfWid. The road end is
+ * where the road really is: us/vs/ys are three samples across the strip of the shoulder edge's v and its top (a bend
+ * moves the edge, the road's grade moves the top). The design top runs straight from that edge to q.y at the pad.
  * Returns { sd, y }: the signed distance to the strip (negative inside) and the design top at its nearest point.
  * Null when the pad has no driveway. Geometry only.
  */
@@ -75,8 +76,11 @@ export function driveAt(q, dx, dz) {
     const v1 = -q.halfWid, cv = (d.v0 + v1) / 2, hv = (v1 - d.v0) / 2
     const a = Math.abs(u - d.u) - d.hw, b = Math.abs(v - cv) - hv
     const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
-    const t = Math.min(1, Math.max(0, (v - d.vS) / (v1 - d.vS)))
-    return { sd, y: d.y0 + (q.y - d.y0) * t }
+    const { us, vs, ys } = d
+    const k = u < us[1] ? 0 : 1, w = Math.min(1, Math.max(0, (u - us[k]) / (us[k + 1] - us[k])))
+    const vS = vs[k] + (vs[k + 1] - vs[k]) * w, y0 = ys[k] + (ys[k + 1] - ys[k]) * w
+    const t = Math.min(1, Math.max(0, (v - vS) / (v1 - vS)))
+    return { sd, y: y0 + (q.y - y0) * t }
 }
 
 /**

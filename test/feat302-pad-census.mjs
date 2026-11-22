@@ -1,4 +1,4 @@
-// CENSUS (not a gate): node test/feat302-pad-census.mjs --seed=<s>   → one JSON line on stdout
+// CENSUS (not a gate): node test/feat302-pad-census.mjs --seed=<s>   → one JSON line on stdout (wip/feat-302/batch.sh fans it out)
 //
 // FEAT-302 (DEC-440): the lay-by pads under each candidate number set. Routes the story region once (~22 s), then
 // rebuilds the POIs for each set and reports, per placed POI: its type/model, pad kind and size, the gap from the pad
@@ -16,6 +16,9 @@ export const SETS = {
     A: { poiPadSetback: 2, poiPadGrowLen: 1, poiPadGrowWid: 1 },
     B: { poiPadSetback: 3, poiPadGrowLen: 2, poiPadGrowWid: 1 },
     C: { poiPadSetback: 4, poiPadGrowLen: 2, poiPadGrowWid: 2 },
+    // probes, not offers: B without the growth, and B with a 25 % driveway (more height freedom)
+    B0: { poiPadSetback: 3, poiPadGrowLen: 0, poiPadGrowWid: 0 },
+    Bcap4: { poiPadSetback: 3, poiPadGrowLen: 2, poiPadGrowWid: 1, poiSetbackMaxCutFill: 4 },
 }
 
 const s = (process.argv.find((a) => a.startsWith('--seed=')) || '').split('=')[1]
@@ -25,7 +28,7 @@ if (s) {
     const hw = P.roadHalfWidth ?? 5, shoulder = P.roadShoulderWidth ?? 2.5, cm = P.roadClearanceMargin ?? 0.25
     const res = { seed: s }
     for (const [name, set] of Object.entries(SETS)) {
-        Object.assign(POI_PARAMS, set)
+        Object.assign(POI_PARAMS, { poiSetbackMaxCutFill: 3 }, set)
         r.poi._built = null
         const out = r.poi.build(r.C, REGION_RADIUS_M, r.rep.mainNodes)
         const at = (q, u, v) => [q.x + q.tx * u + q.nx * v, q.z + q.tz * u + q.nz * v]
@@ -38,18 +41,20 @@ if (s) {
             const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => at(q, a * q.halfLen, b * q.halfWid))
             const corner = Math.max(...corners.map(([x, z]) => Math.abs(q.y - cm - terrain.rawHeightWorld(x, z))))
             const lattice = [...rim, [q.x, q.z]]
-            let grade = null, driveCorner = null
-            if (q.drive) {
-                const d = q.drive
-                const pts = [[d.u - d.hw, d.vS], [d.u + d.hw, d.vS], [d.u - d.hw, -q.halfWid], [d.u + d.hw, -q.halfWid]]
-                driveCorner = Math.max(...pts.map(([u, v]) => { const [x, z] = at(q, u, v); return Math.abs(driveAt(q, x - q.x, z - q.z).y - cm - terrain.rawHeightWorld(x, z)) }))
-                for (const [u, v] of pts) lattice.push(at(q, u, v))
+            let grade = null, gradeAt = null
+            if (q.halfLen && q.type !== 'expeditionCamp') {
+                // the approach: across the driveway, or (no driveway) straight in at the pad's middle
+                const vN = -(q.halfWid + POI_PARAMS.poiPadGap)
+                const d = q.drive ?? { u: 0, hw: 2, us: [-2, 0, 2], vs: [vN, vN, vN] }
+                const pts = [[d.u - d.hw, d.vs[0]], [d.u + d.hw, d.vs[2]], [d.u - d.hw, -q.halfWid], [d.u + d.hw, -q.halfWid]]
+                if (q.drive) for (const [u, v] of pts) lattice.push(at(q, u, v))
                 grade = 0
-                for (const uu of [d.u - d.hw + 0.5, d.u, d.u + d.hw - 0.5]) {
+                for (let k = 0; k < 3; k++) {
+                    const uu = d.us[k] + (k - 1) * -0.5
                     let prev = null
-                    for (let v = d.vS - shoulder + 0.25; v <= -q.halfWid + 1; v += 0.5) {
+                    for (let v = d.vs[k] - shoulder + 0.75; v <= -q.halfWid + 1; v += 0.5) {
                         const [x, z] = at(q, uu, v), h = terrain.analyticHeight(x, z)
-                        if (prev != null) grade = Math.max(grade, Math.abs(h - prev) / 0.5)
+                        if (prev != null && Math.abs(h - prev) / 0.5 > grade) { grade = Math.abs(h - prev) / 0.5; gradeAt = +(v + q.halfWid).toFixed(2) }
                         prev = h
                     }
                 }
@@ -59,12 +64,12 @@ if (s) {
             const clipWater = lattice.some(([x, z]) => water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel)
             const clipPad = out.some((o) => o !== q && lattice.some(([x, z]) => padSd(o, x - o.x, z - o.z) < 0 || (driveAt(o, x - o.x, z - o.z)?.sd ?? 1) < 0))
             return [q.modelKey ?? q.type, q.padKind ?? 'std', +(2 * q.halfLen).toFixed(1), +(2 * q.halfWid).toFixed(1), +gap.toFixed(2),
-                    +corner.toFixed(2), +(q.cut ?? 0).toFixed(2), grade == null ? null : +grade.toFixed(3), driveCorner == null ? null : +driveCorner.toFixed(2),
-                    (clipRoad ? 'r' : '') + (clipWater ? 'w' : '') + (clipPad ? 'p' : ''), q.type]
+                    +corner.toFixed(2), +(q.cut ?? 0).toFixed(2), grade == null ? null : +grade.toFixed(3), gradeAt,
+                    (clipRoad ? 'r' : '') + (clipWater ? 'w' : '') + (clipPad ? 'p' : ''), q.type, q.setback ?? 0]
         })
         const pool = {}
         for (const q of r.poi.pool()) pool[q.padKind ?? 'std'] = (pool[q.padKind ?? 'std'] ?? 0) + 1
-        res[name] = { placed: out.length, pool, pads }
+        res[name] = { placed: out.length, pool, poolSet: r.poi.pool().filter((q) => q.setback > 0).length, pads }
     }
     console.log(JSON.stringify(res))
 }
