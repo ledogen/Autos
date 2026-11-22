@@ -60,6 +60,26 @@ export function padSd(q, dx, dz) {
 }
 
 /**
+ * FEAT-302 (DEC-440): pad q's DRIVEWAY, the graded strip from the road's shoulder edge to the pad's near side. A plain
+ * rectangle in the pad's frame: u along the road tangent (tx, tz), v along the pad's outward normal (nx, nz), so the
+ * pad's near side is v = −halfWid. q.drive = { u, hw, v0, vS, y0 }: centre u ± hw along the road, v from v0 (a metre
+ * inside the shoulder edge, where the road gate holds the carve to zero anyway) to −halfWid. Its design top runs
+ * straight from y0 (the road's top at the shoulder edge) at v = vS to q.y at the pad, flat outside that span.
+ * Returns { sd, y }: the signed distance to the strip (negative inside) and the design top at its nearest point.
+ * Null when the pad has no driveway. Geometry only.
+ */
+export function driveAt(q, dx, dz) {
+    const d = q.drive
+    if (!d) return null
+    const u = dx * q.tx + dz * q.tz, v = dx * q.nx + dz * q.nz
+    const v1 = -q.halfWid, cv = (d.v0 + v1) / 2, hv = (v1 - d.v0) / 2
+    const a = Math.abs(u - d.u) - d.hw, b = Math.abs(v - cv) - hv
+    const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
+    const t = Math.min(1, Math.max(0, (v - d.vS) / (v1 - d.vS)))
+    return { sd, y: d.y0 + (q.y - d.y0) * t }
+}
+
+/**
  * Parabolic crown profile: raised at centerline, tapers to 0 at the ribbon edge.
  *
  * @param {number} uLat        — signed lateral distance from centerline (m); sign ignored.

@@ -29,7 +29,7 @@
 import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
 import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
-import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, PAD_RIM_HOLD } from './road-carve.js'
+import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
 import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
 import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives } from './centerline.js'
@@ -10814,7 +10814,7 @@ export class RoadSystem {
             const dx = wx - q.x, dz = wz - q.z
             const rough = q.halfLen + q.halfWid + keepOut   // a rounded-rect corner reaches past halfLen
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
-            if (padSd(q, dx, dz) <= keepOut) return true
+            if (padSd(q, dx, dz) <= keepOut || driveAt(q, dx, dz)?.sd <= keepOut) return true   // FEAT-302: and its driveway
         }
         return false
     }
@@ -10867,17 +10867,20 @@ export class RoadSystem {
         const gate = gu * gu * (3 - 2 * gu)
 
         const reachCap = PAD_RIM_HOLD + shoulderWidth + maxToe
-        let best = null, bestSd = Infinity
+        let best = null, bestSd = Infinity, bestY = 0
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
             const rough = q.halfLen + q.halfWid + reachCap + 1
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             const sd = padSd(q, dx, dz)
-            if (sd < bestSd) { bestSd = sd; best = q }
+            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y }
+            // FEAT-302: the pad's driveway is part of its bench, graded on its own ramp (road-carve.js driveAt).
+            const dr = driveAt(q, dx, dz)
+            if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y }
         }
         if (!best || bestSd > reachCap) return null
 
-        const designY = best.y - clearanceMargin
+        const designY = bestY - clearanceMargin
 
         // Full depth inside the footprint and for PAD_RIM_HOLD beyond it — the same one-cell-diagonal
         // hold _junctionPadCarve documents: without it a vertex just outside the footprint already
