@@ -54,7 +54,7 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 - [x] Design note: setback, size increase, driveway shape (width, grade limit), lot connectivity rule
 - [x] Screenshot sheet before / after over random seeds for the owner
 - [ ] Owner picks a number set
-- [ ] Pads sit 2-3 m further from the road; a little bigger (the number the owner approves)
+- [ ] Pads sit 2-3 m further from the road; a little bigger (the number the owner approves) (prototype: set B)
 - [ ] Every pad has a driveway; the earthwork stays low
 - [ ] Parking-lot POIs: every space reachable from the driveway (a gate checks reachability)
 - [ ] BUG-243 closes with it, or separately
@@ -80,3 +80,5 @@ BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screen
 
 ## Log
 - 2026-11-19: minted by the intake scribe from the owner's inbox note. No code touched.
+- 2026-11-22: prototype on `proto/feat-302-pad-driveway` (base `land/wave2-1120`, FEAT-318), set B by default. Set 0/0/0 reproduces today exactly (POI hash identical on a probe seed). Census 400 random seeds (`test/feat302-pad-census.mjs`, table above). Sheet `wip/feat-302/sheet.jpg`: 6 random seeds, before | after. Owed card `feat302-pad-sizes-pick`.
+  Unverified: no drive in the real game; the driveway's water test; wide driveways on steep roads (p90 35 %). Some eye-view tiles face a cut bank (camera placement, not the pads). Gates: see the next entry.
