@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-A lane first writes a short design note and a before-and-after screenshot sheet over 6 random seeds (a house, a gas station, an auto shop, a parking-lot POI), then builds. The owner picks the sizes (needs numbers) before the build.
+Owner: pick a number set on the owed card `feat302-pad-sizes-pick` (sheet `wip/feat-302/sheet.jpg` in the FEAT-302 worktree), and answer the open questions. Then a lane turns the prototype on `proto/feat-302-pad-driveway` into a landing (a reachability gate, water under the driveway, the gravel colour). The branch is based on `land/wave2-1120` (FEAT-318), so FEAT-318 must land first.
 
 ## Summary
 Owner's words:
@@ -27,11 +27,33 @@ Owner's words:
 BUG-243 (the service station's pad) is the first case of the same thing.
 
 ## Description
-(See Summary.)
+### Design note (prototype, 2026-11-22, branch `proto/feat-302-pad-driveway`)
+- **Set-back.** A lay-by pad's near side sits `poiPadGap` 0.6 m plus `poiPadSetback` past the road's shoulder edge. Today the pad is 3.1 m from the asphalt; set B makes it 6.1 m.
+- **Size.** Every pad kind grows by `poiPadGrowLen` along the road and `poiPadGrowWid` across it (set B: 14 x 8 becomes 16 x 9, the farm pad 22 x 11.2 becomes 24 x 12.2).
+- **Height.** A set-back pad no longer has to sit at the road's height. It stands at the middle of the ground's range under it (that halves its worst cut or fill), held within 15 % x the set-back of the road's top at the pad's middle and both its ends (set B: within 0.45 m).
+- **No site lost.** Where a set-back pad fails the 3 m earthwork cap on both sides of the road, that site keeps today's lay-by (today's size, at the road's height, no driveway). So the pool never shrinks and every seed still places all 27 POIs. The cost: only about a third of POIs set back (table below).
+- **The driveway** (`road-carve.js driveAt`, carved by `road.js _poiPadCarve`). 4 m wide (`poiDriveW`), centred on the pad, unless the POI's model has parking spots or pumps: then it spans all of them along the road. It runs straight across from the shoulder edge to the pad. Its top is a straight ramp from the road's top at the shoulder edge (sampled at most every 3 m across it, so a bend or the road's grade is followed) up or down to the pad. Its grade is at most 15 % where the road is level.
+- **Mesh == physics.** The driveway is part of the same terrain carve as the pad, which the terrain mesh and the physics heightfield both read, so they match by construction. It is graded dirt with no asphalt mesh, so it cannot z-fight with anything. It meets the shoulder dirt with no step: its carve has zero authority at and inside the shoulder edge (the ribbon, shoulder and camber never change, as with pads) and takes full authority 0.5 m past it (a pad's bench takes 2 m).
+- **Parking lots.** The general store's five nose-in stalls face the road along the pad's front edge. Its driveway spans the whole lot frontage (13.5 m), so every stall is entered straight off it, just as stalls are entered straight off the road today. The gas station's driveway spans both pump lanes and the two store bays (12.6 m). The alternative is a 6 m driveway into an aisle at least 6.5 m deep along the stalls. That needs the farm pad 6.5 m deeper, and depth is what costs sites: 1 m more depth (set B to set C) cut the share that sets back from 36 % to 29 %.
+- Nothing else moves: the camp pad and the route houses (FEAT-295) keep today's shape. The mailbox stays on the shoulder (DEC-429). The parking spot stays FEAT-318's shoulder strip (DEC-474). Yard pieces keep off the driveway.
+
+### Census: 400 random seeds (`test/feat302-pad-census.mjs`, `wip/feat-302/summary.txt`)
+Figures are median / p90 / worst. "Corners vs raw" is the pad's height against the RAW terrain at its four corners. Today that includes the road's own fill and cut, because the corners sit next to the road. "Cut" is the siting test's figure: the worst point under the pad against the road-carved ground, capped at 3.0 m. "Approach grade" is the steepest 0.5 m step from the shoulder onto the pad, across the driveway.
+
+| set | pad (std / farm) | pad edge to asphalt | POIs set back | corners vs raw (m) | cut (m) | approach grade |
+|---|---|---|---|---|---|---|
+| today | 14x8 / 22x11.2 | 3.1 m | - | 4.41 / 9.91 / 16.18 | 2.43 / 2.90 / 3.00 | 10 % / 19 % / 50 % |
+| A: 2 m, +1 / +1 | 15x9 / 23x12.2 | 5.1 m | 44 % | 3.02 / 4.81 / 9.41 | 2.37 / 2.89 / 3.00 | 12 % / 24 % / 95 % |
+| **B: 3 m, +2 / +1** | 16x9 / 24x12.2 | 6.1 m | 36 % | 2.82 / 4.40 / 9.09 | 2.37 / 2.89 / 3.00 | 10 % / 18 % / 69 % |
+| C: 4 m, +2 / +2 | 16x10 / 24x13.2 | 7.1 m | 29 % | 2.71 / 4.09 / 9.08 | 2.38 / 2.88 / 3.00 | 9 % / 17 % / 52 % |
+| B, cap 4 m | 16x9 / 24x12.2 | 6.1 m | 65 % | 3.63 / 5.63 / 25.29 | 3.05 / 3.83 / 4.00 | 10 % / 19 % / 88 % |
+
+The earthwork columns cover the set-back pads only; the rest are today's lay-bys, unchanged. By POI type, set B: houses 33 % set back, auto shops 31 %, gas stations 52 %, general stores 54 %. Their approach grade p90 is 15 %, 25 %, 34 % and 35 %. The wide driveways are the steep ones: a flat 13 m lot beside a road climbing 10 to 13 % has to climb more than 15 % at its uphill end. Every set places all 27 POIs on every seed. Pads touching water: 7 of 10 400 today, 14 in set B (the driveway is not yet tested for water). Pads touching another road's shoulder: 16 today, 12 in B. Pads overlapping a pad: 2 in both.
 
 ## Tracker
-- [ ] Design note: setback, size increase, driveway shape (width, grade limit), lot connectivity rule
-- [ ] Screenshot sheet before / after over random seeds for the owner
+- [x] Design note: setback, size increase, driveway shape (width, grade limit), lot connectivity rule
+- [x] Screenshot sheet before / after over random seeds for the owner
+- [ ] Owner picks a number set
 - [ ] Pads sit 2-3 m further from the road; a little bigger (the number the owner approves)
 - [ ] Every pad has a driveway; the earthwork stays low
 - [ ] Parking-lot POIs: every space reachable from the driveway (a gate checks reachability)
@@ -40,6 +62,11 @@ BUG-243 (the service station's pad) is the first case of the same thing.
 - [ ] Owner has looked
 
 ## Open questions
+- The number set (owed card `feat302-pad-sizes-pick`). Recommendation: B, the owner's 3 m.
+- Only about a third of POIs can set back under today's 3 m earthwork cap; the rest stay at the road. Raise the cap for set-back pads to 4 m (65 % set back, a deeper scar), or keep 3 m?
+- Lots: a driveway the width of the lot (built), or a narrow driveway into an aisle (the pad 6.5 m deeper, fewer sites)?
+- The driveway is plain graded dirt, like the pad. Should it be gravel-coloured (needs a colour channel in the carve table), or asphalt?
+- DEC-474: should a set-back POI's parking spot move from the shoulder strip onto its driveway or pad?
 - CONFLICT to check, BUG-214 (pads and camp pads make spiky walls on the perimeter) and FEAT-71 (POI satellite placement: lawn furniture and yard clutter placed around a POI). Moving the pad changes the zone those solvers fill; the owner or builder confirms they are reworked with it.
 - DEC-068 (junction pads weld to ribbons) is about ROAD junction pads, a different object; it does not govern POI pads. Not a conflict.
 - Which POI types get a driveway: all, or only the ones with a pad (houses, gas, auto shop, shops, lots)? And the dirt-road case (feat-dirt-roads).
@@ -49,7 +76,7 @@ BUG-243 (the service station's pad) is the first case of the same thing.
 BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screenshots_for_worldgen_calls).
 
 ## Files
-`src/poi.js` · `src/terrain-physics.js` · `src/road-carve.js` · `test/poi-*.mjs` · `test/fingerprint-world.mjs`
+`src/poi.js` (`_padsOnEdge` tiers, `_evaluate` height, `_driveway`) · `src/road-carve.js` (`driveAt`) · `src/road.js` (`_poiPadCarve`, `poiPadBlocked`) · `test/feat302-pad-census.mjs` · `wip/feat-302/` (census, summary, shots, sheet; git-invisible)
 
 ## Log
 - 2026-11-19: minted by the intake scribe from the owner's inbox note. No code touched.
