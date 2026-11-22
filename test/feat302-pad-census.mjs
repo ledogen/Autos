@@ -45,12 +45,12 @@ if (s) {
             if (q.halfLen && q.type !== 'expeditionCamp') {
                 // the approach: across the driveway, or (no driveway) straight in at the pad's middle
                 const vN = -(q.halfWid + POI_PARAMS.poiPadGap)
-                const d = q.drive ?? { u: 0, hw: 2, us: [-2, 0, 2], vs: [vN, vN, vN] }
-                const pts = [[d.u - d.hw, d.vs[0]], [d.u + d.hw, d.vs[2]], [d.u - d.hw, -q.halfWid], [d.u + d.hw, -q.halfWid]]
+                const d = q.drive ?? { u: 0, hw: 2, vs: [vN, vN, vN] }, m = d.vs.length - 1
+                const pts = [[d.u - d.hw, d.vs[0]], [d.u + d.hw, d.vs[m]], [d.u - d.hw, -q.halfWid], [d.u + d.hw, -q.halfWid]]
                 if (q.drive) for (const [u, v] of pts) lattice.push(at(q, u, v))
                 grade = 0
-                for (let k = 0; k < 3; k++) {
-                    const uu = d.us[k] + (k - 1) * -0.5
+                for (let k = 0; k <= m; k++) {
+                    const uu = d.u - d.hw + 2 * d.hw * k / m + (k === 0 ? 0.5 : k === m ? -0.5 : 0)
                     let prev = null
                     for (let v = d.vs[k] - shoulder + 0.75; v <= -q.halfWid + 1; v += 0.5) {
                         const [x, z] = at(q, uu, v), h = terrain.analyticHeight(x, z)

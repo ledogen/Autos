@@ -954,19 +954,22 @@ export class PoiSystem {
         if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
         hw = Math.min(hw, q.halfLen)
         u = Math.max(-q.halfLen + hw, Math.min(q.halfLen - hw, u))
-        // The road end, at both sides and the middle: from the nominal shoulder edge, step to where the nearest road's
-        // shoulder edge really is (one correction: the strip is at most a lot wide, so the bend is near-straight across it).
+        // The road end, across the strip at most 3 m apart: from the nominal shoulder edge, step to where the nearest
+        // road's shoulder edge really is (twice: a bend's edge is not straight across a lot-wide strip).
         const edge = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5), vN = -(q.halfWid + P.poiPadGap + setback)
-        const us = [u - hw, u, u + hw], vs = [], ys = []
-        for (const uu of us) {
+        const n = Math.max(2, Math.ceil(2 * hw / 3)), vs = [], ys = []
+        for (let i = 0; i <= n; i++) {
+            const uu = u - hw + 2 * hw * i / n
             let v = vN
-            const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
-            const nr = road.queryNearest(x, z, edge + setback + 4)
-            if (nr?.point) v += edge - Math.hypot(nr.point.x - x, nr.point.z - z)
+            for (let it = 0; it < 2; it++) {
+                const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
+                const nr = road.queryNearest(x, z, edge + setback + 4)
+                if (nr?.point) v += edge - Math.hypot(nr.point.x - x, nr.point.z - z)
+            }
             const y = road.sampleRoadTopY(q.x + q.tx * uu + q.nx * v, q.z + q.tz * uu + q.nz * v)
             vs.push(v); ys.push(y != null && isFinite(y) ? y : q.roadY)
         }
-        return { u, hw, v0: Math.min(...vs) - 1, us, vs, ys }
+        return { u, hw, v0: Math.min(...vs) - 1, vs, ys }
     }
 
     /**
