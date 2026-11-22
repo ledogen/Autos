@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-Owner: pick a number set on the owed card `feat302-pad-sizes-pick` (sheet `wip/feat-302/sheet.jpg` in the FEAT-302 worktree), and answer the open questions. Then a lane turns the prototype on `proto/feat-302-pad-driveway` into a landing (a reachability gate, water under the driveway, the gravel colour). The branch is based on `land/wave2-1120` (FEAT-318), so FEAT-318 must land first.
+Owner: pick a number set on the owed card `feat302-pad-sizes-pick` (sheet `wip/feat-302/sheet.jpg` in the FEAT-302 worktree), and answer the open questions. Then a lane turns the prototype on `proto/feat-302-pad-driveway` into a landing (a reachability gate, water under the driveway, the tutorial seed's moved burger joint). The branch is based on `land/wave2-1120` (FEAT-318), so FEAT-318 must land first.
 
 ## Summary
 Owner's words:
@@ -82,3 +82,4 @@ BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screen
 - 2026-11-19: minted by the intake scribe from the owner's inbox note. No code touched.
 - 2026-11-22: prototype on `proto/feat-302-pad-driveway` (base `land/wave2-1120`, FEAT-318), set B by default. Set 0/0/0 reproduces today exactly (POI hash identical on a probe seed). Census 400 random seeds (`test/feat302-pad-census.mjs`, table above). Sheet `wip/feat-302/sheet.jpg`: 6 random seeds, before | after. Owed card `feat302-pad-sizes-pick`.
   Unverified: no drive in the real game; the driveway's water test; wide driveways on steep roads (p90 35 %). Some eye-view tiles face a cut bank (camera placement, not the pads). Gates: see the next entry.
+- 2026-11-22: affected gates (101, serial, capped): 100 green, 1 red: `tutorial-seed`. The burger joint on the pinned tutorial seed 1872706826 moves 28 m, to (-151, 421) from (-170, 401); green on the base. Setting pads back changes which roadside spots pass, so the pinned seed moves: re-pick it or re-census it at landing (the gate says never loosen). `drive-ai-manual` logs "[poi] region supplied only 17 viable pads" on its small region (not compared with the base).
