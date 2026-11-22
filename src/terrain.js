@@ -1765,7 +1765,7 @@ export class TerrainSystem {
         // FEAT-302: the story pads' driveways in this chunk, painted gravel (none in free roam)
         const S = CHUNK_SIZE, cell = S / (N - 1)
         const drives = this._roadSystem?.poiDrivesNear?.(cx * S, cz * S, (cx + 1) * S, (cz + 1) * S) ?? []
-        const [GV_R, GV_G, GV_B] = _hexLin(this._params.terrainDriveColor ?? 0x8f8676)
+        const [GV_R, GV_G, GV_B] = _hexLin(this._params.terrainDriveColor ?? 0xa89f8c)
 
         // Cliff thresholds from params (D-11). Fall back to defaults if not in params.
         const cliffLo = this._params.roadCliffSlopeLo ?? 0.3
