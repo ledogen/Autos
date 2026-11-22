@@ -10821,6 +10821,16 @@ export class RoadSystem {
     }
 
     /**
+     * FEAT-302: the story pads whose DRIVEWAY may reach into the box [x0, x1] x [z0, z1] (a terrain chunk), for the
+     * driveway's gravel colour (terrain.js _writeChunkVertexColors, with road-carve.js driveAt). Empty in free roam.
+     */
+    poiDrivesNear(x0, z0, x1, z1) {
+        if (!this._padsAll) return []
+        return this._padsAll.filter(q => q.drive && q.x + q.halfLen + q.halfWid + 6 > x0 && q.x - q.halfLen - q.halfWid - 6 < x1
+                                                  && q.z + q.halfLen + q.halfWid + 6 > z0 && q.z - q.halfLen - q.halfWid - 6 < z1)
+    }
+
+    /**
      * FEAT-46: the POI lay-by carve at world (wx,wz) — a flat graded bench beside the road, the
      * pull-off an orange marker cube stands on. Same shape as _junctionPadCarve (full depth inside
      * the footprint + PAD_RIM_HOLD, then the shared shoulder + fill/cut ramp to the toe) with three

@@ -37,6 +37,7 @@ let _detailNoiseTex = null   // PERF-41: one bake per page, shared by every terr
 import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets (no-op otherwise)
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { smooth01 as _smooth01 } from './seed.js'
+import { driveAt } from './road-carve.js'   // FEAT-302: a story pad's driveway, painted gravel
 
 // FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
 // feathered from half of it) AND below the treeline (feathered lo→hi). One definition, two
@@ -1265,7 +1266,7 @@ export class TerrainSystem {
                 perfEvent('terrain.recarve')   // PERF-26: full-grid Y rewrite + re-upload of a LIVE chunk
                 chunk.mesh.geometry.computeBoundingSphere()  // PERF-05 pooling fix: keep frustum-cull bounds in sync with re-carved Y
                 this._computeGridNormals(chunk.mesh.geometry, cx, cz)  // PERF-03: grid-FD normals (BUG-75: border rows need the chunk coords)
-                this._writeChunkVertexColors(chunk.mesh.geometry, newCarveData, chunk.heights, chunk.localMean)
+                this._writeChunkVertexColors(chunk.mesh.geometry, newCarveData, chunk.heights, chunk.localMean, cx, cz)
                 if (this._onRecarve && !_sameCarve(chunk.carveData, newCarveData)) this._onRecarve(cx, cz)   // BUG-132
                 // Stamp the inputs this carve was BUILT against (generation + coverage at its start), so a
                 // change that landed while it was in flight is still seen as stale by the next pass.
@@ -1336,7 +1337,7 @@ export class TerrainSystem {
         this._syncSurfacePalette()
         for (const chunk of this._chunkMap.values()) {
             chunk.localMean = this._localMeanGrid(chunk.cx, chunk.cz)
-            this._writeChunkVertexColors(chunk.mesh.geometry, chunk.carveData, chunk.heights, chunk.localMean)
+            this._writeChunkVertexColors(chunk.mesh.geometry, chunk.carveData, chunk.heights, chunk.localMean, chunk.cx, chunk.cz)
         }
     }
 
@@ -1759,8 +1760,12 @@ export class TerrainSystem {
      * @param {Float32Array}         localMean — the chunk's _localMeanGrid (cached on the chunk record)
      * @private
      */
-    _writeChunkVertexColors(geom, carveData, heights, localMean) {
+    _writeChunkVertexColors(geom, carveData, heights, localMean, cx, cz) {
         const N = GRID_SAMPLES
+        // FEAT-302: the story pads' driveways in this chunk, painted gravel (none in free roam)
+        const S = CHUNK_SIZE, cell = S / (N - 1)
+        const drives = this._roadSystem?.poiDrivesNear?.(cx * S, cz * S, (cx + 1) * S, (cz + 1) * S) ?? []
+        const [GV_R, GV_G, GV_B] = _hexLin(this._params.terrainDriveColor ?? 0x8f8676)
 
         // Cliff thresholds from params (D-11). Fall back to defaults if not in params.
         const cliffLo = this._params.roadCliffSlopeLo ?? 0.3
@@ -1905,13 +1910,23 @@ export class TerrainSystem {
                 sDirt   = 1 - sRock - sGrass
             }
 
+            // FEAT-302: a driveway is gravel: its colour, no grass, no rock, feathered over 0.5 m past its edge
+            let drv = 0
+            for (const q of drives) {
+                const d = driveAt(q, cx * S + (i % N) * cell - q.x, cz * S + Math.floor(i / N) * cell - q.z)
+                const w = d.sd <= 0 ? 1 : d.sd < 0.5 ? 1 - d.sd / 0.5 : 0
+                if (!(w > 0)) continue
+                r += (GV_R - r) * w; g += (GV_G - g) * w; b += (GV_B - b) * w
+                sRock *= 1 - w; sGrass *= 1 - w; sDirt = 1 - sRock - sGrass; drv = Math.max(drv, w)
+            }
+
             colorArr[idx3    ] = r
             colorArr[idx3 + 1] = g
             colorArr[idx3 + 2] = b
             surfArr[i * 4    ] = sGrass
             surfArr[i * 4 + 1] = sDirt
             surfArr[i * 4 + 2] = sRock
-            surfArr[i * 4 + 3] = carveZoneBlend * cutness   // engineered CUT face: keeps its colour, gets albedo (BUG-74: fill is ground)
+            surfArr[i * 4 + 3] = carveZoneBlend * cutness * (1 - drv)   // engineered CUT face: keeps its colour, gets albedo (BUG-74: fill is ground)
         }
 
         colAttr.needsUpdate = true
@@ -2161,7 +2176,7 @@ export class TerrainSystem {
             // Asphalt lives on the road-mesh.js ribbon (not on terrain chunks).
             _pt = performance.now()
             const localMean = this._localMeanGrid(cx, cz)   // carve-free: cached on the record for re-carves
-            this._writeChunkVertexColors(geom, carveData, heights, localMean)
+            this._writeChunkVertexColors(geom, carveData, heights, localMean, cx, cz)
             perfAdd('flush.writeVertexColors', performance.now() - _pt)
 
             const mesh = new THREE.Mesh(geom, this._material)
