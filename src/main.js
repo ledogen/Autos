@@ -3380,7 +3380,7 @@ const _poiYards = []
 // FEAT-302 (owner 2026-11-24: "the entire portion from the edge of the road ribbon to the POI pad needs to be marked"):
 // a set-back pad's driveway, one flat gravel piece from the asphalt's edge to the pad. It lies 2 cm over the carved
 // ground (road-carve.js driveSkin) and decides nothing: the wheels and the physics ride the carve under it.
-const _driveMat = new THREE.MeshLambertMaterial({ color: 0xb3a68c, flatShading: true, side: THREE.DoubleSide,
+const _driveMat = new THREE.MeshLambertMaterial({ color: 0xa39f96, flatShading: true, side: THREE.DoubleSide,
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
 const _driveGeos = []
 
