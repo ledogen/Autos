@@ -61,7 +61,7 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 - [ ] Every pad has a driveway; the earthwork stays low
 - [ ] Parking-lot POIs: every space reachable from the driveway (a gate checks reachability)
 - [ ] BUG-243 closes with it, or separately
-- [ ] MESH == PHYSICS; fingerprint-world shows only the pads
+- [x] MESH == PHYSICS; fingerprint-world shows only the pads (rework 2026-11-24: poi/surface/carve in story windows only)
 - [ ] Owner has looked
 
 ## Decisions
@@ -73,6 +73,7 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 - Only about a third of POIs can set back under today's 3 m earthwork cap; the rest stay at the road. Raise the cap for set-back pads to 4 m (65 % set back, a deeper scar), or keep 3 m?
 - Lots: a driveway the width of the lot (built), or a narrow driveway into an aisle (the pad 6.5 m deeper, fewer sites)?
 - The driveway's marking (rework): a flat cool grey. Gravel tan, or the road's asphalt instead?
+- CONFLICT (rework, owner call): story-poi's ratified rule "a pad never moves the road: the road surface, crown to shoulder edge, is bit-identical with and without POI pads". A flush, junction-like driveway must own the shoulder in front of its pad (raises it up to 0.15 m, the asphalt-to-shoulder drop). Recommendation: amend the rule to the ribbon (asphalt) and the shoulder outside driveway mouths. The alternative keeps the shoulder and its 0.15 m drop at the asphalt edge, so the driveway is not flush.
 - DEC-474: should a set-back POI's parking spot move from the shoulder strip onto its driveway or pad?
 - CONFLICT to check, BUG-214 (pads and camp pads make spiky walls on the perimeter) and FEAT-71 (POI satellite placement: lawn furniture and yard clutter placed around a POI). Moving the pad changes the zone those solvers fill; the owner or builder confirms they are reworked with it.
 - DEC-068 (junction pads weld to ribbons) is about ROAD junction pads, a different object; it does not govern POI pads. Not a conflict.
@@ -90,3 +91,6 @@ BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screen
 - 2026-11-22: prototype on `proto/feat-302-pad-driveway` (base `land/wave2-1120`, FEAT-318), set B by default. Set 0/0/0 reproduces today exactly (POI hash identical on a probe seed). Census 400 random seeds (`test/feat302-pad-census.mjs`, table above). Sheet `wip/feat-302/sheet.jpg`: 6 random seeds, before | after. Owed card `feat302-pad-sizes-pick`.
   Unverified: no drive in the real game; the driveway's water test; wide driveways on steep roads (p90 35 %). Some eye-view tiles face a cut bank (camera placement, not the pads). Gates: see the next entry.
 - 2026-11-22: affected gates (101, serial, capped): 100 green, 1 red: `tutorial-seed`. The burger joint on the pinned tutorial seed 1872706826 moves 28 m, to (-151, 421) from (-170, 401); green on the base. Setting pads back changes which roadside spots pass, so the pinned seed moves: re-pick it or re-census it at landing (the gate says never loosen). `drive-ai-manual` logs "[poi] region supplied only 17 viable pads" on its small region (not compared with the base).
+- 2026-11-24 (lane c): REWORK per the owner's rejection. Merged main (4614c8f2). Driveway from the ribbon edge on the road's plane, smoothstep to the pad, flush with the asphalt, mouth flared 2 m; drawn as one grey skin (`driveSkin`); the terrain gravel paint removed. `test/feat302-drive-mouth.mjs` on 3 seeds: edge step < 1 cm, cross slope within 2 %, pad seam 0. Sheet `wip/feat-302/sheet-2.jpg` (6 random seeds, 2 driveways each, 3/4 + along-the-edge, before | after).
+  Gates (106 affected, serial): 104 green, 2 red. `tutorial-seed`: the known set-back move (above). `story-poi`: its RATIFIED check "the road surface is bit-identical with and without POI pads" fails, 6/24770 probes, worst 0.155 m: the driveway owns the shoulder in front of its pad (flush with the asphalt). An owner call (Open questions); the gate is untouched.
+  fingerprint-world vs main: network, profiles, junctions, tiles, water, props identical in all 6 windows; poi, surface and carve differ in the 2 story windows only (the pads and driveways). Unverified: a drive in the real game; steep wide driveways (up to 26 % on a graded road).
