@@ -10,7 +10,10 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- DESIGN ONLY for the boss itself. Step 1 is built on `land/feat-326-rock-rest-cost`: our own JavaScript cost per resting rock (lever 3), a pure win for today's slides, awaiting landing.
+- **Owner drive of the slice-1 prototype** (branch `proto/feat-326-boss`, NOT for main): debug panel → Physics Props →
+  *Boss slide (FEAT-326 proto)* builds 150 oblong rocks across the road 40 m ahead; hold F to aim, release to throw a charge
+  (12). Every [DEFAULT] in Open questions is a starting value for that drive.
+- Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 - Rigid-body ceiling measured (§ Research below): ≈ 300 rocks per slide (≤ 400 awake), ≈ 1500 total, one slide awake at a time.
   Owner calls it raises: a collider simpler than the drawn rock (12-vertex hull, 2.2× cheaper) and ~1500 rocks against DEC-400's 5–15.
 
@@ -70,7 +73,8 @@ Design as agreed so far (owner's answers, 2026-11-23):
 - [x] Lever 3 built: the wheel query asks the engine's broad phase, the pose cache and debris sync follow the engine's move events.
 - [ ] Census: how much the route's bends and grade still vary at constant par, over random seeds.
 - [ ] Seven rock sizes (asset tickets).
-- [ ] Charges: throw, blast impulse, split and delete rules.
+- [x] Prototype slice 1 (physics core): one 150-rock slide, 7 oblong sizes, 12-point hulls, 12 thrown charges, split/delete (branch `proto/feat-326-boss`).
+- [ ] Charges: throw, blast impulse, split and delete rules — the owner's drive of the prototype settles the [DEFAULT]s.
 - [ ] Route pick, slide placement, clock, retry, rubble removal.
 - [ ] Preparation card.
 
@@ -87,6 +91,15 @@ Design as agreed so far (owner's answers, 2026-11-23):
   rigid bodies that are in neighboring cells. When the agent that is responsible for building rock slides looks
   into it, they should do research on this topic to determine what the right max number of entities is."
 - Instant heal items in the boss: already instant everywhere in FEAT-325.
+- Prototype slice 1 picks, all [DEFAULT] (the ticket is silent; `src/boss-slide.js` `BOSS`), for the owner's drive:
+  - [DEFAULT] Throw: the existing throw key, F (hold to aim through the reticle, release), throws a charge while a boss slide stands. No new key.
+  - [DEFAULT] **Pad binding: none yet.** The pad's throw (RB tap) only works on a paper route. Which pad input throws a charge is the owner's call.
+  - [DEFAULT] Fuse: impact — it goes off on its first touch (road, rock, anything) once 0.15 s out, or at 4 s.
+  - [DEFAULT] Direct hit = a rock whose surface is within 1.2 m of the charge. "Small" = the two smallest sizes (today's slide-rock size and the next): a direct hit deletes them. A larger rock splits into two of the next size down, side by side along its long axis.
+  - [DEFAULT] Push: every rock within 4 m (to its surface) takes an impulse K · πr² · (1 − d/4 m), K = 5000 N·s/m², away from the charge (pressure on its cross-section, so a 7 t rock moves ~2 m/s at 1 m and a 65 kg one ~10 m/s).
+  - [DEFAULT] Charge: 2.5 kg, a red 0.3 × 0.12 × 0.12 m box; a 0.3 s orange flash marks the blast. No sound yet.
+  - [DEFAULT] Slide: near face 40 m up the road from the truck, 12 m across (the 10 m deck + 1 m each side), a drop heap ~1.5 m mean fill that settles in ~6 s. Rocks lie flat, random yaw. Boss rocks are `hazard` like every rock (a hard strike can pop a tyre).
+  - [DEFAULT] Rocks are placeholder blobs (rockGeo at 2 : 1 : 1.3), one shape per size; the physics shape is the drawn rock's 12 most spread-out vertices (DEC-491), so the hull sits just inside the drawn rock.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
