@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-REWORK (owner, 2026-11-24): the prototype's look was rejected. A world-gen lane (Opus) rebuilds the driveway as a junction-like connection and marks the whole drivable area, then shows the owner a new sheet. Option B's numbers (set back 3 m, pad 16 x 9) are "okay in theory". FEAT-318 is on main; the branch merged it 2026-11-24. Rework in progress (lane c).
+Owner: look at `wip/feat-302/sheet-2.jpg` (the rework: a junction-like mouth, flush with the asphalt, marked grey from the asphalt to the pad) and answer the owed card. Then a lane turns the prototype into a landing (a reachability gate, water under the driveway, the tutorial seed's moved burger joint, the steep wide driveways). Numbers stay set B.
 
 ## Summary
 Owner's words:
@@ -32,8 +32,11 @@ BUG-243 (the service station's pad) is the first case of the same thing.
 - **Size.** Every pad kind grows by `poiPadGrowLen` along the road and `poiPadGrowWid` across it (set B: 14 x 8 becomes 16 x 9, the farm pad 22 x 11.2 becomes 24 x 12.2).
 - **Height.** A set-back pad no longer has to sit at the road's height. It stands at the middle of the ground's range under it (that halves its worst cut or fill), held within 15 % x the set-back of the road's top at the pad's middle and both its ends (set B: within 0.45 m).
 - **No site lost.** Where a set-back pad fails the 3 m earthwork cap on both sides of the road, that site keeps today's lay-by (today's size, at the road's height, no driveway). So the pool never shrinks and every seed still places all 27 POIs. The cost: only about a third of POIs set back (table below).
-- **The driveway** (`road-carve.js driveAt`, carved by `road.js _poiPadCarve`). 4 m wide (`poiDriveW`), centred on the pad, unless the POI's model has parking spots or pumps: then it spans all of them along the road. It runs straight across from the shoulder edge to the pad. Its top is a straight ramp from the road's top at the shoulder edge (sampled at most every 3 m across it, so a bend or the road's grade is followed) up or down to the pad. Its grade is at most 15 % where the road is level.
-- **Mesh == physics.** The driveway is part of the same terrain carve as the pad, which the terrain mesh and the physics heightfield both read, so they match by construction. It is graded dirt with no asphalt mesh, so it cannot z-fight with anything. It meets the shoulder dirt with no step: its carve has zero authority at and inside the shoulder edge (the ribbon, shoulder and camber never change, as with pads) and takes full authority 0.5 m past it (a pad's bench takes 2 m).
+- **The driveway, rework 2026-11-24** (`road-carve.js driveAt`, carved by `road.js _poiPadCarve`; the owner's rejection in Decisions). It runs from the ribbon's (asphalt) edge to the pad's near side: 2.5 m of shoulder, the 0.6 m gap and the 3 m set-back, 6.1 m in all. 4 m wide (`poiDriveW`), centred on the pad, unless the POI's model has parking spots or pumps: then it spans all of them along the road. Its mouth flares 2 m each side at the road (`poiDriveFlare`), narrowing as (1 - t)^2 like a junction's fillet.
+  - **Surface.** At the road end it is the road's own plane: the asphalt top at the ribbon edge plus the road's cross slope there (crown + camber), sampled every metre across the mouth, so the road's grade and a bend are followed. It blends to the pad's flat top by smoothstep(t), t = 0 at the ribbon edge, 1 at the pad. Smoothstep's ends have zero slope, so the surface is tangent to the road's plane at the edge and to the pad at the pad: no step, no crease. The idea is the junction mouth's (the pad on the leg's own deck, easing away); the code is new and small, because the junction pad machinery is built round graph nodes and ruled multi-leg blends, which a driveway is not (no network change).
+  - **Flush with the asphalt.** The ground is the drivable surface on a driveway, so its dirt sits AT the asphalt's top at the edge (no 0.15 m drop onto the shoulder) and eases to the pad's 0.15 m clearance by the pad. To do that the driveway owns the shoulder in front of its pad; the ribbon and its camber never change. That is the one place story mode's ground differs from free roam's inside the shoulder band (`_poiPadCarve` note).
+  - **Marking.** One flat grey piece (`driveSkin`, a grid mesh drawn in `main.js`), from 5 cm off the asphalt edge to the pad, every vertex on `analyticHeight` + 2 cm with a depth bias. It decides nothing: the wheels and the physics ride the carve under it. The terrain gravel paint of the first prototype is gone.
+- **Mesh == physics.** The driveway is part of the same terrain carve as the pad, which the terrain mesh and the physics heightfield both read (`_poiPadCarve` through `_withPoiPad`, both call sites), and the wheels read it analytically, so they match by construction. The skin is drawn on that same field.
 - **Parking lots.** The general store's five nose-in stalls face the road along the pad's front edge. Its driveway spans the whole lot frontage (13.5 m), so every stall is entered straight off it, just as stalls are entered straight off the road today. The gas station's driveway spans both pump lanes and the two store bays (12.6 m). The alternative is a 6 m driveway into an aisle at least 6.5 m deep along the stalls. That needs the farm pad 6.5 m deeper, and depth is what costs sites: 1 m more depth (set B to set C) cut the share that sets back from 36 % to 29 %.
 - Nothing else moves: the camp pad and the route houses (FEAT-295) keep today's shape. The mailbox stays on the shoulder (DEC-429). The parking spot stays FEAT-318's shoulder strip (DEC-474). Yard pieces keep off the driveway.
 
@@ -69,7 +72,7 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 - The number set (owed card `feat302-pad-sizes-pick`). Recommendation: B, the owner's 3 m.
 - Only about a third of POIs can set back under today's 3 m earthwork cap; the rest stay at the road. Raise the cap for set-back pads to 4 m (65 % set back, a deeper scar), or keep 3 m?
 - Lots: a driveway the width of the lot (built), or a narrow driveway into an aisle (the pad 6.5 m deeper, fewer sites)?
-- The driveway is plain graded dirt, like the pad. Should it be gravel-coloured (needs a colour channel in the carve table), or asphalt?
+- The driveway's marking (rework): a flat cool grey. Gravel tan, or the road's asphalt instead?
 - DEC-474: should a set-back POI's parking spot move from the shoulder strip onto its driveway or pad?
 - CONFLICT to check, BUG-214 (pads and camp pads make spiky walls on the perimeter) and FEAT-71 (POI satellite placement: lawn furniture and yard clutter placed around a POI). Moving the pad changes the zone those solvers fill; the owner or builder confirms they are reworked with it.
 - DEC-068 (junction pads weld to ribbons) is about ROAD junction pads, a different object; it does not govern POI pads. Not a conflict.
@@ -80,7 +83,7 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screenshots_for_worldgen_calls).
 
 ## Files
-`src/poi.js` (`_padsOnEdge` tiers, `_evaluate` height, `_driveway`) · `src/road-carve.js` (`driveAt`) · `src/road.js` (`_poiPadCarve`, `poiPadBlocked`) · `test/feat302-pad-census.mjs` · `wip/feat-302/` (census, summary, shots, sheet; git-invisible)
+`src/poi.js` (`_padsOnEdge` tiers, `_evaluate` height, `_driveway`) · `src/road-carve.js` (`driveAt`, `driveSkin`) · `src/main.js` (the skin mesh) · `test/feat302-drive-mouth.mjs` · `src/road.js` (`_poiPadCarve`, `poiPadBlocked`) · `test/feat302-pad-census.mjs` · `wip/feat-302/` (census, summary, shots, sheet; git-invisible)
 
 ## Log
 - 2026-11-19: minted by the intake scribe from the owner's inbox note. No code touched.
