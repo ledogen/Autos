@@ -96,10 +96,10 @@ Design as agreed so far (owner's answers, 2026-11-23):
   - [DEFAULT] **Pad binding: none yet.** The pad's throw (RB tap) only works on a paper route. Which pad input throws a charge is the owner's call.
   - [DEFAULT] Fuse: impact — it goes off on its first touch (road, rock, anything) once 0.15 s out, or at 4 s.
   - [DEFAULT] Direct hit = a rock whose surface is within 1.2 m of the charge. "Small" = the two smallest sizes (today's slide-rock size and the next): a direct hit deletes them. A larger rock splits into two of the next size down, side by side along its long axis.
-  - [DEFAULT] Push: every rock within 4 m (to its surface) takes an impulse K · πr² · (1 − d/4 m), K = 5000 N·s/m², away from the charge (pressure on its cross-section, so a 7 t rock moves ~2 m/s at 1 m and a 65 kg one ~10 m/s).
+  - [DEFAULT] Push: every rock within 4 m (to its surface) takes an impulse K · πr² · (1 − d/4 m), K = 5000 N·s/m², away from the charge (pressure on its cross-section: at 1 m the 5.8 t rock takes ~3 m/s, the 44 kg one ~17 m/s).
   - [DEFAULT] Charge: 2.5 kg, a red 0.3 × 0.12 × 0.12 m box; a 0.3 s orange flash marks the blast. No sound yet.
   - [DEFAULT] Slide: near face 40 m up the road from the truck, 12 m across (the 10 m deck + 1 m each side), a drop heap ~1.5 m mean fill that settles in ~6 s. Rocks lie flat, random yaw. Boss rocks are `hazard` like every rock (a hard strike can pop a tyre).
-  - [DEFAULT] Rocks are placeholder blobs (rockGeo at 2 : 1 : 1.3), one shape per size; the physics shape is the drawn rock's 12 most spread-out vertices (DEC-491), so the hull sits just inside the drawn rock.
+  - [DEFAULT] Rocks are placeholder blobs (rockGeo at 2 : 1 : 1.3), one shape per size; the physics shape is the drawn rock's 12 most spread-out vertices (DEC-491), so the hull sits just inside the drawn rock (75–100 % of its volume); the mass is the drawn rock's, granite at 2650 kg/m³: 44, 106, 215, 474, 978, 2185 and 5828 kg.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·

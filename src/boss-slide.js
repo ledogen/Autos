@@ -38,6 +38,16 @@ export const BOSS = {
   blastK: 5000,                     // [DEFAULT] N·s/m²: impulse = K · πr² · (1 − d/blastR), r the rock's long semi-axis
 }
 
+/** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */
+function meshVolume (geo) {
+  const a = geo.attributes.position.array
+  let v = 0
+  for (let i = 0; i < a.length; i += 9) {
+    v += a[i] * (a[i + 4] * a[i + 8] - a[i + 5] * a[i + 7]) - a[i + 1] * (a[i + 3] * a[i + 8] - a[i + 5] * a[i + 6]) + a[i + 2] * (a[i + 3] * a[i + 7] - a[i + 4] * a[i + 6])
+  }
+  return Math.abs(v) / 6
+}
+
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _ax = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0)
 
 export class BossSlide {
@@ -49,8 +59,9 @@ export class BossSlide {
     this._kinds = params.sizeR.map((r, i) => {
       const geo = rockGeo(r, rng, params.axisScale)
       const kind = `bossRock${i}`
+      // The mass is the DRAWN rock's (granite × its volume), not the 12-point hull's (which sits inside it, 75–100 % of it).
       debris.load(kind, { template: new THREE.Mesh(geo, mat), hull: thinHull(geo.attributes.position.array, params.hullPts),
-        density: SLIDE.density, friction: SLIDE.friction, restitution: SLIDE.restitution, hazard: true })
+        massKg: SLIDE.density * meshVolume(geo), friction: SLIDE.friction, restitution: SLIDE.restitution, hazard: true })
       return kind
     })
     debris.load('bossCharge', { template: new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.12),
