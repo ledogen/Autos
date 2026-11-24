@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-Owner: pick a number set on the owed card `feat302-pad-sizes-pick` (sheet `wip/feat-302/sheet.jpg` in the FEAT-302 worktree), and answer the open questions. Then a lane turns the prototype on `proto/feat-302-pad-driveway` into a landing (a reachability gate, water under the driveway, the tutorial seed's moved burger joint). The branch is based on `land/wave2-1120` (FEAT-318), so FEAT-318 must land first.
+REWORK (owner, 2026-11-24): the prototype's look was rejected. A world-gen lane (Opus) rebuilds the driveway as a junction-like connection and marks the whole drivable area, then shows the owner a new sheet. Option B's numbers (set back 3 m, pad 16 x 9) are "okay in theory". FEAT-318 is on main; the branch merged it 2026-11-24. Rework in progress (lane c).
 
 ## Summary
 Owner's words:
@@ -60,6 +60,10 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 - [ ] BUG-243 closes with it, or separately
 - [ ] MESH == PHYSICS; fingerprint-world shows only the pads
 - [ ] Owner has looked
+
+## Decisions
+- 2026-11-24, owner (card feat302-pad-sizes-pick): "I'm not a huge fan of how this turned out. I'm okay with option B in theory. All I see from these photos is an ugly texture square printed on the road next to POIs and some of them are set back. By definition, setting back a POI means it's easier to drive to it and the transition is more natural. If we're going to build driveways, they need to connect to the road With what is effectively a junction, meaning they need to carry the roads at normal, and then blend it to the pads normal. The entire Portion from the edge of the road ribbon to the POI pad needs to be marked so it's clear where the \"driveable\" area is."
+  Orchestrator's reading, not the owner's words: at the road end the driveway surface takes the road's own surface normal (its camber and grade) and blends to the pad's normal along its length, like a junction mouth; and the surface from the ribbon edge to the pad is visibly marked as drivable.
 
 ## Open questions
 - The number set (owed card `feat302-pad-sizes-pick`). Recommendation: B, the owner's 3 m.

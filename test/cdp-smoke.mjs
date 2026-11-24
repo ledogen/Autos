@@ -19,7 +19,7 @@ import { createServer } from 'node:net'
 import { cpus, loadavg } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHROME, launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { DAY_PARAMS } from '../src/day.js'
 import { summarize, parseLines, report } from '../tools/run-log-summary.mjs'   // the runlog step reads its real log back
@@ -584,7 +584,7 @@ const STEPS = [
     // must both be in the ONE file "Save log now" downloads (BUG-199: nothing downloads per day), with the header and the 1 s route samples around them.
     await js(`(() => { const A = HTMLAnchorElement.prototype; window.__rlClick = A.click; window.__rlSaved = []
       A.click = function () { if (this.download?.startsWith('autos-run-')) window.__rlSaved.push({ name: this.download, href: this.href }); else window.__rlClick.call(this) } })()`)
-    await js('window.__runLog.setOn(true)')
+    check(await js('window.__runLog.on && window.__runLog.enabled'), 'runlog: a story run is not logging with no toggle touched (DEC-481)')
     const p = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'autoShop' && !q.hidden)
       return q ? { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } : null })()`)
     check(p, 'runlog: no auto shop in this region')
@@ -603,7 +603,6 @@ const STEPS = [
     await until(async () => !await open(), 2000)
     await js('window.__day().sleep(8, 0.5)')
     check(await js('window.__rlSaved.length') === 0, 'runlog: something downloaded before the save button was pressed')
-    await js('window.__runLog.setOn(false)')
     await js('void window.__runLog.saveNow()')   // async (IndexedDB): wait for its one download
     await until(() => js('window.__rlSaved.length > 0'), 3000)
     const saved = await js('window.__rlSaved.map(s => s.name)')
@@ -612,9 +611,9 @@ const STEPS = [
     check(await until(() => js('window.__rlText !== null'), 3000), 'runlog: the downloaded file could not be read back')
     const got = await js(`(() => { const ev = window.__rlText.trim().split('\\n').map(l => JSON.parse(l))
       const by = (e) => ev.filter(x => x.e === e)
-      return { n: ev.length, header: by('header').length, route: by('route').length, buy: by('purchase').map(x => x.lines.map(l => l.label).join()),
+      return { n: ev.length, runStart: by('runStart').length, header: by('header').length, route: by('route').length, buy: by('purchase').map(x => x.lines.map(l => l.label).join()),
         sleep: by('sleep').map(x => x.hours), stamped: ev.filter(x => x.e !== 'part').every(x => x.day != null && x.pos?.length === 3) } })()`)
-    check(got.header === 1 && got.route >= 2 && got.buy.includes('Oil change') && got.sleep.includes(8) && got.stamped,
+    check(got.runStart >= 1 && got.header === 0 && got.route >= 2 && got.buy.includes('Oil change') && got.sleep.includes(8) && got.stamped,
       `runlog: the log is missing its header, route samples, the purchase or the sleep: ${JSON.stringify(got)}`)
     // The real one-file log through tools/run-log-summary.mjs (BUG-199's header handling x FEAT-69's SHOP TIME block).
     const { events, bad } = parseLines(await js('window.__rlText')), rep = report(summarize(events), bad)
@@ -720,7 +719,7 @@ const STEPS = [
     // FEAT-309's two-sided search: two spots where the site lands across the road from the truck.
     const s = await js(`(() => { const cs = window.__campSys(), pois = window.__poi().list()
       const clearOfPois = (q) => pois.every(p => Math.hypot(p.x - q.x, p.z - q.z) > 120)
-      const far = (q) => cs.zones().every(z => Math.hypot(z.x - q.x, z.z - q.z) > z.r + 80)
+      const far = (q) => !cs.zoneAt(q.x, q.z)
       let inZ = null, outZ = null
       for (const e of window.__roadSys()._network.values()) {
         const p = e.points
@@ -1088,8 +1087,12 @@ const STEPS = [
     check(await until(() => js('window.__vs.velocity.length() < 0.2'), 8000), 'the truck never came to rest')
     for (let i = 0; i < 4 && !await js('document.getElementById("pause-menu").style.display === "flex"'); i++) { await tap('Escape'); await sleep(300) }
     check(await js('!document.getElementById("pm-save").disabled'), `save & exit not offered: "${await js('document.getElementById("pm-save-why").textContent')}"`)
+    await js(`(() => { if (window.__rlSaved) return; const A = HTMLAnchorElement.prototype; window.__rlClick = A.click; window.__rlSaved = []
+      A.click = function () { if (this.download?.startsWith('autos-run-')) window.__rlSaved.push({ name: this.download, href: this.href }); else window.__rlClick.call(this) } })()`)
+    const dl0 = await js('window.__rlSaved.length')
     await js('document.getElementById("pm-save").click()')
     check(await until(() => js('document.getElementById("mm-continue").offsetParent !== null'), 5000), 'no continue button after save & exit')
+    check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), 'save & exit did not download exactly one run log (DEC-481)')
     await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6` })
     check(await until(() => js('window.__rsReady === true && document.getElementById("mm-continue")?.offsetParent != null'), 30000, 250), 'no continue button after the reload')
     await js('document.getElementById("mm-continue").click()')
@@ -2210,6 +2213,8 @@ const STEPS = [
   ['endings', async () => {
     const card = () => js('document.getElementById("run-end").style.display === "block" && document.getElementById("re-title").textContent')
     const saved = () => js('localStorage.getItem("autos-run/1") !== null')
+    await js(`(() => { if (window.__rlSaved) return; const A = HTMLAnchorElement.prototype; window.__rlClick = A.click; window.__rlSaved = []
+      A.click = function () { if (this.download?.startsWith('autos-run-')) window.__rlSaved.push({ name: this.download, href: this.href }); else window.__rlClick.call(this) } })()`)
     const ended = async (want, why) => {
       const t = await until(card, 5000)
       check(t && want.test(t), `the run-end card reads "${t}", want ${want}`)
@@ -2219,7 +2224,9 @@ const STEPS = [
         `${t}: the summary is missing rows: "${body.slice(0, 200)}"`)
       await sleep(1500)   // past an autosave tick
       check(!await saved(), `${t}: the run save outlived the run`)
+      const dl0 = await js('window.__rlSaved.length')
       await js('document.getElementById("re-menu").click()')
+      check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), `${t}: the run log did not download exactly one file at the card's button (DEC-481): ${await js('window.__rlSaved.length - ' + dl0)}`)
       check(await until(() => js('document.getElementById("main-menu").style.display === "flex"'), 3000), `${t}: no main menu after the card`)
       check(await js('document.getElementById("mm-continue").offsetParent === null'), `${t}: "continue" offers an ended run`)
       check(await js('document.getElementById("mm-save-note").style.display === "none"'), `${t}: the save warning outlived the save`)
@@ -2307,15 +2314,15 @@ const STEPS = [
       const ux = q.roadX - b.x, uz = q.roadZ - b.z, l = Math.hypot(ux, uz)
       return { x: q.roadX + ux / l * 60, z: q.roadZ + uz / l * 60, h: Math.atan2(-ux, -uz) } })()`)
     await seat(away.x, away.z, away.h)
-    // DEC-475: Classic's one free tow — a run's first tow costs nothing. Spent here, so the dry truck below pays for its own.
+    // DEC-486: Classic has no free tow — a run's first tow is charged like any other.
     await js('window.__econ.money = 1000')
     await park(true); await tap('x')
     check(await until(() => js('!!document.querySelector("#recovery-card [data-act=towShop]:not([disabled])")'), 3000), 'DEC-475: no shop tow on the Recovery card')
     await js('document.querySelector("#recovery-card [data-act=towShop]").click()')
-    check(await until(() => js('/\\$0\\.00/.test(document.querySelector("#recovery-card [data-act=towGo]")?.textContent)'), 2000),
-      `DEC-475: the run's first tow is not free: "${await js('document.getElementById("recovery-card").textContent')}"`)
+    check(await until(() => js('/\\$[1-9]/.test(document.querySelector("#recovery-card [data-act=towGo]")?.textContent)'), 2000),
+      `DEC-486: Classic's first tow shows no price: "${await js('document.getElementById("recovery-card").textContent')}"`)
     await js('document.querySelector("#recovery-card [data-act=towGo]").click()')
-    check(await until(() => js('window.__econ.money === 1000 && document.getElementById("svc-screen").checkVisibility()'), 8000), 'DEC-475: the free tow cost money or never reached the shop')
+    check(await until(() => js('window.__econ.money < 1000 && document.getElementById("svc-screen").checkVisibility()'), 8000), 'DEC-486: the tow was free or never reached the shop')
     await tap('Escape'); await sleep(300)
     await seat(away.x, away.z, away.h)
     await js(`(() => { const inv = window.__inv; for (const r of [...inv.list()].reverse()) if (r.id === 'emergencyGas' || r.gal > 0.05) inv.drop(r.index)
@@ -2613,13 +2620,23 @@ const STEPS = [
     check(await js('window.__worstDay().held'), 'the tutorial does not hold the truck: a crash would cost damage (FEAT-184, DEC-151)')
     check(await js('window.__day().clockH()') === h0, `the clock ran on the evening's drive (${h0} → ${await js('window.__day().clockH()')})`)
     const lat = (x, z) => `(() => { const q = window.__roadSys().queryNearest(${x}, ${z}, 200); return q?.point ? Math.hypot(q.point.x - ${x}, q.point.z - ${z}) : 999 })()`
-    const off = await js(`(() => { const v = window.__vs.position, nr = window.__roadSys().queryNearest(v.x, v.z, 500)
-      const t = nr.tangent, l = Math.hypot(t.x, t.z), nx = t.z / l, nz = -t.x / l
-      for (const along of [0, 100, -100, 160, -160]) for (const d of [25, -25, 35, -35, 45, -45]) { const x = nr.point.x + nx * d + t.x / l * along, z = nr.point.z + nz * d + t.z / l * along
-        // FEAT-217: past the 20 m no-reset radius of every place (TUT_PARAMS.safeNearPoiM, DEC-281), and 15+ m from the road (10 m past its side)
-        if (window.__poi().list().some(p => Math.hypot(p.x - x, p.z - z) < 90)) continue
-        const q = window.__roadSys().queryNearest(x, z, 100); if (!q?.point || Math.hypot(q.point.x - x, q.point.z - z) > 15) return { x, z } }
-      return null })()`)
+    // BUG-256: both spots (off the road here, the shoulder below) are the flattest point within 300 m of the joint at a given
+    // distance from the road — graded under 1.5 % (under the rolling resistance, so a truck with the brake off stays put),
+    // clear of hard props within 6 m, 90 m from every place — on a 2 m grid centred on the joint (~1 s). The old off-road
+    // pick was the first point 25–45 m beside the road wherever the 5 s of W had left the truck (wall time, so it varied run
+    // to run); some picks sat on a slope that rolled the truck, brake off, 38 m down into the 10 m band DEC-219 keeps safe
+    // (6.2 m from the centreline), so no reset came. The game was right; the fixture was not.
+    const flatSpot = (lo, hi) => js(`(() => { const v = window.__poi().list().find(p => p.type === 'foodVendor'), H = window.terrain; let best = null
+      for (let dx = -300; dx <= 300; dx += 2) for (let dz = -300; dz <= 300; dz += 2) { const x = v.x + dx, z = v.z + dz
+        const g = Math.hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2
+        if (g >= 0.015 || g < 1e-9 || (best && g >= best.g)) continue   // g === 0: height not streamed in yet (3590618618 read a flat 0 at a 35 % slope), not a flat spot
+        const q = window.__roadSys().queryNearest(x, z, 100), lt = q?.point ? Math.hypot(q.point.x - x, q.point.z - z) : 0
+        if (lt < ${lo} || lt > ${hi} || window.__poi().list().some(p => Math.hypot(p.x - x, p.z - z) < 90)) continue
+        if (!window.__props()?.queryProps(x, H(x, z) + 1, z, 6).length) best = { x, z, g } }
+      return best })()`)
+    // FEAT-217: past the 20 m no-reset radius of every place (TUT_PARAMS.safeNearPoiM, DEC-281), and 20–45 m from the road
+    // (5+ m past the 15 m where the countdown starts)
+    const off = await flatSpot(20, 45)
     check(off, 'no off-road spot beside the joint')
     await seat(off.x, off.z, 0)
     // DEC-321: no reset is taught — off the road the HUD names no key; R still works, untaught.
@@ -2635,7 +2652,8 @@ const STEPS = [
     check(await until(() => js('document.getElementById("reset-countdown").style.opacity === "1" && /back on it in \\d/.test(document.getElementById("reset-countdown").textContent)'), 3000), 'FEAT-217: off the road, no reset countdown showed')
     // The reset counts 4 s of PLAY time (_playedS: real frame seconds while live, each frame clamped to 0.25 s), not wall
     // time, so a loaded box under 4 fps accrues it slower than the clock: poll long (a pass costs nothing extra).
-    check(await until(async () => { const v = await car(); return await js(lat(v.x, v.z)) < 5 }, 45000), 'off the road with the brake off, the evening did not put the truck back on it')
+    check(await until(async () => { const v = await car(); return await js(lat(v.x, v.z)) < 5 }, 45000), `off the road with the brake off, the evening did not put the truck back on it: ${await js(`(() => { const v = window.__vs.position
+      return JSON.stringify({ lat: window.__campSys().nearRoadInfo(v.x, v.z).lateral.toFixed(1), fromSeat: Math.hypot(v.x - ${off.x}, v.z - ${off.z}).toFixed(1), kmh: (window.__vs.velocity.length() * 3.6).toFixed(1), parked: window.__vs.parked, tut: window.__tutorial().phase }) })()`)}`)
     await strayCheck('in the evening')
     // FEAT-217 (of3s, DEC-219): the shoulder (≤ 10 m past the road's side) is safe to sit on with the brake off — no countdown, no reset.
     // BUG-173 (DEC-230): the spot is the flattest point within 300 m that is on the shoulder (11–14 m from the centreline:
@@ -2646,14 +2664,7 @@ const STEPS = [
     // The check below is unchanged. FEAT-229 (DEC-402): on 1872706826 the only such spot within 400 m is one ~10 m patch
     // 264 m north of the joint, so the search centres on the joint (not wherever R left the truck) on a 2 m grid (the 4 m
     // one stepped over the 3 m band; ~1 s).
-    const sh = await js(`(() => { const v = window.__poi().list().find(p => p.type === 'foodVendor'), H = window.terrain; let best = null
-      for (let dx = -300; dx <= 300; dx += 2) for (let dz = -300; dz <= 300; dz += 2) { const x = v.x + dx, z = v.z + dz
-        const g = Math.hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2
-        if (g >= 0.015 || g < 1e-9 || (best && g >= best.g)) continue   // g === 0: height not streamed in yet (3590618618 read a flat 0 at a 35 % slope), not a flat spot
-        const q = window.__roadSys().queryNearest(x, z, 100), lt = q?.point ? Math.hypot(q.point.x - x, q.point.z - z) : 0
-        if (lt < 11 || lt > 14 || window.__poi().list().some(p => Math.hypot(p.x - x, p.z - z) < 90)) continue
-        if (!window.__props()?.queryProps(x, H(x, z) + 1, z, 6).length) best = { x, z, g } }
-      return best })()`)
+    const sh = await flatSpot(11, 14)
     check(sh, 'FEAT-217: no shoulder spot found')
     await seat(sh.x, sh.z, 0); await readCards(300)
     if (await js('window.__vs.parked')) await tap(' ')
@@ -3783,7 +3794,10 @@ for (const [name, fn] of STEPS) {
   step = name
   const t0 = performance.now()
   // A step on a random world (the pad step's blank seed box) names it, so a miss can be replayed (Lane A, 2026-11-06).
-  try { await fn() } catch (e) { failed = { step: name, msg: `${e.message} · ${await js('window.__worldCode?.()').catch(() => 'world code unreadable')}` } }
+  try { await fn() } catch (e) {
+    failed = { step: name, msg: `${e.message} · ${await js('window.__worldCode?.()').catch(() => 'world code unreadable')}` }
+    if (/CDP timeout/.test(e.message)) console.log(await freezeProbe(client))
+  }
   times.push(`${name} ${((performance.now() - t0) / 1000).toFixed(1)}s`)
   if (failed || errors.length) break
 }
