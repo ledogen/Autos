@@ -60,7 +60,7 @@ function park (s) {
   vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-p.tx, -p.tz))
   vs.velocity.set(0, 0, 0); vs.angularVelocity.set(0, 0, 0)
   vs.strutComp = [...eq.strutComp]; vs.strutCompVel = [0, 0, 0, 0]; vs.wheelOmega = [0, 0, 0, 0]
-  vs.steerAngle = 0; vs.wheelSteerAngles = ackermann(0, P); vs.throttle = 0; vs.brake = 1
+  vs.steerAngle = 0; vs.wheelSteerAngles = ackermann(0, P); vs.throttle = 0; vs.brake = 0; vs.handbrake = true   // brake at rest is reverse on the auto box
 }
 const fwd = new THREE.Vector3()
 let sNear = 0
@@ -104,8 +104,8 @@ for (let rep = 0; rep < REPS; rep++) {
   const settleS = (k + 1) / 60
   const rest = rec(300)
   // Charge 1 at the face's middle, thrown from 12 m short of it.
-  const face = at(run.s + BOSS.aheadM), faceY = deckY(face.x, face.z) + 0.8
-  park(run.s + BOSS.aheadM - 12); for (let i = 0; i < 30; i++) step()
+  const face = at(sl.s0), faceY = deckY(face.x, face.z) + 0.8
+  park(sl.s0 - 12); for (let i = 0; i < 30; i++) step()
   const blasts0 = boss.blasts
   throwAt({ x: face.x, y: faceY, z: face.z })
   const after = rec(180), sleep = {}
@@ -113,17 +113,18 @@ for (let rep = 0; rep < REPS; rep++) {
   sleep['15s'] = asleep()
   // Three more down the centre line, 2 m apart into the pile, 4 s between.
   for (let c = 1; c <= 3; c++) {
-    const t = at(run.s + BOSS.aheadM + 1.5 * c); throwAt({ x: t.x, y: deckY(t.x, t.z) + 0.6, z: t.z }, 1.0)
+    const t = at(sl.s0 + 1.5 * c); throwAt({ x: t.x, y: deckY(t.x, t.z) + 0.6, z: t.z }, 1.0)
     for (let i = 0; i < 240; i++) step()
   }
   const hit = boss.blasts - blasts0
   // Drive through from 20 m short at 20 km/h for 12 s.
-  park(run.s + BOSS.aheadM - 20); sNear = run.s + BOSS.aheadM - 20
+  park(sl.s0 - 20); sNear = sl.s0 - 20
   for (let i = 0; i < 30; i++) step()
   const v = 20 / 3.6
+  vs.handbrake = false
   vs.velocity.copy(fwd.set(0, 0, -1).applyQuaternion(vs.quaternion).multiplyScalar(v)); vs.wheelOmega = [0, 1, 2, 3].map(() => v / P.wheelRadius)
   const drive = rec(720, () => pursue(v))
-  const past = sNear - (run.s + BOSS.aheadM + sl.len)   // m past the slide's far end (heap length) at the end
+  const past = sNear - (sl.s0 + sl.len)   // m past the slide's far end (heap length) at the end
   const r = { rep, rocks0: sl.n, rocksEnd: boss.rocks.size, len: +sl.len.toFixed(1), settleS, chargesHit: hit, chargesLeft: boss.charges, sleep, past: +past.toFixed(1),
     base: q(base.total, 0.5), rest, after, drive }
   out.push(r)

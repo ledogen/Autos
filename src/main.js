@@ -25,6 +25,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
+import { BossSlide } from './boss-slide.js'   // FEAT-326 slice 1 PROTOTYPE: the blasting-run boss slide
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -2812,6 +2813,11 @@ const _gui = initDebug(RANGER_PARAMS, {
   },
   loadFreight:         (key, massKg) => _loadFreight(key, massKg),   // FEAT-96 scaffolding: '' empties the bed
   rockslideNow:        () => rockslides.trigger(),   // FEAT-26: arm a slide at the next candidate ahead (parked: the nearest)
+  bossSlideNow:        () => {   // FEAT-326 PROTOTYPE: the boss slide 40 m up the road ahead; F throws its charges
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(vehicleState.quaternion)
+    const r = bossSlide.build({ x: vehicleState.position.x, z: vehicleState.position.z, fx: f.x, fz: f.z }, (Math.random() * 1e9) | 0)
+    _showThrowReadout(r ? `boss slide: ${r.n} rocks · ${bossSlide.charges} charges · hold F to aim, release to throw` : 'boss slide: drive onto a road first')
+  },
   applyQuality:        (name) => applyQuality(name),   // PERF-06: master Quality tier (draw distance + shadows + props + res)
   rebuildTerrain:      ()  => { if (terrainSystem) terrainSystem.rebuildAllChunks() },
   rebuildTerrainFull:  ()  => debouncedRebuildFull(),
@@ -2915,6 +2921,10 @@ const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roa
 // The fade shader compiles at boot, not on the first slide: compiled lazily it was one 267 ms frame at the spawn.
 renderer.compile(new THREE.Mesh(rockslides._geos[0], rockslides.fadeMaterial()), camera, scene)
 window.__rockslide = rockslides   // dev handle — the debug panel's "Rock slide now" and test/cdp-smoke.mjs
+// FEAT-326 PROTOTYPE: one boss slide on the road ahead (debug panel), broken with thrown charges (F while it stands).
+const bossSlide = new BossSlide({ debris: debrisSystem, scene, road: () => roadSystem,
+  heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
+window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
 /** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line. */
 function _slideStory () {
   if (!storySystem.isActive()) return null
@@ -4305,6 +4315,14 @@ function _throwRoll () {
   // the way down the screen, so those two directions are ~15° apart — using the camera axis is what
   // made the throw land short of everything you were pointing at.
   _aimDir.set(0, 1 - 2 * AIM_RETICLE_Y, 0.5).unproject(camera).sub(camera.position).normalize()
+
+  // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
+  if (bossSlide.active) {
+    const pd = vehicleState.position
+    const ok = bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity))
+    _showThrowReadout(ok ? `charge thrown · ${bossSlide.charges} left` : '<span style="color:var(--warn)">out of charges</span>')
+    return null
+  }
 
   // FEAT-36/FEAT-48: debug projectile selector. Barrels and rocks are DYNAMIC ENGINE BODIES too, with
   // no scoring: the engine flies them, bounces them and lets you drive over them (the whole point).
@@ -11902,6 +11920,7 @@ function loop (t) {
   if (!(_simHeld || _genHold || _heldPause())) {
     rockslides.update(frameTime, { x: vehicleState.position.x, y: vehicleState.position.y, z: vehicleState.position.z,
       vx: vehicleState.velocity.x, vz: vehicleState.velocity.z }, !_labActive && !_inTutorial(), _slideStory())
+    bossSlide.update(frameTime)   // FEAT-326 PROTOTYPE: charge fuses + the blast flash
   }
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
