@@ -114,6 +114,10 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   driving through 0.952 → 0.126 and 1.012 → 0.199. 400: rest 0.182 → 0.012, 0.166 → 0.020. 150: rest 0.063 → 0.012, 0.050 → 0.005. Step totals are load noise (no-rock base 11–20 ms).
   Identity: fingerprint-physics identical; slide settle + blast + drive-through at 150 and 400 rocks bit-identical (truck, every rock pose, every wheel hit); the drawn rotation of a resting rock differs by ≤ 1.1e-16.
   Affected gates 47/47 green (serial; cdp-smoke and pad-e2e left to the orchestrator). Unverified: browser timing.
+- 2026-11-24, prototype slice 1 (branch proto/feat-326-boss, not for main): `src/boss-slide.js`, debug button, F throws charges. `test/boss-slide-proof.mjs` (rainy-day), seed 1828043085, 3 reps, median (spread), slide ms/step = engine step + debris JS:
+  rest 0.038 (0.038–0.043), 3 s after a charge 0.80 (0.59–0.89), p99 1.95; driving through 0.18 (0.17–0.43). Asleep after one charge: 5 s 0.99 (0.65–1.00), 15 s 1.00. Settle 6 s (4–6.5).
+  The truck got through after four charges at 20 km/h in all 3 (0.7–29 m past the far end); in the browser it rammed through from a 40 m run-up with no gap.
+  fingerprint-physics identical to main. Browser: one boot, button, 3 charges, drive through, no console error; shots in wip/feat-326/. In the browser a charge thrown at the paper throw's default aim lands ~10 m out.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
