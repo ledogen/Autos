@@ -33,6 +33,7 @@ import { resolveBuild } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
 import { THROW_PARAMS } from './throw.js'                      // FEAT-61 Phase F: throw feel
+import { BOSS } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the charge's starting values, tuned live
 import { PAPER_PARAMS, RR_PARAMS } from './paper-route.js'     // FEAT-61 Phase F: payout + re-plan
 import { DAMAGE_PARAMS, TRACKS, TRACK_IDS } from './damage.js' // SM-3: component condition model
 import { FREIGHT } from '../data/freight.js'                     // FEAT-96 scaffolding: Load Cargo
@@ -367,6 +368,9 @@ export function initDebug (params, callbacks = {}, options = {}) {
   debrisFolder.add({ slide: () => callbacks.rockslideNow?.() }, 'slide').name('Rock Slide Now (FEAT-26)')
   // FEAT-326 PROTOTYPE: 150 oblong rocks closing the road 40 m ahead, 12 charges; F (hold to aim) throws one.
   debrisFolder.add({ boss: () => callbacks.bossSlideNow?.() }, 'boss').name('Boss slide (FEAT-326 proto)')
+  debrisFolder.add(BOSS, 'blastK', 500, 20000, 250).name('Charge push K (N·s/m²)')
+  debrisFolder.add(BOSS, 'blastR', 1, 10, 0.25).name('Charge reach (m)')
+  debrisFolder.add(BOSS, 'directR', 0, 4, 0.1).name('Charge direct hit (m)')
   // Collider wireframes (physics-debug.js) — same toggle the backtick key drives. The checkbox
   // won't visually follow a key toggle (one-way onChange), which is fine for a debug control.
   debrisFolder.add({ wireframes: false }, 'wireframes').name('Collider Wireframes (`)')
