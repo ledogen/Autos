@@ -551,6 +551,10 @@ export class DebrisSystem {
     return true
   }
 
+  /** FEAT-326: a body this caller spawned — its pose into `p` / `q` (Vector3 / Quaternion), and a linear impulse [N·s] at a world point. */
+  pose (body, p, q) { this._eng.getTransform(body, p, q) }
+  impulse (body, J, at) { this._eng.applyImpulse(body, J, at) }
+
   /** FEAT-277: did `body` touch anything on the last step (any contact point with a normal impulse)? */
   touching (body) { return this._eng.maxContactImpulse(body).impulse > 0 }
 

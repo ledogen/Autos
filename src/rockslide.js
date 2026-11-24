@@ -130,6 +130,30 @@ export function runAt (pts, cum, s, out = {}) {
 }
 
 /**
+ * Where `t` ({x, z, vx, vz}) is on its road run: { e, key, s, c, dir, v } or null off the network. `s` is the run's own
+ * arc (the resolver's arcS is only near it, so the run is projected ±30 m around it), `c` = runAt there, `dir` ±1 the
+ * travel sense along the run, `v` the speed along it. Shared by the director and FEAT-326's boss slide.
+ */
+export function runNear (road, t) {
+  const nr = road?.queryNearest(t.x, t.z, 12)
+  const e = nr?.runKey && road._network.get(nr.runKey)
+  if (!e?.points || !e.polyCum) return null
+  let best = Infinity, s = 0
+  const pts = e.points, cum = e.polyCum
+  for (let i = 1; i < pts.length; i++) {
+    if (cum[i] < nr.arcS - 30 || cum[i - 1] > nr.arcS + 30) continue
+    const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1
+    const u = Math.max(0, Math.min(1, ((t.x - a.x) * dx + (t.z - a.z) * dz) / l2))
+    const d = Math.hypot(a.x + dx * u - t.x, a.z + dz * u - t.z)
+    if (d < best) { best = d; s = cum[i - 1] + u * (cum[i] - cum[i - 1]) }
+  }
+  if (!(best < 12)) return null
+  const c = runAt(pts, cum, s)
+  const along = t.vx * c.tx + t.vz * c.tz
+  return { e, key: nr.runKey, s, c, dir: along >= 0 ? 1 : -1, v: Math.abs(along) }
+}
+
+/**
  * The slide face on one side of a road station, or null. Walks the ground outward from the deck edge in 1 m steps:
  * the face starts (its TOE) within toeMaxM of the deck edge and toeMaxDy of deck height, and every step from there
  * up rises at ≥ minDeg; at least minDropM of it. The release patch sits on the face (its centre a patch half-length
@@ -336,26 +360,8 @@ export class RockslideDirector {
     return out
   }
 
-  /** Where the truck is on its run: { e, key, s, dir, lat(n) } or null off the network. */
-  _onRoad (t) {
-    const road = this._road(), nr = road?.queryNearest(t.x, t.z, 12)
-    const e = nr?.runKey && road._network.get(nr.runKey)
-    if (!e?.points || !e.polyCum) return null
-    // Project onto the run near the resolver's arc (its arcS is the run's own arc).
-    let best = Infinity, s = 0
-    const pts = e.points, cum = e.polyCum
-    for (let i = 1; i < pts.length; i++) {
-      if (cum[i] < nr.arcS - 30 || cum[i - 1] > nr.arcS + 30) continue
-      const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1
-      const u = Math.max(0, Math.min(1, ((t.x - a.x) * dx + (t.z - a.z) * dz) / l2))
-      const d = Math.hypot(a.x + dx * u - t.x, a.z + dz * u - t.z)
-      if (d < best) { best = d; s = cum[i - 1] + u * (cum[i] - cum[i - 1]) }
-    }
-    if (!(best < 12)) return null
-    const c = runAt(pts, cum, s)
-    const along = t.vx * c.tx + t.vz * c.tz
-    return { e, key: nr.runKey, s, c, dir: along >= 0 ? 1 : -1, v: Math.abs(along) }
-  }
+  /** Where the truck is on its run (runNear), or null off the network. */
+  _onRoad (t) { return runNear(this._road(), t) }
 
   /**
    * One frame. `truck` = { x, y, z, vx, vz } (world, m and m/s); `enabled` false (menu, tutorial, lab) holds the
