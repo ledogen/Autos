@@ -263,7 +263,6 @@ let _rbGap = new Float64Array(16), _rbGrade = new Float64Array(16), _rbTaper = n
 // its camber, and the same seed drives identically in free roam and story mode. Gated by the
 // resolved lateral distance, so it holds for every pad position without per-pad tuning.
 const POI_ROAD_FEATHER = 2.0
-const DRIVE_FEATHER = 0.5   // FEAT-302: the same hand-over for a POI driveway (see _poiPadCarve)
 // roadQuality imported for SURF-06 D-03: pothole severity uses the same per-stretch
 // quality hook as markings. Importing from road-quality.js (not road-mesh.js) avoids
 // the road-mesh.js → terrain.js → road.js chain issues.
@@ -10997,16 +10996,6 @@ export class RoadSystem {
     }
 
     /**
-     * FEAT-302: the story pads whose DRIVEWAY may reach into the box [x0, x1] x [z0, z1] (a terrain chunk), for the
-     * driveway's gravel colour (terrain.js _writeChunkVertexColors, with road-carve.js driveAt). Empty in free roam.
-     */
-    poiDrivesNear(x0, z0, x1, z1) {
-        if (!this._padsAll) return []
-        return this._padsAll.filter(q => q.drive && q.x + q.halfLen + q.halfWid + 6 > x0 && q.x - q.halfLen - q.halfWid - 6 < x1
-                                                  && q.z + q.halfLen + q.halfWid + 6 > z0 && q.z - q.halfLen - q.halfWid - 6 < z1)
-    }
-
-    /**
      * FEAT-46: the POI lay-by carve at world (wx,wz) — a flat graded bench beside the road, the
      * pull-off an orange marker cube stands on. Same shape as _junctionPadCarve (full depth inside
      * the footprint + PAD_RIM_HOLD, then the shared shoulder + fill/cut ramp to the toe) with three
@@ -11023,7 +11012,8 @@ export class RoadSystem {
      *     run). Authority is zero at the shoulder edge and ramps to full ROAD_FEATHER metres beyond,
      *     which is what makes the ratified guarantee — "the same seed drives identically in free roam
      *     and story mode" — true BY CONSTRUCTION rather than by tuning. A pad can never move the
-     *     ribbon, its shoulder, or its camber.
+     *     ribbon, its shoulder, or its camber. FEAT-302: a set-back pad's DRIVEWAY owns the shoulder in front of it
+     *     (flush with the asphalt, like a junction mouth); the ribbon and its camber still never move.
      *
      * Returned `dom` is the composition weight (_withPoiPad, the one composition both call sites use): the
      * bench DOMINATES its own footprint and feathers back to the leg cross-section at its rim. It cannot use _mergeCarve —
@@ -11047,30 +11037,38 @@ export class RoadSystem {
         const clearanceMargin = p.roadClearanceMargin ?? 0.25
 
         // Road gate: no authority at all inside the ribbon + shoulder, full authority ROAD_FEATHER
-        // beyond it. smoothstep so the handoff is C1, not just C0.
+        // beyond it. smoothstep so the handoff is C1, not just C0. FEAT-302: a DRIVEWAY is the one exception, it
+        // owns the shoulder in front of its pad (below), so the gate here is the ribbon's edge.
         const gateLat = halfWidth + shoulderWidth
-        if (latDist <= gateLat) return null
+        if (latDist <= halfWidth) return null
 
         const reachCap = PAD_RIM_HOLD + shoulderWidth + maxToe
-        let best = null, bestSd = Infinity, bestY = 0, onDrive = false
+        let best = null, bestSd = Infinity, bestY = 0, bestS = 1, onDrive = false
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
             const rough = q.halfLen + q.halfWid + reachCap + 1
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             const sd = padSd(q, dx, dz)
-            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; onDrive = false }
-            // FEAT-302: the pad's driveway is part of its bench, graded on its own ramp (road-carve.js driveAt).
+            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; bestS = 1; onDrive = false }
+            // FEAT-302: the pad's driveway is part of its bench, graded on its own surface (road-carve.js driveAt).
             const dr = driveAt(q, dx, dz)
-            if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y; onDrive = true }
+            if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y; bestS = dr.s; onDrive = true }
         }
         if (!best || bestSd > reachCap) return null
-        // FEAT-302: a driveway takes its authority over DRIVE_FEATHER, not the bench's 2 m: its ramp starts at the
-        // shoulder edge at the road's own height, so a short hand-over keeps the whole set-back for the climb instead of
-        // sagging into the road's bank across the first 2 m. Still zero at and inside the shoulder edge.
-        const gu = Math.min(1, (latDist - gateLat) / (onDrive ? DRIVE_FEATHER : POI_ROAD_FEATHER))
-        const gate = gu * gu * (3 - 2 * gu)
+        // FEAT-302 (owner 2026-11-24, "connect to the road with what is effectively a junction"): a driveway has full
+        // authority from the ribbon's edge out, where its top IS the asphalt's (driveAt: the road's plane there). So
+        // the ground meets the asphalt flush, with no 0.15 m drop onto the shoulder, the way a junction pad welds to
+        // its ribbon; the ribbon itself and its camber never change (latDist <= halfWidth returned above). Only the
+        // shoulder in front of a set-back pad, and its rim, differ from free roam. A pad keeps its shoulder gate.
+        let gate = 1
+        if (!onDrive) {
+            if (latDist <= gateLat) return null
+            const gu = Math.min(1, (latDist - gateLat) / POI_ROAD_FEATHER)
+            gate = gu * gu * (3 - 2 * gu)
+        }
 
-        const designY = bestY - clearanceMargin
+        // A driveway's dirt IS its drivable top at the asphalt (flush), easing to the pad's clearance by the pad.
+        const designY = bestY - clearanceMargin * bestS
 
         // Full depth inside the footprint and for PAD_RIM_HOLD beyond it — the same one-cell-diagonal
         // hold _junctionPadCarve documents: without it a vertex just outside the footprint already

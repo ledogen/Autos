@@ -3,7 +3,7 @@
 // FEAT-302 (DEC-440): the lay-by pads under each candidate number set. Routes the story region once (~22 s), then
 // rebuilds the POIs for each set and reports, per placed POI: its type/model, pad kind and size, the gap from the pad
 // to the nearest paved edge, the earthwork at the pad's four corners against RAW terrain, the siting cut (the cap
-// metric, against the road-carved ground), the driveway's steepest 0.5 m step on the carved surface, and what it
+// metric, against the road-carved ground), the driveway's steepest 0.5 m step on the carved surface (from the ribbon edge), and what it
 // clips (another road's shoulder, water, another pad). Set 0 is the pre-FEAT-302 lay-by exactly.
 import { buildStoryRegion } from './lib/story-region.mjs'
 import { POI_PARAMS } from '../src/poi.js'
@@ -45,14 +45,15 @@ if (s) {
             if (q.halfLen && q.type !== 'expeditionCamp') {
                 // the approach: across the driveway, or (no driveway) straight in at the pad's middle
                 const vN = -(q.halfWid + POI_PARAMS.poiPadGap)
-                const d = q.drive ?? { u: 0, hw: 2, vs: [vN, vN, vN] }, m = d.vs.length - 1
+                const d = q.drive ?? { u: 0, hw: 2, flare: 0, us: [-2, 0, 2], vs: [vN - shoulder, vN - shoulder, vN - shoulder] }, m = d.vs.length - 1
                 const pts = [[d.u - d.hw, d.vs[0]], [d.u + d.hw, d.vs[m]], [d.u - d.hw, -q.halfWid], [d.u + d.hw, -q.halfWid]]
                 if (q.drive) for (const [u, v] of pts) lattice.push(at(q, u, v))
                 grade = 0
                 for (let k = 0; k <= m; k++) {
-                    const uu = d.u - d.hw + 2 * d.hw * k / m + (k === 0 ? 0.5 : k === m ? -0.5 : 0)
+                    if (Math.abs(d.us[k] - d.u) > d.hw) continue   // the mouth's flare: the approach is the body
+                    const uu = d.us[k] + (k === 0 ? 0.5 : k === m ? -0.5 : 0)
                     let prev = null
-                    for (let v = d.vs[k] - shoulder + 0.75; v <= -q.halfWid + 1; v += 0.5) {
+                    for (let v = d.vs[k] + 0.25; v <= -q.halfWid + 1; v += 0.5) {
                         const [x, z] = at(q, uu, v), h = terrain.analyticHeight(x, z)
                         if (prev != null && Math.abs(h - prev) / 0.5 > grade) { grade = Math.abs(h - prev) / 0.5; gradeAt = +(v + q.halfWid).toFixed(2) }
                         prev = h

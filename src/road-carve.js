@@ -60,27 +60,61 @@ export function padSd(q, dx, dz) {
 }
 
 /**
- * FEAT-302 (DEC-440): pad q's DRIVEWAY, the graded strip from the road's shoulder edge to the pad's near side. A plain
- * rectangle in the pad's frame: u along the pad tangent (tx, tz), v along its outward normal (nx, nz), so the pad's near
- * side is v = −halfWid. q.drive = { u, hw, v0, vs, ys }: centre u ± hw along the road, v from v0 (inside the road's
- * shoulder edge everywhere across it, where the road gate holds the carve to zero anyway) to −halfWid. The road end is
- * where the road really is: vs/ys are samples across the strip of the shoulder edge's v and its top (a bend
- * moves the edge, the road's grade moves the top), evenly spaced across the strip, at most 3 m apart. The design top runs straight from that edge to q.y at the pad.
- * Returns { sd, y }: the signed distance to the strip (negative inside) and the design top at its nearest point.
- * Null when the pad has no driveway. Geometry only.
+ * FEAT-302 (DEC-440; owner 2026-11-24: "they need to connect to the road with what is effectively a junction, meaning they
+ * need to carry the roads at normal, and then blend it to the pads normal"): pad q's DRIVEWAY, from the ribbon's (asphalt)
+ * edge to the pad's near side. In the pad's frame: u along its tangent (tx, tz), v along its outward normal (nx, nz), so
+ * the pad's near side is v = −halfWid. q.drive = { u, hw, flare, us, vs, ys, gs }: centre u ± hw along the road, a mouth
+ * that flares by `flare` each side at the road (narrowing as (1 − t)², a junction's fillet), and per sample us[i] across
+ * the mouth the ribbon edge's v (vs), the asphalt top there (ys) and the road's outward cross slope there (gs, dy/dv: its
+ * crown + camber). The road's grade along u rides in ys, a bend in vs.
+ * The top: the ROAD'S PLANE at the edge, ys + gs·(v − vs), blended by smoothstep(t) to the pad's flat q.y, t = 0 at the
+ * ribbon edge and 1 at the pad. smoothstep's zero end slopes make it tangent to both: the road's normal at the edge, the
+ * pad's at the pad. Returns { sd, y, s }: signed distance to the strip (negative inside), the top at its nearest point,
+ * and s = smoothstep(t) (road.js eases the dirt's clearance in by it). Null when the pad has no driveway. Geometry only.
  */
 export function driveAt(q, dx, dz) {
     const d = q.drive
     if (!d) return null
     const u = dx * q.tx + dz * q.tz, v = dx * q.nx + dz * q.nz
-    const v1 = -q.halfWid, cv = (d.v0 + v1) / 2, hv = (v1 - d.v0) / 2
-    const a = Math.abs(u - d.u) - d.hw, b = Math.abs(v - cv) - hv
+    const r = _driveEdge(d, u), v1 = -q.halfWid
+    const t = Math.min(1, Math.max(0, (v - r.v) / Math.max(0.5, v1 - r.v)))
+    const a = Math.abs(u - d.u) - (d.hw + d.flare * (1 - t) * (1 - t)), b = Math.max(r.v - v, v - v1)
     const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
-    const { vs, ys } = d, n = vs.length - 1
-    const f = Math.min(n, Math.max(0, (u - d.u + d.hw) / (2 * d.hw) * n)), k = Math.min(n - 1, Math.floor(f)), w = f - k
-    const vS = vs[k] + (vs[k + 1] - vs[k]) * w, y0 = ys[k] + (ys[k + 1] - ys[k]) * w
-    const t = Math.min(1, Math.max(0, (v - vS) / (v1 - vS)))
-    return { sd, y: y0 + (q.y - y0) * t }
+    const s = t * t * (3 - 2 * t), yRoad = r.y + r.g * (v - r.v)
+    return { sd, y: yRoad + (q.y - yRoad) * s, s }
+}
+
+/** The driveway's road end at u: the ribbon edge's v, the asphalt top and the cross slope, linear between samples. */
+function _driveEdge(d, u) {
+    const { us, vs, ys, gs } = d, n = us.length - 1
+    const f = Math.min(n, Math.max(0, (u - us[0]) / (us[n] - us[0]) * n)), k = Math.min(n - 1, Math.floor(f)), w = f - k
+    return { v: vs[k] + (vs[k + 1] - vs[k]) * w, y: ys[k] + (ys[k + 1] - ys[k]) * w, g: gs[k] + (gs[k + 1] - gs[k]) * w }
+}
+
+/**
+ * FEAT-302: the driveway's drawn surface, a grid from the ribbon edge to the pad over the flared mouth, every vertex at
+ * heightAt(x, z) + lift. heightAt is the terrain's carved height (TerrainSystem.analyticHeight), the field the terrain mesh
+ * and the physics both read, so the marking lies on the drivable ground and never decides it. Returns
+ * { positions: Float32Array, indices: Uint32Array } in world space, or null.
+ */
+export function driveSkin(q, heightAt, lift = 0.02) {
+    const d = q.drive
+    if (!d) return null
+    const v1 = -q.halfWid, nu = Math.max(2, Math.ceil(2 * (d.hw + d.flare))), nv = 12
+    const pos = new Float32Array((nu + 1) * (nv + 1) * 3), idx = []
+    let p = 0
+    for (let j = 0; j <= nv; j++) {
+        const t = j / nv, hwT = d.hw + d.flare * (1 - t) * (1 - t)
+        for (let i = 0; i <= nu; i++) {
+            const u = d.u - hwT + 2 * hwT * i / nu, r = _driveEdge(d, u)
+            const v = r.v + 0.05 + t * (v1 - r.v - 0.05)   // 5 cm off the asphalt edge: never over the ribbon
+            const x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v
+            const y = heightAt(x, z)
+            pos[p++] = x; pos[p++] = (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift; pos[p++] = z
+            if (i < nu && j < nv) { const k = j * (nu + 1) + i, k2 = k + nu + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1) }
+        }
+    }
+    return { positions: pos, indices: Uint32Array.from(idx) }
 }
 
 /**

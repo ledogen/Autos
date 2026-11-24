@@ -68,6 +68,7 @@ export const POI_PARAMS = {
     poiPadGrowWid:    1.0,    // m added to every pad kind's depth
     poiDriveGrade:    0.15,   // the steepest the driveway may climb or fall (15 %, 8.5°)
     poiDriveW:        4.0,    // m — a driveway's width, unless the POI's parking spots or pumps span more of the road
+    poiDriveFlare:    2.0,    // m — the mouth widens this much each side at the road, like a junction's fillet (owner 2026-11-24)
     poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
@@ -931,8 +932,8 @@ export class PoiSystem {
      */
     /**
      * FEAT-302 (DEC-440): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back, or the camp,
-     * whose pad keeps the road's height). It runs straight across the set-back, from a metre inside the shoulder edge to
-     * the pad's near side. Along the road it spans every PARK box and PUMP ZONE the model declares, so a lot's every stall
+     * whose pad keeps the road's height). It runs straight across from the ribbon's (asphalt) edge to the pad's near side,
+     * over the shoulder and the set-back, its mouth flared by poiDriveFlare. Along the road it spans every PARK box and PUMP ZONE the model declares, so a lot's every stall
      * and both pump lanes open onto it ("think of how the driveway should logically attach to the parking lot so that you
      * can access all the spaces"); a POI with none gets one poiDriveW strip at the pad's middle. Always inside the pad's
      * length. A straight-across strip on a bend: the pad already sits on the bend's tangent, so the strip does too.
@@ -954,22 +955,25 @@ export class PoiSystem {
         if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
         hw = Math.min(hw, q.halfLen)
         u = Math.max(-q.halfLen + hw, Math.min(q.halfLen - hw, u))
-        // The road end, across the strip at most 3 m apart: from the nominal shoulder edge, step to where the nearest
-        // road's shoulder edge really is (twice: a bend's edge is not straight across a lot-wide strip).
-        const edge = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5), vN = -(q.halfWid + P.poiPadGap + setback)
-        const n = Math.max(2, Math.ceil(2 * hw / 3)), vs = [], ys = []
+        // The road end, sampled every metre across the flared mouth: from the nominal ribbon edge, step to where the
+        // nearest road's ribbon edge really is (twice: a bend's edge is not straight across a lot-wide mouth). There, the
+        // asphalt's top and its cross slope over the last half metre (the road's normal: crown + camber).
+        const flare = P.poiDriveFlare ?? 0, halfW = P.roadHalfWidth ?? 5
+        const vN = -(q.halfWid + P.poiPadGap + setback + (P.roadShoulderWidth ?? 2.5))
+        const n = Math.max(2, Math.ceil(2 * (hw + flare))), us = [], vs = [], ys = [], gs = []
         for (let i = 0; i <= n; i++) {
-            const uu = u - hw + 2 * hw * i / n
+            const uu = u - hw - flare + 2 * (hw + flare) * i / n
             let v = vN
             for (let it = 0; it < 2; it++) {
                 const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
-                const nr = road.queryNearest(x, z, edge + setback + 4)
-                if (nr?.point) v += edge - Math.hypot(nr.point.x - x, nr.point.z - z)
+                const nr = road.queryNearest(x, z, halfW + setback + 8)
+                if (nr?.point) v += halfW - Math.hypot(nr.point.x - x, nr.point.z - z)
             }
-            const y = road.sampleRoadTopY(q.x + q.tx * uu + q.nx * v, q.z + q.tz * uu + q.nz * v)
-            vs.push(v); ys.push(y != null && isFinite(y) ? y : q.roadY)
+            const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
+            const y = at(v), yIn = at(v - 0.5), ok = y != null && isFinite(y)
+            us.push(uu); vs.push(v); ys.push(ok ? y : q.roadY); gs.push(ok && yIn != null && isFinite(yIn) ? (y - yIn) / 0.5 : 0)
         }
-        return { u, hw, v0: Math.min(...vs) - 1, vs, ys }
+        return { u, hw, flare, us, vs, ys, gs }
     }
 
     /**
@@ -1045,6 +1049,7 @@ export class PoiSystem {
             const x = cp.x + nx * lat, z = cp.z + nz * lat
             if (junctions.some(nd => Math.hypot(nd.x - x, nd.z - z) <= nd.reach)) continue
             if (overDropZone(site, x, z, SAT_SPOT_CLEAR + satReach(mailboxKey(seed, site.id)), site.park)) continue   // FEAT-318: never in the POI's parking strip
+            if (site.drive && driveAt(site, x - site.x, z - site.z).sd <= SAT_SPOT_CLEAR + satReach(mailboxKey(seed, site.id))) continue   // FEAT-302: never in the driveway's mouth
             // The nearest road must be THIS one at THIS offset: another road, or the own run doubling back (a
             // hairpin shares the run key, so _otherRoadNear passes it), would put the box on that road's lane.
             const nr = road.queryNearest(x, z, lat + 2.5)
