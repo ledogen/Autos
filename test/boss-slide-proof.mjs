@@ -139,7 +139,9 @@ function mapSlide (sl) {
       const hit = E.castRay({ x, y: g + 12, z }, down, 24, { collidesWith: GROUP_DEBRIS | GROUP_STATIC })
       const h = hit ? hit.point.y - g : 0
       crest[j] = Math.max(crest[j], h)
-      ob[i * m + j] = h >= H_BLOCK || grade >= GRADE_BLOCK ? 1 : 0
+      // The band's two edge columns are walls: the claim is "no way round within ±BAND_M"; past that (8 rocks reach
+      // ~24 m) the ground decides, and flat ground lets a truck round anything.
+      ob[i * m + j] = h >= H_BLOCK || grade >= GRADE_BLOCK || j === 0 || j === m - 1 ? 1 : 0
     }
   }
   // Clearance of every open cell: the distance to the nearest obstacle (centre to centre, less half a cell), capped.
