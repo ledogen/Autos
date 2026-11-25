@@ -10,6 +10,8 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
+- **Slice 2 built, not yet measured** (machine held quiet): run `node test/boss-slide-proof.mjs --reps=1 --sites=4` and the affected
+  gates, then the owner drives it at :3889 (card draft `wip/feat-326/card-2.json`).
 - **Owner drive of the slice-1 prototype** (branch `proto/feat-326-boss`, NOT for main): debug panel → Physics Props →
   *Boss slide (FEAT-326 proto)* builds 150 oblong rocks across the road 40 m ahead; hold F to aim, release to throw a charge
   (12). Every [DEFAULT] in Open questions is a starting value for that drive.
@@ -118,6 +120,12 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   rest 0.038 (0.038–0.043), 3 s after a charge 0.80 (0.59–0.89), p99 1.95; driving through 0.18 (0.17–0.43). Asleep after one charge: 5 s 0.99 (0.65–1.00), 15 s 1.00. Settle 6 s (4–6.5).
   The truck got through after four charges at 20 km/h in all 3 (0.7–29 m past the far end); in the browser it rammed through from a 40 m run-up with no gap.
   fingerprint-physics identical to main. Browser: one boot, button, 3 charges, drive through, no console error; shots in wip/feat-326/. In the browser a charge thrown at the paper throw's default aim lands ~10 m out.
+
+- 2026-11-24, prototype slice 2 (DEC-496, branch proto/feat-326-boss @ 20e406f5): static shoulder rocks (3 a side, 3.0 × 1.5 × 1.95 m,
+  static mesh body + wheel triangles, MESH == PHYSICS), heap on the asphalt only (widthM 10) and taller (depthM 2.5), 3 s throw delay
+  with a readout, RB tap throws while a slide stands. Proof extended (block map, widest corridor, lane + shoulder drives, blast vs a
+  shoulder rock, delay). Baseline (slice 1, 4 sites): deck 100 % covered, crest 0.62–0.75 m, lanes held at 12 km/h, shoulders driven
+  past at 3/4 sites. UNVERIFIED: the new build's proof and gates (machine held quiet); `wip/feat-326/block-before.log`.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
