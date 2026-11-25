@@ -116,7 +116,7 @@ import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM } from '../data/tutorial.js
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
-         planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, accuracyTier } from './paper-route.js'
+         planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { AlertCycle, pollWords, wordAction, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { formatTime, RANK_THRESHOLDS_DEFAULT, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
@@ -4898,7 +4898,7 @@ function _tutWaypointOk (p) {
  *  wallet is topped up to it from her hand-over until the bag is bought, so spending it on something else first cannot
  *  strand the errand. */
 const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow()) + TUT_PARAMS.gasCash
-/** The camping area's door: the road point nearest the centre of the camp zone nearest the station (inside its disc), as
+/** The camping area's door: the road point the camp zone nearest the station was grown from (its middle, FEAT-299), as
  *  the waypoint's door is (`_setWaypoint`). Looked for until found, then kept for the region (onRegionLive clears it). */
 let _snackCampDoor = null
 function _campDoor () {
@@ -4906,7 +4906,7 @@ function _campDoor () {
   if (_snackCampDoor || !shop || !roadSystem) return _snackCampDoor
   let best = null, bz = null, bd = Infinity
   for (const zn of campSystem.zones()) {
-    const o = roadOrigin(roadSystem, zn, zn.r), d = o ? Math.hypot(o.x - shop.x, o.z - shop.z) : Infinity
+    const o = roadOrigin(roadSystem, zn, 5), d = o ? Math.hypot(o.x - shop.x, o.z - shop.z) : Infinity
     if (d < bd) { bd = d; best = o; bz = zn }
   }
   return (_snackCampDoor = best && { ...best, id: 'camp', label: 'the old McGill ranch', zone: bz })   // DEC-345: Katie's picnic spot
@@ -4979,42 +4979,36 @@ function _planEvePump () {
 // trigger), the line is re-planned from the truck's own road point to the same door. It is guidance only:
 // the job's route, par and arrival never read it. A re-plan waits until the truck has moved offM from the
 // last one, so a truck parked off the tarmac does not plan every 2 s.
-let _tutDetour = null   // { base, route, x, z }: the line for `base`, planned with the truck at (x, z); or null
-let _tutOffAt = 0       // performance.now() when the truck left the line; 0 while on it
+const _stray = new StrayGuide()   // BUG-260: one for every guided line (the tutorial's, the waypoint's, a job's)
 
-/** The tutorial leg in play: the route its GPS would show and the door that route ends at, or null. */
+/** The leg in play: the route its GPS would show and the door that route ends at (null door = the route's own end), or null. */
 function _tutLeg () {
   if (_tutDrive()) { const base = _homeGuide(), door = _eveTarget(); return base && door ? { base, door } : null }
+  // BUG-260: a running job's line follows the truck too (it was fixed at accept). A multi-drop and a demolition site
+  // have their own re-planning guide (TourGuide) and a paper round its own (FEAT-63).
+  const ms = missionSystem
+  if (ms?.state === 'running' && !ms.mission?.approach && !ms._anyOrder() && !paperRouteSystem?.isCarrying() && _site?.mission !== ms.mission) {
+    const base = ms.guideRoute()
+    return base?.segments?.length ? { base, door: null } : null
+  }
   return _waypointOn() ? { base: _waypoint.route, door: _waypoint.door } : null   // FEAT-211: the waypoint's line follows the truck too
 }
 
 /** The line the GPS shows for `base`: its re-plan from the truck when there is one. */
-const _tutLine = base => _tutDetour && _tutDetour.base === base ? _tutDetour.route : base   // DEC-475: no leg (undefined) with no detour (null) is no line, not a throw
+const _tutLine = base => _stray.line(base)   // DEC-475: no leg (undefined) with no detour (null) is no line, not a throw
 
-/** On the run-HUD poll: re-plan the tutorial's GPS from the truck once it is off the line. */
+/** On the run-HUD poll: re-plan the GPS line from the truck once it is off it. */
 function _tutDetourTick () {
-  const leg = _tutLeg(), v = vehicleState.position
-  if (!leg) { _tutDetour = null; _tutOffAt = 0; return }
-  const poly = _tutLine(leg.base)?.poly
-  if (!poly?.length) return
-  let off = Infinity
-  for (const p of poly) off = Math.min(off, Math.hypot(p.x - v.x, p.z - v.z))
-  if (off <= RR_PARAMS.offM) { _tutOffAt = 0; return }
-  const now = performance.now()
-  _tutOffAt ||= now
-  if (now - _tutOffAt < RR_PARAMS.offS * 1000) return
-  if (_tutDetour?.base === leg.base && Math.hypot(v.x - _tutDetour.x, v.z - _tutDetour.z) < RR_PARAMS.offM) return
-  _tutOffAt = 0
-  const route = _planFromTruck(leg.door)
-  // No plan (the truck off every road; on the door's own road it is a straight stretch since BUG-125): keep the line,
-  // and the spot it failed at.
-  _tutDetour = { base: leg.base, route: route?.segments?.length ? route : _tutLine(leg.base), x: v.x, z: v.z }
+  _stray.tick(_tutLeg(), vehicleState.position, performance.now(), leg => {
+    const r = _planFromTruck(leg.door ?? routeEndDoor(roadSystem, leg.base))
+    return r && leg.base.objective ? { ...r, objective: leg.base.objective } : r   // FEAT-218: the destination's own spot, for the turn arrow
+  })
 }
 
 /** The shortest line by road from the truck's own road point to `door` (a POI, or anything with its { id, aId, bId, s }), or null. */
 function _planFromTruck (door) {
   const from = roadOrigin(roadSystem, vehicleState.position)
-  return from && missionSystem.planOffer(from, { rng: Math.random,
+  return from && door && missionSystem.planOffer(from, { rng: Math.random,
     dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true } })
 }
 
@@ -10003,8 +9997,9 @@ const storySystem = new StorySystem({
     // Mom's house is a POI with a building on it, not a camp — you can sleep there, and sleeping
     // there reuses the camp module's sleep path, which is the whole of the relationship (FEAT-60).
     { const mom = poiSystem.list().find(q => q.type === 'momsHouse'); campSystem.build(center, radius, mom?.park ? dropZoneWorld(mom, mom.park) : null) }   // FEAT-318: her parking spot
-    // FEAT-164: then zones until no road the planners use is more than campReachM from one.
-    campSystem.fillReach(mainNodes, p => Math.hypot(p.x - center.x, p.z - center.z) <= radius - REGION_MARGIN)
+    // FEAT-299: then the zones grow along the planners' roads, and FEAT-164 adds zones until no road is more
+    // than campReachM from one.
+    campSystem.growAreas(mainNodes, p => Math.hypot(p.x - center.x, p.z - center.z) <= radius - REGION_MARGIN)
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: the road closures
     // Only the chunks a pad reaches: pads are the one carve input that changed here. Pads never bump
@@ -10669,7 +10664,7 @@ function _listenerInBore () {
   const c = camera.position, nr = roadSystem.carveHint(c.x, c.z)
   if (!nr?.point || !nr.tangent) return false
   const arc = (nr.arcS ?? 0) + (c.x - nr.point.x) * nr.tangent.x + (c.z - nr.point.z) * nr.tangent.z
-  if (!roadSystem.tunnelSpanAt(nr.runKey ?? '', arc)) return false
+  if (!roadSystem.boreSpanAt(nr.runKey ?? '', arc)) return false   // BUG-259: an underground junction's chamber too
   return c.y < roadSystem.runProfile(arc, nr.runKey, _boreProf).gradeY + (RANGER_PARAMS.tunnelBoreRadius ?? 8)
 }
 const _boreProf = { gradeY: 0, tx: 1, tz: 0 }
