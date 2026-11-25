@@ -11,13 +11,13 @@
 // near the origin, the truck parked on it, the slide 40 m ahead, bends included) the settled slide is mapped from above
 // (a ray per 0.2 × 0.3 m cell against rocks and static solids). A cell is an obstacle where the pile stands ≥ H_BLOCK
 // above the deck / ground, or where the ground's own grade is ≥ GRADE_BLOCK (a hillside face or a drop). The WIDEST
-// CORRIDOR is the widest truck that has a path from the slide's near side to its far side between obstacles (twice the
-// largest clearance a path keeps), over a band ±BAND_M across the centre line; a truck is TRACK_W wide at its tyres'
+// CORRIDOR is the widest truck that has a path from the asphalt PRE_M short of the heap to anywhere past its far side
+// between obstacles (twice the largest clearance a path keeps), over a band ±BAND_M across the centre line; a truck is TRACK_W wide at its tyres'
 // outer faces. Then the truck is really driven at the slide along lines across the road (centre, lanes, shoulders) at
 // 12 km/h: "through" = past the slide's far end. Then: a blast beside a shoulder rock leaves it where it was, and the
 // throw delay (BOSS.cooldownS) refuses a second charge until it has run out.
 //
-// Run: node test/boss-slide-proof.mjs [--sites=4] [--reps=3] [--seed=1828043085]   (--sites=0 / --reps=0 skip a part)
+// Run: node test/boss-slide-proof.mjs [--sites=4] [--drives=1] [--reps=3] [--seed=1828043085]   (0 skips a part)
 
 import { registerHooks } from 'node:module'
 registerHooks({
@@ -41,7 +41,7 @@ const { mulberry32 } = await import('../src/seed.js')
 const { ackermann } = await import('./lib/physics-replay.mjs')
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const REPS = +arg('reps', 3), SEED = +arg('seed', 1828043085), SITES = +arg('sites', 4)
+const REPS = +arg('reps', 3), SEED = +arg('seed', 1828043085), SITES = +arg('sites', 4), DRIVES = +arg('drives', 1)
 const DT = 1 / 60, BED = DEFAULT_VEHICLE_MODEL.bed ?? null
 const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
 const st = a => `${q(a, 0.5).toFixed(3)} / ${q(a, 0.99).toFixed(3)}`
@@ -116,6 +116,7 @@ const H_BLOCK = 0.35                                  // m of pile over the grou
 const GRADE_BLOCK = Math.tan(30 * Math.PI / 180)      // ground steeper than 30° is a hillside face or a drop, not a way round
 const TRACK_W = P.trackRear + P.wheelWidth            // m, the truck across its tyres' outer faces (1.68)
 const BAND_M = 24, CELL_C = 0.2, CELL_S = 0.3, CLEAR_CAP = 4
+const PRE_M = 15                                      // the map starts this far short of the heap: a way round must leave the road there
 const LINES = [0, 3.5, -3.5, 6.5, -6.5, 9, -9, 14, -14]       // m left of the centre line: the lanes, the shoulders, past them
 const RAMS = [0, 3.5, -3.5]                           // the same lanes rammed at RAM_KMH (the owner's 40 m run-up)
 const DRIVE_KMH = 12, RAM_KMH = 30
@@ -125,13 +126,16 @@ const check = (ok, msg) => { if (!ok) fails++; console.log(`  ${ok ? 'PASS' : 'F
 
 /** The settled slide from above: obstacle cells, the pile's crest per column across the deck, the widest corridor. */
 function mapSlide (sl) {
-  const n = Math.ceil((sl.len + 8) / CELL_S), m = Math.round(2 * BAND_M / CELL_C) + 1
+  const n = Math.ceil((sl.len + PRE_M + 4) / CELL_S), m = Math.round(2 * BAND_M / CELL_C) + 1
   const ob = new Uint8Array(n * m), crest = new Float64Array(m), down = { x: 0, y: -1, z: 0 }
   for (let i = 0; i < n; i++) {
-    const q = at(sl.s0 + sl.dir * (i * CELL_S - 4))
+    const q = at(sl.s0 + sl.dir * (i * CELL_S - PRE_M))
     for (let j = 0; j < m; j++) {
-      const c = -BAND_M + j * CELL_C, x = q.x - q.tz * c, z = q.z + q.tx * c, g = deckY(x, z)
-      const grade = Math.hypot(deckY(x + 0.5, z) - deckY(x - 0.5, z), deckY(x, z + 0.5) - deckY(x, z - 0.5))
+      // The ground: the road's top on the asphalt, the terrain off it (sampleRoadTopY extends the deck's plane far past
+      // its edge, so it is no ground there). The asphalt is never a grade obstacle.
+      const c = -BAND_M + j * CELL_C, x = q.x - q.tz * c, z = q.z + q.tx * c, onDeck = Math.abs(c) <= 5
+      const g = onDeck ? deckY(x, z) : heightAt(x, z)
+      const grade = onDeck ? 0 : Math.hypot(heightAt(x + 0.5, z) - heightAt(x - 0.5, z), heightAt(x, z + 0.5) - heightAt(x, z - 0.5))
       const hit = E.castRay({ x, y: g + 12, z }, down, 24, { collidesWith: GROUP_DEBRIS | GROUP_STATIC })
       const h = hit ? hit.point.y - g : 0
       crest[j] = Math.max(crest[j], h)
@@ -157,20 +161,31 @@ function mapSlide (sl) {
   const join = (a, b) => { par[find(a)] = find(b) }
   const order = [...Array(N).keys()].filter(k => !ob[k]).sort((a, b) => cl[b] - cl[a])
   const on = new Uint8Array(N)
-  let widest = 0, atC = NaN   // c of the corridor's narrowest point
+  let widest = 0
   for (const k of order) {
     on[k] = 1
     const i = (k / m) | 0, j = k % m
-    if (i === 0) join(k, NEAR)
+    if (i === 0 && Math.abs(-BAND_M + j * CELL_C) < 5) join(k, NEAR)   // the truck arrives on the asphalt
     if (i === n - 1) join(k, FAR)
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const ii = i + a, jj = j + b
       if (ii >= 0 && ii < n && jj >= 0 && jj < m && on[ii * m + jj]) join(k, ii * m + jj)
     }
-    if (find(NEAR) === find(FAR)) { widest = 2 * cl[k]; atC = -BAND_M + j * CELL_C; break }
+    if (find(NEAR) === find(FAR)) { widest = 2 * cl[k]; break }
+  }
+  // A 1 m × 1 m picture (# obstacle somewhere in the square, . open), near side at the top, printed when a corridor is found.
+  const pic = []
+  for (let i = 0; i < n; i += Math.round(1 / CELL_S)) {
+    let row = ''
+    for (let j = 0; j < m; j += Math.round(1 / CELL_C)) {
+      let o = 0
+      for (let a = i; a < Math.min(n, i + Math.round(1 / CELL_S)); a++) for (let b = j; b < Math.min(m, j + Math.round(1 / CELL_C)); b++) o |= ob[a * m + b]
+      row += o ? '#' : '.'
+    }
+    pic.push(row)
   }
   const deck = [...crest].filter((_, j) => Math.abs(-BAND_M + j * CELL_C) < 5)
-  return { widest, at: atC, deckBlocked: deck.filter(h => h >= H_BLOCK).length / deck.length, deckMinCrest: Math.min(...deck) }
+  return { widest, pic, deckBlocked: deck.filter(h => h >= H_BLOCK).length / deck.length, deckMinCrest: Math.min(...deck) }
 }
 
 /** Step until every rock sleeps (≤ 12 s): { s, ms } the settle time and the slide's median ms/step meanwhile (engine + debris JS). */
@@ -220,9 +235,10 @@ if (SITES > 0) {
     const a = at(sl.s0), b = at(sl.s0 + sl.len), bend = Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) * 180 / Math.PI
     const mp = mapSlide(sl)
     const sh = boss.shoulders?.map(r => `${r.c.toFixed(1)}`).join(' ') ?? 'none'
-    console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m, narrowest at c = ${mp.at.toFixed(1)} | shoulder rocks at c = ${sh}`)
+    console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m | shoulder rocks at c = ${sh}`)
     check(mp.widest < TRACK_W, `site ${si}: no corridor as wide as the truck (${mp.widest.toFixed(2)} < ${TRACK_W.toFixed(2)} m)`)
-    for (const [kmh, lines] of [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]]) {
+    if (mp.widest >= TRACK_W) console.log(`    map, c = −${BAND_M} … +${BAND_M} m left to right (1 m squares), ${PRE_M} m short of the heap at the top:\n      ` + mp.pic.join('\n      '))
+    for (const [kmh, lines] of DRIVES ? [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]] : []) {
       const through = []
       for (const c of lines) {
         const past = driveLine(buildAt(site, si + 1), c, kmh)
