@@ -71,7 +71,7 @@ function straightRun () {
 
 function park (s, c = 0, dir = 1) {
   const eq = computeStaticEquilibrium(P), q0 = at(s), p = { x: q0.x - q0.tz * c, z: q0.z + q0.tx * c }
-  vs.position.set(p.x, deckY(p.x, p.z) + eq.bodyY + 0.05, p.z)
+  vs.position.set(p.x, (Math.abs(c) <= 5 ? deckY(p.x, p.z) : heightAt(p.x, p.z)) + eq.bodyY + 0.05, p.z)   // off the asphalt: the terrain
   vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-q0.tx * dir, -q0.tz * dir))
   vs.velocity.set(0, 0, 0); vs.angularVelocity.set(0, 0, 0)
   vs.strutComp = [...eq.strutComp]; vs.strutCompVel = [0, 0, 0, 0]; vs.wheelOmega = [0, 0, 0, 0]

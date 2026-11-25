@@ -48,10 +48,13 @@ export const BOSS = {
   cooldownS: 3,                     // DEC-496: "a painfully slow delay between throws ... 3 seconds"
   // DEC-496 static shoulder rocks: long semi-axis ×1.25 the largest loose rock's (sizeR[6] = 1.2 m), the same blob and
   // axisScale, so 3.0 × 1.5 × 1.95 m before the blob's noise. Long axis across the road, laid side by side outward
-  // from the asphalt edge, each overlapping the last by 10 % of its span.
+  // from just inside the asphalt edge; their tapered ends overlap deep (centres 0.7 of the two half-spans apart), or the
+  // junctions left 1.8 m gaps under 0.35 m (the proof's map).
   shoulderR: 1.5,
   shoulderN: 3,                     // [DEFAULT] per shoulder at least: asphalt edge → ~13 m out
-  shoulderMax: 6,                   // [DEFAULT] and on, while the ground past the last one is open, up to this many (~22 m out)
+  shoulderMax: 8,                   // [DEFAULT] and on, while the ground past the last one is open, up to this many (~22 m out)
+  shoulderInM: 0.6,                 // the first one's road face this far inside the asphalt edge (the pile thins at the edge);
+                                    // the heap drops this much narrower, so no loose rock is born inside one
   shoulderGrade: Math.tan(30 * Math.PI / 180),   // ground this steep within 2 m past the last rock closes the way round
   shoulderSinkM: 0.25,              // set this far into the lowest ground under it, so no edge floats on a cross slope
 }
@@ -135,11 +138,11 @@ export class BossSlide {
     this.shoulderBody = this._eng.createBody({ type: 'static', position: { x: 0, y: 0, z: 0 }, userData: { kind: 'prop' } })
     const cy = Math.cos(rotY), sy = Math.sin(rotY)
     for (const sg of [1, -1]) {
-      let c = sg * half, prev = 0
+      let c = sg * (half - P.shoulderInM), prev = 0
       for (let k = 0; k < P.shoulderMax && (k < P.shoulderN || this._openPast(q, nx, nz, c + sg * prev, sg)); k++) {
         const geo = rockGeo(P.shoulderR, rng, P.axisScale)
         const bb = geo.boundingBox, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2
-        c += sg * (k ? 0.9 * (prev + hx) : hx); prev = hx   // the first's inner face on the asphalt edge
+        c += sg * (k ? 0.7 * (prev + hx) : hx); prev = hx
         const ts = (rng() - 0.5) * 0.6, p = runAt(e.points, e.polyCum, s + ts)
         const x = p.x + nx * c, z = p.z + nz * c
         let g = Infinity
@@ -181,7 +184,7 @@ export class BossSlide {
     const s0 = on.s + dir * P.aheadM, placed = []
     this._buildShoulders(e, s0 + dir * len / 2, rng)
     for (const i of picks) {
-      const r = P.sizeR[i], along = rng() * len, across = (rng() - 0.5) * (P.widthM - 2 * r)
+      const r = P.sizeR[i], along = rng() * len, across = (rng() - 0.5) * (P.widthM - 2 * P.shoulderInM - 2 * r)
       const q = runAt(e.points, e.polyCum, s0 + dir * along)
       const x = q.x - q.tz * across, z = q.z + q.tx * across
       let y = (road.sampleRoadTopY?.(x, z) ?? this._heightAt(x, z)) + r * P.axisScale[1] + 0.02
