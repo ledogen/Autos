@@ -141,7 +141,7 @@ export class BossSlide {
         this._eng.addMesh(this.shoulderBody, pos, idx, { friction: 0.8, restitution: 0 })   // terrain-physics.js PropPhysics' granite
         const mesh = new THREE.Mesh(geo, this._mat)
         mesh.position.set(x, y, z); mesh.rotation.y = rotY
-        mesh.castShadow = mesh.receiveShadow = true
+        mesh.receiveShadow = true   // as the loose rocks (debris.js): shaded, casting none
         this._scene.add(mesh)
         this.shoulders.push({ x, y, z, c, nx, nz, hx, rotY, tris, R: Math.hypot(hx, hy, hz), mesh, p0: mesh.position.clone() })
       }
