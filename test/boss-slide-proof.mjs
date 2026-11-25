@@ -115,8 +115,8 @@ function throwAt (t, T = 0.9) {
 const H_BLOCK = 0.35                                  // m of pile over the ground the truck rolls over (its wheel radius is 0.37)
 const GRADE_BLOCK = Math.tan(30 * Math.PI / 180)      // ground steeper than 30° is a hillside face or a drop, not a way round
 const TRACK_W = P.trackRear + P.wheelWidth            // m, the truck across its tyres' outer faces (1.68)
-const BAND_M = 14, CELL_C = 0.2, CELL_S = 0.3, CLEAR_CAP = 4
-const LINES = [0, 3.5, -3.5, 6.5, -6.5, 9, -9]        // m left of the centre line: the lanes, the shoulders, past them
+const BAND_M = 24, CELL_C = 0.2, CELL_S = 0.3, CLEAR_CAP = 4
+const LINES = [0, 3.5, -3.5, 6.5, -6.5, 9, -9, 14, -14]       // m left of the centre line: the lanes, the shoulders, past them
 const RAMS = [0, 3.5, -3.5]                           // the same lanes rammed at RAM_KMH (the owner's 40 m run-up)
 const DRIVE_KMH = 12, RAM_KMH = 30
 let fails = 0
@@ -157,7 +157,7 @@ function mapSlide (sl) {
   const join = (a, b) => { par[find(a)] = find(b) }
   const order = [...Array(N).keys()].filter(k => !ob[k]).sort((a, b) => cl[b] - cl[a])
   const on = new Uint8Array(N)
-  let widest = 0
+  let widest = 0, atC = NaN   // c of the corridor's narrowest point
   for (const k of order) {
     on[k] = 1
     const i = (k / m) | 0, j = k % m
@@ -167,10 +167,10 @@ function mapSlide (sl) {
       const ii = i + a, jj = j + b
       if (ii >= 0 && ii < n && jj >= 0 && jj < m && on[ii * m + jj]) join(k, ii * m + jj)
     }
-    if (find(NEAR) === find(FAR)) { widest = 2 * cl[k]; break }
+    if (find(NEAR) === find(FAR)) { widest = 2 * cl[k]; atC = -BAND_M + j * CELL_C; break }
   }
   const deck = [...crest].filter((_, j) => Math.abs(-BAND_M + j * CELL_C) < 5)
-  return { widest, deckBlocked: deck.filter(h => h >= H_BLOCK).length / deck.length, deckMinCrest: Math.min(...deck) }
+  return { widest, at: atC, deckBlocked: deck.filter(h => h >= H_BLOCK).length / deck.length, deckMinCrest: Math.min(...deck) }
 }
 
 /** Step until every rock sleeps (≤ 12 s): { s, ms } the settle time and the slide's median ms/step meanwhile (engine + debris JS). */
@@ -220,7 +220,7 @@ if (SITES > 0) {
     const a = at(sl.s0), b = at(sl.s0 + sl.len), bend = Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) * 180 / Math.PI
     const mp = mapSlide(sl)
     const sh = boss.shoulders?.map(r => `${r.c.toFixed(1)}`).join(' ') ?? 'none'
-    console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m | shoulder rocks at c = ${sh}`)
+    console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m, narrowest at c = ${mp.at.toFixed(1)} | shoulder rocks at c = ${sh}`)
     check(mp.widest < TRACK_W, `site ${si}: no corridor as wide as the truck (${mp.widest.toFixed(2)} < ${TRACK_W.toFixed(2)} m)`)
     for (const [kmh, lines] of [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]]) {
       const through = []
