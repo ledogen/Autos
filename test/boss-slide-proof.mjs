@@ -113,7 +113,7 @@ function throwAt (t, T = 0.9) {
 
 // ── Slice 2 block checks (DEC-496) ─────────────────────────────────────────────────────────────────────────────────
 const H_BLOCK = 0.35                                  // m of pile over the ground the truck rolls over (its wheel radius is 0.37)
-const GRADE_BLOCK = Math.tan(30 * Math.PI / 180)      // ground steeper than 30° is a hillside face or a drop, not a way round
+const GRADE_BLOCK = Math.tan(45 * Math.PI / 180)      // ground steeper than 45° is a face or a drop (the truck drove past along 30°)
 const TRACK_W = P.trackRear + P.wheelWidth            // m, the truck across its tyres' outer faces (1.68)
 const BAND_M = 24, CELL_C = 0.2, CELL_S = 0.3, CLEAR_CAP = 4
 const PRE_M = 15                                      // the map starts this far short of the heap: a way round must leave the road there
@@ -226,7 +226,7 @@ if (SITES > 0) {
     if (sites.some(o => Math.hypot(o.mid.x - mid.x, o.mid.z - mid.z) < 300)) continue
     sites.push({ e, s, mid })
   }
-  console.log(`BLOCK (DEC-496): ${sites.length} sites, seed ${SEED}; obstacle = pile ≥ ${H_BLOCK} m or ground ≥ 30°; truck ${TRACK_W.toFixed(2)} m wide`)
+  console.log(`BLOCK (DEC-496): ${sites.length} sites, seed ${SEED}; obstacle = pile ≥ ${H_BLOCK} m or ground ≥ 45°; truck ${TRACK_W.toFixed(2)} m wide`)
   let shoulderDone = false
   for (const [si, site] of sites.entries()) {
     w.stream(site.mid.x, site.mid.z)

@@ -51,11 +51,11 @@ export const BOSS = {
   // from just inside the asphalt edge; their tapered ends overlap deep (centres 0.7 of the two half-spans apart), or the
   // junctions left 1.8 m gaps under 0.35 m (the proof's map).
   shoulderR: 1.5,
-  shoulderN: 3,                     // [DEFAULT] per shoulder at least: asphalt edge → ~13 m out
-  shoulderMax: 8,                   // [DEFAULT] and on, while the ground past the last one is open, up to this many (~22 m out)
+  // [DEFAULT] per shoulder: asphalt edge → ~22 m out. Not "until the hillside closes it": the proof drove the truck past
+  // a slide along ground steeper than 30° beside the third rock, so the line runs on up the hill or down the drop.
+  shoulderN: 8,
   shoulderInM: 0.6,                 // the first one's road face this far inside the asphalt edge (the pile thins at the edge);
                                     // the heap drops this much narrower, so no loose rock is born inside one
-  shoulderGrade: Math.tan(30 * Math.PI / 180),   // ground this steep within 2 m past the last rock closes the way round
   shoulderSinkM: 0.25,              // set this far into the lowest ground under it, so no edge floats on a cross slope
 }
 
@@ -115,21 +115,9 @@ export class BossSlide {
     }
   }
 
-  /** Is the ground within 2 m outward of lateral offset `c` (side `sg`) drivable, i.e. never as steep as shoulderGrade? */
-  _openPast (q, nx, nz, c, sg) {
-    let h0 = this._heightAt(q.x + nx * c, q.z + nz * c)
-    for (let d = 0.5; d <= 2; d += 0.5) {
-      const cc = c + sg * d, h = this._heightAt(q.x + nx * cc, q.z + nz * cc)
-      if (Math.abs(h - h0) / 0.5 >= this.P.shoulderGrade) return false
-      h0 = h
-    }
-    return true
-  }
-
   /**
    * The static rocks on both shoulders at arc `s` of run `e`: from the asphalt edge outward, long axis across the road,
-   * each sunk into the lowest ground under its footprint; shoulderN of them, then more while the ground past the last
-   * is open (no hillside face or drop to close the way round), up to shoulderMax. One static body; each rock a triangle mesh of its drawn faces.
+   * each sunk into the lowest ground under its footprint, shoulderN a side. One static body; each rock a triangle mesh of its drawn faces.
    */
   _buildShoulders (e, s, rng) {
     const P = this.P, half = P.widthM / 2
@@ -139,7 +127,7 @@ export class BossSlide {
     const cy = Math.cos(rotY), sy = Math.sin(rotY)
     for (const sg of [1, -1]) {
       let c = sg * (half - P.shoulderInM), prev = 0
-      for (let k = 0; k < P.shoulderMax && (k < P.shoulderN || this._openPast(q, nx, nz, c + sg * prev, sg)); k++) {
+      for (let k = 0; k < P.shoulderN; k++) {
         const geo = rockGeo(P.shoulderR, rng, P.axisScale)
         const bb = geo.boundingBox, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2
         c += sg * (k ? 0.7 * (prev + hx) : hx); prev = hx
