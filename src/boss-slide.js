@@ -15,7 +15,7 @@
  * Slice 2 (DEC-496, the owner's drive): static rocks close both shoulders beside the slide, "a little bigger than the
  * largest rigid body rock" so they read as immovable. They are the game's static prop rocks (terrain-physics.js
  * PropPhysics): one static engine body of triangle meshes built from the drawn rocks' own triangles, and the same
- * triangles for the wheels through wheelContacts (main.js queryContacts `extra`, prop-collider.js sphereVsMeshInstance) —
+ * triangles for the wheels through wheelContacts (main.js queryContacts `extra`, prop-collider.js sphereVsMesh) —
  * MESH == PHYSICS. The engine instance is HANDED in (as terrain-physics.js is); nothing here imports the adapter. A throw
  * waits BOSS.cooldownS after the last one.
  */
@@ -24,7 +24,7 @@ import * as THREE from 'three'
 import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
-import { sphereVsMeshInstance } from './props/prop-collider.js'
+import { sphereVsMesh } from './props/prop-collider.js'
 
 export const BOSS = {
   rocks: 150,                       // DEC-491
@@ -56,7 +56,7 @@ export const BOSS = {
   shoulderN: 8,
   shoulderInM: 0.6,                 // the first one's road face this far inside the asphalt edge (the pile thins at the edge);
                                     // the heap drops this much narrower, so no loose rock is born inside one
-  shoulderSinkM: 0.25,              // set this far into the lowest ground under it, so no edge floats on a cross slope
+  shoulderSinkM: 0.25,              // sunk this far into the ground under it, along its tilt
 }
 
 /** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */
@@ -93,7 +93,7 @@ export class BossSlide {
     this.charges = 0
     this.blasts = 0
     this.cooldown = 0          // s until the next throw is allowed (DEC-496)
-    this.shoulders = []        // [{ x, y, z, c, nx, nz, hx, rotY, tris, R, mesh, p0 }] the static shoulder rocks
+    this.shoulders = []        // [{ x, y, z, c, nx, nz, hx, tris (world), R, mesh, p0 }] the static shoulder rocks
     this.shoulderBody = null   // their one static engine body
     this._flash = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, depthWrite: false }))
@@ -108,7 +108,7 @@ export class BossSlide {
     for (const k of this.shoulders) {
       const dx = cx - k.x, dy = cy - k.y, dz = cz - k.z, cull = r + k.R
       if (dx * dx + dy * dy + dz * dz >= cull * cull) continue
-      const h = sphereVsMeshInstance(cx, cy, cz, r, k.tris, k.x, k.y, k.z, k.rotY, 1)
+      const h = sphereVsMesh(cx, cy, cz, r, k.tris)   // world-space triangles: the rock may be tilted
       if (!h) continue
       const t = r - h.depth
       hits.push({ normal: new THREE.Vector3(h.nx, h.ny, h.nz), depth: h.depth, contactPoint: new THREE.Vector3(cx - h.nx * t, cy - h.ny * t, cz - h.nz * t) })
@@ -117,38 +117,43 @@ export class BossSlide {
 
   /**
    * The static rocks on both shoulders at arc `s` of run `e`: from the asphalt edge outward, long axis across the road,
-   * each sunk into the lowest ground under its footprint, shoulderN a side. One static body; each rock a triangle mesh of its drawn faces.
+   * shoulderN a side. Each lies ON the ground's slope (tilted to the plane through its footprint, then lowered until no
+   * corner of that footprint is under it, and sunk shoulderSinkM): set level, one on a steep bank was buried whole by
+   * its own low corner (the proof's map). One static body; each rock a triangle mesh of its drawn faces, in world space.
    */
   _buildShoulders (e, s, rng) {
-    const P = this.P, half = P.widthM / 2
-    const q = runAt(e.points, e.polyCum, s), nx = -q.tz, nz = q.tx   // the road's left normal
-    const rotY = Math.atan2(-nz, nx)                                  // local +x (the long axis) → the normal
+    const P = this.P, half = P.widthM / 2, H = this._heightAt
+    const q = runAt(e.points, e.polyCum, s), nx = -q.tz, nz = q.tx, tx = q.tx, tz = q.tz   // the road's left normal, tangent
+    const yaw = new THREE.Quaternion().setFromAxisAngle(_y, Math.atan2(-nz, nx))            // local +x (the long axis) → the normal
     this.shoulderBody = this._eng.createBody({ type: 'static', position: { x: 0, y: 0, z: 0 }, userData: { kind: 'prop' } })
-    const cy = Math.cos(rotY), sy = Math.sin(rotY)
+    const up = new THREE.Vector3(), v = new THREE.Vector3()
     for (const sg of [1, -1]) {
       let c = sg * (half - P.shoulderInM), prev = 0
       for (let k = 0; k < P.shoulderN; k++) {
         const geo = rockGeo(P.shoulderR, rng, P.axisScale)
         const bb = geo.boundingBox, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2
         c += sg * (k ? 0.7 * (prev + hx) : hx); prev = hx
-        const ts = (rng() - 0.5) * 0.6, p = runAt(e.points, e.polyCum, s + ts)
-        const x = p.x + nx * c, z = p.z + nz * c
-        let g = Infinity
-        for (const [a, b] of [[0, 0], [hx, hz], [hx, -hz], [-hx, hz], [-hx, -hz]]) g = Math.min(g, this._heightAt(x + nx * a + q.tx * b, z + nz * a + q.tz * b))
-        const y = g + hy - P.shoulderSinkM
-        const tris = geo.attributes.position.array, n = tris.length / 3
-        const pos = new Float32Array(tris.length), idx = new Uint32Array(n)
-        for (let i = 0; i < n; i++) {   // local → world exactly as sphereVsMeshInstance and the mesh's rotation.y do
-          const lx = tris[i * 3], ly = tris[i * 3 + 1], lz = tris[i * 3 + 2]
-          pos[i * 3] = x + lx * cy + lz * sy; pos[i * 3 + 1] = y + ly; pos[i * 3 + 2] = z - lx * sy + lz * cy
+        const p = runAt(e.points, e.polyCum, s + (rng() - 0.5) * 0.6)
+        const x = p.x + nx * c, z = p.z + nz * c, g0 = H(x, z)
+        const at = (a, b) => H(x + nx * a + tx * b, z + nz * a + tz * b)
+        const sn = (at(hx, 0) - at(-hx, 0)) / (2 * hx), st = (at(0, hz) - at(0, -hz)) / (2 * hz)   // the footprint's plane
+        let drop = 0
+        for (const [a, b] of [[hx, hz], [hx, -hz], [-hx, hz], [-hx, -hz]]) drop = Math.min(drop, at(a, b) - (g0 + sn * a + st * b))
+        up.set(-(sn * nx + st * tx), 1, -(sn * nz + st * tz)).normalize()
+        const rot = new THREE.Quaternion().setFromUnitVectors(_y, up).multiply(yaw)
+        const ctr = new THREE.Vector3(x, g0 + drop, z).addScaledVector(up, hy - P.shoulderSinkM)
+        const loc = geo.attributes.position.array, n = loc.length / 3
+        const tris = new Float32Array(loc.length), idx = new Uint32Array(n)
+        for (let i = 0; i < n; i++) {   // local → world, as the mesh's own quaternion and position do
+          v.fromArray(loc, i * 3).applyQuaternion(rot).add(ctr).toArray(tris, i * 3)
           idx[i] = i
         }
-        this._eng.addMesh(this.shoulderBody, pos, idx, { friction: 0.8, restitution: 0 })   // terrain-physics.js PropPhysics' granite
+        this._eng.addMesh(this.shoulderBody, tris, idx, { friction: 0.8, restitution: 0 })   // terrain-physics.js PropPhysics' granite
         const mesh = new THREE.Mesh(geo, this._mat)
-        mesh.position.set(x, y, z); mesh.rotation.y = rotY
+        mesh.position.copy(ctr); mesh.quaternion.copy(rot)
         mesh.receiveShadow = true   // as the loose rocks (debris.js): shaded, casting none
         this._scene.add(mesh)
-        this.shoulders.push({ x, y, z, c, nx, nz, hx, rotY, tris, R: Math.hypot(hx, hy, hz), mesh, p0: mesh.position.clone() })
+        this.shoulders.push({ x: ctr.x, y: ctr.y, z: ctr.z, c, nx, nz, hx, tris, R: Math.hypot(hx, hy, hz), mesh, p0: ctr.clone() })
       }
     }
   }
