@@ -371,6 +371,8 @@ export function initDebug (params, callbacks = {}, options = {}) {
   debrisFolder.add(BOSS, 'blastK', 500, 20000, 250).name('Charge push K (N·s/m²)')
   debrisFolder.add(BOSS, 'blastR', 1, 10, 0.25).name('Charge reach (m)')
   debrisFolder.add(BOSS, 'directR', 0, 4, 0.1).name('Charge direct hit (m)')
+  debrisFolder.add(BOSS, 'cooldownS', 0, 6, 0.5).name('Throw delay (s, DEC-496)')
+  debrisFolder.add(BOSS, 'depthM', 1, 4, 0.25).name('Boss slide fill height (m)')
   // Collider wireframes (physics-debug.js) — same toggle the backtick key drives. The checkbox
   // won't visually follow a key toggle (one-way onChange), which is fine for a debug control.
   debrisFolder.add({ wireframes: false }, 'wireframes').name('Collider Wireframes (`)')

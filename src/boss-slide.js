@@ -36,7 +36,8 @@ export const BOSS = {
   hullPts: 12,                      // DEC-491: the physics shape, the drawn rock's 12 most spread-out vertices
   aheadM: 40,                       // [DEFAULT] the slide's near face, this far ahead along the road
   widthM: 10,                       // across the road: the asphalt, edge to edge (road.js roadHalfWidth 5); the shoulders are rock
-  depthM: 1.5,                      // [DEFAULT] mean fill height of the drop heap (it settles lower)
+  depthM: 2.5,                      // [DEFAULT] mean fill height of the drop heap (it settles lower); DEC-496 "does not block
+                                    // the road enough": 1.5 settled to a 0.62–0.75 m crest. Same rocks, shorter and taller heap
   charges: 12,                      // owner: "more like 12"
   chargeKg: 2.5,                    // [DEFAULT] a thrown bundle
   armS: 0.15, fuseS: 4,             // [DEFAULT] impact fuse, live after armS; goes off at fuseS whatever it touched
