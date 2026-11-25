@@ -2398,6 +2398,7 @@ const _QC_UP = { x: 0, y: 1, z: 0 }
 // The contact query stepPhysics is handed (src/world-contacts.js — one definition, which the headless drive soak builds
 // from the same systems): the lab's own surface in the testing lab, the analytic terrain otherwise, each sample's road
 // run resolved at its own x, z and the query's own height (FEAT-40) choosing the level.
+let _bossWheels = null   // FEAT-326 PROTOTYPE: the boss slide (built further down), whose static shoulder rocks the wheels hit
 const queryContacts = makeQueryContacts({
   params: RANGER_PARAMS,
   groundH: (x, z, y, hint) => _labActive ? labSystem.groundHeight(x, z) : (terrainSystem ? terrainSystem.analyticHeight(x, z, hint !== undefined ? hint : _qcHintAt(x, z), y) : 0),
@@ -2410,6 +2411,7 @@ const queryContacts = makeQueryContacts({
   extra: (cx, cy, cz, r, hits) => {
     if (_labActive && RANGER_PARAMS.rampEnabled !== false) _triContacts(RAMP_TRIS, cx, cy, cz, r, hits)
     if (_kick) _triContacts(_kick.tris, cx, cy, cz, r, hits)
+    _bossWheels?.wheelContacts(cx, cy, cz, r, hits)   // FEAT-326 PROTOTYPE (DEC-496): the static shoulder rocks
   },
 })
 
@@ -2813,10 +2815,10 @@ const _gui = initDebug(RANGER_PARAMS, {
   },
   loadFreight:         (key, massKg) => _loadFreight(key, massKg),   // FEAT-96 scaffolding: '' empties the bed
   rockslideNow:        () => rockslides.trigger(),   // FEAT-26: arm a slide at the next candidate ahead (parked: the nearest)
-  bossSlideNow:        () => {   // FEAT-326 PROTOTYPE: the boss slide 40 m up the road ahead; F throws its charges
+  bossSlideNow:        () => {   // FEAT-326 PROTOTYPE: the boss slide 40 m up the road ahead; F / RB throw its charges
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(vehicleState.quaternion)
     const r = bossSlide.build({ x: vehicleState.position.x, z: vehicleState.position.z, fx: f.x, fz: f.z }, (Math.random() * 1e9) | 0)
-    _showThrowReadout(r ? `boss slide: ${r.n} rocks · ${bossSlide.charges} charges · hold F to aim, release to throw` : 'boss slide: drive onto a road first')
+    if (!r) _showThrowReadout('boss slide: drive onto a road first')   // else _paintBossReadout takes the line
   },
   applyQuality:        (name) => applyQuality(name),   // PERF-06: master Quality tier (draw distance + shadows + props + res)
   rebuildTerrain:      ()  => { if (terrainSystem) terrainSystem.rebuildAllChunks() },
@@ -2922,8 +2924,10 @@ const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roa
 renderer.compile(new THREE.Mesh(rockslides._geos[0], rockslides.fadeMaterial()), camera, scene)
 window.__rockslide = rockslides   // dev handle — the debug panel's "Rock slide now" and test/cdp-smoke.mjs
 // FEAT-326 PROTOTYPE: one boss slide on the road ahead (debug panel), broken with thrown charges (F while it stands).
-const bossSlide = new BossSlide({ debris: debrisSystem, scene, road: () => roadSystem,
+// DEC-496: its static shoulder rocks are an engine body it builds through the handed engine, and the wheels' `extra` contacts.
+const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, scene, road: () => roadSystem,
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
+_bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
 /** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line. */
 function _slideStory () {
@@ -4291,6 +4295,21 @@ let _aimHoldTimer = 0
 let _lastCursorX = 0, _lastCursorY = 0
 document.addEventListener('mousemove', e => { _lastCursorX = e.clientX; _lastCursorY = e.clientY })
 
+// FEAT-326 PROTOTYPE (DEC-496): while a boss slide stands the readout under the reticle stays up with the charges left and
+// the throw delay: "ready" in --key (press it), else the seconds left in --text-dim. Written only when the text changes.
+let _bossReadout = ''
+function _paintBossReadout () {
+  const el = document.getElementById('throw-readout')
+  if (!el) return
+  const html = !bossSlide.active ? ''
+    : bossSlide.charges <= 0 ? '<span style="color:var(--warn)">out of charges</span>'
+    : `charges ${bossSlide.charges} · ` + (bossSlide.cooldown > 0
+      ? `<span style="color:var(--text-dim)">next in ${bossSlide.cooldown.toFixed(1)} s</span>` : '<span style="color:var(--key)">ready · F / RB</span>')
+  if (html === _bossReadout) return
+  if (html) { clearTimeout(_throwReadoutTimer); el.innerHTML = html; el.style.display = 'block' } else el.style.display = 'none'
+  _bossReadout = html
+}
+
 /** Show the landing readout for a moment, then let it fade out of the way. */
 function _showThrowReadout (html) {
   const el = document.getElementById('throw-readout')
@@ -4319,9 +4338,8 @@ function _throwRoll () {
   // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
   if (bossSlide.active) {
     const pd = vehicleState.position
-    const ok = bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity))
-    _showThrowReadout(ok ? `charge thrown · ${bossSlide.charges} left` : '<span style="color:var(--warn)">out of charges</span>')
-    return null
+    bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity))
+    return null   // refused while the delay runs or when none are left; the readout (_paintBossReadout) says which
   }
 
   // FEAT-36/FEAT-48: debug projectile selector. Barrels and rocks are DYNAMIC ENGINE BODIES too, with
@@ -4413,7 +4431,7 @@ function _clearThrownRolls () {
 // circles and the ballistics were proved to agree); debris throws are a physics test and stay.
 function _canThrow () {
   const throwingPaper = (RANGER_PARAMS.throwProjectile ?? 'paper') === 'paper'
-  return !throwingPaper || !storySystem.isActive() || paperRouteSystem.isRunning()
+  return bossSlide.active || !throwingPaper || !storySystem.isActive() || paperRouteSystem.isRunning()   // FEAT-326 PROTOTYPE: charges
 }
 
 // FEAT-133: the PAD's throw (owner, 2026-10-19). On a running paper route, rolling above 5 mph or
@@ -4423,12 +4441,16 @@ function _canThrow () {
 // The speed / owed-house gate keeps a tap at rest a PARK, except right at a customer's door.
 const PAD_THROW_MIN_SPEED = 2.235   // m/s = 5 mph
 const PAD_THROW_NEAR_M    = 30      // m to a customer still owed a paper
+// FEAT-326 PROTOTYPE (DEC-496, "rb should throw the charges"): while a boss slide stands an RB tap throws a charge at any
+// speed and with no stick aim needed (the reticle stays up); a hold past throwTapMs is still RB's drive role.
 pad.canThrow = () => {
-  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase' || !paperRouteSystem.isRunning()) return false
+  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase') return false
+  if (bossSlide.active) return true
+  if (!paperRouteSystem.isRunning()) return false
   const v = vehicleState.velocity, p = vehicleState.position
   return Math.hypot(v.x, v.z) > PAD_THROW_MIN_SPEED || paperRouteSystem.owedWithin(p.x, p.z, PAD_THROW_NEAR_M)
 }
-pad.throwReady = () => pad.active && isPadLooking() && pad.canThrow()
+pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding   // FEAT-288: B turns a press-any-key card (gamepad.js)
 let _padReticle = false   // the pad's aim put the reticle up
 document.addEventListener('keydown', e => {
@@ -11917,6 +11939,7 @@ function loop (t) {
       vx: vehicleState.velocity.x, vz: vehicleState.velocity.z }, !_labActive && !_inTutorial(), _slideStory())
     bossSlide.update(frameTime)   // FEAT-326 PROTOTYPE: charge fuses + the blast flash
   }
+  _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
   vehicleState.position  = _physPos

@@ -11,12 +11,20 @@
  * 12 charges; "split large rocks into smaller rocks. Then if it hits a small rock directly it just deletes it"; rocks
  * sleep until disturbed (the engine's own sleep, nothing added). The live slide's round rocks (rockslide.js) are
  * untouched. Every number marked [DEFAULT] is the prototype's simplest pick, listed in the ticket's Open questions.
+ *
+ * Slice 2 (DEC-496, the owner's drive): static rocks close both shoulders beside the slide, "a little bigger than the
+ * largest rigid body rock" so they read as immovable. They are the game's static prop rocks (terrain-physics.js
+ * PropPhysics): one static engine body of triangle meshes built from the drawn rocks' own triangles, and the same
+ * triangles for the wheels through wheelContacts (main.js queryContacts `extra`, prop-collider.js sphereVsMeshInstance) —
+ * MESH == PHYSICS. The engine instance is HANDED in (as terrain-physics.js is); nothing here imports the adapter. A throw
+ * waits BOSS.cooldownS after the last one.
  */
 
 import * as THREE from 'three'
 import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
+import { sphereVsMeshInstance } from './props/prop-collider.js'
 
 export const BOSS = {
   rocks: 150,                       // DEC-491
@@ -27,7 +35,7 @@ export const BOSS = {
   axisScale: [1, 0.5, 0.65],        // long : tall : wide — the owner's "oblong, somewhat stackable"
   hullPts: 12,                      // DEC-491: the physics shape, the drawn rock's 12 most spread-out vertices
   aheadM: 40,                       // [DEFAULT] the slide's near face, this far ahead along the road
-  widthM: 12,                       // [DEFAULT] across the road: the 10 m deck + 1 m each side
+  widthM: 10,                       // across the road: the asphalt, edge to edge (road.js roadHalfWidth 5); the shoulders are rock
   depthM: 1.5,                      // [DEFAULT] mean fill height of the drop heap (it settles lower)
   charges: 12,                      // owner: "more like 12"
   chargeKg: 2.5,                    // [DEFAULT] a thrown bundle
@@ -36,6 +44,13 @@ export const BOSS = {
   smallMax: 1,                      // [DEFAULT] sizes 0..smallMax are "small": a direct hit deletes them
   blastR: 4,                        // [DEFAULT] m, the push reaches this far (to the rock's surface)
   blastK: 5000,                     // [DEFAULT] N·s/m²: impulse = K · πr² · (1 − d/blastR), r the rock's long semi-axis
+  cooldownS: 3,                     // DEC-496: "a painfully slow delay between throws ... 3 seconds"
+  // DEC-496 static shoulder rocks: long semi-axis ×1.25 the largest loose rock's (sizeR[6] = 1.2 m), the same blob and
+  // axisScale, so 3.0 × 1.5 × 1.95 m before the blob's noise. Long axis across the road, laid side by side outward
+  // from the asphalt edge, each overlapping the last by 10 % of its span.
+  shoulderR: 1.5,
+  shoulderN: 3,                     // [DEFAULT] per shoulder: asphalt edge → ~13 m out
+  shoulderSinkM: 0.25,              // set this far into the lowest ground under it, so no edge floats on a cross slope
 }
 
 /** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */
@@ -52,10 +67,11 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _ax = new THREE.Vec
 
 export class BossSlide {
   /** @param {{debris, scene, road: () => object, heightAt: (x:number, z:number) => number}} deps */
-  constructor ({ debris, scene, road, heightAt }, params = BOSS) {
-    this._debris = debris; this._scene = scene; this._road = road; this._heightAt = heightAt; this.P = params
+  constructor ({ debris, engine, scene, road, heightAt }, params = BOSS) {
+    this._debris = debris; this._eng = engine; this._scene = scene; this._road = road; this._heightAt = heightAt; this.P = params
+    this._mat = null
     const rng = mulberry32(0xb055)
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
+    const mat = this._mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
     this._kinds = params.sizeR.map((r, i) => {
       const geo = rockGeo(r, rng, params.axisScale)
       const kind = `bossRock${i}`
@@ -70,6 +86,9 @@ export class BossSlide {
     this.flights = []          // [{ body, t }] charges in the air
     this.charges = 0
     this.blasts = 0
+    this.cooldown = 0          // s until the next throw is allowed (DEC-496)
+    this.shoulders = []        // [{ x, y, z, c, nx, nz, hx, rotY, tris, R, mesh, p0 }] the static shoulder rocks
+    this.shoulderBody = null   // their one static engine body
     this._flash = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, depthWrite: false }))
     this._flash.visible = false; this._flashT = 0
@@ -78,10 +97,61 @@ export class BossSlide {
 
   get active () { return this.rocks.size > 0 || this.flights.length > 0 }
 
+  /** Wheel contacts with the shoulder rocks, appended to `hits` (main.js queryContacts `extra`; prop-system.js's shape). */
+  wheelContacts (cx, cy, cz, r, hits) {
+    for (const k of this.shoulders) {
+      const dx = cx - k.x, dy = cy - k.y, dz = cz - k.z, cull = r + k.R
+      if (dx * dx + dy * dy + dz * dz >= cull * cull) continue
+      const h = sphereVsMeshInstance(cx, cy, cz, r, k.tris, k.x, k.y, k.z, k.rotY, 1)
+      if (!h) continue
+      const t = r - h.depth
+      hits.push({ normal: new THREE.Vector3(h.nx, h.ny, h.nz), depth: h.depth, contactPoint: new THREE.Vector3(cx - h.nx * t, cy - h.ny * t, cz - h.nz * t) })
+    }
+  }
+
+  /**
+   * The static rocks on both shoulders at arc `s` of run `e`: from the asphalt edge outward, long axis across the road,
+   * each sunk into the lowest ground under its footprint. One static body; each rock a triangle mesh of its drawn faces.
+   */
+  _buildShoulders (e, s, rng) {
+    const P = this.P, half = P.widthM / 2
+    const q = runAt(e.points, e.polyCum, s), nx = -q.tz, nz = q.tx   // the road's left normal
+    const rotY = Math.atan2(-nz, nx)                                  // local +x (the long axis) → the normal
+    this.shoulderBody = this._eng.createBody({ type: 'static', position: { x: 0, y: 0, z: 0 }, userData: { kind: 'prop' } })
+    const cy = Math.cos(rotY), sy = Math.sin(rotY)
+    for (const sg of [1, -1]) {
+      let c = sg * half, prev = 0
+      for (let k = 0; k < P.shoulderN; k++) {
+        const geo = rockGeo(P.shoulderR, rng, P.axisScale)
+        const bb = geo.boundingBox, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2
+        c += sg * (k ? 0.9 * (prev + hx) : hx); prev = hx   // the first's inner face on the asphalt edge
+        const ts = (rng() - 0.5) * 0.6, p = runAt(e.points, e.polyCum, s + ts)
+        const x = p.x + nx * c, z = p.z + nz * c
+        let g = Infinity
+        for (const [a, b] of [[0, 0], [hx, hz], [hx, -hz], [-hx, hz], [-hx, -hz]]) g = Math.min(g, this._heightAt(x + nx * a + q.tx * b, z + nz * a + q.tz * b))
+        const y = g + hy - P.shoulderSinkM
+        const tris = geo.attributes.position.array, n = tris.length / 3
+        const pos = new Float32Array(tris.length), idx = new Uint32Array(n)
+        for (let i = 0; i < n; i++) {   // local → world exactly as sphereVsMeshInstance and the mesh's rotation.y do
+          const lx = tris[i * 3], ly = tris[i * 3 + 1], lz = tris[i * 3 + 2]
+          pos[i * 3] = x + lx * cy + lz * sy; pos[i * 3 + 1] = y + ly; pos[i * 3 + 2] = z - lx * sy + lz * cy
+          idx[i] = i
+        }
+        this._eng.addMesh(this.shoulderBody, pos, idx, { friction: 0.8, restitution: 0 })   // terrain-physics.js PropPhysics' granite
+        const mesh = new THREE.Mesh(geo, this._mat)
+        mesh.position.set(x, y, z); mesh.rotation.y = rotY
+        mesh.castShadow = mesh.receiveShadow = true
+        this._scene.add(mesh)
+        this.shoulders.push({ x, y, z, c, nx, nz, hx, rotY, tris, R: Math.hypot(hx, hy, hz), mesh, p0: mesh.position.clone() })
+      }
+    }
+  }
+
   /**
    * Build the slide on the road ahead of `truck` ({x, z, fx, fz}: position and forward on the ground plane) and issue the
    * charges. Any earlier slide is cleared first. Rocks drop from a sphere-stacked heap and settle under gravity.
-   * @returns {{x:number,z:number,tx:number,tz:number,s0:number,len:number,n:number}|null} the slide's centre and road tangent, or null off-road.
+   * @returns {{x:number,z:number,tx:number,tz:number,s0:number,len:number,n:number,e:object,dir:number}|null} the slide's centre and road
+   *   tangent, its run `e` and travel sense `dir` along it (s0 and len are on that run's arc), or null off-road.
    */
   build (truck, seed = 1) {
     this.clear()
@@ -94,6 +164,7 @@ export class BossSlide {
     // Heap length from the bounding spheres' volume over width × depth (the research's heap).
     const len = Math.max(3, picks.reduce((a, i) => a + 4.19 * P.sizeR[i] ** 3, 0) / (P.widthM * P.depthM))
     const s0 = on.s + dir * P.aheadM, placed = []
+    this._buildShoulders(e, s0 + dir * len / 2, rng)
     for (const i of picks) {
       const r = P.sizeR[i], along = rng() * len, across = (rng() - 0.5) * (P.widthM - 2 * r)
       const q = runAt(e.points, e.polyCum, s0 + dir * along)
@@ -109,7 +180,7 @@ export class BossSlide {
     }
     this.charges = P.charges
     const m = runAt(e.points, e.polyCum, s0 + dir * len / 2)
-    return { x: m.x, z: m.z, tx: m.tx * dir, tz: m.tz * dir, s0, len, n: this.rocks.size }
+    return { x: m.x, z: m.z, tx: m.tx * dir, tz: m.tz * dir, s0, len, n: this.rocks.size, e, dir }
   }
 
   _spawnRock (size, p, v, q) {
@@ -118,18 +189,21 @@ export class BossSlide {
     return h
   }
 
-  /** Throw one charge from `p` at velocity `v` (world, m and m/s). False when none are left or no slide stands. */
+  /** Throw one charge from `p` at velocity `v` (world, m and m/s). False when none are left, no slide stands, or the
+   *  last throw was under BOSS.cooldownS ago (`cooldown` says how long is left). */
   throwCharge (p, v) {
-    if (this.charges <= 0 || !this.rocks.size) return false
+    if (this.charges <= 0 || !this.rocks.size || this.cooldown > 0) return false
     const body = this._debris.spawn('bossCharge', p, v, { pinned: true })
     if (!body) return false
     this.charges--
+    this.cooldown = this.P.cooldownS
     this.flights.push({ body, t: 0 })
     return true
   }
 
   /** One frame: charges in flight go off on their first touch (once armed) or at the fuse; the flash fades. */
   update (dt) {
+    this.cooldown = Math.max(0, this.cooldown - dt)
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const f = this.flights[i]
       f.t += dt
@@ -188,6 +262,9 @@ export class BossSlide {
   /** Every rock and charge gone. */
   clear () {
     this._debris.remove([...this.rocks.keys(), ...this.flights.map(f => f.body)])
-    this.rocks.clear(); this.flights.length = 0; this.charges = 0; this._flash.visible = false
+    this.rocks.clear(); this.flights.length = 0; this.charges = 0; this.cooldown = 0; this._flash.visible = false
+    if (this.shoulderBody !== null) this._eng.destroyBody(this.shoulderBody)
+    for (const k of this.shoulders) { this._scene.remove(k.mesh); k.mesh.geometry.dispose() }
+    this.shoulders = []; this.shoulderBody = null
   }
 }

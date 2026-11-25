@@ -7,7 +7,17 @@
 // Reported per state (ms/step, p50 / p99): total step, and "slide" = engine step (b3World_GetProfile) + debris JS.
 // The truck's own share is the no-rock base (node's ground query is uncached, so the base is not the game's).
 //
-// Run: node test/boss-slide-proof.mjs [--reps=3] [--seed=1828043085]
+// Slice 2 (DEC-496), the BLOCK checks, first: on `--sites` road sites picked the way a player spawns one (a random run
+// near the origin, the truck parked on it, the slide 40 m ahead, bends included) the settled slide is mapped from above
+// (a ray per 0.2 × 0.3 m cell against rocks and static solids). A cell is an obstacle where the pile stands ≥ H_BLOCK
+// above the deck / ground, or where the ground's own grade is ≥ GRADE_BLOCK (a hillside face or a drop). The WIDEST
+// CORRIDOR is the widest truck that has a path from the slide's near side to its far side between obstacles (twice the
+// largest clearance a path keeps), over a band ±BAND_M across the centre line; a truck is TRACK_W wide at its tyres'
+// outer faces. Then the truck is really driven at the slide along lines across the road (centre, lanes, shoulders) at
+// 12 km/h: "through" = past the slide's far end. Then: a blast beside a shoulder rock leaves it where it was, and the
+// throw delay (BOSS.cooldownS) refuses a second charge until it has run out.
+//
+// Run: node test/boss-slide-proof.mjs [--sites=4] [--reps=3] [--seed=1828043085]   (--sites=0 / --reps=0 skip a part)
 
 import { registerHooks } from 'node:module'
 registerHooks({
@@ -26,49 +36,56 @@ const { computeStaticEquilibrium } = await import('../src/suspension.js')
 const { runAt } = await import('../src/rockslide.js')
 const { BossSlide, BOSS } = await import('../src/boss-slide.js')
 const { DEFAULT_VEHICLE_MODEL } = await import('../data/vehicle-models.js')
+const { GROUP_DEBRIS, GROUP_STATIC } = await import('../src/physics-engine.js')
+const { mulberry32 } = await import('../src/seed.js')
 const { ackermann } = await import('./lib/physics-replay.mjs')
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const REPS = +arg('reps', 3), SEED = +arg('seed', 1828043085)
+const REPS = +arg('reps', 3), SEED = +arg('seed', 1828043085), SITES = +arg('sites', 4)
 const DT = 1 / 60, BED = DEFAULT_VEHICLE_MODEL.bed ?? null
 const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
 const st = a => `${q(a, 0.5).toFixed(3)} / ${q(a, 0.99).toFixed(3)}`
 
 const { w, debris, heightAt } = await hitWorld(SEED)
 const b3 = __b3(), E = w.engine, P = w.P, vs = w.vs
-const boss = new BossSlide({ debris, scene: new THREE.Scene(), road: () => w.road, heightAt })
+const boss = new BossSlide({ debris, engine: E, scene: new THREE.Scene(), road: () => w.road, heightAt })
+// The wheels see the shoulder rocks the way main.js's queryContacts `extra` hands them in.
+const qc = (cx, cy, cz, r, fp, ax) => { const h = w.queryContacts(cx, cy, cz, r, fp, ax); boss.wheelContacts?.(cx, cy, cz, r, h); return h }
 await Promise.all([...boss._kinds, 'bossCharge'].map(k => debris.load(k)))
 
-// A straight road stretch near the origin (the rigid-body-ceiling harness's pick): < 6° heading change over 90 m.
 let run = null
-for (const [, e] of w.road._network) {
-  if (!e.points || e.points.length < 2 || !e.polyCum || e.polyCum.at(-1) < 200) continue
-  for (let s = 60; s < e.polyCum.at(-1) - 120 && !run; s += 10) {
-    const a = runAt(e.points, e.polyCum, s), b = runAt(e.points, e.polyCum, s + 80), c = runAt(e.points, e.polyCum, s + 40)
-    if (Math.hypot(c.x, c.z) < 1000 && Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) < 6 * Math.PI / 180) run = { e, s }
-  }
-  if (run) break
-}
-if (!run) throw new Error('no straight road stretch')
 const at = s => runAt(run.e.points, run.e.polyCum, s)
-w.stream(at(run.s + 40).x, at(run.s + 40).z)
 const deckY = (x, z) => w.road.sampleRoadTopY(x, z) ?? heightAt(x, z)
 
-function park (s) {
-  const eq = computeStaticEquilibrium(P), p = at(s)
+// A straight road stretch near the origin (the rigid-body-ceiling harness's pick): < 6° heading change over 90 m.
+function straightRun () {
+  for (const [, e] of w.road._network) {
+    if (!e.points || e.points.length < 2 || !e.polyCum || e.polyCum.at(-1) < 200) continue
+    for (let s = 60; s < e.polyCum.at(-1) - 120; s += 10) {
+      const a = runAt(e.points, e.polyCum, s), b = runAt(e.points, e.polyCum, s + 80), c = runAt(e.points, e.polyCum, s + 40)
+      if (Math.hypot(c.x, c.z) < 1000 && Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) < 6 * Math.PI / 180) return { e, s }
+    }
+  }
+  throw new Error('no straight road stretch')
+}
+
+function park (s, c = 0, dir = 1) {
+  const eq = computeStaticEquilibrium(P), q0 = at(s), p = { x: q0.x - q0.tz * c, z: q0.z + q0.tx * c }
   vs.position.set(p.x, deckY(p.x, p.z) + eq.bodyY + 0.05, p.z)
-  vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-p.tx, -p.tz))
+  vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-q0.tx * dir, -q0.tz * dir))
   vs.velocity.set(0, 0, 0); vs.angularVelocity.set(0, 0, 0)
   vs.strutComp = [...eq.strutComp]; vs.strutCompVel = [0, 0, 0, 0]; vs.wheelOmega = [0, 0, 0, 0]
   vs.steerAngle = 0; vs.wheelSteerAngles = ackermann(0, P); vs.throttle = 0; vs.brake = 0; vs.handbrake = true   // brake at rest is reverse on the auto box
 }
 const fwd = new THREE.Vector3()
 let sNear = 0
-function pursue (v) {
+// Pure pursuit along the run (`dir` its travel sense), `c` m to the left of its centre line.
+function pursue (v, c = 0, dir = 1) {
   let best = Infinity, sb = sNear
   for (let ds = -6; ds <= 6; ds++) { const p = at(sNear + ds), d = Math.hypot(p.x - vs.position.x, p.z - vs.position.z); if (d < best) { best = d; sb = sNear + ds } }
   sNear = sb
-  const look = Math.max(8, 0.9 * v), tg = at(sNear + look), fw = fwd.set(0, 0, -1).applyQuaternion(vs.quaternion)
+  const look = Math.max(8, 0.9 * v), q0 = at(sNear + dir * look), fw = fwd.set(0, 0, -1).applyQuaternion(vs.quaternion)
+  const tg = { x: q0.x - q0.tz * c, z: q0.z + q0.tx * c }
   const al = Math.atan2(tg.x - vs.position.x, tg.z - vs.position.z) - Math.atan2(fw.x, fw.z), a = Math.atan2(Math.sin(al), Math.cos(al))
   const want = Math.max(-P.maxSteerAngle, Math.min(P.maxSteerAngle, Math.atan2(2 * P.wheelbase * Math.sin(a), look)))
   vs.steerAngle += Math.max(-4.8 * DT, Math.min(4.8 * DT, want - vs.steerAngle)); vs.wheelSteerAngles = ackermann(vs.steerAngle, P)
@@ -79,7 +96,7 @@ function step () {
   const t0 = performance.now()
   debris.beforeStep(w.chassis, BED)
   const t1 = performance.now()
-  stepPhysics(vs, P, DT, w.queryContacts, w.ctx)
+  stepPhysics(vs, P, DT, qc, w.ctx)
   const t2 = performance.now()
   debris.update(1); boss.update(DT)
   const t3 = performance.now()
@@ -94,7 +111,154 @@ function throwAt (t, T = 0.9) {
   return boss.throwCharge(p, { x: (t.x - p.x) / T, y: (t.y - p.y) / T + 9.81 * T / 2, z: (t.z - p.z) / T })
 }
 
+// ── Slice 2 block checks (DEC-496) ─────────────────────────────────────────────────────────────────────────────────
+const H_BLOCK = 0.35                                  // m of pile over the ground the truck rolls over (its wheel radius is 0.37)
+const GRADE_BLOCK = Math.tan(30 * Math.PI / 180)      // ground steeper than 30° is a hillside face or a drop, not a way round
+const TRACK_W = P.trackRear + P.wheelWidth            // m, the truck across its tyres' outer faces (1.68)
+const BAND_M = 14, CELL_C = 0.2, CELL_S = 0.3, CLEAR_CAP = 4
+const LINES = [0, 3.5, -3.5, 6.5, -6.5, 9, -9]        // m left of the centre line: the lanes, the shoulders, past them
+const RAMS = [0, 3.5, -3.5]                           // the same lanes rammed at RAM_KMH (the owner's 40 m run-up)
+const DRIVE_KMH = 12, RAM_KMH = 30
+let fails = 0
+const _pp = new THREE.Vector3(), _qq = new THREE.Quaternion()
+const check = (ok, msg) => { if (!ok) fails++; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${msg}`) }
+
+/** The settled slide from above: obstacle cells, the pile's crest per column across the deck, the widest corridor. */
+function mapSlide (sl) {
+  const n = Math.ceil((sl.len + 8) / CELL_S), m = Math.round(2 * BAND_M / CELL_C) + 1
+  const ob = new Uint8Array(n * m), crest = new Float64Array(m), down = { x: 0, y: -1, z: 0 }
+  for (let i = 0; i < n; i++) {
+    const q = at(sl.s0 + sl.dir * (i * CELL_S - 4))
+    for (let j = 0; j < m; j++) {
+      const c = -BAND_M + j * CELL_C, x = q.x - q.tz * c, z = q.z + q.tx * c, g = deckY(x, z)
+      const grade = Math.hypot(deckY(x + 0.5, z) - deckY(x - 0.5, z), deckY(x, z + 0.5) - deckY(x, z - 0.5))
+      const hit = E.castRay({ x, y: g + 12, z }, down, 24, { collidesWith: GROUP_DEBRIS | GROUP_STATIC })
+      const h = hit ? hit.point.y - g : 0
+      crest[j] = Math.max(crest[j], h)
+      ob[i * m + j] = h >= H_BLOCK || grade >= GRADE_BLOCK ? 1 : 0
+    }
+  }
+  // Clearance of every open cell: the distance to the nearest obstacle (centre to centre, less half a cell), capped.
+  const cl = new Float64Array(n * m), wi = Math.ceil(CLEAR_CAP / CELL_S), wj = Math.ceil(CLEAR_CAP / CELL_C)
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    if (ob[i * m + j]) continue
+    let d2 = CLEAR_CAP * CLEAR_CAP
+    for (let a = Math.max(0, i - wi); a <= Math.min(n - 1, i + wi); a++) for (let b = Math.max(0, j - wj); b <= Math.min(m - 1, j + wj); b++) {
+      if (!ob[a * m + b]) continue
+      const e2 = ((a - i) * CELL_S) ** 2 + ((b - j) * CELL_C) ** 2
+      if (e2 < d2) d2 = e2
+    }
+    cl[i * m + j] = Math.max(0, Math.sqrt(d2) - CELL_C / 2)
+  }
+  // Widest corridor = the bottleneck of the best path from the near row to the far row: add cells widest first
+  // (union-find, 8-neighbours) until the two rows join; the clearance then is the path's narrowest point.
+  const N = n * m, par = Int32Array.from({ length: N + 2 }, (_, k) => k), NEAR = N, FAR = N + 1
+  const find = k => { while (par[k] !== k) { par[k] = par[par[k]]; k = par[k] } return k }
+  const join = (a, b) => { par[find(a)] = find(b) }
+  const order = [...Array(N).keys()].filter(k => !ob[k]).sort((a, b) => cl[b] - cl[a])
+  const on = new Uint8Array(N)
+  let widest = 0
+  for (const k of order) {
+    on[k] = 1
+    const i = (k / m) | 0, j = k % m
+    if (i === 0) join(k, NEAR)
+    if (i === n - 1) join(k, FAR)
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const ii = i + a, jj = j + b
+      if (ii >= 0 && ii < n && jj >= 0 && jj < m && on[ii * m + jj]) join(k, ii * m + jj)
+    }
+    if (find(NEAR) === find(FAR)) { widest = 2 * cl[k]; break }
+  }
+  const deck = [...crest].filter((_, j) => Math.abs(-BAND_M + j * CELL_C) < 5)
+  return { widest, deckBlocked: deck.filter(h => h >= H_BLOCK).length / deck.length, deckMinCrest: Math.min(...deck) }
+}
+
+/** Step until every rock sleeps (≤ 12 s): { s, ms } the settle time and the slide's median ms/step meanwhile (engine + debris JS). */
+function settle () {
+  const ms = []; let k = 0
+  for (; k < 12 * 60; k++) { ms.push(step().slide); if (k % 30 === 29 && asleep() === 1) break }
+  return { s: (k + 1) / 60, ms: q(ms, 0.5), p99: q(ms, 0.99) }
+}
+
+/** Park on the site, build the slide, settle it. */
+function buildAt (site, seed) {
+  run = site; boss.clear(); park(site.s); for (let k = 0; k < 30; k++) step()
+  const fw = fwd.set(0, 0, -1).applyQuaternion(vs.quaternion)
+  const sl = boss.build({ x: vs.position.x, z: vs.position.z, fx: fw.x, fz: fw.z }, seed)
+  if (!sl || sl.e !== site.e) return null
+  const st = settle()
+  return { ...sl, settleS: st.s, settleMs: st.ms, settleP99: st.p99 }
+}
+
+/** Drive at the slide from 25 m short along line `c` at `kmh` for 14 s: m past its far end (> 0 = through). */
+function driveLine (sl, c, kmh = DRIVE_KMH) {
+  park(sl.s0 - sl.dir * 25, c, sl.dir); sNear = sl.s0 - sl.dir * 25
+  for (let i = 0; i < 20; i++) step()
+  const v = kmh / 3.6
+  vs.handbrake = false
+  vs.velocity.copy(fwd.set(0, 0, -1).applyQuaternion(vs.quaternion).multiplyScalar(v)); vs.wheelOmega = [0, 1, 2, 3].map(() => v / P.wheelRadius)
+  for (let i = 0; i < 14 * 60; i++) { pursue(v, c, sl.dir); step() }
+  return (sNear - (sl.s0 + sl.dir * sl.len)) * sl.dir
+}
+
+if (SITES > 0) {
+  // Sites the way a player spawns one: a random run near the origin, any bend, the truck parked on it facing +s.
+  const rng = mulberry32(SEED ^ 0x5173), runs = [...w.road._network.values()].filter(e => e.points?.length > 1 && e.polyCum?.at(-1) > 220)
+  const sites = []
+  for (let t = 0; t < 400 && sites.length < SITES; t++) {
+    const e = runs[(rng() * runs.length) | 0], s = 30 + rng() * (e.polyCum.at(-1) - 180), mid = runAt(e.points, e.polyCum, s + 45)
+    if (Math.hypot(mid.x, mid.z) > 1200 || e.tunnelSpans?.length || e.bridgeSpans?.length) continue
+    if (sites.some(o => Math.hypot(o.mid.x - mid.x, o.mid.z - mid.z) < 300)) continue
+    sites.push({ e, s, mid })
+  }
+  console.log(`BLOCK (DEC-496): ${sites.length} sites, seed ${SEED}; obstacle = pile ≥ ${H_BLOCK} m or ground ≥ 30°; truck ${TRACK_W.toFixed(2)} m wide`)
+  let shoulderDone = false
+  for (const [si, site] of sites.entries()) {
+    w.stream(site.mid.x, site.mid.z)
+    const sl = buildAt(site, si + 1)
+    if (!sl) { console.log(`  site ${si}: not on its run, skipped`); continue }
+    const a = at(sl.s0), b = at(sl.s0 + sl.len), bend = Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) * 180 / Math.PI
+    const mp = mapSlide(sl)
+    const sh = boss.shoulders?.map(r => `${r.c.toFixed(1)}`).join(' ') ?? 'none'
+    console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m | shoulder rocks at c = ${sh}`)
+    check(mp.widest < TRACK_W, `site ${si}: no corridor as wide as the truck (${mp.widest.toFixed(2)} < ${TRACK_W.toFixed(2)} m)`)
+    for (const [kmh, lines] of [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]]) {
+      const through = []
+      for (const c of lines) {
+        const past = driveLine(buildAt(site, si + 1), c, kmh)
+        through.push(`${c}: ${past > 0 ? 'THROUGH' : 'held'} (${past.toFixed(1)} m)`)
+        if (past > 0) fails++
+      }
+      console.log(`    drives at ${kmh} km/h, line c → m past the far end: ${through.join(' · ')}`)
+    }
+    if (!shoulderDone && boss.shoulders?.length) {
+      // A charge against a shoulder rock's road face: the rock is a static body, so it stays put; the pile beside it moves.
+      shoulderDone = true
+      const r = boss.shoulders[0], p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion()
+      E.getTransform(boss.shoulderBody, p0, q0)
+      const pose0 = [...boss.rocks.keys()].map(h => { debris.pose(h, _pp, _qq); return _pp.clone() })
+      const f = -Math.sign(r.c) * (r.hx + 0.3)   // toward the centre line, just off the rock's road face
+      boss.detonate({ x: r.x + r.nx * f, y: r.y + 0.3, z: r.z + r.nz * f })
+      for (let i = 0; i < 120; i++) step()
+      E.getTransform(boss.shoulderBody, p1, q1)
+      const moved = [...boss.rocks.keys()].filter((h, k) => pose0[k] && (debris.pose(h, _pp, _qq), _pp.distanceTo(pose0[k]) > 0.1)).length
+      check(p0.distanceTo(p1) === 0 && q0.equals(q1) && r.mesh.position.equals(r.p0), `a blast at a shoulder rock's road face leaves it where it was (pile rocks moved > 0.1 m: ${moved})`)
+    }
+  }
+  // The throw delay.
+  if (BOSS.cooldownS !== undefined) {
+    if (!boss.rocks.size) buildAt(sites[0], 1)
+    const p = { x: vs.position.x, y: vs.position.y + 1.6, z: vs.position.z }, v = { x: 0, y: 6, z: 0 }
+    const r1 = boss.throwCharge(p, v), r2 = boss.throwCharge(p, v)
+    boss.update(BOSS.cooldownS - 0.05); const r3 = boss.throwCharge(p, v)
+    boss.update(0.1); const r4 = boss.throwCharge(p, v)
+    check(r1 && !r2 && !r3 && r4, `throw delay ${BOSS.cooldownS} s: throw ${r1}, at once ${r2}, at ${BOSS.cooldownS - 0.05} s ${r3}, at ${BOSS.cooldownS + 0.05} s ${r4}`)
+  } else check(false, 'no throw delay (BOSS.cooldownS)')
+  boss.clear(); for (let i = 0; i < 10; i++) step()
+}
+
 const out = []
+if (REPS > 0) { run = straightRun(); w.stream(at(run.s + 40).x, at(run.s + 40).z) }
 for (let rep = 0; rep < REPS; rep++) {
   park(run.s); for (let k = 0; k < 60; k++) step()
   const base = rec(120)
@@ -132,9 +296,11 @@ for (let rep = 0; rep < REPS; rep++) {
   boss.clear(); for (let i = 0; i < 10; i++) step()
 }
 const med = f => { const a = out.map(f).sort((x, y) => x - y); return `${a[a.length >> 1].toFixed(3)} (${a[0].toFixed(3)}–${a.at(-1).toFixed(3)})` }
+if (REPS > 0) {
 console.log(`median (spread) of ${REPS}: slide ms p50 rest ${med(r => q(r.rest.slide, 0.5))} · after charge ${med(r => q(r.after.slide, 0.5))} · drive ${med(r => q(r.drive.slide, 0.5))}`)
 console.log(`  slide ms p99 rest ${med(r => q(r.rest.slide, 0.99))} · after charge ${med(r => q(r.after.slide, 0.99))} · drive ${med(r => q(r.drive.slide, 0.99))}`)
 console.log(`  total ms p50 base ${med(r => r.base)} · rest ${med(r => q(r.rest.total, 0.5))} · after ${med(r => q(r.after.total, 0.5))} · drive ${med(r => q(r.drive.total, 0.5))}`)
 console.log(`  asleep 5 s ${med(r => r.sleep['5s'])} · 15 s ${med(r => r.sleep['15s'])} · settle s ${med(r => r.settleS)} · past far end m ${med(r => r.past)}`)
+}
 w.dispose()
-process.exit(0)
+process.exit(fails ? 1 : 0)
