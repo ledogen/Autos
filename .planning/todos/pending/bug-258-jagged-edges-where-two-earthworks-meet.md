@@ -12,9 +12,10 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-(A) the bank-cliff fix is BUILT on `land/bug-258-bank-cliff` (worktree `CarGame-bug258a`), gate `junction-bank-cliff` green;
-landing waits on the affected gates (`node test/run-all.mjs --serial --changed=src/road.js,test/junction-bank-cliff.mjs,test/gates.mjs,test/bug258-crease-census.mjs`)
-and `fingerprint-world` vs main. Then owner: (B) rounded natural ridges is undecided — he asked for a better sheet.
+(B) at 4 m is BUILT on `land/bug-258b-ridge-round` (worktree `CarGame-bug258b`) but NOT landable: 16 of 162 affected gates
+go red on the new terrain, among them `tutorial-seed` (the pinned tutorial world moves: shop on the far side, legs 30-60 %
+shorter, the flat before its tunnel). The gate says "re-pick the seed, never loosen this" (DEC-344/DEC-402) → owner call:
+re-pick the tutorial seed on (B)'s terrain, or hold (B). The other reds need a classify pass (list in the Log, 2026-11-26).
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -105,15 +106,17 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] Fix proposed to the owner with screenshot sheets (MESH == PHYSICS holds) — card `bug258-jagged-pick`
 - [x] (A) bank-cliff fix built as code, gate `junction-bank-cliff` (2026-11-24)
 - [ ] (A) affected gates green + fingerprint-world vs main, landed
-- [ ] (B) decided on a better sheet (owner)
+- [x] (B) decided: 4 m, offset knob declined (DEC-502, 2026-11-25)
+- [x] (B) built on `land/bug-258b-ridge-round`; ridgeRoundM 0 reproduces main's fingerprint bit for bit (2026-11-26)
+- [ ] (B) tutorial seed re-picked on (B)'s terrain, or (B) held (owner)
+- [ ] (B) the 14 other red gates classified (pinned site vs real defect) and green; landed
 
 ## Decisions
 - 2026-11-24, owner (card bug258-jagged-pick): "2. Build (A) only: the bank-cliff fix, no change to the raw world" — "start with A since its a pure bug fix and put it on main."
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- (B): build or not, on a better sheet. (C) not picked.
-- (B) changes the raw world (ridge tops ≤ 2.8 m lower; routes and streams re-derive). Acceptable for "rounder ridges"?
+- (B) moves the pinned tutorial world (tutorial-seed red, 9 checks). Re-pick the tutorial seed on (B)'s terrain, or hold (B)?
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
@@ -132,3 +135,11 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   `junction-bank-cliff` (3 story regions, every junction leg): main 45 / 61 / 46 cliffs, worst 6.41 / 5.67 / 6.35 m
   (3.20 m at (−557, 163)) → 0; deck 0.000 m. Affected gates + fingerprint held at the orchestrator's word (owner playing).
 - 2026-11-25: fix (A) looked at, "All good". (B) picked at 4 m (DEC-502): landing branch next.
+- 2026-11-26 (lane a, `land/bug-258b-ridge-round` @ e74f6bf3, off main 82aba641): ridgeRoundM = 4 default, route workers
+  get it at init, `truncatedHeightField` now calls coarseHeight (its hand copy would miss the knob). No coarseOctaveOffset.
+  rr 0 = main bit for bit (fingerprint-world). 3 random seeds, rr 0 → 4: streams +0.3 / +2.1 / +8.2 % m, roads −1.7 / −0.7 /
+  −1.8 % km, nodes 71→65 / 73→66 / 70→70. Gates 144/162: re-fixed x-junction (BUG-179 two-leg bends) + tunnel-x-junction
+  (re-picked seeds); still red, all green on main: vertical-curvature (2.33 /m open-road crest, seed11), road-clearance,
+  road-overlap-join, road-loop-trim, bank-steps (10 > 7), connector-bend-bumps, road-pad-fill, rockslide-physics,
+  scenario-route, expedition-camp, story-start-clear, seed-reroll, tutorial-seed, demolition-site, paper-guide-keep,
+  camp-reach. Log `wip/bug-258/gates-land.log`; sheet `wip/bug-258/land-sheet.jpg` (worktree, git-invisible).
