@@ -19,10 +19,10 @@
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import {
-  readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, renameSync, rmSync,
+  readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, renameSync, rmSync, realpathSync,
 } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
-import { join, extname, relative, dirname, basename } from 'node:path';
+import { join, extname, relative, dirname, basename, isAbsolute, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -847,7 +847,7 @@ function indexItems(tickets) {
     }
     return { ...r, category: section, design: kv.design || '', build, needs: list(kv.needs), where: list(kv.where), thumb: thumbs.get(squash(r.title)) || null };
   });
-  return { ...rest, warnings, items };
+  return { ...rest, warnings, items, thumbs: Object.fromEntries(thumbs) };   // thumbs: squashed file name → path, for the Items tab's question cards (INFRA-16)
 }
 
 /* ── stats ────────────────────────────────────────────────────────────── */
@@ -1076,16 +1076,19 @@ async function upload(req, res, url) {
  *   lanes/<id>.now             orchestrator at spawn, the agent at stop (one line)
  *   dives/<slug>.answers.json  owner (dive.js) {status: opened|partial|submitted, openedAt, submittedAt, answers:{<q>:{choice, note}}}
  *   dives/<slug>.taken         orchestrator    empty; "acted on": the dive page goes read-only
+ *   items/<docId>.json        owner (page)   {answers:{<q>:…}, at}  (INFRA-16: the Items tab's questions; docId = <itemId> | _global | _stock | _rarity | _lines | thumb_<id>_r<N>)
+ *   items/<docId>.taken.json   orchestrator   {at}; "folded": a card is unread while answers.at != taken.at
  * A deep dive's DOCUMENT is .planning/dives/<slug>.html in this repo (INFRA-12), served at /dives/.
+ * GET /file?p=<absolute path> (INFRA-17) serves a path written on a card; see fileRoute.
  * Agents use plain file tools. An owed pair that has been acted on is MOVED to
  * answered/ (not served), so "what is new" is a directory listing.
  * PAGE_PUT / PAGE_DEL are the whole of what the page may change. These routes
  * are deliberately NOT loopback-only (unlike /upload): the owner's phone
  * reaches them over Tailscale. */
 const DATA = process.env.LEDOREPO_DATA || join(homedir(), 'CodeShit', 'ledorepo', 'projects', 'cargame');
-const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives'];
+const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives', 'items'];
 const DIVE_RE = /^\/dives\/[\w-]+\.(html|png|jpg|svg)$/;
-const PAGE_PUT = /^(inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json)$/;
+const PAGE_PUT = /^(inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json)$/;
 const PAGE_DEL = /^inbox\/\d{14}-[a-z0-9]{4}\.json$/;
 const DATA_MAX = 65536;
 
@@ -1130,6 +1133,34 @@ async function dataRoute(req, res, url) {
   return send(403, { ok: false, msg: `the page may not ${req.method} ${rel || '/'}` });
 }
 
+/* ── GET /file?p=<absolute path> (INFRA-17) ────────────────────────────────
+ * Makes an absolute path written on a card (a sheet in wip/, a log) clickable. Read-only and narrow:
+ * only under ~/CodeShit (symlinks and `..` resolved FIRST, so a link out is refused), no dotfile or
+ * dot-directory anywhere in the path (.git, .env), and only the types below. `sandbox` stops an html
+ * file opened from here from reaching the dashboard's own write routes. */
+const FILE_ROOT = process.env.DASH_FILE_ROOT || join(homedir(), 'CodeShit');
+const FILE_TYPES = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.html': 'text/html; charset=utf-8', '.json': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
+  '.log': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.jsonl': 'text/plain; charset=utf-8',
+};
+function fileRoute(req, res, url) {
+  const fail = (code, msg) => { res.writeHead(code, { 'content-type': 'text/plain' }); res.end(msg); };
+  if (req.method !== 'GET') return fail(403, 'GET only');
+  const p = url.searchParams.get('p') || '';
+  if (!isAbsolute(p) || p.includes('\0')) return fail(403, 'absolute paths only');
+  let real;
+  try { real = realpathSync(p); } catch { return fail(404, 'no such file'); }
+  const root = realpathSync(FILE_ROOT);
+  if (!real.startsWith(root + sep)) return fail(403, 'outside the allowed folder');
+  if (relative(root, real).split(sep).some((seg) => seg.startsWith('.'))) return fail(403, 'dotfiles are not served');
+  const type = FILE_TYPES[extname(real).toLowerCase()];
+  if (!type) return fail(403, 'file type not served');
+  if (!statSync(real).isFile()) return fail(403, 'not a file');
+  res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff' });
+  res.end(readFileSync(real));
+}
+
 function serve(port) {
   const handle = async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -1139,6 +1170,7 @@ function serve(port) {
       res.end(JSON.stringify({ ok: true, tickets: tickets.length, generated: stats.generated }));
       return;
     }
+    if (url.pathname === '/file') { fileRoute(req, res, url); return; }
     if (url.pathname === '/upload' && req.method === 'POST') { await upload(req, res, url); return; }
     if (url.pathname === '/data' || url.pathname.startsWith('/data/')) { await dataRoute(req, res, url); return; }
     const p = decodeURIComponent(url.pathname);
