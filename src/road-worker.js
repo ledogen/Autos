@@ -77,7 +77,7 @@ export class RoadRouteWorker {
                 coarseFreq:      params.coarseFreq,
                 coarseOctaves:   params.coarseOctaves,
                 ridgeSharpness:  params.ridgeSharpness,
-                ridgeRoundM:     params.ridgeRoundM,   // BUG-258: coarseHeight reads it (hCoarse, hTrunc)
+                ridgeRoundM:     params.ridgeRoundM,   // BUG-258: coarseHeight reads it (hCoarse; hTrunc stays unrounded)
             },
         }
         for (const w of this._workers) w.postMessage(msg)
