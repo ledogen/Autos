@@ -53,7 +53,7 @@ window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase he
 import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
-import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, startCrankAudio, stopCrankAudio, playCatchAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb } from './engine-audio.js'
+import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb } from './engine-audio.js'
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem } from './terrain.js'
@@ -11076,10 +11076,17 @@ document.addEventListener('visibilitychange', () => setAudioPageActive(!document
 // counts — a click too: a resumed run is reached by mouse alone (continue → resume) with the engine
 // already idling, and a keydown-only unlock left it silent until the first key. Idempotent.
 function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio() }
-window.addEventListener('pointerdown', _unlockAudio, true)
+// BUG-239: window + capture, so no menu / card handler (menu-nav.js and the dialogue card stopPropagation on the
+// keys a keyboard-only player uses) can swallow it. It stays armed until the context reports `running`: a key the
+// browser does not count as a gesture (Escape) leaves it suspended, and the next key resumes it.
+for (const ev of ['keydown', 'pointerdown', 'touchstart']) {
+  window.addEventListener(ev, function unlock () {
+    _unlockAudio()
+    if (getAudioContext(false)?.state === 'running') window.removeEventListener(ev, unlock, true)
+  }, true)
+}
 
 document.addEventListener('keydown', e => {
-  _unlockAudio()
   if (e.key === '\\') toggleRecording()
   if (e.key === 'i' && e.ctrlKey) openInitialCondition(vehicleState, RANGER_PARAMS)
   // 'p' = MARK THIS PLACE: write a kind:"place" capture at the truck — the replayable spatial bug
