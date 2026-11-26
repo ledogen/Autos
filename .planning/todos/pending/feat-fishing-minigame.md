@@ -155,3 +155,7 @@ activity between drives — and a modest food/item/currency source — without t
 - Perk semantics + the SM-INV-9 buff-erosion tension (escalate there): `.planning/story-mode/DESIGN.md`
   (SM-INV-9 spirits/buffs change rules not balance sheets; SM-INV-7 no comfort curve; SM-INV-5 wear).
   The perk delivers into whatever damage/energy model FEAT-33/FEAT-26/milestone-3 defines.
+
+## Log
+
+- 2026-11-25: DEC-504: post alpha.
