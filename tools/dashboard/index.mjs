@@ -1076,6 +1076,8 @@ async function upload(req, res, url) {
  *   lanes/<id>.now             orchestrator at spawn, the agent at stop (one line)
  *   dives/<slug>.answers.json  owner (dive.js) {status: opened|partial|submitted, openedAt, submittedAt, answers:{<q>:{choice, note}}}
  *   dives/<slug>.taken         orchestrator    empty; "acted on": the dive page goes read-only
+ *   items/<docId>.json        owner (page)   {answers:{<q>:…}, at}  (INFRA-16: the Items tab's questions; docId = <itemId> | _global | _stock | _rarity | _lines | thumb_<id>_r<N>)
+ *   items/<docId>.taken.json   orchestrator   {at}; "folded": a card is unread while answers.at != taken.at
  * A deep dive's DOCUMENT is .planning/dives/<slug>.html in this repo (INFRA-12), served at /dives/.
  * Agents use plain file tools. An owed pair that has been acted on is MOVED to
  * answered/ (not served), so "what is new" is a directory listing.
@@ -1083,9 +1085,9 @@ async function upload(req, res, url) {
  * are deliberately NOT loopback-only (unlike /upload): the owner's phone
  * reaches them over Tailscale. */
 const DATA = process.env.LEDOREPO_DATA || join(homedir(), 'CodeShit', 'ledorepo', 'projects', 'cargame');
-const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives'];
+const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives', 'items'];
 const DIVE_RE = /^\/dives\/[\w-]+\.(html|png|jpg|svg)$/;
-const PAGE_PUT = /^(inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json)$/;
+const PAGE_PUT = /^(inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json)$/;
 const PAGE_DEL = /^inbox\/\d{14}-[a-z0-9]{4}\.json$/;
 const DATA_MAX = 65536;
 
