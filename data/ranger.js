@@ -514,6 +514,7 @@ export const RANGER_PARAMS = {
   coarseFreq:      0.0005, // 1/m — base frequency (1/2000 m = 2 km wavelength)
   coarseOctaves:   4,      // octave count; each halves wavelength, gain 0.5 per octave
   ridgeSharpness:  1.6,    // pow() exponent; 1=linear ridges, 2.5=moderate peaks, 4=knife-edge
+  ridgeRoundM:     4,      // m — each octave's ridge crest is rounded over about this width (BUG-258 (B), DEC-502); 0 = knife
 
   // Fine FBM layer (TERR-02: suspension texture)
   fineAmplitude:   0.5,    // m — slope perturbation at 20 m wavelength (P7-3 calibrated lock)

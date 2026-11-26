@@ -29,7 +29,7 @@ export const GRID_SAMPLES = 65   // vertices per side (64 cells), avoids seams
  * scalars only). Add a field to height() and it MUST land here, or the Worker mesh silently diverges
  * from physics' analyticHeight (mesh != physics).
  */
-export const HEIGHT_PARAM_KEYS = ['coarseAmplitude', 'coarseFreq', 'coarseOctaves', 'ridgeSharpness',
+export const HEIGHT_PARAM_KEYS = ['coarseAmplitude', 'coarseFreq', 'coarseOctaves', 'ridgeSharpness', 'ridgeRoundM',
     'fineAmplitude', 'fineFreq', 'regionalStrength', 'regionalScale']
 
 /** The coarse layer's seeded noise — the ONE derivation road.js and the route Worker share. */
@@ -51,7 +51,7 @@ export function makeTerrainNoise(worldSeed) {
 // Three-layer height: coarse ridged-multifractal + fine FBM × regional modulator.
 
 export function coarseHeight(wx, wz, noiseCoarse, params) {
-    const { coarseAmplitude, coarseFreq, coarseOctaves, ridgeSharpness } = params
+    const { coarseAmplitude, coarseFreq, coarseOctaves, ridgeSharpness, ridgeRoundM } = params
     let h = 0
     let freq = coarseFreq
     let amp  = coarseAmplitude
@@ -59,7 +59,11 @@ export function coarseHeight(wx, wz, noiseCoarse, params) {
     const lacunarity = 2.0
     for (let o = 0; o < coarseOctaves; o++) {
         const n = noiseCoarse(wx * freq, wz * freq)
-        const ridged = 1.0 - Math.abs(n)
+        // BUG-258 (B), DEC-502: |n| -> sqrt(n² + e²), e = ridgeRoundM·freq·3 per octave (3 ≈ the noise's lattice
+        // gradient), so each octave's knife ridge is rounded over ~ridgeRoundM metres instead of meeting in a crease
+        // the 1 m mesh draws as a sawtooth. The grain (shared peaks, grid-aligned ridges) stays (BUG-266 declined).
+        const e = ridgeRoundM * freq * 3
+        const ridged = Math.max(0, 1.0 - Math.sqrt(n * n + e * e))
         const shaped = Math.pow(ridged, ridgeSharpness)
         h += shaped * amp
         freq *= lacunarity
