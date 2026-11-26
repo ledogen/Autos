@@ -142,6 +142,7 @@ import { PropSystem } from './props/prop-system.js'        // FEAT-06: procedura
 import { StreamMotion } from './stream-priority.js'         // PERF-33: travel direction + jump detection for streaming order
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
 import { ClutterQueue } from './clutter.js'                // FEAT-278: world clutter streams in after the loading screen
+import { placeRoadSigns } from './road-signs.js'          // FEAT-72 (DEC-501): warning signs derived from the road
 import { scatterTreePositions } from './props/prop-scatter.js'  // FEAT-45: read-only tree re-roll (camp shade score)
 import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-shadow-bake.js'  // PERF-07: baked prop-shadow atlas
 import { TerrainBake } from './terrain-bake.js'   // PERF-48 lever 6: far terrain baked into an atlas (DEC-234)
@@ -3372,6 +3373,9 @@ const _ornaments = []   // FEAT-149: [{ kind, mesh, lift, body }] — knockable 
 // (src/clutter.js). Its own ceiling per frame: a yard piece is one clone, ~0.1–0.3 ms.
 const _clutter = new ClutterQueue()
 const CLUTTER_MS = 1
+// FEAT-72 (DEC-501): the region's road signs, placed once at go-live (src/road-signs.js) and streamed in with the yards.
+// Knocked like the lawn furniture (_ornaments): "it stands again when its patch re-streams" (DEC-473's path).
+let _roadSigns = []
 // BUG-164: one Group per POI holding its model (or cube) and its yard, culled as a unit past the drawn terrain
 // (_updateMissionRings). Before this every building in the region drew at any range: past the terrain edge it hung
 // in the sky as a fog-coloured silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
@@ -3518,6 +3522,14 @@ function _rebuildPoiMarkers () {
     })
     clutterKeys.add(r.key)
   }
+  // FEAT-72: the road signs, one yard each so a sign hides with its terrain chunk; queued like the yards.
+  for (const sat of _roadSigns) {
+    const g = new THREE.Group()
+    g.userData.x = sat.x; g.userData.z = sat.z
+    _poiGroup.add(g)
+    _poiYards.push(g)
+    _clutter.add(sat.x, sat.z, () => _spawnSatellite(sat, g)); clutterKeys.add(sat.key)
+  }
   void _clutter.openWhen(Promise.all([...clutterKeys].map(getModel)))   // FEAT-278: no clone waits on a fetch
 }
 
@@ -3533,6 +3545,7 @@ function _spawnSatellite (sat, parent) {
   const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant })
   m.position.set(sat.x, sat.y, sat.z)
   m.rotation.y = sat.yaw
+  if (sat.mirror) m.scale.x = -1   // FEAT-72: a winding-road sign's S starts the way its first bend turns
   parent.add(m)
   const knock = PROP_MODELS[sat.key]?.knockable
   if (knock) {
@@ -9982,6 +9995,9 @@ const storySystem = new StorySystem({
     // FEAT-299: then the zones grow along the planners' roads, and FEAT-164 adds zones until no road is more
     // than campReachM from one.
     campSystem.growAreas(mainNodes, p => Math.hypot(p.x - center.x, p.z - center.z) <= radius - REGION_MARGIN)
+    // FEAT-72 (DEC-501): AFTER the POIs and houses (a sign keeps out of their lots). Behind the loading screen: ~1.5–3 s a region.
+    _roadSigns = placeRoadSigns(roadSystem, { height: _demoWorld.height, isWater: _demoWorld.isWater,
+      region: { x: center.x, z: center.z, r: radius } }).signs
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: the road closures
     // Only the chunks a pad reaches: pads are the one carve input that changed here. Pads never bump
@@ -10053,6 +10069,7 @@ const storySystem = new StorySystem({
     campSystem.clear()   // FEAT-45: no camping zones outside a live story region
     roadSystem?.setCampPads(null)   // …and no camp benches: free roam's ground is the seed's ground
     _closeCampUi()
+    _roadSigns = []   // FEAT-72: free roam has no signs
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: poiSystem.clear() emptied the rows, so this only clears them
     terrainSystem?.rebuildAllChunksFromWorker()
