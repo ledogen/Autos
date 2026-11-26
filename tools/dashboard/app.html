@@ -240,6 +240,23 @@
             padding:6px 12px; font:inherit; cursor:pointer; text-align:left; }
   .lv-opt:hover { border-color:var(--dimmer); text-decoration:none; }
   .lv-opt.on { border-color:var(--asset); color:var(--asset); font-weight:600; }
+  /* items tab: the questions (INFRA-16) and linked paths (INFRA-17) */
+  .iq { display:flex; flex-direction:column; gap:10px; }
+  .iqc { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; display:flex; gap:12px; }
+  .iqc .pic { flex:none; width:56px; height:56px; object-fit:contain; background:var(--panel2); border-radius:6px; }
+  .iqc .main { min-width:0; flex:1; }
+  .iqc .sum { color:var(--dimmer); font-size:12.5px; margin:2px 0; }
+  .iqc summary, .iq-set > summary { cursor:pointer; padding:4px 0; }
+  .iq-g { margin:8px 0; } .iq-g .gl { color:var(--dimmer); font-size:11px; text-transform:uppercase; letter-spacing:.5px; }
+  .iq-q { margin:6px 0 10px; } .iq-q .qt { font-size:13px; } .iq-q .hint { color:var(--dimmer); font-size:12px; }
+  .iq-q .lv-opts { margin:4px 0; } .iq-q textarea { min-height:2em; }
+  .lv-opt.pre:not(.on) { border-style:dashed; }
+  .iq-ruled { color:var(--ok, #7fd97f); font-size:12.5px; } .iq-ruled b { margin-right:6px; }
+  .iq-odds { color:var(--dim); font-size:12.5px; } .iq-odds li { margin:2px 0; }
+  .iq-tab { border-collapse:collapse; font-size:12.5px; } .iq-tab td, .iq-tab th { border:1px solid var(--line); padding:2px 8px; text-align:left; }
+  .iq-thumbs { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
+  .iq-thumbs .iqc { flex-direction:column; } .iq-thumbs img.big { width:96px; height:96px; object-fit:contain; }
+  .fthumb { height:44px; vertical-align:middle; border-radius:4px; border:1px solid var(--line); margin-right:6px; }
   .lv-board { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; align-items:start; }
   .lv-lane { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
   .lv-lane h3 { margin:0 0 2px; font-size:14.5px; }
@@ -310,12 +327,28 @@ const PATH_RE = /(?:\.planning|src|test|data|assets|tools|scenarios|docs)\/[\w./
 // ~100 columns, so most bold runs of any length straddle a newline.
 const LINK_RE = /\[([^\]]+)\]\(([^)\s]+)\)/;
 const CODE_RE = /`[^`\n]+`/;
+// INFRA-17: addresses and absolute local paths on cards. Runs on ESCAPED text, so no `<`, `>` reaches a href;
+// the classes also stop at quotes, `&` and `)` so a match can never leave the attribute it lands in.
+const URL_RE = /https?:\/\/(?:localhost|m4air)(?::\d+)?(?:\/[^\s`)"'&\]]*)?/;
+const ABS_RE = /\/Users\/ledogen\/CodeShit\/[^\s`)"'&\]]+/;
+const SERVED_RE = /\.(?:png|jpe?g|gif|webp|html|json|jsonl|txt|log|md)$/i;   // the types GET /file serves (index.mjs FILE_TYPES)
+const IMG_RE = /\.(?:png|jpe?g|gif|webp)$/i;
 
 function ticketLink(id) {
   const t = BY_ID.get(id);
   if (!t) return `<span class="tref gone">${id}</span>`;
   const title = esc(`${t.title} — ${t.status}`);
   return `<a class="tref" href="#/t/${id}" title="${title}">${id}</a>`;
+}
+const trimTail = m => { const t = /[.,;:!?]+$/.exec(m)?.[0] || ''; return [t ? m.slice(0, -t.length) : m, t]; };
+function localLink(m, inCode) {   // m is a URL_RE or ABS_RE match; punctuation that ended the sentence stays outside the link
+  const [x, tail] = inCode ? [m, ''] : trimTail(m);
+  const label = inCode ? `<code>${x}</code>` : x;
+  if (/^https?:/.test(x)) return `<a class="pathref" href="${x}" target="_blank" rel="noopener">${label}</a>${tail}`;
+  if (!SERVED_RE.test(x)) return `<a class="pathref" href="vscode://file${x}" title="open in VS Code">${label}</a>${tail}`;   // code and the rest: the editor, as for repo paths
+  const href = '/file?p=' + encodeURIComponent(x);
+  const thumb = IMG_RE.test(x) ? `<a href="${href}" target="_blank" rel="noopener"><img class="fthumb" src="${href}" alt="" loading="lazy"></a>` : '';
+  return `${thumb}<a class="pathref" href="${href}" target="_blank" rel="noopener" title="open this file">${label}</a>${tail}`;
 }
 const pathLink = p =>
   `<a class="pathref" href="vscode://file${STATS.root}/${p}" title="open ${p} in VS Code">${p}</a>`;
@@ -325,7 +358,7 @@ function inline(text) {
   const keep = html => { tokens.push(html); return `\u0000${tokens.length - 1}\u0000`; };
 
   const combined = new RegExp(
-    [CODE_RE.source, LINK_RE.source, TICKET_RE.source, PATH_RE.source].join('|'), 'g',
+    [CODE_RE.source, LINK_RE.source, TICKET_RE.source, URL_RE.source, ABS_RE.source, PATH_RE.source].join('|'), 'g',
   );
   let out = text.replace(combined, (m) => {
     if (m.startsWith('`')) {
@@ -337,6 +370,7 @@ function inline(text) {
         return keep(BY_ID.has(inner)
           ? `<a class="tref" href="#/t/${inner}">${code}</a>` : code);
       }
+      if (new RegExp(`^(?:${URL_RE.source}|${ABS_RE.source})$`).test(inner)) return keep(localLink(inner, true));
       if (new RegExp(`^${PATH_RE.source}$`).test(inner)) {
         return keep(`<a class="pathref" href="vscode://file${STATS.root}/${inner}"`
           + ` title="open ${inner} in VS Code">${code}</a>`);
@@ -352,6 +386,7 @@ function inline(text) {
       return keep(`<a href="${url}"${ext}>${label}</a>`);
     }
     if (new RegExp(`^${TICKET_RE.source}$`).test(m)) return keep(ticketLink(m));
+    if (new RegExp(`^(?:${URL_RE.source}|${ABS_RE.source})$`).test(m)) return keep(localLink(m));
     return keep(pathLink(m));
   });
 
@@ -1066,6 +1101,112 @@ function itemCard(x) {
     </div>`;
 }
 
+/* ── item questions (INFRA-16) ──────────────────────────────────────────
+ * The owner's answers live in items/<docId>.json = {answers, at} (docId = an item id, _global, _stock, _rarity,
+ * thumb_<id>[_r<N>]); the questions are items-questions.js. A doc is "unread" while its `at` differs from the
+ * orchestrator's items/<docId>.taken.json. Saving copies saveAnswer: debounce, PUT, repaint only when not typing. */
+import * as Q from '/items-questions.js';
+const sq = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const IQ_BL = { F: 'What it does', L: 'How strong', S: 'Where from' };
+const QREG = new Map();   // 'doc\0k' → the question, refilled on every paint; the click handler looks buttons up here
+const iAns = (doc) => DATA.items?.[doc + '.json']?.answers || {};
+const iUnread = (doc) => { const at = DATA.items?.[doc + '.json']?.at; return !!at && at !== DATA.items?.[doc + '.taken.json']?.at; };
+const iThumb = (key) => { const p = ITEMS.thumbs?.[sq(key)]; return p ? '/' + p : ''; };
+const iDocOf = (id, round) => round > 1 ? `thumb_${id}_r${round}` : 'thumb_' + id;
+const iSet = (v) => Array.isArray(v) ? v.length > 0 : v != null && v !== '';
+const itimers = new Map();
+const onItems = () => location.hash.split('?')[0] === '#/items';
+
+function saveItem(doc, patch) {
+  const cur = DATA.items[doc + '.json']?.answers || {}, answers = { ...cur, ...patch };
+  for (const k of Object.keys(patch)) if (patch[k] == null || patch[k] === '') delete answers[k];
+  const d = DATA.items[doc + '.json'] = { answers, at: new Date().toISOString() };
+  return putData(`items/${doc}.json`, d);
+}
+const iTag = (t, cls = '') => `<span class="lv-tag ${cls}">${esc(t)}</span>`;
+const iNote = (doc, k, ph) => `<textarea data-idoc="${attr(doc)}" data-ik="${attr(k)}" placeholder="${attr(ph)}">${esc(iAns(doc)[k] || '')}</textarea>`;
+
+function iqHtml(doc, q, ruled, other = true) {
+  QREG.set(doc + '\0' + q.k, q);
+  const cur = iAns(doc)[q.k];
+  const head = `<div class="iq-q"><div class="qt">${esc(q.q)}</div>${q.hint && !ruled ? `<div class="hint">${esc(q.hint)}</div>` : ''}`;
+  if (ruled) return `${head}<div class="iq-ruled"><b>Ruled</b>${esc(ruled)}</div></div>`;
+  const opts = q.o.map((o, i) => {
+    const on = q.t === 'one' ? cur === o : Array.isArray(cur) && cur.includes(o);
+    return `<button class="lv-opt${on ? ' on' : ''}${(q.pre || []).includes(o) ? ' pre' : ''}" data-iq="${attr(doc)}" data-k="${attr(q.k)}" data-o="${i}">${esc(o)}</button>`;
+  }).join('');
+  return `${head}<div class="lv-opts">${opts}</div>${other ? iNote(doc, q.k + '_other', 'Other / say more') : ''}</div>`;
+}
+const iGroups = (doc, qs, ruled = {}) => ['F', 'L', 'S'].map((b) => {
+  const l = qs.filter((q) => q.b === b);
+  return l.length ? `<div class="iq-g"><div class="gl">${IQ_BL[b]}</div>${l.map((q) => iqHtml(doc, q, ruled[q.k])).join('')}</div>` : '';
+}).join('');
+const iHas = (it, q) => (it.ruled && q.k in it.ruled) || iSet(iAns(it.id)[q.k]);
+const iSigned = (id) => Q.SIGNED.some((x) => sq(x) === sq(id)) || (() => { const r = Q.REVIEW.find((x) => sq(x[0]) === sq(id)); return !!r && iAns(iDocOf(r[0], r[1])).verdict === 'ship'; })();
+
+function iqCard(it) {
+  const got = it.all.filter((q) => iHas(it, q)).length, done = it.all.every((q) => q.opt || iHas(it, q));
+  const th = iThumb(it.thumb || it.id), unread = iUnread(it.id), key = 'iq-' + it.id;
+  const body = `${iGroups(it.id, it.all, it.ruled || {})}${iNote(it.id, 'notes', 'Notes on ' + it.name)}`;
+  return `<div class="iqc" id="i_${attr(it.id)}">${th ? `<img class="pic" src="${th}" alt="">` : '<span class="pic"></span>'}
+    <div class="main"><div class="lv-row"><b>${esc(it.name)}</b>${iTag(it.status, it.status === 'shipped' ? 'done' : '')}${iTag(it.design)}
+      ${it.blocked ? iTag('blocked: ' + it.blocked, 'bad') : ''}${Q.LIVE.includes(it.id) ? iTag('obtainable', 'done') : ''}
+      ${th && iSigned(it.thumb || it.id) ? iTag('thumbnail signed off', 'done') : ''}${done ? iTag('answered', 'done') : ''}${unread ? iTag('unread', 'new') : ''}</div>
+    <div class="sum">${inline(esc(it.sum || ''))}</div>
+    <details data-key="${key}"${lvOpen.has(key) ? ' open' : ''}><summary>Questions · ${got} / ${it.all.length} answered</summary>${body}</details></div></div>`;
+}
+
+function iqSetup() {
+  const A = { _global: iAns('_global'), _stock: iAns('_stock') };
+  const qs = (list) => list.map((q) => iqHtml('_global', q, Q.GLOBAL_RULED[q.k])).join('');
+  const rows = Q.STOCK.flatMap((g) => g[1]);
+  const rarity = `<table class="iq-tab"><tr>${['Old shelf word', 'Weight', 'New tier', 'Weight', 'One auto shop, 12-day run'].map((t) => `<th>${esc(t)}</th>`).join('')}</tr>${
+    Q.RARITY_MAP.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><span style="color:${esc(r[5])}">&#9632;</span> ${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('')}</table>
+    ${Q.RARITY_QS.map((q) => iqHtml('_rarity', q)).join('')}${iNote('_rarity', 'notes', 'Notes on the rarity tiers')}`;
+  const tiers = Q.STOCK.map(([g, list]) => `<div class="iq-g"><div class="gl">${esc(g)}</div>${list.map(([id, name, , where, now]) =>
+    iqHtml('_stock', { k: id, t: 'one', q: `${name} — ${where}`, o: Q.TIERS, pre: [now] }, null, false)).join('')}</div>`).join('');
+  const odds = `<p class="iq-odds">${esc(Q.oddsLine(A))}</p><div class="iq-odds">A bonus reward, by giver and rank gate. Rewards use the same table, so an Often item crowds out the rest of a giver’s pool:
+    <ul>${Q.rewardOdds(A).map(([n, t]) => `<li><b>${esc(n)}</b> — ${esc(t)}</li>`).join('')}</ul></div>`;
+  const unread = ['_global', '_stock', '_rarity'].some(iUnread);
+  const key = 'iq-setup';
+  return `<details class="iq-set" data-key="${key}"${lvOpen.has(key) ? ' open' : ''}><summary><b>Setup</b>: global questions, rarity tiers, how likely each item is, prices ${unread ? iTag('unread', 'new') : ''}</summary>
+    <h3 class="subgrp">Global questions</h3>${iGroups('_global', Q.GLOBAL, Q.GLOBAL_RULED)}
+    <h3 class="subgrp">Rarity tiers (FEAT-192)</h3>${rarity}
+    <h3 class="subgrp">How likely each item is, on the shelf and as a reward</h3>${qs(Q.STOCK_QS)}<h4>The shelf</h4>${qs(Q.SHELF_QS)}${odds}<h4>Each item</h4>${tiers}${iNote('_stock', 'notes', 'Notes on the shelf, the rewards or the prices')}
+    <h3 class="subgrp">Prices and repairs (stand-ins until you set them)</h3>${qs(Q.PRICE_QS)}</details>`;
+}
+
+function iqThumbs() {
+  const cards = Q.REVIEW.map(([id, round, change, said]) => {
+    const doc = iDocOf(id, round), a = iAns(doc), th = iThumb(id);
+    const name = (Q.ITEMS.find((i) => i.id === sq(id)) || {}).name || Q.PART_ICONS[id] || id;
+    const vq = { k: 'verdict', t: 'one', q: 'Verdict', o: ['ship', 'rework'] };
+    QREG.set(doc + '\0verdict', vq);
+    return `<div class="iqc">${th ? `<img class="big" src="${th}" alt="">` : ''}<div><b>${esc(name)}</b> · round ${round} ${iUnread(doc) ? iTag('unread', 'new') : ''}
+      ${said ? `<div class="sum">You said: ${esc(said)}</div>` : ''}${change ? `<div class="sum">Changed: ${esc(change)}</div>` : ''}
+      <div class="lv-opts">${vq.o.map((o, i) => `<button class="lv-opt${a.verdict === o ? ' on' : ''}" data-iq="${attr(doc)}" data-k="verdict" data-o="${i}">${o === 'ship' ? 'Ship it' : 'Rework'}</button>`).join('')}</div>
+      ${iNote(doc, 'note', 'What to change')}</div></div>`;
+  });
+  const judged = Q.REVIEW.filter(([id, r]) => iAns(iDocOf(id, r)).verdict).length, key = 'iq-thumbs';
+  return `<details class="iq-set" data-key="${key}"${lvOpen.has(key) ? ' open' : ''}><summary><b>Thumbnails to judge</b> · ${judged} / ${Q.REVIEW.length} judged (latest round only)</summary><div class="iq-thumbs">${cards.join('')}</div></details>`;
+}
+
+function iqSection(qtext) {
+  const list = Q.ITEMS.filter((it) => !qtext || it.name.toLowerCase().includes(qtext));
+  const cats = [...new Set(list.map((i) => i.cat))];
+  const unread = Object.keys(DATA.items).filter((f) => f.endsWith('.json') && !f.endsWith('.taken.json') && iUnread(f.slice(0, -5))).length;
+  return `<section class="iq"><h2 class="sec">Questions <span class="count">${Q.ITEMS.filter((it) => it.all.every((q) => q.opt || iHas(it, q))).length} of ${Q.ITEMS.length} items answered${unread ? ` · ${unread} unread` : ''}</span>
+      <span class="lv-state${lvBad ? ' bad' : ''}" id="lv-state">${esc(lvState)}</span></h2>
+    ${qtext ? '' : iqSetup() + iqThumbs()}
+    ${cats.map((c) => `<h3 class="subgrp">${esc(c)}</h3>${list.filter((i) => i.cat === c).map(iqCard).join('')}`).join('')}</section>`;
+}
+function paintItems() {
+  if (!onItems()) return;
+  const y = scrollY; QREG.clear();
+  document.getElementById('app').innerHTML = viewItems();
+  scrollTo(0, y);
+}
+
 function viewItems() {
   const all = ITEMS.items;
   const f = readFilters('items');
@@ -1086,6 +1227,7 @@ function viewItems() {
   }).join('');
 
   return `
+    ${iqSection(q)}
     ${warnTable(ITEMS.warnings)}
     ${ITEMS.guide ? `<details class="guide"><summary>How to read</summary><div class="body">${md(ITEMS.guide)}</div></details>` : ''}
     <div class="filters">
@@ -1105,7 +1247,7 @@ function viewItems() {
  * State is files served by /data (index.mjs § lane tracker data); the page
  * writes only inbox/<id>.json and owed/<id>.answer.json. It polls every 5 s and
  * never repaints over a text box the owner is typing in. */
-let DATA = { inbox: {}, owed: {}, lanes: {}, dives: {} }, DATA_RAW = '';
+let DATA = { inbox: {}, owed: {}, lanes: {}, dives: {}, items: {} }, DATA_RAW = '';
 let draft = '', lvState = '', lvBad = false, lvDirty = false;
 const lvOpen = new Set();          // <details> the owner opened, kept across repaints
 const noteTimers = new Map();
@@ -1266,6 +1408,34 @@ function saveAnswer(id, patch) {
   }, 5000);
 }
 
+
+{
+  const app = document.getElementById('app');
+  app.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-iq]');
+    if (!b || !onItems()) return;
+    const doc = b.dataset.iq, q = QREG.get(doc + '\0' + b.dataset.k), o = q.o[+b.dataset.o], cur = iAns(doc)[q.k];
+    let v;
+    if (q.t === 'one') v = cur === o ? null : o;   // a second click clears it
+    else { const set = new Set(Array.isArray(cur) ? cur : []); set.has(o) ? set.delete(o) : set.add(o); v = [...set]; }
+    await saveItem(doc, { [q.k]: v });
+    paintItems();
+  });
+  const flush = (t) => { const id = t.dataset.idoc + '\0' + t.dataset.ik; clearTimeout(itimers.get(id)); itimers.delete(id); saveItem(t.dataset.idoc, { [t.dataset.ik]: t.value }); };
+  app.addEventListener('input', (e) => {
+    const t = e.target; if (!t.dataset?.idoc) return;
+    const id = t.dataset.idoc + '\0' + t.dataset.ik;
+    clearTimeout(itimers.get(id)); itimers.set(id, setTimeout(() => flush(t), 700));
+  });
+  app.addEventListener('change', (e) => { const t = e.target; if (t.dataset?.idoc && itimers.has(t.dataset.idoc + '\0' + t.dataset.ik)) flush(t); });
+  setInterval(async () => {
+    if (!onItems() || document.hidden) return;
+    let ch = false;
+    try { ch = await loadData(); } catch { return lvSay('dashboard server unreachable', true); }
+    if (ch && !typing() && !itimers.size) paintItems();
+  }, 5000);
+}
+
 /* ─────────────────────────── router ─────────────────────────── */
 function render() {
   const path = location.hash.split('?')[0] || '#/lanes';
@@ -1280,7 +1450,7 @@ function render() {
   else if (path === '#/cargo') { app.innerHTML = viewCargo(); page = 'cargo'; }
   else if (path === '#/places') { app.innerHTML = viewPlaces(); page = 'places'; }
   else if (path === '#/sounds') { app.innerHTML = viewSounds(); page = 'sounds'; }
-  else if (path === '#/items') { app.innerHTML = viewItems(); page = 'items'; }
+  else if (path === '#/items') { QREG.clear(); app.innerHTML = viewItems(); page = 'items'; loadData().then(ch => ch && !typing() && paintItems()).catch(() => lvSay('dashboard server unreachable', true)); }
   else app.innerHTML = viewTickets();
 
   search.style.visibility = page === 'stats' || page === 'places' ? 'hidden' : 'visible';
