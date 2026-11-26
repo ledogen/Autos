@@ -138,3 +138,4 @@ Deep dive `.planning/dives/FEAT-279-signs.html` · FEAT-279 · FEAT-278 · FEAT-
 - 2026-11-17: owner (inbox 20261118013441-v9hd) asks for a proposal for a functional sign system and random mailboxes; see FEAT-278, FEAT-279, FEAT-280, FEAT-275.
 - 2026-11-25 lane s: Tier 1 built on `land/feat-72-road-signs` (a6efb6b9..664397c3), gate registered; stopped by a reboot.
 - 2026-11-26 lane s: merged main (arc trial, BUG-259 slice 3, BUG-262 tunnel junctions, BUG-239); road-signs 37/37, counts unchanged by the merge. Look sheet + readability fix demo made; affected gates and fingerprint: see the next entry.
+- 2026-11-26 lane s: run-all --serial on the changed paths 133/133 green (cdp-smoke, pad-e2e held back); fingerprint-world vs main 53c238fd ALL IDENTICAL (props too: signs stand at go-live in main.js, outside world-gen). Draw calls +3..+24 a frame (median +9); no per-frame code. Owner card drafted (wip/feat-72/card.json). Unverified: no cdp-smoke on the branch.
