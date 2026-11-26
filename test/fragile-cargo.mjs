@@ -30,7 +30,8 @@ import { splitFragilePayout, splitPayout, pointsFor, EconomySystem, rankTable, f
 import { amountGrade } from '../src/par.js'
 import { gateLine } from '../src/offer-board.js'
 const fragileGrade = (h) => amountGrade(h, rankTable('fragile', 1, 'fragile'))
-import { makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
+import { ITEMS } from '../data/items.js'
+import { protectRow, makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
 const DT = 1 / 60
 const BED = DEFAULT_VEHICLE_MODEL.bed
@@ -203,6 +204,25 @@ ok(['veryFragile', 'fragile', 'sturdy'].every(t => Math.abs(shockCost(onePctG(TI
 ok(all.every(r => r.rollover.health === 0), 'a rollover destroys every tier')
 const again = await run(TIERS.veryFragile, SCEN.washboard)
 ok(again.health === res.veryFragile.washboard.health, 'same run, same health (SM-INV-12)')
+
+// ── 5. FEAT-116 cargo protection (owner, 2026-10-22: every effect proportional) ────────────────────
+{
+  const P = (id) => ITEMS[id].protect, base = TIERS.fragile, close = (a, b) => Math.abs(a - b) < 1e-9
+  const bub = protectRow(base, [P('bubbleWrap')], false), fur = protectRow(base, [P('furniturePad')], true)
+  const hvy = protectRow(base, [P('heavyDutyPad')], false), none = protectRow(base, [P('furniturePad')], false)
+  ok(close(bub.row.shockFloorG, base.shockFloorG * 2) && close(bub.row.breakG, base.breakG * 2) && close(bub.row.onePctG, base.onePctG * 2) && bub.red === 0,
+    'bubble wrap: thresholds x2 (floor, 1 % line and break together), no damage reduction')
+  ok(close(fur.row.breakG, base.breakG * 1.3) && close(fur.red, 0.25), 'furniture pad: thresholds x1.3 and 25 % less damage')
+  ok(hvy.row.breakG === base.breakG && close(hvy.red, 0.5), 'heavy-duty pad: 50 % less damage, thresholds unchanged')
+  ok(none.row.breakG === base.breakG && none.red === 0, 'furniture pad on an untagged load does nothing (the job card refuses it)')
+  ok(['bubbleWrap', 'furniturePad', 'heavyDutyPad'].map(i => ITEMS[i].uses).join() === '1,3,3', 'uses: 1 / 3 / 3')
+  const hit = (r) => { const f = makeFragile(r.row, r.red); f.step(3); return f.step(0).cost }
+  const c0 = hit({ row: base, red: 0 })
+  ok(close(hit(hvy), c0 * 0.5), 'a heavy-duty pad halves what the same hit costs')
+  ok(hit(bub) < c0 * 0.2, 'bubble wrap: the same 3 g hit costs a fraction of its unprotected cost')
+  const big = makeFragile(bub.row, bub.red); big.step(bub.row.breakG * 1.01); big.step(0)
+  ok(big.health === 0, 'bubble wrap: a hit at the new break still destroys the load (proportional, not immunity)')
+}
 
 console.log(fail ? '\nFRAGILE-CARGO: FAIL' : '\nFRAGILE-CARGO: all checks passed')
 process.exit(fail)

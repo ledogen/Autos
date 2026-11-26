@@ -62,10 +62,29 @@ export function shockCost (peakG, row) {
 }
 
 /**
- * A fragile load's condition. `row` is its data/offers.js tier ({ shockFloorG, onePctG, breakG }).
- * step(g) returns the banked event `{ peakG, cost }` on the step one lands, else null.
+ * FEAT-116: a tier row under cargo protection. `prot` is the items' `protect` fields ({ thr, red, furnitureOnly }, data/items.js);
+ * `furniture` is the load's `furniture` tag. Every effect is proportional (owner, 2026-10-14): `thr` multiplies the row's shock floor,
+ * 1 % line and break (a big hit still breaks it, scaled up); `red` takes that share off each hit's health cost. Several items
+ * stack: thresholds multiply, the kept shares (1 − red) multiply. A furniture-only item on an untagged load does nothing here
+ * (the caller refuses it before it spends a use). Returns { row, red } for makeFragile.
  */
-export function makeFragile (row) {
+export function protectRow (row, prot, furniture) {
+  let thr = 1, keep = 1
+  for (const p of prot) {
+    if (p.furnitureOnly && !furniture) continue
+    thr *= p.thr ?? 1
+    keep *= 1 - (p.red ?? 0)
+  }
+  const out = { ...row, shockFloorG: row.shockFloorG * thr, breakG: row.breakG * thr }
+  if (row.onePctG != null) out.onePctG = row.onePctG * thr
+  return { row: out, red: 1 - keep }
+}
+
+/**
+ * A fragile load's condition. `row` is its data/offers.js tier ({ shockFloorG, onePctG, breakG }).
+ * `red` (FEAT-116): the share of every hit's cost protection takes off. step(g) returns the banked event `{ peakG, cost }` on the step one lands, else null.
+ */
+export function makeFragile (row, red = 0) {
   const floor = row.shockFloorG
   let peak = 0
   const s = {
@@ -74,7 +93,7 @@ export function makeFragile (row) {
       if (s.health <= 0) return null
       if (g > peak) { if (g > floor) peak = g; return null }   // still building
       if (peak > floor && (g <= floor || g < peak * EVENT_DECAY_FRAC)) {
-        const cost = Math.min(s.health, shockCost(peak, row))
+        const cost = Math.min(s.health, shockCost(peak, row) * (1 - red))
         const peakG = peak
         peak = 0
         s.health = Math.max(0, s.health - cost)

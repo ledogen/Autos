@@ -244,20 +244,23 @@ poured parked in 10 min, the can stays; the pump fills it after the tank on one 
 reward. Not built: the gas-station sale (no shelf there) and the roadside find (no find system).
 
 ### Bubble wrap
-status: todo · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+status: partial · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+**In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `bubbleWrap` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
 1 use, any fragile item: thresholds ×2 (FEAT-116). Spent by the job it protects; how it is put on is open
 (the job card, or on the load in the bed). A reward from work sites and fragile jobs (A–S) (2026-10-21).
 Under $5; never found (2026-10-22). Flavor: "Pop, pop, pop" (owner, 2026-10-22).
 
 ### Furniture pad
-status: todo · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+status: partial · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+**In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `furniturePad` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
 3 uses, `furniture`-tagged items: thresholds ×1.3 and 25% less damage (FEAT-116; owner, 2026-10-22).
 A use is spent when you take the job. $10 at the general store; a B–A reward from farms, work sites,
 the general store, gas stations, the auto shop, and freight jobs; never found. Flavor: "Covered in
 fiberglass for some reason".
 
 ### Heavy-duty pad
-status: todo · design: ratified · build: effect · needs: cargo protection · where: reward
+status: partial · design: ratified · build: effect · needs: cargo protection · where: reward
+**In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `heavyDutyPad` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
 3 uses, any fragile item: 50% less damage (FEAT-116; owner, 2026-10-22). A use is spent when you take
 the job. **Never sold:** an A–S reward from farms, work sites, gas stations, the auto shop, the general
 store, and freight jobs (rare); worth $10–30; never found. Flavor: "Not very padded".

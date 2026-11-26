@@ -31,6 +31,12 @@ each hit's health cost. Nothing adds a flat amount.
 The `furniture` tag goes on the dining chairs, the dining table, the full-length mirror, the
 wardrobe and the piano.
 
+## Next steps
+
+Owner answers the card `wip/feat-116/card.json` (how a pad is applied, stacking, refund, reward places). Then: at accept, wrap
+`mission.fragile` with `protectRow` (src/fragile.js), pass `red` to the `makeFragile` calls (main.js `_loadFreight`, `_reloadCargo`),
+persist the wrap in the job save, spend the uses (inventory `uses`), log it in src/run-log.js, show it on the job card.
+
 ## Open
 
 - The multipliers.
@@ -39,7 +45,12 @@ wardrobe and the piano.
 
 ## Acceptance
 
-- [ ] Each item scales FEAT-97's numbers for the job it is used on; a gate runs FEAT-97's calibration
-      scenarios with and without each one.
+- [x] (pure part, 2026-11-26) Each item scales FEAT-97's numbers for the job it is used on; test/fragile-cargo.mjs section 5 gates every figure; applying it to a job waits on the card.
 - [ ] The furniture pad refuses an untagged item.
 - [ ] Uses count down per job and the item leaves the inventory at zero.
+
+## Log
+
+- 2026-11-26 land/feat-116-cargo-protection: items, prices ($4 [DEFAULT] / $10 / not sold), shelves, REWARDS rows and giver categories,
+  `protectRow` + `makeFragile(row, red)`, gates (fragile-cargo, shop-stock, offer-board). Figures: bubble wrap x2; furniture pad x1.3 and 25%; heavy-duty 50%
+  (owner, 2026-10-22). NOT built: applying a pad to a job, spending uses, run-log event, job-card row (card owed).

@@ -974,5 +974,15 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check(`DEC-204: ${n} planned bonuses, none outside the rule (${moved} re-picked by the window)`, n > 50 && bad === 0, `bad ${bad}`)
 }
 
+// FEAT-116 (owner, 2026-10-22): who rewards the cargo pads, and at which gates.
+{
+  const giversOf = (id) => Object.entries(REWARD_CATS).filter(([k, c]) => k !== 'larrysHouse' && c.cats.includes(REWARD_LIST.find(r => r.id === id).cat)).map(([k]) => k).sort().join()
+  const row = (id) => REWARD_LIST.find(r => r.id === id)
+  check('FEAT-116: bubble wrap is an A-S reward from work sites only', row('bubbleWrap').gates.join() === 'A,S' && giversOf('bubbleWrap') === 'workSite')
+  check('FEAT-116: the furniture pad is a B-A reward from farms, work sites, the general store, gas stations and the auto shop',
+    row('furniturePad').gates.join() === 'B,A' && giversOf('furniturePad') === 'autoShop,farm,gasStation,generalStore,workSite')
+  check('FEAT-116: the heavy-duty pad is an A-S reward from the same five places', row('heavyDutyPad').gates.join() === 'A,S' && giversOf('heavyDutyPad') === 'autoShop,farm,gasStation,generalStore,workSite')
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall offer-board checks passed')
 process.exit(fails ? 1 : 0)
