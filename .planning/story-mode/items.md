@@ -1317,6 +1317,20 @@ camber), but it is a reversal of a written ruling — **owner's call**.
 6. **The chain may not be an item at all.** If the log drag supplies it, it belongs to the mission,
    not the inventory. Cheap to decide, and it changes whether it needs an asset.
 
+## Folding the owner's answers (INFRA-16)
+
+The item setup page is gone; the owner answers on the tracker's **Items tab** (dashboard :8010). Each answer is a file in the
+private data folder: `items/<docId>.json` = `{answers, at}` (docId = an item id, `_global`, `_stock`, `_rarity`, or
+`thumb_<id>[_r<N>]`). A card reads "unread" while `answers.at` differs from `items/<docId>.taken.json` = `{"at": ...}`.
+
+1. List the unread docs: every `items/*.json` whose `at` differs from its `.taken.json` (or has none).
+2. Fold each ruling into `tools/dashboard/items-questions.js` (`ruled: {question: text}` per item, `GLOBAL_RULED` for the
+   globals), into this file (design wins), and into FEAT-121's row.
+3. Make it LIVE: a ruled reward posts only if the id has an ITEMS row (`data/items.js`) AND a REWARDS row
+   (`data/offers.js`); diff the ruled givers and gates against REWARDS after every fold. `node tools/dashboard/items-questions.check.mjs`
+   holds the two lists that must agree.
+4. Write `items/<docId>.taken.json` with the doc's current `at` for every doc folded. Never edit the owner's `answers`.
+
 ## Adding to this catalog
 
 Before a new item is worth a row:

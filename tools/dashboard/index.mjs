@@ -1079,6 +1079,7 @@ async function upload(req, res, url) {
  *   items/<docId>.json        owner (page)   {answers:{<q>:…}, at}  (INFRA-16: the Items tab's questions; docId = <itemId> | _global | _stock | _rarity | _lines | thumb_<id>_r<N>)
  *   items/<docId>.taken.json   orchestrator   {at}; "folded": a card is unread while answers.at != taken.at
  * A deep dive's DOCUMENT is .planning/dives/<slug>.html in this repo (INFRA-12), served at /dives/.
+ * GET /file?p=<absolute path> (INFRA-17) serves a path written on a card; see fileRoute.
  * Agents use plain file tools. An owed pair that has been acted on is MOVED to
  * answered/ (not served), so "what is new" is a directory listing.
  * PAGE_PUT / PAGE_DEL are the whole of what the page may change. These routes
