@@ -87,7 +87,7 @@ curvature, ear-clip, the BUG-82 Delaunay pad fill) · `corridor-router.js` (v2 c
 network Worker's nested pool) · `road-route-worker.js` (route Worker module entry) ·
 `road-network-worker.js` (PERF-30 network Worker module entry — the whole build off-thread) ·
 `road-network-client.js` (PERF-30 main-thread client: dispatch + atomic adopt) ·
-`road-quality.js` (per-stretch quality) · `centerline.js` (curvature-bounded centerline model) ·
+`road-quality.js` (per-stretch quality) · `road-signs.js` (FEAT-72 / DEC-501 Tier 1 warning signs derived from the built road: series, downgrades, T/crossroad + STOP, slide areas; pure, main.js places a region's at go-live; gate `test/road-signs.mjs`) · `centerline.js` (curvature-bounded centerline model) ·
 `world-validate.js` (BUG-56 "is this world playable": one routine behind story entry's seed check and
 the `play-area` gate; since BUG-85 also the region's connected PIECES — `regionPieces` — whose main
 piece's nodes filter the planners and POI siting).
