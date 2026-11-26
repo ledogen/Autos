@@ -17,7 +17,7 @@ Build with INFRA-16 (same files, `tools/dashboard/`): in owed cards, inbox repli
 Addresses and sheet paths on cards are plain text today; the owner wants to click them.
 
 ## Tracker
-- [ ] Built to the owner's words above
+- [x] Built to the owner's words above
 - [ ] Owner has looked
 
 ## Decisions
@@ -34,3 +34,4 @@ INFRA-16
 
 ## Log
 - 2026-11-25: minted from the inbox.
+- 2026-11-25: built with INFRA-16 on land/infra-16-items-tab: localhost / m4air URLs and absolute `/Users/ledogen/CodeShit/` paths link in cards, notes, replies, lane lines and ticket bodies; `GET /file?p=` serves png/jpg/gif/webp/html/json/txt/log/md/jsonl only, under ~/CodeShit, no dotfiles, GET only; image paths show a thumbnail.

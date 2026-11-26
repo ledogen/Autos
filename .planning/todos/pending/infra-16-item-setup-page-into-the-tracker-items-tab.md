@@ -24,8 +24,8 @@ Item rulings live in two places: the tracker's Items tab (the dashboard, :8010) 
 - Keep the rule from the setup page: a ruling must go LIVE (an ITEMS row and a REWARDS row), not only into a document.
 
 ## Tracker
-- [ ] Plan approved by the owner
-- [ ] Items tab shows each item's questions and saved answers
+- [x] Plan approved by the owner (answers 2026-11-25)
+- [x] Items tab shows each item's questions and saved answers
 - [ ] Existing answers migrated from the artifact's database
 - [ ] Lanes read the answers from the files; the artifact retired
 - [ ] Owner's look
@@ -54,3 +54,4 @@ INFRA-11 (the Lanes tab) · FEAT-121 (the items list) · FEAT-182 (packs, answer
 - **Size:** about 450 added lines, 2 existing files + 3 new. No `src/` change, no `npm test` gate affected.
 - **Owner's calls (recommendation first):** phone must work · migrate all thumbnail verdicts, show the latest round · setup tables as a fold at the top of the Items tab · delete the artifact right after the migration is verified.
 - 2026-11-25: plan answered: "1. desktop only / 2. drop old / 3. fold / 4. delete once checked". Build started (lane u, land/infra-16-items-tab).
+- 2026-11-25: built on land/infra-16-items-tab (lane u), owner's plan answers: desktop only, drop old thumbnail rounds, setup tables as a fold, delete the artifact once checked. Questions and rulings moved to `tools/dashboard/items-questions.js` (DEC-503 packs and DEC-504 post-alpha items brought up to date; the giver-lines section was NOT ported, nothing asked for it). Migration (`tools/items-import.mjs`) and deleting the artifact are the orchestrator's.
