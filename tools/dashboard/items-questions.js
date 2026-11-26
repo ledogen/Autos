@@ -597,8 +597,60 @@ const STOCK = [
   ]],
 ]
 
-// FEAT-148 giver lines (owner, 2026-10-31): the things, straight from data/offers.js THINGS — regenerate when it changes.
-const FIRST_LINES_SEED = "looking for work?\nlend a hand?\nyou got a second to help me out?\nhey i got a job if you want it.\nsay, if you got a sec,\nwould ya mind taking care of this for me?"
-const LINE_SEED = { propaneEmpty: "fresh outta gas do ya think you could drop this off for me?", propaneFull: "got an order. (name) needs a bottle of propane right away. Think ya can help?" }
 
-export { GLOBAL, GLOBAL_RULED, RARITY_QS, RARITY_MAP, ITEMS, LIVE, SIGNED, PART_ICONS, REVIEW, TIERS, WEIGHT_SETS, SHELF, PFILL, SHELF_QS, PRICE_QS, REWARD_POOLS, STOCK_QS, STOCK, FIRST_LINES_SEED, LINE_SEED }
+// ── Derived (INFRA-16): every item's full question list, and the shelf / reward odds the picks imply ──
+const STORES = [['generalStore', 'General store'], ['gasStation', 'Gas station'], ['autoShop', 'Auto shop'], ['foodVendor', 'Food vendor'], ['tackleShop', 'Tackle shop']]
+const GIVERS = [['larrysHouse', "Larry's house"], ['firewoodYard', 'Firewood yard'], ['foodVendor', 'Food vendor'], ['generalStore', 'General store'], ['autoShop', 'Auto shop'], ['gasStation', 'Gas station'], ['workSite', 'Work site'], ['residence', 'Residence'], ['farm', 'Farm'], ['doctor', 'Doctor'], ['strandedMotorist', 'Stranded motorist'], ['tackleShop', 'Tackle shop']]
+const GATES = ['Not a reward', 'C–B (modest)', 'B–A', 'A–S', 'S only']
+const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary']   // FEAT-192: how often, as a reward and on the shelf
+const label = (pairs, ids) => (ids || []).map(id => (pairs.find(p => p[0] === id) || [])[1]).filter(Boolean)
+
+function sourceBlock (it) {
+  const g = it.reward ? GATES.find(x => x.startsWith(it.reward.gates)) : null
+  return [
+    many('sold', 'S', 'Sold at', [...STORES.map(s => s[1]), 'Not sold'], { pre: label(STORES, it.where) }),
+    many('rewardFrom', 'S', 'Mission reward from (offer givers)', GIVERS.map(x => x[1]), { pre: label(GIVERS, it.reward?.pools) }),
+    // FEAT-192: rarity (how often) and rank requirement (who) are two selects. `opt` until the owner rules the
+    // shelf-word mapping: then every item's rarity comes from its word and the flag goes.
+    one('rarity', 'S', 'Rarity: how often it turns up, as a reward and on the shelf', RARITIES, { opt: true, hint: 'Five tiers (FEAT-192). Not required yet: once you rule how the shelf words (Often … Hardly ever) map onto these, every item with a word gets its tier from it.' }),
+    one('gate', 'S', 'Rank requirement: the job ranks that can earn it as a reward', GATES, { pre: g ? [g] : [] }),
+    ...(it.priceIn ? [] : [one('price', 'S', 'Price band', ['Under $5', '$5–10 (about one par job)', '$10–30', '$30–100', '$100+'], { hint: 'Day-1 job pay for scale: D $5 · par $7.50 · S $10.' })]),   // else asked under Shop shelf and rewards
+    one('found', 'S', 'Found in the world?', ['Never', 'Rare roadside find', 'Barn-find event (items.md §6)']),
+  ]
+}
+for (const it of ITEMS) {
+  it.id = it.key || it.name.toLowerCase().replace(/[^a-z0-9]/g, '')   // `key` keeps a renamed item's saved answers, thumbnail and lists
+  it.all = [...it.qs, ...(it.src === false ? [] : sourceBlock(it))]
+  it.buckets = new Set(it.all.map(q => q.b))
+}
+
+const STOCK_ROWS = STOCK.flatMap(g => g[1])
+const fewTimes = x => x >= 0.5 ? `about ${x.toFixed(1)} times` : `in about 1 run of ${Math.round(1 / x)}`
+function picks (A) {   // the weight set, each item's tier (answer, else dashed) and a tier's weight
+  const g = A._global || {}, a = A._stock || {}
+  const set = WEIGHT_SETS.find(w => w[0] === g.stockWeights) || WEIGHT_SETS[0]
+  const tier = id => a[id] || (STOCK_ROWS.find(r => r[0] === id) || [])[4]
+  return { g, a, set, tier, w: t => set[1][TIERS.indexOf(t)] || 0 }   // Never: 0
+}
+function oddsLine (A) {   // what the picks mean at one shop over a run: expected appearances of ONE item per tier
+  const { g, a, set, tier, w } = picks(A)
+  const pFill = (PFILL.find(x => x[0] === g.pFill) || PFILL[1])[1]
+  const total = STOCK_ROWS.filter(r => r[3].includes('shelf')).reduce((s, r) => s + w(tier(r[0])), 0)
+  const cycle = 1 / pFill + (SHELF.lifeH[0] + SHELF.lifeH[1]) / 2   // hours empty, then hours on the shelf
+  const fills = SHELF.slots * SHELF.days * 24 / cycle
+  return `What that means at one auto shop over a ${SHELF.days}-day run, with ${STOCK_ROWS.some(r => a[r[0]]) ? 'your picks so far' : 'the dashed picks'} at ${set === WEIGHT_SETS[0] && !g.stockWeights ? 'the proposed' : 'those'} weights: its ${SHELF.slots} slots fill about ${Math.round(fills)} times (an empty slot has a ${Math.round(pFill * 100)}% chance an hour to fill; an item stays ${SHELF.lifeH[0]}–${SHELF.lifeH[1]} h). So one item at ` +
+    TIERS.slice(0, 4).map(t => `${t} shows up ${fewTimes(fills * w(t) / total)}`).join('; ') + '.'
+}
+function rewardOdds (A) {   // a bonus reward's odds at each giver, per rank gate, from the same picks
+  const { tier, w } = picks(A)
+  const name = id => STOCK_ROWS.find(r => r[0] === id)[1]
+  return [...new Set(REWARD_POOLS.flatMap(r => r[2]))].map(pl => {
+    const gates = [...'CBAS'].map(gt => {
+      const at = REWARD_POOLS.filter(r => r[2].includes(pl) && r[1].includes(gt)).map(r => [r[0], w(tier(r[0]))]).filter(x => x[1] > 0)
+      const tot = at.reduce((s, x) => s + x[1], 0)
+      return at.length ? `${gt}: ` + at.sort((x, y) => y[1] - x[1]).map(([id, v]) => `${name(id)} ${Math.round(100 * v / tot)}%`).join(', ') : null
+    }).filter(Boolean)
+    return [label(GIVERS, [pl])[0], gates.join(' · ')]   // [giver, text]
+  })
+}
+export { STORES, GIVERS, GATES, RARITIES, label, oddsLine, rewardOdds, GLOBAL, GLOBAL_RULED, RARITY_QS, RARITY_MAP, ITEMS, LIVE, SIGNED, PART_ICONS, REVIEW, TIERS, WEIGHT_SETS, SHELF, PFILL, SHELF_QS, PRICE_QS, REWARD_POOLS, STOCK_QS, STOCK }
