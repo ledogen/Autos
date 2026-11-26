@@ -23,7 +23,7 @@
  *
  * CLEARANCE RULE (every sign): on the travel-right, 7 m (else 6 m) from the centreline (2 m or 1 m out on the 2.5 m
  * shoulder, never the asphalt), else the same on the left; no other road's asphalt within asphaltClearM; outside every junction pad and every POI lot (pads,
- * keepOut padClearM); not in a tunnel span ± tunnelClearM; not in a pond or a stream channel; the ground under it within
+ * keepOut padClearM); not in a tunnel span ± tunnelClearM (3 m: a STOP fits between a portal and the pad it opens onto, BUG-262); not in a pond or a stream channel; the ground under it within
  * maxDeckDy of the deck (so never on a bridge, a causeway fill, in a bore or a cut face); clear of another sign by
  * minGapM; inside the region disc. A spot that fails slides along the road inside the sign's window; none fits → the
  * hazard is EXEMPT with its reason (the gate counts those).
@@ -51,7 +51,7 @@ export const SIGN_PARAMS = {
     // left shoulder (MUTCD 2A: where the right is obstructed), mostly an oblique mouth whose right side hugs the other road
     sideM: [7, 6, -7, -6],
     asphaltClearM: 6,     // m: another road's centreline at least this far (its 5 m asphalt + 1)
-    padClearM: 1, tunnelClearM: 15, maxDeckDy: 1.0, minGapM: 12, edgeM: 30,
+    padClearM: 1, tunnelClearM: 3, maxDeckDy: 1.0, minGapM: 12, edgeM: 30,
     slideStepSeatM: 2,    // m between tries when a spot fails
     // A hazard that starts at its run's start node has its approach on another road: the sign may stand this far INTO
     // it (still true there: ≥ 120 m of the 150 m descent left, inside the slide area). A series' sign never stands
@@ -144,7 +144,7 @@ export function runHazards (e, P = SIGN_PARAMS) {
                 if (chain?.count >= 2) out.push(chain.hz)
                 const vAdv = Math.sqrt(P.advisoryG * G * b.R)
                 const dWant = va * P.reactS + Math.max(0, va * va - vAdv * vAdv) / (2 * P.comfortBrake)
-                chain = { count: 1, hz: { type: 'series', dir, h: arcT(entry), dWant, right: dir * b.turn > 0, R: b.R } }
+                chain = { count: 1, hz: { type: 'series', dir, h: arcT(entry), dWant, right: dir * b.turn > 0, R: b.R, firstM: (b.i1 - b.i0) * L / (n - 1) } }
             }
             lastExit = exit * L / (n - 1)
         }
