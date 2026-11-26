@@ -3,16 +3,22 @@
  * folder and asserts the page can write exactly what it owns and nothing else.
  *   node tools/dashboard/data-api.check.mjs */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const dir = mkdtempSync(join(tmpdir(), 'dash-data-'));
+// INFRA-17: a fake allowed folder (and a file outside it) for the /file route
+const fr = mkdtempSync(join(tmpdir(), 'dash-files-')), out = mkdtempSync(join(tmpdir(), 'dash-outside-'));
+mkdirSync(join(fr, 'wip'), { recursive: true }); mkdirSync(join(fr, '.git'));
+writeFileSync(join(fr, 'wip', 'sheet.png'), 'png'); writeFileSync(join(fr, 'wip', 'note.md'), '# hi'); writeFileSync(join(fr, 'wip', 'x.sh'), 'echo');
+writeFileSync(join(fr, 'wip', '.env.txt'), 's'); writeFileSync(join(fr, '.git', 'config.txt'), 's'); writeFileSync(join(out, 'secret.txt'), 'nope');
+symlinkSync(join(out, 'secret.txt'), join(fr, 'wip', 'link.txt'));
 const port = 8900 + Math.floor(Math.random() * 90);
 const srv = spawn('node', [join(dirname(fileURLToPath(import.meta.url)), 'index.mjs'), '--port', String(port)],
-  { env: { ...process.env, LEDOREPO_DATA: dir }, stdio: 'ignore' });
+  { env: { ...process.env, LEDOREPO_DATA: dir, DASH_FILE_ROOT: fr }, stdio: 'ignore' });
 const base = `http://localhost:${port}/data`;
 const req = (method, path, body) => fetch(base + path, { method, body });
 try {
@@ -50,5 +56,16 @@ try {
   assert.equal((await req('DELETE', `/inbox/${id}.json`)).status, 200);
   d = await (await req('GET', '')).json();
   assert.deepEqual(d.inbox, {});
+  // /file: served inside the folder, refused everywhere else
+  const file = (p, method = 'GET') => fetch(`http://localhost:${port}/file?p=${encodeURIComponent(p)}`, { method });
+  assert.equal((await file(join(fr, 'wip', 'sheet.png'))).status, 200);
+  const md = await file(join(fr, 'wip', 'note.md'));
+  assert.equal(md.status, 200); assert.equal(await md.text(), '# hi'); assert.equal(md.headers.get('content-security-policy'), 'sandbox');
+  for (const [p, why] of [
+    [join(out, 'secret.txt'), 'outside the folder'], [join(fr, 'wip', 'link.txt'), 'symlink out'], [fr + '/wip/../../' + out.split('/').pop() + '/secret.txt', 'dot-dot escape'],
+    [join(fr, '.git', 'config.txt'), 'inside .git'], [join(fr, 'wip', '.env.txt'), 'dotfile'], [join(fr, 'wip', 'x.sh'), 'type not served'],
+    ['wip/sheet.png', 'relative path'], [fr, 'a directory'], ['/etc/hosts', '/etc'],
+  ]) assert.ok([403, 404].includes((await file(p)).status), `/file must refuse ${why}`);
+  assert.equal((await file(join(fr, 'wip', 'sheet.png'), 'POST')).status, 403);
   console.log('data-api: PASS');
-} finally { srv.kill(); rmSync(dir, { recursive: true, force: true }); }
+} finally { srv.kill(); for (const d of [dir, fr, out]) rmSync(d, { recursive: true, force: true }); }
