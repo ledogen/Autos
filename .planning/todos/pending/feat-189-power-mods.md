@@ -65,3 +65,7 @@ Sold at: the auto shop, every mod.
 - [ ] ITEMS + REWARDS + shop rows for all ten (a ruled reward needs both rows, items-setup rule).
 - [ ] A headless gate: each mod's peak-power change matches its card; stacks multiply.
 - [ ] items.md §3b and FEAT-121 § Power mods carry the figures.
+
+## Log
+
+- 2026-11-25: DEC-504: alpha. Owner: build the power mods, or say in a card what is needed.
