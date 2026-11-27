@@ -120,12 +120,17 @@ export function driveRibbon(q, heightAt, lift = 0.01) {
     if (!d) return null
     const v1 = -q.halfWid, pos = [], idx = []
     const grid = (nu, nv, at) => {   // at(i/nu, j/nv) → [u, v] in the pad frame
-        const base = pos.length / 3
+        const base = pos.length / 3, i0 = idx.length
         for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
             const [u, v] = at(i / nu, j / nv), x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v, y = heightAt(x, z)
             pos.push(x, (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift, z)
             if (i < nu && j < nv) { const k = base + j * (nu + 1) + i, k2 = k + nu + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1) }
         }
+        // Face UP: the terrain material culls back faces and a Box3D mesh triangle collides from its front only. The
+        // grid's winding follows the pad's (u, v) handedness, so flip the grid when its first triangle faces down.
+        const a = idx[i0] * 3, b = idx[i0 + 1] * 3, c = idx[i0 + 2] * 3
+        if ((pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]) < 0)
+            for (let k = i0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t }
     }
     for (const p of d.parts) {
         if (p.run) { grid(Math.ceil(p.u1 - p.u0), Math.ceil(p.v1 - p.v0), (a, b) => [p.u0 + a * (p.u1 - p.u0), p.v0 + b * (p.v1 - p.v0)]); continue }
