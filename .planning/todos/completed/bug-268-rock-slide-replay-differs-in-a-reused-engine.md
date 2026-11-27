@@ -1,7 +1,7 @@
 ---
 id: BUG-268
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-26
 source: lane a, 2026-11-26 — found while preparing BUG-258 (ridgeRoundM 4); not caused by it
@@ -40,3 +40,5 @@ BUG-258 (the terrain change that exposed it, ticket Log 2026-11-26) · gate `tes
 - 2026-11-26: minted from lane a's findings on land/bug-258b-ridge-round (gate run 151/162). Not reproduced on main.
 - 2026-11-26 (lane c): scratch `wip/bug-268/replay.mjs`. Cut 0 seed 100 (7 rocks): fresh engine 0 m; after S itself 0 (gate green on main). Main world: prior seed 200 with 0 steps 0, with 720 steps 8.2 cm (same ids: stepped history). BUG-258b world: every prior that permutes the rocks' ids 3.64 m, even 0 steps; destroying S in reverse (ids back in order) 0. Divergence is a 3 mm jump at step 90 (first contacts), then chaos.
 - Game does not depend on it: director rng is Math.random, slides in flight are not saved, nothing replays physics. Fix is test-only: replay in a fresh `world()`. src/ untouched, so fingerprint-physics identical by construction.
+
+**Resolution (2026-11-26):** not a game defect. Box3D keeps history after `destroyBody` (freed body ids are reused last-in-first-out, and stepping leaves solver state), so only a fresh engine replays a slide exactly. Nothing in the game replays slide physics. The gate now replays in a fresh world (merged from land/bug-268-slide-replay).
