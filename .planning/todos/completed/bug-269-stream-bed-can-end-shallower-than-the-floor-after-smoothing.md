@@ -1,7 +1,7 @@
 ---
 id: BUG-269
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-26
 source: lane a, 2026-11-26 — found while preparing BUG-258 (ridgeRoundM 4); not caused by it
@@ -40,3 +40,5 @@ BUG-258 (ticket Log 2026-11-26) · gate `test/stream-carve.mjs` (CHANNEL-CUT)
 - 2026-11-26: minted from lane a's findings on land/bug-258b-ridge-round (1 of 368 probes, 1.08 m). Not reproduced on main.
 - 2026-11-26 (lane a): REPRODUCED on main. 20 random seeds (±1.6 km): 240 of 39 117 points (0.61 %) under 1.5 m, worst −1.07 m (bed above ground). All 240 had moved ≥ 1 m onto ground ≥ 0.5 m LOWER (the opposite of what the Summary says). Fix abc20e80: y = min(ground at the smoothed point, previous y). Afterwards: 0 under, worst 2.500 m. On 3 random seeds stream length and pond count are unchanged; 83–91 % of points moved, median |Δy| 6–8 cm, worst 3.65 m lower / 1.34 m higher.
   fingerprint-world: only `water` differs (6/6 windows); network/profiles/junctions/poi/surface/carve/tiles/props identical. tutorial-seed: output identical to main. 58/58 affected gates green (wip/bug-269/gates.log).
+
+**Resolution (2026-11-26):** landed on main 3b794784. The bed height is read from the ground at each point's final smoothed position (`src/water.js` `_streamForSaddle`), the running minimum on top; the new BED-FLOOR check in `stream-carve` covers every point on 4 random seeds. Smoke 43 steps green.
