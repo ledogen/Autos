@@ -299,6 +299,23 @@ const STEPS = [
       'a paper-route click at first paint started no run (state ' + await js('window.__paper?.system?.state') + ')')
     console.log('  menuRace: a click at first paint raised nothing and the round started')
   }],
+  ['kbAudio', async () => {
+    // BUG-239: a player who reaches the game by KEYBOARD ONLY (no click, no pad) heard nothing: the unlock listened on
+    // `document` in the bubble phase, after the menu's capture handlers had swallowed the key. Real CDP key events (they
+    // count as a user gesture), the menu's own keys, no mouse; the one shared AudioContext must come up `running`.
+    await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
+    check(await until(() => js('!!document.getElementById("main-menu") && !!document.querySelector("#main-menu button")'), 30000, 100), 'the main menu never came up')
+    check(await until(() => js(`performance.getEntriesByType('resource').some(r => /\\/src\\/engine-audio\\.js(\\?|$)/.test(r.name))`), 30000, 100), 'engine-audio.js never requested')
+    await js(`(async () => { const u = performance.getEntriesByType('resource').map(r => r.name).find(n => /\\/src\\/engine-audio\\.js(\\?|$)/.test(n)); window.__ea = await import(u) })()`)
+    check(await until(() => js('!!window.__ea'), 5000, 50), 'engine-audio.js never loaded')
+    const state = () => js('window.__ea.getAudioContext(false)?.state ?? "none"')
+    console.log('  kbAudio: before any key: ' + await state())
+    check(await until(() => js('window.__rsReady === true'), 60000, 250), 'the world never readied')
+    await tap('ArrowDown'); await tap('ArrowUp')
+    const ok = await until(async () => await state() === 'running', 5000, 100)
+    check(ok, `keyboard-only entry left the audio context "${await state()}" (BUG-239)`)
+    console.log('  kbAudio: ArrowDown / ArrowUp, no click: the audio context is running')
+  }],
   ['boot', async () => {
     // INFRA-08: the boot is the box's speed test (see stretch). Past TOO_SLOW × an idle boot this run cannot
     // speak for the code — it says so now, rather than failing on whichever step the load lands on.
@@ -1061,7 +1078,7 @@ const STEPS = [
     await js('window.__day()._fedUntilH = window.__day().clockH() - 1')
     check(await js('window.__inv.use("groceriesCooked")'), 'the cooked groceries could not be eaten')
     const gHeld = await fedLeft()
-    check(Math.abs(gHeld - 10) < 0.01, `cooked groceries at camp with the kit: held ${gHeld.toFixed(3)} h, not 10 (no x1.2)`)
+    check(Math.abs(gHeld - 12) < 0.01, `cooked groceries at camp with the kit: held ${gHeld.toFixed(3)} h, not 12 (no x1.2; arc trial: cooked groceries hold 12 h)`)
     // The same meal without the kit packed.
     await js(`(() => { const i = window.__inv; i.unpackItem(i.equippedIndex(), i.packed().indexOf('cookingKit')); i.consume('cookingKit')
       i.grant('potatoCooked'); window.__day()._fedUntilH = window.__day().clockH() - 1 })()`)

@@ -46,3 +46,7 @@ default) and v8 (based off the ford 5.0 explorer motor) weight needs to change w
 - [ ] The V8 entry with a fuel-map gate band.
 - [ ] The bigger tank as a part, figures from the item page.
 - [ ] Par change on the I4 measured and stated.
+
+## Log
+
+- 2026-11-25: DEC-504: post alpha (bigger tank named; "everything else is post alpha" covers the swaps).

@@ -12,7 +12,11 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-Owner: look at `wip/feat-302/sheet-2.jpg` (the rework: a junction-like mouth, flush with the asphalt, marked grey from the asphalt to the pad) and answer the owed card. Then a lane turns the prototype into a landing (a reachability gate, water under the driveway, the tutorial seed's moved burger joint, the steep wide driveways). Numbers stay set B.
+**Rework 3 (owner, 2026-11-24 evening, DEC-498):** the grey marking is out. Try the driveway inheriting the ground texture it covers; if that reads badly, gravel. The driveway ribbon is a physics surface. Driveways are allowed through the story-poi check (amend the gate for driveway mouths only). The driveway meets the POI's parking lot when it has one. A lone trailer home gets a driveway parallel to the road, level with the home, whose ends slope to meet the road. "make it make sense!" Build on proto/feat-302-pad-driveway (CarGame-feat302), sheet-3, then a look card.
+
+REWORK (owner, 2026-11-24): the prototype's look was rejected. A world-gen lane (Opus) rebuilds the driveway as a junction-like connection and marks the whole drivable area, then shows the owner a new sheet. Option B's numbers (set back 3 m, pad 16 x 9) are "okay in theory". FEAT-318 lands first.
+
+Earlier (rework 2): Owner: look at `wip/feat-302/sheet-2.jpg` (the rework: a junction-like mouth, flush with the asphalt, marked grey from the asphalt to the pad) and answer the owed card. Then a lane turns the prototype into a landing (a reachability gate, water under the driveway, the tutorial seed's moved burger joint, the steep wide driveways). Numbers stay set B.
 
 ## Summary
 Owner's words:
@@ -94,3 +98,4 @@ BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screen
 - 2026-11-24 (lane c): REWORK per the owner's rejection. Merged main (4614c8f2). Driveway from the ribbon edge on the road's plane, smoothstep to the pad, flush with the asphalt, mouth flared 2 m; drawn as one grey skin (`driveSkin`); the terrain gravel paint removed. `test/feat302-drive-mouth.mjs` on 3 seeds: edge step < 1 cm, cross slope within 2 %, pad seam 0. Sheet `wip/feat-302/sheet-2.jpg` (6 random seeds, 2 driveways each, 3/4 + along-the-edge, before | after).
   Gates (106 affected, serial): 104 green, 2 red. `tutorial-seed`: the known set-back move (above). `story-poi`: its RATIFIED check "the road surface is bit-identical with and without POI pads" fails, 6/24770 probes, worst 0.155 m: the driveway owns the shoulder in front of its pad (flush with the asphalt). An owner call (Open questions); the gate is untouched.
   fingerprint-world vs main: network, profiles, junctions, tiles, water, props identical in all 6 windows; poi, surface and carve differ in the 2 story windows only (the pads and driveways). Unverified: a drive in the real game; steep wide driveways (up to 26 % on a graded road).
+- 2026-11-24 evening: the owner answered card feat302-driveway-rework-pick with "Change": see DEC-498 and Next steps (rework 3).

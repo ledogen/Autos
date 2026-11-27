@@ -169,6 +169,28 @@ ITEMS.framePack.reachM = 500
 check('no pack reaches past 120 m', camp.reachM() === 120, String(camp.reachM()))
 ITEMS.framePack.reachM = far
 check('with no pack to ask (headless), the param', new CampSystem({}).reachM() === CAMP_PARAMS.campRoadEdgeM)
+// FEAT-182 (owner, item setup page 2026-11-24, DEC-500): the figures, the shelf, the rank gates and the givers
+{
+  const fig = { daypack: [2, 100], duffel: [6, 30], rucksack: [4, 80], framePack: [6, 120] }
+  check('DEC-500: slots and reach are the owner\'s', Object.entries(fig).every(([id, [n, r]]) => ITEMS[id].packSlots === n && ITEMS[id].reachM === r))
+  check('DEC-503: prices $15 daypack, $20 duffel, $20 rucksack, $35 frame pack', ITEM_PRICE.daypack === 15 && ITEM_PRICE.duffel === 20
+    && ITEM_PRICE.rucksack === 20 && ITEM_PRICE.framePack === 35)
+  const sold = id => Object.entries(STOREFRONT).filter(([, v]) => id in (v.weights ?? {}) || (v.always ?? []).includes(id)).map(([k]) => k).join()
+  check('DEC-503: all four packs are sold at the general store only', ['daypack', 'duffel', 'rucksack', 'framePack'].every(id => sold(id) === 'generalStore'))
+  check('DEC-503: the Rucksack is always on the shelf; the Daypack, Duffel and Frame pack are rare rolls (weight 1)',
+    STOREFRONT.generalStore.always.includes('rucksack') && !('rucksack' in STOREFRONT.generalStore.weights)
+    && ['daypack', 'duffel', 'framePack'].every(id => STOREFRONT.generalStore.weights[id] === 1 && !STOREFRONT.generalStore.always.includes(id)))
+  const gates = id => REWARD_LIST.find(r => r.id === id)?.gates.join('')
+  check('DEC-500: reward ranks B-A daypack, A-S duffel, A-S rucksack, S frame pack', gates('daypack') === 'BA' && gates('duffel') === 'AS'
+    && gates('rucksack') === 'AS' && gates('framePack') === 'S')
+  const givers = id => Object.entries(REWARD_CATS).filter(([, v]) => rewardsIn([...v.cats, ...(v.rare ?? [])], 0).some(r => r.id === id)).map(([k]) => k).sort().join()
+  const want = {
+    daypack: ['larrysHouse', 'generalStore', 'residence', 'strandedMotorist', 'farm'],
+    duffel: ['larrysHouse', 'firewoodYard', 'workSite', 'residence', 'farm', 'strandedMotorist', 'generalStore'],
+    rucksack: ['larrysHouse', 'generalStore', 'strandedMotorist', 'workSite', 'residence', 'farm'],
+    framePack: ['larrysHouse', 'generalStore', 'residence', 'farm', 'strandedMotorist'] }
+  for (const [id, w] of Object.entries(want)) check(`DEC-500: ${id} is offered by exactly its givers`, givers(id) === [...w].sort().join(), givers(id))
+}
 
 // ── 7. Catalog ────────────────────────────────────────────────────────────────────────────────
 const missing = REWARD_LIST.filter(r => !r.dineIn && !ITEMS[r.id]).map(r => r.id)
@@ -370,9 +392,9 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
 {
   const pool = (cats, gate) => rewardsIn(cats, 0).filter(r => r.gates.includes(gate)).map(r => r.id)
   const givers = (gate) => Object.entries(REWARD_CATS).filter(([k, v]) => k !== 'larrysHouse' && pool(v.cats, gate).includes('groceries')).map(([k]) => k).sort().join()
-  check('groceries: raw is no meal, cooked gives 10 h', !ITEMS.groceries.use && ITEMS.groceriesCooked.use === 'eat' && ITEMS.groceriesCooked.satiety === 10)
-  check('groceries: the kit\'s +20 % does NOT apply on top (10 h with or without), the potato still gets it',
-    foodSatietyH('groceriesCooked', true) === 10 && foodSatietyH('groceriesCooked', false) === 10 && Math.abs(foodSatietyH('potatoCooked', true) - 4.8) < 1e-9)
+  check('groceries: raw is no meal, cooked gives 12 h', !ITEMS.groceries.use && ITEMS.groceriesCooked.use === 'eat' && ITEMS.groceriesCooked.satiety === 12)
+  check('groceries: the kit\'s +20 % does NOT apply on top (12 h with or without), the potato still gets it',
+    foodSatietyH('groceriesCooked', true) === 12 && foodSatietyH('groceriesCooked', false) === 12 && Math.abs(foodSatietyH('potatoCooked', true) - 4.8) < 1e-9)
   check('groceries: on the price line at the general store and the farm', ITEM_PRICE.groceries === 2.5 && STOREFRONT.generalStore.always.includes('groceries') && STOREFRONT.farm.always.includes('groceries'))
   check('groceries: a B-A reward from the farm and the general store only', REWARD_LIST.find(r => r.id === 'groceries')?.gates.join('') === 'BA'
     && givers('B') === 'farm,generalStore' && givers('A') === 'farm,generalStore')
@@ -392,8 +414,8 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   if (process.env.FOOD_TABLE) for (const r of [...rows].sort((a, b) => a.perH - b.perH)) console.log(`${r.id.padEnd(18)} ${r.c.padEnd(7)} $${ITEM_PRICE[r.id].toFixed(2)} ${String(r.h).padStart(4)} h  $${r.perH.toFixed(3)}/h`)
   const of = (c) => rows.filter(r => r.c === c), mn = (c) => Math.min(...of(c).map(r => r.perH)), mx = (c) => Math.max(...of(c).map(r => r.perH))
   const mean = (c) => of(c).reduce((a, r) => a + r.h, 0) / of(c).length
-  const out = rows.filter(r => r.perH < 0.245 - 1e-9 || r.perH > 0.70 + 1e-9)
-  check("DEC-407: every sold food is inside the band, $0.245-0.70 an hour (DEC-388's $0.35 less 30 % to plus 100 %)", out.length === 0, out.map(r => r.id).join())
+  const out = rows.filter(r => (r.id !== 'groceries' && r.perH < 0.245 - 1e-9) || r.perH > 0.70 + 1e-9)
+  check("DEC-407: every sold food is inside the band, $0.245-0.70 an hour (DEC-388's $0.35 less 30 % to plus 100 %); arc trial: groceries sit under it at $0.21 (owner, 2026-11-24)", out.length === 0, out.map(r => r.id).join())
   check('DEC-407 rule 1: grocery staples and cookables are cheaper an hour than the food vendor', Math.max(mx('staple'), mx('cook')) < mn('vendor'))
   check('DEC-407 rule 2: a cookable is the cheapest an hour (the cooking act is its price) and holds more than a staple',
     mx('cook') <= mn('staple') && mean('cook') > mean('staple') && of('staple').every(r => r.h <= 5))
