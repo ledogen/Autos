@@ -12,10 +12,11 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-(B) at 4 m is BUILT on `land/bug-258b-ridge-round` (worktree `CarGame-bug258b`) but NOT landable: 16 of 162 affected gates
-go red on the new terrain, among them `tutorial-seed` (the pinned tutorial world moves: shop on the far side, legs 30-60 %
-shorter, the flat before its tunnel). The gate says "re-pick the seed, never loosen this" (DEC-344/DEC-402) → owner call:
-re-pick the tutorial seed on (B)'s terrain, or hold (B). The other reds need a classify pass (list in the Log, 2026-11-26).
+(B) at 4 m is BUILT on `land/bug-258b-ridge-round` (worktree `CarGame-bug258b`) in two versions. **B1 (head 93d5bd1a,
+recommended)**: the router's corridor field (`truncatedHeightField`) stays unrounded; profile, carve, mesh, physics read the
+rounded `coarseHeight`. **B2 (070b2836)**: the router plans on the rounded field too. B1: 11/162 red, B2: 16/162. Both move the
+tutorial world (B1: 4 checks, Larry's house 660 m; B2: 9) → owner card `wip/bug-258/card-tutorial-seed.json` (re-pick the
+seed on B1, or hold). Then the 9 other B1 reds (Log, 2026-11-26 b) need fixes / re-pins before landing.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -109,14 +110,16 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] (B) decided: 4 m, offset knob declined (DEC-502, 2026-11-25)
 - [x] (B) built on `land/bug-258b-ridge-round`; ridgeRoundM 0 reproduces main's fingerprint bit for bit (2026-11-26)
 - [ ] (B) tutorial seed re-picked on (B)'s terrain, or (B) held (owner)
-- [ ] (B) the 14 other red gates classified (pinned site vs real defect) and green; landed
+- [x] (B) router-unrounded variant B1 built and measured against B2 (2026-11-26)
+- [x] (B) B1's red gates classified (Log 2026-11-26 b); seed-reroll re-pinned
+- [ ] (B) B1's remaining reds fixed or re-pinned; landed
 
 ## Decisions
 - 2026-11-24, owner (card bug258-jagged-pick): "2. Build (A) only: the bank-cliff fix, no change to the raw world" — "start with A since its a pure bug fix and put it on main."
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- (B) moves the pinned tutorial world (tutorial-seed red, 9 checks). Re-pick the tutorial seed on (B)'s terrain, or hold (B)?
+- (B) moves the pinned tutorial world (B1: 4 checks, Larry's house; B2: 9). Re-pick the tutorial seed on B1's terrain, keep the seed with Larry moved, or hold (B)? Card `wip/bug-258/card-tutorial-seed.json`.
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
@@ -143,3 +146,8 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   road-overlap-join, road-loop-trim, bank-steps (10 > 7), connector-bend-bumps, road-pad-fill, rockslide-physics,
   scenario-route, expedition-camp, story-start-clear, seed-reroll, tutorial-seed, demolition-site, paper-guide-keep,
   camp-reach. Log `wip/bug-258/gates-land.log`; sheet `wip/bug-258/land-sheet.jpg` (worktree, git-invisible).
+- 2026-11-26 b (lane a, head 93d5bd1a): B1 = router corridor field unrounded (4f8604aa). Field gap rounded vs not: p50 0.2 m, p99 1.6 m,
+  p99.9 2.5-3.0 m (≈1.44 m per octave crest, 5.7 m only at the noise origin). 3 seeds roads −2.6/+0.04/−0.5 %, nodes −2/0/0 (B2 −1.7/−0.7/−1.8 %,
+  −6/−7/0); fingerprint sections differ in all 6 windows for both (surface moves by design). Gates 151/162 (B2 146): red connector-bend-bumps
+  (capture node now a T; class-4 grade +0.2 %), rockslide replay, story-poi + multi-drop-tour + paper-reroute (seed 6/3200351065 planners),
+  expedition-camp, demolition-site, camp-reach, stream-carve (1/368 probe 1.08 m), tutorial-seed. seed-reroll re-pinned 873064618 (82af9929).
