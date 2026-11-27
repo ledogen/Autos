@@ -310,7 +310,9 @@ if (ROUTE) {
   }
   const regionKm = all.reduce((a, o) => a + o.e.polyCum.at(-1), 0) / 1000
   const con = leg.at(-1), onCon = sites.filter(st => st.key === con?.key).length
-  const fmt = st => `(${st.x.toFixed(0)}, ${st.z.toFixed(0)}) ${(st.legS / 1000).toFixed(2)} km along: open ground to the wall L ${st.gap[0].toFixed(0)} m / R ${st.gap[1].toFixed(0)} m, ` +
+  // The approach's grade into the heap, % (+ = climbing to it), over the 50 m before its near face.
+  const grade = st => { const a = runAt(st.e.points, st.e.polyCum, st.s - st.dir * (st.len / 2 + 50)), b = runAt(st.e.points, st.e.polyCum, st.s - st.dir * st.len / 2); return 100 * (b.y - a.y) / 50 }
+  const fmt = st => `grade in ${grade(st).toFixed(1)} %, (${st.x.toFixed(0)}, ${st.z.toFixed(0)}) ${(st.legS / 1000).toFixed(2)} km along: open ground to the wall L ${st.gap[0].toFixed(0)} m / R ${st.gap[1].toFixed(0)} m, ` +
     `lowest wall ${st.wallH[0].toFixed(1)} / ${st.wallH[1].toFixed(1)} m (${st.kind.join(' / ')}), source face ${st.face.dropM.toFixed(1)} m at ${st.face.deg.toFixed(0)}°`
   console.log(`ROUTE seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)})` : 'NONE'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
   console.log(`  leg spawn → camp ${km(leg).toFixed(2)} km (${leg.length} runs; connector ${con ? (Math.abs(con.s1 - con.s0)).toFixed(0) : 0} m): ${sites.length} sites (${onCon} on the connector)`)
@@ -318,7 +320,7 @@ if (ROUTE) {
   for (const st of sites.slice(0, 5)) console.log(`    leg site ${fmt(st)}`)
   const pick = sites[0] ?? [...regionSites].sort((a, b) => Math.max(...a.gap) - Math.max(...b.gap))[0]
   console.log(`RESULT ${JSON.stringify({ seed: ROUTE, legKm: +km(leg).toFixed(2), legSites: sites.length, onConnector: onCon, regionKm: +regionKm.toFixed(1), regionSites: regionSites.length,
-    fromLeg: !!sites[0], pick: pick && { x: +pick.x.toFixed(1), z: +pick.z.toFixed(1), key: pick.key, s: +pick.s.toFixed(1), dir: pick.dir, legKm: +(pick.legS / 1000).toFixed(2), gap: pick.gap.map(v => +v.toFixed(1)), wallH: pick.wallH.map(v => +v.toFixed(1)), kind: pick.kind, faceDrop: +pick.face.dropM.toFixed(1), faceDeg: +pick.face.deg.toFixed(0) } })}`)
+    fromLeg: !!sites[0], pick: pick && { x: +pick.x.toFixed(1), z: +pick.z.toFixed(1), key: pick.key, s: +pick.s.toFixed(1), dir: pick.dir, legKm: +(pick.legS / 1000).toFixed(2), gap: pick.gap.map(v => +v.toFixed(1)), wallH: pick.wallH.map(v => +v.toFixed(1)), kind: pick.kind, faceDrop: +pick.face.dropM.toFixed(1), faceDeg: +pick.face.deg.toFixed(0), gradeIn: +grade(pick).toFixed(1) } })}`)
   if (pick && DRIVES) {
     console.log(`  driven: the ${sites[0] ? 'leg' : 'REGION (the leg has none)'} pick`)
     blockSite({ e: pick.e, s0: pick.s - pick.dir * pick.len / 2, dir: pick.dir, mid: { x: pick.x, z: pick.z } }, 0)
