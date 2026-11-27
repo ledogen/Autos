@@ -134,9 +134,10 @@ export function bossSites (road, heightAt, leg, { isWater = () => false, S = SIT
       const lo = Math.min(sA, sB), hi = Math.max(sA, sB)
       if (e.tunnelSpans?.some(t => t.s1 > lo - 20 && t.s0 < hi + 20)) continue
       const c = runAt(pts, cum, s)
-      if (!wallAt(heightAt, c, dir, half, S) || !wallAt(heightAt, c, -dir, half, S)) continue   // cheap test first
+      const w0 = [wallAt(heightAt, c, dir, half, S), wallAt(heightAt, c, -dir, half, S)]
+      if (!w0[0] || !w0[1]) continue   // cheap test first
       // (b) the walls hold over the whole window, both sides (side +dir = left of travel)
-      const gap = [0, 0], wH = [Infinity, Infinity], kind = ['', '']
+      const gap = [0, 0], wH = [Infinity, Infinity], kind = w0.map(o => o.kind)
       let ok = true
       for (let k = -win; k <= win && ok; k += 3) {
         const q = runAt(pts, cum, s + dir * k)
@@ -144,7 +145,6 @@ export function bossSites (road, heightAt, leg, { isWater = () => false, S = SIT
           const wl = wallAt(heightAt, q, side, half, S)
           if (!wl) { ok = false; break }
           gap[i] = Math.max(gap[i], wl.d - half); wH[i] = Math.min(wH[i], wl.h)
-          if (k === 0) kind[i] = wl.kind
         }
       }
       if (!ok) continue

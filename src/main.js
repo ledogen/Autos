@@ -25,7 +25,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide } from './boss-slide.js'   // FEAT-326 slice 1 PROTOTYPE: the blasting-run boss slide
+import { BossSlide, bossSites, legToCamp } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss slide (slice 3: its route pick)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -2936,6 +2936,26 @@ const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, s
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
 _bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
+// FEAT-326 slice 3 PROTOTYPE: the boss site picked at story go-live on the [DEFAULT] leg (spawn → camp); the slide is built
+// once the truck is within BOSS_BUILD_M and the ground collider is under the site (rocks dropped on no collider fall through).
+let _bossSite = null
+const BOSS_BUILD_M = 250
+function _pickBossSite (center, radius) {
+  _bossSite = null; bossSlide.clear()
+  const camp = poiSystem.list().find(q => q.type === 'expeditionCamp'), reg = storySystem.region()
+  if (!camp || !reg) return
+  const leg = legToCamp(roadSystem, reg, radius - REGION_MARGIN, camp)
+  const isWater = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) }
+  _bossSite = bossSites(roadSystem, (x, z) => terrainSystem.analyticHeight(x, z), leg, { isWater })[0] ?? null
+  window.__bossSite = _bossSite   // dev handle — the route sheet's camera
+  if (!_bossSite) console.info('[FEAT-326] no boss site on the leg to the camp')   // [DEFAULT] no fallback: the owner's call
+}
+function _bossSiteTick () {
+  const b = _bossSite, p = vehicleState.position
+  if (!b || bossSlide.active || Math.hypot(p.x - b.x, p.z - b.z) > BOSS_BUILD_M || !terrainPhysics.hasChunkAt(b.x, b.z)) return
+  bossSlide.buildOn(b.e, b.s - b.dir * b.len / 2, b.dir, (worldSeed ^ 0xb055) >>> 0)
+  _bossSite = null
+}
 /** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line. */
 function _slideStory () {
   if (!storySystem.isActive()) return null
@@ -10021,6 +10041,7 @@ const storySystem = new StorySystem({
     })
     _boardLog = logBoard(offerBoard, daySystem.clockH())   // FEAT-42: the board's history, for the run save
     rockslides.lines = storySlideLines(worldSeed, offerBoard.lines().map(l => l.id))   // DEC-425: which lines get a slide (from the seed)
+    _pickBossSite(center, radius)   // FEAT-326 slice 3 PROTOTYPE: the boss site, from the seed (never saved)
     rockslides.fired = new Set()
     // ORDER MATTERS: the roster decides where mom lives, and camping is handed that answer.
     // Mom's house is a POI with a building on it, not a camp — you can sleep there, and sleeping
@@ -11954,6 +11975,7 @@ function loop (t) {
     rockslides.update(frameTime, { x: vehicleState.position.x, y: vehicleState.position.y, z: vehicleState.position.z,
       vx: vehicleState.velocity.x, vz: vehicleState.velocity.z }, !_labActive && !_inTutorial(), _slideStory())
     bossSlide.update(frameTime)   // FEAT-326 PROTOTYPE: charge fuses + the blast flash
+    if (storySystem.isActive()) _bossSiteTick()   // FEAT-326 slice 3 PROTOTYPE: one distance check a frame until it is built
   }
   _paintBossReadout()
 
