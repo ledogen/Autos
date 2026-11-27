@@ -12,11 +12,9 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-**Rework 3 (owner, 2026-11-24 evening, DEC-498):** the grey marking is out. Try the driveway inheriting the ground texture it covers; if that reads badly, gravel. The driveway ribbon is a physics surface. Driveways are allowed through the story-poi check (amend the gate for driveway mouths only). The driveway meets the POI's parking lot when it has one. A lone trailer home gets a driveway parallel to the road, level with the home, whose ends slope to meet the road. "make it make sense!" Build on proto/feat-302-pad-driveway (CarGame-feat302), sheet-3, then a look card.
+**Owner: look at `wip/feat-302/sheet-3.jpg` (rework 3, DEC-498) and answer the owed card `card-3`.** Built: the gravel look (the terrain's own cut gravel, drawn + collider) by default, inherit at `?drive=inherit`; trailer homes and the RV get a parallel driveway with 45° ramps; a lot's driveway meets it (the general store's is covered, the gas station's slab met at its edge); story-poi lets the shoulder change only in a driveway mouth. Then a lane does landing prep: a reachability gate, water under driveways, the tutorial seed's moved burger joint, the steep middle driveways (up to 22 %).
 
-REWORK (owner, 2026-11-24): the prototype's look was rejected. A world-gen lane (Opus) rebuilds the driveway as a junction-like connection and marks the whole drivable area, then shows the owner a new sheet. Option B's numbers (set back 3 m, pad 16 x 9) are "okay in theory". FEAT-318 lands first.
-
-Earlier (rework 2): Owner: look at `wip/feat-302/sheet-2.jpg` (the rework: a junction-like mouth, flush with the asphalt, marked grey from the asphalt to the pad) and answer the owed card. Then a lane turns the prototype into a landing (a reachability gate, water under the driveway, the tutorial seed's moved burger joint, the steep wide driveways). Numbers stay set B.
+Earlier: rework 1 (terrain gravel paint) and rework 2 (flat grey skin, sheet-2) were rejected; see Decisions and DEC-498.
 
 ## Summary
 Owner's words:
@@ -42,6 +40,7 @@ BUG-243 (the service station's pad) is the first case of the same thing.
   - **Marking.** One flat grey piece (`driveSkin`, a grid mesh drawn in `main.js`), from 5 cm off the asphalt edge to the pad, every vertex on `analyticHeight` + 2 cm with a depth bias. It decides nothing: the wheels and the physics ride the carve under it. The terrain gravel paint of the first prototype is gone.
 - **Mesh == physics.** The driveway is part of the same terrain carve as the pad, which the terrain mesh and the physics heightfield both read (`_poiPadCarve` through `_withPoiPad`, both call sites), and the wheels read it analytically, so they match by construction. The skin is drawn on that same field.
 - **Parking lots.** The general store's five nose-in stalls face the road along the pad's front edge. Its driveway spans the whole lot frontage (13.5 m), so every stall is entered straight off it, just as stalls are entered straight off the road today. The gas station's driveway spans both pump lanes and the two store bays (12.6 m). The alternative is a 6 m driveway into an aisle at least 6.5 m deep along the stalls. That needs the farm pad 6.5 m deeper, and depth is what costs sites: 1 m more depth (set B to set C) cut the share that sets back from 36 % to 29 %.
+- **Rework 3 (DEC-498, 2026-11-26).** A driveway is a list of parts (`road-carve.js driveAt`): MOUTHS (road plane at the asphalt edge, smoothstep to the pad, centre `u + shear·t`, flared) and a RUN (a level strip). Residences (trailer home, RV): a 3 m run (`poiDriveRunW`) straddling the pad's front edge (half on the pad, half on the PAD_RIM_HOLD band), and two ramps from its ends to the road at 45° (shear = the 6.1 m set-back), then 27°, then straight; past `poiRampGrade` 15 % on the carved dirt, or a mouth on a junction / another road, the middle mouth. A model's `lot` (data): bare (general store stalls) is covered by the driveway; `paved` (gas station slab) is met at its road-side edge. On the shoulder a mouth has full authority over its footprint + PAD_RIM_HOLD, fading over one shoulder width (`road.js _poiPadCarve`), so the shoulder changes within 4.1 m of a mouth only; story-poi exempts exactly those shoulder probes. Look: GRAVEL by default, `driveRibbon` in the terrain's own cut gravel (terrain material, cut colour, aSurf rock + engineered), its arrays also a collider (`RoadPhysics` instance `drivePhysics`); `?drive=inherit` draws nothing. Census: `test/feat302-drive-census.mjs`.
 - Nothing else moves: the camp pad and the route houses (FEAT-295) keep today's shape. The mailbox stays on the shoulder (DEC-429). The parking spot stays FEAT-318's shoulder strip (DEC-474). Yard pieces keep off the driveway.
 
 ### Census: 400 random seeds (`test/feat302-pad-census.mjs`, `wip/feat-302/summary.txt`)
@@ -62,15 +61,17 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 - [x] Screenshot sheet before / after over random seeds for the owner
 - [ ] Owner picks a number set
 - [ ] Pads sit 2-3 m further from the road; a little bigger (the number the owner approves) (prototype: set B)
-- [ ] Every pad has a driveway; the earthwork stays low
-- [ ] Parking-lot POIs: every space reachable from the driveway (a gate checks reachability)
+- [x] Every pad has a driveway; the earthwork stays low (rework 3: every set-back pad, 51/51 on 6 random seeds)
+- [ ] Parking-lot POIs: every space reachable from the driveway (a gate checks reachability) (rework 3: the driveway spans and meets the lot; no gate yet)
 - [ ] BUG-243 closes with it, or separately
 - [x] MESH == PHYSICS; fingerprint-world shows only the pads (rework 2026-11-24: poi/surface/carve in story windows only)
-- [ ] Owner has looked
+- [ ] Owner has looked (sheet-3, card-3, rework 3)
 
 ## Decisions
 - 2026-11-24, owner (card feat302-pad-sizes-pick): "I'm not a huge fan of how this turned out. I'm okay with option B in theory. All I see from these photos is an ugly texture square printed on the road next to POIs and some of them are set back. By definition, setting back a POI means it's easier to drive to it and the transition is more natural. If we're going to build driveways, they need to connect to the road With what is effectively a junction, meaning they need to carry the roads at normal, and then blend it to the pads normal. The entire Portion from the edge of the road ribbon to the POI pad needs to be marked so it's clear where the \"driveable\" area is."
   Orchestrator's reading, not the owner's words: at the road end the driveway surface takes the road's own surface normal (its camber and grade) and blends to the pad's normal along its length, like a junction mouth; and the surface from the ribbon edge to the pad is visibly marked as drivable.
+
+- 2026-11-24 evening, owner (DEC-498): "the grey looks bad. lets try having it inherit the ground texture it covers up, otherwise maybe gravel is the solution. the driveway ribbon should be a physics surface. allow driveways through the check. we also need the driveway to meet up with the poi parking lot if it has one. for a lone trailer home it should just be a parallel driveway thats level with the home but the ends should slope to meet the road. make it make sense!"
 
 ## Open questions
 - The number set (owed card `feat302-pad-sizes-pick`). Recommendation: B, the owner's 3 m.
