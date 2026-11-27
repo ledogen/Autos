@@ -2709,8 +2709,7 @@ export class RoadSystem {
      * leaves is cut at its first point past R. Its points are kept as built (nothing inside moves) and so is its key
      * (road quality hashes it); its outer end becomes a bend node at the cut, seated at the deck there. A run with both
      * ends outside that dips inside is left alone.
-     * @returns {Array<{ key, id, x, z, y, tx, tz, inX, inZ }>} each cut end: the run, its new node, the deck, the outward
-     *   tangent, and where the run last crosses R − 100 on its way out (the exit's mouth on the region side)
+     * @returns {Array<{ key, id, x, z, y, tx, tz }>} each cut end: the run, its new node, the deck there, the outward tangent
      */
     storyTrim(c, R) {
         const out = [], d = p => Math.hypot(p.x - c.x, p.z - c.z)
@@ -2737,25 +2736,23 @@ export class RoadSystem {
             if (e.condemned) entry.condemned = true
             this._network.set(key, entry)
             const q = pts[inA ? j - 1 : j + 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1
-            let m = inA ? 0 : n - 1
-            for (let k = 0; k < n; k++) { const i = inA ? k : n - 1 - k; if (d(pts[i]) > R - 100) { m = i; break } }
-            out.push({ key, id, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l, inX: pts[m].x, inZ: pts[m].z })
+            out.push({ key, id, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l })
         }
         return out.sort((a, b) => a.key < b.key ? -1 : 1)
     }
 
     /**
-     * One story road through `nodes` ([{ id?, x, z, dx, dz }], the heading each is passed at), registered as ONE run `key`
-     * from the first node to the last: each pair routed by _edgeCenterline with both headings pinned, the pieces joined
+     * One story road through `nodes` ([{ id?, x, z, dx, dz }], the heading each is passed at), registered as ONE run
+     * from the first node to the last (keyed g:<first>:<last>, so edgeParData finds it): each pair routed by _edgeCenterline with both headings pinned, the pieces joined
      * into one centerline, one profile solved over it (yA pins the start's deck, e.g. a storyTrim cut).
      * DIG (DEC-507): at the nodes listed in `sites`, need(k, q) (q = { x, z, y, tx, tz } on a first solve) says how far
      * [m] to lower the road there; the second solve takes the ground that much lower over ± core m, eased out over
      * `taper` m, so the solver's own grade rules hold. Where that leaves the deck in cut, the bank is the storyCut face
      * (_carveCrossSection) over ± bankCore m of each site, eased in over bankFade m.
-     * @returns {{ key, entry, siteS: number[], dig: number[] } | null} siteS on the run's driven arc (polyCum)
+     * @returns {{ key, entry, ids, siteS: number[], dig: number[] } | null} siteS on the run's driven arc (polyCum)
      */
-    addStoryRun(key, nodes, { yA, sites = [], need = null, core = 20, taper = 60, bankCore = 30, bankFade = 10, bankSlope = 1.2 } = {}) {
-        const ids = nodes.map(nd => nd.id ?? _bendId(nd.x, nd.z))
+    addStoryRun(nodes, { yA, sites = [], need = null, core = 20, taper = 60, bankCore = 30, bankFade = 10, bankSlope = 1.2 } = {}) {
+        const ids = nodes.map(nd => nd.id ?? _bendId(nd.x, nd.z)), key = `g:${_idKey(ids[0])}:${_idKey(ids.at(-1))}`
         const prims = [], joinS = [0]
         for (let i = 1; i < nodes.length; i++) {
             const a = nodes[i - 1], b = nodes[i]
@@ -2798,7 +2795,7 @@ export class RoadSystem {
             tunnelSpans: spansOnPolyCum(r.tunnelSpans, clArc, polyCum), story: true,
             storyCut: siteS.length ? { at: siteS, core: bankCore, fade: bankFade, slope: bankSlope } : null }
         this._network.set(key, entry)
-        return { key, entry, siteS, dig }
+        return { key, entry, ids, siteS, dig }
     }
 
     /** After the story's edits: what adoptNetwork does after a swap (a rev bump that keeps the frozen deletes, node

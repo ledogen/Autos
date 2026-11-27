@@ -20,6 +20,7 @@
 // Run: node test/boss-slide-proof.mjs [--sites=4] [--drives=1] [--reps=3] [--seed=1828043085]   (0 skips a part)
 
 import { registerHooks } from 'node:module'
+import fs from 'node:fs'
 registerHooks({
   load (url, ctx, next) {
     const r = next(url, ctx)
@@ -34,7 +35,8 @@ const { __b3 } = await import('../src/physics-engine.js')
 const { stepPhysics } = await import('../src/physics.js')
 const { computeStaticEquilibrium } = await import('../src/suspension.js')
 const { runAt } = await import('../src/rockslide.js')
-const { BossSlide, BOSS, SITE, bossSites, legToCamp, heapLenM } = await import('../src/boss-slide.js')
+const { BossSlide, BOSS, SITE, ROUTE: BROUTE, buildBossWorld, heapLenM } = await import('../src/boss-slide.js')
+const { candidateAt } = await import('../src/rockslide.js')
 const { DEFAULT_VEHICLE_MODEL } = await import('../data/vehicle-models.js')
 const { GROUP_DEBRIS, GROUP_STATIC } = await import('../src/physics-engine.js')
 const { mulberry32 } = await import('../src/seed.js')
@@ -46,7 +48,7 @@ const { REGION_MARGIN } = await import('../src/mission.js')
 const { REGION_RADIUS_M, REGION_WARM_RADIUS_M } = await import('../src/story.js')
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const ROUTE = arg('route', null)   // slice 3: one seed's story region, the route pick (implies --sites=0 --reps=0)
+const ROUTE = arg('boss', null)    // slice 4: one seed's story region, the boss world (implies --sites=0 --reps=0)
 const REPS = ROUTE ? 0 : +arg('reps', 3), SEED = ROUTE ? parseWorldSeed(ROUTE) : +arg('seed', 1828043085), SITES = ROUTE ? 0 : +arg('sites', 4), DRIVES = +arg('drives', 1)
 const DT = 1 / 60, BED = DEFAULT_VEHICLE_MODEL.bed ?? null
 const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
@@ -288,42 +290,55 @@ if (SITES > 0) {
 }
 
 if (ROUTE) {
-  // Slice 3, the route pick: the story region as story mode builds it (validateArea → the main piece, the POIs with it),
-  // the [DEFAULT] leg (spawn → camp), its sites, and the region's (every planner run, both senses), then the pick driven.
+  // Slice 4, the boss world: the story region as story mode builds it (validateArea → the main piece, the POIs with it),
+  // then buildBossWorld (src/boss-slide.js — the trim, the open exit, the camp leg, the boss road and its five sites),
+  // each site checked on the built ground, its numbers, and every site driven.
   const t0 = Date.now()
   const rep = validateArea(w.road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), w.P)
-  w.pois.build(C, REGION_RADIUS_M, rep.mainNodes); w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
-  const camp = w.pois.list().find(q => q.type === 'expeditionCamp'), wallR = REGION_RADIUS_M - REGION_MARGIN
-  const region = { x: C.x, z: C.z, nodes: rep.mainNodes }
-  const isWater = (x, z) => { const h = w.water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) }
-  const km = leg => leg.reduce((a, sp) => a + Math.abs(sp.s1 - sp.s0), 0) / 1000
-  const leg = camp ? legToCamp(w.road, region, wallR, camp) : []
-  const sites = bossSites(w.road, heightAt, leg, { isWater })
-  const g = w.road.networkGraph(), inside = p => Math.hypot(p.x - C.x, p.z - C.z) <= wallR
-  const all = g.edges.filter(([a, b]) => rep.mainNodes?.has(g.key(a)) && rep.mainNodes?.has(g.key(b)) && inside(g.pos(a)) && inside(g.pos(b)))
-    .map(ed => w.road._network.get(ed[2]) && { e: w.road._network.get(ed[2]), key: ed[2] }).filter(o => o?.e.polyCum)
-  const regionSites = []
-  for (const d of [1, -1]) {
-    const L = o => o.e.polyCum.at(-1)
-    for (const st of bossSites(w.road, heightAt, all.map(o => ({ ...o, s0: d > 0 ? 0 : L(o), s1: d > 0 ? L(o) : 0 })), { isWater }))
-      if (regionSites.every(o => Math.hypot(o.x - st.x, o.z - st.z) >= SITE.spacingM)) regionSites.push(st)
+  w.pois.build(C, REGION_RADIUS_M, rep.mainNodes)
+  const isWet = (x, z) => { const h = w.water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || w.water.isRoadNoGo(x, z) }
+  const rawH = (x, z) => w.terr.rawHeightWorld(x, z)
+  const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
+  w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
+  console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
+  if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route' })}`); process.exit(1) }
+  const { plan, leg, boss, holds } = bw, camp = w.pois.list().find(q => q.type === 'expeditionCamp')
+  // Grade (max over 10 m), the deepest cut (raw ground over the deck, centre line) and the deepest fill, per run.
+  const stats = (e) => {
+    const p = e.points, c = e.polyCum
+    let g = 0, cut = 0, fill = 0, j = 0
+    for (let i = 0; i < p.length; i++) {
+      while (j < p.length - 1 && c[j] - c[i] < 10) j++
+      if (c[j] - c[i] >= 10) g = Math.max(g, Math.abs(p[j].y - p[i].y) / (c[j] - c[i]))
+      const r = rawH(p[i].x, p[i].z) - p[i].y; cut = Math.max(cut, r); fill = Math.max(fill, -r)
+    }
+    return { km: c.at(-1) / 1000, grade: 100 * g, cut, fill, bores: e.tunnelSpans?.length ?? 0 }
   }
-  const regionKm = all.reduce((a, o) => a + o.e.polyCum.at(-1), 0) / 1000
-  const con = leg.at(-1), onCon = sites.filter(st => st.key === con?.key).length
-  // The approach's grade into the heap, % (+ = climbing to it), over the 50 m before its near face.
-  const grade = st => { const a = runAt(st.e.points, st.e.polyCum, st.s - st.dir * (st.len / 2 + 50)), b = runAt(st.e.points, st.e.polyCum, st.s - st.dir * st.len / 2); return 100 * (b.y - a.y) / 50 }
-  const fmt = st => `grade in ${grade(st).toFixed(1)} %, (${st.x.toFixed(0)}, ${st.z.toFixed(0)}) ${(st.legS / 1000).toFixed(2)} km along: open ground to the wall L ${st.gap[0].toFixed(0)} m / R ${st.gap[1].toFixed(0)} m, ` +
-    `lowest wall ${st.wallH[0].toFixed(1)} / ${st.wallH[1].toFixed(1)} m (${st.kind.join(' / ')}), source face ${st.face.dropM.toFixed(1)} m at ${st.face.deg.toFixed(0)}°`
-  console.log(`ROUTE seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)})` : 'NONE'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
-  console.log(`  leg spawn → camp ${km(leg).toFixed(2)} km (${leg.length} runs; connector ${con ? (Math.abs(con.s1 - con.s0)).toFixed(0) : 0} m): ${sites.length} sites (${onCon} on the connector)`)
-  console.log(`  region ${regionKm.toFixed(1)} km of planner road: ${regionSites.length} sites (${(regionSites.length / regionKm).toFixed(2)} per km)`)
-  for (const st of sites.slice(0, 5)) console.log(`    leg site ${fmt(st)}`)
-  const pick = sites[0] ?? [...regionSites].sort((a, b) => Math.max(...a.gap) - Math.max(...b.gap))[0]
-  console.log(`RESULT ${JSON.stringify({ seed: ROUTE, legKm: +km(leg).toFixed(2), legSites: sites.length, onConnector: onCon, regionKm: +regionKm.toFixed(1), regionSites: regionSites.length,
-    fromLeg: !!sites[0], pick: pick && { x: +pick.x.toFixed(1), z: +pick.z.toFixed(1), key: pick.key, s: +pick.s.toFixed(1), dir: pick.dir, legKm: +(pick.legS / 1000).toFixed(2), gap: pick.gap.map(v => +v.toFixed(1)), wallH: pick.wallH.map(v => +v.toFixed(1)), kind: pick.kind, faceDrop: +pick.face.dropM.toFixed(1), faceDeg: +pick.face.deg.toFixed(0), gradeIn: +grade(pick).toFixed(1) } })}`)
-  if (pick && DRIVES) {
-    console.log(`  driven: the ${sites[0] ? 'leg' : 'REGION (the leg has none)'} pick`)
-    blockSite({ e: pick.e, s0: pick.s - pick.dir * pick.len / 2, dir: pick.dir, mid: { x: pick.x, z: pick.z } }, 0)
+  const L = stats(leg.entry), B = stats(boss.entry)
+  // DEC-507 live slides on the leg (not built in this slice): the live slide finder's candidates, both senses, every 20 m.
+  let liveCands = 0
+  for (const dir of [1, -1]) for (let s = 60; s < leg.entry.polyCum.at(-1) - 60; s += 20) if (candidateAt(w.road, heightAt, leg.entry, s, dir, 60 / 3.6)) liveCands++
+  // The boss sites' dig as built: raw over the deck at each site.
+  const siteDeck = boss.siteS.map(s => runAt(boss.entry.points, boss.entry.polyCum, s))
+  const digBuilt = siteDeck.map(q => rawH(q.x, q.z) - q.y)
+  console.log(`  exits scored ${plan.scores.length}: ${plan.scores.map(o => `${o.key.slice(0, 26)} ${o.found}/5 dig ${o.dig}`).join(' · ')}`)
+  console.log(`  open exit ${plan.exit.key} cut at (${plan.exit.x.toFixed(0)}, ${plan.exit.z.toFixed(0)}); camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)}) on ${camp.runKey === leg.key ? 'the leg' : 'NOT the leg'}` : 'NONE'}`)
+  console.log(`  leg ${L.km.toFixed(2)} km, grade ≤ ${L.grade.toFixed(1)} %, cut ≤ ${L.cut.toFixed(1)} m, fill ≤ ${L.fill.toFixed(1)} m, bores ${L.bores}; live-slide candidates ${liveCands}`)
+  console.log(`  boss ${B.km.toFixed(2)} km, grade ≤ ${B.grade.toFixed(1)} %, cut ≤ ${B.cut.toFixed(1)} m, fill ≤ ${B.fill.toFixed(1)} m, bores ${B.bores}; sites ${plan.sites.length}/5`)
+  plan.sites.forEach((st, k) => console.log(`    site ${k + 1} (${siteDeck[k].x.toFixed(0)}, ${siteDeck[k].z.toFixed(0)}) ${(boss.siteS[k] / 1000).toFixed(2)} km: dig asked ${boss.dig[k].toFixed(2)} m (pre-route ${st.dig.toFixed(2)}), raw over deck ${digBuilt[k].toFixed(2)} m | built: ${holds[k].ok ? 'HOLDS' : `FAILS at ${holds[k].fails} station-sides`}, open ground to the barrier L ${holds[k].gap[0].toFixed(1)} / R ${holds[k].gap[1].toFixed(1)} m (${holds[k].kind.join(' / ')})`))
+  const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.length, holds: holds.filter(h => h.ok).length,
+    deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands }
+  console.log(`RESULT ${JSON.stringify(res)}`)
+  // The sheet's data: the region, the network, the story roads, the sites.
+  const xz = e => Array.from(e.points, p => [+p.x.toFixed(0), +p.z.toFixed(0)]).filter((_, i, a) => i % 5 === 0 || i === a.length - 1)
+  fs.mkdirSync('wip/feat-326', { recursive: true })
+  fs.writeFileSync(`wip/feat-326/boss-${ROUTE}.json`, JSON.stringify({ ...res, center: { x: C.x, z: C.z }, R: REGION_RADIUS_M, trimR: REGION_RADIUS_M + BROUTE.trimM,
+    roads: [...w.road._network].filter(([k, e]) => !e.story).map(([k, e]) => xz(e)), exit: w.road._network.get(plan.exit.key) ? xz(w.road._network.get(plan.exit.key)) : null,
+    leg: xz(leg.entry), boss: xz(boss.entry), camp: camp && { x: camp.x, z: camp.z }, end: plan.end, sites: siteDeck.map((q, k) => ({ x: q.x, z: q.z, ok: holds[k].ok })) }))
+  if (DRIVES) for (const [k, s] of boss.siteS.entries()) {
+    const q = siteDeck[k]
+    console.log(`  driven: site ${k + 1}`)
+    blockSite({ e: boss.entry, s0: s - heapLenM() / 2, dir: 1, mid: { x: q.x, z: q.z } }, k)
   }
 }
 

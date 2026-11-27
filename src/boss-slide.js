@@ -21,11 +21,10 @@
  */
 
 import * as THREE from 'three'
-import { rockGeo, runAt, runNear, faceAt, lineClear, SLIDE } from './rockslide.js'
+import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
 import { sphereVsMesh } from './props/prop-collider.js'
-import { buildGraphAdj, graphDijkstra } from './mission.js'
 
 export const BOSS = {
   rocks: 150,                       // DEC-491
@@ -39,7 +38,7 @@ export const BOSS = {
   widthM: 10,                       // across the road: the asphalt, edge to edge (road.js roadHalfWidth 5); the shoulders are rock
   depthM: 2.5,                      // [DEFAULT] mean fill height of the drop heap (it settles lower); DEC-496 "does not block
                                     // the road enough": 1.5 settled to a 0.62–0.75 m crest. Same rocks, shorter and taller heap
-  charges: 12,                      // owner: "more like 12"
+  charges: 20,                      // DEC-507: "all 20 at the start" (was "more like 12")
   chargeKg: 2.5,                    // [DEFAULT] a thrown bundle
   armS: 0.15, fuseS: 4,             // [DEFAULT] impact fuse, live after armS; goes off at fuseS whatever it touched
   directR: 1.2,                     // [DEFAULT] m from the charge to a rock's surface: a "direct hit" (split / delete)
@@ -61,29 +60,35 @@ export const BOSS = {
 }
 
 /**
- * Slice 3, the ROUTE PICK: where on a leg the boss slide may stand. Pure: the road, a height callback, the leg.
- * A site is a station of a run (the heap's middle) where
- *   (a) SOURCE — the live slide finder's own face measure (rockslide.js faceAt, SLIDE's 35° over ≥ 4 m) holds on at
- *       least one side somewhere beside the heap: a hillside the rocks came down;
- *   (b) NO BYPASS — on BOTH sides, at every station from marginM before the heap to marginM past it, the ground outward
- *       from the asphalt edge meets a WALL (rising) or a DROP (falling) within bandM of the centre line: consecutive 1 m
- *       steps each at least wallDeg steep, wallH in all. The shoulder rocks then close the open ground between the asphalt
- *       and that wall; past bandM is the bypass guard's (25 m off the road edge for 5 s calls the attempt off);
- *   (c) CLEAR — no tunnel, no junction or POI pad, no stream (a causeway), within the staging + window; endClearM from
- *       the run's ends (the live finder's rule: junction mouths and nodes);
- *   (d) STAGING — stageM of the same run before the heap, from which the eye (eyeH above the centre line) sees the heap's
- *       near face 1 m above the deck every 10 m.
- * Every number marked [DEFAULT] is the prototype's pick, listed in the ticket's Open questions.
+ * Slice 4 (DEC-507..510): the boss's ROAD. The story opens one exit of the region, routes a camp leg of a couple of km
+ * up it, and from the camp a dead-end boss road through five slide sites picked FIRST, in the ground behind the camp.
+ * Everything here is pure: the region's exits (road.js storyTrim), the raw ground, a water test. road.js addStoryRun
+ * routes and solves what planBossWorld picks.
+ *
+ * A SITE (DEC-507, the owner's rule): no hillside needed, "a barrier to skipping": on BOTH sides, at every station
+ * across the heap and marginM past it each way, the ground outward from the asphalt edge meets a slope of 1 or more
+ * (45°), up (a WALL) or down (a DROP), wallLen m measured up the slope, starting within bandM of the centre line, the
+ * stretch the static shoulder rocks close. Where the ground has none, the boss road digs itself in, up to digMax m
+ * ("we can dig the road down to create the slopes that contain the rock slide"), and its cut bank is a plane face at
+ * ROUTE.bankSlope (road.js storyCut). Every [DEFAULT] is the prototype's pick, listed in the ticket.
  */
 export const SITE = {
-  stepM: 5,           // station spacing along the leg
-  stageM: 100,        // [DEFAULT] m of seen road before the heap (stopping sight at 60 km/h is 48 m)
-  bandM: 24,          // the shoulder rock wall's reach from the centre line (8 rocks a side; the proof's band)
-  wallDeg: 45,        // [DEFAULT] a wall or drop: every 1 m step at least this steep (the proof's GRADE_BLOCK; the truck drove along 30°)
-  wallH: 2,           // [DEFAULT] m of such steps in a row (over five wheel radii)
-  marginM: 15,        // [DEFAULT] the walls hold this far before and past the heap (the proof's PRE_M)
-  spacingM: 200,      // sites at least this far apart along the leg
-  keepM: 10,          // m clear of a junction or POI pad
+  bandM: 24,          // the shoulder rock line's reach from the centre line (8 rocks a side)
+  wallDeg: 45,        // DEC-507: "slope of 1"
+  wallLen: 3,         // DEC-507: "3m up the slope" — measured along the slope (at exactly 45°, 2.1 m of height)
+  marginM: 15,        // [DEFAULT] the barrier holds this far before and past the heap
+}
+
+export const ROUTE = {
+  trimM: 100,         // [DEFAULT] DEC-509 "trim the roads shortly after the boundaries": this far past the region radius
+  legM: 2000,         // DEC-507 "a couple kilometers up that road": the camp this far (straight line) from the exit's cut
+  bossM: 7000,        // [DEFAULT] camp → end in a straight line; routed, 8–10 km of road (DEC-507)
+  at: [0.15, 0.32, 0.49, 0.66, 0.83],   // [DEFAULT] the five sites' nominal places, as shares of camp → end
+  winAlong: 300, winLat: 600, grid: 100, fine: 25,   // [DEFAULT] each site's search window (m) and its coarse/fine lattice
+  turn: [-40, -20, 0, 20, 40],                       // [DEFAULT] headings tried at a site, degrees off the corridor
+  digMax: 3,          // DEC-507: "up to 3 m"
+  bankSlope: 1.2,     // [DEFAULT] the dug bank's face (50°): a 45° face would meet the rule only at its exact slope
+  keepOutM: 300,      // [DEFAULT] every site this far outside the trim radius (clear of the closed exits' stubs)
 }
 
 /** Mean heap length [m] along the road: build()'s length for the mean rock mix. */
@@ -93,129 +98,157 @@ export const heapLenM = (P = BOSS) => {
 }
 
 /**
- * The wall or drop on one side of station `c` (runAt), or null: walking out from `halfW` in 1 m steps, the first run of
- * same-sign steps each ≥ wallDeg that adds up to wallH, starting within bandM of the centre line.
- * @returns {null | { d: number, h: number, kind: 'wall'|'drop' }} d = the centre line to its foot (wall) or lip (drop) [m]
+ * The wall or drop on one side of station `c` ({x, z, tx, tz}), or null: walking out from `halfW` in 1 m steps, the
+ * first run of same-sign steps each ≥ wallDeg whose length along the slope adds up to wallLen, starting within bandM.
+ * @returns {null | { d: number, len: number, kind: 'wall'|'drop' }} d = the centre line to its foot (wall) or lip (drop) [m]
  */
 export function wallAt (heightAt, c, side, halfW = 5, S = SITE) {
-  const nx = -c.tz * side, nz = c.tx * side, tan = Math.tan(S.wallDeg * Math.PI / 180)
+  const nx = -c.tz * side, nz = c.tx * side, tan = Math.tan(S.wallDeg * Math.PI / 180) - 1e-6
   let start = -1, acc = 0, sign = 0, hPrev = heightAt(c.x + nx * halfW, c.z + nz * halfW)
-  for (let d = halfW; d < S.bandM + S.wallH / tan + 2; d++) {
+  for (let d = halfW; d < S.bandM + S.wallLen + 2; d++) {
     const hn = heightAt(c.x + nx * (d + 1), c.z + nz * (d + 1)), dh = hn - hPrev, sg = Math.sign(dh)
     hPrev = hn
     if (Math.abs(dh) >= tan && (sg === sign || start < 0)) {
       if (start < 0) { if (d >= S.bandM) return null; start = d; sign = sg; acc = 0 }
-      acc += Math.abs(dh)
-      if (acc >= S.wallH) return { d: start, h: acc, kind: sign > 0 ? 'wall' : 'drop' }
+      acc += Math.hypot(1, dh)
+      if (acc >= S.wallLen) return { d: start, len: acc, kind: sign > 0 ? 'wall' : 'drop' }
     } else if (start >= 0) {
       start = -1; acc = 0; sign = 0
-      if (Math.abs(dh) >= tan) { if (d >= S.bandM) return null; start = d; sign = sg; acc = Math.abs(dh) }
+      if (Math.abs(dh) >= tan) { if (d >= S.bandM) return null; start = d; sign = sg; acc = Math.hypot(1, dh) }
     }
   }
   return null
 }
 
 /**
- * Boss sites on a leg, best first, at least spacingM apart. `leg` = [{ e, key, s0, s1 }] in travel order (a run of
- * road._network, driven from arc s0 to s1; s1 < s0 = backwards). `isWater(x, z)` = a stream channel or bank there.
- * @returns {Array<{ key, e, s, dir, legS, len, gap: [number, number], wallH: [number, number], kind: [string, string],
- *   face: object, x, z }>} gap = the widest open ground between the asphalt edge and the wall on that side over the
- *   window [m], left then right of the travel direction; wallH its lowest wall or drop.
+ * Does a site hold on the BUILT ground (the carved height)? Run `e` (points, polyCum), heap middle at arc `s`, every 3 m
+ * from the heap's near end − marginM to its far end + marginM, both sides.
+ * @returns {{ ok: boolean, fails: number, gap: [number, number], kind: [string, string] }} gap = the widest open ground
+ *   from the asphalt edge to the barrier over the window [m], left then right; fails = stations × sides with none
  */
-export function bossSites (road, heightAt, leg, { isWater = () => false, S = SITE, P = BOSS } = {}) {
-  const len = heapLenM(P), half = P.widthM / 2, win = len / 2 + S.marginM, out = []
-  let legS = 0
-  for (const sp of leg) {
-    const e = sp.e, pts = e.points, cum = e.polyCum, L = cum[cum.length - 1], dir = sp.s1 >= sp.s0 ? 1 : -1
-    const span = Math.abs(sp.s1 - sp.s0)
-    for (let u = 0; u <= span; u += S.stepM) {
-      const s = sp.s0 + dir * u, sA = s - dir * (len / 2 + S.stageM), sB = s + dir * win
-      if (Math.min(sA, sB) < SLIDE.endClearM || Math.max(sA, sB) > L - SLIDE.endClearM) continue
-      const lo = Math.min(sA, sB), hi = Math.max(sA, sB)
-      if (e.tunnelSpans?.some(t => t.s1 > lo - 20 && t.s0 < hi + 20)) continue
-      const c = runAt(pts, cum, s)
-      const w0 = [wallAt(heightAt, c, dir, half, S), wallAt(heightAt, c, -dir, half, S)]
-      if (!w0[0] || !w0[1]) continue   // cheap test first
-      // (b) the walls hold over the whole window, both sides (side +dir = left of travel)
-      const gap = [0, 0], wH = [Infinity, Infinity], kind = w0.map(o => o.kind)
-      let ok = true
-      for (let k = -win; k <= win && ok; k += 3) {
-        const q = runAt(pts, cum, s + dir * k)
-        for (const [i, side] of [[0, dir], [1, -dir]]) {
-          const wl = wallAt(heightAt, q, side, half, S)
-          if (!wl) { ok = false; break }
-          gap[i] = Math.max(gap[i], wl.d - half); wH[i] = Math.min(wH[i], wl.h)
-        }
-      }
-      if (!ok) continue
-      // (a) a source face beside the heap
-      let face = null
-      for (let k = -len / 2; k <= len / 2 && !face; k += len / 2) {
-        const q = runAt(pts, cum, s + dir * k)
-        face = faceAt(heightAt, q, 1, half) ?? faceAt(heightAt, q, -1, half)
-      }
-      if (!face) continue
-      // (c) pads and water over the staging and the window
-      let clear = true
-      for (let k = -(len / 2 + S.stageM); k <= win && clear; k += 5) {
-        const q = runAt(pts, cum, s + dir * k)
-        if (road?.junctionPadBlocked?.(q.x, q.z, S.keepM) || road?.poiPadBlocked?.(q.x, q.z, S.keepM)) clear = false
-        else if (k >= -win && (isWater(q.x, q.z) || isWater(q.x - q.tz * half, q.z + q.tx * half) || isWater(q.x + q.tz * half, q.z - q.tx * half))) clear = false
-      }
-      if (!clear) continue
-      // (d) the heap's near face seen from every 10 m of the staging
-      const nf = runAt(pts, cum, s - dir * len / 2), tgt = { x: nf.x, y: nf.y + 1, z: nf.z }
-      for (let k = 10; k <= S.stageM && clear; k += 10) {
-        const q = runAt(pts, cum, s - dir * (len / 2 + k))
-        clear = lineClear(heightAt, { x: q.x, y: q.y + SLIDE.eyeH, z: q.z }, tgt)
-      }
-      if (!clear) continue
-      out.push({ key: sp.key, e, s, dir, legS: legS + u, len, gap, wallH: wH, kind, face, x: c.x, z: c.z })
+export function siteHolds (heightAt, e, s, S = SITE, P = BOSS) {
+  const win = heapLenM(P) / 2 + S.marginM, half = P.widthM / 2, gap = [0, 0], kind = ['', '']
+  let fails = 0
+  for (let k = -win; k <= win; k += 3) {
+    const q = runAt(e.points, e.polyCum, s + k)
+    for (const [i, side] of [[0, 1], [1, -1]]) {
+      const w = wallAt(heightAt, q, side, half, S)
+      if (!w) { fails++; continue }
+      gap[i] = Math.max(gap[i], w.d - half); kind[i] ||= w.kind
     }
-    legS += span
   }
-  // Best first: the narrowest worst-side gap (the least open ground the rocks must close), then the higher source face.
-  out.sort((a, b) => Math.max(...a.gap) - Math.max(...b.gap) || b.face.dropM - a.face.dropM)
-  const kept = []
-  for (const o of out) if (kept.every(k => Math.abs(k.legS - o.legS) >= S.spacingM)) kept.push(o)
-  return kept
+  return { ok: fails === 0, fails, gap, kind }
 }
 
 /**
- * [DEFAULT] The boss leg: the road route from the region's centre (the run's spawn) to the expedition camp, the shortest
- * by road metres over the planners' graph (the region's main piece inside the wall: mission.js buildGraphAdj + graphDijkstra),
- * then the camp's own run (FEAT-103's connector) from its inner node to the camp. `region` = story.js region() ({x, z, nodes}),
- * `wallR` the planners' wall radius, `camp` the camp POI (aId, bId, roadX, roadZ). [] when the camp is unreachable.
- * @returns {Array<{ e, key, s0, s1 }>}
+ * How far [m] the road must dig in at a site for both banks, the deck at `q` ({x, z, y, tx, tz}) on raw ground `rawH`:
+ * 0 on a side whose ground already holds a barrier at every station; otherwise the bank's height (wallLen up a
+ * bankSlope face) minus how far the ground 8–12 m out (the carve core's edge and past) already stands over the deck,
+ * its lowest over the window. Infinity when a station is wet (`isWet`, a stream or a pond). Uncapped: the caller caps.
  */
-export function legToCamp (road, region, wallR, camp) {
-  const g = road.networkGraph(), inside = p => Math.hypot(p.x - region.x, p.z - region.z) <= wallR
-  const { posOf, adj } = buildGraphAdj(g, inside, region.nodes)
-  const byPair = new Map(g.edges.map(ed => [`${g.key(ed[0])}|${g.key(ed[1])}`, ed]))
-  const span = (ka, kb) => {
-    const ed = byPair.get(`${ka}|${kb}`) ?? byPair.get(`${kb}|${ka}`), e = ed && road._network.get(ed[2])
-    if (!e?.points || !e.polyCum) return null
-    const L = e.polyCum[e.polyCum.length - 1], fwd = g.key(e.cellA) === ka
-    return { e, key: ed[2], s0: fwd ? 0 : L, s1: fwd ? L : 0 }
+export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = ROUTE) {
+  const win = heapLenM(P) / 2 + S.marginM, half = P.widthM / 2, hNeed = S.wallLen / Math.hypot(1, 1 / R.bankSlope) + 0.2
+  const st = [-win, 0, win].map(k => ({ x: q.x + q.tx * k, z: q.z + q.tz * k, tx: q.tx, tz: q.tz }))
+  if (st.some(c => isWet(c.x, c.z) || isWet(c.x - c.tz * half, c.z + c.tx * half) || isWet(c.x + c.tz * half, c.z - c.tx * half))) return Infinity
+  let dig = 0
+  for (const side of [1, -1]) {
+    if (st.every(c => wallAt(rawH, c, side, half, S))) continue
+    let rel = Infinity
+    for (const c of st) {
+      const y = q.y ?? rawH(c.x, c.z)
+      for (const d of [8, 10, 12]) rel = Math.min(rel, rawH(c.x - c.tz * side * d, c.z + c.tx * side * d) - y)
+    }
+    dig = Math.max(dig, hNeed - rel)
   }
-  const ka = g.key(camp.aId), kb = g.key(camp.bId), inner = adj.has(ka) ? ka : adj.has(kb) ? kb : null
-  if (!inner) return []
-  let start = null, best = Infinity
-  for (const [k, p] of posOf) { const d = Math.hypot(p.x - region.x, p.z - region.z); if (d < best) { best = d; start = k } }
-  const { prev } = graphDijkstra(adj, start)
-  if (inner !== start && !prev.has(inner)) return []
-  const path = [inner]
-  while (path[0] !== start) path.unshift(prev.get(path[0]))
-  const leg = []
-  for (let i = 1; i < path.length; i++) { const sp = span(path[i - 1], path[i]); if (sp) leg.push(sp) }
-  const con = span(inner, inner === ka ? kb : ka)
-  if (con) {   // the connector, to the camp's own stop on it
-    const pts = con.e.points, cum = con.e.polyCum
-    let bd = Infinity, sc = con.s1
-    for (let i = 0; i < pts.length; i++) { const d = Math.hypot(pts[i].x - camp.roadX, pts[i].z - camp.roadZ); if (d < bd) { bd = d; sc = cum[i] } }
-    leg.push({ ...con, s1: sc })
+  return Math.max(0, dig)
+}
+
+/** The best site in one search window round (cx, cz) along unit axis (ux, uz): the least dig, then the heading nearest
+ *  the axis, then the nearest the axis point. Coarse lattice, then the fine one round the coarse best. */
+function bestSite (rawH, isWet, cx, cz, ux, uz, R = ROUTE) {
+  let best = null
+  const tryAt = (x, z, off) => {
+    const a = off * Math.PI / 180, tx = ux * Math.cos(a) - uz * Math.sin(a), tz = ux * Math.sin(a) + uz * Math.cos(a)
+    const dig = digNeed(rawH, { x, z, tx, tz }, isWet)
+    if (!(dig <= R.digMax)) return
+    const c = { x, z, dx: tx, dz: tz, dig, rank: dig + Math.abs(off) / 400 + Math.hypot(x - cx, z - cz) / 20000 }
+    if (!best || c.rank < best.rank) best = c
   }
-  return leg
+  for (let a = -R.winAlong; a <= R.winAlong; a += R.grid) for (let l = -R.winLat; l <= R.winLat; l += R.grid)
+    for (const off of R.turn) tryAt(cx + ux * a - uz * l, cz + uz * a + ux * l, off)
+  if (best) {
+    const b0 = best, off0 = Math.round(Math.atan2(ux * b0.dz - uz * b0.dx, ux * b0.dx + uz * b0.dz) * 180 / Math.PI)
+    for (let a = -R.grid; a <= R.grid; a += R.fine) for (let l = -R.grid; l <= R.grid; l += R.fine)
+      for (const off of [off0 - 10, off0, off0 + 10]) tryAt(b0.x + ux * a - uz * l, b0.z + uz * a + ux * l, off)
+  }
+  return best
+}
+
+/** The flattest point (least height spread over a 12 m ring) on a 50 m lattice within `reach` of (x, z), dry. */
+function flatAt (rawH, isWet, x, z, reach = 300) {
+  let best = null
+  for (let a = -reach; a <= reach; a += 50) for (let b = -reach; b <= reach; b += 50) {
+    const px = x + a, pz = z + b
+    if (isWet(px, pz)) continue
+    const h = Array.from({ length: 8 }, (_, i) => rawH(px + 12 * Math.cos(i * Math.PI / 4), pz + 12 * Math.sin(i * Math.PI / 4)))
+    const rank = Math.max(...h) - Math.min(...h) + Math.hypot(a, b) / 200
+    if (!best || rank < best.rank) best = { x: px, z: pz, rank }
+  }
+  return best ?? { x, z }
+}
+
+/**
+ * DEC-507/510: which exit opens, where the camp stands, the five sites and the end. Every exit is scored by the ground
+ * beyond it: the camp ROUTE.legM out along its outward axis (the exit's own heading, bent outward), then a corridor of
+ * ROUTE.bossM on the same axis with five search windows; an exit's score is the sites it finds, then their total dig.
+ * Pure: `exits` from road.js storyTrim (sorted), the region's centre, the trim radius, raw ground, a water test.
+ * @returns {{ exit, camp: {x, z, dx, dz}, sites: Array<{x, z, dx, dz, dig}>, end: {x, z, dx, dz}, scores } | null}
+ */
+export function planBossWorld (exits, center, trimR, rawH, isWet = () => false, R = ROUTE) {
+  const plans = []
+  for (const ex of exits) {
+    let ux = ex.x - center.x, uz = ex.z - center.z
+    const rl = Math.hypot(ux, uz) || 1
+    ux = ux / rl + ex.tx; uz = uz / rl + ex.tz
+    const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul
+    const camp = flatAt(rawH, isWet, ex.x + ux * R.legM, ex.z + uz * R.legM)
+    const sites = []
+    for (const f of R.at) {
+      const st = bestSite(rawH, isWet, camp.x + ux * R.bossM * f, camp.z + uz * R.bossM * f, ux, uz, R)
+      if (st && Math.hypot(st.x - center.x, st.z - center.z) > trimR + R.keepOutM) sites.push(st)
+    }
+    const end = flatAt(rawH, isWet, camp.x + ux * R.bossM, camp.z + uz * R.bossM, 200)
+    plans.push({ exit: ex, ux, uz, camp, sites, end, found: sites.length, dig: sites.reduce((a, s) => a + s.dig, 0) })
+  }
+  if (!plans.length) return null
+  plans.sort((a, b) => (b.found - a.found) || (a.dig - b.dig) || (a.exit.key < b.exit.key ? -1 : 1))
+  const p = plans[0], dir = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { dx: (b.x - a.x) / l, dz: (b.z - a.z) / l } }
+  const first = p.sites[0] ?? p.end, last = p.sites.at(-1) ?? p.camp
+  return { exit: p.exit, camp: { x: p.camp.x, z: p.camp.z, ...dir(p.camp, first) }, sites: p.sites, end: { x: p.end.x, z: p.end.z, ...dir(last, p.end) },
+    scores: plans.map(q => ({ key: q.exit.key, found: q.found, dig: +q.dig.toFixed(2) })) }
+}
+
+/**
+ * The boss world on a built story region, in place: trim at R + ROUTE.trimM (DEC-509), plan (planBossWorld), route the
+ * camp leg from the open exit's cut and the boss road from the camp through the sites (road.js addStoryRun, the dig at
+ * each site), hand the network over (storyRoadsDone), move the camp to the leg's end (poi.js moveCamp). `heightAt` is
+ * the carved ground, read only after the hand-over, to check each site as built (siteHolds).
+ * @returns {{ plan, leg, boss, holds: Array<object>, ms: number } | null}
+ */
+export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet = () => false }) {
+  const t0 = performance.now(), trimR = R + ROUTE.trimM
+  const exits = road.storyTrim(center, trimR)
+  const plan = planBossWorld(exits, center, trimR, rawH, isWet)
+  if (!plan) { road.storyRoadsDone(); return null }
+  const ex = plan.exit
+  const leg = road.addStoryRun([{ id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }, plan.camp], { yA: ex.y })
+  const nodes = [plan.camp, ...plan.sites, plan.end]
+  const boss = leg && road.addStoryRun(nodes, { sites: plan.sites.map((_, i) => i + 1),
+    need: (k, q) => Math.min(ROUTE.digMax, digNeed(rawH, q, isWet)) })
+  road.storyRoadsDone()
+  if (leg) pois?.moveCamp(leg.ids[0], leg.ids.at(-1), ex.key)
+  const ms = performance.now() - t0
+  return { plan, leg, boss, holds: boss ? boss.siteS.map(s => siteHolds(heightAt, boss.entry, s)) : [], ms }
 }
 
 /** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */
@@ -253,7 +286,8 @@ export class BossSlide {
     this.blasts = 0
     this.cooldown = 0          // s until the next throw is allowed (DEC-496)
     this.shoulders = []        // [{ x, y, z, c, nx, nz, hx, tris (world), R, mesh, p0 }] the static shoulder rocks
-    this.shoulderBody = null   // their one static engine body
+    this.shoulderBody = null   // the last slide's static engine body (one a slide)
+    this._bodies = []          // every slide's
     this._flash = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, depthWrite: false }))
     this._flash.visible = false; this._flashT = 0
@@ -285,6 +319,7 @@ export class BossSlide {
     const q = runAt(e.points, e.polyCum, s), nx = -q.tz, nz = q.tx, tx = q.tx, tz = q.tz   // the road's left normal, tangent
     const yaw = new THREE.Quaternion().setFromAxisAngle(_y, Math.atan2(-nz, nx))            // local +x (the long axis) → the normal
     this.shoulderBody = this._eng.createBody({ type: 'static', position: { x: 0, y: 0, z: 0 }, userData: { kind: 'prop' } })
+    this._bodies.push(this.shoulderBody)
     const up = new THREE.Vector3(), v = new THREE.Vector3()
     for (const sg of [1, -1]) {
       let c = sg * (half - P.shoulderInM), prev = 0
@@ -328,9 +363,10 @@ export class BossSlide {
     return on && this.buildOn(on.e, on.s + on.dir * this.P.aheadM, on.dir, seed)
   }
 
-  /** The slide with its near face at arc `s0` of run `e`, its heap running on in travel sense `dir` (build()'s result). */
-  buildOn (e, s0, dir, seed = 1) {
-    this.clear()
+  /** The slide with its near face at arc `s0` of run `e`, its heap running on in travel sense `dir` (build()'s result).
+   *  `append` (slice 4, the boss road's five): keep the slides already standing and the charges left. */
+  buildOn (e, s0, dir, seed = 1, append = false) {
+    if (!append) this.clear()
     const road = this._road(), P = this.P, rng = mulberry32(seed)
     const tot = P.sizeW.reduce((a, b) => a + b, 0)
     const picks = Array.from({ length: P.rocks }, () => { let u = rng() * tot; let i = 0; while ((u -= P.sizeW[i]) >= 0 && i < 6) i++; return i })
@@ -351,7 +387,7 @@ export class BossSlide {
       _q.setFromAxisAngle(_y, rng() * Math.PI * 2)   // lying flat (tall axis up), any yaw
       this._spawnRock(i, { x, y, z }, { x: 0, y: 0, z: 0 }, _q)
     }
-    this.charges = P.charges
+    if (!append) this.charges = P.charges
     const m = runAt(e.points, e.polyCum, s0 + dir * len / 2)
     return { x: m.x, z: m.z, tx: m.tx * dir, tz: m.tz * dir, s0, len, n: this.rocks.size, e, dir }
   }
@@ -436,8 +472,8 @@ export class BossSlide {
   clear () {
     this._debris.remove([...this.rocks.keys(), ...this.flights.map(f => f.body)])
     this.rocks.clear(); this.flights.length = 0; this.charges = 0; this.cooldown = 0; this._flash.visible = false
-    if (this.shoulderBody !== null) this._eng.destroyBody(this.shoulderBody)
+    for (const b of this._bodies) this._eng.destroyBody(b)
     for (const k of this.shoulders) { this._scene.remove(k.mesh); k.mesh.geometry.dispose() }
-    this.shoulders = []; this.shoulderBody = null
+    this.shoulders = []; this.shoulderBody = null; this._bodies = []
   }
 }
