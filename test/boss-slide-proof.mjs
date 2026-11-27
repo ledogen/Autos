@@ -34,19 +34,26 @@ const { __b3 } = await import('../src/physics-engine.js')
 const { stepPhysics } = await import('../src/physics.js')
 const { computeStaticEquilibrium } = await import('../src/suspension.js')
 const { runAt } = await import('../src/rockslide.js')
-const { BossSlide, BOSS } = await import('../src/boss-slide.js')
+const { BossSlide, BOSS, SITE, bossSites, legToCamp, heapLenM } = await import('../src/boss-slide.js')
 const { DEFAULT_VEHICLE_MODEL } = await import('../data/vehicle-models.js')
 const { GROUP_DEBRIS, GROUP_STATIC } = await import('../src/physics-engine.js')
 const { mulberry32 } = await import('../src/seed.js')
 const { ackermann } = await import('./lib/physics-replay.mjs')
+const { parseWorldSeed } = await import('../src/seed.js')
+const { spawnDecision } = await import('./lib/spawn-decision.mjs')
+const { validateArea, discArea } = await import('../src/world-validate.js')
+const { REGION_MARGIN } = await import('../src/mission.js')
+const { REGION_RADIUS_M, REGION_WARM_RADIUS_M } = await import('../src/story.js')
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const REPS = +arg('reps', 3), SEED = +arg('seed', 1828043085), SITES = +arg('sites', 4), DRIVES = +arg('drives', 1)
+const ROUTE = arg('route', null)   // slice 3: one seed's story region, the route pick (implies --sites=0 --reps=0)
+const REPS = ROUTE ? 0 : +arg('reps', 3), SEED = ROUTE ? parseWorldSeed(ROUTE) : +arg('seed', 1828043085), SITES = ROUTE ? 0 : +arg('sites', 4), DRIVES = +arg('drives', 1)
 const DT = 1 / 60, BED = DEFAULT_VEHICLE_MODEL.bed ?? null
 const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
 const st = a => `${q(a, 0.5).toFixed(3)} / ${q(a, 0.99).toFixed(3)}`
 
-const { w, debris, heightAt } = await hitWorld(SEED)
+const C = ROUTE ? spawnDecision(SEED, (await import('../data/ranger.js')).RANGER_PARAMS) : null
+const { w, debris, heightAt } = ROUTE ? await hitWorld(SEED, { center: { x: C.x, z: C.z }, radius: REGION_WARM_RADIUS_M }) : await hitWorld(SEED)
 const b3 = __b3(), E = w.engine, P = w.P, vs = w.vs
 const boss = new BossSlide({ debris, engine: E, scene: new THREE.Scene(), road: () => w.road, heightAt })
 // The wheels see the shoulder rocks the way main.js's queryContacts `extra` hands them in.
@@ -197,12 +204,11 @@ function settle () {
   return { s: (k + 1) / 60, ms: q(ms, 0.5), p99: q(ms, 0.99) }
 }
 
-/** Park on the site, build the slide, settle it. */
+/** Park BOSS.aheadM short of the site's near face (`s0`, travel sense `dir` on run `e`), build the slide, settle it. */
 function buildAt (site, seed) {
-  run = site; boss.clear(); park(site.s); for (let k = 0; k < 30; k++) step()
-  const fw = fwd.set(0, 0, -1).applyQuaternion(vs.quaternion)
-  const sl = boss.build({ x: vs.position.x, z: vs.position.z, fx: fw.x, fz: fw.z }, seed)
-  if (!sl || sl.e !== site.e) return null
+  run = site; boss.clear(); park(site.s0 - site.dir * BOSS.aheadM, 0, site.dir); for (let k = 0; k < 30; k++) step()
+  const sl = boss.buildOn(site.e, site.s0, site.dir, seed)
+  if (!sl) return null
   const st = settle()
   return { ...sl, settleS: st.s, settleMs: st.ms, settleP99: st.p99 }
 }
@@ -218,6 +224,29 @@ function driveLine (sl, c, kmh = DRIVE_KMH) {
   return (sNear - (sl.s0 + sl.dir * sl.len)) * sl.dir
 }
 
+/** Build, map and drive at one site ({ e, s0, dir, mid }): the corridor check, then every line at 12 and 30 km/h. */
+function blockSite (site, si) {
+  w.stream(site.mid.x, site.mid.z)
+  const sl = buildAt(site, si + 1)
+  if (!sl) { console.log(`  site ${si}: not on its run, skipped`); return false }
+  const a = at(sl.s0), b = at(sl.s0 + sl.len), bend = Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) * 180 / Math.PI
+  const mp = mapSlide(sl)
+  const sh = boss.shoulders?.map(r => `${r.c.toFixed(1)}`).join(' ') ?? 'none'
+  console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m | shoulder rocks at c = ${sh}`)
+  check(mp.widest < TRACK_W, `site ${si}: no corridor as wide as the truck (${mp.widest.toFixed(2)} < ${TRACK_W.toFixed(2)} m)`)
+  if (mp.widest >= TRACK_W) console.log(`    map, c = −${BAND_M} … +${BAND_M} m left to right (1 m squares), ${PRE_M} m short of the heap at the top:\n      ` + mp.pic.join('\n      '))
+  for (const [kmh, lines] of DRIVES ? [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]] : []) {
+    const through = []
+    for (const c of lines) {
+      const past = driveLine(buildAt(site, si + 1), c, kmh)
+      through.push(`${c}: ${past > 0 ? 'THROUGH' : 'held'} (${past.toFixed(1)} m)`)
+      if (past > 0) fails++
+    }
+    console.log(`    drives at ${kmh} km/h, line c → m past the far end: ${through.join(' · ')}`)
+  }
+  return true
+}
+
 if (SITES > 0) {
   // Sites the way a player spawns one: a random run near the origin, any bend, the truck parked on it facing +s.
   const rng = mulberry32(SEED ^ 0x5173), runs = [...w.road._network.values()].filter(e => e.points?.length > 1 && e.polyCum?.at(-1) > 220)
@@ -226,29 +255,12 @@ if (SITES > 0) {
     const e = runs[(rng() * runs.length) | 0], s = 30 + rng() * (e.polyCum.at(-1) - 180), mid = runAt(e.points, e.polyCum, s + 45)
     if (Math.hypot(mid.x, mid.z) > 1200 || e.tunnelSpans?.length || e.bridgeSpans?.length) continue
     if (sites.some(o => Math.hypot(o.mid.x - mid.x, o.mid.z - mid.z) < 300)) continue
-    sites.push({ e, s, mid })
+    sites.push({ e, s0: s + BOSS.aheadM, dir: 1, mid })
   }
   console.log(`BLOCK (DEC-496): ${sites.length} sites, seed ${SEED}; obstacle = pile ≥ ${H_BLOCK} m or ground ≥ 45°; truck ${TRACK_W.toFixed(2)} m wide`)
   let shoulderDone = false
   for (const [si, site] of sites.entries()) {
-    w.stream(site.mid.x, site.mid.z)
-    const sl = buildAt(site, si + 1)
-    if (!sl) { console.log(`  site ${si}: not on its run, skipped`); continue }
-    const a = at(sl.s0), b = at(sl.s0 + sl.len), bend = Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)) * 180 / Math.PI
-    const mp = mapSlide(sl)
-    const sh = boss.shoulders?.map(r => `${r.c.toFixed(1)}`).join(' ') ?? 'none'
-    console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m | shoulder rocks at c = ${sh}`)
-    check(mp.widest < TRACK_W, `site ${si}: no corridor as wide as the truck (${mp.widest.toFixed(2)} < ${TRACK_W.toFixed(2)} m)`)
-    if (mp.widest >= TRACK_W) console.log(`    map, c = −${BAND_M} … +${BAND_M} m left to right (1 m squares), ${PRE_M} m short of the heap at the top:\n      ` + mp.pic.join('\n      '))
-    for (const [kmh, lines] of DRIVES ? [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]] : []) {
-      const through = []
-      for (const c of lines) {
-        const past = driveLine(buildAt(site, si + 1), c, kmh)
-        through.push(`${c}: ${past > 0 ? 'THROUGH' : 'held'} (${past.toFixed(1)} m)`)
-        if (past > 0) fails++
-      }
-      console.log(`    drives at ${kmh} km/h, line c → m past the far end: ${through.join(' · ')}`)
-    }
+    if (!blockSite(site, si)) continue
     if (!shoulderDone && boss.shoulders?.length) {
       // A charge against a shoulder rock's road face: the rock is a static body, so it stays put; the pile beside it moves.
       shoulderDone = true
@@ -273,6 +285,44 @@ if (SITES > 0) {
     check(r1 && !r2 && !r3 && r4, `throw delay ${BOSS.cooldownS} s: throw ${r1}, at once ${r2}, at ${BOSS.cooldownS - 0.05} s ${r3}, at ${BOSS.cooldownS + 0.05} s ${r4}`)
   } else check(false, 'no throw delay (BOSS.cooldownS)')
   boss.clear(); for (let i = 0; i < 10; i++) step()
+}
+
+if (ROUTE) {
+  // Slice 3, the route pick: the story region as story mode builds it (validateArea → the main piece, the POIs with it),
+  // the [DEFAULT] leg (spawn → camp), its sites, and the region's (every planner run, both senses), then the pick driven.
+  const t0 = Date.now()
+  const rep = validateArea(w.road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), w.P)
+  w.pois.build(C, REGION_RADIUS_M, rep.mainNodes); w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
+  const camp = w.pois.list().find(q => q.type === 'expeditionCamp'), wallR = REGION_RADIUS_M - REGION_MARGIN
+  const region = { x: C.x, z: C.z, nodes: rep.mainNodes }
+  const isWater = (x, z) => { const h = w.water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) }
+  const km = leg => leg.reduce((a, sp) => a + Math.abs(sp.s1 - sp.s0), 0) / 1000
+  const leg = camp ? legToCamp(w.road, region, wallR, camp) : []
+  const sites = bossSites(w.road, heightAt, leg, { isWater })
+  const g = w.road.networkGraph(), inside = p => Math.hypot(p.x - C.x, p.z - C.z) <= wallR
+  const all = g.edges.filter(([a, b]) => rep.mainNodes?.has(g.key(a)) && rep.mainNodes?.has(g.key(b)) && inside(g.pos(a)) && inside(g.pos(b)))
+    .map(ed => w.road._network.get(ed[2]) && { e: w.road._network.get(ed[2]), key: ed[2] }).filter(o => o?.e.polyCum)
+  const regionSites = []
+  for (const d of [1, -1]) {
+    const L = o => o.e.polyCum.at(-1)
+    for (const st of bossSites(w.road, heightAt, all.map(o => ({ ...o, s0: d > 0 ? 0 : L(o), s1: d > 0 ? L(o) : 0 })), { isWater }))
+      if (regionSites.every(o => Math.hypot(o.x - st.x, o.z - st.z) >= SITE.spacingM)) regionSites.push(st)
+  }
+  const regionKm = all.reduce((a, o) => a + o.e.polyCum.at(-1), 0) / 1000
+  const con = leg.at(-1), onCon = sites.filter(st => st.key === con?.key).length
+  const fmt = st => `(${st.x.toFixed(0)}, ${st.z.toFixed(0)}) ${(st.legS / 1000).toFixed(2)} km along: open ground to the wall L ${st.gap[0].toFixed(0)} m / R ${st.gap[1].toFixed(0)} m, ` +
+    `lowest wall ${st.wallH[0].toFixed(1)} / ${st.wallH[1].toFixed(1)} m (${st.kind.join(' / ')}), source face ${st.face.dropM.toFixed(1)} m at ${st.face.deg.toFixed(0)}°`
+  console.log(`ROUTE seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)})` : 'NONE'}, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+  console.log(`  leg spawn → camp ${km(leg).toFixed(2)} km (${leg.length} runs; connector ${con ? (Math.abs(con.s1 - con.s0)).toFixed(0) : 0} m): ${sites.length} sites (${onCon} on the connector)`)
+  console.log(`  region ${regionKm.toFixed(1)} km of planner road: ${regionSites.length} sites (${(regionSites.length / regionKm).toFixed(2)} per km)`)
+  for (const st of sites.slice(0, 5)) console.log(`    leg site ${fmt(st)}`)
+  const pick = sites[0] ?? [...regionSites].sort((a, b) => Math.max(...a.gap) - Math.max(...b.gap))[0]
+  console.log(`RESULT ${JSON.stringify({ seed: ROUTE, legKm: +km(leg).toFixed(2), legSites: sites.length, onConnector: onCon, regionKm: +regionKm.toFixed(1), regionSites: regionSites.length,
+    fromLeg: !!sites[0], pick: pick && { x: +pick.x.toFixed(1), z: +pick.z.toFixed(1), key: pick.key, s: +pick.s.toFixed(1), dir: pick.dir, legKm: +(pick.legS / 1000).toFixed(2), gap: pick.gap.map(v => +v.toFixed(1)), wallH: pick.wallH.map(v => +v.toFixed(1)), kind: pick.kind, faceDrop: +pick.face.dropM.toFixed(1), faceDeg: +pick.face.deg.toFixed(0) } })}`)
+  if (pick && DRIVES) {
+    console.log(`  driven: the ${sites[0] ? 'leg' : 'REGION (the leg has none)'} pick`)
+    blockSite({ e: pick.e, s0: pick.s - pick.dir * pick.len / 2, dir: pick.dir, mid: { x: pick.x, z: pick.z } }, 0)
+  }
 }
 
 const out = []
