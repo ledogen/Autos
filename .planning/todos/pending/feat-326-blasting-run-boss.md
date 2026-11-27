@@ -96,12 +96,18 @@ Settled in three rounds of questions:
 - **Charges.** 20, all issued at the start (was "more like 12").
 - **Load-in.** A slide builds at the low-quality render distance (was 250 m).
 
-Conflicts with standing records, awaiting the owner's yes before the new record is written: DEC-055 (story never adds a
-road), DEC-425 (slides only during camp missions, about 3 a run), DEC-013 (exit roads trimmed to their junction, a hard
-wall off-road), DEC-424 (the camp's crossing chosen for the requisition, which the arc trial retired).
+Records (2026-11-27): DEC-507 (this architecture; replaces DEC-425), DEC-508 (story builds no roads INSIDE the region;
+replaces DEC-055), DEC-509 (soft barrier, roads trimmed shortly past the edge; replaces DEC-013), DEC-510 (camp placement;
+replaces DEC-424).
 
-Still open: what the cut-off party's end of the road is (a model, a pad); par and clock for 6 to 9 km; whether the camp
-leg's slides also run in the tutorial seed; the drop-side leak and the 30 km/h ram from slice 3.
+Second round, same day:
+- **The end.** "cut off party is a model. two heavy duty 2wd work trucks and some tents. truck is beat up" (an asset ticket).
+- **Length and clock.** 8 to 10 km, set by par. "steeper mission is allowed to be shorter" is retired. Then time is added
+  for the slides: at each one, the time to stop, throw 3 charges and accelerate again.
+- **Tutorial.** Same build on the tutorial seed; the tutorial never drives the leg, so no slide appears. Slides are a
+  surprise: nothing names them to the player except the road signs.
+
+Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-rock sizing may absorb both).
 
 ## Tracker
 - [x] Rigid-body ceiling researched and measured (§ Research: rigid-body ceiling).
