@@ -88,9 +88,10 @@ export const V2_TRUNC_K = 4
  * valleys live (K=2 is the 2000 m / 1000 m pair, 225 of ~281 m total amplitude; the shipped
  * V2_TRUNC_K is 4). NOT a new field: octave 0..K-1 of the shipping one, low-passed.
  * BUG-258 (B), DEC-502: deliberately UNROUNDED (ignores ridgeRoundM, keeps |n|). The corridor search plans the network
- * on the knife-ridge field it always had, so rounding the crests the player sees and drives leaves the network, POIs and
- * pinned worlds where they were. The profile, carve, mesh and physics all read coarseHeight (rounded); the two differ by
- * ≤ 1.5 m along each octave's crest line (≤ 3 m where two cross, 0.2 m median) — under the lattice's 3 m deck bin.
+ * on the knife-ridge field it always had, so rounding the crests the player sees and drives moves the network less
+ * (3 random regions: roads −2.6 / +0.04 / −0.5 %, nodes −2 / 0 / 0, against −1.7 / −0.7 / −1.8 % and −6 / −7 / 0 rounded).
+ * The profile, carve, mesh and physics all read coarseHeight (rounded); the two differ by ≤ 1.5 m along each octave's
+ * crest line (≤ 3 m where two cross, 0.2 m median), under the lattice's 3 m deck bin, so it misprices a crest's cut only.
  * @param {Function} noiseCoarse createNoise2D closure (the road/terrain one)
  * @param {object} params RANGER_PARAMS (coarseAmplitude/coarseFreq/ridgeSharpness/coarseOctaves)
  * @param {number} K octaves to keep (1..coarseOctaves)
