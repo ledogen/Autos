@@ -107,6 +107,15 @@ Second round, same day:
 - **Tutorial.** Same build on the tutorial seed; the tutorial never drives the leg, so no slide appears. Slides are a
   surprise: nothing names them to the player except the road signs.
 
+Third round (DEC-511):
+- **Clock.** A set start hour = nightfall minus (par time + five slide allowances). Taken earlier, the game timeskips
+  to that hour. Nightfall ends the mission.
+- **Fail.** Back at the camp at 22:00 the same night. The camp has a bed like mom's; cook, eat, sleep, go again next morning.
+- **Camp shelf, open before the deeds.** Performance upgrades. Always: off-road tires, a lift, beans, coffee, potatoes.
+  More often than elsewhere: hi-lift, compressor, power mods, backpacks, roof rack, light bar. The table is to be worked out.
+- **First build.** Routing plus a drivable boss, as a prototype.
+
+Open: taking the mission AFTER the start hour ([DEFAULT] refused until the next morning).
 Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-rock sizing may absorb both).
 
 ## Tracker
