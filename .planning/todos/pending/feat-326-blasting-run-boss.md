@@ -10,14 +10,11 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- **Owner drive of slice 2** (DEC-496, branch `proto/feat-326-boss`, :3889): card draft `wip/feat-326/card-2.json`.
-  The RB tap throwing a charge during the boss is approved (owner, 2026-11-24, "rb is fine"); no record minted yet.
-- **Owner drive of the slice-1 prototype** (branch `proto/feat-326-boss`, NOT for main): debug panel → Physics Props →
-  *Boss slide (FEAT-326 proto)* builds 150 oblong rocks across the road 40 m ahead; hold F to aim, release to throw a charge
-  (12). Every [DEFAULT] in Open questions is a starting value for that drive.
+- **Owner look of slice 3, the route pick** (proto/feat-326-boss, :3889): card `wip/feat-326/card-route.json`, sheet
+  `wip/feat-326/route-sheet.jpg`. Four calls open (the card): which road the boss drives, the fallback, the drop-side leak, the 30 km/h ram.
+- Found by the proof, not fixed: on a DROP side the shoulder rock line leaks (2 of 6 sites, the 14 m line); at 1 of 6 a 30 km/h
+  ram went through the fresh pile. Next slice fixes both once the owner has answered.
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
-- Rigid-body ceiling measured (§ Research below): ≈ 300 rocks per slide (≤ 400 awake), ≈ 1500 total, one slide awake at a time.
-  Owner calls it raises: a collider simpler than the drawn rock (12-vertex hull, 2.2× cheaper) and ~1500 rocks against DEC-400's 5–15.
 
 ## Summary
 One pass-or-fail mission replaces the 5-mission expedition camp ending in the arc trial (FEAT-325). The player
@@ -77,7 +74,9 @@ Design as agreed so far (owner's answers, 2026-11-23):
 - [ ] Seven rock sizes (asset tickets).
 - [x] Prototype slice 1 (physics core): one 150-rock slide, 7 oblong sizes, 12-point hulls, 12 thrown charges, split/delete (branch `proto/feat-326-boss`).
 - [ ] Charges: throw, blast impulse, split and delete rules — the owner's drive of the prototype settles the [DEFAULT]s.
-- [ ] Route pick, slide placement, clock, retry, rubble removal.
+- [x] Route pick prototype (slice 3): `bossSites` / `legToCamp` in `src/boss-slide.js`, the slide built on story go-live's pick.
+- [ ] Route pick settled: the owner's leg and fallback; the drop-side leak and the 30 km/h ram fixed.
+- [ ] Slide placement of five, clock, retry, rubble removal.
 - [ ] Preparation card.
 
 ## Decisions
@@ -102,6 +101,16 @@ Design as agreed so far (owner's answers, 2026-11-23):
   - [DEFAULT] Charge: 2.5 kg, a red 0.3 × 0.12 × 0.12 m box; a 0.3 s orange flash marks the blast. No sound yet.
   - [DEFAULT] Slide: near face 40 m up the road from the truck, 12 m across (the 10 m deck + 1 m each side), a drop heap ~1.5 m mean fill that settles in ~6 s. Rocks lie flat, random yaw. Boss rocks are `hazard` like every rock (a hard strike can pop a tyre).
   - [DEFAULT] Rocks are placeholder blobs (rockGeo at 2 : 1 : 1.3), one shape per size; the physics shape is the drawn rock's 12 most spread-out vertices (DEC-491), so the hull sits just inside the drawn rock (75–100 % of its volume); the mass is the drawn rock's, granite at 2650 kg/m³: 44, 106, 215, 474, 978, 2185 and 5828 kg.
+- Slice 3 picks (the route pick: `src/boss-slide.js` `SITE`, `bossSites`, `legToCamp`), all [DEFAULT]:
+  - [DEFAULT] **The leg.** No design text names the boss's road. Stand-in: the shortest road route from the region's centre
+    (the spawn) to the expedition camp, then the camp's own run (FEAT-103's connector). Which road the boss drives is the owner's.
+  - [DEFAULT] **No site on the leg: no slide.** The prototype logs it and builds nothing (the debug button still works). The fallback is the owner's.
+  - [DEFAULT] No bypass = on both sides, from 15 m before the heap to 15 m past it, a wall or drop within 24 m of the centre line:
+    1 m steps each ≥ 45°, 2 m of them in a row. The source = the live slide finder's face (35° over ≥ 4 m) beside the heap.
+  - [DEFAULT] Staging: 100 m of the same run before the heap, the heap's near face seen from every 10 m of it (eye 1.3 m).
+    Clear: no tunnel, no junction or POI pad within 10 m, no stream channel or bank, 40 m from the run's ends.
+  - [DEFAULT] Best site = the narrowest open ground between asphalt and wall on its worse side, then the higher source face.
+  - [DEFAULT] The slide is built when the truck comes within 250 m of the site and the ground collider is under it.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
@@ -126,6 +135,14 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   RB tap throws. `test/boss-slide-proof.mjs --sites=4` (4 random sites, seed 1828043085), before → after: widest corridor ≥ 8 → 0.2–1.0 m
   (truck 1.67), shoulder drive-arounds THROUGH at 3/3 sites → 48/48 drives held (12 and 30 km/h, c 0…±14 m), deck crest 0.62–0.75 → 0.30–0.81 m,
   settle 0.4–0.5 ms/step (p99 ≤ 1.3). Affected gates 16/16 green (browser two left to the orchestrator). Logs wip/feat-326/block-*.log.
+
+- 2026-11-25: owner on slice 2: "Blocks now, feels right". Next slice: the route pick (a slide needs a hillside or a drop beside the road).
+- 2026-11-26, prototype slice 3, the route pick (proto/feat-326-boss, main merged). `node test/boss-slide-proof.mjs --route=<seed>`, 6 random seeds
+  (151902563 1935563664 2780614362 3737406792 382913398 3899682485). Leg spawn → camp 2.2–5.5 km: sites 0 0 2 1 1 2 (median 1, zero on 2 of 6),
+  none on the connector; region 34–41 km of planner road: 15–23 sites (0.41–0.68 per km, zero on 0 of 6). Picks: open ground asphalt → wall 7–14 m
+  on the worse side, walls/drops ≥ 2 m, source face 4.7–12.3 m. Drives at the 6 picks: 68 of 72 held; through: the 14 m line on the drop side
+  at 2 sites, and the centre and 3.5 m lane at 30 km/h at one (seed 2780614362, flat approach). Corridor map 0.0–0.2 m at all 6. Affected gates 15/15 green.
+  In-game pick = headless pick (3 seeds, sheet). Logs wip/feat-326/route-*.log.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
@@ -310,4 +327,3 @@ make it 7: an InstancedMesh draws many copies of one mesh in a single call.
 GPU time and draw-call cost; browser timing (node only; the truck's browser cost comes from PERF-40); the two JavaScript fixes
 (grid walk, move-event sync), which are not built; `b3World_Explode`; a truck stopped by an intact blocking heap; contact
 manifold points; seven-size piles over ~800 rocks (they ran off the harness's collider).
-- 2026-11-25: owner on slice 2: "Blocks now, feels right". Next slice: the route pick (a slide needs a hillside or a drop beside the road).
