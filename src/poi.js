@@ -936,9 +936,10 @@ export class PoiSystem {
      *     home (it straddles the edge: the 1.6 m in front of a pad is graded level too, PAD_RIM_HOLD), and two RAMPS
      *     from its ends down (or up) to the road, crossing the set-back at 45° outward (27°, or straight across, on a
      *     steeper road), so the truck turns in at one end, runs along the front of the home and leaves at the other.
-     *   LOT ("we also need the driveway to meet up with the poi parking lot if it has one"): the model's `lot` (its paved
-     *     slab or its painted stalls) gets a driveway as wide as the lot, park boxes and pump zones together, running from
-     *     the asphalt edge onto the pad until it meets the lot's road-side edge, so every stall opens straight onto it.
+     *   LOT ("we also need the driveway to meet up with the poi parking lot if it has one"): the model's `lot` gets a
+     *     driveway as wide as the lot, park boxes and pump zones together, running from the asphalt edge onto the pad to
+     *     the lot's road-side edge when the lot is `paved` (the gas station's slab), or over the whole lot when it is bare
+     *     pad (the general store's stalls: the driveway IS the lot), so every stall opens straight onto it.
      *   Any other POI: one poiDriveW mouth at the pad's middle (or across its park box and pump zones).
      * Every mouth flares by poiDriveFlare at the road. A residence whose ramps would land on a junction, another road or
      * no road, or climb steeper than poiRampGrade (a level home beside a steep road), falls back to the middle mouth (`fit` says which shape stood; 'none' when even that mouth is not on its own
@@ -954,14 +955,14 @@ export class PoiSystem {
         const box = b => {   // a model-frame box → its span along the road (lo, hi) and its road-side edge (v)
             const cx = ox + b.x * cs + b.z * sn, cz = oz - b.x * sn + b.z * cs, u = cx * q.tx + cz * q.tz, v = cx * q.nx + cz * q.nz
             const hu = along ? b.halfX : b.halfZ, hv = along ? b.halfZ : b.halfX
-            return { lo: u - hu, hi: u + hu, v: v - hv }
+            return { lo: u - hu, hi: u + hu, v: v - hv, far: v + hv }
         }
         const w = P.poiDriveW / 2, flare = P.poiDriveFlare ?? 0, v1 = -q.halfWid
         const D = P.poiPadGap + setback + (P.roadShoulderWidth ?? 2.5)   // the pad's near side to the asphalt edge
         const middle = () => {
             let lo = Infinity, hi = -Infinity, vEnd = v1
             for (const b of [q.park, ...(q.pumpZones ?? []), spec?.lot]) if (b) { const s = box(b); lo = Math.min(lo, s.lo); hi = Math.max(hi, s.hi) }
-            if (spec?.lot) vEnd = Math.max(v1, box(spec.lot).v)
+            if (spec?.lot) { const b = box(spec.lot); vEnd = Math.max(v1, spec.lot.paved ? b.v : b.far) }
             let u = 0, hw = w
             if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
             hw = Math.min(hw, q.halfLen)

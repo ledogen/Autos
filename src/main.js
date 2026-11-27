@@ -88,6 +88,7 @@ import { StorySystem } from './story.js'                 // FEAT-43: sandboxed S
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
 import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGround, satSolid, knockMass, towSeat, startSeat } from './poi.js'         // FEAT-46: story-mode POIs on lay-by pads
 import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
+import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench colour for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
@@ -3388,11 +3389,12 @@ const _poiYards = []
 // FEAT-302 (DEC-498: "the grey looks bad. lets try having it inherit the ground texture it covers up, otherwise maybe
 // gravel is the solution. the driveway ribbon should be a physics surface"). INHERIT, the default: nothing is drawn over
 // a driveway; it IS the carved ground (road.js _poiPadCarve), in the terrain's own texture, and the terrain mesh is the
-// physics heightfield. GRAVEL (?drive=gravel, PROTOTYPE switch for the owner's look; one stays at landing): a flat
-// gravel ribbon 1 cm over that ground (road-carve.js driveRibbon), and the SAME vertices are its collider.
+// physics heightfield. GRAVEL (?drive=gravel, PROTOTYPE switch for the owner's look; one stays at landing): a ribbon
+// 2 cm over that ground (road-carve.js driveRibbon) in the terrain's OWN gravel, what a fully cut bench and the road's
+// shoulder wear (the terrain shader with the cut colour and aSurf rock + engineered, as the bore floor, BUG-112), and
+// the SAME vertices are its collider.
 const _driveGravel = _urlParams.get('drive') === 'gravel'
-const _driveMat = new THREE.MeshLambertMaterial({ color: 0x8a7a5c, flatShading: true, side: THREE.DoubleSide,
-  polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
+const _driveCut = _hexLin(RANGER_PARAMS.terrainCutoutColor ?? 0x757066)
 const _driveGeos = []
 
 /**
@@ -3454,14 +3456,18 @@ function _rebuildPoiMarkers () {
       yard.add(cube)
       _poiMeshes.set(q.id, cube)
     }
-    const rib = _driveGravel ? driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z)) : null
+    const rib = _driveGravel ? driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02) : null
     if (rib) {
-      const g = new THREE.BufferGeometry()
+      const g = new THREE.BufferGeometry(), n = rib.positions.length / 3
+      const col = new Float32Array(n * 3), surf = new Float32Array(n * 4)
+      for (let i = 0; i < n; i++) { col.set(_driveCut, i * 3); surf[i * 4 + 2] = 1; surf[i * 4 + 3] = 1 }   // (grass, dirt, rock, engineered)
       g.setAttribute('position', new THREE.BufferAttribute(rib.positions, 3))
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+      g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
       g.setIndex(new THREE.BufferAttribute(rib.indices, 1))
       g.computeVertexNormals()
       g.userData.colliderSurfaceOnly = true
-      const m = new THREE.Mesh(g, _driveMat)
+      const m = new THREE.Mesh(g, terrainSystem.boreFloorMaterial)
       m.receiveShadow = true
       yard.add(m)
       _driveGeos.push(g)
