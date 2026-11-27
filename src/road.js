@@ -11047,7 +11047,7 @@ export class RoadSystem {
     padReachOf(pad) {
         const p = this._params
         const extra = PAD_RIM_HOLD + (p.roadShoulderWidth ?? 2.5) + (p.roadMaxEmbankmentToe ?? 10)
-        return { x: pad.x, z: pad.z, reach: Math.hypot(pad.halfLen, pad.halfWid) + extra }
+        return { x: pad.x, z: pad.z, reach: Math.max(Math.hypot(pad.halfLen, pad.halfWid), pad.drive?.reach ?? 0) + extra }   // FEAT-302: and its driveway
     }
 
     /**
@@ -11164,7 +11164,7 @@ export class RoadSystem {
         if (!pads) return false
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
-            const rough = q.halfLen + q.halfWid + keepOut   // a rounded-rect corner reaches past halfLen
+            const rough = Math.max(q.halfLen + q.halfWid, q.drive?.reach ?? 0) + keepOut   // a rounded-rect corner reaches past halfLen; FEAT-302 a driveway further
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             if (padSd(q, dx, dz) <= keepOut || driveAt(q, dx, dz)?.sd <= keepOut) return true   // FEAT-302: and its driveway
         }
@@ -11222,12 +11222,12 @@ export class RoadSystem {
         let best = null, bestSd = Infinity, bestY = 0, bestS = 1, onDrive = false
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
-            const rough = q.halfLen + q.halfWid + reachCap + 1
+            const rough = Math.max(q.halfLen + q.halfWid, q.drive?.reach ?? 0) + reachCap + 1   // FEAT-302: a trailer's ramps reach past the pad
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             const sd = padSd(q, dx, dz)
             if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; bestS = 1; onDrive = false }
             // FEAT-302: the pad's driveway is part of its bench, graded on its own surface (road-carve.js driveAt).
-            const dr = driveAt(q, dx, dz)
+            const dr = driveAt(q, dx, dz, false)   // a run is the pad's own ground
             if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y; bestS = dr.s; onDrive = true }
         }
         if (!best || bestSd > reachCap) return null
@@ -11236,12 +11236,16 @@ export class RoadSystem {
         // the ground meets the asphalt flush, with no 0.15 m drop onto the shoulder, the way a junction pad welds to
         // its ribbon; the ribbon itself and its camber never change (latDist <= halfWidth returned above). Only the
         // shoulder in front of a set-back pad, and its rim, differ from free roam. A pad keeps its shoulder gate.
-        let gate = 1
-        if (!onDrive) {
-            if (latDist <= gateLat) return null
-            const gu = Math.min(1, (latDist - gateLat) / POI_ROAD_FEATHER)
-            gate = gu * gu * (3 - 2 * gu)
+        // DEC-498 ("allow driveways through the check", the shoulder only in a driveway MOUTH): the mouth's own authority
+        // is full over its footprint and PAD_RIM_HOLD, then fades out over one shoulder width, so the shoulder changes
+        // within 4.1 m of a mouth and nowhere else. max() with the pad gate keeps it continuous across the shoulder edge.
+        const gu = Math.min(1, Math.max(0, (latDist - gateLat) / POI_ROAD_FEATHER))
+        let gate = gu * gu * (3 - 2 * gu)
+        if (onDrive) {
+            const gm = 1 - Math.min(1, Math.max(0, (bestSd - PAD_RIM_HOLD) / shoulderWidth))
+            gate = Math.max(gate, gm * gm * (3 - 2 * gm))
         }
+        if (gate <= 0) return null
 
         // A driveway's dirt IS its drivable top at the asphalt (flush), easing to the pad's clearance by the pad.
         const designY = bestY - clearanceMargin * bestS

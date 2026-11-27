@@ -828,6 +828,8 @@ export const PROP_MODELS = {
     // 13.5 x 4.95 m: five pickups, road edge to 5 cm short of the stoop — flush with it, the
     // translucent curtain z-fights the concrete.
     park: { x: 0, z: -6.975, halfX: 6.75, halfZ: 2.475 },
+    // FEAT-302 (DEC-498): the parking LOT a driveway meets — here the stalls themselves (no paved lot is modelled).
+    lot: { x: 0, z: -6.975, halfX: 6.75, halfZ: 2.475 },
   },
 
   // ASSET-80 — the BURGER JOINT, 1190 tris, 8 materials, no images. The foodVendor POI, where the
@@ -1048,6 +1050,9 @@ export const PROP_MODELS = {
     // FEAT-123 STOREFRONT — the two bays, line to line (2.55 x 6.0 m each). 2.3 m along the road from
     // both pump zones, so parking for the shop never trips the pump; entered from the store-side lane.
     park: { x: 7.45, z: 2.8, halfX: 2.55, halfZ: 3.0 },
+    // FEAT-302 (DEC-498): the parking LOT a driveway meets — the forecourt slab, x -5.5..10.3, road edge at model
+    // z -4.8 (gas-station.py SLAB), 3 cm thick (SLAB_Z) and not a collider.
+    lot: { x: 2.4, z: 0.7, halfX: 7.9, halfZ: 5.5 },
   },
 
   // ── The office, the school and the doctor (owner approved all three, 2026-10-31) ──────────────────

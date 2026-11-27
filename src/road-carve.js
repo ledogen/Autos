@@ -61,27 +61,45 @@ export function padSd(q, dx, dz) {
 
 /**
  * FEAT-302 (DEC-440; owner 2026-11-24: "they need to connect to the road with what is effectively a junction, meaning they
- * need to carry the roads at normal, and then blend it to the pads normal"): pad q's DRIVEWAY, from the ribbon's (asphalt)
- * edge to the pad's near side. In the pad's frame: u along its tangent (tx, tz), v along its outward normal (nx, nz), so
- * the pad's near side is v = −halfWid. q.drive = { u, hw, flare, us, vs, ys, gs }: centre u ± hw along the road, a mouth
- * that flares by `flare` each side at the road (narrowing as (1 − t)², a junction's fillet), and per sample us[i] across
- * the mouth the ribbon edge's v (vs), the asphalt top there (ys) and the road's outward cross slope there (gs, dy/dv: its
- * crown + camber). The road's grade along u rides in ys, a bend in vs.
- * The top: the ROAD'S PLANE at the edge, ys + gs·(v − vs), blended by smoothstep(t) to the pad's flat q.y, t = 0 at the
- * ribbon edge and 1 at the pad. smoothstep's zero end slopes make it tangent to both: the road's normal at the edge, the
- * pad's at the pad. Returns { sd, y, s }: signed distance to the strip (negative inside), the top at its nearest point,
- * and s = smoothstep(t) (road.js eases the dirt's clearance in by it). Null when the pad has no driveway. Geometry only.
+ * need to carry the roads at normal, and then blend it to the pads normal"; DEC-498: "for a lone trailer home it should
+ * just be a parallel driveway thats level with the home but the ends should slope to meet the road"): pad q's DRIVEWAY.
+ * In the pad's frame: u along its tangent (tx, tz), v along its outward normal (nx, nz); the pad's near side is
+ * v1 = −halfWid. q.drive = { us, vs, ys, gs, parts }: per sample us[i] along the road the ribbon (asphalt) edge's v (vs),
+ * the asphalt top there (ys) and the road's outward cross slope there (gs, dy/dv: crown + camber), shared by every part.
+ * A part is either
+ *   a MOUTH { u, hw, flare, shear, vEnd }: from the ribbon edge (t = 0) to the pad's near side (t = 1) and on to vEnd
+ *     (a lot's road-side edge on the pad, DEC-498 "meet up with the poi parking lot"; else v1). Its centre runs
+ *     u + shear·t (a trailer's ramps cross the set-back at 45°), its half width hw widens by flare·(1 − t)² at the road
+ *     (a junction's fillet). Its top: the ROAD'S PLANE at the edge, ys + gs·(v − vs), blended by smoothstep(t) to the
+ *     pad's flat q.y, so it is tangent to the road at the edge and to the pad at the pad: no step, no crease.
+ *   a RUN { run, u0, u1, v0, v1 }: a level strip ON the pad (the trailer's parallel driveway), at q.y.
+ * Returns { sd, y, s, run } for the nearest part: signed distance (negative inside; a sheared mouth measures it along u,
+ * which overstates it by 1/cos 45° across the ramp — ponytail: fine for a rim and a keep-out, exact sd if a gate needs
+ * it), the top at the point, s = smoothstep(t) (road.js eases the dirt's clearance in by it). `runs` false skips the
+ * runs (the carve: a run is the pad's own ground). Null when the pad has no driveway. Geometry only.
  */
-export function driveAt(q, dx, dz) {
+export function driveAt(q, dx, dz, runs = true) {
     const d = q.drive
     if (!d) return null
-    const u = dx * q.tx + dz * q.tz, v = dx * q.nx + dz * q.nz
-    const r = _driveEdge(d, u), v1 = -q.halfWid
-    const t = Math.min(1, Math.max(0, (v - r.v) / Math.max(0.5, v1 - r.v)))
-    const a = Math.abs(u - d.u) - (d.hw + d.flare * (1 - t) * (1 - t)), b = Math.max(r.v - v, v - v1)
-    const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
-    const s = t * t * (3 - 2 * t), yRoad = r.y + r.g * (v - r.v)
-    return { sd, y: yRoad + (q.y - yRoad) * s, s }
+    const u = dx * q.tx + dz * q.tz, v = dx * q.nx + dz * q.nz, v1 = -q.halfWid
+    let best = null
+    for (const p of d.parts) {
+        if (p.run) {
+            if (!runs) continue
+            const a = Math.max(p.u0 - u, u - p.u1), b = Math.max(p.v0 - v, v - p.v1)
+            const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
+            if (!best || sd < best.sd) best = { sd, y: q.y, s: 1, run: true }
+            continue
+        }
+        const r = _driveEdge(d, u)
+        const t = Math.min(1, Math.max(0, (v - r.v) / Math.max(0.5, v1 - r.v)))
+        const a = Math.abs(u - p.u - p.shear * t) - (p.hw + p.flare * (1 - t) * (1 - t)), b = Math.max(r.v - v, v - p.vEnd)
+        const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
+        if (best && sd >= best.sd) continue
+        const s = t * t * (3 - 2 * t), yRoad = r.y + r.g * (v - r.v)
+        best = { sd, y: yRoad + (q.y - yRoad) * s, s, run: false }
+    }
+    return best
 }
 
 /** The driveway's road end at u: the ribbon edge's v, the asphalt top and the cross slope, linear between samples. */
@@ -92,29 +110,33 @@ function _driveEdge(d, u) {
 }
 
 /**
- * FEAT-302: the driveway's drawn surface, a grid from the ribbon edge to the pad over the flared mouth, every vertex at
- * heightAt(x, z) + lift. heightAt is the terrain's carved height (TerrainSystem.analyticHeight), the field the terrain mesh
- * and the physics both read, so the marking lies on the drivable ground and never decides it. Returns
- * { positions: Float32Array, indices: Uint32Array } in world space, or null.
+ * FEAT-302 (DEC-498 "otherwise maybe gravel"): the driveway as a drawn ribbon, one grid per part, every vertex at
+ * heightAt(x, z) + lift. heightAt is the terrain's carved height (TerrainSystem.analyticHeight), the surface the wheels
+ * read, and main.js hands the SAME arrays to the physics (RoadPhysics), so what is drawn is what the truck drives on.
+ * Grid ≤ 1 m (the terrain's own cell). Returns { positions: Float32Array, indices: Uint32Array } in world space, or null.
  */
-export function driveSkin(q, heightAt, lift = 0.02) {
+export function driveRibbon(q, heightAt, lift = 0.01) {
     const d = q.drive
     if (!d) return null
-    const v1 = -q.halfWid, nu = Math.max(2, Math.ceil(2 * (d.hw + d.flare))), nv = 12
-    const pos = new Float32Array((nu + 1) * (nv + 1) * 3), idx = []
-    let p = 0
-    for (let j = 0; j <= nv; j++) {
-        const t = j / nv, hwT = d.hw + d.flare * (1 - t) * (1 - t)
-        for (let i = 0; i <= nu; i++) {
-            const u = d.u - hwT + 2 * hwT * i / nu, r = _driveEdge(d, u)
-            const v = r.v + 0.05 + t * (v1 - r.v - 0.05)   // 5 cm off the asphalt edge: never over the ribbon
-            const x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v
-            const y = heightAt(x, z)
-            pos[p++] = x; pos[p++] = (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift; pos[p++] = z
-            if (i < nu && j < nv) { const k = j * (nu + 1) + i, k2 = k + nu + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1) }
+    const v1 = -q.halfWid, pos = [], idx = []
+    const grid = (nu, nv, at) => {   // at(i/nu, j/nv) → [u, v] in the pad frame
+        const base = pos.length / 3
+        for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+            const [u, v] = at(i / nu, j / nv), x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v, y = heightAt(x, z)
+            pos.push(x, (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift, z)
+            if (i < nu && j < nv) { const k = base + j * (nu + 1) + i, k2 = k + nu + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1) }
         }
     }
-    return { positions: pos, indices: Uint32Array.from(idx) }
+    for (const p of d.parts) {
+        if (p.run) { grid(Math.ceil(p.u1 - p.u0), Math.ceil(p.v1 - p.v0), (a, b) => [p.u0 + a * (p.u1 - p.u0), p.v0 + b * (p.v1 - p.v0)]); continue }
+        const r0 = _driveEdge(d, p.u), nv = Math.ceil(p.vEnd - r0.v), nu = Math.max(2, Math.ceil(2 * (p.hw + p.flare)))
+        grid(nu, nv, (a, b) => {
+            const vv = r0.v + 0.05 + b * (p.vEnd - r0.v - 0.05), t = Math.min(1, (vv - r0.v) / (v1 - r0.v))   // 5 cm off the asphalt
+            const hwT = p.hw + p.flare * (1 - t) * (1 - t), u = p.u + p.shear * t - hwT + 2 * hwT * a, r = _driveEdge(d, u)
+            return [u, Math.max(vv, r.v + 0.05)]
+        })
+    }
+    return { positions: Float32Array.from(pos), indices: Uint32Array.from(idx) }
 }
 
 /**

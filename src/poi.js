@@ -69,6 +69,8 @@ export const POI_PARAMS = {
     poiDriveGrade:    0.15,   // the steepest the driveway may climb or fall (15 %, 8.5°)
     poiDriveW:        4.0,    // m — a driveway's width, unless the POI's parking spots or pumps span more of the road
     poiDriveFlare:    2.0,    // m — the mouth widens this much each side at the road, like a junction's fillet (owner 2026-11-24)
+    poiRampGrade:     0.15,   // a residence's ramp may climb or fall this steeply at most (smoothstep's peak), else the middle mouth
+    poiDriveRunW:     3.0,    // m — a residence's parallel driveway: its depth along the pad's front edge (DEC-498)
     poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
@@ -901,7 +903,7 @@ export class PoiSystem {
         const junctions = road.padReachNodes()
         for (const q of out) {
             // FEAT-302 (DEC-440): the driveway from the shoulder to the set-back pad. Nothing of the yard stands on it.
-            q.drive = this._driveway(road, q, P)
+            q.drive = this._driveway(road, q, P, junctions)
             if (q.drive) q.satellites = q.satellites.filter(sat => !(driveAt(q, sat.x - q.x, sat.z - q.z).sd <= SAT_SPOT_CLEAR + satReach(sat.key)))
             // FEAT-318 (DEC-474): every POI that answers the brake and brings no PARK box of its own (nor a drop zone)
             // parks on the shoulder in front of it. Nothing of its yard stands in the strip.
@@ -924,57 +926,117 @@ export class PoiSystem {
     }
 
     /**
+     * FEAT-302 (DEC-440, DEC-498): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back, or the
+     * camp, whose pad keeps the road's height). Three shapes, each a sentence of the owner's:
+     *   RESIDENCE ("for a lone trailer home it should just be a parallel driveway thats level with the home but the ends
+     *     should slope to meet the road"): a RUN poiDriveRunW deep along the pad's straight front edge, level with the
+     *     home, and two RAMPS from its ends down (or up) to the road, each crossing the set-back at 45° outward, so the
+     *     truck turns in at one end, runs along the front of the home and leaves at the other.
+     *   LOT ("we also need the driveway to meet up with the poi parking lot if it has one"): the model's `lot` (its paved
+     *     slab or its painted stalls) gets a driveway as wide as the lot, park boxes and pump zones together, running from
+     *     the asphalt edge onto the pad until it meets the lot's road-side edge, so every stall opens straight onto it.
+     *   Any other POI: one poiDriveW mouth at the pad's middle (or across its park box and pump zones).
+     * Every mouth flares by poiDriveFlare at the road. A residence whose ramps would land on a junction, another road or
+     * no road, or climb steeper than poiRampGrade (a level home beside a steep road), falls back to the middle mouth (`fit` says which shape stood; 'none' when even that mouth is not on its own
+     * road clear of a junction — the driveway stays, as before this rework, and the census counts it).
+     */
+    _driveway (road, q, P, junctions = []) {
+        const setback = q.setback ?? 0
+        if (!(setback > 0)) return null
+        const spec = PROP_MODELS[q.modelKey]
+        const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
+        const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2   // the model's X runs along the road
+        const ox = (q.modelX ?? q.x) - q.x, oz = (q.modelZ ?? q.z) - q.z
+        const box = b => {   // a model-frame box → its span along the road (lo, hi) and its road-side edge (v)
+            const cx = ox + b.x * cs + b.z * sn, cz = oz - b.x * sn + b.z * cs, u = cx * q.tx + cz * q.tz, v = cx * q.nx + cz * q.nz
+            const hu = along ? b.halfX : b.halfZ, hv = along ? b.halfZ : b.halfX
+            return { lo: u - hu, hi: u + hu, v: v - hv }
+        }
+        const w = P.poiDriveW / 2, flare = P.poiDriveFlare ?? 0, v1 = -q.halfWid
+        const D = P.poiPadGap + setback + (P.roadShoulderWidth ?? 2.5)   // the pad's near side to the asphalt edge
+        const middle = () => {
+            let lo = Infinity, hi = -Infinity, vEnd = v1
+            for (const b of [q.park, ...(q.pumpZones ?? []), spec?.lot]) if (b) { const s = box(b); lo = Math.min(lo, s.lo); hi = Math.max(hi, s.hi) }
+            if (spec?.lot) vEnd = Math.max(v1, box(spec.lot).v)
+            let u = 0, hw = w
+            if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
+            hw = Math.min(hw, q.halfLen)
+            u = Math.max(-q.halfLen + hw, Math.min(q.halfLen - hw, u))
+            return [{ u, hw, flare, shear: 0, vEnd }]
+        }
+        const shapes = []
+        if (spec?.tags?.includes('residence')) {
+            // The ramps land on the pad's straight front edge. 45° first; a steep road makes the far mouth climb more
+            // than the longer ramp gains, so then 27°, then straight across (a squared U), before giving up on the run.
+            const L = q.halfLen - (P.poiPadCornerR ?? 0), c = L - w, run = { run: true, u0: -L, u1: L, v0: v1, v1: v1 + (P.poiDriveRunW ?? 3) }
+            for (const sh of [D, D / 2, 0]) shapes.push(['parallel', [run,
+                { u: -c - sh, hw: w, flare, shear: sh, vEnd: v1 }, { u: c + sh, hw: w, flare, shear: -sh, vEnd: v1 }]])
+        }
+        shapes.push([spec?.lot ? 'lot' : 'middle', middle()])
+        for (const [fit, parts] of shapes) {
+            const d = this._driveEdges(road, q, P, parts, junctions)
+            // A ramp climbs from the road's height at its mouth to the level home over its length; smoothstep's
+            // steepest is 1.5x the mean. Past poiRampGrade (a level home beside a steep road), the middle mouth.
+            if (fit === 'parallel' && d.ok) {
+                const t = { ...q, drive: { ...d, parts } }
+                for (const p of parts) {
+                    if (p.run) continue
+                    let prev = null
+                    for (let i = 0; i <= 16 && d.ok; i++) {   // the design top along the ramp's centreline
+                        const f = i / 16, u = p.u + p.shear * f, v = d.vs[Math.round((u - d.us[0]) / (d.us.at(-1) - d.us[0]) * (d.us.length - 1))]
+                        const vv = v + (v1 - v) * f, y = driveAt(t, q.tx * u + q.nx * vv, q.tz * u + q.nz * vv, false).y
+                        if (prev != null && Math.abs(y - prev) / (Math.hypot(v1 - v, p.shear) / 16) > (P.poiRampGrade ?? 0.15)) d.ok = false
+                        prev = y
+                    }
+                }
+            }
+            if (d.ok || fit !== 'parallel') return { ...d, parts, fit: d.ok ? fit : 'none' }
+        }
+    }
+
+    /**
+     * FEAT-302: the road end of `parts`, sampled every metre over every mouth (u0 − hw − flare … u0 + shear + hw + flare):
+     * from the nominal ribbon edge, step to where the nearest road's ribbon edge really is (twice: a bend's edge is not
+     * straight across a lot-wide mouth). There, the asphalt's top and its cross slope over the last half metre (the
+     * road's normal: crown + camber). `ok` when every sample's nearest road is the pad's own, inside the asphalt's
+     * reach, clear of junction ground. `reach`: the farthest driveway point from the pad centre (road.js bounds).
+     */
+    _driveEdges (road, q, P, parts, junctions) {
+        const halfW = P.roadHalfWidth ?? 5, v1 = -q.halfWid
+        const vN = v1 - (P.poiPadGap + q.setback + (P.roadShoulderWidth ?? 2.5))
+        const own = road.queryNearest(q.roadX ?? q.x, q.roadZ ?? q.z, halfW + 2)?.runKey
+        let lo = Infinity, hi = -Infinity, reach = 0, ok = true
+        for (const p of parts) {
+            if (p.run) { reach = Math.max(reach, Math.hypot(Math.max(-p.u0, p.u1), p.v1)); continue }
+            const a = Math.min(p.u, p.u + p.shear) - p.hw - p.flare, b = Math.max(p.u, p.u + p.shear) + p.hw + p.flare
+            lo = Math.min(lo, a); hi = Math.max(hi, b); reach = Math.max(reach, Math.hypot(Math.max(-a, b), vN))
+        }
+        const n = Math.max(2, Math.ceil(hi - lo)), us = [], vs = [], ys = [], gs = []
+        for (let i = 0; i <= n; i++) {
+            const uu = lo + (hi - lo) * i / n
+            let v = vN, nr = null
+            for (let it = 0; it < 2; it++) {
+                const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
+                nr = road.queryNearest(x, z, halfW + q.setback + 8)
+                if (nr?.point) v += halfW - Math.hypot(nr.point.x - x, nr.point.z - z)
+            }
+            const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
+            const y = at(v), yIn = at(v - 0.5), good = y != null && isFinite(y)
+            const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
+            if (!good || !nr?.point || (own && nr.runKey !== own) || Math.abs(v - vN) > 3
+                || junctions.some(nd => Math.hypot(nd.x - x, nd.z - z) <= nd.reach)) ok = false
+            us.push(uu); vs.push(v); ys.push(good ? y : q.roadY); gs.push(good && yIn != null && isFinite(yIn) ? (y - yIn) / 0.5 : 0)
+        }
+        return { us, vs, ys, gs, reach, ok }
+    }
+
+    /**
      * FEAT-275 (DEC-429): a residence's mailbox, on the road SHOULDER at one end of its pad, where the pad meets the
      * road: "bring larrys and mom's boxes out to the road ... It's okay if they don't sit on the pad, just align them
      * to the earthwork ... they should be on the shoulder. Every residence that is not an RV". At the pad end the
      * seed picks; a blocked end tries the other, then slides along the road. Null for an RV (the model's `rv`
      * flag), a non-residence, or no viable spot. `junctions`: padReachNodes() before the POI pads are handed over.
      */
-    /**
-     * FEAT-302 (DEC-440): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back, or the camp,
-     * whose pad keeps the road's height). It runs straight across from the ribbon's (asphalt) edge to the pad's near side,
-     * over the shoulder and the set-back, its mouth flared by poiDriveFlare. Along the road it spans every PARK box and PUMP ZONE the model declares, so a lot's every stall
-     * and both pump lanes open onto it ("think of how the driveway should logically attach to the parking lot so that you
-     * can access all the spaces"); a POI with none gets one poiDriveW strip at the pad's middle. Always inside the pad's
-     * length. A straight-across strip on a bend: the pad already sits on the bend's tangent, so the strip does too.
-     */
-    _driveway (road, q, P) {
-        const setback = q.setback ?? 0
-        if (!(setback > 0)) return null
-        const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
-        const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2   // the model's X runs along the road
-        const ox = (q.modelX ?? q.x) - q.x, oz = (q.modelZ ?? q.z) - q.z
-        let lo = Infinity, hi = -Infinity
-        for (const b of [q.park, ...(q.pumpZones ?? [])]) {
-            if (!b) continue
-            const u = (ox + b.x * cs + b.z * sn) * q.tx + (oz - b.x * sn + b.z * cs) * q.tz, h = along ? b.halfX : b.halfZ
-            lo = Math.min(lo, u - h); hi = Math.max(hi, u + h)
-        }
-        const w = P.poiDriveW / 2
-        let u = 0, hw = w
-        if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
-        hw = Math.min(hw, q.halfLen)
-        u = Math.max(-q.halfLen + hw, Math.min(q.halfLen - hw, u))
-        // The road end, sampled every metre across the flared mouth: from the nominal ribbon edge, step to where the
-        // nearest road's ribbon edge really is (twice: a bend's edge is not straight across a lot-wide mouth). There, the
-        // asphalt's top and its cross slope over the last half metre (the road's normal: crown + camber).
-        const flare = P.poiDriveFlare ?? 0, halfW = P.roadHalfWidth ?? 5
-        const vN = -(q.halfWid + P.poiPadGap + setback + (P.roadShoulderWidth ?? 2.5))
-        const n = Math.max(2, Math.ceil(2 * (hw + flare))), us = [], vs = [], ys = [], gs = []
-        for (let i = 0; i <= n; i++) {
-            const uu = u - hw - flare + 2 * (hw + flare) * i / n
-            let v = vN
-            for (let it = 0; it < 2; it++) {
-                const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
-                const nr = road.queryNearest(x, z, halfW + setback + 8)
-                if (nr?.point) v += halfW - Math.hypot(nr.point.x - x, nr.point.z - z)
-            }
-            const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
-            const y = at(v), yIn = at(v - 0.5), ok = y != null && isFinite(y)
-            us.push(uu); vs.push(v); ys.push(ok ? y : q.roadY); gs.push(ok && yIn != null && isFinite(yIn) ? (y - yIn) / 0.5 : 0)
-        }
-        return { u, hw, flare, us, vs, ys, gs }
-    }
 
     /**
      * FEAT-318 (DEC-474): POI `q`'s shoulder strip, SPOT_LEN along the road by SPOT_DEPTH across, its inner edge
