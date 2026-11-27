@@ -256,7 +256,8 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // shifts only during genuine wheelspin — NOT during a hard, gripping corner exit.
   const R = (i) => wheelRadiusOf(i, params) || 0.368   // FEAT-330: each corner's fitted tire
   const wheelR    = 0.5 * (R(2) + R(3))                    // the driven axle's
-  const frontSurf = 0.5 * (Math.abs(vehicleState.wheelOmega?.[0] ?? 0) * R(0) + Math.abs(vehicleState.wheelOmega?.[1] ?? 0) * R(1))
+  // Written as (|ω0| + |ω1|·R1/R0)·R0 so a matched pair is the old expression to the bit (fingerprint-physics).
+  const frontSurf = 0.5 * (Math.abs(vehicleState.wheelOmega?.[0] ?? 0) + Math.abs(vehicleState.wheelOmega?.[1] ?? 0) * (R(1) / R(0))) * R(0)
   const rearSurf  = Math.abs(axleOmega) * wheelR
   const wheelspin = rearSurf - Math.max(frontSurf, Math.abs(vForward))
   st.wheelspin = wheelspin
