@@ -43,3 +43,7 @@ wardrobe and the piano.
       scenarios with and without each one.
 - [ ] The furniture pad refuses an untagged item.
 - [ ] Uses count down per job and the item leaves the inventory at zero.
+
+## Log
+
+- 2026-11-25: DEC-504: alpha. Owner: "build it".

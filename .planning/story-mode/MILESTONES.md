@@ -83,6 +83,8 @@ How the cut works:
 | FEAT-207 | rear-axle ratios as parts, the part renamed "final drive" (owner, 2026-11-14: "alpha") |
 | FEAT-205 | a win saves the truck configuration; free roam can load the winning truck (owner, 2026-11-13: "alpha feature … not urgent") |
 | FEAT-65 | demolition missions, the expedition camp requisition's fifth line (owner, 2026-10-31: "build demolition before the alpha"; DEC-107) |
+| FEAT-116 | cargo protection: bubble wrap, furniture pad, heavy-duty pad (owner, 2026-11-25: "build it", DEC-504) |
+| FEAT-189 | the ten power mods (owner, 2026-11-25: "build power mods", DEC-504) |
 | FEAT-148 | the owner-authored lines: giver flavor, the sleep reminder, the intro (owner, 2026-10-31: "write them BEFORE the alpha"; DEC-108) |
 
 **Branches landed 2026-10-24:** `feature/mission-recut` (FEAT-138/114/139), `feature/game-feel` (the
@@ -117,7 +119,12 @@ example a bug that won't block the alpha.
 | FEAT-206 | brake heating: fade and runaway on a long descent with an overweight load (owner, 2026-11-13: "post alpha") |
 | FEAT-208 | phone calls: pay time or battery to learn what a place has (owner, 2026-11-13: "post alpha idea") |
 | PERF-51 | clustered or deferred lighting, so a light costs only where it reaches (owner, 2026-11-16: "post alpha") |
+| FEAT-115 | bed upgrades as parts — roof rack, flatbed, stake bed, extended bed; the light bar is struck, already built (owner, 2026-11-25: "everything else is post alpha", DEC-504) |
+| FEAT-190 | engine swaps and the bigger fuel tank (owner, 2026-11-25: "bigger tank is post alpha", "everything else is post alpha", DEC-504) |
+| FEAT-37 | fishing minigame (owner, 2026-11-25: "fishing is post alpha", DEC-504) |
 | FEAT-269 | rigid bodies on the small props of POI models: the expedition camp, the fishing-store canoe (owner, 2026-11-17: "Post Alpha Ticket", DEC-410) |
+
+The GPS unit and the shovels (items, no ticket) are post alpha and the log-drag chain is cut with the log-drag mission (owner, 2026-11-25, DEC-504).
 
 Tickets get minted into `.planning/todos/pending/` **at milestone entry, not all up front** — the
 design has open questions (DESIGN.md §Open questions) and minting everything now would freeze answers
@@ -723,8 +730,7 @@ owner's name for it.
 | ~~Freight is a unit and a count; the bed fills visibly; light-freight roster pass~~ | FEAT-140 | ✅ closed — **cancelled 2026-10-22** (owner): freight is posted, every load as-built; the roster becomes "design heavy freight loads", owner-owned in cargo.md (amendment §2b) |
 | Papers — any N customers against a deadline from the shortest route | FEAT-141 | open — needs FEAT-138 |
 | Giver traits — 0–2 per offer on the card | FEAT-142 | open — needs FEAT-138 |
-| Bed upgrades as parts — roof rack, flatbed, stake bed, extended bed, light bar | FEAT-115 | open — needs FEAT-104, FEAT-112 |
-| Cargo protection — bubble wrap, furniture pad, heavy-duty pad | FEAT-116 | open — needs FEAT-97, FEAT-104 |
+| Cargo protection — bubble wrap, furniture pad, heavy-duty pad | FEAT-116 | open — needs FEAT-97, FEAT-104; **alpha** (owner 2026-11-25, DEC-504) |
 | Pay grows with regional reputation, not the day | FEAT-117 | open — numbers from FEAT-69 |
 | The camp is a planning pause | FEAT-118 | **done** 2026-10-15 (c89995b) |
 | Demolition offers name the count in the sentence | FEAT-256 | open |
@@ -738,7 +744,7 @@ owner's name for it.
 ### Next up — build order [2026-10-24, the alpha]
 
 Supersedes the 2026-10-14 table below it. Items 5, 6 and 6b landed on 2026-10-24; item 7 (FEAT-115,
-FEAT-116) is not in the alpha table and drops to later. The alpha's critical path is the run's SHAPE
+FEAT-116) is not in the alpha table and drops to later (since 2026-11-25, DEC-504: FEAT-116 is alpha, FEAT-115 stays later). The alpha's critical path is the run's SHAPE
 — today a run starts and never ends — so it goes first, in one lane, while two parallel lanes take
 the machine and the content. Lanes and resume prompts:
 `.planning/handoffs/HANDOFF-2026-10-24-consolidation-and-alpha-lanes.md`.

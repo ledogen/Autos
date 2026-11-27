@@ -54,7 +54,7 @@ window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase he
 import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
-import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, startCrankAudio, stopCrankAudio, playCatchAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb } from './engine-audio.js'
+import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb } from './engine-audio.js'
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem } from './terrain.js'
@@ -1319,9 +1319,15 @@ const _MACHINE_WORD = [
   ...(_CORNER_NAME.map(c => [null, `the ${c} tire is flat`, `the ${c} tire failed`])),
   [null, 'the air filter is dirty', 'the air filter is very dirty'],
   [null, 'the oil is dirty', 'the oil is very dirty'],
+  // Arc trial (owner, 2026-11-24: a warning when dampers or springs get low; a run ended on front shocks at 2 %
+  // with no word said). Same thresholds as the filter and the oil (wearLevel: 50 % and 30 %). Words [DEFAULT].
+  [null, 'the front springs are worn', 'the front springs are badly worn'],
+  [null, 'the rear springs are worn', 'the rear springs are badly worn'],
+  [null, 'the front shocks are worn', 'the front shocks are badly worn'],
+  [null, 'the rear shocks are worn', 'the rear shocks are badly worn'],
 ]
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
-// re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil.
+// re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks.
 const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) || (i >= 9 && i <= 12 && l > 0)
 // DEC-287: #machine-word is the general alerts area. Every alert opens into `_alerts`, which shows ONE at a time, 2 s
 // each, round-robin. A machine word stays open ALERT_WORD_S (its old 4 s fade) or until its level falls back; "Wrong way.
@@ -1338,11 +1344,12 @@ function _machineWords () {
   }
   const lv = (c) => c <= 0 ? 2 : c < KNOCK_FROM ? 1 : 0
   const cond = [damageModel.get('engine'), ...WHEEL_IDS.map(id => damageModel.get(id)), ...WHEEL_IDS.map(id => damageModel.get(id)),
-    ...TIRE_IDS.map(id => damageModel.get(id)), damageModel.get('airFilter'), damageModel.get('oil')]
+    ...TIRE_IDS.map(id => damageModel.get(id)), damageModel.get('airFilter'), damageModel.get('oil'),
+    damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear')]
   const now = [engineLevel(cond[0], KNOCK_FROM), ...WHEEL_IDS.map((id, i) => lv(cond[1 + i])),
     ...WHEEL_IDS.map((id, i) => cond[5 + i] <= 0.9 ? 1 : 0),
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
-    wearLevel(cond[13]), wearLevel(cond[14])]
+    wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18])]
   const steps = cond.map(stepOf)
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
@@ -6414,7 +6421,7 @@ function _pickPlug (target = null) {
   })
 }
 
-/** Zip ties or duct tape (FIELD_REPAIR): any of its parts below the cap, one use and 15 min a pick. */
+/** Zip ties or duct tape (FIELD_REPAIR): any of its parts below the cap, one use a pick, instant (FEAT-325). */
 function _pickFieldRepair (id) {
   inventoryScreen.close()
   const pct = (c) => Math.round(c * 100) + '%'
@@ -6423,7 +6430,7 @@ function _pickFieldRepair (id) {
     tracks: FIELD_REPAIR[id].tracks.map(t => ({ id: t, ok: fieldRepairable(damageModel, t),
       line: fieldRepairable(damageModel, t) ? `${pct(damageModel.get(t))} → ${pct(fieldRepairTo(damageModel, id, t))}`
         : `${pct(damageModel.get(t))} · as far as it goes` })),
-    actions: ({ track }) => [{ label: `Patch it — ${formatGameDuration(FIELD_REPAIR[id].hours)}`, icon: id, run: () => {
+    actions: ({ track }) => [{ label: FIELD_REPAIR[id].hours > 0 ? `Patch it — ${formatGameDuration(FIELD_REPAIR[id].hours)}` : 'Patch it', icon: id, run: () => {   // FEAT-325: instant
       const h = fieldRepair(damageModel, inventorySystem, id, track)
       if (h >= 0) _afterRoadsideWork(h)
     } }],
@@ -10949,9 +10956,9 @@ document.addEventListener('keydown', e => {
   // it, so the brake release is the obvious way out — and vehicle.js drops the park latch on that
   // same tap, which leaves the truck ready to roll AND re-arms the trigger, so another pull re-offers.
   // preventDefault so the tap can't ALSO activate whichever panel button last took focus.
-  // The dinner invitation's DECLINE is the same tap (owner, 2026-10-23).
-  if (e.key === ' ' && (missionSystem?.state === 'offer'
-      || (missionSystem?.state === 'done' && missionSystem.result?.award?.stowed === 'dinner'))) { e.preventDefault(); missionSystem.exit() }
+  // BUG-265 (owner, 2026-11-24): NOT the result card — the dinner invitation's decline used to be this tap too, so RB
+  // (park) on it closed the card and took the cash before the owner could weigh it. A result card closes only on its own button.
+  if (e.key === ' ' && missionSystem?.state === 'offer') { e.preventDefault(); missionSystem.exit() }
   // BUG-95 (owner, 2026-10-26): the same tap on a camp card is its BACK — Esc / pad B's button: no
   // thanks, release the brake, drive off. A MADE camp has no back: leaving it is "break camp", which
   // the player picks, never a stray tap (_cardBackButton). Not mid-fade — the night is under way —
@@ -11109,10 +11116,17 @@ document.addEventListener('visibilitychange', () => setAudioPageActive(!document
 // counts — a click too: a resumed run is reached by mouse alone (continue → resume) with the engine
 // already idling, and a keydown-only unlock left it silent until the first key. Idempotent.
 function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio() }
-window.addEventListener('pointerdown', _unlockAudio, true)
+// BUG-239: window + capture, so no menu / card handler (menu-nav.js and the dialogue card stopPropagation on the
+// keys a keyboard-only player uses) can swallow it. It stays armed until the context reports `running`: a key the
+// browser does not count as a gesture (Escape) leaves it suspended, and the next key resumes it.
+for (const ev of ['keydown', 'pointerdown', 'touchstart']) {
+  window.addEventListener(ev, function unlock () {
+    _unlockAudio()
+    if (getAudioContext(false)?.state === 'running') window.removeEventListener(ev, unlock, true)
+  }, true)
+}
 
 document.addEventListener('keydown', e => {
-  _unlockAudio()
   if (e.key === '\\') toggleRecording()
   if (e.key === 'i' && e.ctrlKey) openInitialCondition(vehicleState, RANGER_PARAMS)
   // 'p' = MARK THIS PLACE: write a kind:"place" capture at the truck — the replayable spatial bug
@@ -11287,14 +11301,16 @@ function loop (t) {
     // FEAT-194 part 3: the parking brake's latch holds it too (no time passes while parked). One rule: day.js clockHeld.
     // DEC-289 (owner, 2026-11-15): the latch holds the WORLD clock, not the job in hand — a parked step spends the job's
     // time at the driving rate (its elapsed, rank and deadline), whichever hold also applies (a parked menu included).
-    if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive(), vehicleState.parked)) daySystem.update(PHYSICS_DT)
+    // BUG-241 (DEC-497): the map opened at rest holds the world clock, exactly when it holds the handbrake (_parkLocked); the job's own time runs on as under the latch.
+    const _mapHold = map2d.isOpen() && _mapAtRest
+    if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
-    else if (vehicleState.parked) _spendParked(PHYSICS_DT / secPerGameH())
+    else if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH())
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
     // whole tutorial, as wear does (DEC-151) — mom's packed lunches (fresh 24 h) must still be there at the next
     // morning's breakfast, 24 h after the firing.
     inventorySystem.tick(daySystem.clockH(), _inTutorial())
-    if (!vehicleState.parked && _parkSpend.size) _flushParkSpend()
+    if (!vehicleState.parked && !_mapHold && _parkSpend.size) _flushParkSpend()
     if (missionSystem?.isActive()) {
       missionSystem.update(PHYSICS_DT)
     }
