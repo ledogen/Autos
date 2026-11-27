@@ -72,7 +72,7 @@ export function padSd(q, dx, dz) {
  *     u + shear·t (a trailer's ramps cross the set-back at 45°), its half width hw widens by flare·(1 − t)² at the road
  *     (a junction's fillet). Its top: the ROAD'S PLANE at the edge, ys + gs·(v − vs), blended by smoothstep(t) to the
  *     pad's flat q.y, so it is tangent to the road at the edge and to the pad at the pad: no step, no crease.
- *   a RUN { run, u0, u1, v0, v1 }: a level strip ON the pad (the trailer's parallel driveway), at q.y.
+ *   a RUN { run, u0, u1, v0, v1 }: a level strip along the pad's front edge (the trailer's parallel driveway), at q.y.
  * Returns { sd, y, s, run } for the nearest part: signed distance (negative inside; a sheared mouth measures it along u,
  * which overstates it by 1/cos 45° across the ramp — ponytail: fine for a rim and a keep-out, exact sd if a gate needs
  * it), the top at the point, s = smoothstep(t) (road.js eases the dirt's clearance in by it). `runs` false skips the

@@ -904,7 +904,10 @@ export class PoiSystem {
         for (const q of out) {
             // FEAT-302 (DEC-440): the driveway from the shoulder to the set-back pad. Nothing of the yard stands on it.
             q.drive = this._driveway(road, q, P, junctions)
-            if (q.drive) q.satellites = q.satellites.filter(sat => !(driveAt(q, sat.x - q.x, sat.z - q.z).sd <= SAT_SPOT_CLEAR + satReach(sat.key)))
+            if (q.drive) q.satellites = q.satellites.filter(sat => {   // a trailer's level run only has to stay clear, not spaced
+                const dr = driveAt(q, sat.x - q.x, sat.z - q.z)
+                return !(dr.sd <= (dr.run ? 0 : SAT_SPOT_CLEAR) + satReach(sat.key))
+            })
             // FEAT-318 (DEC-474): every POI that answers the brake and brings no PARK box of its own (nor a drop zone)
             // parks on the shoulder in front of it. Nothing of its yard stands in the strip.
             if (!q.park && !q.drop && (q.jobs || q.type === 'momsHouse')) {
@@ -930,8 +933,9 @@ export class PoiSystem {
      * camp, whose pad keeps the road's height). Three shapes, each a sentence of the owner's:
      *   RESIDENCE ("for a lone trailer home it should just be a parallel driveway thats level with the home but the ends
      *     should slope to meet the road"): a RUN poiDriveRunW deep along the pad's straight front edge, level with the
-     *     home, and two RAMPS from its ends down (or up) to the road, each crossing the set-back at 45° outward, so the
-     *     truck turns in at one end, runs along the front of the home and leaves at the other.
+     *     home (it straddles the edge: the 1.6 m in front of a pad is graded level too, PAD_RIM_HOLD), and two RAMPS
+     *     from its ends down (or up) to the road, crossing the set-back at 45° outward (27°, or straight across, on a
+     *     steeper road), so the truck turns in at one end, runs along the front of the home and leaves at the other.
      *   LOT ("we also need the driveway to meet up with the poi parking lot if it has one"): the model's `lot` (its paved
      *     slab or its painted stalls) gets a driveway as wide as the lot, park boxes and pump zones together, running from
      *     the asphalt edge onto the pad until it meets the lot's road-side edge, so every stall opens straight onto it.
@@ -966,9 +970,10 @@ export class PoiSystem {
         }
         const shapes = []
         if (spec?.tags?.includes('residence')) {
-            // The ramps land on the pad's straight front edge. 45° first; a steep road makes the far mouth climb more
+            // The run straddles the pad's front edge, half on the pad and half on the PAD_RIM_HOLD band the carve keeps
+            // level in front of it, so the home keeps most of its front yard. The ramps land on that edge. 45° first; a steep road makes the far mouth climb more
             // than the longer ramp gains, so then 27°, then straight across (a squared U), before giving up on the run.
-            const L = q.halfLen - (P.poiPadCornerR ?? 0), c = L - w, run = { run: true, u0: -L, u1: L, v0: v1, v1: v1 + (P.poiDriveRunW ?? 3) }
+            const L = q.halfLen - (P.poiPadCornerR ?? 0), c = L - w, run = { run: true, u0: -L, u1: L, v0: v1 - 1.5, v1: v1 - 1.5 + (P.poiDriveRunW ?? 3) }
             for (const sh of [D, D / 2, 0]) shapes.push(['parallel', [run,
                 { u: -c - sh, hw: w, flare, shear: sh, vEnd: v1 }, { u: c + sh, hw: w, flare, shear: -sh, vEnd: v1 }]])
         }
