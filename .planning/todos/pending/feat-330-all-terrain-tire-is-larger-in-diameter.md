@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-330: The all-terrain tire is larger in diameter
 
 ## Next steps
-A lane agent builds it on `land/feat-330-at-tire-size`; the owner then drives it.
+Built on `land/feat-330-at-tire-size`: the orchestrator lands it (smoke at landing), then the owner drives it.
 
 ## Summary
 The all-terrain tire (`tireOffroad`) becomes physically taller than the stock tire, per corner: more ground
@@ -29,11 +29,20 @@ because `wheelRadius` is one number fixed after load.
 - Stock trucks must be bit-identical: `test/fingerprint-physics.mjs` PASS against main.
 
 ## Tracker
-- [ ] Per-wheel radius in the physics, driven by the fitted tire part
-- [ ] The wheel's collider and the drawn wheel follow it, live on a tire swap
-- [ ] Physics fingerprint identical for a stock truck
-- [ ] A gate: an all-terrain corner rides 26 mm higher and turns 7 % slower at the same road speed
+- [x] Per-wheel radius in the physics, driven by the fitted tire part
+- [x] The wheel's collider and the drawn wheel follow it, live on a tire swap
+- [x] Physics fingerprint identical for a stock truck
+- [x] A gate: an all-terrain corner rides 26 mm higher and turns 7 % slower at the same road speed
 - [ ] Owner drives it
+
+## Files
+data/parts.js (`radius` on tireOffroad) · src/parts.js (publishes params._wheelRadius) · src/suspension.js (wheelRadiusOf) ·
+src/physics.js · src/drivetrain.js · src/traction.js · src/abs.js · src/autopilot.js · src/vehicle-model.js ·
+src/tire-audio.js · src/pad-rumble.js · src/dust.js · src/smoke.js · src/dirt-spray.js · test/tire-size.mjs
 
 ## Log
 - 2026-11-27 — minted from the owner's chat line (DEC-506).
+- 2026-11-27 — built (lane agent). params.wheelRadius stays the chassis geometry (strut mount); each corner's tire
+  radius is `wheelRadiusOf(i, params)` = params._wheelRadius[i] ?? wheelRadius. Fingerprint-physics IDENTICAL to main;
+  new gate tire-size: +25.7 mm at rest after a live swap, fronts 6.60 % slower at 15 m/s, mixed fit finite.
+  Not following the tire: wheelMass / wheelInertia (fixed after load, ponytail note in data/parts.js).
