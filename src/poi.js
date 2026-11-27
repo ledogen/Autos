@@ -988,9 +988,10 @@ export class PoiSystem {
                 for (const p of parts) {
                     if (p.run) continue
                     let prev = null
-                    for (let i = 0; i <= 16 && d.ok; i++) {   // the design top along the ramp's centreline
+                    for (let i = 0; i <= 16 && d.ok; i++) {   // the carved dirt (road.js: top − clearance·s) along the centreline
                         const f = i / 16, u = p.u + p.shear * f, v = d.vs[Math.round((u - d.us[0]) / (d.us.at(-1) - d.us[0]) * (d.us.length - 1))]
-                        const vv = v + (v1 - v) * f, y = driveAt(t, q.tx * u + q.nx * vv, q.tz * u + q.nz * vv, false).y
+                        const vv = v + (v1 - v) * f, dr = driveAt(t, q.tx * u + q.nx * vv, q.tz * u + q.nz * vv, false)
+                        const y = dr.y - (P.roadClearanceMargin ?? 0.25) * dr.s
                         if (prev != null && Math.abs(y - prev) / (Math.hypot(v1 - v, p.shear) / 16) > (P.poiRampGrade ?? 0.15)) d.ok = false
                         prev = y
                     }
