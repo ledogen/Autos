@@ -27,6 +27,7 @@
 
 import { TRANSMISSIONS } from '../data/transmissions.js'
 import { seized } from './ignition.js'
+import { wheelRadiusOf } from './suspension.js'
 
 const SEIZE_SLIP_W = 1   // rad/s of clutch slip over which a seized engine's clutch drag builds to its capacity
 
@@ -253,9 +254,9 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // a shift-lock; the traction assists (src/traction.js, FEAT-159) read the wheels per side. The threshold sits ABOVE
   // the normal slip of hard grip (measured p90 ~6.7 m/s) but below burnout slip (~10–20 m/s), so it locks
   // shifts only during genuine wheelspin — NOT during a hard, gripping corner exit.
-  const wheelR    = params.wheelRadius || 0.368
-  const frontSurf = 0.5 * (Math.abs(vehicleState.wheelOmega?.[0] ?? 0) + Math.abs(vehicleState.wheelOmega?.[1] ?? 0)) * wheelR
-  const rearSurf  = Math.abs(axleOmega) * wheelR
+  const R = (i) => wheelRadiusOf(i, params) || 0.368   // FEAT-330: each corner's fitted tire
+  const frontSurf = 0.5 * (Math.abs(vehicleState.wheelOmega?.[0] ?? 0) * R(0) + Math.abs(vehicleState.wheelOmega?.[1] ?? 0) * R(1))
+  const rearSurf  = Math.abs(axleOmega) * 0.5 * (R(2) + R(3))
   const wheelspin = rearSurf - Math.max(frontSurf, Math.abs(vForward))
   st.wheelspin = wheelspin
   const spinLock = params.wheelspinShiftLock !== false && wheelspin > (params.wheelspinThreshold ?? 7.5)

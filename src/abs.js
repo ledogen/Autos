@@ -41,6 +41,8 @@
  * Pure: no DOM, no engine types, no Three.js. State lives in the object makeAbs returns.
  */
 
+import { wheelRadiusOf } from './suspension.js'
+
 const BUILD = 0, HOLD = 1, DUMP = 2
 
 export function makeAbs () {
@@ -71,7 +73,7 @@ export function stepAbs (a, pedal, omega, vel, fwd, params, dt) {
   a.v = v; a.vPrev = vPrev
   let vMax = 0
   for (let i = 0; i < 4; i++) {
-    v[i] = Math.abs(omega[i] || 0) * params.wheelRadius   // sensors read speed, not direction
+    v[i] = Math.abs(omega[i] || 0) * wheelRadiusOf(i, params)   // sensors read speed, not direction
     if (v[i] > vMax) vMax = v[i]
   }
   // Off the pedal the undriven fronts roll free, so the faster front IS the truck: re-sync (also clears a
