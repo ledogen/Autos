@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-269: The stream's sideways smoothing keeps the old height, so a bed can end shallower than the floor
 
 ## Next steps
-Unassigned. Small fix once agreed: re-sample each smoothed point's y, or run the monotone pass against the moved points.
+Fixed on `land/bug-269-stream-bed` (abc20e80): awaiting landing. Then BUG-258's branch picks it up on its next `git merge main`.
 
 ## Summary
 After a stream is traced, its points get two light sideways smoothing passes (x and z only). Each point keeps the height it had BEFORE it moved. Where the ground is steep across the stream, the moved point sits on different terrain, so the bed can be shallower than the 1.5 m floor the `stream-carve` gate requires.
@@ -25,9 +25,10 @@ Where: `src/water.js`, the "FEAT-24: light XZ smoothing" block after `traceFlow`
 On main this probe passes only by luck of the terrain; any slope change near a stream can expose it.
 
 ## Tracker
-- [ ] A probe on main that finds beds under the floor (move-distance vs depth deficit)
-- [ ] Fix in `src/water.js`
-- [ ] `stream-carve` green on the BUG-258 branch (368 probes, none under 1.5 m)
+- [x] A probe on main that finds beds under the floor (move-distance vs depth deficit): 240 of 39 117 points (0.61 %) on 20 random seeds
+- [x] Fix in `src/water.js`
+- [x] `stream-carve` new BED-FLOOR check (4 random seeds, every point): 833 under before, 0 after
+- [ ] `stream-carve` green on the BUG-258 branch (368 probes, none under 1.5 m): after that branch merges main
 
 ## Links
 BUG-258 (ticket Log 2026-11-26) · gate `test/stream-carve.mjs` (CHANNEL-CUT)
