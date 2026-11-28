@@ -92,7 +92,7 @@ export const ROUTE = {
   keepOutM: 300,      // [DEFAULT] every site this far outside the trim radius (clear of the closed exits' stubs)
   repick: 2,          // [DEFAULT] rounds of re-picking a site that fails as built
   siteGrade: 0.10,    // [DEFAULT] the ground's grade along a site's straight at most this (its deck follows the ground)
-  digPad: 0.3,        // [DEFAULT] m dug past the need: the deck's crown and clearance stand between it and the carve
+  digPad: 0.45,       // [DEFAULT] m dug past the need (within digMax): the deck's crown and the ground's own wobble
 }
 
 /** Mean heap length [m] along the road: build()'s length for the mean rock mix. */

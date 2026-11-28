@@ -310,6 +310,7 @@ if (ROUTE) {
     for (let i = 0; i < p.length; i++) {
       while (j < p.length - 1 && c[j] - c[i] < 10) j++
       if (c[j] - c[i] >= 10 && Math.abs(p[j].y - p[i].y) / (c[j] - c[i]) > g) { g = Math.abs(p[j].y - p[i].y) / (c[j] - c[i]); gAt = c[i] }
+      if (e.tunnelSpans?.some(t => c[i] >= t.s0 - 20 && c[i] <= t.s1 + 20)) continue   // a bore and its portals: not an open cut
       const r = rawH(p[i].x, p[i].z) - p[i].y; cut = Math.max(cut, r); fill = Math.max(fill, -r)
     }
     return { km: c.at(-1) / 1000, grade: 100 * g, gAt, cut, fill, bores: e.tunnelSpans?.length ?? 0 }
@@ -324,8 +325,8 @@ if (ROUTE) {
   const digBuilt = siteDeck.map(q => rawH(q.x, q.z) - q.y)
   console.log(`  exits scored ${plan.scores.length}: ${plan.scores.map(o => `${o.key.slice(0, 26)} ${o.found}/5 dig ${o.dig}`).join(' · ')}`)
   console.log(`  open exit ${plan.exit.key} cut at (${plan.exit.x.toFixed(0)}, ${plan.exit.z.toFixed(0)}); camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)}) on ${camp.runKey === leg.key ? 'the leg' : 'NOT the leg'}` : 'NONE'}`)
-  console.log(`  leg ${L.km.toFixed(2)} km, grade ≤ ${L.grade.toFixed(1)} %, cut ≤ ${L.cut.toFixed(1)} m, fill ≤ ${L.fill.toFixed(1)} m, bores ${L.bores}; live-slide candidates ${liveCands}`)
-  console.log(`  boss ${B.km.toFixed(2)} km, grade ≤ ${B.grade.toFixed(1)} % (at ${B.gAt.toFixed(0)} m), cut ≤ ${B.cut.toFixed(1)} m, fill ≤ ${B.fill.toFixed(1)} m, bores ${B.bores}; sites ${plan.sites.filter(Boolean).length}/5, re-pick rounds ${bw.rounds}`)
+  console.log(`  leg ${L.km.toFixed(2)} km, grade ≤ ${L.grade.toFixed(1)} %, open cut ≤ ${L.cut.toFixed(1)} m, fill ≤ ${L.fill.toFixed(1)} m, bores ${L.bores}; live-slide candidates ${liveCands}`)
+  console.log(`  boss ${B.km.toFixed(2)} km, grade ≤ ${B.grade.toFixed(1)} % (at ${B.gAt.toFixed(0)} m), open cut ≤ ${B.cut.toFixed(1)} m, fill ≤ ${B.fill.toFixed(1)} m, bores ${B.bores}; sites ${plan.sites.filter(Boolean).length}/5, re-pick rounds ${bw.rounds}`)
   plan.sites.filter(Boolean).forEach((st, k) => console.log(`    site ${k + 1} (${siteDeck[k].x.toFixed(0)}, ${siteDeck[k].z.toFixed(0)}) ${(boss.siteS[k] / 1000).toFixed(2)} km: dig ${st.dig.toFixed(2)} m, raw over deck ${digBuilt[k].toFixed(2)} m | built: ${holds[k].ok ? 'HOLDS' : `FAILS at ${holds[k].fails} station-sides`}, open ground to the barrier L ${holds[k].gap[0].toFixed(1)} / R ${holds[k].gap[1].toFixed(1)} m (${holds[k].kind.join(' / ')})`))
   if (arg('xs', null)) for (const [k, s] of boss.siteS.entries()) for (const [o, side] of holds[k].bad?.slice(0, 2) ?? []) {
     const q = runAt(boss.entry.points, boss.entry.polyCum, s + o), row = [], raw = []
