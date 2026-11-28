@@ -62,7 +62,7 @@ export const POI_PARAMS = {
     // poiPadGap. The GROWTH adds to every kind's full length (along the road) and depth (across it). The pad's height is
     // then free within ± poiDriveGrade × set-back of the road's shoulder edge, so the bench sits where the ground is
     // instead of at the road's height; the DRIVEWAY (road-carve.js driveAt) ramps between the two. 0 / 0 / 0 is the
-    // pre-FEAT-302 lay-by exactly (no driveway, the pad at the road's height). PROTOTYPE numbers: the owner picks.
+    // pre-FEAT-302 lay-by exactly (no driveway, the pad at the road's height). Set B, the owner's 3 m (DEC-517).
     poiPadSetback:    3.0,    // m
     poiPadGrowLen:    2.0,    // m added to every pad kind's length
     poiPadGrowWid:    1.0,    // m added to every pad kind's depth
@@ -996,6 +996,12 @@ export class PoiSystem {
                         prev = y
                     }
                 }
+                // Its ramps reach past the band _evaluate keeps dry (DEC-069): a wet ramp, the next shape.
+                const water = this._d.getWater?.()
+                for (let a = -d.reach; a <= d.reach && d.ok && water; a += 0.5) for (let b = -d.reach; b <= 0 && d.ok; b += 0.5) {
+                    const x = q.x + q.tx * a + q.nx * b, z = q.z + q.tz * a + q.nz * b
+                    if (driveAt(t, x - q.x, z - q.z).sd <= 0 && (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel)) d.ok = false
+                }
             }
             if (d.ok || fit !== 'parallel') return { ...d, parts, fit: d.ok ? fit : 'none' }
         }
@@ -1044,7 +1050,6 @@ export class PoiSystem {
      * seed picks; a blocked end tries the other, then slides along the road. Null for an RV (the model's `rv`
      * flag), a non-residence, or no viable spot. `junctions`: padReachNodes() before the POI pads are handed over.
      */
-
     /**
      * FEAT-318 (DEC-474): POI `q`'s shoulder strip, SPOT_LEN along the road by SPOT_DEPTH across, its inner edge
      * SPOT_CLEAR off the paved edge, in front of the pad. It is straight along the pad's tangent, so on a bend its inner
@@ -2301,6 +2306,18 @@ export class PoiSystem {
                 // stream:null} away from any stream — so it must be READ, not truth-tested.
                 // Only inChannel rejects: the BANK is exactly the waterside pullout we want.
                 if (water.streamChannelAt?.(px, pz)?.inChannel) return null
+            }
+            // FEAT-302 (DEC-069: where a road crosses water it is a causeway; a driveway is not one): a SET-BACK pad's
+            // driveway crosses the ground between the asphalt and the pad, so that band is dry too, every metre over
+            // the pad's length and the mouth's flare (where every middle and lot mouth lands; a residence's ramps reach
+            // further and are tested in _driveway). Wet: this tier fails, and the site tries the other side, then
+            // today's lay-by at the road (no driveway).
+            if (P.padRise > 0) {
+                const hl = P.poiPadHalfLen + (P.poiDriveFlare ?? 0), v0 = P.roadHalfWidth, v1 = lat - P.poiPadHalfWid
+                for (let a = -hl; a <= hl; a += 1) for (let b = v0; b <= v1; b += 1) {
+                    const px = cp.x + tx * a + nx * b, pz = cp.z + tz * a + nz * b
+                    if (water.isRoadNoGo(px, pz) || water.streamChannelAt?.(px, pz)?.inChannel) return null
+                }
             }
         }
 
