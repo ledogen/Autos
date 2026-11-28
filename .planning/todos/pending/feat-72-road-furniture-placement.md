@@ -124,7 +124,7 @@ Bend speeds now come from par itself: `computePar` over each run (from rest at i
 - [x] DEC-512: faces retroreflective: sky-lit by day (the back-lit fix), dark at night until the headlights hit them.
 - [x] DEC-512: advisory double signs (turn/curve diamond over a 20/40/60 MPH plaque) from par's approach speed; hairpin signs.
 - [x] DEC-512: winding signs ~25 m before their series (≤ 60 m); 97 of 142 moved, 43 dropped (6 random seeds).
-- [ ] The owner's round-2 look (`wip/feat-72/sheet2.jpg`, `night2.jpg`).
+- [x] The owner's round-2 look: "change the number to 10 km/h of slowing and do signs every 10mph. then land it" (2026-11-27).
 - [ ] Landed on main.
 
 ## Decisions
@@ -133,8 +133,8 @@ Bend speeds now come from par itself: `computePar` over each run (from rest at i
 
 ## Open questions
 - The setback, the thresholds and the density questions are answered by DEC-501. Per-region sign density (QUAL-23) is not asked yet.
-- The posted ladder: 20/40/60 with "≥ 30 km/h of slowing" (DEC-501) posts 20 on 98 % (a 15 km/h rule: 413 × 20, 55 × 40, still no 60). DEC-501's steps of 5 would spread them. Owner's call.
-- [DEFAULT] numbers: posted = the 0.25 g speed to the NEAREST of 20/40/60 (never above par's limit); winding sign window 10–60 m; retro gain 6; double sign 18 kg; plaque 30 in.
+- Density after the 10 km/h rule: ~5.0 signs per km of road (2.5 a km each way); curve signs alone 3.1 per km. The dive called 1.5 a km each way "noise". Owner to judge on a drive.
+- [DEFAULT] numbers: posted = the 0.25 g speed to the NEAREST 10 mph (below 15 → 10; above 55 → 60; never above par's limit, else exempt); winding sign window 10–60 m; retro gain 6; double sign 18 kg; plaque 30 in.
 
 ## Links
 Deep dive `.planning/dives/FEAT-279-signs.html` · FEAT-279 · FEAT-278 · FEAT-280 · ASSET-31 · ASSET-22 · look sheet `wip/feat-72/sheet.jpg` + `fix.jpg` in the worktree (git-invisible).
@@ -148,3 +148,4 @@ Deep dive `.planning/dives/FEAT-279-signs.html` · FEAT-279 · FEAT-278 · FEAT-
 - 2026-11-26 lane s: merged main (arc trial, BUG-259 slice 3, BUG-262 tunnel junctions, BUG-239); road-signs 37/37, counts unchanged by the merge. Look sheet + readability fix demo made; affected gates and fingerprint: see the next entry.
 - 2026-11-26 lane s: run-all --serial on the changed paths 133/133 green (cdp-smoke, pad-e2e held back); fingerprint-world vs main 53c238fd ALL IDENTICAL (props too: signs stand at go-live in main.js, outside world-gen). Draw calls +3..+24 a frame (median +9); no per-frame code. Owner card drafted (wip/feat-72/card.json). Unverified: no cdp-smoke on the branch.
 - 2026-11-27 lane s: DEC-512 round 2 (d5384da8..HEAD). run-all --serial on the 21 changed paths 132/133, the red one road-signs (a switchback pair read as 98°; the gate now reads a hairpin's peak turn, 6e52d69a) then 37/37 alone. fingerprint-world vs main ALL IDENTICAL (54/54). Census 6 random seeds: wip/feat-72/census.log. Night pair: wip/feat-72/night2.jpg. Unverified: no cdp-smoke on the branch.
+- 2026-11-27 lane s: owner's card answer: advisory at ≥ 10 km/h of slowing, plaques every 10 mph (10–60, turn arrow ≤ 30, curve above). road-signs gate 37/37 (advisory exempt 24/602); fingerprint-world vs main ALL IDENTICAL. Census 6 random seeds: 10 × 111, 20 × 269, 30 × 212, 40 × 12, 50 × 0, 60 × 0 (wip/feat-72/census3.log). Ready to land.
