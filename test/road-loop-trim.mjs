@@ -3,8 +3,8 @@
 // BUG-105 loop trim (owner, 2026-11-06: "detect a loop … and trim it off completely promoting the crossing point to
 // the intersection"). A degree-2 site in rough ground sent its two legs out together and back across each other — a
 // loop the road paid for just to visit the site. _v2LoopTrim cuts the road at the outermost crossing, which becomes a
-// bend node (BEND_K). Over the four random-seed windows where the class ships (the three census-10 sites + the
-// owner's 3502246374), built as the game builds them (pond no-go), this asserts:
+// bend node (BEND_K). Over five random-seed windows (the owner's 3502246374 and 1227226248, census sites; three still
+// trim on the rounded ridges, BUG-258), built as the game builds them (pond no-go), this asserts:
 //
 //   class   no two runs sharing a degree-2 node cross each other in plan within LOOP_TRIM_M (500 m) of loop;
 //   bend    the site's trim names a bend with exactly two runs, both ending at the bend (< 0.5 m), whose decks
@@ -22,12 +22,16 @@ import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const VERBOSE = process.argv.includes('--verbose')
 const LOOP_M = 500
-// seed, window centre, the site node the trim must act on
+// seed, window centre, the site node the trim must act on (null: the class check only)
+// BUG-258 (DEC-513, 2026-11-28): the rounded ridges route 3502246374's site 2,0,1 and 844938307's site 1,0,0 without a
+// loop, so neither is trimmed any more; both windows stay for the class check. 2859146312's site 1,1,2 is the one new
+// trim a 240-seed B2 census found (wip/bug-258/b2/trim-census.jsonl in the BUG-258 worktree).
 const SITES = [
-  ['3502246374', 1628, 137, '2,0,1'],     // the owner's 24
+  ['3502246374', 1628, 137, null],        // the owner's 24 (site 2,0,1 until B2)
   ['1227226248', 0, 0, '-1,-1,0'],        // the owner's 25 (a figure eight)
-  ['844938307', 0, 0, '1,0,0'],
+  ['844938307', 0, 0, null],              // site 1,0,0 until B2
   ['2502655950', 0, 0, '1,-1,1'],
+  ['2859146312', 0, 0, '1,1,2'],
 ]
 
 const build = (seed, cx, cz) => {
@@ -78,6 +82,7 @@ for (const [seed, cx, cz, site] of SITES) {
       }
     }
   }
+  if (!site) continue
   // bend
   const t = road._v2LoopTrims?.get(site)
   if (!t) { fail(`site ${site} not trimmed`); continue }
