@@ -26,7 +26,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
+import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun, ROUTE } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -100,6 +100,7 @@ import { InventorySystem, runInventory, entryKg, startingPack } from './inventor
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_COLOR, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
+import { prepLines, PREP_TEXT } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen } from './service-screen.js'
@@ -2993,6 +2994,18 @@ function _onBossRoads (x, z) {
 const _bossStartH = () => _boss?.clock?.startH ?? 24
 /** A clock hour (0..24) as "8:18 pm". */
 const _hm = (h) => formatDue(h).split(', ')[1]
+/** FEAT-326 slice 11: the preparation card's body — each recommended line, marked met or not from the live state (src/boss-prep.js). */
+function _prepHtml () {
+  const c = _boss.clock, T = PREP_TEXT
+  const rows = prepLines({
+    fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal,
+    bossKm: c?.km ?? 9, legKm: ROUTE.legM / 1000, fedLeftH: daySystem.fedLeftH(), energyH: daySystem.energyH(),
+    hour: daySystem.hour(), startH: _bossStartH(), nightH: c?.nightH ?? 20.3, finishH: c?.finishH ?? _bossStartH() + 2, charges: bossSlide.P.charges,
+  })
+  const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span style="color:var(--money)">&#10003;</span>' : '<span style="color:var(--bad-text)">&#10007;</span>'
+  return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{night}', c ? _hm(c.nightH) : '—')}</span>`
+    + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('')
+}
 /** DEC-120 / DEC-507: what the camp has for the driver ('deeds' | 'offer' | 'taken' | 'done'), or null with no boss road. */
 function _campOffer () {
   return _boss?.end ? campOffer(economySystem.snapshot().halfPoints, _boss) : null
@@ -7053,7 +7066,7 @@ const _campCardUnmade = () => !!_campUi && !_campBusy && (!!_campUi.truck || _ca
  *  Breaking a real camp is not a back (it costs the pad), so a made camp has none. */
 function _cardBackButton () {
   const up = (id) => { const b = document.getElementById(id); return b && b.offsetParent !== null && !b.disabled ? b : null }
-  return up('cp-sleep-back') ?? up('cp-cancel') ?? up('mp-decline') ?? up('pp-decline')
+  return up('cp-sleep-back') ?? up('cp-prep-back') ?? up('cp-cancel') ?? up('mp-decline') ?? up('pp-decline')
     ?? (_campUi && (_campUi.truck || _campUi.moms) ? up('cp-break') : null)
 }
 
@@ -7764,6 +7777,8 @@ function _renderCampUI () {
   show('cp-cook-groceries', st.mode === 'camp' && _kitAtCamp() && inventorySystem.list().some(r => r.id === 'groceries'))   // FEAT-230 slice 3: only with the cooking kit deployed
   show('cp-map',    isHome)
   show('cp-spirits', st.mode === 'camp')
+  show('cp-prep-go', st.mode === 'prep')
+  show('cp-prep-back', st.mode === 'prep')
   show('cp-sleep-go',   isSleep)
   show('cp-sleep-back', isSleep)
   show('cp-sleep-panel', isSleep)
@@ -7776,6 +7791,8 @@ function _renderCampUI () {
   html('cp-break', st.moms || st.truck ? `${keycap('Space', back)}leave` : 'break camp')
   html('cp-cancel', `${keycap('Space', back)}abandon`)
   html('cp-sleep-back', `${keycap('Space', back)}back`)
+  html('cp-prep-back', `${keycap('Space', back)}${PREP_TEXT.back}`)
+  set('cp-prep-go', PREP_TEXT.go)
   show('cp-vibe',        isConfirm)
   show('cp-vibe-legend', isConfirm)
   if (isConfirm) _renderVibeBar(st.site, document.getElementById('cp-vibe'))
@@ -7808,6 +7825,8 @@ function _renderCampUI () {
         // No water ⇒ the word is simply absent. A greyed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
+    } else if (st.mode === 'prep') {
+      body.innerHTML = _prepHtml()
     } else if (isSleep) {
       body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE}` : '')
     } else if (st.truck) {
@@ -7883,7 +7902,17 @@ document.getElementById('cp-sleep-go')?.addEventListener('click', _sleepAtCamp)
 // FEAT-326 slice 6: the expedition camp card's run (DEC-511's timeskip behind the camp fade) and its shelf (the store screen).
 document.getElementById('cp-boss')?.addEventListener('click', () => {
   if (!_campUi?.exped || _campBusy || _campOffer() !== 'offer' || takeSkipH(daySystem.hour(), _bossStartH()) === null) return
+  _campUi = { ..._campUi, mode: 'prep' }   // slice 11: the preparation card first; its "go" takes the run
+  _renderCampUI()
+})
+document.getElementById('cp-prep-go')?.addEventListener('click', () => {
+  if (!_campUi || _campBusy || _campUi.mode !== 'prep' || _campOffer() !== 'offer' || takeSkipH(daySystem.hour(), _bossStartH()) === null) return
   _campFade(() => { _closeCampUi(); _bossTake() })
+})
+document.getElementById('cp-prep-back')?.addEventListener('click', () => {
+  if (!_campUi) return
+  _campUi = { ..._campUi, mode: _campHome(_campUi) }
+  _renderCampUI()
 })
 document.getElementById('cp-shop')?.addEventListener('click', () => {
   const c = _campUi?.exped && poiSystem.list().find(q => q.type === 'expeditionCamp')
