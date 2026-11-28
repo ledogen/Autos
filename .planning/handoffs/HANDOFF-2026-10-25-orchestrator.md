@@ -143,6 +143,15 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ## Current state (2026-11-24 23:00; rewrite, don't append)
 
+### 11-27 23:10 — newest block, wins
+- Main = 57dc9e06 + this commit, NOT pushed (origin/main = 281e71a1). Landed tonight as `land/batch-1127`: FEAT-72 signs round 2 (DEC-512, DEC-520), FEAT-116 pads (DEC-514, DEC-522), FEAT-330 taller all-terrain tire (DEC-506, DEC-521), FEAT-332 miles (DEC-519), BUG-270. Gates 103/103, smoke `wip/smoke/smoke-1127.log` 43 steps, pad-e2e green. :8002 rebuilt. FEAT-72 stays open (Tier 2 faces, free roam = FEAT-334).
+- **Running (2 agents):** (1) FEAT-326 slice 5 (camp pad + interaction, deed gate + barrier, taking the mission, live slides on the leg), PROTOTYPE, `CarGame-rockcost` `proto/feat-326-boss` :3889; spec = ticket "Architecture v2" + DEC-507..511, DEC-523. Later slices: fog map, exit barriers, camp shelf + bed, start-hour timeskip + 22:00 fail, cut-off party model (asset ticket not minted), preparation card. (2) BUG-258 toward B2 + tutorial seed search (DEC-513), `CarGame-bug258b`.
+- **Queue as slots free:** FEAT-333 tire mass/inertia per corner (Opus, DEC-521) · FEAT-331 off-road spring + damper (DEC-518) · after the ridge agent: FEAT-302 driveway landing prep (DEC-517).
+- **Owner cards open:** `landed-1127` (drives + three miles questions + sign density). Older: see owed/.
+- Worktrees safe to remove (merged): CarGame-batch, -feat72 (:3898), -feat330 (:3899), -feat116, -bug270, -feat332.
+- Next ids: **DEC-524 · BUG-271 · FEAT-335 · INFRA-18**.
+- Still owed by me: a look card for INFRA-16/17; `items/_lines.json` vs card `givers-lines`; delete the old setup artifact after the owner's look.
+
 ### 11-27 16:50 — newest block, wins
 - Main = 59200729 + this commit, NOT pushed (origin/main = 281e71a1; push only at the owner's command). :8002 rebuilt with the power mod figures (DEC-515, one-value changes, parts check only).
 - **Running (2 agents):** (1) FEAT-326 slice 4, routing + drivable boss, PROTOTYPE, `CarGame-rockcost` `proto/feat-326-boss` :3889 — spec = the ticket's "Architecture v2" + DEC-507..511. It owns road/terrain code. (2) FEAT-72 signs round 2 (DEC-512), `CarGame-feat72` `land/feat-72-road-signs` :3898.

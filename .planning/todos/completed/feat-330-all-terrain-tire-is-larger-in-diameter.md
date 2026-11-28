@@ -1,7 +1,7 @@
 ---
 id: FEAT-330
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-11-27
 source: owner, 2026-11-27 — "Offroad tires soul is be slightly larger dia"
@@ -47,3 +47,6 @@ src/tire-audio.js · src/pad-rumble.js · src/dust.js · src/smoke.js · src/dir
   new gate tire-size: +25.7 mm at rest after a live swap, fronts 6.60 % slower at 15 m/s, mixed fit finite.
   Not following the tire: wheelMass / wheelInertia (fixed after load, ponytail note in data/parts.js).
   run-all --serial affected: 96/96 green (cdp-smoke, pad-e2e skipped: browser, at landing).
+
+## Resolution
+2026-11-27 — landed on main with land/batch-1127 (gates 103/103 on the combined tree, smoke 43 steps green, pad-e2e green). Not pushed.

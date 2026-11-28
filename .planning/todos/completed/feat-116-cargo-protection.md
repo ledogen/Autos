@@ -1,7 +1,7 @@
 ---
 id: FEAT-116
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-10-14
 source: owner, 2026-10-12 / 2026-10-14 — "For fragile maybe we can replace the straps with
@@ -58,3 +58,6 @@ and a button that flips between "Apply to next fragile job" and "Take it off"); 
   (owner, 2026-10-22). NOT built: applying a pad to a job, spending uses, run-log event, job-card row (card owed).
 - 2026-11-25: DEC-504: alpha. Owner: "build it".
 - 2026-11-27 land/feat-116-cargo-protection: DEC-514 built: inventory `applyPad`/`unapplyPad`/`takePads`, `_padJob` at accept (saved as `pads`), `padWarning` on the mission panel, rewards one `protPad` pool (work site, general store, residence). Unverified in the browser (smoke owed at landing).
+
+## Resolution
+2026-11-27 — landed on main with land/batch-1127 (gates 103/103 on the combined tree, smoke 43 steps green, pad-e2e green). Not pushed.
