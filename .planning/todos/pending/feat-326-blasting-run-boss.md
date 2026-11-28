@@ -16,8 +16,10 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 - Slice 7 built (the fog map, the closed exits' barriers): owner look on :3889 (open the map in a story run) and the slice-7 [DEFAULT]s.
 - Slice 8 built (the owner's drive of slices 5–6, DEC-524): start 06:30, leg slides timed off the truck's own lane, long boss bores
   re-routed through a world site, bulge roads spared by the edge fade. Owner drive on :3889; the slice-8 picks under Open questions.
-- Slice 9 built (every seed a boss): 49 census seeds, 49 boss worlds (was 45). Left (Log 2026-11-28 slice 9): the leg's grade step at the
-  exit cut (3 seeds), two boss straights the re-route did not break, a closed exit with no row (3752460204) and a row on the way out (1577578090).
+- Slice 9 built (every seed a boss): 49 census seeds, 49 boss worlds (was 45).
+- Slice 10 built (the slice-9 leftovers, Log 2026-11-28 slice 10): the leg's 30–39 %/10 m steps gone, both straights broken, both
+  barricade faults fixed, a fresh run on a seed with no boss road re-rolls. Left, real: 320989984's 712 m boss bore, 878477069's 675 m
+  straight, two sites that fail as built (1128367080, 1955618786); build p90 5.9 → 9.0 s. The rest of the census rows are within noise.
 - Not built yet (DEC-511): the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
@@ -147,6 +149,8 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Slice 8 (DEC-524): start 06:30 on every seed; the director's arrival time reads the truck's lane at its own station; a boss piece
   boring past the region's longest bore is re-routed through a world site; the region roads' bulges past the line are spared.
 - [x] Slice 9: census of 49 random seeds (`test/boss-census.mjs`); a boss road on every one (rescue), knoll sites refused, long straights and hairpin joins re-routed.
+- [x] Slice 10: no story piece crosses or runs onto another road, the leg leaves its cut on the exit's grade, straights give way, the
+  camp's exact row, the camp on any leg piece, a seed with no boss road re-rolls.
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [ ] Preparation card.
 
@@ -272,6 +276,25 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - The census's "row on the way out" now means on the deck (within 8 m of the way's line); 3635579653's row was a closed exit's row
     20–25 m beside a rim road of the way, on its own road.
 
+- Slice 10 picks (`src/road.js` `storyTrim`/`addStoryRun` `gA`·`avoid`/`_storyHits`, `src/corridor-router.js` `profileSolve` `gA`,
+  `src/boss-slide.js` `legTry`/`moveNode`/forced vias, `src/poi.js` `moveCamp`, `src/story.js` `_goLive`), all [DEFAULT]:
+  - Diagnosis: two of the three "exit cut" steps were not at the cut. The leg hooked round a via and came back across its own earlier
+    piece 5–7 m higher or lower; the world's at-grade crossing blend took the difference up (3655922532 39 %, 2829222530 31 %).
+  - [DEFAULT] A story piece may not come within a deck width (10 m centre to centre) of another road outside its two nodes' 12.5 m
+    mouths: its own pieces and stretches, the other story road, and the world roads near the trim. That is a rung of its own, tried
+    first; then slice 9's rules. A leg piece that fails it drops a via (far node first, never the camp or the cut).
+  - [DEFAULT] The leg leaves the cut on the exit's own grade over its first 10 m station (it gives way if no profile solves from it).
+  - [DEFAULT] A run whose outer end node is also the end of a run the trim left whole is not cut; it is listed at that node
+    (878477069: the exit was cut 22 m short of its node, and the other road's end there sat on the leg's line, 4 m above it). That
+    seed's open exit changed with it.
+  - [DEFAULT] A boss gap the forced via left straight (or boring) gives way like the rescue: its far node moves (a site re-picked, the
+    end turned), up to 6 rounds. A forced via with no world site off the chord is the flattest dry ground a quarter spacing off it.
+  - moveCamp takes away only the old camp's own row (a 60 m radius also took a closed exit's row, 3752460204) and searches every leg
+    piece from the end (1577578090: none of the last 471 m passed, the camp stayed in the region and a row stood on the way out).
+  - [DEFAULT] Unroutable seed: a fresh run whose seed has no boss road is refused like an unplayable one (story.js `_goLive` →
+    main.js `onSeedRejected`, the BUG-100 re-roll, up to 3, then the seed card). A resume and the tutorial keep the old answer
+    (the mission marked done). No census seed reaches it.
+
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
 `src/debris.js` (rock slides today)
@@ -355,6 +378,11 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   under the region's 4/45 → 0/49; grade over the region's max 14/45 (worst 109.7 %) → 8/49 (worst 33.7 vs 25.2, the rest ≤ 3.6 points over);
   grade step 17/45 (worst 103 %/10 m) → 7/49 (worst 39.2, the leg's join at the exit cut on 3); camber step 12/45 (64°) → 4/49 (18.8°);
   straight 14/45 → 6/49; bore 7/45 → 5/49; build p50/p90/max 4.2/10.5/14.0 s → 3.4/5.9/8.1 s. Data: wip/feat-326/census-s9/ (before/after.jsonl, *-table.txt, seeds).
+
+- 2026-11-28, slice 10 (proto/feat-326-boss 968ab343..): the same 49 seeds, slice 9 → 10 (story / region): grade step 7 → 3 (worst
+  39.2 → 18.9 vs 17.0), straight 6 → 3, bore 5 → 3, join angle 2 → 1, camber step 4 → 5 (all ≤ 1.3° over), grade 8 → 8 (≤ 4.6 points
+  over), site fails as built 2 → 2, proof FAIL lines 4 → 1; rows on the way out 1 → 0, closed exits without a row 1 → 0; build
+  p50/p90/max 3.4/5.9/8.1 → 4.2/9.0/13.7 s. Data wip/feat-326/census-s10/. Gates and fingerprint: see the handoff.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
