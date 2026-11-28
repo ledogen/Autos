@@ -15,11 +15,25 @@ a spawner brings in one sign, not a set:
 
     sign-grade.glb      steep downgrade, truck on the hill   (MUTCD W7-1)
     sign-curves.glb     winding road, S with an arrow        (W1-5)
-    sign-rockslide.glb  ROCK / SLIDE / AREA                  (W8-?)
+    sign-rockslide.glb  ROCK / SLIDE                         (W8-?)
     sign-tee.glb        T intersection ahead                 (W2-4)
     sign-cross.glb      4-way intersection ahead             (W2-1)
     sign-stop.glb       STOP octagon                         (R1-1)
     sign-icy.glb        ICY                                  (W8-?)
+    sign-hairpin.glb    hairpin curve, right-hand            (W1-11)
+
+DEC-512 (owner, 2026-11-27) adds the ADVISORY DOUBLE SIGN: the bend's hand in the diamond,
+a W13-1P "MPH" plaque on the same post beneath it.  The plaque carries WORDS, so a left bend
+cannot be the right one mirrored at placement - each hand is its own file:
+
+    sign-adv-{10,20,30}-l.glb / -r   sharp turn arrow (W1-1) over "NN MPH"
+    sign-adv-{40,50,60}-l.glb / -r   curve arrow (W1-2) over "NN MPH"
+    (owner, 2026-11-27: "do signs every 10mph")
+
+MUTCD's own rule picks the arrow: a Turn sign where the advisory is 30 MPH or less, a Curve
+above it.  And DEC-512's "about 30 % larger": every ROAD sign's blank is 48 in (ROAD_FACE),
+the next size up the MUTCD ladder from 36 in (+33 %), with its bottom kept at the 5 ft rural
+minimum.  The work-zone set keeps its 36 in (DEC-430: a demolition target, not road furniture).
 
 DEC-430 (owner, 2026-11-18) adds a WORK-ZONE set from the same generator: a demolition
 target "must read as a target, not as road furniture", so the work site's sign line draws
@@ -34,7 +48,7 @@ Same post, same 36 in blank, so the three diamonds hull EXACTLY as a warning sig
 (src/debris.js hulls the .glb) and the board within a centimetre at bumper height.
 No words on any of them: nobody has written work-zone wording yet.
 
-The .blend holds all eleven side by side as the source view.  `build()` gives you that;
+The .blend holds every variant side by side as the source view.  `build()` gives you that;
 `export()` writes the files and then rebuilds the combined view before you save.
 
 
@@ -131,6 +145,16 @@ POST_TOP = FACE_CZ + 0.180     # stops behind the blank's upper half; at that he
                                # diamond is still 0.55 m wide, so nothing pokes out
 POST_CAP_H = 0.055             # sawn weather bevel on the top
 POST_CAP_IN = 0.014            # how far each side draws in over that bevel
+
+# DEC-512: the road signs' blank.  48 in is MUTCD's expressway warning size and its stop
+# sign's too; the bottom point stays at ~1.54 m as at 36 in (5 ft rural minimum + the chamfer).
+ROAD_FACE = 1.219
+ROAD_CZ = 1.540 + ROAD_FACE * 0.5
+# The advisory plaque (W13-1P): 30 in, MUTCD's companion to a 48 in diamond.  The plaque's
+# bottom takes the 5 ft minimum and the diamond goes above it with a hand's width of air.
+PLAQUE_FACE = 0.762
+PLAQUE_CZ = 1.524 + PLAQUE_FACE * 0.5
+DOUBLE_CZ = PLAQUE_CZ + PLAQUE_FACE * 0.5 + 0.060 + ROAD_FACE * 0.5
 
 # ---------------------------------------------------------------------------
 # ARTWORK, in CANVAS UNITS (the unit square that renders to TEX_PX)
@@ -384,7 +408,7 @@ def plate_uv(verts, face, x0, x1, z0, z1):
     return out
 
 
-def blank(outline, mat_rim, mat_face):
+def blank(outline, mat_rim, mat_face, size=FACE_SIZE, cz=FACE_CZ):
     """Extrude a canvas-space outline into the sign blank.
 
     Caps and rim are wound from the polygon's own CCW-in-(x,z) order.  Verified with
@@ -392,14 +416,14 @@ def blank(outline, mat_rim, mat_face):
     -Y, so the BACK cap keeps that order and the FRONT cap is reversed; the rim quad
     (i, n+i, n+j, j) works out to (dz, 0, -dx), which is the outward side."""
     n = len(outline)
-    half = FACE_SIZE * 0.5
+    half = size * 0.5
     # The post occupies y in [-POST_W, 0], so its FRONT face is y = 0 and the blank
     # goes in front of that, sunk FACE_GAP into it.  Getting this the other way round
     # bolts the sign to the back of the post and the timber runs straight down the
     # middle of the legend - which is exactly what the first front-elevation showed.
     y0 = -FACE_GAP
     y1 = y0 + FACE_T
-    xz = [((cx - 0.5) * FACE_SIZE, FACE_CZ + (cy - 0.5) * FACE_SIZE) for cx, cy in outline]
+    xz = [((cx - 0.5) * size, cz + (cy - 0.5) * size) for cx, cy in outline]
     v = [Vector((x, y0, z)) for x, z in xz] + [Vector((x, y1, z)) for x, z in xz]
     f = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
     for i in range(n):
@@ -408,7 +432,7 @@ def blank(outline, mat_rim, mat_face):
     mats = [mat_rim] * len(f)
     uvs = [None] * len(f)
     mats[1] = mat_face
-    uvs[1] = plate_uv(v, f[1], -half, half, FACE_CZ - half, FACE_CZ + half)
+    uvs[1] = plate_uv(v, f[1], -half, half, cz - half, cz + half)
     return v, f, mats, uvs
 
 
@@ -677,15 +701,16 @@ def art_curves(c):
 
 
 def art_rockslide(c):
-    """Three stacked lines.  Each is allowed the width the DIAMOND has at its own
+    """Two stacked lines.  Each is allowed the width the DIAMOND has at its own
     height, which is why the long word goes in the middle."""
     warning_blank(c)
     # ARIAL BLACK, not Bold (owner, 2026-08-24).  Three short stacked words are the
     # hardest thing on any of these blanks to read at speed, and weight buys more
     # legibility per unit of area than size does - which matters when everything just
     # got 10% smaller.
-    for line, cy in (("ROCK", 0.665), ("SLIDE", 0.500), ("AREA", 0.335)):
-        c.text(line, 0.5, cy, INK, "L_" + line, cap_h=0.125, font=FONT_HEAVY,
+    # DEC-512 (owner): "just say ROCK SLIDE so the text can be bigger" - two lines, not three.
+    for line, cy in (("ROCK", 0.600), ("SLIDE", 0.420)):
+        c.text(line, 0.5, cy, INK, "L_" + line, cap_h=0.160, font=FONT_HEAVY,
                max_width=2.0 * diamond_halfw(cy) - 0.02)
 
 
@@ -728,6 +753,84 @@ def art_stop(c):
 def art_icy(c):
     warning_blank(c)
     c.text("ICY", 0.5, 0.5, INK, "Legend", cap_h=0.270, max_width=0.600)
+
+
+# --- DEC-512: the bend signs.  All drawn RIGHT-handed; the left is the mirror (see each) -----
+
+ROAD_HW = 0.056            # the drawn road's half width, the winding-road sign's
+
+
+def arrow_head(c, path, half, length, tag):
+    """A head on the end of a path, along its last STEP (see art_curves on chord vs tangent)."""
+    tip = Vector(path[-1]) - Vector(path[-2])
+    tip.normalize()
+    nrm = Vector((-tip.y, tip.x))
+    base = Vector(path[-1])
+    c.poly([tuple(base + nrm * half), tuple(base - nrm * half), tuple(base + tip * length)], INK, tag)
+
+
+def mirror_x(art_fn):
+    """The left-hand drawing of a right-hand one: every canvas x flipped about the centre.  The
+    plaque is drawn by its own function and never passes through here, so its words stay right."""
+    def art(c):
+        s0 = c._s
+        c._s = lambda p: s0((1.0 - p[0], p[1]))
+        art_fn(c)
+        c._s = s0
+    return art
+
+
+def art_hairpin(c):
+    """W1-11: the road climbs, turns back on itself to the RIGHT and comes down, the head
+    pointing back toward the viewer.  The turn's radius (0.12) is twice the band's half width:
+    ribbon() folds below 1x, and the head needs the gap between the legs to read as a U.
+    Mirrored at placement for a left-hand hairpin (no words on it)."""
+    warning_blank(c, bolts=False)
+    cx, cy, r = 0.500, 0.520, 0.120
+    arc = [(cx + r * math.cos(math.pi * (1 - k / 24)), cy + r * math.sin(math.pi * (1 - k / 24))) for k in range(25)]
+    path = [(cx - r, 0.270)] + arc + [(cx + r, 0.455)]
+    c.quads(ribbon(path, ROAD_HW), INK, "Road")
+    arrow_head(c, path, 0.115, 0.150, "Arrow")
+
+
+def art_turn_r(c):
+    """W1-1, right: up, a square turn, and the head pointing right.  Two bars, not a ribbon -
+    a ribbon's mitre at a 90 deg corner pinches to 0.7 of the band."""
+    warning_blank(c, bolts=False)
+    x0, y_top = 0.395, 0.600
+    c.rect(x0 - ROAD_HW, x0 + ROAD_HW, 0.260, y_top, INK, "Shaft")
+    c.rect(x0 - ROAD_HW, 0.590, y_top - 2 * ROAD_HW, y_top, INK, "Bar")
+    arrow_head(c, [(0.580, y_top - ROAD_HW), (0.590, y_top - ROAD_HW)], 0.120, 0.165, "Arrow")
+
+
+def art_curve_r(c):
+    """W1-2, right: up, then a gentle bend to the right, the head at 45 deg."""
+    warning_blank(c, bolts=False)
+    path = ([(0.430, 0.240)]
+            + bez((0.430, 0.330), (0.430, 0.440), (0.470, 0.500), (0.535, 0.565), 24)
+            + [(0.545, 0.575)])
+    c.quads(ribbon(path, ROAD_HW), INK, "Road")
+    arrow_head(c, path, 0.115, 0.150, "Arrow")
+
+
+def plaque_outline(chamfer=0.04):
+    """W13-1P: a square plaque, its corners cut once (real ones are radiused; ART-STYLE rule 3)."""
+    k = chamfer
+    return [(k, 0.0), (1 - k, 0.0), (1.0, k), (1.0, 1 - k), (1 - k, 1.0), (k, 1.0), (0.0, 1 - k), (0.0, k)]
+
+
+def art_plaque(mph):
+    """The number big, MPH under it (W13-1P).  A plaque is a WORD sign, so like the stop sign
+    it fills its blank: no LEGEND_SCALE."""
+    def art(c):
+        outline = plaque_outline()
+        c.rect(0.0, 1.0, 0.0, 1.0, YELLOW, "Bleed")
+        c.poly(outline, YELLOW, "Field")
+        c.poly(inset_poly(outline, BORDER_OFF), INK, "Border")
+        c.poly(inset_poly(outline, BORDER_OFF + BORDER_W), YELLOW, "Inner")
+        c.text(str(mph), 0.5, 0.615, INK, "Number", cap_h=0.420, max_width=0.760)
+        c.text("MPH", 0.5, 0.215, INK, "Unit", cap_h=0.170, max_width=0.700)
+    return art
 
 
 # --- the work zone (DEC-430): demolition targets only, never road furniture ---
@@ -781,18 +884,30 @@ def art_work_stripes(c):
         x += period
 
 
+ROAD = {"size": ROAD_FACE, "cz": ROAD_CZ}      # DEC-512: every road sign at 48 in
+
+
+def advisory(mph, art_r, hand):
+    return {"size": ROAD_FACE, "cz": DOUBLE_CZ, "plaque": art_plaque(mph)}, (art_r if hand == "r" else mirror_x(art_r))
+
+
 VARIANTS = [
-    ("sign-grade", diamond_outline, art_grade),
-    ("sign-curves", diamond_outline, art_curves),
-    ("sign-rockslide", diamond_outline, art_rockslide),
-    ("sign-tee", diamond_outline, art_tee),
-    ("sign-cross", diamond_outline, art_cross),
-    ("sign-stop", octagon_outline, art_stop),
-    ("sign-icy", diamond_outline, art_icy),
-    ("work-sign-worker", diamond_outline, art_work_worker),
-    ("work-sign-arrow", diamond_outline, art_work_arrow),
-    ("work-sign-blank", diamond_outline, art_work_blank),
-    ("work-board-stripes", board_outline, art_work_stripes),
+    ("sign-grade", diamond_outline, art_grade, ROAD),
+    ("sign-curves", diamond_outline, art_curves, ROAD),
+    ("sign-rockslide", diamond_outline, art_rockslide, ROAD),
+    ("sign-tee", diamond_outline, art_tee, ROAD),
+    ("sign-cross", diamond_outline, art_cross, ROAD),
+    ("sign-stop", octagon_outline, art_stop, ROAD),
+    ("sign-icy", diamond_outline, art_icy, ROAD),
+    ("sign-hairpin", diamond_outline, art_hairpin, ROAD),
+] + [
+    ("sign-adv-%d-%s" % (mph, hand), diamond_outline, advisory(mph, art, hand)[1], advisory(mph, art, hand)[0])
+    for mph in (10, 20, 30, 40, 50, 60) for art in [art_turn_r if mph <= 30 else art_curve_r] for hand in ("l", "r")
+] + [
+    ("work-sign-worker", diamond_outline, art_work_worker, {}),
+    ("work-sign-arrow", diamond_outline, art_work_arrow, {}),
+    ("work-sign-blank", diamond_outline, art_work_blank, {}),
+    ("work-board-stripes", board_outline, art_work_stripes, {}),
 ]
 
 
@@ -800,15 +915,26 @@ VARIANTS = [
 # ASSEMBLY
 # ===========================================================================
 
-def build_sign(name, outline_fn, art_fn):
+def build_sign(name, outline_fn, art_fn, opts=None):
+    """opts: size / cz of the blank (default the 36 in work-zone one) and, for a double sign,
+    `plaque` = the W13-1P artwork, mounted below on the same post."""
+    opts = opts or {}
+    size, cz, plaque = opts.get("size", FACE_SIZE), opts.get("cz", FACE_CZ), opts.get("plaque")
     c = Canvas()
     art_fn(c)
     img = c.render(name)
+    imgs = {"SignFace": img}
+    mat_list = list(MATERIALS)
+    if plaque:
+        c = Canvas()
+        plaque(c)
+        imgs["SignFacePlaque"] = c.render(name + "-plaque")
+        mat_list.append(("SignFacePlaque", (1.0, 1.0, 1.0), 0.55))   # "SignFace" in its name: main.js lights both alike
 
-    order = [n for n, _, _ in MATERIALS]
+    order = [n for n, _, _ in mat_list]
     slot_of = {n: i for i, n in enumerate(order)}
     mats = {}
-    for mname, col, rough in MATERIALS:
+    for mname, col, rough in mat_list:
         m = bpy.data.materials.new(mname)
         m.use_nodes = True
         bsdf = m.node_tree.nodes.get("Principled BSDF")
@@ -818,9 +944,9 @@ def build_sign(name, outline_fn, art_fn):
         # Single-sided, the campfire/gnome convention.  The mesh is closed everywhere,
         # so a back face is never wanted and culling halves the fill on the blank.
         m.use_backface_culling = True
-        if mname == "SignFace":
+        if mname in imgs:
             tex = m.node_tree.nodes.new("ShaderNodeTexImage")
-            tex.image = img
+            tex.image = imgs[mname]
             tex.interpolation = "Linear"
             tex.extension = "EXTEND"
             tex.location = (-400, 200)
@@ -828,12 +954,15 @@ def build_sign(name, outline_fn, art_fn):
         mats[mname] = m
 
     h = POST_W * 0.5
+    post_top = cz + (POST_TOP - FACE_CZ) * size / FACE_SIZE   # the same share of the blank, whatever its size
     parts = [
-        box(-h, h, -POST_W, 0.0, 0.0, POST_TOP - POST_CAP_H, "SignPost"),
-        frustum(-h, h, -POST_W, 0.0, POST_TOP - POST_CAP_H - 0.004, POST_TOP,
+        box(-h, h, -POST_W, 0.0, 0.0, post_top - POST_CAP_H, "SignPost"),
+        frustum(-h, h, -POST_W, 0.0, post_top - POST_CAP_H - 0.004, post_top,
                 POST_CAP_IN, "SignPost"),
-        blank(outline_fn(), "SignBack", "SignFace"),
+        blank(outline_fn(), "SignBack", "SignFace", size, cz),
     ]
+    if plaque:
+        parts.append(blank(plaque_outline(), "SignBack", "SignFacePlaque", PLAQUE_FACE, PLAQUE_CZ))
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -910,13 +1039,13 @@ def report(ob):
 
 
 def build(offset=True):
-    """All eleven side by side - the .blend source view."""
+    """Every variant side by side - the .blend source view."""
     _fresh_scene()
     print("=" * 74)
-    for i, (name, outline_fn, art_fn) in enumerate(VARIANTS):
-        ob = build_sign(name, outline_fn, art_fn)
+    for i, (name, outline_fn, art_fn, opts) in enumerate(VARIANTS):
+        ob = build_sign(name, outline_fn, art_fn, opts)
         if offset:
-            ob.location.x = i * 1.20     # 0.29 m of air between 36 in blanks
+            ob.location.x = i * 1.50     # 0.28 m of air between 48 in blanks
         report(ob)
     print(f"     materials {len(bpy.data.materials)}   images {len(bpy.data.images)}")
     print("=" * 74)
@@ -927,11 +1056,11 @@ def export(only=None):
     side-by-side view rebuilt so the .blend can be saved as the source.  `only` is a
     name prefix ("work-" re-exports the work zone and leaves the road signs' files)."""
     print("=" * 74)
-    for name, outline_fn, art_fn in VARIANTS:
+    for name, outline_fn, art_fn, opts in VARIANTS:
         if only and not name.startswith(only):
             continue
         _fresh_scene()
-        ob = build_sign(name, outline_fn, art_fn)
+        ob = build_sign(name, outline_fn, art_fn, opts)
         report(ob)
         bpy.ops.export_scene.gltf(
             filepath=os.path.abspath(os.path.join(OUT_DIR, name + ".glb")),
