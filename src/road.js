@@ -2759,12 +2759,13 @@ export class RoadSystem {
      * ± bankCore m of the middle, eased in over bankFade m. Between stretches each piece is routed by _edgeCenterline with
      * both headings pinned and solved by the world's own profile solve (_v2GradePts), its ends pinned to the stretch's
      * deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule).
-     * Nothing is registered unless every piece routes; when one does not, `_storyFailAt` = its far node's index.
+     * Nothing is registered unless every piece routes; when one does not, `_storyFailAt` = its far node's index. With
+     * `joinMax` [°] a piece that leaves or meets a pinned node more than that off its heading counts as not routed.
      * @returns {{ keys, entries, ids, sites: Array<{ e, s }>, path, siteS: number[] } | null} sites = each stretch's run
      *   and its middle on it; path = the pieces end to end (points, polyCum, centerline, tunnelSpans; NOT a network entry:
      *   the sites' places on it are siteS) for whoever walks the whole road.
      */
-    addStoryRun(nodes, { yA, bankCore = 30, bankFade = 10, bankSlope = 1.2 } = {}) {
+    addStoryRun(nodes, { yA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax } = {}) {
         // The reach at each end of a stretch: the deck goes on straight past the window at the window's own chord grade
         // (capped at gMaxRoad), for up to `reach` m and while it stays within the fill the router can start from (fillMax,
         // less 2 m). Following the dug ground instead ran up to 64 % at a site over a crest, and its end grade met the
@@ -2846,6 +2847,12 @@ export class RoadSystem {
                 for (const mult of [0, ...HARD_GRADE_RUNGS]) {
                     const c = this._edgeCenterline(ia, ib, dirs, mult || undefined)
                     if (!c || !(c.length > 1e-6)) { if (mult) continue; break }   // no corridor at all: grade prices will not open one (seed 2971426336: 4 × 10 s)
+                    // Slice 9: a router that dropped its heading pin (its unpinned rung) can leave a node at any angle; past
+                    // `joinMax` the connector there is a hairpin (159° → R 4.8 m on seed 3949025947), so the rung is passed over.
+                    if (joinMax != null) {
+                        const dev = (th, d) => d ? Math.acos(Math.max(-1, Math.min(1, Math.cos(th) * d.x + Math.sin(th) * d.z))) : 0
+                        if (Math.max(dev(c.primitives[0].theta0, dirs.startDir), dev(c.primitives.at(-1).theta1, dirs.goalDir)) > joinMax * Math.PI / 180) continue
+                    }
                     const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
                     const ts = this._v2GradePts(P, A, { yA: yS, yB: yE })
                     if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }

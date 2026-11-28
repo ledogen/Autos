@@ -109,6 +109,7 @@ export const ROUTE = {
   digPad: 0.45,       // [DEFAULT] m dug past the need (within digMax): the deck's crown and the ground's own wobble
   rescue: 6,          // [DEFAULT] slice 9: rounds of moving a node of a piece that does not route (buildBossWorld)
   endTurn: [0, 8, -8, 16, -16],   // [DEFAULT] the end's bearing about the camp, degrees off the axis, tried in turn
+  joinMax: 110,       // [DEFAULT] slice 9: the sharpest join (°) a story piece may meet a node with (region roads reach 90–134°; the boss road's 128° join on seed 3635579653 bent at R 8.8 m)
 }
 
 /** Mean heap length [m] along the road: build()'s length for the mean rock mix. */
@@ -420,8 +421,9 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     return out
   }
   const exN = { id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }
-  const leg = road.addStoryRun([exN, ...through(exN, campNode()), campNode()], { yA: ex.y })
-    ?? road.addStoryRun([exN, campNode()], { yA: ex.y })
+  const legNodes = [[exN, ...through(exN, campNode()), campNode()], [exN, campNode()]]   // through the world's sites, else one edge
+  const leg = legNodes.reduce((r, n) => r ?? road.addStoryRun(n, { yA: ex.y, joinMax: ROUTE.joinMax }), null)
+    ?? legNodes.reduce((r, n) => r ?? road.addStoryRun(n, { yA: ex.y }), null)   // a sharp join before no leg at all
   let boss = null, prev = null, holds = [], rounds = 0, rescued = 0
   const skip = plan.sites.map(() => [])
   for (; leg; rounds++) {
@@ -441,8 +443,8 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     // ~10 s finding that out (seed 2971426336, at twice the spacing). Fallbacks: every site, then one edge per piece.
     // A re-pick's pieces are keyed by their new ends: the last round's go first, and come back if this one does not route.
     for (const k of prev?.keys ?? []) road._network.delete(k)
-    const route = () => road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
-      ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope })
+    const route = (joinMax = ROUTE.joinMax) => road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope, joinMax })
+      ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope, joinMax }) ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope, joinMax })
     boss = route()
     // Slice 9 (seed 2840007499: the piece from the last site to the end had no legal profile on any rung, so the seed had
     // no boss road): the piece the bare node list could not route gives way. Its far node moves first, then its near one
@@ -462,6 +464,7 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
       rescued++
       major = majorNodes(); boss = route()
     }
+    if (!boss) boss = route(null)   // last: the nodes as they stand, a sharp join allowed, before no boss road at all
     // The gaps (major[g] → major[g + 1]) whose piece bores past the region's longest bore or lies on a straight past its longest.
     const long = boss ? tooStraight(boss) : new Set()
     if (long.size) {
