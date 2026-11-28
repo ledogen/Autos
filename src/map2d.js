@@ -2923,7 +2923,7 @@ export class Map2D {
         if (!list || !list.length) return
         const board = this._getBoard()
         for (const q of list) {
-            if (q.hidden || (keep && !keep(q))) continue    // FEAT-102: an absent motorist is not on the map either
+            if (q.hidden || q.noMap || (keep && !keep(q))) continue    // FEAT-102: an absent motorist is not on the map either
             const ico = POI_ICONS[q.type] ?? POI_ICONS.diamond
             const sx = this._sx(q.x), sy = this._sy(q.z)
             const st = board?.status(q.id) ?? null

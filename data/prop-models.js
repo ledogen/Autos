@@ -602,6 +602,22 @@ export const PROP_MODELS = {
     },
   },
 
+  // ASSET-93 — the cut-off party (FEAT-326's end): two beat-up GMT400 2WD work trucks, a canvas wall tent, two small
+  // tents, a fire. 8530 tris, 26 materials, no images. Origin at the centre of a 20 x 12 m pad on the ground, forward -Z
+  // (the road side). Solid: the pickup, the utility truck, the wall tent (measured from the .glb's vertices; the trucks
+  // yaw 12 and -6 degrees, so their boxes are the axis-aligned bound). Soft: the small tents, fire, chairs, table, cans.
+  cutOffParty: {
+    url: 'assets/models/cut-off-party.glb',
+    collision: {
+      shape: 'box', size: [20, 3.3, 12],
+      boxes: [
+        { c: [-7.35, 0.92, 0.27], s: [3.02, 1.83, 5.74] },   // pickup
+        { c: [-3.50, 1.18, 0.83], s: [3.17, 2.36, 5.85] },   // utility truck
+        { c: [3.40, 1.65, 2.55], s: [3.92, 3.30, 2.93] },    // wall tent
+      ],
+    },
+  },
+
   // ASSET-71 kit — a 3.0 m Type III barricade: three orange/white rails on white uprights, steel
   // feet, sandbags, an amber lamp. 532 tris, 5 materials, striped face -Z. FEAT-103 sets it across
   // the deck past the expedition camp (the road is blocked, not hidden), as many as the 10 m deck

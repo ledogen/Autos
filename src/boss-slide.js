@@ -536,7 +536,8 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   if (leg) pois?.moveCamp(leg.entries.map(e => [e.cellA, e.cellB]).reverse(), (x, z) => onWayOut(way, x, z))   // the camp sits on the leg, its last piece first
   const p0 = boss?.path.points[0]
   const gate = boss && pois?.bossGate?.(boss.entries[0].cellA, boss.entries[0].cellB, p0.x, p0.z, GATE.atM, GATE.backM)
-  return { plan, leg, boss, holds, rounds, rescued, way, wayBoss, bulge, gate, msPlan, ms: performance.now() - t0 }
+  const lastE = boss?.entries.at(-1), party = lastE ? pois?.addCutOffParty?.(lastE.cellA, lastE.cellB) : null   // slice 12: the cut-off party's pad at the end
+  return { plan, leg, boss, holds, party, rounds, rescued, way, wayBoss, bulge, gate, msPlan, ms: performance.now() - t0 }
 }
 
 /** DEC-509: the boss road's barricade row stands this far up it from the camp's node, inside the leg's 25 m spared reach (a

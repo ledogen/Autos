@@ -315,6 +315,11 @@ if (ROUTE) {
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
   if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, ms: bw && Math.round(bw.ms), fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route',
     sites: bw?.plan.sites.filter(Boolean).length, scores: bw?.plan.scores, legKm: bw?.leg && +(bw.leg.path.polyCum.at(-1) / 1000).toFixed(2) })}`); process.exit(1) }
+  // Slice 12: the cut-off party's pad stands beside the boss road's end, off the deck, and its colliders are the registry's boxes.
+  { const q = bw.party, end = bw.boss?.path.points.at(-1)
+    console.log(q ? `PARTY pad ${q.id}: ${Math.hypot(q.modelX - end.x, q.modelZ - end.z).toFixed(0)} m from the road's end, cut ${q.cut.toFixed(2)} m, ${q.collision.boxes.length} solid boxes`
+      : 'PARTY pad: none fits within 300 m of the end (the orange disc stands)')
+    if (q && (q.type !== 'cutOffParty' || !w.pois.list().includes(q) || q.collision.boxes.length !== 3)) { console.log('FAIL party pad record'); process.exit(1) } }
   const { plan, leg, boss, holds } = bw, camp = w.pois.list().find(q => q.type === 'expeditionCamp')
   if (arg('clock', null)) {
     // Slice 6 (--clock=1, DEC-511): the boss's clock on this seed's road, then the take / fail / guard / shelf / bed rules,

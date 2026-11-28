@@ -2970,9 +2970,13 @@ function _buildBossWorld (center, radius) {
   }
   if (!bw.boss) { _boss = { way: bw.way, bulge: bw.bulge, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return false }
   const e = bw.boss.path, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
-  // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
-  const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
-  marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
+  // Slice 12: the cut-off party stands on its own pad beside the end (a POI, poi.js addCutOffParty). With no pad that fits, the
+  // end keeps slice 4's placeholder: a 6 m orange disc on the road's end.
+  let marker = null
+  if (!bw.party) {
+    marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
+    marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
+  }
   _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss) }   // DEC-524: starts 06:30; DEC-511: par + five slide allowances (reported)

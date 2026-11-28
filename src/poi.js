@@ -326,6 +326,8 @@ export const POI_ROSTER = [
  * The ASSET-71 camp model. It posts nothing (no SOURCES row) and no ordinary job ends there
  * (NOT_A_DESTINATION): the requisition is its only business.
  */
+/** FEAT-326 slice 12: the boss road's end — not a roster slot (addCutOffParty places it). */
+const PARTY_SLOT = { type: 'cutOffParty', model: 'cutOffParty', jobs: false }
 export const CAMP_SLOT = { type: 'expeditionCamp', count: 1, model: 'expeditionCamp', siting: 'camp', jobs: true }
 
 /**
@@ -654,6 +656,7 @@ function _withParked (col, parked) {
  */
 export const PAD_KINDS = {
     farm: { halfLen: 11, halfWid: 5.6 },   // 22 m along the road x 11.2 m deep
+    party: { halfLen: 10, halfWid: 6, maxCutFill: 6, maxCrossSlope: 0.3 },    // FEAT-326: the cut-off party (ASSET-93), 20 x 12 m, earthwork cap 6 m and cross-slope 0.3 [DEFAULTs] (a mountain road's end: on seed 1128367080 the cross-slope test 0.12 refused every pad within 90 m); sited by addCutOffParty, never by the roster
 }
 
 /**
@@ -774,6 +777,32 @@ export class PoiSystem {
         }
         unrow()
         return false
+    }
+
+    /**
+     * FEAT-326 PROTOTYPE (slice 12, DEC-507 "the end is a model"): the cut-off party's pad beside the boss road's last piece
+     * (run aId → bId, its far end the road's end): a 20 x 12 m bench (PAD_KINDS.party) through the ordinary battery
+     * (_evaluate), the nearest to the end first, dressed as a POI of type 'cutOffParty' (model, colliders, carve all by the
+     * POI path). Not on the map and in no tag list: the boss road is not drawn there either. Returns the pad record, or null
+     * when no pad fits within 300 m of the end.
+     */
+    addCutOffParty (aId, bId) {
+        const road = this._d.getRoad(), seed = this._d.getSeed(), ed = road.edgeParData(aId, bId)
+        if (!ed?.centerline) return null
+        const P = { ...POI_PARAMS, ...this._d.getParams(), poiPadHalfLen: PAD_KINDS.party.halfLen, poiPadHalfWid: PAD_KINDS.party.halfWid, poiMaxCutFill: PAD_KINDS.party.maxCutFill, poiMaxCrossSlope: PAD_KINDS.party.maxCrossSlope }
+        const L = ed.centerline.length, lat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + POI_PARAMS.poiPadGap + P.poiPadHalfWid
+        for (let t = P.poiPadHalfLen; t <= Math.min(300, L - P.poiPadHalfLen); t += 10) {
+            let best = null
+            for (const side of [1, -1]) { const c = this._evaluate(road, ed, L - t, side, lat, P); if (c && (!best || c.cut < best.cut)) best = c }
+            if (!best) continue
+            const rec = { id: `party:${ed.key}`, index: this._list.length, aId, bId, edge: ed.key, padKind: 'party', s: L - t, runKey: ed.key, ...best }
+            const q = this._dress(rec, PARTY_SLOT, 'party', null, seed, P)
+            q.tags = []; q.noMap = true
+            this._list.push(q)
+            road.setPoiPads(this._list)
+            return q
+        }
+        return null
     }
 
     /**
