@@ -182,13 +182,13 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
     && Math.abs(peak() - 209 * 0.9) < 1e-9, `${peak()}`)
   for (const id of ['exhaustMod', 'chipTune', 'flywheelLight']) parts.fit(id)
   const i4 = at(3750)
-  check('mods: exhaust × chip compound on the I4 (+5 % × +3 %)', Math.abs(i4 - 209 * 0.9 * 1.05 * 1.03) < 1e-9, `${i4}`)
+  check('mods: exhaust × chip compound on the I4 (+5 % × +5 %)', Math.abs(i4 - 209 * 0.9 * 1.05 * 1.05) < 1e-9, `${i4}`)
   parts.fit('engineStock', null, 'engine')
   check('mods: they carry over the V6 swap', runParts.fitted.exhaustMod === undefined && runParts.fitted.exhaust === 'exhaustMod'
-    && Math.abs(at(3750) - 250 * 1.05 * 1.03) < 1e-9 && Math.abs(params.engineInertia - ENGINES.vulcan30.engineInertia * 0.6) < 1e-12, `${at(3750)}`)
+    && Math.abs(at(3750) - 250 * 1.05 * 1.05) < 1e-9 && Math.abs(params.engineInertia - ENGINES.vulcan30.engineInertia * 0.75) < 1e-12, `${at(3750)}`)
   parts.fit('turbo')
-  check('turbo: nothing at 1500 rpm, +25 % from 3000', Math.abs(at(1500) / engineTorqueAt(1500, ENGINES.vulcan30.engineTorqueCurve) - 1.05 * 1.03) < 1e-9
-    && Math.abs(at(3750) - 250 * 1.05 * 1.03 * 1.25) < 1e-9)
+  check('turbo: nothing at 1500 rpm, +30 % from 3000', Math.abs(at(1500) / engineTorqueAt(1500, ENGINES.vulcan30.engineTorqueCurve) - 1.05 * 1.05) < 1e-9
+    && Math.abs(at(3750) - 250 * 1.05 * 1.05 * 1.30) < 1e-9)
   const want = JSON.stringify([params.engine, params.engineTorqueCurve, params.engineInertia])
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }
   putTruck({ parts: parts.snapshot(), gearbox: 'auto' }, st)

@@ -1,6 +1,6 @@
 ---
 id: DEC-425
-status: standing
+status: superseded
 decided: 2026-11-18
 area: story
 governs: FEAT-26, DEC-400, src/rockslide.js, rock slides, requisition, expedition camp

@@ -65,6 +65,59 @@ Design as agreed so far (owner's answers, 2026-11-23):
   beside a slide are dressing only. The 25 m and 5 s are starting values to tune from the owner's first drive.
 - Dropped: liquid cargo ("kill liquid"), the relief run, the gauntlet.
 
+### Architecture v2 (owner, 2026-11-27, live in the terminal — not built)
+The owner's frame, his words: "We changed the design of the world map so the crisp circle is not shown but instead a fog
+of war enshrouds the edges of the map. Barriers are drawn at all but one road that leads out of the region. The
+expedition camp is a couple kilometers up that road and also drawn on the map with that leg. Whenever the player drives
+this leg, the engine throws the small live rock slide at them 3-5 times on the way to the camp. The player is allowed to
+visit the camp without getting the six good deeds but there's no mission for them when they get there. The final mission
+extends from a spur at the expedition camp which the location is chosen for its boss slide candidacy … the boss road is
+not drawn on the map. Then we relax the slope requirements for boss slides such that we can generate a six to nine
+kilometer final mission along which five slides are generated. The slides load in at a distance equal to the low quality
+render distance. We budget four charges per slide."
+
+Settled in three rounds of questions:
+- **Map.** A fixed soft fog edge replaces the circle. The whole region is visible from the start. The camp leg and the
+  camp are drawn through the fog. The boss road is never drawn; the GPS line still guides along it.
+- **Open exit.** Every exit is scored by the ground beyond it; the one with the best run of slide ground opens.
+- **Closed exits and the boss spur.** "use the existing soft barrier prop with reset teleport for all exit roads and the
+  boss road." The spur's barrier stands until the mission is taken (6 good deeds, DEC-120).
+- **Camp leg.** A ROUTED road, a couple of km, placed and shaped for live-slide candidates ("since we route the leg i
+  expect there should be plenty of candidates. this should also allow the search to be speedy"). 3 to 5 small live
+  slides (the round rocks) on every drive, both ways, from day one.
+- **Boss road.** A NEW dead-end road, 6 to 9 km, from a spur at the camp to the cut-off party. Five sites are picked
+  first; the road is routed through them.
+- **Site rule.** No hillside needed: "its ok if the rocks just drop onto a road over a crest." What a site needs is a
+  barrier to skipping: a slope of 1 (45 deg), up or down, on both sides, 3 m measured up the slope, inside the stretch
+  the static shoulder rocks close. "if a player can organically wallride around the slide that's fine, we can adjust the
+  static rock sizes to make that a skilled play."
+- **Earthwork.** The boss road may dig itself in up to 3 m to make those banks ("we can dig the road down to create the
+  slopes that contain the rock slide and prevent skipping"). Other roads keep their rules.
+- **Charges.** 20, all issued at the start (was "more like 12").
+- **Load-in.** A slide builds at the low-quality render distance (was 250 m).
+
+Records (2026-11-27): DEC-507 (this architecture; replaces DEC-425), DEC-508 (story builds no roads INSIDE the region;
+replaces DEC-055), DEC-509 (soft barrier, roads trimmed shortly past the edge; replaces DEC-013), DEC-510 (camp placement;
+replaces DEC-424).
+
+Second round, same day:
+- **The end.** "cut off party is a model. two heavy duty 2wd work trucks and some tents. truck is beat up" (an asset ticket).
+- **Length and clock.** 8 to 10 km, set by par. "steeper mission is allowed to be shorter" is retired. Then time is added
+  for the slides: at each one, the time to stop, throw 3 charges and accelerate again.
+- **Tutorial.** Same build on the tutorial seed; the tutorial never drives the leg, so no slide appears. Slides are a
+  surprise: nothing names them to the player except the road signs.
+
+Third round (DEC-511):
+- **Clock.** A set start hour = nightfall minus (par time + five slide allowances). Taken earlier, the game timeskips
+  to that hour. Nightfall ends the mission.
+- **Fail.** Back at the camp at 22:00 the same night. The camp has a bed like mom's; cook, eat, sleep, go again next morning.
+- **Camp shelf, open before the deeds.** Performance upgrades. Always: off-road tires, a lift, beans, coffee, potatoes.
+  More often than elsewhere: hi-lift, compressor, power mods, backpacks, roof rack, light bar. The table is to be worked out.
+- **First build.** Routing plus a drivable boss, as a prototype.
+
+Open: taking the mission AFTER the start hour ([DEFAULT] refused until the next morning).
+Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-rock sizing may absorb both).
+
 ## Tracker
 - [x] Rigid-body ceiling researched and measured (§ Research: rigid-body ceiling).
 - [x] Lever 3 built: the wheel query asks the engine's broad phase, the pose cache and debris sync follow the engine's move events.

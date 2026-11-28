@@ -1,6 +1,6 @@
 ---
 id: DEC-013
-status: standing
+status: superseded
 decided: 2026-10-26
 area: world
 governs: SM-INV-13, FEAT-28, FEAT-103, BUG-103, region wall
