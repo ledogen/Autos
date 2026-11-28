@@ -348,12 +348,13 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   const SP = road._params?.roadSiteSpacing ?? 640
   // DEC-524 ("a super long straightaway"): at twice the spacing a piece between two sites (~1.2 km) took no via at all,
   // and with nothing to pass through it ran dead straight, boring through a ridge (seed 3358738440: a 657 m bore on a 1110 m
-  // straight; 1117504956: 956 m; the region's longest bores 280–440 m). So at the wider spacing a piece longer than SP
-  // takes at least one, spaced no wider than half the piece (the leg, at SP, is unchanged).
-  const vias = (a, b, S = SP) => {
+  // straight; 1117504956: 956 m; the region's longest bores 280–440 m). So a piece that bores longer than the region's
+  // longest bore is routed again through at least one site (`force`: spaced no wider than half the piece). Only those: a
+  // via on every piece longer than SP came out ~25 % twistier than the region, with new defects (R 5.7 m, 46 % grade steps).
+  const vias = (a, b, S = SP, force = false) => {
     if (!ROUTE.vias) return []
     const D = Math.hypot(b.x - a.x, b.z - a.z)
-    if (S > SP && D > SP) S = Math.min(S, D / 2)
+    if (force && D > SP) S = Math.min(S, D / 2)
     const n = Math.round(D / S) - 1, ux = (b.x - a.x) / D, uz = (b.z - a.z) / D, out = []
     let tPrev = 0
     for (let k = 1; k <= n; k++) {
@@ -369,8 +370,8 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     return out
   }
   // Nodes a → (the sites between) → b, each via passed along the chord from the node before it to the node after it.
-  const through = (a, b, from = a, to = b, sp = SP) => {
-    const v = vias(from, to, sp), all = [a, ...v, b]
+  const through = (a, b, from = a, to = b, sp = SP, force = false) => {
+    const v = vias(from, to, sp, force), all = [a, ...v, b]
     return v.map((q, k) => ({ x: q.x, z: q.z, ..._dirTo(all[k], all[k + 2]) }))
   }
   const exN = { id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }
@@ -378,6 +379,9 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     ?? road.addStoryRun([exN, campNode()], { yA: ex.y })
   let boss = null, prev = null, holds = [], rounds = 0
   const skip = plan.sites.map(() => [])
+  const dC = q => Math.hypot(q.x - center.x, q.z - center.z)
+  const boreMax = Math.max(0, ...[...road._network.values()].filter(e => !e.story && e.points?.every(q => dC(q) <= R))
+    .flatMap(e => (e.tunnelSpans ?? []).map(t => t.s1 - t.s0)))   // the region's longest bore
   for (; leg; rounds++) {
     const ss = sites(), last = ss.at(-1) ?? plan.camp
     // A site is a straight stretch through its window (heap ± marginM, + 5 m); its deck the raw ground less its dig
@@ -387,7 +391,7 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     const lp = leg.path.centerline.primitives.at(-1)   // the boss road leaves the camp the way the leg arrives (no kink at the join)
     const major = [{ ...campNode(), dx: Math.cos(lp.theta1), dz: Math.sin(lp.theta1) }, ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }]
     const tip = (nd, sgn) => ({ x: nd.x + sgn * nd.dx * (nd.hold ?? 0), z: nd.z + sgn * nd.dz * (nd.hold ?? 0) })
-    const viaNodes = (sp) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp), major[i]); return n }
+    const viaNodes = (sp, force = new Set()) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp, force.has(i - 1)), major[i]); return n }
     // Through the world's sites at twice their spacing: the five sites already bend it, and with a via every 640 m it came
     // out ~20 % twistier than the region's roads; one piece sometimes has no corridor at all and costs
     // ~10 s finding that out (seed 2971426336, at twice the spacing). Fallbacks: every site, then one edge per piece.
@@ -395,6 +399,14 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     for (const k of prev?.keys ?? []) road._network.delete(k)
     boss = road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
       ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope })
+    // The gaps (major[g] → major[g + 1]; g = the site stretches before the piece) whose piece bores past the region's longest.
+    const long = new Set()
+    if (boss) { let g = 0; for (const e of boss.entries) { if (e.storyCut) g++; else if ((e.tunnelSpans ?? []).some(t => t.s1 - t.s0 > boreMax)) long.add(g) } }
+    if (long.size) {
+      for (const k of boss.keys) road._network.delete(k)
+      const again = road.addStoryRun(viaNodes(2 * SP, long), { bankSlope: ROUTE.bankSlope })
+      if (again) boss = again; else boss.keys.forEach((k, i) => road._network.set(k, boss.entries[i]))
+    }
     if (!boss && prev) prev.keys.forEach((k, i) => road._network.set(k, prev.entries[i]))
     road.storyRoadsDone()
     if (!boss) { boss = prev; break }   // a re-pick that does not route keeps the last road
@@ -421,7 +433,7 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   // A region road that bulges past the planners' wall and comes back in (both ends inside it) is no exit: FEAT-154 gives it
   // no row and the job planner may route along it, so the edge fade and the wall spare it too (slice 7: 2–4 such crossings
   // on 3 of 7 seeds).
-  const wallR = R - REGION_MARGIN, dC = q => Math.hypot(q.x - center.x, q.z - center.z)
+  const wallR = R - REGION_MARGIN
   const bulge = segsOf([...road._network.values()].filter(e => !e.story && e.points?.length > 1 && dC(e.points[0]) <= wallR && dC(e.points.at(-1)) <= wallR &&
     e.points.some(q => dC(q) > wallR)).map(e => e.points))
   if (leg) pois?.moveCamp(leg.entries.at(-1).cellA, leg.entries.at(-1).cellB, (x, z) => onWayOut(way, x, z))   // the camp sits on the leg's last piece
