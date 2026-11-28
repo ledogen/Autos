@@ -27,7 +27,7 @@
 
 import { TRANSMISSIONS } from '../data/transmissions.js'
 import { seized } from './ignition.js'
-import { wheelRadiusOf } from './suspension.js'
+import { wheelInertiaOf, wheelRadiusOf } from './suspension.js'
 
 const SEIZE_SLIP_W = 1   // rad/s of clutch slip over which a seized engine's clutch drag builds to its capacity
 
@@ -427,7 +427,8 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
     // ponytail: rigid tyres (no slip change across the shift), a steady converter (no engineRpmLag), driveline
     // inertia ahead of the wheels ignored (the converter decouples the engine's), stowed kit's mass included.
     const toCoupled = RPM_PER_RAD / couplingSR
-    const mEffR2    = (params.mass + (params.stowedKg || 0) + (params.fittedKg || 0)) * wheelR * wheelR + 4 * (params.wheelInertia || 1.22)
+    const mEffR2    = (params.mass + (params.stowedKg || 0) + (params.fittedKg || 0)) * wheelR * wheelR
+                    + ((wheelInertiaOf(0, params) + wheelInertiaOf(1, params)) + (wheelInertiaOf(2, params) + wheelInertiaOf(3, params)))   // FEAT-333 (paired: stock = 4·I bit for bit)
     // The coupled rpm gear ratio g gains over the lookahead, at today's speed and road load.
     const pAvg  = Math.max(st.throttleAvg, params.engineIdleThrottle || 0)
     const tLoad = st.axleTq - mEffR2 * (st.axleAcc ?? 0)
@@ -595,7 +596,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
       // ±1.2 rad/s with the dead engine "turning" ~150 rpm, which also read as a shaft mismatch to the clutch-in
       // shift rule. ponytail: the stop limit counts only the rears' own inertia (not the engine's, not the tires').
       const drag = engineDragNm(params, wE * RPM_PER_RAD) * clutch * Math.abs(total)
-      const stop = Math.abs(axleOmega) * 2 * (params.wheelInertia || 1.22) / dt
+      const stop = Math.abs(axleOmega) * (wheelInertiaOf(2, params) + wheelInertiaOf(3, params)) / dt
       splitRearAxle(T, -Math.sign(omegaC) * Math.min(drag, stop) * Math.sign(total), vehicleState, params)
     } else {
       wE *= Math.exp(-dt / (params.engineOffRpmLag ?? 0.7))
@@ -652,7 +653,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
   // momentum (the wheels' own inertia reflected to the disc vs the flywheel's), and let the locked path
   // hand the engine's inertia to the wheel solver, which resolves the tire implicitly.
   if (!st.locked && Tcap > 0 && st.slipSign && Math.sign(wE - omegaC) === -st.slipSign && Math.abs(Tnet) <= Tcap) {
-    const Jr = 2 * (params.wheelInertia || 1.22) / (total * total)   // both rears, reflected to the disc
+    const Jr = (wheelInertiaOf(2, params) + wheelInertiaOf(3, params)) / (total * total)   // both rears, reflected to the disc
     const wC = (J * wE + Jr * omegaC) / (J + Jr)
     const dAxle = (wC - omegaC) / total
     vehicleState.wheelOmega[2] += dAxle

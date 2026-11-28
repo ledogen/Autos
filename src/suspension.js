@@ -228,6 +228,18 @@ export function wheelRadiusOf (corner, params) {
   return params._wheelRadius?.[corner] ?? params.wheelRadius
 }
 
+/** FEAT-333: this corner's unsprung mass [kg] — its fitted tire and wheel's (src/parts.js publishes params._wheelMass,
+ *  null = the stock pair), else params.wheelMass. */
+export function wheelMassOf (corner, params) {
+  return params._wheelMass?.[corner] ?? params.wheelMass
+}
+
+/** FEAT-333: this corner's wheel spin inertia [kg·m²] (params._wheelInertia from src/parts.js, null = the stock pair),
+ *  else params.wheelInertia. The driveline's share (params._drivenInertia) is the caller's to add. */
+export function wheelInertiaOf (corner, params) {
+  return params._wheelInertia?.[corner] ?? (params.wheelInertia || 1.22)
+}
+
 /**
  * Effective (rolling-surface) tire radius for one corner at its current spin angle.
  *
@@ -392,7 +404,6 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   // N=4 substeps with explicit Euler on the damper.
   const N   = SUSPENSION_SUBSTEPS
   const sdt = dt / N
-  const m_u = params.wheelMass
 
   // Zero accumulator arrays for this outer step (Phase 4.1: add _hubNormalXZ)
   params._tireFz[0] = params._tireFz[1] = params._tireFz[2] = params._tireFz[3] = 0
@@ -498,6 +509,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
     // these are the pre-step values the explicit-Euler force equation wants.
     for (let i = 0; i < 4; i++) {
       const isFront = i < 2
+      const m_u = wheelMassOf(i, params)   // FEAT-333: this corner's own tire and wheel
       const strutCompI    = sc[i]
       const strutCompVelI = scv[i]
       // D-02: hub world position = mount + strut length along body_down (compressed ⇒ shorter).
@@ -801,7 +813,7 @@ export function computeStaticEquilibrium (p) {
   const bodyYCorner = [0, 0, 0, 0]
   for (let i = 0; i < 4; i++) {
     const isFront    = i < 2
-    const cornerMass = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 + p.wheelMass
+    const cornerMass = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 + wheelMassOf(i, p)   // FEAT-333: this corner's tire and wheel
     const k_T = p.tireStiffness
     const k_S = isFront ? p.suspensionStiffnessFront : p.suspensionStiffnessRear
     const L_S = isFront ? p.suspensionRestLengthFront : p.suspensionRestLengthRear
