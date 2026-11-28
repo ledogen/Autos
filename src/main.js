@@ -88,6 +88,8 @@ import { LabSystem } from './lab.js'                     // FEAT-31: isolated fl
 import { StorySystem } from './story.js'                 // FEAT-43: sandboxed Story Mode gamemode (seed entry + frozen region)
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
 import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGround, satSolid, knockMass, towSeat, startSeat } from './poi.js'         // FEAT-46: story-mode POIs on lay-by pads
+import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
+import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench colour for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
@@ -3163,6 +3165,7 @@ function _fragileBlink (dt) {
 const roadPhysics = new RoadPhysics(physicsEngine, CHUNK_SIZE)
 // POI marker solids for the chassis — rebuilt with the markers (_rebuildPoiMarkers).
 const poiPhysics = new PoiPhysics(physicsEngine)
+const drivePhysics = new RoadPhysics(physicsEngine, CHUNK_SIZE)   // FEAT-302: the gravel driveways, rebuilt with the markers
 // Prop hard colliders (tree trunks, logs, rocks, boulders) as engine statics — the chassis'
 // rigid tree contact ("squishy trees" fix, 2026-08-15). Attached at every PropSystem creation.
 const propPhysics = new PropPhysics(physicsEngine, FLORA_PARAMS)
@@ -3416,6 +3419,12 @@ function _retroSignFace (m) {
 // (_updateMissionRings). Before this every building in the region drew at any range: past the terrain edge it hung
 // in the sky as a fog-coloured silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
 const _poiYards = []
+// FEAT-302 (DEC-498 "the driveway ribbon should be a physics surface"; DEC-517 gravel, as built): a ribbon 2 cm over the
+// carved ground (road.js _poiPadCarve, road-carve.js driveRibbon) in the terrain's OWN gravel, what a fully cut bench and
+// the road's shoulder wear (the terrain shader with the cut colour and aSurf rock + engineered, as the bore floor,
+// BUG-112), and the SAME vertices are its collider.
+const _driveCut = _hexLin(RANGER_PARAMS.terrainCutoutColor ?? 0x757066)
+const _driveGeos = []
 
 /**
  * Rebuild the markers + interaction rings (cheap: a handful of each per region).
@@ -3430,6 +3439,9 @@ function _rebuildPoiMarkers () {
   _ornaments.length = 0
   _poiYards.length = 0
   _poiGroup.clear()   // geometry + material are shared singletons — nothing per-cube to dispose
+  for (const g of _driveGeos) g.dispose()   // FEAT-302: per-driveway geometry
+  _driveGeos.length = 0
+  drivePhysics.clear()
   _poiRings.clear()
   _poiMeshes.clear()
   _homeLamps.clear(); _shopLampMats.clear(); _shopLampsOn = null
@@ -3472,6 +3484,23 @@ function _rebuildPoiMarkers () {
       cube.castShadow = true
       yard.add(cube)
       _poiMeshes.set(q.id, cube)
+    }
+    const rib = driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02)
+    if (rib) {
+      const g = new THREE.BufferGeometry(), n = rib.positions.length / 3
+      const col = new Float32Array(n * 3), surf = new Float32Array(n * 4)
+      for (let i = 0; i < n; i++) { col.set(_driveCut, i * 3); surf[i * 4 + 2] = 1; surf[i * 4 + 3] = 1 }   // (grass, dirt, rock, engineered)
+      g.setAttribute('position', new THREE.BufferAttribute(rib.positions, 3))
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+      g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
+      g.setIndex(new THREE.BufferAttribute(rib.indices, 1))
+      g.computeVertexNormals()
+      g.userData.colliderSurfaceOnly = true
+      const m = new THREE.Mesh(g, terrainSystem.boreFloorMaterial)
+      m.receiveShadow = true
+      yard.add(m)
+      _driveGeos.push(g)
+      drivePhysics.syncTile(`drive:${q.id}`, [g])   // MESH == PHYSICS: the chassis meets the gravel it sees
     }
     // FEAT-71 the yard (_spawnSatellite). FEAT-278: queued, not spawned — the yard streams in after the loading screen (_clutter, drained in the frame loop).
     for (const sat of q.satellites ?? []) { _clutter.add(sat.x, sat.z, () => _spawnSatellite(sat, yard)); clutterKeys.add(sat.key) }
@@ -10074,7 +10103,7 @@ const storySystem = new StorySystem({
     if (propSystem) {
       const S = CHUNK_SIZE
       for (const q of [...poiSystem.list(), ...poiSystem.routeHouses().map(r => r.pad)]) {   // FEAT-295: house pads too
-        const e = Math.max(q.halfLen, q.halfWid)
+        const e = Math.max(q.halfLen, q.halfWid, q.drive?.reach ?? 0)   // FEAT-302: and its driveway
         const c0x = Math.floor((q.x - e) / S), c1x = Math.floor((q.x + e) / S)
         const c0z = Math.floor((q.z - e) / S), c1z = Math.floor((q.z + e) / S)
         for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) propSystem.releaseChunk(cx, cz)

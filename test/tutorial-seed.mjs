@@ -41,9 +41,11 @@ import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 // The census line for 1872706826 (wip/tut-seed-search-r3/census.jsonl, its gate-at.mjs walk PASS 2026-11-17): places (m),
 // road legs (km), crow distances (km).
-const AT = { joint: [-170, 401], mom: [-38, -200], larry: [-946, 29], station: [-377, -446], shop: [620, 456] }
+const AT = { joint: [-151, 421], mom: [-38, -200], larry: [-946, 29], station: [-377, -446], shop: [620, 456] }
 const KM = { jointMom: 0.82, momLarry: 2.15, larryStation: 2.63, stationCamp: 1.26, campMom: 0.78, campFlat: 0.26, shopMom: 2.22, momJoint: 0.82 }
 const CROW = { stationCamp: 0.87, tow: 0.66 }   // from the camp's road door
+// FEAT-302 (2026-11-27, DEC-517): joint (-170, 401) → (-151, 421), the same edge's pad 28 m on once set-back pads and their
+// driveways change which roadside spots pass; every leg and wheel time unchanged (jointMom, momJoint 0.82 km).
 // FEAT-288 P4 (2026-11-18): campFlat 0.43 → 0.26 and tow 0.75 → 0.66, measured here once the flat moved to FLAT.alongM
 // along the drive home's line (the first vertex past 250 m is at 264 m; the same auto shop).
 const KMH = 50   // the wheel-time speed (§ 7)

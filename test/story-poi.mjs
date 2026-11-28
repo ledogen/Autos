@@ -32,7 +32,7 @@ import { RANGER_PARAMS } from '../data/ranger.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem, POI_PARAMS, POI_ROSTER, POI_COUNT, dropZoneWorld, overDropZone } from '../src/poi.js'
 import { PROP_MODELS, modelsTagged } from '../data/prop-models.js'
-import { PAD_RIM_HOLD } from '../src/road-carve.js'
+import { PAD_RIM_HOLD, driveAt } from '../src/road-carve.js'
 import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
 import { OfferBoard } from '../src/offer-board.js'
 import { SOURCES, THINGS } from '../data/offers.js'
@@ -96,11 +96,17 @@ const W = makeWorld(C.x, C.z, R)
 // Walk every registered centerline and sample the carve laterally right across the road — crown to
 // shoulder edge to just beyond — with the pads SET and with them CLEARED. Any difference means a
 // pad moved the road, which would mean a story-mode seed no longer drives like its free-roam twin.
+// DEC-498 (owner 2026-11-24, "allow driveways through the check"): the ASPHALT probes stay bit-identical everywhere;
+// a SHOULDER probe may differ only inside a driveway MOUTH — within PAD_RIM_HOLD + one shoulder width of the mouth's
+// footprint (road-carve.js driveAt, the same reach road.js _poiPadCarve gives a mouth on the shoulder).
 {
     const p = RANGER_PARAMS
     const edgeLat = (p.roadHalfWidth ?? 5) + (p.roadShoulderWidth ?? 2.5)
     const lats = [-edgeLat, -edgeLat * 0.6, 0, edgeLat * 0.6, edgeLat]
     const probes = []
+    const mouthR = PAD_RIM_HOLD + (p.roadShoulderWidth ?? 2.5)
+    const inMouth = (x, z) => W.poi.list().some(q => q.drive && driveAt(q, x - q.x, z - q.z, false).sd <= mouthR)
+    const shoulder = []   // per probe: a shoulder probe (the outer two) in a driveway mouth
     for (const [, e] of W.road._network) {
         const pts = e.points
         if (!pts || pts.length < 3) continue
@@ -109,7 +115,10 @@ const W = makeWorld(C.x, C.z, R)
             const dx = b.x - a.x, dz = b.z - a.z
             const L = Math.hypot(dx, dz) || 1
             const tx = dx / L, tz = dz / L
-            for (const lat of lats) probes.push([b.x + tz * lat, b.z - tx * lat])
+            for (const lat of lats) {
+                const x = b.x + tz * lat, z = b.z - tx * lat
+                probes.push([x, z]); shoulder.push(Math.abs(lat) === edgeLat && inMouth(x, z))
+            }
         }
     }
     const sample = () => probes.map(([x, z]) => {
@@ -123,18 +132,19 @@ const W = makeWorld(C.x, C.z, R)
     const without = sample()
     W.road.setPoiPads(W.poi.list())          // restore for the checks below
 
-    let diff = 0, worst = 0, worstAt = null
+    let diff = 0, worst = 0, worstAt = null, mouth = 0
     for (let i = 0; i < probes.length; i++) {
         if (withPads[i] === without[i]) continue
+        if (shoulder[i]) { mouth++; continue }
         diff++
         const a = parseFloat((withPads[i].split(',')[1] ?? 'NaN'))
         const b = parseFloat((without[i].split(',')[1] ?? 'NaN'))
         const d = Math.abs(a - b)
         if (!(d <= worst)) { worst = d; worstAt = probes[i] }
     }
-    check('the ROAD SURFACE is bit-identical with and without POI pads (free roam == story mode)',
+    check('the ROAD SURFACE is bit-identical with and without POI pads (free roam == story mode; a shoulder only in a driveway mouth, DEC-498)',
         diff === 0, `${diff}/${probes.length} probes differ, worst ${worst.toFixed(4)} m at ${worstAt}`)
-    console.log(`       ${probes.length} carve probes across ${lats.length} lateral offsets on every registered run`)
+    console.log(`       ${probes.length} carve probes across ${lats.length} lateral offsets on every registered run; ${shoulder.filter(Boolean).length} shoulder probes in a driveway mouth, ${mouth} of them changed`)
 }
 
 // ── 3. window-invariance: the same PADS from a different stream centre ──────────────────────────

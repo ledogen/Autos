@@ -60,6 +60,91 @@ export function padSd(q, dx, dz) {
 }
 
 /**
+ * FEAT-302 (DEC-440; owner 2026-11-24: "they need to connect to the road with what is effectively a junction, meaning they
+ * need to carry the roads at normal, and then blend it to the pads normal"; DEC-498: "for a lone trailer home it should
+ * just be a parallel driveway thats level with the home but the ends should slope to meet the road"): pad q's DRIVEWAY.
+ * In the pad's frame: u along its tangent (tx, tz), v along its outward normal (nx, nz); the pad's near side is
+ * v1 = −halfWid. q.drive = { us, vs, ys, gs, parts }: per sample us[i] along the road the ribbon (asphalt) edge's v (vs),
+ * the asphalt top there (ys) and the road's outward cross slope there (gs, dy/dv: crown + camber), shared by every part.
+ * A part is either
+ *   a MOUTH { u, hw, flare, shear, vEnd }: from the ribbon edge (t = 0) to the pad's near side (t = 1) and on to vEnd
+ *     (a lot's road-side edge on the pad, DEC-498 "meet up with the poi parking lot"; else v1). Its centre runs
+ *     u + shear·t (a trailer's ramps cross the set-back at 45°), its half width hw widens by flare·(1 − t)² at the road
+ *     (a junction's fillet). Its top: the ROAD'S PLANE at the edge, ys + gs·(v − vs), blended by smoothstep(t) to the
+ *     pad's flat q.y, so it is tangent to the road at the edge and to the pad at the pad: no step, no crease.
+ *   a RUN { run, u0, u1, v0, v1 }: a level strip along the pad's front edge (the trailer's parallel driveway), at q.y.
+ * Returns { sd, y, s, run } for the nearest part: signed distance (negative inside; a sheared mouth measures it along u,
+ * which overstates it by 1/cos 45° across the ramp — ponytail: fine for a rim and a keep-out, exact sd if a gate needs
+ * it), the top at the point, s = smoothstep(t) (road.js eases the dirt's clearance in by it). `runs` false skips the
+ * runs (the carve: a run is the pad's own ground). Null when the pad has no driveway. Geometry only.
+ */
+export function driveAt(q, dx, dz, runs = true) {
+    const d = q.drive
+    if (!d) return null
+    const u = dx * q.tx + dz * q.tz, v = dx * q.nx + dz * q.nz, v1 = -q.halfWid
+    let best = null
+    for (const p of d.parts) {
+        if (p.run) {
+            if (!runs) continue
+            const a = Math.max(p.u0 - u, u - p.u1), b = Math.max(p.v0 - v, v - p.v1)
+            const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
+            if (!best || sd < best.sd) best = { sd, y: q.y, s: 1, run: true }
+            continue
+        }
+        const r = _driveEdge(d, u)
+        const t = Math.min(1, Math.max(0, (v - r.v) / Math.max(0.5, v1 - r.v)))
+        const a = Math.abs(u - p.u - p.shear * t) - (p.hw + p.flare * (1 - t) * (1 - t)), b = Math.max(r.v - v, v - p.vEnd)
+        const sd = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0)
+        if (best && sd >= best.sd) continue
+        const s = t * t * (3 - 2 * t), yRoad = r.y + r.g * (v - r.v)
+        best = { sd, y: yRoad + (q.y - yRoad) * s, s, run: false }
+    }
+    return best
+}
+
+/** The driveway's road end at u: the ribbon edge's v, the asphalt top and the cross slope, linear between samples. */
+function _driveEdge(d, u) {
+    const { us, vs, ys, gs } = d, n = us.length - 1
+    const f = Math.min(n, Math.max(0, (u - us[0]) / (us[n] - us[0]) * n)), k = Math.min(n - 1, Math.floor(f)), w = f - k
+    return { v: vs[k] + (vs[k + 1] - vs[k]) * w, y: ys[k] + (ys[k + 1] - ys[k]) * w, g: gs[k] + (gs[k + 1] - gs[k]) * w }
+}
+
+/**
+ * FEAT-302 (DEC-498 "otherwise maybe gravel"): the driveway as a drawn ribbon, one grid per part, every vertex at
+ * heightAt(x, z) + lift. heightAt is the terrain's carved height (TerrainSystem.analyticHeight), the surface the wheels
+ * read, and main.js hands the SAME arrays to the physics (RoadPhysics), so what is drawn is what the truck drives on.
+ * Grid ≤ 1 m (the terrain's own cell). Returns { positions: Float32Array, indices: Uint32Array } in world space, or null.
+ */
+export function driveRibbon(q, heightAt, lift = 0.01) {
+    const d = q.drive
+    if (!d) return null
+    const v1 = -q.halfWid, pos = [], idx = []
+    const grid = (nu, nv, at) => {   // at(i/nu, j/nv) → [u, v] in the pad frame
+        const base = pos.length / 3, i0 = idx.length
+        for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+            const [u, v] = at(i / nu, j / nv), x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v, y = heightAt(x, z)
+            pos.push(x, (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift, z)
+            if (i < nu && j < nv) { const k = base + j * (nu + 1) + i, k2 = k + nu + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1) }
+        }
+        // Face UP: the terrain material culls back faces and a Box3D mesh triangle collides from its front only. The
+        // grid's winding follows the pad's (u, v) handedness, so flip the grid when its first triangle faces down.
+        const a = idx[i0] * 3, b = idx[i0 + 1] * 3, c = idx[i0 + 2] * 3
+        if ((pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]) < 0)
+            for (let k = i0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t }
+    }
+    for (const p of d.parts) {
+        if (p.run) { grid(Math.ceil(p.u1 - p.u0), Math.ceil(p.v1 - p.v0), (a, b) => [p.u0 + a * (p.u1 - p.u0), p.v0 + b * (p.v1 - p.v0)]); continue }
+        const r0 = _driveEdge(d, p.u), nv = Math.ceil(p.vEnd - r0.v), nu = Math.max(2, Math.ceil(2 * (p.hw + p.flare)))
+        grid(nu, nv, (a, b) => {
+            const vv = r0.v + 0.05 + b * (p.vEnd - r0.v - 0.05), t = Math.min(1, (vv - r0.v) / (v1 - r0.v))   // 5 cm off the asphalt
+            const hwT = p.hw + p.flare * (1 - t) * (1 - t), u = p.u + p.shear * t - hwT + 2 * hwT * a, r = _driveEdge(d, u)
+            return [u, Math.max(vv, r.v + 0.05)]
+        })
+    }
+    return { positions: Float32Array.from(pos), indices: Uint32Array.from(idx) }
+}
+
+/**
  * Parabolic crown profile: raised at centerline, tapers to 0 at the ribbon edge.
  *
  * @param {number} uLat        — signed lateral distance from centerline (m); sign ignored.
