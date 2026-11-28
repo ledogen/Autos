@@ -40,9 +40,9 @@ export const SCENARIOS = [
       { x:   38.89, z:  614.88, heading:  2.6488 },
       { x: -101.39, z:  804.29, heading:  2.2143 },
       { x:   25.58, z:  932.05, heading: -2.3562 },
-      { x:  -36.57, z: 1033.83, heading:  1.1071 },
+      { x:  -41.64, z: 1044.55, heading:  1.1499 },   // BUG-258 B2 re-extract (was -36.57, 1033.83: the road moved 11.9 m)
     ],
-    finish: { x: -251.24, z:  926.53, heading:  1.1146 },
+    finish: { x: -251.99, z:  927.96, heading:  1.0685 },   // BUG-258 B2 re-extract (was -251.24, 926.53)
   },
   {
     // Owner's second scenario (2026-10-25, captures autos-capture-1792861006788.json → …118377.json:
@@ -58,8 +58,8 @@ export const SCENARIOS = [
     start:  { x:  -529.43, z:   604.33, heading:  1.5859 },
     gates: [
       { x:  -703.76, z:   746.44, heading:  1.3136 },
-      { x:  -879.95, z:   565.84, heading:  0.5156 },
-      { x:  -952.83, z:   319.95, heading:  0.2714 },
+      { x:  -884.82, z:   569.00, heading:  0.5712 },   // BUG-258 B2 re-extract (was -879.95, 565.84: 5.8 m)
+      { x:  -956.58, z:   320.65, heading:  0.1983 },   // BUG-258 B2 re-extract (was -952.83, 319.95: 3.8 m)
       { x: -1144.93, z:   234.01, heading:  1.1177 },
       { x: -1371.94, z:   139.46, heading:  0.8483 },
     ],
