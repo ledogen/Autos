@@ -177,7 +177,12 @@ for (const Wn of windows) {
     // BUG-216: inside a bore the wheels ride the tube's DECK, not the hill's skin — analyticHeight resolves the deck for a
     // probe below the apex (the run's grade + 1 m), the same height the contact query asks with. Bores used to be skipped
     // here, and a station corner on a bore floor (7.3 %/m, seed 660454599 (461, 976)) bottomed a new truck at 60 km/h.
-    const hRun = (x, z, a) => inBore(a) ? terr.analyticHeight(x, z, undefined, road.runProfile(a, key).gradeY + 1) : h(x, z)
+    // BUG-258 (B2): the height read takes the deck probe 5 cm either side of a span too. A span that starts exactly on the
+    // 0.5 m sample grid (seed 11's g:-3,1,0:-2,1,0 portal at s0 = 40.000) put a sample at the face with a = 39.99999 by
+    // the resample and ≥ 40 by the carve's own resolve, so the probe-less read returned the hill's skin 9.5 m up: a
+    // "2.3 /m crest" no wheel can meet (the contact query asks with the probe). The zone (open / bore) is unchanged.
+    const nearBore = spans ? (s) => spans.some(sp => s >= sp.s0 - 0.05 && s <= sp.s1 + 0.05) : () => false
+    const hRun = (x, z, a) => nearBore(a) ? terr.analyticHeight(x, z, undefined, road.runProfile(a, key).gradeY + 1) : h(x, z)
     const skip = (s, x, z) => nearEnd(s) && !drawn(x, z)
     const zone = (s, L, a) => inBore(a) ? 'bore' : Math.min(s, L - s) < JN_ZONE ? 'junction' : 'open'
     for (const off of LANES) samples += scanLine(line, off, hRun, skip, zone, hits)
