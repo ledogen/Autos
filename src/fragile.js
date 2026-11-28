@@ -62,16 +62,14 @@ export function shockCost (peakG, row) {
 }
 
 /**
- * FEAT-116: a tier row under cargo protection. `prot` is the items' `protect` fields ({ thr, red, furnitureOnly }, data/items.js);
- * `furniture` is the load's `furniture` tag. Every effect is proportional (owner, 2026-10-14): `thr` multiplies the row's shock floor,
+ * FEAT-116: a tier row under cargo protection. `prot` is the items' `protect` fields ({ thr, red }, data/items.js).
+ * Every effect is proportional (owner, 2026-10-14): `thr` multiplies the row's shock floor,
  * 1 % line and break (a big hit still breaks it, scaled up); `red` takes that share off each hit's health cost. Several items
- * stack: thresholds multiply, the kept shares (1 − red) multiply. A furniture-only item on an untagged load does nothing here
- * (the caller refuses it before it spends a use). Returns { row, red } for makeFragile.
+ * stack: thresholds multiply, the kept shares (1 − red) multiply. Returns { row, red } for makeFragile.
  */
-export function protectRow (row, prot, furniture) {
+export function protectRow (row, prot) {
   let thr = 1, keep = 1
   for (const p of prot) {
-    if (p.furnitureOnly && !furniture) continue
     thr *= p.thr ?? 1
     keep *= 1 - (p.red ?? 0)
   }
@@ -84,8 +82,8 @@ export function protectRow (row, prot, furniture) {
  * FEAT-116 (DEC-514): the mission card's warning — the pads held but not applied that would help this load, in the owner's words.
  * `held` / `applied` are item ids, `items` data/items.js. Null when there is nothing to suggest.
  */
-export function padWarning (held, applied, furniture, items) {
-  const names = [...new Set(held)].filter(id => items[id]?.protect && !applied.includes(id) && (furniture || !items[id].protect.furnitureOnly)).map(id => items[id].name)
+export function padWarning (held, applied, items) {
+  const names = [...new Set(held)].filter(id => items[id]?.protect && !applied.includes(id)).map(id => items[id].name)
   return names.length ? `consider using your ${names.join(' and ')} for this fragile cargo` : null
 }
 
