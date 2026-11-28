@@ -389,6 +389,8 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     prev = boss
   }
   if (boss) for (const e of boss.entries) e.mapHidden = true   // DEC-507: "the boss road is not drawn on the map" (the GPS line still guides)
+  // DEC-507: the open exit and the camp leg are "drawn on the map" through the fog past the region's edge (map2d _drawFog).
+  if (leg) for (const e of [road._network.get(ex.key), ...leg.entries]) if (e) e.mapOpen = true
   // DEC-509: the boss road's soft barrier, a barricade row GATE.atM up it from the camp's node. `way` (the leg's 25 m reach)
   // spares the boss road only that far; `wayBoss` (all of it) is spared once the mission is taken (sparedOnWay).
   const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.path])

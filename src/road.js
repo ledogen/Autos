@@ -2537,6 +2537,7 @@ export class RoadSystem {
                 offCurveSpans: e.offCurveSpans ?? null,
                 rerouted: !!e.rerouted, condemned: !!e.condemned,
                 ...(e.mapHidden ? { mapHidden: true } : {}),   // FEAT-326 PROTOTYPE (DEC-507): the boss road is not drawn on the map
+                ...(e.mapOpen ? { mapOpen: true } : {}),       // …and the open exit and the camp leg are drawn through the fog
             })
         }
         // Band box parsed back out of the sig (mz0:mz1:mx0:mx1:gen) — the adopter re-composes the
@@ -2639,6 +2640,7 @@ export class RoadSystem {
             // merged/shoved one — consumers distinguish by presence.
             if (r.offCurveSpans) entry.offCurveSpans = r.offCurveSpans
             if (r.mapHidden) entry.mapHidden = true
+            if (r.mapOpen) entry.mapOpen = true
             if (r.rerouted) entry.rerouted = true
             if (r.condemned) entry.condemned = true
             this._network.set(r.key, entry)

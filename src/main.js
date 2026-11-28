@@ -2204,6 +2204,7 @@ const map2d = new Map2D({
   // FEAT-43: the story-mode region boundary, so the player can see where the wall is rather than
   // finding it by driving into it. Null outside story mode (and until the region center is captured).
   getRegion: () => storySystem?.region() ?? null,
+  getBarriers: () => _barricadeRows,   // FEAT-326 (DEC-509): each closed road's bar where it meets the map's fog
   // FEAT-46: POI icons — how the player finds one to drive to. Empty outside story mode.
   getPois: () => poiSystem.list(),
   // FEAT-61: you cannot drive a route you cannot see. DEC-398: only the round's planned houses still owed — never the rest.
