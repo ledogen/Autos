@@ -382,7 +382,7 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
 - 2026-11-28, slice 10 (proto/feat-326-boss 968ab343..): the same 49 seeds, slice 9 → 10 (story / region): grade step 7 → 3 (worst
   39.2 → 18.9 vs 17.0), straight 6 → 3, bore 5 → 3, join angle 2 → 1, camber step 4 → 5 (all ≤ 1.3° over), grade 8 → 8 (≤ 4.6 points
   over), site fails as built 2 → 2, proof FAIL lines 4 → 1; rows on the way out 1 → 0, closed exits without a row 1 → 0; build
-  p50/p90/max 3.4/5.9/8.1 → 4.2/9.0/13.7 s. Data wip/feat-326/census-s10/. Gates and fingerprint: see the handoff.
+  p50/p90/max 3.4/5.9/8.1 → 4.2/9.0/13.7 s. Data wip/feat-326/census-s10/. Affected gates 115/115 green; fingerprint-world vs main ALL IDENTICAL.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
