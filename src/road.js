@@ -2749,15 +2749,13 @@ export class RoadSystem {
      * spliced from several routed pieces kinked at every join, up to 60°, R 8.4 m — the router keeps a heading pin only
      * to within its lattice cone). So every join is a world deg-2 node and gets what the world gives one: the connector
      * fillet (_buildDeg2ArcGeom), its carve and camber blend, the weld (DEC-068). Each piece is keyed g:<a>:<b>.
-     * A node with `hold` W is a straight stretch c − (W + reach)·d … c + (W + reach)·d along its heading (a boss site: the
-     * heap lies on a straight); `reach` is what a connector at its end may take (cutback + halfWidth/2 + the sharp-kink
-     * pullback), so the W either side of the middle stays on the stretch's own ribbon. Between stretches each piece is
-     * routed by _edgeCenterline with both headings pinned, solved by the world's own profile solve (_v2GradePts), its ends
-     * pinned to the stretch's deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height
-     * rule). A stretch's deck is holdY(x, z) at each sample over its W either side of the middle (DEC-507: the caller's
-     * ground, dug in) and carries that W's chord grade on over the reach at each end (the dug ground beyond the site's
-     * window is no part of it: followed, it ran up to 64 % over 10 m), and its bank the
-     * storyCut face (_carveCrossSection) over ± bankCore m of the middle, eased in over bankFade m.
+     * A node with `hold` W is a straight stretch along its heading: the window c ± W·d (a boss site: the heap lies on a
+     * straight), its deck holdY(x, z) at each sample (DEC-507: the caller's ground, dug in), and a reach at each end of up
+     * to what a connector there may take (cutback + halfWidth/2 + the sharp-kink pullback), so the window stays on the
+     * stretch's own ribbon (the reach's deck: below, at `ext`). Its bank is the storyCut face (_carveCrossSection) over
+     * ± bankCore m of the middle, eased in over bankFade m. Between stretches each piece is routed by _edgeCenterline with
+     * both headings pinned and solved by the world's own profile solve (_v2GradePts), its ends pinned to the stretch's
+     * deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule).
      * Nothing is registered unless every piece routes.
      * @returns {{ keys, entries, ids, sites: Array<{ e, s }>, path, siteS: number[] } | null} sites = each stretch's run
      *   and its middle on it; path = the pieces end to end (points, polyCum, centerline, tunnelSpans; NOT a network entry:
@@ -2789,6 +2787,14 @@ export class RoadSystem {
             const nd = nodes[i], E = ends[i], u = t - E.A.L
             return u < 0 ? E.A.yAt(-u) : u > 2 * E.W ? E.B.yAt(u - 2 * E.W) : nd.holdY(E.a.x + nd.dx * t, E.a.z + nd.dz * t)
         }
+        const flat = (P) => { const f = new Float64Array(P.length * 3); P.forEach((q, k) => { f[3 * k] = q.x; f[3 * k + 1] = q.y; f[3 * k + 2] = q.z }); return f }
+        const stLines = ends.flatMap((E, i) => {
+            if (!E.W) return []
+            const nd = nodes[i], P = []
+            for (let t = 0; t <= E.len; t += PROTO_SAMPLE_DS) P.push({ x: E.a.x + nd.dx * t, y: stY(i, t), z: E.a.z + nd.dz * t })
+            return [flat(P)]
+        })
+        const others = [...this._network.values()].filter(e => e.story).map(e => flat(e.points))
         const endId = (i, p) => (ends[i].W ? _bendId(p.x, p.z) : ids[i])
         const sample = (c) => {
             const m = Math.max(1, Math.ceil(c.length / PROTO_SAMPLE_DS)), P = new Array(m + 1), A = new Float64Array(m + 1)
@@ -2820,6 +2826,13 @@ export class RoadSystem {
                 const last = prims.at(-1), arrived = last ? { x: Math.cos(last.theta1), z: Math.sin(last.theta1) } : null
                 const dirs = { startDir: i > 1 && !ends[i - 1].W && arrived ? arrived : { x: a.dx, z: a.dz },
                     goalDir: ends[i].W || i === nodes.length - 1 ? { x: b.dx, z: b.dz } : undefined }
+                // FEAT-77's berth (the world's second pass): the piece is routed clear of the road's stretches, its pieces
+                // so far and the story's other roads, each a line with its deck heights. Its own two nodes are exempt over the
+                // connector's mouth (cutback + halfWidth/2), not the world's 30 m throat: seed 3077161972's piece looped round
+                // 10 m above its site's stretch, 3 m beside it and 21 m from their node.
+                const occupied = { lines: [...stLines, ...runs.map(r => flat(r.entry.points)), ...others], exemptM: reach - DEG2_SHARP_PULLBACK,
+                    exempt: [ends[i - 1].b.x, ends[i - 1].b.z, 0, ends[i].a.x, ends[i].a.z, 0], prm: this._v2ClearPrm() }
+                dirs.occupied = occupied
                 const yS = i === 1 ? yA : (ends[i - 1].W ? stY(i - 1, ends[i - 1].len) : undefined)
                 const yE = ends[i].W ? stY(i, 0) : undefined
                 // Never drape (BUG-56 C): a piece no rung solves is not shipped terrain-following (seed 2780614362, 106 %
