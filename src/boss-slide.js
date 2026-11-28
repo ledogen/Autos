@@ -346,9 +346,15 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   // apart. So the leg goes through the world's own sites (road._anchorSites, the same vocabulary, past the trim); the boss
   // road through every other one (below).
   const SP = road._params?.roadSiteSpacing ?? 640
+  // DEC-524 ("a super long straightaway"): at twice the spacing a piece between two sites (~1.2 km) took no via at all,
+  // and with nothing to pass through it ran dead straight, boring through a ridge (seed 3358738440: a 657 m bore on a 1110 m
+  // straight; 1117504956: 956 m; the region's longest bores 280–440 m). So a piece longer than 1.5 SP (960 m) takes at
+  // least one, spaced no wider than half the piece (the spacing never below SP: the leg's vias are unchanged).
   const vias = (a, b, S = SP) => {
     if (!ROUTE.vias) return []
-    const D = Math.hypot(b.x - a.x, b.z - a.z), n = Math.round(D / S) - 1, ux = (b.x - a.x) / D, uz = (b.z - a.z) / D, out = []
+    const D = Math.hypot(b.x - a.x, b.z - a.z)
+    S = Math.min(S, Math.max(SP, D / 2))
+    const n = Math.round(D / S) - 1, ux = (b.x - a.x) / D, uz = (b.z - a.z) / D, out = []
     let tPrev = 0
     for (let k = 1; k <= n; k++) {
       const px = a.x + ux * D * k / (n + 1), pz = a.z + uz * D * k / (n + 1), cx = Math.floor(px / SP), cz = Math.floor(pz / SP), rc = Math.ceil(0.6 * S / SP)
