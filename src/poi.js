@@ -738,14 +738,38 @@ export class PoiSystem {
             if (!best) continue
             const old = this._list[i], key = ed.key
             const rec = { id: `camp:${key}`, index: old.index, aId, bId, edge: key, padKind: 'std', s, runKey: key, ...best, roadM: 0, rowS: s }
-            this._list[i] = this._dress(rec, CAMP_SLOT, slotPadKind(CAMP_SLOT), null, seed, P)
-            this._list[i].index = old.index
+            const q = this._list[i] = this._dress(rec, CAMP_SLOT, slotPadKind(CAMP_SLOT), null, seed, P)
+            q.index = old.index
+            // FEAT-318 (DEC-474), as build() does: the camp brings no PARK box, so it parks on the shoulder in front of it.
+            q.park = this._shoulderStrip(road, q)
+            q.satellites = q.satellites.filter(sat => !overDropZone(q, sat.x, sat.z, SAT_SPOT_CLEAR + satReach(sat.key), q.park))
             this._barricades = this.barricades().filter(b => Math.hypot(b.x - old.x, b.z - old.z) > 60 && !onWay(b.x, b.z))
             road.setPoiPads(this._list)
             return true
         }
         return false
     }
+
+    /**
+     * FEAT-326 PROTOTYPE (DEC-509): the boss road's soft barrier — a barricade row across run aId → bId `atM` along it from
+     * its end nearest (x, z) (the camp's node), its stripes toward the camp, and a return spot `backM` short of it for the
+     * edge fade. Returns the row's poses (openBossGate takes them away), or null.
+     */
+    bossGate (aId, bId, x, z, atM, backM) {
+        const road = this._d.getRoad(), P = { ...POI_PARAMS, ...this._d.getParams() }, ed = road.edgeParData(aId, bId)
+        if (!ed?.centerline) return null
+        const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length, a = ed.centerline.pointAt(off), b = ed.centerline.pointAt(off + L)
+        const inward = Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? -1 : 1   // along the arc, back toward the camp
+        const s = inward < 0 ? off + atM : off + L - atM
+        const row = this._rowOnPlane(road, ed, s, s - 5, s + 5, inward, P)
+        this._barricades = [...this.barricades(), ...row]
+        const sb = s + inward * backM, p = ed.centerline.pointAt(sb), t = ed.centerline.tangentAt(sb), tl = Math.hypot(t.x, t.z) || 1
+        this._returns = [...(this._returns ?? []), { x: p.x, z: p.z, tx: t.x / tl, tz: t.z / tl }]
+        return row
+    }
+
+    /** FEAT-326 PROTOTYPE: the boss mission is taken; its barricade row goes (main.js re-places the rows). */
+    openBossGate (row) { this._barricades = this.barricades().filter(b => !row?.includes(b)) }
 
     /**
      * FEAT-154: where the edge fade puts the truck back — the return spot nearest (x, z), headed along

@@ -28,6 +28,7 @@
 
 import * as THREE from 'three'
 import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
+import { ECONOMY_PARAMS } from './economy.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
 import { sphereVsMesh } from './props/prop-collider.js'
@@ -291,10 +292,7 @@ function wayOut (road, center, inR, exKey, closed, runs) {
     }
   }
   for (const e of runs) if (e) lines.push(e.points)
-  const n = lines.reduce((t, l) => t + l.length, 0), seg = new Float64Array(4 * n)
-  let m = 0
-  for (const l of lines) for (let i = 1; i < l.length; i++) { seg[m++] = l[i - 1].x; seg[m++] = l[i - 1].z; seg[m++] = l[i].x; seg[m++] = l[i].z }
-  return { seg: seg.subarray(0, m), from }
+  return { ...segsOf(lines), from }
 }
 
 /**
@@ -388,9 +386,125 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     prev = boss
   }
   if (boss) for (const e of boss.entries) e.mapHidden = true   // DEC-507: "the boss road is not drawn on the map" (the GPS line still guides)
-  const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.path, boss?.path])
+  // DEC-509: the boss road's soft barrier, a barricade row GATE.atM up it from the camp's node. `way` (the leg's 25 m reach)
+  // spares the boss road only that far; `wayBoss` (all of it) is spared once the mission is taken (sparedOnWay).
+  const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.path])
+  const wayBoss = boss && segsOf([boss.path.points])
   if (leg) pois?.moveCamp(leg.entries.at(-1).cellA, leg.entries.at(-1).cellB, (x, z) => onWayOut(way, x, z))   // the camp sits on the leg's last piece
-  return { plan, leg, boss, holds, rounds, way, ms: performance.now() - t0 }
+  const p0 = boss?.path.points[0]
+  const gate = boss && pois?.bossGate?.(boss.entries[0].cellA, boss.entries[0].cellB, p0.x, p0.z, GATE.atM, GATE.backM)
+  return { plan, leg, boss, holds, rounds, way, wayBoss, gate, ms: performance.now() - t0 }
+}
+
+/** DEC-509: the boss road's barricade row stands this far up it from the camp's node, inside the leg's 25 m spared reach (a
+ *  truck pushed past it is reset ~5 m on); the reset puts it backM short of the row, facing the camp. [DEFAULT]s. */
+export const GATE = { atM: 20, backM: 12 }
+
+/**
+ * DEC-120 / DEC-507: what the camp has for the driver. 'deeds' = fewer than campDeeds good deeds: the camp can be visited,
+ * no mission; 'offer' = the boss mission to take; 'taken' (on the boss road); 'done' (the cut-off party reached).
+ * `halfPoints` = economy.js snapshot().halfPoints (deeds × 2).
+ */
+export const campOffer = (halfPoints, run) => run?.done ? 'done' : run?.taken ? 'taken'
+  : halfPoints >= 2 * ECONOMY_PARAMS.campDeeds ? 'offer' : 'deeds'
+
+/** The edge fade and the wall leave a truck at (x, z) alone: on the way out (onWayOut), or on the boss road once taken. */
+export const sparedOnWay = (bw, taken, x, z) => onWayOut(bw?.way, x, z) || (!!taken && onWayOut(bw?.wayBoss, x, z))
+
+// ── DEC-507: the live slides on the camp leg ─────────────────────────────────────────────────────────────────────────
+// "Whenever the player drives this leg, the engine throws the small live rock slide at them 3-5 times on the way to the
+// camp" — every drive, both ways, from day one. Each drive rolls 3–5 ARM POINTS along the leg ahead of it; passing one
+// arms the slide director (rockslide.js RockslideDirector), which scans ahead for the next candidate slope (a cut face
+// with sight from the approach, judged at the truck's own speed) and times the release, as it does in free roam. A slide
+// is owed per arm point passed, so a director still looking when the next point goes by fires twice in a row.
+export const LEG = {
+  min: 3, max: 5,   // DEC-507 "3-5 times"
+  gapM: 150,        // [DEFAULT] m along the leg between two arm points of one drive
+  tailM: 400,       // [DEFAULT] no arm point within this of the drive's far end (the director's scan reach, rockslide.js SCAN_AHEAD_M)
+  headM: 60,        // [DEFAULT] nor within this of where the drive starts
+  turnV: 3,         // [DEFAULT] m/s: heading the other way along the leg faster than this is a new drive (a turn round)
+  signAtM: 40,      // [DEFAULT] the ROCK SLIDE sign this far in from each end of the leg
+  signOffM: 7,      // FEAT-72's clearance rule: travel-right, 7 m from the centre line (on the shoulder)
+}
+
+/** The leg's runs: { key, e, fwd (its arc runs exit → camp), legS(s) } — each run placed on the leg's whole path by its ends. */
+export function legRuns (leg) {
+  const P = leg.path.points, cum = leg.path.polyCum
+  const at = (q) => { let b = 0, bd = Infinity; for (let i = 0; i < P.length; i++) { const d = (P[i].x - q.x) ** 2 + (P[i].z - q.z) ** 2; if (d < bd) { bd = d; b = i } } return cum[b] }
+  return leg.keys.map((key, k) => {
+    const e = leg.entries[k], a = at(e.points[0]), b = at(e.points.at(-1)), fwd = b >= a
+    return { key, e, fwd, legS: s => fwd ? a + s : a - s }
+  })
+}
+
+/** One drive's arm points: min..max leg arcs (from the exit), gapM apart, between headM past `fromS` and tailM short of the
+ *  far end, in driving order. Fewer when the leg is too short for them. */
+export function legPlan (L, out, fromS, rng, P = LEG) {
+  const a = out ? fromS + P.headM : P.tailM, b = out ? L - P.tailM : fromS - P.headM, pts = []
+  const n = P.min + Math.floor(rng() * (P.max - P.min + 1))
+  for (let k = 0; k < 40 * n && pts.length < n && b > a; k++) {
+    const s = a + rng() * (b - a)
+    if (pts.every(q => Math.abs(q - s) >= P.gapM)) pts.push(s)
+  }
+  return pts.sort((x, y) => out ? x - y : y - x)
+}
+
+/**
+ * The leg's live slides at run time: gate() is the slide director's story gate for one frame (RockslideDirector.update
+ * `story`). A drive begins when the truck comes onto the leg (or turns round on it) and rolls its plan (legPlan); the
+ * director is armed while the slides owed (arm points passed) outnumber the slides it has released this drive. The drive
+ * ends when the truck is on a road that is not the leg; off any road it carries on. Outside a drive: no slide.
+ */
+export class LegSlides {
+  constructor ({ road, leg, rng = Math.random, P = LEG }) {
+    this._road = road; this._rng = rng; this.P = P
+    this.runs = new Map(legRuns(leg).map(r => [r.key, r]))
+    this.L = leg.path.polyCum.at(-1)
+    this.drive = null       // { out, plan, ev0, owed, fired }
+    this.drives = 0
+  }
+
+  /** The director's story gate this frame for the truck { x, z, vx, vz }. `dir` = the director (its release count). */
+  gate (truck, dir) {
+    const on = runNear(this._road, truck), r = on && this.runs.get(on.key)
+    if (on && !r) this.drive = null   // on another road: the drive is over
+    let d = this.drive
+    if (r) {
+      const legS = r.legS(on.s), out = (on.dir === 1) === r.fwd
+      if (!d || (out !== d.out && on.v > this.P.turnV)) {   // onto the leg, or turned round on it: a drive the new way
+        d = this.drive = { out, plan: legPlan(this.L, out, legS, this._rng, this.P), ev0: dir.events, owed: 0 }
+        this.drives++
+      }
+      d.owed = d.plan.filter(s => d.out ? legS >= s : legS <= s).length
+    }
+    return { line: null, arm: !!d && d.owed > dir.events - d.ev0 }
+  }
+}
+
+/**
+ * DEC-507 / DEC-512: the "ROCK SLIDE" sign at the start of the leg each way — the slides are named to the player by it and
+ * nothing else. Travel-right, signOffM from the centre line (FEAT-72's rule), signAtM in from the end, slid on 10 m at a
+ * time off any pad. [{ x, z, yaw }], the face (model −Z) toward the oncoming truck.
+ */
+export function legSignSpots (road, leg, P = LEG) {
+  const pts = leg.path.points, cum = leg.path.polyCum, L = cum.at(-1), out = []
+  for (const sgn of [1, -1]) {
+    for (let k = 0; k < 10; k++) {
+      const c = runAt(pts, cum, sgn > 0 ? P.signAtM + 10 * k : L - P.signAtM - 10 * k)
+      const ux = sgn * c.tx, uz = sgn * c.tz, x = c.x - uz * P.signOffM, z = c.z + ux * P.signOffM
+      if (road.poiPadBlocked?.(x, z, 3) || road.junctionPadBlocked?.(x, z, 3)) continue
+      out.push({ x, z, yaw: Math.atan2(ux, uz) }); break
+    }
+  }
+  return out
+}
+
+/** A flat segment list (onWayOut's shape) over polylines. */
+function segsOf (lines) {
+  const n = lines.reduce((t, l) => t + l.length, 0), seg = new Float64Array(4 * n)
+  let m = 0
+  for (const l of lines) for (let i = 1; i < l.length; i++) { seg[m++] = l[i - 1].x; seg[m++] = l[i - 1].z; seg[m++] = l[i].x; seg[m++] = l[i].z }
+  return { seg: seg.subarray(0, m) }
 }
 
 /** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */

@@ -305,6 +305,72 @@ if (ROUTE) {
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
   if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route' })}`); process.exit(1) }
   const { plan, leg, boss, holds } = bw, camp = w.pois.list().find(q => q.type === 'expeditionCamp')
+  if (arg('camp', null)) {
+    // Slice 5 (--camp=1): the camp is a place (a pad and a PARK spot at the leg's end), the deed gate and the boss road's
+    // barrier, then the camp leg's live slides — the real RockslideDirector fed by LegSlides — driven kinematically along
+    // the leg at 15 m/s, `--legdrives` times each way, and a drive on a region road (no slide may fire there).
+    const { campOffer, sparedOnWay, LegSlides, LEG, legSignSpots, legRuns } = await import('../src/boss-slide.js')
+    const { RockslideDirector, SLIDE } = await import('../src/rockslide.js')
+    const dC = q => Math.hypot(q.x - C.x, q.z - C.z), legEnd = leg.path.points.at(-1)
+    check(!!camp?.park && Math.hypot(camp.x - legEnd.x, camp.z - legEnd.z) < 420, `camp: pad ${camp?.padKind} at ${camp && Math.hypot(camp.x - legEnd.x, camp.z - legEnd.z).toFixed(0)} m from the leg's end, PARK spot ${camp?.park ? 'yes' : 'none'}`)
+    // The deed gate (DEC-120) and the barrier (DEC-509): a point on the boss road 30 m past the row.
+    const run = { taken: false, done: false }, bp = boss.path
+    const pastI = bp.polyCum.findIndex(c => c >= 30 + 20), past = bp.points[pastI]
+    const rowUp = () => bw.gate?.length > 0 && bw.gate.every(b => w.pois.barricades().includes(b))
+    const back = w.pois.returnPoint(past.x, past.z)
+    check(campOffer(2 * 5, run) === 'deeds' && rowUp() && !sparedOnWay(bw, run.taken, past.x, past.z) && Math.hypot(back.x - bp.points[0].x, back.z - bp.points[0].z) < 25,
+      `5 deeds: camp ${campOffer(2 * 5, run)}, barrier row ${rowUp() ? 'stands' : 'MISSING'}, past it ${sparedOnWay(bw, run.taken, past.x, past.z) ? 'SPARED' : 'reset'} to ${back && Math.hypot(back.x - bp.points[0].x, back.z - bp.points[0].z).toFixed(0)} m from the camp's node`)
+    check(campOffer(2 * 6, run) === 'offer', `6 deeds: camp ${campOffer(2 * 6, run)}`)
+    run.taken = true; w.pois.openBossGate(bw.gate)   // main.js _bossTake, less the readout
+    let unspared = 0
+    for (let i = 0; i < bp.points.length; i += 5) if (!sparedOnWay(bw, run.taken, bp.points[i].x, bp.points[i].z)) unspared++
+    check(campOffer(2 * 6, run) === 'taken' && !rowUp() && unspared === 0 && BOSS.charges === 18,
+      `taken: camp ${campOffer(2 * 6, run)}, ${BOSS.charges} charges, barrier row ${rowUp() ? 'STANDS' : 'gone'}, boss road points not spared ${unspared}`)
+    const signs = legSignSpots(w.road, leg)
+    check(signs.length === 2, `ROCK SLIDE signs: ${signs.length} (${signs.map(s => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(' / ')})`)
+    // The leg's candidate slopes (the director's own test, candidateAt, every SLIDE.stepM, each way at V m/s), ≥ 100 m apart
+    // (candidatesNear's spacing): what a drive's arm points have to choose from.
+    const V = 15, cand = { out: [], back: [] }
+    for (const r of legRuns(leg)) for (let s = 0; s <= r.e.polyCum.at(-1); s += SLIDE.stepM) for (const d of [1, -1]) {
+      const k = (d === 1) === r.fwd ? 'out' : 'back', ls = r.legS(s)
+      if (cand[k].every(o => Math.abs(o - ls) >= 100) && candidateAt(w.road, heightAt, r.e, s, d, V)) cand[k].push(ls)
+    }
+    const nOut = cand.out.length, nBack = cand.back.length
+    const legs = new LegSlides({ road: w.road, leg, rng: mulberry32(SEED ^ 0x1e6) })
+    console.log(`  leg ${(legs.L / 1000).toFixed(2)} km: candidate slopes ≥ 100 m apart, out ${nOut}, back ${nBack} (at ${V} m/s)`)
+    const dir = new RockslideDirector({ debris, road: () => w.road, heightAt, rng: mulberry32(SEED ^ 0x51d) })
+    const drive = (pts, cum, from, to, gate) => {   // kinematic: the truck on the centre line at V, 30 Hz
+      const sg = Math.sign(to - from), ev0 = dir.events, at = []
+      for (let s = from; sg * (to - s) > 0; s += sg * V / 30) {
+        const c = runAt(pts, cum, s), t = { x: c.x, y: c.y, z: c.z, vx: sg * c.tx * V, vz: sg * c.tz * V }
+        const ev = dir.events
+        dir.update(1 / 30, t, true, gate(t))
+        if (dir.events > ev) at.push(dir.last.imp)
+      }
+      return { n: dir.events - ev0, at }
+    }
+    const N = +arg('legdrives', 10), counts = { out: [], back: [] }
+    let inside = 0
+    for (const out of [true, false]) {
+      for (let k = 0; k < N; k++) {
+        legs.drive = null; dir.pick = null; dir.armed = false
+        const r = drive(leg.path.points, leg.path.polyCum, out ? 0 : legs.L, out ? legs.L : 0, t => legs.gate(t, dir))
+        counts[out ? 'out' : 'back'].push(r.n); inside += r.at.filter(q => dC(q) <= REGION_RADIUS_M).length
+      }
+    }
+    const inRange = a => a.filter(n => n >= LEG.min && n <= LEG.max).length
+    console.log(`  slides per drive: out ${counts.out.join(' ')} · back ${counts.back.join(' ')}`)
+    check(inRange(counts.out) === N && inRange(counts.back) === N && inside === 0,
+      `leg slides: ${inRange(counts.out)}/${N} drives out and ${inRange(counts.back)}/${N} back fire ${LEG.min}–${LEG.max}; inside the region: ${inside}`)
+    // A region road: the run nearest the spawn, driven end to end both ways under the same gate — nothing may fire.
+    const reg = [...w.road._network.values()].filter(e => !e.story && e.points.length > 1 && e.points.every(q => dC(q) < REGION_RADIUS_M - 300))
+      .sort((a, b) => dC(a.points[0]) - dC(b.points[0]))[0]
+    let regionFired = 0
+    for (const sg of [1, -1]) { legs.drive = null; regionFired += drive(reg.points, reg.polyCum, sg > 0 ? 0 : reg.polyCum.at(-1), sg > 0 ? reg.polyCum.at(-1) : 0, t => legs.gate(t, dir)).n }
+    check(regionFired === 0, `a region road (${(reg.polyCum.at(-1) / 1000).toFixed(2)} km near the spawn, both ways): ${regionFired} slides`)
+    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, legKm: +(legs.L / 1000).toFixed(2), candOut: nOut, candBack: nBack, out: counts.out, back: counts.back, inside, regionFired, fails })}`)
+    process.exit(fails ? 1 : 0)
+  }
   // Grade (max over 10 m), the deepest cut (raw ground over the deck, centre line) and the deepest fill, per run.
   const stats = (e) => {
     const p = e.points, c = e.polyCum

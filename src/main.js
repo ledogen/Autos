@@ -25,7 +25,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide, buildBossWorld, heapLenM, onWayOut } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads)
+import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -2938,41 +2938,71 @@ _bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
 // FEAT-326 slice 4 PROTOTYPE (DEC-507..510): at story go-live the boss world is built from the seed (never saved): the
 // trim, the open exit, the camp leg and the camp, the boss road and its five sites (boss-slide.js buildBossWorld). The
-// run is the boss road: 20 charges when the truck reaches the camp, each slide built when the truck is within the
-// low-quality render distance and the ground collider is under it, all rubble gone at the end pad.
-let _boss = null   // { keys: Set<runKey>, sites: [{ e, s, built }], camp, end, started, done, marker }
+// run is the boss road: taken at the camp (6 good deeds, DEC-120), 18 charges then, each slide built when the truck is
+// within the low-quality render distance and the ground collider is under it, all rubble gone at the end pad.
+// Slice 5: the camp leg throws 3–5 live slides at every drive (DEC-507, boss-slide.js LegSlides), and a barricade row
+// closes the boss road until the mission is taken (DEC-509).
+let _boss = null   // { way, wayBoss, gate, sites: [{ e, s, built }], camp, end, taken, done, marker }
+let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slides
+const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
-const BOSS_END_M = 20, BOSS_START_M = 40   // [DEFAULT] the end pad's reach; charges issued this close to the boss road's start (the camp)
+const BOSS_END_M = 20   // [DEFAULT] the end pad's reach
 function _buildBossWorld (center, radius) {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
-  _boss = null; bossSlide.clear()
+  _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
   const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
+  const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
   const bw = buildBossWorld({ road: roadSystem, pois: poiSystem, center, R: radius, isWet,
-    rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
+    rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt })
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return }
+  _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
+  window.__legSlides = _legSlides   // dev handle — the in-game proof counts its drives and slides
+  // ponytail: a bare model, no collider (FEAT-72's knockable sign path is not on this branch)
+  for (const sp of legSignSpots(roadSystem, bw.leg)) {
+    const m = spawnModel('signRockslide', { castShadow: true }); m.position.set(sp.x, heightAt(sp.x, sp.z), sp.z); m.rotation.y = sp.yaw; _legSigns.add(m)
+  }
   if (!bw.boss) { _boss = { way: bw.way, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return }
   const e = bw.boss.path, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
   // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
   marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
-  _boss = { way: bw.way, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
-    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, started: false, done: false, marker }
+  _boss = { way: bw.way, wayBoss: bw.wayBoss, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
+    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker }
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})`)
 }
-/** True on the way out (the road to the open exit, the exit, the camp leg, the boss road): the wall and the edge fade leave it alone. */
+/** True on the way out (the road to the open exit, the exit, the camp leg; the boss road past its barrier once taken): the wall and the edge fade leave it alone. */
 function _onBossRoads (x, z) {
-  return !!_boss && onWayOut(_boss.way, x, z)
+  return !!_boss && sparedOnWay(_boss, _boss.taken, x, z)
+}
+/** DEC-120 / DEC-507: what the camp has for the driver ('deeds' | 'offer' | 'taken' | 'done'), or null with no boss road. */
+function _campOffer () {
+  return _boss?.end ? campOffer(economySystem.snapshot().halfPoints, _boss) : null
+}
+/**
+ * THE TAKE POINT (FEAT-326): parking at the camp with six good deeds. The 18 charges are issued and the boss road's
+ * barricade row goes. DEC-511's start-hour timeskip and FEAT-326's preparation card hook in here.
+ */
+function _bossTake () {
+  const b = _boss
+  b.taken = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges
+  poiSystem.openBossGate(b.gate); _placeBarricades()
+  _showThrowReadout(`Boss road: ${bossSlide.charges} charges`)
+  console.info(`[FEAT-326] boss mission taken: ${bossSlide.charges} charges, the barrier is open`)
+}
+/**
+ * THE COMPLETE POINT (FEAT-326): the truck reached the end pad. All rubble goes (owner: "all rubble is deleted on
+ * completion"). A fail (DEC-511's 22:00 return to the camp, nightfall, the bypass guard) will be its sibling here; none is built.
+ */
+function _bossComplete () {
+  _boss.done = true; bossSlide.clear()
+  _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
+  console.info('[FEAT-326] boss complete')
 }
 function _bossTick () {
   const b = _boss, p = vehicleState.position
-  if (!b || b.done) return
-  if (!b.started && Math.hypot(p.x - b.camp.x, p.z - b.camp.z) < BOSS_START_M) {
-    b.started = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges
-    _showThrowReadout(`Boss road: ${bossSlide.charges} charges`)
-  }
-  if (!b.started) return
+  if (!b || b.done || !b.taken) return
   for (const [k, st] of b.sites.entries()) {
     if (st.built) continue
     const q = st.e.points[Math.min(st.e.points.length - 1, Math.round(st.s / 4))]
@@ -2981,15 +3011,13 @@ function _bossTick () {
     st.built = true
     if (len) console.info(`[FEAT-326] slide ${k + 1} built (${bossSlide.rocks.size} rocks standing, ${bossSlide.charges} charges)`)
   }
-  if (Math.hypot(p.x - b.end.x, p.z - b.end.z) < BOSS_END_M) {
-    b.done = true; bossSlide.clear()   // owner: "all rubble is deleted on completion"
-    _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
-    console.info('[FEAT-326] boss complete')
-  }
+  if (Math.hypot(p.x - b.end.x, p.z - b.end.z) < BOSS_END_M) _bossComplete()
 }
-/** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line. */
+/** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line.
+ *  FEAT-326 (DEC-507, replaces DEC-425): with a boss world, only the camp leg's drives arm it (LegSlides). */
 function _slideStory () {
   if (!storySystem.isActive()) return null
+  if (_legSlides) { const p = vehicleState.position, v = vehicleState.velocity; return _legSlides.gate({ x: p.x, z: p.z, vx: v.x, vz: v.z }, rockslides) }
   const ms = missionSystem, m = ms?.state === 'running' ? ms.mission : null
   return storySlideGate(rockslides.lines, rockslides.fired, m?.line ?? null, m?.distance, () => ms.routeRemaining())
 }
@@ -6016,6 +6044,12 @@ function _updateLinePrompt (poiEl, pulled) {
 
 /** FEAT-103: what the camp says when it has nothing to take. PLACEHOLDER words. */
 function _campGateText () {
+  // FEAT-326 slice 5 (DEC-120, DEC-507): with a boss road the camp offers the boss mission, never the requisition.
+  // PLACEHOLDER words (the owner's): the line before six deeds, the offer prompt, the line once taken.
+  const boss = _campOffer()
+  if (boss === 'deeds') return 'come back when you have made a name for yourself'
+  if (boss === 'offer') return parkPrompt('park to take the run past the slides')
+  if (boss) return 'the road past the camp is open'
   const lines = offerBoard?.lines() ?? []
   if (lines.length && lines.every(l => l.state === 'done')) return 'the requisition is complete'
   if (lines.some(l => l.state !== 'closed')) return 'nothing to take here right now'
@@ -6770,6 +6804,7 @@ function _updateParkTriggers (zParked = false) {
     // siblings — each leaves 'idle' and each other's reach test then returns null.
     // FEAT-67: what is on offer is the BOARD's — live offers only. With nothing live the brake opens
     // nothing and the prompt says when the next offer turns up (the prompt shows it; see below).
+    if (poi.type === 'expeditionCamp' && _campOffer() === 'offer') { _bossTake(); if (poiEl) poiEl.style.display = 'none'; return }   // FEAT-326 slice 5
     const offers = _takeableOffers(poi.id, daySystem.clockH())
     if (!offers.length) return
     if (poi.type === 'larrysHouse') paperRouteSystem.open(poi, offers[0])
@@ -8386,8 +8421,8 @@ function _renderRunHud () {
   if (!el) return
   const s = economySystem.snapshot()
   // FEAT-103: the camp's gate. Every deed source settles through the wallet, and this poll reads it,
-  // so this is the one place the requisition opens (openLines is idempotent).
-  if (offerBoard && !_paperScenario && s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds) offerBoard.openLines(daySystem.clockH())   // DEC-442: no card (Larry's was a played tutorial's only)
+  // so this is the one place the requisition opens (openLines is idempotent). FEAT-326 slice 5: never with a boss road (the boss replaces it).
+  if (offerBoard && !_paperScenario && !_boss?.end && s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds) offerBoard.openLines(daySystem.clockH())   // DEC-442: no card (Larry's was a played tutorial's only)
   if (daySystem.clockH() >= _eveWakeH()) _endEvening()   // FEAT-170: 07:00 reached awake ends the evening too
   _syncTutCard()       // FEAT-184: the intro's card, back after a resume
   _untilTick()         // DEC-359
