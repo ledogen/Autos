@@ -163,6 +163,7 @@ export class PartsSystem {
         Object.assign(this._params, s.params)
         if (s.grip) this._params._tireGrip.splice(0, 4, ...s.grip)
         runParts.fitted = { ...runParts.fitted, ...s.fitted }   // a socket the save predates (FEAT-204) keeps the start()'s stock
+        this._rideHeight()   // FEAT-331: the spring's free point is derived from the fitted springs and shocks, never saved
         for (let i = 0; i < 4; i++) this._corner(i)   // FEAT-330/333: size, mass and inertia off the fitted tires and wheels
         this._engine()   // FEAT-325: the engine and its mods are derived from the fitted map, never saved as params
         for (const id in d.condition) d.condition[id] = s.condition[id] ?? 1   // a track the save predates is new (FEAT-202: the oil)
@@ -208,14 +209,21 @@ export class PartsSystem {
     }
 
     /** The lift owns the strut's length and bump travel; a lowering spring (`drop`) takes its drop off
-     *  both, so the lift and the springs stack instead of one patch overwriting the other. */
+     *  both, so the lift and the springs stack instead of one patch overwriting the other.
+     *  FEAT-331: a longer-travel shock (`droop`) adds its extra length below the mount — the strut, the travel to the
+     *  frame's bump stop and the mount's offset all grow by it, so the static ride height stays and every metre of it
+     *  is droop. The spring's free point follows: the shock's extra droop minus the spring's extra free length
+     *  (`freeLength`), which a longer spring needs to stay seated through it. */
     _rideHeight () {
         const lift = PARTS[runParts.fitted.lift]?.patch
         if (!lift) return
         for (const ax of ['Front', 'Rear']) {
-            const drop = PARTS[runParts.fitted['springs' + ax]]?.drop?.[ax] ?? 0
-            this._params['suspensionRestLength' + ax] = lift['suspensionRestLength' + ax] - drop
-            this._params['suspensionTravel' + ax] = lift['suspensionTravel' + ax] - drop
+            const spring = PARTS[runParts.fitted['springs' + ax]], droop = PARTS[runParts.fitted['dampers' + ax]]?.droop?.[ax] ?? 0
+            const drop = spring?.drop?.[ax] ?? 0
+            this._params['suspensionRestLength' + ax] = lift['suspensionRestLength' + ax] - drop + droop
+            this._params['suspensionTravel' + ax] = lift['suspensionTravel' + ax] - drop + droop
+            this._params['suspensionBodyOffset' + ax] = lift['suspensionBodyOffset' + ax] + droop
+            this._params['suspensionSpringFree' + ax] = droop - (spring?.freeLength?.[ax] ?? 0)
         }
     }
 
