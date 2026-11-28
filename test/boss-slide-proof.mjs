@@ -308,8 +308,10 @@ if (ROUTE) {
     R0._v2GradePts = (P, A, o) => { const i0 = R0._v2Infeasible || 0, r = gp(P, A, o); if ((R0._v2Infeasible || 0) > i0) console.log(`    DIAG infeasible profile rung ${cur?.m ?? 0}, piece ${A.at(-1).toFixed(0)} m, yA ${o?.yA?.toFixed?.(1)} yB ${o?.yB?.toFixed?.(1)}`); return r }
     R0.addStoryRun = (nodes, o) => { const t = performance.now(), r = asr(nodes, o); console.log(`  DIAG addStoryRun ${nodes.length} nodes (${nodes.filter(n => n.hold).length} stretches): ${r ? 'ok' : 'NULL'} ${(performance.now() - t).toFixed(0)} ms; nodes ${nodes.map(n => `${n.x.toFixed(0)},${n.z.toFixed(0)}${n.hold ? 'S' : ''}`).join(' ')}`); return r }
   }
+  if (process.env.XROW) { const c0 = w.pois.list().find(q => q.type === 'expeditionCamp'); console.log(`    camp before: (${c0?.x.toFixed(0)}, ${c0?.z.toFixed(0)}) edge ${c0?.edge} rowS ${c0?.rowS?.toFixed(0)}; campWallRows ${w.pois._campWallRows?.length}`) }
   const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
   w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
+  if (process.env.XROW && bw?.leg) console.log(`    leg pieces m ${bw.leg.entries.map(e => e.polyCum.at(-1).toFixed(0)).join(' ')}; edgeParData last ${!!w.road.edgeParData(bw.leg.entries.at(-1).cellA, bw.leg.entries.at(-1).cellB)}`)
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
   if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, ms: bw && Math.round(bw.ms), fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route',
     sites: bw?.plan.sites.filter(Boolean).length, scores: bw?.plan.scores, legKm: bw?.leg && +(bw.leg.path.polyCum.at(-1) / 1000).toFixed(2) })}`); process.exit(1) }
@@ -646,12 +648,18 @@ if (ROUTE) {
     for (const [k, st] of boss.sites.entries()) { const key = boss.keys[boss.entries.indexOf(st.e)], L = st.e.polyCum.at(-1)
       const kn = [...nodes.values()].filter(nd => nd.legs.some(a => a.runKey === key)).map(nd => { const [A, B] = nd.legs; return nd.legs.length === 2 ? `${((Math.PI - Math.acos(Math.max(-1, Math.min(1, A.dir.x * B.dir.x + A.dir.z * B.dir.z)))) * 180 / Math.PI).toFixed(0)}°${nd.deg2 ? ' mouth ' + nd.deg2.mouthD.map(v => v.toFixed(1)).join('/') : ' bare'}` : `deg ${nd.legs.length}` })
       console.log(`    stretch ${k + 1}: reach ${(st.s - W).toFixed(0)} / ${(L - st.s - W).toFixed(0)} m, joins ${kn.join(' · ')}`) } }
+  // PROF=x,z[;x,z]: the leg and boss road's profile within ±60 m of a point, every 5 m (s: solved y / road top / raw ground)
+  if (process.env.PROF) for (const xz of process.env.PROF.split(';')) { const [x, z] = xz.split(',').map(Number)
+    for (const [n, P] of [['exit', w.road._network.get(bw.plan.exit.key)], ['leg', LP], ['boss', BP]]) { const p = P.points, c = P.polyCum, out = []; let last = -9
+      for (let i = 0; i < p.length; i++) if (Math.hypot(p[i].x - x, p[i].z - z) < 60 && c[i] - last >= 5) { last = c[i]; out.push(`${c[i].toFixed(0)}(${p[i].x.toFixed(0)},${p[i].z.toFixed(0)}):${p[i].y.toFixed(1)}/${w.road.sampleRoadTopY(p[i].x, p[i].z)?.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`) }
+      if (out.length) console.log(`    prof ${n} @${xz} s:y/top/raw ` + out.join(' ')) }
+    for (const [k, e] of w.road._network) { const i = e.points.findIndex(q => Math.hypot(q.x - x, q.z - z) < 40); if (i >= 0) console.log(`    prof near @${xz}: ${k}${e.story ? ' story' : ''} L ${e.polyCum.at(-1).toFixed(0)} at s ${e.polyCum[i].toFixed(0)} y ${e.points[i].y.toFixed(1)} ends (${e.points[0].x.toFixed(0)},${e.points[0].z.toFixed(0)}) (${e.points.at(-1).x.toFixed(0)},${e.points.at(-1).z.toFixed(0)})`) } }
   if (process.env.PEEK) for (const k of process.env.PEEK.split(';')) { const e = w.road._network.get(k); if (!e) { console.log('    peek: no', k); continue }; const L = e.polyCum.at(-1); console.log(`    peek ${k.slice(0, 26)} L ${L.toFixed(0)}: ` + e.points.filter((p, i) => e.polyCum[i] < 45 || e.polyCum[i] > L - 45).map((p, i) => `${p.x.toFixed(1)},${p.z.toFixed(1)},${p.y.toFixed(1)}`).join(' ')) }
   // The owner's tear (2026-11-27, R 8.4 m at a join): the story roads take no kink the world does not, and no bend tighter.
   check(DF.leg.kinks <= DF.region.kinksKm * DF.leg.km && DF.boss.kinks <= DF.region.kinksKm * DF.boss.km && Math.min(DF.leg.minR, DF.boss.minR) >= DF.region.minR - 0.5,
     `story roads inside the region's line: kinks leg ${DF.leg.kinks} / boss ${DF.boss.kinks} (region ${DF.region.kinksKm}/km), min radius leg ${DF.leg.minR} / boss ${DF.boss.minR} m (region ${DF.region.minR} m)`)
   console.log(`  character (heading change °/km, bends/km): region ${CH.region.degKm} / ${CH.region.bendsKm} over ${CH.region.km} km · leg ${CH.leg.degKm} / ${CH.leg.bendsKm} · boss ${CH.boss.degKm} / ${CH.boss.bendsKm}`)
-  if (arg('xs', null)) { const p = BP.points, c = BP.polyCum, out = []; for (let i = 0; i < p.length; i++) if (Math.abs(c[i] - B.gAt) < 40) out.push(`${c[i].toFixed(0)}:${p[i].y.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`); console.log('    steepest: s:deck/raw ' + out.join(' ') + ` | infeasible ${w.road._v2Infeasible} siteS ${boss.siteS.map(v => v.toFixed(0))}`) }
+  if (arg('xs', null)) { const p = BP.points, c = BP.polyCum, out = []; for (let i = 0; i < p.length; i++) if (Math.abs(c[i] - B.gAt) < 40) out.push(`${c[i].toFixed(0)}(${p[i].x.toFixed(0)},${p[i].z.toFixed(0)}):${p[i].y.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`); console.log('    steepest: s:deck/raw ' + out.join(' ') + ` | infeasible ${w.road._v2Infeasible} siteS ${boss.siteS.map(v => v.toFixed(0))}`) }
   // DEC-507 live slides on the leg (not built in this slice): the live slide finder's candidates, both senses, every 20 m.
   let liveCands = 0
   for (const dir of [1, -1]) for (let s = 60; s < LP.polyCum.at(-1) - 60; s += 20) if (candidateAt(w.road, heightAt, LP, s, dir, 60 / 3.6)) liveCands++
@@ -753,6 +761,9 @@ if (ROUTE) {
       const back = w.pois.returnPoint(q.x, q.z); if (back && dC(back) < wallR - 5) backIn++
     }
     if (!mine.length && process.env.XROW) console.log('    no row at', c.x.toFixed(0), c.z.toFixed(0), 'nearest rows', rows.map(r => Math.hypot(r[1].x - c.x, r[1].z - c.z)).sort((a, b) => a - b).slice(0, 2).map(v => v.toFixed(0)).join(' '), 'run ends r', dC(w.road._network.get(c.key).points[0]).toFixed(0), dC(w.road._network.get(c.key).points.at(-1)).toFixed(0), 'L', w.road._network.get(c.key).polyCum.at(-1).toFixed(0), 'pre', pre0.has(c.key) ? `ends r ${dC(pre0.get(c.key)[0]).toFixed(0)} ${dC(pre0.get(c.key).at(-1)).toFixed(0)}` : 'NEW')
+    if (!mine.length && process.env.XROW) { const e = w.road._network.get(c.key), cl = e.centerline, tr = []; let pv = null
+      if (cl) for (let t = 0; t <= cl.length; t += 5) { const q = cl.pointAt(t), o = dC(q) > wallR; if (pv !== null && o !== pv) tr.push(`${t}:(${q.x.toFixed(0)},${q.z.toFixed(0)}) r ${dC(q).toFixed(1)}`); pv = o }
+      console.log(`    no-row run: centerline ${cl ? cl.length.toFixed(0) : 'none'} m, crossings ${tr.join(' · ')}; min r of points ${Math.min(...e.points.map(dC)).toFixed(1)}; wallR ${wallR}`) }
     return { key: c.key, rows: mine.length, deck, past, spared, backIn, at: mine[0] && Math.round(dC(mine[0][1])) }
   })
   // Slice 9: a row ON the way out = a barricade within 8 m of its line (the 5 m half deck + shoulder): it blocks the road. One

@@ -393,6 +393,11 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
         if (force && Math.abs((q.x - a.x) * uz - (q.z - a.z) * ux) < S / 8) continue
         if (!best || dd < best.dd) best = { x: q.x, z: q.z, t, dd }
       }
+      // Slice 10 (320989984: no world site off the camp → site 1 chord, an 830 m straight through two bores): a forced via
+      // with no world site is the flattest dry ground a quarter spacing off the chord, the flatter side.
+      if (!best && force) best = [1, -1].map(sd => flatAt(rawH, isWet, px - uz * sd * S / 4, pz + ux * sd * S / 4, 100))
+        .filter(q => q.rank != null && Math.hypot(q.x - center.x, q.z - center.z) >= trimR + 50).sort((p, q) => p.rank - q.rank)
+        .map(q => ({ x: q.x, z: q.z, t: (q.x - a.x) * ux + (q.z - a.z) * uz }))[0] ?? null
       if (best) { out.push(best); tPrev = best.t }
     }
     return out
@@ -421,9 +426,22 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     return out
   }
   const exN = { id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }
-  const legNodes = [[exN, ...through(exN, campNode()), campNode()], [exN, campNode()]]   // through the world's sites, else one edge
-  const leg = legNodes.reduce((r, n) => r ?? road.addStoryRun(n, { yA: ex.y, joinMax: ROUTE.joinMax }), null)
-    ?? legNodes.reduce((r, n) => r ?? road.addStoryRun(n, { yA: ex.y }), null)   // a sharp join before no leg at all
+  // Slice 10: the world's roads near the trim (the closed exits' stubs, the open exit's own run, a bulge's apex) are lines the
+  // story roads may not cross or run onto (addStoryRun avoid; 878477069's leg ran over a trimmed road's end 22 m past its cut).
+  const avoid = [...road._network.values()].filter(e => !e.story && e.points?.some(q => dC(q) > trimR - 60)).map(e => e.points)
+  // Slice 10: a leg piece that does not route (a hook round a via and back across the leg: 3655922532, 2829222530) drops a
+  // via, its far node first (never the camp), else its near one (never the cut), and the leg routes again.
+  const legTry = (n, o) => {
+    for (;;) {
+      const r = road.addStoryRun(n, o), f = road._storyFailAt, m = f < n.length - 1 ? f : f - 1
+      if (r || m < 1) return r
+      n = n.filter((_, k) => k !== m)
+    }
+  }
+  // The leg leaves the cut on the exit's own grade (gA: slice 10, the 15 %-up exit met a −4 % leg on 878477069).
+  const leg = legTry([exN, ...through(exN, campNode()), campNode()], { yA: ex.y, gA: ex.g, joinMax: ROUTE.joinMax, avoid })
+    ?? [{ yA: ex.y, gA: ex.g }, { yA: ex.y }].flatMap(o => [[exN, ...through(exN, campNode()), campNode()], [exN, campNode()]].map(n => [n, o]))
+      .reduce((r, [n, o]) => r ?? road.addStoryRun(n, o), null)   // a sharp join or a crossing before no leg at all
   let boss = null, prev = null, holds = [], rounds = 0, rescued = 0
   const skip = plan.sites.map(() => [])
   for (; leg; rounds++) {
@@ -443,17 +461,17 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     // ~10 s finding that out (seed 2971426336, at twice the spacing). Fallbacks: every site, then one edge per piece.
     // A re-pick's pieces are keyed by their new ends: the last round's go first, and come back if this one does not route.
     for (const k of prev?.keys ?? []) road._network.delete(k)
-    const route = (joinMax = ROUTE.joinMax) => road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope, joinMax })
-      ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope, joinMax }) ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope, joinMax })
+    const route = (joinMax = ROUTE.joinMax) => road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope, joinMax, avoid })
+      ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope, joinMax, avoid }) ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope, joinMax, avoid })
     boss = route()
     // Slice 9 (seed 2840007499: the piece from the last site to the end had no legal profile on any rung, so the seed had
     // no boss road): the piece the bare node list could not route gives way. Its far node moves first, then its near one
     // (never the camp): a site is re-picked in its own window past the spots tried; the end is turned about the camp
     // (ROUTE.endTurn). Up to ROUTE.rescue rounds, each a full route() so the road is built as on every other seed.
-    for (let k = 0, turn = 0; !boss && k < ROUTE.rescue; k++) {
-      const f = road._storyFailAt, m = k % 2 === 0 || f < 2 ? f : f - 1   // major[m]: 1..5 a site, the last the end
+    let turn = 0
+    const moveNode = (m) => {   // major[m] (1..5 a site, the last the end) gives way; false when the end has no turn left
       if (m >= major.length - 1) {
-        if (++turn >= ROUTE.endTurn.length) continue
+        if (++turn >= ROUTE.endTurn.length) return false
         const a = ROUTE.endTurn[turn] * Math.PI / 180, ux = plan.ux * Math.cos(a) - plan.uz * Math.sin(a), uz = plan.ux * Math.sin(a) + plan.uz * Math.cos(a)
         plan.end = flatAt(rawH, isWet, plan.camp.x + ux * ROUTE.bossM, plan.camp.z + uz * ROUTE.bossM, 200)
       } else {
@@ -461,16 +479,27 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
         skip[w].push(plan.sites[w])
         plan.sites[w] = bestSite(rawH, isWet, plan.win[w].x, plan.win[w].z, plan.ux, plan.uz, { skip: skip[w] }) ?? plan.sites[w]
       }
-      rescued++
-      major = majorNodes(); boss = route()
+      major = majorNodes()
+      return true
+    }
+    for (let k = 0; !boss && k < ROUTE.rescue; k++) {
+      const f = road._storyFailAt
+      if (moveNode(k % 2 === 0 || f < 2 ? f : f - 1)) { rescued++; boss = route() }
     }
     if (!boss) boss = route(null)   // last: the nodes as they stand, a sharp join allowed, before no boss road at all
-    // The gaps (major[g] → major[g + 1]) whose piece bores past the region's longest bore or lies on a straight past its longest.
-    const long = boss ? tooStraight(boss) : new Set()
-    if (long.size) {
-      for (const k of boss.keys) road._network.delete(k)
-      const again = road.addStoryRun(viaNodes(2 * SP, long), { bankSlope: ROUTE.bankSlope })
-      if (again) boss = again; else boss.keys.forEach((k, i) => road._network.set(k, boss.entries[i]))
+    // The gaps (major[g] → major[g + 1]) whose piece bores past the region's longest bore or lies on a straight past its longest:
+    // routed again through a forced via; slice 10 (2376621794, 320989984: no world site lay off the gap's chord, so the
+    // re-route came back as straight) then the far node of the first such gap gives way as in the rescue, up to ROUTE.rescue
+    // rounds. A round that does not route puts the node and the road back.
+    let long = boss ? tooStraight(boss) : new Set()
+    for (let k = 0; long.size && k <= ROUTE.rescue; k++) {
+      const was = { end: plan.end, sites: [...plan.sites] }
+      if (k > 0 && !moveNode(Math.min(...long) + 1)) break
+      for (const kk of boss.keys) road._network.delete(kk)
+      const again = road.addStoryRun(viaNodes(2 * SP, long), { bankSlope: ROUTE.bankSlope, joinMax: ROUTE.joinMax, avoid })
+      if (again) { boss = again; long = tooStraight(boss); continue }
+      boss.keys.forEach((kk, i) => road._network.set(kk, boss.entries[i]))
+      plan.end = was.end; plan.sites = was.sites; major = majorNodes()
     }
     if (!boss && prev) prev.keys.forEach((k, i) => road._network.set(k, prev.entries[i]))
     road.storyRoadsDone()
@@ -501,7 +530,7 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   const wallR = R - REGION_MARGIN
   const bulge = segsOf([...road._network.values()].filter(e => !e.story && e.points?.length > 1 && dC(e.points[0]) <= wallR && dC(e.points.at(-1)) <= wallR &&
     e.points.some(q => dC(q) > wallR)).map(e => e.points))
-  if (leg) pois?.moveCamp(leg.entries.at(-1).cellA, leg.entries.at(-1).cellB, (x, z) => onWayOut(way, x, z))   // the camp sits on the leg's last piece
+  if (leg) pois?.moveCamp(leg.entries.map(e => [e.cellA, e.cellB]).reverse(), (x, z) => onWayOut(way, x, z))   // the camp sits on the leg, its last piece first
   const p0 = boss?.path.points[0]
   const gate = boss && pois?.bossGate?.(boss.entries[0].cellA, boss.entries[0].cellB, p0.x, p0.z, GATE.atM, GATE.backM)
   return { plan, leg, boss, holds, rounds, rescued, way, wayBoss, bulge, gate, msPlan, ms: performance.now() - t0 }

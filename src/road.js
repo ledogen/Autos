@@ -30,7 +30,7 @@ import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
 import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
 import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
-import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
+import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq, nearestOnFlat } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
 import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives, makePrimitive } from './centerline.js'
 import { delaunay, urquhartEdges } from './road-graph.js'
@@ -2713,19 +2713,34 @@ export class RoadSystem {
      * DEC-509's trim at radius R around c: a run with every point past R is dropped; a run with one end inside that
      * leaves is cut at its first point past R. Its points are kept as built (nothing inside moves) and so is its key
      * (road quality hashes it); its outer end becomes a bend node at the cut, seated at the deck there. A run with both
-     * ends outside that dips inside is left alone.
-     * @returns {Array<{ key, id, x, z, y, tx, tz }>} each cut end: the run, its new node, the deck there, the outward tangent
+     * ends outside that dips inside is left alone, and so is one whose only point past R is its outer end. A run whose
+     * outer end node is also an end of a run left whole is not cut either (slice 10, 878477069: the open exit was cut 22 m
+     * short of its node, and the road left whole there ended on the camp leg's line, 4 m above it); it is listed at that node.
+     * @returns {Array<{ key, id, x, z, y, tx, tz, g }>} each cut end: the run, its new node, the deck there, the outward tangent,
+     *   the run's grade there going outward (its last 10 m: _runAwayGrade)
      */
     storyTrim(c, R) {
         const out = [], d = p => Math.hypot(p.x - c.x, p.z - c.z)
+        const cutAt = (pts) => {   // the index of the first point past R from the inside end, or −1 for a run left whole
+            const n = pts.length, inA = d(pts[0]) <= R
+            if (inA === d(pts[n - 1]) <= R) return -1
+            for (let k = 0; k < n; k++) { const i = inA ? k : n - 1 - k; if (d(pts[i]) > R) return i > 0 && i < n - 1 ? i : -1 }
+            return -1
+        }
+        const whole = new Set()
+        for (const e of this._network.values()) if (!e.points.every(p => d(p) > R) && cutAt(e.points) < 0) for (const id of [e.cellA, e.cellB]) if (id) whole.add(_idKey(id))
         for (const [key, e] of [...this._network]) {
             const pts = e.points, n = pts.length
             if (pts.every(p => d(p) > R)) { this._network.delete(key); continue }
-            const inA = d(pts[0]) <= R, inB = d(pts[n - 1]) <= R
-            if (inA === inB) continue
-            let j = -1
-            for (let k = 0; k < n; k++) { const i = inA ? k : n - 1 - k; if (d(pts[i]) > R) { j = i; break } }
-            if (j <= 0 || j >= n - 1) continue
+            const inA = d(pts[0]) <= R
+            const j = cutAt(pts)
+            if (j < 0) continue
+            const outer = inA ? e.cellB : e.cellA
+            if (outer && whole.has(_idKey(outer))) {
+                const p = pts[inA ? n - 1 : 0], q = pts[inA ? n - 2 : 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1
+                out.push({ key, id: outer, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l, g: -(this._runAwayGrade(key, !inA)?.g ?? 0) })
+                continue
+            }
             const L = e.clArc[n - 1], arcJ = e.clArc[j], polyJ = e.polyCum[j], polyL = e.polyCum[n - 1]
             const [i0, i1] = inA ? [0, j + 1] : [j, n]
             const base = inA ? 0 : polyJ, baseCl = inA ? 0 : arcJ
@@ -2741,7 +2756,7 @@ export class RoadSystem {
             if (e.condemned) entry.condemned = true
             this._network.set(key, entry)
             const q = pts[inA ? j - 1 : j + 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1
-            out.push({ key, id, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l })
+            out.push({ key, id, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l, g: -(this._runAwayGrade(key, !inA)?.g ?? 0) })
         }
         return out.sort((a, b) => a.key < b.key ? -1 : 1)
     }
@@ -2760,12 +2775,14 @@ export class RoadSystem {
      * both headings pinned and solved by the world's own profile solve (_v2GradePts), its ends pinned to the stretch's
      * deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule).
      * Nothing is registered unless every piece routes; when one does not, `_storyFailAt` = its far node's index. With
-     * `joinMax` [°] a piece that leaves or meets a pinned node more than that off its heading counts as not routed.
+     * `joinMax` [°] a piece that leaves or meets a pinned node more than that off its heading counts as not routed, and so
+     * does one that comes within a deck width of another road outside its two nodes' mouths (`avoid`: more lines, [{x, z, y}]).
+     * `gA` pins the road's start grade (with yA: a storyTrim cut's own grade, `g`).
      * @returns {{ keys, entries, ids, sites: Array<{ e, s }>, path, siteS: number[] } | null} sites = each stretch's run
      *   and its middle on it; path = the pieces end to end (points, polyCum, centerline, tunnelSpans; NOT a network entry:
      *   the sites' places on it are siteS) for whoever walks the whole road.
      */
-    addStoryRun(nodes, { yA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax } = {}) {
+    addStoryRun(nodes, { yA, gA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax, avoid = [] } = {}) {
         // The reach at each end of a stretch: the deck goes on straight past the window at the window's own chord grade
         // (capped at gMaxRoad), for up to `reach` m and while it stays within the fill the router can start from (fillMax,
         // less 2 m). Following the dug ground instead ran up to 64 % at a site over a crest, and its end grade met the
@@ -2800,7 +2817,7 @@ export class RoadSystem {
             for (let t = 0; t <= E.len; t += PROTO_SAMPLE_DS) P.push({ x: E.a.x + nd.dx * t, y: stY(i, t), z: E.a.z + nd.dz * t })
             return [flat(P)]
         })
-        const others = [...this._network.values()].filter(e => e.story).map(e => flat(e.points))
+        const others = [...[...this._network.values()].filter(e => e.story).map(e => e.points), ...avoid].map(flat)
         const endId = (i, p) => (ends[i].W ? _bendId(p.x, p.z) : ids[i])
         const sample = (c) => {
             const m = Math.max(1, Math.ceil(c.length / PROTO_SAMPLE_DS)), P = new Array(m + 1), A = new Float64Array(m + 1)
@@ -2852,9 +2869,14 @@ export class RoadSystem {
                     if (joinMax != null) {
                         const dev = (th, d) => d ? Math.acos(Math.max(-1, Math.min(1, Math.cos(th) * d.x + Math.sin(th) * d.z))) : 0
                         if (Math.max(dev(c.primitives[0].theta0, dirs.startDir), dev(c.primitives.at(-1).theta1, dirs.goalDir)) > joinMax * Math.PI / 180) continue
+                        // Slice 10: nor may it cross or run onto another road (the berth above only prices nearness). The
+                        // world's at-grade crossing blend took up the height difference: 30–39 %/10 m where the leg hooked
+                        // round a via and back across itself 5–7 m higher or lower (3655922532, 2829222530), and where it
+                        // ran over a trimmed road's end (878477069).
+                        if (this._storyHits(c, occupied, 2 * (this._params.roadHalfWidth ?? 5))) continue
                     }
                     const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
-                    const ts = this._v2GradePts(P, A, { yA: yS, yB: yE })
+                    const ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: i === 1 ? gA : undefined })
                     if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
                     best = { c, P, A, ts }
                     break
@@ -2879,6 +2901,18 @@ export class RoadSystem {
         for (const r of runs) this._network.set(r.key, r.entry)
         const sites = runs.filter(r => r.entry.storyCut).map(r => ({ e: r.entry, s: r.entry.storyCut.at[0] }))
         return { keys: runs.map(r => r.key), entries: runs.map(r => r.entry), ids, sites, path, siteS }
+    }
+
+    /** FEAT-326 PROTOTYPE (slice 10): does centerline `c` come within `d` m of a line of `occ` (addStoryRun's berth: flat
+     *  [x, y, z, …] lines, its two nodes' mouths exempt), sampled every PROTO_SAMPLE_DS? */
+    _storyHits(c, occ, d) {
+        const ex = occ.exempt, r = occ.exemptM
+        for (let t = 0; t <= c.length; t += PROTO_SAMPLE_DS) {
+            const q = c.pointAt(t)
+            if (Math.hypot(q.x - ex[0], q.z - ex[1]) < r || Math.hypot(q.x - ex[3], q.z - ex[4]) < r) continue
+            for (const ln of occ.lines) if (nearestOnFlat(q.x, q.z, ln).d < d) return true
+        }
+        return false
     }
 
     /** After the story's edits: what adoptNetwork does after a swap (a rev bump that keeps the frozen deletes, node
@@ -5821,6 +5855,7 @@ export class RoadSystem {
         // cutMax of the ground there (a crest over the ridge), priced == built. Up to three rounds (a
         // re-solve can move a stub); if the forbidding is infeasible the original solve stands.
         const solve = (o) => {
+            if (opts.gA != null) o = { ...o, gA: opts.gA }   // FEAT-326 PROTOTYPE: a story road's start grade (addStoryRun gA)
             let p = profileSolve(st, yA, yB, o)
             let mask = null
             for (let round = 0; p && round < 3; round++) {

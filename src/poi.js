@@ -739,30 +739,40 @@ export class PoiSystem {
      * FEAT-326 PROTOTYPE (DEC-510): the expedition camp moves to the end of the story's camp leg, run aId → bId (road.js
      * addStoryRun): the pad nearest the leg's end that passes the ordinary battery (_evaluate), dressed as build()
      * dresses it. The old camp's barricade row and every row on the way out (`onWay(x, z)`, boss-slide.js onWayOut) go. Hands the pads over
-     * again. False (camp unchanged) when no pad fits within 400 m of the end.
+     * again. `pieces` = the leg's runs [[aId, bId], …] from its end back: slice 10 (1577578090: no pad passed on the last 471 m,
+     * so the camp stayed in the region and a row stood on the way out) searches each in turn, up to 400 m back along each.
+     * False (camp unchanged, the rows on the way out still go) when no pad fits on any.
      */
-    moveCamp (aId, bId, onWay) {
+    moveCamp (pieces, onWay) {
         const road = this._d.getRoad(), P = { ...POI_PARAMS, ...this._d.getParams() }, seed = this._d.getSeed()
-        const ed = road.edgeParData(aId, bId), i = this._list?.findIndex(q => q.type === CAMP_SLOT.type) ?? -1
-        if (!ed || i < 0) return false
-        const L = ed.centerline.length, lat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + P.poiPadGap + P.poiPadHalfWid
-        for (let t = P.poiPadHalfLen + 20; t <= 400; t += 15) {
-            const s = L - t
-            let best = null
-            for (const side of [1, -1]) { const c = this._evaluate(road, ed, s, side, lat, P); if (c && (!best || c.cut < best.cut)) best = c }
-            if (!best) continue
-            const old = this._list[i], key = ed.key
-            const rec = { id: `camp:${key}`, index: old.index, aId, bId, edge: key, padKind: 'std', s, runKey: key, ...best, roadM: 0, rowS: s }
-            const q = this._list[i] = this._dress(rec, CAMP_SLOT, slotPadKind(CAMP_SLOT), null, seed, P)
-            q.index = old.index
-            // FEAT-318 (DEC-474), as build() does: the camp brings no PARK box, so it parks on the shoulder in front of it.
-            q.park = this._shoulderStrip(road, q)
-            q.satellites = q.satellites.filter(sat => !overDropZone(q, sat.x, sat.z, SAT_SPOT_CLEAR + satReach(sat.key), q.park))
-            this._barricades = [...this.barricades().filter(b => Math.hypot(b.x - old.x, b.z - old.z) > 60),
-                ...(this._campWallRows ?? [])].filter(b => !onWay(b.x, b.z))
-            road.setPoiPads(this._list)
-            return true
+        const i = this._list?.findIndex(q => q.type === CAMP_SLOT.type) ?? -1
+        // Slice 10 (3752460204): only the old camp's own row goes; a 60 m radius about the camp also took a closed exit's row.
+        const unrow = () => { this._barricades = this.barricades().filter(b => !onWay(b.x, b.z)) }
+        if (i < 0) { unrow(); return false }
+        const lat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + P.poiPadGap + P.poiPadHalfWid
+        for (const [aId, bId] of pieces) {
+            const ed = road.edgeParData(aId, bId)
+            if (!ed) continue
+            const L = ed.centerline.length
+            for (let t = P.poiPadHalfLen + 20; t <= Math.min(400, L - P.poiPadHalfLen); t += 15) {
+                const s = L - t
+                let best = null
+                for (const side of [1, -1]) { const c = this._evaluate(road, ed, s, side, lat, P); if (c && (!best || c.cut < best.cut)) best = c }
+                if (!best) continue
+                const old = this._list[i], key = ed.key
+                const rec = { id: `camp:${key}`, index: old.index, aId, bId, edge: key, padKind: 'std', s, runKey: key, ...best, roadM: 0, rowS: s }
+                const q = this._list[i] = this._dress(rec, CAMP_SLOT, slotPadKind(CAMP_SLOT), null, seed, P)
+                q.index = old.index
+                // FEAT-318 (DEC-474), as build() does: the camp brings no PARK box, so it parks on the shoulder in front of it.
+                q.park = this._shoulderStrip(road, q)
+                q.satellites = q.satellites.filter(sat => !overDropZone(q, sat.x, sat.z, SAT_SPOT_CLEAR + satReach(sat.key), q.park))
+                this._barricades = [...this.barricades().filter(b => !this._campRow?.includes(b)), ...(this._campWallRows ?? [])]
+                unrow()
+                road.setPoiPads(this._list)
+                return true
+            }
         }
+        unrow()
         return false
     }
 
@@ -946,6 +956,7 @@ export class PoiSystem {
         const campRow = camp ? this._barrierRow(road, road.edgeParData(camp.aId, camp.bId), camp.rowS, Math.sign(camp.s - camp.rowS), P) : []
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
         this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
+        this._campRow = campRow   // FEAT-326 PROTOTYPE: moveCamp takes exactly these away
         this._returns = this._returnSpots(road, canon, r, wall - P.poiEdgeReturnM, adj, rowsOf, P)
         // FEAT-326 PROTOTYPE (DEC-509): the camp's road's own rows at the wall, which its pad's row stands in for; moveCamp
         // puts them back when the camp leaves that road (a closed exit must not lose its barrier with the camp).
