@@ -16,6 +16,8 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 - Slice 7 built (the fog map, the closed exits' barriers): owner look on :3889 (open the map in a story run) and the slice-7 [DEFAULT]s.
 - Slice 8 built (the owner's drive of slices 5–6, DEC-524): start 06:30, leg slides timed off the truck's own lane, long boss bores
   re-routed through a world site, bulge roads spared by the edge fade. Owner drive on :3889; the slice-8 picks under Open questions.
+- Slice 9 built (every seed a boss): 49 census seeds, 49 boss worlds (was 45). Left (Log 2026-11-28 slice 9): the leg's grade step at the
+  exit cut (3 seeds), two boss straights the re-route did not break, a closed exit with no row (3752460204) and a row on the way out (1577578090).
 - Not built yet (DEC-511): the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
@@ -144,6 +146,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   closed exit (FEAT-154's rows; the old camp's road keeps its own), exits must lead into the region.
 - [x] Slice 8 (DEC-524): start 06:30 on every seed; the director's arrival time reads the truck's lane at its own station; a boss piece
   boring past the region's longest bore is re-routed through a world site; the region roads' bulges past the line are spared.
+- [x] Slice 9: census of 49 random seeds (`test/boss-census.mjs`); a boss road on every one (rescue), knoll sites refused, long straights and hairpin joins re-routed.
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [ ] Preparation card.
 
@@ -252,6 +255,23 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - Found, not fixed: seed 2840007499's boss road does not route; 1117504956's boss road has a 56 %/10 m grade step and a 40° camber
     step (before and after); 3635579653: boss min radius 8.8 m (region 10.3) and one barricade row on the way out (before and after).
 
+- Slice 9 picks (every seed a boss; `src/boss-slide.js` `ROUTE.rescue`/`endTurn`/`joinMax`/`siteGradeMax`, `straights`, `tooStraight`;
+  `src/road.js` `addStoryRun` `joinMax`, `_storyFailAt`; census `test/boss-census.mjs`), all [DEFAULT]:
+  - [DEFAULT] A boss road that does not route: the piece the bare node list failed on gives way. Its far node moves first, then its near
+    one (never the camp): a site is re-picked in its own window past the spots tried, the end is turned about the camp by 8°, then −8°,
+    16°, −16°. Up to 6 rounds; then the nodes as they stand with sharp joins allowed. If that also fails the seed has no boss road and
+    the game does what it does today: the camp and leg stand, the mission is marked done (main.js `_buildBossWorld`). Open, the owner's:
+    advance the seed instead, as story mode does for a condemned road ([DEFAULT] recommended; no census seed reaches it). Not built: trying the next-best exit (no census seed needed it).
+  - [DEFAULT] A site's ground must climb no more than 24 % over every 8 m of its stretch (the profile solve's own cap), as well as ≤ 10 %
+    end to end. A stretch's deck is the ground dug in by a constant, so a knoll under it became the deck (2715667106: +30 % / −55 %).
+  - [DEFAULT] A boss piece on a straight longer than the region's longest straight is routed again like a long bore (slice 8), and a
+    forced via is now the nearest world site at least 1/8 of the spacing off the chord (the nearest one lay on it and the road stayed
+    straight). Tried and dropped: the same for the leg (its vias did not move; the farthest-off site bent it to R 7.1 m).
+  - [DEFAULT] A story piece that leaves or meets a pinned node more than 110° off its heading counts as not routed (the router's unpinned
+    rung had left 148–161° joins, R 4.8–5.7 m). Region roads' own joins reach 90–134°.
+  - The census's "row on the way out" now means on the deck (within 8 m of the way's line); 3635579653's row was a closed exit's row
+    20–25 m beside a rim road of the way, on its own road.
+
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
 `src/debris.js` (rock slides today)
@@ -330,6 +350,11 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   bore re-route, bulge sparing. `boss-slide-proof --lead=1` (3 seeds, 10–25 m/s, 21–27 slides a speed): first rock on the deck p50 1.44/1.59/
   1.26/2.08 s ahead → 1.38/1.47/1.22/1.31 s, p90 2.4–11.9 → 1.9–2.1 s, behind the truck 2/3/5/6 → 0/0/2/4. `--straight=1` (6 seeds): boss
   road longest straight 1110 → 365 m (3358738440, the owner's capture: a 657 m bore), 1320 → 555 m (1117504956); 4 seeds unchanged.
+- 2026-11-28, slice 9 (proto/feat-326-boss 8b3d66a5..): census, `node test/boss-census.mjs --out=<f> --seeds=…` then `--table=<f>`, 44 random
+  seeds (mulberry32 key 9) + 5 named. Before → after (story roads vs the same seed's region roads): no boss world 4/49 → 0/49; min radius
+  under the region's 4/45 → 0/49; grade over the region's max 14/45 (worst 109.7 %) → 8/49 (worst 33.7 vs 25.2, the rest ≤ 3.6 points over);
+  grade step 17/45 (worst 103 %/10 m) → 7/49 (worst 39.2, the leg's join at the exit cut on 3); camber step 12/45 (64°) → 4/49 (18.8°);
+  straight 14/45 → 6/49; bore 7/45 → 5/49; build p50/p90/max 4.2/10.5/14.0 s → 3.4/5.9/8.1 s. Logs: scratchpad s9/ (before/after.jsonl, *-table.txt).
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
