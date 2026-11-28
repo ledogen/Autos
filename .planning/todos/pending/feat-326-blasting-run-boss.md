@@ -14,6 +14,8 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
   timeskip, the nightfall / reset / bypass-guard fail back to the camp at 22:00 (Log 2026-11-27, slice 6). Open calls: the slice-5 and
   slice-6 [DEFAULT]s and placeholder lines under Open questions, and the camp shelf's table (`data/shop-stock.js` `expeditionCamp`).
 - Slice 7 built (the fog map, the closed exits' barriers): owner look on :3889 (open the map in a story run) and the slice-7 [DEFAULT]s.
+- Slice 8 built (the owner's drive of slices 5–6, DEC-524): start 06:30, leg slides timed off the truck's own lane, long boss bores
+  re-routed through a world site, bulge roads spared by the edge fade. Owner drive on :3889; the slice-8 picks under Open questions.
 - Not built yet (DEC-511): the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
@@ -140,6 +142,8 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   retry (nightfall, a reset, the bypass guard → camp at 22:00, slides rebuilt, rubble gone, damage kept), the camp's bed and shelf.
 - [x] Slice 7: the fog map (no region ring; the open exit, the leg and the camp drawn through the fog; the boss road never), a barricade row on every
   closed exit (FEAT-154's rows; the old camp's road keeps its own), exits must lead into the region.
+- [x] Slice 8 (DEC-524): start 06:30 on every seed; the director's arrival time reads the truck's lane at its own station; a boss piece
+  boring past the region's longest bore is re-routed through a world site; the region roads' bulges past the line are spared.
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [ ] Preparation card.
 
@@ -216,7 +220,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] The fail puts the truck in the camp's PARK spot at 22:00 behind the edge fade; the clock skips as awake time (energy and
     hunger pay for it). Not handled: a tow mid-attempt (the attempt runs on; nightfall fails it).
   - PLACEHOLDER words (the owner's): "the crew needs a driver past the slides", "a cot in the crew tent, an average night's sleep",
-    "take the run past the slides · wait to 7 am", "the run leaves by 7 am: come back in the morning", "back to the road: the run is
+    "take the run past the slides · wait to 6:30 am", "the run leaves by 6:30 am: come back in the morning" (DEC-524: the hour is 06:30), "back to the road: the run is
     off in 5", "the run is off (nightfall): back at the camp, 10 pm"; the camp prompt "park to take the run, shop or rest" / "park to shop or rest".
   - [DEFAULT] The camp shelf: every weight in `data/shop-stock.js` `expeditionCamp` (the owner's tiers: his "more frequent" list Often 10,
     the rest of the off-road kit Sometimes 4, sport parts Rarely 1); it rolls on its own scale (every fill lands on one of its lines),
