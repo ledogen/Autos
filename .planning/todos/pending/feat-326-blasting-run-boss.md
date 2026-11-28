@@ -10,10 +10,10 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- **Owner re-drive after the road-quality round** (proto/feat-326-boss, :3889): seed 2780614362 at the tear (2213.7, 2260.4); every join is now a world connector (Log 2026-11-27, road quality).
-  Sheet `wip/feat-326/boss-sheet.png` (6 random seeds). Open calls: the slice-4 [DEFAULT]s under Open questions, and the 30 km/h ram (10 of 360 drives).
-- Not in slice 4 (DEC-507/509/511): the fog map, barriers on closed exits and the boss road, the camp shelf and bed, the timeskip and 22:00 fail,
-  live slides on the leg, the cut-off party model, the preparation card.
+- **Owner drive of slice 5** (proto/feat-326-boss, :3889): the camp is a place (PARK spot), the deed gate, the boss road's barrier,
+  the live slides on the camp leg, the ROCK SLIDE signs (Log 2026-11-27, slice 5). Open calls: the slice-5 [DEFAULT]s and placeholder lines under Open questions.
+- Not built yet (DEC-509/511): the fog map, the start-hour timeskip and the 22:00 fail (they hook at main.js `_bossTake` / beside
+  `_bossComplete`), the camp shelf and bed, the bypass guard, the cut-off party model, the preparation card.
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -134,6 +134,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Road quality: every join of the leg and the boss road is a world deg-2 join (connector fillet, camber blend, weld); 0 kinks, min radius ≥ the region's on 9 seeds.
 - [ ] Boss road go-live cost: 16 s on seed 2971426336 (was 25 s; a piece with no corridor at all costs ~9 s to find out); 4–9 s on the rest (was 3–6 s).
 - [ ] The 30 km/h ram through a fresh pile (10 of 360 drives, all on the deck lines) — the owner's call.
+- [x] Slice 5: the camp is a place (PARK spot), the deed gate (6 deeds → the mission; 18 charges on taking it), the boss road's barricade row + reset, 3–5 live slides per leg drive both ways, ROCK SLIDE signs.
 - [ ] Slide placement of five, clock, retry, rubble removal.
 - [ ] Preparation card.
 
@@ -178,6 +179,21 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] The boss road starts at the leg's end node (the camp sits beside it, 20–400 m back); not a separate spur.
   - [DEFAULT] Charges are issued within 40 m of the boss road's start; the end pad completes within 20 m. Placeholder end pad: an orange disc.
   - [DEFAULT] The old camp's barricades within 60 m and on the open exit are dropped.
+
+- Slice 5 picks (`src/boss-slide.js` `GATE`, `LEG`; main.js `_campGateText`), all [DEFAULT] unless the owner's:
+  - PLACEHOLDER words (the owner's to write): before six deeds "come back when you have made a name for yourself"; the offer
+    "park to take the run past the slides"; once taken "the road past the camp is open".
+  - [DEFAULT] Taking the mission = parking in the camp's PARK spot with 6 good deeds; no card yet (the preparation card goes there).
+  - [DEFAULT] The boss road's barricade row stands 20 m up it from the camp's node; a truck pushed past is reset ~5 m on, to 8 m
+    short of the row facing the camp. The row stays open after the boss is done. Taking the mission is not saved: a reload closes the row again.
+  - [DEFAULT] Leg slides: each drive rolls 3–5 arm points (uniform 3–5), ≥ 150 m apart, from 60 m past where the drive starts to
+    400 m short of the far end; passing one arms the free-roam slide director, which takes the next candidate slope ahead at
+    the truck's own speed. A drive = coming onto the leg, or turning round on it faster than 3 m/s. Under 5 m/s (18 km/h) no slide is released (the director's own rule).
+  - [DEFAULT] A leg with fewer candidate slopes than arm points: an armed director keeps looking ahead (400 m) along the leg; what
+    it never finds before the leg ends is not fired. No fallback slope rule.
+  - [DEFAULT] ROCK SLIDE sign (DEC-512's model, taken from `land/feat-72-road-signs`): 40 m in from each end, travel-right, 7 m from
+    the centre line. A bare model, no collider (FEAT-72's knockable sign path is not on this branch).
+  - With a boss road the camp never opens the five-line requisition (DEC-052's requisition; DEC-425's flagged lines are replaced by the leg's drives).
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
@@ -244,6 +260,11 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   with FEAT-77's berth from the road's own lines; a draped piece is never shipped. 9 seeds (6 random + 3 named), measured on the driven surface:
   kinks 2 / 9–14 → 0 / 0, min radius 6.4–9.8 → ≥ 10.1 m (region 5.7–10.2), leg Δgrade max to 8–12 %/10 m (region 16–46); boss within the
   region's max on 8 of 9 (1577578090: 48.7 in a solved piece, unchanged). Proof checks kinks + min radius. Open cuts and grades: within the world's own.
+- 2026-11-27, slice 5 (proto/feat-326-s5 → proto/feat-326-boss): the camp gets FEAT-318's shoulder PARK spot (moveCamp never set one: no way to
+  park there); deed gate (`campOffer`), barricade row + reset on the boss road (`poi.bossGate`, `sparedOnWay`), take/complete in main.js
+  `_bossTake`/`_bossComplete`; leg slides = 3–5 rolled arm points per drive arming the free-roam director (`LegSlides`); ROCK SLIDE signs.
+  `boss-slide-proof.mjs --boss=<seed> --camp=1`, 7 seeds: candidate slopes ≥ 100 m apart 14–25 a way; 42/42 kinematic drives fire 3–5; 0 inside the region.
+  In-game 2780614362 (AI): 1 and 3 slides before the rocks put the AI off the road / on its roof; gate, 18 charges, slide 1 built, no console error. fingerprint-world ALL IDENTICAL.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
