@@ -20,7 +20,9 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 - Slice 10 built (the slice-9 leftovers, Log 2026-11-28 slice 10): the leg's 30–39 %/10 m steps gone, both straights broken, both
   barricade faults fixed, a fresh run on a seed with no boss road re-rolls. Left, real: 320989984's 712 m boss bore, 878477069's 675 m
   straight, two sites that fail as built (1128367080, 1955618786); build p90 5.9 → 9.0 s. The rest of the census rows are within noise.
-- Not built yet (DEC-511): the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
+- Slice 11 built (the preparation card): the camp card's "take the run" opens it first; go takes the run, not yet goes back. Owner: the
+  slice-11 picks under Open questions (every line's words are placeholder; they live in one table, `src/boss-prep.js` `PREP_TEXT`).
+- Not built yet (DEC-511): the cut-off party model (another agent, ASSET-93).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -152,7 +154,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Slice 10: no story piece crosses or runs onto another road, the leg leaves its cut on the exit's grade, straights give way, the
   camp's exact row, the camp on any leg piece, a seed with no boss road re-rolls.
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
-- [ ] Preparation card.
+- [x] Preparation card (slice 11, prototype; the owner's wording and thresholds pending).
 
 ## Decisions
 - DEC-425 limits story rock slides to three expedition missions. Owner, 2026-11-23: "we can change or remove
@@ -294,6 +296,24 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] Unroutable seed: a fresh run whose seed has no boss road is refused like an unplayable one (story.js `_goLive` →
     main.js `onSeedRejected`, the BUG-100 re-roll, up to 3, then the seed card). A resume and the tutorial keep the old answer
     (the mission marked done). No census seed reaches it.
+- Slice 11 picks (the preparation card: `src/boss-prep.js` `PREP`, `PREP_TEXT`, `prepLines`; main.js `_prepHtml`, the camp card's `prep` face;
+  gate `test/boss-prep.mjs`). Owner spec: "Before the mission, a card compares the truck's parts and condition, and the player's food and
+  rest, against a recommended list. The player may go regardless. Wording is the owner's."
+  - Built as a face of the camp card (the card component, its Space/B back and pad focus; no new bindings): "take the run" on the camp
+    card opens it; two buttons, go and not yet. A line is ticked or crossed from live state; the charges line is information only.
+  - [DEFAULT] The list: heavy-duty springs and shocks on both axles (part family hd); the lift kit; all-terrain tires on all four corners;
+    worst tire, engine, body (mean of the four armour panels) at or over 60 %; fuel; food; rest; the 18 charges.
+  - [DEFAULT] Fuel = (2 x boss km + leg km) / 9 km per gal + 3 gal reserve (the dash's low-fuel lamp). The leg km is the 2 km straight-line
+    leg (`ROUTE.legM`); the road is a little longer.
+  - [DEFAULT] Food: 4 h or more of food left (the "full" word). Rest: energy at the start hour (waiting drains 1 h per hour) at or over
+    the hours the run takes by par (the +sleepy margin would top the 16 h tank on a 12 h run).
+  - [DEFAULT] The heavy-load and rubble lines are always on the list (the prototype carries no load of its own; the line stands for it).
+  - PLACEHOLDER words (the owner's, all in `PREP_TEXT`): "before the run"; "the run leaves at {start} and nightfall ({night}) ends it. the
+    crew's list, against your truck:"; "heavy-duty springs and shocks: the load is heavy"; "a lift kit: the rubble is rough"; "all-terrain
+    tires, all four"; "tires / an engine / a body in good shape"; "fuel for {km} km out, back and the leg home"; "a full stomach"; "rest for
+    the whole run"; "charges: the crew issues {n} when you take the run"; the notes (fitted, not fitted, stock suspension, {n} of 4 are
+    not, the worst is at {pct}%, {gal} gal aboard, want {need}, fed, tired); the buttons "go" and "not yet".
+  - Proof: `wip/feat-326/prep-card.png` (seed 1128367080, 6 deeds, 05:00, stock truck); `wip/feat-326/prep-shot.mjs` drives it.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
