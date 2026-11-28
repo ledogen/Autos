@@ -130,6 +130,8 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Route pick prototype (slice 3): `bossSites` / `legToCamp` in `src/boss-slide.js`, the slide built on story go-live's pick.
 - [x] Route pick settled (DEC-507..510): the boss drives its own routed road; five sites are picked first.
 - [x] Slice 4: trim, open exit, camp leg and camp, boss road through five dug-in sites, 20 charges, slides at 96 m, rubble cleared at the end pad.
+- [x] The way out is never reset (corridor test, driven sweep in the proof); the leg goes through the world's road sites; boss road hidden on the map.
+- [ ] Boss road go-live cost: 30 s on 1 seed in 12 when the one-edge pieces do not route.
 - [ ] The 30 km/h ram through a fresh pile (10 of 360 drives, all on the deck lines) — the owner's call.
 - [ ] Slide placement of five, clock, retry, rubble removal.
 - [ ] Preparation card.
@@ -216,6 +218,20 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   each slide built in reach, all rubble gone at the end pad, no console error. fingerprint-world main vs branch: ALL IDENTICAL. Affected gates 113/113 green.
   Owner drive: story, seed 2780614362, skip the tutorial; leave by the open exit at (1611, 2028); camp (3452, 3153); sites (4210, 4040) (5409, 4772)
   (5953, 5353) (6666, 6202) (7688, 7146); end pad (8994, 7566). Sheet wip/feat-326/boss-sheet.png, logs wip/feat-326/boss-drive-*-headless.log.
+
+- 2026-11-27, slice 4 fix round (owner's drives). (1) The reset on the way to the camp: the wall and the edge fade spared a
+  truck only when the NEAREST run was the exit, the leg or the boss road. Region roads that lead to the exit's inner end out past
+  the 2410 m fade line (an exit run starting 2424–2593 m out, or a road skirting the edge into it) were never spared, and at a node
+  the nearest run can be a closed stub. Driven sweep (every 5 m, 0/±4/±8 m across, every road into the exit, the exit, the leg),
+  6 random seeds: old test returns the truck at 1828 / 344 / 0 / 381 / 411 / 58 poses; new test 0 on all 6. The new test is a
+  corridor, `onWayOut` (within 25 m of the way out: those roads, the exit, the leg, the boss road), shared by main.js, story.js,
+  poi.js's barricade filter and the proof. Also: no boss road no longer leaves the leg unspared, and a re-pick that does not route
+  keeps the last boss road (it used to delete it). (2) The leg was straighter than the world's roads: one 2 km routed edge has no
+  reason to turn; the world's roads join valley-snapped sites ~640 m apart. The leg now goes through those sites (same router, same
+  cTurn/wGrade). Heading change °/km and bends/km, means over the seeds: region 336 / 5.45; leg before 256 / 4.07 (5 seeds), after
+  315 / 4.79 (6; spread 113–448); boss road 325 / 5.25 (unchanged: its five sites already bend it; vias at 640 m made it 401 / 6.1).
+  The boss road tries sites at 1280 m, then 640 m, then none; one seed in 12 (2971426336) needs the fallback and takes 30 s at go-live.
+  (3) The boss road is hidden on the map (`mapHidden`, DEC-507); the leg and camp stay. fingerprint-world ALL IDENTICAL.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
