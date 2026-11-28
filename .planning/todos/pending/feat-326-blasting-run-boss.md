@@ -23,6 +23,7 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 - Slice 11 built (the preparation card): the camp card's "take the run" opens it first; go takes the run, not yet goes back. Owner: the
   slice-11 picks under Open questions (every line's words are placeholder; they live in one table, `src/boss-prep.js` `PREP_TEXT`).
 - Slice 12 built (the cut-off party, ASSET-93): the model stands on its own pad beside the boss road's end. Owner: the slice-12 picks under Open questions.
+- Slice 14 built (the win): reaching the cut-off party ends the run through `_endRun('win')`; the smoke drives the win, the endless card and a board demolition job again. Owner: the slice-14 picks under Open questions.
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -328,6 +329,14 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
     the whole run"; "charges: the crew issues {n} when you take the run"; the notes (fitted, not fitted, stock suspension, {n} of 4 are
     not, the worst is at {pct}%, {gal} gal aboard, want {need}, fed, tired); the buttons "go" and "not yet".
   - Proof: `wip/feat-326/prep-card.png` (seed 1128367080, 6 deeds, 05:00, stock truck); `wip/feat-326/prep-shot.mjs` drives it.
+- Slice 14 picks (the win: `src/main.js` `_bossComplete` -> `_endRun('win')`; smoke hook `window.__bossComplete`):
+  - Reaching the party calls the existing win path and card unchanged (title, summary rows, endless "keep playing"; DEC-433 governs endless,
+    DEC-507 makes the boss the final mission). No decision record conflicts; the card's "expedition grade" rows read the requisition lines, which
+    no longer exist on this branch, so they simply do not show (a boss-run grade is the owner's call).
+  - [DEFAULT] After "keep playing": the boss gate stays OPEN (shutting it would trap the truck on the far side of the barrier), the rubble is gone,
+    `done` stops the run (no fail, no clock), the camp card reads `done`. The exits behave as before the win.
+  - Smoke: win + endless-win restored through the dev handle `window.__bossComplete` (no driving loop). Demolition step: the camp-line half is replaced by
+    driving the same site checks (FEAT-65, FEAT-187, FEAT-267, FEAT-320, BUG-212) on a BOARD demolition job; the offer exists on seed 6 at day 1 only.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·

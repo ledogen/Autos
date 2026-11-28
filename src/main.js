@@ -2981,6 +2981,7 @@ function _buildBossWorld (center, radius) {
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss) }   // DEC-524: starts 06:30; DEC-511: par + five slide allowances (reported)
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
+  window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
@@ -3038,6 +3039,10 @@ function _bossComplete () {
   _boss.done = true; bossSlide.clear()
   _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
   console.info('[FEAT-326] boss complete')
+  // DEC-507: the boss run is the final mission, so reaching the party is the win (the same card and endless
+  // "keep playing" the fifth requisition line used). [DEFAULT] after "keep playing": the boss gate stays OPEN
+  // (shutting it would trap the truck on the far side), the rubble is gone, done=true stops the run; the camp offer reads 'done'.
+  _endRun('win')
 }
 /**
  * THE FAIL POINT (DEC-511): nightfall, a reset (R, or a lost life), or the bypass guard. "it cant cost you anything but the
