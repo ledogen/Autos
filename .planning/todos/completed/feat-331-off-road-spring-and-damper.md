@@ -1,7 +1,7 @@
 ---
 id: FEAT-331
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-11-27
 source: owner, 2026-11-27 (tracker intake) — "there should be an off road spring and off road damper separate from the lift kit. the damper should have longer travel and the spring should be mildly softer. set the rates and travel such that it works best as a package with the lift kit"
@@ -81,3 +81,6 @@ Approximations:
 ## Log
 - 2026-11-27 — minted from the owner's intake note.
 - 2026-11-28 — built on `land/feat-331-offroad-suspension`: the spring's free point (`suspensionSpringFree*`), the shocks' `droop`, the two parts, shelf and reward rows, checks in `test/parts.mjs`, and the `test/offroad-suspension.mjs` bench. `fingerprint-physics` is IDENTICAL to main.
+
+## Resolution
+2026-11-28 — landed on main (gates 156/156, smoke 43 steps green, pad-e2e green). Not pushed. Every number is a [DEFAULT] for the owner to tune by driving: rate −15 %, droop +50 mm, stock valving, $15 each.
