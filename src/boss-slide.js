@@ -148,7 +148,7 @@ export function siteHolds (heightAt, e, s, S = SITE, P = BOSS) {
 
 /**
  * How far [m] the road must dig in at a site, the deck at `q` ({x, z, y?, tx, tz}; y absent = the raw ground at each
- * station) on raw ground `rawH`. Per side and station (the heap's middle and ±(heap/2 + marginM)):
+ * station) on raw ground `rawH`. Per side and station (every 4 m along the site's straight, ±(heap/2 + marginM + 5)):
  *   - a DROP: the raw ground falls ≥ 45° for wallLen m along the slope, starting past where the fill (roadFillSlope 3:1
  *     from the deck) meets it and within bandM: no dig;
  *   - else a CUT bank: the storyCut face rises at bankSlope from the carve core's edge (CORE_M) until it meets the raw
@@ -159,7 +159,9 @@ export function siteHolds (heightAt, e, s, S = SITE, P = BOSS) {
 const CORE_M = 8   // road.js carveHalfWidth: roadHalfWidth 5 + roadCarveExtraWidth 3 (under roadMinTurnRadius 15)
 export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = ROUTE) {
   const win = heapLenM(P) / 2 + S.marginM, half = P.widthM / 2, hNeed = S.wallLen / Math.hypot(1, 1 / R.bankSlope) + 0.1
-  const st = [0, -win - 5, win + 5, -win / 2, win / 2].map(k => ({ x: q.x + q.tx * k, z: q.z + q.tz * k, tx: q.tx, tz: q.tz }))
+  const W = win + 5, ks = [0, -W, W]
+  for (let k = -W + 4; k < W; k += 4) if (Math.abs(k) > 1) ks.push(k)
+  const st = ks.map(k => ({ x: q.x + q.tx * k, z: q.z + q.tz * k, tx: q.tx, tz: q.tz }))
   if (st.some(c => isWet(c.x, c.z) || isWet(c.x - c.tz * half, c.z + c.tx * half) || isWet(c.x + c.tz * half, c.z - c.tx * half))) return Infinity
   if (Math.abs(rawH(st[2].x, st[2].z) - rawH(st[1].x, st[1].z)) > R.siteGrade * 2 * (win + 5)) return Infinity   // the stretch's deck follows the ground
   let need = 0
@@ -272,10 +274,10 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   for (; leg; rounds++) {
     const ss = sites(), last = ss.at(-1) ?? plan.camp
     // A site is a straight stretch through its window (heap ± marginM, + 5 m); its deck the raw ground less its dig
-    // (DEC-507: dug in up to digMax) at the stretch's ends and middle, as digNeed measured it.
+    // (DEC-507: dug in up to digMax) all along it, as digNeed measured it.
     const W = heapLenM() / 2 + SITE.marginM + 5
-    const deck = (st, k) => rawH(st.x + st.dx * k, st.z + st.dz * k) - Math.min(ROUTE.digMax, st.dig + ROUTE.digPad)
-    boss = road.addStoryRun([campNode(), ...ss.map(st => ({ ...st, hold: W, holdY: [deck(st, -W), deck(st, 0), deck(st, W)] })),
+    const dug = (st) => { const D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad); return (x, z) => rawH(x, z) - D }
+    boss = road.addStoryRun([campNode(), ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })),
       { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }], { bankSlope: ROUTE.bankSlope })
     road.storyRoadsDone()
     if (!boss) break

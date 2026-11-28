@@ -2942,7 +2942,7 @@ window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debri
 // low-quality render distance and the ground collider is under it, all rubble gone at the end pad.
 let _boss = null   // { keys: Set<runKey>, sites: [{ e, s, built }], camp, end, started, done, marker }
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
-const BOSS_END_M = 20, BOSS_START_M = 40   // [DEFAULT] the end pad's reach; charges issued this close to the camp
+const BOSS_END_M = 20, BOSS_START_M = 40   // [DEFAULT] the end pad's reach; charges issued this close to the boss road's start (the camp)
 function _buildBossWorld (center, radius) {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
   _boss = null; bossSlide.clear()
@@ -2951,12 +2951,12 @@ function _buildBossWorld (center, radius) {
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
   window.__bossWorld = bw   // dev handle — the sheet, the owner's coordinates
   if (!bw?.boss) { console.warn('[FEAT-326] no boss world for this seed'); return }
-  const camp = poiSystem.list().find(q => q.type === 'expeditionCamp'), e = bw.boss.entry, last = e.points.at(-1)
+  const e = bw.boss.entry, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
   // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
   marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
   _boss = { keys: new Set([bw.plan.exit.key, bw.leg.key, bw.boss.key]), sites: bw.boss.siteS.map(s => ({ e, s, built: false })),
-    camp: camp ?? { x: bw.plan.camp.x, z: bw.plan.camp.z }, end: { x: last.x, z: last.z }, started: false, done: false, marker }
+    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, started: false, done: false, marker }
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.siteS.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})`)
 }

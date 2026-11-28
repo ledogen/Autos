@@ -2742,13 +2742,13 @@ export class RoadSystem {
     }
 
     /**
-     * One story road through `nodes` ([{ id?, x, z, dx, dz, hold?, holdY? }], the heading each is passed at),
+     * One story road through `nodes` ([{ id?, x, z, dx, dz, hold?, holdY?(x, z) }], the heading each is passed at),
      * registered as ONE run from the first node to the last (keyed g:<first>:<last>, so edgeParData finds it).
      * A node with `hold` W is a straight stretch c − W·d … c + W·d along its heading (a boss site: the heap lies on a
      * straight); between stretches each piece is routed by _edgeCenterline with both headings pinned. Every piece is one
      * centerline. The routed pieces are solved by the world's own profile solve (_v2GradePts), their ends pinned to the
      * stretch's deck (yA pins the run's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule). A
-     * stretch's deck runs straight between holdY = [near, middle, far] (DEC-507: the caller digs it below the ground).
+     * stretch's deck is holdY(x, z) at each sample (DEC-507: the caller's ground, dug in).
      * Its bank is the storyCut face (_carveCrossSection) over ± bankCore m of the middle, eased in over bankFade m.
      * @returns {{ key, entry, ids, siteS: number[] } | null} siteS = each stretch's middle on the driven arc (polyCum)
      */
@@ -2778,7 +2778,8 @@ export class RoadSystem {
             if (i > 0) {
                 const a = nodes[i - 1], b = nodes[i], ia = endId(i - 1, ends[i - 1].b), ib = endId(i, ends[i].a)
                 const dirs = { startDir: { x: a.dx, z: a.dz }, goalDir: { x: b.dx, z: b.dz } }
-                const yS = i === 1 ? yA : nodes[i - 1].holdY?.[2], yE = nodes[i].holdY?.[0]
+                const yS = i === 1 ? yA : (ends[i - 1].W ? nodes[i - 1].holdY(ends[i - 1].b.x, ends[i - 1].b.z) : undefined)
+                const yE = ends[i].W ? nodes[i].holdY(ends[i].a.x, ends[i].a.z) : undefined
                 let best = null
                 for (const mult of [0, ...HARD_GRADE_RUNGS]) {
                     const c = this._edgeCenterline(ia, ib, dirs, mult || undefined)
@@ -2795,8 +2796,8 @@ export class RoadSystem {
             if (ends[i].W) {
                 const nd = nodes[i], W = ends[i].W
                 const c = new Centerline([makePrimitive(ends[i].a.x, ends[i].a.z, Math.atan2(nd.dz, nd.dx), 2 * W, 0)])
-                const { P, A } = sample(c), [y0, y1, y2] = nd.holdY
-                for (let k = 0; k < P.length; k++) P[k].y = A[k] < W ? y0 + (y1 - y0) * A[k] / W : y1 + (y2 - y1) * Math.min(1, (A[k] - W) / W)
+                const { P, A } = sample(c)
+                for (const q of P) q.y = nd.holdY(q.x, q.z)
                 add(c, P, A, i, null)
             }
         }
