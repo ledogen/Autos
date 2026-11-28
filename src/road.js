@@ -2840,7 +2840,7 @@ export class RoadSystem {
                 let best = null
                 for (const mult of [0, ...HARD_GRADE_RUNGS]) {
                     const c = this._edgeCenterline(ia, ib, dirs, mult || undefined)
-                    if (!c || !(c.length > 1e-6)) continue
+                    if (!c || !(c.length > 1e-6)) { if (mult) continue; break }   // no corridor at all: grade prices will not open one (seed 2971426336: 4 × 10 s)
                     const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
                     const ts = this._v2GradePts(P, A, { yA: yS, yB: yE })
                     if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
