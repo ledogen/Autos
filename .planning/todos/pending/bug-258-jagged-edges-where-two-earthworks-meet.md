@@ -12,11 +12,13 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-(B) at 4 m is BUILT on `land/bug-258b-ridge-round` (worktree `CarGame-bug258b`) in two versions. **B1 (head 93d5bd1a,
-recommended)**: the router's corridor field (`truncatedHeightField`) stays unrounded; profile, carve, mesh, physics read the
-rounded `coarseHeight`. **B2 (070b2836)**: the router plans on the rounded field too. B1: 11/162 red, B2: 16/162. Both move the
-tutorial world (B1: 4 checks, Larry's house 660 m; B2: 9) → owner card `wip/bug-258/card-tutorial-seed.json` (re-pick the
-seed on B1, or hold). Then the 9 other B1 reds (Log, 2026-11-26 b) need fixes / re-pins before landing.
+Owner picks the tutorial seed (DEC-513) on card `wip/bug-258/card-tutorial-seed.json` (A 1691833129 · B 2557780911, recommended ·
+C 87560620; sheets in `wip/bug-258/tut-seed/`). Then pin it (data/tutorial.js + test/tutorial-seed.mjs's census line, a DEC
+superseding DEC-402). Branch is at **B2** (DEC-513; B1 reverted, f86bf360/38b9c3a2), main merged. 14/162 red before this round's
+fixes, 11 after: the red table is the Log entry 2026-11-27. Open re-pins need the census `wip/bug-258/b2/census.sh` (detached,
+logs beside it): road-loop-trim, road-overlap-join, bank-steps (main vs B2 rate). Real reds to fix or take to the owner:
+vertical-curvature bore 0.041 /m, road-clearance (2 pairs), connector-bend-bumps (class-1 site), road-pad-fill (aspect 41),
+expedition-camp (3 seeds), demolition-site, paper-guide-keep.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -109,17 +111,21 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [ ] (A) affected gates green + fingerprint-world vs main, landed
 - [x] (B) decided: 4 m, offset knob declined (DEC-502, 2026-11-25)
 - [x] (B) built on `land/bug-258b-ridge-round`; ridgeRoundM 0 reproduces main's fingerprint bit for bit (2026-11-26)
-- [ ] (B) tutorial seed re-picked on (B)'s terrain, or (B) held (owner)
+- [x] (B) owner: work toward B2, re-pick the tutorial seed (DEC-513, 2026-11-27); branch at B2
+- [x] (B) tutorial seed searched on B2 (334 random seeds), top 3 with sheets → owner card (2026-11-27)
+- [ ] (B) owner picks the seed; pinned in data/tutorial.js + test/tutorial-seed.mjs
 - [x] (B) router-unrounded variant B1 built and measured against B2 (2026-11-26)
 - [x] (B) B1's red gates classified (Log 2026-11-26 b); seed-reroll re-pinned
-- [ ] (B) B1's remaining reds fixed or re-pinned; landed
+- [x] (B) B2's reds classified (Log 2026-11-27); 3 fixed/re-pinned (vertical-curvature open, scenario-route, camp-reach) + story-start-clear ruler
+- [ ] (B) remaining B2 reds re-pinned (census) or fixed; landed
 
 ## Decisions
 - 2026-11-24, owner (card bug258-jagged-pick): "2. Build (A) only: the bank-cliff fix, no change to the raw world" — "start with A since its a pure bug fix and put it on main."
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- (B) moves the pinned tutorial world (B1: 4 checks, Larry's house; B2: 9). Re-pick the tutorial seed on B1's terrain, keep the seed with Larry moved, or hold (B)? Card `wip/bug-258/card-tutorial-seed.json`.
+- Which tutorial seed (A / B / C)? Card `wip/bug-258/card-tutorial-seed.json`. No random seed keeps every climb under 20 % on either
+  terrain (0/158 on B2, 0/33 on main): the junction recovery's 24 % ceiling (DEC-409) sets the floor at ~24-26 %.
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
@@ -151,3 +157,14 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   −6/−7/0); fingerprint sections differ in all 6 windows for both (surface moves by design). Gates 151/162 (B2 146): red connector-bend-bumps
   (capture node now a T; class-4 grade +0.2 %), rockslide replay, story-poi + multi-drop-tour + paper-reroute (seed 6/3200351065 planners),
   expedition-camp, demolition-site, camp-reach, stream-carve (1/368 probe 1.08 m), tutorial-seed. seed-reroll re-pinned 873064618 (82af9929).
+- 2026-11-27 (lane a): branch → B2 (reverted B1 4f8604aa/93d5bd1a), main merged. Affected gates 148/162 → fixes: 9fb718ae
+  vertical-curvature reads the deck probe within 5 cm of a span (seed 11's 2.33 /m "crest" was the hill's skin at a portal face
+  on the sample grid; the wheel query uses the probe); 24899960 scenario-route 4 poses re-extracted (same runs, 1.6-11.9 m);
+  dcfec117 growArea bisects ρ to 1 cm (a 3-front ball fell > 1 m short, seed 6 655/656 m); 0a70e41c story-start-clear ruler
+  362666972 → 3752065126. Re-runs green (scenario-route, camp-reach, camp gates; vertical-curvature open). Still red, B2-caused,
+  code unchanged: vertical-curvature bore 0.041 > 0.040 /m (seed 3 portal, main 0.036) · road-clearance 2 pairs, two legs of one
+  node (24.0 / 26.6 m vs 28.5) · connector-bend-bumps 2 pinned sites gone + class-1 3872516096 banks/bump/field (field 2.0 cm) ·
+  road-pad-fill aspect 41 > 40 (seed 7 pad) · expedition-camp 3 seeds, fade return on the row's road 135-238 m away (rule 100 m) ·
+  demolition-site turn-back premise at reqSigns@54 · paper-guide-keep (seed 1's tie gone; FEAT-311 12 rises). Instance gone, re-pin
+  by census: road-loop-trim (2 of 4 sites), road-overlap-join (its one pair). bank-steps 7 → 10 sites: rate main vs B2 pending.
+  tutorial-seed red until the owner's pick. paper-reroute (BUG-267) green. Log wip/bug-258/gates-b2*.log.
