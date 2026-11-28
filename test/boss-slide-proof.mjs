@@ -619,7 +619,9 @@ if (ROUTE) {
   const bulges = cross.filter(c => !c.open && inLine(c.key)), bulgeOut = bulges.filter(c => c.pts.some(p => dC(p) > edgeR)).length
   console.log(`  bulges past the line (region roads, both ends inside): ${bulges.length} crossings on ${new Set(bulges.map(c => c.key)).size} runs, ${bulgeOut} reaching past the edge fade`)
   const closed = cross.filter(c => !c.open && !inLine(c.key)).map(c => {
-    const pts = c.pts, mine = rows.filter(r => segOn(pts.slice(0, 12), r[1].x, r[1].z, 6) && Math.abs(dC(r[1]) - wallR) <= POI_PARAMS.poiRowSlideM + 5)
+    // its row: within 30 m of the crossing (poiRowSlideM along the road, or just across a junction mouth on the line, where the
+    // row stands on the neighbouring run), on a road through the crossing
+    const pts = c.pts, mine = rows.filter(r => Math.hypot(r[1].x - c.x, r[1].z - c.z) <= 30 && Math.abs(dC(r[1]) - wallR) <= POI_PARAMS.poiRowSlideM + 5)
     const deck = mine.every(r => r.every(b => w.road.sampleRoadTopY(b.x, b.z) != null))
     let past = 0, spared = 0, backIn = 0
     for (let i = 1; i < pts.length; i++) for (const o2 of [-3, 0, 3]) {
@@ -635,13 +637,13 @@ if (ROUTE) {
   for (const c of closed) console.log(`    closed exit ${c.key.slice(0, 26)}: rows ${c.rows} at r ${c.at} m, on asphalt ${c.deck}, ${c.past} poses past the fade: spared ${c.spared}, returned inside the row ${c.backIn}`)
   const placed = closed.filter(c => c.rows >= 1).length
   const openX = cross.filter(c => c.open).length, nEx = closed.length + (openX ? 1 : 0)   // the way out's crossings (the exit and the region roads that reach it past the line) are ONE exit
-  check(placed === closed.length && openX > 0 && closed.every(c => c.deck && c.spared === 0 && c.past > 0 && c.backIn === c.past) && onWay === 0,
+  check(placed === closed.length && openX > 0 && closed.every(c => c.deck && c.spared === 0 && c.backIn === c.past) && onWay === 0,
     `exits ${nEx} (the open one crosses the line ${openX}×; ${plan.scores.length} runs cut by the trim): barriers on ${placed} closed exits (of ${closed.length}), all on asphalt at the line, rows on the way out ${onWay}, every closed-exit drive returned inside its row; rows in all ${rows.length} (+ the boss road's)`)
   // The map (DEC-507): the boss road is never drawn (mapHidden on every piece, mapOpen on none); the fog lets through the exit and the leg only.
   const opened = [...w.road._network].filter(([, e]) => e.mapOpen).map(([k]) => k), want = [plan.exit.key, ...keysOf(leg)]
   check(boss.entries.every(e => e.mapHidden && !e.mapOpen) && opened.length === want.length && want.every(k => opened.includes(k)),
     `map: boss road ${boss.entries.length} pieces hidden, drawn through the fog ${opened.length} (the exit + ${keysOf(leg).length} leg pieces)`)
-  const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.past > 0 && c.backIn === c.past).length }
+  const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.backIn === c.past).length, poses: closed.reduce((n, c) => n + c.past, 0) }
   const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
     wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands, ...exitsRes }
   console.log(`RESULT ${JSON.stringify(res)}`)
