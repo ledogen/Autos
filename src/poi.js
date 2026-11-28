@@ -1756,6 +1756,7 @@ export class PoiSystem {
         this._pool = []
         this._houses = []
         this._mailboxes = []
+        this._routeHouses = []  // BUG-276: left behind, free roam drew them (and their colliders) over uncarved ground
         this._barricades = []   // FEAT-154
         this._returns = []
         this._built = null
