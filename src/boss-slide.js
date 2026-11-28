@@ -8,7 +8,7 @@
  *
  * Owner-fixed (DEC-491 and the FEAT-326 ticket): ~150 rocks a slide; oblong, stackable rocks in 7 sizes; a boss rock's
  * physics shape is a 12-point convex hull while the drawn rock is unchanged (the one MESH == PHYSICS exception);
- * 20 charges (DEC-507); "split large rocks into smaller rocks. Then if it hits a small rock directly it just deletes it"; rocks
+ * 18 charges (owner, 2026-11-27); "split large rocks into smaller rocks. Then if it hits a small rock directly it just deletes it"; rocks
  * sleep until disturbed (the engine's own sleep, nothing added). The live slide's round rocks (rockslide.js) are
  * untouched. Every number marked [DEFAULT] is the prototype's simplest pick, listed in the ticket's Open questions.
  *
@@ -44,7 +44,7 @@ export const BOSS = {
   widthM: 10,                       // across the road: the asphalt, edge to edge (road.js roadHalfWidth 5); the shoulders are rock
   depthM: 2.5,                      // [DEFAULT] mean fill height of the drop heap (it settles lower); DEC-496 "does not block
                                     // the road enough": 1.5 settled to a 0.62–0.75 m crest. Same rocks, shorter and taller heap
-  charges: 20,                      // DEC-507: "all 20 at the start" (was "more like 12")
+  charges: 18,                      // owner 2026-11-27: "lets lower to 18 total charges" (DEC-507 had 20)
   chargeKg: 2.5,                    // [DEFAULT] a thrown bundle
   armS: 0.15, fuseS: 4,             // [DEFAULT] impact fuse, live after armS; goes off at fuseS whatever it touched
   directR: 1.2,                     // [DEFAULT] m from the charge to a rock's surface: a "direct hit" (split / delete)
@@ -360,7 +360,8 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     // (DEC-507: dug in up to digMax) all along it, as digNeed measured it.
     const W = heapLenM() / 2 + SITE.marginM + 5
     const dug = (st) => { const D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad); return (x, z) => rawH(x, z) - D }
-    const major = [campNode(), ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }]
+    const lp = leg.entry.centerline.primitives.at(-1)   // the boss road leaves the camp the way the leg arrives (no kink at the join)
+    const major = [{ ...campNode(), dx: Math.cos(lp.theta1), dz: Math.sin(lp.theta1) }, ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }]
     const tip = (nd, sgn) => ({ x: nd.x + sgn * nd.dx * (nd.hold ?? 0), z: nd.z + sgn * nd.dz * (nd.hold ?? 0) })
     const viaNodes = (sp) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp), major[i]); return n }
     // Through the world's sites at twice their spacing: the five sites already bend it, and with a via every 640 m it came

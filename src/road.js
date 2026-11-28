@@ -2779,7 +2779,12 @@ export class RoadSystem {
         for (let i = 0; i < nodes.length; i++) {
             if (i > 0) {
                 const a = nodes[i - 1], b = nodes[i], ia = endId(i - 1, ends[i - 1].b), ib = endId(i, ends[i].a)
-                const dirs = { startDir: { x: a.dx, z: a.dz }, goalDir: { x: b.dx, z: b.dz } }
+                // G1 at a via (a node with no stretch): its heading is whatever the road arrives with — the piece in is not
+                // pinned there, the piece out leaves along it. A pinned via whose pin the router had to drop (it retries
+                // unpinned) left a heading kink: owner's tear, 2026-11-27, a 58° fold on the leg (R 8.4 m).
+                const last = prims.at(-1), arrived = last ? { x: Math.cos(last.theta1), z: Math.sin(last.theta1) } : null
+                const dirs = { startDir: i > 1 && !ends[i - 1].W && arrived ? arrived : { x: a.dx, z: a.dz },
+                    goalDir: ends[i].W || i === nodes.length - 1 ? { x: b.dx, z: b.dz } : undefined }
                 const yS = i === 1 ? yA : (ends[i - 1].W ? nodes[i - 1].holdY(ends[i - 1].b.x, ends[i - 1].b.z) : undefined)
                 const yE = ends[i].W ? nodes[i].holdY(ends[i].a.x, ends[i].a.z) : undefined
                 let best = null
