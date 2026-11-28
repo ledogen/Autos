@@ -1,7 +1,7 @@
 ---
 id: BUG-271
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-11-28
 source: owner, 2026-11-28 — "when taking the day 3 job box freight mission i diverged from the gps line to here. the chevrons were pointing me forward (away from the original gps line) while the map view line didnt diverge from its original shape at all"
@@ -29,3 +29,6 @@ new way, but the line on the map kept its original shape. The two must show the 
 ## Log
 - 2026-11-28 — minted from the owner's chat report while testing card `bug260-reroute-drive`.
 - 2026-11-28 — land/bug-271-map-line. Cause: the re-plan fired (StrayGuide) but only gps.js's getRoute read it; map2d's line came from missionSystem.markers() (the job's accept-time poly) and "to go" from routeRemaining() (same poly). Fix: MissionSystem takes getDetour (main.js _jobDetour = the StrayGuide's line for a running job); markers() and routeRemaining() read it. Gate gps-job-reroute: 3 checks fail without src, pass with. Gate reproduces a point-to-point job (the capture's exact state not replayed). Not covered: a fetch's leg routes carry no poly, so StrayGuide never re-plans them (pre-existing); multi-drop/demolition keep their own tour guides.
+
+## Resolution
+2026-11-28 — landed on main (affected gates green, smoke 43 steps green, pad-e2e green). Not pushed.

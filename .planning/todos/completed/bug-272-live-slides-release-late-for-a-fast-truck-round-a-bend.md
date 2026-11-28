@@ -1,7 +1,7 @@
 ---
 id: BUG-272
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-28
 source: owner, 2026-11-28 — "small slides were great, sometimes triggered slightly too late (when the player was traveling fast)"
@@ -30,3 +30,6 @@ Measured on the prototype, first rock ahead of the truck, p10 / p90: 15 m/s 0.27
 
 ## Log
 - 2026-11-28 — found by the FEAT-326 slice 8 agent; minted and carried to main by the orchestrator.
+
+## Resolution
+2026-11-28 — landed on main (affected gates green, smoke 43 steps green, pad-e2e green). Not pushed.
