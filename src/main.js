@@ -3383,6 +3383,33 @@ const CLUTTER_MS = 1
 // FEAT-72 (DEC-501): the region's road signs, placed once at go-live (src/road-signs.js) and streamed in with the yards.
 // Knocked like the lawn furniture (_ornaments): "it stands again when its patch re-streams" (DEC-473's path).
 let _roadSigns = []
+// FEAT-72 (DEC-512, owner: "dont glow at night unless illuminated by the headlights … real signs have retroreflectors").
+// A sign face is RETROREFLECTIVE sheeting, which sends light back toward its source. Two terms, both honest:
+//  • by day the open sky lights the face whichever side the sun is on: an emissive of SIGN_SKY × its own paint, scaled
+//    each frame by the same daylight measure as the rings' curtain, so it is gone at night (the back-lit fix, round 1);
+//  • the spot lamps' light on the face (cone, distance, beam cookie and shadow already applied by three.js) comes back
+//    × SIGN_RETRO, weighted by how nearly the camera looks along that lamp's beam (cos^8: half at ~24°). The truck's
+//    headlights sit just under the driver's eye, so they make the sign vivid; no other light does.
+const SIGN_SKY = 0.35, SIGN_RETRO = 8   // [DEFAULT] SIGN_RETRO: tuned on the night shots (wip/feat-72)
+const _signFaceMats = new Set()
+const _RETRO_SPOT = (() => {   // three's lights chunk with one line before the SPOT loop's RE_Direct
+  const ch = THREE.ShaderChunk.lights_fragment_begin, i = ch.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )')
+  return ch.slice(0, i) + ch.slice(i).replace('RE_Direct(', 'signRetro += directLight.color * saturate( dot( geometryNormal, directLight.direction ) )'
+    + ' * pow( saturate( dot( geometryViewDir, directLight.direction ) ), 8.0 );\n\t\tRE_Direct(')
+})()
+function _retroSignFace (m) {
+  if (m.userData.retro) return
+  m.userData.retro = true
+  m.emissiveMap = m.map; m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 0
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'void main() {\n\tvec3 signRetro = vec3( 0.0 );')
+      .replace('#include <lights_fragment_begin>', _RETRO_SPOT)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n\treflectedLight.directDiffuse += signRetro * diffuseColor.rgb * ${SIGN_RETRO.toFixed(1)};`)
+  }
+  m.needsUpdate = true
+  _signFaceMats.add(m)
+}
 // BUG-164: one Group per POI holding its model (or cube) and its yard, culled as a unit past the drawn terrain
 // (_updateMissionRings). Before this every building in the region drew at any range: past the terrain edge it hung
 // in the sky as a fog-coloured silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
@@ -3549,10 +3576,13 @@ function _rebuildPoiMarkers () {
  * model streams in).
  */
 function _spawnSatellite (sat, parent) {
-  const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant })
+  const onReady = sat.key.startsWith('sign') ? (inst) => inst.traverse(o => {   // FEAT-72: shared, so patched once
+    if (o.isMesh && /SignFace/.test(o.material?.name)) _retroSignFace(o.material)
+  }) : null
+  const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant, onReady })
   m.position.set(sat.x, sat.y, sat.z)
   m.rotation.y = sat.yaw
-  if (sat.mirror) m.scale.x = -1   // FEAT-72: a winding-road sign's S starts the way its first bend turns
+  if (sat.mirror) m.scale.x = -1   // FEAT-72: a winding-road / hairpin sign turns the way its bend does
   parent.add(m)
   const knock = PROP_MODELS[sat.key]?.knockable
   if (knock) {
@@ -11962,6 +11992,7 @@ function loop (t) {
   skySystem.particleShadeTint(SUN_SHADE_UNIFORMS.uShadeTint.value)
   const _ringGlow = RING_GLOW * (0.2126 * _particleLight.r + 0.7152 * _particleLight.g + 0.0722 * _particleLight.b)
   for (const m of _ringMats) m.emissiveIntensity = _ringGlow
+  for (const m of _signFaceMats) m.emissiveIntensity = _ringGlow * (SIGN_SKY / RING_GLOW)   // FEAT-72: the sky's share
 
   // FEAT-39: GPS overlay. Early-outs to nothing when no mission is live, so free roam pays a
   // null check. Off in the lab, which has no road network to navigate.
