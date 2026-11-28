@@ -2762,15 +2762,17 @@ export class RoadSystem {
      *   the sites' places on it are siteS) for whoever walks the whole road.
      */
     addStoryRun(nodes, { yA, bankCore = 30, bankFade = 10, bankSlope = 1.2 } = {}) {
-        // The reach at each end of a stretch: the deck goes on straight past the window, following the dug ground at no
-        // more than the surface cap (gMaxRoad) from the window's end, for up to `reach` m and while it stays within the
-        // fill the router can start from (fillMax, less 2 m). At a site over a crest the ground falls off the heading at
-        // up to 70 %: there it stops short, and the connector there takes the difference out of the window's outer end.
+        // The reach at each end of a stretch: the deck goes on straight past the window at the window's own chord grade
+        // (capped at gMaxRoad), for up to `reach` m and while it stays within the fill the router can start from (fillMax,
+        // less 2 m). Following the dug ground instead ran up to 64 % at a site over a crest, and its end grade met the
+        // routed piece's with steps of 28–34 %/10 m at the connector (region max 16–22). Where the ground falls off the
+        // heading it stops short, and the connector there takes the difference out of the window's outer end.
         const C2 = this._v2Costs(), fillLim = C2.fillMax - 2
         const reach = this.junctionCutbackDist() + 0.5 * (this._params.roadHalfWidth ?? 5) + DEG2_SHARP_PULLBACK
         const ext = (nd, sgn) => {
             const x0 = nd.x + sgn * nd.dx * nd.hold, z0 = nd.z + sgn * nd.dz * nd.hold, y0 = nd.holdY(x0, z0)
-            const yAt = (u) => Math.max(y0 - C2.gMaxRoad * u, Math.min(y0 + C2.gMaxRoad * u, nd.holdY(x0 + sgn * nd.dx * u, z0 + sgn * nd.dz * u)))
+            const g = Math.max(-C2.gMaxRoad, Math.min(C2.gMaxRoad, (y0 - nd.holdY(nd.x - sgn * nd.dx * nd.hold, nd.z - sgn * nd.dz * nd.hold)) / (2 * nd.hold)))
+            const yAt = (u) => y0 + g * u
             let L = 0
             for (let u = 1; u <= reach; u++) { if (yAt(u) - this._coarseH(x0 + sgn * nd.dx * u, z0 + sgn * nd.dz * u) > fillLim) break; L = u }
             return { L, yAt }

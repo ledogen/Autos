@@ -365,8 +365,8 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     const tip = (nd, sgn) => ({ x: nd.x + sgn * nd.dx * (nd.hold ?? 0), z: nd.z + sgn * nd.dz * (nd.hold ?? 0) })
     const viaNodes = (sp) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp), major[i]); return n }
     // Through the world's sites at twice their spacing: the five sites already bend it, and with a via every 640 m it came
-    // out ~20 % twistier than the region's roads; one edge per piece (no vias) sometimes does not route at all and costs
-    // ~55 s finding that out (seed 2971426336). Fallbacks: every site, then one edge per piece.
+    // out ~20 % twistier than the region's roads; one piece sometimes has no corridor at all and costs
+    // ~10 s finding that out (seed 2971426336, at twice the spacing). Fallbacks: every site, then one edge per piece.
     // A re-pick's pieces are keyed by their new ends: the last round's go first, and come back if this one does not route.
     for (const k of prev?.keys ?? []) road._network.delete(k)
     boss = road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
