@@ -35,7 +35,8 @@ const { __b3 } = await import('../src/physics-engine.js')
 const { stepPhysics } = await import('../src/physics.js')
 const { computeStaticEquilibrium } = await import('../src/suspension.js')
 const { runAt } = await import('../src/rockslide.js')
-const { BossSlide, BOSS, SITE, ROUTE: BROUTE, buildBossWorld, heapLenM } = await import('../src/boss-slide.js')
+const { BossSlide, BOSS, SITE, ROUTE: BROUTE, buildBossWorld, heapLenM, onWayOut } = await import('../src/boss-slide.js')
+const { POI_PARAMS } = await import('../src/poi.js')
 const { candidateAt } = await import('../src/rockslide.js')
 const { DEFAULT_VEHICLE_MODEL } = await import('../data/vehicle-models.js')
 const { GROUP_DEBRIS, GROUP_STATIC } = await import('../src/physics-engine.js')
@@ -298,6 +299,7 @@ if (ROUTE) {
   w.pois.build(C, REGION_RADIUS_M, rep.mainNodes)
   const isWet = (x, z) => { const h = w.water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || w.water.isRoadNoGo(x, z) }
   const rawH = (x, z) => w.terr.rawHeightWorld(x, z)
+  if (arg('vias', null) === '0') BROUTE.vias = false   // the first slice-4 build, for a before/after
   const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
   w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
@@ -316,6 +318,34 @@ if (ROUTE) {
     return { km: c.at(-1) / 1000, grade: 100 * g, gAt, cut, fill, bores: e.tunnelSpans?.length ?? 0 }
   }
   const L = stats(leg.entry), B = stats(boss.entry)
+  // Road character (owner, 2026-11-27: the leg "was very very straight"): heading change per km and bends per km, the
+  // centre line resampled every 10 m; a bend = a run of same-handed 10 m steps each turning ≥ 1.5° (R ≲ 380 m), ≥ 10° in all.
+  const character = (lines) => {
+    let km = 0, turn = 0, bends = 0
+    for (const P of lines) {
+      const S = []; let acc = 0, next = 0
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z)
+        for (; next <= acc + l && l > 0; next += 10) { const t = (next - acc) / l; S.push([a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t]) }
+        acc += l
+      }
+      km += acc / 1000
+      let run = 0, sgn = 0
+      for (let k = 2; k < S.length; k++) {
+        const h1 = Math.atan2(S[k - 1][1] - S[k - 2][1], S[k - 1][0] - S[k - 2][0]), h2 = Math.atan2(S[k][1] - S[k - 1][1], S[k][0] - S[k - 1][0])
+        const d = ((h2 - h1 + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * 180 / Math.PI
+        turn += Math.abs(d)
+        if (Math.abs(d) >= 1.5 && (Math.sign(d) === sgn || !run)) { run += Math.abs(d); sgn = Math.sign(d) }
+        else { if (run >= 10) bends++; run = Math.abs(d) >= 1.5 ? Math.abs(d) : 0; sgn = Math.sign(d) }
+      }
+      if (run >= 10) bends++
+    }
+    return { degKm: Math.round(turn / km), bendsKm: +(bends / km).toFixed(2), km: +km.toFixed(1) }
+  }
+  const inR = q => Math.hypot(q.x - C.x, q.z - C.z) <= REGION_RADIUS_M
+  const CH = { region: character([...w.road._network.values()].filter(e => !e.story && e.points.every(inR)).map(e => e.points)),
+    leg: character([leg.entry.points]), boss: character([boss.entry.points]) }
+  console.log(`  character (heading change °/km, bends/km): region ${CH.region.degKm} / ${CH.region.bendsKm} over ${CH.region.km} km · leg ${CH.leg.degKm} / ${CH.leg.bendsKm} · boss ${CH.boss.degKm} / ${CH.boss.bendsKm}`)
   if (arg('xs', null)) { const p = boss.entry.points, c = boss.entry.polyCum, out = []; for (let i = 0; i < p.length; i++) if (Math.abs(c[i] - B.gAt) < 40) out.push(`${c[i].toFixed(0)}:${p[i].y.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`); console.log('    steepest: s:deck/raw ' + out.join(' ') + ` | infeasible ${w.road._v2Infeasible} siteS ${boss.siteS.map(v => v.toFixed(0))}`) }
   // DEC-507 live slides on the leg (not built in this slice): the live slide finder's candidates, both senses, every 20 m.
   let liveCands = 0
@@ -340,8 +370,46 @@ if (ROUTE) {
     for (let d = -24; d <= 24; d += 4) raw.push((rawH(q.x - q.tz * d, q.z + q.tx * d) - q.y).toFixed(1))
     console.log(`    xs site ${k + 1} built (−24…24 m by 2, over the deck): ${row.join(' ')}\n       raw (by 4): ${raw.join(' ')} | tunnel ${!!boss.entry.tunnelSpans?.some(t => t.s0 < s + 30 && t.s1 > s - 30)}`)
   }
+  // The way out, DRIVEN (the owner, 2026-11-27: the soft barrier reset him on the way to the camp): poses every 5 m and
+  // 0, ±4 and ±8 m across, from 300 m inside the region line out the open exit and along the leg to the camp, each judged as main.js's
+  // edge fade (_checkEdge: past R − REGION_MARGIN + poiEdgeFadeM) and story.js's wall (past R, within R + 100) judge it.
+  const keys = new Set([plan.exit.key, leg.key, boss.key]), edgeR = REGION_RADIUS_M - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
+  const dC = q => Math.hypot(q.x - C.x, q.z - C.z)
+  let ex = w.road._network.get(plan.exit.key).points
+  if (dC(ex[0]) > dC(ex.at(-1))) ex = [...ex].reverse()
+  // Every road a truck can come to the exit by: the region runs into its inner end, and on back while their far end is
+  // out past R − 300 m — never a closed exit (a run cut by the trim). Then the exit and the leg.
+  const lines = [ex], used = new Set([...keys, ...plan.scores.map(o => o.key)]), open = [ex[0]]
+  for (let k = 0; k < 40 && open.length; k++) {
+    const p0 = open.shift(); if (dC(p0) < REGION_RADIUS_M - 300) continue
+    const at = q => Math.hypot(q.x - p0.x, q.z - p0.z) < 1
+    for (const [kk, e] of w.road._network) if (!used.has(kk) && !e.story && (at(e.points[0]) || at(e.points.at(-1)))) {
+      used.add(kk); lines.push(e.points); open.push(at(e.points[0]) ? e.points.at(-1) : e.points[0])
+    }
+  }
+  lines.push(leg.entry.points)
+  const sweep = { poses: 0, edge: [], wall: [], before: 0 }
+  for (const path of lines) for (let i = 1, acc = 0; i < path.length; i++) {
+    const a = path[i - 1], b = path[i], L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 1e-6) continue
+    const tx = (b.x - a.x) / L, tz = (b.z - a.z) / L
+    for (let t = (5 - acc % 5) % 5; t < L; t += 5) {
+      const q0 = { x: a.x + tx * t, z: a.z + tz * t }
+      if (dC(q0) < REGION_RADIUS_M - 300) continue
+      for (const o of [-8, -4, 0, 4, 8]) {
+        const q = { x: q0.x - tz * o, z: q0.z + tx * o }, d = dC(q), on = onWayOut(bw.way, q.x, q.z); sweep.poses++
+        if (d > edgeR && !keys.has(w.road.queryNearest(q.x, q.z, 80)?.runKey)) sweep.before++   // the slice-4 test (nearest run's key), for the record
+        if (d > edgeR && !on) sweep.edge.push({ x: q.x, z: q.z, d, o })
+        if (d > REGION_RADIUS_M && d <= REGION_RADIUS_M + 100 && !on) sweep.wall.push({ x: q.x, z: q.z, d, o })
+      }
+    }
+    acc += L
+  }
+  const fmt = f => `(${f.x.toFixed(0)}, ${f.z.toFixed(0)}) r ${f.d.toFixed(0)} m, ${f.o} m across`
+  console.log(`  way out driven: ${sweep.poses} poses on ${lines.length} runs (exit run starts ${dC(ex[0]).toFixed(0)} m out): edge fade fires at ${sweep.edge.length} (nearest-run test: ${sweep.before}), wall at ${sweep.wall.length}` +
+    (sweep.edge.length ? ` | first edge ${fmt(sweep.edge[0])} · last ${fmt(sweep.edge.at(-1))}` : '') + (sweep.wall.length ? ` | first wall ${fmt(sweep.wall[0])}` : ''))
+  check(!sweep.edge.length && !sweep.wall.length, 'the way out (open exit, leg, camp) is never returned by the edge fade or the wall')
   const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
-    deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands }
+    wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands }
   console.log(`RESULT ${JSON.stringify(res)}`)
   // The sheet's data: the region, the network, the story roads, the sites.
   const xz = e => Array.from(e.points, p => [+p.x.toFixed(0), +p.z.toFixed(0)]).filter((_, i, a) => i % 5 === 0 || i === a.length - 1)

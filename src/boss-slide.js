@@ -87,7 +87,9 @@ export const SITE = {
 }
 
 export const ROUTE = {
-  trimM: 100,         // [DEFAULT] DEC-509 "trim the roads shortly after the boundaries": this far past the region radius
+  trimM: 100,
+  wayInM: 300,
+  vias: true,         // the leg goes through the world's own road sites (false: one routed edge per piece, slice 4's first build)        // the way out (onWayOut) starts this far inside the region, well inside the edge fade's line         // [DEFAULT] DEC-509 "trim the roads shortly after the boundaries": this far past the region radius
   legM: 2000,         // DEC-507 "a couple kilometers up that road": the camp this far (straight line) from the exit's cut
   bossM: 7000,        // [DEFAULT] camp → end in a straight line; routed, 8–10 km of road (DEC-507)
   at: [0.15, 0.32, 0.49, 0.66, 0.83],   // [DEFAULT] the five sites' nominal places, as shares of camp → end
@@ -266,6 +268,53 @@ export function planBossWorld (exits, center, trimR, rawH, isWet = () => false, 
  * road routed again. Then the camp moves to the leg's end (poi.js moveCamp).
  * @returns {{ plan, leg, boss, holds: Array<object>, rounds: number, ms: number } | null}
  */
+/**
+ * The way out of the region: the roads from `inR` inside it out to the open exit (the exit run, and every region run
+ * that leads to its inner end while that end lies out past inR — never a closed exit, `closed`), then the leg and the
+ * boss road. One flat segment list.
+ * BUG (owner, 2026-11-27, reset on the right road): the old test asked which run was NEAREST, so an exit whose inner end
+ * sat out past the edge-fade line left the road to it unexempted, and at a node the nearest run can be a closed stub.
+ */
+function wayOut (road, center, inR, exKey, closed, runs) {
+  const dC = q => Math.hypot(q.x - center.x, q.z - center.z), ex = road._network.get(exKey).points, lines = [ex]
+  const seen = new Set([exKey, ...closed]), open = [dC(ex[0]) < dC(ex.at(-1)) ? ex[0] : ex.at(-1)]
+  let from = dC(open[0])
+  for (let k = 0; k < 40 && open.length; k++) {   // back toward the centre: every run into a node out past inR, breadth first
+    const p0 = open.shift()
+    if (dC(p0) <= inR) continue
+    for (const [key, e] of road._network) {
+      if (seen.has(key) || e.story || !e.points?.length) continue
+      const a = e.points[0], b = e.points.at(-1)
+      const far = Math.hypot(a.x - p0.x, a.z - p0.z) < 1 ? b : Math.hypot(b.x - p0.x, b.z - p0.z) < 1 ? a : null
+      if (!far) continue
+      seen.add(key); lines.push(e.points); open.push(far); from = Math.min(from, dC(far))
+    }
+  }
+  for (const e of runs) if (e) lines.push(e.points)
+  const n = lines.reduce((t, l) => t + l.length, 0), seg = new Float64Array(4 * n)
+  let m = 0
+  for (const l of lines) for (let i = 1; i < l.length; i++) { seg[m++] = l[i - 1].x; seg[m++] = l[i - 1].z; seg[m++] = l[i].x; seg[m++] = l[i].z }
+  return { seg: seg.subarray(0, m), from }
+}
+
+/**
+ * True when (x, z) lies within `r` of the way out (wayOut): the story wall and the edge fade leave a truck there alone
+ * (main.js, story.js, poi.js moveCamp's barricades; test/boss-slide-proof.mjs drives it). 25 m: the 7.5 m deck and
+ * shoulder, the camp's pad beside it (12 m out, 4 m wide) and a cut corner; a truck that leaves the road by more is brought back.
+ */
+// ponytail: a scan of every segment (~3–4 k, ~10 µs); a grid if it ever runs per physics step on a long way
+export function onWayOut (way, x, z, r = 25) {
+  const s = way?.seg, r2 = r * r
+  if (!s) return false
+  for (let i = 0; i < s.length; i += 4) {
+    const ax = s[i], az = s[i + 1], dx = s[i + 2] - ax, dz = s[i + 3] - az, L2 = dx * dx + dz * dz
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
+    const ex = ax + dx * t - x, ez = az + dz * t - z
+    if (ex * ex + ez * ez <= r2) return true
+  }
+  return false
+}
+
 export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet = () => false }) {
   const t0 = performance.now(), trimR = R + ROUTE.trimM
   const exits = road.storyTrim(center, trimR)
@@ -274,8 +323,36 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   const ex = plan.exit, dir = (a, b) => _dirTo(a, b)
   const sites = () => plan.sites.filter(Boolean)
   const campNode = () => ({ x: plan.camp.x, z: plan.camp.z, ...dir(plan.camp, sites()[0] ?? plan.end) })
-  const leg = road.addStoryRun([{ id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }, campNode()], { yA: ex.y })
-  let boss = null, holds = [], rounds = 0
+  // Road character (owner, 2026-11-27: the leg "was very very straight"): one routed edge of 2 km has no reason to bend
+  // (cTurn prices every turn), where the world's roads wander because they join blue-noise, valley-snapped sites ~640 m
+  // apart. So the leg goes through the world's own sites (road._anchorSites, the same vocabulary, past the trim); the boss
+  // road through every other one (below).
+  const SP = road._params?.roadSiteSpacing ?? 640
+  const vias = (a, b, S = SP) => {
+    if (!ROUTE.vias) return []
+    const D = Math.hypot(b.x - a.x, b.z - a.z), n = Math.round(D / S) - 1, ux = (b.x - a.x) / D, uz = (b.z - a.z) / D, out = []
+    let tPrev = 0
+    for (let k = 1; k <= n; k++) {
+      const px = a.x + ux * D * k / (n + 1), pz = a.z + uz * D * k / (n + 1), cx = Math.floor(px / SP), cz = Math.floor(pz / SP), rc = Math.ceil(0.6 * S / SP)
+      let best = null
+      for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) for (const st of road._anchorSites(cx + i, cz + j)) {
+        const q = st.pos0, t = (q.x - a.x) * ux + (q.z - a.z) * uz, dd = Math.hypot(q.x - px, q.z - pz)
+        if (t < tPrev + 0.4 * S || t > D - 0.4 * S || dd > 0.6 * S || isWet(q.x, q.z) || Math.hypot(q.x - center.x, q.z - center.z) < trimR + 50) continue
+        if (!best || dd < best.dd) best = { x: q.x, z: q.z, t, dd }
+      }
+      if (best) { out.push(best); tPrev = best.t }
+    }
+    return out
+  }
+  // Nodes a → (the sites between) → b, each via passed along the chord from the node before it to the node after it.
+  const through = (a, b, from = a, to = b, sp = SP) => {
+    const v = vias(from, to, sp), all = [a, ...v, b]
+    return v.map((q, k) => ({ x: q.x, z: q.z, ..._dirTo(all[k], all[k + 2]) }))
+  }
+  const exN = { id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }
+  const leg = road.addStoryRun([exN, ...through(exN, campNode()), campNode()], { yA: ex.y })
+    ?? road.addStoryRun([exN, campNode()], { yA: ex.y })
+  let boss = null, prev = null, holds = [], rounds = 0
   const skip = plan.sites.map(() => [])
   for (; leg; rounds++) {
     const ss = sites(), last = ss.at(-1) ?? plan.camp
@@ -283,10 +360,16 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     // (DEC-507: dug in up to digMax) all along it, as digNeed measured it.
     const W = heapLenM() / 2 + SITE.marginM + 5
     const dug = (st) => { const D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad); return (x, z) => rawH(x, z) - D }
-    boss = road.addStoryRun([campNode(), ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })),
-      { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }], { bankSlope: ROUTE.bankSlope })
+    const major = [campNode(), ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }]
+    const tip = (nd, sgn) => ({ x: nd.x + sgn * nd.dx * (nd.hold ?? 0), z: nd.z + sgn * nd.dz * (nd.hold ?? 0) })
+    const viaNodes = (sp) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp), major[i]); return n }
+    // Through the world's sites at twice their spacing: the five sites already bend it, and with a via every 640 m it came
+    // out ~20 % twistier than the region's roads; one edge per piece (no vias) sometimes does not route at all and costs
+    // ~55 s finding that out (seed 2971426336). Fallbacks: every site, then one edge per piece.
+    boss = road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
+      ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope })
     road.storyRoadsDone()
-    if (!boss) break
+    if (!boss) { boss = prev; break }   // a re-pick that does not route keeps the last road (its entry is still in the network)
     holds = boss.siteS.map(s => siteHolds(heightAt, boss.entry, s))
     if (holds.every(h => h.ok) || rounds >= ROUTE.repick) break
     // Re-pick each failed site in its own window, past the ones already tried; the camp's heading follows the first.
@@ -298,10 +381,12 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
         plan.sites[w] = bestSite(rawH, isWet, plan.win[w].x, plan.win[w].z, plan.ux, plan.uz, { skip: skip[w] }) ?? plan.sites[w]
       }
     }
-    road._network.delete(boss.key)
+    prev = boss   // the next round's road replaces it under the same key, or (not routing) leaves it standing
   }
-  if (leg) pois?.moveCamp(leg.ids[0], leg.ids.at(-1), ex.key)
-  return { plan, leg, boss, holds, rounds, ms: performance.now() - t0 }
+  if (boss) boss.entry.mapHidden = true   // DEC-507: "the boss road is not drawn on the map" (the GPS line still guides)
+  const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.entry, boss?.entry])
+  if (leg) pois?.moveCamp(leg.ids[0], leg.ids.at(-1), (x, z) => onWayOut(way, x, z))
+  return { plan, leg, boss, holds, rounds, way, ms: performance.now() - t0 }
 }
 
 /** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */

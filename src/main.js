@@ -25,7 +25,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide, buildBossWorld, heapLenM } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads)
+import { BossSlide, buildBossWorld, heapLenM, onWayOut } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -2949,20 +2949,21 @@ function _buildBossWorld (center, radius) {
   const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
   const bw = buildBossWorld({ road: roadSystem, pois: poiSystem, center, R: radius, isWet,
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
-  window.__bossWorld = bw   // dev handle — the sheet, the owner's coordinates
-  if (!bw?.boss) { console.warn('[FEAT-326] no boss world for this seed'); return }
+  window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
+  if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return }
+  if (!bw.boss) { _boss = { way: bw.way, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return }
   const e = bw.boss.entry, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
   // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
   marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
-  _boss = { keys: new Set([bw.plan.exit.key, bw.leg.key, bw.boss.key]), sites: bw.boss.siteS.map(s => ({ e, s, built: false })),
+  _boss = { way: bw.way, sites: bw.boss.siteS.map(s => ({ e, s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, started: false, done: false, marker }
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.siteS.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})`)
 }
-/** True within 80 m of the open exit, the camp leg or the boss road: the story wall and the edge fade leave it alone. */
+/** True on the way out (the road to the open exit, the exit, the camp leg, the boss road): the wall and the edge fade leave it alone. */
 function _onBossRoads (x, z) {
-  return !!_boss && _boss.keys.has(roadSystem.queryNearest(x, z, 80)?.runKey)
+  return !!_boss && onWayOut(_boss.way, x, z)
 }
 function _bossTick () {
   const b = _boss, p = vehicleState.position

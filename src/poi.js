@@ -723,10 +723,10 @@ export class PoiSystem {
     /**
      * FEAT-326 PROTOTYPE (DEC-510): the expedition camp moves to the end of the story's camp leg, run aId → bId (road.js
      * addStoryRun): the pad nearest the leg's end that passes the ordinary battery (_evaluate), dressed as build()
-     * dresses it. The old camp's barricade row and every row on the run `openKey` (the open exit) go. Hands the pads over
+     * dresses it. The old camp's barricade row and every row on the way out (`onWay(x, z)`, boss-slide.js onWayOut) go. Hands the pads over
      * again. False (camp unchanged) when no pad fits within 400 m of the end.
      */
-    moveCamp (aId, bId, openKey) {
+    moveCamp (aId, bId, onWay) {
         const road = this._d.getRoad(), P = { ...POI_PARAMS, ...this._d.getParams() }, seed = this._d.getSeed()
         const ed = road.edgeParData(aId, bId), i = this._list?.findIndex(q => q.type === CAMP_SLOT.type) ?? -1
         if (!ed || i < 0) return false
@@ -740,7 +740,7 @@ export class PoiSystem {
             const rec = { id: `camp:${key}`, index: old.index, aId, bId, edge: key, padKind: 'std', s, runKey: key, ...best, roadM: 0, rowS: s }
             this._list[i] = this._dress(rec, CAMP_SLOT, slotPadKind(CAMP_SLOT), null, seed, P)
             this._list[i].index = old.index
-            this._barricades = this.barricades().filter(b => Math.hypot(b.x - old.x, b.z - old.z) > 60 && road.queryNearest(b.x, b.z, 12)?.runKey !== openKey)
+            this._barricades = this.barricades().filter(b => Math.hypot(b.x - old.x, b.z - old.z) > 60 && !onWay(b.x, b.z))
             road.setPoiPads(this._list)
             return true
         }

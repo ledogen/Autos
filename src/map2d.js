@@ -2496,7 +2496,7 @@ export class Map2D {
         if (!path) {
             path = new Path2D()
             for (const e of road._network.values()) {
-                if (!e.points || e.points.length < 2) continue
+                if (!e.points || e.points.length < 2 || e.mapHidden) continue   // FEAT-326 (DEC-507): the boss road is not drawn
                 // Bored stretches are SKIPPED here and drawn by _drawTunnels in a lighter ink. Cutting
                 // them out at the source is what makes that possible: the alternative — laying the
                 // black road down whole and painting the tunnel over it — would need an opaque erase
@@ -2584,7 +2584,7 @@ export class Map2D {
         if (!road || !road._network) return
         ctx.lineJoin = 'round'
         for (const e of road._network.values()) {
-            if (!e.tunnelSpans || !e.points || !e.polyCum) continue
+            if (!e.tunnelSpans || !e.points || !e.polyCum || e.mapHidden) continue
             for (const sp of e.tunnelSpans) {
                 // The bore itself: same centreline, lighter ink and a shade thinner, so it reads as
                 // road-under-ground without competing with the surface network.
