@@ -1,4 +1,4 @@
-// GATE (FEAT-72 / FEAT-279 Tier 1, DEC-501): road signs are derived from the road and never lie.
+// GATE (FEAT-72 / FEAT-279, DEC-501 + DEC-512): road signs are derived from the road and never lie.
 //
 // Per seed, the story region as story mode builds it (test/lib/story-region.mjs + the route houses), then
 // src/road-signs.js placeRoadSigns exactly as main.js calls it. Checks:
@@ -8,11 +8,13 @@
 //      (the heading, read straight off the points). Grade: the deck ahead drops ≥ 13 % mean over 150 m (15 % held, the
 //      < 20 m gaps bridged), read off the points' heights. Tee / Cross / Stop: the run ends ahead at a node of 3 /
 //      ≥ 4 legs, and a Tee or Stop's road is NOT one of the node's two most anti-parallel legs (recomputed here).
-//      Rockslide: a station the slide finder (rockslide.js candidateAt) accepts lies ahead inside the window.
+//      Hairpin: the road ahead turns ≥ 135° one way within its window, mirrored to that hand. Advisory: a bend ahead
+//      turns the way the arrow points, its posted MPH is below par's approach and at or under par's speed in the bend,
+//      and the face's number is that MPH. No rock slide sign anywhere (DEC-512).
 //   2. CLEARANCE — no road centreline within 5.5 m (off every asphalt), outside every junction pad and POI lot,
 //      out of water, not in a tunnel span, ground within 1 m of the driven deck, inside the region.
-//   3. NONE MISSING — every series, every downgrade, every 3-way stem, every 4-way approach and every slide area in the
-//      region has its sign, or an exemption with its reason (no spot clear inside its window). Exemptions ≤ 5 % a type.
+//   3. NONE MISSING — every series, every downgrade, every 3-way stem, every 4-way approach, every hairpin and every
+//      advisory bend in the region has its sign, or an exemption with its reason (no spot clear inside its window). Exemptions ≤ 5 % a type.
 //   4. DETERMINISM — the same seed places the identical set, and a network adopted through the worker's export
 //      (exportNetwork → structuredClone → adoptNetwork, what postMessage carries) places the identical set again.
 // Reports signs per km per direction against the dive's census (FEAT-279-signs.html), and the ms per region.
@@ -22,7 +24,7 @@ import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { parseWorldSeed } from '../src/seed.js'
 import { placeRoadSigns, runHazards, SIGN_PARAMS as SP } from '../src/road-signs.js'
-import { candidateAt, runAt } from '../src/rockslide.js'
+import { runAt } from '../src/rockslide.js'
 import { buildStoryRegion } from './lib/story-region.mjs'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 
@@ -124,7 +126,7 @@ for (const seedStr of SEEDS) {
     const clearlyMinor = (legs, key) => minorIn(legs, key, true)
 
     // 1 + 2. read every sign back from where it stands
-    const hzMemo = new Map(), hzOf = (k, e) => hzMemo.get(k) ?? hzMemo.set(k, runHazards(e)).get(k)
+    const hzMemo = new Map(), hzOf = (k, e) => hzMemo.get(k) ?? hzMemo.set(k, runHazards(road, e)).get(k)
     const lies = [], blocked = []
     for (const g of A.signs) {
         const e = road._network.get(g.runKey), L = e.polyCum.at(-1)
@@ -139,8 +141,8 @@ for (const seedStr of SEEDS) {
         if (g.key === 'signTee' && !(deg === 3 && toEnd >= SP.teeM[0] - 21 && toEnd <= SP.teeM[1] + 31 && isMinor(node, g.runKey))) lie(`T: node ${deg} legs ${toEnd.toFixed(0)} m on`)
         if (g.key === 'signCross' && !(deg >= 4 && toEnd >= SP.teeM[0] - 21 && toEnd <= SP.teeM[1] + 31)) lie(`crossroad: node ${deg} legs ${toEnd.toFixed(0)} m on`)
         if (g.key === 'signCurves') {
-            const hz = hzOf(g.runKey, e).find(o => o.type === 'series' && o.dir === dir && dir * (o.h - f.s) >= -1 && dir * (o.h - f.s) <= o.dWant + 101)
-            if (!hz) lie('no winding series starts ahead')
+            const hz = hzOf(g.runKey, e).find(o => o.type === 'series' && o.dir === dir && dir * (o.h - f.s) >= -1 && dir * (o.h - f.s) <= SP.seriesMaxM + 1)
+            if (!hz) lie(`no winding series starts within ${SP.seriesMaxM} m ahead`)
             else if (hz.right === g.mirror) lie('mirrored the wrong way')
             const total = turns(e, f.s, dir, 400).reduce((a, d) => a + Math.abs(d), 0)
             if (total < 20 * Math.PI / 180) lie(`the road ahead turns only ${(total * 180 / Math.PI).toFixed(0)}°`)
@@ -158,14 +160,26 @@ for (const seedStr of SEEDS) {
             }
             if (!ok) lie('no 150 m of ≥ 13 % mean downhill ahead')
         }
-        if (g.key === 'signRockslide') {
-            let ok = false
-            const st = SP.slideStepM, lo = Math.min(f.s - dir * SP.slideInM, f.s + dir * (SP.reactS * SP.slideV + 101))
-            const hi = Math.max(f.s - dir * SP.slideInM, f.s + dir * (SP.reactS * SP.slideV + 101))
-            for (let s = Math.max(0, Math.ceil(lo / st) * st); s <= Math.min(L, hi) && !ok; s += st) {   // the finder's stations
-                ok = !!(candidateAt(road, terr.analyticHeight, e, s, 1, SP.slideV) || candidateAt(road, terr.analyticHeight, e, s, -1, SP.slideV))
+        if (g.key === 'signRockslide') lie('a rock slide sign (DEC-512: none until the camp leg)')
+        if (g.key === 'signHairpin') {
+            const hz = hzOf(g.runKey, e).find(o => o.type === 'hairpin' && o.dir === dir && dir * (o.h - f.s) >= -1 && dir * (o.h - f.s) <= o.dWant + 101)
+            if (!hz) lie('no hairpin ahead')
+            // the hairpin's turn and hand, read off the heading from the sign to past the bend's exit
+            const ts = hz && turns(e, hz.h, dir, Math.max(20, hz.firstM + 20)), sum = ts ? ts.reduce((a, d) => a + d, 0) : 0
+            if (hz && Math.abs(sum) < (SP.hairpinDeg - 15) * Math.PI / 180) lie(`the hairpin turns only ${(Math.abs(sum) * 180 / Math.PI).toFixed(0)}°`)
+            if (hz && (sum > 0) === g.mirror) lie(`the hairpin turns ${sum > 0 ? 'right' : 'left'}, the sign the other way`)
+        }
+        const adv = /^signAdv(\d+)([LR])$/.exec(g.key)
+        if (adv) {
+            const mph = +adv[1], right = adv[2] === 'R', v = mph * 0.44704
+            const hz = hzOf(g.runKey, e).find(o => o.type === 'advisory' && o.dir === dir && dir * (o.h - f.s) >= -1 && dir * (o.h - f.s) <= o.dWant + 101)
+            if (!hz) lie('no advisory bend ahead')
+            else {
+                if (hz.mph !== mph) lie(`posts ${mph}, the bend's advisory is ${hz.mph}`)
+                if (!(v < hz.vA && v <= hz.vLim + 1e-6)) lie(`posts ${mph} mph: approach ${(hz.vA / 0.44704).toFixed(0)}, par in the bend ${(hz.vLim / 0.44704).toFixed(0)}`)
+                const hand = turns(e, hz.h, dir, Math.max(10, hz.firstM)).reduce((a, d) => a + d, 0)
+                if ((hand > 0) !== right) lie(`the bend turns ${hand > 0 ? 'right' : 'left'}, the arrow the other way`)
             }
-            if (!ok) lie('no cut the slide finder accepts ahead')
         }
         // clearance
         const bl = (why) => blocked.push(`${g.key} at ${g.x.toFixed(0)},${g.z.toFixed(0)}: ${why}`)
@@ -186,7 +200,7 @@ for (const seedStr of SEEDS) {
 
     // 3. none missing: enumerate the thresholds here and find each one's sign (or exemption)
     const has = (key, runKey, dir, pred) => A.signs.some(g => g.key === key && g.runKey === runKey && g.dir === dir && pred(g))
-        || A.exempt.some(x => x.runKey === runKey && x.dir === dir && pred(x) && x.claim.startsWith({ signStop: 'stop', signTee: 'tee', signCross: 'cross', signGrade: 'grade', signCurves: 'series', signRockslide: 'slide' }[key]))
+        || A.exempt.some(x => x.runKey === runKey && x.dir === dir && pred(x) && x.claim.startsWith({ signStop: 'stop', signTee: 'tee', signCross: 'cross', signGrade: 'grade', signCurves: 'series', signHairpin: 'hairpin' }[key] ?? (key.startsWith('signAdv') ? 'advisory' : '~')))
     const missing = [], need = {}
     const want = (type, ok, what) => { need[type] = (need[type] || 0) + 1; if (!ok) missing.push(`${type}: ${what}`) }
     for (const legs of ends.values()) {
@@ -202,22 +216,12 @@ for (const seedStr of SEEDS) {
     for (const [key, e] of road._network) {
         if (!e.points || e.points.length < 3 || !e.polyCum) continue
         for (let s = 0; s < e.polyCum.at(-1); s += 2) { const c = runAt(e.points, e.polyCum, s); if (inCore(c.x, c.z)) km += 0.002 }
-        for (const o of runHazards(e)) {
-            if (o.type !== 'series' && o.type !== 'grade') continue
+        for (const o of hzOf(key, e)) {
+            if (!['series', 'grade', 'hairpin', 'advisory'].includes(o.type)) continue
             const c = runAt(e.points, e.polyCum, o.h)
             if (!inCore(c.x, c.z)) continue
-            want(o.type, has(o.type === 'grade' ? 'signGrade' : 'signCurves', key, o.dir, g => Math.abs(g.h - o.h) < 1e-6), `${key}@${o.h.toFixed(0)} dir ${o.dir}`)
-        }
-    }
-    // slide areas: every accepted station in the core is inside a signed (or exempt) area, both ways
-    const areas = [...A.signs, ...A.exempt].filter(g => g.claim === 'slide')
-    for (const [key, e] of road._network) {
-        if (!e.points || e.points.length < 3 || !e.polyCum) continue
-        for (let s = 0; s <= e.polyCum.at(-1); s += SP.slideStepM * 4) {   // every 4th station: a sample, the area scan is the full one
-            const c = runAt(e.points, e.polyCum, s)
-            if (!inCore(c.x, c.z)) continue
-            if (!(candidateAt(road, terr.analyticHeight, e, s, 1, SP.slideV) || candidateAt(road, terr.analyticHeight, e, s, -1, SP.slideV))) continue
-            for (const dir of [1, -1]) want('slide', areas.some(a => a.runKey === key && a.dir === dir && s >= a.s0 - 1e-6 && s <= a.s1 + 1e-6), `${key}@${s} dir ${dir}`)
+            const k = { grade: 'signGrade', series: 'signCurves', hairpin: 'signHairpin', advisory: `signAdv${o.mph}${o.right ? 'R' : 'L'}` }[o.type]
+            want(o.type, has(k, key, o.dir, g => Math.abs(g.h - o.h) < 1e-6), `${key}@${o.h.toFixed(0)} dir ${o.dir}`)
         }
     }
     log(!missing.length, `${seedStr}: every threshold has its sign or an exemption`, missing.length ? missing.slice(0, 8).join('\n        ') : Object.entries(need).map(([k, n]) => `${k} ${n}`).join(' · '))
