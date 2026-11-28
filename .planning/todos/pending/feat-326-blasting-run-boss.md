@@ -473,3 +473,8 @@ make it 7: an InstancedMesh draws many copies of one mesh in a single call.
 GPU time and draw-call cost; browser timing (node only; the truck's browser cost comes from PERF-40); the two JavaScript fixes
 (grid walk, move-event sync), which are not built; `b3World_Explode`; a truck stopped by an intact blocking heap; contact
 manifold points; seven-size piles over ~800 rocks (they ran off the harness's collider).
+- 2026-11-28, slice 6 (proto/feat-326-boss): `bossClock` / `slideAllowS` / `takeSkipH` / `failSkipH` / `BypassGuard` / `failRun` (boss-slide.js), main.js
+  `_bossTake` (timeskip / refusal) + `_bossFail` (camp at 22:00 behind the edge fade), the camp card hub (run, shop, sleep, cook), `STOREFRONT.expeditionCamp`.
+  `boss-slide-proof.mjs --boss=<seed> --clock=1`, 7 seeds: par 582–721 s over 8.98–10.77 km, allowances 13.5–18.0 s, start 06:59–09:20, length 11.0–13.3 game h.
+  In-game 2780614362 (wip/feat-326/clock-drive.mjs): 10/10 checks, no console error. AI leg drives at ~par speed, 6 random seeds: 5/6 reach the camp (one flat tire after 3 of 5 slides).
+  Affected gates 56/56 green after the shop-stock / inventory checks learnt the camp shelf; fingerprint-world ALL IDENTICAL.
