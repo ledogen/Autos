@@ -2970,6 +2970,7 @@ function _buildBossWorld (center, radius) {
   _boss = { way: bw.way, wayBoss: bw.wayBoss, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss) }   // DEC-511: par + five slide allowances, and the start hour
+  window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
