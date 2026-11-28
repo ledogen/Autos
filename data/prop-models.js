@@ -108,10 +108,13 @@ const CABIN_PAINT = {
   CabinRoof:   [[0.030, 0.120, 0.060], [0.070, 0.070, 0.075], [0.070, 0.070, 0.075], [0.030, 0.120, 0.060], [0.180, 0.040, 0.030]],
 }
 
-// ASSET-31 road signs: every one of the seven is the same 4x4 timber post carrying a
-// different blank, so they share one collision box. 89 mm square, 2.18 m to the post top.
-const SIGN_POST_BOX = { shape: 'box', size: [0.089, 2.180, 0.089] }
+// ASSET-31 road signs: every one is the same 4x4 timber post carrying a different blank, so they share one
+// collision box. 89 mm square; DEC-512's 48 in blank puts the post top at 2.39 m, the advisory double sign's
+// (diamond over its MPH plaque) at 3.20 m.
+const SIGN_POST_BOX = { shape: 'box', size: [0.089, 2.389, 0.089] }
+const SIGN_DOUBLE_BOX = { shape: 'box', size: [0.089, 3.196, 0.089] }
 const SIGN_KNOCK = { massKg: 13, restitution: 0.1 }
+const SIGN_DOUBLE_KNOCK = { massKg: 18, restitution: 0.1 }   // a taller post + the plaque
 // ASSET-77 turn-back signs: the four wordings share one board and stakes. Mesh bbox
 // 0.93 wide x 1.30 tall x 0.13 deep (the lean included).
 const TURN_BACK_BOX = { shape: 'box', size: [0.93, 1.30, 0.13] }
@@ -1172,9 +1175,9 @@ export const PROP_MODELS = {
   // centerline carries real min-radius and honest 1-D EMA grade — so these must be DERIVED
   // FROM THE ROUTED CENTERLINE, never scattered. signCurves reads minR on the run ahead;
   // signGrade reads the grade profile; signTee / signCross read the node degree ahead;
-  // signStop belongs at a junction the player must actually stop at. signRockslide stands at
-  // the cuts FEAT-26's slide finder accepts; signIcy has no truth behind it (no ice) and
-  // stays unplaced.
+  // signStop belongs at a junction the player must actually stop at. signRockslide is in the
+  // kit but unplaced (DEC-512: no slides in the game yet; DEC-507 stands it on the camp leg);
+  // signIcy has no truth behind it (no ice) and stays unplaced.
   //
   // NO POOL TAG. 'roadSign' would be a pool of things scattered at random, which is exactly
   // the mistake above. Placement is src/road-signs.js (FEAT-72), a road-geometry query, not a scatter.
@@ -1190,6 +1193,15 @@ export const PROP_MODELS = {
   signCross: { url: 'assets/models/sign-cross.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   signStop: { url: 'assets/models/sign-stop.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   signIcy: { url: 'assets/models/sign-icy.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
+  // DEC-512: the hairpin (mirrored at placement like the winding road) and the advisory double signs, one file per
+  // hand because the plaque carries words. The double sign carries a second blank: ~4 kg more aluminium.
+  signHairpin: { url: 'assets/models/sign-hairpin.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
+  signAdv20L: { url: 'assets/models/sign-adv-20-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv20R: { url: 'assets/models/sign-adv-20-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv40L: { url: 'assets/models/sign-adv-40-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv40R: { url: 'assets/models/sign-adv-40-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv60L: { url: 'assets/models/sign-adv-60-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv60R: { url: 'assets/models/sign-adv-60-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
 
   // DEC-430 — the WORK-ZONE SIGNS, the work site's demolition line (data/offers.js oldSignLine): "Demolition signs
   // should be from a different sign pool … visually distinct from road signs" (owner, 2026-11-18). Same generator,
