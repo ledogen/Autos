@@ -1679,7 +1679,7 @@ const STEPS = [
     if (away) {
       await seat(away.x, away.z, away.h)
       const hud0 = 'document.getElementById("mission-hud").textContent'
-      check(await until(() => js(`/^\\d+\\.\\d\\d km to the old sign line/.test(${hud0})`), 6000), `FEAT-320: short of the line the job line reads "${await js(hud0)}"`)
+      check(await until(() => js(`/^[\\d.,]+ (mi|ft) to the old sign line/.test(${hud0})`), 6000), `FEAT-320: short of the line the job line reads "${await js(hud0)}"`)
       check(!await js('window.__site().arrived'), 'FEAT-320: the site latched arrived 400 m short of its line')
     } else console.log('  demolition: no route point 400 m short of the line — FEAT-320\'s distance line not exercised')
     // Seat on the route's centreline beside the first target: within onM its targets become bodies.
@@ -1913,7 +1913,7 @@ const STEPS = [
     check(await until(async () => await state() === 'running', 3000), `leaving Larry's circle did not start the round: ${await state()}`)
     // FEAT-311: the top line leads with the road distance to the next house, the last house's in parentheses.
     const ppHud = () => js('document.querySelector("#paper-hud .hud-text").textContent')
-    check(await until(async () => /^\d+\.\d\d km \(\d+\.\d\d km\) · 0 \/ 4 delivered/.test(await ppHud()), 2000),
+    check(await until(async () => /^[\d.,]+ (mi|ft) \([\d.,]+ (mi|ft)\) · 0 \/ 4 delivered/.test(await ppHud()), 2000),
       `the running round's top line shows no "next house (last house)" distance: "${await ppHud()}"`)
     if (process.env.PAPER_SHOT) writeFileSync(process.env.PAPER_SHOT, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 85 })).result.data, 'base64'))
     console.log(`  papers: the top line reads "${(await ppHud()).trim()}"`)

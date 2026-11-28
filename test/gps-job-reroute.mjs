@@ -11,7 +11,7 @@ import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { validateArea, discArea } from '../src/world-validate.js'
-import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
+import { MissionSystem, REGION_MARGIN, routeLeftM } from '../src/mission.js'
 import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
 import { StrayGuide, routeEndDoor, roadOrigin, RR_PARAMS } from '../src/paper-route.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
@@ -35,7 +35,8 @@ poi.build(C, REGION_RADIUS_M, rep.mainNodes)
 poi.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
 const list = poi.list()
 const mom = list.find(q => q.type === 'momsHouse'), larry = list.find(q => q.type === 'larrysHouse')
-const ms = new MissionSystem({ getRoad: () => road, getCar: () => C, getSeed: () => seed, getRegion: () => region, teleport () {}, setMapOpen () {}, onChange () {} })
+let car = C, sgRef = null
+const ms = new MissionSystem({ getDetour: () => { const r = sgRef?.line(m); return r && r !== m ? r : null }, getRoad: () => road, getCar: () => car, getSeed: () => seed, getRegion: () => region, teleport () {}, setMapOpen () {}, onChange () {} })
 const m = ms.planOffer(mom, { rng: () => 0.5, dest: { kind: 'poi', pick: 0, pois: [larry], strict: true, anyLeg: true } })
 check('seed 1: the job plans', !!m?.poly?.length)
 if (!m) process.exit(1)
@@ -53,7 +54,7 @@ const plan = (leg, car) => {
 const door = routeEndDoor(road, m)
 check("routeEndDoor: the job's end, on its road", !!door && Math.hypot(door.x - m.end.x, door.z - m.end.z) < 30)
 
-const sg = new StrayGuide(), leg = { base: m, door: null }
+const sg = new StrayGuide(); sgRef = sg; const leg = { base: m, door: null }
 const onLine = m.poly[Math.floor(m.poly.length / 2)]
 sg.tick(leg, onLine, 0, l => plan(l, onLine)); sg.tick(leg, onLine, 5000, l => plan(l, onLine))
 check('on the line: no re-plan', sg.line(m) === m)
@@ -68,7 +69,16 @@ check('the new route starts at the truck (its road point)', !!start && Math.hypo
 check('and ends at the same destination', !!end && Math.hypot(end.x - m.end.x, end.z - m.end.z) < 30)
 check('a new job line (another base) is not shadowed by the old re-plan', sg.line({}) !== r)
 
+// BUG-271: the map's line (markers) and the HUD's "to go" read the SAME re-planned route the chevrons do.
+ms.mission = m; ms.state = 'running'; car = far
+const mk = ms.markers(), toGo = ms.routeRemaining()
+check('map line == the re-plan (not the job\'s old poly)', mk.poly === r.poly && mk.poly !== m.poly)
+check('to go == arc left along the re-plan', Math.abs(toGo - routeLeftM(r, far.x, far.z)) < 1e-6 && Math.abs(toGo - ms.routeTotalRemaining()) < 1e-6, `${toGo.toFixed(0)} m`)
+sgRef = null
+check('no re-plan: the map line is the job\'s own', ms.markers().poly === m.poly)
+
 // main.js must hand a running job's guide route to the guard (the half a pure gate cannot run).
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+check('main.js hands the mission system the job detour', /getDetour: \(\) => _jobDetour\(\)/.test(main))
 check('main.js _tutLeg guides a running job', /function _tutLeg[\s\S]*?ms\.guideRoute\(\)[\s\S]*?\n}/.test(main))
 process.exit(fails ? 1 : 0)

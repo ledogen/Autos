@@ -26,11 +26,14 @@
 //               either axle (springs, shocks) names BOTH axles' keys, and a fit writes only its socket's (src/parts.js).
 //   grip        tires only: this tire's friction against the stock tire's (params.frictionCoeff stays
 //               the truck-wide base). Per corner, so it is published per wheel (src/parts.js).
+//   radius      tires only: its rolling radius [m] when it is not the stock size (data/ranger.js wheelRadius). Per
+//               corner like grip, published as params._wheelRadius (FEAT-330, DEC-506).
 //   load        FEAT-112 load ratings it brings (springs / dampers / tires) — the weakest part sets
 //               the truck's limits, so one heavy-duty axle (or three load-range tires) moves nothing
 //   price       $ at day-1 rates — [DEFAULT] placeholders until FEAT-69 prices the repair economy
 //   massKg      real load while stowed in inventory. Fitted, only a bolt-on's mass is added to the chassis (DEC-373,
-//               src/parts.js boltOnKg): every other part's stock mass is already inside params.mass
+//               src/parts.js boltOnKg): every other part's stock mass is already inside params.mass. A tire's and a
+//               wheel's set their corner's unsprung mass and spin inertia instead (FEAT-333)
 //   slots       FEAT-204 bolt-ons: inventory slots it adds while fitted (src/parts.js extraSlots; slots stack,
 //               which a patch of `inventorySlots` could not: two sockets may not share a key)
 //   armor       FEAT-204 bull bar: durability multiplier on its socket's `guards` track (src/parts.js _fit)
@@ -42,8 +45,8 @@
 // Durability per family is the SM-3 parts lever: damage.js setDurability() on the socket's track.
 // Bigger = takes longer to wear. [DEFAULT] — §3d's ordering, not its numbers.
 //
-// ponytail: off-road and LT tires change grip and durability only. Their size and mass (§3g) wait on
-// a path that resizes the wheels live — wheelRadius/wheelMass are fixed after load today.
+// A fitted tire's and wheel's massKg also set their corner's unsprung mass and spin inertia, against the stock pair
+// (FEAT-333, DEC-521: src/parts.js cornerMassInertia); the size is live too (FEAT-330).
 
 export const SLOTS = {
     tireFL:       { name: 'Front-left tire',   takes: 'tire', hours: 0.25, tracks: ['tireFL'] },
@@ -147,7 +150,8 @@ export const PARTS = {
                      patch: {}, desc: 'A tire mounted on a wheel.' },
     tireSport:     { name: 'Sport tire',           slot: 'tire', family: 'sport', rarity: 'uncommon', price: 15, massKg: 11.5, grip: 1.1, durability: 0.8,
                      patch: {}, desc: 'Good grip on road. Worse off road.' },   // owner's words, 2026-11-05 (FEAT-167)
-    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1,
+    // FEAT-330 (DEC-506): taller — §3g's 31×10.5R15, 0.394 m against the stock P235/75R15's 0.368 [DEFAULT].
+    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, radius: 0.394,
                      patch: {}, desc: 'Chunky tread. At home on dirt, no worse on pavement. Heavy.' },
     tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 10, massKg: 15, grip: 0.95,
                      patch: {}, load: LT_LOAD,
@@ -183,6 +187,16 @@ export const PARTS = {
                      drop: { Front: 0.059, Rear: 0.054 },
                      patch: { suspensionStiffnessFront: 44550, suspensionStiffnessRear: 44550 },
                      desc: 'Shorter, stiffer springs that drop the truck. Flat and sharp on pavement; they hit the stops sooner on rough ground and tire sooner.' },
+    // FEAT-331 (DEC-518, owner 2026-11-27: "the spring should be mildly softer … works best as a package with the lift
+    // kit"). [DEFAULT] −15 % rate: ride 1.22 / 1.35 Hz front / rear unladen (stock 1.30 / 1.43, tire in series).
+    // `freeLength` (m, per axle): how much longer the spring is than stock — here exactly what keeps the factory ride
+    // height on the softer rate (its sag is 20 / 16 mm deeper), so it reaches 20 / 16 mm further down before it unloads.
+    // Alone it presses the stock shocks onto full droop (560 / 450 N preload there); the off-road shocks give it room
+    // (src/parts.js _rideHeight; test/offroad-suspension.mjs has the measurement).
+    springsOffroad:{ name: 'Off-road springs', slot: 'springs', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 16,
+                     freeLength: { Front: 0.02, Rear: 0.016 },
+                     patch: { suspensionStiffnessFront: 28000, suspensionStiffnessRear: 28000 },
+                     desc: 'Softer, longer springs at factory height. Rough ground comes through gentler; the truck leans and squats more, and on stock shocks the wheels slam to the end of their reach.' },
     dampersOEM:    { name: 'Stock shocks', slot: 'dampers', family: 'oem', rarity: 'common', price: 6, massKg: 6, stock: true,
                      patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 }, desc: 'Factory shocks, tuned for an empty bed.' },
     dampersHD:     { name: 'Heavy-duty shocks', slot: 'dampers', family: 'hd', rarity: 'uncommon', price: 25, massKg: 7,
@@ -191,6 +205,14 @@ export const PARTS = {
     dampersSport:  { name: 'Sport shocks', slot: 'dampers', family: 'sport', rarity: 'uncommon', price: 15, massKg: 6,
                      patch: { suspensionDampingFront: 4900, suspensionDampingRear: 5600 },
                      desc: 'Quick, firm valving. The truck stays flat and the ride gets busy. They wear out faster.' },
+    // FEAT-331 (DEC-518: "the damper should have longer travel"). `droop` (m, per axle): extra extended length, all of it
+    // droop — the bump stop is on the frame, so only the lift kit adds bump travel. [DEFAULT] +50 mm (total stroke 300 mm,
+    // 350 with the lift) at the stock valving: ζ 0.54 / 0.68 front / rear on the off-road springs (0.50 / 0.63 on stock).
+    // The factory springs run out 50 mm before these shocks do and hang slack below that; the off-road springs, 30 / 34 mm.
+    dampersOffroad:{ name: 'Off-road shocks', slot: 'dampers', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 7,
+                     droop: { Front: 0.05, Rear: 0.05 },
+                     patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 },
+                     desc: 'Long-travel shocks. The wheels reach down into holes and keep the ground; the factory springs run out of reach before they do.' },
     // ── Brakes, per axle (DESIGN.md: pad grades per axle set the bias): pads up front, drum shoes at
     //    the rear on this truck. [DEFAULT] torques; the whole ladder rose 10 % with the stock brakes
     //    for ABS (FEAT-135, 2026-10-21).

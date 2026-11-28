@@ -53,6 +53,7 @@ import { rolledCount } from './demolition.js'   // FEAT-256: the count a demolit
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
 import { basePay, payRange, regionTier, formatMoney, rankTable, fragileLines } from './economy.js'
 import { DAY_PARAMS } from './day.js'
+import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
 
 /**
  * The mission families that have gameplay behind them today. demolition is in the tables (so the
@@ -1110,7 +1111,7 @@ export class OfferBoard {
             : sp.targets ? `Pay ${money(range.base)} – ${money(range.max)}: base per target, tip on time`
             : `Pay ${money(range.base)} – ${money(range.max)} based on speed`
         const terms = []
-        if (route?.distance > 0) terms.push(`${(route.distance / 1000).toFixed(1)} km`)
+        if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)   // what the player is up against (owner, 2026-10-23)
         // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256).
         if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles available` : `${sp.massKg} kg`)
@@ -1197,7 +1198,7 @@ export class OfferBoard {
      */
     _lineCard (offer, sp, route, verdict, nowH) {
         const terms = []
-        if (route?.distance > 0) terms.push(`${(route.distance / 1000).toFixed(1)} km`)
+        if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)
         if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles` : `${sp.massKg} kg`)
         if (sp.stock) {

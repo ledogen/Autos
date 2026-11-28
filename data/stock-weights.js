@@ -51,6 +51,8 @@ export const STOCK_WEIGHT = {
     arbFrontSport:     0.25,
     arbRearSport:      0.25,
     liftKit:           1,
+    springsOffroad:    1,     // FEAT-331 [DEFAULT]: Rarely, the lift kit's tier (DEC-518: a package with it)
+    dampersOffroad:    1,
 
     // Engine bay and drivetrain
     airFilterStock:   10,
@@ -124,4 +126,4 @@ export const STOCK_WEIGHT = {
  *  are storefront lines: data/shop-stock.js STOREFRONT, which these weights don't touch. */
 export const REWARD_ONLY = new Set(['emergencyGas', 'coffee', 'chiliDog', 'potato', 'groceries', 'ductTape', 'energyDrink', 'dinnerMeal',
     'bagOfPeanuts', 'gummyWorms', 'spicyChips', 'candyBar', 'burger', 'packedLunch', 'tireOld',
-    'blanket', 'airMattress', 'sleepingPad', 'quilt', 'sleepingBag', 'deluxeSleepingPad', 'turbo', 'supercharger'])
+    'heavyDutyPad', 'blanket', 'airMattress', 'sleepingPad', 'quilt', 'sleepingBag', 'deluxeSleepingPad', 'turbo', 'supercharger'])

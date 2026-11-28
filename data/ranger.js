@@ -490,6 +490,13 @@ export const RANGER_PARAMS = {
   suspensionBodyOffsetFront:   0.0,    // m — positive = mount higher in body space (LOWERS ride height) (D-08)
   suspensionBodyOffsetRear:    0.035,  // m — (D-08)
 
+  // suspensionSpringFree: the strut compression at which the spring is at its free length (FEAT-331). 0 = the
+  // factory spring, which just reaches its free length at full droop. Negative = a longer spring, still compressed
+  // (preloaded) at full droop; positive = a longer-travel shock lets the axle drop past the spring, which then
+  // hangs slack (unseated) for that last part of the droop. Written by src/parts.js _rideHeight, never patched.
+  suspensionSpringFreeFront:   0,      // m
+  suspensionSpringFreeRear:    0,      // m
+
   // bumpStopStiffness: penalty spring engaging at strutComp >= suspensionTravel.
   // ~10× the front spring, progressive up to 8× that (bumpStopProgressiveM). Integrated implicitly
   // in suspension.js, so no explicit-step stability bound applies.

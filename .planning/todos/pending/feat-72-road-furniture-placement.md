@@ -4,16 +4,22 @@ type: feature
 status: open
 severity: minor
 opened: 2026-08-24
-updated: 2026-10-01
+updated: 2026-11-27
 relates: ASSET-22, ASSET-31, FEAT-59, FEAT-39, BUG-55, QUAL-23
 ---
+lane: Engine & world
 
 # FEAT-72: Road-furniture placement, derived from the routed centerline
 
-The consumer for the **road furniture** asset class. It does not exist, and its absence is what
-kept ASSET-31 from being placeable the day it shipped.
+## Next steps
+Owner: the round-2 look (DEC-512 applied on `land/feat-72-road-signs`: sheet `wip/feat-72/sheet2.jpg` + `night2.jpg` in the worktree) and two calls: the posted-speed ladder (with 20/40/60 and DEC-501's 30 km/h rule, 98 % of advisory signs read 20) and the retro gain. Then the orchestrator smokes and merges. Not here: free-roam signs (none, by design today) and sight lines vs trees; the mailbox half is FEAT-280 / FEAT-275.
 
-## The gap
+## Summary
+Road furniture is placed from the road's own geometry, never scattered. Tier 1 warning signs (DEC-501) are built: `src/road-signs.js` reads the bends, grades, junctions and slide cuts of the built story region and stands a sign only where its claim is true; `test/road-signs.mjs` fails on any false sign.
+
+## Description
+
+### The gap
 
 `assets/models/sign-{grade,curves,rockslide,tee,cross,stop,icy}.glb` are built, registered as
 `signGrade`…`signIcy`, and **nothing places them**. They carry no pool tag on purpose (see below).
@@ -34,7 +40,7 @@ whatever the POI already knows about its household rather than by a flat hash.
 Road furniture is the one asset class whose placement is *not* a scatter. It repeats along the
 network, it is never a destination, and it is positioned from the road's own geometry.
 
-## The rule this ticket exists to enforce
+### The rule this ticket exists to enforce
 
 **A SIGN THAT LIES IS WORSE THAN NO SIGN.** A curve warning on a straight, or a left-curve sign on
 a right bend, teaches the player that their instruments are untrustworthy — and this project's
@@ -54,7 +60,7 @@ carries a real min-radius and honest 1-D EMA grade. Every sign must read that tr
 | `signRockslide` / `signIcy` | **nothing yet.** These are terrain and weather claims with no geometric truth behind them. Leave them unplaced until something can vouch for them |
 | `mailbox*` (ASSET-22, shipped) | a house POI's driveway, not the road at large. It can be a paper-route drop point (`newsCustomer`, missions.md §2); untagged ones are also FEAT-71 lawn furniture |
 
-## Scope
+### Scope
 
 - Placement runs off the routed centerline, in the same pass that already walks a run, and is
   **deterministic in the seed** — the same region re-streamed must produce the same signage.
@@ -96,29 +102,50 @@ carries a real min-radius and honest 1-D EMA grade. Every sign must read that tr
   behind ASSET-22's 2026-09-30 multi-customer drop-point note, so its placement rule is a shared
   driveway or a group of nearby houses, not "three times the mailbox density".
 
-## Signs are not navigation UI and must never become it
+### Signs are not navigation UI and must never become it
 
 The GPS overlay (FEAT-39) already owns chevrons and junction arrow boards, and **neither GPS may
 ever render an ETA** (`items.md`; par is never a countdown, SM-INV-3). A physical sign is set
 dressing plus honest road information. No distance-to-mission, no destination names tied to the
 active job, no timing.
 
-## Open questions for the owner
+### What Tier 1 built (2026-11-25/26, lane s)
+`src/road-signs.js` `placeRoadSigns()`, called once per story region at go-live (behind the loading screen), streamed through FEAT-278's clutter queue, knocked as a 13 kg ornament (DEC-473's path). Free roam places none. Its header carries the placement and clearance rules. Per km per direction over 6 seeds / 285 km: winding road 0.195 (census 0.19), steep grade 0.184 (census 0.36 per km of road = 0.18 a direction), STOP 0.388, T 0.345, crossroad 0.061, rock slide 1.757 (merged < 250 m). Exempt (no clear spot): stop 1/193, T 7/182 (mouths in bores), crossroad 1/36, series 6/117, grade 3/108.
 
-- **How far back?** A curve warning is useless at the tangent point. Is the setback a fixed
-  distance, a time-at-speed, or derived from the approach speed the router assumed?
-- **What counts as "steep" and "tight"?** The thresholds that trigger a grade or curve sign are a
-  tuning decision, and they should be few — a sign on every bend is noise, and noise is how a
-  player learns to ignore signage.
-- **Does signage vary by region?** QUAL-23 wants per-region routing character; per-region sign
-  density is the visible half of the same idea (a maintained valley road vs a forgotten one).
+### Round 2 (DEC-512, 2026-11-27, lane s)
+Bend speeds now come from par itself: `computePar` over each run (from rest at its start) gives the approach (par's peak since the last bend) and par's curvature envelope gives the bend's limit; the private reference copy is gone. Every hairpin (≥ 135°) gets W1-11; a lone bend whose approach is ≥ 30 km/h over its limit gets the double sign, posted at the 0.25 g speed to the nearest of 20/40/60. Winding signs stand ~25 m before the series. Rock slide signs are not placed. Faces: 48 in, retroreflective (main.js `_retroSignFace`). 6 random seeds / 288 km, per km of road both ways: STOP 0.75, T 0.69, crossroad 0.07, grade 0.42, winding 0.37, hairpin 0.60, advisory 20 0.86, advisory 40 0.02, rock slide 0 (round 1: 3.4).
 
-## Acceptance
+## Tracker
+- [x] Driving a run with real curvature or grade produces a sign that is correct about that run, verified in a headless gate against the centerline (`test/road-signs.mjs`, 37/37 on 6 seeds).
+- [x] No sign is ever placed where its claim is false; the gate asserts it.
+- [x] Re-streaming the same region reproduces identical signage (pure function of road + seed; the gate re-places and compares).
+- [x] Tier 1 per DEC-501: series, grade, T + STOP on every stem, crossroad + STOP on the minor legs.
+- [x] DEC-512: 48 in blanks (+33 %); ROCK SLIDE face two lines and UNPLACED (DEC-507 places it on the camp leg); `signIcy` unplaced.
+- [x] DEC-512: faces retroreflective: sky-lit by day (the back-lit fix), dark at night until the headlights hit them.
+- [x] DEC-512: advisory double signs (turn/curve diamond over a 20/40/60 MPH plaque) from par's approach speed; hairpin signs.
+- [x] DEC-512: winding signs ~25 m before their series (≤ 60 m); 97 of 142 moved, 43 dropped (6 random seeds).
+- [x] The owner's round-2 look: "change the number to 10 km/h of slowing and do signs every 10mph. then land it" (2026-11-27).
+- [ ] Landed on main.
 
-- Driving a run with real curvature or grade produces a sign that is **correct about that run**,
-  verified in a headless gate against the centerline rather than by eye.
-- No sign is ever placed where its claim is false. A gate asserts this, because it is the one
-  failure that damages the game rather than just looking wrong.
-- Re-streaming the same region reproduces identical signage.
-- `signRockslide` and `signIcy` stay unplaced until a terrain/weather source exists for them.
-- 2026-11-17: owner (inbox 20261118013441-v9hd) asks for a proposal for a functional sign system (hairpins, steep grades) and random mailboxes as part of a world-clutter system; see FEAT-278, FEAT-279, FEAT-280, and FEAT-275 (mailboxes in Larry's pool).
+## Decisions
+- 2026-11-27, owner: DEC-512 (30 % larger, ROCK SLIDE text, no glow at night unless headlit, no rock slide signs until slides exist, advisory 20/40/60 double signs where par's approach exceeds the corner, no speed limit signs, hairpin signs, winding signs validated and ~25 m before the section).
+- 2026-11-20, owner: DEC-501 (derived only, a gate fails on any false sign; Tier 1 then Tier 2's bends and plaques; ≥ 15 % for ≥ 150 m; T and STOP on every stem; signs at every slide area, merged when near; knocked flying, stands again when its patch re-streams). DEC-430: demolition signs are their own pool.
+
+## Open questions
+- The setback, the thresholds and the density questions are answered by DEC-501. Per-region sign density (QUAL-23) is not asked yet.
+- Density after the 10 km/h rule: ~5.0 signs per km of road (2.5 a km each way); curve signs alone 3.1 per km. The dive called 1.5 a km each way "noise". Owner to judge on a drive.
+- [DEFAULT] numbers: posted = the 0.25 g speed to the NEAREST 10 mph (below 15 → 10; above 55 → 60; never above par's limit, else exempt); winding sign window 10–60 m; retro gain 6; double sign 18 kg; plaque 30 in.
+
+## Links
+Deep dive `.planning/dives/FEAT-279-signs.html` · FEAT-279 · FEAT-278 · FEAT-280 · ASSET-31 · ASSET-22 · look sheet `wip/feat-72/sheet.jpg` + `fix.jpg` in the worktree (git-invisible).
+
+## Files
+`src/road-signs.js` · `src/main.js` (go-live placement, clutter, knock, the retroreflective face) · `assets/models/src/road-signs.py` + `assets/models/sign-*.glb` · `src/road.js` (exports `throughPair`) · `data/prop-models.js` (signs knockable) · `test/road-signs.mjs` · `test/gates.mjs`
+
+## Log
+- 2026-11-17: owner (inbox 20261118013441-v9hd) asks for a proposal for a functional sign system and random mailboxes; see FEAT-278, FEAT-279, FEAT-280, FEAT-275.
+- 2026-11-25 lane s: Tier 1 built on `land/feat-72-road-signs` (a6efb6b9..664397c3), gate registered; stopped by a reboot.
+- 2026-11-26 lane s: merged main (arc trial, BUG-259 slice 3, BUG-262 tunnel junctions, BUG-239); road-signs 37/37, counts unchanged by the merge. Look sheet + readability fix demo made; affected gates and fingerprint: see the next entry.
+- 2026-11-26 lane s: run-all --serial on the changed paths 133/133 green (cdp-smoke, pad-e2e held back); fingerprint-world vs main 53c238fd ALL IDENTICAL (props too: signs stand at go-live in main.js, outside world-gen). Draw calls +3..+24 a frame (median +9); no per-frame code. Owner card drafted (wip/feat-72/card.json). Unverified: no cdp-smoke on the branch.
+- 2026-11-27 lane s: DEC-512 round 2 (d5384da8..HEAD). run-all --serial on the 21 changed paths 132/133, the red one road-signs (a switchback pair read as 98°; the gate now reads a hairpin's peak turn, 6e52d69a) then 37/37 alone. fingerprint-world vs main ALL IDENTICAL (54/54). Census 6 random seeds: wip/feat-72/census.log. Night pair: wip/feat-72/night2.jpg. Unverified: no cdp-smoke on the branch.
+- 2026-11-27 lane s: owner's card answer: advisory at ≥ 10 km/h of slowing, plaques every 10 mph (10–60, turn arrow ≤ 30, curve above). road-signs gate 37/37 (advisory exempt 24/602); fingerprint-world vs main ALL IDENTICAL. Census 6 random seeds: 10 × 111, 20 × 269, 30 × 212, 40 × 12, 50 × 0, 60 × 0 (wip/feat-72/census3.log). Ready to land.

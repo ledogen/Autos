@@ -541,7 +541,7 @@ export class DustSystem {
 
       const groundY = groundYAt ? groundYAt(wx, wz) : 0
       // In contact if the tyre bottom is within CONTACT_BAND of the ground.
-      const wheelBottom = wy - params.wheelRadius
+      const wheelBottom = wy - (params._wheelRadius?.[i] ?? params.wheelRadius)   // FEAT-330: this corner's tire
       if (wheelBottom - groundY > CONTACT_BAND) { this._emitAccum[i] = 0; continue }
 
       // Intensity from slip + speed; driven (rear) wheels weighted up. (sa is a friction-circle-

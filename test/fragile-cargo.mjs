@@ -18,6 +18,7 @@ import * as THREE from 'three'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { THINGS, SOURCES } from '../data/offers.js'
+import { ITEM_PRICE } from '../data/shop-stock.js'
 import { FREIGHT } from '../data/freight.js'
 import { BUILT_FAMILIES } from '../src/offer-board.js'
 import { createPhysicsEngine, GROUP_TERRAIN, GROUP_DEBRIS } from '../src/physics-engine.js'
@@ -30,7 +31,8 @@ import { splitFragilePayout, splitPayout, pointsFor, EconomySystem, rankTable, f
 import { amountGrade } from '../src/par.js'
 import { gateLine } from '../src/offer-board.js'
 const fragileGrade = (h) => amountGrade(h, rankTable('fragile', 1, 'fragile'))
-import { makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
+import { ITEMS } from '../data/items.js'
+import { protectRow, padWarning, makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
 const DT = 1 / 60
 const BED = DEFAULT_VEHICLE_MODEL.bed
@@ -203,6 +205,35 @@ ok(['veryFragile', 'fragile', 'sturdy'].every(t => Math.abs(shockCost(onePctG(TI
 ok(all.every(r => r.rollover.health === 0), 'a rollover destroys every tier')
 const again = await run(TIERS.veryFragile, SCEN.washboard)
 ok(again.health === res.veryFragile.washboard.health, 'same run, same health (SM-INV-12)')
+
+// ── 5. FEAT-116 cargo protection (owner, 2026-10-22: every effect proportional) ────────────────────
+{
+  const P = (id) => ITEMS[id].protect, base = TIERS.fragile, close = (a, b) => Math.abs(a - b) < 1e-9
+  const bub = protectRow(base, [P('bubbleWrap')]), fur = protectRow(base, [P('furniturePad')])
+  const hvy = protectRow(base, [P('heavyDutyPad')])
+  ok(close(bub.row.shockFloorG, base.shockFloorG * 2) && close(bub.row.breakG, base.breakG * 2) && close(bub.row.onePctG, base.onePctG * 2) && bub.red === 0,
+    'bubble wrap: thresholds x2 (floor, 1 % line and break together), no damage reduction')
+  ok(close(fur.row.breakG, base.breakG * 1.3) && close(fur.red, 0.25), 'furniture pad: thresholds x1.3 and 25 % less damage')
+  ok(hvy.row.breakG === base.breakG && close(hvy.red, 0.5), 'heavy-duty pad: 50 % less damage, thresholds unchanged')
+  ok(['bubbleWrap', 'furniturePad', 'heavyDutyPad'].map(i => ITEMS[i].uses).join() === '1,3,3', 'uses: 1 / 3 / 3')
+  const hit = (r) => { const f = makeFragile(r.row, r.red); f.step(3); return f.step(0).cost }
+  const c0 = hit({ row: base, red: 0 })
+  ok(close(hit(hvy), c0 * 0.5), 'a heavy-duty pad halves what the same hit costs')
+  ok(hit(bub) < c0 * 0.2, 'bubble wrap: the same 3 g hit costs a fraction of its unprotected cost')
+  const big = makeFragile(bub.row, bub.red); big.step(bub.row.breakG * 1.01); big.step(0)
+  ok(big.health === 0, 'bubble wrap: a hit at the new break still destroys the load (proportional, not immunity)')
+}
+
+// FEAT-116 (DEC-514): the mission card's warning, in the owner's words; the pad price.
+{
+  const w = (held, applied) => padWarning(held, applied, ITEMS)
+  ok(w(['bubbleWrap'], []) === 'consider using your Bubble wrap for this fragile cargo', 'warning: the owner\'s words with the item\'s display name')
+  ok(w(['bubbleWrap'], ['bubbleWrap']) === null && w([], []) === null, 'warning: nothing when the pad is applied or none is held')
+  ok(w(['furniturePad'], []) !== null, 'warning: the furniture pad is suggested for any fragile cargo (DEC-522)')
+  ok(w(['bubbleWrap', 'heavyDutyPad'], ['bubbleWrap']) === 'consider using your Heavy-duty pad for this fragile cargo', 'warning: names only the pads not yet applied')
+  ok(w(['coffee'], []) === null, 'warning: ignores items that are not pads')
+  ok(ITEM_PRICE.furniturePad === 10 && ITEM_PRICE.bubbleWrap === 4, 'prices: furniture pad $10, bubble wrap $4 (DEC-514)')
+  }
 
 console.log(fail ? '\nFRAGILE-CARGO: FAIL' : '\nFRAGILE-CARGO: all checks passed')
 process.exit(fail)

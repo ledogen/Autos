@@ -178,12 +178,13 @@ const TIRE_STOP_RAMP = 0.01            // m — BUG-140: the on-stop tire dampin
  * @param {number|undefined} sizeR obstacle size for the engagement factor; undefined = ground
  * @param {number} rate           params._tireRateScale[i] (1 when no damage model runs)
  * @param {object} params         RANGER_PARAMS (tireStiffness, tireDamping, wheelRadius, rimRadius, tireContactAreaM2)
+ * @param {number} [corner]       0-3: its fitted tire's sidewall (wheelRadiusOf); absent = the stock size
  */
-export function tireContactTerms (depth, sizeR, rate, params) {
+export function tireContactTerms (depth, sizeR, rate, params, corner) {
   const env = (sizeR !== undefined)
     ? Math.min(1, 2 * Math.PI * sizeR * Math.max(0, depth) / (params.tireContactAreaM2 || 0.0166))
     : 1
-  const sidewall = (params.wheelRadius || 0.368) - (params.rimRadius || 0.1905)
+  const sidewall = (wheelRadiusOf(corner, params) || 0.368) - (params.rimRadius || 0.1905)
   const dNorm = Math.min(0.94, Math.max(0, depth) / sidewall)
   const carcass = 1 / (1 - dNorm * dNorm)
   const airTerm    = params.tireStiffness * rate * depth
@@ -220,6 +221,25 @@ export function wheelRunoutOf (corner, params) {
   return params._wheelRunout ? params._wheelRunout[corner] : (params.wheelRunout || 0)
 }
 
+/** FEAT-330: this corner's tire radius [m] — the fitted tire's (src/parts.js publishes params._wheelRadius, null = stock
+ *  size), else params.wheelRadius. params.wheelRadius itself stays the CHASSIS geometry (the strut mount sits
+ *  cgHeight − wheelRadius below the CG): a taller tire on the same mount lifts the truck, as a real one does. */
+export function wheelRadiusOf (corner, params) {
+  return params._wheelRadius?.[corner] ?? params.wheelRadius
+}
+
+/** FEAT-333: this corner's unsprung mass [kg] — its fitted tire and wheel's (src/parts.js publishes params._wheelMass,
+ *  null = the stock pair), else params.wheelMass. */
+export function wheelMassOf (corner, params) {
+  return params._wheelMass?.[corner] ?? params.wheelMass
+}
+
+/** FEAT-333: this corner's wheel spin inertia [kg·m²] (params._wheelInertia from src/parts.js, null = the stock pair),
+ *  else params.wheelInertia. The driveline's share (params._drivenInertia) is the caller's to add. */
+export function wheelInertiaOf (corner, params) {
+  return params._wheelInertia?.[corner] ?? (params.wheelInertia || 1.22)
+}
+
 /**
  * Effective (rolling-surface) tire radius for one corner at its current spin angle.
  *
@@ -236,7 +256,7 @@ export function wheelRunoutOf (corner, params) {
 export function effectiveWheelRadius (corner, vehicleState, params) {
   const collapsed = params._wheelCollapseR?.[corner]   // FEAT-162: the folded rim, no runout to speak of
   if (collapsed) return collapsed
-  return params.wheelRadius + runoutAtContact(corner, vehicleState, params)
+  return wheelRadiusOf(corner, params) + runoutAtContact(corner, vehicleState, params)
 }
 
 /**
@@ -384,7 +404,6 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   // N=4 substeps with explicit Euler on the damper.
   const N   = SUSPENSION_SUBSTEPS
   const sdt = dt / N
-  const m_u = params.wheelMass
 
   // Zero accumulator arrays for this outer step (Phase 4.1: add _hubNormalXZ)
   params._tireFz[0] = params._tireFz[1] = params._tireFz[2] = params._tireFz[3] = 0
@@ -450,7 +469,6 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   const ST = params._bodyStrutT || (params._bodyStrutT = { x: 0, y: 0, z: 0 })
   SF.x = SF.y = SF.z = ST.x = ST.y = ST.z = 0
 
-  const sidewall = (params.wheelRadius || 0.368) - (params.rimRadius || 0.1905)   // for the rim-load residual below
   const sc = vehicleState.strutComp, scv = vehicleState.strutCompVel
   // FEAT-158: rock-face grip along each strut [N], carried substep to substep (and across steps).
   const gripUp = params._rockGripUp || (params._rockGripUp = [0, 0, 0, 0])
@@ -491,6 +509,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
     // these are the pre-step values the explicit-Euler force equation wants.
     for (let i = 0; i < 4; i++) {
       const isFront = i < 2
+      const m_u = wheelMassOf(i, params)   // FEAT-333: this corner's own tire and wheel
       const strutCompI    = sc[i]
       const strutCompVelI = scv[i]
       // D-02: hub world position = mount + strut length along body_down (compressed ⇒ shorter).
@@ -507,7 +526,9 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
                 * (isFront ? (params._damperScaleFront ?? 1) : (params._damperScaleRear ?? 1))
 
       // Suspension spring: D-15 no-tension clamp on spring term (no tension when strut extended).
-      const springTerm = strutCompI > 0 ? k_S * strutCompI : 0
+      // FEAT-331: it pushes from its free length s0 (0 = full droop on the factory spring; data/ranger.js).
+      const s0 = (isFront ? params.suspensionSpringFreeFront : params.suspensionSpringFreeRear) || 0
+      const springTerm = strutCompI > s0 ? k_S * (strutCompI - s0) : 0
 
       // Phase 4.1 D-06: Contact normal split into strut-axis component (tireFz) and X/Z residual (_hubNormalXZ).
       // Out-of-round tires: the contact query uses the radius AT THIS SPIN ANGLE, so the high
@@ -545,7 +566,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
         const c = hubContacts[ci]
         // SM-3 flat tire: params._tireRateScale[i] collapses the air spring when the air is gone.
         const rate = params._tireRateScale ? params._tireRateScale[i] : 1
-        const t = tireContactTerms(c.depth, c.sizeR, rate, params)
+        const t = tireContactTerms(c.depth, c.sizeR, rate, params, i)
         t.damp *= stopMult
         // bodyUpDot = dot(c.normal, body_up): the fraction of this contact's force along the strut axis (D-06)
         const bUp = c.normal.x * body_up.x + c.normal.y * body_up.y + c.normal.z * body_up.z
@@ -586,7 +607,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
           // the tire), a stiff oscillator past the substep's stability (√(k·y)·sdt > 2): 30 mph
           // threw a 9 kg rock at 73 m/s. A body that cannot yield (y = 0) is exactly the old law.
           const s1 = t.spring, d1 = t.damp
-          const k = (tireContactTerms(c.depth + 1e-4, c.sizeR, rate, params).spring - s1) * 1e4   // overwrites the shared t
+          const k = (tireContactTerms(c.depth + 1e-4, c.sizeR, rate, params, i).spring - s1) * 1e4   // overwrites the shared t
           const a = 1 / (1 + (k * sdt + d1 * eng) * sdt * c.yield)
           t.spring = s1 * a; t.damp = d1 * a
         }
@@ -704,6 +725,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
         // backwards (owner, 2026-08-23). The carcass term is NOT scaled by `rate` (review-2 R-07):
         // the sidewall structure carries the same load flat or inflated, as in tireContactTerms.
         if (vehicleState.rimForceRoad && c.depth > WHEEL_SOFT_BAND) {
+          const sidewall = (wheelRadiusOf(i, params) || 0.368) - (params.rimRadius || 0.1905)
           const bandNorm = Math.min(0.98, WHEEL_SOFT_BAND / sidewall)
           // The reference is what this tire carries at full compression: its AIR at this tire's rate
           // (almost nothing for a flat) plus its carcass at full rate — the same split
@@ -793,17 +815,18 @@ export function computeStaticEquilibrium (p) {
   const bodyYCorner = [0, 0, 0, 0]
   for (let i = 0; i < 4; i++) {
     const isFront    = i < 2
-    const cornerMass = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 + p.wheelMass
+    const cornerMass = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 + wheelMassOf(i, p)   // FEAT-333: this corner's tire and wheel
     const k_T = p.tireStiffness
     const k_S = isFront ? p.suspensionStiffnessFront : p.suspensionStiffnessRear
     const L_S = isFront ? p.suspensionRestLengthFront : p.suspensionRestLengthRear
     const sprung    = p.mass * (isFront ? p.weightFront : p.weightRear) / 2  // D-11: sprung only
     strutComp[i]    = sprung * g / k_S  // ≈ 0.111 m at current params
+                    + ((isFront ? p.suspensionSpringFreeFront : p.suspensionSpringFreeRear) || 0)   // FEAT-331: its free length
     // Derive bodyY from strutComp (D-11 geometry):
     //   hubY = wheelRadius - tireComp (where tireComp uses full corner mass incl wheel)
     //   bodyY = hubY + (L_S - strutComp[i]) + (cgHeight - wheelRadius)
     const tireComp   = cornerMass * g / k_T
-    const hubY       = p.wheelRadius - tireComp
+    const hubY       = wheelRadiusOf(i, p) - tireComp   // FEAT-330: this corner's tire; the mount below stays the chassis'
     // Subtract suspensionBodyOffset to invert getWheelPosition's mount-Y (which now includes it,
     // BUG-05) — keeps the spawn height exact at any ride-height tuning instead of settling a frame.
     const bodyOffset = isFront ? (p.suspensionBodyOffsetFront || 0) : (p.suspensionBodyOffsetRear || 0)

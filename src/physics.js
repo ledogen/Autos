@@ -41,7 +41,7 @@
 
 import * as THREE from 'three'
 import { computeTireForces } from './tire.js'
-import { computeNormalForce, effectiveWheelRadius, getWheelPosition, mountLocal, stepSuspensionSubsteps, SUSPENSION_SUBSTEPS, WHEEL_SOFT_BAND } from './suspension.js'
+import { computeNormalForce, effectiveWheelRadius, getWheelPosition, mountLocal, stepSuspensionSubsteps, SUSPENSION_SUBSTEPS, WHEEL_SOFT_BAND, wheelInertiaOf, wheelMassOf, wheelRadiusOf } from './suspension.js'
 import { REV_THRESHOLD, autoReverse, stepDrivetrain } from './drivetrain.js'
 import { stepFuel } from './fuel.js'
 import { stepAbs } from './abs.js'
@@ -457,7 +457,7 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
   // coupling); the cores exist because the wheel is otherwise not solid to the engine, so a rock
   // bulldozed backward by the slab chamfer could be shoved INTO the wheel arch and sit inside the
   // tire (owner capture 1786777538787: −0.43 m interpenetration in the crawl gate).
-  // Each core is its OWN body of the wheel's unsprung mass (params.wheelMass) (BUG-99, owner
+  // Each core is its OWN body of the wheel's unsprung mass (wheelMassOf, FEAT-333) (BUG-99, owner
   // 2026-10-29). Until then the cores were hulls on the chassis, so a rock pinched against a rim was
   // answered by the whole truck — rigidly, at the hub, with a lever arm to the CG — and that impulse
   // flipped it. A real wheel answers along its strut with its own ~18 kg on its spring, and across
@@ -502,9 +502,10 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
     const hub = getWheelPosition(c, vehicleState, params)
     const core = engine.createBody({ type: 'dynamic', position: hub, quaternion: q, gravityScale: 0,
       canSleep: false, userData: { kind: 'wheelCore', corner: c } })
-    engine.addHull(core, wheelCorePoints(0, 0, 0, params), RIM_MATERIAL)
-    engine.setMassData(core, params.wheelMass, wheelCoreInertia(params))
-    rims.push({ core, x, z, mountY, front })
+    const R = wheelRadiusOf(c, params), m = wheelMassOf(c, params)
+    engine.addHull(core, wheelCorePoints(0, 0, 0, R, params), RIM_MATERIAL)
+    engine.setMassData(core, m, wheelCoreInertia(R, m, params))
+    rims.push({ core, x, z, mountY, front, R, m })
   }
 
   // INERTIA AXES — PHYSICALLY CORRECT MAPPING (owner-approved fix, 2026-08-15). Body frame,
@@ -535,9 +536,11 @@ export function syncChassisMass (engine, chassis, params) {
     { x: params.inertiaPitch, y: params.inertiaYaw, z: params.inertiaRoll })
 }
 
-/** A wheel core's own inertia: a disk of params.wheelMass spinning about body x. */
-function wheelCoreInertia (params) {
-  const mu = params.wheelMass, R = params.wheelRadius - WHEEL_SOFT_BAND, w = params.wheelWidth || 0.25
+/** A wheel core's own inertia: a disk of its corner's unsprung mass `mu` spinning about body x, for a tire of radius
+ *  `tireR`. APPROXIMATION (FEAT-333): the disk, not the corner's wheelInertiaOf — the core only answers debris within one
+ *  step and is re-seated on the hub's velocity every step, so its spin tensor never reaches the wheel's ω. */
+function wheelCoreInertia (tireR, mu, params) {
+  const R = tireR - WHEEL_SOFT_BAND, w = params.wheelWidth || 0.25
   const across = mu * (R * R / 4 + w * w / 12)
   return { x: mu * R * R / 2, y: across, z: across }
 }
@@ -593,6 +596,13 @@ function seatWheelCores (engine, chassis, vehicleState, params) {
   const v = vehicleState.velocity, w = vehicleState.angularVelocity
   for (let i = 0; i < 4; i++) {
     const r = rims[i]
+    // FEAT-330: a tire swap resizes the core with it (replaceHullLocal keeps its shape index); FEAT-333: and re-weighs it.
+    const R = wheelRadiusOf(i, params), m = wheelMassOf(i, params)
+    if (R !== r.R || m !== r.m) {
+      if (R !== r.R) engine.replaceHullLocal(r.core, 0, wheelCorePoints(0, 0, 0, R, params), RIM_MATERIAL)
+      engine.setMassData(r.core, m, wheelCoreInertia(R, m, params))
+      r.R = R; r.m = m
+    }
     const hub = getWheelPosition(i, vehicleState, params)
     const rx = hub.x - vehicleState.position.x, ry = hub.y - vehicleState.position.y, rz = hub.z - vehicleState.position.z
     const sv = vehicleState.strutCompVel?.[i] ?? 0
@@ -618,7 +628,7 @@ function readWheelCores (engine, chassis, vehicleState, params) {
     const J = engine.contactImpulseOn(rims[i].core, _coreV, GROUP_DEBRIS)
     if (J.x === 0 && J.y === 0 && J.z === 0) continue
     const along = J.x * up.x + J.y * up.y + J.z * up.z
-    vehicleState.strutCompVel[i] += along / params.wheelMass
+    vehicleState.strutCompVel[i] += along / wheelMassOf(i, params)
     engine.getTransform(rims[i].core, _coreHub, _coreQ2)
     engine.applyImpulse(chassis, { x: J.x - along * up.x, y: J.y - along * up.y, z: J.z - along * up.z }, _coreHub)
   }
@@ -627,7 +637,7 @@ const _coreV = new THREE.Vector3(), _coreUp = new THREE.Vector3(), _coreP = new 
 const _coreQ = new THREE.Quaternion(), _coreQ2 = new THREE.Quaternion()
 
 const RIM_SIDES = 12          // dodecagon: within 3.5% of a true circle, 24 hull points
-// updateBodyMass FALSE: each core's mass is pinned by setMassData (params.wheelMass).
+// updateBodyMass FALSE: each core's mass is pinned by setMassData (its corner's wheelMassOf).
 const RIM_MATERIAL = { friction: 0.5, restitution: 0, group: GROUP_CHASSIS, collidesWith: GROUP_DEBRIS, updateBodyMass: false }
 
 /**
@@ -640,10 +650,11 @@ const RIM_MATERIAL = { friction: 0.5, restitution: 0, group: GROUP_CHASSIS, coll
  * along a line. Neither error is small at rock scale.
  *
  * @param {number} cx,cy,cz - core centre in body-local space (the hub).
+ * @param {number} tireR - the corner's tire radius (wheelRadiusOf).
  * @returns {Array<number>} flat [x,y,z,…] hull points.
  */
-function wheelCorePoints (cx, cy, cz, params) {
-  const R = params.wheelRadius - WHEEL_SOFT_BAND
+function wheelCorePoints (cx, cy, cz, tireR, params) {
+  const R = tireR - WHEEL_SOFT_BAND
   const halfW = (params.wheelWidth || 0.25) / 2
   const pts = []
   for (let k = 0; k < RIM_SIDES; k++) {
@@ -887,7 +898,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const slide = Math.hypot(sx, sy, sz)
     if (slide < 1e-6) return null
     const tx = sx / slide, ty = sy / slide, tz = sz / slide
-    const I = (params.wheelInertia || 1.22) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, as the ω solve
+    const I = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, as the ω solve
     const lever = a.x * (cy * tz - cz * ty) + a.y * (cz * tx - cx * tz) + a.z * (cx * ty - cy * tx)   // â·(r × t)
     const mu = (params.frictionCoeff ?? 1) * (params.pacejkaD ?? 1) * (params._tireMuScale?.[i] ?? 1)
     const J = Math.min(slide / (proxyYield(p, rx, ry, rz, tx, ty, tz) + lever * lever / I), mu * Fn * dts)
@@ -921,7 +932,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // that grows without bound as the hub sinks. Mesh/prop contacts compute depth = r − dist, capped at r,
   // so they never trip the failsafe at any threshold ≥ r.
   {
-    let maxEmbed = 0
+    let maxEmbed = 0, swallowed = false
     for (let i = 0; i < 4; i++) {
       const hub      = getWheelPosition(i, vehicleState, params)
       // FEAT-70: the wheel's spin axle — the body's right axis steered (steer + static toe) about its
@@ -929,14 +940,16 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // at the tread's edge lines). Fixed for the step: qcPlus hands the same axle to every substep.
       const steer    = (i < 2 ? (vehicleState.wheelSteerAngles ? vehicleState.wheelSteerAngles[i] : vehicleState.steerAngle) : 0) + toeOffset(i, params)
       _axle[i].set(1, 0, 0).applyAxisAngle(_bodyY, steer).applyQuaternion(vehicleState.quaternion)
-      const contacts = queryContacts(hub.x, hub.y, hub.z, params.wheelRadius, true, _axle[i])
-      base[i] = { x: hub.x, y: hub.y, z: hub.z, r: params.wheelRadius, list: contacts }
+      const R = wheelRadiusOf(i, params)
+      const contacts = queryContacts(hub.x, hub.y, hub.z, R, true, _axle[i])
+      base[i] = { x: hub.x, y: hub.y, z: hub.z, r: R, list: contacts }
       for (const { depth } of contacts) {
         if (depth > maxEmbed) maxEmbed = depth
+        if (depth > 2 * R) swallowed = true
       }
     }
     // Lifting by maxEmbed puts the hub back at terrainH + wheelRadius — the wheel resting ON the surface.
-    if (maxEmbed > 2 * params.wheelRadius) {
+    if (swallowed) {
       vehicleState.position.y += maxEmbed
       vehicleState.velocity.y  = 0
       base.fill(null)   // the hubs moved — Step 1's answers no longer describe them
@@ -1040,7 +1053,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       if (tilt > 0) {
         // The normal is the residual plus the strut share; its part across the axle points from the cap edge to the hub.
         const ux = xz.x + fzS * up.x - xa * A.x, uy = xz.y + fzS * up.y - xa * A.y, uz = xz.z + fzS * up.z - xa * A.z
-        const ul = Math.hypot(ux, uy, uz), ur = ul > 1e-9 ? -params.wheelRadius / ul : 0
+        const ul = Math.hypot(ux, uy, uz), ur = ul > 1e-9 ? -wheelRadiusOf(i, params) / ul : 0
         const hw = (xa > 0 ? -1 : 1) * (params.wheelWidth || 0.25) / 2
         rHubX += tilt * (hw * A.x + ur * ux); rHubY += tilt * (hw * A.y + ur * uy); rHubZ += tilt * (hw * A.z + ur * uz)
       }
@@ -1074,6 +1087,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // so it auto-scales with tireSlipVelRef). Shared by the force block and the ω integrator.
   const sBreak = (params.tireBreakawaySlip || 0.18) * (params.tireSlipVelRef || 1.0)
   for (let i = 0; i < 4; i++) {
+    const rW = wheelRadiusOf(i, params)   // FEAT-330: this corner's fitted tire
     // Phase 4: write per-wheel fz from substep result FIRST (D-12), then airborne check (D-14).
     // Zero wheelDebug for this wheel before contacts — ensures no stale values when wheel is off-ground.
     // The fz field is written from _tireFz (computed by stepSuspensionSubsteps above). Reset IN
@@ -1218,7 +1232,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // a clean Newton on ω alone.
       const longVelCur = longVel || 0
       const latVelCur  = latVel  || 0
-      const omegaCur   = (vehicleState.wheelOmega?.[i] ?? 0) * params.wheelRadius
+      const omegaCur   = (vehicleState.wheelOmega?.[i] ?? 0) * rW
       // BUG-167: no speed floor on the ground. At rest the relaxation term is 0 and the deflection holds (a
       // parked truck does not creep); the carcass damper below settles it. SLIP_EPSILON is airborne-only.
       const vCon       = Math.max(Math.abs(omegaCur), Math.abs(longVelCur))
@@ -1328,11 +1342,11 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // FEAT-126: a manual with its clutch LOCKED drags the engine's inertia through the gearbox —
       // published per rear wheel by stepManual (Je·(gear·final)²/2, ~17 kg·m² each in 1st vs the wheel's
       // own 1.22). Absent/0 for the automatic, whose converter decouples the engine.
-      const wheelInertia = (params.wheelInertia || 1.22) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)
+      const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)
       const driveTorque  = getDriveTorque(i, vehicleState, params)
       const brakeTorque  = getBrakeTorque(i, vehicleState, params, lastLongVelCur)
       if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
-      const dsdo         = dt * params.wheelRadius / lastRelaxDen  // ∂sLong_new/∂ω_new
+      const dsdo         = dt * rW / lastRelaxDen  // ∂sLong_new/∂ω_new
       const omega0       = vehicleState.wheelOmega?.[i] ?? 0
       const spinSign     = omega0 >= 0 ? 1 : -1
       const brakeSigned  = brakeTorque * spinSign
@@ -1349,13 +1363,13 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       let carcassC = 0
       for (let pass = 0; pass < 2; pass++) {
       if (pass === 1) {
-        const vEnd = omegaNew * params.wheelRadius
+        const vEnd = omegaNew * rW
         carcassC = carcassDamping(lastCarcassK, lastFn, Math.max(Math.abs(vEnd), Math.abs(lastLongVelCur), Math.abs(lastLatVelCur), Math.abs(vEnd - lastLongVelCur)), params)
         if (!(carcassC > 0)) break
         omegaNew = omega0; lastDelta = 0
       }
       for (let iter = 0; iter < 4; iter++) {
-        const omegaR    = omegaNew * params.wheelRadius
+        const omegaR    = omegaNew * rW
         let   sLongIter = (lastSLongPrev + dt * (omegaR - lastLongVelCur)) / lastRelaxDen
         if (sLongIter >  sLongMax) sLongIter =  sLongMax
         if (sLongIter < -sLongMax) sLongIter = -sLongMax
@@ -1367,9 +1381,9 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
           const k = breakawayScale(Flong, tfi.Flat + lastFlatDamp, sLongIter, lastSLatNew, lastFn, params, params._tireMuScale?.[i] ?? 1, sBreak)
           if (k < 1) { Flong *= k; cIter = 0 }
         }
-        const g  = omegaNew - omega0 - dt / wheelInertia * (driveTorque - Flong * params.wheelRadius - brakeSigned)
+        const g  = omegaNew - omega0 - dt / wheelInertia * (driveTorque - Flong * rW - brakeSigned)
         // g'(ω) = 1 + dt·r/I · dF/dω,  with dF/dω = (dFmagDs + c/dt) · dsdo
-        const gp = 1 + dt * params.wheelRadius * (tfi.dFmagDs + cIter / dt) * dsdo / wheelInertia
+        const gp = 1 + dt * rW * (tfi.dFmagDs + cIter / dt) * dsdo / wheelInertia
         const delta = g / gp
         omegaNew -= delta
         lastDelta = delta
@@ -1388,10 +1402,10 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // consistent state. Converged solves (normal driving, 1–3 iterations) are untouched.
       // Written as !(≤) so a NaN residual (gp exactly 0 → ±Infinity → NaN) also takes the fallback.
       if (!(Math.abs(lastDelta) <= NEWTON_TOL)) {
-        omegaNew = lastLongVelCur / params.wheelRadius +
+        omegaNew = lastLongVelCur / rW +
           dt / wheelInertia * (driveTorque - brakeSigned)
         sLongFinal = Math.max(-sLongMax, Math.min(sLongMax,
-          (lastSLongPrev + dt * (omegaNew * params.wheelRadius - lastLongVelCur)) / lastRelaxDen))
+          (lastSLongPrev + dt * (omegaNew * rW - lastLongVelCur)) / lastRelaxDen))
       }
       // Clamp: braking cannot reverse spin direction (brake stops the wheel, doesn't push through zero).
       // Must happen BEFORE committing sLong — if omega is clamped to 0 the Newton loop may have
@@ -1547,7 +1561,7 @@ let _nanReported = false
  * taken out, rolling at the wheel's own speed — so a take-off does not land on its old deflection.
  */
 function stepAirborneWheel (i, vehicleState, params, dt, longVel) {
-  const wheelInertia = (params.wheelInertia || 1.22) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, see the grounded solve
+  const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, see the grounded solve
   const driveTorque  = getDriveTorque(i, vehicleState, params)
   const brakeTorque  = getBrakeTorque(i, vehicleState, params, longVel)
   if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
@@ -1561,7 +1575,7 @@ function stepAirborneWheel (i, vehicleState, params, dt, longVel) {
   // FEAT-162: a collapsed wheel's hub can't turn, in the air as on the ground.
   vehicleState.wheelOmega[i] = params._wheelCollapseR?.[i] || (brakeTorque > 0 && Math.sign(omegaNew) !== spinSign) ? 0 : omegaNew
   if (vehicleState.slipLong && vehicleState.slipLat) {
-    const vCon = Math.max(Math.abs(omega0 * params.wheelRadius), SLIP_EPSILON)
+    const vCon = Math.max(Math.abs(omega0 * wheelRadiusOf(i, params)), SLIP_EPSILON)
     const relaxDen = 1 + dt * vCon / (params.tireRelaxationLength || 0.3)
     vehicleState.slipLong[i] /= relaxDen
     vehicleState.slipLat[i]  /= relaxDen

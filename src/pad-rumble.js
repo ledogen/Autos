@@ -122,7 +122,7 @@ export function bentPhaseStep (phase, vs, params, dt) {
   const v = vs.velocity, speed = v ? Math.hypot(v.x, v.z) : 0
   for (let i = 0; i < 4; i++) {
     const om = vs.wheelOmega?.[i]
-    phase[i] = (phase[i] + (Number.isFinite(om) ? Math.abs(om) : speed / (params?.wheelRadius || 0.37)) * dt) % (2 * Math.PI)
+    phase[i] = (phase[i] + (Number.isFinite(om) ? Math.abs(om) : speed / ((params?._wheelRadius?.[i] ?? params?.wheelRadius) || 0.37)) * dt) % (2 * Math.PI)
   }
 }
 
