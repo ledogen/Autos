@@ -124,9 +124,9 @@ for (const s of SEEDS) {
     const by = houses.reduce((o, r) => (o[r.key] = (o[r.key] ?? 0) + 1, o), {})
     console.log(`seed ${String(s).padStart(10)}: ${houses.length}/${stops.length} stops have a house (${Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ')})` +
         ` · fallback ${stops.length - houses.length} · ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+    poi.clear()
+    check(`seed ${s}: BUG-276 clear() leaves no route house standing`, poi.routeHouses().length === 0)
 }
-poi.clear()
-check('BUG-276: clear() leaves no route house standing', poi.routeHouses().length === 0)
 console.log(`ALL: ${tot.houses}/${tot.stops} stops have a house (${(100 * tot.houses / tot.stops).toFixed(0)} %) · ` +
     Object.entries(tot.keys).map(([k, n]) => `${k} ${n}`).join(', '))
 console.log(fails ? `\n${fails} FAIL` : '\nPASS')
