@@ -671,8 +671,14 @@ export class WaterSystem {
         // The tolerant trace may crest micro-hummocks — make the BED profile monotone
         // non-increasing (running min) so water never runs uphill; the channel INCISES
         // hummocks (streamDepth ≫ ripple amplitude).
+        // BUG-269: y is RE-READ at each point's smoothed (x, z) first. The smoothing moves a
+        // point up to several metres sideways; keeping the traced y left the bed too high
+        // wherever the moved point sat on LOWER ground (0.6 % of points under the
+        // streamDepth − 1 m floor over 20 random seeds). With y = ground at the FINAL
+        // position, the running min gives y ≤ ground, so the bed is ≥ streamDepth below the
+        // ground at every point by construction. Endpoints are pinned: their y is unchanged.
         for (let i = 1; i < pts.length; i++) {
-            if (pts[i].y > pts[i - 1].y) pts[i].y = pts[i - 1].y
+            pts[i].y = Math.min(this._h(pts[i].x, pts[i].z), pts[i - 1].y)
         }
 
         // FEAT-24: per-point channel HALF-width from the local coarse slope — wide, lazy
