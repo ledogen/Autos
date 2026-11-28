@@ -1605,51 +1605,53 @@ const STEPS = [
     check(await js('window.__inv.use("gummyWorms")') && Math.abs(await held() - 2) < 0.02, `the gummy worms hold ${(await held()).toFixed(2)} h, not 2`)
   }],
   ['expedition', async () => {
-    // FEAT-103: the camp's gate prompt, the requisition opening at campDeeds, the five lines at the
-    // camp, and a line taken THERE waiting, untimed, until the truck parks at its source. FEAT-157: the
-    // line taken is the fuel drum, strapped in at the source and not before.
+    // FEAT-326 (DEC-507..511, 523, 524): the camp is open to everyone for its shop and bed; the boss run is taken THERE with
+    // six good deeds, through the preparation card (src/boss-prep.js); it starts 06:30 (an earlier take skips the clock to it,
+    // a later one is refused) and issues 18 charges. The nine-km boss road is not driven here (test/boss-slide-proof.mjs does,
+    // and fires _bossComplete at the cut-off party).
     const pois = 'window.__map2d()._getPois()'
     const camp = await js(`(() => { const q = ${pois}.find(q => q.type === 'expeditionCamp')
       return q ? { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } : null })()`)
     check(camp, 'no expedition camp in the region')
     const prompt = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
-    await seat(camp.x, camp.z, camp.h)
-    check(/good deeds/.test(await until(prompt, 2000) || ''), `the closed camp's prompt: "${await prompt()}"`)
-    await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
-    check(await until(() => js('/requisition 0 \\/ 5/.test(document.getElementById("run-hud").textContent)'), 1000), `${ECONOMY_PARAMS.campDeeds} deeds opened no requisition on the run HUD`)
-    if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
-    await tap(' ')
     const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
-    check(await until(() => vis('mp-accept'), 3000), 'parking at the open camp opened no lines')
-    check(await js('window.__mission().offers.length') === 5, `the camp shows ${await js('window.__mission().offers.length')} lines, want 5`)
-    for (let i = 0; i < 5 && await js('window.__mission().offer._spec.line') !== 'reqFuel'; i++) await js('window.__mission().cycle(1)')
-    await js('document.getElementById("mp-accept").click()')
-    const st = () => js('(() => { const m = window.__mission(); return { s: m.state, a: !!m.mission?.approach, from: m.mission?.fromPoi } })()')
-    const a = await st()
-    check(a.s === 'staging' && a.a, `a line taken at the camp is not an untimed approach: ${JSON.stringify(a)}`)
-    await sleep(500)
-    check(!await js('window.__cargo().freight'), `the fuel line strapped its drum at the camp: ${JSON.stringify(await js('window.__cargo().freight'))}`)
-    // A source with a park box (the gas station's storefront bays; FEAT-318: any giver's shoulder strip) is parked IN
-    // it — poi.js dropZoneWorld's mapping. Not towSeat: a gas station's tow lands at its pump, not in its bay.
-    const src = await js(`(() => { const q = ${pois}.find(q => q.id === ${JSON.stringify(a.from)}), b = q.park
-      if (!b) return { x: q.x - q.nx * 3, z: q.z - q.nz * 3, h: Math.atan2(-q.tx, -q.tz) }
-      const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw), ox = q.modelX ?? q.x, oz = q.modelZ ?? q.z
-      return { x: ox + b.x * cs + b.z * sn, z: oz - b.x * sn + b.z * cs, h: yaw } })()`)
-    await seat(src.x, src.z, src.h)
-    check((await st()).a, 'arriving at the source started the line before the brake')
+    const hour = () => js('window.__day().hour()')
+    await seat(camp.x, camp.z, camp.h)
+    let pr = await until(prompt, 2000) || ''
+    check(/shop or rest/.test(pr) && !/take the run/.test(pr), `the camp's prompt before six deeds: "${pr}"`)
+    await js('window.__econ.halfPoints = 0')
     if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
     await tap(' ')
-    check(await until(async () => { const b = await st(); return b.s === 'staging' && !b.a }, 2000), `parking at the source did not start the line: ${JSON.stringify(await st())}`)
-    check(await until(() => js('window.__cargo().freight?.key === "drum"'), 5000), `parking at the source strapped no drum: ${JSON.stringify(await js('window.__cargo().freight'))}`)
-    // Cancel (parked, two clicks) → the line goes back on the camp's list.
-    await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')
-    check(await until(() => js('window.__mission().state === "done"'), 2000), 'cancel did not end the line')
-    check(await until(() => js('!window.__cargo().freight'), 2000), 'the cancelled line left its drum in the bed')
-    await js('document.getElementById("mp-accept").click()')
-    check(await js(`window.__map2d()._getBoard().status(${JSON.stringify((await js(`${pois}.find(q => q.type === 'expeditionCamp').id`)))}).family !== null`)
-      && await js('window.__mission().state === "idle"'), 'the cancelled line is not back at the camp')
-    await tap(' ')   // brake off: the next step parks fresh
-    await sleep(300)
+    check(await until(() => vis('cp-shop'), 3000), 'parking at the camp with no deeds opened no card with a shelf')
+    check(!await vis('cp-boss') && !await vis('mp-accept'), 'the camp card offered a run before six good deeds')
+    await js('document.getElementById("cp-break").click()')   // leave
+    await sleep(500)
+    await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}; window.__day()._hour = 12`)
+    await tap(' '); await sleep(400); await tap(' ')
+    check(await until(() => vis('cp-boss'), 3000), `${ECONOMY_PARAMS.campDeeds} deeds: the camp card offers no run`)
+    check(await js('document.getElementById("cp-boss").disabled'), 'a take at noon (after the 06:30 start) was not refused')
+    await js('document.getElementById("cp-break").click()')   // leave; back at 05:00 the run can be taken
+    await sleep(500)
+    await js('window.__day()._hour = 5')
+    await tap(' '); await sleep(400); await tap(' ')
+    check(await until(() => js('document.getElementById("cp-boss").checkVisibility() && !document.getElementById("cp-boss").disabled'), 3000), 'the run stayed refused at 05:00')
+    await js('document.getElementById("cp-boss").click()')
+    check(await until(() => vis('cp-prep-go'), 2000), 'the run button opened no preparation card')
+    const prep = await js('document.getElementById("cp-body").textContent')
+    check(/charges/.test(prep), `the preparation card lists no charges line: "${prep.slice(0, 120)}"`)
+    await js('document.getElementById("cp-prep-back").click()')
+    check(await until(() => vis('cp-boss'), 2000) && !await js('window.__bossRun.taken'), '"not yet" did not return to the camp card untaken')
+    await js('document.getElementById("cp-boss").click()')
+    await until(() => vis('cp-prep-go'), 2000)
+    await js('document.getElementById("cp-prep-go").click()')
+    check(await until(() => js('window.__bossRun.taken === true'), 6000), 'go took no run')
+    check(await js('window.__bossSlide.charges') === 18, `the run issued ${await js('window.__bossSlide.charges')} charges, not 18`)
+    check(Math.abs(await hour() - 6.5) < 0.05, `the run started at ${(await hour()).toFixed(2)}, not 06:30`)
+    // Stand the run down for the steps after (its nightfall would fail it and teleport the truck to the camp mid-step): the
+    // test-side mirror of _bossFail without its teleport (taken off, the barrier row back, the charges spent).
+    await js('(b => { b.taken = false; b.deadlineH = null; window.__bossSlide.charges = 0; window.__poi().closeBossGate(b.gate) })(window.__bossRun)')
+    await js('window.__day()._hour = 12')
+    await sleep(500)
   }],
   // FEAT-65: the camp's own demolition line (the requisition is open from the step above). Taken at the
   // camp it starts there (no approach); its targets stand as models along the route's last km; near
@@ -1659,107 +1661,10 @@ const STEPS = [
   // line wherever the truck is, lettered on time.
   ['demolition', async () => {
     const pois = 'window.__map2d()._getPois()'
-    const camp = await js(`(() => { const q = ${pois}.find(q => q.type === 'expeditionCamp')
-      return { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } })()`)
-    await seat(camp.x, camp.z, camp.h)
-    await park(true)
     const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
-    check(await until(() => vis('mp-accept'), 3000), 'parking at the camp opened no lines')
-    for (let i = 0; i < 5 && await js('window.__mission().offer._spec.line') !== 'reqSigns'; i++) await js('window.__mission().cycle(1)')
-    check(await js('window.__mission().offer._spec.line') === 'reqSigns', 'the camp lists no demolition line')
-    await js('document.getElementById("mp-accept").click()')
-    const st = await js('(() => { const m = window.__mission(); return { s: m.state, a: !!m.mission?.approach, n: m.mission?.targets?.length } })()')
-    check(st.s === 'staging' && !st.a && st.n > 0, `the camp's line did not start at the camp with a site: ${JSON.stringify(st)}`)
-    check((await js('window.__cargo().site'))?.length === st.n, 'the site does not stand from accept')
-    // FEAT-320: on the way, short of the line, the job line reads the road distance to it (his words); at the line, the count.
-    const away = await js(`(() => { const m = window.__mission().mission, ts = window.__cargo().site
-      const i = m.poly.findLastIndex((p, k) => k > 0 && ts.every(t => Math.hypot(p.x - t.x, p.z - t.z) > 400))
-      if (i < 0 || i >= m.poly.length - 1) return null
-      const a = m.poly[i], b = m.poly[i + 1]; return { x: a.x, z: a.z, h: Math.atan2(-(b.x - a.x), -(b.z - a.z)) } })()`)
-    if (away) {
-      await seat(away.x, away.z, away.h)
-      const hud0 = 'document.getElementById("mission-hud").textContent'
-      check(await until(() => js(`/^[\\d.,]+ (mi|ft) to the old sign line/.test(${hud0})`), 6000), `FEAT-320: short of the line the job line reads "${await js(hud0)}"`)
-      check(!await js('window.__site().arrived'), 'FEAT-320: the site latched arrived 400 m short of its line')
-    } else console.log('  demolition: no route point 400 m short of the line — FEAT-320\'s distance line not exercised')
-    // Seat on the route's centreline beside the first target: within onM its targets become bodies.
-    const at = await js(`(() => { const m = window.__mission().mission, t = window.__cargo().site[0]
-      let bi = 0, bd = Infinity
-      m.poly.forEach((p, i) => { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < bd) { bd = d; bi = i } })
-      const a = m.poly[Math.max(0, bi - 1)], b = m.poly[Math.min(m.poly.length - 1, bi + 1)]
-      return { x: m.poly[bi].x, z: m.poly[bi].z, h: Math.atan2(-(b.x - a.x), -(b.z - a.z)) } })()`)
-    await seat(at.x, at.z, at.h)
-    const bodies = 'window.__cargo().site.filter(t => t.body != null)'
-    check(await until(() => js(`${bodies}.length > 0`), 3000), 'no target near the truck became a body')
-    // FEAT-187: beside the site, a cluster's paper-style halo is lit, and the GPS draws no destination circle in the road.
-    check(await until(() => js('window.__site().halos?.some(h => h.ring.visible)'), 2000), 'no cluster halo lit beside the site (FEAT-187)')
-    check(await js('window.__gps()?.noRing === true'), `the demolition GPS route still carries a destination circle (FEAT-187): ${await js('JSON.stringify(Object.keys(window.__gps() ?? {}))')}`)
-    // BUG-212: the map draws the GPS's tour from the truck (the guide's re-plan), never the job's planned route.
-    check(await until(() => js('!!window.__site()?.guide.tour && window.__map2d()._getMission()?.poly === window.__site().guide.tour.poly'), 4000),
-      'BUG-212: the demolition map line is not the GPS tour')
-    await sleep(2000)
-    const awake = await js(`${bodies}.filter(t => window.__physicsEngine.isAwake(t.body)).length`)
-    check(awake === 0 && await js('window.__cargo().site.every(t => !t.smashed)'), `untouched targets did not stay asleep and standing: ${awake} awake`)
-    const w0 = await js('window.__econ.money')   // DEC-403: a requisition line's hits pay nothing (FEAT-103)
-    // Kick one: the engine wakes it, it moves, the poll latches it smashed.
-    await js(`(() => { const t = ${bodies}[0], p = new (window.__vs.position.constructor)(), q = new (window.__vs.quaternion.constructor)()
-      window.__physicsEngine.getTransform(t.body, p, q); window.__physicsEngine.applyImpulse(t.body, { x: 200, y: 100, z: 0 }, p) })()`)
-    check(await until(() => js('window.__cargo().site.filter(t => t.smashed).length === 1'), 3000), 'a kicked target did not count smashed')
-    // FEAT-267 (DEC-399): the job line counts the site like the paper round ("1 / N smashed"); no hit window.
-    const hud = 'document.getElementById("mission-hud").textContent'
-    check(await until(() => js(`/1 \\/ \\d+ smashed/.test(${hud})`), 2000), `the job line does not count it: "${await js(hud)}"`)
-    check(!/within/.test(await js(hud)), `the job line still shows a hit window: "${await js(hud)}"`)
-    // Arrive with the rest standing: nothing settles, the rank bar shows (a hurried job), and the GPS leg goes BACK to a
-    // cluster still standing — the remaining tour from the truck (paper-route.js planGuideJob, re-planned every tourS).
-    const end = await js('(() => { const m = window.__mission().mission, a = m.poly.at(-2), b = m.poly.at(-1); return { x: b.x, z: b.z, h: Math.atan2(-(b.x - a.x), -(b.z - a.z)), fx: b.x - a.x, fz: b.z - a.z } })()')
-    await seat(end.x, end.z, end.h)
-    const legEnd = '(s => s.guide?.leg?.customers?.[0])(window.__site())'
-    const behind = `(c => c && (c.x - ${end.x}) * ${end.fx} + (c.z - ${end.z}) * ${end.fz} < 0 && c.members.some(i => !window.__site().targets[i].smashed))(${legEnd})`
-    check(await until(() => js(`${behind} && window.__site().gps === window.__site().guide.leg`), 4000),
-      `past the end the GPS leg does not turn back to a standing cluster: ${await js(`JSON.stringify(${legEnd} && { x: ${legEnd}.x, z: ${legEnd}.z, members: ${legEnd}.members })`)}`)
-    check(await js('window.__site().gps?.noRing === true'), 'the demolition GPS leg carries a destination circle (FEAT-187)')
-    check(await js('window.__mission().state') === 'running', `arriving with targets standing settled the line: ${await js('window.__mission().state')}`)
-    check(await until(() => js('document.getElementById("rank-timer").checkVisibility()'), 3000), 'no rank bar on the demolition job at its site (DEC-399: hurried)')
-    // BUG-204: the alerts row ("Wrong way") sits under the job stack, with a fragile load's bars added too.
-    const clash = () => js(`(() => { const s = document.getElementById('job-stack').getBoundingClientRect(), w = document.getElementById('machine-word').getBoundingClientRect()
-      return w.top < s.bottom ? Math.round(s.bottom) + ' / ' + Math.round(w.top) : '' })()`)
-    const c204 = [await clash()]
-    await js(`document.head.appendChild(Object.assign(document.createElement('style'), { id: 'bug204', textContent: '#job-g { display: flex !important }' }))`)
-    await frames(4, 60); c204.push(await clash()); await js(`document.getElementById('bug204').remove()`)
-    check(c204.every(c => !c), `the alerts row sits on the job stack (stack bottom / alert top, rank only then + fragile bars): ${JSON.stringify(c204)}`)
-    // Fell the leg's cluster: the next plan moves the leg on to another standing one.
-    const c0 = await js(`${legEnd}.id`)
-    await js(`${legEnd}.members.forEach(i => { window.__site().targets[i].smashed = true })`)
-    check(await until(() => js(`(c => c && c.id !== ${JSON.stringify(c0)} && c.members.some(i => !window.__site().targets[i].smashed))(${legEnd})`), 4000)
-      || await js('window.__site().targets.every(t => t.smashed)'), 'the GPS leg did not move on when its cluster fell')
-    // The letter is TIME (courier's and the paper round's rule), not the share: burn the job's clock to ~0.85 par (a game
-    // minute is a second of it; the camp's line has no deadline), then fell the rest — the line settles with every target
-    // down, lettered on its par ratio.
-    const wp235 = await js(`(() => { for (const q of window.__poi().list()) if (window.__map2d()._onWaypoint({ x: q.x, z: q.z })) return true; return false })()`)
-    check(wp235 && await js('!!window.__map2d()._getWaypoint()'), 'BUG-235: no waypoint could be set during the job')
-    await js('(m => window.__day().advanceMinutes(Math.max(0, Math.ceil(0.85 * m.mission.par - m.elapsed))))(window.__mission())')
-    check(await js('window.__mission().state') === 'running', 'the line settled before its last target fell')
-    await js('window.__site().targets.forEach(t => { t.smashed = true })')
-    check(await until(() => js('window.__mission().state === "done"'), 5000), `felling the last target did not settle the line: ${await js('window.__mission().state')}`)
-    // BUG-235: a waypoint set during the job is live again the moment it ends; the HUD poll must not rewrite the card
-    // (it replayed the reveal at 10 Hz). Count #mp-body rewrites over 1.5 s once the first render is in.
-    await sleep(500)
-    await js(`window.__rw235 = 0; new MutationObserver(m => { window.__rw235 += m.length })
-      .observe(document.getElementById('mp-body'), { childList: true, subtree: true, characterData: true })`)
-    await sleep(1500)
-    const rw = await js('window.__rw235')
-    check(rw === 0, `BUG-235: the result card's body was rewritten ${rw} times in 1.5 s with a waypoint set`)
-    const res = await js(`(m => { const r = m.result, th = m.mission.terms?.thresholds ?? { S: 0.652, A: 0.707, B: 0.794, C: 1 }
-      return { letter: r.letter, want: 'SABC'.split('').find(l => r.ratio <= th[l]) ?? 'D', ratio: r.ratio } })(window.__mission())`)
-    check(res.letter === res.want && res.letter !== 'S', `the line is not lettered on time: ${JSON.stringify(res)}`)
-    check(await js('(n => new RegExp(`Smashed\\\\s*${n} \\\\/ ${n}`).test(document.getElementById("mp-body")?.textContent ?? ""))(window.__mission().mission.targets.length)'),
-      `the result card does not count every target smashed: "${await js('document.getElementById("mp-body")?.textContent')}"`)
-    check(await js('window.__econ.money') === w0, `the requisition line paid for its targets: $${w0} → $${await js('window.__econ.money')}`)
-    await js('document.getElementById("mp-accept").click()')
-    check(await until(() => js('/to the waypoint/.test(document.querySelector("#mission-hud .hud-text")?.textContent ?? "")'), 3000), `BUG-235: after continue the waypoint's HUD line is gone: "${await js('document.querySelector("#mission-hud .hud-text")?.textContent')}"`)
-    await js('window.__map2d()._onWaypoint(null)')
-    await tap(' ')   // brake off: the next step parks fresh
-    await sleep(300)
+    // FEAT-326 (DEC-507): the camp no longer lists the five requisition lines, so its own demolition line (FEAT-65's site at
+    // the camp, FEAT-187 halos, FEAT-267 rank bar and tour, FEAT-320 distance line) is not driven here; the board-job half below
+    // still runs the site code. Re-aim that coverage at a board demolition job when the boss branch lands.
     // DEC-403: a BOARD demolition job (a farm's or a work site's, wherever one is live, the way the save step takes its
     // freight) pays its base a share per target the moment each falls, quoted like a paper's money; past the deadline
     // with targets standing it ends on what the hits paid, no tip.
@@ -1818,7 +1723,15 @@ const STEPS = [
   // smashed aside, past the fade line the screen goes black, and the truck comes back on a road inside
   // the return radius facing in, with every barricade back where it stood.
   ['edge', async () => {
-    const P = await js('(() => { const p = window.__poi(), b = p.barricades()[4], c = p._built; return { b, c } })()')
+    // DEC-509 / FEAT-326: the fade leaves the open exit, the camp leg and the boss road alone (sparedOnWay, 25 m), so the row under test
+    // is the first one on none of them: a CLOSED exit's.
+    const P = await js(`(() => { const p = window.__poi(), w = window.__bossWorld, c = p._built
+      const near = (way, x, z) => { const s = way?.seg; if (!s) return false
+        for (let i = 0; i < s.length; i += 4) { const ax = s[i], az = s[i + 1], dx = s[i + 2] - ax, dz = s[i + 3] - az, L2 = dx * dx + dz * dz
+          const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
+          if (Math.hypot(ax + dx * t - x, az + dz * t - z) <= 30) return true } return false }
+      const b = p.barricades().find(b => !near(w?.way, b.x, b.z) && !near(w?.wayBoss, b.x, b.z) && !near(w?.bulge, b.x, b.z))
+      return { b, c } })()`)
     // Steps share one session and build on each other (INFRA-15): the rows exist only in the run the "story" step starts.
     check(P.b, 'no barricade row: the edge step needs the run the "story" step starts — SMOKE_STEPS=boot,story,edge')
     const f = { x: -Math.sin(P.b.yaw), z: -Math.cos(P.b.yaw) }   // the striped face: back into the area
@@ -2405,36 +2318,10 @@ const STEPS = [
     check(await until(() => js('window.__vs.engineHealth <= 0'), 2000), 'a 0 % engine never reached the truck')
     await js('document.getElementById("pm-towel").click(); document.getElementById("tc-end").click()')
     await ended(/broke down/, /the engine seized — (the tow was \$[\d,.]+, and you gave up|no tow could reach you, you had)/)
-    // The win: campDeeds deeds open the requisition; all five lines delivered → the win card.
-    await newRun()
-    // FEAT-184: the skipped run starts in free will with Larry read off (skipAndReadLarry), so no job is active.
-    await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
-    check(await until(() => js('/requisition 0 \\/ 5/.test(document.getElementById("run-hud").textContent)'), 2000), `${ECONOMY_PARAMS.campDeeds} deeds opened no requisition`)
-    await js(`(() => { const b = window.__board(), h = window.__day().clockH()
-      const camp = window.__map2d()._getPois().find(q => q.type === 'expeditionCamp')
-      for (const o of b.offers(camp.id, h)) { b.take(o.id, h, 300); b.complete(o.id, h) } })()`)
-    await ended(/beat the alpha/)
-    // FEAT-296 (DEC-433): an endless run's win is a milestone — the card's one button is "keep playing", the save stays,
-    // the card never comes back, and the run still ends the ordinary ways (here the towel).
-    await js('window.__settings.ruleEndless = "on"')
-    await newRun()
-    await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
-    check(await until(() => js('/requisition 0 \\/ 5/.test(document.getElementById("run-hud").textContent)'), 2000), 'endless: no requisition')
-    await js(`(() => { const b = window.__board(), h = window.__day().clockH()
-      const camp = window.__map2d()._getPois().find(q => q.type === 'expeditionCamp')
-      for (const o of b.offers(camp.id, h)) { b.take(o.id, h, 300); b.complete(o.id, h) } })()`)
-    const et = await until(card, 5000)
-    check(et && /beat the alpha/.test(et) && await js('document.getElementById("re-keep").offsetParent !== null && document.getElementById("re-menu").offsetParent === null'),
-      `endless: the win card offers only "keep playing" ("${et}")`)
-    check(/endless on/.test(await js('document.getElementById("re-body").textContent')), 'endless: the summary does not name the run\'s rules')
-    await sleep(1500)   // past an autosave tick
-    check(await saved() && await js('JSON.parse(localStorage.getItem("autos-run/1")).data.endlessWon === true'), 'endless: the win discarded the save or lost the flag')
-    await js('document.getElementById("re-keep").click()')
-    await sleep(1500)
-    check(await js(`document.getElementById("run-end").style.display !== "block" && ${live}`), 'endless: "keep playing" did not hand the run back (or the card came back)')
-    await js('document.getElementById("pm-towel").click(); document.getElementById("tc-end").click()')
-    await ended(/gave up/)
-    await js('window.__settings.ruleEndless = "off"')
+    // The win and the endless "keep playing" card (FEAT-296) are NOT driven on the boss branch: they hung off the five requisition
+    // lines (DEC-507 retired them) and _bossComplete shows a readout but ends no run yet. Re-add both once the boss's completion
+    // ends the run (old text: git show 06424c4d:test/cdp-smoke.mjs, "The win: campDeeds deeds open the requisition").
+    console.log('  endings: win / endless-win skipped on the boss branch (completion ends no run yet)')
   }],
   ['opening', async () => {
     // FEAT-147: a new run starts PARKED AT THE BURGER JOINT, the firing's cards over a slow orbit of it with the sim held.
