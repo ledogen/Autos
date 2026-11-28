@@ -334,6 +334,7 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
 `src/debris.js` (rock slides today)
 
 ## Log
+- 2026-11-28 slice 12 (bd7cf53f): the cut-off party stands beside the boss road's end (pad 17 m from it on 3 proof seeds). boss-slide-proof RESULT x3, fingerprint-world ALL IDENTICAL, 19 POI/boss/model gates green; shot wip/feat-326/party-1128367080.png; _bossComplete fires with the model there, 0 console errors. Not run: the full 70-gate set, cdp-smoke, the proof's drive loop.
 - 2026-11-23: design rounds with the owner; this ticket holds the state so far.
 - 2026-11-24: rigid-body ceiling measured, `test/rigid-body-ceiling.mjs` (rainy-day). Node only, busy machine (load 3–5), 3 reps each.
   Not measured: GPU, browser timing, the unbuilt grid/move-event fixes.
