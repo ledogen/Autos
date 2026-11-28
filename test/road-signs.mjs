@@ -164,8 +164,11 @@ for (const seedStr of SEEDS) {
         if (g.key === 'signHairpin') {
             const hz = hzOf(g.runKey, e).find(o => o.type === 'hairpin' && o.dir === dir && dir * (o.h - f.s) >= -1 && dir * (o.h - f.s) <= o.dWant + 101)
             if (!hz) lie('no hairpin ahead')
-            // the hairpin's turn and hand, read off the heading from the sign to past the bend's exit
-            const ts = hz && turns(e, hz.h, dir, Math.max(20, hz.firstM + 20)), sum = ts ? ts.reduce((a, d) => a + d, 0) : 0
+            // the hairpin's turn and hand, read off the heading from its entry to past its exit: the PEAK of the running
+            // turn, since a switchback pair's next bend starts turning back inside that window
+            let sum = 0
+            let run = 0
+            if (hz) for (const d of turns(e, hz.h, dir, Math.max(20, hz.firstM + 20))) { run += d; if (Math.abs(run) > Math.abs(sum)) sum = run }
             if (hz && Math.abs(sum) < (SP.hairpinDeg - 15) * Math.PI / 180) lie(`the hairpin turns only ${(Math.abs(sum) * 180 / Math.PI).toFixed(0)}°`)
             if (hz && (sum > 0) === g.mirror) lie(`the hairpin turns ${sum > 0 ? 'right' : 'left'}, the sign the other way`)
         }
