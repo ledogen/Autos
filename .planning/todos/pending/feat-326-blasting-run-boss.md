@@ -22,7 +22,7 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
   straight, two sites that fail as built (1128367080, 1955618786); build p90 5.9 → 9.0 s. The rest of the census rows are within noise.
 - Slice 11 built (the preparation card): the camp card's "take the run" opens it first; go takes the run, not yet goes back. Owner: the
   slice-11 picks under Open questions (every line's words are placeholder; they live in one table, `src/boss-prep.js` `PREP_TEXT`).
-- Not built yet (DEC-511): the cut-off party model (another agent, ASSET-93).
+- Slice 12 built (the cut-off party, ASSET-93): the model stands on its own pad beside the boss road's end. Owner: the slice-12 picks under Open questions.
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -155,6 +155,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   camp's exact row, the camp on any leg piece, a seed with no boss road re-rolls.
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [x] Preparation card (slice 11, prototype; the owner's wording and thresholds pending).
+- [x] Cut-off party model at the end (slice 12, prototype): pad, model, colliders; reaching the end still completes.
 
 ## Decisions
 - DEC-425 limits story rock slides to three expedition missions. Owner, 2026-11-23: "we can change or remove
@@ -296,6 +297,19 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] Unroutable seed: a fresh run whose seed has no boss road is refused like an unplayable one (story.js `_goLive` →
     main.js `onSeedRejected`, the BUG-100 re-roll, up to 3, then the seed card). A resume and the tutorial keep the old answer
     (the mission marked done). No census seed reaches it.
+- Slice 12 picks (the cut-off party: `src/poi.js` `addCutOffParty`, `PAD_KINDS.party`, `PARTY_SLOT`; `data/prop-models.js` `cutOffParty`; `src/boss-slide.js`
+  `buildBossWorld` returns `party`; main.js keeps the orange disc only when no pad fits; proof line `PARTY pad` in `test/boss-slide-proof.mjs`).
+  - Built as an ordinary POI of type `cutOffParty` (the same path as the expedition camp: pad carve, model, `PoiPhysics` colliders, drawn when its
+    terrain chunk is), so MESH == PHYSICS comes free. Not on the map (`q.noMap`) and in no tag list: the boss road is not drawn there either.
+  - [DEFAULT] The pad is 20 x 12 m (the model's), beside the road (never on the deck), the nearest to the road's end that passes the POI battery,
+    searched 10 m at a time back from the end, up to 300 m. The model's -Z faces the road, as every POI faces its road; the arriving truck passes
+    it side-on, it does not look down the road at the truck.
+  - [DEFAULT] This pad's earthwork cap is 6 m (a lay-by's is 3) and its cross-slope limit 0.3 (a lay-by's 0.12): on seed 1128367080 the 0.12 test
+    refused every site within 90 m of the end (a sidehill road). Distances from the road's end on the three proof seeds: 17 m each.
+  - [DEFAULT] Solid: the pickup, the utility truck, the wall tent (3 boxes measured off the .glb; the trucks are yawed 12 and -6 degrees, so
+    their boxes are the axis-aligned bound, a little fat). The small tents, fire, chairs and cans are soft. The wheels see these boxes only through
+    the chassis body (the analytic wheel query is for the lay-by pads), as with every POI model.
+  - Completion unchanged: within `BOSS_END_M` (20 m) of the road's end; the party's pad is about 17 m from it, so the truck is in sight of the model.
 - Slice 11 picks (the preparation card: `src/boss-prep.js` `PREP`, `PREP_TEXT`, `prepLines`; main.js `_prepHtml`, the camp card's `prep` face;
   gate `test/boss-prep.mjs`). Owner spec: "Before the mission, a card compares the truck's parts and condition, and the player's food and
   rest, against a recommended list. The player may go regardless. Wording is the owner's."
