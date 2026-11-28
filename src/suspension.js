@@ -526,7 +526,9 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
                 * (isFront ? (params._damperScaleFront ?? 1) : (params._damperScaleRear ?? 1))
 
       // Suspension spring: D-15 no-tension clamp on spring term (no tension when strut extended).
-      const springTerm = strutCompI > 0 ? k_S * strutCompI : 0
+      // FEAT-331: it pushes from its free length s0 (0 = full droop on the factory spring; data/ranger.js).
+      const s0 = (isFront ? params.suspensionSpringFreeFront : params.suspensionSpringFreeRear) || 0
+      const springTerm = strutCompI > s0 ? k_S * (strutCompI - s0) : 0
 
       // Phase 4.1 D-06: Contact normal split into strut-axis component (tireFz) and X/Z residual (_hubNormalXZ).
       // Out-of-round tires: the contact query uses the radius AT THIS SPIN ANGLE, so the high
@@ -819,6 +821,7 @@ export function computeStaticEquilibrium (p) {
     const L_S = isFront ? p.suspensionRestLengthFront : p.suspensionRestLengthRear
     const sprung    = p.mass * (isFront ? p.weightFront : p.weightRear) / 2  // D-11: sprung only
     strutComp[i]    = sprung * g / k_S  // ≈ 0.111 m at current params
+                    + ((isFront ? p.suspensionSpringFreeFront : p.suspensionSpringFreeRear) || 0)   // FEAT-331: its free length
     // Derive bodyY from strutComp (D-11 geometry):
     //   hubY = wheelRadius - tireComp (where tireComp uses full corner mass incl wheel)
     //   bodyY = hubY + (L_S - strutComp[i]) + (cgHeight - wheelRadius)

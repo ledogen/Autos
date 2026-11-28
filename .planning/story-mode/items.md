@@ -921,6 +921,12 @@ partly made by the others dropping, not only by it gaining (owner, 2026-10-17).
 bump-stop hits on rough ground. The cost is emergent — a higher centre of gravity, so more body roll
 and an earlier rollover. **It lifts 2 in** (owner, 2026-10-22).
 
+**Off-road springs and shocks** (FEAT-331, DEC-518: "separate from the lift kit … works best as a package with the
+lift kit"). The springs are 15 % softer and long enough to keep factory height; the shocks add 2 in of droop at the
+stock valving. Alone, the springs press the stock shocks onto full droop and the shocks outreach the stock springs;
+together the wheels keep the ground in holes, and the lift adds the bump travel the softer rate uses. Rarely on the
+shelf, B–A rewards from the springs-and-shocks givers; $15 each. All [DEFAULT].
+
 All of these are param swaps on values the physics already reads (`wheelRadius`/`wheelWidth`/tire
 mass, and a per-type grip table feeding `muScale` in `src/tire.js`; `suspensionBodyOffset*`,
 `suspensionTravel*`, `suspensionRestLength*` in `data/ranger.js`). Fitting waits on FEAT-104 like

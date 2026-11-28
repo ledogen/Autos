@@ -51,6 +51,8 @@ export const STOCK_WEIGHT = {
     arbFrontSport:     0.25,
     arbRearSport:      0.25,
     liftKit:           1,
+    springsOffroad:    1,     // FEAT-331 [DEFAULT]: Rarely, the lift kit's tier (DEC-518: a package with it)
+    dampersOffroad:    1,
 
     // Engine bay and drivetrain
     airFilterStock:   10,

@@ -384,6 +384,9 @@ export const REWARDS = [
     { id: 'tireOffroad', name: 'All-terrain tire', kind: 'part', gates: ['A', 'S'], cat: 'tires' },
     { id: 'wheelSteel', name: 'Steel wheel', kind: 'part',       gates: ['B', 'A'], cat: 'tires' },
     { id: 'liftKit',    name: 'Lift kit',    kind: 'part',       gates: ['B', 'A'], cat: 'suspension' },
+    // FEAT-331 [DEFAULT]: the lift kit's gates (DEC-518: a package with it), in the springs-and-shocks pool (DEC-476).
+    { id: 'springsOffroad', name: 'Off-road springs', kind: 'part', gates: ['B', 'A'], cat: 'springs' },
+    { id: 'dampersOffroad', name: 'Off-road shocks',  kind: 'part', gates: ['B', 'A'], cat: 'springs' },
     { id: 'diffClutchLSD', name: 'Clutch-type limited-slip differential', kind: 'part', gates: ['A', 'S'], cat: 'drivetrain' },   // FEAT-166 (owner took the default, 2026-11-06)
     // FEAT-168: a reward only from day 3 (owner, 2026-11-05: "helical lsd reward day 3 onward"); the shelf
     // stocks it every day, at its price × the day tier.
