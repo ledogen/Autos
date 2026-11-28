@@ -8,7 +8,7 @@
 // Run-layer randomness (DESIGN.md: "jalopy rolls" stay free): main.js hands it a fresh seed per run,
 // the gate a fixed one. Pure: no THREE, no DOM.
 
-import { SLOTS, takes } from '../data/parts.js'
+import { SLOTS, takes, stockPart } from '../data/parts.js'
 import { TRACKS } from './damage.js'
 import { mulberry32 } from './seed.js'
 
@@ -28,6 +28,11 @@ export const JALOPY_PARTS = {
 export const JALOPY_OLD_TIRES = ['tireFL', 'tireFR', 'tireRL', 'tireRR']
 // FEAT-325 (arc trial): the run starts on the detuned four-cylinder (data/parts.js engineI4); the V6 is the shop's swap.
 export const JALOPY_ENGINE = 'engineI4'
+/**
+ * BUG-270: what a run's truck started with in `socket` — the baseline the run-end card reads upgrades against. It is NOT the
+ * catalogue's `stock` flag (that is free roam's V6): the jalopy's own four-cylinder is not an upgrade, the shop's V6 swap is.
+ */
+export const jalopyStart = (socket) => socket === 'engine' ? JALOPY_ENGINE : stockPart(socket)
 /** The spare in the inventory: always one (FEAT-201), an old tire on the steel wheel, worn. */
 export const JALOPY_SPARE = { tire: 'tireOld', cond: [0.4, 0.8] }
 
