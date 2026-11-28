@@ -3387,10 +3387,11 @@ let _roadSigns = []
 // A sign face is RETROREFLECTIVE sheeting, which sends light back toward its source. Two terms, both honest:
 //  • by day the open sky lights the face whichever side the sun is on: an emissive of SIGN_SKY × its own paint, scaled
 //    each frame by the same daylight measure as the rings' curtain, so it is gone at night (the back-lit fix, round 1);
-//  • the spot lamps' light on the face (cone, distance, beam cookie and shadow already applied by three.js) comes back
-//    × SIGN_RETRO, weighted by how nearly the camera looks along that lamp's beam (cos^8: half at ~24°). The truck's
+//  • the spot lamps' light on the face (cone, distance, beam cookie and shadow already applied by three.js), weighted by
+//    how nearly the camera looks along that lamp's beam (cos^8: half at ~24°), comes back as the face's own paint at up
+//    to full brightness: paint × (1 − e^(−SIGN_RETRO × light)), so high beams make it bright, never white. The truck's
 //    headlights sit just under the driver's eye, so they make the sign vivid; no other light does.
-const SIGN_SKY = 0.35, SIGN_RETRO = 8   // [DEFAULT] SIGN_RETRO: tuned on the night shots (wip/feat-72)
+const SIGN_SKY = 0.35, SIGN_RETRO = 6   // [DEFAULT] SIGN_RETRO: tuned on the night shots (wip/feat-72)
 const _signFaceMats = new Set()
 const _RETRO_SPOT = (() => {   // three's lights chunk with one line before the SPOT loop's RE_Direct
   const ch = THREE.ShaderChunk.lights_fragment_begin, i = ch.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )')
@@ -3405,7 +3406,7 @@ function _retroSignFace (m) {
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', 'void main() {\n\tvec3 signRetro = vec3( 0.0 );')
       .replace('#include <lights_fragment_begin>', _RETRO_SPOT)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n\treflectedLight.directDiffuse += signRetro * diffuseColor.rgb * ${SIGN_RETRO.toFixed(1)};`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n\treflectedLight.directDiffuse += diffuseColor.rgb * ( 1.0 - exp( -signRetro * ${SIGN_RETRO.toFixed(1)} ) );`)
   }
   m.needsUpdate = true
   _signFaceMats.add(m)
