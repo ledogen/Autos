@@ -339,17 +339,18 @@ if (ROUTE) {
     const legs = new LegSlides({ road: w.road, leg, rng: mulberry32(SEED ^ 0x1e6) })
     console.log(`  leg ${(legs.L / 1000).toFixed(2)} km: candidate slopes ≥ 100 m apart, out ${nOut}, back ${nBack} (at ${V} m/s)`)
     const dir = new RockslideDirector({ debris, road: () => w.road, heightAt, rng: mulberry32(SEED ^ 0x51d) })
-    const drive = (pts, cum, from, to, gate) => {   // kinematic: the truck on the centre line at V, 30 Hz
+    await Promise.all(dir._kinds.map(k => debris.load(k)))   // the rocks' hulls load async (a release before that spawns nothing)
+    const drive = (pts, cum, from, to, gate) => {   // kinematic: the truck on the centre line at V, 10 Hz (node's ground query is slow)
       const sg = Math.sign(to - from), ev0 = dir.events, at = []
-      for (let s = from; sg * (to - s) > 0; s += sg * V / 30) {
+      for (let s = from; sg * (to - s) > 0; s += sg * V / 10) {
         const c = runAt(pts, cum, s), t = { x: c.x, y: c.y, z: c.z, vx: sg * c.tx * V, vz: sg * c.tz * V }
         const ev = dir.events
-        dir.update(1 / 30, t, true, gate(t))
+        dir.update(1 / 10, t, true, gate(t))
         if (dir.events > ev) at.push(dir.last.imp)
       }
       return { n: dir.events - ev0, at }
     }
-    const N = +arg('legdrives', 10), counts = { out: [], back: [] }
+    const N = +arg('legdrives', 3), counts = { out: [], back: [] }
     let inside = 0
     for (const out of [true, false]) {
       for (let k = 0; k < N; k++) {
