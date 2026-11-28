@@ -17,10 +17,11 @@
  *                 the last one's exit. Mirrored so the S starts the way the first bend turns. DEC-512: it stands about
  *                 seriesAtM before the first bend ("move it up to about 25 meters from the winding section").
  *   signHairpin   every bend turning ≥ hairpinDeg (W1-11, DEC-501 "every hairpin"; DEC-512 "hairpin signs"). Mirrored.
- *   signAdv<mph><L|R>  DEC-512's advisory double sign: the bend's hand in a diamond (W1-1 turn at 20, W1-2 curve at 40 /
- *                 60) over a W13-1P MPH plaque, at a lone bend (not a hairpin, not in a series) whose approach is ≥
- *                 advisoryDropKmh over its limit (DEC-501 "bends needing ≥ 30 km/h of slowing"). Posted: the advisory
- *                 speed to the nearest of ADVISORY_MPH, never above the limit and always below the approach.
+ *   signAdv<mph><L|R>  DEC-512's advisory double sign: the bend's hand in a diamond (W1-1 turn at ≤ 30, W1-2 curve
+ *                 above) over a W13-1P MPH plaque, at a lone bend (not a hairpin, not in a series) whose approach is ≥
+ *                 advisoryDropKmh over its limit (owner 2026-11-27: "10 km/h of slowing"). Posted: the advisory speed to
+ *                 the nearest of ADVISORY_MPH (so below 15 → 10, above 55 → 60), never above the limit (none fits →
+ *                 exempt) and always below the approach (else no sign: the bend needs no slowing at its posted speed).
  *   signGrade     facing DOWNHILL traffic at the top of ≥ 15 % down held ≥ 150 m (DEC-501), gaps < 20 m bridged.
  *   signTee+Stop  every stem of a 3-way (the leg outside _throughPair's most anti-parallel pair): T sign 60–120 m back,
  *                 STOP at the mouth (DEC-501 "T sign and STOP on every stem").
@@ -40,8 +41,8 @@ import { computePar, PAR_REF } from './par.js'
 import { runAt } from './rockslide.js'
 import { throughPair } from './road.js'
 
-/** DEC-512's posted values ("maybe 20/40/60 mph"). */
-export const ADVISORY_MPH = [20, 40, 60]
+/** The posted values: the owner, 2026-11-27 (round-2 card): "do signs every 10mph". */
+export const ADVISORY_MPH = [10, 20, 30, 40, 50, 60]
 const MPH = 0.44704   // m/s
 
 export const SIGN_PARAMS = {
@@ -53,7 +54,7 @@ export const SIGN_PARAMS = {
     seriesDropKmh: 15,    // a series' bends each need this much slowing (the census's "winding road")
     seriesGapM: 150,      // the next bend entered this soon after the last one's exit
     seriesAtM: 25, seriesMaxM: 60,   // DEC-512: a winding sign stands ~25 m before the series, never further than this
-    advisoryDropKmh: 30,  // DEC-501: a lone bend's sign when the approach is this much over its limit
+    advisoryDropKmh: 10,  // owner 2026-11-27 (round-2 card, was DEC-501's 30): a lone bend's sign when the approach is this much over its limit
     advisoryG: 0.25,      // DEC-501: the advisory lateral acceleration (the posted speed and where its sign stands)
     reactS: 1.5, comfortBrake: 3.4,   // the dive: reaction time [s], comfortable deceleration [m/s²]
     gradeMin: 0.15, gradeHoldM: 150, gradeGapM: 20,   // DEC-501 + the census's gap bridge
@@ -187,7 +188,10 @@ export function runHazards (road, e, P = SIGN_PARAMS) {
             const dWant = o.vA * P.reactS + Math.max(0, o.vA * o.vA - vAdv * vAdv) / (2 * P.comfortBrake)
             const base = { dir, h: arcT(o.entry), lo: o.lo, dWant, right: o.right, R: o.b.R, vA: o.vA, vLim: o.vLim, firstM: o.exitM - o.entryM }
             if (o.hairpin) out.push({ type: 'hairpin', ...base })
-            else if (!o.inSeries && o.drop >= P.advisoryDropKmh) out.push({ type: 'advisory', ...base, mph: postedMph(o.b.R, Math.min(o.vLim, o.vA), P) })
+            else if (!o.inSeries && o.drop >= P.advisoryDropKmh) {
+                const mph = postedMph(o.b.R, o.vLim, P)
+                if (mph == null || mph * MPH < o.vA) out.push({ type: 'advisory', ...base, mph })
+            }
         }
         // grade: travel-downhill ≥ gradeMin, gaps < gradeGapM bridged, held ≥ gradeHoldM
         let len = 0, gap = 0, t0 = -1

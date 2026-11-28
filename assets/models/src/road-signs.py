@@ -26,9 +26,9 @@ DEC-512 (owner, 2026-11-27) adds the ADVISORY DOUBLE SIGN: the bend's hand in th
 a W13-1P "MPH" plaque on the same post beneath it.  The plaque carries WORDS, so a left bend
 cannot be the right one mirrored at placement - each hand is its own file:
 
-    sign-adv-20-l.glb / -r   sharp turn arrow (W1-1) over "20 MPH"
-    sign-adv-40-l.glb / -r   curve arrow (W1-2) over "40 MPH"
-    sign-adv-60-l.glb / -r   curve arrow (W1-2) over "60 MPH"
+    sign-adv-{10,20,30}-l.glb / -r   sharp turn arrow (W1-1) over "NN MPH"
+    sign-adv-{40,50,60}-l.glb / -r   curve arrow (W1-2) over "NN MPH"
+    (owner, 2026-11-27: "do signs every 10mph")
 
 MUTCD's own rule picks the arrow: a Turn sign where the advisory is 30 MPH or less, a Curve
 above it.  And DEC-512's "about 30 % larger": every ROAD sign's blank is 48 in (ROAD_FACE),
@@ -902,7 +902,7 @@ VARIANTS = [
     ("sign-hairpin", diamond_outline, art_hairpin, ROAD),
 ] + [
     ("sign-adv-%d-%s" % (mph, hand), diamond_outline, advisory(mph, art, hand)[1], advisory(mph, art, hand)[0])
-    for mph, art in ((20, art_turn_r), (40, art_curve_r), (60, art_curve_r)) for hand in ("l", "r")
+    for mph in (10, 20, 30, 40, 50, 60) for art in [art_turn_r if mph <= 30 else art_curve_r] for hand in ("l", "r")
 ] + [
     ("work-sign-worker", diamond_outline, art_work_worker, {}),
     ("work-sign-arrow", diamond_outline, art_work_arrow, {}),

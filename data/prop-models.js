@@ -1196,10 +1196,16 @@ export const PROP_MODELS = {
   // DEC-512: the hairpin (mirrored at placement like the winding road) and the advisory double signs, one file per
   // hand because the plaque carries words. The double sign carries a second blank: ~4 kg more aluminium.
   signHairpin: { url: 'assets/models/sign-hairpin.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
+  signAdv10L: { url: 'assets/models/sign-adv-10-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv10R: { url: 'assets/models/sign-adv-10-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv20L: { url: 'assets/models/sign-adv-20-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv20R: { url: 'assets/models/sign-adv-20-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv30L: { url: 'assets/models/sign-adv-30-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv30R: { url: 'assets/models/sign-adv-30-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv40L: { url: 'assets/models/sign-adv-40-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv40R: { url: 'assets/models/sign-adv-40-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv50L: { url: 'assets/models/sign-adv-50-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
+  signAdv50R: { url: 'assets/models/sign-adv-50-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv60L: { url: 'assets/models/sign-adv-60-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv60R: { url: 'assets/models/sign-adv-60-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
 
