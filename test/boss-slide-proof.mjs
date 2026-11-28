@@ -431,14 +431,7 @@ if (ROUTE) {
     // every 5 m. Per road: the leg and the boss road end to end, against every region run (whole, inside the region).
     // `--mark=x,z` names the straight holding the mark and the piece it lies on. Then the default checks run on.
     const WIN = 50, DEG = 2, STEP = 5
-    const straights = (pts, cum) => {
-      const L = cum.at(-1), th = []
-      for (let s = 0; s <= L; s += STEP) { const c = runAt(pts, cum, s); th.push(Math.atan2(c.tz, c.tx)) }
-      const k = WIN / STEP, ok = th.map((t, i) => i + k < th.length && Math.abs(Math.atan2(Math.sin(th[i + k] - t), Math.cos(th[i + k] - t))) < DEG * Math.PI / 180)
-      const out = []
-      for (let i = 0; i < ok.length; i++) if (ok[i]) { let j = i; while (j + 1 < ok.length && ok[j + 1]) j++; out.push({ s0: i * STEP, s1: Math.min(L, j * STEP + WIN) }); i = j }
-      return out
-    }
+    const { straights } = await import('../src/boss-slide.js')   // slice 9: the build re-routes on the same measure
     const longest = (pts, cum) => straights(pts, cum).reduce((m, r) => Math.max(m, r.s1 - r.s0), 0)
     const LP = leg.path, BP = boss.path
     const reg = [...w.road._network.values()].filter(e => !e.story && e.points.length > 1 && e.polyCum && e.points.every(q => Math.hypot(q.x - C.x, q.z - C.z) <= REGION_RADIUS_M))
@@ -762,18 +755,24 @@ if (ROUTE) {
     if (!mine.length && process.env.XROW) console.log('    no row at', c.x.toFixed(0), c.z.toFixed(0), 'nearest rows', rows.map(r => Math.hypot(r[1].x - c.x, r[1].z - c.z)).sort((a, b) => a - b).slice(0, 2).map(v => v.toFixed(0)).join(' '), 'run ends r', dC(w.road._network.get(c.key).points[0]).toFixed(0), dC(w.road._network.get(c.key).points.at(-1)).toFixed(0), 'L', w.road._network.get(c.key).polyCum.at(-1).toFixed(0), 'pre', pre0.has(c.key) ? `ends r ${dC(pre0.get(c.key)[0]).toFixed(0)} ${dC(pre0.get(c.key).at(-1)).toFixed(0)}` : 'NEW')
     return { key: c.key, rows: mine.length, deck, past, spared, backIn, at: mine[0] && Math.round(dC(mine[0][1])) }
   })
-  const onWay = rows.filter(r => r.some(b => onWayOut(bw.way, b.x, b.z))).length
+  // Slice 9: a row ON the way out = a barricade within 8 m of its line (the 5 m half deck + shoulder): it blocks the road. One
+  // within 25 m (the spared reach) but off the deck is beside it — 3635579653's closed-exit row 20–25 m from a rim road of the way.
+  const onWay = rows.filter(r => r.some(b => onWayOut(bw.way, b.x, b.z, 8))).length, besideWay = rows.filter(r => r.some(b => onWayOut(bw.way, b.x, b.z))).length - onWay
+  for (const r of rows.filter(r => r.some(b => onWayOut(bw.way, b.x, b.z)))) {   // where a row near the way out stands
+    const near = [5, 10, 15, 20, 25].find(d => r.some(b => onWayOut(bw.way, b.x, b.z, d))), hit = w.road.queryNearest(r[1].x, r[1].z, 30)
+    console.log(`    row on the way out at (${r[1].x.toFixed(0)}, ${r[1].z.toFixed(0)}) r ${dC(r[1]).toFixed(0)} m: within ${near} m of the way, on run ${hit?.runKey} (open exit ${plan.exit.key})`)
+  }
   for (const c of closed) console.log(`    closed exit ${c.key.slice(0, 26)}: rows ${c.rows} at r ${c.at} m, on asphalt ${c.deck}, ${c.past} poses past the fade: spared (within 25 m of the way out) ${c.spared}, returned inside the row ${c.backIn}`)
   const placed = closed.filter(c => c.rows >= 1).length
   const openX = cross.filter(c => c.open).length, nEx = closed.length + (openX ? 1 : 0)   // the way out's crossings (the exit and the region roads that reach it past the line) are ONE exit
   check(placed === closed.length && openX > 0 && closed.every(c => c.deck && c.backIn + c.spared === c.past && (c.past === 0 || c.backIn > 0)) && onWay === 0,
-    `exits ${nEx} (the open one crosses the line ${openX}×; ${plan.scores.length} runs cut by the trim): barriers on ${placed} closed exits (of ${closed.length}), all on asphalt at the line, rows on the way out ${onWay}, every closed-exit drive returned inside its row; rows in all ${rows.length} (+ the boss road's)`)
+    `exits ${nEx} (the open one crosses the line ${openX}×; ${plan.scores.length} runs cut by the trim): barriers on ${placed} closed exits (of ${closed.length}), all on asphalt at the line, rows on the way out ${onWay} (beside it ${besideWay}), every closed-exit drive returned inside its row; rows in all ${rows.length} (+ the boss road's)`)
   // The map (DEC-507): the boss road is never drawn (mapHidden on every piece, mapOpen on none); the fog lets through the exit and the leg only.
   const opened = [...w.road._network].filter(([, e]) => e.mapOpen).map(([k]) => k), want = [plan.exit.key, ...keysOf(leg)]
   check(boss.entries.every(e => e.mapHidden && !e.mapOpen) && opened.length === want.length && want.every(k => opened.includes(k)),
     `map: boss road ${boss.entries.length} pieces hidden, drawn through the fog ${opened.length} (the exit + ${keysOf(leg).length} leg pieces)`)
-  const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, bulgeSpared: `${bSpared}/${bPast}`, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.backIn + c.spared === c.past).length, sparedBeside: closed.reduce((n, c) => n + c.spared, 0), poses: closed.reduce((n, c) => n + c.past, 0) }
-  const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
+  const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, bulgeSpared: `${bSpared}/${bPast}`, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, besideWay, returned: closed.filter(c => c.backIn + c.spared === c.past).length, sparedBeside: closed.reduce((n, c) => n + c.spared, 0), poses: closed.reduce((n, c) => n + c.past, 0) }
+  const res = { seed: ROUTE, ms: Math.round(bw.ms), msPlan: Math.round(bw.msPlan), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, rescued: bw.rescued, holds: holds.filter(h => h.ok).length,
     wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, gradeLeg: +L.grade.toFixed(1), gradeBoss: +B.grade.toFixed(1), gradeReg: rq(r => r.grade, 1), deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands, ...exitsRes }
   console.log(`RESULT ${JSON.stringify(res)}`)
   // The sheet's data: the region, the network, the story roads, the sites.

@@ -12,27 +12,28 @@ const OUT = arg('out', 'boss-census.jsonl'), JOBS = +arg('jobs', 2)
 if (arg('table', null)) {
   const recs = fs.readFileSync(arg('table'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
   const ok = recs.filter(r => r.result && !r.result.fail), n = recs.length, q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
+  const vs = (story, reg) => story > reg && `${story}/${reg}`
   const cat = {
     'no boss world': r => !r.result || !!r.result.fail,
     'sites < 5': r => r.result.sites < 5,
     'a site fails as built': r => r.result.holds < r.result.sites,
     'kinks > 0': r => r.result.defects.leg.kinks + r.result.defects.boss.kinks > 0,
-    'min radius < region − 0.5 m': r => Math.min(r.result.defects.leg.minR, r.result.defects.boss.minR) < r.result.defects.region.minR - 0.5,
-    'grade > region max': r => Math.max(r.result.gradeLeg ?? r.result.grade, r.result.gradeBoss ?? r.result.grade) > (r.result.gradeReg ?? Infinity),
-    'grade step > region max': r => Math.max(r.result.defects.leg.gradeStepMax, r.result.defects.boss.gradeStepMax) > r.result.defects.region.gradeStepMax,
-    'camber step > region max': r => Math.max(r.result.defects.leg.camberStepMax, r.result.defects.boss.camberStepMax) > r.result.defects.region.camberStepMax,
-    'join angle > region max': r => r.result.defects.region.joinMax != null && Math.max(r.result.defects.leg.joinMax, r.result.defects.boss.joinMax) > r.result.defects.region.joinMax,
-    'straight > region max': r => !!r.straight && Math.max(r.straight.leg, r.straight.boss) > r.straight.regMax,
-    'bore > region max': r => !!r.straight && Math.max(r.straight.boreLeg, r.straight.boreBoss) > r.straight.boreReg,
+    'min radius < region − 0.5 m': r => Math.min(r.result.defects.leg.minR, r.result.defects.boss.minR) < r.result.defects.region.minR - 0.5 && `${Math.min(r.result.defects.leg.minR, r.result.defects.boss.minR)}/${r.result.defects.region.minR}`,
+    'grade > region max': r => vs(Math.max(r.result.gradeLeg ?? r.result.grade, r.result.gradeBoss ?? r.result.grade), r.result.gradeReg ?? Infinity),
+    'grade step > region max': r => vs(Math.max(r.result.defects.leg.gradeStepMax, r.result.defects.boss.gradeStepMax), r.result.defects.region.gradeStepMax),
+    'camber step > region max': r => vs(Math.max(r.result.defects.leg.camberStepMax, r.result.defects.boss.camberStepMax), r.result.defects.region.camberStepMax),
+    'join angle > region max': r => r.result.defects.region.joinMax != null && vs(Math.max(r.result.defects.leg.joinMax, r.result.defects.boss.joinMax), r.result.defects.region.joinMax),
+    'straight > region max': r => !!r.straight && vs(Math.max(r.straight.leg, r.straight.boss), r.straight.regMax),
+    'bore > region max': r => !!r.straight && vs(Math.max(r.straight.boreLeg, r.straight.boreBoss), r.straight.boreReg),
     'row on the way out': r => r.result.onWay > 0,
     'way out returned by fade/wall': r => r.result.wayOutReturns > 0,
     'open exit not crossing the line': r => !(r.result.openCross > 0),
     'any proof FAIL line': r => r.fails.length > 0,
   }
-  console.log(`${n} seeds, ${ok.length} with a boss world`)
+  console.log(`${n} seeds, ${ok.length} with a boss world (story / region where a value is shown)`)
   for (const [name, f] of Object.entries(cat)) {
-    const pool = name === 'no boss world' ? recs : ok, bad = pool.filter(r => { try { return f(r) } catch { return false } })
-    console.log(`  ${name.padEnd(32)} ${String(bad.length).padStart(3)} / ${pool.length}  ${bad.map(r => r.seed).join(' ')}`)
+    const pool = name === 'no boss world' ? recs : ok, bad = pool.map(r => { try { return [r, f(r)] } catch { return [r, false] } }).filter(x => x[1])
+    console.log(`  ${name.padEnd(32)} ${String(bad.length).padStart(3)} / ${pool.length}  ${bad.map(([r, v]) => typeof v === 'string' ? `${r.seed} (${v})` : r.seed).join(' ')}`)
   }
   const ms = ok.map(r => r.result.ms / 1000), wh = recs.map(r => r.result?.ms / 1000).filter(Number.isFinite)
   console.log(`  boss world build s p50 / p90 / max ${[0.5, 0.9, 1].map(f => q(ms, f)?.toFixed(1)).join(' / ')} (all seeds incl. failures max ${Math.max(...wh).toFixed(1)}, ${recs.find(r => r.result?.ms / 1000 === Math.max(...wh))?.seed})`)

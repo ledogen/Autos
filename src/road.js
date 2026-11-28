@@ -2759,7 +2759,7 @@ export class RoadSystem {
      * ± bankCore m of the middle, eased in over bankFade m. Between stretches each piece is routed by _edgeCenterline with
      * both headings pinned and solved by the world's own profile solve (_v2GradePts), its ends pinned to the stretch's
      * deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule).
-     * Nothing is registered unless every piece routes.
+     * Nothing is registered unless every piece routes; when one does not, `_storyFailAt` = its far node's index.
      * @returns {{ keys, entries, ids, sites: Array<{ e, s }>, path, siteS: number[] } | null} sites = each stretch's run
      *   and its middle on it; path = the pieces end to end (points, polyCum, centerline, tunnelSpans; NOT a network entry:
      *   the sites' places on it are siteS) for whoever walks the whole road.
@@ -2852,7 +2852,7 @@ export class RoadSystem {
                     best = { c, P, A, ts }
                     break
                 }
-                if (!best) return null
+                if (!best) { this._storyFailAt = i; return null }   // the piece nodes[i − 1] → nodes[i]: the caller may move one of them
                 add(best.c, best.P, best.A, -1, best.ts, ia, ib)
             }
             if (ends[i].W) {

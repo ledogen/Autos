@@ -105,7 +105,10 @@ export const ROUTE = {
   keepOutM: 300,      // [DEFAULT] every site this far outside the trim radius (clear of the closed exits' stubs)
   repick: 2,          // [DEFAULT] rounds of re-picking a site that fails as built
   siteGrade: 0.10,    // [DEFAULT] the ground's grade along a site's straight at most this (its deck follows the ground)
+  siteGradeMax: 0.24, // ... and over every 8 m of it at most this: the profile solve's own cap (corridor-router.js V2_COSTS.gMaxRoad)
   digPad: 0.45,       // [DEFAULT] m dug past the need (within digMax): the deck's crown and the ground's own wobble
+  rescue: 6,          // [DEFAULT] slice 9: rounds of moving a node of a piece that does not route (buildBossWorld)
+  endTurn: [0, 8, -8, 16, -16],   // [DEFAULT] the end's bearing about the camp, degrees off the axis, tried in turn
 }
 
 /** Mean heap length [m] along the road: build()'s length for the mean rock mix. */
@@ -177,6 +180,11 @@ export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = R
   const st = ks.map(k => ({ x: q.x + q.tx * k, z: q.z + q.tz * k, tx: q.tx, tz: q.tz }))
   if (st.some(c => isWet(c.x, c.z) || isWet(c.x - c.tz * half, c.z + c.tx * half) || isWet(c.x + c.tz * half, c.z - c.tx * half))) return Infinity
   if (Math.abs(rawH(st[2].x, st[2].z) - rawH(st[1].x, st[1].z)) > R.siteGrade * 2 * (win + 5)) return Infinity   // the stretch's deck follows the ground
+  // ... dug in by a constant, so the ground along it must also be a grade the profile solve could build: at most siteGradeMax
+  // over every 8 m (slice 9: seed 2715667106's site 3 sat on a 13 m knoll whose ends were level; its deck climbed 30 % and
+  // fell 55 % over 55 m, the seed's worst grade and grade step; 1117504956 the same, a 56 %/10 m step).
+  const along = ks.map((k, i) => [k, rawH(st[i].x, st[i].z)]).sort((a, b) => a[0] - b[0])
+  for (let i = 2; i < along.length; i++) if (Math.abs(along[i][1] - along[i - 2][1]) > R.siteGradeMax * (along[i][0] - along[i - 2][0])) return Infinity
   let need = 0
   for (const c of st) {
     const y = q.y ?? rawH(c.x, c.z)
@@ -232,6 +240,21 @@ function flatAt (rawH, isWet, x, z, reach = 300) {
   }
   return best ?? { x, z }
 }
+
+/**
+ * The straights on a line (points, polyCum): the stretches over which every 50 m window turns less than 2° (a radius over
+ * ~1430 m held the whole way), headings every 5 m. DEC-524: "a super long straightaway" is a defect on the story roads.
+ * @returns {Array<{ s0: number, s1: number }>} arc spans [m]
+ */
+export function straights (pts, cum, WIN = 50, DEG = 2, STEP = 5) {
+  const L = cum.at(-1), th = []
+  for (let s = 0; s <= L; s += STEP) { const c = runAt(pts, cum, s); th.push(Math.atan2(c.tz, c.tx)) }
+  const k = WIN / STEP, ok = th.map((t, i) => i + k < th.length && Math.abs(Math.atan2(Math.sin(th[i + k] - t), Math.cos(th[i + k] - t))) < DEG * Math.PI / 180)
+  const out = []
+  for (let i = 0; i < ok.length; i++) if (ok[i]) { let j = i; while (j + 1 < ok.length && ok[j + 1]) j++; out.push({ s0: i * STEP, s1: Math.min(L, j * STEP + WIN) }); i = j }
+  return out
+}
+export const longestStraight = (pts, cum) => straights(pts, cum).reduce((m, r) => Math.max(m, r.s1 - r.s0), 0)
 
 const _dirTo = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { dx: (b.x - a.x) / l, dz: (b.z - a.z) / l } }
 
@@ -337,6 +360,7 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   // inner end, 2559 m out, joined only another road out, so the open exit could not be driven to).
   const exits = road.storyTrim(center, trimR).filter(ex => leadsIn(road, ex.key, center, R - ROUTE.wayInM))
   const plan = planBossWorld(exits, center, trimR, rawH, isWet)
+  const msPlan = performance.now() - t0
   if (!plan) { road.storyRoadsDone(); return null }
   const ex = plan.exit, dir = (a, b) => _dirTo(a, b)
   const sites = () => plan.sites.filter(Boolean)
@@ -363,6 +387,9 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
       for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) for (const st of road._anchorSites(cx + i, cz + j)) {
         const q = st.pos0, t = (q.x - a.x) * ux + (q.z - a.z) * uz, dd = Math.hypot(q.x - px, q.z - pz)
         if (t < tPrev + 0.4 * S || t > D - 0.4 * S || dd > 0.6 * S || isWet(q.x, q.z) || Math.hypot(q.x - center.x, q.z - center.z) < trimR + 50) continue
+        // force: the nearest site at least S/8 off the chord (slice 9: the nearest one lay on it and the road stayed straight;
+        // the farthest off, up to 0.6 S, bent the leg to R 7.1 m with a 39 %/10 m grade step on seed 3655922532)
+        if (force && Math.abs((q.x - a.x) * uz - (q.z - a.z) * ux) < S / 8) continue
         if (!best || dd < best.dd) best = { x: q.x, z: q.z, t, dd }
       }
       if (best) { out.push(best); tPrev = best.t }
@@ -374,14 +401,29 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     const v = vias(from, to, sp, force), all = [a, ...v, b]
     return v.map((q, k) => ({ x: q.x, z: q.z, ..._dirTo(all[k], all[k + 2]) }))
   }
+  const dC = q => Math.hypot(q.x - center.x, q.z - center.z)
+  const regRuns = [...road._network.values()].filter(e => !e.story && e.points?.length > 1 && e.polyCum && e.points.every(q => dC(q) <= R))
+  const boreMax = Math.max(0, ...regRuns.flatMap(e => (e.tunnelSpans ?? []).map(t => t.s1 - t.s0)))   // the region's longest bore
+  const strMax = Math.max(0, ...regRuns.map(e => longestStraight(e.points, e.polyCum)))   // and its longest straight
+  // Slice 9 (DEC-524 "a super long straightaway", 3 of the first 10 census seeds): which routed pieces of the boss road lie
+  // on a straight longer than the region's longest, or bore longer than its longest bore. Returns their gaps (g = the site
+  // stretches before the piece), the way the boss road's re-route names them.
+  const tooStraight = (r) => {
+    const out = new Set(), spans = straights(r.path.points, r.path.polyCum).filter(t => t.s1 - t.s0 > strMax)
+    let g = 0, s = 0
+    for (const e of r.entries) {
+      const L = e.polyCum.at(-1)
+      if (e.storyCut) g++
+      else if ((e.tunnelSpans ?? []).some(t => t.s1 - t.s0 > boreMax) || spans.some(t => t.s0 < s + L && t.s1 > s)) out.add(g)
+      s += L
+    }
+    return out
+  }
   const exN = { id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }
   const leg = road.addStoryRun([exN, ...through(exN, campNode()), campNode()], { yA: ex.y })
     ?? road.addStoryRun([exN, campNode()], { yA: ex.y })
-  let boss = null, prev = null, holds = [], rounds = 0
+  let boss = null, prev = null, holds = [], rounds = 0, rescued = 0
   const skip = plan.sites.map(() => [])
-  const dC = q => Math.hypot(q.x - center.x, q.z - center.z)
-  const boreMax = Math.max(0, ...[...road._network.values()].filter(e => !e.story && e.points?.every(q => dC(q) <= R))
-    .flatMap(e => (e.tunnelSpans ?? []).map(t => t.s1 - t.s0)))   // the region's longest bore
   for (; leg; rounds++) {
     const ss = sites(), last = ss.at(-1) ?? plan.camp
     // A site is a straight stretch through its window (heap ± marginM, + 5 m); its deck the raw ground less its dig
@@ -389,7 +431,9 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     const W = heapLenM() / 2 + SITE.marginM + 5
     const dug = (st) => { const D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad); return (x, z) => rawH(x, z) - D }
     const lp = leg.path.centerline.primitives.at(-1)   // the boss road leaves the camp the way the leg arrives (no kink at the join)
-    const major = [{ ...campNode(), dx: Math.cos(lp.theta1), dz: Math.sin(lp.theta1) }, ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }]
+    const majorNodes = () => { const ss = sites(), last = ss.at(-1) ?? plan.camp
+      return [{ ...campNode(), dx: Math.cos(lp.theta1), dz: Math.sin(lp.theta1) }, ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }] }
+    let major = majorNodes()
     const tip = (nd, sgn) => ({ x: nd.x + sgn * nd.dx * (nd.hold ?? 0), z: nd.z + sgn * nd.dz * (nd.hold ?? 0) })
     const viaNodes = (sp, force = new Set()) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp, force.has(i - 1)), major[i]); return n }
     // Through the world's sites at twice their spacing: the five sites already bend it, and with a via every 640 m it came
@@ -397,11 +441,29 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     // ~10 s finding that out (seed 2971426336, at twice the spacing). Fallbacks: every site, then one edge per piece.
     // A re-pick's pieces are keyed by their new ends: the last round's go first, and come back if this one does not route.
     for (const k of prev?.keys ?? []) road._network.delete(k)
-    boss = road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
+    const route = () => road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
       ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope })
-    // The gaps (major[g] → major[g + 1]; g = the site stretches before the piece) whose piece bores past the region's longest.
-    const long = new Set()
-    if (boss) { let g = 0; for (const e of boss.entries) { if (e.storyCut) g++; else if ((e.tunnelSpans ?? []).some(t => t.s1 - t.s0 > boreMax)) long.add(g) } }
+    boss = route()
+    // Slice 9 (seed 2840007499: the piece from the last site to the end had no legal profile on any rung, so the seed had
+    // no boss road): the piece the bare node list could not route gives way. Its far node moves first, then its near one
+    // (never the camp): a site is re-picked in its own window past the spots tried; the end is turned about the camp
+    // (ROUTE.endTurn). Up to ROUTE.rescue rounds, each a full route() so the road is built as on every other seed.
+    for (let k = 0, turn = 0; !boss && k < ROUTE.rescue; k++) {
+      const f = road._storyFailAt, m = k % 2 === 0 || f < 2 ? f : f - 1   // major[m]: 1..5 a site, the last the end
+      if (m >= major.length - 1) {
+        if (++turn >= ROUTE.endTurn.length) continue
+        const a = ROUTE.endTurn[turn] * Math.PI / 180, ux = plan.ux * Math.cos(a) - plan.uz * Math.sin(a), uz = plan.ux * Math.sin(a) + plan.uz * Math.cos(a)
+        plan.end = flatAt(rawH, isWet, plan.camp.x + ux * ROUTE.bossM, plan.camp.z + uz * ROUTE.bossM, 200)
+      } else {
+        const w = plan.sites.map((s, i) => s ? i : -1).filter(i => i >= 0)[m - 1]
+        skip[w].push(plan.sites[w])
+        plan.sites[w] = bestSite(rawH, isWet, plan.win[w].x, plan.win[w].z, plan.ux, plan.uz, { skip: skip[w] }) ?? plan.sites[w]
+      }
+      rescued++
+      major = majorNodes(); boss = route()
+    }
+    // The gaps (major[g] → major[g + 1]) whose piece bores past the region's longest bore or lies on a straight past its longest.
+    const long = boss ? tooStraight(boss) : new Set()
     if (long.size) {
       for (const k of boss.keys) road._network.delete(k)
       const again = road.addStoryRun(viaNodes(2 * SP, long), { bankSlope: ROUTE.bankSlope })
@@ -439,7 +501,7 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   if (leg) pois?.moveCamp(leg.entries.at(-1).cellA, leg.entries.at(-1).cellB, (x, z) => onWayOut(way, x, z))   // the camp sits on the leg's last piece
   const p0 = boss?.path.points[0]
   const gate = boss && pois?.bossGate?.(boss.entries[0].cellA, boss.entries[0].cellB, p0.x, p0.z, GATE.atM, GATE.backM)
-  return { plan, leg, boss, holds, rounds, way, wayBoss, bulge, gate, ms: performance.now() - t0 }
+  return { plan, leg, boss, holds, rounds, rescued, way, wayBoss, bulge, gate, msPlan, ms: performance.now() - t0 }
 }
 
 /** DEC-509: the boss road's barricade row stands this far up it from the camp's node, inside the leg's 25 m spared reach (a
