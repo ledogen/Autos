@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # FEAT-302: Rework POI pads: set back 2-3 m, a little bigger, a real driveway; parking lots get a logical driveway
 
 ## Next steps
-**Owner: look at `wip/feat-302/sheet-3.jpg` (rework 3, DEC-498) and answer the owed card `card-3`.** Built: the gravel look (the terrain's own cut gravel, drawn + collider) by default, inherit at `?drive=inherit`; trailer homes and the RV get a parallel driveway with 45° ramps; a lot's driveway meets it (the general store's is covered, the gas station's slab met at its edge); story-poi lets the shoulder change only in a driveway mouth. Then a lane does landing prep: a reachability gate, water under driveways, the tutorial seed's moved burger joint, the steep middle driveways (up to 22 %).
+**Landing prep (DEC-517), branch `land/feat-302-driveway` in `CarGame-feat302`.** Main merged, `?drive=inherit` removed (gravel is the one behaviour). Gate `test/poi-driveway.mjs` (reachability, grade, cross slope, stalls, water) green on 35 random seeds; a set-back pad's driveway never crosses water (the site falls back instead); `tutorial-seed` re-pinned (the joint moved 28 m on its own edge, every leg unchanged). Then: the orchestrator smokes and lands it; the owner's open calls below stay open.
 
 Earlier: rework 1 (terrain gravel paint) and rework 2 (flat grey skin, sheet-2) were rejected; see Decisions and DEC-498.
 
@@ -40,7 +40,7 @@ BUG-243 (the service station's pad) is the first case of the same thing.
   - **Marking.** One flat grey piece (`driveSkin`, a grid mesh drawn in `main.js`), from 5 cm off the asphalt edge to the pad, every vertex on `analyticHeight` + 2 cm with a depth bias. It decides nothing: the wheels and the physics ride the carve under it. The terrain gravel paint of the first prototype is gone.
 - **Mesh == physics.** The driveway is part of the same terrain carve as the pad, which the terrain mesh and the physics heightfield both read (`_poiPadCarve` through `_withPoiPad`, both call sites), and the wheels read it analytically, so they match by construction. The skin is drawn on that same field.
 - **Parking lots.** The general store's five nose-in stalls face the road along the pad's front edge. Its driveway spans the whole lot frontage (13.5 m), so every stall is entered straight off it, just as stalls are entered straight off the road today. The gas station's driveway spans both pump lanes and the two store bays (12.6 m). The alternative is a 6 m driveway into an aisle at least 6.5 m deep along the stalls. That needs the farm pad 6.5 m deeper, and depth is what costs sites: 1 m more depth (set B to set C) cut the share that sets back from 36 % to 29 %.
-- **Rework 3 (DEC-498, 2026-11-26).** A driveway is a list of parts (`road-carve.js driveAt`): MOUTHS (road plane at the asphalt edge, smoothstep to the pad, centre `u + shear·t`, flared) and a RUN (a level strip). Residences (trailer home, RV): a 3 m run (`poiDriveRunW`) straddling the pad's front edge (half on the pad, half on the PAD_RIM_HOLD band), and two ramps from its ends to the road at 45° (shear = the 6.1 m set-back), then 27°, then straight; past `poiRampGrade` 15 % on the carved dirt, or a mouth on a junction / another road, the middle mouth. A model's `lot` (data): bare (general store stalls) is covered by the driveway; `paved` (gas station slab) is met at its road-side edge. On the shoulder a mouth has full authority over its footprint + PAD_RIM_HOLD, fading over one shoulder width (`road.js _poiPadCarve`), so the shoulder changes within 4.1 m of a mouth only; story-poi exempts exactly those shoulder probes. Look: GRAVEL by default, `driveRibbon` in the terrain's own cut gravel (terrain material, cut colour, aSurf rock + engineered), its arrays also a collider (`RoadPhysics` instance `drivePhysics`); `?drive=inherit` draws nothing. Census: `test/feat302-drive-census.mjs`.
+- **Rework 3 (DEC-498, 2026-11-26).** A driveway is a list of parts (`road-carve.js driveAt`): MOUTHS (road plane at the asphalt edge, smoothstep to the pad, centre `u + shear·t`, flared) and a RUN (a level strip). Residences (trailer home, RV): a 3 m run (`poiDriveRunW`) straddling the pad's front edge (half on the pad, half on the PAD_RIM_HOLD band), and two ramps from its ends to the road at 45° (shear = the 6.1 m set-back), then 27°, then straight; past `poiRampGrade` 15 % on the carved dirt, or a mouth on a junction / another road, the middle mouth. A model's `lot` (data): bare (general store stalls) is covered by the driveway; `paved` (gas station slab) is met at its road-side edge. On the shoulder a mouth has full authority over its footprint + PAD_RIM_HOLD, fading over one shoulder width (`road.js _poiPadCarve`), so the shoulder changes within 4.1 m of a mouth only; story-poi exempts exactly those shoulder probes. Look: GRAVEL (DEC-517, the one behaviour since landing prep), `driveRibbon` in the terrain's own cut gravel (terrain material, cut colour, aSurf rock + engineered), its arrays also a collider (`RoadPhysics` instance `drivePhysics`). Gate: `test/poi-driveway.mjs`.
 - Nothing else moves: the camp pad and the route houses (FEAT-295) keep today's shape. The mailbox stays on the shoulder (DEC-429). The parking spot stays FEAT-318's shoulder strip (DEC-474). Yard pieces keep off the driveway.
 
 ### Census: 400 random seeds (`test/feat302-pad-census.mjs`, `wip/feat-302/summary.txt`)
@@ -59,13 +59,14 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 ## Tracker
 - [x] Design note: setback, size increase, driveway shape (width, grade limit), lot connectivity rule
 - [x] Screenshot sheet before / after over random seeds for the owner
-- [ ] Owner picks a number set
-- [ ] Pads sit 2-3 m further from the road; a little bigger (the number the owner approves) (prototype: set B)
+- [x] Owner picks a number set (set B, DEC-517: "gravel, as built")
+- [x] Pads sit 2-3 m further from the road; a little bigger (set B: 3 m, +2 / +1 m)
 - [x] Every pad has a driveway; the earthwork stays low (rework 3: every set-back pad, 51/51 on 6 random seeds)
-- [ ] Parking-lot POIs: every space reachable from the driveway (a gate checks reachability) (rework 3: the driveway spans and meets the lot; no gate yet)
+- [x] Parking-lot POIs: every space reachable from the driveway (gate `poi-driveway`: 271 park boxes / pump zones / lots on 35 random seeds, all open onto a mouth)
+- [x] Water: no driveway over a stream channel or pond (DEC-069): the band and a residence's ramps are tested at siting; 1 of 334 driveways was wet before, 0 after
 - [ ] BUG-243 closes with it, or separately
 - [x] MESH == PHYSICS; fingerprint-world shows only the pads (rework 2026-11-24: poi/surface/carve in story windows only)
-- [ ] Owner has looked (sheet-3, card-3, rework 3)
+- [x] Owner has looked (sheet-3, card-3, rework 3): DEC-517
 
 ## Decisions
 - 2026-11-24, owner (card feat302-pad-sizes-pick): "I'm not a huge fan of how this turned out. I'm okay with option B in theory. All I see from these photos is an ugly texture square printed on the road next to POIs and some of them are set back. By definition, setting back a POI means it's easier to drive to it and the transition is more natural. If we're going to build driveways, they need to connect to the road With what is effectively a junction, meaning they need to carry the roads at normal, and then blend it to the pads normal. The entire Portion from the edge of the road ribbon to the POI pad needs to be marked so it's clear where the \"driveable\" area is."
@@ -89,7 +90,7 @@ The earthwork columns cover the set-back pads only; the rest are today's lay-bys
 BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screenshots_for_worldgen_calls).
 
 ## Files
-`src/poi.js` (`_padsOnEdge` tiers, `_evaluate` height, `_driveway`) · `src/road-carve.js` (`driveAt`, `driveSkin`) · `src/main.js` (the skin mesh) · `test/feat302-drive-mouth.mjs` · `src/road.js` (`_poiPadCarve`, `poiPadBlocked`) · `test/feat302-pad-census.mjs` · `wip/feat-302/` (census, summary, shots, sheet; git-invisible)
+`src/poi.js` (`_padsOnEdge` tiers, `_evaluate` height, `_driveway`) · `src/road-carve.js` (`driveAt`, `driveSkin`) · `src/main.js` (the gravel ribbon + its collider) · `test/poi-driveway.mjs` (the gate) · `src/road.js` (`_poiPadCarve`, `poiPadBlocked`) · `test/feat302-pad-census.mjs` · `wip/feat-302/` (census, summary, shots, sheet; git-invisible)
 
 ## Log
 - 2026-11-19: minted by the intake scribe from the owner's inbox note. No code touched.
