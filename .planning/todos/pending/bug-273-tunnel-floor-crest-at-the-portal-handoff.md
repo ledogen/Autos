@@ -30,7 +30,7 @@ sag then the 0.041 /m crest (κcl 0.035, the bank adds the rest on track +2.5). 
 Tried: pin those bore samples at the solver's deck (`own`) instead. Seed 3: sharpest |κ| s 3–40 0.038 → 0.031 (the crest
 gone, the recovery climbs at up to 33 %, DEC-409's partial rung). But the vertical-curvature gate then read a NEW bore sag
 0.057 /m at seed 6 (910, 920): a portal 30 m from a node, where the open part is too short and the handoff lands on the
-portal at the junction's slow-speed curvature rule, stricter than nothing but looser than the bore line 0.04. Reverted.
+portal at the junction's slow-speed curvature rule, which is looser than the bore line 0.04. Reverted.
 
 ## Open questions
 - The recovery needs the bore's own curvature line across a portal (bore samples inside the reach free, held to the bore
