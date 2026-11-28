@@ -1,7 +1,7 @@
 ---
 id: FEAT-302
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-11-19
 source: owner, 2026-11-19 (inbox) — "I think we could rework pads in general to move the pad back a little bit, increase its size a little bit, and then actually build a driveway. I'm only talking pushing the pad back maybe two, three meters. I think when you get away from the road a little bit, you can take a lot more freedom with the pad making Without doing too much earthwork and then connecting it with a driveway or something It would also be a little more fun to drive on occasion. Some POIs have parking lots, so you have to think of how the driveway should logically attach to the parking lot so that you can access all the spaces."
@@ -105,3 +105,6 @@ BUG-243, BUG-214, FEAT-71. Needs a sweep and a screenshot sheet (feedback_screen
   Gates 132 affected, serial: 131 green; `tutorial-seed` red, the known set-back move of the burger joint (pinned to the old pads). fingerprint-world: only poi/surface/carve in the 2 story windows. Unverified: a drive in the real game; water under driveways.
 - 2026-11-27 (lane p): LANDING PREP per DEC-517 on `land/feat-302-driveway` (main eb746cc3 merged clean). `?drive=inherit` removed. Gate `poi-driveway` (35 random seeds, 334 driveways of 945 POIs): grade median 8.2 / p90 13.8 / max 22.8 %; cross slope 7.1 / 13.0 / 27.9 %, never more than 2.2 points over the road's own grade at the mouth (17 beside a road over 15 %, 5 over 20 %); steps pad / lot 0, asphalt edge ≤ 3.4 cm (mesh-cell seam); 271 stalls / pump zones / lots all open onto a mouth. Water: 1 of 334 wet before (a gas station lot), 0 after (`_evaluate` keeps the set-back band dry, `_driveway` the ramps; +~50 ms per region build).
   `tutorial-seed`: only "joint where the census put it" failed (27.6 m); every leg and wheel time passed; re-pinned (-170, 401) → (-151, 421), same edge, set back, middle driveway. fingerprint-world vs main: poi / surface / carve differ in the 2 story windows; seed11 story `water` differs in its record half only (a cached `_bb` on stream records the new water probes touch; stream meshes identical). Affected gates serial: 134/134 green (wip/feat-302/run-all-landing.log).
+
+## Resolution
+2026-11-28 — landed on main (gates 134/134, smoke 43 steps green, pad-e2e green). Not pushed. Two [DEFAULT]s open with the owner: the set-back stays beside roads over 15 %; a set-back place keeps its parking strip on the shoulder.

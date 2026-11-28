@@ -143,6 +143,14 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ## Current state (2026-11-24 23:00; rewrite, don't append)
 
+### 11-28 — newest block, wins
+- Main = this commit, NOT pushed (origin/main = 281e71a1). Landed since the 11-27 block: FEAT-333 tire mass/inertia per corner, FEAT-302 gravel driveways (smoke `wip/smoke/smoke-1128b.log`, 43 steps). :8002 rebuilt.
+- **Running (2 agents):** (1) FEAT-326 slice 7, fog map + barriers on closed exits, PROTOTYPE `CarGame-rockcost` `proto/feat-326-boss` :3889 (slices 4–6 done: routing, joins, camp + mission + leg slides, clock/fail/bed/shelf; left: cut-off party model (asset ticket not minted), preparation card; owner has not yet driven slices 5–6). (2) FEAT-331 off-road spring + damper, `CarGame-feat331` `land/feat-331-offroad-suspension`.
+- **Waiting on the owner:** card `bug258-tutorial-seed-pick` (BUG-258 B2, `CarGame-bug258b` @ 143d3fbe, 10 other reds listed in lanes/a.handoff.md; the picked seed must be RE-VERIFIED with driveways in: merge main first); card `landed-1127`; boss decisions (nightfall 20:18 vs 21:18, packs at the camp vs DEC-503, start hour 06:59 on seed 2780614362).
+- A browser smoke under machine load 9+ fails falsely (seen 11-28 on FEAT-333): rerun before judging.
+- Next ids: **DEC-524 · BUG-271 · FEAT-335 · INFRA-18**.
+- Still owed by me: a look card for INFRA-16/17; `items/_lines.json` vs card `givers-lines`; delete the old setup artifact after the owner's look.
+
 ### 11-27 23:10 — newest block, wins
 - Main = 57dc9e06 + this commit, NOT pushed (origin/main = 281e71a1). Landed tonight as `land/batch-1127`: FEAT-72 signs round 2 (DEC-512, DEC-520), FEAT-116 pads (DEC-514, DEC-522), FEAT-330 taller all-terrain tire (DEC-506, DEC-521), FEAT-332 miles (DEC-519), BUG-270. Gates 103/103, smoke `wip/smoke/smoke-1127.log` 43 steps, pad-e2e green. :8002 rebuilt. FEAT-72 stays open (Tier 2 faces, free roam = FEAT-334).
 - **Running (2 agents):** (1) FEAT-326 slice 5 (camp pad + interaction, deed gate + barrier, taking the mission, live slides on the leg), PROTOTYPE, `CarGame-rockcost` `proto/feat-326-boss` :3889; spec = ticket "Architecture v2" + DEC-507..511, DEC-523. Later slices: fog map, exit barriers, camp shelf + bed, start-hour timeskip + 22:00 fail, cut-off party model (asset ticket not minted), preparation card. (2) BUG-258 toward B2 + tutorial seed search (DEC-513), `CarGame-bug258b`.
