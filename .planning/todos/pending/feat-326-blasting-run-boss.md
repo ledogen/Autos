@@ -238,6 +238,20 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - Fixed: the old camp's road lost its wall row when the camp moved (2780614362: one closed exit unbarred); an exit whose inner end does not lead
     into the region could open (2415355188: the open exit was unreachable by road).
 
+- Slice 8 picks (DEC-524; `src/boss-slide.js` `CLOCK.startH`, `bossClock`, `vias`/`boreMax`, `bulge`; `src/rockslide.js` `_latToTruck`):
+  - DEC-524: the start hour is 06:30 on every seed. [DEFAULT] Taken after 06:30: refused until the next morning (unchanged). Par + the five
+    allowances stay as a reported par finish hour: 16:34–19:50 on 5 random seeds, 28–224 min of slack to nightfall (20:18).
+  - Leg slides: no new number. The director timed its release with the truck's offset across the road measured against the face's own
+    station normal; a truck v·T back round a bend read up to ~10 m off its lane (d²κ/2), so a fast truck's slides came seconds late or early.
+    It now reads the truck's offset at the truck's own station. The same director runs free roam, so free roam gets the fix too.
+  - Long straights = long bores: a boss piece between two sites (~1.1–1.3 km, no via at twice the spacing) ran dead straight through a ridge.
+    [DEFAULT] A boss piece whose bore is longer than the region's own longest bore is routed again through one world site (spaced no wider
+    than half the piece); every other piece is unchanged. A via on every piece over 640 m was tried: ~25 % twistier than the region, new
+    defects (R 5.7 m, 46 %/10 m grade steps), so not kept.
+  - Region roads bulging past the line and back (both ends inside the planners' wall) are spared by the edge fade and the wall (25 m reach).
+  - Found, not fixed: seed 2840007499's boss road does not route; 1117504956's boss road has a 56 %/10 m grade step and a 40° camber
+    step (before and after); 3635579653: boss min radius 8.8 m (region 10.3) and one barricade row on the way out (before and after).
+
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
 `src/debris.js` (rock slides today)
@@ -312,6 +326,10 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   `_campWallRows`. `boss-slide-proof --boss=<seed> --drives=0`, 6 random seeds + the tutorial's: barriers = exits − 1 on all 7, every row on the
   deck at 2394–2403 m, none on the way out, every closed-exit pose past the fade returned inside its row; boss road mapHidden, only exit + leg
   mapOpen. In-game (fog-map.mjs, 3 seeds): 0 boss-road pixels off the fog paper at 3 framings (1029–1590 points). fingerprint-world ALL IDENTICAL.
+- 2026-11-28, slice 8 (proto/feat-326-boss 93cd8c78..): main merged (one conflict, map2d `_fogR`: kept the fog). 06:30 start, `_latToTruck`,
+  bore re-route, bulge sparing. `boss-slide-proof --lead=1` (3 seeds, 10–25 m/s, 21–27 slides a speed): first rock on the deck p50 1.44/1.59/
+  1.26/2.08 s ahead → 1.38/1.47/1.22/1.31 s, p90 2.4–11.9 → 1.9–2.1 s, behind the truck 2/3/5/6 → 0/0/2/4. `--straight=1` (6 seeds): boss
+  road longest straight 1110 → 365 m (3358738440, the owner's capture: a 657 m bore), 1320 → 555 m (1117504956); 4 seeds unchanged.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
