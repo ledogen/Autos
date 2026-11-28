@@ -1075,12 +1075,12 @@ export const RANGER_PARAMS = {
   // ARE the linear vertex-colour values, NOT sRGB, so a colour picker round-trips exactly).
   // Tuned for high-altitude Eastern Sierra / Lone Pine: granite-grey rock, decomposed-granite
   // soil, muted sage-meadow green. Replaces the old desert warm-brown palette.
-  terrainRockColor:  0x59544f, // warm granite grey (owner 2026-09-28; was 0x5a5b5e) — steep faces AND high (above-treeline) terrain. Was 0x72604b, a
+  terrainRockColor:  0x58534b, // owner 2026-11-28, was 0x59544f. warm granite grey (owner 2026-09-28; was 0x5a5b5e) — steep faces AND high (above-treeline) terrain. Was 0x72604b, a
                                // warm BROWN despite this comment: the source of "brown dirt turning into brown
                                // rocks" (owner 2026-09-25) once the shader painted rock by the share it wins.
-  terrainDirtColor:  0x7c6346, // alpine soil/decomposed-granite — moderate slopes (the "general" mid); owner 2026-09-28 (was 0x69481b)
-  terrainGrassColor: 0x426917, // muted sage — FERTILE/forest flats (above the basin floors; trees go here)
-  terrainMeadowColor: 0x1c270c, // lush green — MEADOW basins (local lows where water collects)
+  terrainDirtColor:  0xc26b24, // owner 2026-11-28, was 0x7c6346. alpine soil/decomposed-granite — moderate slopes (the "general" mid); owner 2026-09-28 (was 0x69481b)
+  terrainGrassColor: 0xbfc219, // owner 2026-11-28, was 0x426917. muted sage — FERTILE/forest flats (above the basin floors; trees go here)
+  terrainMeadowColor: 0x034502, // owner 2026-11-28, was 0x1c270c. lush green — MEADOW basins (local lows where water collects)
   terrainCutoutColor: 0x757066,
   terrainFillColor:   0x6b5740, // dirt fill embankment / road foundation
 
@@ -1145,7 +1145,7 @@ export const RANGER_PARAMS = {
   // THE key for "rock with foliage underneath": wherever rock is present, the ground between
   // the rocks — on grass, on dirt, and in the rock zone's own joints — pulls toward this colour
   // (owner 2026-09-25: one base key for every biome, not the albedo). Live uniform, no re-bake.
-  terrainRockGapGreen:  0x2d372a,
+  terrainRockGapGreen:  0x57602f,  // owner 2026-11-28 (was 0x2d372a)
   terrainUnderRockGreen: 0.8,  // [-] how far the ground between rocks goes to the key (0 = off)
   // Biome dither (owner 2026-09-27: "the clearly defined thresholds bother me"): the rock share
   // is perturbed per texel by a ~8 m + ~2 m noise field before the coverage rule, weighted by
