@@ -8,7 +8,7 @@
  *
  * Owner-fixed (DEC-491 and the FEAT-326 ticket): ~150 rocks a slide; oblong, stackable rocks in 7 sizes; a boss rock's
  * physics shape is a 12-point convex hull while the drawn rock is unchanged (the one MESH == PHYSICS exception);
- * 12 charges; "split large rocks into smaller rocks. Then if it hits a small rock directly it just deletes it"; rocks
+ * 20 charges (DEC-507); "split large rocks into smaller rocks. Then if it hits a small rock directly it just deletes it"; rocks
  * sleep until disturbed (the engine's own sleep, nothing added). The live slide's round rocks (rockslide.js) are
  * untouched. Every number marked [DEFAULT] is the prototype's simplest pick, listed in the ticket's Open questions.
  *
@@ -18,6 +18,12 @@
  * triangles for the wheels through wheelContacts (main.js queryContacts `extra`, prop-collider.js sphereVsMesh) —
  * MESH == PHYSICS. The engine instance is HANDED in (as terrain-physics.js is); nothing here imports the adapter. A throw
  * waits BOSS.cooldownS after the last one.
+ *
+ * Slice 4 (DEC-507..510, "routing plus a drivable boss"): buildBossWorld trims the region's exits shortly past the edge,
+ * scores each exit by the boss ground beyond it and opens the best, routes the camp leg (~2 km) and puts the camp at
+ * its end, picks five sites with a 45° barrier 3 m up the slope on both sides (dug in up to 3 m where the ground lacks
+ * one), and routes one dead-end boss road through them to an end pad. A pure function of the seed, built cold at story
+ * go-live; nothing is saved. main.js builds each slide at the low-quality render distance and clears all rubble at the end.
  */
 
 import * as THREE from 'three'
