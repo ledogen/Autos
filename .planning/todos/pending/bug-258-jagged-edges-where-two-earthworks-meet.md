@@ -12,13 +12,12 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-Owner picks the tutorial seed (DEC-513) on card `wip/bug-258/card-tutorial-seed.json` (A 1691833129 · B 2557780911, recommended ·
-C 87560620; sheets in `wip/bug-258/tut-seed/`). Then pin it (data/tutorial.js + test/tutorial-seed.mjs's census line, a DEC
-superseding DEC-402). Branch is at **B2** (DEC-513; B1 reverted, f86bf360/38b9c3a2), main merged. 14/162 red before this round's
-fixes, 11 after: the red table is the Log entry 2026-11-27. Open re-pins need the census `wip/bug-258/b2/census.sh` (detached,
-logs beside it): road-loop-trim, road-overlap-join, bank-steps (main vs B2 rate). Real reds to fix or take to the owner:
-vertical-curvature bore 0.041 /m, road-clearance (2 pairs), connector-bend-bumps (class-1 site), road-pad-fill (aspect 41),
-expedition-camp (3 seeds), demolition-site, paper-guide-keep.
+Tutorial seed pinned: 2557780911 (DEC-526, supersedes DEC-402), re-measured after main's driveways merged. Re-pinned or
+fixed this round: tutorial-seed, road-loop-trim, road-overlap-join, demolition-site, paper-guide-keep (+ a src fix in
+distancesLeft). Still red, real, each needing a root fix or the owner's word (numbers in the Log 2026-11-28):
+vertical-curvature (bore 0.041 /m), bank-steps (10 > ceiling 7), road-clearance (2 shared-node pairs past the near-miss
+tolerance), connector-bend-bumps (class-1 site + 2 sites gone), road-pad-fill (aspect 41.1 > 40), expedition-camp (3 seeds).
+Full-suite log: `wip/bug-258/gates-merged.log`.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -113,7 +112,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] (B) built on `land/bug-258b-ridge-round`; ridgeRoundM 0 reproduces main's fingerprint bit for bit (2026-11-26)
 - [x] (B) owner: work toward B2, re-pick the tutorial seed (DEC-513, 2026-11-27); branch at B2
 - [x] (B) tutorial seed searched on B2 (334 random seeds), top 3 with sheets → owner card (2026-11-27)
-- [ ] (B) owner picks the seed; pinned in data/tutorial.js + test/tutorial-seed.mjs
+- [x] (B) owner picks the seed (B 2557780911, 2026-11-28); pinned in data/tutorial.js + test/tutorial-seed.mjs (DEC-526)
 - [x] (B) router-unrounded variant B1 built and measured against B2 (2026-11-26)
 - [x] (B) B1's red gates classified (Log 2026-11-26 b); seed-reroll re-pinned
 - [x] (B) B2's reds classified (Log 2026-11-27); 3 fixed/re-pinned (vertical-curvature open, scenario-route, camp-reach) + story-start-clear ruler
@@ -124,8 +123,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- Which tutorial seed (A / B / C)? Card `wip/bug-258/card-tutorial-seed.json`. No random seed keeps every climb under 20 % on either
-  terrain (0/158 on B2, 0/33 on main): the junction recovery's 24 % ceiling (DEC-409) sets the floor at ~24-26 %.
+- The six real reds above: fix each at its root, or the owner's word on its number.
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
@@ -168,3 +166,8 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   demolition-site turn-back premise at reqSigns@54 · paper-guide-keep (seed 1's tie gone; FEAT-311 12 rises). Instance gone, re-pin
   by census: road-loop-trim (2 of 4 sites), road-overlap-join (its one pair). bank-steps 7 → 10 sites: rate main vs B2 pending.
   tutorial-seed red until the owner's pick. paper-reroute (BUG-267) green. Log wip/bug-258/gates-b2*.log.
+- 2026-11-28 (lane c, merge 7f316ea4): main merged clean. Seed B re-walked on the merged tree: every card figure the same
+  (7.04 km, longest 1.75 km, 1436 hard m, 24.5/24.5 %) except mom's-door sun now behind a tree (block 15.3° vs 13.9°;
+  the joint's sun still clear). Pinned b1fb1172 (DEC-526). Re-pins: road-loop-trim 6f74835f (2 sites route loop-free,
+  + 2859146312), overlap-join 714a0dae (promoted T moved 62 m), demolition-site 0807079d (turn-back premise), paper-guide-keep
+  d77bb5ef (tie → seed 24) + fix 3d5e6c50 (distancesLeft matched a twice-driven road's first pass: 12 rises → 0).
