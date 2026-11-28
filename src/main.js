@@ -25,7 +25,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide, bossSites, legToCamp } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss slide (slice 3: its route pick)
+import { BossSlide, buildBossWorld, heapLenM } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -2936,25 +2936,55 @@ const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, s
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
 _bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
-// FEAT-326 slice 3 PROTOTYPE: the boss site picked at story go-live on the [DEFAULT] leg (spawn → camp); the slide is built
-// once the truck is within BOSS_BUILD_M and the ground collider is under the site (rocks dropped on no collider fall through).
-let _bossSite = null
-const BOSS_BUILD_M = 250
-function _pickBossSite (center, radius) {
-  _bossSite = null; bossSlide.clear()
-  const camp = poiSystem.list().find(q => q.type === 'expeditionCamp'), reg = storySystem.region()
-  if (!camp || !reg) return
-  const leg = legToCamp(roadSystem, reg, radius - REGION_MARGIN, camp)
-  const isWater = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) }
-  _bossSite = bossSites(roadSystem, (x, z) => terrainSystem.analyticHeight(x, z), leg, { isWater })[0] ?? null
-  window.__bossSite = _bossSite   // dev handle — the route sheet's camera
-  if (!_bossSite) console.info('[FEAT-326] no boss site on the leg to the camp')   // [DEFAULT] no fallback: the owner's call
+// FEAT-326 slice 4 PROTOTYPE (DEC-507..510): at story go-live the boss world is built from the seed (never saved): the
+// trim, the open exit, the camp leg and the camp, the boss road and its five sites (boss-slide.js buildBossWorld). The
+// run is the boss road: 20 charges when the truck reaches the camp, each slide built when the truck is within the
+// low-quality render distance and the ground collider is under it, all rubble gone at the end pad.
+let _boss = null   // { keys: Set<runKey>, sites: [{ e, s, built }], camp, end, started, done, marker }
+const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
+const BOSS_END_M = 20, BOSS_START_M = 40   // [DEFAULT] the end pad's reach; charges issued this close to the camp
+function _buildBossWorld (center, radius) {
+  if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
+  _boss = null; bossSlide.clear()
+  const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
+  const bw = buildBossWorld({ road: roadSystem, pois: poiSystem, center, R: radius, isWet,
+    rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
+  window.__bossWorld = bw   // dev handle — the sheet, the owner's coordinates
+  if (!bw?.boss) { console.warn('[FEAT-326] no boss world for this seed'); return }
+  const camp = poiSystem.list().find(q => q.type === 'expeditionCamp'), e = bw.boss.entry, last = e.points.at(-1)
+  // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
+  const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
+  marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
+  _boss = { keys: new Set([bw.plan.exit.key, bw.leg.key, bw.boss.key]), sites: bw.boss.siteS.map(s => ({ e, s, built: false })),
+    camp: camp ?? { x: bw.plan.camp.x, z: bw.plan.camp.z }, end: { x: last.x, z: last.z }, started: false, done: false, marker }
+  console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
+    `${bw.boss.siteS.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})`)
 }
-function _bossSiteTick () {
-  const b = _bossSite, p = vehicleState.position
-  if (!b || bossSlide.active || Math.hypot(p.x - b.x, p.z - b.z) > BOSS_BUILD_M || !terrainPhysics.hasChunkAt(b.x, b.z)) return
-  bossSlide.buildOn(b.e, b.s - b.dir * b.len / 2, b.dir, (worldSeed ^ 0xb055) >>> 0)
-  _bossSite = null
+/** True within 80 m of the open exit, the camp leg or the boss road: the story wall and the edge fade leave it alone. */
+function _onBossRoads (x, z) {
+  return !!_boss && _boss.keys.has(roadSystem.queryNearest(x, z, 80)?.runKey)
+}
+function _bossTick () {
+  const b = _boss, p = vehicleState.position
+  if (!b || b.done) return
+  if (!b.started && Math.hypot(p.x - b.camp.x, p.z - b.camp.z) < BOSS_START_M) {
+    b.started = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges
+    _showThrowReadout(`Boss road: ${bossSlide.charges} charges`)
+  }
+  if (!b.started) return
+  for (const [k, st] of b.sites.entries()) {
+    if (st.built) continue
+    const q = st.e.points[Math.min(st.e.points.length - 1, Math.round(st.s / 4))]
+    if (Math.hypot(p.x - q.x, p.z - q.z) > BOSS_LOAD_M || !terrainPhysics.hasChunkAt(q.x, q.z)) continue
+    const len = bossSlide.buildOn(st.e, st.s - heapLenM() / 2, 1, (worldSeed ^ (0xb055 + k)) >>> 0, true)?.len
+    st.built = true
+    if (len) console.info(`[FEAT-326] slide ${k + 1} built (${bossSlide.rocks.size} rocks standing, ${bossSlide.charges} charges)`)
+  }
+  if (Math.hypot(p.x - b.end.x, p.z - b.end.z) < BOSS_END_M) {
+    b.done = true; bossSlide.clear()   // owner: "all rubble is deleted on completion"
+    _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
+    console.info('[FEAT-326] boss complete')
+  }
 }
 /** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line. */
 function _slideStory () {
@@ -7302,6 +7332,7 @@ function _checkEdge () {
   const reg = storySystem.region(), p = vehicleState.position
   if (!reg) return
   if (Math.hypot(p.x - reg.x, p.z - reg.z) <= reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM) { _edgeArmed = true; return }
+  if (_onBossRoads(p.x, p.z)) return   // FEAT-326 PROTOTYPE: the open exit, the camp leg and the boss road lie past the line
   if (_edgeArmed) _edgeReturn()
 }
 
@@ -9933,6 +9964,7 @@ const storySystem = new StorySystem({
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, LOAD_HINT_STORY); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
+  onStoryRoad: (x, z) => _onBossRoads(x, z),   // FEAT-326 PROTOTYPE: the wall leaves the boss world's roads alone
   /**
    * One step of the region routing warm. Widens the play RoadSystem to the region radius and pumps
    * warmBandComplete(), which dispatches every un-cached connection in the band to the road Worker
@@ -10029,6 +10061,7 @@ const storySystem = new StorySystem({
     // BUG-85: only the main piece hosts POIs and customers — stranded pieces get none.
     const mainNodes = storySystem.region()?.nodes ?? null
     poiSystem.build(center, radius, mainNodes)
+    _buildBossWorld(center, radius)   // FEAT-326 slice 4 PROTOTYPE: the boss world, from the seed (never saved); moves the camp, before the houses' pads
     // FEAT-61: AFTER build() — mom is a newspaper customer, and she is a roster POI, so the roster
     // has to exist before customers() can be asked who receives a paper. FEAT-295: it adds the route houses' pads to
     // the roster's, so the re-bake below (storyPadReach) carves both.
@@ -10041,7 +10074,6 @@ const storySystem = new StorySystem({
     })
     _boardLog = logBoard(offerBoard, daySystem.clockH())   // FEAT-42: the board's history, for the run save
     rockslides.lines = storySlideLines(worldSeed, offerBoard.lines().map(l => l.id))   // DEC-425: which lines get a slide (from the seed)
-    _pickBossSite(center, radius)   // FEAT-326 slice 3 PROTOTYPE: the boss site, from the seed (never saved)
     rockslides.fired = new Set()
     // ORDER MATTERS: the roster decides where mom lives, and camping is handed that answer.
     // Mom's house is a POI with a building on it, not a camp — you can sleep there, and sleeping
@@ -11975,7 +12007,7 @@ function loop (t) {
     rockslides.update(frameTime, { x: vehicleState.position.x, y: vehicleState.position.y, z: vehicleState.position.z,
       vx: vehicleState.velocity.x, vz: vehicleState.velocity.z }, !_labActive && !_inTutorial(), _slideStory())
     bossSlide.update(frameTime)   // FEAT-326 PROTOTYPE: charge fuses + the blast flash
-    if (storySystem.isActive()) _bossSiteTick()   // FEAT-326 slice 3 PROTOTYPE: one distance check a frame until it is built
+    if (storySystem.isActive()) _bossTick()   // FEAT-326 slice 4 PROTOTYPE: the boss road's slides, charges and end
   }
   _paintBossReadout()
 

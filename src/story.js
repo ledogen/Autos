@@ -407,6 +407,9 @@ export class StorySystem {
     const d = Math.hypot(dx, dz)
     if (d <= this._R) { this._armed = true; return }
     if (!this._armed) return   // outside but not yet armed (returning from a mission) — let them in
+    // FEAT-326 PROTOTYPE: past the wall on the boss world's roads (or far out past it, where only they lead) the wall
+    // stands aside; main.js's edge fade brings a truck that leaves them back.
+    if (d > this._R + 100 || this._d.onStoryRoad?.(vehicleState.position.x, vehicleState.position.z)) return
     // Hard wall: clamp back onto the circle and kill the outward velocity component.
     const nx = dx / d, nz = dz / d
     vehicleState.position.x = this._center.x + nx * this._R
