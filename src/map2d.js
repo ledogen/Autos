@@ -18,6 +18,7 @@
 // for the fluttering map-prop (ticket "Future") without a rewrite.
 
 import * as THREE from 'three'
+import { formatDistance, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
 import { RoadSystem } from './road.js'
 import { POI_ICONS, POI_ICON_PX, NEWSPAPER, FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-60/67: map glyphs; R-08 family labels
 // R-21 (owner, 2026-10-24, tentative): deeds are a currency and wear one ink everywhere — the paper
@@ -1086,7 +1087,7 @@ export class Map2D {
         if (this._clockEl && this._clockEl.textContent !== clock) this._clockEl.textContent = clock
         if (this._listId && !rows.some(r => r.id === this._listId)) this._listId = null   // its work (or the item) went
         const cls = (r, more) => `<div class="ml-row${more}${r.id === this._listId ? ' on' : ''}" data-key="${esc(r.id)}">`
-        const dist = (r) => `<span class="ml-dist">${(r.d / 1000).toFixed(1)} km</span>`
+        const dist = (r) => `<span class="ml-dist">${formatDistance(r.d)}</span>`
         const shopRow = (r) => {
             const sh = r.shop, it = r.item
             if (it) return cls(r, ' ml-item') + `<span class="ml-name">${esc(it.name)}</span><span class="ml-price">${esc(it.price)}</span>`
@@ -2659,7 +2660,7 @@ export class Map2D {
         const ly = Math.min(H - 10, Math.max(14, cy - r))
         ctx.font = `600 11px ${MAP_LABEL_FONT}`
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        const txt = `Region boundary · ${(rFade / 1000).toFixed(1)} km`
+        const txt = `Region boundary · ${formatDistance(rFade)}`
         const tw = ctx.measureText(txt).width + 14
         ctx.fillStyle = 'rgba(8,10,14,0.75)'; ctx.fillRect(cx - tw / 2, ly - 9, tw, 18)
         ctx.fillStyle = '#ff965a'; ctx.fillText(txt, cx, ly)
@@ -3482,9 +3483,13 @@ export class Map2D {
     _drawMarginalia(ctx, s, H) {
         const by = (s.y1 + H) / 2 + 8      // baseline of the marginalia row, below the index letters
         // A "nice" world length near 120 px wide.
+        // FEAT-332: nice in the unit it is labelled in (feet below 0.1 mi, miles above), then back to metres for the bar.
         const rawM = 120 / this._zoom
-        const pow = Math.pow(10, Math.floor(Math.log10(rawM)))
-        const niceM = (rawM / pow >= 5 ? 5 : rawM / pow >= 2 ? 2 : 1) * pow
+        const ft = rawM * FT_PER_M < 0.1 * 5280
+        const raw = ft ? rawM * FT_PER_M : rawM / M_PER_MI
+        const pow = Math.pow(10, Math.floor(Math.log10(raw)))
+        const niceU = (raw / pow >= 5 ? 5 : raw / pow >= 2 ? 2 : 1) * pow
+        const niceM = ft ? niceU / FT_PER_M : niceU * M_PER_MI
         const barPx = niceM * this._zoom
 
         const bx = s.x1 - barPx
@@ -3496,10 +3501,10 @@ export class Map2D {
         ctx.fillStyle = MAP_TEXT
         ctx.font = `11px ${MAP_LABEL_FONT}`
         ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
-        ctx.fillText(niceM >= 1000 ? (niceM / 1000) + ' km' : niceM + ' m', bx - 8, by + 4)
+        ctx.fillText(+niceU.toPrecision(1) + (ft ? ' ft' : ' mi'), bx - 8, by + 4)
 
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-        ctx.fillText(`Contour interval ${CONTOUR_IV} m`, s.x0, by)
+        ctx.fillText(`Contour interval ${Math.round(CONTOUR_IV * FT_PER_M)} ft`, s.x0, by)
     }
 
     // FEAT-234 / FEAT-239 (owner, 2026-11-24: "put the controls hint in the legend instead"): the map's controls — pan, zoom,
