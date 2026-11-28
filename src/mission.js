@@ -1437,10 +1437,11 @@ export function polyCumOf (poly) {
  *  vertex, floored at the crow distance to its end (routeRemaining's rule). For a line with no job behind it (the
  *  tutorial's GPS). ponytail: a full scan with no window, so a line that doubles back past itself can match the far arm;
  *  routeRemaining's window is the upgrade if a tutorial line ever does. `end` (FEAT-311): measure to that vertex instead of the
- *  line's last, matching only the vertices up to it (the leg to a paper route's next porch). */
-export function routeLeftM ({ poly, polyCum: cum }, x, z, end = poly.length - 1) {
-    let bi = 0, bd = Infinity
-    for (let i = 0; i <= end; i++) {
+ *  line's last, matching only the vertices up to it (the leg to a paper route's next porch). `from` (BUG-258): match only
+ *  from that vertex on (the porch last delivered), so a leg before it that doubled back cannot take the match. */
+export function routeLeftM ({ poly, polyCum: cum }, x, z, end = poly.length - 1, from = 0) {
+    let bi = from, bd = Infinity
+    for (let i = from; i <= end; i++) {
         const d = (poly[i].x - x) ** 2 + (poly[i].z - z) ** 2
         if (d < bd) { bd = d; bi = i }
     }
