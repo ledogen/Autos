@@ -1,6 +1,6 @@
 ---
 id: DEC-520
-status: standing
+status: superseded
 decided: 2026-11-27
 area: roads
 governs: FEAT-72, src/road-signs.js, advisory speed, road signs
