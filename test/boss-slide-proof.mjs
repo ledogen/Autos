@@ -305,6 +305,49 @@ if (ROUTE) {
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
   if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route' })}`); process.exit(1) }
   const { plan, leg, boss, holds } = bw, camp = w.pois.list().find(q => q.type === 'expeditionCamp')
+  if (arg('clock', null)) {
+    // Slice 6 (--clock=1, DEC-511): the boss's clock on this seed's road, then the take / fail / guard / shelf / bed rules,
+    // each the pure function main.js calls (main.js adds only the fade, the teleport and the DOM).
+    const { bossClock, slideAllowS, takeSkipH, failSkipH, BypassGuard, failRun, CLOCK, sparedOnWay } = await import('../src/boss-slide.js')
+    const { DaySystem, DAY_PARAMS } = await import('../src/day.js')
+    const { startShelves, shelf } = await import('../src/shop-stock.js')
+    const { STOREFRONT } = await import('../data/shop-stock.js')
+    const hm = h => { const m = ((Math.round(h * 60) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+    const ck = bossClock(w.road, boss)
+    check(!!ck && ck.parS > 0 && ck.allowS.length === 5, `clock: par ${ck?.parS.toFixed(0)} s over ${ck?.km.toFixed(2)} km, allowances ${ck?.allowS.map(a => a.toFixed(1)).join(' ')} s`)
+    const gameH = s => s * 24 / DAY_PARAMS.dayLengthSec
+    console.log(`  start ${hm(ck.startH)} · nightfall ${hm(ck.nightH)} · length ${gameH(ck.totalS).toFixed(2)} game h (par ${gameH(ck.parS).toFixed(2)} h + slides ${gameH(ck.totalS - ck.parS).toFixed(2)} h)`)
+    console.log(`  allowance at 10 / 15 / 20 m/s: ${[10, 15, 20].map(v => slideAllowS(v).toFixed(1)).join(' / ')} s`)
+    const S = ck.startH
+    check(Math.abs(takeSkipH(S - 2, S) - 2) < 1e-9 && takeSkipH(S + 0.25, S) === null && Math.abs(takeSkipH(1, S) - (S - 1)) < 1e-9,
+      `take: 2 h early skips 2 h; 15 min late refused; at 01:00 skips to ${hm(S)}`)
+    // A fail at nightfall: the day clock to 22:00 of the same day, the run open again, every site unbuilt; the take reissues 18.
+    const day = new DaySystem({ setTimeOfDay () {} }); day.start(3, ck.nightH)
+    const e0 = day.energyH(); day.advanceMinutes(failSkipH(day.hour()) * 60)
+    const run = { taken: true, deadlineH: 1, sites: [1, 2, 3, 4, 5].map(() => ({ built: true })) }; failRun(run)
+    check(Math.abs(day.hour() - CLOCK.failH) < 1e-9 && day.day() === 3 && !run.taken && run.sites.every(st => !st.built) && BOSS.charges === 18,
+      `nightfall fail: clock ${hm(day.hour())} day ${day.day()}, energy ${e0.toFixed(1)} → ${day.energyH().toFixed(1)} h, run ${run.taken ? 'TAKEN' : 'open'}, sites unbuilt ${run.sites.filter(st => !st.built).length}/5, next take ${BOSS.charges} charges`)
+    // The bed (mom's sleep path, vibe 0.5): from 22:00, 8 h → 06:00 the next day, before the start hour.
+    day.sleep(8, 0.5)
+    check(Math.abs(day.hour() - 6) < 1e-9 && day.day() === 4 && day.energyH() === DAY_PARAMS.fullEnergyH && takeSkipH(day.hour(), S) !== null,
+      `bed: 8 h → ${hm(day.hour())} day ${day.day()}, energy ${day.energyH().toFixed(1)} h, the take ${takeSkipH(day.hour(), S) !== null ? 'open' : 'REFUSED'}`)
+    // The bypass guard: 30 m off the centre line (the edge + 25 m) for 5 s calls it off; back on resets; no teleport meanwhile.
+    const bp = boss.path, mid = Math.floor(bp.points.length / 2), a = bp.points[mid], b2 = bp.points[mid + 1], l = Math.hypot(b2.x - a.x, b2.z - a.z)
+    const off = d => ({ x: a.x - (b2.z - a.z) / l * d, z: a.z + (b2.x - a.x) / l * d })
+    const g = new BypassGuard(), far = off(45), near = off(20)
+    let r = 0; for (let k = 0; k < 45; k++) r = g.step(0.1, BypassGuard.off(bw, far.x, far.z))
+    const warn = r; g.step(0.1, BypassGuard.off(bw, near.x, near.z)); const reset = g.offS
+    for (let k = 0; k < 51; k++) r = g.step(0.1, BypassGuard.off(bw, far.x, far.z))
+    check(warn > 0 && reset === 0 && r === -1 && !BypassGuard.off(bw, near.x, near.z) && sparedOnWay(bw, true, far.x, far.z, true) && !sparedOnWay(bw, true, far.x, far.z),
+      `bypass guard: 45 m off for 4.5 s warns (${warn.toFixed(1)} s left), 20 m off resets, 5 s at 45 m calls it off; 45 m off spared while live (no teleport), not after`)
+    // The camp's shelf: its always rows on 50 rolls (50 run seeds, a random hour each).
+    const camps = STOREFRONT.expeditionCamp.always, rng = mulberry32(SEED ^ 0x5e1f)
+    let miss = 0, rot = 0
+    for (let k = 0; k < 50; k++) { startShelves((rng() * 2 ** 32) >>> 0); const sh = shelf('camp', 24 + rng() * 200, 'expeditionCamp'); const ids = sh.filter(Boolean).map(e => e.id); rot += sh.slice(0, 6).filter(Boolean).length; if (!camps.every(id => ids.includes(id))) miss++ }
+    check(miss === 0, `camp shelf: always rows on ${50 - miss}/50 rolls; rotating items ${(rot / 50).toFixed(2)} on average`)
+    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, parS: +ck.parS.toFixed(0), km: +ck.km.toFixed(2), allowS: ck.allowS.map(x => +x.toFixed(1)), startH: +ck.startH.toFixed(3), start: hm(ck.startH), lengthH: +gameH(ck.totalS).toFixed(2), fails })}`)
+    process.exit(fails ? 1 : 0)
+  }
   if (arg('camp', null)) {
     // Slice 5 (--camp=1): the camp is a place (a pad and a PARK spot at the leg's end), the deed gate and the boss road's
     // barrier, then the camp leg's live slides — the real RockslideDirector fed by LegSlides — driven kinematically along

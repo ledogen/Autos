@@ -29,6 +29,9 @@
 import * as THREE from 'three'
 import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
 import { ECONOMY_PARAMS } from './economy.js'
+import { computePar, PAR_REF } from './par.js'
+import { DAY_PARAMS } from './day.js'
+import { SUNSET_H } from './sky.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
 import { sphereVsMesh } from './props/prop-collider.js'
@@ -408,8 +411,95 @@ export const GATE = { atM: 20, backM: 12 }
 export const campOffer = (halfPoints, run) => run?.done ? 'done' : run?.taken ? 'taken'
   : halfPoints >= 2 * ECONOMY_PARAMS.campDeeds ? 'offer' : 'deeds'
 
-/** The edge fade and the wall leave a truck at (x, z) alone: on the way out (onWayOut), or on the boss road once taken. */
-export const sparedOnWay = (bw, taken, x, z) => onWayOut(bw?.way, x, z) || (!!taken && onWayOut(bw?.wayBoss, x, z))
+/** The edge fade and the wall leave a truck at (x, z) alone: on the way out (onWayOut), or on the boss road once taken.
+ *  While an attempt is live the reach is CLOCK.spareLiveM, so the bypass guard, not a teleport, answers a truck off the road. */
+export const sparedOnWay = (bw, taken, x, z, live = false) => live
+  ? onWayOut(bw?.way, x, z, CLOCK.spareLiveM) || onWayOut(bw?.wayBoss, x, z, CLOCK.spareLiveM)
+  : onWayOut(bw?.way, x, z) || (!!taken && onWayOut(bw?.wayBoss, x, z))
+
+// ── DEC-511: the boss's clock, its fail and the bypass guard ─────────────────────────────────────────────────────────
+// "timeskip to the start hour if started earlier. sync par with day clock so nighttime is the mission end"; DEC-507: "base
+// it on par. then we add time to allow for the slides. price time to stop, throw 3 charges and accelerate again at each
+// one". The day clock runs 24 game hours in DAY_PARAMS.dayLengthSec real seconds (1 s of par = 1 game minute), so the
+// start hour = nightfall − (par + five slide allowances) on that clock.
+export const CLOCK = {
+  nightH: SUNSET_H,   // [DEFAULT] nightfall = sunset, 20:18 (sky.js); full dark is an hour later
+  throws: 3,          // DEC-507: "throw 3 charges" at each slide, each BOSS.cooldownS (DEC-496: 3 s) apart
+  failH: 22,          // DEC-511: "if you fail it puts you back at camp at 10pm the same night"
+  guardM: 25,         // the bypass guard (FEAT-326, 2026-11-23): "more than 25 m from the road's edge for 5 s"
+  guardS: 5,
+  edgeM: 5,           // the deck's half width: the guard's 25 m are from the road's edge, so 30 m from the centre line
+  spareLiveM: 250,    // ponytail: the wall and the edge fade spare this far from the leg and the boss road while an attempt
+                      // is live (30 m + 5 s at 44 m/s), so no teleport lands inside the guard's warning
+}
+
+/**
+ * The time one slide costs over driving through it at the par profile's speed `v` (m/s), from par's own reference (par.js
+ * PAR_REF): braking at `brake` from v to rest, CLOCK.throws × BOSS.cooldownS standing (the third throw's 3 s let its blast
+ * clear), then the powertrain's accel back to v against par's drag (a = accel · (1 − v²/vMax²)). Seconds.
+ */
+export function slideAllowS (v, R = PAR_REF, P = BOSS, C = CLOCK) {
+  const u = Math.min(v, 0.999 * R.vMax) / R.vMax
+  const lostBrake = v / (2 * R.brake)                                                     // v/b s for v²/2b m, which v covers in v/2b s
+  const tAcc = (R.vMax / R.accel) * Math.atanh(u), dAcc = -(R.vMax ** 2 / (2 * R.accel)) * Math.log(1 - u * u)
+  return lostBrake + C.throws * P.cooldownS + (v > 0 ? tAcc - dAcc / v : 0)
+}
+
+/**
+ * The boss road's clock: par over the whole road (computePar on its runs in travel order, camp → end), each site's
+ * allowance at the par profile's speed there, and the start hour on the day clock. { parS, allowS: [s], km, totalS, startH,
+ * nightH } — or null when a run of it has no par data.
+ */
+export function bossClock (road, boss, C = CLOCK) {
+  const segs = [], at = []
+  let p = boss.path.points[0], acc = 0
+  for (const e of boss.entries) {
+    const ed = road.edgeParData(e.cellA, e.cellB)
+    if (!ed) return null
+    const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length, a = ed.centerline.pointAt(off), b = ed.centerline.pointAt(off + L)
+    const fwd = Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z)
+    segs.push({ centerline: ed.centerline, gradeAt: ed.gradeAt, s0: fwd ? off : off + L, s1: fwd ? off + L : off })
+    at.push({ e, acc, fwd, L }); acc += L; p = fwd ? b : a
+  }
+  const par = computePar(segs), D = par.dist.at(-1) ?? 0
+  // A site's speed: the profile at its heap's start, its arc on the route scaled to the profile's 3D distance.
+  const vAt = (st) => {
+    const r = at.find(q => q.e === st.e) ?? at[0], s = r.acc + (r.fwd ? st.s : r.L - st.s)
+    const d = s * D / Math.max(1, acc), i = Math.max(0, par.dist.findIndex(x => x >= d))
+    return par.speeds[i] ?? 0
+  }
+  const allowS = boss.sites.map(st => slideAllowS(vAt(st)))
+  const totalS = par.time + allowS.reduce((t, x) => t + x, 0)
+  return { parS: par.time, allowS, km: acc / 1000, totalS, startH: C.nightH - totalS * 24 / DAY_PARAMS.dayLengthSec, nightH: C.nightH }
+}
+
+/** Taking the boss at `hour` (0..24): the hours to skip forward to `startH`, or null = refused until the next morning
+ *  ([DEFAULT]: after the start hour the day is too short; after midnight the hour is early again). */
+export const takeSkipH = (hour, startH) => hour <= startH ? startH - hour : null
+
+/** A failed attempt at `hour`: the hours the clock skips to CLOCK.failH ("back at camp at 10pm the same night"). */
+export const failSkipH = (hour, C = CLOCK) => Math.max(0, C.failH - hour)
+
+/** The bypass guard: step(dt, off) with `off` = the truck past CLOCK.guardM from the road's edge. Returns the warning's
+ *  seconds left while off (> 0), 0 on the road, or −1 once off for CLOCK.guardS: the attempt is called off. */
+export class BypassGuard {
+  constructor (C = CLOCK) { this.C = C; this.offS = 0 }
+  step (dt, off) {
+    this.offS = off ? this.offS + dt : 0
+    return this.offS >= this.C.guardS ? -1 : off ? this.C.guardS - this.offS : 0
+  }
+  /** Off at (x, z): past the guard's reach of both the boss road and the way out (the leg, so the camp is on the road). */
+  static off (bw, x, z, C = CLOCK) { return !onWayOut(bw?.wayBoss, x, z, C.guardM + C.edgeM) && !onWayOut(bw?.way, x, z, C.guardM + C.edgeM) }
+}
+
+/** A failed attempt (nightfall, a reset, the bypass guard): "it cant cost you anything but the mission attempt". The run is
+ *  open to take again, every site unbuilt (they build afresh as the truck comes up to them). main.js does the rest: the
+ *  rubble, the barrier, the clock and the truck. */
+export function failRun (run) {
+  run.taken = false; run.deadlineH = null
+  for (const st of run.sites) st.built = false
+  return run
+}
 
 // ── DEC-507: the live slides on the camp leg ─────────────────────────────────────────────────────────────────────────
 // "Whenever the player drives this leg, the engine throws the small live rock slide at them 3-5 times on the way to the

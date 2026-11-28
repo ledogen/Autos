@@ -770,6 +770,8 @@ export class PoiSystem {
 
     /** FEAT-326 PROTOTYPE: the boss mission is taken; its barricade row goes (main.js re-places the rows). */
     openBossGate (row) { this._barricades = this.barricades().filter(b => !row?.includes(b)) }
+    /** FEAT-326 PROTOTYPE (DEC-511): a failed attempt; the row stands again until the mission is taken again. */
+    closeBossGate (row) { this._barricades = [...this.barricades().filter(b => !row?.includes(b)), ...(row ?? [])] }
 
     /**
      * FEAT-154: where the edge fade puts the truck back — the return spot nearest (x, z), headed along

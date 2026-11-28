@@ -40,9 +40,9 @@ const STOCK = Object.entries(STOCK_WEIGHT).filter(([id, w]) => w > 0 && !REWARD_
  *  with no rolled lines has no slots at all. */
 const SCALE = STOCK.reduce((a, [, w]) => a + w, 0)
 const KINDS = { autoShop: { stock: STOCK, always: ALWAYS.map(row) } }
-for (const [type, { always, weights = {} }] of Object.entries(STOREFRONT)) {
-    const lines = Object.entries(weights)
-    KINDS[type] = { stock: lines.length ? [...lines, [null, SCALE - lines.reduce((a, [, w]) => a + w, 0)]] : [], always: always.map(row) }
+for (const [type, { always, weights = {}, own = false }] of Object.entries(STOREFRONT)) {
+    const lines = Object.entries(weights)   // `own` (the expedition camp): its own scale, no roll that turns up nothing
+    KINDS[type] = { stock: lines.length ? [...lines, ...(own ? [] : [[null, SCALE - lines.reduce((a, [, w]) => a + w, 0)]])] : [], always: always.map(row) }
 }
 /** The POI types that sell: the auto shop and the storefronts. */
 export const SHOP_TYPES = new Set(Object.keys(KINDS))
