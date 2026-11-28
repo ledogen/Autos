@@ -6410,20 +6410,20 @@ const _now = () => performance.now() / 1000
 /** FEAT-116: wrap a fragile job in the pads `ids` (items' `protect`): the row scales, `fragileRed` rides to makeFragile, `pads` to the save. */
 function _padJob (j, ids) {
   if (!ids.length) return
-  const { row, red } = protectRow(j.fragile, ids.map(id => ITEMS[id].protect), j.fragile.furniture)
+  const { row, red } = protectRow(j.fragile, ids.map(id => ITEMS[id].protect))
   j.fragile = row; j.fragileRed = red; j.pads = ids
 }
 
 /** FEAT-116 (DEC-514): the card's pad warning for a fragile offer, or null. */
 function _padWarning (offer) {
   const f = offerBoard.spec(offer)?.fragile
-  return f ? padWarning(inventorySystem.list().map(r => r.id), inventorySystem.applied(), f.furniture, ITEMS) : null
+  return f ? padWarning(inventorySystem.list().map(r => r.id), inventorySystem.applied(), ITEMS) : null
 }
 
 function _partActions (row) {
   if (ITEMS[row.id]?.protect) {   // FEAT-116 (DEC-514): inventory > the pad > apply
     const on = inventorySystem.isApplied(row.id)
-    return [{ label: on ? 'Take it off' : 'Apply to next fragile job', run: () => on ? inventorySystem.unapplyPad(row.id) : inventorySystem.applyPad(row.id) }]
+    return [{ label: on ? 'Remove' : 'Use', run: () => on ? inventorySystem.unapplyPad(row.id) : inventorySystem.applyPad(row.id) }]
   }
   if (row.id === 'hiLiftJack') {
     hiLift.balance = rollBalance(RANGER_PARAMS)
@@ -8860,7 +8860,7 @@ function _acceptOffer () {
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
   // FEAT-157: a line taken at the camp gets it at its source (_updateLinePrompt).
   const j = missionSystem.mission
-  if (j?.fragile && missionSystem.isOnJob()) _padJob(j, inventorySystem.takePads(j.fragile.furniture))   // FEAT-116 (DEC-514): the use is spent as the job is taken
+  if (j?.fragile && missionSystem.isOnJob()) _padJob(j, inventorySystem.takePads())   // FEAT-116 (DEC-514): the use is spent as the job is taken
   if (j?.load && !j.approach && missionSystem.isOnJob()) void _loadFreight(j.load, j.cargoKg, j)
   if (j?.loose && missionSystem.isOnJob()) _loadLoose(j.loose.kind, j.loose.massKg, j)
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept

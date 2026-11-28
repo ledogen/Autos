@@ -148,13 +148,12 @@ export class InventorySystem {
     applied () { return runInventory.applied }
     isApplied (id) { return runInventory.applied.includes(id) }
     /**
-     * The fragile job is taken: spend one use of each applied pad that helps this load (a furniture-only pad on a load that is not
-     * furniture stays applied and unspent [DEFAULT]) and return their ids. A job dropped or failed afterwards refunds nothing (DEC-514).
+     * The fragile job is taken: spend one use of each applied pad and return their ids (every pad helps every fragile load,
+     * DEC-522). A job dropped or failed afterwards refunds nothing (DEC-514).
      */
-    takePads (furniture) {
+    takePads () {
         const used = []
         runInventory.applied = runInventory.applied.filter(id => {
-            if (ITEMS[id].protect.furnitureOnly && !furniture) return true
             if (this.consume(id)) used.push(id)
             return false
         })

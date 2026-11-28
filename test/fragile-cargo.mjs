@@ -209,13 +209,12 @@ ok(again.health === res.veryFragile.washboard.health, 'same run, same health (SM
 // ── 5. FEAT-116 cargo protection (owner, 2026-10-22: every effect proportional) ────────────────────
 {
   const P = (id) => ITEMS[id].protect, base = TIERS.fragile, close = (a, b) => Math.abs(a - b) < 1e-9
-  const bub = protectRow(base, [P('bubbleWrap')], false), fur = protectRow(base, [P('furniturePad')], true)
-  const hvy = protectRow(base, [P('heavyDutyPad')], false), none = protectRow(base, [P('furniturePad')], false)
+  const bub = protectRow(base, [P('bubbleWrap')]), fur = protectRow(base, [P('furniturePad')])
+  const hvy = protectRow(base, [P('heavyDutyPad')])
   ok(close(bub.row.shockFloorG, base.shockFloorG * 2) && close(bub.row.breakG, base.breakG * 2) && close(bub.row.onePctG, base.onePctG * 2) && bub.red === 0,
     'bubble wrap: thresholds x2 (floor, 1 % line and break together), no damage reduction')
   ok(close(fur.row.breakG, base.breakG * 1.3) && close(fur.red, 0.25), 'furniture pad: thresholds x1.3 and 25 % less damage')
   ok(hvy.row.breakG === base.breakG && close(hvy.red, 0.5), 'heavy-duty pad: 50 % less damage, thresholds unchanged')
-  ok(none.row.breakG === base.breakG && none.red === 0, 'furniture pad on an untagged load does nothing (the job card refuses it)')
   ok(['bubbleWrap', 'furniturePad', 'heavyDutyPad'].map(i => ITEMS[i].uses).join() === '1,3,3', 'uses: 1 / 3 / 3')
   const hit = (r) => { const f = makeFragile(r.row, r.red); f.step(3); return f.step(0).cost }
   const c0 = hit({ row: base, red: 0 })
@@ -227,12 +226,12 @@ ok(again.health === res.veryFragile.washboard.health, 'same run, same health (SM
 
 // FEAT-116 (DEC-514): the mission card's warning, in the owner's words; the pad price.
 {
-  const w = (held, applied, furn) => padWarning(held, applied, furn, ITEMS)
-  ok(w(['bubbleWrap'], [], false) === 'consider using your Bubble wrap for this fragile cargo', 'warning: the owner\'s words with the item\'s display name')
-  ok(w(['bubbleWrap'], ['bubbleWrap'], false) === null && w([], [], false) === null, 'warning: nothing when the pad is applied or none is held')
-  ok(w(['furniturePad'], [], false) === null && w(['furniturePad'], [], true) !== null, 'warning: the furniture pad is suggested only for furniture [DEFAULT]')
-  ok(w(['bubbleWrap', 'heavyDutyPad'], ['bubbleWrap'], false) === 'consider using your Heavy-duty pad for this fragile cargo', 'warning: names only the pads not yet applied')
-  ok(w(['coffee'], [], false) === null, 'warning: ignores items that are not pads')
+  const w = (held, applied) => padWarning(held, applied, ITEMS)
+  ok(w(['bubbleWrap'], []) === 'consider using your Bubble wrap for this fragile cargo', 'warning: the owner\'s words with the item\'s display name')
+  ok(w(['bubbleWrap'], ['bubbleWrap']) === null && w([], []) === null, 'warning: nothing when the pad is applied or none is held')
+  ok(w(['furniturePad'], []) !== null, 'warning: the furniture pad is suggested for any fragile cargo (DEC-522)')
+  ok(w(['bubbleWrap', 'heavyDutyPad'], ['bubbleWrap']) === 'consider using your Heavy-duty pad for this fragile cargo', 'warning: names only the pads not yet applied')
+  ok(w(['coffee'], []) === null, 'warning: ignores items that are not pads')
   ok(ITEM_PRICE.furniturePad === 10 && ITEM_PRICE.bubbleWrap === 4, 'prices: furniture pad $10, bubble wrap $4 (DEC-514)')
   }
 

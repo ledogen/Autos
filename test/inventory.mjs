@@ -441,12 +441,12 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('DEC-514: different pad types stack', p.applyPad('heavyDutyPad') && p.applyPad('furniturePad') && p.applied().length === 3)
   check('DEC-514 [DEFAULT]: an applied pad can be taken off, nothing spent', p.unapplyPad('furniturePad') && !p.isApplied('furniturePad') && p.owns('furniturePad'))
   p.applyPad('furniturePad')
-  const used = p.takePads(false)
-  check('DEC-514: taking a non-furniture job spends bubble wrap and the heavy-duty pad, not the furniture pad [DEFAULT]',
-    used.sort().join() === 'bubbleWrap,heavyDutyPad' && p.isApplied('furniturePad') && !p.isApplied('bubbleWrap'))
-  check('DEC-514: one bubble wrap went, a use came off the heavy-duty pad, the furniture pad is whole',
-    p.list().find(r => r.id === 'bubbleWrap').n === 1 && p.list().find(r => r.id === 'heavyDutyPad').left === 2 && p.list().find(r => r.id === 'furniturePad').left === 3)
-  check('DEC-514: the used-up applied list is clear (no refund path: a dropped job leaves the pack as it is)', p.applied().join() === 'furniturePad' && p.takePads(true).join() === 'furniturePad' && p.applied().length === 0)
+  const used = p.takePads()
+  check('DEC-522: taking a fragile job spends every applied pad, the furniture pad included',
+    used.sort().join() === 'bubbleWrap,furniturePad,heavyDutyPad' && !p.isApplied('furniturePad') && !p.isApplied('bubbleWrap'))
+  check('DEC-514: one bubble wrap went, a use came off the heavy-duty pad',
+    p.list().find(r => r.id === 'bubbleWrap').n === 1 && p.list().find(r => r.id === 'heavyDutyPad').left === 2)
+  check('DEC-514: the used-up applied list is clear (no refund path: a dropped job leaves the pack as it is)', p.applied().length === 0 && p.takePads().length === 0)
   check('DEC-514: a use is gone for good once spent (furniture pad now 2 left)', p.list().find(r => r.id === 'furniturePad').left === 2)
   const snap = p.snapshot(); p.applyPad('bubbleWrap'); p.restore(snap)
   check('DEC-514: applied pads ride the save and restore', p.applied().length === 0 && (p.applyPad('bubbleWrap'), p.snapshot().applied.join() === 'bubbleWrap'))
