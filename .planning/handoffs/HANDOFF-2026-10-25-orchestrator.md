@@ -143,6 +143,15 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ## Current state (2026-11-24 23:00; rewrite, don't append)
 
+### 11-27 16:50 — newest block, wins
+- Main = 59200729 + this commit, NOT pushed (origin/main = 281e71a1; push only at the owner's command). :8002 rebuilt with the power mod figures (DEC-515, one-value changes, parts check only).
+- **Running (2 agents):** (1) FEAT-326 slice 4, routing + drivable boss, PROTOTYPE, `CarGame-rockcost` `proto/feat-326-boss` :3889 — spec = the ticket's "Architecture v2" + DEC-507..511. It owns road/terrain code. (2) FEAT-72 signs round 2 (DEC-512), `CarGame-feat72` `land/feat-72-road-signs` :3898.
+- **Waiting on the owner's drive:** FEAT-330 taller all-terrain tire, `CarGame-feat330` `land/feat-330-at-tire-size` @ 2a3744ca :3899, card `feat330-at-tire-size`; 96/96 gates, fingerprint identical, not smoked.
+- **Queue, in order, as lanes free (one at a time on road/terrain):** FEAT-116 pad apply (DEC-514; Sonnet; branch `land/feat-116-cargo-protection`, merge main first) · BUG-270 + FEAT-332 (Sonnet) · FEAT-331 off-road spring/damper (DEC-518) · AFTER the boss agent: BUG-258 toward B2 + a new tutorial-seed search the owner approves (DEC-513; `CarGame-bug258b`, B2 = 070b2836) · FEAT-302 driveway landing prep (DEC-517; its tutorial-seed question rides the new seed pick) · tickets to mint at signs landing: free roam has no signs.
+- Dropped and deleted: FEAT-224 (DEC-516), its worktree, both branches, :3895.
+- Next ids: **DEC-520 · BUG-271 · FEAT-333 · INFRA-18**.
+- Still owed by me: a look card for INFRA-16/17; `items/_lines.json` vs card `givers-lines`; delete the old setup artifact after the owner's look.
+
 **NIGHT OF 11-24/25. The owner is asleep.** His words at 22:55: "file arc · check in every hour and make sure nothing silently stalls · rb is fine · dont push · lift the hold". Hourly cron eae1bcac (minute :17, this session only). NO PUSH. The older bullets below this block are history from 11-24; where they disagree with this block, this block wins.
 
 - **11-26 22:10 — main = BUG-269 (stream bed floor, src/water.js) + BUG-268 (gate only) landed; smoke `wip/smoke/smoke-1126b.log` 43 steps green, pad OK, :8002 rebuilt. NOT pushed (origin = 281e71a1).** **NO AGENT RUNNING.** The unlanded branches (`land/feat-72-road-signs`, `land/bug-258b-ridge-round`, `land/feat-116-cargo-protection`, the prototypes) need `git merge main` before their next step (water changed). Everything queued waits on one of the eight open cards; BUG-267's contract question joins the ridges answer. Card-independent work left: none ratified that I know of: at the next check-in look for a FEAT-121 backlog row (feedback_no_idle_lanes) before reporting idle.
