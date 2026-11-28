@@ -1,7 +1,7 @@
 ---
 id: FEAT-333
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-11-27
 source: owner, 2026-11-27 — card `feat330-at-tire-size`: "Good, and make the heavier tire weigh on its corner too (follow-up)"
@@ -43,3 +43,6 @@ data/parts.js · test/tire-size.mjs
 - 2026-11-27 — built (lane agent). params._wheelMass / _wheelInertia per corner from src/parts.js (null = stock), read by
   the hub ODE, static equilibrium, wheel-core mass, the ω solves (grounded, airborne, debris grip) and the drivetrain's
   inertia sums. Fingerprint-physics IDENTICAL; tire-size: +94.2 N tire load (want 94.2), hoist brake ratio 1.3202 = I ratio.
+
+## Resolution
+2026-11-28 — landed on main (gates 96/96, smoke 43 steps green, pad-e2e green on a rerun; the first browser pass failed under machine load). Not pushed. Open with the owner: the tire gyration ratio 0.8 is a typical figure, a [DEFAULT].
