@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three'
+import { formatDistance } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry } from './physics.js'
@@ -4374,7 +4375,7 @@ function _scoreLanding (hit) {
       // "you already did this one", and only one of those tells you to drive on.
       _showThrowReadout('<span style="color:var(--text-dim)">they already have one</span>')
     } else if (scored.dist < 25) {
-      _showThrowReadout(`<span style="color:var(--warn)">missed by ${(scored.dist - R).toFixed(1)} m</span>`)
+      _showThrowReadout(`<span style="color:var(--warn)">missed by ${formatDistance(scored.dist - R, { ftStep: 1 })}</span>`)
     } else {
       // ON A ROUTE, A THROW ALWAYS ANSWERS. The distance gate above is right for a practice throw
       // in open country — but during a route, silence is indistinguishable from a broken mission,
@@ -6424,8 +6425,8 @@ function _partActions (row) {
 }
 
 const _RC_LABEL = {
-  towFuel: (o) => `tow to gas station · ${o.tow.km.toFixed(1)} km — $${formatMoney(o.tow.price)}`,
-  towShop: (o) => `tow to service center · ${o.tow.km.toFixed(1)} km — $${formatMoney(o.tow.price)}`,
+  towFuel: (o) => `tow to gas station · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
+  towShop: (o) => `tow to service center · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
   tireService: (o) => `call a tire service — $${formatMoney(o.tow.price)}`,
 }
 // FEAT-307 (DEC-450): a tow is asked for twice. The card's tow buttons only name the tow (`_rcAsk`); the card then shows its
@@ -7819,7 +7820,7 @@ function _renderMissionUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const m = missionSystem
   const show = (el, on, disp = 'block') => { el.style.display = on ? disp : 'none' }
-  const km = (mm) => (mm / 1000).toFixed(2) + ' km'
+  const km = formatDistance
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
@@ -8073,7 +8074,7 @@ function _renderPaperUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const p = paperRouteSystem
   const show = (el, on, disp = 'block') => { if (el) el.style.display = on ? disp : 'none' }
-  const km = (mm) => (mm / 1000).toFixed(2) + ' km'
+  const km = formatDistance
 
   // FEAT-113: past Larry's deadline the round reads the same in staging and running.
   const expired = p.isCarrying() && !!p.run?.expired
@@ -10097,7 +10098,7 @@ function _showSeedModal (report = null, rejectedSeed = null) {
     const detail = document.getElementById('ss-reject-detail')
     if (why) why.textContent = `Seed "${rejectedSeed}": ${unplayableReason(report)}.`
     if (detail) {
-      const bits = [`${report.runs} roads · ${report.km.toFixed(0)} km in the region`]
+      const bits = [`${report.runs} roads · ${formatDistance(report.km * 1000)} in the region`]
       if (report.components > 1) bits.push(`${report.components} disconnected pieces`)
       if (report.condemned.length) bits.push(`${report.condemned.length} unsolvable: ${report.condemned.slice(0, 3).join(', ')}`)
       bits.push(`max road grade ${((RANGER_PARAMS.roadV2?.gMaxRoad ?? 0.24) * 100).toFixed(0)} %`)

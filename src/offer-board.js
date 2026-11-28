@@ -38,6 +38,7 @@
 // Offer ids are `${poiId}#${slot}#${k}` — stable, unique for the run, and readable in a log.
 
 import {
+import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
     THINGS, REWARDS, REWARD_CATS, RARE_PULL, PART_REWARD_CAT, RARITY_GATES, TIRE_REWARD_X, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, BONUS_CHANCE, GATE_WEIGHTS,
     DEST_POI_CHANCE, PEOPLE_PER_POI, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, FREIGHT_PAY_PER_KG, FREIGHT_TIP_MULT, DEADLINE_SLACK, NOT_A_DESTINATION,
     REWARD_VALUE, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI, REQUISITION, TRAITS, TRAIT_COUNT_WEIGHTS, MULTI_DROP, GIVER_LINES, GIVER_LINE_P,
@@ -1110,7 +1111,7 @@ export class OfferBoard {
             : sp.targets ? `Pay ${money(range.base)} – ${money(range.max)}: base per target, tip on time`
             : `Pay ${money(range.base)} – ${money(range.max)} based on speed`
         const terms = []
-        if (route?.distance > 0) terms.push(`${(route.distance / 1000).toFixed(1)} km`)
+        if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)   // what the player is up against (owner, 2026-10-23)
         // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256).
         if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles available` : `${sp.massKg} kg`)
@@ -1197,7 +1198,7 @@ export class OfferBoard {
      */
     _lineCard (offer, sp, route, verdict, nowH) {
         const terms = []
-        if (route?.distance > 0) terms.push(`${(route.distance / 1000).toFixed(1)} km`)
+        if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)
         if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles` : `${sp.massKg} kg`)
         if (sp.stock) {
