@@ -13,7 +13,8 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 - **Owner drive of slices 5 and 6** (proto/feat-326-boss, :3889): the camp card (take the run, shop, sleep, cook), the start-hour
   timeskip, the nightfall / reset / bypass-guard fail back to the camp at 22:00 (Log 2026-11-27, slice 6). Open calls: the slice-5 and
   slice-6 [DEFAULT]s and placeholder lines under Open questions, and the camp shelf's table (`data/shop-stock.js` `expeditionCamp`).
-- Not built yet (DEC-509/511): the fog map, barriers on the closed exits, the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
+- Slice 7 built (the fog map, the closed exits' barriers): owner look on :3889 (open the map in a story run) and the slice-7 [DEFAULT]s.
+- Not built yet (DEC-511): the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -137,6 +138,8 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Slice 5: the camp is a place (PARK spot), the deed gate (6 deeds → the mission; 18 charges on taking it), the boss road's barricade row + reset, 3–5 live slides per leg drive both ways, ROCK SLIDE signs.
 - [x] Slice 6: the clock (start hour = nightfall − par − five slide allowances, early take timeskips, late take refused), fail and
   retry (nightfall, a reset, the bypass guard → camp at 22:00, slides rebuilt, rubble gone, damage kept), the camp's bed and shelf.
+- [x] Slice 7: the fog map (no region ring; the open exit, the leg and the camp drawn through the fog; the boss road never), a barricade row on every
+  closed exit (FEAT-154's rows; the old camp's road keeps its own), exits must lead into the region.
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [ ] Preparation card.
 
@@ -218,6 +221,18 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] The camp shelf: every weight in `data/shop-stock.js` `expeditionCamp` (the owner's tiers: his "more frequent" list Often 10,
     the rest of the off-road kit Sometimes 4, sport parts Rarely 1); it rolls on its own scale (every fill lands on one of its lines),
     so it shows ~4.3 rotating items as the auto shop does. Turbo and supercharger stay S-rank rewards.
+
+- Slice 7 picks (`src/map2d.js` `FOG_*`, `_drawFog`; `src/boss-slide.js` `leadsIn`; `src/poi.js` `_campWallRows`), all [DEFAULT]:
+  - [DEFAULT] The fog: the margin's blank paper (COLLAR_CREAM), clear to 60 m inside the edge fade's line (2410 m), opaque from 140 m past it
+    (2550 m, short of the 2600 m trim), a smoothstep-like ramp between. Drawn over the map's furniture, under the job line, the waypoint and the truck.
+  - [DEFAULT] The closed-road mark: a 14 px bar across the road at its barricade row, in the old region ring's orange over black; rows within 100 m
+    of the line only (the boss road's row is not marked). The ring's centre tick and "Region boundary · 2.4 km" label are gone with it.
+  - [DEFAULT] Trim kept at region + 100 m. Barriers are FEAT-154's rows at the planners' wall (2400 m), the edge fade 10 m past them (unchanged).
+  - [DEFAULT] Zoom unchanged (6000 m widest): centred on the region the camp (~4.5 km out) is off the sheet; panning reaches it. No pan limit exists.
+  - Found: a region road that bulges past the line and back (both ends inside) has no row (FEAT-154: a planners' road never gets one) yet the
+    edge fade returns a truck past 2410 m on it: on 3 of 7 seeds, 2–4 such crossings. The owner's call whether those get rows or are spared.
+  - Fixed: the old camp's road lost its wall row when the camp moved (2780614362: one closed exit unbarred); an exit whose inner end does not lead
+    into the region could open (2415355188: the open exit was unreachable by road).
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
