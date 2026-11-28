@@ -12580,7 +12580,7 @@ export class RoadSystem {
             // hold must fit the speed the run allows, not an 18 m corner's.
             let vNode2 = PAR_REF.mu * PAR_REF.g * PAR_REF.junctionRadius
             let inside = null   // BUG-90: a gentle deg-2 kink's inside direction (see _applyJunctionBlend)
-            let join = null     // BUG-230: a BARE deg-2 join's other leg (see _applyJunctionBlend's bank mean)
+            let join = null     // BUG-230/275: a gentle deg-2 join's other leg, bare or connector (see _applyJunctionBlend's bank mean)
             let curve = null    // BUG-236: a CONNECTOR bend's other leg — the two runs meet on one vertical curve (_applyJunctionBlend)
             let bend = null     // BUG-236: a SHARP connector bend's strands — its plane is fitted to the two runs (_deg2BendPlane)
             if (d === 2) {
@@ -12596,8 +12596,13 @@ export class RoadSystem {
                     const oth = strands[0].key === runKey ? strands[1] : strands[0], oe = this._network.get(oth.key)
                     const other = oe && oth.key !== runKey ? { key: oth.key, isStart: this._proto.graph.key(oe.cellA) === this._proto.graph.key(id) } : null
                     if (kink >= DEG2_PLANE_KINK) flatCamber = true
-                    else if (kinkMin > 0 && kink > kinkMin) inside = { x: strands[0].wx + strands[1].wx, z: strands[0].wz + strands[1].wz, other }
-                    else join = other
+                    else {
+                        if (kinkMin > 0 && kink > kinkMin) inside = { x: strands[0].wx + strands[1].wx, z: strands[0].wz + strands[1].wz, other }
+                        // BUG-275: a gentle CONNECTOR bend takes the bank mean too: where both legs END (or both start) at the
+                        // node the camber chain links neither, so each kept its own bank (8.02° meeting 9.17°: a 10 cm bump).
+                        // A crest-side node still runs both off first (BUG-236 option 1, DEC-461): joinCam yields to flatS/E.
+                        join = other
+                    }
                     // BUG-236: a GENTLE connector bend joins its two runs on one vertical curve; a sharp one (≥ DEG2_PLANE_KINK)
                     // keeps its legs on one shared plane while their pavements overlap (_deg2BendPlane).
                     if (kinkMin > 0 && kink > kinkMin && other) { if (kink < DEG2_PLANE_KINK) curve = other; else bend = { strands, other } }
@@ -13322,14 +13327,21 @@ export class RoadSystem {
         let dBore = Infinity
         if (bore && !bore(arcPos[iN])) for (let i = 0; i < N; i++) if (bore(arcPos[i])) dBore = Math.min(dBore, dOf(i))
         const open = (k) => dOf(k) < dBore
-        let ext = { ...base, edge: EDGE, hold: Math.max(hold, part), interior: (i) => i > 0 && i < N - 1 && open(i) }
+        // BUG-273: a bore sample is pinned at the SOLVER'S deck (`own`), not at the smoothstep start: the start's tail (it
+        // reaches hold + reach0) ran on into the tube and stayed there unprojected, so on seed 3 (−992, −464) the floor sat
+        // 0.74 m under its deck at the portal and climbed back inside it, a 0.041 /m crest. The open window now meets the deck.
+        const reDeck = []
+        if (Number.isFinite(dBore)) for (let i = 0; i < N; i++) { const d = dOf(i); if (bore(arcPos[i]) && d >= Math.max(hold, part) && d < hold + reach0) reDeck.push(i) }
+        const y0b = reDeck.length ? gradeY.slice() : base.y0
+        for (const i of reDeck) y0b[i] = own[i]
+        let ext = { ...base, y0: y0b, edge: EDGE, hold: Math.max(hold, part), interior: (i) => i > 0 && i < N - 1 && open(i) }
         if (ghost) {
             const h = Math.abs(arcPos[iA] - arcPos[iN]), yG = gradeY[iN] - deckSlope * h
             const vN2 = Math.max(1, vAt(iN)) ** 2
             const cG = 0.5 * h * h * g * crestHold / vN2, sG = sagLoad > 0 ? 0.5 * h * h * g * sagLoad / vN2 : Infinity
             const pre = fromStart, off = pre ? 1 : 0, M = N + 1
             const s = new Float64Array(M), y0 = new Float64Array(M), cC = new Float64Array(M), cS = new Float64Array(M)
-            for (let i = 0; i < N; i++) { s[i + off] = arcPos[i]; y0[i + off] = gradeY[i]; cC[i + off] = cCrest[i]; cS[i + off] = cSag[i] }
+            for (let i = 0; i < N; i++) { s[i + off] = arcPos[i]; y0[i + off] = y0b[i]; cC[i + off] = cCrest[i]; cS[i + off] = cSag[i] }
             const iG = pre ? 0 : N, iNx = iN + off
             s[iG] = pre ? arcPos[0] - h : arcPos[N - 1] + h; y0[iG] = yG
             cC[iNx] = cG; cS[iNx] = sG
@@ -13338,13 +13350,14 @@ export class RoadSystem {
         const segG = (i) => { const k = i - ext.off; return k < 0 || k >= N - 1 ? 0 : Math.abs(own[k + 1] - own[k]) / ((arcPos[k + 1] - arcPos[k]) || 1) }
         const rung = (gc) => solve(ext, (i) => (i - ext.off < 0 || i - ext.off >= N - 1) ? Infinity : Math.min(capG, Math.max(gc, segG(i))), true)
         let r = rung(gDesign)
-        if (r.ok) { ship(ext, r); return 'tight' }
+        const shipExt = (r) => { for (const i of reDeck) gradeY[i] = own[i]; ship(ext, r) }
+        if (r.ok) { shipExt(r); return 'tight' }
         let lo = gDesign, hi = capG, fit = null
         for (let k = 0; k < 3; k++) {
             const mid = 0.5 * (lo + hi), rm = rung(mid)
             if (rm.ok) { fit = rm; hi = mid } else lo = mid
         }
-        if (fit) { ship(ext, fit); return 'partial' }
+        if (fit) { shipExt(fit); return 'partial' }
         return ceilingPass()
     }
 
