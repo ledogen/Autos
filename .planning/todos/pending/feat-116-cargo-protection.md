@@ -33,9 +33,10 @@ wardrobe and the piano.
 
 ## Next steps
 
-Owner answers the card `wip/feat-116/card.json` (how a pad is applied, stacking, refund, reward places). Then: at accept, wrap
-`mission.fragile` with `protectRow` (src/fragile.js), pass `red` to the `makeFragile` calls (main.js `_loadFreight`, `_reloadCargo`),
-persist the wrap in the job save, spend the uses (inventory `uses`), log it in src/run-log.js, show it on the job card.
+Built to DEC-514 (2026-11-27). Owner's open points, each a [DEFAULT] in code: (1) does the furniture pad still help ONLY furniture loads
+(default yes: on another job it stays applied and unspent); (2) what the inventory shows for "applied" (default: an "applied" tag on the item
+and a button that flips between "Apply to next fragile job" and "Take it off"); (3) can an applied pad be taken off before the job is taken
+(default yes, nothing spent). Not built: the run-log line for pads on a job, the map's hover card warning (only the mission panel shows it).
 
 ## Open
 
@@ -46,8 +47,9 @@ persist the wrap in the job save, spend the uses (inventory `uses`), log it in s
 ## Acceptance
 
 - [x] (pure part, 2026-11-26) Each item scales FEAT-97's numbers for the job it is used on; test/fragile-cargo.mjs section 5 gates every figure; applying it to a job waits on the card.
-- [ ] The furniture pad refuses an untagged item.
-- [ ] Uses count down per job and the item leaves the inventory at zero.
+- [x] (2026-11-27, DEC-514) Apply from the inventory; only different pad types stack; a use is spent as the job is taken, never refunded; the card warns; one reward pool; furniture pad $10. Gated in test/inventory.mjs, fragile-cargo.mjs, offer-board.mjs.
+- [x] The furniture pad does nothing on an untagged load and is not spent there [DEFAULT].
+- [x] Uses count down per job and the item leaves the inventory at zero.
 
 ## Log
 
@@ -55,3 +57,4 @@ persist the wrap in the job save, spend the uses (inventory `uses`), log it in s
   `protectRow` + `makeFragile(row, red)`, gates (fragile-cargo, shop-stock, offer-board). Figures: bubble wrap x2; furniture pad x1.3 and 25%; heavy-duty 50%
   (owner, 2026-10-22). NOT built: applying a pad to a job, spending uses, run-log event, job-card row (card owed).
 - 2026-11-25: DEC-504: alpha. Owner: "build it".
+- 2026-11-27 land/feat-116-cargo-protection: DEC-514 built: inventory `applyPad`/`unapplyPad`/`takePads`, `_padJob` at accept (saved as `pads`), `padWarning` on the mission panel, rewards one `protPad` pool (work site, general store, residence). Unverified in the browser (smoke owed at landing).
