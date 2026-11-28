@@ -38,7 +38,6 @@
 // Offer ids are `${poiId}#${slot}#${k}` — stable, unique for the run, and readable in a log.
 
 import {
-import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
     THINGS, REWARDS, REWARD_CATS, RARE_PULL, PART_REWARD_CAT, RARITY_GATES, TIRE_REWARD_X, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, BONUS_CHANCE, GATE_WEIGHTS,
     DEST_POI_CHANCE, PEOPLE_PER_POI, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, FREIGHT_PAY_PER_KG, FREIGHT_TIP_MULT, DEADLINE_SLACK, NOT_A_DESTINATION,
     REWARD_VALUE, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI, REQUISITION, TRAITS, TRAIT_COUNT_WEIGHTS, MULTI_DROP, GIVER_LINES, GIVER_LINE_P,
@@ -54,6 +53,7 @@ import { rolledCount } from './demolition.js'   // FEAT-256: the count a demolit
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
 import { basePay, payRange, regionTier, formatMoney, rankTable, fragileLines } from './economy.js'
 import { DAY_PARAMS } from './day.js'
+import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
 
 /**
  * The mission families that have gameplay behind them today. demolition is in the tables (so the
