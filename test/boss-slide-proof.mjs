@@ -472,7 +472,7 @@ if (ROUTE) {
     // does (of those that reach it in 12 s), and when the first rock reaches the truck's own lane; each is the rock's own
     // distance ahead of the truck along the road at that moment: + = on the road ahead of the truck, − = behind it (late).
     const { LegSlides } = await import('../src/boss-slide.js')
-    const { RockslideDirector, runNear } = await import('../src/rockslide.js')
+    const { RockslideDirector, runNear } = await import('../src/rockslide.js')   // runNear: the director's own road lookup
     const speeds = arg('speeds', '10,15,20,25').split(',').map(Number), rows = []
     const p3 = new THREE.Vector3(), q4 = new THREE.Quaternion()
     for (const V of speeds) {
@@ -492,12 +492,14 @@ if (ROUTE) {
           if (Math.hypot(fo.x - lastStream.x, fo.z - lastStream.z) > 30) { w.stream(fo.x, fo.z); lastStream = fo }
           const pk = dir.pick, ev = dir.events
           dir.update(DT, t, true, legs.gate(t, dir))
-          if (dir.events > ev && pk) open.push({ e: w.road._network.get(pk.key), pk, bodies: dir.slides.at(-1).bodies, t0: 0, deck: [], lane: [] })
+          // ahead0 = the truck's distance to the impact station at the release, on the pick's own run (the director's measure);
+          // the truck holds v along the road, so t s later it is ahead0 − v·t from it.
+          const on0 = dir.events > ev && pk && runNear(w.road, t)
+          if (on0) open.push({ e: w.road._network.get(pk.key), pk, bodies: dir.slides.at(-1).bodies, t0: 0, deck: [], lane: [], ahead0: on0.key === pk.key ? (pk.s - on0.s) * pk.dir : null })
           if (open.some(o => !o.done)) E.step(DT, 8)
           for (const o of open) {
             if (o.done) continue
             o.t0 += DT
-            const rr = legs.runs.get(o.pk.key)
             const c2 = runAt(o.e.points, o.e.polyCum, o.pk.s)
             for (const b of o.bodies) {
               const onD = o.deck.some(d => d.b === b), onL = o.lane.some(d => d.b === b)
@@ -506,7 +508,7 @@ if (ROUTE) {
               // m = how far ahead of the truck, along the road, the rock is as it gets there (its own station, not the impact's)
               const lat = (p3.x - c2.x) * -c2.tz + (p3.z - c2.z) * c2.tx, along = (p3.x - c2.x) * c2.tx + (p3.z - c2.z) * c2.tz
               if (Math.abs(along) >= 30 || p3.y > c2.y + 3 || p3.y < c2.y - 2) continue   // near the deck, not falling through it
-              const m = rr ? (rr.legS(o.pk.s + along) - s) * sg : null   // the rock's place on the leg less the truck's
+              const m = o.ahead0 == null ? null : o.ahead0 - V * o.t0 + along * o.pk.dir   // the rock's place ahead of the truck
               if (!onD && Math.abs(lat) <= 5) o.deck.push({ b, m, off: along * o.pk.dir })
               if (!onL && Math.abs(lat - 2.5 * o.pk.dir) <= 1.25) o.lane.push({ b, m })   // the truck's own lane (travel-right)
             }

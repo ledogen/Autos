@@ -393,7 +393,7 @@ export class RockslideDirector {
       if (p.key !== on.key || p.dir !== on.dir && !parked) { this.pick = null; return }   // turned off or round: silently drop it
       const ahead = (p.s - on.s) * p.dir
       if (ahead < -5) { this.pick = null; return }                        // drove past it without a release (held too slow)
-      const lat = this._latToTruck(p, truck)
+      const lat = this._latToTruck(p, truck, on)
       const T = arrivalS(p.face, lat)
       if ((on.v >= this.P.minSpeed && releaseDue(ahead, on.v, T)) || (this._forced && parked && Math.abs(ahead) <= 80)) this._release(p)
       return
@@ -416,10 +416,16 @@ export class RockslideDirector {
     }
   }
 
-  /** Lateral distance [m] from the face's toe to the truck, toward the road (the arrival model's `latM`). */
-  _latToTruck (p, t) {
-    const nx = -p.c.tz * p.side, nz = p.c.tx * p.side
-    return 5 + p.face.toeD - ((t.x - p.c.x) * nx + (t.z - p.c.z) * nz)
+  /**
+   * Lateral distance [m] from the face's toe to the truck, toward the road (the arrival model's `latM`): the truck's
+   * offset across the road at ITS OWN station `on.c`, carried to the face's station. DEC-524 ("triggered slightly too
+   * late when the player was traveling fast"): measured against the face's station normal, a truck v·T (25–90 m) back
+   * round a bend read d²κ/2 off its lane (~10 m at 25 m/s on a 200 m radius), up to ±2 s of arrival time — late or early
+   * by the bend's hand, and worse the faster the truck.
+   */
+  _latToTruck (p, t, on) {
+    const nx = -on.c.tz * p.side, nz = on.c.tx * p.side
+    return 5 + p.face.toeD - ((t.x - on.c.x) * nx + (t.z - on.c.z) * nz)
   }
 
   /**
