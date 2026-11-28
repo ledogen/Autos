@@ -119,7 +119,7 @@ check('one stock shock axle pulls them back', limits().softKg === 570, JSON.stri
 
 // ── 6. Ride height — lowering springs stack with the lift ─────────────────────────────────────
 // Static ride per axle (suspension.js computeStaticEquilibrium's geometry, the terms that change).
-const sag = (ax) => params.mass * params['weight' + ax] / 2 * 9.81 / params['suspensionStiffness' + ax]
+const sag = (ax) => params.mass * params['weight' + ax] / 2 * 9.81 / params['suspensionStiffness' + ax] + params['suspensionSpringFree' + ax]
 const ride = (ax) => params['suspensionRestLength' + ax] - sag(ax) - params['suspensionBodyOffset' + ax]
 const bump = (ax) => params['suspensionTravel' + ax] - sag(ax)
 parts.start()
@@ -136,6 +136,43 @@ check('lift kit over sport springs: both count', params.suspensionTravelFront ==
 parts.fit('springsOEM', null, 'springsFront'); parts.fit('springsOEM', null, 'springsRear'); parts.fit('liftNone')
 check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'BodyOffset'].every(k =>
   ['Front', 'Rear'].every(ax => params['suspension' + k + ax] === RANGER_PARAMS['suspension' + k + ax])))
+
+// FEAT-331 (DEC-518): the off-road springs are softer at factory height; the off-road shocks add droop only, and stack
+// with the lift. Static droop = the strut's compression at rest (sag here: full extension is 0).
+{
+  const both = (id) => { parts.fit(id, null, PARTS[id].slot + 'Front'); parts.fit(id, null, PARTS[id].slot + 'Rear') }
+  const droop = (ax) => sag(ax)
+  both('springsOffroad')
+  const springDroop = at(droop)   // the shocks' droop is measured on the springs they come with
+  check('off-road springs: off-road family, the softer rate on both axles', PARTS.springsOffroad.family === 'offroad'
+    && params.suspensionStiffnessFront === 28000 && params.suspensionStiffnessRear === 28000
+    && params.suspensionStiffnessFront < RANGER_PARAMS.suspensionStiffnessFront)
+  for (const ax of ['Front', 'Rear']) {
+    check(`off-road springs: ${ax} keeps the factory ride height and bump travel`, Math.abs(ride(ax) - stockRide[ax]) < 0.001
+      && Math.abs(bump(ax) - stockBump[ax]) < 0.001, `${(ride(ax) - stockRide[ax]).toFixed(4)}`)
+    check(`off-road springs: ${ax} preloaded at full droop`, params['suspensionSpringFree' + ax] === -PARTS.springsOffroad.freeLength[ax])
+  }
+  both('dampersOffroad')
+  check('off-road shocks: off-road family, their valving', PARTS.dampersOffroad.family === 'offroad'
+    && params.suspensionDampingFront === PARTS.dampersOffroad.patch.suspensionDampingFront
+    && params.suspensionDampingRear === PARTS.dampersOffroad.patch.suspensionDampingRear)
+  for (const ax of ['Front', 'Rear']) {
+    const d = PARTS.dampersOffroad.droop[ax]
+    check(`off-road shocks: ${ax} adds its droop and nothing else`, Math.abs(droop(ax) - springDroop[ax] - d) < 1e-9
+      && Math.abs(ride(ax) - stockRide[ax]) < 0.001 && Math.abs(bump(ax) - stockBump[ax]) < 0.001, `${(droop(ax) - springDroop[ax]).toFixed(4)}`)
+  }
+  parts.fit('liftKit')
+  check('lift kit over the off-road pair: the lift\'s bump travel and the shocks\' droop both count',
+    ['Front', 'Rear'].every(ax => Math.abs(bump(ax) - stockBump[ax] - (PARTS.liftKit.patch['suspensionTravel' + ax] - PARTS.liftNone.patch['suspensionTravel' + ax])) < 0.001
+      && Math.abs(droop(ax) - springDroop[ax] - PARTS.dampersOffroad.droop[ax]) < 1e-9))
+  const snap = parts.snapshot()
+  both('springsOEM'); parts.restore(snap)
+  check('a shop preview put back restores the springs\' free length', params.suspensionSpringFreeFront === PARTS.dampersOffroad.droop.Front - PARTS.springsOffroad.freeLength.Front)
+  both('springsOEM'); both('dampersOEM'); parts.fit('liftNone')
+  check('off-road pair and lift off: back to the factory truck exactly', ['StiffnessFront', 'StiffnessRear', 'DampingFront', 'DampingRear',
+    'RestLengthFront', 'RestLengthRear', 'TravelFront', 'TravelRear', 'BodyOffsetFront', 'BodyOffsetRear', 'SpringFreeFront', 'SpringFreeRear']
+    .every(k => params['suspension' + k] === RANGER_PARAMS['suspension' + k]))
+}
 
 // ── 5. FEAT-207: the axle ratio reaches the drivetrain through `finalDrive`, wheel torque scales with it ─────
 {

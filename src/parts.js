@@ -210,10 +210,10 @@ export class PartsSystem {
 
     /** The lift owns the strut's length and bump travel; a lowering spring (`drop`) takes its drop off
      *  both, so the lift and the springs stack instead of one patch overwriting the other.
-     *  FEAT-331: a longer-travel shock (`droop`) adds its extra length below the mount — the strut, the travel to the
-     *  frame's bump stop and the mount's offset all grow by it, so the static ride height stays and every metre of it
-     *  is droop. The spring's free point follows: the shock's extra droop minus the spring's extra free length
-     *  (`freeLength`), which a longer spring needs to stay seated through it. */
+     *  FEAT-331: a longer-travel shock (`droop`) lets the strut extend further: its full length and the travel to the
+     *  frame's bump stop grow by it (both are counted from full extension), and so does the spring's free point — the
+     *  shock's extra droop minus the spring's extra free length (`freeLength`), which a longer spring needs to stay
+     *  seated through it. The rest compression grows by the same droop, so the ride height stays and all of it is droop. */
     _rideHeight () {
         const lift = PARTS[runParts.fitted.lift]?.patch
         if (!lift) return
@@ -222,7 +222,6 @@ export class PartsSystem {
             const drop = spring?.drop?.[ax] ?? 0
             this._params['suspensionRestLength' + ax] = lift['suspensionRestLength' + ax] - drop + droop
             this._params['suspensionTravel' + ax] = lift['suspensionTravel' + ax] - drop + droop
-            this._params['suspensionBodyOffset' + ax] = lift['suspensionBodyOffset' + ax] + droop
             this._params['suspensionSpringFree' + ax] = droop - (spring?.freeLength?.[ax] ?? 0)
         }
     }
