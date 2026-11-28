@@ -46,3 +46,4 @@ src/tire-audio.js · src/pad-rumble.js · src/dust.js · src/smoke.js · src/dir
   radius is `wheelRadiusOf(i, params)` = params._wheelRadius[i] ?? wheelRadius. Fingerprint-physics IDENTICAL to main;
   new gate tire-size: +25.7 mm at rest after a live swap, fronts 6.60 % slower at 15 m/s, mixed fit finite.
   Not following the tire: wheelMass / wheelInertia (fixed after load, ponytail note in data/parts.js).
+  run-all --serial affected: 96/96 green (cdp-smoke, pad-e2e skipped: browser, at landing).
