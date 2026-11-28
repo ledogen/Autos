@@ -354,7 +354,7 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   seeds (mulberry32 key 9) + 5 named. Before → after (story roads vs the same seed's region roads): no boss world 4/49 → 0/49; min radius
   under the region's 4/45 → 0/49; grade over the region's max 14/45 (worst 109.7 %) → 8/49 (worst 33.7 vs 25.2, the rest ≤ 3.6 points over);
   grade step 17/45 (worst 103 %/10 m) → 7/49 (worst 39.2, the leg's join at the exit cut on 3); camber step 12/45 (64°) → 4/49 (18.8°);
-  straight 14/45 → 6/49; bore 7/45 → 5/49; build p50/p90/max 4.2/10.5/14.0 s → 3.4/5.9/8.1 s. Logs: scratchpad s9/ (before/after.jsonl, *-table.txt).
+  straight 14/45 → 6/49; bore 7/45 → 5/49; build p50/p90/max 4.2/10.5/14.0 s → 3.4/5.9/8.1 s. Data: wip/feat-326/census-s9/ (before/after.jsonl, *-table.txt, seeds).
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
