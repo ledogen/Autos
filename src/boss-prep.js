@@ -29,7 +29,7 @@ export const PREP_TEXT = {
   tireCond: { rec: 'tires in good shape', met: 'good', not: 'the worst is at {pct}%' },
   engine: { rec: 'an engine in good shape', met: 'good', not: 'at {pct}%' },
   body: { rec: 'a body in good shape', met: 'good', not: 'at {pct}%' },
-  fuel: { rec: 'fuel for {km} km out, back and the leg home', met: '{gal} gal aboard', not: '{gal} gal aboard, want {need}' },
+  fuel: { rec: 'fuel for {km} mi out, back and the leg home', met: '{gal} gal aboard', not: '{gal} gal aboard, want {need}' },
   food: { rec: 'a full stomach', met: 'fed', not: 'hungry soon' },
   rest: { rec: 'rest for the whole run', met: 'rested', not: 'tired' },
   charges: { rec: 'charges: the crew issues {n} when you take the run' },
@@ -63,7 +63,7 @@ export function prepLines (s, P = PREP, T = PREP_TEXT) {
   const armor = ['armorFront', 'armorLeft', 'armorRight', 'armorRear'].map(k => s.cond[k] ?? 1), body = armor.reduce((a, b) => a + b, 0) / 4
   rows.push(row('body', body >= P.condMin, T.body.rec, body >= P.condMin ? T.body.met : fill(T.body.not, { pct: pct(body) })))
   const km = 2 * s.bossKm + s.legKm, need = km / P.kmPerGal + P.reserveGal
-  rows.push(row('fuel', s.fuelGal >= need, fill(T.fuel.rec, { km: Math.ceil(2 * s.bossKm) }),
+  rows.push(row('fuel', s.fuelGal >= need, fill(T.fuel.rec, { km: Math.ceil(2 * s.bossKm / 1.609) }),
     fill(s.fuelGal >= need ? T.fuel.met : T.fuel.not, { gal: s.fuelGal.toFixed(1), need: need.toFixed(1) })))
   const fed = s.fedLeftH >= P.fedMinH
   rows.push(row('food', fed, T.food.rec, fed ? T.food.met : T.food.not))
