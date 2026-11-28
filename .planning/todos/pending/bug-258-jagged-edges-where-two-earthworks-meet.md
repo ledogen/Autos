@@ -16,8 +16,8 @@ Tutorial seed pinned: 2557780911 (DEC-526, supersedes DEC-402), re-measured afte
 fixed this round: tutorial-seed, road-loop-trim, road-overlap-join, demolition-site, paper-guide-keep (+ a src fix in
 distancesLeft). Still red, real, each needing a root fix or the owner's word (numbers in the Log 2026-11-28):
 vertical-curvature (bore 0.041 /m), bank-steps (10 > ceiling 7), road-clearance (2 shared-node pairs past the near-miss
-tolerance), connector-bend-bumps (class-1 site + 2 sites gone), road-pad-fill (aspect 41.1 > 40), expedition-camp (3 seeds).
-Full-suite log: `wip/bug-258/gates-merged.log`.
+tolerance), connector-bend-bumps (class-1 site + 2 sites gone), road-pad-fill (aspect 41.1 > 40), expedition-camp (3 seeds), poi-pad-spike (0.149 m at (676, 1517), new
+with the merge: B2 x FEAT-302's pads). Full suite 203/210: `wip/bug-258/gates-merged.log`; site numbers in lane c's handoff.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -123,7 +123,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- The six real reds above: fix each at its root, or the owner's word on its number.
+- The seven real reds above: fix each at its root, or the owner's word on its number.
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
