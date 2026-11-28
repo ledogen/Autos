@@ -11,14 +11,15 @@ lane: unplaced
 # FEAT-332: Every distance reads in miles
 
 ## Next steps
-A lane agent lists every place a distance or speed is shown (GPS, map, mission cards, run-end card, signs, dialogue), converts each to miles / mph through one shared formatter, and reports the list. DEC-519.
+Built on land/feat-332-miles. Owner: confirm the short-distance default (feet below 0.1 mi) and look at the map scale bar.
 
 ## Summary
 The speedometer is already mph. Distances shown to the player still read in kilometres or metres. All of them switch to miles (feet or tenths of a mile for short ones is the agent's proposal, the owner's call).
 
 ## Tracker
-- [ ] Built and gated
+- [x] Built and gated
 - [ ] Owner looks
 
 ## Log
 - 2026-11-27 — minted from the owner's intake note.
+- 2026-11-27 — built: src/units.js formatDistance (feet below 0.1 mi [DEFAULT], else tenths of a mile). Converted: mission/GPS HUD readouts and paper-route (main.js km()), throw 'missed by', tow lines, seed-reject card, offer-board terms, map nearby-list, region boundary, scale bar, contour interval (ft), scenario blurbs. Left metric: run log, saves, debug panel, lab, the cluster's inner km/h ring, console warnings. Gate pins updated (offer-board.mjs).

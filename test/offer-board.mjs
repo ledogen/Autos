@@ -44,6 +44,7 @@ import { OfferBoard, BUILT_FAMILIES, gateText, formatGameDuration, formatDue, pe
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
+import { formatDistance } from '../src/units.js'
 import { basePay, payRange, regionTier, formatMoney, rankTable } from '../src/economy.js'
 import { NAME_FORMS, HOUSEHOLDS, BUSINESS_TYPES, POI_ADJECTIVES, PLACE_NOUNS } from '../data/offer-names.js'
 
@@ -451,9 +452,11 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         REWARD_LIST.every(w => itemCost(w.id, 1.23) === Math.min(1.23, itemCost(w.id)) && itemCost(w.id, 1e6) === itemCost(w.id)))
     check('FEAT-199: every reward has a cost above $0 (nothing is free by omission)', REWARD_LIST.every(w => itemCost(w.id) > 0),
         REWARD_LIST.filter(w => !(itemCost(w.id) > 0)).map(w => w.id).join(', '))
+    check('FEAT-332 (DEC-519): distances read in miles, feet under 0.1 mi',
+        formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(161) === '0.1 mi' && !/\bkm\b/.test(cp.terms.join()))
     check('gate text: "S only" / "X or better"', gateText('S') === 'S only' && gateText('B') === 'B or better')
     check('the card states distance and weight, then "available for:" and "time limit:" on their own row (R-10)',
-        cp.terms.length === 2 && cp.terms[0] === '2.4 km' && cp.times.length === 2
+        cp.terms.length === 2 && cp.terms[0] === '1.5 mi' && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
         && cp.times[1] === `time limit: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [...cp.terms, ...cp.times].join(' | '))
     check('a roadside drop names its rolled place', cp.sentence.some(r => r.t === b.spec(plain.o).placeName))
@@ -687,7 +690,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
                 + `$${formatMoney(pr.base)} – $${formatMoney(pr.max)} by speed`   // FEAT-199: a bonus haul quotes the range too
             if (Math.abs(sp.payMult - want) > 1e-12
                 || card.pay !== wantPay
-                || card.terms.join('|') !== `3.0 km|${sp.stock} bundles available`
+                || card.terms.join('|') !== `1.9 mi|${sp.stock} bundles available`
                 || card.times.join('|') !== `new stock in: ${formatGameDuration(o.expiresH - t)}|time limit: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock in"
             // §6: a gate the stock can't meet never rolls; the card prints the count behind it.
             if (sp.bonus) {
@@ -847,8 +850,8 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     const src = readFileSync(new URL('../src/offer-board.js', import.meta.url), 'utf8')
     const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map(m => m[1]).sort()
     // R-07: parts.js and shop-stock.js (both data) price a reward for the card's "Tip: Compressor ($20)".
-    const allowed = ['../data/offer-names.js', '../data/offers.js', '../data/parts.js', '../data/shop-stock.js', '../data/stock-weights.js', './day.js', './demolition.js', './economy.js', './seed.js']
-    check('offer-board.js imports only its tables (stock-weights.js: the reward pick, 2026-10-22; parts.js + shop-stock.js: reward prices, R-07), seed.js, economy.js day.js (the clock unit) and demolition.js (FEAT-256: the card rolled count)',
+    const allowed = ['../data/offer-names.js', '../data/offers.js', '../data/parts.js', '../data/shop-stock.js', '../data/stock-weights.js', './day.js', './demolition.js', './economy.js', './seed.js', './units.js']
+    check('offer-board.js imports only its tables (stock-weights.js: the reward pick, 2026-10-22; parts.js + shop-stock.js: reward prices, R-07), seed.js, economy.js day.js (the clock unit) units.js (FEAT-332: the miles formatter) and demolition.js (FEAT-256: the card rolled count)',
         JSON.stringify(imports) === JSON.stringify(allowed), imports.join(', '))
     check('offer-board.js never reads Math.random', !/Math\.random/.test(src.replace(/\/\/.*$/gm, '')))
 }

@@ -30,7 +30,7 @@ export const SCENARIOS = [
     // 25 m short of the junction at the bottom: 1.49 km of road, 163 m of drop (~11 % mean grade).
     id: 'ranger-descent',
     name: 'the descent',
-    blurb: '1.5 km downhill, 160 m of drop, five gates',
+    blurb: '0.9 mi downhill, 525 ft of drop, five gates',
     seed: '381142870',
     gateHalfWidth: 7,
     spawn:  { x:    8.43, z:  148.63, heading: -3.0750 },
@@ -51,7 +51,7 @@ export const SCENARIOS = [
     // finish. Poses extracted headless from the routed road; named by the owner 2026-10-26.
     id: 'ranger-descent-2',
     name: 'descent 2',
-    blurb: '1.5 km, 110 m down into the hollow and out, five gates',
+    blurb: '0.9 mi, 360 ft down into the hollow and out, five gates',
     seed: '477662008',
     gateHalfWidth: 7,
     spawn:  { x:  -517.58, z:   605.99, heading:  1.3878 },
