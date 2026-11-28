@@ -10,10 +10,10 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- **Owner drive of slice 5** (proto/feat-326-boss, :3889): the camp is a place (PARK spot), the deed gate, the boss road's barrier,
-  the live slides on the camp leg, the ROCK SLIDE signs (Log 2026-11-27, slice 5). Open calls: the slice-5 [DEFAULT]s and placeholder lines under Open questions.
-- Not built yet (DEC-509/511): the fog map, the start-hour timeskip and the 22:00 fail (they hook at main.js `_bossTake` / beside
-  `_bossComplete`), the camp shelf and bed, the bypass guard, the cut-off party model, the preparation card.
+- **Owner drive of slices 5 and 6** (proto/feat-326-boss, :3889): the camp card (take the run, shop, sleep, cook), the start-hour
+  timeskip, the nightfall / reset / bypass-guard fail back to the camp at 22:00 (Log 2026-11-27, slice 6). Open calls: the slice-5 and
+  slice-6 [DEFAULT]s and placeholder lines under Open questions, and the camp shelf's table (`data/shop-stock.js` `expeditionCamp`).
+- Not built yet (DEC-509/511): the fog map, barriers on the closed exits, the cut-off party model, the preparation card (hooks at main.js `_bossTake`).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -135,7 +135,9 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [ ] Boss road go-live cost: 16 s on seed 2971426336 (was 25 s; a piece with no corridor at all costs ~9 s to find out); 4–9 s on the rest (was 3–6 s).
 - [ ] The 30 km/h ram through a fresh pile (10 of 360 drives, all on the deck lines) — the owner's call.
 - [x] Slice 5: the camp is a place (PARK spot), the deed gate (6 deeds → the mission; 18 charges on taking it), the boss road's barricade row + reset, 3–5 live slides per leg drive both ways, ROCK SLIDE signs.
-- [ ] Slide placement of five, clock, retry, rubble removal.
+- [x] Slice 6: the clock (start hour = nightfall − par − five slide allowances, early take timeskips, late take refused), fail and
+  retry (nightfall, a reset, the bypass guard → camp at 22:00, slides rebuilt, rubble gone, damage kept), the camp's bed and shelf.
+- [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [ ] Preparation card.
 
 ## Decisions
@@ -194,6 +196,28 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] ROCK SLIDE sign (DEC-512's model, taken from `land/feat-72-road-signs`): 40 m in from each end, travel-right, 7 m from
     the centre line. A bare model, no collider (FEAT-72's knockable sign path is not on this branch).
   - With a boss road the camp never opens the five-line requisition (DEC-052's requisition; DEC-425's flagged lines are replaced by the leg's drives).
+
+- Slice 6 picks (`src/boss-slide.js` `CLOCK`, `slideAllowS`, `bossClock`; main.js `_bossTake` / `_bossFail`; `data/shop-stock.js` `expeditionCamp`), all [DEFAULT]:
+  - [DEFAULT] Nightfall = sunset, 20:18 (sky.js `SUNSET_H`); full dark is 21:18.
+  - [DEFAULT] Slide allowance = par's own reference (PAR_REF): brake from the par profile's speed at the site at 7 m/s², stand 3 × 3 s
+    (three throws, the third's 3 s to let its blast clear), accelerate back at 3 m/s² against par's drag. The time lost against driving
+    through at that speed: 11.4 / 12.7 / 14.1 s at 10 / 15 / 20 m/s; 13.5–18.0 s at the built sites. Not multiplied by PAR_SLACK.
+  - [DEFAULT] Taking it after the start hour: refused until the next morning (after midnight the hour is early again). On seed
+    2780614362 the start hour is 06:59, a minute before a run's first morning (07:00), so day 1 is always too late there.
+  - [DEFAULT] Taking the mission = the camp card's "take the run" button (was: parking, slice 5). Parking at the camp now always opens its
+    card: mom's face (her sleep path, vibe 0.5) with the run, the shelf ("shop", the store screen) and the cook buttons (potato, beans).
+  - [DEFAULT] No bed during a live attempt (a night would sleep through nightfall).
+  - [DEFAULT] A fail: nightfall, R, a lost life on the boss road, or the bypass guard. The guard counts only past the region's line, and
+    measures to the boss road or the camp leg (so the camp is "on the road"); its warning is the throw readout's line, once a second.
+    While an attempt is live the wall and the edge fade spare 250 m from those roads, so no teleport lands inside the warning.
+  - [DEFAULT] The fail puts the truck in the camp's PARK spot at 22:00 behind the edge fade; the clock skips as awake time (energy and
+    hunger pay for it). Not handled: a tow mid-attempt (the attempt runs on; nightfall fails it).
+  - PLACEHOLDER words (the owner's): "the crew needs a driver past the slides", "a cot in the crew tent, an average night's sleep",
+    "take the run past the slides · wait to 7 am", "the run leaves by 7 am: come back in the morning", "back to the road: the run is
+    off in 5", "the run is off (nightfall): back at the camp, 10 pm"; the camp prompt "park to take the run, shop or rest" / "park to shop or rest".
+  - [DEFAULT] The camp shelf: every weight in `data/shop-stock.js` `expeditionCamp` (the owner's tiers: his "more frequent" list Often 10,
+    the rest of the off-road kit Sometimes 4, sport parts Rarely 1); it rolls on its own scale (every fill lands on one of its lines),
+    so it shows ~4.3 rotating items as the auto shop does. Turbo and supercharger stay S-rank rewards.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
