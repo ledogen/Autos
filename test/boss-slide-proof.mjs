@@ -304,7 +304,8 @@ if (ROUTE) {
   const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
   w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
-  if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route' })}`); process.exit(1) }
+  if (!bw?.boss) { console.log(`RESULT ${JSON.stringify({ seed: ROUTE, ms: bw && Math.round(bw.ms), fail: !bw ? 'no plan' : !bw.leg ? 'leg did not route' : 'boss road did not route',
+    sites: bw?.plan.sites.filter(Boolean).length, scores: bw?.plan.scores, legKm: bw?.leg && +(bw.leg.path.polyCum.at(-1) / 1000).toFixed(2) })}`); process.exit(1) }
   const { plan, leg, boss, holds } = bw, camp = w.pois.list().find(q => q.type === 'expeditionCamp')
   if (arg('clock', null)) {
     // Slice 6 (--clock=1, DEC-511): the boss's clock on this seed's road, then the take / fail / guard / shelf / bed rules,
