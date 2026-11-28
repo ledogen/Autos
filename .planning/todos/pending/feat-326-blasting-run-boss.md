@@ -304,6 +304,10 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   `_bossTake`/`_bossComplete`; leg slides = 3–5 rolled arm points per drive arming the free-roam director (`LegSlides`); ROCK SLIDE signs.
   `boss-slide-proof.mjs --boss=<seed> --camp=1`, 7 seeds: candidate slopes ≥ 100 m apart 14–25 a way; 42/42 kinematic drives fire 3–5; 0 inside the region.
   In-game 2780614362 (AI): 1 and 3 slides before the rocks put the AI off the road / on its roof; gate, 18 charges, slide 1 built, no console error. fingerprint-world ALL IDENTICAL.
+- 2026-11-28, slice 7 (proto/feat-326-boss 4a0004eb..): the fog map (`map2d._drawFog`), closed-exit bars from FEAT-154's rows, `leadsIn`,
+  `_campWallRows`. `boss-slide-proof --boss=<seed> --drives=0`, 6 random seeds + the tutorial's: barriers = exits − 1 on all 7, every row on the
+  deck at 2394–2403 m, none on the way out, every closed-exit pose past the fade returned inside its row; boss road mapHidden, only exit + leg
+  mapOpen. In-game (fog-map.mjs, 3 seeds): 0 boss-road pixels off the fog paper at 3 framings (1029–1590 points). fingerprint-world ALL IDENTICAL.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
