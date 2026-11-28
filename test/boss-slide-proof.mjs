@@ -301,6 +301,13 @@ if (ROUTE) {
   const rawH = (x, z) => w.terr.rawHeightWorld(x, z)
   if (arg('vias', null) === '0') BROUTE.vias = false   // the first slice-4 build, for a before/after
   const pre0 = process.env.XROW && new Map([...w.road._network].map(([k, e]) => [k, e.points]))
+  if (process.env.DIAG) {   // slice 9: why a story road does not route — every addStoryRun call, every piece that finds no corridor or no profile
+    const R0 = w.road, ec = R0._edgeCenterline.bind(R0), gp = R0._v2GradePts.bind(R0), asr = R0.addStoryRun.bind(R0)
+    let cur = null
+    R0._edgeCenterline = (a, b, d, m) => { const t = performance.now(), c = ec(a, b, d, m); cur = { a, b, m, ms: performance.now() - t }; if (!c || !(c.length > 1e-6)) console.log(`    DIAG no corridor ${JSON.stringify(a)}→${JSON.stringify(b)} rung ${m ?? 0} ${cur.ms.toFixed(0)} ms`); return c }
+    R0._v2GradePts = (P, A, o) => { const i0 = R0._v2Infeasible || 0, r = gp(P, A, o); if ((R0._v2Infeasible || 0) > i0) console.log(`    DIAG infeasible profile rung ${cur?.m ?? 0}, piece ${A.at(-1).toFixed(0)} m, yA ${o?.yA?.toFixed?.(1)} yB ${o?.yB?.toFixed?.(1)}`); return r }
+    R0.addStoryRun = (nodes, o) => { const t = performance.now(), r = asr(nodes, o); console.log(`  DIAG addStoryRun ${nodes.length} nodes (${nodes.filter(n => n.hold).length} stretches): ${r ? 'ok' : 'NULL'} ${(performance.now() - t).toFixed(0)} ms; nodes ${nodes.map(n => `${n.x.toFixed(0)},${n.z.toFixed(0)}${n.hold ? 'S' : ''}`).join(' ')}`); return r }
+  }
   const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
   w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
@@ -589,7 +596,7 @@ if (ROUTE) {
     const dg = [], dc = [], rs = [], pct = (a, q) => a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))].toFixed(2) : 0
     const R = w.road, nodes = R._detectNodeJunctions(), arcs = R._junctionCarveArcs, set = new Set(keys), paths = []
     let kinks = 0, km = 0
-    const kinkAt = []
+    const kinkAt = [], joins = []
     for (const k of keys) {
       const e = R._network.get(k), L = e.polyCum.at(-1)
       let m0 = 0, m1 = 0
@@ -608,6 +615,7 @@ if (ROUTE) {
         if (kink > 2 * Math.PI / 180) { kinks++; kinkAt.push(`bare node (${nd.pos.x.toFixed(0)}, ${nd.pos.z.toFixed(0)}): ${(kink * 180 / Math.PI).toFixed(1)}°`) }
       }
       if (!nd.deg2) continue
+      if (nd.legs.length === 2) { const [A, B] = nd.legs; joins.push((Math.PI - Math.acos(Math.max(-1, Math.min(1, A.dir.x * B.dir.x + A.dir.z * B.dir.z)))) * 180 / Math.PI) }   // slice 9: the heading change a connector takes
       const C = nd.deg2.points, P = []
       for (let i = 1; i < C.length; i++) { const a = C[i - 1], b = C[i], l = Math.hypot(b.x - a.x, b.z - a.z); for (let t = 0; t < l; t += 1) P.push({ x: a.x + (b.x - a.x) * t / l, z: a.z + (b.z - a.z) * t / l }) }
       P.tag = `connector (${nd.pos.x.toFixed(0)}, ${nd.pos.z.toFixed(0)})`; paths.push(P)
@@ -634,7 +642,7 @@ if (ROUTE) {
     }
     if (arg('xs', null) && !keys.some(k => !R._network.get(k)?.story)) { for (const s of kinkAt) console.log(`    kink ${s}`); console.log(`    worst Δgrade ${worst.g.map(v => v.toFixed?.(1) ?? v).join(' ')} · worst Δcamber ${worst.c.map(v => v.toFixed?.(1) ?? v).join(' ')}`) }
     return { gradeStepP99: pct(dg, 0.99), gradeStepMax: pct(dg, 1), camberStepP99: pct(dc, 0.99), camberStepMax: pct(dc, 1),
-      kinks, kinksKm: +(kinks / km).toFixed(2), minR: pct(rs, 0), rP001: pct(rs, 0.001), km: +km.toFixed(1) }
+      kinks, kinksKm: +(kinks / km).toFixed(2), joinP90: pct(joins, 0.9), joinMax: pct(joins, 1), joins: joins.length, minR: pct(rs, 0), rP001: pct(rs, 0.001), km: +km.toFixed(1) }
   }
   const inR = q => Math.hypot(q.x - C.x, q.z - C.z) <= REGION_RADIUS_M
   const CH = { region: character([...w.road._network.values()].filter(e => !e.story && e.points.every(inR)).map(e => e.points)),
@@ -766,7 +774,7 @@ if (ROUTE) {
     `map: boss road ${boss.entries.length} pieces hidden, drawn through the fog ${opened.length} (the exit + ${keysOf(leg).length} leg pieces)`)
   const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, bulgeSpared: `${bSpared}/${bPast}`, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.backIn + c.spared === c.past).length, sparedBeside: closed.reduce((n, c) => n + c.spared, 0), poses: closed.reduce((n, c) => n + c.past, 0) }
   const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
-    wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands, ...exitsRes }
+    wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, gradeLeg: +L.grade.toFixed(1), gradeBoss: +B.grade.toFixed(1), gradeReg: rq(r => r.grade, 1), deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands, ...exitsRes }
   console.log(`RESULT ${JSON.stringify(res)}`)
   // The sheet's data: the region, the network, the story roads, the sites.
   const xz = e => Array.from(e.points, p => [+p.x.toFixed(0), +p.z.toFixed(0)]).filter((_, i, a) => i % 5 === 0 || i === a.length - 1)
