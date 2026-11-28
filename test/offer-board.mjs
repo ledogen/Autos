@@ -453,7 +453,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('FEAT-199: every reward has a cost above $0 (nothing is free by omission)', REWARD_LIST.every(w => itemCost(w.id) > 0),
         REWARD_LIST.filter(w => !(itemCost(w.id) > 0)).map(w => w.id).join(', '))
     check('FEAT-332 (DEC-519): distances read in miles, feet under 0.1 mi',
-        formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(160.9) === '0.1 mi' && !/\bkm\b/.test(cp.terms.join()))
+        formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(161) === '0.1 mi' && !/\bkm\b/.test(cp.terms.join()))
     check('gate text: "S only" / "X or better"', gateText('S') === 'S only' && gateText('B') === 'B or better')
     check('the card states distance and weight, then "available for:" and "time limit:" on their own row (R-10)',
         cp.terms.length === 2 && cp.terms[0] === '1.5 mi' && cp.times.length === 2
@@ -850,8 +850,8 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     const src = readFileSync(new URL('../src/offer-board.js', import.meta.url), 'utf8')
     const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map(m => m[1]).sort()
     // R-07: parts.js and shop-stock.js (both data) price a reward for the card's "Tip: Compressor ($20)".
-    const allowed = ['../data/offer-names.js', '../data/offers.js', '../data/parts.js', '../data/shop-stock.js', '../data/stock-weights.js', './day.js', './demolition.js', './economy.js', './seed.js']
-    check('offer-board.js imports only its tables (stock-weights.js: the reward pick, 2026-10-22; parts.js + shop-stock.js: reward prices, R-07), seed.js, economy.js day.js (the clock unit) and demolition.js (FEAT-256: the card rolled count)',
+    const allowed = ['../data/offer-names.js', '../data/offers.js', '../data/parts.js', '../data/shop-stock.js', '../data/stock-weights.js', './day.js', './demolition.js', './economy.js', './seed.js', './units.js']
+    check('offer-board.js imports only its tables (stock-weights.js: the reward pick, 2026-10-22; parts.js + shop-stock.js: reward prices, R-07), seed.js, economy.js day.js (the clock unit) units.js (FEAT-332: the miles formatter) and demolition.js (FEAT-256: the card rolled count)',
         JSON.stringify(imports) === JSON.stringify(allowed), imports.join(', '))
     check('offer-board.js never reads Math.random', !/Math\.random/.test(src.replace(/\/\/.*$/gm, '')))
 }
