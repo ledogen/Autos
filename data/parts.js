@@ -32,7 +32,8 @@
 //               the truck's limits, so one heavy-duty axle (or three load-range tires) moves nothing
 //   price       $ at day-1 rates — [DEFAULT] placeholders until FEAT-69 prices the repair economy
 //   massKg      real load while stowed in inventory. Fitted, only a bolt-on's mass is added to the chassis (DEC-373,
-//               src/parts.js boltOnKg): every other part's stock mass is already inside params.mass
+//               src/parts.js boltOnKg): every other part's stock mass is already inside params.mass. A tire's and a
+//               wheel's set their corner's unsprung mass and spin inertia instead (FEAT-333)
 //   slots       FEAT-204 bolt-ons: inventory slots it adds while fitted (src/parts.js extraSlots; slots stack,
 //               which a patch of `inventorySlots` could not: two sockets may not share a key)
 //   armor       FEAT-204 bull bar: durability multiplier on its socket's `guards` track (src/parts.js _fit)
@@ -44,8 +45,8 @@
 // Durability per family is the SM-3 parts lever: damage.js setDurability() on the socket's track.
 // Bigger = takes longer to wear. [DEFAULT] — §3d's ordering, not its numbers.
 //
-// ponytail: a tire's mass (§3g) is not its corner's: wheelMass and wheelInertia are fixed after load, so a heavier
-// tire weighs only in the inventory. The size is live (FEAT-330).
+// A fitted tire's and wheel's massKg also set their corner's unsprung mass and spin inertia, against the stock pair
+// (FEAT-333, DEC-521: src/parts.js cornerMassInertia); the size is live too (FEAT-330).
 
 export const SLOTS = {
     tireFL:       { name: 'Front-left tire',   takes: 'tire', hours: 0.25, tracks: ['tireFL'] },
