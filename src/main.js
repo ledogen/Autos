@@ -6043,6 +6043,7 @@ function _poiInReach () {
   // FEAT-61: a route is a job in flight, same as any other — you cannot take work while doing work,
   // and Larry's own marker must not re-offer the route you are three houses into.
   if (paperRouteSystem.isActive()) return null
+  if (_campUi?.exped) return null   // FEAT-326: the expedition camp's own card is up (its prompt would show through it)
   // Only a job source answers the park trigger (FEAT-60). Without this the roster's other types would each win the
   // trigger and then have nothing to say — and mom's house, which outranks her own front door in the precedence below,
   // would offer freight instead of bed. FEAT-318: the one whose parking spot the truck is in.
