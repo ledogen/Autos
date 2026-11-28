@@ -26,6 +26,8 @@
 //               either axle (springs, shocks) names BOTH axles' keys, and a fit writes only its socket's (src/parts.js).
 //   grip        tires only: this tire's friction against the stock tire's (params.frictionCoeff stays
 //               the truck-wide base). Per corner, so it is published per wheel (src/parts.js).
+//   radius      tires only: its rolling radius [m] when it is not the stock size (data/ranger.js wheelRadius). Per
+//               corner like grip, published as params._wheelRadius (FEAT-330, DEC-506).
 //   load        FEAT-112 load ratings it brings (springs / dampers / tires) — the weakest part sets
 //               the truck's limits, so one heavy-duty axle (or three load-range tires) moves nothing
 //   price       $ at day-1 rates — [DEFAULT] placeholders until FEAT-69 prices the repair economy
@@ -42,8 +44,8 @@
 // Durability per family is the SM-3 parts lever: damage.js setDurability() on the socket's track.
 // Bigger = takes longer to wear. [DEFAULT] — §3d's ordering, not its numbers.
 //
-// ponytail: off-road and LT tires change grip and durability only. Their size and mass (§3g) wait on
-// a path that resizes the wheels live — wheelRadius/wheelMass are fixed after load today.
+// ponytail: a tire's mass (§3g) is not its corner's: wheelMass and wheelInertia are fixed after load, so a heavier
+// tire weighs only in the inventory. The size is live (FEAT-330).
 
 export const SLOTS = {
     tireFL:       { name: 'Front-left tire',   takes: 'tire', hours: 0.25, tracks: ['tireFL'] },
@@ -147,7 +149,8 @@ export const PARTS = {
                      patch: {}, desc: 'A tire mounted on a wheel.' },
     tireSport:     { name: 'Sport tire',           slot: 'tire', family: 'sport', rarity: 'uncommon', price: 15, massKg: 11.5, grip: 1.1, durability: 0.8,
                      patch: {}, desc: 'Good grip on road. Worse off road.' },   // owner's words, 2026-11-05 (FEAT-167)
-    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1,
+    // FEAT-330 (DEC-506): taller — §3g's 31×10.5R15, 0.394 m against the stock P235/75R15's 0.368 [DEFAULT].
+    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, radius: 0.394,
                      patch: {}, desc: 'Chunky tread. At home on dirt, no worse on pavement. Heavy.' },
     tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 10, massKg: 15, grip: 0.95,
                      patch: {}, load: LT_LOAD,

@@ -41,6 +41,8 @@
  * Pure: no DOM, no engine types, no Three.js. State lives in the object makeTraction returns.
  */
 
+import { wheelRadiusOf } from './suspension.js'
+
 export function makeTraction () {
   return { cap: 1, p: [0, 0, 0, 0], active: false }
 }
@@ -63,15 +65,15 @@ export function stepTraction (t, drive, vs, vForward, vLat, yawRate, params, dt)
     t.cap = 1; t.p[2] = 0; t.p[3] = 0
     return
   }
-  const r = params.wheelRadius, w = vs.wheelOmega
+  const r = (i) => wheelRadiusOf(i, params), w = vs.wheelOmega   // FEAT-330: each corner's fitted tire
   // The undriven fronts' FASTER wheel, as an ESC's drive-slip reference takes it (BUG-248): a front that turns slower
   // than the ground (a collapsed hub jammed at 0, FEAT-162) must not pull the reference down. The two-wheel mean did:
   // one jammed front halved it, the healthy rears read ~50 % slip, and the assist held the pedal at ~20 % (2 km/h
   // where the drag allows ~68). In a turn the outer front reads up to track/2R fast (~4 % at 20 m radius).
   const w0 = w[0] || 0, w1 = w[1] || 0
-  const vRefSigned = (Math.abs(w0) >= Math.abs(w1) ? w0 : w1) * r
+  const vRefSigned = Math.abs(w0) >= Math.abs(w1) ? w0 * r(0) : w1 * r(1)
   const vRef = Math.abs(vRefSigned)
-  const v2 = Math.abs(w[2] || 0) * r, v3 = Math.abs(w[3] || 0) * r
+  const v2 = Math.abs(w[2] || 0) * r(2), v3 = Math.abs(w[3] || 0) * r(3)
   // Slip ratio as the tire sees it (s = slip × tireRelaxationLength), floored at 1 m/s so a launch from
   // rest is controllable: at rest ANY rotation already drives the tire's slip state to the crest.
   const slip = (v) => (v - vRef) / Math.max(v, vRef, 1)

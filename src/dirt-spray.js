@@ -481,7 +481,7 @@ export class DirtSpraySystem {
       const wx = px + r.x, wy = py + r.y, wz = pz + r.z
 
       const groundY = groundYAt ? groundYAt(wx, wz) : 0
-      const wheelBottom = wy - params.wheelRadius
+      const wheelBottom = wy - (params._wheelRadius?.[i] ?? params.wheelRadius)   // FEAT-330: this corner's tire
       if (wheelBottom - groundY > CONTACT_BAND) { this._emitAccum[i] = 0; this._sparkWait[i] = 0; continue }
 
       // Loose surface only: on asphalt there is nothing to throw. Cheap (memoized carveHint).

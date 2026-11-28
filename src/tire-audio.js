@@ -42,6 +42,7 @@
  */
 
 import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive } from './engine-audio.js'
+import { wheelRadiusOf } from './suspension.js'
 
 // ── Gating constants (user spec) ──────────────────────────────────────────────────────────
 const SLIP_FLOOR = 4.0     // m/s — combined slip below this is silent
@@ -561,7 +562,8 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
 
   // Impact rate rides ACTUAL wheel revolutions (v / 2πr), not the speed ramp — so the slams stay
   // locked to how fast the tyre is turning and slow down honestly as the truck rolls to a stop.
-  const rev = roadSpeed / (2 * Math.PI * Math.max(0.1, params.wheelRadius))
+  const rRoll = 0.25 * (wheelRadiusOf(0, params) + wheelRadiusOf(1, params) + wheelRadiusOf(2, params) + wheelRadiusOf(3, params))   // FEAT-330
+  const rev = roadSpeed / (2 * Math.PI * Math.max(0.1, rRoll))
   let slamHz = SLAM_PER_REV * rev
   if (slamHz < SLAM_HZ_MIN) slamHz = SLAM_HZ_MIN
   else if (slamHz > SLAM_HZ_MAX) slamHz = SLAM_HZ_MAX

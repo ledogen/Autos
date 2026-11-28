@@ -2,8 +2,8 @@
 //
 // The catalog is data/parts.js. This owns which part sits in each socket and what fitting one does:
 //   • the part's `patch` is laid over params (the fitTransmission pattern), and a tire's `grip` is
-//     published per wheel as params._tireGrip, so physics reads plain numbers and never knows a
-//     parts system exists;
+//     published per wheel as params._tireGrip (its `radius` as params._wheelRadius, null = stock size,
+//     FEAT-330), so physics reads plain numbers and never knows a parts system exists;
 //   • the socket's damage track takes the incoming part's condition (1 = new) and its family's
 //     durability (damage.js setDurability — the SM-3 parts lever);
 //   • the outgoing part comes back as { id, cond, flat } — its track's condition, and for a tire
@@ -140,6 +140,7 @@ export class PartsSystem {
         Object.assign(this._params, s.params)
         if (s.grip) this._params._tireGrip.splice(0, 4, ...s.grip)
         runParts.fitted = { ...runParts.fitted, ...s.fitted }   // a socket the save predates (FEAT-204) keeps the start()'s stock
+        this._params._wheelRadius = TIRE_IDS.map(t => PARTS[runParts.fitted[t]]?.radius ?? null)   // FEAT-330: off the fitted tires
         this._engine()   // FEAT-325: the engine and its mods are derived from the fitted map, never saved as params
         for (const id in d.condition) d.condition[id] = s.condition[id] ?? 1   // a track the save predates is new (FEAT-202: the oil)
         for (const k of Object.keys(d._durabilityScale)) if (!(k in s.durability)) delete d._durabilityScale[k]
@@ -167,6 +168,7 @@ export class PartsSystem {
             // A tire going on holds air: a puncture is state beside the condition (damage.js setAll).
             this._damage.flat[wheel] = false
             ;(this._params._tireGrip ??= [1, 1, 1, 1])[wheel] = part.grip
+            ;(this._params._wheelRadius ??= [null, null, null, null])[wheel] = part.radius ?? null
         }
     }
 
