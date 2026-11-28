@@ -544,6 +544,7 @@ function _trunkGradeAt(T, i) {
 // most nearly anti-parallel pair. BUG-234: at an X both pairs are nearly straight through P (the side halves are one
 // offset road too), so the tie would fall to a vertex's rounding; an X records its trunk's axis and the two strands
 // most aligned with it are the through road.
+export { _throughPair as throughPair }   // FEAT-72: road-signs.js reads which legs are the through road
 function _throughPair(strands, axis) {
     if (strands.length < 3) return null
     if (axis && strands.length === 4) {

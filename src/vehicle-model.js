@@ -40,7 +40,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { CHUNK_SIZE } from './terrain-height.js'   // FEAT-223: the prop-shadow atlas tiles one chunk each
 import { camberLean, toeOffset } from './alignment.js'
-import { carcassRadialOffset, wheelRunoutOf, runoutAtContact } from './suspension.js'
+import { carcassRadialOffset, wheelRunoutOf, runoutAtContact, wheelRadiusOf } from './suspension.js'
 import { REV_THRESHOLD } from './drivetrain.js'
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore
 
@@ -685,17 +685,22 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const tireGeoms = [0, 1, 2, 3].map(() => tireGeom.clone())
   const rimGeoms  = [0, 1, 2, 3].map(() => rimGeom.clone())
 
-  function deformWheelPart (geom, base, corner, runout) {
+  // `grow` (FEAT-330): this corner's tire is that much taller than the one built here. The tread moves out by all
+  // of it and the bead not at all, linearly between, so a taller tire keeps its rim and stays watertight.
+  function deformWheelPart (geom, base, corner, runout, grow = 0) {
     const out = geom.attributes.position.array
     for (let v = 0; v < out.length; v += 3) {
       const y = base[v + 1]
       const z = base[v + 2]
       const r = Math.hypot(y, z)
       let s = 1
-      if (runout && r > 1e-6) {
-        const d = carcassRadialOffset(corner, Math.atan2(z, y), runout)
-        const w = Math.min(1, Math.max(0, (r - HUB_R) / (RIM_R - HUB_R)))
-        s = (r + w * d) / r
+      if ((runout || grow) && r > 1e-6) {
+        let dr = grow * Math.min(1, Math.max(0, (r - RIM_R) / (wRad - RIM_R)))
+        if (runout) {
+          const d = carcassRadialOffset(corner, Math.atan2(z, y), runout)
+          dr += Math.min(1, Math.max(0, (r - HUB_R) / (RIM_R - HUB_R))) * d
+        }
+        s = (r + dr) / r
       }
       out[v + 1] = y * s
       out[v + 2] = z * s
@@ -709,9 +714,11 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   }
 
   function applyWheelRunoutAt (corner, runout) {
-    deformWheelPart(tireGeoms[corner], tireBase, corner, runout)
+    const grow = wheelRadiusOf(corner, params) - wRad
+    deformWheelPart(tireGeoms[corner], tireBase, corner, runout, grow)
     deformWheelPart(rimGeoms[corner],  rimBase,  corner, runout)
     _bakedRunout[corner] = runout
+    _bakedGrow[corner] = grow
   }
 
   // Last runout actually baked into each corner's geometry. Re-deforming rewrites every tread and
@@ -719,13 +726,14 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // CONDITION, which creeps as the truck is driven and cannot be baked once at build time either.
   // Re-bake only when a corner has actually moved, by enough to see.
   const _bakedRunout = [0, 0, 0, 0]
+  const _bakedGrow = [0, 0, 0, 0]   // FEAT-330: and the tire size, which changes only on a tire swap
   const RUNOUT_REBAKE_M = 5e-4   // 0.5 mm — below this the change is invisible at any camera distance
 
   /** Re-bake any corner whose effective runout has drifted from what its mesh is currently showing. */
   function refreshWheelRunout (params) {
     for (let c = 0; c < 4; c++) {
       const want = wheelRunoutOf(c, params)
-      if (Math.abs(want - _bakedRunout[c]) >= RUNOUT_REBAKE_M) applyWheelRunoutAt(c, want)
+      if (Math.abs(want - _bakedRunout[c]) >= RUNOUT_REBAKE_M || wheelRadiusOf(c, params) - wRad !== _bakedGrow[c]) applyWheelRunoutAt(c, want)
     }
   }
 

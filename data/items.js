@@ -120,6 +120,15 @@ export const ITEMS = {
     // One bottle: radiator back up to half at most, a 15 min stop (items.md §7; main.js _pourStopLeak).
     stopLeak:     { name: 'Stop-leak',     kind: 'consumable', massKg: 0.5, use: 'stopLeak',
                     desc: "Maybe this will keep 'er going." },
+    // FEAT-116 (owner, 2026-10-14 / 10-22): cargo protection, spent when the job is taken (src/fragile.js protectRow).
+    // `protect` { thr: × on the load's shock floor and break, red: share of each hit's health cost taken off }.
+    // Masses 0.3 / 2 / 3 kg [DEFAULT] (the owner has not ruled them). No `use`: a pad is APPLIED from the pack before a fragile job (inventory.js applyPad, DEC-514) and a use is spent when the job is taken.
+    bubbleWrap:   { name: 'Bubble wrap',   kind: 'consumable', massKg: 0.3, uses: 1, protect: { thr: 2 },
+                    desc: 'Pop, pop, pop.' },
+    furniturePad: { name: 'Furniture pad', kind: 'consumable', massKg: 2, uses: 3, protect: { thr: 1.3, red: 0.25 },
+                    desc: 'Covered in fiberglass for some reason.' },
+    heavyDutyPad: { name: 'Heavy-duty pad', kind: 'consumable', massKg: 3, uses: 3, protect: { red: 0.5 },
+                    desc: 'Not very padded.' },
     // A pack of 5, 10% on a headlight, body panel or the radiator, 15 min a use (items.md §7; the
     // effect is src/recovery.js FIELD_REPAIR).
     zipTies:      { name: 'Zip ties',      kind: 'consumable', massKg: 0.2, use: 'fieldRepair', uses: 5,

@@ -335,7 +335,7 @@ export class TireSmokeSystem {
       const wx = px + r.x, wy = py + r.y, wz = pz + r.z
 
       const groundY = groundYAt ? groundYAt(wx, wz) : 0
-      const wheelBottom = wy - params.wheelRadius
+      const wheelBottom = wy - (params._wheelRadius?.[i] ?? params.wheelRadius)   // FEAT-330: this corner's tire
       const inContact = (wheelBottom - groundY) <= CONTACT_BAND
 
       // Raw (unramped) target intensity — 0 while airborne, so the ramp below still eases the
