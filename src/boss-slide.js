@@ -31,6 +31,7 @@ import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
 import { ECONOMY_PARAMS } from './economy.js'
 import { computePar, PAR_REF } from './par.js'
 import { DAY_PARAMS } from './day.js'
+import { REGION_MARGIN } from './mission.js'
 import { SUNSET_H } from './sky.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
@@ -411,10 +412,16 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   // spares the boss road only that far; `wayBoss` (all of it) is spared once the mission is taken (sparedOnWay).
   const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.path])
   const wayBoss = boss && segsOf([boss.path.points])
+  // A region road that bulges past the planners' wall and comes back in (both ends inside it) is no exit: FEAT-154 gives it
+  // no row and the job planner may route along it, so the edge fade and the wall spare it too (slice 7: 2–4 such crossings
+  // on 3 of 7 seeds).
+  const wallR = R - REGION_MARGIN, dC = q => Math.hypot(q.x - center.x, q.z - center.z)
+  const bulge = segsOf([...road._network.values()].filter(e => !e.story && e.points?.length > 1 && dC(e.points[0]) <= wallR && dC(e.points.at(-1)) <= wallR &&
+    e.points.some(q => dC(q) > wallR)).map(e => e.points))
   if (leg) pois?.moveCamp(leg.entries.at(-1).cellA, leg.entries.at(-1).cellB, (x, z) => onWayOut(way, x, z))   // the camp sits on the leg's last piece
   const p0 = boss?.path.points[0]
   const gate = boss && pois?.bossGate?.(boss.entries[0].cellA, boss.entries[0].cellB, p0.x, p0.z, GATE.atM, GATE.backM)
-  return { plan, leg, boss, holds, rounds, way, wayBoss, gate, ms: performance.now() - t0 }
+  return { plan, leg, boss, holds, rounds, way, wayBoss, bulge, gate, ms: performance.now() - t0 }
 }
 
 /** DEC-509: the boss road's barricade row stands this far up it from the camp's node, inside the leg's 25 m spared reach (a
@@ -429,18 +436,21 @@ export const GATE = { atM: 20, backM: 12 }
 export const campOffer = (halfPoints, run) => run?.done ? 'done' : run?.taken ? 'taken'
   : halfPoints >= 2 * ECONOMY_PARAMS.campDeeds ? 'offer' : 'deeds'
 
-/** The edge fade and the wall leave a truck at (x, z) alone: on the way out (onWayOut), or on the boss road once taken.
+/** The edge fade and the wall leave a truck at (x, z) alone: on the way out (onWayOut), on a region road's bulge past the
+ *  line (bw.bulge), or on the boss road once taken.
  *  While an attempt is live the reach is CLOCK.spareLiveM, so the bypass guard, not a teleport, answers a truck off the road. */
-export const sparedOnWay = (bw, taken, x, z, live = false) => live
+export const sparedOnWay = (bw, taken, x, z, live = false) => onWayOut(bw?.bulge, x, z) || (live
   ? onWayOut(bw?.way, x, z, CLOCK.spareLiveM) || onWayOut(bw?.wayBoss, x, z, CLOCK.spareLiveM)
-  : onWayOut(bw?.way, x, z) || (!!taken && onWayOut(bw?.wayBoss, x, z))
+  : onWayOut(bw?.way, x, z) || (!!taken && onWayOut(bw?.wayBoss, x, z)))
 
 // ── DEC-511: the boss's clock, its fail and the bypass guard ─────────────────────────────────────────────────────────
 // "timeskip to the start hour if started earlier. sync par with day clock so nighttime is the mission end"; DEC-507: "base
 // it on par. then we add time to allow for the slides. price time to stop, throw 3 charges and accelerate again at each
-// one". The day clock runs 24 game hours in DAY_PARAMS.dayLengthSec real seconds (1 s of par = 1 game minute), so the
-// start hour = nightfall − (par + five slide allowances) on that clock.
+// one". The day clock runs 24 game hours in DAY_PARAMS.dayLengthSec real seconds (1 s of par = 1 game minute).
+// DEC-524: the start hour is 06:30 on every seed ("the final mission should start at 6:30"), replacing DEC-511's derived
+// one (nightfall − par − five slide allowances, 06:59..09:20 across seeds). Par + allowances stay as a reported finish hour.
 export const CLOCK = {
+  startH: 6.5,        // DEC-524
   nightH: SUNSET_H,   // [DEFAULT] nightfall = sunset, 20:18 (sky.js); full dark is an hour later
   throws: 3,          // DEC-507: "throw 3 charges" at each slide, each BOSS.cooldownS (DEC-496: 3 s) apart
   failH: 22,          // DEC-511: "if you fail it puts you back at camp at 10pm the same night"
@@ -465,8 +475,8 @@ export function slideAllowS (v, R = PAR_REF, P = BOSS, C = CLOCK) {
 
 /**
  * The boss road's clock: par over the whole road (computePar on its runs in travel order, camp → end), each site's
- * allowance at the par profile's speed there, and the start hour on the day clock. { parS, allowS: [s], km, totalS, startH,
- * nightH } — or null when a run of it has no par data.
+ * allowance at the par profile's speed there, the start hour (DEC-524: CLOCK.startH) and the par finish hour from it.
+ * { parS, allowS: [s], km, totalS, startH, finishH, nightH } — or null when a run of it has no par data.
  */
 export function bossClock (road, boss, C = CLOCK) {
   const segs = [], at = []
@@ -488,7 +498,7 @@ export function bossClock (road, boss, C = CLOCK) {
   }
   const allowS = boss.sites.map(st => slideAllowS(vAt(st)))
   const totalS = par.time + allowS.reduce((t, x) => t + x, 0)
-  return { parS: par.time, allowS, km: acc / 1000, totalS, startH: C.nightH - totalS * 24 / DAY_PARAMS.dayLengthSec, nightH: C.nightH }
+  return { parS: par.time, allowS, km: acc / 1000, totalS, startH: C.startH, finishH: C.startH + totalS * 24 / DAY_PARAMS.dayLengthSec, nightH: C.nightH }
 }
 
 /** Taking the boss at `hour` (0..24): the hours to skip forward to `startH`, or null = refused until the next morning

@@ -317,6 +317,7 @@ if (ROUTE) {
     const ck = bossClock(w.road, boss)
     check(!!ck && ck.parS > 0 && ck.allowS.length === 5, `clock: par ${ck?.parS.toFixed(0)} s over ${ck?.km.toFixed(2)} km, allowances ${ck?.allowS.map(a => a.toFixed(1)).join(' ')} s`)
     const gameH = s => s * 24 / DAY_PARAMS.dayLengthSec
+    check(ck.startH === 6.5 && ck.finishH < ck.nightH, `DEC-524: start ${hm(ck.startH)}, par finish ${hm(ck.finishH)}, slack to nightfall ${((ck.nightH - ck.finishH) * 60).toFixed(0)} min`)
     console.log(`  start ${hm(ck.startH)} · nightfall ${hm(ck.nightH)} · length ${gameH(ck.totalS).toFixed(2)} game h (par ${gameH(ck.parS).toFixed(2)} h + slides ${gameH(ck.totalS - ck.parS).toFixed(2)} h)`)
     console.log(`  allowance at 10 / 15 / 20 m/s: ${[10, 15, 20].map(v => slideAllowS(v).toFixed(1)).join(' / ')} s`)
     const S = ck.startH
@@ -346,7 +347,7 @@ if (ROUTE) {
     let miss = 0, rot = 0
     for (let k = 0; k < 50; k++) { startShelves((rng() * 2 ** 32) >>> 0); const sh = shelf('camp', 24 + rng() * 200, 'expeditionCamp'); const ids = sh.filter(Boolean).map(e => e.id); rot += sh.slice(0, 6).filter(Boolean).length; if (!camps.every(id => ids.includes(id))) miss++ }
     check(miss === 0, `camp shelf: always rows on ${50 - miss}/50 rolls; rotating items ${(rot / 50).toFixed(2)} on average`)
-    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, parS: +ck.parS.toFixed(0), km: +ck.km.toFixed(2), allowS: ck.allowS.map(x => +x.toFixed(1)), startH: +ck.startH.toFixed(3), start: hm(ck.startH), lengthH: +gameH(ck.totalS).toFixed(2), fails })}`)
+    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, parS: +ck.parS.toFixed(0), km: +ck.km.toFixed(2), allowS: ck.allowS.map(x => +x.toFixed(1)), startH: +ck.startH.toFixed(3), start: hm(ck.startH), finish: hm(ck.finishH), slackMin: Math.round((ck.nightH - ck.finishH) * 60), lengthH: +gameH(ck.totalS).toFixed(2), fails })}`)
     process.exit(fails ? 1 : 0)
   }
   if (arg('camp', null)) {
@@ -414,6 +415,109 @@ if (ROUTE) {
     for (const sg of [1, -1]) { legs.drive = null; regionFired += drive(reg.points, reg.polyCum, sg > 0 ? 0 : reg.polyCum.at(-1), sg > 0 ? reg.polyCum.at(-1) : 0, t => legs.gate(t, dir)).n }
     check(regionFired === 0, `a region road (${(reg.polyCum.at(-1) / 1000).toFixed(2)} km near the spawn, both ways): ${regionFired} slides`)
     console.log(`RESULT ${JSON.stringify({ seed: ROUTE, legKm: +(legs.L / 1000).toFixed(2), candOut: nOut, candBack: nBack, out: counts.out, back: counts.back, inside, regionFired, fails })}`)
+    process.exit(fails ? 1 : 0)
+  }
+  if (arg('straight', null)) {
+    // Slice 8 (--straight=1, DEC-524 "a super long straightaway"): the longest straight on a road = the longest stretch
+    // over which every 50 m window turns less than 2° (radius > ~1430 m held for the whole stretch), headings sampled
+    // every 5 m. Per road: the leg and the boss road end to end, against every region run (whole, inside the region).
+    // `--mark=x,z` names the straight holding the mark and the piece it lies on.
+    const WIN = 50, DEG = 2, STEP = 5
+    const straights = (pts, cum) => {
+      const L = cum.at(-1), th = []
+      for (let s = 0; s <= L; s += STEP) { const c = runAt(pts, cum, s); th.push(Math.atan2(c.tz, c.tx)) }
+      const k = WIN / STEP, ok = th.map((t, i) => i + k < th.length && Math.abs(Math.atan2(Math.sin(th[i + k] - t), Math.cos(th[i + k] - t))) < DEG * Math.PI / 180)
+      const out = []
+      for (let i = 0; i < ok.length; i++) if (ok[i]) { let j = i; while (j + 1 < ok.length && ok[j + 1]) j++; out.push({ s0: i * STEP, s1: Math.min(L, j * STEP + WIN) }); i = j }
+      return out
+    }
+    const longest = (pts, cum) => straights(pts, cum).reduce((m, r) => Math.max(m, r.s1 - r.s0), 0)
+    const LP = leg.path, BP = boss.path
+    const reg = [...w.road._network.values()].filter(e => !e.story && e.points.length > 1 && e.polyCum && e.points.every(q => Math.hypot(q.x - C.x, q.z - C.z) <= REGION_RADIUS_M))
+    const RL = reg.map(e => longest(e.points, e.polyCum)), lLeg = longest(LP.points, LP.polyCum), lBoss = longest(BP.points, BP.polyCum)
+    const regKm = reg.reduce((t, e) => t + e.polyCum.at(-1), 0) / 1000
+    console.log(`  straights (every ${WIN} m turning < ${DEG}°): leg ${lLeg.toFixed(0)} m (${(LP.polyCum.at(-1) / 1000).toFixed(2)} km) · boss road ${lBoss.toFixed(0)} m (${(BP.polyCum.at(-1) / 1000).toFixed(2)} km) · ` +
+      `region runs ${reg.length} (${regKm.toFixed(1)} km) p50 / p90 / max ${[0.5, 0.9, 1].map(f => q(RL, f).toFixed(0)).join(' / ')} m`)
+    for (const [nm, R] of [['leg', leg], ['boss', boss]]) for (const [i, e] of R.entries.entries()) {
+      const l = longest(e.points, e.polyCum)
+      if (l > q(RL, 1)) console.log(`    ${nm} piece ${i}/${R.entries.length}: ${(e.polyCum.at(-1)).toFixed(0)} m, ${e.storyCut ? 'a site stretch' : 'routed'}, longest straight ${l.toFixed(0)} m`)
+    }
+    if (arg('mark', null)) {
+      const [mx, mz] = arg('mark').split(',').map(Number)
+      for (const [nm, R] of [['leg', leg], ['boss', boss]]) for (const [i, e] of R.entries.entries()) {
+        let bi = 0, bd = Infinity
+        e.points.forEach((p, k) => { const d = Math.hypot(p.x - mx, p.z - mz); if (d < bd) { bd = d; bi = k } })
+        if (bd > 15) continue
+        const s = e.polyCum[bi], r = straights(e.points, e.polyCum).find(x => x.s0 <= s && x.s1 >= s)
+        const a = e.points[0], b = e.points.at(-1), anch = (p) => { let m = Infinity; const SP = w.road._params?.roadSiteSpacing ?? 640
+          for (let ii = -1; ii <= 1; ii++) for (let jj = -1; jj <= 1; jj++) for (const st of w.road._anchorSites(Math.floor(p.x / SP) + ii, Math.floor(p.z / SP) + jj)) m = Math.min(m, Math.hypot(st.pos0.x - p.x, st.pos0.z - p.z)); return m }
+        const flatness = (() => { const g = []; for (let k = 0; k < e.points.length; k += 4) g.push(rawH(e.points[k].x, e.points[k].z)); return Math.max(...g) - Math.min(...g) })()
+        console.log(`  mark on the ${nm} road, piece ${i}/${R.entries.length} (${e.storyCut ? 'a site stretch' : 'routed'}, ${e.polyCum.at(-1).toFixed(0)} m, chord ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(0)} m), ` +
+          `${bd.toFixed(1)} m off its line at s ${s.toFixed(0)}; the straight there ${r ? `${(r.s1 - r.s0).toFixed(0)} m (s ${r.s0}–${r.s1.toFixed(0)})` : 'none'}; ` +
+          `ends ${anch(a).toFixed(0)} / ${anch(b).toFixed(0)} m from a world road site; raw ground relief along it ${flatness.toFixed(1)} m`)
+      }
+    }
+    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, leg: +lLeg.toFixed(0), boss: +lBoss.toFixed(0), regP50: +q(RL, 0.5).toFixed(0), regP90: +q(RL, 0.9).toFixed(0), regMax: +q(RL, 1).toFixed(0), bossPieces: boss.entries.length, legPieces: leg.entries.length, fails })}`)
+    process.exit(fails ? 1 : 0)
+  }
+  if (arg('lead', null)) {
+    // Slice 8 (--lead=1, DEC-524 "triggered slightly too late when the player was traveling fast"): the camp leg driven out
+    // and back at each speed (--speeds), the truck kinematic in the travel-right lane at constant v, 60 Hz, the real
+    // RockslideDirector under LegSlides and the real rocks in the engine (they never meet the truck). Per release: the truck's
+    // distance short of the impact station when the FIRST rock reaches the deck (|lateral| ≤ 5 m) and when the MEDIAN rock
+    // does (of those that reach it in 12 s); + = the rocks are on the road ahead of the truck, − = behind it (late).
+    const { LegSlides } = await import('../src/boss-slide.js')
+    const { RockslideDirector, runNear } = await import('../src/rockslide.js')
+    const speeds = arg('speeds', '10,15,20,25').split(',').map(Number), rows = []
+    const p3 = new THREE.Vector3(), q4 = new THREE.Quaternion()
+    for (const V of speeds) {
+      const legs = new LegSlides({ road: w.road, leg, rng: mulberry32(SEED ^ 0x1e6 ^ V) })
+      const dir = new RockslideDirector({ debris, road: () => w.road, heightAt, rng: mulberry32(SEED ^ 0x51d ^ V) })
+      await Promise.all(dir._kinds.map(k => debris.load(k)))
+      const pts = leg.path.points, cum = leg.path.polyCum, L = cum.at(-1)
+      for (const out of [true, false]) {
+        legs.drive = null; dir.clear()
+        const sg = out ? 1 : -1, open = []
+        let lastStream = -1e9
+        for (let s = out ? 0 : L; sg * ((out ? L : 0) - s) > 0; s += sg * V * DT) {
+          const c = runAt(pts, cum, s), t = { x: c.x - sg * c.tz * 2.5, y: c.y, z: c.z + sg * c.tx * 2.5, vx: sg * c.tx * V, vz: sg * c.tz * V }
+          if (Math.abs(s - lastStream) > 40) { w.stream(t.x, t.z); lastStream = s }
+          const pk = dir.pick, ev = dir.events
+          dir.update(DT, t, true, legs.gate(t, dir))
+          if (dir.events > ev && pk) open.push({ e: w.road._network.get(pk.key), pk, bodies: dir.slides.at(-1).bodies, t0: 0, deck: [], lane: [] })
+          if (open.some(o => !o.done)) E.step(DT, 8)
+          for (const o of open) {
+            if (o.done) continue
+            o.t0 += DT
+            const on = runNear(w.road, t), truckS = on && on.key === o.pk.key ? on.s : null
+            const c2 = runAt(o.e.points, o.e.polyCum, o.pk.s)
+            for (const b of o.bodies) {
+              const onD = o.deck.some(d => d.b === b), onL = o.lane.some(d => d.b === b)
+              if (onD && onL) continue
+              E.getTransform(b, p3, q4)
+              const lat = (p3.x - c2.x) * -c2.tz + (p3.z - c2.z) * c2.tx, m = truckS == null ? null : (o.pk.s - truckS) * o.pk.dir
+              if (Math.abs((p3.x - c2.x) * c2.tx + (p3.z - c2.z) * c2.tz) >= 30) continue
+              if (!onD && Math.abs(lat) <= 5) o.deck.push({ b, m })
+              if (!onL && Math.abs(lat - 2.5 * o.pk.dir) <= 1.25) o.lane.push({ b, m })   // the truck's own lane (travel-right)
+            }
+            if (o.t0 > 12) o.done = true
+          }
+        }
+        for (const o of open) {
+          const ms = o.deck.map(d => d.m).filter(m => m != null)
+          const ml = o.lane.map(d => d.m).filter(m => m != null)
+          rows.push({ V, out, T: o.pk.T, rocks: o.bodies.length, onDeck: o.deck.length, first: ms[0] ?? null, med: ms.length ? q(ms, 0.5) : null, lane: ml[0] ?? null })
+        }
+        dir.clear()
+      }
+    }
+    for (const V of speeds) {
+      const r = rows.filter(x => x.V === V), f = r.map(x => x.first).filter(x => x != null), m = r.map(x => x.med).filter(x => x != null)
+      const late = r.filter(x => x.first == null || x.first < 0).length, ln = r.map(x => x.lane).filter(x => x != null)
+      console.log(`  lead ${V} m/s: ${r.length} slides · first rock on the deck p10/p50/p90 ${[0.1, 0.5, 0.9].map(k => q(f, k)?.toFixed(1)).join(' / ')} m ahead ` +
+        `(${(q(f, 0.5) / V).toFixed(2)} s) · median rock ${q(m, 0.5)?.toFixed(1)} m (${(q(m, 0.5) / V).toFixed(2)} s) · first rock behind the truck ${late}/${r.length} · first rock in the truck's lane p50 ${q(ln, 0.5)?.toFixed(1)} m (${(q(ln, 0.5) / V).toFixed(2)} s), never/behind ${r.filter(x => x.lane == null || x.lane < 0).length}`)
+    }
+    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, lead: speeds.map(V => { const r = rows.filter(x => x.V === V); return { V, n: r.length, T: r.map(x => +x.T.toFixed(2)), first: r.map(x => x.first == null ? null : +x.first.toFixed(1)), med: r.map(x => x.med == null ? null : +x.med.toFixed(1)), lane: r.map(x => x.lane == null ? null : +x.lane.toFixed(1)) } }), fails })}`)
     process.exit(fails ? 1 : 0)
   }
   // Grade (max over 10 m), the deepest cut (raw ground over the deck, centre line) and the deepest fill, per run.
@@ -618,6 +722,10 @@ if (ROUTE) {
   const inLine = k => { const p = w.road._network.get(k).points; return dC(p[0]) <= wallR && dC(p.at(-1)) <= wallR }
   const bulges = cross.filter(c => !c.open && inLine(c.key)), bulgeOut = bulges.filter(c => c.pts.some(p => dC(p) > edgeR)).length
   console.log(`  bulges past the line (region roads, both ends inside): ${bulges.length} crossings on ${new Set(bulges.map(c => c.key)).size} runs, ${bulgeOut} reaching past the edge fade`)
+  // Slice 8: a bulge is spared by the edge fade and the wall (sparedOnWay, as main.js asks), every pose on it past the line.
+  let bPast = 0, bSpared = 0
+  for (const k of new Set(bulges.map(c => c.key))) for (const p of w.road._network.get(k).points) if (dC(p) > wallR) { bPast++; if (sparedOnWay(bw, false, p.x, p.z)) bSpared++ }
+  check(bSpared === bPast, `bulge roads: ${bSpared}/${bPast} poses past the line spared by the edge fade and the wall`)
   const closed = cross.filter(c => !c.open && !inLine(c.key)).map(c => {
     // its row: within 30 m of the crossing (poiRowSlideM along the road, or just across a junction mouth on the line, where the
     // row stands on the neighbouring run), on a road through the crossing
@@ -643,7 +751,7 @@ if (ROUTE) {
   const opened = [...w.road._network].filter(([, e]) => e.mapOpen).map(([k]) => k), want = [plan.exit.key, ...keysOf(leg)]
   check(boss.entries.every(e => e.mapHidden && !e.mapOpen) && opened.length === want.length && want.every(k => opened.includes(k)),
     `map: boss road ${boss.entries.length} pieces hidden, drawn through the fog ${opened.length} (the exit + ${keysOf(leg).length} leg pieces)`)
-  const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.backIn + c.spared === c.past).length, sparedBeside: closed.reduce((n, c) => n + c.spared, 0), poses: closed.reduce((n, c) => n + c.past, 0) }
+  const exitsRes = { exits: nEx, openCross: openX, bulges: bulges.length, bulgeOut, bulgeSpared: `${bSpared}/${bPast}`, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.backIn + c.spared === c.past).length, sparedBeside: closed.reduce((n, c) => n + c.spared, 0), poses: closed.reduce((n, c) => n + c.past, 0) }
   const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
     wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands, ...exitsRes }
   console.log(`RESULT ${JSON.stringify(res)}`)

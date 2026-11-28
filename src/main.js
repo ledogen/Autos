@@ -2967,19 +2967,19 @@ function _buildBossWorld (center, radius) {
   for (const sp of legSignSpots(roadSystem, bw.leg)) {
     const m = spawnModel('signRockslide', { castShadow: true }); m.position.set(sp.x, heightAt(sp.x, sp.z), sp.z); m.rotation.y = sp.yaw; _legSigns.add(m)
   }
-  if (!bw.boss) { _boss = { way: bw.way, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return }
+  if (!bw.boss) { _boss = { way: bw.way, bulge: bw.bulge, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return }
   const e = bw.boss.path, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
   // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
   marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
-  _boss = { way: bw.way, wayBoss: bw.wayBoss, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
+  _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
-    clock: bossClock(roadSystem, bw.boss) }   // DEC-511: par + five slide allowances, and the start hour
+    clock: bossClock(roadSystem, bw.boss) }   // DEC-524: starts 06:30; DEC-511: par + five slide allowances (reported)
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
-    (ck ? `; par ${ck.parS.toFixed(0)} s + slides ${(ck.totalS - ck.parS).toFixed(0)} s, starts ${_hm(ck.startH)}` : '; no par'))
+    (ck ? `; par ${ck.parS.toFixed(0)} s + slides ${(ck.totalS - ck.parS).toFixed(0)} s, starts ${_hm(ck.startH)}, par finish ${_hm(ck.finishH)}` : '; no par'))
 }
 /** An attempt is live: taken, not yet done or failed. */
 const _bossLive = () => !!_boss?.taken && !_boss.done
@@ -2988,7 +2988,7 @@ const _bossGuard = new BypassGuard()
 function _onBossRoads (x, z) {
   return !!_boss && sparedOnWay(_boss, _boss.taken, x, z, _bossLive())
 }
-/** DEC-511: the start hour (24 with no par: never refused). */
+/** DEC-524: the start hour, 06:30 (24 with no par: never refused). */
 const _bossStartH = () => _boss?.clock?.startH ?? 24
 /** A clock hour (0..24) as "8:18 pm". */
 const _hm = (h) => formatDue(h).split(', ')[1]
