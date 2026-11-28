@@ -149,11 +149,15 @@ take('autoShop:a', at)
 check('buying one leaves it on the shelf', shelf('autoShop:a', 50)[at]?.id === ALWAYS.at(-1) && runShelves.shops['autoShop:a'].slots.length === SHELF_SLOTS)
 
 // ── 8. The storefronts (FEAT-104) ────────────────────────────────────────────────────────────────
-const lines = Object.values(STOREFRONT).flatMap(s => [...s.always, ...Object.keys(s.weights ?? {})])
+const linesOf = s => [...s.always, ...Object.keys(s.weights ?? {})]
+const lines = Object.entries(STOREFRONT).filter(([k]) => k !== 'expeditionCamp').flatMap(([, s]) => linesOf(s))
 const unpriced = lines.filter(id => !ITEMS[id] || PARTS[id] || !(ITEM_PRICE[id] > 0))
 check('every storefront line is an item with a price, never a part', unpriced.length === 0, unpriced.join())
-check('the storefronts are the general store, farm, gas station, food vendor and tackle shop (FEAT-230: the coolers)',
-  Object.keys(STOREFRONT).join() === 'generalStore,farm,gasStation,foodVendor,tackleShop')
+// FEAT-326 PROTOTYPE (DEC-511): the expedition camp's shelf "mainly ... performance upgrades": parts, or priced items.
+const campBad = linesOf(STOREFRONT.expeditionCamp).filter(id => !PARTS[id] && !(ITEMS[id] && ITEM_PRICE[id] > 0))
+check('the expedition camp sells parts and priced items (DEC-511)', campBad.length === 0, campBad.join())
+check('the storefronts are the general store, farm, gas station, food vendor and tackle shop (FEAT-230: the coolers), and the expedition camp (DEC-511)',
+  Object.keys(STOREFRONT).join() === 'generalStore,farm,gasStation,foodVendor,tackleShop,expeditionCamp')
 let stores = true
 for (const seed of [1, 2, 3]) {
   startShelves(seed)
