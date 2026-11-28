@@ -29,7 +29,7 @@ const check = (label, ok, detail = '') => {
     if (!ok) { console.log(`[FAIL] ${label}  ${detail}`); fails++ }
     return ok
 }
-const SEEDS = (process.env.HOUSE_SEEDS ?? '1872706826,90,3200351065,11,222,3333,44444,555555,6666668,77,880,9901').split(',')
+const SEEDS = (process.env.HOUSE_SEEDS ?? '2557780911,90,3200351065,11,222,3333,44444,555555,6666668,77,880,9901').split(',')
 const edgeLat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5)
 
 function world (s) {
