@@ -2960,14 +2960,14 @@ function _buildBossWorld (center, radius) {
   const bw = buildBossWorld({ road: roadSystem, pois: poiSystem, center, R: radius, isWet,
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt })
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
-  if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return }
+  if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
   _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
   window.__legSlides = _legSlides   // dev handle — the in-game proof counts its drives and slides
   // ponytail: a bare model, no collider (FEAT-72's knockable sign path is not on this branch)
   for (const sp of legSignSpots(roadSystem, bw.leg)) {
     const m = spawnModel('signRockslide', { castShadow: true }); m.position.set(sp.x, heightAt(sp.x, sp.z), sp.z); m.rotation.y = sp.yaw; _legSigns.add(m)
   }
-  if (!bw.boss) { _boss = { way: bw.way, bulge: bw.bulge, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return }
+  if (!bw.boss) { _boss = { way: bw.way, bulge: bw.bulge, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return false }
   const e = bw.boss.path, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
   // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
@@ -2980,6 +2980,7 @@ function _buildBossWorld (center, radius) {
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
     (ck ? `; par ${ck.parS.toFixed(0)} s + slides ${(ck.totalS - ck.parS).toFixed(0)} s, starts ${_hm(ck.startH)}, par finish ${_hm(ck.finishH)}` : '; no par'))
+  return true
 }
 /** An attempt is live: taken, not yet done or failed. */
 const _bossLive = () => !!_boss?.taken && !_boss.done
@@ -10262,7 +10263,10 @@ const storySystem = new StorySystem({
     // BUG-85: only the main piece hosts POIs and customers — stranded pieces get none.
     const mainNodes = storySystem.region()?.nodes ?? null
     poiSystem.build(center, radius, mainNodes)
-    _buildBossWorld(center, radius)   // FEAT-326 slice 4 PROTOTYPE: the boss world, from the seed (never saved); moves the camp, before the houses' pads
+    // FEAT-326 slice 4 PROTOTYPE: the boss world, from the seed (never saved); moves the camp, before the houses' pads. Slice 10:
+    // a fresh run on a seed with no boss road is refused (story.js _goLive → onSeedRejected re-rolls, as for a condemned road);
+    // a resume or the tutorial keeps today's answer, the mission marked done.
+    if (!_buildBossWorld(center, radius) && !_pendingResume && !_paperScenario) { console.info('[FEAT-326] no boss road — the seed is refused'); return false }
     // FEAT-61: AFTER build() — mom is a newspaper customer, and she is a roster POI, so the roster
     // has to exist before customers() can be asked who receives a paper. FEAT-295: it adds the route houses' pads to
     // the roster's, so the re-bake below (storyPadReach) carves both.
