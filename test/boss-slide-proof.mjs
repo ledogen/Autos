@@ -306,15 +306,16 @@ if (ROUTE) {
   // Grade (max over 10 m), the deepest cut (raw ground over the deck, centre line) and the deepest fill, per run.
   const stats = (e) => {
     const p = e.points, c = e.polyCum
-    let g = 0, cut = 0, fill = 0, j = 0
+    let g = 0, gAt = 0, cut = 0, fill = 0, j = 0
     for (let i = 0; i < p.length; i++) {
       while (j < p.length - 1 && c[j] - c[i] < 10) j++
-      if (c[j] - c[i] >= 10) g = Math.max(g, Math.abs(p[j].y - p[i].y) / (c[j] - c[i]))
+      if (c[j] - c[i] >= 10 && Math.abs(p[j].y - p[i].y) / (c[j] - c[i]) > g) { g = Math.abs(p[j].y - p[i].y) / (c[j] - c[i]); gAt = c[i] }
       const r = rawH(p[i].x, p[i].z) - p[i].y; cut = Math.max(cut, r); fill = Math.max(fill, -r)
     }
-    return { km: c.at(-1) / 1000, grade: 100 * g, cut, fill, bores: e.tunnelSpans?.length ?? 0 }
+    return { km: c.at(-1) / 1000, grade: 100 * g, gAt, cut, fill, bores: e.tunnelSpans?.length ?? 0 }
   }
   const L = stats(leg.entry), B = stats(boss.entry)
+  if (arg('xs', null)) { const p = boss.entry.points, c = boss.entry.polyCum, out = []; for (let i = 0; i < p.length; i++) if (Math.abs(c[i] - B.gAt) < 40) out.push(`${c[i].toFixed(0)}:${p[i].y.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`); console.log('    steepest: s:deck/raw ' + out.join(' ') + ` | infeasible ${w.road._v2Infeasible} siteS ${boss.siteS.map(v => v.toFixed(0))}`) }
   // DEC-507 live slides on the leg (not built in this slice): the live slide finder's candidates, both senses, every 20 m.
   let liveCands = 0
   for (const dir of [1, -1]) for (let s = 60; s < leg.entry.polyCum.at(-1) - 60; s += 20) if (candidateAt(w.road, heightAt, leg.entry, s, dir, 60 / 3.6)) liveCands++
@@ -324,9 +325,21 @@ if (ROUTE) {
   console.log(`  exits scored ${plan.scores.length}: ${plan.scores.map(o => `${o.key.slice(0, 26)} ${o.found}/5 dig ${o.dig}`).join(' · ')}`)
   console.log(`  open exit ${plan.exit.key} cut at (${plan.exit.x.toFixed(0)}, ${plan.exit.z.toFixed(0)}); camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)}) on ${camp.runKey === leg.key ? 'the leg' : 'NOT the leg'}` : 'NONE'}`)
   console.log(`  leg ${L.km.toFixed(2)} km, grade ≤ ${L.grade.toFixed(1)} %, cut ≤ ${L.cut.toFixed(1)} m, fill ≤ ${L.fill.toFixed(1)} m, bores ${L.bores}; live-slide candidates ${liveCands}`)
-  console.log(`  boss ${B.km.toFixed(2)} km, grade ≤ ${B.grade.toFixed(1)} %, cut ≤ ${B.cut.toFixed(1)} m, fill ≤ ${B.fill.toFixed(1)} m, bores ${B.bores}; sites ${plan.sites.length}/5`)
-  plan.sites.forEach((st, k) => console.log(`    site ${k + 1} (${siteDeck[k].x.toFixed(0)}, ${siteDeck[k].z.toFixed(0)}) ${(boss.siteS[k] / 1000).toFixed(2)} km: dig asked ${boss.dig[k].toFixed(2)} m (pre-route ${st.dig.toFixed(2)}), raw over deck ${digBuilt[k].toFixed(2)} m | built: ${holds[k].ok ? 'HOLDS' : `FAILS at ${holds[k].fails} station-sides`}, open ground to the barrier L ${holds[k].gap[0].toFixed(1)} / R ${holds[k].gap[1].toFixed(1)} m (${holds[k].kind.join(' / ')})`))
-  const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.length, holds: holds.filter(h => h.ok).length,
+  console.log(`  boss ${B.km.toFixed(2)} km, grade ≤ ${B.grade.toFixed(1)} % (at ${B.gAt.toFixed(0)} m), cut ≤ ${B.cut.toFixed(1)} m, fill ≤ ${B.fill.toFixed(1)} m, bores ${B.bores}; sites ${plan.sites.filter(Boolean).length}/5, re-pick rounds ${bw.rounds}`)
+  plan.sites.filter(Boolean).forEach((st, k) => console.log(`    site ${k + 1} (${siteDeck[k].x.toFixed(0)}, ${siteDeck[k].z.toFixed(0)}) ${(boss.siteS[k] / 1000).toFixed(2)} km: dig ${st.dig.toFixed(2)} m, raw over deck ${digBuilt[k].toFixed(2)} m | built: ${holds[k].ok ? 'HOLDS' : `FAILS at ${holds[k].fails} station-sides`}, open ground to the barrier L ${holds[k].gap[0].toFixed(1)} / R ${holds[k].gap[1].toFixed(1)} m (${holds[k].kind.join(' / ')})`))
+  if (arg('xs', null)) for (const [k, s] of boss.siteS.entries()) for (const [o, side] of holds[k].bad?.slice(0, 2) ?? []) {
+    const q = runAt(boss.entry.points, boss.entry.polyCum, s + o), row = [], raw = []
+    for (let d = 5; d <= 16; d += 0.5) { row.push((heightAt(q.x - q.tz * side * d, q.z + q.tx * side * d) - q.y).toFixed(2)); raw.push((rawH(q.x - q.tz * side * d, q.z + q.tx * side * d) - q.y).toFixed(1)) }
+    console.log(`    bad site ${k + 1} at ${o.toFixed(1)} m side ${side}: built 5…16 by 0.5: ${row.join(' ')}\n       raw: ${raw.join(' ')}`)
+  }
+  if (arg('xs', null) === '2') for (const [k, s] of boss.siteS.entries()) {   // --xs=1: the built cross-sections at each site's middle
+    const q = runAt(boss.entry.points, boss.entry.polyCum, s), row = []
+    for (let d = -24; d <= 24; d += 2) row.push((heightAt(q.x - q.tz * d, q.z + q.tx * d) - q.y).toFixed(1))
+    const raw = []
+    for (let d = -24; d <= 24; d += 4) raw.push((rawH(q.x - q.tz * d, q.z + q.tx * d) - q.y).toFixed(1))
+    console.log(`    xs site ${k + 1} built (−24…24 m by 2, over the deck): ${row.join(' ')}\n       raw (by 4): ${raw.join(' ')} | tunnel ${!!boss.entry.tunnelSpans?.some(t => t.s0 < s + 30 && t.s1 > s - 30)}`)
+  }
+  const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
     deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands }
   console.log(`RESULT ${JSON.stringify(res)}`)
   // The sheet's data: the region, the network, the story roads, the sites.

@@ -32,7 +32,7 @@ import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js' 
 import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, PAD_RIM_HOLD } from './road-carve.js'
 import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
-import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives } from './centerline.js'
+import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives, makePrimitive } from './centerline.js'
 import { delaunay, urquhartEdges } from './road-graph.js'
 
 // A CHUNK_SIZE tile's (tx, tz) as ONE number — a Map key that costs no string build per lookup.
@@ -2742,60 +2742,74 @@ export class RoadSystem {
     }
 
     /**
-     * One story road through `nodes` ([{ id?, x, z, dx, dz }], the heading each is passed at), registered as ONE run
-     * from the first node to the last (keyed g:<first>:<last>, so edgeParData finds it): each pair routed by _edgeCenterline with both headings pinned, the pieces joined
-     * into one centerline, one profile solved over it (yA pins the start's deck, e.g. a storyTrim cut).
-     * DIG (DEC-507): at the nodes listed in `sites`, need(k, q) (q = { x, z, y, tx, tz } on a first solve) says how far
-     * [m] to lower the road there; the second solve takes the ground that much lower over ± core m, eased out over
-     * `taper` m, so the solver's own grade rules hold. Where that leaves the deck in cut, the bank is the storyCut face
-     * (_carveCrossSection) over ± bankCore m of each site, eased in over bankFade m.
-     * @returns {{ key, entry, ids, siteS: number[], dig: number[] } | null} siteS on the run's driven arc (polyCum)
+     * One story road through `nodes` ([{ id?, x, z, dx, dz, hold?, holdY? }], the heading each is passed at),
+     * registered as ONE run from the first node to the last (keyed g:<first>:<last>, so edgeParData finds it).
+     * A node with `hold` W is a straight stretch c − W·d … c + W·d along its heading (a boss site: the heap lies on a
+     * straight); between stretches each piece is routed by _edgeCenterline with both headings pinned. Every piece is one
+     * centerline. The routed pieces are solved by the world's own profile solve (_v2GradePts), their ends pinned to the
+     * stretch's deck (yA pins the run's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule). A
+     * stretch's deck runs straight between holdY = [near, middle, far] (DEC-507: the caller digs it below the ground).
+     * Its bank is the storyCut face (_carveCrossSection) over ± bankCore m of the middle, eased in over bankFade m.
+     * @returns {{ key, entry, ids, siteS: number[] } | null} siteS = each stretch's middle on the driven arc (polyCum)
      */
-    addStoryRun(nodes, { yA, sites = [], need = null, core = 20, taper = 60, bankCore = 30, bankFade = 10, bankSlope = 1.2 } = {}) {
-        const ids = nodes.map(nd => nd.id ?? _bendId(nd.x, nd.z)), key = `g:${_idKey(ids[0])}:${_idKey(ids.at(-1))}`
-        const prims = [], joinS = [0]
-        for (let i = 1; i < nodes.length; i++) {
-            const a = nodes[i - 1], b = nodes[i]
-            const cl = this._edgeCenterline(ids[i - 1], ids[i], { startDir: { x: a.dx, z: a.dz }, goalDir: { x: b.dx, z: b.dz } })
-            if (!cl || !(cl.length > 1e-6)) return null
-            prims.push(...cl.primitives); joinS.push(joinS.at(-1) + cl.length)
+    addStoryRun(nodes, { yA, bankCore = 30, bankFade = 10, bankSlope = 1.2 } = {}) {
+        const ends = nodes.map(nd => {
+            const W = nd.hold ?? 0
+            return { a: { x: nd.x - nd.dx * W, z: nd.z - nd.dz * W }, b: { x: nd.x + nd.dx * W, z: nd.z + nd.dz * W }, W }
+        })
+        const ids = nodes.map((nd, i) => nd.id ?? _bendId(nd.x, nd.z)), key = `g:${_idKey(ids[0])}:${_idKey(ids.at(-1))}`
+        const endId = (i, p) => (ends[i].W ? _bendId(p.x, p.z) : ids[i])
+        const sample = (c) => {
+            const m = Math.max(1, Math.ceil(c.length / PROTO_SAMPLE_DS)), P = new Array(m + 1), A = new Float64Array(m + 1)
+            for (let i = 0; i <= m; i++) { const t = c.length * i / m, q = c.pointAt(t); A[i] = t; P[i] = new THREE.Vector3(q.x, this._coarseH(q.x, q.z), q.z) }
+            return { P, A }
         }
-        const cl = new Centerline(prims)
-        const sample = (bias) => {
-            const n = Math.max(1, Math.ceil(cl.length / PROTO_SAMPLE_DS)), pts = new Array(n + 1), clArc = new Float64Array(n + 1)
-            for (let i = 0; i <= n; i++) {
-                const s = cl.length * i / n, p = cl.pointAt(s)
-                clArc[i] = s; pts[i] = new THREE.Vector3(p.x, this._coarseH(p.x, p.z), p.z)
+        // Each piece on its own: a routed one is solved with its ends pinned, and re-planned on the hard-grade rungs when
+        // it cannot solve (the never-drape ladder _registerRun climbs); a stretch's deck runs straight between its holdY.
+        const prims = [], pieces = [], pts = [], arcs = [], tunnelSpans = []
+        let s = 0
+        const add = (c, P, A, hold, ts) => {
+            prims.push(...c.primitives)
+            for (let i = pts.length ? 1 : 0; i < P.length; i++) { pts.push(P[i]); arcs.push(s + A[i]) }
+            for (const t of ts ?? []) tunnelSpans.push({ ...t, s0: t.s0 + s, s1: t.s1 + s })
+            pieces.push({ s0: s, s1: s + c.length, hold }); s += c.length
+        }
+        for (let i = 0; i < nodes.length; i++) {
+            if (i > 0) {
+                const a = nodes[i - 1], b = nodes[i], ia = endId(i - 1, ends[i - 1].b), ib = endId(i, ends[i].a)
+                const dirs = { startDir: { x: a.dx, z: a.dz }, goalDir: { x: b.dx, z: b.dz } }
+                const yS = i === 1 ? yA : nodes[i - 1].holdY?.[2], yE = nodes[i].holdY?.[0]
+                let best = null
+                for (const mult of [0, ...HARD_GRADE_RUNGS]) {
+                    const c = this._edgeCenterline(ia, ib, dirs, mult || undefined)
+                    if (!c || !(c.length > 1e-6)) continue
+                    const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
+                    const ts = this._v2GradePts(P, A, { yA: yS, yB: yE })
+                    const ok = (this._v2Infeasible || 0) === inf0
+                    if (ok || !best) best = { c, P, A, ts }
+                    if (ok) break
+                }
+                if (!best) return null
+                add(best.c, best.P, best.A, -1, best.ts)
             }
-            return { pts, clArc, tunnelSpans: this._v2GradePts(pts, clArc, { yA, bias }) }
+            if (ends[i].W) {
+                const nd = nodes[i], W = ends[i].W
+                const c = new Centerline([makePrimitive(ends[i].a.x, ends[i].a.z, Math.atan2(nd.dz, nd.dx), 2 * W, 0)])
+                const { P, A } = sample(c), [y0, y1, y2] = nd.holdY
+                for (let k = 0; k < P.length; k++) P[k].y = A[k] < W ? y0 + (y1 - y0) * A[k] / W : y1 + (y2 - y1) * Math.min(1, (A[k] - W) / W)
+                add(c, P, A, i, null)
+            }
         }
-        const ease = (u) => u <= 0 ? 1 : u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u)
-        let r = sample(null), dig = sites.map(() => 0)
-        const at = (s) => {
-            const { pts, clArc } = r
-            let i = 1
-            while (i < pts.length - 1 && clArc[i] < s) i++
-            const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
-            const u = Math.min(1, Math.max(0, (s - clArc[i - 1]) / Math.max(1e-9, clArc[i] - clArc[i - 1])))
-            return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, y: a.y + (b.y - a.y) * u, tx: (b.x - a.x) / l, tz: (b.z - a.z) / l, i }
-        }
-        if (need && sites.length) {
-            dig = sites.map(k => need(k, at(joinS[k])))
-            if (dig.some(v => v > 0)) r = sample((t) => {
-                let b = 0
-                for (let j = 0; j < sites.length; j++) b = Math.max(b, dig[j] * ease((Math.abs(t - joinS[sites[j]]) - core) / taper))
-                return b
-            })
-        }
-        const { pts, clArc } = r, n = pts.length
-        const polyCum = new Float64Array(n)
-        for (let i = 1; i < n; i++) polyCum[i] = polyCum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
-        const siteS = sites.map(k => polyCum[at(joinS[k]).i])
+        const cl = new Centerline(prims), n = pts.length - 1, clArc = Float64Array.from(arcs)
+        const near = (t) => { let i = 0; while (i < n && clArc[i] < t - 1e-6) i++; return i }
+        const polyCum = new Float64Array(n + 1)
+        for (let i = 1; i <= n; i++) polyCum[i] = polyCum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
+        const siteS = pieces.filter(pc => pc.hold >= 0).map(pc => polyCum[near((pc.s0 + pc.s1) / 2)])
         const entry = { points: pts, arcOrigin: 0, centerline: cl, polyCum, clArc, cellA: ids[0], cellB: ids.at(-1),
-            tunnelSpans: spansOnPolyCum(r.tunnelSpans, clArc, polyCum), story: true,
+            tunnelSpans: tunnelSpans.length ? spansOnPolyCum(tunnelSpans, clArc, polyCum) : null, story: true,
             storyCut: siteS.length ? { at: siteS, core: bankCore, fade: bankFade, slope: bankSlope } : null }
         this._network.set(key, entry)
-        return { key, entry, ids, siteS, dig }
+        return { key, entry, ids, siteS }
     }
 
     /** After the story's edits: what adoptNetwork does after a swap (a rev bump that keeps the frozen deletes, node
@@ -5723,7 +5737,7 @@ export class RoadSystem {
             const x = pts[j - 1].x + (pts[j].x - pts[j - 1].x) * u
             const z = pts[j - 1].z + (pts[j].z - pts[j - 1].z) * u
             st.s[i] = t
-            st.ground[i] = this._coarseH(x, z) - (opts.bias ? opts.bias(t) : 0)   // FEAT-326: a story road's dig (addStoryRun)
+            st.ground[i] = this._coarseH(x, z)
         }
         // BUG-53 trim: a spliced run's outer segment re-solves with its inner end pinned to the
         // WINNER's solved height at the fork, so the two branches leave from the same real deck.
@@ -12270,7 +12284,9 @@ export class RoadSystem {
                 const d = Math.abs(arcSEff - s) - sc.core
                 w = Math.max(w, d <= 0 ? 1 : d >= sc.fade ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d / sc.fade))
             }
-            if (w > 0) blendW += (Math.max(0, 1 - (radDist - carveHalfWidth) * sc.slope / (rawAmp - designY)) - blendW) * w
+            // The face rises from the core EDGE's design height, so the deck's camber does not lay it back.
+            const yEdge = this._carveDirtY(Math.sign(signedLat || 1) * carveHalfWidth, arcSEff, runKey, camberSign, wx, wz)
+            if (w > 0) blendW += (Math.min(1, Math.max(0, 1 - (yEdge + (radDist - carveHalfWidth) * sc.slope - designY) / (rawAmp - designY))) - blendW) * w
         }
 
         return { blendW, gradeY: designY }
@@ -13537,6 +13553,13 @@ export class RoadSystem {
         // A ≥3-way node is a flat plaza: the junction blend's camber-kill is the last word on banking.
         this._applyJunctionBlend(runKey, prof.arcPos, null, prof.camberRad, netEntry.points)   // FEAT-10: camber→0 at shared-anchor junctions
         this._applyMidspanJunctionBlend(runKey, prof.arcPos, null, prof.camberRad)   // FEAT-07 Step 2: camber→0 at AT_GRADE crossings
+        // FEAT-326 PROTOTYPE: a boss site's straight is flat across (its banks are measured from the deck), eased over 20 m.
+        const sc = netEntry.storyCut
+        if (sc) for (let i = 0; i < prof.arcPos.length; i++) {
+            let w = 0
+            for (const s of sc.at) { const d = Math.abs(prof.arcPos[i] - s) - sc.core; w = Math.max(w, d <= 0 ? 1 : d >= 20 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d / 20)) }
+            prof.camberRad[i] *= 1 - w
+        }
         return prof
     }
 

@@ -77,6 +77,7 @@ export const SITE = {
   wallDeg: 45,        // DEC-507: "slope of 1"
   wallLen: 3,         // DEC-507: "3m up the slope" — measured along the slope (at exactly 45°, 2.1 m of height)
   marginM: 15,        // [DEFAULT] the barrier holds this far before and past the heap
+  stepM: 0.25,        // the walk's step: a coarser one loses up to a step of slope at each end of the face
 }
 
 export const ROUTE = {
@@ -89,6 +90,9 @@ export const ROUTE = {
   digMax: 3,          // DEC-507: "up to 3 m"
   bankSlope: 1.2,     // [DEFAULT] the dug bank's face (50°): a 45° face would meet the rule only at its exact slope
   keepOutM: 300,      // [DEFAULT] every site this far outside the trim radius (clear of the closed exits' stubs)
+  repick: 2,          // [DEFAULT] rounds of re-picking a site that fails as built
+  siteGrade: 0.10,    // [DEFAULT] the ground's grade along a site's straight at most this (its deck follows the ground)
+  digPad: 0.3,        // [DEFAULT] m dug past the need: the deck's crown and clearance stand between it and the carve
 }
 
 /** Mean heap length [m] along the road: build()'s length for the mean rock mix. */
@@ -98,23 +102,23 @@ export const heapLenM = (P = BOSS) => {
 }
 
 /**
- * The wall or drop on one side of station `c` ({x, z, tx, tz}), or null: walking out from `halfW` in 1 m steps, the
- * first run of same-sign steps each ≥ wallDeg whose length along the slope adds up to wallLen, starting within bandM.
+ * The wall or drop on one side of station `c` ({x, z, tx, tz}), or null: walking out from `halfW` in stepM steps, the
+ * first run of same-sign stepM steps each ≥ wallDeg whose length along the slope adds up to wallLen, starting within bandM.
  * @returns {null | { d: number, len: number, kind: 'wall'|'drop' }} d = the centre line to its foot (wall) or lip (drop) [m]
  */
 export function wallAt (heightAt, c, side, halfW = 5, S = SITE) {
-  const nx = -c.tz * side, nz = c.tx * side, tan = Math.tan(S.wallDeg * Math.PI / 180) - 1e-6
+  const nx = -c.tz * side, nz = c.tx * side, st = S.stepM, tan = Math.tan(S.wallDeg * Math.PI / 180) * st - 1e-6
   let start = -1, acc = 0, sign = 0, hPrev = heightAt(c.x + nx * halfW, c.z + nz * halfW)
-  for (let d = halfW; d < S.bandM + S.wallLen + 2; d++) {
-    const hn = heightAt(c.x + nx * (d + 1), c.z + nz * (d + 1)), dh = hn - hPrev, sg = Math.sign(dh)
+  for (let d = halfW; d < S.bandM + S.wallLen + 2; d += st) {
+    const hn = heightAt(c.x + nx * (d + st), c.z + nz * (d + st)), dh = hn - hPrev, sg = Math.sign(dh)
     hPrev = hn
     if (Math.abs(dh) >= tan && (sg === sign || start < 0)) {
       if (start < 0) { if (d >= S.bandM) return null; start = d; sign = sg; acc = 0 }
-      acc += Math.hypot(1, dh)
+      acc += Math.hypot(st, dh)
       if (acc >= S.wallLen) return { d: start, len: acc, kind: sign > 0 ? 'wall' : 'drop' }
     } else if (start >= 0) {
       start = -1; acc = 0; sign = 0
-      if (Math.abs(dh) >= tan) { if (d >= S.bandM) return null; start = d; sign = sg; acc = Math.hypot(1, dh) }
+      if (Math.abs(dh) >= tan) { if (d >= S.bandM) return null; start = d; sign = sg; acc = Math.hypot(st, dh) }
     }
   }
   return null
@@ -128,46 +132,63 @@ export function wallAt (heightAt, c, side, halfW = 5, S = SITE) {
  */
 export function siteHolds (heightAt, e, s, S = SITE, P = BOSS) {
   const win = heapLenM(P) / 2 + S.marginM, half = P.widthM / 2, gap = [0, 0], kind = ['', '']
+  if (e.tunnelSpans?.some(t => t.s1 > s - win - 20 && t.s0 < s + win + 20)) return { ok: false, fails: Infinity, gap, kind: ['bore', 'bore'] }
   let fails = 0
+  const bad = []
   for (let k = -win; k <= win; k += 3) {
     const q = runAt(e.points, e.polyCum, s + k)
     for (const [i, side] of [[0, 1], [1, -1]]) {
       const w = wallAt(heightAt, q, side, half, S)
-      if (!w) { fails++; continue }
+      if (!w) { fails++; bad.push([k, side]); continue }
       gap[i] = Math.max(gap[i], w.d - half); kind[i] ||= w.kind
     }
   }
-  return { ok: fails === 0, fails, gap, kind }
+  return { ok: fails === 0, fails, gap, kind, bad }
 }
 
 /**
- * How far [m] the road must dig in at a site for both banks, the deck at `q` ({x, z, y, tx, tz}) on raw ground `rawH`:
- * 0 on a side whose ground already holds a barrier at every station; otherwise the bank's height (wallLen up a
- * bankSlope face) minus how far the ground 8–12 m out (the carve core's edge and past) already stands over the deck,
- * its lowest over the window. Infinity when a station is wet (`isWet`, a stream or a pond). Uncapped: the caller caps.
+ * How far [m] the road must dig in at a site, the deck at `q` ({x, z, y?, tx, tz}; y absent = the raw ground at each
+ * station) on raw ground `rawH`. Per side and station (the heap's middle and ±(heap/2 + marginM)):
+ *   - a DROP: the raw ground falls ≥ 45° for wallLen m along the slope, starting past where the fill (roadFillSlope 3:1
+ *     from the deck) meets it and within bandM: no dig;
+ *   - else a CUT bank: the storyCut face rises at bankSlope from the carve core's edge (CORE_M) until it meets the raw
+ *     ground; it must stand wallLen m along the slope. The least dig D (0…digMax) that makes it so.
+ * The site's dig is the largest over both sides and the stations; Infinity when no D ≤ digMax serves, or a station is
+ * wet (`isWet`: a stream or a pond), or the ground climbs more than siteGrade along the stretch.
  */
+const CORE_M = 8   // road.js carveHalfWidth: roadHalfWidth 5 + roadCarveExtraWidth 3 (under roadMinTurnRadius 15)
 export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = ROUTE) {
-  const win = heapLenM(P) / 2 + S.marginM, half = P.widthM / 2, hNeed = S.wallLen / Math.hypot(1, 1 / R.bankSlope) + 0.2
-  const st = [-win, 0, win].map(k => ({ x: q.x + q.tx * k, z: q.z + q.tz * k, tx: q.tx, tz: q.tz }))
+  const win = heapLenM(P) / 2 + S.marginM, half = P.widthM / 2, hNeed = S.wallLen / Math.hypot(1, 1 / R.bankSlope) + 0.1
+  const st = [0, -win - 5, win + 5, -win / 2, win / 2].map(k => ({ x: q.x + q.tx * k, z: q.z + q.tz * k, tx: q.tx, tz: q.tz }))
   if (st.some(c => isWet(c.x, c.z) || isWet(c.x - c.tz * half, c.z + c.tx * half) || isWet(c.x + c.tz * half, c.z - c.tx * half))) return Infinity
-  let dig = 0
-  for (const side of [1, -1]) {
-    if (st.every(c => wallAt(rawH, c, side, half, S))) continue
-    let rel = Infinity
-    for (const c of st) {
-      const y = q.y ?? rawH(c.x, c.z)
-      for (const d of [8, 10, 12]) rel = Math.min(rel, rawH(c.x - c.tz * side * d, c.z + c.tx * side * d) - y)
+  if (Math.abs(rawH(st[2].x, st[2].z) - rawH(st[1].x, st[1].z)) > R.siteGrade * 2 * (win + 5)) return Infinity   // the stretch's deck follows the ground
+  let need = 0
+  for (const c of st) {
+    const y = q.y ?? rawH(c.x, c.z)
+    for (const side of [1, -1]) {
+      const nx = -c.tz * side, nz = c.tx * side
+      const r = []   // raw over the deck, every 0.5 m from the core edge out to the band
+      for (let lat = CORE_M; lat <= S.bandM; lat += 0.5) r.push(rawH(c.x + nx * lat, c.z + nz * lat) - y)
+      const fillToe = CORE_M + 3 * Math.max(0, -r[0]) + 1
+      if (fillToe < S.bandM && wallAt(rawH, c, side, fillToe, S)?.kind === 'drop') continue
+      const bank = (D) => { for (let i = 0; i < r.length; i++) if (r[i] + D <= i * 0.5 * R.bankSlope) return Math.max(0, r[i] + D); return Infinity }
+      if (bank(0) >= hNeed) continue
+      if (bank(R.digMax) < hNeed) return Infinity
+      let lo = 0, hi = R.digMax
+      for (let it = 0; it < 10; it++) { const m = (lo + hi) / 2; if (bank(m) >= hNeed) hi = m; else lo = m }
+      need = Math.max(need, hi)
     }
-    dig = Math.max(dig, hNeed - rel)
   }
-  return Math.max(0, dig)
+  return need
 }
 
 /** The best site in one search window round (cx, cz) along unit axis (ux, uz): the least dig, then the heading nearest
- *  the axis, then the nearest the axis point. Coarse lattice, then the fine one round the coarse best. */
-function bestSite (rawH, isWet, cx, cz, ux, uz, R = ROUTE) {
+ *  the axis, then the nearest the axis point. Coarse lattice, then (fine) the fine one round the coarse best. Points
+ *  within 150 m of one in `skip` are passed over (a re-pick after a site failed as built). */
+function bestSite (rawH, isWet, cx, cz, ux, uz, { fine = true, skip = [] } = {}, R = ROUTE) {
   let best = null
   const tryAt = (x, z, off) => {
+    if (skip.some(o => Math.hypot(o.x - x, o.z - z) < 150)) return
     const a = off * Math.PI / 180, tx = ux * Math.cos(a) - uz * Math.sin(a), tz = ux * Math.sin(a) + uz * Math.cos(a)
     const dig = digNeed(rawH, { x, z, tx, tz }, isWet)
     if (!(dig <= R.digMax)) return
@@ -176,7 +197,7 @@ function bestSite (rawH, isWet, cx, cz, ux, uz, R = ROUTE) {
   }
   for (let a = -R.winAlong; a <= R.winAlong; a += R.grid) for (let l = -R.winLat; l <= R.winLat; l += R.grid)
     for (const off of R.turn) tryAt(cx + ux * a - uz * l, cz + uz * a + ux * l, off)
-  if (best) {
+  if (best && fine) {
     const b0 = best, off0 = Math.round(Math.atan2(ux * b0.dz - uz * b0.dx, ux * b0.dx + uz * b0.dz) * 180 / Math.PI)
     for (let a = -R.grid; a <= R.grid; a += R.fine) for (let l = -R.grid; l <= R.grid; l += R.fine)
       for (const off of [off0 - 10, off0, off0 + 10]) tryAt(b0.x + ux * a - uz * l, b0.z + uz * a + ux * l, off)
@@ -197,58 +218,82 @@ function flatAt (rawH, isWet, x, z, reach = 300) {
   return best ?? { x, z }
 }
 
+const _dirTo = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { dx: (b.x - a.x) / l, dz: (b.z - a.z) / l } }
+
 /**
  * DEC-507/510: which exit opens, where the camp stands, the five sites and the end. Every exit is scored by the ground
  * beyond it: the camp ROUTE.legM out along its outward axis (the exit's own heading, bent outward), then a corridor of
- * ROUTE.bossM on the same axis with five search windows; an exit's score is the sites it finds, then their total dig.
+ * ROUTE.bossM on the same axis with five search windows (coarse lattice only, for the score); an exit's score is the
+ * sites it finds, then their total dig. The winner's sites are then searched again on the fine lattice.
  * Pure: `exits` from road.js storyTrim (sorted), the region's centre, the trim radius, raw ground, a water test.
- * @returns {{ exit, camp: {x, z, dx, dz}, sites: Array<{x, z, dx, dz, dig}>, end: {x, z, dx, dz}, scores } | null}
+ * @returns {{ exit, ux, uz, camp, win: Array<{x, z}>, sites: Array<{x, z, dx, dz, dig}>, end, scores } | null}
  */
 export function planBossWorld (exits, center, trimR, rawH, isWet = () => false, R = ROUTE) {
   const plans = []
+  const away = (st) => st && Math.hypot(st.x - center.x, st.z - center.z) > trimR + R.keepOutM ? st : null
   for (const ex of exits) {
     let ux = ex.x - center.x, uz = ex.z - center.z
     const rl = Math.hypot(ux, uz) || 1
     ux = ux / rl + ex.tx; uz = uz / rl + ex.tz
     const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul
     const camp = flatAt(rawH, isWet, ex.x + ux * R.legM, ex.z + uz * R.legM)
-    const sites = []
-    for (const f of R.at) {
-      const st = bestSite(rawH, isWet, camp.x + ux * R.bossM * f, camp.z + uz * R.bossM * f, ux, uz, R)
-      if (st && Math.hypot(st.x - center.x, st.z - center.z) > trimR + R.keepOutM) sites.push(st)
-    }
-    const end = flatAt(rawH, isWet, camp.x + ux * R.bossM, camp.z + uz * R.bossM, 200)
-    plans.push({ exit: ex, ux, uz, camp, sites, end, found: sites.length, dig: sites.reduce((a, s) => a + s.dig, 0) })
+    const win = R.at.map(f => ({ x: camp.x + ux * R.bossM * f, z: camp.z + uz * R.bossM * f }))
+    const sites = win.map(w => away(bestSite(rawH, isWet, w.x, w.z, ux, uz, { fine: false }, R))).filter(Boolean)
+    plans.push({ exit: ex, ux, uz, camp, win, found: sites.length, dig: sites.reduce((a, s) => a + s.dig, 0) })
   }
   if (!plans.length) return null
   plans.sort((a, b) => (b.found - a.found) || (a.dig - b.dig) || (a.exit.key < b.exit.key ? -1 : 1))
-  const p = plans[0], dir = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { dx: (b.x - a.x) / l, dz: (b.z - a.z) / l } }
-  const first = p.sites[0] ?? p.end, last = p.sites.at(-1) ?? p.camp
-  return { exit: p.exit, camp: { x: p.camp.x, z: p.camp.z, ...dir(p.camp, first) }, sites: p.sites, end: { x: p.end.x, z: p.end.z, ...dir(last, p.end) },
-    scores: plans.map(q => ({ key: q.exit.key, found: q.found, dig: +q.dig.toFixed(2) })) }
+  const p = plans[0]
+  p.sites = p.win.map(w => away(bestSite(rawH, isWet, w.x, w.z, p.ux, p.uz, {}, R)))
+  p.end = flatAt(rawH, isWet, p.camp.x + p.ux * R.bossM, p.camp.z + p.uz * R.bossM, 200)
+  p.scores = plans.map(q => ({ key: q.exit.key, found: q.found, dig: +q.dig.toFixed(2) }))
+  return p
 }
 
 /**
  * The boss world on a built story region, in place: trim at R + ROUTE.trimM (DEC-509), plan (planBossWorld), route the
  * camp leg from the open exit's cut and the boss road from the camp through the sites (road.js addStoryRun, the dig at
- * each site), hand the network over (storyRoadsDone), move the camp to the leg's end (poi.js moveCamp). `heightAt` is
- * the carved ground, read only after the hand-over, to check each site as built (siteHolds).
- * @returns {{ plan, leg, boss, holds: Array<object>, ms: number } | null}
+ * each site), hand the network over (storyRoadsDone), check each site on the built ground (`heightAt`, the carved
+ * height: siteHolds). A site that fails as built is re-picked in its window (up to ROUTE.repick rounds) and the boss
+ * road routed again. Then the camp moves to the leg's end (poi.js moveCamp).
+ * @returns {{ plan, leg, boss, holds: Array<object>, rounds: number, ms: number } | null}
  */
 export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet = () => false }) {
   const t0 = performance.now(), trimR = R + ROUTE.trimM
   const exits = road.storyTrim(center, trimR)
   const plan = planBossWorld(exits, center, trimR, rawH, isWet)
   if (!plan) { road.storyRoadsDone(); return null }
-  const ex = plan.exit
-  const leg = road.addStoryRun([{ id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }, plan.camp], { yA: ex.y })
-  const nodes = [plan.camp, ...plan.sites, plan.end]
-  const boss = leg && road.addStoryRun(nodes, { sites: plan.sites.map((_, i) => i + 1),
-    need: (k, q) => Math.min(ROUTE.digMax, digNeed(rawH, q, isWet)) })
-  road.storyRoadsDone()
+  const ex = plan.exit, dir = (a, b) => _dirTo(a, b)
+  const sites = () => plan.sites.filter(Boolean)
+  const campNode = () => ({ x: plan.camp.x, z: plan.camp.z, ...dir(plan.camp, sites()[0] ?? plan.end) })
+  const leg = road.addStoryRun([{ id: ex.id, x: ex.x, z: ex.z, dx: ex.tx, dz: ex.tz }, campNode()], { yA: ex.y })
+  let boss = null, holds = [], rounds = 0
+  const skip = plan.sites.map(() => [])
+  for (; leg; rounds++) {
+    const ss = sites(), last = ss.at(-1) ?? plan.camp
+    // A site is a straight stretch through its window (heap ± marginM, + 5 m); its deck the raw ground less its dig
+    // (DEC-507: dug in up to digMax) at the stretch's ends and middle, as digNeed measured it.
+    const W = heapLenM() / 2 + SITE.marginM + 5
+    const deck = (st, k) => rawH(st.x + st.dx * k, st.z + st.dz * k) - Math.min(ROUTE.digMax, st.dig + ROUTE.digPad)
+    boss = road.addStoryRun([campNode(), ...ss.map(st => ({ ...st, hold: W, holdY: [deck(st, -W), deck(st, 0), deck(st, W)] })),
+      { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }], { bankSlope: ROUTE.bankSlope })
+    road.storyRoadsDone()
+    if (!boss) break
+    holds = boss.siteS.map(s => siteHolds(heightAt, boss.entry, s))
+    if (holds.every(h => h.ok) || rounds >= ROUTE.repick) break
+    // Re-pick each failed site in its own window, past the ones already tried; the camp's heading follows the first.
+    let i = 0
+    for (let w = 0; w < plan.sites.length; w++) {
+      if (!plan.sites[w]) continue
+      if (!holds[i++].ok) {
+        skip[w].push(plan.sites[w])
+        plan.sites[w] = bestSite(rawH, isWet, plan.win[w].x, plan.win[w].z, plan.ux, plan.uz, { skip: skip[w] }) ?? plan.sites[w]
+      }
+    }
+    road._network.delete(boss.key)
+  }
   if (leg) pois?.moveCamp(leg.ids[0], leg.ids.at(-1), ex.key)
-  const ms = performance.now() - t0
-  return { plan, leg, boss, holds: boss ? boss.siteS.map(s => siteHolds(heightAt, boss.entry, s)) : [], ms }
+  return { plan, leg, boss, holds, rounds, ms: performance.now() - t0 }
 }
 
 /** Volume [m³] of a closed triangle mesh (non-indexed): the signed tetrahedra to the origin, summed. */
