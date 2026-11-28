@@ -483,10 +483,13 @@ if (ROUTE) {
       for (const out of [true, false]) {
         legs.drive = null; dir.clear()
         const sg = out ? 1 : -1, open = []
-        let lastStream = -1e9
+        let lastStream = { x: 1e9, z: 1e9 }
         for (let s = out ? 0 : L; sg * ((out ? L : 0) - s) > 0; s += sg * V * DT) {
           const c = runAt(pts, cum, s), t = { x: c.x - sg * c.tz * 2.5, y: c.y, z: c.z + sg * c.tx * 2.5, vx: sg * c.tx * V, vz: sg * c.tz * V }
-          if (Math.abs(s - lastStream) > 40) { w.stream(t.x, t.z); lastStream = s }
+          // The colliders stream round the live slide's face (else ~3 s ahead): the kinematic truck needs none, and the rig's
+          // 3 × 3 chunk ring round the truck left a fast truck's face (~90 m ahead) over no ground, its rocks falling through.
+          const live = open.find(o => !o.done), fo = live ? live.pk.face.rel : runAt(pts, cum, Math.max(0, Math.min(L, s + sg * 3 * V)))
+          if (Math.hypot(fo.x - lastStream.x, fo.z - lastStream.z) > 30) { w.stream(fo.x, fo.z); lastStream = fo }
           const pk = dir.pick, ev = dir.events
           dir.update(DT, t, true, legs.gate(t, dir))
           if (dir.events > ev && pk) open.push({ e: w.road._network.get(pk.key), pk, bodies: dir.slides.at(-1).bodies, t0: 0, deck: [], lane: [] })
