@@ -2775,14 +2775,15 @@ export class RoadSystem {
      * both headings pinned and solved by the world's own profile solve (_v2GradePts), its ends pinned to the stretch's
      * deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule).
      * Nothing is registered unless every piece routes; when one does not, `_storyFailAt` = its far node's index. With
-     * `joinMax` [°] a piece that leaves or meets a pinned node more than that off its heading counts as not routed, and so
-     * does one that comes within a deck width of another road outside its two nodes' mouths (`avoid`: more lines, [{x, z, y}]).
+     * `joinMax` [°] a piece that leaves or meets a pinned node more than that off its heading counts as not routed; with
+     * `avoid` (more lines to keep clear of, [{x, z, y}] each) so does one that comes within a deck width of another road
+     * outside its two nodes' mouths.
      * `gA` pins the road's start grade (with yA: a storyTrim cut's own grade, `g`).
      * @returns {{ keys, entries, ids, sites: Array<{ e, s }>, path, siteS: number[] } | null} sites = each stretch's run
      *   and its middle on it; path = the pieces end to end (points, polyCum, centerline, tunnelSpans; NOT a network entry:
      *   the sites' places on it are siteS) for whoever walks the whole road.
      */
-    addStoryRun(nodes, { yA, gA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax, avoid = [] } = {}) {
+    addStoryRun(nodes, { yA, gA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax, avoid } = {}) {
         // The reach at each end of a stretch: the deck goes on straight past the window at the window's own chord grade
         // (capped at gMaxRoad), for up to `reach` m and while it stays within the fill the router can start from (fillMax,
         // less 2 m). Following the dug ground instead ran up to 64 % at a site over a crest, and its end grade met the
@@ -2817,7 +2818,7 @@ export class RoadSystem {
             for (let t = 0; t <= E.len; t += PROTO_SAMPLE_DS) P.push({ x: E.a.x + nd.dx * t, y: stY(i, t), z: E.a.z + nd.dz * t })
             return [flat(P)]
         })
-        const others = [...[...this._network.values()].filter(e => e.story).map(e => e.points), ...avoid].map(flat)
+        const others = [...[...this._network.values()].filter(e => e.story).map(e => e.points), ...(avoid ?? [])].map(flat)
         const endId = (i, p) => (ends[i].W ? _bendId(p.x, p.z) : ids[i])
         const sample = (c) => {
             const m = Math.max(1, Math.ceil(c.length / PROTO_SAMPLE_DS)), P = new Array(m + 1), A = new Float64Array(m + 1)
@@ -2869,14 +2870,15 @@ export class RoadSystem {
                     if (joinMax != null) {
                         const dev = (th, d) => d ? Math.acos(Math.max(-1, Math.min(1, Math.cos(th) * d.x + Math.sin(th) * d.z))) : 0
                         if (Math.max(dev(c.primitives[0].theta0, dirs.startDir), dev(c.primitives.at(-1).theta1, dirs.goalDir)) > joinMax * Math.PI / 180) continue
-                        // Slice 10: nor may it cross or run onto another road (the berth above only prices nearness). The
-                        // world's at-grade crossing blend took up the height difference: 30–39 %/10 m where the leg hooked
-                        // round a via and back across itself 5–7 m higher or lower (3655922532, 2829222530), and where it
-                        // ran over a trimmed road's end (878477069).
-                        if (this._storyHits(c, occupied, 2 * (this._params.roadHalfWidth ?? 5))) continue
                     }
+                    // Slice 10 (with `avoid`): nor may it cross or run onto another road (the berth above only prices nearness).
+                    // The world's at-grade crossing blend took up the height difference: 30–39 %/10 m where the leg hooked round
+                    // a via and back across itself 5–7 m higher or lower (3655922532, 2829222530).
+                    if (avoid && this._storyHits(c, occupied, 2 * (this._params.roadHalfWidth ?? 5))) continue
                     const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
-                    const ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: i === 1 ? gA : undefined })
+                    let ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: i === 1 ? gA : undefined })
+                    // the start grade gives way before the route does (slice 10: 3717546984's leg had no profile from its cut's grade)
+                    if ((this._v2Infeasible || 0) > inf0 && i === 1 && gA != null) { this._v2Infeasible = inf0; ts = this._v2GradePts(P, A, { yA: yS, yB: yE }) }
                     if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
                     best = { c, P, A, ts }
                     break
