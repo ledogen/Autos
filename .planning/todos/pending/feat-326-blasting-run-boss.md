@@ -240,7 +240,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 
 - Slice 8 picks (DEC-524; `src/boss-slide.js` `CLOCK.startH`, `bossClock`, `vias`/`boreMax`, `bulge`; `src/rockslide.js` `_latToTruck`):
   - DEC-524: the start hour is 06:30 on every seed. [DEFAULT] Taken after 06:30: refused until the next morning (unchanged). Par + the five
-    allowances stay as a reported par finish hour: 16:34–19:50 on 5 random seeds, 28–224 min of slack to nightfall (20:18).
+    allowances stay as a reported par finish hour: 18:02–19:50 on 6 seeds (5 random + 3358738440), 28–136 min of slack to nightfall (20:18).
   - Leg slides: no new number. The director timed its release with the truck's offset across the road measured against the face's own
     station normal; a truck v·T back round a bend read up to ~10 m off its lane (d²κ/2), so a fast truck's slides came seconds late or early.
     It now reads the truck's offset at the truck's own station. The same director runs free roam, so free roam gets the fix too.
