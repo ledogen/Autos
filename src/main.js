@@ -3419,14 +3419,10 @@ function _retroSignFace (m) {
 // (_updateMissionRings). Before this every building in the region drew at any range: past the terrain edge it hung
 // in the sky as a fog-coloured silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
 const _poiYards = []
-// FEAT-302 (DEC-498: "the grey looks bad. lets try having it inherit the ground texture it covers up, otherwise maybe
-// gravel is the solution. the driveway ribbon should be a physics surface"). INHERIT (?drive=inherit, PROTOTYPE switch
-// for the owner's look; one stays at landing): nothing is drawn over a driveway; it IS the carved ground (road.js
-// _poiPadCarve), in the terrain's own texture, and the terrain mesh is the physics heightfield. GRAVEL, the default: a
-// ribbon 2 cm over that ground (road-carve.js driveRibbon) in the terrain's OWN gravel, what a fully cut bench and the road's
-// shoulder wear (the terrain shader with the cut colour and aSurf rock + engineered, as the bore floor, BUG-112), and
-// the SAME vertices are its collider.
-const _driveGravel = _urlParams.get('drive') !== 'inherit'
+// FEAT-302 (DEC-498 "the driveway ribbon should be a physics surface"; DEC-517 gravel, as built): a ribbon 2 cm over the
+// carved ground (road.js _poiPadCarve, road-carve.js driveRibbon) in the terrain's OWN gravel, what a fully cut bench and
+// the road's shoulder wear (the terrain shader with the cut colour and aSurf rock + engineered, as the bore floor,
+// BUG-112), and the SAME vertices are its collider.
 const _driveCut = _hexLin(RANGER_PARAMS.terrainCutoutColor ?? 0x757066)
 const _driveGeos = []
 
@@ -3489,7 +3485,7 @@ function _rebuildPoiMarkers () {
       yard.add(cube)
       _poiMeshes.set(q.id, cube)
     }
-    const rib = _driveGravel ? driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02) : null
+    const rib = driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02)
     if (rib) {
       const g = new THREE.BufferGeometry(), n = rib.positions.length / 3
       const col = new Float32Array(n * 3), surf = new Float32Array(n * 4)
