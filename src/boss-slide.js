@@ -316,9 +316,25 @@ export function onWayOut (way, x, z, r = 25) {
   return false
 }
 
+/** True when run `key`'s inner end (the one nearer `c`) joins, through the world's runs end to end, a point within `rIn` of `c`. */
+function leadsIn (road, key, c, rIn) {
+  const d = p => Math.hypot(p.x - c.x, p.z - c.z), id = cell => JSON.stringify(cell), ends = new Map()
+  for (const e of road._network.values()) if (!e.story) for (const [u, v, p] of [[e.cellA, e.cellB, e.points.at(-1)], [e.cellB, e.cellA, e.points[0]]])
+    (ends.get(id(u)) ?? ends.set(id(u), []).get(id(u))).push([id(v), p])
+  const e = road._network.get(key), start = d(e.points[0]) < d(e.points.at(-1)) ? id(e.cellA) : id(e.cellB)
+  const seen = new Set([start]), open = [start]
+  while (open.length) for (const [v, p] of ends.get(open.pop()) ?? []) {
+    if (d(p) <= rIn) return true
+    if (!seen.has(v)) { seen.add(v); open.push(v) }
+  }
+  return false
+}
+
 export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet = () => false }) {
   const t0 = performance.now(), trimR = R + ROUTE.trimM
-  const exits = road.storyTrim(center, trimR)
+  // An exit must lead in: its inner end reaches the way out's start along the world's roads (2415355188: an exit whose
+  // inner end, 2559 m out, joined only another road out, so the open exit could not be driven to).
+  const exits = road.storyTrim(center, trimR).filter(ex => leadsIn(road, ex.key, center, R - ROUTE.wayInM))
   const plan = planBossWorld(exits, center, trimR, rawH, isWet)
   if (!plan) { road.storyRoadsDone(); return null }
   const ex = plan.exit, dir = (a, b) => _dirTo(a, b)
