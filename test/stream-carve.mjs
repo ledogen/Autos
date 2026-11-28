@@ -195,5 +195,26 @@ const roadBW = (x, z) => road._sampleCarveWorld(x, z, rawHeightWorld(x, z))?.ble
     log(mismatch === 0, 'DETERMINISM', `${n} probe points, ${mismatch} mismatches across independent instances`)
 }
 
+// ── 6. BED-FLOOR (BUG-269) ───────────────────────────────────────────────────────────────────────
+// At EVERY stream point's final (smoothed) position, the carved bed sits ≥ streamDepth below the
+// uncarved ground — by construction (y re-read after the XZ smoothing, then running min). Water only,
+// on several random seeds (seed 6 alone passed by luck before the fix: 0.6 % of points on random
+// seeds were under the 1.5 m floor, worst 1.07 m ABOVE the ground).
+{
+    let n = 0, bad = 0, worst = Infinity
+    for (const seed of [738258760, 1715413199, 1336881312, 840408655]) {
+        const { rawHeightWorld: rh } = makeTerrainHeadless(seed, RANGER_PARAMS, null)
+        const w = new WaterSystem(seed, RANGER_PARAMS, rh)
+        for (const st of w.streamsInBBox(-800, -800, 800, 800)) for (const p of st.points) {
+            const raw = rh(p.x, p.z), c = w.streamCarveSample(p.x, p.z, undefined, raw)
+            const depth = c.blendW * (raw - c.bedY)
+            n++; if (depth < worst) worst = depth
+            if (depth < streamDepth - 1e-6) bad++
+        }
+    }
+    log(n > 1000 && bad === 0, 'BED-FLOOR',
+        `${n} stream points on 4 random seeds: bed ≥ ${streamDepth} m below ground at the final position: ${bad} under, worst ${worst.toFixed(3)} m`)
+}
+
 console.log(`\nSTREAM-CARVE GATE: ${pass} pass, ${fail} FAIL (${pass + fail} total) — exit ${fail ? 1 : 0}`)
 process.exit(fail ? 1 : 0)

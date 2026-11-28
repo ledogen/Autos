@@ -1,6 +1,6 @@
 ---
 id: DEC-424
-status: standing
+status: superseded
 decided: 2026-11-18
 area: world
 governs: FEAT-292, FEAT-103, FEAT-154, src/poi.js, src/offer-board.js, expedition camp, requisition, camp siting

@@ -144,21 +144,25 @@ eaten while driving. Flavor: "A bit melty" (owner, 2026-10-22).
 
 ### Salmon
 status: todo · design: proposed · build: effect, model · needs: fishing, spoilage · where: caught
+**Scope: post alpha** (owner 2026-11-25, DEC-504). (needs fishing)
 A fish species (owner, 2026-10-21 — fish split into four). Alertness that is not repaid; ~6 h fresh
 uncooled, ~36 h in the cooler. Species carry different effects — which, is open.
 
 ### Rainbow trout
 status: todo · design: proposed · build: effect, model · needs: fishing, spoilage · where: caught
+**Scope: post alpha** (owner 2026-11-25, DEC-504). (needs fishing)
 A fish species (owner, 2026-10-21 — fish split into four). Alertness that is not repaid; ~6 h fresh
 uncooled, ~36 h in the cooler. Species carry different effects — which, is open.
 
 ### Brown trout
 status: todo · design: proposed · build: effect, model · needs: fishing, spoilage · where: caught
+**Scope: post alpha** (owner 2026-11-25, DEC-504). (needs fishing)
 A fish species (owner, 2026-10-21 — fish split into four). Alertness that is not repaid; ~6 h fresh
 uncooled, ~36 h in the cooler. Species carry different effects — which, is open.
 
 ### Catfish
 status: todo · design: proposed · build: effect, model · needs: fishing, spoilage · where: caught
+**Scope: post alpha** (owner 2026-11-25, DEC-504). (needs fishing)
 A fish species (owner, 2026-10-21 — fish split into four). Alertness that is not repaid; ~6 h fresh
 uncooled, ~36 h in the cooler. Species carry different effects — which, is open.
 
@@ -246,6 +250,8 @@ reward. Not built: the gas-station sale (no shelf there) and the roadside find (
 ### Bubble wrap
 status: partial · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
 **In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `bubbleWrap` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
+status: todo · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+**Scope: alpha** (owner 2026-11-25, DEC-504).
 1 use, any fragile item: thresholds ×2 (FEAT-116). Spent by the job it protects; how it is put on is open
 (the job card, or on the load in the bed). A reward from work sites and fragile jobs (A–S) (2026-10-21).
 Under $5; never found (2026-10-22). Flavor: "Pop, pop, pop" (owner, 2026-10-22).
@@ -253,6 +259,8 @@ Under $5; never found (2026-10-22). Flavor: "Pop, pop, pop" (owner, 2026-10-22).
 ### Furniture pad
 status: partial · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
 **In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `furniturePad` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
+status: todo · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+**Scope: alpha** (owner 2026-11-25, DEC-504).
 3 uses, `furniture`-tagged items: thresholds ×1.3 and 25% less damage (FEAT-116; owner, 2026-10-22).
 A use is spent when you take the job. $10 at the general store; a B–A reward from farms, work sites,
 the general store, gas stations, the auto shop, and freight jobs; never found. Flavor: "Covered in
@@ -261,6 +269,8 @@ fiberglass for some reason".
 ### Heavy-duty pad
 status: partial · design: ratified · build: effect · needs: cargo protection · where: reward
 **In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `heavyDutyPad` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
+status: todo · design: ratified · build: effect · needs: cargo protection · where: reward
+**Scope: alpha** (owner 2026-11-25, DEC-504).
 3 uses, any fragile item: 50% less damage (FEAT-116; owner, 2026-10-22). A use is spent when you take
 the job. **Never sold:** an A–S reward from farms, work sites, gas stations, the auto shop, the general
 store, and freight jobs (rare); worth $10–30; never found. Flavor: "Not very padded".
@@ -330,6 +340,7 @@ S-only reward from the tackle shop and residences; never found. Open: how many f
 
 ### Fishing gear
 status: todo · design: implied · build: effect · needs: fishing · where: tackleShop
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Required for the fishing minigame (FEAT-37). Proposed by the owner (2026-10-22, "prob"): three rods —
 Basic, Advanced and Professional.
 
@@ -342,6 +353,7 @@ found. Still needs an in-game visual.
 
 ### Chain
 status: todo · design: ratified · build: effect, model · where: mission
+**Scope: cut** (owner 2026-11-25, DEC-504): killed with the log-drag mission.
 The log drag's one-sided distance constraint. Open: carried item, or supplied by the mission?
 
 ### Chainsaw
@@ -360,6 +372,7 @@ FEAT-16 (`M`). Listed so the navigation ladder reads whole.
 
 ### GPS unit
 status: todo · design: ratified · build: gate, effect · where: autoShop, reward, found
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not in ITEMS; src/gps.js overlay is always on, no minimap, no gate.
 FEAT-39's route overlay already ships; story mode boots with it off until the item is owned. Never
 an ETA. **Owner, 2026-10-22: "it's a minimap."** No minimap exists in `src/`, hence `effect`. It shows
@@ -449,12 +462,14 @@ Vibe axis — view deficit (`1 − viewScore`). The cheapest camp row: its whole
 
 ### Shovel
 status: todo · design: idea · build: effect · where: generalStore, reward, found
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Renamed from camp shovel (owner, 2026-10-22). Raises `campGateUnevenM` (1.2 m → ~1.6 m, ≈11–15°).
 Folded into the 30 min make-camp chore. $10–30 at the general store; a B–A reward from the general
 store, farms and work sites; a rare roadside find (2026-10-22).
 
 ### Long-handled shovel
 status: todo · design: idea · build: effect · where: generalStore, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Raises it to ~2.2 m (≈20°). Both shovels can be carried, no extra effect (2026-10-22). $10–30 at the
 general store; an A–S reward from farms, work sites and the general store; never found.
 
@@ -475,23 +490,27 @@ The starter pack: 2 slots, the bedroll in one, one open. Reach 40 m (today's tet
 
 ### Daypack
 status: wip · design: idea · build: effect · needs: camp render · where: generalStore
+**Scope: in the game** (DEC-503, owner 2026-11-25): a rolled (rare) General store shelf item, $15; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] slots/reach/mass). Missing: every source (no shelf, no reward; debug grant only).
 Few slots, far reach (cap 120 m). Holds the camp gear you bring, one item per slot, shovels included; sets `campRoadEdgeM` for the
 night (items.md §2c). The walk is inside the 30 min make-camp chore.
 
 ### Duffel
 status: wip · design: idea · build: effect · needs: camp render · where: generalStore
+**Scope: in the game** (DEC-503, owner 2026-11-25): a rolled (epic) General store shelf item, $20; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] numbers). Missing: every source (no shelf, no reward).
 Many slots, barely past the shoulder. More kit on near ground.
 
 ### Rucksack
 status: wip · design: ratified · build: effect · needs: camp render · where: generalStore
+**Scope: in the game** (DEC-503, owner 2026-11-25): always on the General store shelf, $20; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] numbers). Missing: every source (no shelf, no reward).
 Audit 2026-11-17: on the general-store shelf, rolled (weight 1), $25 [DEFAULT] ("mid-priced"); still no reward row, land/camp-gear-shelf.
 Between the Duffel and the Frame pack: fewer slots than the Duffel, less reach than the Frame pack.
 
 ### Frame pack
 status: wip · design: idea · build: effect · needs: camp render · where: generalStore
+**Scope: in the game** (DEC-503, owner 2026-11-25): a rolled (legendary) General store shelf item, $35; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] numbers). Missing: every source (no shelf, no reward).
 Many slots and far reach — the "good at both" pack, priced to match.
 
@@ -514,6 +533,7 @@ shop; an S-only reward from the auto shop, stranded motorists and residences, ve
 
 ### Power mods
 status: todo · design: ratified · build: effect · where: autoShop, reward, found
+**Scope: alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: none of the ten exist; no modifier layer in data/engines.js. Ticket: FEAT-189 (open).
 A worse car without the literacy — the cursed item nobody had to author. Ten pieces, each its own item,
 with the owner's figures from the setup page (2026-11-08). **FEAT-189 builds them** (lane B): the first
@@ -544,6 +564,7 @@ start" (FEAT-69).
 
 ### V6 engine swap
 status: todo · design: proposed · build: effect · where: autoShop, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-190 (open).
 FEAT-190 (owner, 2026-11-08): the I4 is the default engine now and the V6 is a mod. **A–S, epic.** The swap
 carries the engine's own mass. Open on the setup page: which V6 — the 3.0 Vulcan (145 hp, today's
@@ -551,6 +572,7 @@ carries the engine's own mass. Open on the setup page: which V6 — the 3.0 Vulc
 
 ### V8 engine swap
 status: todo · design: proposed · build: effect · where: autoShop, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-190 (open).
 FEAT-190 (owner, 2026-11-08): **S only, legendary.** The Ford 5.0 L V8 from the 1996–2001 Explorer: 215 hp at
 4200 rpm, 288 lb·ft at 3300. A new `ENGINES` entry with its own fuel map. Open on the setup page: its mass and
@@ -558,6 +580,7 @@ price and sources.
 
 ### Bigger fuel tank
 status: todo · design: proposed · build: param · where: autoShop
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-190 (open).
 FEAT-190 (owner, 2026-11-08): a mod. Stock is 16.5 gal (`fuelTankGal`). Capacity, mass, price, rarity, rank
 and sources are open on the setup page (proposed 19.5 / 23 / 30 gal).
@@ -619,21 +642,25 @@ in-game visual.
 
 ### Extended bed
 status: todo · design: ratified · build: effect, model · needs: bed parts · where: autoShop, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 Long loads fit (FEAT-115).
 
 ### Flatbed
 status: todo · design: ratified · build: effect, model · needs: bed parts · where: autoShop, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 Wider deck, no sides — loose haul spills (FEAT-115).
 
 ### Stake bed
 status: todo · design: ratified · build: effect, model · needs: bed parts · where: autoShop, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 Bigger deck, stakes keep most of a loose load in (FEAT-115).
 
 ### Roof rack
 status: todo · design: ratified · build: effect, model · needs: bed parts · where: autoShop, reward
+**Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 A second space for long, light loads (FEAT-115).
 

@@ -54,3 +54,4 @@ persist the wrap in the job save, spend the uses (inventory `uses`), log it in s
 - 2026-11-26 land/feat-116-cargo-protection: items, prices ($4 [DEFAULT] / $10 / not sold), shelves, REWARDS rows and giver categories,
   `protectRow` + `makeFragile(row, red)`, gates (fragile-cargo, shop-stock, offer-board). Figures: bubble wrap x2; furniture pad x1.3 and 25%; heavy-duty 50%
   (owner, 2026-10-22). NOT built: applying a pad to a job, spending uses, run-log event, job-card row (card owed).
+- 2026-11-25: DEC-504: alpha. Owner: "build it".

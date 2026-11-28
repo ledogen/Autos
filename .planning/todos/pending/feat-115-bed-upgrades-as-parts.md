@@ -16,7 +16,7 @@ invariants: SM-INV-8 (lost on death), SM-INV-15 (not a different vehicle), SM-IN
 design: design-amendments-2026-10-14.md §2–3, §11
 ---
 
-# FEAT-115: Bed upgrades as parts — roof rack, flatbed, stake bed, extended bed, light bar
+# FEAT-115: Bed upgrades as parts — roof rack, flatbed, stake bed, extended bed, ~~light bar~~ (built; DEC-504)
 
 ## Request
 
@@ -29,7 +29,7 @@ truck configuration (FEAT-112):
 | **Flatbed** | Wider deck, no sides: more room for strapped freight; a loose (haul) load is a warning and spills |
 | **Stake bed** | Between the two: a bigger deck with stakes that keep most of a loose load in |
 | **Roof rack** | A second load space for long, light items (boards); stacks with any bed |
-| **Light bar** | No load effect (items.md §7) |
+| ~~**Light bar**~~ | ~~No load effect (items.md §7)~~ struck 2026-11-25 (DEC-504): already built |
 
 The three bed swaps replace the bed, one at a time. The roof rack and light bar stack.
 
@@ -52,3 +52,7 @@ unlocked, not the shop's region~~ — retired 2026-10-21: a part's price scales 
 ## Amended 2026-10-21 (owner)
 
 Rank thresholds now step **by region** (FEAT-138): R2/R3 freight S sits past the stock truck's legal limit, and later haul S past a brimming stock bed. **These upgrades are what reach S in each region**, so each one must raise the FEAT-112 limits or hold more of a load. See design-amendments-2026-10-21-mission-recut.md §11b.
+
+## Log
+
+- 2026-11-25: DEC-504: bed parts (roof rack, flatbed, stake bed, extended bed) are post alpha; the light bar is struck from this ticket, it is already built (FEAT-204).
