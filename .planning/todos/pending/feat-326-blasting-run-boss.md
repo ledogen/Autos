@@ -10,10 +10,10 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- **Owner look of slice 3, the route pick** (proto/feat-326-boss, :3889): card `wip/feat-326/card-route.json`, sheet
-  `wip/feat-326/route-sheet.jpg`. Four calls open (the card): which road the boss drives, the fallback, the drop-side leak, the 30 km/h ram.
-- Found by the proof, not fixed: on a DROP side the shoulder rock line leaks (2 of 6 sites, the 14 m line); at 1 of 6 a 30 km/h
-  ram went through the fresh pile. Next slice fixes both once the owner has answered.
+- **Owner drive of slice 4, routing plus a drivable boss** (proto/feat-326-boss, :3889): seed 2780614362, steps in the 2026-11-27 Log entry.
+  Sheet `wip/feat-326/boss-sheet.png` (6 random seeds). Open calls: the slice-4 [DEFAULT]s under Open questions, and the 30 km/h ram (10 of 360 drives).
+- Not in slice 4 (DEC-507/509/511): the fog map, barriers on closed exits and the boss road, the camp shelf and bed, the timeskip and 22:00 fail,
+  live slides on the leg, the cut-off party model, the preparation card.
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -128,7 +128,9 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Prototype slice 1 (physics core): one 150-rock slide, 7 oblong sizes, 12-point hulls, 12 thrown charges, split/delete (branch `proto/feat-326-boss`).
 - [ ] Charges: throw, blast impulse, split and delete rules — the owner's drive of the prototype settles the [DEFAULT]s.
 - [x] Route pick prototype (slice 3): `bossSites` / `legToCamp` in `src/boss-slide.js`, the slide built on story go-live's pick.
-- [ ] Route pick settled: the owner's leg and fallback; the drop-side leak and the 30 km/h ram fixed.
+- [x] Route pick settled (DEC-507..510): the boss drives its own routed road; five sites are picked first.
+- [x] Slice 4: trim, open exit, camp leg and camp, boss road through five dug-in sites, 20 charges, slides at 96 m, rubble cleared at the end pad.
+- [ ] The 30 km/h ram through a fresh pile (10 of 360 drives, all on the deck lines) — the owner's call.
 - [ ] Slide placement of five, clock, retry, rubble removal.
 - [ ] Preparation card.
 
@@ -165,6 +167,15 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   - [DEFAULT] Best site = the narrowest open ground between asphalt and wall on its worse side, then the higher source face.
   - [DEFAULT] The slide is built when the truck comes within 250 m of the site and the ground collider is under it.
 
+- Slice 4 picks (`src/boss-slide.js` `SITE`, `ROUTE`, `buildBossWorld`; `src/road.js` `storyTrim`, `addStoryRun`), all [DEFAULT]:
+  - [DEFAULT] Trim radius = region + 100 m (2600 m); a run with one end inside is cut at its first point past it.
+  - [DEFAULT] Exit score = sites found (of 5) along a 7 km straight axis from the exit, then the total dig they need.
+  - [DEFAULT] "3 m up the slope" read as 3 m of slant length at ≥ 45°. A dug bank is a plane at slope 1.2 (50°) from the 8 m core edge.
+  - [DEFAULT] A site needs raw grade ≤ 10 % along its 44 m straight and no water; the straight is flat across (no camber) and dug 0.45 m past need (≤ 3 m).
+  - [DEFAULT] The boss road starts at the leg's end node (the camp sits beside it, 20–400 m back); not a separate spur.
+  - [DEFAULT] Charges are issued within 40 m of the boss road's start; the end pad completes within 20 m. Placeholder end pad: an orange disc.
+  - [DEFAULT] The old camp's barricades within 60 m and on the open exit are dropped.
+
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
 `src/debris.js` (rock slides today)
@@ -196,6 +207,15 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   on the worse side, walls/drops ≥ 2 m, source face 4.7–12.3 m. Drives at the 6 picks: 68 of 72 held; through: the 14 m line on the drop side
   at 2 sites, and the centre and 3.5 m lane at 30 km/h at one (seed 2780614362, flat approach). Corridor map 0.0–0.2 m at all 6. Affected gates 15/15 green.
   In-game pick = headless pick (3 seeds, sheet). Logs wip/feat-326/route-*.log.
+
+- 2026-11-27, prototype slice 4, routing plus a drivable boss (DEC-507..511, proto/feat-326-boss). `node test/boss-slide-proof.mjs --boss=<seed>`,
+  6 random seeds (828625760 4270238195 2238213026 1774187194 3720184970 2415355188): leg 1.85–2.77 km, boss road 8.52–10.21 km, sites found 5/5 on
+  all 6, holding the barrier check as built 5/5 on 3 seeds and 4/5 on 3 (the failing site misses at 1 station-side), dig ≤ 3.0 m, steepest grade 24.4–32.4 %, open cut ≤ 20.6 m,
+  pick + routing 2.3–5.5 s. Drives at every site (12 km/h × 9 lines, 30 km/h × 3): 350 of 360 held; all 10 leaks at 30 km/h on the deck lines
+  (0 / ±3.5 m), 0–75 m past the far end; no shoulder line leaked. In-game (seed 2780614362, headless Chrome): boss world 3.4 s, 20 charges at camp,
+  each slide built in reach, all rubble gone at the end pad, no console error. fingerprint-world main vs branch: ALL IDENTICAL. Affected gates 113/113 green.
+  Owner drive: story, seed 2780614362, skip the tutorial; leave by the open exit at (1611, 2028); camp (3452, 3153); sites (4210, 4040) (5409, 4772)
+  (5953, 5353) (6666, 6202) (7688, 7146); end pad (8994, 7566). Sheet wip/feat-326/boss-sheet.png, logs wip/feat-326/boss-drive-*-headless.log.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
