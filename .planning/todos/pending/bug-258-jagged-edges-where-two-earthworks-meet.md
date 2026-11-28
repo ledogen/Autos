@@ -177,3 +177,7 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   over the no-pad shoulder; the gate's envelope omits driveway designs: 8/8 random seeds at rr0 read 0.148-0.150 m. vertical-curvature: 12 seeds bore
   sharpest 0.035 (rr0) vs 0.036 (rr4). road-clearance: gated shared-node pairs 2/10 seeds rr0, 0/10 rr4. connector-bend-bumps: class-1
   banks disagree at gentle connectors on main too (792126976 (435.9,109.4) 0/8.29°; 930855748 (-114,-569) 0/5.04°); 2 gone sites re-pinned 77d6a87c.
+- 2026-11-28 c (lane c): poi-pad-spike green 152d8308: the band takes each bench's driveway design (road-carve.js driveAt, less
+  the clearance eased by its s, as _withPoiPad grades it) + a check that ground + 0.2 m at the widest mouth vertex still reads as
+  a spike. Census 10 random seeds × 2 terrains: pad-only band worst 0.126-0.151 m (18 of 20 windows) → 0.000 m with driveways.
+  BUG-275 bank mean landed (58d9fb31); BUG-273 and BUG-274 stopped with diagnoses in their tickets.
