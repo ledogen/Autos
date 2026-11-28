@@ -233,6 +233,12 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   The boss road tries sites at 1280 m, then 640 m, then none; one seed in 12 (2971426336) needs the fallback and takes 30 s at go-live.
   (3) The boss road is hidden on the map (`mapHidden`, DEC-507); the leg and camp stay. fingerprint-world ALL IDENTICAL.
 
+- 2026-11-27, owner's second drive: ramming is fine (damage prices it); charges 20 → 18 (done); the leg no longer straight (good);
+  "more defects than is typical … sharp dips, camber transitions, bumps", one tear (capture wip/feat-326/autos-capture-1795836446287.json,
+  seed 2780614362). Root cause: a story run is spliced from several routed pieces, and the router keeps a lattice step near a heading
+  pin (or drops it), so the joins kink: leg 60.7° at the tear (minR 8.4 m), boss 15–60° at both ends of every site stretch. World
+  runs have no internal joins (0 kinks over 37.7 km). Fix not built yet; options and numbers in lanes/b.handoff.md.
+
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
 (rainy-day script, not a gate). Raw runs: `wip/feat-326/{qa,qb,lever}.jsonl` (git-invisible), tables by `wip/feat-326/sum.mjs`.
