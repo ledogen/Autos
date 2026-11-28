@@ -10,7 +10,7 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- **Owner drive of slice 4, routing plus a drivable boss** (proto/feat-326-boss, :3889): seed 2780614362, steps in the 2026-11-27 Log entry.
+- **Owner re-drive after the road-quality round** (proto/feat-326-boss, :3889): seed 2780614362 at the tear (2213.7, 2260.4); every join is now a world connector (Log 2026-11-27, road quality).
   Sheet `wip/feat-326/boss-sheet.png` (6 random seeds). Open calls: the slice-4 [DEFAULT]s under Open questions, and the 30 km/h ram (10 of 360 drives).
 - Not in slice 4 (DEC-507/509/511): the fog map, barriers on closed exits and the boss road, the camp shelf and bed, the timeskip and 22:00 fail,
   live slides on the leg, the cut-off party model, the preparation card.
@@ -131,7 +131,8 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Route pick settled (DEC-507..510): the boss drives its own routed road; five sites are picked first.
 - [x] Slice 4: trim, open exit, camp leg and camp, boss road through five dug-in sites, 20 charges, slides at 96 m, rubble cleared at the end pad.
 - [x] The way out is never reset (corridor test, driven sweep in the proof); the leg goes through the world's road sites; boss road hidden on the map.
-- [ ] Boss road go-live cost: 30 s on 1 seed in 12 when the one-edge pieces do not route.
+- [x] Road quality: every join of the leg and the boss road is a world deg-2 join (connector fillet, camber blend, weld); 0 kinks, min radius ≥ the region's on 9 seeds.
+- [ ] Boss road go-live cost: 16 s on seed 2971426336 (was 25 s; a piece with no corridor at all costs ~9 s to find out); 4–9 s on the rest (was 3–6 s).
 - [ ] The 30 km/h ram through a fresh pile (10 of 360 drives, all on the deck lines) — the owner's call.
 - [ ] Slide placement of five, clock, retry, rubble removal.
 - [ ] Preparation card.
@@ -238,6 +239,11 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   seed 2780614362). Root cause: a story run is spliced from several routed pieces, and the router keeps a lattice step near a heading
   pin (or drops it), so the joins kink: leg 60.7° at the tear (minR 8.4 m), boss 15–60° at both ends of every site stretch. World
   runs have no internal joins (0 kinks over 37.7 km). Fix not built yet; options and numbers in lanes/b.handoff.md.
+- 2026-11-27, road quality (proto/feat-326-boss @ e0ced6e0): each routed piece and each site stretch is its own run, so every join is a world
+  deg-2 node (connector fillet, camber blend, weld); stretches get a reach for the connector at the window's chord grade; story pieces routed
+  with FEAT-77's berth from the road's own lines; a draped piece is never shipped. 9 seeds (6 random + 3 named), measured on the driven surface:
+  kinks 2 / 9–14 → 0 / 0, min radius 6.4–9.8 → ≥ 10.1 m (region 5.7–10.2), leg Δgrade max to 8–12 %/10 m (region 16–46); boss within the
+  region's max on 8 of 9 (1577578090: 48.7 in a solved piece, unchanged). Proof checks kinks + min radius. Open cuts and grades: within the world's own.
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
