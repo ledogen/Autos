@@ -17,7 +17,8 @@ fixed this round: tutorial-seed, road-loop-trim, road-overlap-join, demolition-s
 distancesLeft). Still red, real, each needing a root fix or the owner's word (numbers in the Log 2026-11-28):
 vertical-curvature (bore 0.041 /m), bank-steps (10 > ceiling 7), road-clearance (2 shared-node pairs past the near-miss
 tolerance), connector-bend-bumps (class-1 site + 2 sites gone), road-pad-fill (aspect 41.1 > 40), expedition-camp (3 seeds), poi-pad-spike (0.149 m at (676, 1517), new
-with the merge: B2 x FEAT-302's pads). Full suite 203/210: `wip/bug-258/gates-merged.log`; site numbers in lane c's handoff.
+with the merge: B2 x FEAT-302's pads). 2026-11-28 b: vertical-curvature, road-clearance, connector-bend-bumps (class-1 banks) and
+poi-pad-spike are pre-existing classes moved onto pinned sites (Log); each is a separate ticket for the orchestrator. Full suite 203/210: `wip/bug-258/gates-merged.log`; site numbers in lane c's handoff.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -171,3 +172,8 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   the joint's sun still clear). Pinned b1fb1172 (DEC-526). Re-pins: road-loop-trim 6f74835f (2 sites route loop-free,
   + 2859146312), overlap-join 714a0dae (promoted T moved 62 m), demolition-site 0807079d (turn-back premise), paper-guide-keep
   d77bb5ef (tie → seed 24) + fix 3d5e6c50 (distancesLeft matched a twice-driven road's first pass: 12 rises → 0).
+- 2026-11-28 b (lane c): the four lane reds are PRE-EXISTING classes rounding moved onto pinned sites (rr0 = main's terrain;
+  censuses in wip/bug-258/c/). poi-pad-spike: the 0.149 m vertex is a driveway mouth flush with the asphalt (DEC-498), 0.15 m
+  over the no-pad shoulder; the gate's envelope omits driveway designs: 8/8 random seeds at rr0 read 0.148-0.150 m. vertical-curvature: 12 seeds bore
+  sharpest 0.035 (rr0) vs 0.036 (rr4). road-clearance: gated shared-node pairs 2/10 seeds rr0, 0/10 rr4. connector-bend-bumps: class-1
+  banks disagree at gentle connectors on main too (792126976 (435.9,109.4) 0/8.29°; 930855748 (-114,-569) 0/5.04°); 2 gone sites re-pinned 77d6a87c.
