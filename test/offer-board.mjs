@@ -978,10 +978,9 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
 {
   const giversOf = (id) => Object.entries(REWARD_CATS).filter(([k, c]) => k !== 'larrysHouse' && c.cats.includes(REWARD_LIST.find(r => r.id === id).cat)).map(([k]) => k).sort().join()
   const row = (id) => REWARD_LIST.find(r => r.id === id)
-  check('FEAT-116: bubble wrap is an A-S reward from work sites only', row('bubbleWrap').gates.join() === 'A,S' && giversOf('bubbleWrap') === 'workSite')
-  check('FEAT-116: the furniture pad is a B-A reward from farms, work sites, the general store, gas stations and the auto shop',
-    row('furniturePad').gates.join() === 'B,A' && giversOf('furniturePad') === 'autoShop,farm,gasStation,generalStore,workSite')
-  check('FEAT-116: the heavy-duty pad is an A-S reward from the same five places', row('heavyDutyPad').gates.join() === 'A,S' && giversOf('heavyDutyPad') === 'autoShop,farm,gasStation,generalStore,workSite')
+  check('DEC-514: every pad is one pool (one reward category)', ['bubbleWrap', 'furniturePad', 'heavyDutyPad'].every(id => row(id).cat === 'protPad'))
+  check('DEC-514: bubble wrap and the heavy-duty pad are A-S rewards, the furniture pad B-A', row('bubbleWrap').gates.join() === 'A,S' && row('heavyDutyPad').gates.join() === 'A,S' && row('furniturePad').gates.join() === 'B,A')
+  check('DEC-514: the pool is rewarded by the work site, the general store and residences, nowhere else', ['bubbleWrap', 'furniturePad', 'heavyDutyPad'].every(id => giversOf(id) === 'generalStore,residence,workSite'))
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall offer-board checks passed')

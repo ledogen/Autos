@@ -135,7 +135,7 @@ import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio } from './ambie
 import { playCoin, playStinger, playTickTrain, playClack, playThud, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
 import { playGlassBreak, playCargoHit } from './glass-audio.js'   // FEAT-87: the rank tile shattering; FEAT-97 cargo hits
-import { makeFragile, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
+import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
 import { PropSystem } from './props/prop-system.js'        // FEAT-06: procedural trees/rocks/bushes
@@ -2961,7 +2961,7 @@ async function _loadFreight (key, massKg, mission = null, health = null) {
       ownMaterials: !!fragile })
   const joint = physicsEngine.createWeldJoint(vehicleChassis, body, _fP)
   _freight = { body, joint, key, massKg, mission, blink: 0, sound: fragile?.sound ?? null,
-               health: fragile ? (health ?? makeFragile(fragile)) : null }
+               health: fragile ? (health ?? makeFragile(fragile, mission?.fragileRed ?? 0)) : null }
 }
 /**
  * Body-local bed point `pose` → world, in _fP; returns the bed's own velocity there (v + ω × r) and
@@ -6407,7 +6407,24 @@ function _pickFieldRepair (id) {
 const hiLift = new HiLift(rollBalance(RANGER_PARAMS))
 const _now = () => performance.now() / 1000
 
+/** FEAT-116: wrap a fragile job in the pads `ids` (items' `protect`): the row scales, `fragileRed` rides to makeFragile, `pads` to the save. */
+function _padJob (j, ids) {
+  if (!ids.length) return
+  const { row, red } = protectRow(j.fragile, ids.map(id => ITEMS[id].protect), j.fragile.furniture)
+  j.fragile = row; j.fragileRed = red; j.pads = ids
+}
+
+/** FEAT-116 (DEC-514): the card's pad warning for a fragile offer, or null. */
+function _padWarning (offer) {
+  const f = offerBoard.spec(offer)?.fragile
+  return f ? padWarning(inventorySystem.list().map(r => r.id), inventorySystem.applied(), f.furniture, ITEMS) : null
+}
+
 function _partActions (row) {
+  if (ITEMS[row.id]?.protect) {   // FEAT-116 (DEC-514): inventory > the pad > apply
+    const on = inventorySystem.isApplied(row.id)
+    return [{ label: on ? 'Take it off' : 'Apply to next fragile job', run: () => on ? inventorySystem.unapplyPad(row.id) : inventorySystem.applyPad(row.id) }]
+  }
   if (row.id === 'hiLiftJack') {
     hiLift.balance = rollBalance(RANGER_PARAMS)
     const why = hiLift.refusal(vehicleState, _now(), _runEnded)
@@ -7864,6 +7881,7 @@ function _renderMissionUI () {
           + (card.deed ? `<span class="mp-deed">${esc(card.deed)}</span><br>` : '')   // R-09; R-21 deeds wear the story blue
           + (card.bonus ? `<span class="mp-tip">${esc(card.bonus)}</span><br>` : '')   // FEAT-199: the optional item, off the cash
           + (card.verdict ? `<span class="mp-verdict mp-${card.verdict.level}">${esc(card.verdict.text)}</span><br>` : '')
+          + (_padWarning(m.offer) ? `<span class="mp-verdict mp-warning">${esc(_padWarning(m.offer))}</span><br>` : '')   // FEAT-116 (DEC-514)
           + (card.traits ? `<span class="mp-traits">${card.traits.map(esc).join(' &middot; ')}</span><br>` : '')   // FEAT-142: bottom-left
         : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">`
           + `${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`)
@@ -8842,6 +8860,7 @@ function _acceptOffer () {
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
   // FEAT-157: a line taken at the camp gets it at its source (_updateLinePrompt).
   const j = missionSystem.mission
+  if (j?.fragile && missionSystem.isOnJob()) _padJob(j, inventorySystem.takePads(j.fragile.furniture))   // FEAT-116 (DEC-514): the use is spent as the job is taken
   if (j?.load && !j.approach && missionSystem.isOnJob()) void _loadFreight(j.load, j.cargoKg, j)
   if (j?.loose && missionSystem.isOnJob()) _loadLoose(j.loose.kind, j.loose.massKg, j)
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
@@ -10460,6 +10479,7 @@ function _jobSnapshot () {
   if (!s || !planned) return null
   s.offerId = m.offerId
   s.planned = planned
+  if (m.pads) s.pads = m.pads   // FEAT-116
   if (_freight?.mission === m) s.freightHealth = _freight.health?.health ?? null
   if (_site?.mission === m) { s.smashed = _site.targets.flatMap((t, i) => t.smashed ? [i] : []) }   // FEAT-65
   if (_haul?.mission === m && s.state !== 'loading') {
@@ -10509,7 +10529,8 @@ function _resumeJob (sj) {
 /** FEAT-42: the resumed job's load, back in the bed of the seated truck (after its motion is back). */
 function _reloadCargo (m, sj) {
   if (m.load && !m.approach) {   // FEAT-157: a line still on its way to the source holds nothing yet
-    const t = m.fragile ? makeFragile(m.fragile) : null
+    if (sj.pads) _padJob(m, sj.pads)   // FEAT-116: the re-planned job gets its pads back
+    const t = m.fragile ? makeFragile(m.fragile, m.fragileRed ?? 0) : null
     if (t) t.health = sj.freightHealth ?? 1
     void _loadFreight(m.load, m.cargoKg, m, t)
   }

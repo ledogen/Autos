@@ -18,6 +18,7 @@ import * as THREE from 'three'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { THINGS, SOURCES } from '../data/offers.js'
+import { ITEM_PRICE } from '../data/shop-stock.js'
 import { FREIGHT } from '../data/freight.js'
 import { BUILT_FAMILIES } from '../src/offer-board.js'
 import { createPhysicsEngine, GROUP_TERRAIN, GROUP_DEBRIS } from '../src/physics-engine.js'
@@ -31,7 +32,7 @@ import { amountGrade } from '../src/par.js'
 import { gateLine } from '../src/offer-board.js'
 const fragileGrade = (h) => amountGrade(h, rankTable('fragile', 1, 'fragile'))
 import { ITEMS } from '../data/items.js'
-import { protectRow, makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
+import { protectRow, padWarning, makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
 const DT = 1 / 60
 const BED = DEFAULT_VEHICLE_MODEL.bed
@@ -223,6 +224,17 @@ ok(again.health === res.veryFragile.washboard.health, 'same run, same health (SM
   const big = makeFragile(bub.row, bub.red); big.step(bub.row.breakG * 1.01); big.step(0)
   ok(big.health === 0, 'bubble wrap: a hit at the new break still destroys the load (proportional, not immunity)')
 }
+
+// FEAT-116 (DEC-514): the mission card's warning, in the owner's words; the pad price.
+{
+  const w = (held, applied, furn) => padWarning(held, applied, furn, ITEMS)
+  ok(w(['bubbleWrap'], [], false) === 'consider using your Bubble wrap for this fragile cargo', 'warning: the owner\'s words with the item\'s display name')
+  ok(w(['bubbleWrap'], ['bubbleWrap'], false) === null && w([], [], false) === null, 'warning: nothing when the pad is applied or none is held')
+  ok(w(['furniturePad'], [], false) === null && w(['furniturePad'], [], true) !== null, 'warning: the furniture pad is suggested only for furniture [DEFAULT]')
+  ok(w(['bubbleWrap', 'heavyDutyPad'], ['bubbleWrap'], false) === 'consider using your Heavy-duty pad for this fragile cargo', 'warning: names only the pads not yet applied')
+  ok(w(['coffee'], [], false) === null, 'warning: ignores items that are not pads')
+  ok(ITEM_PRICE.furniturePad === 10 && ITEM_PRICE.bubbleWrap === 4, 'prices: furniture pad $10, bubble wrap $4 (DEC-514)')
+  }
 
 console.log(fail ? '\nFRAGILE-CARGO: FAIL' : '\nFRAGILE-CARGO: all checks passed')
 process.exit(fail)

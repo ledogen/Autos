@@ -424,10 +424,10 @@ export const REWARDS = [
     // FEAT-230 (items.md §2): the cooler from the tackle shop (A–S); the Ice King from it and residences (S). Ice is never one.
     { id: 'cooler',      name: 'Cooler',       kind: 'tool', gates: ['A', 'S'], cat: 'cooler' },
     { id: 'iceKing',     name: 'Ice King',     kind: 'tool', gates: ['S'], cat: 'iceKing' },
-    // FEAT-116 (owner, item setup page 2026-10-22): cargo protection, one category each so exactly the ruled givers offer it.
-    { id: 'bubbleWrap',   name: 'Bubble wrap',    kind: 'consumable', gates: ['A', 'S'], cat: 'protBubble' },
-    { id: 'furniturePad', name: 'Furniture pad',  kind: 'consumable', gates: ['B', 'A'], cat: 'protFurniture' },
-    { id: 'heavyDutyPad', name: 'Heavy-duty pad', kind: 'consumable', gates: ['A', 'S'], cat: 'protHeavy' },
+    // FEAT-116 (owner, item setup page 2026-10-22): cargo protection; DEC-514: all pads one pool (`protPad`), rewarded by the work site, the general store and residences.
+    { id: 'bubbleWrap',   name: 'Bubble wrap',    kind: 'consumable', gates: ['A', 'S'], cat: 'protPad' },
+    { id: 'furniturePad', name: 'Furniture pad',  kind: 'consumable', gates: ['B', 'A'], cat: 'protPad' },
+    { id: 'heavyDutyPad', name: 'Heavy-duty pad', kind: 'consumable', gates: ['A', 'S'], cat: 'protPad' },
     // FEAT-182 (owner, item setup page 2026-11-24, DEC-500): one category per pack, so each is offered by exactly its givers.
     { id: 'daypack',     name: 'Daypack',      kind: 'pack', gates: ['B', 'A'], cat: 'packDaypack' },
     { id: 'duffel',      name: 'Duffel',       kind: 'pack', gates: ['A', 'S'], cat: 'packDuffel' },
@@ -462,17 +462,17 @@ export const RARITY_GATES = { common: ['B', 'A'], uncommon: ['A', 'S'], rare: ['
  *          and the office's are [DEFAULT]; the school's is its lunch.
  * Larry's paper route rolls from every category (owner, 2026-10-31: "give him every item").
  */
-const ALL_CATS = ['protBubble', 'protFurniture', 'protHeavy', 'tires', 'brakes', 'suspension', 'springs', 'engine', 'drivetrain', 'recovery', 'fuel', 'camp', 'food', 'drink', 'bed', 'lunch', 'produce', 'groceries', 'snack', 'gasSnack', 'grill', 'homemade', 'cooler', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack']
+const ALL_CATS = ['protPad', 'tires', 'brakes', 'suspension', 'springs', 'engine', 'drivetrain', 'recovery', 'fuel', 'camp', 'food', 'drink', 'bed', 'lunch', 'produce', 'groceries', 'snack', 'gasSnack', 'grill', 'homemade', 'cooler', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack']
 export const REWARD_CATS = {
-    autoShop:         { cats: ['protFurniture', 'protHeavy', 'tires', 'brakes', 'suspension', 'springs', 'engine', 'drivetrain', 'recovery'] },
-    gasStation:       { cats: ['protFurniture', 'protHeavy', 'fuel', 'drink', 'food', 'engine', 'tires', 'snack', 'gasSnack', 'springs'] },   // springs: FEAT-321 (DEC-476)
+    autoShop:         { cats: ['tires', 'brakes', 'suspension', 'springs', 'engine', 'drivetrain', 'recovery'] },
+    gasStation:       { cats: ['fuel', 'drink', 'food', 'engine', 'tires', 'snack', 'gasSnack', 'springs'] },   // springs: FEAT-321 (DEC-476)
     strandedMotorist: { cats: ['tires', 'recovery', 'fuel', 'engine', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
-    farm:             { cats: ['protFurniture', 'protHeavy', 'tires', 'suspension', 'springs', 'drivetrain', 'recovery', 'food', 'camp', 'produce', 'groceries', 'homemade', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
-    workSite:         { cats: ['protBubble', 'protFurniture', 'protHeavy', 'tires', 'suspension', 'springs', 'recovery', 'bed', 'packDuffel', 'packRucksack'] },
+    farm:             { cats: ['tires', 'suspension', 'springs', 'drivetrain', 'recovery', 'food', 'camp', 'produce', 'groceries', 'homemade', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
+    workSite:         { cats: ['protPad', 'tires', 'suspension', 'springs', 'recovery', 'bed', 'packDuffel', 'packRucksack'] },
     firewoodYard:     { cats: ['bed', 'recovery', 'camp', 'packDuffel'] },
-    residence:        { cats: ['food', 'homemade', 'camp', 'brakes', 'drivetrain', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'], rare: ['tires', 'suspension', 'springs', 'engine'] },
+    residence:        { cats: ['protPad', 'food', 'homemade', 'camp', 'brakes', 'drivetrain', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'], rare: ['tires', 'suspension', 'springs', 'engine'] },
     foodVendor:       { cats: ['food', 'drink', 'grill', 'homemade'] },
-    generalStore:     { cats: ['protFurniture', 'protHeavy', 'food', 'drink', 'snack', 'groceries', 'camp', 'recovery', 'fuel', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
+    generalStore:     { cats: ['protPad', 'food', 'drink', 'snack', 'groceries', 'camp', 'recovery', 'fuel', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
     doctor:           { cats: ['drink', 'food'] },
     tackleShop:       { cats: ['camp', 'food', 'cooler', 'iceKing'], rare: ['recovery', 'fuel'] },
     office:           { cats: ['drink', 'food', 'engine'], rare: ['camp'] },

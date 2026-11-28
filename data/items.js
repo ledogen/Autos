@@ -122,7 +122,7 @@ export const ITEMS = {
                     desc: "Maybe this will keep 'er going." },
     // FEAT-116 (owner, 2026-10-14 / 10-22): cargo protection, spent when the job is taken (src/fragile.js protectRow).
     // `protect` { thr: × on the load's shock floor and break, red: share of each hit's health cost taken off, furnitureOnly }.
-    // Masses 0.3 / 2 / 3 kg [DEFAULT] (the owner has not ruled them). No `use`: they are applied to a job, never from the pack menu.
+    // Masses 0.3 / 2 / 3 kg [DEFAULT] (the owner has not ruled them). No `use`: a pad is APPLIED from the pack before a fragile job (inventory.js applyPad, DEC-514) and a use is spent when the job is taken.
     bubbleWrap:   { name: 'Bubble wrap',   kind: 'consumable', massKg: 0.3, uses: 1, protect: { thr: 2 },
                     desc: 'Pop, pop, pop.' },
     furniturePad: { name: 'Furniture pad', kind: 'consumable', massKg: 2, uses: 3, protect: { thr: 1.3, red: 0.25, furnitureOnly: true },

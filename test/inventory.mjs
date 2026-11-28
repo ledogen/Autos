@@ -431,5 +431,26 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
     && ITEMS.deliSandwich.freshH < ITEMS.bread.freshH && ITEMS.bread.freshH < ITEMS.cookies.freshH)
 }
 
+// FEAT-116 (DEC-514): a cargo pad is applied from the pack before the fragile job; the use is spent as the job is taken.
+{
+  const p = new InventorySystem({ slotCap: () => 8 })
+  p.start()
+  p.grant('bubbleWrap', 2); p.grant('furniturePad'); p.grant('heavyDutyPad')
+  check('DEC-514: a pad is applied from the pack, nothing spent yet', p.applyPad('bubbleWrap') && p.isApplied('bubbleWrap') && p.list().find(r => r.id === 'bubbleWrap').n === 2 && p.list().find(r => r.id === 'bubbleWrap').applied)
+  check('DEC-514: the same pad type does not apply twice', !p.applyPad('bubbleWrap'))
+  check('DEC-514: different pad types stack', p.applyPad('heavyDutyPad') && p.applyPad('furniturePad') && p.applied().length === 3)
+  check('DEC-514 [DEFAULT]: an applied pad can be taken off, nothing spent', p.unapplyPad('furniturePad') && !p.isApplied('furniturePad') && p.owns('furniturePad'))
+  p.applyPad('furniturePad')
+  const used = p.takePads(false)
+  check('DEC-514: taking a non-furniture job spends bubble wrap and the heavy-duty pad, not the furniture pad [DEFAULT]',
+    used.sort().join() === 'bubbleWrap,heavyDutyPad' && p.isApplied('furniturePad') && !p.isApplied('bubbleWrap'))
+  check('DEC-514: one bubble wrap went, a use came off the heavy-duty pad, the furniture pad is whole',
+    p.list().find(r => r.id === 'bubbleWrap').n === 1 && p.list().find(r => r.id === 'heavyDutyPad').left === 2 && p.list().find(r => r.id === 'furniturePad').left === 3)
+  check('DEC-514: the used-up applied list is clear (no refund path: a dropped job leaves the pack as it is)', p.applied().join() === 'furniturePad' && p.takePads(true).join() === 'furniturePad' && p.applied().length === 0)
+  check('DEC-514: a use is gone for good once spent (furniture pad now 2 left)', p.list().find(r => r.id === 'furniturePad').left === 2)
+  const snap = p.snapshot(); p.applyPad('bubbleWrap'); p.restore(snap)
+  check('DEC-514: applied pads ride the save and restore', p.applied().length === 0 && (p.applyPad('bubbleWrap'), p.snapshot().applied.join() === 'bubbleWrap'))
+}
+
 console.log(fails === 0 ? '\ninventory gate: ALL OK' : `\ninventory gate: ${fails} FAILURE(S)`)
 process.exit(fails === 0 ? 0 : 1)

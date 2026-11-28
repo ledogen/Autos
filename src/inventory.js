@@ -38,6 +38,7 @@ export const runInventory = {
                                           // A pack adds { equipped, contents: [itemId, …] }.
     pending: null,                        // { id, n } waiting on a free slot (the swap prompt)
     quick: new Array(QUICK_SLOTS).fill(null),   // item ids bound to keys 1–4
+    applied: [],                          // FEAT-116 (DEC-514): cargo pads applied for the next fragile job, one of each id
 }
 
 const _stacks = (id) => STACKING_KINDS.has(ITEMS[id].kind)
@@ -91,6 +92,7 @@ export class InventorySystem {
         runInventory.entries = [startingPack()]
         runInventory.pending = null
         runInventory.quick.fill(null)
+        runInventory.applied = []
         this._changed()
     }
 
@@ -100,11 +102,12 @@ export class InventorySystem {
         runInventory.entries = s.entries
         runInventory.pending = s.pending
         runInventory.quick.splice(0, QUICK_SLOTS, ...s.quick)
+        runInventory.applied = s.applied ?? []
         this._changed()
     }
 
     /** FEAT-212: a copy of everything restore() takes — the shop's cart puts it back on discard (restore a copy of it). */
-    snapshot () { return structuredClone({ entries: runInventory.entries, pending: runInventory.pending, quick: runInventory.quick }) }
+    snapshot () { return structuredClone({ entries: runInventory.entries, pending: runInventory.pending, quick: runInventory.quick, applied: runInventory.applied }) }
 
     slotCap () { return this._slotCap() }
     slotsUsed () { return runInventory.entries.length }
@@ -122,6 +125,41 @@ export class InventorySystem {
     fills () { return new Set(this.packed().map(id => ITEMS[id].fills).filter(Boolean)) }
     /** FEAT-231: is this item in the run inventory (the bed mat / liner look follows it). */
     owns (id) { return runInventory.entries.some(e => e.id === id) }
+
+    /**
+     * FEAT-116 (DEC-514): apply a cargo pad from the pack, before taking the fragile job. Only DIFFERENT pad types stack on one
+     * load, so a pad already applied is refused. Nothing is spent here: takePads spends a use when the job is taken.
+     */
+    applyPad (id) {
+        if (!ITEMS[id]?.protect || !this.owns(id) || runInventory.applied.includes(id)) return false
+        runInventory.applied.push(id)
+        runLog.on && runLog.event('item', { act: 'applyPad', id })
+        this._changed()
+        return true
+    }
+    /** [DEFAULT] an applied pad can be taken off again before the job is taken (no use spent). */
+    unapplyPad (id) {
+        const i = runInventory.applied.indexOf(id)
+        if (i < 0) return false
+        runInventory.applied.splice(i, 1)
+        this._changed()
+        return true
+    }
+    applied () { return runInventory.applied }
+    isApplied (id) { return runInventory.applied.includes(id) }
+    /**
+     * The fragile job is taken: spend one use of each applied pad that helps this load (a furniture-only pad on a load that is not
+     * furniture stays applied and unspent [DEFAULT]) and return their ids. A job dropped or failed afterwards refunds nothing (DEC-514).
+     */
+    takePads (furniture) {
+        const used = []
+        runInventory.applied = runInventory.applied.filter(id => {
+            if (ITEMS[id].protect.furnitureOnly && !furniture) return true
+            if (this.consume(id)) used.push(id)
+            return false
+        })
+        return used
+    }
     /** FEAT-231: the bed floor's grip — the best `bedMu` owned (the bedliner over the mat), null = the bare bed. */
     bedMu () {
         let mu = null
@@ -476,7 +514,7 @@ export class InventorySystem {
     /** One entry as the screen reads it — a truck slot, or an item lying on the ground (FEAT-143). */
     rowOf (e) {
         return { id: e.id, n: e.n, ...ITEMS[e.id], usable: this.usable(e.id), note: this.useNote(e),
-                 equipped: !!e.equipped, cond: e.cond ?? null, flat: !!e.flat,
+                 equipped: !!e.equipped, applied: runInventory.applied.includes(e.id), cond: e.cond ?? null, flat: !!e.flat,
                  tire: e.tire, wheel: e.wheel, wheelCond: e.wheelCond, left: e.left ?? ITEMS[e.id].uses ?? null, gal: e.gal ?? null, fresh: this.freshLeft(e), spoilH: this.spoilH(e), contents: e.contents?.map(id => ({ id, ...ITEMS[id] })) ?? null }
     }
 

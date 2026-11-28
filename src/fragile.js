@@ -81,6 +81,15 @@ export function protectRow (row, prot, furniture) {
 }
 
 /**
+ * FEAT-116 (DEC-514): the mission card's warning — the pads held but not applied that would help this load, in the owner's words.
+ * `held` / `applied` are item ids, `items` data/items.js. Null when there is nothing to suggest.
+ */
+export function padWarning (held, applied, furniture, items) {
+  const names = [...new Set(held)].filter(id => items[id]?.protect && !applied.includes(id) && (furniture || !items[id].protect.furnitureOnly)).map(id => items[id].name)
+  return names.length ? `consider using your ${names.join(' and ')} for this fragile cargo` : null
+}
+
+/**
  * A fragile load's condition. `row` is its data/offers.js tier ({ shockFloorG, onePctG, breakG }).
  * `red` (FEAT-116): the share of every hit's cost protection takes off. step(g) returns the banked event `{ peakG, cost }` on the step one lands, else null.
  */
