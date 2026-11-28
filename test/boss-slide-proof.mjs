@@ -317,9 +317,14 @@ if (ROUTE) {
     }
     return { km: c.at(-1) / 1000, grade: 100 * g, gAt, cut, fill, bores: e.tunnelSpans?.length ?? 0 }
   }
-  const L = stats(leg.entry), B = stats(boss.entry)
+  const LP = leg.path ?? leg.entry, BP = boss.path ?? boss.entry, keysOf = r => r.keys ?? [r.key]   // the road end to end (each piece is its own run)
+  const L = stats(LP), B = stats(BP)
+  // The world's own earthwork, for comparison (2026-11-27): the region's runs under the normal rules, per run.
+  const RS = [...w.road._network.values()].filter(e => !e.story && e.points.every(q => Math.hypot(q.x - C.x, q.z - C.z) <= REGION_RADIUS_M)).map(stats)
+  const rq = (f, k) => +q(RS.map(f), k).toFixed(1)
+  console.log(`  region runs (${RS.length}): open cut p50 / p90 / max ${rq(r => r.cut, 0.5)} / ${rq(r => r.cut, 0.9)} / ${rq(r => r.cut, 1)} m · fill max ${rq(r => r.fill, 1)} m · grade max ${rq(r => r.grade, 1)} %`)
   if (arg('mark', null)) { const [mx, mz] = arg('mark').split(',').map(Number); console.log('  mark', JSON.stringify(w.road.debugSampleAt(mx, mz)))
-    if (arg('xs', null)) { let c = 0; for (const p of leg.entry.centerline.primitives) { if (c + p.length > 640 && c < 820) console.log(`    prim s ${c.toFixed(1)}–${(c + p.length).toFixed(1)} κ ${p.kappa.toFixed(4)} θ0 ${p.theta0.toFixed(3)} θ1 ${p.theta1.toFixed(3)} (${p.x0.toFixed(1)}, ${p.z0.toFixed(1)})`); c += p.length } } }   // a place capture's mark (node test/replay.mjs reads the same)
+    if (arg('xs', null)) { let c = 0; for (const p of LP.centerline.primitives) { if (c + p.length > 640 && c < 820) console.log(`    prim s ${c.toFixed(1)}–${(c + p.length).toFixed(1)} κ ${p.kappa.toFixed(4)} θ0 ${p.theta0.toFixed(3)} θ1 ${p.theta1.toFixed(3)} (${p.x0.toFixed(1)}, ${p.z0.toFixed(1)})`); c += p.length } } }   // a place capture's mark (node test/replay.mjs reads the same)
   // Road character (owner, 2026-11-27: the leg "was very very straight"): heading change per km and bends per km, the
   // centre line resampled every 10 m; a bend = a run of same-handed 10 m steps each turning ≥ 1.5° (R ≲ 380 m), ≥ 10° in all.
   const character = (lines) => {
@@ -346,57 +351,95 @@ if (ROUTE) {
   }
   // Ride defects (owner, 2026-11-27: "sharp dips, camber transitions, bumps"): per 10 m of deck, the change of grade (|Δg|,
   // %/10 m — dips and crests) and of camber (°/10 m); and heading kinks where two primitives meet (> 2°). p99 and max.
+  // Measured on the DRIVEN surface, the way the truck meets it: every run's ribbon between its mouths, and every deg-2
+  // connector (lead-in, fillet, lead-in) at a node one of the runs ends on, each resampled every 1 m. Heights are the
+  // asphalt top (sampleRoadTopY, mesh == physics); camber is the top 3 m either side of the centre line. A kink is a
+  // heading step > 2° on the drawn line: a join of two centre-line primitives, or a node the world left without a
+  // connector. Min radius: 10 m over the heading change across 10 m of the line.
   const defects = (keys) => {
-    const dg = [], dc = [], pct = (a, q) => a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))].toFixed(2) : 0
+    const dg = [], dc = [], rs = [], pct = (a, q) => a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))].toFixed(2) : 0
+    const R = w.road, nodes = R._detectNodeJunctions(), arcs = R._junctionCarveArcs, set = new Set(keys), paths = []
     let kinks = 0, km = 0
+    const kinkAt = []
     for (const k of keys) {
-      const e = w.road._network.get(k), P = e.points, c = e.polyCum, n = Math.floor(c.at(-1) / 10)
-      km += c.at(-1) / 1000
-      const yAt = (s) => { let i = 1; while (i < c.length - 1 && c[i] < s) i++; const t = (s - c[i - 1]) / ((c[i] - c[i - 1]) || 1); return P[i - 1].y + (P[i].y - P[i - 1].y) * t }
-      let g0 = null
-      for (let j = 1; j <= n; j++) { const g = (yAt(j * 10) - yAt(j * 10 - 10)) / 10; if (g0 !== null) dg.push(100 * Math.abs(g - g0)); g0 = g }
-      const pr = w.road._buildCamberProfile(k)
-      if (pr) { let s0 = 0, i0 = 0; for (let i = 1; i < pr.arcPos.length; i++) if (pr.arcPos[i] - pr.arcPos[i0] >= 10) { dc.push(Math.abs(pr.camberRad[i] - pr.camberRad[i0]) * 180 / Math.PI * 10 / (pr.arcPos[i] - pr.arcPos[i0])); i0 = i } }
+      const e = R._network.get(k), L = e.polyCum.at(-1)
+      let m0 = 0, m1 = 0
+      for (const r of arcs.get(k) ?? []) { const m = r.mouth ?? r.cutback ?? 0; if (r.arc < 1e-6) m0 = m; else m1 = m }
+      const P = []
+      for (let s = m0; s <= L - m1; s += 1) P.push(R.runPointAt(k, s))
+      paths.push(P); km += L / 1000
       const pm = e.centerline?.primitives ?? []
       let ps = 0
-      for (let i = 1; i < pm.length; i++) { ps += pm[i - 1].length; const d = Math.abs(((pm[i].theta0 - pm[i - 1].theta1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); if (d > 2 * Math.PI / 180) { kinks++; if (arg('xs', null) && e.story) console.log(`    kink ${k.slice(0, 20)} s ${ps.toFixed(0)} m: ${(d * 180 / Math.PI).toFixed(1)}°`) } }
+      for (let i = 1; i < pm.length; i++) { ps += pm[i - 1].length; const d = Math.abs(((pm[i].theta0 - pm[i - 1].theta1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); if (d > 2 * Math.PI / 180 && ps > m0 && ps < L - m1) { kinks++; kinkAt.push(`${k.slice(0, 20)} s ${ps.toFixed(0)} m: ${(d * 180 / Math.PI).toFixed(1)}°`) } }
     }
-    return { gradeStepP99: pct(dg, 0.99), gradeStepMax: pct(dg, 1), camberStepP99: pct(dc, 0.99), camberStepMax: pct(dc, 1), kinks, km: +km.toFixed(1) }
+    for (const nd of nodes.values()) {
+      if (!nd.legs.some(a => set.has(a.runKey))) continue
+      if (nd.legs.length === 2 && !nd.deg2) {
+        const [A, B] = nd.legs, kink = Math.PI - Math.acos(Math.max(-1, Math.min(1, A.dir.x * B.dir.x + A.dir.z * B.dir.z)))
+        if (kink > 2 * Math.PI / 180) { kinks++; kinkAt.push(`bare node (${nd.pos.x.toFixed(0)}, ${nd.pos.z.toFixed(0)}): ${(kink * 180 / Math.PI).toFixed(1)}°`) }
+      }
+      if (!nd.deg2) continue
+      const C = nd.deg2.points, P = []
+      for (let i = 1; i < C.length; i++) { const a = C[i - 1], b = C[i], l = Math.hypot(b.x - a.x, b.z - a.z); for (let t = 0; t < l; t += 1) P.push({ x: a.x + (b.x - a.x) * t / l, z: a.z + (b.z - a.z) * t / l }) }
+      paths.push(P)
+    }
+    for (const P of paths) {
+      const h = (i) => Math.atan2(P[i + 1].z - P[i - 1].z, P[i + 1].x - P[i - 1].x)
+      for (let i = 1; i + 11 < P.length; i += 2) { const d = Math.abs(((h(i + 10) - h(i) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); rs.push(d > 1e-4 ? 10 / d : 1e4) }
+      let g0 = null
+      for (let i = 10; i < P.length; i += 10) {
+        const y0 = R.sampleRoadTopY(P[i - 10].x, P[i - 10].z), y1 = R.sampleRoadTopY(P[i].x, P[i].z)
+        if (y0 == null || y1 == null) { g0 = null; continue }
+        const g = (y1 - y0) / Math.hypot(P[i].x - P[i - 10].x, P[i].z - P[i - 10].z)
+        if (g0 !== null) dg.push(100 * Math.abs(g - g0)); g0 = g
+      }
+      let c0 = null
+      for (let i = 1; i + 1 < P.length; i += 10) {
+        const l = Math.hypot(P[i + 1].x - P[i - 1].x, P[i + 1].z - P[i - 1].z) || 1, nx = -(P[i + 1].z - P[i - 1].z) / l, nz = (P[i + 1].x - P[i - 1].x) / l
+        const yl = R.sampleRoadTopY(P[i].x + 3 * nx, P[i].z + 3 * nz), yr = R.sampleRoadTopY(P[i].x - 3 * nx, P[i].z - 3 * nz)
+        if (yl == null || yr == null) { c0 = null; continue }
+        const c = Math.atan2(yl - yr, 6) * 180 / Math.PI
+        if (c0 !== null) dc.push(Math.abs(c - c0)); c0 = c
+      }
+    }
+    if (arg('xs', null) && !keys.some(k => !R._network.get(k)?.story)) for (const s of kinkAt) console.log(`    kink ${s}`)
+    return { gradeStepP99: pct(dg, 0.99), gradeStepMax: pct(dg, 1), camberStepP99: pct(dc, 0.99), camberStepMax: pct(dc, 1),
+      kinks, kinksKm: +(kinks / km).toFixed(2), minR: pct(rs, 0), rP001: pct(rs, 0.001), km: +km.toFixed(1) }
   }
   const inR = q => Math.hypot(q.x - C.x, q.z - C.z) <= REGION_RADIUS_M
   const CH = { region: character([...w.road._network.values()].filter(e => !e.story && e.points.every(inR)).map(e => e.points)),
-    leg: character([leg.entry.points]), boss: character([boss.entry.points]) }
-  const DF = { region: defects([...w.road._network].filter(([k, e]) => !e.story && e.points.every(inR)).map(([k]) => k)), leg: defects([leg.key]), boss: defects([boss.key]) }
-  console.log(`  defects (Δgrade %/10 m p99 / max · Δcamber °/10 m p99 / max · heading kinks > 2°): ` + Object.entries(DF).map(([n, d]) => `${n} ${d.gradeStepP99} / ${d.gradeStepMax} · ${d.camberStepP99} / ${d.camberStepMax} · ${d.kinks} kinks over ${d.km} km`).join(' | '))
+    leg: character([LP.points]), boss: character([BP.points]) }
+  const DF = { region: defects([...w.road._network].filter(([k, e]) => !e.story && e.points.every(inR)).map(([k]) => k)), leg: defects(keysOf(leg)), boss: defects(keysOf(boss)) }
+  console.log(`  defects (Δgrade %/10 m p99 / max · Δcamber °/10 m p99 / max · heading kinks > 2° · min radius / 0.1 %): ` + Object.entries(DF).map(([n, d]) => `${n} ${d.gradeStepP99} / ${d.gradeStepMax} · ${d.camberStepP99} / ${d.camberStepMax} · ${d.kinks} kinks over ${d.km} km · R ${d.minR} / ${d.rP001} m`).join(' | '))
   console.log(`  character (heading change °/km, bends/km): region ${CH.region.degKm} / ${CH.region.bendsKm} over ${CH.region.km} km · leg ${CH.leg.degKm} / ${CH.leg.bendsKm} · boss ${CH.boss.degKm} / ${CH.boss.bendsKm}`)
-  if (arg('xs', null)) { const p = boss.entry.points, c = boss.entry.polyCum, out = []; for (let i = 0; i < p.length; i++) if (Math.abs(c[i] - B.gAt) < 40) out.push(`${c[i].toFixed(0)}:${p[i].y.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`); console.log('    steepest: s:deck/raw ' + out.join(' ') + ` | infeasible ${w.road._v2Infeasible} siteS ${boss.siteS.map(v => v.toFixed(0))}`) }
+  if (arg('xs', null)) { const p = BP.points, c = BP.polyCum, out = []; for (let i = 0; i < p.length; i++) if (Math.abs(c[i] - B.gAt) < 40) out.push(`${c[i].toFixed(0)}:${p[i].y.toFixed(1)}/${rawH(p[i].x, p[i].z).toFixed(1)}`); console.log('    steepest: s:deck/raw ' + out.join(' ') + ` | infeasible ${w.road._v2Infeasible} siteS ${boss.siteS.map(v => v.toFixed(0))}`) }
   // DEC-507 live slides on the leg (not built in this slice): the live slide finder's candidates, both senses, every 20 m.
   let liveCands = 0
-  for (const dir of [1, -1]) for (let s = 60; s < leg.entry.polyCum.at(-1) - 60; s += 20) if (candidateAt(w.road, heightAt, leg.entry, s, dir, 60 / 3.6)) liveCands++
+  for (const dir of [1, -1]) for (let s = 60; s < LP.polyCum.at(-1) - 60; s += 20) if (candidateAt(w.road, heightAt, LP, s, dir, 60 / 3.6)) liveCands++
   // The boss sites' dig as built: raw over the deck at each site.
-  const siteDeck = boss.siteS.map(s => runAt(boss.entry.points, boss.entry.polyCum, s))
+  const siteDeck = boss.siteS.map(s => runAt(BP.points, BP.polyCum, s))
   const digBuilt = siteDeck.map(q => rawH(q.x, q.z) - q.y)
   console.log(`  exits scored ${plan.scores.length}: ${plan.scores.map(o => `${o.key.slice(0, 26)} ${o.found}/5 dig ${o.dig}`).join(' · ')}`)
-  console.log(`  open exit ${plan.exit.key} cut at (${plan.exit.x.toFixed(0)}, ${plan.exit.z.toFixed(0)}); camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)}) on ${camp.runKey === leg.key ? 'the leg' : 'NOT the leg'}` : 'NONE'}`)
+  console.log(`  open exit ${plan.exit.key} cut at (${plan.exit.x.toFixed(0)}, ${plan.exit.z.toFixed(0)}); camp ${camp ? `(${camp.x.toFixed(0)}, ${camp.z.toFixed(0)}) on ${keysOf(leg).includes(camp.runKey) ? 'the leg' : 'NOT the leg'}` : 'NONE'}`)
   console.log(`  leg ${L.km.toFixed(2)} km, grade ≤ ${L.grade.toFixed(1)} %, open cut ≤ ${L.cut.toFixed(1)} m, fill ≤ ${L.fill.toFixed(1)} m, bores ${L.bores}; live-slide candidates ${liveCands}`)
   console.log(`  boss ${B.km.toFixed(2)} km, grade ≤ ${B.grade.toFixed(1)} % (at ${B.gAt.toFixed(0)} m), open cut ≤ ${B.cut.toFixed(1)} m, fill ≤ ${B.fill.toFixed(1)} m, bores ${B.bores}; sites ${plan.sites.filter(Boolean).length}/5, re-pick rounds ${bw.rounds}`)
   plan.sites.filter(Boolean).forEach((st, k) => console.log(`    site ${k + 1} (${siteDeck[k].x.toFixed(0)}, ${siteDeck[k].z.toFixed(0)}) ${(boss.siteS[k] / 1000).toFixed(2)} km: dig ${st.dig.toFixed(2)} m, raw over deck ${digBuilt[k].toFixed(2)} m | built: ${holds[k].ok ? 'HOLDS' : `FAILS at ${holds[k].fails} station-sides`}, open ground to the barrier L ${holds[k].gap[0].toFixed(1)} / R ${holds[k].gap[1].toFixed(1)} m (${holds[k].kind.join(' / ')})`))
   if (arg('xs', null)) for (const [k, s] of boss.siteS.entries()) for (const [o, side] of holds[k].bad?.slice(0, 2) ?? []) {
-    const q = runAt(boss.entry.points, boss.entry.polyCum, s + o), row = [], raw = []
+    const q = runAt(BP.points, BP.polyCum, s + o), row = [], raw = []
     for (let d = 5; d <= 16; d += 0.5) { row.push((heightAt(q.x - q.tz * side * d, q.z + q.tx * side * d) - q.y).toFixed(2)); raw.push((rawH(q.x - q.tz * side * d, q.z + q.tx * side * d) - q.y).toFixed(1)) }
     console.log(`    bad site ${k + 1} at ${o.toFixed(1)} m side ${side}: built 5…16 by 0.5: ${row.join(' ')}\n       raw: ${raw.join(' ')}`)
   }
   if (arg('xs', null) === '2') for (const [k, s] of boss.siteS.entries()) {   // --xs=1: the built cross-sections at each site's middle
-    const q = runAt(boss.entry.points, boss.entry.polyCum, s), row = []
+    const q = runAt(BP.points, BP.polyCum, s), row = []
     for (let d = -24; d <= 24; d += 2) row.push((heightAt(q.x - q.tz * d, q.z + q.tx * d) - q.y).toFixed(1))
     const raw = []
     for (let d = -24; d <= 24; d += 4) raw.push((rawH(q.x - q.tz * d, q.z + q.tx * d) - q.y).toFixed(1))
-    console.log(`    xs site ${k + 1} built (−24…24 m by 2, over the deck): ${row.join(' ')}\n       raw (by 4): ${raw.join(' ')} | tunnel ${!!boss.entry.tunnelSpans?.some(t => t.s0 < s + 30 && t.s1 > s - 30)}`)
+    console.log(`    xs site ${k + 1} built (−24…24 m by 2, over the deck): ${row.join(' ')}\n       raw (by 4): ${raw.join(' ')} | tunnel ${!!BP.tunnelSpans?.some(t => t.s0 < s + 30 && t.s1 > s - 30)}`)
   }
   // The way out, DRIVEN (the owner, 2026-11-27: the soft barrier reset him on the way to the camp): poses every 5 m and
   // 0, ±4 and ±8 m across, from 300 m inside the region line out the open exit and along the leg to the camp, each judged as main.js's
   // edge fade (_checkEdge: past R − REGION_MARGIN + poiEdgeFadeM) and story.js's wall (past R, within R + 100) judge it.
-  const keys = new Set([plan.exit.key, leg.key, boss.key]), edgeR = REGION_RADIUS_M - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
+  const keys = new Set([plan.exit.key, ...keysOf(leg), ...keysOf(boss)]), edgeR = REGION_RADIUS_M - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
   const dC = q => Math.hypot(q.x - C.x, q.z - C.z)
   let ex = w.road._network.get(plan.exit.key).points
   if (dC(ex[0]) > dC(ex.at(-1))) ex = [...ex].reverse()
@@ -410,7 +453,7 @@ if (ROUTE) {
       used.add(kk); lines.push(e.points); open.push(at(e.points[0]) ? e.points.at(-1) : e.points[0])
     }
   }
-  lines.push(leg.entry.points)
+  lines.push(LP.points)
   const sweep = { poses: 0, edge: [], wall: [], before: 0 }
   for (const path of lines) for (let i = 1, acc = 0; i < path.length; i++) {
     const a = path[i - 1], b = path[i], L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 1e-6) continue
@@ -439,11 +482,11 @@ if (ROUTE) {
   fs.mkdirSync('wip/feat-326', { recursive: true })
   fs.writeFileSync(`wip/feat-326/boss-${ROUTE}.json`, JSON.stringify({ ...res, center: { x: C.x, z: C.z }, R: REGION_RADIUS_M, trimR: REGION_RADIUS_M + BROUTE.trimM,
     roads: [...w.road._network].filter(([k, e]) => !e.story).map(([k, e]) => xz(e)), exit: w.road._network.get(plan.exit.key) ? xz(w.road._network.get(plan.exit.key)) : null,
-    leg: xz(leg.entry), boss: xz(boss.entry), camp: camp && { x: camp.x, z: camp.z }, end: plan.end, sites: siteDeck.map((q, k) => ({ x: q.x, z: q.z, ok: holds[k].ok })) }))
+    leg: xz(LP), boss: xz(BP), camp: camp && { x: camp.x, z: camp.z }, end: plan.end, sites: siteDeck.map((q, k) => ({ x: q.x, z: q.z, ok: holds[k].ok })) }))
   if (DRIVES) for (const [k, s] of boss.siteS.entries()) {
     const q = siteDeck[k]
     console.log(`  driven: site ${k + 1}`)
-    blockSite({ e: boss.entry, s0: s - heapLenM() / 2, dir: 1, mid: { x: q.x, z: q.z } }, k)
+    blockSite({ e: BP, s0: s - heapLenM() / 2, dir: 1, mid: { x: q.x, z: q.z } }, k)
   }
 }
 

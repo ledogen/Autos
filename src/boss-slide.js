@@ -360,18 +360,21 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
     // (DEC-507: dug in up to digMax) all along it, as digNeed measured it.
     const W = heapLenM() / 2 + SITE.marginM + 5
     const dug = (st) => { const D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad); return (x, z) => rawH(x, z) - D }
-    const lp = leg.entry.centerline.primitives.at(-1)   // the boss road leaves the camp the way the leg arrives (no kink at the join)
+    const lp = leg.path.centerline.primitives.at(-1)   // the boss road leaves the camp the way the leg arrives (no kink at the join)
     const major = [{ ...campNode(), dx: Math.cos(lp.theta1), dz: Math.sin(lp.theta1) }, ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }]
     const tip = (nd, sgn) => ({ x: nd.x + sgn * nd.dx * (nd.hold ?? 0), z: nd.z + sgn * nd.dz * (nd.hold ?? 0) })
     const viaNodes = (sp) => { const n = [major[0]]; for (let i = 1; i < major.length; i++) n.push(...through(major[i - 1], major[i], tip(major[i - 1], 1), tip(major[i], -1), sp), major[i]); return n }
     // Through the world's sites at twice their spacing: the five sites already bend it, and with a via every 640 m it came
     // out ~20 % twistier than the region's roads; one edge per piece (no vias) sometimes does not route at all and costs
     // ~55 s finding that out (seed 2971426336). Fallbacks: every site, then one edge per piece.
+    // A re-pick's pieces are keyed by their new ends: the last round's go first, and come back if this one does not route.
+    for (const k of prev?.keys ?? []) road._network.delete(k)
     boss = road.addStoryRun(viaNodes(2 * SP), { bankSlope: ROUTE.bankSlope }) ?? road.addStoryRun(viaNodes(SP), { bankSlope: ROUTE.bankSlope })
       ?? road.addStoryRun(major, { bankSlope: ROUTE.bankSlope })
+    if (!boss && prev) prev.keys.forEach((k, i) => road._network.set(k, prev.entries[i]))
     road.storyRoadsDone()
-    if (!boss) { boss = prev; break }   // a re-pick that does not route keeps the last road (its entry is still in the network)
-    holds = boss.siteS.map(s => siteHolds(heightAt, boss.entry, s))
+    if (!boss) { boss = prev; break }   // a re-pick that does not route keeps the last road
+    holds = boss.sites.map(st => siteHolds(heightAt, st.e, st.s))
     if (holds.every(h => h.ok) || rounds >= ROUTE.repick) break
     // Re-pick each failed site in its own window, past the ones already tried; the camp's heading follows the first.
     let i = 0
@@ -382,11 +385,11 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
         plan.sites[w] = bestSite(rawH, isWet, plan.win[w].x, plan.win[w].z, plan.ux, plan.uz, { skip: skip[w] }) ?? plan.sites[w]
       }
     }
-    prev = boss   // the next round's road replaces it under the same key, or (not routing) leaves it standing
+    prev = boss
   }
-  if (boss) boss.entry.mapHidden = true   // DEC-507: "the boss road is not drawn on the map" (the GPS line still guides)
-  const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.entry, boss?.entry])
-  if (leg) pois?.moveCamp(leg.ids[0], leg.ids.at(-1), (x, z) => onWayOut(way, x, z))
+  if (boss) for (const e of boss.entries) e.mapHidden = true   // DEC-507: "the boss road is not drawn on the map" (the GPS line still guides)
+  const way = leg && wayOut(road, center, R - ROUTE.wayInM, ex.key, exits.map(e => e.key).filter(k => k !== ex.key), [leg.path, boss?.path])
+  if (leg) pois?.moveCamp(leg.entries.at(-1).cellA, leg.entries.at(-1).cellB, (x, z) => onWayOut(way, x, z))   // the camp sits on the leg's last piece
   return { plan, leg, boss, holds, rounds, way, ms: performance.now() - t0 }
 }
 

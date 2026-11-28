@@ -2952,14 +2952,14 @@ function _buildBossWorld (center, radius) {
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return }
   if (!bw.boss) { _boss = { way: bw.way, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return }
-  const e = bw.boss.entry, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
+  const e = bw.boss.path, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
   // Placeholder end pad (the cut-off party is an asset ticket): a 6 m orange disc on the road's end.
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
   marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
-  _boss = { way: bw.way, sites: bw.boss.siteS.map(s => ({ e, s, built: false })),
+  _boss = { way: bw.way, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, started: false, done: false, marker }
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
-    `${bw.boss.siteS.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})`)
+    `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})`)
 }
 /** True on the way out (the road to the open exit, the exit, the camp leg, the boss road): the wall and the edge fade leave it alone. */
 function _onBossRoads (x, z) {
