@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three'
+import { formatDistance } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry } from './physics.js'
@@ -88,6 +89,8 @@ import { LabSystem } from './lab.js'                     // FEAT-31: isolated fl
 import { StorySystem } from './story.js'                 // FEAT-43: sandboxed Story Mode gamemode (seed entry + frozen region)
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
 import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGround, satSolid, knockMass, towSeat, startSeat } from './poi.js'         // FEAT-46: story-mode POIs on lay-by pads
+import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
+import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench colour for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
@@ -104,7 +107,7 @@ import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStoc
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labour
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
-import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
+import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
 import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, deedLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
@@ -136,13 +139,14 @@ import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio } from './ambie
 import { playCoin, playStinger, playTickTrain, playClack, playThud, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
 import { playGlassBreak, playCargoHit } from './glass-audio.js'   // FEAT-87: the rank tile shattering; FEAT-97 cargo hits
-import { makeFragile, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
+import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
 import { PropSystem } from './props/prop-system.js'        // FEAT-06: procedural trees/rocks/bushes
 import { StreamMotion } from './stream-priority.js'         // PERF-33: travel direction + jump detection for streaming order
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
 import { ClutterQueue } from './clutter.js'                // FEAT-278: world clutter streams in after the loading screen
+import { placeRoadSigns } from './road-signs.js'          // FEAT-72 (DEC-501): warning signs derived from the road
 import { scatterTreePositions } from './props/prop-scatter.js'  // FEAT-45: read-only tree re-roll (camp shade score)
 import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-shadow-bake.js'  // PERF-07: baked prop-shadow atlas
 import { TerrainBake } from './terrain-bake.js'   // PERF-48 lever 6: far terrain baked into an atlas (DEC-234)
@@ -3098,7 +3102,7 @@ async function _loadFreight (key, massKg, mission = null, health = null) {
       ownMaterials: !!fragile })
   const joint = physicsEngine.createWeldJoint(vehicleChassis, body, _fP)
   _freight = { body, joint, key, massKg, mission, blink: 0, sound: fragile?.sound ?? null,
-               health: fragile ? (health ?? makeFragile(fragile)) : null }
+               health: fragile ? (health ?? makeFragile(fragile, mission?.fragileRed ?? 0)) : null }
 }
 /**
  * Body-local bed point `pose` → world, in _fP; returns the bed's own velocity there (v + ω × r) and
@@ -3298,6 +3302,7 @@ function _fragileBlink (dt) {
 const roadPhysics = new RoadPhysics(physicsEngine, CHUNK_SIZE)
 // POI marker solids for the chassis — rebuilt with the markers (_rebuildPoiMarkers).
 const poiPhysics = new PoiPhysics(physicsEngine)
+const drivePhysics = new RoadPhysics(physicsEngine, CHUNK_SIZE)   // FEAT-302: the gravel driveways, rebuilt with the markers
 // Prop hard colliders (tree trunks, logs, rocks, boulders) as engine statics — the chassis'
 // rigid tree contact ("squishy trees" fix, 2026-08-15). Attached at every PropSystem creation.
 const propPhysics = new PropPhysics(physicsEngine, FLORA_PARAMS)
@@ -3516,10 +3521,47 @@ const _ornaments = []   // FEAT-149: [{ kind, mesh, lift, body }] — knockable 
 // (src/clutter.js). Its own ceiling per frame: a yard piece is one clone, ~0.1–0.3 ms.
 const _clutter = new ClutterQueue()
 const CLUTTER_MS = 1
+// FEAT-72 (DEC-501): the region's road signs, placed once at go-live (src/road-signs.js) and streamed in with the yards.
+// Knocked like the lawn furniture (_ornaments): "it stands again when its patch re-streams" (DEC-473's path).
+let _roadSigns = []
+// FEAT-72 (DEC-512, owner: "dont glow at night unless illuminated by the headlights … real signs have retroreflectors").
+// A sign face is RETROREFLECTIVE sheeting, which sends light back toward its source. Two terms, both honest:
+//  • by day the open sky lights the face whichever side the sun is on: an emissive of SIGN_SKY × its own paint, scaled
+//    each frame by the same daylight measure as the rings' curtain, so it is gone at night (the back-lit fix, round 1);
+//  • the spot lamps' light on the face (cone, distance, beam cookie and shadow already applied by three.js), weighted by
+//    how nearly the camera looks along that lamp's beam (cos^8: half at ~24°), comes back as the face's own paint at up
+//    to full brightness: paint × (1 − e^(−SIGN_RETRO × light)), so high beams make it bright, never white. The truck's
+//    headlights sit just under the driver's eye, so they make the sign vivid; no other light does.
+const SIGN_SKY = 0.35, SIGN_RETRO = 6   // [DEFAULT] SIGN_RETRO: tuned on the night shots (wip/feat-72)
+const _signFaceMats = new Set()
+const _RETRO_SPOT = (() => {   // three's lights chunk with one line before the SPOT loop's RE_Direct
+  const ch = THREE.ShaderChunk.lights_fragment_begin, i = ch.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )')
+  return ch.slice(0, i) + ch.slice(i).replace('RE_Direct(', 'signRetro += directLight.color * saturate( dot( geometryNormal, directLight.direction ) )'
+    + ' * pow( saturate( dot( geometryViewDir, directLight.direction ) ), 8.0 );\n\t\tRE_Direct(')
+})()
+function _retroSignFace (m) {
+  if (m.userData.retro) return
+  m.userData.retro = true
+  m.emissiveMap = m.map; m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 0
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'void main() {\n\tvec3 signRetro = vec3( 0.0 );')
+      .replace('#include <lights_fragment_begin>', _RETRO_SPOT)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n\treflectedLight.directDiffuse += diffuseColor.rgb * ( 1.0 - exp( -signRetro * ${SIGN_RETRO.toFixed(1)} ) );`)
+  }
+  m.needsUpdate = true
+  _signFaceMats.add(m)
+}
 // BUG-164: one Group per POI holding its model (or cube) and its yard, culled as a unit past the drawn terrain
 // (_updateMissionRings). Before this every building in the region drew at any range: past the terrain edge it hung
 // in the sky as a fog-coloured silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
 const _poiYards = []
+// FEAT-302 (DEC-498 "the driveway ribbon should be a physics surface"; DEC-517 gravel, as built): a ribbon 2 cm over the
+// carved ground (road.js _poiPadCarve, road-carve.js driveRibbon) in the terrain's OWN gravel, what a fully cut bench and
+// the road's shoulder wear (the terrain shader with the cut colour and aSurf rock + engineered, as the bore floor,
+// BUG-112), and the SAME vertices are its collider.
+const _driveCut = _hexLin(RANGER_PARAMS.terrainCutoutColor ?? 0x757066)
+const _driveGeos = []
 
 /**
  * Rebuild the markers + interaction rings (cheap: a handful of each per region).
@@ -3534,6 +3576,9 @@ function _rebuildPoiMarkers () {
   _ornaments.length = 0
   _poiYards.length = 0
   _poiGroup.clear()   // geometry + material are shared singletons — nothing per-cube to dispose
+  for (const g of _driveGeos) g.dispose()   // FEAT-302: per-driveway geometry
+  _driveGeos.length = 0
+  drivePhysics.clear()
   _poiRings.clear()
   _poiMeshes.clear()
   _homeLamps.clear(); _shopLampMats.clear(); _shopLampsOn = null
@@ -3576,6 +3621,23 @@ function _rebuildPoiMarkers () {
       cube.castShadow = true
       yard.add(cube)
       _poiMeshes.set(q.id, cube)
+    }
+    const rib = driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02)
+    if (rib) {
+      const g = new THREE.BufferGeometry(), n = rib.positions.length / 3
+      const col = new Float32Array(n * 3), surf = new Float32Array(n * 4)
+      for (let i = 0; i < n; i++) { col.set(_driveCut, i * 3); surf[i * 4 + 2] = 1; surf[i * 4 + 3] = 1 }   // (grass, dirt, rock, engineered)
+      g.setAttribute('position', new THREE.BufferAttribute(rib.positions, 3))
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+      g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
+      g.setIndex(new THREE.BufferAttribute(rib.indices, 1))
+      g.computeVertexNormals()
+      g.userData.colliderSurfaceOnly = true
+      const m = new THREE.Mesh(g, terrainSystem.boreFloorMaterial)
+      m.receiveShadow = true
+      yard.add(m)
+      _driveGeos.push(g)
+      drivePhysics.syncTile(`drive:${q.id}`, [g])   // MESH == PHYSICS: the chassis meets the gravel it sees
     }
     // FEAT-71 the yard (_spawnSatellite). FEAT-278: queued, not spawned — the yard streams in after the loading screen (_clutter, drained in the frame loop).
     for (const sat of q.satellites ?? []) { _clutter.add(sat.x, sat.z, () => _spawnSatellite(sat, yard)); clutterKeys.add(sat.key) }
@@ -3662,6 +3724,14 @@ function _rebuildPoiMarkers () {
     })
     clutterKeys.add(r.key)
   }
+  // FEAT-72: the road signs, one yard each so a sign hides with its terrain chunk; queued like the yards.
+  for (const sat of _roadSigns) {
+    const g = new THREE.Group()
+    g.userData.x = sat.x; g.userData.z = sat.z
+    _poiGroup.add(g)
+    _poiYards.push(g)
+    _clutter.add(sat.x, sat.z, () => _spawnSatellite(sat, g)); clutterKeys.add(sat.key)
+  }
   void _clutter.openWhen(Promise.all([...clutterKeys].map(getModel)))   // FEAT-278: no clone waits on a fetch
 }
 
@@ -3674,9 +3744,13 @@ function _rebuildPoiMarkers () {
  * model streams in).
  */
 function _spawnSatellite (sat, parent) {
-  const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant })
+  const onReady = sat.key.startsWith('sign') ? (inst) => inst.traverse(o => {   // FEAT-72: shared, so patched once
+    if (o.isMesh && /SignFace/.test(o.material?.name)) _retroSignFace(o.material)
+  }) : null
+  const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant, onReady })
   m.position.set(sat.x, sat.y, sat.z)
   m.rotation.y = sat.yaw
+  if (sat.mirror) m.scale.x = -1   // FEAT-72: a winding-road / hairpin sign turns the way its bend does
   parent.add(m)
   const knock = PROP_MODELS[sat.key]?.knockable
   if (knock) {
@@ -4534,7 +4608,7 @@ function _scoreLanding (hit) {
       // "you already did this one", and only one of those tells you to drive on.
       _showThrowReadout('<span style="color:var(--text-dim)">they already have one</span>')
     } else if (scored.dist < 25) {
-      _showThrowReadout(`<span style="color:var(--warn)">missed by ${(scored.dist - R).toFixed(1)} m</span>`)
+      _showThrowReadout(`<span style="color:var(--warn)">missed by ${formatDistance(scored.dist - R, { ftStep: 1 })}</span>`)
     } else {
       // ON A ROUTE, A THROW ALWAYS ANSWERS. The distance gate above is right for a practice throw
       // in open country — but during a route, silence is indistinguishable from a broken mission,
@@ -6583,7 +6657,24 @@ function _pickFieldRepair (id) {
 const hiLift = new HiLift(rollBalance(RANGER_PARAMS))
 const _now = () => performance.now() / 1000
 
+/** FEAT-116: wrap a fragile job in the pads `ids` (items' `protect`): the row scales, `fragileRed` rides to makeFragile, `pads` to the save. */
+function _padJob (j, ids) {
+  if (!ids.length) return
+  const { row, red } = protectRow(j.fragile, ids.map(id => ITEMS[id].protect))
+  j.fragile = row; j.fragileRed = red; j.pads = ids
+}
+
+/** FEAT-116 (DEC-514): the card's pad warning for a fragile offer, or null. */
+function _padWarning (offer) {
+  const f = offerBoard.spec(offer)?.fragile
+  return f ? padWarning(inventorySystem.list().map(r => r.id), inventorySystem.applied(), ITEMS) : null
+}
+
 function _partActions (row) {
+  if (ITEMS[row.id]?.protect) {   // FEAT-116 (DEC-514): inventory > the pad > apply
+    const on = inventorySystem.isApplied(row.id)
+    return [{ label: on ? 'Remove' : 'Use', run: () => on ? inventorySystem.unapplyPad(row.id) : inventorySystem.applyPad(row.id) }]
+  }
   if (row.id === 'hiLiftJack') {
     hiLift.balance = rollBalance(RANGER_PARAMS)
     const why = hiLift.refusal(vehicleState, _now(), _runEnded)
@@ -6600,8 +6691,8 @@ function _partActions (row) {
 }
 
 const _RC_LABEL = {
-  towFuel: (o) => `tow to gas station · ${o.tow.km.toFixed(1)} km — $${formatMoney(o.tow.price)}`,
-  towShop: (o) => `tow to service center · ${o.tow.km.toFixed(1)} km — $${formatMoney(o.tow.price)}`,
+  towFuel: (o) => `tow to gas station · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
+  towShop: (o) => `tow to service center · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
   tireService: (o) => `call a tire service — $${formatMoney(o.tow.price)}`,
 }
 // FEAT-307 (DEC-450): a tow is asked for twice. The card's tow buttons only name the tow (`_rcAsk`); the card then shows its
@@ -8018,7 +8109,7 @@ function _renderMissionUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const m = missionSystem
   const show = (el, on, disp = 'block') => { el.style.display = on ? disp : 'none' }
-  const km = (mm) => (mm / 1000).toFixed(2) + ' km'
+  const km = formatDistance
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
@@ -8063,6 +8154,7 @@ function _renderMissionUI () {
           + (card.deed ? `<span class="mp-deed">${esc(card.deed)}</span><br>` : '')   // R-09; R-21 deeds wear the story blue
           + (card.bonus ? `<span class="mp-tip">${esc(card.bonus)}</span><br>` : '')   // FEAT-199: the optional item, off the cash
           + (card.verdict ? `<span class="mp-verdict mp-${card.verdict.level}">${esc(card.verdict.text)}</span><br>` : '')
+          + (_padWarning(m.offer) ? `<span class="mp-verdict mp-warning">${esc(_padWarning(m.offer))}</span><br>` : '')   // FEAT-116 (DEC-514)
           + (card.traits ? `<span class="mp-traits">${card.traits.map(esc).join(' &middot; ')}</span><br>` : '')   // FEAT-142: bottom-left
         : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">`
           + `${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`)
@@ -8272,7 +8364,7 @@ function _renderPaperUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const p = paperRouteSystem
   const show = (el, on, disp = 'block') => { if (el) el.style.display = on ? disp : 'none' }
-  const km = (mm) => (mm / 1000).toFixed(2) + ' km'
+  const km = formatDistance
 
   // FEAT-113: past Larry's deadline the round reads the same in staging and running.
   const expired = p.isCarrying() && !!p.run?.expired
@@ -9041,6 +9133,7 @@ function _acceptOffer () {
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
   // FEAT-157: a line taken at the camp gets it at its source (_updateLinePrompt).
   const j = missionSystem.mission
+  if (j?.fragile && missionSystem.isOnJob()) _padJob(j, inventorySystem.takePads())   // FEAT-116 (DEC-514): the use is spent as the job is taken
   if (j?.load && !j.approach && missionSystem.isOnJob()) void _loadFreight(j.load, j.cargoKg, j)
   if (j?.loose && missionSystem.isOnJob()) _loadLoose(j.loose.kind, j.loose.massKg, j)
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
@@ -10190,6 +10283,9 @@ const storySystem = new StorySystem({
     // FEAT-299: then the zones grow along the planners' roads, and FEAT-164 adds zones until no road is more
     // than campReachM from one.
     campSystem.growAreas(mainNodes, p => Math.hypot(p.x - center.x, p.z - center.z) <= radius - REGION_MARGIN)
+    // FEAT-72 (DEC-501): AFTER the POIs and houses (a sign keeps out of their lots). Behind the loading screen: ~1.5–3 s a region.
+    _roadSigns = placeRoadSigns(roadSystem, { height: _demoWorld.height, isWater: _demoWorld.isWater,
+      region: { x: center.x, z: center.z, r: radius } }).signs
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: the road closures
     // Only the chunks a pad reaches: pads are the one carve input that changed here. Pads never bump
@@ -10208,7 +10304,7 @@ const storySystem = new StorySystem({
     if (propSystem) {
       const S = CHUNK_SIZE
       for (const q of [...poiSystem.list(), ...poiSystem.routeHouses().map(r => r.pad)]) {   // FEAT-295: house pads too
-        const e = Math.max(q.halfLen, q.halfWid)
+        const e = Math.max(q.halfLen, q.halfWid, q.drive?.reach ?? 0)   // FEAT-302: and its driveway
         const c0x = Math.floor((q.x - e) / S), c1x = Math.floor((q.x + e) / S)
         const c0z = Math.floor((q.z - e) / S), c1z = Math.floor((q.z + e) / S)
         for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) propSystem.releaseChunk(cx, cz)
@@ -10261,6 +10357,7 @@ const storySystem = new StorySystem({
     campSystem.clear()   // FEAT-45: no camping zones outside a live story region
     roadSystem?.setCampPads(null)   // …and no camp benches: free roam's ground is the seed's ground
     _closeCampUi()
+    _roadSigns = []   // FEAT-72: free roam has no signs
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: poiSystem.clear() emptied the rows, so this only clears them
     terrainSystem?.rebuildAllChunksFromWorker()
@@ -10298,7 +10395,7 @@ function _showSeedModal (report = null, rejectedSeed = null) {
     const detail = document.getElementById('ss-reject-detail')
     if (why) why.textContent = `Seed "${rejectedSeed}": ${unplayableReason(report)}.`
     if (detail) {
-      const bits = [`${report.runs} roads · ${report.km.toFixed(0)} km in the region`]
+      const bits = [`${report.runs} roads · ${formatDistance(report.km * 1000)} in the region`]
       if (report.components > 1) bits.push(`${report.components} disconnected pieces`)
       if (report.condemned.length) bits.push(`${report.condemned.length} unsolvable: ${report.condemned.slice(0, 3).join(', ')}`)
       bits.push(`max road grade ${((RANGER_PARAMS.roadV2?.gMaxRoad ?? 0.24) * 100).toFixed(0)} %`)
@@ -10661,6 +10758,7 @@ function _jobSnapshot () {
   if (!s || !planned) return null
   s.offerId = m.offerId
   s.planned = planned
+  if (m.pads) s.pads = m.pads   // FEAT-116
   if (_freight?.mission === m) s.freightHealth = _freight.health?.health ?? null
   if (_site?.mission === m) { s.smashed = _site.targets.flatMap((t, i) => t.smashed ? [i] : []) }   // FEAT-65
   if (_haul?.mission === m && s.state !== 'loading') {
@@ -10710,7 +10808,8 @@ function _resumeJob (sj) {
 /** FEAT-42: the resumed job's load, back in the bed of the seated truck (after its motion is back). */
 function _reloadCargo (m, sj) {
   if (m.load && !m.approach) {   // FEAT-157: a line still on its way to the source holds nothing yet
-    const t = m.fragile ? makeFragile(m.fragile) : null
+    if (sj.pads) _padJob(m, sj.pads)   // FEAT-116: the re-planned job gets its pads back
+    const t = m.fragile ? makeFragile(m.fragile, m.fragileRed ?? 0) : null
     if (t) t.health = sj.freightHealth ?? 1
     void _loadFreight(m.load, m.cargoKg, m, t)
   }
@@ -10767,6 +10866,7 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
                           site: _site && _site.targets.map(t => ({ x: t.pos.x, z: t.pos.z, body: t.body, smashed: t.smashed })) })   // FEAT-65
 // dev handle — test/cdp-smoke.mjs fells a demolition site's targets and reads the GPS's pick (FEAT-65 slice 2)
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
+window.__roadSigns = () => _roadSigns   // dev handle — FEAT-72's sheet reads where the region's signs stand
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 runLog.bind({ vs: vehicleState, day: daySystem, econ: economySystem, inv: inventorySystem, parts: partsSystem, damage: damageModel, play: () => _playedS, seed: () => _seedString, mode: () => _gameMode, onRoad: _truckOnRibbon, settings: () => ({ ..._settings, runGearbox: _runGearbox, runWorld: _runWorld }) })   // FEAT-242
 
@@ -10925,7 +11025,7 @@ function _runEndWhy (kind) {
 /** The truck's upgrades — the five most valuable parts fitted this run, or "stock" (owner, 2026-10-31). */
 function _upgradeRows (row) {
   const n = {}
-  for (const id of Object.values(runParts.fitted)) if (PARTS[id] && !PARTS[id].stock && PARTS[id].price > 0 && PARTS[id].family !== 'old') n[id] = (n[id] || 0) + 1   // a $0 "none" part is a removal, an old part counts as stock (owner, 2026-10-31)
+  for (const [socket, id] of Object.entries(runParts.fitted)) if (PARTS[id] && id !== jalopyStart(socket) && PARTS[id].price > 0 && PARTS[id].family !== 'old') n[id] = (n[id] || 0) + 1   // a $0 "none" part is a removal, an old part counts as stock (owner, 2026-10-31)
   const ups = Object.keys(n).sort((a, b) => PARTS[b].price - PARTS[a].price).slice(0, 5)
   if (!ups.length) return row('truck', 'stock', true)
   return ups.map((id, i) => row(i ? '' : 'truck', PARTS[id].name + (n[id] > 1 ? ` ×${n[id]}` : ''), !i)).join('')
@@ -12150,6 +12250,7 @@ function loop (t) {
   skySystem.particleShadeTint(SUN_SHADE_UNIFORMS.uShadeTint.value)
   const _ringGlow = RING_GLOW * (0.2126 * _particleLight.r + 0.7152 * _particleLight.g + 0.0722 * _particleLight.b)
   for (const m of _ringMats) m.emissiveIntensity = _ringGlow
+  for (const m of _signFaceMats) m.emissiveIntensity = _ringGlow * (SIGN_SKY / RING_GLOW)   // FEAT-72: the sky's share
 
   // FEAT-39: GPS overlay. Early-outs to nothing when no mission is live, so free roam pays a
   // null check. Off in the lab, which has no road network to navigate.

@@ -210,5 +210,11 @@ const before = { coffee: 3, energyDrink: 4, chiliDog: 5.8, ductTape: 8, emergenc
 check('a reward card reads the same price as before FEAT-104', Object.entries(before).every(([id, v]) => rewardValue(id) === v),
   JSON.stringify(Object.keys(before).map(id => [id, rewardValue(id)])))
 
+// FEAT-116 (owner, 2026-10-22): the cargo pads. Bubble wrap and the furniture pad are general-store lines ($4 [DEFAULT] under $5, $10); the heavy-duty pad is never sold.
+check('FEAT-116: general store sells bubble wrap ($4) and the furniture pad ($10); the heavy-duty pad is on no shelf',
+  ['bubbleWrap', 'furniturePad'].every(i => STOREFRONT.generalStore.always.includes(i)) && ITEM_PRICE.bubbleWrap < 5 && ITEM_PRICE.furniturePad === 10
+  && !ITEM_PRICE.heavyDutyPad && !Object.values(STOREFRONT).some(s => [...s.always, ...Object.keys(s.weights ?? {})].includes('heavyDutyPad')) && REWARD_ONLY.has('heavyDutyPad'))
+check('FEAT-116: the heavy-duty pad reads $20 on a reward card (the middle of $10-30)', rewardValue('heavyDutyPad') === 20)
+
 console.log(fails ? `\n${fails} FAILED` : '\nshop-stock gate: ALL OK')
 process.exit(fails ? 1 : 0)

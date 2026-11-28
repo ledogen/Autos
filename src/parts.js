@@ -2,8 +2,9 @@
 //
 // The catalog is data/parts.js. This owns which part sits in each socket and what fitting one does:
 //   • the part's `patch` is laid over params (the fitTransmission pattern), and a tire's `grip` is
-//     published per wheel as params._tireGrip, so physics reads plain numbers and never knows a
-//     parts system exists;
+//     published per wheel as params._tireGrip (its `radius` as params._wheelRadius, null = stock size,
+//     FEAT-330; the corner's unsprung mass and spin inertia as params._wheelMass / _wheelInertia, null =
+//     the stock pair, FEAT-333 — cornerMassInertia), so physics reads plain numbers and never knows a parts system exists;
 //   • the socket's damage track takes the incoming part's condition (1 = new) and its family's
 //     durability (damage.js setDurability — the SM-3 parts lever);
 //   • the outgoing part comes back as { id, cond, flat } — its track's condition, and for a tire
@@ -27,6 +28,28 @@ for (const s of Object.keys(SLOTS)) {
 }
 
 const PATCH_KEYS = [...new Set(Object.values(PARTS).flatMap(p => Object.keys(p.patch)))]
+
+/** A tire's radius of gyration over its rolling radius: the tread and belts carry most of its mass near the outside,
+ *  the sidewalls run in to the bead (~0.8 for a road tire). [DEFAULT], not measured for this tire. */
+export const TIRE_GYRATION = 0.8
+
+/**
+ * FEAT-333 (DEC-521): one corner's unsprung mass [kg] and spin inertia [kg·m²] with `tire` and `wheel` (PARTS entries)
+ * fitted, against the stock pair `tire0`/`wheel0`, or null when they weigh and size as stock (params keep their own
+ * numbers, so a stock truck is bit-identical). Pure.
+ *   mass     m = wheelMass + (m_tire − m_tire0) + (m_wheel − m_wheel0): the stock corner stays wheelMass exactly.
+ *   inertia  I = κ²·m_tire·r² + I_wheel0·m_wheel/m_wheel0. The tire spins at κ·r (TIRE_GYRATION), r its rolling radius;
+ *            the wheel is what is left of the stock wheelInertia once the stock tire's κ²·m·r² is taken out (1.22 −
+ *            1.04 = 0.18 kg·m², k ≈ 0.14 m on a 9 kg steel 15 in wheel), scaled by its mass (every wheel is 15 in).
+ */
+export function cornerMassInertia (tire, wheel, tire0, wheel0, params) {
+    const r = tire.radius ?? params.wheelRadius, r0 = tire0.radius ?? params.wheelRadius
+    const dm = tire.massKg - tire0.massKg + wheel.massKg - wheel0.massKg
+    if (dm === 0 && r === r0) return null
+    const k2 = TIRE_GYRATION * TIRE_GYRATION
+    const I0 = params.wheelInertia || 1.22, tireI0 = k2 * tire0.massKg * r0 * r0
+    return { mass: params.wheelMass + dm, inertia: k2 * tire.massKg * r * r + (I0 - tireI0) * wheel.massKg / wheel0.massKg }
+}
 
 export const runParts = {
     fitted: {},     // socket → part id
@@ -140,6 +163,7 @@ export class PartsSystem {
         Object.assign(this._params, s.params)
         if (s.grip) this._params._tireGrip.splice(0, 4, ...s.grip)
         runParts.fitted = { ...runParts.fitted, ...s.fitted }   // a socket the save predates (FEAT-204) keeps the start()'s stock
+        for (let i = 0; i < 4; i++) this._corner(i)   // FEAT-330/333: size, mass and inertia off the fitted tires and wheels
         this._engine()   // FEAT-325: the engine and its mods are derived from the fitted map, never saved as params
         for (const id in d.condition) d.condition[id] = s.condition[id] ?? 1   // a track the save predates is new (FEAT-202: the oil)
         for (const k of Object.keys(d._durabilityScale)) if (!(k in s.durability)) delete d._durabilityScale[k]
@@ -168,6 +192,19 @@ export class PartsSystem {
             this._damage.flat[wheel] = false
             ;(this._params._tireGrip ??= [1, 1, 1, 1])[wheel] = part.grip
         }
+        const corner = Math.max(wheel, WHEEL_IDS.indexOf(socket))
+        if (corner >= 0) this._corner(corner)
+    }
+
+    /** FEAT-330/333: publish one corner's tire radius, unsprung mass and spin inertia (null = stock) off its fitted tire
+     *  and wheel. A socket not fitted yet (start() fits the tires before the wheels) reads as its stock part. */
+    _corner (i) {
+        const p = this._params, part = (s) => PARTS[runParts.fitted[s] ?? stockPart(s)]
+        const tire = part(TIRE_IDS[i])
+        const mi = cornerMassInertia(tire, part(WHEEL_IDS[i]), PARTS[stockPart(TIRE_IDS[i])], PARTS[stockPart(WHEEL_IDS[i])], p)
+        ;(p._wheelRadius ??= [null, null, null, null])[i] = tire.radius ?? null
+        ;(p._wheelMass ??= [null, null, null, null])[i] = mi?.mass ?? null
+        ;(p._wheelInertia ??= [null, null, null, null])[i] = mi?.inertia ?? null
     }
 
     /** The lift owns the strut's length and bump travel; a lowering spring (`drop`) takes its drop off

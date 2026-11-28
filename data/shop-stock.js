@@ -44,6 +44,8 @@ export const ALWAYS = ['tireStandard', 'airFilterStock', 'brakesFrontStd', 'brak
 export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireIron: 30,   // tireIron: FEAT-203 [DEFAULT] = the quick-jack's price
       // owner, 2026-10-22
     zipTies: 10, stopLeak: 10,  // owner, 2026-10-24
+    bubbleWrap: 4,              // FEAT-116 [DEFAULT]: "under $5" (owner, 2026-10-22)
+    furniturePad: 10,           // owner, 2026-10-22; the heavy-duty pad is never sold (its reward value is data/offers.js REWARD_VALUE)
     hiLiftJack: 20,             // FEAT-138 [DEFAULT]: the middle of the owner's $10–30 (2026-10-24)
     // FEAT-168 camp-gear-source (owner, 2026-11-06: "camp + shelf") [DEFAULT]
     shadeTarp: 15,              // owner, 2026-10-24 (the setup page; folded 2026-11-08 — was FEAT-168's $6 [DEFAULT])
@@ -92,7 +94,7 @@ export const STOREFRONT = {
     // FEAT-260 (owner, 2026-11-17: "This store needs to carry more than just groceries"): the salad, the deli sandwich,
     // the cookies and the bread.
     generalStore: { always: ['coffee', 'energyDrink', 'zipTies', 'ductTape', 'potato', 'cannedBeans', 'groceries', 'apple', 'beefJerky', 'salad', 'deliSandwich', 'cookies', 'bread', 'blanket', 'airMattress', 'sleepingPad', 'sleepingBag',
-                             'ice', 'cooler', 'rucksack'],   // DEC-503: the Rucksack is always on the shelf
+                             'ice', 'cooler', 'rucksack', 'bubbleWrap', 'furniturePad'],   // DEC-503: the Rucksack is always on the shelf
                     weights: { deluxeSleepingPad: 0.25, iceKing: 0.25,
                                // FEAT-182 (owner, DEC-503): the Daypack, the Duffel and the Frame pack are rare rolls (Rarely = 1)
                                daypack: 1, duffel: 1, framePack: 1 } },

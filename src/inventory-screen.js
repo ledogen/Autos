@@ -371,7 +371,7 @@ export class InventoryScreen {
     const r = this.sel != null ? rows[this.sel] : null
     if (!r) return `<div class="st-hint">Click an item to use it, drop it, or open a pack. Drag camp gear onto a pack to pack it.</div>`
     const inv = this.inventory
-    const head = `<div class="st-name">${r.name}${r.equipped ? '<span class="st-tag">equipped</span>' : ''}</div>`
+    const head = `<div class="st-name">${r.name}${r.equipped ? '<span class="st-tag">equipped</span>' : ''}${r.applied ? '<span class="st-tag">applied</span>' : ''}</div>`
       + (condLine(r) ? `<div class="st-cond">${condLine(r)}</div>` : '')
       + `<div class="st-desc">${r.desc}</div>`
     const acts = this.actions(r)

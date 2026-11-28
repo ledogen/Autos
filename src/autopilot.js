@@ -32,6 +32,10 @@
 // Not here yet (an AI car needs them, the player's truck does not): other cars, right of way at junctions, obstacles.
 
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
+import { wheelRadiusOf } from './suspension.js'
+
+/** FEAT-330: the driven (rear) tires' mean radius — what the revs and the hill hold turn on. */
+const driveR = (car) => 0.5 * ((wheelRadiusOf(2, car) ?? 0.368) + (wheelRadiusOf(3, car) ?? 0.368))
 
 const hyp = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -126,7 +130,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
 /**
  * @param o.car      the vehicle's params (RANGER_PARAMS shape): wheelbase, maxSteerAngle, speedSteerRef (the game's
  *                   speed-scaled steer envelope, vehicle.js M1-08), frictionCoeff · pacejkaD · _tireMuScale (the tire's μ),
- *                   transmissionType / gearRatios / finalDrive / wheelRadius / engineRedlineRPM (a manual box), roadHalfWidth.
+ *                   transmissionType / gearRatios / finalDrive / wheelRadius (+ _wheelRadius) / engineRedlineRPM (a manual box), roadHalfWidth.
  * @param o.route    makeRoute(...)
  * @param o.inBore   optional (x, z) => bool — inside a tunnel: shorter look-ahead, 10 m/s cap
  * @param o.flat     optional () => bool — a flat tire (src/damage.js flat[]); the driver stops for it
@@ -172,7 +176,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
   // or more (300 over the lugging line below, so it never drops straight back); down when the revs fall under ~1700 (no
   // bogging), or one below when the climb has the throttle pinned under 2200 rpm.
-  const rpmIn = (g, v) => Math.abs(v) / (car.wheelRadius ?? 0.368) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
+  const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
   const wantGear = (v, cur, thr) => {
     const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500
     if (cur < 1) return 1
@@ -238,7 +242,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     }
     const g = d.mGear ?? 0
     if (g > 0 && out.throttle > 0 && vF < 0.3 && grNow > 0.02) {
-      const hold = (car.mass + (car.stowedKg || 0)) * G * grNow / Math.sqrt(1 + grNow * grNow) * (car.wheelRadius ?? 0.368) / (car.gearRatios[g - 1] * (car.finalDrive ?? 3.73))
+      const hold = (car.mass + (car.stowedKg || 0)) * G * grNow / Math.sqrt(1 + grNow * grNow) * driveR(car) / (car.gearRatios[g - 1] * (car.finalDrive ?? 3.73))
       if (f.clutch * (car.clutchMaxTorque ?? 450) < hold) out.hand = true
     }
   }

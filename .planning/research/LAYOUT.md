@@ -87,7 +87,7 @@ curvature, ear-clip, the BUG-82 Delaunay pad fill) · `corridor-router.js` (v2 c
 network Worker's nested pool) · `road-route-worker.js` (route Worker module entry) ·
 `road-network-worker.js` (PERF-30 network Worker module entry — the whole build off-thread) ·
 `road-network-client.js` (PERF-30 main-thread client: dispatch + atomic adopt) ·
-`road-quality.js` (per-stretch quality) · `centerline.js` (curvature-bounded centerline model) ·
+`road-quality.js` (per-stretch quality) · `road-signs.js` (FEAT-72 / DEC-501 + DEC-512 warning signs derived from the built road: winding series, hairpins, advisory MPH double signs (par's approach speed), downgrades, T/crossroad + STOP; pure, main.js places a region's at go-live; gate `test/road-signs.mjs`) · `centerline.js` (curvature-bounded centerline model) ·
 `world-validate.js` (BUG-56 "is this world playable": one routine behind story entry's seed check and
 the `play-area` gate; since BUG-85 also the region's connected PIECES — `regionPieces` — whose main
 piece's nodes filter the planners and POI siting).
@@ -119,7 +119,7 @@ parts — fit lays a part's patch over params (a tire's grip per wheel as `_tire
 durability, returns the outgoing part with its wear and puncture; snapshot / restore for the shop's preview; load ratings for truckConfig; pure) · `service.js` (SM-3 service center rules — repair targets to the cap in steps,
 replace-only classes, the flat patch, the same for inventory parts, exchange from inventory, buy & fit / buy to carry off the shelf, the live preview, sell / keep the benched part, sell an owned part; pure) · `service-screen.js` (its My Vehicle / Parts Shop
 screen, opened by the brake at an auto shop) · `shop-stock.js` (FEAT-137 each auto shop's rotating four-slot shelf — hourly seeded rolls, lazy catch-up, run-layer state; pure) · `hilift.js` (FEAT-138 the hi-lift jack — roll basins, the heave torque into `vehicleState.jackTorque`, the cooldown; pure) · `recovery.js` (SM-3 Recovery card — stuck test, the tows that fit;
-fitSpare and plugTire, the roadside tire work the inventory screen offers; pure, the DOM is in main.js) · `jalopy.js` (SM-3 the run's starting truck — a seeded roll of wear, tires, front bar and the under-bed spare over stock parts; pure) · `camp.js` (dispersed
+fitSpare and plugTire, the roadside tire work the inventory screen offers; pure, the DOM is in main.js) · `units.js` (FEAT-332 the one display formatter: metres → miles / feet, pure) · `jalopy.js` (SM-3 the run's starting truck — a seeded roll of wear, tires, front bar and the under-bed spare over stock parts; pure) · `camp.js` (dispersed
 camping, FEAT-45) · `dialogue.js` (character channel) · `paper-route.js` + `throw.js` (FEAT-61; FEAT-277: the thrown paper is a debris.js body, `PaperThrows` settles it at rest) ·
 `gps.js` (FEAT-39 nav overlay) · `alerts.js` (DEC-287 HUD alert cycle) · `cluster.js` (FEAT-49 gauge cluster — instrument panel, not
 clustering) · `rank-timer.js` (FEAT-87 live rank timer — band line-up, escalation, beats; pure, the

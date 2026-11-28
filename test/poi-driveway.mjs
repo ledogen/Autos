@@ -1,0 +1,131 @@
+// GATE (FEAT-302, DEC-440 / DEC-498 / DEC-517): every set-back POI pad is reachable from its road by its gravel driveway.
+//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--json=<file>]   (no --seed: the pinned random seeds below)
+//
+// On each seed's story region (test/lib/story-region.mjs, built as main.js builds it), for every POI whose pad is set back:
+//   1. it HAS a driveway, and it is the one main.js draws: the gravel ribbon (road-carve.js driveRibbon) sits LIFT over the
+//      carved ground (analyticHeight, the surface the terrain mesh, the physics heightfield and the wheels read) at every
+//      vertex, and those same arrays are its collider (main.js drivePhysics): MESH == PHYSICS.
+//   2. NO STEP where it meets the pad or a paved lot (under STEP_MAX), nor at the asphalt edge (under STEP_ROAD_MAX: the
+//      terrain mesh's 1 m cells meet the ribbon's exact edge there, a few cm of interpolation; an ordinary road edge drops
+//      roadClearanceMargin, 0.15 m, onto its shoulder dirt).
+//   3. THE TRUCK CLIMBS IT: along every mouth's centreline (asphalt edge to pad) no 0.25 m step steeper than GRADE_MAX (the
+//      drivetrain-climb gate has the truck climb 30 % from a stop). Across it (±1 m) no cross slope over TILT_MAX, or,
+//      beside a road steeper than that, over the road's own grade at the mouth + TILT_ROAD_EXTRA: at the asphalt edge the
+//      driveway IS the road's plane (road-carve.js driveAt), so its tilt there is the grade the truck is already on, and
+//      it eases to the flat pad.
+//   4. EVERY PARKING SPACE OPENS ONTO IT: each of the model's park boxes, pump zones and lot lies, along the road, inside a
+//      straight mouth's span; that mouth reaches the pad, and a PAVED lot's road-side edge (the pad itself is flat ground).
+//   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc.
+// Reports the grade / tilt distribution by shape and road grade at the mouth. Exit 1 on any failure.
+import { writeFileSync } from 'node:fs'
+import { buildStoryRegion } from './lib/story-region.mjs'
+import { PROP_MODELS } from '../data/prop-models.js'
+import { driveAt, driveRibbon } from '../src/road-carve.js'
+
+const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02
+const SEEDS = ['52458866', '1363945382', '3776948182']   // drawn at random 2026-11-27; the test seed 6 is not one
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
+const seeds = arg('seed', SEEDS.join(',')).split(',')
+const rows = [], fails = []
+const fail = (s, q, what) => { fails.push(`seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}: ${what}`) }
+
+for (const s of seeds) {
+    const r = buildStoryRegion(s)
+    const road = r.poi._d.getRoad(), terrain = r.poi._d.getTerrain(), water = r.poi._d.getWater()
+    let setBack = 0
+    for (const q of r.poi.list()) {
+        if (!((q.setback ?? 0) > 0)) continue
+        setBack++
+        const d = q.drive
+        if (!d) { fail(s, q, 'set back with no driveway'); continue }
+        const at = (u, v) => [q.x + q.tx * u + q.nx * v, q.z + q.tz * u + q.nz * v]
+        const H = (u, v) => terrain.analyticHeight(...at(u, v)), R = (u, v) => road.sampleRoadTopY(...at(u, v))
+        const edgeV = (u) => {   // the ribbon edge's v at u, linear between samples (as driveAt reads it)
+            const n = d.us.length - 1, f = Math.min(n, Math.max(0, (u - d.us[0]) / (d.us[n] - d.us[0]) * n)), k = Math.min(n - 1, Math.floor(f))
+            return d.vs[k] + (d.vs[k + 1] - d.vs[k]) * (f - k)
+        }
+        const v1 = -q.halfWid
+
+        // 1. the ribbon on the carved ground (its arrays are the collider, main.js)
+        const rib = driveRibbon(q, (x, z) => terrain.analyticHeight(x, z), LIFT)
+        let ribOff = 0
+        for (let i = 0; i < rib.positions.length; i += 3) {
+            const p = rib.positions
+            ribOff = Math.max(ribOff, Math.abs(p[i + 1] - LIFT - terrain.analyticHeight(p[i], p[i + 2])))
+        }
+        if (ribOff > 1e-3) fail(s, q, `ribbon off the carved ground by ${ribOff.toFixed(4)} m`)   // 1 mm: Float32 positions
+
+        // 2 + 3. steps, grade, tilt per mouth
+        let stepRoad = 0, stepPad = 0, stepLot = 0, grade = 0, tilt = 0, roadGrade = 0
+        const big = (a, b) => Math.abs(b) > Math.abs(a) ? b : a
+        const mouths = d.parts.filter(p => !p.run)
+        for (const p of mouths) {
+            for (let k = -1; k <= 1; k += 0.25) {   // across the mouth's body (no flare)
+                const u0 = p.u + k * p.hw * 0.95, ve = edgeV(u0)
+                stepRoad = big(stepRoad, H(u0, ve + 0.02) - R(u0, ve - 0.02))
+                const u1 = p.u + p.shear + k * p.hw * 0.95
+                stepPad = big(stepPad, H(u1, v1 + 0.05) - H(u1, v1 - 0.05))
+                if (p.vEnd > v1 + 0.1) stepLot = big(stepLot, H(u1, p.vEnd - 0.05) - H(u1, p.vEnd + 0.05))
+            }
+            const ve = edgeV(p.u), L = Math.hypot(v1 - ve, p.shear), N = Math.ceil(L / 0.25)
+            const ex = p.shear / L, ev = (v1 - ve) / L   // unit direction along the mouth in (u, v)
+            let prev = null
+            for (let i = 0; i <= N; i++) {
+                const f = i / N, u = p.u + p.shear * f, v = ve + 0.02 + (v1 - ve - 0.02) * f, h = H(u, v)
+                if (prev != null) grade = Math.max(grade, Math.abs(h - prev) / (L / N))
+                prev = h
+                tilt = Math.max(tilt, Math.abs(H(u + ev, v - ex) - H(u - ev, v + ex)) / 2)
+            }
+            roadGrade = Math.max(roadGrade, Math.abs(R(p.u + 1, ve - 0.5) - R(p.u - 1, ve - 0.5)) / 2)
+        }
+        if (Math.abs(stepRoad) > STEP_ROAD_MAX || Math.max(Math.abs(stepPad), Math.abs(stepLot)) > STEP_MAX)
+            fail(s, q, `step road ${stepRoad.toFixed(3)} pad ${stepPad.toFixed(3)} lot ${stepLot.toFixed(3)} m`)
+        if (grade > GRADE_MAX) fail(s, q, `grade ${(100 * grade).toFixed(1)} %`)
+        if (tilt > Math.max(TILT_MAX, roadGrade + TILT_ROAD_EXTRA)) fail(s, q, `cross slope ${(100 * tilt).toFixed(1)} % beside a road at ${(100 * roadGrade).toFixed(1)} %`)
+
+        // 4. every parking space opens onto a straight mouth (model frame → pad frame, as poi.js _driveway does)
+        const spec = PROP_MODELS[q.modelKey]
+        const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
+        const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2
+        const ox = (q.modelX ?? q.x) - q.x, oz = (q.modelZ ?? q.z) - q.z
+        let spaces = 0
+        for (const b of [spec?.park, ...(spec?.pumpZones ?? []), spec?.lot]) {
+            if (!b) continue
+            spaces++
+            const cx = ox + b.x * cs + b.z * sn, cz = oz - b.x * sn + b.z * cs, u = cx * q.tx + cz * q.tz, v = cx * q.nx + cz * q.nz
+            const hu = along ? b.halfX : b.halfZ, hv = along ? b.halfZ : b.halfX
+            const open = mouths.some(p => p.shear === 0 && p.u - p.hw <= u - hu + 0.01 && p.u + p.hw >= u + hu - 0.01
+                && p.vEnd >= (b === spec.lot && b.paved ? Math.max(v1, v - hv) : v1) - 0.01)
+            if (!open) fail(s, q, `parking box at model (${b.x}, ${b.z}), along ${(u - hu).toFixed(2)}..${(u + hu).toFixed(2)} from ${(v - hv).toFixed(2)}, does not open onto the driveway (mouths ${mouths.map(p => `${(p.u - p.hw).toFixed(2)}..${(p.u + p.hw).toFixed(2)} to ${p.vEnd.toFixed(2)}`).join(', ')})`)
+        }
+
+        // 5. water under the driveway
+        let wet = 0
+        const R0 = d.reach + 1
+        for (let u = -R0; u <= R0; u += 0.5) for (let v = -R0; v <= 0; v += 0.5) {
+            const dr = driveAt(q, q.tx * u + q.nx * v, q.tz * u + q.nz * v)
+            if (!dr || dr.sd > 0) continue
+            const [x, z] = at(u, v)
+            if (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel) wet++
+        }
+        if (wet) fail(s, q, `${wet} driveway points on water`)
+
+        const row = { seed: s, model: q.modelKey, type: q.type, fit: d.fit, grade, tilt, roadGrade, stepRoad, stepPad, stepLot, spaces, wet,
+            residence: !!spec?.tags?.includes('residence'), x: q.x, z: q.z }
+        rows.push(row)
+        console.log(`seed ${s} ${(q.modelKey ?? q.type).padEnd(16)} ${d.fit.padEnd(8)} grade ${(100 * grade).toFixed(1).padStart(5)}% tilt ${(100 * tilt).toFixed(1).padStart(5)}% road ${(100 * roadGrade).toFixed(1).padStart(5)}% steps ${stepRoad.toFixed(3)} ${stepPad.toFixed(3)} ${stepLot.toFixed(3)} spaces ${spaces} wet ${wet} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}`)
+    }
+    console.log(`seed ${s}: ${setBack} set-back pads of ${r.poi.list().length} POIs`)
+}
+
+const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b.length ? 100 * b[Math.min(b.length - 1, Math.floor(p * (b.length - 1) + 0.5))] : NaN }
+const dist = (rs, k) => `median ${pct(rs.map(r => r[k]), 0.5).toFixed(1)} p90 ${pct(rs.map(r => r[k]), 0.9).toFixed(1)} max ${pct(rs.map(r => r[k]), 1).toFixed(1)} %`
+const byFit = {}
+for (const r of rows) (byFit[r.fit] ??= []).push(r)
+console.log(`\n${rows.length} driveways on ${seeds.length} seeds`)
+for (const [fit, rs] of Object.entries(byFit)) console.log(`  ${fit.padEnd(8)} ${String(rs.length).padStart(4)}  grade ${dist(rs, 'grade')} · tilt ${dist(rs, 'tilt')} · road ${dist(rs, 'roadGrade')}`)
+console.log(`  tilt over 10 %: ${rows.filter(r => r.tilt > 0.10).length}, over 15 %: ${rows.filter(r => r.tilt > 0.15).length}, over 20 %: ${rows.filter(r => r.tilt > 0.20).length} · grade over 15 %: ${rows.filter(r => r.grade > 0.15).length}, over 20 %: ${rows.filter(r => r.grade > 0.20).length} · on water: ${rows.filter(r => r.wet).length}`)
+if (arg('json')) writeFileSync(arg('json'), JSON.stringify(rows, null, 1))
+for (const f of fails) console.log(`FAIL ${f}`)
+console.log(fails.length ? `FAIL ${fails.length}` : 'PASS')
+process.exit(fails.length ? 1 : 0)

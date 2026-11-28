@@ -10,7 +10,7 @@
 //      tires old, the I4 fitted and its detuned curve on params; the old spare every time.
 //
 // Pure node: no THREE, no DOM.
-import { rollJalopy, JALOPY_COND, JALOPY_PARTS, JALOPY_OLD_TIRES, JALOPY_ENGINE, JALOPY_SPARE } from '../src/jalopy.js'
+import { rollJalopy, JALOPY_COND, JALOPY_PARTS, JALOPY_OLD_TIRES, JALOPY_ENGINE, JALOPY_SPARE, jalopyStart } from '../src/jalopy.js'
 import { PartsSystem } from '../src/parts.js'
 import { DamageModel, TRACKS } from '../src/damage.js'
 import { InventorySystem } from '../src/inventory.js'
@@ -65,6 +65,7 @@ check('1. every track starts inside its range', inRange, badDetail)
 check('2. only the ruled parts vary; the rest is stock', partsOk, badDetail)
 check('3. the rare branch shows up: no front bar', seen.has('arbFrontNone'))
 check('4. every run has the old spare in the inventory, its wear in range', spareOk && spares === N, `spares ${spares}/${N} ${badDetail}`)
+check('4b. BUG-270: the jalopy\'s own engine is its baseline (not an upgrade); the V6 swap is not', jalopyStart('engine') === JALOPY_ENGINE && jalopyStart('engine') !== 'engineStock' && jalopyStart('arbFront') === stockPart('arbFront'))
 check('5. the same seed rolls the same jalopy', JSON.stringify(roll(77)) === JSON.stringify(roll(77)))
 
 // 6. FEAT-201: new games on random seeds, as main.js rolls them (no default seed).
