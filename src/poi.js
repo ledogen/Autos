@@ -28,7 +28,7 @@ import { requisitionTotal } from './offer-board.js'   // FEAT-292 (DEC-424): the
 import { houseRungs, roadDistFromLarry, idKey } from './paper-route.js'   // FEAT-61: the ladder placement serves, in road metres
 import { SOURCES } from '../data/offers.js'           // FEAT-67: which types post offers (→ `jobs`)
 import { hash32, mulberry32 } from './seed.js'        // per-edge / per-POI PRNG keys (byte-stable)
-import { padSd, PAD_RIM_HOLD } from './road-carve.js'   // FEAT-71: the pad's own shape, for the yard clip; FEAT-295: a house pad's gap
+import { padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'   // FEAT-71: the pad's own shape, for the yard clip; FEAT-295: a house pad's gap
 import { RANGER_PARAMS } from '../data/ranger.js'      // FEAT-318: the truck's real length and width size the shoulder strip
 
 /** Tunables. Geometry + siting only — none of this may ever enter RANGER_PARAMS. */
@@ -57,6 +57,21 @@ export const POI_PARAMS = {
     poiPadHalfLen:    7.0,    // m — half length of the lay-by, along the road
     poiPadHalfWid:    4.0,    // m — half width, across the road
     poiPadGap:        0.6,    // m — gap from the shoulder edge to the pad's near side
+    // FEAT-302 (DEC-440, owner 2026-11-19): "move the pad back a little bit, increase its size a little bit, and then
+    // actually build a driveway". The SET-BACK moves every lay-by pad (each kind) this much further from the road, past
+    // poiPadGap. The GROWTH adds to every kind's full length (along the road) and depth (across it). The pad's height is
+    // then free within ± poiDriveGrade × set-back of the road's shoulder edge, so the bench sits where the ground is
+    // instead of at the road's height; the DRIVEWAY (road-carve.js driveAt) ramps between the two. 0 / 0 / 0 is the
+    // pre-FEAT-302 lay-by exactly (no driveway, the pad at the road's height). Set B, the owner's 3 m (DEC-517).
+    poiPadSetback:    3.0,    // m
+    poiPadGrowLen:    2.0,    // m added to every pad kind's length
+    poiPadGrowWid:    1.0,    // m added to every pad kind's depth
+    poiDriveGrade:    0.15,   // the steepest the driveway may climb or fall (15 %, 8.5°)
+    poiDriveW:        4.0,    // m — a driveway's width, unless the POI's parking spots or pumps span more of the road
+    poiDriveFlare:    2.0,    // m — the mouth widens this much each side at the road, like a junction's fillet (owner 2026-11-24)
+    poiRampGrade:     0.15,   // a residence's ramp may climb or fall this steeply at most (smoothstep's peak), else the middle mouth
+    poiDriveRunW:     3.0,    // m — a residence's parallel driveway: its depth along the pad's front edge (DEC-498)
+    poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
     // building could only stand dead centre with its yard split front and back. Square-ish corners
@@ -887,6 +902,12 @@ export class PoiSystem {
         // height is the road's and no pad reaches inside the shoulder edge (road.js POI_ROAD_FEATHER).
         const junctions = road.padReachNodes()
         for (const q of out) {
+            // FEAT-302 (DEC-440): the driveway from the shoulder to the set-back pad. Nothing of the yard stands on it.
+            q.drive = this._driveway(road, q, P, junctions)
+            if (q.drive) q.satellites = q.satellites.filter(sat => {   // a trailer's level run only has to stay clear, not spaced
+                const dr = driveAt(q, sat.x - q.x, sat.z - q.z)
+                return !(dr.sd <= (dr.run ? 0 : SAT_SPOT_CLEAR) + satReach(sat.key))
+            })
             // FEAT-318 (DEC-474): every POI that answers the brake and brings no PARK box of its own (nor a drop zone)
             // parks on the shoulder in front of it. Nothing of its yard stands in the strip.
             if (!q.park && !q.drop && (q.jobs || q.type === 'momsHouse')) {
@@ -905,6 +926,121 @@ export class PoiSystem {
             for (const q of out) for (const sat of q.satellites) if (!sat.onRoad) sat.y = ground.analyticHeight(sat.x, sat.z) + sat.lift
         }
         return out
+    }
+
+    /**
+     * FEAT-302 (DEC-440, DEC-498): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back, or the
+     * camp, whose pad keeps the road's height). Three shapes, each a sentence of the owner's:
+     *   RESIDENCE ("for a lone trailer home it should just be a parallel driveway thats level with the home but the ends
+     *     should slope to meet the road"): a RUN poiDriveRunW deep along the pad's straight front edge, level with the
+     *     home (it straddles the edge: the 1.6 m in front of a pad is graded level too, PAD_RIM_HOLD), and two RAMPS
+     *     from its ends down (or up) to the road, crossing the set-back at 45° outward (27°, or straight across, on a
+     *     steeper road), so the truck turns in at one end, runs along the front of the home and leaves at the other.
+     *   LOT ("we also need the driveway to meet up with the poi parking lot if it has one"): the model's `lot` gets a
+     *     driveway as wide as the lot, park boxes and pump zones together, running from the asphalt edge onto the pad to
+     *     the lot's road-side edge when the lot is `paved` (the gas station's slab), or over the whole lot when it is bare
+     *     pad (the general store's stalls: the driveway IS the lot), so every stall opens straight onto it.
+     *   Any other POI: one poiDriveW mouth at the pad's middle (or across its park box and pump zones).
+     * Every mouth flares by poiDriveFlare at the road. A residence whose ramps would land on a junction, another road or
+     * no road, or climb steeper than poiRampGrade (a level home beside a steep road), falls back to the middle mouth (`fit` says which shape stood; 'none' when even that mouth is not on its own
+     * road clear of a junction — the driveway stays, as before this rework, and the census counts it).
+     */
+    _driveway (road, q, P, junctions = []) {
+        const setback = q.setback ?? 0
+        if (!(setback > 0)) return null
+        const spec = PROP_MODELS[q.modelKey]
+        const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
+        const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2   // the model's X runs along the road
+        const ox = (q.modelX ?? q.x) - q.x, oz = (q.modelZ ?? q.z) - q.z
+        const box = b => {   // a model-frame box → its span along the road (lo, hi) and its road-side edge (v)
+            const cx = ox + b.x * cs + b.z * sn, cz = oz - b.x * sn + b.z * cs, u = cx * q.tx + cz * q.tz, v = cx * q.nx + cz * q.nz
+            const hu = along ? b.halfX : b.halfZ, hv = along ? b.halfZ : b.halfX
+            return { lo: u - hu, hi: u + hu, v: v - hv, far: v + hv }
+        }
+        const w = P.poiDriveW / 2, flare = P.poiDriveFlare ?? 0, v1 = -q.halfWid
+        const D = P.poiPadGap + setback + (P.roadShoulderWidth ?? 2.5)   // the pad's near side to the asphalt edge
+        const middle = () => {
+            let lo = Infinity, hi = -Infinity, vEnd = v1
+            for (const b of [q.park, ...(q.pumpZones ?? []), spec?.lot]) if (b) { const s = box(b); lo = Math.min(lo, s.lo); hi = Math.max(hi, s.hi) }
+            if (spec?.lot) { const b = box(spec.lot); vEnd = Math.max(v1, spec.lot.paved ? b.v : b.far) }
+            let u = 0, hw = w
+            if (hi > lo) { u = (lo + hi) / 2; hw = Math.max(w, (hi - lo) / 2) }
+            hw = Math.min(hw, q.halfLen)
+            u = Math.max(-q.halfLen + hw, Math.min(q.halfLen - hw, u))
+            return [{ u, hw, flare, shear: 0, vEnd }]
+        }
+        const shapes = []
+        if (spec?.tags?.includes('residence')) {
+            // The run straddles the pad's front edge, half on the pad and half on the PAD_RIM_HOLD band the carve keeps
+            // level in front of it, so the home keeps most of its front yard. The ramps land on that edge. 45° first; a steep road makes the far mouth climb more
+            // than the longer ramp gains, so then 27°, then straight across (a squared U), before giving up on the run.
+            const L = q.halfLen - (P.poiPadCornerR ?? 0), c = L - w, run = { run: true, u0: -L, u1: L, v0: v1 - 1.5, v1: v1 - 1.5 + (P.poiDriveRunW ?? 3) }
+            for (const sh of [D, D / 2, 0]) shapes.push(['parallel', [run,
+                { u: -c - sh, hw: w, flare, shear: sh, vEnd: v1 }, { u: c + sh, hw: w, flare, shear: -sh, vEnd: v1 }]])
+        }
+        shapes.push([spec?.lot ? 'lot' : 'middle', middle()])
+        for (const [fit, parts] of shapes) {
+            const d = this._driveEdges(road, q, P, parts, junctions)
+            // A ramp climbs from the road's height at its mouth to the level home over its length; smoothstep's
+            // steepest is 1.5x the mean. Past poiRampGrade (a level home beside a steep road), the middle mouth.
+            if (fit === 'parallel' && d.ok) {
+                const t = { ...q, drive: { ...d, parts } }
+                for (const p of parts) {
+                    if (p.run) continue
+                    let prev = null
+                    for (let i = 0; i <= 16 && d.ok; i++) {   // the carved dirt (road.js: top − clearance·s) along the centreline
+                        const f = i / 16, u = p.u + p.shear * f, v = d.vs[Math.round((u - d.us[0]) / (d.us.at(-1) - d.us[0]) * (d.us.length - 1))]
+                        const vv = v + (v1 - v) * f, dr = driveAt(t, q.tx * u + q.nx * vv, q.tz * u + q.nz * vv, false)
+                        const y = dr.y - (P.roadClearanceMargin ?? 0.25) * dr.s
+                        if (prev != null && Math.abs(y - prev) / (Math.hypot(v1 - v, p.shear) / 16) > (P.poiRampGrade ?? 0.15)) d.ok = false
+                        prev = y
+                    }
+                }
+                // Its ramps reach past the band _evaluate keeps dry (DEC-069): a wet ramp, the next shape.
+                const water = this._d.getWater?.()
+                for (let a = -d.reach; a <= d.reach && d.ok && water; a += 0.5) for (let b = -d.reach; b <= 0 && d.ok; b += 0.5) {
+                    const x = q.x + q.tx * a + q.nx * b, z = q.z + q.tz * a + q.nz * b
+                    if (driveAt(t, x - q.x, z - q.z).sd <= 0 && (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel)) d.ok = false
+                }
+            }
+            if (d.ok || fit !== 'parallel') return { ...d, parts, fit: d.ok ? fit : 'none' }
+        }
+    }
+
+    /**
+     * FEAT-302: the road end of `parts`, sampled every metre over every mouth (u0 − hw − flare … u0 + shear + hw + flare):
+     * from the nominal ribbon edge, step to where the nearest road's ribbon edge really is (twice: a bend's edge is not
+     * straight across a lot-wide mouth). There, the asphalt's top and its cross slope over the last half metre (the
+     * road's normal: crown + camber). `ok` when every sample's nearest road is the pad's own, inside the asphalt's
+     * reach, clear of junction ground. `reach`: the farthest driveway point from the pad centre (road.js bounds).
+     */
+    _driveEdges (road, q, P, parts, junctions) {
+        const halfW = P.roadHalfWidth ?? 5, v1 = -q.halfWid
+        const vN = v1 - (P.poiPadGap + q.setback + (P.roadShoulderWidth ?? 2.5))
+        const own = road.queryNearest(q.roadX ?? q.x, q.roadZ ?? q.z, halfW + 2)?.runKey
+        let lo = Infinity, hi = -Infinity, reach = 0, ok = true
+        for (const p of parts) {
+            if (p.run) { reach = Math.max(reach, Math.hypot(Math.max(-p.u0, p.u1), p.v1)); continue }
+            const a = Math.min(p.u, p.u + p.shear) - p.hw - p.flare, b = Math.max(p.u, p.u + p.shear) + p.hw + p.flare
+            lo = Math.min(lo, a); hi = Math.max(hi, b); reach = Math.max(reach, Math.hypot(Math.max(-a, b), vN))
+        }
+        const n = Math.max(2, Math.ceil(hi - lo)), us = [], vs = [], ys = [], gs = []
+        for (let i = 0; i <= n; i++) {
+            const uu = lo + (hi - lo) * i / n
+            let v = vN, nr = null
+            for (let it = 0; it < 2; it++) {
+                const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
+                nr = road.queryNearest(x, z, halfW + q.setback + 8)
+                if (nr?.point) v += halfW - Math.hypot(nr.point.x - x, nr.point.z - z)
+            }
+            const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
+            const y = at(v), yIn = at(v - 0.5), good = y != null && isFinite(y)
+            const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
+            if (!good || !nr?.point || (own && nr.runKey !== own) || Math.abs(v - vN) > 3
+                || junctions.some(nd => Math.hypot(nd.x - x, nd.z - z) <= nd.reach)) ok = false
+            us.push(uu); vs.push(v); ys.push(good ? y : q.roadY); gs.push(good && yIn != null && isFinite(yIn) ? (y - yIn) / 0.5 : 0)
+        }
+        return { us, vs, ys, gs, reach, ok }
     }
 
     /**
@@ -987,6 +1123,7 @@ export class PoiSystem {
             const x = cp.x + nx * lat, z = cp.z + nz * lat
             if (junctions.some(nd => Math.hypot(nd.x - x, nd.z - z) <= nd.reach)) continue
             if (overDropZone(site, x, z, SAT_SPOT_CLEAR + satReach(mailboxKey(seed, site.id)), site.park)) continue   // FEAT-318: never in the POI's parking strip
+            if (site.drive && driveAt(site, x - site.x, z - site.z).sd <= SAT_SPOT_CLEAR + satReach(mailboxKey(seed, site.id))) continue   // FEAT-302: never in the driveway's mouth
             // The nearest road must be THIS one at THIS offset: another road, or the own run doubling back (a
             // hairpin shares the run key, so _otherRoadNear passes it), would put the box on that road's lane.
             const nr = road.queryNearest(x, z, lat + 2.5)
@@ -2032,10 +2169,18 @@ export class PoiSystem {
         const halfWidth     = P.roadHalfWidth     ?? 5
         const shoulderWidth = P.roadShoulderWidth ?? 2.5
         // The pad's own geometry, for _evaluate / _footprint (they read it off P).
-        const K = { ...P, poiPadHalfLen: kind.halfLen, poiPadHalfWid: kind.halfWid }
-        // Lateral offset from the CENTERLINE to the pad centre: past the shoulder, past the gap,
-        // then half the pad. The pad's near edge therefore sits `poiPadGap` beyond the shoulder.
-        const lat = halfWidth + shoulderWidth + P.poiPadGap + kind.halfWid
+        // Lateral offset from the CENTERLINE to the pad centre: past the shoulder, past the gap (and FEAT-302's
+        // set-back), then half the pad. The pad's near edge therefore sits `poiPadGap + poiPadSetback` beyond the shoulder.
+        // FEAT-302 TIERS: the set-back, grown pad first; where neither side of the road takes one, today's lay-by
+        // (its size, at the road's height, no driveway), so the pool never loses a site to the rework. padRise is how far
+        // the pad's height may stray from the road's (the driveway's climb over the set-back); only a set-back pad has it,
+        // so a camp pad (which shares _evaluate) stays at the road's height.
+        const tier = (setback, hl, hwid) => ({ setback, lat: halfWidth + shoulderWidth + P.poiPadGap + setback + hwid,
+            K: { ...P, poiPadHalfLen: hl, poiPadHalfWid: hwid, padRise: setback * (P.poiDriveGrade ?? 0),
+                 poiMaxCutFill: setback > 0 ? P.poiSetbackMaxCutFill ?? P.poiMaxCutFill : P.poiMaxCutFill } })
+        const setback = P.poiPadSetback ?? 0
+        const tiers = [tier(setback, kind.halfLen + (P.poiPadGrowLen ?? 0) / 2, kind.halfWid + (P.poiPadGrowWid ?? 0) / 2)]
+        if (setback > 0) tiers.push(tier(0, kind.halfLen, kind.halfWid))
         const ek = `${e.ka}|${e.kb}`
         const tag = kind.key === 'std' ? '' : `:${kind.key}`
         const rnd = mulberry32(hash32(`poi:${seed}:${ek}${tag}`))
@@ -2052,9 +2197,12 @@ export class PoiSystem {
             // a 1:1 cut bank, the other a 3:1 fill slope — so letting the terrain choose is both the
             // cheaper bench and the more believable siting. Emergent, not injected.
             let best = null
-            for (const side of [1, -1]) {
-                const cand = this._evaluate(road, ed, s, side, lat, K)
-                if (cand && (!best || cand.cut < best.cut)) best = cand
+            for (const k of tiers) {
+                for (const side of [1, -1]) {
+                    const cand = this._evaluate(road, ed, s, side, k.lat, k.K)
+                    if (cand && (!best || cand.cut < best.cut)) best = cand
+                }
+                if (best) { best.setback = k.setback; break }
             }
             if (!best) continue
             out.push({ id: `poi:${ek}${tag}@${out.length}`, index: -1, aId: e.a, bId: e.b, edge: ek,
@@ -2122,14 +2270,27 @@ export class PoiSystem {
         const terrain = this._d.getTerrain?.()
         const groundAt = terrain?.analyticHeight ? ((x, z) => terrain.analyticHeight(x, z))
             : terrain?.rawHeightWorld ? ((x, z) => terrain.rawHeightWorld(x, z)) : null
-        let cut = 0
+        // FEAT-302: a set-back pad stands at the height that halves its worst cut and fill (the middle of the
+        // ground's range under it), held within padRise of the road's top so its driveway keeps poiDriveGrade.
+        let cut = 0, y = topY
         if (groundAt) {
+            const gs = []
             for (const [px, pz] of this._footprint(cx, cz, tx, tz, nx, nz, P, CUTFILL_NU, CUTFILL_NV)) {
                 const gy = groundAt(px, pz)
                 if (!isFinite(gy)) return null
-                const d = Math.abs(gy - topY)
-                if (d > cut) cut = d
+                gs.push(gy)
             }
+            const rise = P.padRise ?? 0
+            if (rise > 0) {
+                // within rise of the road's top at the pad's middle AND both its ends, so a driveway as long as the pad
+                // (a lot's) keeps its grade on a graded road too; where the road climbs more than that, the ends' middle
+                const ends = [-1, 1].map(k => road.sampleRoadTopY(cp.x + tx * k * P.poiPadHalfLen + nx * edgeLat, cp.z + tz * k * P.poiPadHalfLen + nz * edgeLat))
+                const tops = [topY, ...ends.filter(e => e != null && isFinite(e))]
+                let lo = Math.max(...tops) - rise, hi = Math.min(...tops) + rise
+                if (lo > hi) lo = hi = (Math.max(...tops) + Math.min(...tops)) / 2
+                y = Math.min(hi, Math.max(lo, (Math.min(...gs) + Math.max(...gs)) / 2))
+            }
+            for (const gy of gs) cut = Math.max(cut, Math.abs(gy - y))
             if (cut > P.poiMaxCutFill) return null
         }
 
@@ -2146,10 +2307,22 @@ export class PoiSystem {
                 // Only inChannel rejects: the BANK is exactly the waterside pullout we want.
                 if (water.streamChannelAt?.(px, pz)?.inChannel) return null
             }
+            // FEAT-302 (DEC-069: where a road crosses water it is a causeway; a driveway is not one): a SET-BACK pad's
+            // driveway crosses the ground between the asphalt and the pad, so that band is dry too, every metre over
+            // the pad's length and the mouth's flare (where every middle and lot mouth lands; a residence's ramps reach
+            // further and are tested in _driveway). Wet: this tier fails, and the site tries the other side, then
+            // today's lay-by at the road (no driveway).
+            if (P.padRise > 0) {
+                const hl = P.poiPadHalfLen + (P.poiDriveFlare ?? 0), v0 = P.roadHalfWidth, v1 = lat - P.poiPadHalfWid
+                for (let a = -hl; a <= hl; a += 1) for (let b = v0; b <= v1; b += 1) {
+                    const px = cp.x + tx * a + nx * b, pz = cp.z + tz * a + nz * b
+                    if (water.isRoadNoGo(px, pz) || water.streamChannelAt?.(px, pz)?.inChannel) return null
+                }
+            }
         }
 
         return {
-            x: cx, z: cz, y: topY, cut,
+            x: cx, z: cz, y, cut, roadY: topY,
             tx, tz, nx, nz, side,
             // FEAT-60: the yaw a marker MODEL stands at. Model forward is −Z (ASSETS.md), and a
             // building on a lay-by faces the road it was built for — so −Z maps to −n (the pad
