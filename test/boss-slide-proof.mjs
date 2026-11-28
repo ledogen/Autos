@@ -300,6 +300,7 @@ if (ROUTE) {
   const isWet = (x, z) => { const h = w.water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || w.water.isRoadNoGo(x, z) }
   const rawH = (x, z) => w.terr.rawHeightWorld(x, z)
   if (arg('vias', null) === '0') BROUTE.vias = false   // the first slice-4 build, for a before/after
+  const pre0 = process.env.XROW && new Map([...w.road._network].map(([k, e]) => [k, e.points]))
   const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
   w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)
@@ -594,8 +595,51 @@ if (ROUTE) {
   console.log(`  way out driven: ${sweep.poses} poses on ${lines.length} runs (exit run starts ${dC(ex[0]).toFixed(0)} m out): edge fade fires at ${sweep.edge.length} (nearest-run test: ${sweep.before}), wall at ${sweep.wall.length}` +
     (sweep.edge.length ? ` | first edge ${fmt(sweep.edge[0])} · last ${fmt(sweep.edge.at(-1))}` : '') + (sweep.wall.length ? ` | first wall ${fmt(sweep.wall[0])}` : ''))
   check(!sweep.edge.length && !sweep.wall.length, 'the way out (open exit, leg, camp) is never returned by the edge fade or the wall')
+  // Slice 7 (DEC-509): every exit but the open one has a barricade row on asphalt at the line, none stands on the way out,
+  // and a drive out through each closed exit is returned by the edge fade inside its row. Rows = poi.js barricades() in
+  // threes, as main.js _placeBarricades groups them; the boss road's own row (bw.gate) is not an exit's.
+  const { sparedOnWay } = await import('../src/boss-slide.js')
+  const wallR = REGION_RADIUS_M - REGION_MARGIN, per = POI_PARAMS.poiRowBarricades, bars = w.pois.barricades(), rows = []
+  for (let i = 0; i < bars.length; i += per) if (!bw.gate?.includes(bars[i])) rows.push(bars.slice(i, i + per))
+  const segOn = (pts, x, z, r) => { const seg = []; for (let i = 1; i < pts.length; i++) seg.push(pts[i - 1].x, pts[i - 1].z, pts[i].x, pts[i].z); return onWayOut({ seg }, x, z, r) }
+  // An exit = a crossing of the line (the planners' wall) by a region road; the open one is the one on the way out.
+  const cross = []
+  for (const [key, e] of w.road._network) if (!e.story) for (let i = 1; i < e.points.length; i++) {
+    const a = e.points[i - 1], b = e.points[i]
+    if ((dC(a) > wallR) === (dC(b) > wallR)) continue
+    const out = dC(b) > wallR, pts = out ? e.points.slice(i - 1) : e.points.slice(0, i + 1).reverse()   // from the crossing outward
+    cross.push({ key, x: b.x, z: b.z, pts, open: onWayOut(bw.way, b.x, b.z) })
+  }
+  // A crossing on a run with both ends inside the line is a bulge of a region road, not an exit (FEAT-154 gives it no row:
+  // it may carry a job); counted apart.
+  const inLine = k => { const p = w.road._network.get(k).points; return dC(p[0]) <= wallR && dC(p.at(-1)) <= wallR }
+  const bulges = cross.filter(c => !c.open && inLine(c.key))
+  console.log(`  bulges past the line (region roads, both ends inside): ${bulges.length} crossings on ${new Set(bulges.map(c => c.key)).size} runs`)
+  const closed = cross.filter(c => !c.open && !inLine(c.key)).map(c => {
+    const pts = c.pts, mine = rows.filter(r => segOn(pts.slice(0, 12), r[1].x, r[1].z, 6) && Math.abs(dC(r[1]) - wallR) <= POI_PARAMS.poiRowSlideM + 5)
+    const deck = mine.every(r => r.every(b => w.road.sampleRoadTopY(b.x, b.z) != null))
+    let past = 0, spared = 0, backIn = 0
+    for (let i = 1; i < pts.length; i++) for (const o2 of [-3, 0, 3]) {
+      const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, q = { x: b.x - (b.z - a.z) / l * o2, z: b.z + (b.x - a.x) / l * o2 }
+      if (dC(q) <= edgeR) continue
+      past++; if (sparedOnWay(bw, false, q.x, q.z)) { spared++; continue }
+      const back = w.pois.returnPoint(q.x, q.z); if (back && dC(back) < wallR - 5) backIn++
+    }
+    if (!mine.length && process.env.XROW) console.log('    no row at', c.x.toFixed(0), c.z.toFixed(0), 'nearest rows', rows.map(r => Math.hypot(r[1].x - c.x, r[1].z - c.z)).sort((a, b) => a - b).slice(0, 2).map(v => v.toFixed(0)).join(' '), 'run ends r', dC(w.road._network.get(c.key).points[0]).toFixed(0), dC(w.road._network.get(c.key).points.at(-1)).toFixed(0), 'L', w.road._network.get(c.key).polyCum.at(-1).toFixed(0), 'pre', pre0.has(c.key) ? `ends r ${dC(pre0.get(c.key)[0]).toFixed(0)} ${dC(pre0.get(c.key).at(-1)).toFixed(0)}` : 'NEW')
+    return { key: c.key, rows: mine.length, deck, past, spared, backIn, at: mine[0] && Math.round(dC(mine[0][1])) }
+  })
+  const onWay = rows.filter(r => r.some(b => onWayOut(bw.way, b.x, b.z))).length
+  for (const c of closed) console.log(`    closed exit ${c.key.slice(0, 26)}: rows ${c.rows} at r ${c.at} m, on asphalt ${c.deck}, ${c.past} poses past the fade: spared ${c.spared}, returned inside the row ${c.backIn}`)
+  const placed = closed.filter(c => c.rows >= 1).length
+  check(placed === closed.length && cross.length - bulges.length - closed.length === 1 && closed.every(c => c.deck && c.spared === 0 && c.past > 0 && c.backIn === c.past) && onWay === 0,
+    `exits ${cross.length - bulges.length} (open ${cross.length - bulges.length - closed.length}; ${plan.scores.length} runs cut by the trim): barriers on ${placed} closed exits (of ${closed.length}), all on asphalt at the line, rows on the way out ${onWay}, every closed-exit drive returned inside its row; rows in all ${rows.length} (+ the boss road's)`)
+  // The map (DEC-507): the boss road is never drawn (mapHidden on every piece, mapOpen on none); the fog lets through the exit and the leg only.
+  const opened = [...w.road._network].filter(([, e]) => e.mapOpen).map(([k]) => k), want = [plan.exit.key, ...keysOf(leg)]
+  check(boss.entries.every(e => e.mapHidden && !e.mapOpen) && opened.length === want.length && want.every(k => opened.includes(k)),
+    `map: boss road ${boss.entries.length} pieces hidden, drawn through the fog ${opened.length} (the exit + ${keysOf(leg).length} leg pieces)`)
+  const exitsRes = { exits: cross.length - bulges.length, openExits: cross.length - bulges.length - closed.length, bulges: bulges.length, trimCuts: plan.scores.length, barriers: placed, rowsAll: rows.length, onWay, returned: closed.filter(c => c.past > 0 && c.backIn === c.past).length }
   const res = { seed: ROUTE, ms: Math.round(bw.ms), legKm: +L.km.toFixed(2), bossKm: +B.km.toFixed(2), sites: plan.sites.filter(Boolean).length, rounds: bw.rounds, holds: holds.filter(h => h.ok).length,
-    wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands }
+    wayOutReturns: sweep.edge.length + sweep.wall.length, wayOutBefore: sweep.before, exitStart: Math.round(dC(ex[0])), character: CH, defects: DF, deepestCut: +B.cut.toFixed(1), maxDig: +Math.max(0, ...digBuilt).toFixed(2), grade: +Math.max(L.grade, B.grade).toFixed(1), liveCands, ...exitsRes }
   console.log(`RESULT ${JSON.stringify(res)}`)
   // The sheet's data: the region, the network, the story roads, the sites.
   const xz = e => Array.from(e.points, p => [+p.x.toFixed(0), +p.z.toFixed(0)]).filter((_, i, a) => i % 5 === 0 || i === a.length - 1)

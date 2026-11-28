@@ -743,7 +743,8 @@ export class PoiSystem {
             // FEAT-318 (DEC-474), as build() does: the camp brings no PARK box, so it parks on the shoulder in front of it.
             q.park = this._shoulderStrip(road, q)
             q.satellites = q.satellites.filter(sat => !overDropZone(q, sat.x, sat.z, SAT_SPOT_CLEAR + satReach(sat.key), q.park))
-            this._barricades = this.barricades().filter(b => Math.hypot(b.x - old.x, b.z - old.z) > 60 && !onWay(b.x, b.z))
+            this._barricades = [...this.barricades().filter(b => Math.hypot(b.x - old.x, b.z - old.z) > 60),
+                ...(this._campWallRows ?? [])].filter(b => !onWay(b.x, b.z))
             road.setPoiPads(this._list)
             return true
         }
@@ -931,6 +932,9 @@ export class PoiSystem {
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
         this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
         this._returns = this._returnSpots(road, canon, r, wall - P.poiEdgeReturnM, adj, rowsOf, P)
+        // FEAT-326 PROTOTYPE (DEC-509): the camp's road's own rows at the wall, which its pad's row stands in for; moveCamp
+        // puts them back when the camp leaves that road (a closed exit must not lose its barrier with the camp).
+        this._campWallRows = camp ? this._edgeRows(road, canon, r, wall, adj, null, P, new Map(), camp.edge) : []
 
         this._list = out
         this._pool = pool
@@ -2001,10 +2005,10 @@ export class PoiSystem {
      * camp's edge is skipped: its row stands at the pad. BUG-63's parallel runs are roads out too (_wallRoads).
      * Each road's rows are also filed under its key in `rowsOf` (read by _returnSpots).
      */
-    _edgeRows (road, canon, r, wall, adj, campEdge, P, rowsOf) {
+    _edgeRows (road, canon, r, wall, adj, campEdge, P, rowsOf, only = null) {
         const rows = []
         for (const w of this._wallRoads(road, canon)) {
-            if (w.ek === campEdge || (adj.has(w.ka) && adj.has(w.kb))) continue
+            if (w.ek === campEdge || (adj.has(w.ka) && adj.has(w.kb)) || (only && w.ek !== only)) continue
             const ed = w.ed()
             if (!ed?.centerline) continue
             const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length
