@@ -12,15 +12,33 @@ lane: unplaced
 # BUG-281: Tires pop on blast rubble at walking speed (strut closing at 17 m/s on a truck doing 2.3 m/s)
 
 ## Next steps
-Reproduce headless from the log: seed 563656175, boss road, the rubble at (-3381, -4316) and (-6802, -7184). Find where the strut velocity comes from. Suspect: one ground probe per wheel reads a rock face as an instant height step, so the strut "closes" at a speed the truck never had. Report the complete model option (a tire that envelops an edge) beside any smaller fix; flag approximations.
+Fix built on `proto/bug-281-tire-pop` (off `proto/feat-326-boss`). Owner: drive the boss rubble on it. Orchestrator: the physics.js commit cherry-picks to main as-is; the gate needs BOSS's rock sizes inlined first, because boss-slide.js is not on main.
 
 ## Summary
 Owner: "I popped a second AT tire and I felt like I wasn't moving very quickly or it was a weird collision so look into that one if you have the physics resolution." Log `~/Downloads/autos-run-563656175-2026-11-29T02-23-10-702Z.jsonl`: corner 1, 3.0 m/s, rim strike (road) 124 kN vs 80 kN, strut 7.9 m/s, load 20 kN; corner 0, 2.3 m/s, 245 kN vs 80 kN, strut 17.2 m/s, load -415 N. Both all-terrain tires at 98-99 %. The other log (seed 1872706826) has an old tire at 37 % popping at 0.6 m/s on 5.4 kJ of pinch energy vs 2 kJ.
 
+## Description
+### Cause (proven headless, `test/bug281-rubble-pop-lab.mjs --seeds=40 --trace`)
+The suspect was the single ground probe. That is not the cause. Rock contacts are already exact sphere-vs-hull overlaps, cut to the tire's width. The cause is a filter in `physics.js` (bdc5dabe, FEAT-48): every rock contact whose normal pointed down (n.y < −0.1) was skipped, on the grounds that "a rock overhead is the chassis' contact". A boss rock leaning OVER the tread has exactly such a face: ahead of the tire, above the hub, normal pointing back and 6-30° down. The tire drove into it with zero force. Heap 15, 2 m/s: the overlap grew 0 → 25 cm over 20 steps (0.33 s) with n.y between −0.30 and −0.13, all of it skipped. The rock then turned, n.y crossed −0.1 (to −0.09), and the whole 25 cm overlap switched on in one substep: spring force 200 kN, damper about 0. The soft-path rim residual was 150 kN against the 80 kN pinch threshold, so the tire popped. The log's "source: road" is that soft path, which carries rock contacts too. The 17 m/s strut speed is a consequence of the force (200 kN on an 18 kg hub), not its cause.
+### Before → after (40 heaps of 80 boss rocks on flat ground, truck held at the speed into them)
+- 2 m/s: 3 pops → 0. Strut peak 14.1 → 2.2 m/s. Soft-path rim peak 150 → 0 kN.
+- 5 m/s: 6 pops → 0. Strut peak 18.1 → 9.5 m/s. Soft-path rim peak 170 → 27 kN.
+- 10 m/s: 6 pops → 4. Rim peak 196 → 101 kN. These are honest face hits at about 16 mph, where the overlap builds 2.5 cm per substep.
+- Trucks through the heap: about the same (2/40 → 1/40 at 5 m/s, 15/40 → 15/40 at 10 m/s).
+- `fingerprint-physics`: identical. Ordinary ground is untouched, and the change costs nothing measurable per step.
+
 ## Tracker
-- [ ] Reproduced headless
-- [ ] Where the strut speed comes from, named
-- [ ] Fix or options for the owner
+- [x] Reproduced headless
+- [x] Where the strut speed comes from, named
+- [x] Fix or options for the owner
+- [ ] Owner drive on the boss rubble with the fix
+
+## Open questions
+- DEC-531 (FEAT-340 tire strength by family) cites these two pops as its Why. Does the ruling stand now that they were a contact bug? Recommendation: keep it as a design pick, and rebench FEAT-340 after this fix.
+
+## Files
+src/physics.js (qcPlus), test/bug281-rubble-pop-lab.mjs (gate + lab), test/gates.mjs
 
 ## Log
-- 2026-11-28 — minted by the orchestrator from the owner's boss drive notes.
+- 2026-11-28: minted by the orchestrator from the owner's boss drive notes.
+- 2026-11-28, lane b: 538edcab drops the n.y < −0.1 skip; 216ab205 registers the gate (it fails on the old code with 9 ✗, and passes on the fix). `fingerprint-physics` identical; affected gates 40/40 green (run-all --serial). Unverified: the owner's two exact pops, because the rubble layout is not in the log (the signature matches: soft path, inflated, at a slide); and the 37 % tire's 5.4 kJ pinch in the 1872706826 log.
