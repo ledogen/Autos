@@ -24,17 +24,25 @@
 
 /** Live-tunable through the debug menu (Vehicle → Controller). */
 export const PAD_PARAMS = {
-  // Steering assist: ON = full stick reaches the speed-scaled limit (vehicle.js dynamicMaxSteer),
-  // the same envelope the keyboard gets. OFF = full stick is full lock at any speed, linear — for a
-  // driver who wants the stick to be the wheel.
+  // FEAT-338 (DEC-537): two separate steering settings, for the stick AND the keyboard (vehicle.js § 2; the AI ignores both).
+  // Steering assist: ON = full stick holds the front slip angle at steerSlipFrac × the tire's best (tire.js
+  // optimalSlipAngle), the cap opening to full lock on the countersteer side while the truck oversteers. OFF = full stick
+  // is full lock at any speed (the stick IS the wheel); the keyboard then keeps the old speed-scaled envelope.
   steerAssist: true,
+  // Oversteer assist: ON = the stick commands the front slip angle, δ = θ_f + stick·steerSlipFrac·α_opt — centre stick
+  // lets the wheels follow the front axle's travel, so a slide countersteers itself hands-off.
+  oversteerAssist: false,
+  steerSlipFrac: 0.9,     // k: fraction of α_opt at full stick (0.9 → 15.6° on the shipped tire)
+  steerSlipVLo:  4,       // m/s — below this both assists give the plain full-lock stick…
+  steerSlipVHi:  8,       // m/s — …blended linearly to the slip law by here (and in reverse: full lock)
+  steerSlipTau:  0.05,    // s — low-pass on the front axle's travel angle θ_f (bumps must not jitter the cap)
   stickDeadzone:   0.10,  // |x| below this reads 0; the rest is rescaled so travel still spans 0..1
   triggerDeadzone: 0.03,
   // Center softening k, 0 … 1.5: out = sign(x)·|x|^(1+k) (steerCurve). 0 = linear, 1 = the parabola x·|x|,
   // 1.5 = |x|^2.5 — always through ±1, so full stick is still full lock. Owner 2026-10-20: 100 % was
   // "almost perfect" and wanted room past it, so the old blend (1−k)·x + k·x·|x| — which goes
   // negative-slope at centre past k = 1 — became a power law; 0 % and 100 % are unchanged. Only with
-  // the steering assist OFF: the assist's speed-scaled envelope is the shaping when it is on.
+  // the steering assist OFF: with it on the stick is linear (a fraction of the slip cap).
   steerShape:      1,
   steerSlewRate:   4.8,   // rad/s (6.0 → 4.8, −20 % 2026-10-21) — max wheel-angle rate, so a flicked stick can't step the physics
   // Right stick = camera orbit RATE (not a 1:1 map of the mouse drag): full deflection turns the

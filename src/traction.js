@@ -43,6 +43,19 @@
 
 import { wheelRadiusOf } from './suspension.js'
 
+/**
+ * ESC's oversteer test (above): the truck yawing faster than its steering's kinematic (no-slip) rate v·tanδ / L, or
+ * against the countersteer, by more than tracYawMargin. One copy, read by stepTraction and by vehicle.js's steering
+ * assist (FEAT-338), which opens the countersteer side to full lock while it holds.
+ * @param {number} vSigned    forward speed [m/s] (signed)
+ * @param {number} steerAngle road-wheel angle [rad], + left
+ * @param {number} yawRate    [rad/s], + counter-clockwise from above
+ */
+export function oversteering (vSigned, steerAngle, yawRate, params) {
+  const rRef = vSigned * Math.tan(steerAngle || 0) / params.wheelbase
+  return Math.abs(vSigned) > 2 && Math.sign(yawRate) * (yawRate - rRef) > (params.tracYawMargin ?? 0.1)
+}
+
 export function makeTraction () {
   return { cap: 1, p: [0, 0, 0, 0], active: false }
 }
@@ -89,8 +102,7 @@ export function stepTraction (t, drive, vs, vForward, vLat, yawRate, params, dt)
   }
 
   // ── The pedal cap ────────────────────────────────────────────────────────────────────────────────
-  const rRef = vRefSigned * Math.tan(vs.steerAngle || 0) / params.wheelbase
-  const oversteer = vRef > 2 && Math.sign(yawRate) * (yawRate - rRef) > (params.tracYawMargin ?? 0.1)
+  const oversteer = oversteering(vRefSigned, vs.steerAngle, yawRate, params)
   const aside = !tc && (vs.handbrake || oversteer || Math.hypot(vForward, vLat) > (params.taMaxSpeed ?? 15))
   if (drive <= 0) { t.cap = 1; return }                                  // foot off: nothing to trim
   if (aside) { t.cap = Math.min(1, t.cap + dump * dt); return }          // out of the way — ramped, never a snap

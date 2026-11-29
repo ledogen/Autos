@@ -88,6 +88,32 @@ export function gripLoad (Fn, params) {
 }
 
 /**
+ * FEAT-338 (DEC-537): the slip angle where the tire's PATH-NORMAL force peaks — the part of the lateral force that
+ * turns the truck, Flat(α)·cos α (the rest, Flat·sin α, only scrubs speed). Steady-state pure side slip: the carcass
+ * displacement is s = L·tan α (L = tireRelaxationLength), held at the break-away clamp past it (physics.js sBreak),
+ * then this file's own computeTireForces. Load and μ scale the curve's height only, so the result does not move with
+ * Fn (an argument for honesty, not because it matters); B, C, E, L / vRef, the lateral stiffness and the break-away
+ * set it. Shipped Ranger: ≈ 17.3° (the wheel-frame crest is ≈ 24°). Golden-section search, ~30 evaluations: cheap
+ * enough per step that a live debug-slider retune just works.
+ *
+ * @param {object} params  tire params (pacejka*, tireRelaxationLength, tireSlipVelRef, tireStiffnessLat, tireBreakawaySlip)
+ * @param {number} [Fn]    [N] wheel load; defaults to tireNominalLoad
+ * @returns {number} α_opt [rad]
+ */
+export function optimalSlipAngle (params, Fn = params.tireNominalLoad || 3400) {
+  const L = params.tireRelaxationLength ?? 0.135
+  const sBreak = (params.tireBreakawaySlip || 0.18) * (params.tireSlipVelRef || 1.0)
+  const f = (a) => computeTireForces(0, Math.min(L * Math.tan(a), sBreak), Fn, params).Flat * Math.cos(a)
+  let lo = 0, hi = 1.0, g = (Math.sqrt(5) - 1) / 2
+  let x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo), f1 = f(x1), f2 = f(x2)
+  for (let i = 0; i < 30; i++) {
+    if (f1 < f2) { lo = x1; x1 = x2; f1 = f2; x2 = lo + g * (hi - lo); f2 = f(x2) }
+    else { hi = x2; x2 = x1; f2 = f1; x1 = hi - g * (hi - lo); f1 = f(x1) }
+  }
+  return (lo + hi) / 2
+}
+
+/**
  * Compute combined longitudinal + lateral tire force at this wheel's contact patch.
  *
  * @param {number} slipVx - [m/s] longitudinal slip velocity at the contact patch
