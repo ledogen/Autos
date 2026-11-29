@@ -142,10 +142,12 @@ for (const b of BUILDS) {
 // ── the page side: the virtual pad, the autopilot, the 1 Hz probe ─────────────────────────────────────────────────────
 // Injected once a story run is live. window.__bench.phase drives it: 'drive' (pursuit), 'home' (re-seat at the drive's start, idle, parked), 'map'
 // (stick pan/zoom), 'idle' (hands off). Everything it records is read back by the harness per phase.
-// autopilot.js imports ./clutch-assist.js (no imports of its own); a data: URL has no base to resolve it against, so inline it.
+// autopilot.js imports ./clutch-assist.js and ./suspension.js (FEAT-330; neither imports anything); a data: URL has no
+// base to resolve them against, so inline them.
 const b64 = f => readFileSync(join(HERE, '../src', f)).toString('base64')
 const AUTOPILOT = Buffer.from(readFileSync(join(HERE, '../src/autopilot.js'), 'utf8')
-  .replace("'./clutch-assist.js'", `'data:text/javascript;base64,${b64('clutch-assist.js')}'`)).toString('base64')
+  .replace("'./clutch-assist.js'", `'data:text/javascript;base64,${b64('clutch-assist.js')}'`)
+  .replace("'./suspension.js'", `'data:text/javascript;base64,${b64('suspension.js')}'`)).toString('base64')
 const PAGE = String.raw`(async () => {
   // The autopilot is src/autopilot.js (pure: state in, controls out), in the bench's old mode: centreline, no recovery
   // (every trouble is a re-seat), a dead end jumps. This is its consumer: the controls go onto
@@ -433,7 +435,8 @@ async function session (build, seed, rep) {
     for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
     // FEAT-184/289: the firing ends on the tutorial card, which holds the sim; a player who skips clicks skip (twice on a
     // fresh profile: "are you sure?"), which lands at 07:00 day 0 with Larry's call to close.
-    const tut = 'getComputedStyle(document.getElementById("tut-card")).display !== "none"'
+    // PERF-56: a build from before the card (1b4cfd7c) has no #tut-card: nothing to skip.
+    const tut = '(e => !!e && getComputedStyle(e).display !== "none")(document.getElementById("tut-card"))'
     for (let i = 0; i < 5 && await js(tut); i++) { await js('document.getElementById("tc-skip").click()'); await sleep(1000) }
     if (await js(tut)) throw new Error('the tutorial card would not skip')
     await sleep(1000)
