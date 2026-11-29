@@ -12,9 +12,12 @@ lane: unplaced
 # BUG-285: A night drive can stall the page (120 s once, 4–5 s of 14–21 fps parked)
 
 ## Next steps
-Reproduce with the bench's freeze probe to get the stuck JS stack:
-`node test/playtest-bench.mjs --hour=21 --fake-audio` on seed 759313244 (quiet machine, ~7 min a session; it was 2 of 3
-sessions). Then fix from the stack. Suspect to check first: the lamp sweep (`_lampSweepStep`).
+Not reproduced yet (4 full night sessions, 0 stalls). Read `wip/bug-285/q.log` in worktree `CarGame-bug285` (8 short
+night sessions on the FAILING build 960ea49d, worktree `CarGame-bug285-old`, started 05:00 on 11-29). A stalled one prints
+`freeze probe (...)` with the stuck JS stack. If none stalled: run more of the same, `wip/bug-285/short.sh <build dir> <tag> <N>`.
+Lead: night-a3's timing (born 19:41:32, failed 19:44:01, boot ~28 s + the 120 s timeout) puts the hang in the first
+~2 s of the drive, right after the bench's hour push (lamps on, ~10 new programs: 445 -> 455 in o2). Main's world for this
+seed changed with BUG-258 (ridge rounding): reproduce on 960ea49d, which drives the same route as the failures.
 
 ## Summary
 Seen only on main, only at night, in the PERF-56 benchmark. Seed 759313244 at 21:00: in 2 of 3 full sessions the page
@@ -23,7 +26,7 @@ stopped answering for 120 s mid-drive (the bench's connection to Chrome timed ou
 The reference build 1b4cfd7c ran the first seed at night once, clean. A third run on main did not reproduce it.
 
 ## Tracker
-- [ ] Stall reproduced with the freeze probe; stack recorded here
+- [ ] Stall reproduced with the freeze probe; stack recorded here (0 of 4 full sessions so far)
 - [ ] Root cause fixed
 - [ ] Three night sessions on seed 759313244 run clean
 
@@ -32,3 +35,7 @@ PERF-56 (evidence in `wip/perf-56/`, night1 and night-a3* runs).
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from PERF-56's open question.
+- 2026-11-29 — lane p: 4 full night sessions, no stall, no parked dip: main 0e40c7d6 seed 759313244 x2, old build 960ea49d
+  seed 759313244 x1 and seed 1768572700 x1 (--profile). The "1 draw call" samples are the exposure meter / map-open renders
+  (bench reads renderer.info after the LAST render), not the lamp sweep. Bench samples now carry `progs` (program count).
+  Short-session loop on 960ea49d still running at handback: wip/bug-285/q.log. No src change.
