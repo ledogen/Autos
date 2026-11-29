@@ -12,8 +12,8 @@ lane: engine & world
 # BUG-273: Tunnel floor crest at the portal handoff exceeds the vertical-curvature limit
 
 ## Next steps
-Fixed on `land/bug-273-portal-curvature` (worktree CarGame-bug273): landing request once the affected-gate run is read
-(wip/bug-273/gates.log; expected red only road-clearance, BUG-274). The orchestrator lands it.
+Fixed on `land/bug-273-portal-curvature` (worktree CarGame-bug273): landing request, affected gates 108/109 (the red is
+road-clearance, BUG-274's two pairs, known per DEC-544). The orchestrator lands it and smokes main; then close this ticket.
 
 ## Summary
 A tunnel floor kinks where the portal hands off to the bore: 0.041 /m against the 0.040 limit on seed 3 with rounded ridges (0.036 on main). Over 12 random seeds the sharpest is 0.035–0.036 either way: same class, one site got sharper.
@@ -21,7 +21,7 @@ A tunnel floor kinks where the portal hands off to the bore: 0.041 /m against th
 ## Tracker
 - [x] Root fix, the gate green on the branch: seed 3's portal 0.041 → 0.010 /m, bore sharpest 0.032 (seed 6, no junction)
 - [x] fingerprint-world: 4 of 6 windows move, 7 runs, every change straddles a portal, at most 1.67 m (a 27.9 % recovery → 24 %)
-- [ ] Affected gates (111) read
+- [x] Affected gates: 108/109 green, the one red road-clearance = BUG-274's two named pairs (wip/bug-273/gates.log)
 - [x] Census: 12 random seeds, sharpest bore kink rr0 0.035 vs rr4 0.036 /m (wip/bug-258/c/vc-rr*.log); unchanged (no fix kept)
 
 ## Description
