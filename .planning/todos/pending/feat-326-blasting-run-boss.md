@@ -10,20 +10,14 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- **Owner drive of slices 5 and 6** (proto/feat-326-boss, :3889): the camp card (take the run, shop, sleep, cook), the start-hour
-  timeskip, the nightfall / reset / bypass-guard fail back to the camp at 22:00 (Log 2026-11-27, slice 6). Open calls: the slice-5 and
-  slice-6 [DEFAULT]s and placeholder lines under Open questions, and the camp shelf's table (`data/shop-stock.js` `expeditionCamp`).
-- Slice 7 built (the fog map, the closed exits' barriers): owner look on :3889 (open the map in a story run) and the slice-7 [DEFAULT]s.
-- Slice 8 built (the owner's drive of slices 5–6, DEC-524): start 06:30, leg slides timed off the truck's own lane, long boss bores
-  re-routed through a world site, bulge roads spared by the edge fade. Owner drive on :3889; the slice-8 picks under Open questions.
-- Slice 9 built (every seed a boss): 49 census seeds, 49 boss worlds (was 45).
-- Slice 10 built (the slice-9 leftovers, Log 2026-11-28 slice 10): the leg's 30–39 %/10 m steps gone, both straights broken, both
-  barricade faults fixed, a fresh run on a seed with no boss road re-rolls. Left, real: 320989984's 712 m boss bore, 878477069's 675 m
-  straight, two sites that fail as built (1128367080, 1955618786); build p90 5.9 → 9.0 s. The rest of the census rows are within noise.
-- Slice 11 built (the preparation card): the camp card's "take the run" opens it first; go takes the run, not yet goes back. Owner: the
-  slice-11 picks under Open questions (every line's words are placeholder; they live in one table, `src/boss-prep.js` `PREP_TEXT`).
-- Slice 12 built (the cut-off party, ASSET-93): the model stands on its own pad beside the boss road's end. Owner: the slice-12 picks under Open questions.
-- Slice 14 built (the win): reaching the cut-off party ends the run through `_endRun('win')`; the smoke drives the win, the endless card and a board demolition job again. Owner: the slice-14 picks under Open questions.
+- **Slice 15 built** (the owner's 11-28 drive, DEC-527..530, 533; Log 2026-11-28 slice 15): the start hour from par to 21:18, the
+  boss HUD (road left at the top, Charges row, a Clock row from 90 s), the preparation card at any hour (3/4 tank, power vs the V6,
+  HD or off-road suspension, energy frozen through the wait), emergency gas + all four packs at the camp, the way out arms the edge
+  return (the barrier hole), boss lines in the run log. Owner drive on :3889; read the file with `node tools/run-log-summary.mjs`.
+- Owner calls still open: par's tightness (DEC-527 "we can work on actual passing time later": the slice-15 Log has his two runs
+  against the derived start), the placeholder words (`PREP_TEXT`, the HUD rows, the take/fail lines), card calls 3, 5, 8.
+- Not built, owner rulings waiting: the road smooth at slide sites; the load (DEC-532, ASSET-94, 300 kg); charge juice (FEAT-341);
+  tire strength (DEC-531, FEAT-340); the AT pops on rubble (BUG-281).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
@@ -157,6 +151,7 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
 - [x] Preparation card (slice 11, prototype; the owner's wording and thresholds pending).
 - [x] Cut-off party model at the end (slice 12, prototype): pad, model, colliders; reaching the end still completes.
+- [x] Slice 15 (DEC-527..530, 533): derived start to 21:18, HUD rows, prep card at any hour + new rows, camp shelf, barrier always returns, boss run-log lines.
 
 ## Decisions
 - DEC-425 limits story rock slides to three expedition missions. Owner, 2026-11-23: "we can change or remove
