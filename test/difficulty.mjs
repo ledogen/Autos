@@ -1,4 +1,4 @@
-// GATE (FEAT-296, DEC-433, DEC-475): the difficulty rows — damage, hunger, cost scaling, fuel burn, free tows, death, endless —
+// GATE (FEAT-296, DEC-433, DEC-475): the difficulty rows — damage, hunger, cost scaling, fuel burn, free tows, death —
 // and the presets.
 //
 //   1. CLASSIC IS TODAY: applying Classic over pristine params changes nothing, and Classic after Casual / Zen / none
@@ -8,8 +8,7 @@
 //      slam is capped, a worn tire needs a harder hit to pop, a rim strike that pops a tire today does not, wear is less;
 //      hunger low — the hungry drain starts an hour later and costs half the extra energy, the word stays 'peckish';
 //      cost low — the day-12 price multiplier is lower, day 1 is still 1;
-//      endless — Zen's rules resolve endless on, Casual's and Classic's off.
-//   3. THE PRESETS are the owner's table: Casual low/low/low/off on the Casual world, Zen low damage + low cost + endless
+//   3. THE PRESETS are the owner's table: Casual low/low/low/off on the Casual world, Zen low damage + low cost
 //      on and Classic otherwise, Classic medium/normal/medium/off; no preset uses damage none.
 //   4. RUN STATE: the rules round-trip through the run save; a save without them, or with junk, reads as Classic.
 //
@@ -112,10 +111,10 @@ check(['0', '1', '3', '5', '10', 'infinite'].join() === Object.keys(DIFFICULTY_R
   'free tows list 0 / 1 / 3 / 5 / 10 / infinite, Classic 0 (DEC-486)')
 check(resolveRules({}).death.on && !resolveRules({ death: 'off' }).death.on, 'death: on by default, off resolves off')
 
-console.log('endless and the presets')
-check(resolveRules(rulesOf(ZEN)).endless.on && !resolveRules(rulesOf(CASUAL)).endless.on && !resolveRules(CLASSIC_RULES).endless.on, 'endless: Zen on, Casual and Classic off')
+console.log('the presets (DEC-536: no endless row)')
+check(!('endless' in DIFFICULTY_ROWS) && !('endless' in CLASSIC_RULES) && Object.values(DIFFICULTY_PRESETS).every(p => !('endless' in p)), 'DEC-536: no endless row, in the table, Classic or any preset')
 check(isDeepStrictEqual(CASUAL, { world: 'casual', ...CLASSIC_RULES, damage: 'low', hunger: 'low', cost: 'low', fuel: 'low', tows: '3' }), 'Casual: the Casual world, low damage / hunger / cost / fuel, 3 free tows')
-check(isDeepStrictEqual(ZEN, { world: 'classic', ...CLASSIC_RULES, damage: 'low', cost: 'low', endless: 'on' }), 'Zen: Classic but low damage, low cost, endless on')
+check(isDeepStrictEqual(ZEN, { world: 'classic', ...CLASSIC_RULES, damage: 'low', cost: 'low' }), 'Zen: Classic but low damage, low cost')
 check(CLASSIC_RULES.cost === 'normal' && CLASSIC_RULES.fuel === 'normal' && CLASSIC_RULES.death === 'on', 'Classic: cost normal, fuel normal, death on (DEC-475)')
 check(isDeepStrictEqual(rulesOf(CLASSIC), CLASSIC_RULES) && CLASSIC.world === 'classic', 'Classic: today on every row')
 check(Object.values(DIFFICULTY_PRESETS).every(p => p.damage !== 'none'), 'no preset uses damage none')
@@ -125,11 +124,11 @@ const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null
 const st = mem()
 putRun({ seed: '6', rules: rulesOf(ZEN), endlessWon: true }, st)
 const back = loadRun(st)
-check(isDeepStrictEqual(legalRules(back.rules), rulesOf(ZEN)) && back.endlessWon === true, 'the rules and the endless flag round-trip through the run save')
+check(isDeepStrictEqual(legalRules(back.rules), rulesOf(ZEN)) && back.endlessWon === true, 'the rules and the kept-playing flag round-trip through the run save')
 check(isDeepStrictEqual(legalRules(undefined), CLASSIC_RULES), 'a save from before FEAT-296 reads as Classic')
 check(isDeepStrictEqual(legalRules({ damage: 'brutal', hunger: 'low', cost: 7, tows: 'constructor' }), { ...CLASSIC_RULES, hunger: 'low' }), 'unknown levels fall back to Classic row by row')
-check(isDeepStrictEqual(legalRules({ damage: 'low', hunger: 'low', cost: 'medium', endless: 'on' }), { ...CLASSIC_RULES, damage: 'low', hunger: 'low', cost: 'normal', endless: 'on' }),
-  'a save made before DEC-475 loads: cost "medium" reads as normal, the new rows as Classic')
+check(isDeepStrictEqual(legalRules({ damage: 'low', hunger: 'low', cost: 'medium', endless: 'on' }), { ...CLASSIC_RULES, damage: 'low', hunger: 'low', cost: 'normal' }),
+  'a save made before DEC-475 / DEC-536 loads: cost "medium" reads as normal, the new rows as Classic, the retired endless key ignored')
 
 console.log(failures ? `\nFAIL — ${failures} check(s)` : '\nPASS')
 process.exit(failures ? 1 : 0)

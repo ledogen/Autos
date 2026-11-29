@@ -1602,7 +1602,7 @@ const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own auto
 const _world = () => ({ t: _settings.worldTerrain, p: _settings.worldPoi, r: _settings.worldRoads })
 const _setWorld = (w) => { _settings.worldTerrain = w.t; _settings.worldPoi = w.p; _settings.worldRoads = w.r }
 /** FEAT-296: the setup page's rules, from the saved rows (settings keys rule<Row>). */
-const _RULE_KEY = { damage: 'ruleDamage', hunger: 'ruleHunger', cost: 'ruleCost', fuel: 'ruleFuel', tows: 'ruleTows', death: 'ruleDeath', endless: 'ruleEndless' }
+const _RULE_KEY = { damage: 'ruleDamage', hunger: 'ruleHunger', cost: 'ruleCost', fuel: 'ruleFuel', tows: 'ruleTows', death: 'ruleDeath' }
 const _setupRules = () => legalRules(Object.fromEntries(Object.entries(_RULE_KEY).map(([row, k]) => [row, _settings[k]])))
 for (const [row, lv] of Object.entries(_setupRules())) _settings[_RULE_KEY[row]] = lv   // DEC-475: a renamed or junk level reads as its legal one
 const _difficultyOf = (w, r) => Object.keys(DIFFICULTY_PRESETS).find(id => {
@@ -1627,7 +1627,6 @@ const SELECTORS = {
   ruleFuel:     _ruleRow('fuel', 'fuel burn'),     // DEC-475
   ruleTows:     _ruleRow('tows', 'free tows'),
   ruleDeath:    _ruleRow('death', 'death'),
-  ruleEndless:  _ruleRow('endless', 'endless'),
   // FEAT-205: free roam's truck — stock, or the one a won run saved. Page state, never saved; shown only with a winner to pick.
   truck:        { name: 'truck', opts: [['stock', 'stock'], ['winner', 'winning truck']], show: () => _setupMode === 'freeroam' && !!loadTruck(),
                   get: () => _setupTruck, set: (t) => { _setupTruck = t } },
@@ -3047,7 +3046,7 @@ function _bossComplete () {
   _boss.done = true; bossSlide.clear()
   _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
   console.info('[FEAT-326] boss complete')
-  // DEC-507: the boss run is the final mission, so reaching the party is the win (the same card and endless
+  // DEC-507: the boss run is the final mission, so reaching the party is the win (the same card and DEC-536
   // "keep playing" the fifth requisition line used). [DEFAULT] after "keep playing": the boss gate stays OPEN
   // (shutting it would trap the truck on the far side), the rubble is gone, done=true stops the run; the camp offer reads 'done'.
   _endRun('win')
@@ -10593,7 +10592,7 @@ let _runWorld = null       // ...and the world knobs, so a BUG-100 re-roll keeps
 // FEAT-296 (DEC-433): ...and its rules, one level per difficulty row — RUN state: copied from the setup page when a new
 // game starts, carried by the save, kept across the tutorial's world hop and a re-roll, Classic in a scenario.
 let _runRules = CLASSIC_RULES
-let _endlessWon = false    // FEAT-296: an endless run's camp card has been shown (saved: it never shows again)
+let _endlessWon = false    // DEC-536: the run's win card has been shown and the player kept playing (saved: it never shows again; the old endless row's save key)
 let _towsUsed = 0          // DEC-475: the run's free tows taken (saved); the tows row says how many it has
 /** FEAT-296: the rules in play — the run's own in a story run past its tutorial (DEC-151: the tutorial plays Classic),
  *  Classic everywhere else (free roam, the lab, the menu). */
@@ -11006,7 +11005,7 @@ function _endRun (kind) {
   // DEC-475: death off — a fatal crash or a breakdown (DEC-001's two deaths) is a lost life; winning and giving up still end.
   if ((kind === 'crash' || kind === 'broke') && !DIFFICULTY_ROWS.death[_rulesNow().death].on) { _loseLife(kind); return }
   if (kind === 'win') putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox })   // FEAT-205: free roam can fit it
-  // DEC-534 (overrides DEC-475's endless row on this card; the row stays in the menu, its fate the owner's call): EVERY win
+  // DEC-536 (retires the endless row of DEC-433/475): EVERY win
   // asks — "keep playing" (a full tank, the run goes on in the world, the save kept) or "end run" (the save discarded as a
   // finished run's is, then the main menu). So a win keeps the save until "end run" is clicked; the card shows once.
   const goesOn = kind === 'win'

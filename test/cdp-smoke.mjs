@@ -2390,8 +2390,8 @@ const STEPS = [
     await ended(/broke down/, /the engine seized — (the tow was \$[\d,.]+, and you gave up|no tow could reach you, you had)/)
     // The win (FEAT-326, DEC-507): the boss run is the final mission, so the truck reaching the cut-off party is the win. The
     // test hook is the dev handle window.__bossComplete (what _bossTick calls at the party); no driving loop.
-    // DEC-534: EVERY win asks, whatever the endless row says: "keep playing" (a full tank, the run goes on, the save kept) or
-    // "end run" (the save discarded, the main menu). Endless ON, then OFF (the row no longer changes the card).
+    // DEC-536: EVERY win asks: "keep playing" (a full tank, the run goes on, the save kept) or "end run" (the save
+    // discarded, the main menu). Two wins: the first keeps playing (then the towel), the second ends the run.
     const winCard = async (tag) => {
       const et = await until(card, 5000)
       check(et && /beat the alpha/.test(et) && await js('document.getElementById("re-keep").offsetParent !== null && document.getElementById("re-end").offsetParent !== null && document.getElementById("re-menu").offsetParent === null'),
@@ -2399,11 +2399,10 @@ const STEPS = [
       await sleep(1500)   // past an autosave tick
       check(await saved() && await js('JSON.parse(localStorage.getItem("autos-run/1")).data.endlessWon === true'), `${tag}: the win discarded the save (or lost the flag) before the choice`)
     }
-    await js('window.__settings.ruleEndless = "on"')
     await newRun()
     await js('window.__bossComplete()')
-    await winCard('endless on')
-    check(/endless on/.test(await js('document.getElementById("re-body").textContent')), 'endless: the summary does not name the run\'s rules')
+    await winCard('keep playing')
+    check(/difficulty\s*(classic|casual|zen|damage)/.test(await js('document.getElementById("re-body").textContent')), 'the win summary does not name the run\'s rules')
     await js('window.__vs.fuel.gal = 3')
     await js('document.getElementById("re-keep").click()')
     await sleep(1500)
@@ -2412,10 +2411,9 @@ const STEPS = [
     check(await js('window.__bossRun.done === true'), 'the boss run is not stood down after the win')
     await js('document.getElementById("pm-towel").click(); document.getElementById("tc-end").click()')
     await ended(/gave up/)
-    await js('window.__settings.ruleEndless = "off"')
     await newRun()
     await js('window.__bossComplete()')
-    await winCard('endless off')
+    await winCard('end run')
     const dl0 = await js('window.__rlSaved.length')
     await js('document.getElementById("re-end").click()')
     check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), '"end run": the run log did not download exactly one file (DEC-481)')
