@@ -39,3 +39,4 @@ PERF-56 (evidence in `wip/perf-56/`, night1 and night-a3* runs).
   seed 759313244 x1 and seed 1768572700 x1 (--profile). The "1 draw call" samples are the exposure meter / map-open renders
   (bench reads renderer.info after the LAST render), not the lamp sweep. Bench samples now carry `progs` (program count).
   Short-session loop on 960ea49d still running at handback: wip/bug-285/q.log. No src change.
+- 2026-11-29 — orchestrator: the 8 short night sessions on 960ea49d (seed 759313244) also ran clean, so 12 sessions with no stall. The original stalls came during PERF-56's back-to-back soak on a hot machine (thermal level 2); untested as a condition. Left open, not reproduced; rerun with `wip/bug-285/short.sh` (CarGame-bug285) if it is seen again.
