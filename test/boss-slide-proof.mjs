@@ -18,6 +18,7 @@
 // throw delay (BOSS.cooldownS) refuses a second charge until it has run out.
 //
 // Run: node test/boss-slide-proof.mjs [--sites=4] [--drives=1] [--reps=3] [--seed=1828043085]   (0 skips a part)
+//   narrow a --boss run: --site=4 drives only that site (0-based, as printed); --ram=3.5,-3.5 drives only those lines, at RAM_KMH
 
 import { registerHooks } from 'node:module'
 import fs from 'node:fs'
@@ -51,6 +52,7 @@ const { REGION_RADIUS_M, REGION_WARM_RADIUS_M } = await import('../src/story.js'
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
 const ROUTE = arg('boss', null)    // slice 4: one seed's story region, the boss world (implies --sites=0 --reps=0)
 const REPS = ROUTE ? 0 : +arg('reps', 3), SEED = ROUTE ? parseWorldSeed(ROUTE) : +arg('seed', 1828043085), SITES = ROUTE ? 0 : +arg('sites', 4), DRIVES = +arg('drives', 1)
+const ONLY_SITE = arg('site', null), RAM_ONLY = arg('ram', null)?.split(',').map(Number)
 const DT = 1 / 60, BED = DEFAULT_VEHICLE_MODEL.bed ?? null
 const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
 const st = a => `${q(a, 0.5).toFixed(3)} / ${q(a, 0.99).toFixed(3)}`
@@ -238,7 +240,7 @@ function blockSite (site, si) {
   console.log(`  site ${si} (${site.mid.x.toFixed(0)}, ${site.mid.z.toFixed(0)}), bend ${bend.toFixed(0)}° over the heap: rocks ${sl.n}, heap ${sl.len.toFixed(1)} m, settle ${sl.settleS.toFixed(1)} s, slide ${sl.settleMs.toFixed(2)} ms/step (p99 ${sl.settleP99.toFixed(2)}) | deck columns blocked ${(100 * mp.deckBlocked).toFixed(0)} %, lowest crest across the deck ${mp.deckMinCrest.toFixed(2)} m | widest corridor ${mp.widest >= 2 * CLEAR_CAP - 0.3 ? `≥ ${(2 * CLEAR_CAP).toFixed(0)}` : mp.widest.toFixed(2)} m | shoulder rocks at c = ${sh}`)
   check(mp.widest < TRACK_W, `site ${si}: no corridor as wide as the truck (${mp.widest.toFixed(2)} < ${TRACK_W.toFixed(2)} m)`)
   if (mp.widest >= TRACK_W) console.log(`    map, c = −${BAND_M} … +${BAND_M} m left to right (1 m squares), ${PRE_M} m short of the heap at the top:\n      ` + mp.pic.join('\n      '))
-  for (const [kmh, lines] of DRIVES ? [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]] : []) {
+  for (const [kmh, lines] of !DRIVES ? [] : RAM_ONLY ? [[RAM_KMH, RAM_ONLY]] : [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]]) {
     const through = []
     for (const c of lines) {
       const past = driveLine(buildAt(site, si + 1), c, kmh)
@@ -798,6 +800,7 @@ if (ROUTE) {
     roads: [...w.road._network].filter(([k, e]) => !e.story).map(([k, e]) => xz(e)), exit: w.road._network.get(plan.exit.key) ? xz(w.road._network.get(plan.exit.key)) : null,
     leg: xz(LP), boss: xz(BP), camp: camp && { x: camp.x, z: camp.z }, end: plan.end, sites: siteDeck.map((q, k) => ({ x: q.x, z: q.z, ok: holds[k].ok })) }))
   if (DRIVES) for (const [k, s] of boss.siteS.entries()) {
+    if (ONLY_SITE !== null && k !== +ONLY_SITE) continue
     const q = siteDeck[k]
     console.log(`  driven: site ${k + 1}`)
     blockSite({ e: BP, s0: s - heapLenM() / 2, dir: 1, mid: { x: q.x, z: q.z } }, k)
