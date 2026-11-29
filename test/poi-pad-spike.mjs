@@ -9,7 +9,11 @@
 // Window: seed 281831 round that camp (the network is window-invariant), the POI build over it, plus the camp.
 // For every pad, on the chunk vertex lattice inside the ring (1 m, integer world metres):
 //   1. no vertex stands more than 5 cm outside [min, max] of the no-pad ground and the design of every bench whose
-//      ring reaches it (this window sites a POI 9 m from the camp, so two rings overlap there);
+//      ring reaches it (this window sites a POI 9 m from the camp, so two rings overlap there). A bench's design
+//      includes its DRIVEWAY's (road-carve.js driveAt, less the clearance eased in by its s, as road.js _withPoiPad
+//      grades it): a mouth is flush with the asphalt by design (DEC-498), 0.15 m over the no-pad shoulder; and
+//   1b. the band still catches a spike: at the mouth vertex the driveway widened the band most (0.148 m here with
+//      rounded ridges, BUG-258), the built ground + 0.2 m reads as one;
 //   2. the chunk mesh (_buildCarveTable + _composeCarvedY) equals analyticHeight to 1 mm wherever the bench moved it.
 // Main before the fix: (1) fails at the camp (3.6 m).   ~25 s.
 import * as THREE from 'three'
@@ -17,7 +21,7 @@ import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
-import { padSd, PAD_RIM_HOLD } from '../src/road-carve.js'
+import { padSd, driveAt, PAD_RIM_HOLD } from '../src/road-carve.js'
 import { TerrainSystem, CHUNK_SIZE, GRID_SAMPLES } from '../src/terrain.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 
@@ -56,7 +60,18 @@ const meshAt = (x, z) => {
     return meshMemo.get(key)[(z - cz * S) * N + (x - cx * S)]
 }
 
-let worstOver = { d: 0 }, worstMesh = { d: 0 }, verts = 0
+// The band at (x, z): [min, max] of the no-pad ground and every bench design (pad, and its driveway mouth) whose ring reaches it.
+const band = (x, z, b) => {
+    let lo = b, hi = b, hiPad = b, mouth = false
+    for (const o of pads) {
+        if (padSd(o.q, x - o.q.x, z - o.q.z) > REACH) continue
+        lo = Math.min(lo, o.q.y - clr); hi = Math.max(hi, o.q.y - clr); hiPad = hi
+        const dr = driveAt(o.q, x - o.q.x, z - o.q.z, false)
+        if (dr && dr.sd <= REACH) { const y = dr.y - clr * dr.s; lo = Math.min(lo, y); hi = Math.max(hi, y); mouth ||= dr.sd <= 0 }
+    }
+    return { lo, hi, hiPad, mouth }
+}
+let worstOver = { d: 0 }, worstMesh = { d: 0 }, verts = 0, mouthV = null
 for (const { q, name } of pads) {
     const ext = Math.ceil(Math.hypot(q.halfLen, q.halfWid) + REACH + 1)
     const pts = []
@@ -69,8 +84,8 @@ for (const { q, name } of pads) {
     road.setPoiPads(keepPoi); road.setCampPads(keepCamp)
     pts.forEach(([x, z, h], i) => {
         verts++
-        let lo = base[i], hi = base[i]
-        for (const o of pads) if (padSd(o.q, x - o.q.x, z - o.q.z) <= REACH) { lo = Math.min(lo, o.q.y - clr); hi = Math.max(hi, o.q.y - clr) }
+        const { lo, hi, hiPad, mouth } = band(x, z, base[i])
+        if (mouth && (!mouthV || h - hiPad > mouthV.w)) mouthV = { x, z, h, hi, w: h - hiPad }
         const d = Math.max(h - hi, lo - h)
         if (d > worstOver.d) worstOver = { d, x, z, name }
         if (Math.abs(h - base[i]) > 0.02) { const m = Math.abs(meshAt(x, z) - h); if (m > worstMesh.d) worstMesh = { d: m, x, z, name } }
@@ -79,6 +94,8 @@ for (const { q, name } of pads) {
 console.log(`seed ${SEED}: ${pads.length} pads (${pads.length - 1} POI + 1 camp), ${verts} ring vertices, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 check('no ring vertex stands > 5 cm outside the bench designs and the no-pad ground', worstOver.d <= 0.05,
       `worst ${worstOver.d.toFixed(3)} m${worstOver.name ? ` at ${worstOver.x},${worstOver.z} (${worstOver.name})` : ''}`)
+check('the band still catches a spike: the ground + 0.2 m at the mouth vertex the driveway widened most', !!mouthV && mouthV.h + 0.2 - mouthV.hi > 0.05,
+      mouthV ? `at ${mouthV.x},${mouthV.z}: ${(mouthV.h + 0.2 - mouthV.hi).toFixed(3)} m over (over the pad-only band unspiked: ${mouthV.w.toFixed(3)} m)` : 'no mouth vertex in the window')
 check('the chunk mesh equals analyticHeight to 1 mm where a bench moved the ground', worstMesh.d <= 0.001,
       `worst ${worstMesh.d.toFixed(4)} m${worstMesh.name ? ` at ${worstMesh.x},${worstMesh.z} (${worstMesh.name})` : ''}`)
 check('the camp bench is in the window and carved', pads.length > 1 && Math.abs(terr.analyticHeight(CAMP.x, CAMP.z) - (CAMP.y - clr)) < 0.05)

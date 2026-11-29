@@ -1,8 +1,9 @@
 // GATE (FEAT-184, DEC-149; FEAT-229 box 3, DEC-304..308 + DEC-320..326): THE TUTORIAL SEED STILL PLAYS ITS BEATS.
 //
-// data/tutorial.js pins one world (1872706826, the owner's pick 2026-11-17, DEC-402; criteria DEC-344, study in
-// wip/tut-seed-search-r3/) for the first playthrough ever and every played tutorial (DEC-111, DEC-157). It replaced
-// 3590618618 (DEC-351: too steep over the whole tutorial), which replaced 822480141
+// data/tutorial.js pins one world (2557780911, the owner's pick 2026-11-28, DEC-526; criteria DEC-344, study in
+// wip/tut-r5/ of the BUG-258 worktree) for the first playthrough ever and every played tutorial (DEC-111, DEC-157). It
+// replaced 1872706826 (DEC-402: the rounded ridges, DEC-513, moved its places), which replaced 3590618618 (DEC-351:
+// too steep over the whole tutorial), which replaced 822480141
 // (the census pick of 2026-11-14): that route sat at the median height of 144 m, the joint at 169 m among 46 trees with the
 // 07:00 sun behind a hill, and the day ran 12.5 km. Its beats were picked off the census line, so a world-generation
 // change that moves its places breaks the tutorial without failing anything else. This gate builds the region as story
@@ -39,15 +40,11 @@ import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
-// The census line for 1872706826 (wip/tut-seed-search-r3/census.jsonl, its gate-at.mjs walk PASS 2026-11-17): places (m),
-// road legs (km), crow distances (km).
-const AT = { joint: [-151, 421], mom: [-38, -200], larry: [-946, 29], station: [-377, -446], shop: [620, 456] }
-const KM = { jointMom: 0.82, momLarry: 2.15, larryStation: 2.63, stationCamp: 1.26, campMom: 0.78, campFlat: 0.26, shopMom: 2.22, momJoint: 0.82 }
-const CROW = { stationCamp: 0.87, tow: 0.66 }   // from the camp's road door
-// FEAT-302 (2026-11-27, DEC-517): joint (-170, 401) → (-151, 421), the same edge's pad 28 m on once set-back pads and their
-// driveways change which roadside spots pass; every leg and wheel time unchanged (jointMom, momJoint 0.82 km).
-// FEAT-288 P4 (2026-11-18): campFlat 0.43 → 0.26 and tow 0.75 → 0.66, measured here once the flat moved to FLAT.alongM
-// along the drive home's line (the first vertex past 250 m is at 264 m; the same auto shop).
+// The census line for 2557780911 (wip/tut-r5/postmerge.jsonl in the BUG-258 worktree, its search.mjs walk PASS
+// 2026-11-28 on the rounded ridges with FEAT-302's driveways): places (m), road legs (km), crow distances (km).
+const AT = { joint: [-807, -188], mom: [-902, -314], larry: [371, 63], station: [273, 856], shop: [82, 697] }
+const KM = { jointMom: 0.19, momLarry: 1.67, larryStation: 1.34, stationCamp: 1.63, campMom: 2.79, campFlat: 0.27, shopMom: 1.75, momJoint: 0.19 }
+const CROW = { stationCamp: 0.98, tow: 0.81 }   // from the camp's road door
 const KMH = 50   // the wheel-time speed (§ 7)
 // main.js's own stamps and firing hour, read from its source so the gate can never hold a stale copy.
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')

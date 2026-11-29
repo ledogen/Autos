@@ -736,16 +736,30 @@ export class PoiSystem {
     barricades () { return this._barricades ?? [] }
 
     /**
-     * FEAT-154: where the edge fade puts the truck back — the return spot nearest (x, z), headed along
-     * its road the way that leads inward: { x, z, heading } (the truck's forward is (−sin h, −cos h)),
-     * or null before a build.
+     * FEAT-154: where the edge fade puts the truck back — headed along its road the way that leads inward:
+     * { x, z, heading } (the truck's forward is (−sin h, −cos h)), or null before a build.
+     *
+     * DEC-540 (BUG-258): back on the row's OWN road, at its spot nearest (x, z) — the first one 10 m inside the wall.
+     * The row is the one whose barricade stands nearest (x, z), within the 60 m a row reaches sideways (_returnSpots);
+     * past no row, or on a road with no spot, it is the nearest spot of any road. Nearest-of-any alone put the truck on
+     * a sibling leg joining its road 51-55 m from the row while its own road had a spot 37 m in (seed 2611481022).
      */
     returnPoint (x, z) {
-        let best = null, bd = Infinity
-        for (const p of this._returns ?? []) {
-            const d = (p.x - x) ** 2 + (p.z - z) ** 2
-            if (d < bd) { bd = d; best = p }
+        let own = null, rd = 60 ** 2
+        for (const [ek, bars] of this._rowsOf ?? []) for (const b of bars) {
+            const d = (b.x - x) ** 2 + (b.z - z) ** 2
+            if (d < rd) { rd = d; own = ek }
         }
+        const nearest = (spots) => {
+            let best = null, bd = Infinity
+            for (const p of spots) {
+                const d = (p.x - x) ** 2 + (p.z - z) ** 2
+                if (d < bd) { bd = d; best = p }
+            }
+            return best
+        }
+        const all = this._returns ?? []
+        const best = (own != null && nearest(all.filter(p => p.ek === own))) || nearest(all)
         if (!best) return null
         const c = this._built, sg = (best.x - c.x) * best.tx + (best.z - c.z) * best.tz > 0 ? -1 : 1
         return { x: best.x, z: best.z, heading: Math.atan2(-sg * best.tx, -sg * best.tz) }
@@ -893,6 +907,7 @@ export class PoiSystem {
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
         this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
         this._returns = this._returnSpots(road, canon, r, wall - P.poiEdgeReturnM, adj, rowsOf, P)
+        this._rowsOf = rowsOf   // DEC-540: returnPoint finds the row's own road through it
 
         this._list = out
         this._pool = pool
@@ -1759,6 +1774,7 @@ export class PoiSystem {
         this._routeHouses = []  // BUG-276: left behind, free roam drew them (and their colliders) over uncarved ground
         this._barricades = []   // FEAT-154
         this._returns = []
+        this._rowsOf = null
         this._built = null
         const road = this._d.getRoad()
         if (road) road.setPoiPads(null)
@@ -2112,7 +2128,7 @@ export class PoiSystem {
     /**
      * FEAT-154: the edge fade's return spots — every 10 m of road with an end on the planners' graph,
      * `rIn` or less from the centre: the job roads, and the inside stretch of each road out (so a road
-     * exit comes back on the same road, just inside its row) and of the camp's. { x, z, tx, tz }.
+     * exit comes back on the same road, just inside its row) and of the camp's. { x, z, tx, tz, ek (the road's key) }.
      *
      * No spot sits on the far side of a row, nor within poiEdgeReturnM inside it (owner, 2026-11-01:
      * the camp's row stands at its pad, ~30 m inside the wall, so the return put the truck just past
@@ -2137,7 +2153,7 @@ export class PoiSystem {
                 const p = ed.centerline.pointAt(off + t)
                 if (r(p) > rIn || past(p, bars)) continue
                 const ct = ed.centerline.tangentAt(off + t), tl = Math.hypot(ct.x, ct.z) || 1
-                out.push({ x: p.x, z: p.z, tx: ct.x / tl, tz: ct.z / tl })
+                out.push({ x: p.x, z: p.z, tx: ct.x / tl, tz: ct.z / tl, ek: w.ek })
             }
         }
         return out

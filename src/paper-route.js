@@ -1093,9 +1093,12 @@ export class PaperRouteSystem {
      */
     distancesLeft (x, z) {
         const l = this.state === 'running' ? this.line() : null
-        const f = l?.polyCum && l.stopsAt?.find(s => !this.run.hits.has(s.c.id))
+        const i = l?.polyCum ? l.stopsAt?.findIndex(s => !this.run.hits.has(s.c.id)) ?? -1 : -1, f = l?.stopsAt?.[i]
         if (!f) return null
-        const leg = routeLeftM(l, x, z, f.p)
+        // BUG-258: matched from the porch before it (every one before f is delivered). On Larry's own round (before the
+        // guide's tour from the truck lands) seed 1's line on the rounded ridges passes the same road twice before the next
+        // porch, and the second pass matched the first: the number rose for 250 m.
+        const leg = routeLeftM(l, x, z, f.p, i > 0 ? l.stopsAt[i - 1].p : 0)
         return [leg, leg + l.polyCum.at(-1) - l.polyCum[f.p]]
     }
     /** Seconds on the route's clock so far. Elapsed, not remaining: the HUD states the deadline as a clock time (SM-INV-3). */

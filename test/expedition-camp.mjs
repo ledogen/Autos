@@ -185,15 +185,18 @@ for (const s of SEEDS) {
     const badBack = rows.slice(1).filter(linked).filter((row) => {
         const c = mid(row), f = face(c), back = poi.returnPoint(c.x - 20 * f.x, c.z - 20 * f.z)
         const fx = -Math.sin(back?.heading), fz = -Math.cos(back?.heading)
-        // Within 40 m, or on the row's OWN road within 100 m: a road crossing the wall at a shallow angle runs further
-        // before it is poiEdgeReturnM inside (10 m deep at 14° is 42 m along; 2167923713 has two), and the same road
-        // just inside its row is exactly where the fade should put the truck (BUG-128, 2026-11-07).
+        // Within 40 m, or on the row's OWN road at its first spot 10 m inside the wall (poiEdgeReturnM): a road crossing
+        // the wall at a shallow angle runs further before it is that deep (10 m deep at 14° is 42 m along, at 3° about
+        // 190 m), and the same road just inside its row is exactly where the fade should put the truck (BUG-128,
+        // 2026-11-07). "First spot": the spots stand every 10 m of road, so the first one inside rIn lies less than 10 m
+        // deeper than rIn. Owner 2026-11-28 (card bug258-three-limits item 3, DEC-540): "10m inside the wall" replaces
+        // the old 100 m along-the-road cap (rounded ridges put three rows' returns 135-268 m along a 3° road).
         const dRow = back && Math.hypot(back.x - c.x, back.z - c.z), qr = road.queryNearest(c.x, c.z, 15), qb = back && road.queryNearest(back.x, back.z, 15)
-        const near = back && (dRow <= 40 || (dRow <= 100 && !!qr?.runKey && qb?.runKey === qr.runKey))
+        const near = back && (dRow <= 40 || (r(back) > rIn - 10 && !!qr?.runKey && qb?.runKey === qr.runKey))
         return !back || r(back) > rIn + 1e-6 || !near
             || road.sampleRoadTopY(back.x, back.z) == null || (C.x - back.x) * fx + (C.z - back.z) * fz < 0
     })
-    check(`from past every row the fade returns to a road inside ${rIn} m, near the row (40 m, or 100 m on its own road), facing in (${exempt} rows on unconnected roads exempt)`,
+    check(`from past every row the fade returns to a road inside ${rIn} m, near the row (40 m, or its own road's first spot 10 m inside the wall), facing in (${exempt} rows on unconnected roads exempt)`,
         !badBack.length, `${badBack.length} rows: ` + badBack.map((row) => {
             const c = mid(row), f = face(c), b = poi.returnPoint(c.x - 20 * f.x, c.z - 20 * f.z)
             return `row (${c.x.toFixed(0)}, ${c.z.toFixed(0)}) r ${r(c).toFixed(0)} on ${road.queryNearest(c.x, c.z, 15)?.runKey} → ${b ? `(${b.x.toFixed(0)}, ${b.z.toFixed(0)}) r ${r(b).toFixed(0)}, ${Math.hypot(b.x - c.x, b.z - c.z).toFixed(0)} m on ${road.queryNearest(b.x, b.z, 15)?.runKey}` : 'none'}`

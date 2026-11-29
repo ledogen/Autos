@@ -12580,7 +12580,7 @@ export class RoadSystem {
             // hold must fit the speed the run allows, not an 18 m corner's.
             let vNode2 = PAR_REF.mu * PAR_REF.g * PAR_REF.junctionRadius
             let inside = null   // BUG-90: a gentle deg-2 kink's inside direction (see _applyJunctionBlend)
-            let join = null     // BUG-230: a BARE deg-2 join's other leg (see _applyJunctionBlend's bank mean)
+            let join = null     // BUG-230/275: a gentle deg-2 join's other leg, bare or connector (see _applyJunctionBlend's bank mean)
             let curve = null    // BUG-236: a CONNECTOR bend's other leg — the two runs meet on one vertical curve (_applyJunctionBlend)
             let bend = null     // BUG-236: a SHARP connector bend's strands — its plane is fitted to the two runs (_deg2BendPlane)
             if (d === 2) {
@@ -12596,8 +12596,13 @@ export class RoadSystem {
                     const oth = strands[0].key === runKey ? strands[1] : strands[0], oe = this._network.get(oth.key)
                     const other = oe && oth.key !== runKey ? { key: oth.key, isStart: this._proto.graph.key(oe.cellA) === this._proto.graph.key(id) } : null
                     if (kink >= DEG2_PLANE_KINK) flatCamber = true
-                    else if (kinkMin > 0 && kink > kinkMin) inside = { x: strands[0].wx + strands[1].wx, z: strands[0].wz + strands[1].wz, other }
-                    else join = other
+                    else {
+                        if (kinkMin > 0 && kink > kinkMin) inside = { x: strands[0].wx + strands[1].wx, z: strands[0].wz + strands[1].wz, other }
+                        // BUG-275: a gentle CONNECTOR bend takes the bank mean too: where both legs END (or both start) at the
+                        // node the camber chain links neither, so each kept its own bank (8.02° meeting 9.17°: a 10 cm bump).
+                        // A crest-side node still runs both off first (BUG-236 option 1, DEC-461): joinCam yields to flatS/E.
+                        join = other
+                    }
                     // BUG-236: a GENTLE connector bend joins its two runs on one vertical curve; a sharp one (≥ DEG2_PLANE_KINK)
                     // keeps its legs on one shared plane while their pavements overlap (_deg2BendPlane).
                     if (kinkMin > 0 && kink > kinkMin && other) { if (kink < DEG2_PLANE_KINK) curve = other; else bend = { strands, other } }

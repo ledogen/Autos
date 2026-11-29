@@ -25,9 +25,9 @@ const playable = (str) => {
     return validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P).playable
 }
 
-const REFUSED = '914219767'   // BUG-226's seed: one road cannot be given a drivable profile
+const REFUSED = '873064618'   // BUG-226's second listed seed (BUG-258 (B)'s rounded crests made 914219767, the first, playable)
 const a = rerollSeed(REFUSED), b = rerollSeed(REFUSED)
-check(`${REFUSED} is refused on this build`, playable(REFUSED) === false, 'pick another refused seed (the ticket lists 873064618)')
+check(`${REFUSED} is refused on this build`, playable(REFUSED) === false, 'pick another refused seed (914219767, the first listed, went playable with BUG-258 (B))')
 check('the replacement is the same on every call, a number, and a different seed', a === b && /^\d+$/.test(a) && a !== REFUSED, `${a} ${b}`)
 check(`replacement ${a} builds playable`, playable(a) === true, 'a chained refusal would re-roll again, deterministically; pick another seed for this gate')
 check('a text seed re-rolls too', rerollSeed('w') === rerollSeed('w') && rerollSeed('w') !== rerollSeed('x'))

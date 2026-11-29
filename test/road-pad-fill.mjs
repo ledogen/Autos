@@ -8,7 +8,8 @@
 // is now padFillDelaunay (road-carve.js): even outline + hex lattice, Delaunay-connected. Over every
 // ≥3-leg pad in the battery windows this asserts, on the ACTUAL mesh buildJunctionFootprint returns:
 //
-//   shape     triangle aspect (longest edge² ÷ area; equilateral 2.3): p95 ≤ 6, max ≤ 40. The max is
+//   shape     triangle aspect (longest edge² ÷ area; equilateral 2.3): p95 ≤ 6, max ≤ 45 (40 until BUG-258's rounded ridges put one
+//             triangle at 41.1; owner card bug258-three-limits item 2, DEC-539). The max is
 //             ring-forced, not fill-made: the ring builder emits 0.07–0.13 m stubs beside mouth corners
 //             and the fill keeps every ring point (the mouth corners weld to the ribbon end), so a thin
 //             triangle sits on each stub. They are tiny, and computeVertexNormals is area-weighted, so
@@ -35,7 +36,7 @@ import { parseWorldSeed } from '../src/seed.js'
 import { CHUNK_SIZE } from '../src/terrain.js'
 
 const VERBOSE = process.argv.includes('--verbose')
-const ASPECT_P95 = 6, ASPECT_MAX = 40, CHORD_MAX = 0.06, CREASE = 0.1
+const ASPECT_P95 = 6, ASPECT_MAX = 45, CHORD_MAX = 0.06, CREASE = 0.1
 
 const inTri = (px, pz, ax, az, bx, bz, cx, cz) => {
   const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz)

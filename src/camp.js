@@ -379,7 +379,9 @@ export function growArea (segs, from, target) {
     let lo = 0, hi = Math.max(...[...dist.values()].filter(Number.isFinite)) + Math.max(...segs.map((s) => s.L))
     let spans = cover(hi)
     if (length(spans) > target) {
-        while (hi - lo > 0.5) { const mid = (lo + hi) / 2; if (length(cover(mid)) > target) hi = mid; else lo = mid }
+        // BUG-258 (B2): ρ to 1 cm, not 0.5 m. The area's road grows at (number of open fronts) × dρ, so a 0.5 m bracket left
+        // a ball with three or more fronts up to ~1.5 m short of its target (seed 6 on B2: 655 of 656 m), outside ± 1 m.
+        while (hi - lo > 0.01) { const mid = (lo + hi) / 2; if (length(cover(mid)) > target) hi = mid; else lo = mid }
         spans = cover(lo)
     }
     const lines = []

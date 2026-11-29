@@ -158,9 +158,12 @@ for (const s of SEEDS) {
         const byU = [...stops].sort((a, b) => meanU(b) - meanU(a)), first = byU[0], last = byU.at(-1)
         if (stops.length >= 2 && meanU(first) - meanU(last) > 60) {
             nBack++
-            // Missed the first: 15 m past it, everything standing — back for it is the shorter tour.
-            const tb = tour(roadAt(meanU(first) - 15), all)
-            if (tb?.first?.c.id !== first.id) bad.back.push(`${tag} → ${tb?.first?.c.id}`)
+            // Missed the first: 15 m past it, everything standing — back for it is the shorter tour. The guide's first stop
+            // is behind the truck (u above it). BUG-258 (2026-11-28): it need not be `first` itself — on the rounded ridges
+            // seed 6's reqSigns@54 stands a second cluster 3 m short of the first (u 945 vs 948), and the guide turns back to
+            // that one, then the first.
+            const tb = tour(roadAt(meanU(first) - 15), all), tbFirst = stops.find(st => st.id === tb?.first?.c.id)
+            if (!tbFirst || !(meanU(tbFirst) > meanU(first) - 15)) bad.back.push(`${tag} → ${tb?.first?.c.id}`)
             // Only the far first one and the last (15 m ahead) standing — on to the last, then back.
             const tf = tour(roadAt(meanU(last) + 15), [...first.members, ...last.members])
             if (tf?.first?.c.id !== last.id) bad.on.push(`${tag} → ${tf?.first?.c.id}`)

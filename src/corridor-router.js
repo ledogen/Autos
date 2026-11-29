@@ -18,6 +18,7 @@
 
 import { Centerline, makePrimitive, primitivePose } from './centerline.js'
 import { PAR_REF } from './par.js'   // FEAT-81: the crest rule is keyed to par's corner-speed model
+import { coarseHeight } from './terrain-height.js'
 
 // ── Physical knobs (FEAT-68 item 8 — engineer-priced, money units per metre of plain road) ──────
 // cRoadM is the numéraire: 1.0 = one metre of flat on-grade road. Everything else is priced
@@ -83,28 +84,18 @@ export const V2_TRUNC_K = 4
 
 // ── Octave-truncated coarse field (scope-fenced ADDITIVE read API — world byte-identical) ──────
 /**
- * Same ridged-fBm loop as coarseHeight() (terrain-height.js) but stopped after K octaves.
+ * coarseHeight() (terrain-height.js) stopped after K octaves (the same function, so ridgeRoundM rounds it too).
  * Fewer octaves keep only the long-wavelength skeleton — the scale where the real passes and
  * valleys live (K=2 is the 2000 m / 1000 m pair, 225 of ~281 m total amplitude; the shipped
  * V2_TRUNC_K is 4). NOT a new field: octave 0..K-1 of the shipping one, low-passed.
  * @param {Function} noiseCoarse createNoise2D closure (the road/terrain one)
- * @param {object} params RANGER_PARAMS (coarseAmplitude/coarseFreq/ridgeSharpness/coarseOctaves)
+ * @param {object} params RANGER_PARAMS (coarseAmplitude/coarseFreq/ridgeSharpness/ridgeRoundM/coarseOctaves)
  * @param {number} K octaves to keep (1..coarseOctaves)
  * @returns {(x:number,z:number)=>number} height closure, raw metres (pre-amplitude)
  */
 export function truncatedHeightField(noiseCoarse, params, K) {
-    const { coarseAmplitude, coarseFreq, ridgeSharpness, coarseOctaves } = params
-    const n = Math.max(1, Math.min(K, coarseOctaves))
-    return (wx, wz) => {
-        let h = 0, freq = coarseFreq, amp = coarseAmplitude
-        for (let o = 0; o < n; o++) {
-            const v = noiseCoarse(wx * freq, wz * freq)
-            h += Math.pow(1.0 - Math.abs(v), ridgeSharpness) * amp
-            freq *= 2.0
-            amp *= 0.5
-        }
-        return h
-    }
+    const p = { ...params, coarseOctaves: Math.max(1, Math.min(K, params.coarseOctaves)) }
+    return (wx, wz) => coarseHeight(wx, wz, noiseCoarse, p)
 }
 
 // ── Minimal binary min-heap (local to the corridor search) ─────────────────────────────────────
