@@ -191,7 +191,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `feat338-assists-drive`. Merge main before landing.
 - **Cards open:** `landed-1129-look` · `feat326-boss-slice15-drive` · `feat338-assists-drive` ·
   `feat340-tire-strength-after-fix` (does DEC-531 stand now the pops were a bug; FEAT-340 waits on it) ·
-  `tutorial-test-drives` · `givers-lines` (rewritten: Items tab) · `feat287-bent-wheel-feel` · `feat120-clips` ·
+  `tutorial-test-drives` · `givers-lines` (rewritten: Items tab) · `feat120-clips` ·
   `feat120-straps` · `feat167-descs` · `feat247-vibration-feel`. CHECK `owed/*.answer.json` EVERY pass.
 - **Queue:** BUG-285 (major, night stall; needs a quiet Mac for the bench's freeze probe) · BUG-258 rulings on
   `land/bug-258b-ridge-round` (:3890; records from DEC-538) · FEAT-335 clouds (CarGame-clouds) · FEAT-340 after its card.

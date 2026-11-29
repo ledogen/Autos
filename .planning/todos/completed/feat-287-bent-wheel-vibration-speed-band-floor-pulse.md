@@ -1,7 +1,7 @@
 ---
 id: FEAT-287
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-11-18
 source: owner, in chat, 2026-11-18 (DEC-420)
@@ -28,10 +28,10 @@ The intensity pulses at the wheel's rotation frequency (speed / (2π × rolling 
 - [x] < 25 %: still felt above 25 mph
 - [x] Output pulses at the wheel's turn rate
 - [x] A gate holds the four rules as numbers
-- [ ] Owner has felt it
+- [x] Owner has felt it
 
 ## Decisions
-DEC-420.
+DEC-420, DEC-545.
 
 ## Open questions
 - How strong the high-speed output is for a wheel below 25 %, and how it grows from 25 % down to 0 % (builder proposes, flagged on the card).
@@ -43,5 +43,6 @@ FEAT-247, BUG-206.
 src/pad-rumble.js
 
 ## Log
+- 2026-11-29 closed: the owner answered "Good: land it" on card `feat287-bent-wheel-feel`; the proposed strengths stand (DEC-545). On main since 11-18 (bd959072).
 - 2026-11-18 built (branch land/feat-287-bent-wheel-rumble, on BUG-206's branch). Keyed on condition: damage.js now publishes `params._wheelCondition`. Band = half-cosine up to 17 mph and down to 25; amplitude 0.3 at 60 % to 1.0 at 25 %; below 25 % a high-speed level 0.1 to 0.7 at 0 % (proposals), faded in over 17-25 mph. Pulse 0.5+0.5cos(phase), phase integrated from each wheel's own wheelOmega. Gate: test/pad-rumble.mjs. Mixer sends every 50 ms (20 Hz) with a 100 ms effect, so a 3-8 Hz pulse is sampled 2.5-6 times per turn; left unchanged. Not yet felt on a pad.
 - 2026-11-18 minted by the orchestrator from the owner's chat message.
