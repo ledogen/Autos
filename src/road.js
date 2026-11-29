@@ -3882,7 +3882,17 @@ export class RoadSystem {
         }
         if (!lines.length) return null
         const out = { lines, exempt, exemptM: THROAT, prm: this._v2ClearPrm() }
-        if (this._v2StillShort(g, drop, kA, kB, c1, c2, ck, out, judged)) out.refit = true
+        // BUG-274 (C4): re-search only a loser still short on its fitted pass-2 line, and keep the re-search only if
+        // it crosses no partner its pass-2 line did not: a new crossing gets one of the two deleted by the crossing
+        // rung (rand 819582010: the re-searched spur -3,-3,0|-2,-3,2 crossed -1,-4,2|-2,-3,2 116 m from the place
+        // and was deleted, the place losing one of its two roads). Same route-cache keys as the legs that ship.
+        const base = this._v2EdgeDirsBase(g, drop, kA, kB) || {}
+        const S2 = this._v2SampleEdge(c1, c2, { ...base, occupied: out })
+        if (S2 && this._v2StillShort(g, drop, kA, kB, ck, S2, judged)) {
+            const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } })
+            if (S3 && !this._v2NewCrossing(g, drop, kA, kB, S2, S3, partners)) out.refit = true
+            else if (globalThis.__bug274) globalThis.__bug274.crossing++
+        }
         memo.set(ck, out)
         return out
     }
@@ -3893,9 +3903,7 @@ export class RoadSystem {
     // fitted lines break the rule only where a T, a bore or the junction's own throat takes the pair over, and
     // re-routing those reshapes Ts that were already right (C3 re-searched 14–18 losers per window, 8.4 % of runs
     // moved). The pass-2 line is the one this occupancy routes (same route-cache key), so this costs no extra route.
-    _v2StillShort(g, drop, kA, kB, c1, c2, ck, occ, judged) {
-        const S2 = this._v2SampleEdge(c1, c2, { ...(this._v2EdgeDirsBase(g, drop, kA, kB) || {}), occupied: occ })
-        if (!S2) return false
+    _v2StillShort(g, drop, kA, kB, ck, S2, judged) {
         const inBore = (P, s) => (P.spans || []).some((sp) => s >= sp.s0 - 80 && s <= sp.s1 + 80)
         const ceded = (iv, x) => iv.some(([a, b]) => x >= a && x <= b)
         const cedS = this._v2CededPass1(g, drop, ck, kA, S2.L)
@@ -3913,6 +3921,19 @@ export class RoadSystem {
                 if (inBore(Q, h.cum) || ceded(cedQ, h.cum)) continue
                 if (h.d < this._v2ClearReq(S2.pts[i], h)) { if (globalThis.__bug274) globalThis.__bug274.flagged++; return true }
             }
+        }
+        return false
+    }
+
+    // BUG-274 (C4): does line S3 of edge (kA,kB) properly cross some clearance partner's pass-1 line more often than S2 does?
+    _v2NewCrossing(g, drop, kA, kB, S2, S3, partners) {
+        for (const [, [q1, q2]] of partners) {
+            const Q = this._v2RunSample1(g, drop, q1, q2)
+            if (!Q) continue
+            const qA = g.key(q1), qB = g.key(q2)
+            const sh = [kA, kB].find((k) => k === qA || k === qB)
+            const n = (S) => _pairProperCrossingsXZ(S, sh === kA, Q, sh === qA, !!sh).length
+            if (n(S3) > n(S2)) return true
         }
         return false
     }
