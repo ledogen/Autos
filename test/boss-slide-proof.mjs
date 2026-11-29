@@ -255,7 +255,7 @@ function blockSite (site, si) {
     for (const c of lines) for (let j = 0; j < VARIANTS; j++) {
       const past = driveLine(buildAt(site, si + 1 + 7919 * j), c, kmh)
       through.push(`${c}${VARIANTS > 1 ? `#${j}` : ''}: ${past > 0 ? 'THROUGH' : 'held'} (${past.toFixed(1)} m)`)
-      if (past > 0) fails++
+      if (past > 0 && kmh !== RAM_KMH) fails++   // DEC-523: "its ok if ramming works", so the ram drives are report-only
     }
     console.log(`    drives at ${kmh} km/h, line c → m past the far end: ${through.join(' · ')}`)
   }
