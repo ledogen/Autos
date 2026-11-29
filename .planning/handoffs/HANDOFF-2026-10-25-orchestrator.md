@@ -150,6 +150,19 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ### 11-29 04:00 — newest block, wins
 
+- **UPDATE 11-29 07:30 (wins over everything below):** main = 95adb793 + this commit, :8002 rebuilt at 95adb793, smoke
+  43 steps + pad-e2e green, NOT pushed. BUG-273 LANDED and closed (portal curvature held at 0.04 /m in
+  `_recoverFromHold`; 7 runs moved, all at portals). The ONLY red on main is road-clearance = BUG-274's two named pairs.
+  BUG-274 is the owner's pick, card `bug274-hugging-roads-reach`: narrow candidate C4 on `land/bug-274-narrow`
+  (CarGame-bug274n @ 9ffef0ae; 15 runs move, seed 3 fixed, seed 6 pair stays red; needs its measurement tally
+  stripped, a network-thread cost check and full gates before landing) vs broad C2+C3 on `land/bug-274-hugging-legs`
+  (CarGame-bug274 @ f919b790; 88 runs, a place loses its road). Sheet: CarGame-bug274n/wip/bug-274/sheet/contact3.jpg.
+  BUG-285 night stall: NOT reproduced in 12 sessions (cool machine; the originals were on a hot one), left open; bench
+  now records the program count. NO AGENTS RUNNING. Everything else waits on cards: `landed-1129-look`,
+  `feat326-boss-slice15-drive`, `feat338-assists-drive`, `feat335-clouds-look`, `feat340-tire-strength-after-fix`,
+  `bug274-hugging-roads-reach`, `givers-lines`, `tutorial-test-drives`. Unmeasured, cheap if asked: boss ram success
+  rate with vs without the BUG-281 fix (`boss-slide-proof --ram=3.5,-3.5 --variants=3`). Next ids: DEC-545 · BUG-286.
+
 - **UPDATE 11-29 morning (wins over the lines below):** main = 3bf02a31 + this commit, :8002 rebuilt there, smoke 43
   steps + pad-e2e green. BUG-258 rounded ridges LANDED (DEC-538..544, BUG-277 opened, BUG-275 closed; the barricade
   reset now returns on the row's own road; known reds vertical-curvature = BUG-273 and road-clearance = BUG-274 only);
