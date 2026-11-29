@@ -86,6 +86,14 @@ const HOOD_OFFSET_LOCAL = new THREE.Vector3(0, 0.75, -1.0)
 // the orbit at a fixed nominal radius on drag-start snapped the camera toward the car
 // (BUG: freecam-drag-snap) — using the synced actual radius keeps the transition seamless.
 const _trail = new THREE.Vector3(), _prevTruck = new THREE.Vector3()   // DEC-256: the follow lerp's lag behind the goal, and last frame's truck
+// BUG-282: the follow is the first-order lag x' = k(g − x), solved EXACTLY over each frame for a goal moving at a steady
+// rate from last frame's goal to this one's. With a = e^(−k·dt) the lag behind the goal is e₁ = a·e₀ + b·Δg, where
+// b = (1 − a)/(k·dt) is this helper. A steady speed v then trails by exactly v/k at ANY frame length. The old step lerped
+// toward the END-of-frame goal (e₁ = a·(e₀ + Δg)), whose trail shrank with frame length — 25 m/s: 4.79 m of lag at
+// 60 fps, 4.40 m at 20 fps, 3.12 m right after a 250 ms frame — so under heavy load the camera pumped in and out.
+const _rampShare = (a, kdt) => (kdt > 1e-6 ? (1 - a) / kdt : 1)
+const _prevGoal = new THREE.Vector3()   // BUG-282: last follow frame's goal (the start of this frame's goal ramp)
+let _followWas = false                  // …valid only when the previous updateCamera ran the follow branch
 const ORBIT_RADIUS_DEFAULT = Math.hypot(0, 2.5, 6.0)  // ≈ 6.5 m, matches CHASE_OFFSET_LOCAL length
 const DRAG_SENSITIVITY      = 0.005                     // rad/px
 
@@ -401,6 +409,8 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   _lastVehicleState = vehicleState
   if (_boomShown) { camera.position.copy(_free); _boomShown = false }   // FEAT-246: the spring runs on the unclamped position
   const snap = _snapNext   // consumed here, whichever branch below runs
+  const followWas = _followWas   // BUG-282: set again only by the follow branch below
+  _followWas = false
   _snapNext = false
   if (snap) reverseView = swinging = false   // a fresh seat starts facing forward, no swing in flight
 
@@ -481,7 +491,10 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
       // background, ignoring the goal's own rotation), so the radius breathes with speed and recentring does not jump.
       const moved = _delta.copy(vehicleState.position).sub(_prevTruck)
       if (snap || moved.lengthSq() > 25) _trail.set(0, 0, 0)
-      else _trail.sub(moved).multiplyScalar(Math.exp(-CHASE_STIFFNESS * followDt))
+      else {   // BUG-282: the follow's exact lag step (see _rampShare), with the truck's move as the goal's
+        const a = Math.exp(-CHASE_STIFFNESS * followDt)
+        _trail.multiplyScalar(a).addScaledVector(moved, -_rampShare(a, CHASE_STIFFNESS * followDt))
+      }
       _prevTruck.copy(vehicleState.position)
       const cosP   = Math.cos(orbitPhi)
       orbitRadius = Math.max(0.01, ORBIT_RADIUS_DEFAULT + _trail.x * cosP * Math.sin(orbitTheta) + _trail.y * Math.sin(orbitPhi) + _trail.z * cosP * Math.cos(orbitTheta))
@@ -555,8 +568,17 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
       // by ~v/CHASE_STIFFNESS metres — which is what leans the view toward the VELOCITY vector at
       // speed and in a slide. That emergent chassis/velocity blend is the feel the owner tuned to;
       // a stiff sideways spring (tried 2026-10-01) killed it and read as "too much chassis lock".
-      const alpha = snap ? 1 : 1 - Math.exp(-CHASE_STIFFNESS * boost * followDt)
-      camera.position.lerp(goalPos, alpha)
+      // BUG-282: stepped exactly for the goal's ramp from last frame's goal (see _rampShare) — camera = a·cam +
+      // (b − a)·g₀ + (1 − b)·g₁ — so the trail is v/k whatever the frame length. No previous follow goal (snap, or
+      // the first frame back from orbit/hood/freecam/camp) takes g₀ = g₁, the plain lerp.
+      if (snap) camera.position.copy(goalPos)
+      else {
+        const kdt = CHASE_STIFFNESS * boost * followDt, a = Math.exp(-kdt), b = _rampShare(a, kdt)
+        const g0  = followWas ? _prevGoal : goalPos
+        camera.position.multiplyScalar(a).addScaledVector(g0, b - a).addScaledVector(goalPos, 1 - b)
+      }
+      _prevGoal.copy(goalPos)
+      _followWas = true
       _trail.copy(camera.position).sub(goalPos)   // DEC-256: seeds the orbit's continuing trail
       _prevTruck.copy(vehicleState.position)
 
