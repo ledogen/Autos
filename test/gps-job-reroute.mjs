@@ -77,6 +77,24 @@ check('to go == arc left along the re-plan', Math.abs(toGo - routeLeftM(r, far.x
 sgRef = null
 check('no re-plan: the map line is the job\'s own', ms.markers().poly === m.poly)
 
+// BUG-284: a multi-stop job (a fetch: out to the pickup, back to the giver) hands the guard per-leg routes. They carry a
+// poly, so a truck driven off the leg re-plans through the same StrayGuide, to the same leg end.
+const fm = ms.planOffer(mom, { rng: () => 0.5, dest: { kind: 'poi', pick: 0, pois: [larry], strict: true, anyLeg: true, fetch: true } })
+check('fetch: the job plans with legs', !!fm?.legs?.length)
+if (fm) {
+    ms.mission = fm; ms.state = 'running'
+    const lr = ms.guideRoute()
+    check('fetch: the leg route has a poly', lr?.poly?.length > 1)
+    const fd = (p) => Math.min(...lr.poly.map(q => Math.hypot(q.x - p.x, q.z - p.z)))
+    const ffar = list.filter(q => fd(q) > 200).sort((a, b) => fd(b) - fd(a))[0]
+    if (ffar) {
+        const sg2 = new StrayGuide(), fl = { base: lr, door: null }
+        sg2.tick(fl, ffar, 10000, l => plan(l, ffar)); sg2.tick(fl, ffar, 10000 + RR_PARAMS.offS * 1000 + 1, l => plan(l, ffar))
+        const fr = sg2.line(lr), fe = fr?.poly?.at(-1), le = lr.poly.at(-1)
+        check('fetch: off its leg for offS, the leg re-plans to the same leg end', fr !== lr && !!fe && Math.hypot(fe.x - le.x, fe.z - le.z) < 30)
+    } else check('fetch: a POI far off the leg exists', false)
+}
+
 // main.js must hand a running job's guide route to the guard (the half a pure gate cannot run).
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 check('main.js hands the mission system the job detour', /getDetour: \(\) => _jobDetour\(\)/.test(main))

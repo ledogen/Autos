@@ -360,5 +360,16 @@ const mkDay = () => {
   DAY_PARAMS.dayLengthSec = 1440
 }
 
+// ── 9. BUG-278: a blink in flight finishes on a HELD clock (main.js calls finishBlink when update() is skipped) ──
+{
+  const { sys } = mkDay()
+  sys.start(); sys.setBlinksEnabled(true); sys.setEnergy(3)   // sleepy
+  sys.forceBlink()
+  sys.finishBlink(0.1)
+  check('a held clock steps the lid: mid-blink it is neither shut-for-good nor reset', sys.eyelidFactor() > 0)
+  for (let i = 0; i < 10; i++) sys.finishBlink(0.1)
+  check('…and it opens: eyelidFactor() returns to 0 with no update()', sys.eyelidFactor() === 0)
+}
+
 console.log(fails === 0 ? '\nPASS day-clock' : `\nFAIL day-clock (${fails})`)
 process.exit(fails === 0 ? 0 : 1)

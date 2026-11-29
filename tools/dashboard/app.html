@@ -1176,6 +1176,16 @@ function iqSetup() {
     <h3 class="subgrp">Prices and repairs (stand-ins until you set them)</h3>${qs(Q.PRICE_QS)}</details>`;
 }
 
+function iqLines() {   // INFRA-18 / FEAT-148: the giver lines, doc `_lines` (first = one per line, t_<thingId>)
+  const a = iAns('_lines'), key = 'iq-lines', n = Object.keys(a).filter((k) => iSet(a[k])).length;
+  const rows = Q.LINE_THINGS.map(([f, list]) => `<div class="iq-g"><div class="gl">${esc(f)}</div>${list.map(([id, phrase, from]) =>
+    `<div class="iq-q"><div class="qt">${esc(phrase)}</div><div class="hint">from ${esc(from)}</div>${iNote('_lines', 't_' + id, 'the line for ' + phrase)}</div>`).join('')}</div>`).join('');
+  return `<details class="iq-set" data-key="${key}"${lvOpen.has(key) ? ' open' : ''}><summary><b>Giver lines</b> &middot; ${n} written ${iUnread('_lines') ? iTag('unread', 'new') : ''}</summary>
+    <p class="hint">What the giver says on the parked offer panel. A generic first line that fits any job, and a second line keyed on the thing. Each spawns 70 % of the time; the first is guaranteed when the second does not spawn. First lines are about 30 characters, second lines about 60. <b>(name)</b> stands for the receiver. The panel head wraps at about two lines.</p>
+    <h3 class="subgrp">Generic first lines: any job, one per line</h3>${iNote('_lines', 'first', 'one generic first line per line')}
+    <h3 class="subgrp">Second lines: one per thing</h3>${rows}</details>`;
+}
+
 function iqThumbs() {
   const cards = Q.REVIEW.map(([id, round, change, said]) => {
     const doc = iDocOf(id, round), a = iAns(doc), th = iThumb(id);
@@ -1197,7 +1207,7 @@ function iqSection(qtext) {
   const unread = Object.keys(DATA.items).filter((f) => f.endsWith('.json') && !f.endsWith('.taken.json') && iUnread(f.slice(0, -5))).length;
   return `<section class="iq"><h2 class="sec">Questions <span class="count">${Q.ITEMS.filter((it) => it.all.every((q) => q.opt || iHas(it, q))).length} of ${Q.ITEMS.length} items answered${unread ? ` · ${unread} unread` : ''}</span>
       <span class="lv-state${lvBad ? ' bad' : ''}" id="lv-state">${esc(lvState)}</span></h2>
-    ${qtext ? '' : iqSetup() + iqThumbs()}
+    ${qtext ? '' : iqSetup() + iqLines() + iqThumbs()}
     ${cats.map((c) => `<h3 class="subgrp">${esc(c)}</h3>${list.filter((i) => i.cat === c).map(iqCard).join('')}`).join('')}</section>`;
 }
 function paintItems() {

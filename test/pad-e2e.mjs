@@ -211,8 +211,8 @@ check(!await mapShown(), 'B closes the map')
 // D-pad → held resets the truck, parked at rest, as the checks below found it.
 await js('__fp.b[15] = 1'); await sleep(1300); await js('__fp.b[15] = 0'); await sleep(2500)
 s = await vs(); check(s.parked && s.v < 0.2, `after the map, D-pad → held puts the truck back parked at rest (parked=${s.parked}, v=${s.v.toFixed(2)})`)
-// Right stick = orbit RATE. Stopped, the view LINGERS where it was pointed (owner, 2026-10-20) until a
-// pedal is pressed; then the chase swings back behind.
+// Right stick = orbit RATE. On release the chase eases back behind the truck (FEAT-337, owner 2026-11-28;
+// replaces the 2026-10-20 linger while stopped).
 // Bearing of the camera around the truck, relative to directly behind it (deg).
 const off = () => js(`(() => { const c = __cam().position, p = __vs.position, q = __vs.quaternion
   const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))   // body -Z in world
@@ -220,8 +220,7 @@ const off = () => js(`(() => { const c = __cam().position, p = __vs.position, q 
   return Math.atan2(Math.sin(cb - behind), Math.cos(cb - behind)) * 180 / Math.PI })()`)
 await js('__fp.axes[2] = 1'); await sleep(600); await js('__fp.axes[2] = 0')
 const o1 = await off(); check(Math.abs(o1) > 45, `0.6 s full right stick orbits the view (${o1.toFixed(0)} deg off behind)`)
-await sleep(1500); const o2 = await off(); check(Math.abs(o2 - o1) < 3, `1.5 s after release it HOLDS (${o2.toFixed(0)} deg)`)
-await sleep(2500); const o3 = await off(); check(Math.abs(o3 - o1) < 3, `stopped, ~4 s after release it still lingers (${o3.toFixed(0)} deg)`)
+await sleep(1500); const o2 = await off(); check(Math.abs(o2) < 5, `FEAT-337: 1.5 s after release the view is back behind the truck (${o2.toFixed(0)} deg)`)
 // FEAT-194 part 1 + DEC-255: on the AUTOMATIC (this truck) LT at rest is the reverse pedal and releases the park
 // latch like gas (the manual keeps it a pure brake: test/park-brake.mjs). The LT hold backs the truck out, so the
 // D-pad → hold below puts it back parked at rest for the checks after.

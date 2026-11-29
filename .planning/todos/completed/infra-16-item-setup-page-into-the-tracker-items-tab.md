@@ -1,7 +1,7 @@
 ---
 id: INFRA-16
 type: infra
-status: open
+status: closed
 severity: minor
 opened: 2026-11-24
 source: owner, 2026-11-24 (inbox) — "we have an items tab in the tracker and we have an item setup artifact. lets merge them into the items tab of the lanes tracker"
@@ -55,3 +55,4 @@ INFRA-11 (the Lanes tab) · FEAT-121 (the items list) · FEAT-182 (packs, answer
 - **Owner's calls (recommendation first):** phone must work · migrate all thumbnail verdicts, show the latest round · setup tables as a fold at the top of the Items tab · delete the artifact right after the migration is verified.
 - 2026-11-25: plan answered: "1. desktop only / 2. drop old / 3. fold / 4. delete once checked". Build started (lane u, land/infra-16-items-tab).
 - 2026-11-25: built on land/infra-16-items-tab (lane u), owner's plan answers: desktop only, drop old thumbnail rounds, setup tables as a fold, delete the artifact once checked. Questions and rulings moved to `tools/dashboard/items-questions.js` (DEC-503 packs and DEC-504 post-alpha items brought up to date; the giver-lines section was NOT ported, nothing asked for it). Migration (`tools/items-import.mjs`) and deleting the artifact are the orchestrator's.
+- 2026-11-28 — CLOSED. Owner, card infra16-items-tab-look: "Good: delete the old item setup page".

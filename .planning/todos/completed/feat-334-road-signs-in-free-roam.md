@@ -1,7 +1,7 @@
 ---
 id: FEAT-334
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-11-27
 source: orchestrator, 2026-11-27 — found at the FEAT-72 landing
@@ -24,3 +24,4 @@ main.js): its world is unbounded and streams in, so signs would have to be place
 
 ## Log
 - 2026-11-27 — minted at the FEAT-72 round 2 landing.
+- 2026-11-28 — CLOSED. Owner, card feat334-free-roam-signs-pick: "No: story mode only, close FEAT-334" (DEC-535).
