@@ -822,9 +822,11 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const dyn = engine.contactSphere({ x: cx, y: cy, z: cz }, r + ahead, { collidesWith: GROUP_DEBRIS, dynamicOnly: true, skipWeldedTo: chassis, slab })
     for (let i = 0; i < dyn.length; i++) {
       const h = dyn[i]
-      // Safety invariant, not a filter that should ever fire with exact manifolds: a body under
-      // the wheel cannot push it DOWN (a rock overhead is the chassis' engine contact).
-      if (h.normal.y < -0.1) continue
+      // BUG-281: every face counts, a downward-facing one too. A rock leaning OVER the tread (a
+      // face ahead of the tire above the hub, normal tipped down) pushes the tire back and down.
+      // The old skip (normal.y < −0.1, bdc5dabe, from a pre-exact-manifold normal flip) let the
+      // tire drive 25-36 cm into such a face with no force at all; when the rock turned and the
+      // normal crossed −0.1 the whole overlap came on in one substep (~200 kN): a pop at 2 m/s.
       const p = proxyFor(h)
       const rx = h.contactPoint.x - p.com.x, ry = h.contactPoint.y - p.com.y, rz = h.contactPoint.z - p.com.z
       // The body's velocity at the contact: the engine's, plus what this step's pushes have added
