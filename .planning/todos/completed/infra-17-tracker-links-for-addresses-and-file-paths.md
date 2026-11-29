@@ -1,7 +1,7 @@
 ---
 id: INFRA-17
 type: infra
-status: open
+status: closed
 severity: minor
 opened: 2026-11-25
 source: owner, tracker inbox 2026-11-25 — "add hyperlinks to the tracker for localhost, m4air, and local file locations (i.e. sheets)."
@@ -35,3 +35,4 @@ INFRA-16
 ## Log
 - 2026-11-25: minted from the inbox.
 - 2026-11-25: built with INFRA-16 on land/infra-16-items-tab: localhost / m4air URLs and absolute `/Users/ledogen/CodeShit/` paths link in cards, notes, replies, lane lines and ticket bodies; `GET /file?p=` serves png/jpg/gif/webp/html/json/txt/log/md/jsonl only, under ~/CodeShit, no dotfiles, GET only; image paths show a thumbnail.
+- 2026-11-28 — CLOSED. Owner looked at the tracker with INFRA-16: "Good".
