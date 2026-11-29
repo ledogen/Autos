@@ -1005,6 +1005,7 @@ DRIVERS['charge-fuse'] = async () => {
 /** `module.js export` → one-shot (after the module's ensure*Audio, if any); a bare name → a driver. */
 async function playHook(spec) {
   const [mod, fn] = spec.split(/\s+/);
+  if (!fn && !DRIVERS[mod]) throw new Error(`this tab is older than the row "${mod}": reload the page`);
   if (!fn) return DRIVERS[mod]();
   const m = await import('/src/' + mod);
   for (const [k, f] of Object.entries(m)) if (/^ensure\w*Audio$/.test(k)) f();
