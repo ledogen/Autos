@@ -641,3 +641,8 @@ manifold points; seven-size piles over ~800 rocks (they ran off the harness's co
   into the deck (563656175 site 0, where his bump stops were). Now the deck is one least-squares line (`siteDeck`), and each piece holds the stretch's grade
   for 20 m (gA/gB pins, those stations left alone by dequantize/crest rounding). Straight's 2 m grade-change rms 1.5–3.4 % → 0.07–1.3 % (region roads 0.85–0.97 median);
   bend ≤ 0.23 m; all 10 sites hold, same picks. Gate boss-deck-smooth (≤ 1.5× the road beside; main 1.7–3.9×). Unverified: his drive. Owner call: the cut reaches 3.9 m under bumps (DEC-507 "up to 3 m").
+- 2026-11-29 (lane a, slide-hold bisect): the 30 km/h ram on the ±3.5 m lines already went THROUGH at e91c64f7 (before BUG-281):
+  563656175 site 2 +3.5 (41.5 m past), 1872706826 site 2 +3.5 (1.5 m); head's THROUGHs are at site 4 / site 3. The heap is chaotic
+  (a narrowed one-site run of 563656175 site 4 settles a different heap and HOLDS at both e91c64f7 and head), so one heap is one sample.
+  Proof flags 760c9fe8 / 3f8e8c37 / 2aff4f10: --site, --ram, --variants=K, --opt=k:v, TRACE=1. Unverified: hold RATE head vs BUG-281
+  reverted (not run), the depthM/rocks options (not run); DEC-523 allows ramming, so whether a 30 km/h THROUGH is a fail is the owner's.
