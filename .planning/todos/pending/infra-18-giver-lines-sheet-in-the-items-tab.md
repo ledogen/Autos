@@ -12,10 +12,7 @@ lane: unplaced
 # INFRA-18: The giver lines sheet is missing from the tracker's Items tab
 
 ## Next steps
-Add a "Giver lines" section to the Items tab that reads and writes `items/_lines.json` in the owner's private repo
-(the doc id `_lines` is already in the file contract above `DATA` in `tools/dashboard/index.mjs`; the saved file holds
-`first` plus one `t_<thing>` answer per item). Copy the question list from the old page in `wip/_items-setup/`. Then
-rewrite the owed card `givers-lines` to point at it.
+Built on `land/infra-18-giver-lines` (owner-look pending). Remaining: merge, then the orchestrator rewrites the owed card `givers-lines` to point at Items tab > Giver lines.
 
 ## Summary
 INFRA-16 moved the item setup page into the tracker and the old artifact was deleted on 11-28, but the giver lines sheet
@@ -23,8 +20,9 @@ INFRA-16 moved the item setup page into the tracker and the old artifact was del
 `items/_lines.json`.
 
 ## Tracker
-- [ ] Giver lines section in the Items tab, showing the saved lines
+- [x] Giver lines section in the Items tab, showing the saved lines (on branch; data API returns the 16 saved keys)
 - [ ] Card `givers-lines` points at it
 
 ## Log
 - 2026-11-29 — minted by the orchestrator from the owner's card answer.
+- 2026-11-29 — lane u: "Giver lines" section (Items tab, between Setup and Thumbnails) on land/infra-18-giver-lines; reuses `iNote`, doc `_lines`. Checked on a copy of the data on :8019 (GET only). No gate covers tools/dashboard. Unverified: the rendered page in a browser.
