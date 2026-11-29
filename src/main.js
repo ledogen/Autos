@@ -1362,7 +1362,7 @@ function _machineWords () {
 function _paintAlerts (dt) {
   const t = performance.now()
   for (const [id, at] of _wordExpiry) if (t >= at) { _alerts.close(id); _wordExpiry.delete(id) }
-  if (gpsSystem?.wrongWay) _alerts.open('wrongWay', 'Wrong way. Turn around')
+  if (gpsSystem?.wrongWay && !map2d.isOpen()) _alerts.open('wrongWay', 'Wrong way. Turn around')   // BUG-280: never over the map
   else _alerts.close('wrongWay')
   const a = _alerts.tick(dt)
   const el = document.getElementById('machine-word')
@@ -1895,6 +1895,17 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 
 // ── Scene ────────────────────────────────────────────────────────────────────
 const scene = new THREE.Scene()
+// PERF-56: the map window (index.html #map-window, inset 5vh 5vw, opaque) hides the middle 90 % × 90 % of the canvas.
+// While it is open this depth-only quad sits on the near plane there, drawn first, so every world fragment under the
+// window fails the depth test and is never shaded. The frame around the window still renders live at full rate
+// (FEAT-211; PERF-54, owner 11-24: "Keep full rate"). 0.895, not 0.9: a pixel of slack under the window's border.
+const _mapOccluder = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  vertexShader: 'void main () { gl_Position = vec4(position.xy * 0.895, -1.0, 1.0); }',
+  fragmentShader: 'void main () { gl_FragColor = vec4(0.0); }',
+  colorWrite: false, depthFunc: THREE.AlwaysDepth, toneMapped: false, fog: false,
+}))
+_mapOccluder.frustumCulled = false; _mapOccluder.renderOrder = -1e9; _mapOccluder.visible = false
+scene.add(_mapOccluder)
 // The background is SkySystem's sky box (constructed after the lights, below). Fog stays here: its DENSITY
 // — the exp² haze, aerial perspective only — is owned by the quality presets (PERF-03/06); sky.js shades
 // it as the sky itself (a fogged fragment fades to the sky in its own direction) and adds the world-edge
@@ -11652,9 +11663,10 @@ function loop (t) {
     // time at the driving rate (its elapsed, rank and deadline), whichever hold also applies (a parked menu included).
     // BUG-241 (DEC-497): the map opened at rest holds the world clock, exactly when it holds the handbrake (_parkLocked); the job's own time runs on as under the latch.
     const _mapHold = map2d.isOpen() && _mapAtRest
+    // BUG-278: a held clock skips update(), which freezes a lid caught mid-blink shut; finishBlink steps the envelope alone.
     if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
-    else if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH())
+    else { daySystem.finishBlink(PHYSICS_DT); if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH()) }
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
     // whole tutorial, as wear does (DEC-151) — mom's packed lunches (fresh 24 h) must still be there at the next
     // morning's breakfast, 24 h after the firing.
@@ -11846,18 +11858,19 @@ function loop (t) {
   // still the render copy here; restored below). Ground sampler = _fxGroundY (mirrors queryContacts).
   // Cheap no-op when no wheel is working.
   _fxGroundY.reset(); looseSurfaceFactor.reset()   // S-64: fresh per-frame wheel-point caches
-  dustSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  // BUG-283: the run-end card holds the game, so the three particle pools are not stepped at all — what is on screen holds still.
+  if (!_runEndOpen) dustSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Tire smoke — same render-pose timing and ground sampler as dust above, and BUG-38 gives it the
   // same looseSurfaceFactor too: smoke reads it INVERTED (full on pavement, a thin floor off it)
   // while dust and spray read it forward. No lab special-case here — looseSurfaceFactor answers for
   // the lab itself (its own surface, on the pavement effect class), so all four consumers agree.
   smokeSystem.setFireSmoke(campfire.smokeSource())   // ASSET-90: the dead campfire's wisps ride this pool (DEC-397)
-  smokeSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  if (!_runEndOpen) smokeSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Dirt spray — same render-pose timing and ground sampler; additionally gated by
   // looseSurfaceFactor so clods only fly where there is loose material to throw.
-  dirtSpraySystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  if (!_runEndOpen) dirtSpraySystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Phase 6: update terrain chunk ring each render frame (outside physics accumulator).
   // ground.position.x/z snapping removed — ground mesh removed; terrain chunks replace it.
@@ -12408,9 +12421,12 @@ function loop (t) {
   // reversing PERF-38's skip (the frozen frame); the window covers 81 % of it, which the GPU still draws.
   if (menuStage.isActive()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
   else {
+    // PERF-56: the map window is opaque, so the world under it is mask-occluded (_mapOccluder) and the meter holds k
+    // (it would read the black hole the mask leaves).
+    const mapOpen = _mapOccluder.visible = map2d.isOpen()
     liveExposure?.update(frameTime)
     renderer.render(scene, camera)
-    liveExposure?.meter()
+    if (!mapOpen) liveExposure?.meter()
   }
   perfAdd('frame.render', performance.now() - _ptR)  // D-arc: render submit (the ~8.5 s load-cost suspect)
   // PERF-26: stamp the frame's CPU span + the program count, so a shader compile shows up as a

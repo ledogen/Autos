@@ -268,6 +268,16 @@ export class DaySystem {
         if (this._running && dtSec > 0) this._updateBlinks(dtSec * 24 / DAY_PARAMS.dayLengthSec, dtSec)
     }
 
+    /** BUG-278: advance a blink envelope already in flight, and nothing else. main.js calls it on every step the clock is
+     *  HELD (parked latch, camp, service, map at rest) — update() is skipped there, so without it a lid caught mid-blink
+     *  froze shut until the clock ran again. */
+    finishBlink (dtSec) {
+        const b = this._blink
+        if (!b) return
+        b.t += dtSec * 1000
+        if (b.t >= b.closeMs + b.holdMs + b.openMs) this._blink = null
+    }
+
     /** Current hour of day, 0..24 continuous. */
     hour () { return this._hour }
 
@@ -579,10 +589,7 @@ export class DaySystem {
     _updateBlinks (dHour, dtSec) {
         // Advance any running envelope first, so a blink already in flight finishes cleanly even if
         // the flag flips or the stage changes underneath it.
-        if (this._blink) {
-            this._blink.t += dtSec * 1000
-            if (this._blink.t >= this._blink.closeMs + this._blink.holdMs + this._blink.openMs) this._blink = null
-        }
+        this.finishBlink(dtSec)
         if (!this._blinksEnabled) { this._blink = null; return }
 
         const stage = this.stage()

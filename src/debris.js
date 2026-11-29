@@ -610,6 +610,11 @@ export class DebrisSystem {
    *    is flagged one and the truck ignores it in the sweep; ordinary contact still carries it.
    *    Anything outside the bed stays a plain body, so the truck still sweeps against debris ahead.
    *
+   * 3. RIDE the chassis (BUG-279). The same sweep parks the chassis at a STATIC strike (a belly on a crest, a
+   *    bumper on a ditch lip) and drops the rest of its step, while the load travels the whole step: the truck
+   *    stood still on screen while the firewood flew out over the cab. A rider loses the time its carrier loses
+   *    (physics-engine.js _carryRiders), so the load stays where it sits in the bed.
+   *
    * @param {*} chassis - the truck's engine body handle.
    * @param {object|null} bed - the model's open-bed spec (data/vehicle-models.js); null = no cargo.
    */
@@ -632,6 +637,7 @@ export class DebrisSystem {
       _p.copy(rec.prevP).sub(_cp).applyQuaternion(_cqi)
       const inBed = inBedWell(_p, bed, CARGO_MARGIN)
       if (inBed !== rec.cargo) { rec.cargo = inBed; this._eng.setBullet(rec.body, inBed) }
+      this._eng.ride(rec.body, inBed ? chassis : null)   // 3. BUG-279: carried through the chassis' swept-collision parks
     }
   }
 
