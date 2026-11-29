@@ -1,7 +1,7 @@
 ---
 id: BUG-275
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-28
 source: BUG-258 red-gate triage, 2026-11-28 (class exists on main's terrain; rounded ridges moved an instance onto a pinned site)
@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-275: A gentle connector bend keeps each leg's own bank (a 10 cm bump)
 
 ## Next steps
-Owner ruled 2026-11-28 (DEC-541): the class-1 row moves to 792126976; the bank reversal is BUG-277. Closes when connector-bend-bumps is green in BUG-258's landing run (branch `land/bug-258b-ridge-round`).
+Owner ruled 2026-11-28 (DEC-541): the class-1 row moves to 792126976; the bank reversal is BUG-277. CLOSED 2026-11-29: lands with BUG-258 (branch `land/bug-258b-ridge-round`); connector-bend-bumps green there.
 
 ## Summary
 Where both legs end at a node the bank chain links neither, so each keeps its own bank (8.02° against 9.17°, bump 10.4 cm against a 6 cm bar). On main's terrain too: 792126976 (435.9, 109.4) 0° / 8.29°; 930855748 (−114, −569) 0° / 5.04°. Likely fix, untested: give gentle connector bends the bank mean bare joins already get (BUG-230).
@@ -21,7 +21,7 @@ Where both legs end at a node the bank chain links neither, so each keeps its ow
 - [x] Root fix of the two-bank node: a gentle connector bend takes BUG-230's bank mean (`_runEndpointJunctions`, `join` for connectors too)
 - [x] Census, 20 random seeds × both terrains: nodes with |aA + aB| ≥ 0.5°: 1 → 0 (rr0) and 1 → 0 (rr4) (930855748 (−114, −569) 5.04° / 5.06°)
 - [x] Owner: re-pin the class-1 row, bank reversals to their own ticket (DEC-541; row → 792126976 (435.9, 109.4), bar 10.3 + 1 cm; BUG-277)
-- [ ] The gate green on the branch (BUG-258 landing run)
+- [x] The gate green on the branch (BUG-258 landing run, 2026-11-29)
 
 ## Description
 Measured 2026-11-28 (lane c). The bank mean makes the legs agree at the node, but it moves NO bump: the connector core
@@ -43,3 +43,5 @@ bank "runs evenly" from mouth to mouth).
 - 2026-11-28 — minted by the orchestrator from the BUG-258 triage.
 - 2026-11-28 (lane c): 58d9fb31 bank mean for gentle connectors; censuses wip/bug-258/d/cbb-fix-rr{0,4}.log (0 mismatches
   on 20 seeds × 2 terrains, was 1 + 1). Gate: banks green, bump/field red at 3872516096 (not this class). C1 core bank tried, reverted.
+- 2026-11-29 (lane b): RESOLUTION: two-bank fix 58d9fb31 + row re-pinned to 792126976 (DEC-541); connector-bend-bumps green in the landing run
+  (wip/bug-258/land-gates.log). The bank reversal on plain road continues as BUG-277.
