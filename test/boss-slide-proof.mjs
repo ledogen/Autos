@@ -20,6 +20,7 @@
 // Run: node test/boss-slide-proof.mjs [--sites=4] [--drives=1] [--reps=3] [--seed=1828043085]   (0 skips a part)
 //   narrow a --boss run: --site=4 drives only that site (0-based, as printed); --ram=3.5,-3.5 drives only those lines, at RAM_KMH;
 //   --variants=K drives each line on K heaps (build seeds si+1, +7919, …: the heap is chaotic, one heap is one sample);
+//   --opt=depthM:3,rocks:200 sets BOSS numbers for the site drives only (after the boss world is planned on the defaults);
 //   TRACE=1 prints each drive every 0.25 s (s past the near face, speed, body over its rest height, pitch, tire–rock contacts)
 
 import { registerHooks } from 'node:module'
@@ -808,6 +809,8 @@ if (ROUTE) {
   fs.writeFileSync(`wip/feat-326/boss-${ROUTE}.json`, JSON.stringify({ ...res, center: { x: C.x, z: C.z }, R: REGION_RADIUS_M, trimR: REGION_RADIUS_M + BROUTE.trimM,
     roads: [...w.road._network].filter(([k, e]) => !e.story).map(([k, e]) => xz(e)), exit: w.road._network.get(plan.exit.key) ? xz(w.road._network.get(plan.exit.key)) : null,
     leg: xz(LP), boss: xz(BP), camp: camp && { x: camp.x, z: camp.z }, end: plan.end, sites: siteDeck.map((q, k) => ({ x: q.x, z: q.z, ok: holds[k].ok })) }))
+  const OPT = arg('opt', null)
+  if (OPT) { for (const kv of OPT.split(',')) { const [k, v] = kv.split(':'); BOSS[k] = +v } console.log(`  site drives with BOSS ${OPT}`) }
   if (DRIVES) for (const [k, s] of boss.siteS.entries()) {
     if (ONLY_SITE !== null && k !== +ONLY_SITE) continue
     const q = siteDeck[k]
