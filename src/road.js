@@ -3892,8 +3892,8 @@ export class RoadSystem {
         if (S2 && this._v2StillShort(g, drop, kA, kB, ck, S2, judged)) {
             const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } })
             const T = globalThis.__bug274, moved = S3 && S3.cl !== S2.cl   // T: measurement tally (wip, never lands)
-            if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) { out.refit = true; if (T && moved) T.ships++ }
-            else if (T && moved) T.crossing++
+            if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) { out.refit = true; if (T && moved) (T.shipK ??= {})[ck] = 1 }
+            else if (T && moved) (T.crossK ??= {})[ck] = 1
         }
         memo.set(ck, out)
         return out
