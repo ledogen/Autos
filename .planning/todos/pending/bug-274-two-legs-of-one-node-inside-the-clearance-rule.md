@@ -12,14 +12,19 @@ lane: engine & world
 # BUG-274: Two legs of one node run closer than the clearance rule
 
 ## Next steps
-Owner ruled 2026-11-28 (DEC-543): its own task, with a count of how many roads move. Until it lands, road-clearance's pair is a known red on BUG-258's landing (DEC-544).
+OWNER CALL (2026-11-29, lane b): the root fix measured, and it moves 88 of 1042 runs (8.4 %), over the 5 % bar the
+orchestrator set. Options and counts in Open questions (3). The candidate sits on `land/bug-274-hugging-legs` @ 3b84f993,
+not landing-quality: it also turns `seed6 fork -3,1,1` red (27.4 m, rule 28.5, over 16 m). Until the call, road-clearance
+stays red on main at the two named pairs (DEC-544).
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
 
 ## Tracker
-- [ ] Root fix, the gate green on the branch (stopped: diagnosis below)
-- [x] Census: 10 random seeds, gated shared-node pairs rr0 2 (1.0 m / 4 m, 1.8 m / 20 m) vs rr4 0 (wip/bug-258/c/rc-rr*.log)
+- [x] Diagnosis per site, with numbers (Description 3–4)
+- [x] Census: 17 windows (15 random + the two gate windows), candidates C2, C3, C2+C3, C2+C3 half-cell (wip/bug-274/cen-*.json)
+- [ ] Owner call on the reach (Open questions 3)
+- [ ] Root fix landed, road-clearance green on every window, affected gates green
 
 ## Description
 Where legs are separated: `_v2ClearPartners` (road.js ~3794), pass 2. A shared-node pair is judged past the FIXED 30 m
@@ -32,6 +37,18 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
    with 7.0 m of height at 36 m, need 28.5. Candidate: the planner prices the SOLVED heights, and the junction hold and
    recovery (DEC-409) change the deck heights within ~40 m of the node, raising the height-aware need. Not proven.
 
+3. ROOT CAUSE, both sites (lane b, 2026-11-29): the berth is priced on the router's LATTICE, not on the road. The
+   pass-2 loser's clearance cost (corridor-router.js, wClear) is read at cell centres 32 m apart, then RDP (32–44 m
+   tolerance) and the fillet fitter move the shipped line by most of a cell. A loser whose cells clear 28.5 m can ship
+   17 m away. Measured on the seed-3 loser re-routed alone: no price, wClear 12, wClear 1000, or a 16 m wider band all
+   give the IDENTICAL line (17.4 m at its worst point); only a 32 m wider band moves it (71.5 m clear, 754 m vs 854 m).
+4. Per site. Seed 3 (630, −721): node 0,−1,2's legs to 0,−2,2 and 1,−2,2 hug, the planned T is RESIDUAL (no fork
+   clears: deck gap 0.52 m, the side's decks part by 16 m), it ships the 73 m fork, and the pair counts as T-owned, so
+   the second pass never re-routes it (fix C2: a residual T does not own its pair). Seed 6 (6325, −1003): node 9,−2,1's
+   T is infeasible, pass 2 does re-route the longer leg 8,−2,1|9,−2,1 against 9,−2,1|9,−3,2, and the lattice price
+   leaves it 1.9 m short just past the 30 m exempt disc (fix C3: judge the FITTED line, re-search with the band 16 m
+   then 32 m wider, keep the first that clears).
+
 ## Decisions
 - 2026-11-28, owner (card bug258-three-limits item 6): "all else approved": its own task, with a count of how many roads move (DEC-543).
 
@@ -40,7 +57,23 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   earthwork contact and the battery leg gates it. [DEFAULT] chase banks-only for a deferred shared-node pair no T owns;
   it re-routes legs, so the orchestrator should run it as its own task with a fingerprint count.
 - (2) [DEFAULT] measure the planner's solved-height need vs the shipped one at that pair before any change.
+- (3) OWNER: the reach. Census, 17 windows, 1042 runs; "moved" = some point > 1 m from every road of the other network.
+  | option | runs moved | median / max move | violating pairs | junctions | components |
+  |---|---|---|---|---|---|
+  | main | 0 | — | 8 (1 graze) | 411 | 23 |
+  | C2 alone | 8 (0.8 %) | 18 / 143 m | 8 | 411 | 23 |
+  | C3 alone | 76 (7.3 %) | 28 / 667 m | 4 (0 graze) | 414 | 23 |
+  | C2 + C3 (on the branch) | 88 (8.4 %), 16 of 17 windows | 28 / 667 m | 3 (0 graze) | 416 | 23 |
+  | C2 + C3, 16 m band only | 59 (5.7 %) | 25 / 667 m | 6; seed 3 stays red | 415 | 23 |
+  fingerprint-world: 3 of 6 windows differ (seed6 origin, seed11 origin, seed6 fork). The fix is broad because
+  pass-2 losers' fitted lines break the rule against the winners' pass-1 lines often (14–18 re-searches per window),
+  and most of those the final T plan resolves today. [DEFAULT, lane b] C2 + C3 after a before/after screenshot sheet of
+  the biggest movers and a tutorial-seed (1872706826) check, with seed6 fork's new pair fixed first. A narrower
+  variant (judge the pass-2 line in the planner, after Ts, bores and blends are known) is unbuilt and unmeasured.
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from the BUG-258 triage.
 - 2026-11-28 (lane c): diagnosis above (probe wip/bug-258/d/rc-where.mjs "<window>" <ka> <kb>); no src change.
+- 2026-11-29 (lane b): root cause = berth priced on the 32 m lattice, not the fitted line (Description 3–4). Candidate
+  C2+C3 @ 3b84f993: both named pairs clear, seed6 fork -3,1,1 turns red; 88 of 1042 runs move (8.4 %), junctions
+  411 → 416, components 23 → 23. Stopped at the owner's bar. Census tools wip/bug-274/{census,compare}.mjs.
