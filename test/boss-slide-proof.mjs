@@ -332,18 +332,18 @@ if (ROUTE) {
     const ck = bossClock(w.road, boss)
     check(!!ck && ck.parS > 0 && ck.allowS.length === 5, `clock: par ${ck?.parS.toFixed(0)} s over ${ck?.km.toFixed(2)} km, allowances ${ck?.allowS.map(a => a.toFixed(1)).join(' ')} s`)
     const gameH = s => s * 24 / DAY_PARAMS.dayLengthSec
-    check(ck.startH === 6.5 && ck.finishH < ck.nightH, `DEC-524: start ${hm(ck.startH)}, par finish ${hm(ck.finishH)}, slack to nightfall ${((ck.nightH - ck.finishH) * 60).toFixed(0)} min`)
-    console.log(`  start ${hm(ck.startH)} · nightfall ${hm(ck.nightH)} · length ${gameH(ck.totalS).toFixed(2)} game h (par ${gameH(ck.parS).toFixed(2)} h + slides ${gameH(ck.totalS - ck.parS).toFixed(2)} h)`)
+    check(ck.endH === 21.3 && Math.abs(ck.startH + gameH(ck.totalS) - ck.endH) < 1e-9 && ck.startH > 0, `DEC-527: start ${hm(ck.startH)} = 21:18 − par − the five allowances`)
+    console.log(`  start ${hm(ck.startH)} · ends ${hm(ck.endH)} · length ${gameH(ck.totalS).toFixed(2)} game h (par ${gameH(ck.parS).toFixed(2)} h + slides ${gameH(ck.totalS - ck.parS).toFixed(2)} h)`)
     console.log(`  allowance at 10 / 15 / 20 m/s: ${[10, 15, 20].map(v => slideAllowS(v).toFixed(1)).join(' / ')} s`)
     const S = ck.startH
     check(Math.abs(takeSkipH(S - 2, S) - 2) < 1e-9 && takeSkipH(S + 0.25, S) === null && Math.abs(takeSkipH(1, S) - (S - 1)) < 1e-9,
       `take: 2 h early skips 2 h; 15 min late refused; at 01:00 skips to ${hm(S)}`)
-    // A fail at nightfall: the day clock to 22:00 of the same day, the run open again, every site unbuilt; the take reissues 18.
-    const day = new DaySystem({ setTimeOfDay () {} }); day.start(3, ck.nightH)
+    // A fail at 21:18: the day clock to 22:00 of the same day, the run open again, every site unbuilt; the take reissues 18.
+    const day = new DaySystem({ setTimeOfDay () {} }); day.start(3, ck.endH)
     const e0 = day.energyH(); day.advanceMinutes(failSkipH(day.hour()) * 60)
     const run = { taken: true, deadlineH: 1, sites: [1, 2, 3, 4, 5].map(() => ({ built: true })) }; failRun(run)
     check(Math.abs(day.hour() - CLOCK.failH) < 1e-9 && day.day() === 3 && !run.taken && run.sites.every(st => !st.built) && BOSS.charges === 18,
-      `nightfall fail: clock ${hm(day.hour())} day ${day.day()}, energy ${e0.toFixed(1)} → ${day.energyH().toFixed(1)} h, run ${run.taken ? 'TAKEN' : 'open'}, sites unbuilt ${run.sites.filter(st => !st.built).length}/5, next take ${BOSS.charges} charges`)
+      `21:18 fail: clock ${hm(day.hour())} day ${day.day()}, energy ${e0.toFixed(1)} → ${day.energyH().toFixed(1)} h, run ${run.taken ? 'TAKEN' : 'open'}, sites unbuilt ${run.sites.filter(st => !st.built).length}/5, next take ${BOSS.charges} charges`)
     // The bed (mom's sleep path, vibe 0.5): from 22:00, 8 h → 06:00 the next day, before the start hour.
     day.sleep(8, 0.5)
     check(Math.abs(day.hour() - 6) < 1e-9 && day.day() === 4 && day.energyH() === DAY_PARAMS.fullEnergyH && takeSkipH(day.hour(), S) !== null,
@@ -362,7 +362,7 @@ if (ROUTE) {
     let miss = 0, rot = 0
     for (let k = 0; k < 50; k++) { startShelves((rng() * 2 ** 32) >>> 0); const sh = shelf('camp', 24 + rng() * 200, 'expeditionCamp'); const ids = sh.filter(Boolean).map(e => e.id); rot += sh.slice(0, 6).filter(Boolean).length; if (!camps.every(id => ids.includes(id))) miss++ }
     check(miss === 0, `camp shelf: always rows on ${50 - miss}/50 rolls; rotating items ${(rot / 50).toFixed(2)} on average`)
-    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, parS: +ck.parS.toFixed(0), km: +ck.km.toFixed(2), allowS: ck.allowS.map(x => +x.toFixed(1)), startH: +ck.startH.toFixed(3), start: hm(ck.startH), finish: hm(ck.finishH), slackMin: Math.round((ck.nightH - ck.finishH) * 60), lengthH: +gameH(ck.totalS).toFixed(2), fails })}`)
+    console.log(`RESULT ${JSON.stringify({ seed: ROUTE, parS: +ck.parS.toFixed(0), km: +ck.km.toFixed(2), allowS: ck.allowS.map(x => +x.toFixed(1)), startH: +ck.startH.toFixed(3), start: hm(ck.startH), lengthH: +gameH(ck.totalS).toFixed(2), fails })}`)
     process.exit(fails ? 1 : 0)
   }
   if (arg('camp', null)) {

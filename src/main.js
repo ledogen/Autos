@@ -2981,6 +2981,7 @@ function _buildBossWorld (center, radius) {
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss), route: { poly: e.points, polyCum: e.polyCum } }   // DEC-527: starts at 21:18 − par − five slide allowances
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
+  window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
@@ -3032,6 +3033,9 @@ function _bossTake () {
   poiSystem.openBossGate(b.gate); _placeBarricades()
   _showThrowReadout(`the run is on: the crew calls it at ${b.clock ? _hm(b.clock.endH) : '—'}`)   // PLACEHOLDER words
   console.info(`[FEAT-326] boss mission taken at ${_hm(daySystem.hour())} (skipped ${(skip * 60).toFixed(0)} min): ${bossSlide.charges} charges, the barrier is open`)
+  const ck = b.clock   // FEAT-242: the boss's own lines, so a drive can be read from the file (tools/run-log-summary.mjs BOSS)
+  runLog.on && runLog.event('bossTake', { skipMin: Math.round(skip * 60), charges: bossSlide.charges, startH: ck?.startH, endH: ck?.endH,
+    parS: ck && Math.round(ck.parS), allowS: ck?.allowS.map(x => +x.toFixed(1)), km: ck && +ck.km.toFixed(2) })
   return true
 }
 /**
@@ -3039,6 +3043,7 @@ function _bossTake () {
  * completion").
  */
 function _bossComplete () {
+  runLog.on && runLog.event('bossWin', { leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242 (finish hour = the line's hr)
   _boss.done = true; bossSlide.clear()
   _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
   console.info('[FEAT-326] boss complete')
@@ -3055,6 +3060,7 @@ function _bossComplete () {
  */
 function _bossFail (why) {
   const b = _boss
+  runLog.on && runLog.event('bossFail', { why, leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242
   failRun(b); bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
   poiSystem.closeBossGate(b.gate); _placeBarricades()
   const skip = failSkipH(daySystem.hour())
@@ -3084,6 +3090,7 @@ function _bossTick (dt) {
     const len = bossSlide.buildOn(st.e, st.s - heapLenM() / 2, 1, (worldSeed ^ (0xb055 + k)) >>> 0, true)?.len
     st.built = true
     if (len) console.info(`[FEAT-326] slide ${k + 1} built (${bossSlide.rocks.size} rocks standing, ${bossSlide.charges} charges)`)
+    runLog.on && runLog.event('bossSlide', { k: k + 1, built: !!len, rocks: bossSlide.rocks.size, charges: bossSlide.charges })   // FEAT-242
   }
   if (Math.hypot(p.x - b.end.x, p.z - b.end.z) < BOSS_END_M) _bossComplete()
 }
@@ -4585,8 +4592,9 @@ function _throwRoll () {
   // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
   if (bossSlide.active) {
     const pd = vehicleState.position
-    bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity))
-    return null   // refused while the delay runs or when none are left; the readout (_paintBossReadout) says which
+    if (bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity)))
+      runLog.on && runLog.event('bossCharge', { left: bossSlide.charges })   // FEAT-242
+    return null   // refused while the delay runs or when none are left; the Charges row (_bossRows) says which
   }
 
   // FEAT-36/FEAT-48: debug projectile selector. Barrels and rocks are DYNAMIC ENGINE BODIES too, with
@@ -7563,7 +7571,10 @@ function _checkEdge () {
   const reg = storySystem.region(), p = vehicleState.position
   if (!reg) return
   if (Math.hypot(p.x - reg.x, p.z - reg.z) <= reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM) { _edgeArmed = true; return }
-  if (_onBossRoads(p.x, p.z)) return   // FEAT-326 PROTOTYPE: the open exit, the camp leg and the boss road lie past the line
+  // FEAT-326 PROTOTYPE: the open exit, the camp leg and the boss road lie past the line. DEC-533: being on them ARMS the return
+  // too, as being inside the line does: a teleport to the camp (the owner's 11-28 drive) left it disarmed, so the truck went
+  // past the boss road's barrier and 1.2 km up it without a reset. Now leaving them (past the barrier untaken) always returns.
+  if (_onBossRoads(p.x, p.z)) { _edgeArmed = true; return }
   if (_edgeArmed) _edgeReturn()
 }
 

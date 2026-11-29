@@ -62,7 +62,7 @@ export function summarize (events) {
     top: [], punctures: [], purchases: [], fuel: { gal: 0, sale: 0, visits: 0 }, shopH: {}, tows: [], sleeps: [], eats: 0, runs: [],
     meals: [], cash: {}, firstOther: null, jobList: [], grants: [], uses: {}, alerts: {}, minCond: {}, start: null, end: null,
     first: events.find(e => e.day != null) ?? null, last: null, tires: [{ km: 0, lost: 0, changes: [] }, { km: 0, lost: 0, changes: [] }, { km: 0, lost: 0, changes: [] }, { km: 0, lost: 0, changes: [] }],
-    hungryH: 0, exhaustedH: 0, rotted: 0, fixes: [], fitLines: [], fitEvents: 0 }
+    hungryH: 0, exhaustedH: 0, rotted: 0, fixes: [], fitLines: [], fitEvents: 0, boss: [] }
   let prev = null, job = null
   const day$ = (d) => (s.cash[d] ??= { jobBase: 0, tip: 0, other: 0, sold: 0, maint: 0, fuel: 0, food: 0, tows: 0, gear: 0 })
   const seeCond = (c) => { for (const k in c ?? {}) s.minCond[k] = Math.min(s.minCond[k] ?? 1, c[k]) }
@@ -145,6 +145,11 @@ export function summarize (events) {
     if (e.e === 'fuel' && e.sale != null) { s.fuel.gal += e.gal; s.fuel.sale += e.sale; s.fuel.visits++; day$(e.day).fuel += e.sale }
     if (e.e === 'tow') { s.tows.push(e); day$(e.day).tows += e.price ?? 0 }
     if (e.e === 'sleep') s.sleeps.push(e)
+    if (e.e === 'bossTake') s.boss.push({ take: e, slides: [], charges: 0, end: null })   // FEAT-326: one attempt per take
+    else if (/^boss(Slide|Charge|Fail|Win)$/.test(e.e) && s.boss.length) {
+      const a = s.boss.at(-1)
+      if (e.e === 'bossSlide') a.slides.push(e); else if (e.e === 'bossCharge') a.charges++; else a.end = e
+    }
     if (e.e === 'eat') { s.eats++; s.meals.push(e) }
     if (e.e === 'item') {
       if (e.act === 'grant') s.grants.push(e)
@@ -310,6 +315,16 @@ export function report (s, bad = 0, meta = {}) {
   for (const p of s.purchases) L.push(`  day ${p.day}: ${p.label} ${$(p.price)}`)
   L.push('\nSHOP TIME, game h skipped at checkout per day (FEAT-69: maintenance vs food; a purchase with no table time adds none)')
   for (const [d, h] of Object.entries(s.shopH)) L.push(`  day ${d}: maintenance ${h.maint.toFixed(2)} h · food ${h.food.toFixed(2)} h`)
+  // BOSS (FEAT-326)
+  if (s.boss.length) L.push(`\nBOSS (${s.boss.length} attempt${s.boss.length > 1 ? 's' : ''})`)
+  const hh = (h) => h == null ? '—' : `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
+  for (const a of s.boss) {
+    const t = a.take, x = a.end
+    L.push(`  taken ${clock(t)} (waited ${t.skipMin} min) · starts ${hh(t.startH)}, ends ${hh(t.endH)} · par ${t.parS} s + slides ${(t.allowS ?? []).reduce((q, v) => q + v, 0).toFixed(0)} s over ${t.km} km · ${t.charges} charges`)
+    L.push(`    slides ${a.slides.map(e => `${e.k}@${hh(e.hr)}`).join(' ') || 'none'} · ${a.charges} charges thrown`)
+    L.push(x ? `    ${x.e === 'bossWin' ? 'WIN' : `FAIL (${x.why})`} ${clock(x)} @ (${x.pos?.[0]}, ${x.pos?.[2]}) · ${x.leftS} s left · ${x.charges} charges left · ${((x.real - t.real) / 1000).toFixed(0)} s real from the take`
+      : '    no end record')
+  }
   // HUNGER, ENERGY
   L.push(`\nHUNGER AND ENERGY (from the 1 s route samples; sleeping and shop time are not sampled) · hungry ${hrs(s.hungryH)} · exhausted (energy below zero) ${hrs(s.exhaustedH)}`)
   L.push(`SLEEPS (${s.sleeps.length}) · meals ${s.eats}`)

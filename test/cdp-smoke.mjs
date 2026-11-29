@@ -1720,9 +1720,10 @@ const STEPS = [
     check(await js('window.__inv.use("gummyWorms")') && Math.abs(await held() - 2) < 0.02, `the gummy worms hold ${(await held()).toFixed(2)} h, not 2`)
   }],
   ['expedition', async () => {
-    // FEAT-326 (DEC-507..511, 523, 524): the camp is open to everyone for its shop and bed; the boss run is taken THERE with
-    // six good deeds, through the preparation card (src/boss-prep.js); it starts 06:30 (an earlier take skips the clock to it,
-    // a later one is refused) and issues 18 charges. The nine-km boss road is not driven here (test/boss-slide-proof.mjs does,
+    // FEAT-326 (DEC-507..511, 523, 527..530): the camp is open to everyone for its shop and bed; the boss run is taken THERE with
+    // six good deeds, through the preparation card (src/boss-prep.js), shown at any hour; it starts at 21:18 − par − the slide
+    // allowances (an earlier take skips the clock to it with energy frozen, a later one shows the card with no "go") and
+    // issues 18 charges. The nine-km boss road is not driven here (test/boss-slide-proof.mjs does,
     // and fires _bossComplete at the cut-off party).
     const pois = 'window.__map2d()._getPois()'
     const camp = await js(`(() => { const q = ${pois}.find(q => q.type === 'expeditionCamp')
@@ -1744,7 +1745,11 @@ const STEPS = [
     await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}; window.__day()._hour = 12`)
     await tap(' '); await sleep(400); await tap(' ')
     check(await until(() => vis('cp-boss'), 3000), `${ECONOMY_PARAMS.campDeeds} deeds: the camp card offers no run`)
-    check(await js('document.getElementById("cp-boss").disabled'), 'a take at noon (after the 06:30 start) was not refused')
+    await js('document.getElementById("cp-boss").click()')   // DEC-529: the card at any hour, with the window spelled out and no "go"
+    check(await until(() => vis('cp-prep-back'), 2000) && !await vis('cp-prep-go'), 'at noon (after the start hour) the preparation card did not open without its "go"')
+    const noon = await js('document.getElementById("cp-body").textContent')
+    check(/come back between midnight and/.test(noon) && /power/.test(noon) && /tank/.test(noon), `the noon card lacks the window, power or fuel line: "${noon.slice(0, 200)}"`)
+    await js('document.getElementById("cp-prep-back").click()'); await sleep(300)
     await js('document.getElementById("cp-break").click()')   // leave; back at 05:00 the run can be taken
     await sleep(500)
     await js('window.__day()._hour = 5')
@@ -1758,15 +1763,25 @@ const STEPS = [
     check(await until(() => vis('cp-boss'), 2000) && !await js('window.__bossRun.taken'), '"not yet" did not return to the camp card untaken')
     await js('document.getElementById("cp-boss").click()')
     await until(() => vis('cp-prep-go'), 2000)
+    const e0 = await js('window.__day().energyH()'), startH = await js('window.__bossRun.clock.startH')
     await js('document.getElementById("cp-prep-go").click()')
     check(await until(() => js('window.__bossRun.taken === true'), 6000), 'go took no run')
     check(await js('window.__bossSlide.charges') === 18, `the run issued ${await js('window.__bossSlide.charges')} charges, not 18`)
-    check(Math.abs(await hour() - 6.5) < 0.05, `the run started at ${(await hour()).toFixed(2)}, not 06:30`)
+    check(Math.abs(await hour() - startH) < 0.05 && startH > 5 && startH < 21.3, `the run started at ${(await hour()).toFixed(2)}, not its derived ${startH?.toFixed(2)} (DEC-527)`)
+    check(Math.abs(await js('window.__day().energyH()') - e0) < 0.05, `the wait to the start hour ran energy ${e0.toFixed(2)} → ${(await js('window.__day().energyH()')).toFixed(2)} h (DEC-529: frozen)`)
+    check(Math.abs(await js('window.__bossRun.deadlineH - window.__day().clockH() + window.__day().hour()') - 21.3) < 0.01, 'the attempt does not end at 21:18 (DEC-527)')
+    // DEC-528: the road left at the top, the charges in the mission terms box.
+    check(await until(() => js('/to the cut-off party/.test(document.getElementById("mission-hud").textContent) && document.getElementById("mission-hud").checkVisibility()'), 2000), 'no distance-left line at the top during the attempt')
+    check(await until(() => js('/Charges\\s*18/.test(document.getElementById("job-promise").textContent)'), 2000), `no Charges row in the terms box: "${await js('document.getElementById("job-promise").textContent')}"`)
     // Stand the run down for the steps after (its nightfall would fail it and teleport the truck to the camp mid-step): the
     // test-side mirror of _bossFail without its teleport (taken off, the barrier row back, the charges spent).
     await js('(b => { b.taken = false; b.deadlineH = null; window.__bossSlide.charges = 0; window.__poi().closeBossGate(b.gate) })(window.__bossRun)')
     await js('window.__day()._hour = 12')
     await sleep(500)
+    // DEC-533: a teleport disarms the edge return (a look, not a bounce), but being on the way out re-arms it, so a truck at the
+    // camp that goes past the boss road's barrier untaken is always returned (the owner's 11-28 drive went 1.2 km up it).
+    await seat(camp.x, camp.z, camp.h)
+    check(await until(() => js('window.__edgeArmed()'), 2000), 'seated at the camp (on the way out), the edge return stayed disarmed')
   }],
   // FEAT-65: the camp's own demolition line (the requisition is open from the step above). Taken at the
   // camp it starts there (no approach); its targets stand as models along the route's last km; near
