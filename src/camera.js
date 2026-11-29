@@ -103,8 +103,10 @@ let orbitRadius  = ORBIT_RADIUS_DEFAULT // actual camera-to-car distance, synced
 // FEAT-125 right-stick look: the stick drives the SAME orbit angles as the drag (chase, camp focus)
 // and the same hood look offset, as a RATE. While padLookT > 0 the view counts as dragged; it is
 // re-armed to PAD_PARAMS.orbitHold by any deflection and runs down once the stick is centred, so
-// the chase swing-back (or hood recentre) starts orbitHold seconds after the last touch.
+// the chase swing-back (or hood recentre) starts orbitHold seconds after the last touch (FEAT-337: 0 by default, so on release).
 let padLookT     = 0
+let _stickLook   = false   // the right stick is deflected this frame
+let padReturnT   = 0   // FEAT-337: seconds left of the eased return onto the vehicle heading, armed when the look ends
 // Owner, 2026-10-20: with the truck STOPPED the look lingers — the countdown holds for as long as the
 // truck sits still with no pedal down — and the first press of throttle or brake/reverse from a stop
 // hands the view straight back to the chase cam (which swings round the right way, reverseView).
@@ -408,7 +410,8 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   if (pedal && !_pedalWas && still) padLookT = 0
   _pedalWas = pedal
   // FEAT-133: not while the map is open — there the right stick pans the map.
-  if (cameraMode !== 'freecam' && !focusViews && !pad.mapActive() && (pad.lookX || pad.lookY)) {
+  _stickLook = cameraMode !== 'freecam' && !focusViews && !pad.mapActive() && !!(pad.lookX || pad.lookY)
+  if (_stickLook) {
     padLookT = PAD_PARAMS.orbitHold
     const r = PAD_PARAMS.orbitRate * dt
     if (cameraMode === 'hood') {   // stick right / up = look right / up
@@ -419,7 +422,9 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
       orbitPhi    = Math.max(-1.2, Math.min(1.2, orbitPhi + pad.lookY * r))
     }
   } else if (!(still && !pedal)) padLookT = Math.max(0, padLookT - dt)
-  const padLook = padLookT > 0
+  const padLook = padLookT > 0 || _stickLook   // FEAT-337: orbitHold is 0 by default, so a deflected stick counts on its own
+  if (padLook) padReturnT = PAD_PARAMS.orbitReturn
+  else padReturnT = Math.max(0, padReturnT - dt)
 
   if (cameraMode === 'freecam') {
     // ── Freecam branch: WASD fly along look direction, Space/Ctrl vertical, Shift boost ──
@@ -521,8 +526,12 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
       const boost   = swinging ? CHASE_SWING_BOOST : 1
       if (snap) camYaw = bodyYaw
       else {
-        const cap = CHASE_YAW_MAX_RATE * boost * horiz * horiz * followDt
-        camYaw   += Math.max(-cap, Math.min(cap, yawErr))
+        // FEAT-337: just after the stick lets go, the yaw closes the error in orbitReturn seconds (≈98 % by then) with no rate cap.
+        if (padReturnT > 0 && calm) camYaw += yawErr * (1 - Math.exp(-4 * followDt / PAD_PARAMS.orbitReturn))
+        else {
+          const cap = CHASE_YAW_MAX_RATE * boost * horiz * horiz * followDt
+          camYaw   += Math.max(-cap, Math.min(cap, yawErr))
+        }
       }
       const yawQ = _yawQ.setFromAxisAngle(_AXIS_Y, camYaw)
 
@@ -628,7 +637,7 @@ export function isAiming () { return aimMode }
 export function getOrbitAngles () { return { theta: orbitTheta, phi: orbitPhi } }
 
 /** FEAT-133: true while the right stick is steering the view (moved, or within orbitHold of it). */
-export function isPadLooking () { return padLookT > 0 }
+export function isPadLooking () { return padLookT > 0 || _stickLook }
 
 /**
  * Point the camera at a world spot instead of the truck (FEAT-45: the camp pad), or pass null to

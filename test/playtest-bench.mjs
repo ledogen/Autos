@@ -45,6 +45,8 @@
 //                  the render at 1200 lines, High/Ultra render device-native, so the pixel count is the window's.
 //        --probe   count road resolves per second (PERF-42) and list the CSS animations running (PERF-48) — wraps a hot
 //                  path, so its ms are not for comparing
+//        --cool=S  PERF-56: idle S seconds before each session after the first (heat soak carries over otherwise)
+//        --hour=H  PERF-56: push the run clock to hour H (0-24) before the drive, e.g. --hour=21 for night
 //        --fake-audio  Chrome's --disable-audio-output (a fake sink whose clock runs at 1.0 s/s): for a host whose
 //                  CoreAudio is wedged (PERF-47). The game's audio work still runs; nothing reaches the speakers.
 //        --profile PERF-48: a Chrome trace per phase (every thread of every process, the JS sampling profiler, GC) to
@@ -59,7 +61,7 @@ import { existsSync, mkdirSync, writeFileSync, appendFileSync, readFileSync } fr
 import { dirname, join, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadavg, cpus } from 'node:os'
-import { CHROME, launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(HERE)
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
@@ -75,7 +77,9 @@ const REPS = +arg('reps', 1), DRIVE_S = +arg('drive', 300), MAP_S = +arg('map', 
 const MIN_KM = DRIVE_S / 120, MIN_CHUNKS = Math.round(DRIVE_S / 8)
 const QUALITY = arg('quality', 'Normal'), WINDOW = arg('window', '1045,700')
 if (!['Low', 'Normal', 'High', 'Ultra'].includes(QUALITY)) { console.error(`--quality=${QUALITY}: Low, Normal, High or Ultra`); process.exit(1) }
-const BUILDS = [{ name: 'A', dir: resolve(arg('a', ROOT)) }, ...['b', 'c'].filter(k => arg(k)).map(k => ({ name: k.toUpperCase(), dir: resolve(arg(k)) }))]
+// PERF-56: a build may carry URL flags after a '?' (--b=../CarGame?terrainBake=0): the same checkout with a lever off.
+const mkBuild = (name, s) => { const [d, q] = s.split('?'); return { name, dir: resolve(d), query: q ? `&${q}` : '' } }
+const BUILDS = [mkBuild('A', arg('a', ROOT)), ...['b', 'c'].filter(k => arg(k)).map(k => mkBuild(k.toUpperCase(), arg(k)))]
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `bench-${stamp}`)))
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
@@ -142,10 +146,12 @@ for (const b of BUILDS) {
 // ── the page side: the virtual pad, the autopilot, the 1 Hz probe ─────────────────────────────────────────────────────
 // Injected once a story run is live. window.__bench.phase drives it: 'drive' (pursuit), 'home' (re-seat at the drive's start, idle, parked), 'map'
 // (stick pan/zoom), 'idle' (hands off). Everything it records is read back by the harness per phase.
-// autopilot.js imports ./clutch-assist.js (no imports of its own); a data: URL has no base to resolve it against, so inline it.
+// autopilot.js imports ./clutch-assist.js and ./suspension.js (FEAT-330; neither imports anything); a data: URL has no
+// base to resolve them against, so inline them.
 const b64 = f => readFileSync(join(HERE, '../src', f)).toString('base64')
 const AUTOPILOT = Buffer.from(readFileSync(join(HERE, '../src/autopilot.js'), 'utf8')
-  .replace("'./clutch-assist.js'", `'data:text/javascript;base64,${b64('clutch-assist.js')}'`)).toString('base64')
+  .replace("'./clutch-assist.js'", `'data:text/javascript;base64,${b64('clutch-assist.js')}'`)
+  .replace("'./suspension.js'", `'data:text/javascript;base64,${b64('suspension.js')}'`)).toString('base64')
 const PAGE = String.raw`(async () => {
   // The autopilot is src/autopilot.js (pure: state in, controls out), in the bench's old mode: centreline, no recovery
   // (every trouble is a re-seat), a dead end jumps. This is its consumer: the controls go onto
@@ -407,7 +413,7 @@ async function session (build, seed, rep) {
   const load = +(loadavg()[0] / cpus().length).toFixed(2)
   const tag = `${build.name} seed ${seed} rep ${rep + 1}`
   try {
-    await client.cmd('Page.navigate', { url: `http://localhost:${build.port}/index.html?prof=1` })
+    await client.cmd('Page.navigate', { url: `http://localhost:${build.port}/index.html?prof=1${build.query}` })
     if (!await until(() => js('!!document.getElementById("pm-story") && window.__rsReady === true'), 90000)) throw new Error('the menu never came up')
     await js('document.getElementById("pm-story").click()')
     await js(`document.getElementById("su-seed").value = "${seed}"; document.getElementById("su-start").click()`)
@@ -433,7 +439,8 @@ async function session (build, seed, rep) {
     for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
     // FEAT-184/289: the firing ends on the tutorial card, which holds the sim; a player who skips clicks skip (twice on a
     // fresh profile: "are you sure?"), which lands at 07:00 day 0 with Larry's call to close.
-    const tut = 'getComputedStyle(document.getElementById("tut-card")).display !== "none"'
+    // PERF-56: a build from before the card (1b4cfd7c) has no #tut-card: nothing to skip.
+    const tut = '(e => !!e && getComputedStyle(e).display !== "none")(document.getElementById("tut-card"))'
     for (let i = 0; i < 5 && await js(tut); i++) { await js('document.getElementById("tc-skip").click()'); await sleep(1000) }
     if (await js(tut)) throw new Error('the tutorial card would not skip')
     await sleep(1000)
@@ -441,6 +448,9 @@ async function session (build, seed, rep) {
     await sleep(2000)
     if (await js('window.__vs.ignition?.state') !== 'running') { await key('i', true); await until(() => js('window.__vs.ignition?.state === "running"'), 8000); await key('i', false) }
     if (await js('!!window.__vs.parked')) await tap(' ')
+    // PERF-56 --hour=H: the run clock pushed forward to that hour (night: lamps, headlights, the lit places) before the drive.
+    if (arg('hour')) await js(`(D => D.advanceMinutes(Math.round(((${+arg('hour')} - D.hour() + 24) % 24) * 60)))(window.__day())`)
+    for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
     await js(`window.__seed = ${seed}`)
     if (has('probe')) await js('window.__benchProbe = true')
     const info = await js(PAGE)
@@ -487,6 +497,7 @@ async function session (build, seed, rep) {
     return r
   } catch (e) {
     console.log(`${tag}: FAILED — ${e.message}`)
+    if (/CDP timeout/.test(e.message)) console.log(await freezeProbe(client))   // PERF-56: a hung page names its loop
     return { build: build.name, seed, rep, valid: false, failed: e.message, load }
   } finally { try { tc?.kill() } catch {} tc = null; client.close(); cleanup(); psRoot = 0 }
 }
@@ -572,7 +583,11 @@ console.log(`  quality ${QUALITY} · window ${WINDOW} CSS px at dpr 2\n  seeds $
 const results = []
 for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) {
   const order = rep % 2 ? [...BUILDS].reverse() : BUILDS
-  for (const b of order) { const r = await session(b, seed, rep); results.push(r); writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 1)) }
+  for (const b of order) {
+    // PERF-56 --cool=S: idle S seconds before every session but the first, so one session's heat does not load the next
+    // (on 11-28 the second rep of an A/B ran at thermal pressure 2 for BOTH builds, cycles +40 %).
+    if (+arg('cool', 0) && results.length) { console.log(`   cooling ${arg('cool')} s`); await sleep(+arg('cool') * 1000) }
+    const r = await session(b, seed, rep); results.push(r); writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 1)) }
 }
 
 // ── report: per build and phase, the mean over valid sessions; the noise band is the spread between reps ─────────────
@@ -600,6 +615,7 @@ for (const ph of ['drive', 'map', 'park']) {
   }
 }
 if (BUILDS.length > 1) console.log('(~ = within the noise band)')
+writeFileSync(join(OUT, 'power.json'), JSON.stringify(power))   // PERF-56: the 0.5 s GPU/CPU samples, for per-second GPU spikes
 writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ quality: QUALITY, window: WINDOW, builds: BUILDS.map(({ name, dir, commit, branch, dirty }) => ({ name, dir, commit, branch, dirty })), seeds: SEEDS, reps: REPS, agg }, null, 1))
 
 // ── health check: one line per build into the committed history, compared with the last line for that branch ──────────
