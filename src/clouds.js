@@ -56,7 +56,7 @@ const CLUMP_SCALE = 7000      // m, wavelength of the cover noise
 const REMAP_NEAR = 790        // m, view depth past every drawn terrain chunk (see header)
 const REMAP_FAR = 12000       // m, the furthest view depth a cloud vertex can have
 const SHAPE_COUNT = 6
-const REACH = Math.ceil((RANGE + CELL * Math.SQRT1_2 + SIZE_MAX_LIMIT / 2) / CELL)   // cells each side
+const REACH = Math.ceil((RANGE + CELL * Math.SQRT1_2 + SIZE_MAX_LIMIT * 0.6) / CELL)   // cells each side
 const CAPACITY = (2 * REACH + 1) ** 2
 
 /** One cumulus: a row of overlapping lumpy blobs, biggest in the middle, a tower or two on top, all clipped flat at
@@ -157,7 +157,7 @@ export class CloudSystem {
     // Albedo above 1 on purpose: a cloud is lit by the whole sky and by light scattered through it, so it reads
     // brighter than any ground under the same sun. It still scales with the lights, so it goes dark at night.
     this.material = new THREE.MeshLambertMaterial()
-    this.material.color.setRGB(2.3, 2.35, 2.45)
+    this.material.color.setRGB(2.1, 2.15, 2.25)
     this.material.onBeforeCompile = (sh) => {
       sh.uniforms.cloudRemap = this._uRemap
       sh.uniforms.cloudFade = this._uFade
@@ -215,7 +215,7 @@ export class CloudSystem {
     const P = CLOUD_PARAMS
     const counts = this._counts.fill(0)
     const cx = (ci + 0.5) * CELL, cz = (cj + 0.5) * CELL
-    const keep = RANGE + CELL * Math.SQRT1_2 + P.sizeMax / 2   // anything nearer can reach within RANGE of the camera
+    const keep = RANGE + CELL * Math.SQRT1_2 + P.sizeMax * 0.6   // anything nearer can reach within RANGE of the camera
     for (let i = ci - REACH; i <= ci + REACH; i++) {
       for (let j = cj - REACH; j <= cj + REACH; j++) {
         const rnd = mulberry32(seedFor(this._seed, 'clouds', i, j))
