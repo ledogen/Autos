@@ -176,9 +176,10 @@ check('with no pack to ask (headless), the param', new CampSystem({}).reachM() =
   check('DEC-503: prices $15 daypack, $20 duffel, $20 rucksack, $35 frame pack', ITEM_PRICE.daypack === 15 && ITEM_PRICE.duffel === 20
     && ITEM_PRICE.rucksack === 20 && ITEM_PRICE.framePack === 35)
   const sold = id => Object.entries(STOREFRONT).filter(([, v]) => id in (v.weights ?? {}) || (v.always ?? []).includes(id)).map(([k]) => k).join()
-  // DEC-511 (FEAT-326 PROTOTYPE): the expedition camp sells backpacks too; DEC-503's Rucksack stays the general store's alone.
-  check('DEC-503: all four packs are sold at the general store; the Rucksack only there, the other three at the expedition camp too (DEC-511)',
-    sold('rucksack') === 'generalStore' && ['daypack', 'duffel', 'framePack'].every(id => sold(id) === 'generalStore,expeditionCamp'))
+  // DEC-530 (FEAT-326 PROTOTYPE, amends DEC-503): the expedition camp sells all four packs too, more often than the general store.
+  check('DEC-503/530: all four packs are sold at the general store and at the expedition camp, the camp rolling them more often',
+    ['rucksack', 'daypack', 'duffel', 'framePack'].every(id => sold(id) === 'generalStore,expeditionCamp')
+    && ['daypack', 'duffel', 'framePack'].every(id => STOREFRONT.expeditionCamp.weights[id] > STOREFRONT.generalStore.weights[id]))
   check('DEC-503: the Rucksack is always on the shelf; the Daypack, Duffel and Frame pack are rare rolls (weight 1)',
     STOREFRONT.generalStore.always.includes('rucksack') && !('rucksack' in STOREFRONT.generalStore.weights)
     && ['daypack', 'duffel', 'framePack'].every(id => STOREFRONT.generalStore.weights[id] === 1 && !STOREFRONT.generalStore.always.includes(id)))
