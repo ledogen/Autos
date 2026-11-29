@@ -74,7 +74,9 @@ const JN_KMAX = 0.11     // 1/m — hard line in junction zones
 // left a 0.041 /m sag on its floor, over the line. The recovery now stops at the first bore sample (the floor stays the
 // solver's rounded deck); its handoff at the portal adds two kinks under the line: seed 3 (−992, −464) crest 0.036 and
 // seed 20 (316, −1302) sag 0.035. Driven fresh (wip/bug-200/drive216.mjs, both ways): no bump-stop event at 60 or 80 km/h.
-const CEIL = { open: 18, junction: 169, bore: 3 }
+// bore 3 → 1 (2026-11-29, BUG-273 / DEC-542): the recovery runs on into a bore, held to the 0.04 line on every sample
+// whose stencil touches one; seed 3's portal crest (0.041) and seed 20's handoff sag go. 15-seed census: bore 3 → 2.
+const CEIL = { open: 18, junction: 169, bore: 1 }
 const JN_ZONE = 40       // m from a run end
 const WB = 2.85          // m — Ranger wheelbase: the span the chassis bridges
 const DS = 0.5
