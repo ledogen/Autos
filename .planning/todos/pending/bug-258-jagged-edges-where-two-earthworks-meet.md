@@ -12,13 +12,11 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-Tutorial seed pinned: 2557780911 (DEC-526, supersedes DEC-402), re-measured after main's driveways merged. Re-pinned or
-fixed this round: tutorial-seed, road-loop-trim, road-overlap-join, demolition-site, paper-guide-keep (+ a src fix in
-distancesLeft). Still red, real, each needing a root fix or the owner's word (numbers in the Log 2026-11-28):
-vertical-curvature (bore 0.041 /m), bank-steps (10 > ceiling 7), road-clearance (2 shared-node pairs past the near-miss
-tolerance), connector-bend-bumps (class-1 site + 2 sites gone), road-pad-fill (aspect 41.1 > 40), expedition-camp (3 seeds), poi-pad-spike (0.149 m at (676, 1517), new
-with the merge: B2 x FEAT-302's pads). 2026-11-28 b: vertical-curvature, road-clearance, connector-bend-bumps (class-1 banks) and
-poi-pad-spike are pre-existing classes moved onto pinned sites (Log); each is a separate ticket for the orchestrator. Full suite 203/210: `wip/bug-258/gates-merged.log`; site numbers in lane c's handoff.
+Landing request ready (lane b, 2026-11-29): main merged, owner's limits applied (DEC-538..544), landing run 171/174
+(`wip/bug-258/land-gates.log`). Reds: vertical-curvature (BUG-273's seed-3 portal) and road-clearance (BUG-274's two
+pairs), known per DEC-544; expedition-camp seed 2611481022 is NOT covered by a ruling: the fade picks a sibling leg 51-55 m
+away while its own road has spots 37 and 52 m out (returnPoint = nearest spot of any road). Orchestrator/owner: land with it
+known-red, or fix returnPoint first.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -117,14 +115,18 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] (B) router-unrounded variant B1 built and measured against B2 (2026-11-26)
 - [x] (B) B1's red gates classified (Log 2026-11-26 b); seed-reroll re-pinned
 - [x] (B) B2's reds classified (Log 2026-11-27); 3 fixed/re-pinned (vertical-curvature open, scenario-route, camp-reach) + story-start-clear ruler
-- [ ] (B) remaining B2 reds re-pinned (census) or fixed; landed
+- [x] (B) owner rules the three limits and three defects (card bug258-three-limits, DEC-538..544, 2026-11-28); applied 2026-11-29
+- [x] (B) landing run after main merge: 171/174, tutorial seed re-verified (2026-11-29)
+- [ ] (B) expedition-camp seed 2611481022 sibling-leg return: ruled or fixed
+- [ ] (B) landed
 
 ## Decisions
+- 2026-11-28, owner (card bug258-three-limits): "3. sure but with a buffer maybe '10m inside the wall' / all else approved" (DEC-538..544).
 - 2026-11-24, owner (card bug258-jagged-pick): "2. Build (A) only: the bank-cliff fix, no change to the raw world" — "start with A since its a pure bug fix and put it on main."
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- The seven real reds above: fix each at its root, or the owner's word on its number.
+- expedition-camp seed 2611481022 (Next steps): land known-red, or returnPoint prefers the truck's own road first.
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
@@ -181,3 +183,8 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   the clearance eased by its s, as _withPoiPad grades it) + a check that ground + 0.2 m at the widest mouth vertex still reads as
   a spike. Census 10 random seeds × 2 terrains: pad-only band worst 0.126-0.151 m (18 of 20 windows) → 0.000 m with driveways.
   BUG-275 bank mean landed (58d9fb31); BUG-273 and BUG-274 stopped with diagnoses in their tickets.
+- 2026-11-29 (lane b): merged main (53483c43, clean). 809e89c0 bank-steps 7 -> 10, pad-fill aspect 40 -> 45, expedition-camp own-road
+  return = first spot within 10 m of the 10 m-inside line; DEC-538..544 0d0e3e17; BUG-277 opened, BUG-275 closed. tutorial-seed green
+  post-merge (7.02 km). Landing run 171/174: bank-steps 10, pad aspect 41.1, connector-bend-bumps green; red vertical-curvature
+  (BUG-273), road-clearance (BUG-274, 2 pairs), expedition-camp seed 2611481022 (sibling-leg return, pre-existing on the branch;
+  main green on its 8 seeds). Probe wip/bug-258/ec-probe.mjs.
