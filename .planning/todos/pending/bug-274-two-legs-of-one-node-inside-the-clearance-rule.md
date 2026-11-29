@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-274: Two legs of one node run closer than the clearance rule
 
 ## Next steps
-STOPPED (lane c, 2026-11-28): two mechanisms found, both in the planner's pass-2 clearance pass; a fix re-routes legs broadly. Owner/orchestrator call, see Open questions.
+Owner ruled 2026-11-28 (DEC-543): its own task, with a count of how many roads move. Until it lands, road-clearance's pair is a known red on BUG-258's landing (DEC-544).
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -31,6 +31,9 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
 2. seed6 gate window (6325, −1003), g:8,-2,1:9,-2,1 × g:9,-3,2:9,-2,1: no hug (22.6 m at 28 m out). Shipped 26.5 m apart
    with 7.0 m of height at 36 m, need 28.5. Candidate: the planner prices the SOLVED heights, and the junction hold and
    recovery (DEC-409) change the deck heights within ~40 m of the node, raising the height-aware need. Not proven.
+
+## Decisions
+- 2026-11-28, owner (card bug258-three-limits item 6): "all else approved": its own task, with a count of how many roads move (DEC-543).
 
 ## Open questions
 - (1) is the 2026-11-06 tier split: banks-only contact "reported, not chased" in the planner, while DEC-071 forbids

@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-273: Tunnel floor crest at the portal handoff exceeds the vertical-curvature limit
 
 ## Next steps
-STOPPED (lane c, 2026-11-28): the root is in the BUG-200 × BUG-216 recovery contract; the tested fix moves the kink. Owner/orchestrator call, see Open questions.
+Owner ruled 2026-11-28 (DEC-542): the tunnel's 0.04 /m limit binds across the portal; this is its own task. Until it lands, vertical-curvature's seed-3 portal (0.041) is a known red on BUG-258's landing (DEC-544).
 
 ## Summary
 A tunnel floor kinks where the portal hands off to the bore: 0.041 /m against the 0.040 limit on seed 3 with rounded ridges (0.036 on main). Over 12 random seeds the sharpest is 0.035–0.036 either way: same class, one site got sharper.
@@ -31,6 +31,9 @@ Tried: pin those bore samples at the solver's deck (`own`) instead. Seed 3: shar
 gone, the recovery climbs at up to 33 %, DEC-409's partial rung). But the vertical-curvature gate then read a NEW bore sag
 0.057 /m at seed 6 (910, 920): a portal 30 m from a node, where the open part is too short and the handoff lands on the
 portal at the junction's slow-speed curvature rule, which is looser than the bore line 0.04. Reverted.
+
+## Decisions
+- 2026-11-28, owner (card bug258-three-limits item 5): "all else approved": the tunnel's 0.04 per metre limit binds across the portal, its own task (DEC-542).
 
 ## Open questions
 - The recovery needs the bore's own curvature line across a portal (bore samples inside the reach free, held to the bore
