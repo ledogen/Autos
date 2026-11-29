@@ -16,6 +16,7 @@ OWNER CALL (2026-11-29, lane b): the root fix measured, and it moves 88 of 1042 
 orchestrator set. Options and counts in Open questions (3). The candidate sits on `land/bug-274-hugging-legs` @ 3b84f993,
 not landing-quality: it also turns `seed6 fork -3,1,1` red (27.4 m, rule 28.5, over 16 m). Until the call, road-clearance
 stays red on main at the two named pairs (DEC-544).
+The before/after sheet for that call: wip/bug-274/sheet/contact.png (8 cases; tutorial seed unaffected).
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -77,3 +78,7 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
 - 2026-11-29 (lane b): root cause = berth priced on the 32 m lattice, not the fitted line (Description 3–4). Candidate
   C2+C3 @ 3b84f993: both named pairs clear, seed6 fork -3,1,1 turns red; 88 of 1042 runs move (8.4 %), junctions
   411 → 416, components 23 → 23. Stopped at the owner's bar. Census tools wip/bug-274/{census,compare}.mjs.
+- 2026-11-29 (lane b): owner sheet, 8 cases before/after, wip/bug-274/sheet/contact.png + case-1..8.png (tools dump/render.mjs
+  there). Seen: case 4's "667 m move" is a 1.6 km spur no longer built in that window (place still reached when centred
+  on it); cases 2, 3, 5 get uglier (hook, zig-zag, acute V corners). tutorial-seed PASS on the branch, all 7 legs
+  identical to main (0.00 m); the 2557780911 census window moves 3 runs by ≤ 16 m, off the route.
