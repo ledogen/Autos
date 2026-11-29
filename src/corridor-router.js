@@ -1073,7 +1073,7 @@ export function projectProfile(s, y, o) {
  * @param {Float64Array|number[]} v design speed per station (stationSpeeds)
  * @returns {object} a profile of the same shape — the input untouched when the rule is off
  */
-export function roundCrests(st, prof, C, v) {
+export function roundCrests(st, prof, C, v, fixed = null) {
     const n = st.s.length
     const hold = C.crestHold ?? 0
     const sag = C.sagLoad ?? 0
@@ -1081,7 +1081,7 @@ export function roundCrests(st, prof, C, v) {
     const g = PAR_REF.g
     const y0 = prof.y
     const y = y0.slice()
-    const free = (i) => i > 0 && i < n - 1
+    const free = (i) => i > 0 && i < n - 1 && !fixed?.(i)
     // Per-station limits on the second difference (m), from the local design speed.
     const cCrest = new Float64Array(n), cSag = new Float64Array(n)
     for (let i = 1; i < n - 1; i++) {
@@ -1145,7 +1145,7 @@ export function roundCrests(st, prof, C, v) {
  * @param {object} C the price list (class thresholds + caps; the smoothing itself is fixed, see below)
  * @returns {object} a profile of the same shape — the input untouched when nothing legal smooths
  */
-export function dequantizeProfile(st, prof, C) {
+export function dequantizeProfile(st, prof, C, fixed = null) {
     const n = st.s.length
     if (n < 5) return prof
     // FIXED, and deliberately NOT the user's smoothing knob. This pass removes a SOLVER ARTIFACT —
@@ -1159,7 +1159,7 @@ export function dequantizeProfile(st, prof, C) {
     let y = y0.slice()
     const next = y0.slice()
     for (let p = 0; p < passes; p++) {
-        for (let i = 1; i < n - 1; i++) next[i] = 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1]
+        for (let i = 1; i < n - 1; i++) next[i] = fixed?.(i) ? y[i] : 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1]
         for (let i = 1; i < n - 1; i++) y[i] = next[i]
     }
     // Guarantee 2: clamp each interior station back inside its own bore status, and under the fill

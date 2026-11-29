@@ -30,7 +30,7 @@ import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
 import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
 import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
-import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq, nearestOnFlat } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
+import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, priceProfile, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq, nearestOnFlat } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
 import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives, makePrimitive } from './centerline.js'
 import { delaunay, urquhartEdges } from './road-graph.js'
@@ -5921,7 +5921,19 @@ export class RoadSystem {
         // Vertical dequantise: the DP's elevation grid makes grade come in 5% quanta, so a gentle
         // steady grade would ship as a 0%/±5% staircase — micro-crests the suspension feels. This
         // low-passes them out, pins the endpoints, preserves every span, and re-prices.
-        prof = dequantizeProfile(st, prof, C)
+        // FEAT-326 PROTOTYPE: a story piece's pinned stations (opts.gA / gB within pinM of an end) ride the end's grade line
+        // exactly, and neither pass below moves them: the sag or crest into the piece's own profile starts past them.
+        let fixed = null
+        if (opts.pinM > 0 && (opts.gA != null || opts.gB != null)) {
+            const s0 = st.s[0], s1 = st.s[nSt]
+            const lineA = (i) => opts.gA != null && st.s[i] - s0 <= opts.pinM ? yA + opts.gA * (st.s[i] - s0) : null
+            const lineB = (i) => opts.gB != null && s1 - st.s[i] <= opts.pinM ? yB - opts.gB * (s1 - st.s[i]) : null
+            fixed = (i) => lineA(i) != null || lineB(i) != null
+            const y = prof.y.slice()
+            for (let i = 1; i < nSt; i++) y[i] = lineA(i) ?? lineB(i) ?? y[i]
+            prof = priceProfile(st, y, C) ?? prof
+        }
+        prof = dequantizeProfile(st, prof, C, fixed)
         // FEAT-81: crest/sag rounding at the design speed the corners here allow (owner ruling
         // 2026-09-08 — replaces "crest airtime is a FEATURE"). Curvature per station from the
         // routed XZ polyline (the same 3-point estimate par prices with).
@@ -5929,7 +5941,7 @@ export class RoadSystem {
             const cl = _pointSampler(pts, clArc)
             const kappa = new Float64Array(nSt + 1)
             for (let i = 0; i <= nSt; i++) kappa[i] = Math.abs(cl.curvatureAt(st.s[i]))
-            prof = roundCrests(st, prof, C, stationSpeeds(st, kappa))
+            prof = roundCrests(st, prof, C, stationSpeeds(st, kappa), fixed)
         }
         let k = 1
         for (let i = 0; i < n; i++) {
