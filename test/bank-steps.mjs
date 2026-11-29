@@ -18,7 +18,9 @@ import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 const SEEDS = ['24316861', '861989012']   // random seeds (the BUG-129 census)
 const R = 900, STEP = 0.5
 // in-section + run-flip sites over STEP. 2026-11-07 (BUG-130): 7 on these two seeds (main before it: 14, worst 8.69 m, plus 12 arm flips up to 10.09 m)
-const CEIL = 7
+// 2026-11-28 (BUG-258 rounded ridges, owner card bug258-three-limits item 1, DEC-538): 10 on the rounded terrain; on an
+// 8-seed census 27 of the 30 new flips come from one pair of parallel roads.
+const CEIL = 10
 const sites = []
 for (const S of SEEDS) {
   const ws = parseWorldSeed(S), road = new RoadSystem(ws, P)
