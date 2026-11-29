@@ -1,6 +1,6 @@
 ---
 id: DEC-503
-status: standing
+status: superseded
 decided: 2026-11-25
 area: economy
 governs: FEAT-182, data/items.js, data/shop-stock.js, data/offers.js, daypack, duffel, rucksack, framePack, backpacks, roadside find
