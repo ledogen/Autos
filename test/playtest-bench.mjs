@@ -603,6 +603,7 @@ for (const ph of ['drive', 'map', 'park']) {
   }
 }
 if (BUILDS.length > 1) console.log('(~ = within the noise band)')
+writeFileSync(join(OUT, 'power.json'), JSON.stringify(power))   // PERF-56: the 0.5 s GPU/CPU samples, for per-second GPU spikes
 writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ quality: QUALITY, window: WINDOW, builds: BUILDS.map(({ name, dir, commit, branch, dirty }) => ({ name, dir, commit, branch, dirty })), seeds: SEEDS, reps: REPS, agg }, null, 1))
 
 // ── health check: one line per build into the committed history, compared with the last line for that branch ──────────
