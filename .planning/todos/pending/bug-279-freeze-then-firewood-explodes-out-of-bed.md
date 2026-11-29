@@ -62,3 +62,5 @@ src/physics-engine.js, src/debris.js, test/cargo-park.mjs, test/gates.mjs
 - 2026-11-28 — minted from the inbox note.
 - 2026-11-28 — lane s: fix on land/bug-279-cargo-freeze (8114ce84, e6a83f63). cargo-park on main: 0/12 aboard, 19 parked
   steps, 31.4 m/s bundles → branch: 12/12, 2 parked, 27.3 m/s. 30 bundles: 0/27 → 20/27 (the truck goes airborne).
+- 2026-11-28 — gates: run-all --serial on the changed paths 49/49 green (cdp-smoke/pad-e2e held back); fingerprint-physics
+  vs main ALL IDENTICAL (no riders there, and an unparked step never moves one). Unverified: the owner's incident itself.
