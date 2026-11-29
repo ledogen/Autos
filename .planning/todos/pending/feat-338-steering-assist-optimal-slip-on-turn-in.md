@@ -12,8 +12,9 @@ lane: unplaced
 # FEAT-338: Steering assist: cap turn-in at the peak-grip slip angle, full lock when catching a slide
 
 ## Next steps
-Owner: pick the design on the card `feat338-steering-assist-plan` (lane s recommends option 1). Then a lane builds it
-behind the existing *steering assist* toggle, proves it headless (§ 6), and hands it over for a drive.
+Built on `land/feat-338-steering-assist` (DEC-537): *steering assist* (the existing toggle, default on) is now option 1,
+and a new *oversteer assist* row (default off) is option 2. Headless gate `test/steer-assist.mjs` green. Next: the
+owner drives both (pad and keyboard), then land. pad-e2e (Chrome) was updated but not run on the branch.
 
 ## Summary
 Owner: "We should revise the steering assist so that on turn in it chooses the optimal angle before understeer starts
@@ -152,11 +153,14 @@ second driver.
 
 ## Tracker
 - [x] Research note on the reference implementation
-- [ ] Proposal card answered by the owner
-- [ ] Build + headless gate (§ 6)
+- [x] Proposal card answered by the owner (DEC-537: option 1 = steering assist, option 2 = oversteer assist, both)
+- [x] Build + headless gate (§ 6)
 - [ ] Owner feel
 
 ## Decisions
+- 2026-11-29, owner (DEC-537): "Steering assist is 1. And oversteer assist is 2. Build both as separate options".
+- 2026-11-29, lane b defaults (owner may overturn): both on = the oversteer assist's window plus the steering assist's
+  slide unlock; the keyboard gets the same laws (assist off it keeps the old speed-scaled envelope); the AI ignores both.
 - 2026-11-28, owner: the reference is BeamNG.drive (card feat338-steering-assist-reference).
 
 ## Open questions
@@ -171,3 +175,7 @@ second driver.
 - 2026-11-28 — owner named the reference: "BeamNG. Drive".
 - 2026-11-28 — lane s: research + proposal (§ 1–7), analytic only, no runs. Our tire's path-normal optimum is ~17°
   (crest 24°, load-independent). Governing DECs read (029, 046, 062, 489, 490, pad layouts): no conflict.
+- 2026-11-29 — lane b: built both (vehicle.js slipSteerWindow, tire.js optimalSlipAngle = 17.32°, cap 15.59°, traction.js
+  `oversteering` shared). Gate steer-assist.mjs green; both-off pad/keys/AI traces bit-identical, fingerprint-physics
+  identical. Finding: this truck oversteers at the limit (40 m/s step spins with or without the assist, |β| 48–58°).
+  Unverified: no drive, pad-e2e not run (Chrome).
