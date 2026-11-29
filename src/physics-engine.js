@@ -186,6 +186,7 @@ export class PhysicsEngine {
     this._shapeToHandle = new Map()        // shapeId.index1<<21|generation-ish key → body handle
     this._nextHandle = 1
     this._welds = new Map()                // weld joint → [handleA, handleB, B's position and rotation in A's frame] (destroyJoint clears weldedTo)
+    this._carriers = new Set()             // BUG-279: body records with riders (ride()): step() carries them through a swept-collision park
     this._heightfields = new Map()         // handle → b3HeightFieldData (owned, freed on destroy)
     this._meshDatas = new Map()            // handle → b3MeshData[] (owned, freed on destroy)
     // Hull data and the tire size hint live on the BODY RECORD, indexed by shape slot — they used
@@ -219,10 +220,71 @@ export class PhysicsEngine {
     // Only those poses are stale (see _bodyXf), so a resting pile costs no per-body work here or in debris.js.
     _b3.getEvents(this._events, this._world)
     for (let i = 0, n = _b3.getNumBodyMoveEvents(this._events); i < n; i++) {
-      const rec = this._movers.get(this._bodyKey(_b3.getBodyMoveEventAt(this._moveEv, this._events, i).bodyId))
-      if (rec) rec.poseRev++
+      const ev = _b3.getBodyMoveEventAt(this._moveEv, this._events, i)
+      const rec = this._movers.get(this._bodyKey(ev.bodyId))
+      if (!rec) continue
+      rec.poseRev++
+      // BUG-279: the move event holds the pose the step SOLVED, before the swept-collision park (measured: a parked
+      // chassis' event is the full step, its GetTransform the park). A carrier keeps it for _carryRiders.
+      if (rec.riders) { rec.fullP[0] = ev.position[0]; rec.fullP[1] = ev.position[1]; rec.fullP[2] = ev.position[2]
+        rec.fullQ[0] = ev.rotation[0]; rec.fullQ[1] = ev.rotation[1]; rec.fullQ[2] = ev.rotation[2]; rec.fullQ[3] = ev.rotation[3]
+        rec.fullRev = rec.poseRev }
     }
+    if (this._carriers.size) this._carryRiders()
     if (this._welds.size) this._projectWelds()
+  }
+
+  /**
+   * BUG-279: bodies riding a carrier lose the time the carrier's swept collision takes from it.
+   *
+   * The engine's swept (continuous) collision parks a fast body at its moment of impact inside the step and keeps
+   * its velocity: the rest of the step is simply not travelled. Every other body travels the whole step. When the
+   * chassis is parked (a belly strike on a crest, a bumper on a ditch lip, a landing), the loose load in the bed
+   * travels on by the step the bed did not: measured headless at 27 m/s over a 0.5 m hump, 19 parked steps in a
+   * row (the truck stood still on screen) while all 12 firewood bundles flew forward out of the bed, and the truck
+   * then drove into them (the owner's report: "the car momentarily froze but the firewood in the bed kept moving").
+   *
+   * A rider is moved by the carrier's park: its pose goes from the solved carrier frame to the parked one, so it
+   * ends the step where it sits in the bed after the solved step. Velocities are untouched (the engine keeps the
+   * carrier's too). APPROXIMATION: the riders lose the same slice of time the engine's park takes from the carrier
+   * — gravity's action on them over that slice (g·τ·dt, under 3 mm/s² of drift at τ = dt) and their own rotation
+   * relative to the bed over it are dropped with it. Without a park the two poses are equal and nothing moves,
+   * so an unparked step is bit-for-bit the engine's.
+   */
+  _carryRiders () {
+    for (const c of this._carriers) {
+      if (c.fullRev !== c.poseRev) continue   // the carrier did not move this step (asleep / disabled)
+      this._bodyXf(c)
+      const [fx, fy, fz] = c.fullP, [px, py, pz] = c.xfP
+      const fq = c.fullQ, pq = c.xfQ
+      if (fx === px && fy === py && fz === pz && fq[0] === pq[0] && fq[1] === pq[1] && fq[2] === pq[2] && fq[3] === pq[3]) continue
+      // d = parked · solved⁻¹ (rotation part: pq · conj(fq))
+      const [ax, ay, az, aw] = pq, bx = -fq[0], by = -fq[1], bz = -fq[2], bw = fq[3]
+      const d = [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+      for (const r of c.riders) {
+        this._bodyXf(r)
+        const o = _rotateByQuat({ x: r.xfP[0] - fx, y: r.xfP[1] - fy, z: r.xfP[2] - fz }, d)
+        const [rx, ry, rz, rw] = r.xfQ, [dx, dy, dz, dw] = d
+        _b3.b3Body_SetTransform(r.id, [px + o.x, py + o.y, pz + o.z], [dw * rx + dx * rw + dy * rz - dz * ry,
+          dw * ry - dx * rz + dy * rw + dz * rx, dw * rz + dx * ry - dy * rx + dz * rw, dw * rw - dx * rx - dy * ry - dz * rz])
+        r.poseRev++
+      }
+    }
+  }
+
+  /**
+   * BUG-279: `handle` rides `carrier` (a body handle) — or rides nothing (null). A rider is carried through the
+   * carrier's swept-collision parks (_carryRiders). debris.js sets it on the cargo in the open bed, with the bullet flag.
+   */
+  ride (handle, carrier) {
+    const r = this._bodies.get(handle), c = carrier == null ? null : this._bodies.get(carrier) ?? null
+    if (!r || r.carrier === c) return
+    if (r.carrier) { r.carrier.riders.delete(r); if (!r.carrier.riders.size) this._carriers.delete(r.carrier) }
+    r.carrier = c
+    if (!c) return
+    if (!c.riders) { c.riders = new Set(); c.fullP = [0, 0, 0]; c.fullQ = [0, 0, 0, 1]; c.fullRev = -1 }
+    c.riders.add(r); this._carriers.add(c)
   }
 
   /**
@@ -284,7 +346,7 @@ export class PhysicsEngine {
       isStatic: type === 'static', isDynamic: type !== 'static' && type !== 'kinematic',
       groups: [], reach: [], hulls: [], sizeR: [],
       xfP: [0, 0, 0], xfQ: [0, 0, 0, 1], xfRev: -1, poseRev: 0,   // poseRev: bumped whenever the pose may have changed
-      weldedTo: null }   // Set of the handles welded to this one (createWeldJoint) — contactSphere's skipWeldedTo
+      weldedTo: null, carrier: null, riders: null }   // Set of the handles welded to this one (createWeldJoint) — contactSphere's skipWeldedTo
     this._bodies.set(handle, rec)
     if (rec.isDynamic) this._dynamic.set(handle, rec)
     if (!rec.isStatic) this._movers.set(this._bodyKey(id), rec)
@@ -313,6 +375,8 @@ export class PhysicsEngine {
     if (hf) { _b3.b3DestroyHeightField(hf); this._heightfields.delete(handle) }
     const mds = this._meshDatas.get(handle)
     if (mds) { for (const m of mds) _b3.b3DestroyMesh(m); this._meshDatas.delete(handle) }
+    this.ride(handle, null)
+    if (rec.riders) { for (const r of rec.riders) r.carrier = null; rec.riders.clear(); this._carriers.delete(rec) }
     this._bodies.delete(handle)
     this._dynamic.delete(handle)
     this._movers.delete(this._bodyKey(rec.id))
