@@ -18,7 +18,8 @@ Find why the handbrake holds the sleepy eyelids shut; fix; one check.
 Owner: "When you pull the handbrake up, when your eyes are closed due to being sleepy, it keeps your eyes closed."
 
 ## Tracker
-- [ ] The eyelids open again as normal with the handbrake up
+- [x] The eyelids open again as normal with the handbrake up (code + test/day-clock.mjs §9; owner look pending)
 
 ## Log
 - 2026-11-28 — minted from the inbox note.
+- 2026-11-28 — lane u: cause = the handbrake latch holds the day clock, main.js skipped DaySystem.update(), the only thing that advanced a blink envelope, so a lid caught mid-blink froze. Fix: DaySystem.finishBlink(dt), called on every held step. Gate day-clock green; other gates NOT RUN (bench).

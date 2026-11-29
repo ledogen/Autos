@@ -11372,9 +11372,10 @@ function loop (t) {
     // time at the driving rate (its elapsed, rank and deadline), whichever hold also applies (a parked menu included).
     // BUG-241 (DEC-497): the map opened at rest holds the world clock, exactly when it holds the handbrake (_parkLocked); the job's own time runs on as under the latch.
     const _mapHold = map2d.isOpen() && _mapAtRest
+    // BUG-278: a held clock skips update(), which freezes a lid caught mid-blink shut; finishBlink steps the envelope alone.
     if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
-    else if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH())
+    else { daySystem.finishBlink(PHYSICS_DT); if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH()) }
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
     // whole tutorial, as wear does (DEC-151) — mom's packed lunches (fresh 24 h) must still be there at the next
     // morning's breakfast, 24 h after the firing.
