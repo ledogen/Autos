@@ -110,12 +110,12 @@ export const STOREFRONT = {
     // `own`: the camp rolls on its own scale — every fill lands on one of these lines (the auto shop's way), where the other
     // storefronts' few lines sit on the auto shop's scale and mostly roll nothing.
     expeditionCamp: { own: true,
-        always: ['tireOffroad', 'liftKit', 'cannedBeans', 'coffee', 'potato'],
+        always: ['tireOffroad', 'liftKit', 'cannedBeans', 'coffee', 'potato', 'emergencyGas'],   // DEC-530: "always sell emergency gas"
         weights: {
             // Often: the owner's "more frequent" list
             hiLiftJack: 10, compressor: 10, roofRack: 10, lightBar: 10,
             intakeMod: 10, exhaustMod: 10, flywheelLight: 10, camsMod: 10, chipTune: 10,   // the power mods (turbo/supercharger stay S-rank rewards)
-            daypack: 10, duffel: 10, framePack: 10,                                       // the backpacks
+            daypack: 10, duffel: 10, rucksack: 10, framePack: 10,                         // DEC-530: all four packs, Often ([DEFAULT]; the general store rolls three at Rarely = 1)
             // Sometimes: the rest of the off-road kit ("etc.")
             bullBar: 4, springsHD: 4, dampersHD: 4, tireLT: 4, spareTire: 4, quickJack: 4, diffClutchLSD: 4, diffWelded: 4, axle410: 4,
             // Rarely

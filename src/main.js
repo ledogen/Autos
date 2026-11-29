@@ -26,7 +26,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero 
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun, ROUTE } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
+import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -2979,13 +2979,13 @@ function _buildBossWorld (center, radius) {
   }
   _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
-    clock: bossClock(roadSystem, bw.boss) }   // DEC-524: starts 06:30; DEC-511: par + five slide allowances (reported)
+    clock: bossClock(roadSystem, bw.boss), route: { poly: e.points, polyCum: e.polyCum } }   // DEC-527: starts at 21:18 − par − five slide allowances
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
-    (ck ? `; par ${ck.parS.toFixed(0)} s + slides ${(ck.totalS - ck.parS).toFixed(0)} s, starts ${_hm(ck.startH)}, par finish ${_hm(ck.finishH)}` : '; no par'))
+    (ck ? `; par ${ck.parS.toFixed(0)} s + slides ${(ck.totalS - ck.parS).toFixed(0)} s, starts ${_hm(ck.startH)}, ends ${_hm(ck.endH)}` : '; no par'))
   return true
 }
 /** An attempt is live: taken, not yet done or failed. */
@@ -2995,7 +2995,7 @@ const _bossGuard = new BypassGuard()
 function _onBossRoads (x, z) {
   return !!_boss && sparedOnWay(_boss, _boss.taken, x, z, _bossLive())
 }
-/** DEC-524: the start hour, 06:30 (24 with no par: never refused). */
+/** DEC-527: the start hour, 21:18 − par − the slide allowances (24 with no par: never refused). */
 const _bossStartH = () => _boss?.clock?.startH ?? 24
 /** A clock hour (0..24) as "8:18 pm". */
 const _hm = (h) => formatDue(h).split(', ')[1]
@@ -3003,12 +3003,14 @@ const _hm = (h) => formatDue(h).split(', ')[1]
 function _prepHtml () {
   const c = _boss.clock, T = PREP_TEXT
   const rows = prepLines({
-    fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal,
-    bossKm: c?.km ?? 9, legKm: ROUTE.legM / 1000, fedLeftH: daySystem.fedLeftH(), energyH: daySystem.energyH(),
-    hour: daySystem.hour(), startH: _bossStartH(), nightH: c?.nightH ?? 20.3, finishH: c?.finishH ?? _bossStartH() + 2, charges: bossSlide.P.charges,
+    fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal, tankGal: RANGER_PARAMS.fuelTankGal,
+    fedLeftH: daySystem.fedLeftH(), energyH: daySystem.energyH(), startH: _bossStartH(), endH: c?.endH ?? 24, charges: bossSlide.P.charges,
   })
   const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span style="color:var(--money)">&#10003;</span>' : '<span style="color:var(--bad-text)">&#10007;</span>'
-  return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{night}', c ? _hm(c.nightH) : '—')}</span>`
+  // DEC-529: shown at any hour; outside the window an explicit line says when the run can be taken.
+  const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null
+  return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>`
+    + (shut ? `<br><span class="cp-warn">${T.window.replace('{start}', _hm(_bossStartH()))}</span>` : '')
     + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('')
 }
 /** DEC-120 / DEC-507: what the camp has for the driver ('deeds' | 'offer' | 'taken' | 'done'), or null with no boss road. */
@@ -3018,16 +3020,17 @@ function _campOffer () {
 /**
  * THE TAKE POINT (FEAT-326): the camp card's "take the run" with six good deeds. DEC-511: taken before the start hour the
  * clock skips to it (the awake timeskip, advanceMinutes); after it, refused until the next morning (returns false). Then the
- * 18 charges are issued, the boss road's barricade row goes, and nightfall is the deadline. FEAT-326's preparation card hooks in here.
+ * 18 charges are issued, the boss road's barricade row goes, and 21:18 is the deadline (DEC-527). FEAT-326's preparation card hooks in here.
  */
 function _bossTake () {
   const b = _boss, skip = takeSkipH(daySystem.hour(), _bossStartH())
   if (skip === null) return false
-  if (skip > 0) daySystem.advanceMinutes(skip * 60)
+  // DEC-529: "freeze the energy level where it's at instead of running it down by waiting".
+  if (skip > 0) { const e = daySystem.energyH(); daySystem.advanceMinutes(skip * 60); daySystem.setEnergy(e) }
   b.taken = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges; _bossGuard.offS = 0
-  b.deadlineH = b.clock ? daySystem.clockH() + b.clock.nightH - daySystem.hour() : null
+  b.deadlineH = b.clock ? daySystem.clockH() + b.clock.endH - daySystem.hour() : null
   poiSystem.openBossGate(b.gate); _placeBarricades()
-  _showThrowReadout(`Boss road: ${bossSlide.charges} charges · nightfall at ${b.clock ? _hm(b.clock.nightH) : '—'}`)
+  _showThrowReadout(`the run is on: the crew calls it at ${b.clock ? _hm(b.clock.endH) : '—'}`)   // PLACEHOLDER words
   console.info(`[FEAT-326] boss mission taken at ${_hm(daySystem.hour())} (skipped ${(skip * 60).toFixed(0)} min): ${bossSlide.charges} charges, the barrier is open`)
   return true
 }
@@ -3065,7 +3068,7 @@ let _bossWarnN = 0
 function _bossTick (dt) {
   const b = _boss, p = vehicleState.position
   if (!b || b.done || !b.taken) return
-  if (b.deadlineH != null && daySystem.clockH() >= b.deadlineH) { _bossFail('nightfall'); return }
+  if (b.deadlineH != null && daySystem.clockH() >= b.deadlineH) { _bossFail('out of time'); return }
   // The bypass guard (FEAT-326, 2026-11-23): past the region's line only (inside it the run just carries on), more than 25 m
   // from the road's edge for 5 s, after a warning. No teleport meanwhile (sparedOnWay's live reach).
   const reg = storySystem.region(), out = !!reg && Math.hypot(p.x - reg.x, p.z - reg.z) > reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
@@ -4523,19 +4526,35 @@ let _aimHoldTimer = 0
 let _lastCursorX = 0, _lastCursorY = 0
 document.addEventListener('mousemove', e => { _lastCursorX = e.clientX; _lastCursorY = e.clientY })
 
-// FEAT-326 PROTOTYPE (DEC-496): while a boss slide stands the readout under the reticle stays up with the charges left and
-// the throw delay: "ready" in --key (press it), else the seconds left in --text-dim. Written only when the text changes.
-let _bossReadout = ''
+// FEAT-326 (DEC-528): during an attempt the top readout is the road left to the cut-off party, in the mission readout's place
+// (#mission-hud); the charges and, from 90 s left, the countdown are rows of the mission terms box (#job-promise, _bossRows).
+// "no overlay regarding the slides other than the charge counter". Written only when the text changes.
+const BOSS_COUNT_S = 90   // DEC-528: "countdown shows up at 90s remaining" ([DEFAULT] real seconds)
+let _bossHudText = ''
 function _paintBossReadout () {
-  const el = document.getElementById('throw-readout')
-  if (!el) return
-  const html = !bossSlide.active ? ''
-    : bossSlide.charges <= 0 ? '<span style="color:var(--warn)">out of charges</span>'
-    : `charges ${bossSlide.charges} · ` + (bossSlide.cooldown > 0
-      ? `<span style="color:var(--text-dim)">next in ${bossSlide.cooldown.toFixed(1)} s</span>` : '<span style="color:var(--key)">ready · F / RB</span>')
-  if (html === _bossReadout) return
-  if (html) { clearTimeout(_throwReadoutTimer); el.innerHTML = html; el.style.display = 'block' } else el.style.display = 'none'
-  _bossReadout = html
+  const hud = document.getElementById('mission-hud')
+  if (!hud) return
+  const live = _bossLive() && storySystem.isActive() && !!_boss.route, p = vehicleState.position
+  const text = live ? `${formatDistance(routeLeftM(_boss.route, p.x, p.z))} to the cut-off party` : ''   // PLACEHOLDER words
+  if (text === _bossHudText) return
+  if (!text && _bossHudText) { _bossHudText = ''; _renderMissionUI(); return }   // the attempt ended: the readout goes back to its owner
+  _bossHudText = text
+  hud.style.display = 'block'; hud.classList.remove('mh-bad')
+  ;(hud.querySelector('.hud-text') ?? hud).textContent = text
+}
+/** Real seconds left in a live attempt (to CLOCK.endH), or null. */
+const _bossLeftS = () => _bossLive() && _boss.deadlineH != null ? Math.max(0, _boss.deadlineH - daySystem.clockH()) * DAY_PARAMS.dayLengthSec / 24 : null
+/** DEC-528: the attempt's rows in the mission terms box: the countdown (from BOSS_COUNT_S left, the courier Clock row's form) and the charges. */
+function _bossRows () {
+  const rows = [], left = _bossLeftS()
+  if (left != null && left <= BOSS_COUNT_S) {
+    const mm = Math.floor(left / 60), ss = Math.floor(left % 60)
+    rows.push({ label: 'Clock', what: `the crew calls it in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, tone: _promiseTone(left / BOSS_COUNT_S) })   // PLACEHOLDER words
+  }
+  const n = bossSlide.charges
+  rows.push({ label: 'Charges', what: `${n}`, lost: n <= 0, tone: n <= 0 ? 'var(--bad-text)' : 'var(--text)',
+    next: !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : 'ready · F / RB' })
+  return rows
 }
 
 /** Show the landing readout for a moment, then let it fade out of the way. */
@@ -7790,12 +7809,13 @@ function _renderCampUI () {
   const offer = st.exped && st.mode === 'moms' && _campOffer() === 'offer', skipH = offer ? takeSkipH(daySystem.hour(), _bossStartH()) : null
   show('cp-boss', offer)
   const bb = document.getElementById('cp-boss')
-  if (bb && offer) { bb.disabled = skipH === null; bb.textContent = skipH === null ? `the run leaves by ${_hm(_bossStartH())}: come back in the morning` : `take the run past the slides${skipH > 0 ? ` · wait to ${_hm(_bossStartH())}` : ''}` }   // PLACEHOLDER words
+  // DEC-529: the preparation card opens at any hour; only its "go" waits for the window (midnight to the start hour).
+  if (bb && offer) { bb.disabled = false; bb.textContent = `the run past the slides${skipH === null ? '' : skipH > 0 ? ` · wait to ${_hm(_bossStartH())}` : ''}` }   // PLACEHOLDER words
   show('cp-shop', st.exped && st.mode === 'moms')
   show('cp-cook-groceries', st.mode === 'camp' && _kitAtCamp() && inventorySystem.list().some(r => r.id === 'groceries'))   // FEAT-230 slice 3: only with the cooking kit deployed
   show('cp-map',    isHome)
   show('cp-spirits', st.mode === 'camp')
-  show('cp-prep-go', st.mode === 'prep')
+  show('cp-prep-go', st.mode === 'prep' && takeSkipH(daySystem.hour(), _bossStartH()) !== null)   // DEC-529: shown at any hour, taken only in the window
   show('cp-prep-back', st.mode === 'prep')
   show('cp-sleep-go',   isSleep)
   show('cp-sleep-back', isSleep)
@@ -7919,7 +7939,7 @@ document.getElementById('cp-truck')?.addEventListener('click', () => {
 document.getElementById('cp-sleep-go')?.addEventListener('click', _sleepAtCamp)
 // FEAT-326 slice 6: the expedition camp card's run (DEC-511's timeskip behind the camp fade) and its shelf (the store screen).
 document.getElementById('cp-boss')?.addEventListener('click', () => {
-  if (!_campUi?.exped || _campBusy || _campOffer() !== 'offer' || takeSkipH(daySystem.hour(), _bossStartH()) === null) return
+  if (!_campUi?.exped || _campBusy || _campOffer() !== 'offer') return
   _campUi = { ..._campUi, mode: 'prep' }   // slice 11: the preparation card first; its "go" takes the run
   _renderCampUI()
 })
@@ -8356,7 +8376,7 @@ function _renderMissionUI () {
       break
     }
     default:
-      show(panel, false); show(hud, (_tutDrive() && !!_eveTarget()) || _waypointOn())   // DEC-356: camped at the ranch, no line
+      show(panel, false); show(hud, (_tutDrive() && !!_eveTarget()) || _waypointOn() || !!_bossHudText)   // DEC-356: camped at the ranch, no line; FEAT-326: the boss road's line
       unmountExportRow('mission-panel')
       if (m.error) console.info('[mission]', m.error)
       if (_tutDrive()) {   // FEAT-170: no job, only the way home (FEAT-184: the morning's, to the paycheck)
@@ -8374,6 +8394,8 @@ function _renderMissionUI () {
             : `${left} to ${q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)} · ${what}`   // FEAT-184: PLACEHOLDER words
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
+      } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
+        hudText.textContent = _bossHudText
       } else if (_waypointOn()) {   // FEAT-211: the way to the waypoint
         // BUG-205 (owner 11-17): along the line the GPS shows (its re-plan when the truck strays), DEC-270's rule; it was
         // crow-flies, so on a winding road it read short and grew while the line was driven correctly.
@@ -8933,7 +8955,7 @@ function _promiseRows (m) {
 let _jpKey = null
 function _updateJobPromise () {
   if (!_jpRoot) { _jpRoot = document.getElementById('job-promise'); if (!_jpRoot) return }
-  const rows = storySystem.isActive() && !storySystem.isEntering() ? _promiseRows(missionSystem) : null
+  const rows = storySystem.isActive() && !storySystem.isEntering() ? (_bossLive() ? _bossRows() : _promiseRows(missionSystem)) : null   // FEAT-326 (DEC-528)
   const key = rows?.length ? rows.map(r => `${r.label}|${r.icon ?? ''}|${r.lost ? 1 : 0}`).join('\n') : ''
   const text = (r) => `<span${r.lost ? ' class="jp-lost"' : ''}>${r.what}</span>${r.next ? ` · ${r.next}` : ''}`   // R-33: lost = struck out
   if (key !== _jpKey) {

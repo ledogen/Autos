@@ -32,7 +32,6 @@ import { ECONOMY_PARAMS } from './economy.js'
 import { computePar, PAR_REF } from './par.js'
 import { DAY_PARAMS } from './day.js'
 import { REGION_MARGIN } from './mission.js'
-import { SUNSET_H } from './sky.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
 import { sphereVsMesh } from './props/prop-collider.js'
@@ -563,11 +562,10 @@ export const sparedOnWay = (bw, taken, x, z, live = false) => onWayOut(bw?.bulge
 // "timeskip to the start hour if started earlier. sync par with day clock so nighttime is the mission end"; DEC-507: "base
 // it on par. then we add time to allow for the slides. price time to stop, throw 3 charges and accelerate again at each
 // one". The day clock runs 24 game hours in DAY_PARAMS.dayLengthSec real seconds (1 s of par = 1 game minute).
-// DEC-524: the start hour is 06:30 on every seed ("the final mission should start at 6:30"), replacing DEC-511's derived
-// one (nightfall − par − five slide allowances, 06:59..09:20 across seeds). Par + allowances stay as a reported finish hour.
+// DEC-527 (replaces DEC-524's 06:30): "start time should be determined by the par timer. end of mission should be at 21:18".
+// The fail point is CLOCK.endH on every seed; the start hour = endH − (par + five slide allowances) on that clock, per world.
 export const CLOCK = {
-  startH: 6.5,        // DEC-524
-  nightH: SUNSET_H,   // [DEFAULT] nightfall = sunset, 20:18 (sky.js); full dark is an hour later
+  endH: 21.3,         // DEC-527: 21:18, the attempt's fail point on every seed
   throws: 3,          // DEC-507: "throw 3 charges" at each slide, each BOSS.cooldownS (DEC-496: 3 s) apart
   failH: 22,          // DEC-511: "if you fail it puts you back at camp at 10pm the same night"
   guardM: 25,         // the bypass guard (FEAT-326, 2026-11-23): "more than 25 m from the road's edge for 5 s"
@@ -591,8 +589,8 @@ export function slideAllowS (v, R = PAR_REF, P = BOSS, C = CLOCK) {
 
 /**
  * The boss road's clock: par over the whole road (computePar on its runs in travel order, camp → end), each site's
- * allowance at the par profile's speed there, the start hour (DEC-524: CLOCK.startH) and the par finish hour from it.
- * { parS, allowS: [s], km, totalS, startH, finishH, nightH } — or null when a run of it has no par data.
+ * allowance at the par profile's speed there, and the start hour (DEC-527: CLOCK.endH − par − the allowances).
+ * { parS, allowS: [s], km, totalS, startH, endH } — or null when a run of it has no par data.
  */
 export function bossClock (road, boss, C = CLOCK) {
   const segs = [], at = []
@@ -614,7 +612,7 @@ export function bossClock (road, boss, C = CLOCK) {
   }
   const allowS = boss.sites.map(st => slideAllowS(vAt(st)))
   const totalS = par.time + allowS.reduce((t, x) => t + x, 0)
-  return { parS: par.time, allowS, km: acc / 1000, totalS, startH: C.startH, finishH: C.startH + totalS * 24 / DAY_PARAMS.dayLengthSec, nightH: C.nightH }
+  return { parS: par.time, allowS, km: acc / 1000, totalS, startH: C.endH - totalS * 24 / DAY_PARAMS.dayLengthSec, endH: C.endH }
 }
 
 /** Taking the boss at `hour` (0..24): the hours to skip forward to `startH`, or null = refused until the next morning
