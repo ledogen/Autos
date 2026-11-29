@@ -16,7 +16,8 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
   return (the barrier hole), boss lines in the run log. Owner drive on :3889; read the file with `node tools/run-log-summary.mjs`.
 - Owner calls still open: par's tightness (DEC-527 "we can work on actual passing time later": the slice-15 Log has his two runs
   against the derived start), the placeholder words (`PREP_TEXT`, the HUD rows, the take/fail lines), card calls 3, 5, 8.
-- Not built, owner rulings waiting: the road smooth at slide sites; the load (DEC-532, ASSET-94, 300 kg); charge juice (FEAT-341);
+- Road smooth at slide sites: built (Log 2026-11-29, gate `boss-deck-smooth`); owner drive on :3889 + the 3 m dig call.
+- Not built, owner rulings waiting: the load (DEC-532, ASSET-94, 300 kg); charge juice (FEAT-341);
   tire strength (DEC-531, FEAT-340); the AT pops on rubble (BUG-281).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
@@ -630,3 +631,8 @@ manifold points; seven-size piles over ~800 rocks (they ran off the harness's co
   563656175 par 716 s + 79 s, start 08:03, his 9.78 h → 17:49, 3.48 h (209 s) to spare. Par not retuned. Also DEC-536: every win asks keep playing (full tank) / end run;
   the endless row removed. Affected gates 61/61 green (inventory learnt DEC-530), cdp-smoke PASS 43 steps, pad-e2e ALL OK, proof fails 0 x2.
   Unverified: an owner drive (the HUD rows' look, the prep card at a shut hour, the barrier after a teleport in play).
+- 2026-11-29, road smooth at slide sites (d4cb4c75, 5e06635b): cause proven headless on both his seeds (wip/feat-326/wobble/probe.mjs): a site's straight was the raw ground
+  less the dig, sample by sample (grade swinging 13 % per 4 m), and the routed piece met it with a 12–25 % grade break that the junction blend bent up to 1.33 m
+  into the deck (563656175 site 0, where his bump stops were). Now the deck is one least-squares line (`siteDeck`), and each piece holds the stretch's grade
+  for 20 m (gA/gB pins, those stations left alone by dequantize/crest rounding). Straight's 2 m grade-change rms 1.5–3.4 % → 0.07–1.3 % (region roads 0.85–0.97 median);
+  bend ≤ 0.23 m; all 10 sites hold, same picks. Gate boss-deck-smooth (≤ 1.5× the road beside; main 1.7–3.9×). Unverified: his drive. Owner call: the cut reaches 3.9 m under bumps (DEC-507 "up to 3 m").
