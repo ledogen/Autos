@@ -100,7 +100,7 @@ import { InventorySystem, runInventory, entryKg, startingPack } from './inventor
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_COLOR, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
-import { prepLines, PREP_TEXT } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
+import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen } from './service-screen.js'
@@ -3046,6 +3046,9 @@ function _bossTake () {
   b.taken = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges; _bossGuard.offS = 0
   b.deadlineH = b.clock ? daySystem.clockH() + b.clock.endH - daySystem.hour() : null
   poiSystem.openBossGate(b.gate); _placeBarricades()
+  // DEC-532: the crew's load, 300 kg, strapped (welded) in the bed like a freight job's; a retake re-straps it, a fail keeps it.
+  // [DEFAULT] a freight job's load already aboard stays (one load at a time; replacing it would strand that job).
+  if (!_freight?.mission) void _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)
   _showThrowReadout(`the run is on: the crew calls it at ${b.clock ? _hm(b.clock.endH) : '—'}`)   // PLACEHOLDER words
   console.info(`[FEAT-326] boss mission taken at ${_hm(daySystem.hour())} (skipped ${(skip * 60).toFixed(0)} min): ${bossSlide.charges} charges, the barrier is open`)
   const ck = b.clock   // FEAT-242: the boss's own lines, so a drive can be read from the file (tools/run-log-summary.mjs BOSS)

@@ -1,6 +1,9 @@
 // test/boss-prep.mjs — FEAT-326 slice 11 gate: the preparation card's list (src/boss-prep.js) reads live state.
 // Run: node test/boss-prep.mjs
-import { prepLines, PREP, V6_HP, peakHp } from '../src/boss-prep.js'
+import { prepLines, PREP, V6_HP, peakHp, BOSS_LOAD } from '../src/boss-prep.js'
+import { FREIGHT } from '../data/freight.js'
+import { PROP_MODELS } from '../data/prop-models.js'
+import { existsSync } from 'node:fs'
 import { engineFor } from '../src/parts.js'
 import { PARTS } from '../data/parts.js'
 
@@ -52,5 +55,11 @@ console.log('§3 condition, fuel, food, rest thresholds')
   ok(!by(prepLines({ ...base, fedLeftH: 1 })).food.met, 'little food left: not met')
   ok(!by(prepLines({ ...base, energyH: 1.5 })).rest.met, 'less energy than the run needs: not met')
   ok(by(prepLines({ ...base, energyH: 12.9 })).rest.met && !by(prepLines({ ...base, energyH: 12.7 })).rest.met, 'DEC-529: energy (frozen through the wait) against the run, start to 21:18')
+}
+console.log('§4 DEC-532: the boss run\'s load')
+{
+  const row = FREIGHT[BOSS_LOAD], pm = row && PROP_MODELS[row.model]
+  ok(row?.massKg === 300, `the load is 300 kg (${row?.massKg})`)
+  ok(!!pm && existsSync(new URL(`../${pm.url}`, import.meta.url)) && pm.floorSeated === true, `its model ${pm?.url} is on disk, floor-seated around the wheelhouses`)
 }
 process.exit(fail)

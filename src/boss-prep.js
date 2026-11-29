@@ -12,6 +12,9 @@
 import { PARTS, stockPart } from '../data/parts.js'
 import { engineFor } from './parts.js'
 
+/** DEC-532: the load the truck carries from the take: a data/freight.js key (its massKg, 300, is the owner's number). */
+export const BOSS_LOAD = 'expeditionLoad'
+
 /** [DEFAULT] thresholds. */
 export const PREP = {
   condMin: 0.6,       // a tire, the engine, the body (mean of the four armour panels): at or above this is "met" (DEC-529: "feels good")
