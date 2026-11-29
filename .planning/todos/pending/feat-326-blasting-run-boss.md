@@ -627,4 +627,6 @@ manifold points; seven-size piles over ~800 rocks (they ran off the harness's co
   barrier hole was the teleport rule: the owner teleported to the camp (reseat day 1 07:00 at (-2397, -3595)), which disarms the edge
   return until the truck is back inside the line, and he never was; the way out now arms it (`_checkEdge`). His two runs against the
   derived clock (`boss-slide-proof --clock=1`): 1872706826 par 708 s + 75 s, start 08:15, his 10.51 game h → 18:45, 2.54 h (152 s) to spare;
-  563656175 par 716 s + 79 s, start 08:03, his 9.78 h → 17:49, 3.48 h (209 s) to spare. Par not retuned. Gates/smoke: see the next line.
+  563656175 par 716 s + 79 s, start 08:03, his 9.78 h → 17:49, 3.48 h (209 s) to spare. Par not retuned. Also DEC-536: every win asks keep playing (full tank) / end run;
+  the endless row removed. Affected gates 61/61 green (inventory learnt DEC-530), cdp-smoke PASS 43 steps, pad-e2e ALL OK, proof fails 0 x2.
+  Unverified: an owner drive (the HUD rows' look, the prep card at a shut hour, the barrier after a teleport in play).
