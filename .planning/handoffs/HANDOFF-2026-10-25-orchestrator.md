@@ -150,7 +150,13 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ### 11-28 night — newest block, wins
 
-- **HOLD: owner said "hold all work" (11-28 evening). No agent runs. Start nothing until he lifts it.**
+- **HOLD LIFTED 11-28 17:15.** Owner: "prioritize the performance regression analysis. mac can be left quiet".
+  **AGENTS RUNNING (2):** c = PERF-56 (Opus, CarGame-perf56 `land/perf-56-thermal`, ref checkout CarGame-perf56-ref
+  @ 1b4cfd7c; bench A/B then bisect) · s = BUG-279 firewood explodes after a freeze (Opus, CarGame-bug279
+  `land/bug-279-cargo-freeze`; told to run nothing heavy while the bench runs). NOTHING else heavy until PERF-56
+  reports. Then: BUG-258 rulings (below), clouds, and a Sonnet agent for BUG-278, BUG-280, FEAT-337, FEAT-336.
+  Intake done: BUG-278..280, FEAT-336..338, PERF-56 minted and replied; FEAT-338 waits on card
+  `feat338-steering-assist-reference`. Next ids: BUG-281 · FEAT-339 · PERF-57.
 - Main = 770f7f27 + this commit, NOT pushed (origin/main = 281e71a1). :8002 rebuilt. Landed 11-28: saturated terrain
   and prop colours, BUG-276 (route houses left standing in free roam), DEC-525 (sign threshold 15 km/h), BUG-263 closed.
 - **Boss (FEAT-326):** `proto/feat-326-boss` @ 639fc39f on :3889, slices 8-14 done (prep card, cut-off party
@@ -162,13 +168,9 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   bank-steps cap 7 to 10, sliver cap 40 to 45, the wall reset rule, re-point connector-bend-bumps + open BUG-277,
   records from DEC-527, land with BUG-273 / BUG-274 as named single-site known reds.
 - **Clouds (FEAT-335):** agent stopped minutes in; worktree CarGame-clouds may exist, port :3891 planned.
-- **Inbox: 7 notes unprocessed (arrived during the hold):** eyes stay closed with the handbrake · spare-tire flow and
-  the diagnostics menu cursor · freeze then firewood explodes out of the bed (cost a mission) · wrong-way prompt over
-  the map · follow cam snaps back on stick release · steering assist rework · PERF REGRESSION on main, Normal quality
-  thermals in story play.
-- **Waiting on the owner, by card:** `feat326-boss-drive` · `feat334-free-roam-signs-pick` · `bug271-job-legs-pick` ·
+- **Waiting on the owner, by card:** `feat326-boss-drive` · `feat338-steering-assist-reference` · `feat334-free-roam-signs-pick` · `bug271-job-legs-pick` ·
   `infra16-items-tab-look` · older cards in owed/. My own chore, no card: `items/_lines.json` vs card `givers-lines`.
-- **Next ids: DEC-527 · BUG-277 (reserved, bank reversals) · FEAT-336 · ASSET-94 · INFRA-18.**
+- **Next ids: DEC-527 · BUG-277 (reserved, bank reversals) · BUG-281 · FEAT-339 · PERF-57 · ASSET-94 · INFRA-18.**
 
 ### 11-28 late — superseded by the block above
 
