@@ -40,7 +40,10 @@ export const PAD_PARAMS = {
   // Right stick = camera orbit RATE (not a 1:1 map of the mouse drag): full deflection turns the
   // view at orbitRate; orbitHold seconds after the stick is let go the chase cam takes back over.
   orbitRate: 2.0,         // rad/s at full deflection (FEAT-133: one rate, aiming a paper too)
-  orbitHold: 2.0,         // s
+  orbitHold: 0,           // s (FEAT-337: was 2.0)
+  // FEAT-337 (owner, 2026-11-28): on release the chase cam eases back onto the vehicle heading in this time, whatever the yaw
+  // rate cap says ([DEFAULT] 0.25 s; 0 = the old capped swing-back). orbitHold, the wait before it starts, is 0 for the same ask.
+  orbitReturn: 0.25,      // s
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed centre cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   mapPanRate:    600,     // CSS px/s of sheet slide at full deflection
