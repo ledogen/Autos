@@ -17,7 +17,8 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 - Owner calls still open: par's tightness (DEC-527 "we can work on actual passing time later": the slice-15 Log has his two runs
   against the derived start), the placeholder words (`PREP_TEXT`, the HUD rows, the take/fail lines), card calls 3, 5, 8.
 - Road smooth at slide sites: built (Log 2026-11-29, gate `boss-deck-smooth`); owner drive on :3889 + the 3 m dig call.
-- Not built, owner rulings waiting: the load (DEC-532, ASSET-94, 300 kg); charge juice (FEAT-341);
+- The load (DEC-532, ASSET-94): built, strapped at the take (Log 2026-11-29 load); owner look on :3889.
+- Not built, owner rulings waiting: charge juice (FEAT-341);
   tire strength (DEC-531, FEAT-340); the AT pops on rubble (BUG-281).
 - Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
@@ -423,6 +424,10 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   39.2 → 18.9 vs 17.0), straight 6 → 3, bore 5 → 3, join angle 2 → 1, camber step 4 → 5 (all ≤ 1.3° over), grade 8 → 8 (≤ 4.6 points
   over), site fails as built 2 → 2, proof FAIL lines 4 → 1; rows on the way out 1 → 0, closed exits without a row 1 → 0; build
   p50/p90/max 3.4/5.9/8.1 → 4.2/9.0/13.7 s. Data wip/feat-326/census-s10/. Affected gates 115/115 green; fingerprint-world vs main ALL IDENTICAL.
+- 2026-11-29, load (proto/feat-326-boss 65b31041, 94ab8164): `_bossTake` straps `expeditionLoad` (ASSET-94, 300 kg, `BOSS_LOAD` in boss-prep.js)
+  through the freight path: welded to the chassis, so the 300 kg is rigidly part of the truck (a freight job's load aboard is left alone).
+  Gates green: boss-prep (pins 300 kg), freight-strap, load-verdict, fragile-cargo, model-palette, model-variant, dist-assets, tow-seat,
+  demolition-site. Not run: the other ~67 affected gates (gates.mjs + main.js select 76), cdp-smoke. Unverified: in game (owner look on :3889).
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
