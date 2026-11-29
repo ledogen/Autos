@@ -1,14 +1,17 @@
-// test/camera-follow-clock.mjs — BUG-102: the chase camera trails the truck by the same distance at any load.
+// test/camera-follow-clock.mjs — BUG-102 / BUG-282: the chase camera trails the truck by the same distance at any load.
 //
-// The real updateCamera (src/camera.js) behind a truck holding 25 m/s, on four frame schedules:
-//   a. 60 fps — the signed-off feel, the band every other schedule is held to;
-//   b. PERF-32 slow motion — 15 fps of wall time carrying one physics step each (the sim at a quarter speed);
-//   c. slow motion and recovery, alternating every 2 s — the trail must not jump when the frame rate comes back;
-//   d. bursty — 16 ms frames with a clamped 250 ms frame every half second, the sim catching up in full: both clocks
-//      agree, so the follow is bit-identical to the old one (a long frame lands the camera nearer, never behind).
-// The chase follow runs on the DRAWN truck's sim clock (main.js passes it); on the wall clock (the old call,
-// updateCamera(cam, vs, dt)) schedule b pulls in tight around the slow-motion truck and c drops back behind it
-// on every recovery — the owner's "the camera drops behind the truck when the game lags". Printed for contrast.
+// The real updateCamera (src/camera.js) behind a truck holding 25 m/s, on these frame schedules:
+//   a. 60 fps — the reference every other schedule is held to (±1 %, and a spread under 5 cm);
+//   b. steady 20 fps and 8 fps, the sim keeping up (BUG-282);
+//   c. uneven 16 ms / 80 ms frames, alternating (BUG-282: the owner's "left behind, catches up" under heavy load);
+//   d. bursty — 16 ms frames with a clamped 250 ms frame every half second, the sim catching up in full;
+//   e. PERF-32 slow motion — 15 fps of wall time carrying one physics step each (the sim at a quarter speed);
+//   f. slow motion and recovery, alternating every 2 s — the trail must not jump when the frame rate comes back.
+// BUG-102: the chase follow runs on the DRAWN truck's sim clock (main.js passes it); on the wall clock (the old call,
+// updateCamera(cam, vs, dt)) schedule e pulls in tight and f drops back on every recovery. Printed for contrast.
+// BUG-282: the follow integrates its lag exactly for a goal moving steadily across the frame. The old step lerped
+// toward the goal's END-of-frame position, so the trail shrank with frame length (25 m/s: 4.79 m of lag at 60 fps,
+// 4.40 m at 20 fps, 3.59 m at 8 fps, 3.12 m right after a 250 ms frame) and pumped on uneven frames.
 //
 // Pure node: three + a one-line `document` stub (camera.js registers its input listeners at load).
 globalThis.document ??= { addEventListener () {}, querySelector: () => null, exitPointerLock () {} }
@@ -40,27 +43,24 @@ function run (schedule, secs, { wallClock = false } = {}) {
 const settled = (r) => { const s = r.trail.slice(Math.floor(r.trail.length / 2)); return { lo: Math.min(...s), hi: Math.max(...s) } }
 
 const SCHED = {
-  '60 fps': () => ({ wall: STEP, sim: STEP }),
+  '20 fps': () => ({ wall: 0.05, sim: 0.05 }),
+  '8 fps': () => ({ wall: 0.125, sim: 0.125 }),
+  'uneven 16 / 80 ms frames': (i) => (i % 2 ? { wall: 0.08, sim: 0.08 } : { wall: 0.016, sim: 0.016 }),
+  'bursty (a clamped 250 ms frame every 0.5 s)': (i) => (i % 30 === 29 ? { wall: 0.25, sim: 0.25 } : { wall: STEP, sim: STEP }),
   'PERF-32 slow motion (15 fps wall, one step each)': () => ({ wall: 1 / 15, sim: STEP }),
   'slow motion ↔ recovery every 2 s': (i) => (Math.floor(i / 60) % 2 ? { wall: 1 / 15, sim: STEP } : { wall: STEP, sim: STEP }),
-  'bursty (a clamped 250 ms frame every 0.5 s)': (i) => (i % 30 === 29 ? { wall: 0.25, sim: 0.25 } : { wall: STEP, sim: STEP }),
 }
-const base = settled(run(SCHED['60 fps'], 10))
+const base = settled(run(() => ({ wall: STEP, sim: STEP }), 10))
 console.log(`60 fps trail: ${base.lo.toFixed(2)}–${base.hi.toFixed(2)} m behind the truck at ${V} m/s`)
-const band = (r) => r.lo > base.lo * 0.97 && r.hi < base.hi * 1.03
+const band = (r) => r.lo > base.lo * 0.99 && r.hi < base.hi * 1.01 && r.hi - r.lo < 0.05
+ok(base.hi - base.lo < 0.01, `60 fps holds a steady trail (spread ${(base.hi - base.lo).toFixed(3)} m)`)
 
-for (const [name, sched] of Object.entries(SCHED).slice(1)) {
-  const now = run(sched, 16), old = run(sched, 16, { wallClock: true }), n = settled(now), o = settled(old)
-  if (name.startsWith('bursty')) {
-    // The sim keeps up with wall time here, so both clocks are the same number and the follow is bit-identical. The
-    // dip on each 250 ms frame is the exponential's own step (it takes the goal's END position for the whole frame,
-    // so a long frame lands nearer) — load-independent, and the signed-off feel at 60 fps depends on that same lerp.
-    ok(!now.still.length && n.lo === o.lo && n.hi === o.hi, `${name}: ${n.lo.toFixed(2)}–${n.hi.toFixed(2)} m, identical to the`
-      + ` wall-clock follow, never still (a long frame lands the camera nearer for a frame, never behind)`)
-    continue
-  }
-  ok(band(n) && !now.still.length, `${name}: ${n.lo.toFixed(2)}–${n.hi.toFixed(2)} m, never still while the truck moves`
-    + ` (the wall-clock follow: ${o.lo.toFixed(2)}–${o.hi.toFixed(2)} m)`)
+for (const [name, sched] of Object.entries(SCHED)) {
+  const now = run(sched, 16), n = settled(now)
+  const msg = `${name}: ${n.lo.toFixed(2)}–${n.hi.toFixed(2)} m (spread ${(n.hi - n.lo).toFixed(2)} m), never still while the truck moves`
+  if (!name.includes('slow motion')) { ok(band(n) && !now.still.length, msg); continue }
+  const o = settled(run(sched, 16, { wallClock: true }))
+  ok(band(n) && !now.still.length, `${msg} (the wall-clock follow: ${o.lo.toFixed(2)}–${o.hi.toFixed(2)} m)`)
   ok(!band(o), `…the wall-clock follow leaves the band there, as the owner saw`)   // the gate has teeth
 }
 
