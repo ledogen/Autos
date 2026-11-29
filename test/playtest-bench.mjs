@@ -45,6 +45,7 @@
 //                  the render at 1200 lines, High/Ultra render device-native, so the pixel count is the window's.
 //        --probe   count road resolves per second (PERF-42) and list the CSS animations running (PERF-48) — wraps a hot
 //                  path, so its ms are not for comparing
+//        --cool=S  PERF-56: idle S seconds before each session after the first (heat soak carries over otherwise)
 //        --hour=H  PERF-56: push the run clock to hour H (0-24) before the drive, e.g. --hour=21 for night
 //        --fake-audio  Chrome's --disable-audio-output (a fake sink whose clock runs at 1.0 s/s): for a host whose
 //                  CoreAudio is wedged (PERF-47). The game's audio work still runs; nothing reaches the speakers.
@@ -581,7 +582,11 @@ console.log(`  quality ${QUALITY} · window ${WINDOW} CSS px at dpr 2\n  seeds $
 const results = []
 for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) {
   const order = rep % 2 ? [...BUILDS].reverse() : BUILDS
-  for (const b of order) { const r = await session(b, seed, rep); results.push(r); writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 1)) }
+  for (const b of order) {
+    // PERF-56 --cool=S: idle S seconds before every session but the first, so one session's heat does not load the next
+    // (on 11-28 the second rep of an A/B ran at thermal pressure 2 for BOTH builds, cycles +40 %).
+    if (+arg('cool', 0) && results.length) { console.log(`   cooling ${arg('cool')} s`); await sleep(+arg('cool') * 1000) }
+    const r = await session(b, seed, rep); results.push(r); writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 1)) }
 }
 
 // ── report: per build and phase, the mean over valid sessions; the noise band is the spread between reps ─────────────
