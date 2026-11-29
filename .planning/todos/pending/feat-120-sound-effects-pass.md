@@ -104,6 +104,17 @@ step. No preview: it needs a live wheel to follow. A recorded steel-on-concrete 
 status: shipped · group: truck · play: tire-audio.js playTireBlowout
 SM-3 damage model puncture burst.
 
+### Charge blast (boss run)
+status: wip · group: story · play: charge-blast
+FEAT-341, on the boss prototype (`proto/feat-326-boss`), not on main. Cartoony: a square-wave pop, a sine "pomf"
+170 → 42 Hz, a noise puff, then about 11 rubble ticks over the next second. Preview: a blast 8 m away.
+
+### Charge fuse (boss run)
+status: wip · group: story · play: charge-fuse
+FEAT-341, same prototype. A looped sizzle (highpassed hiss, about 70 crackle clicks a second) riding on the thrown
+charge; level falls as 2.5 m / distance and the top end closes with distance. Preview: the charge flies from 1 m to
+40 m over 3 s, then its blast is heard from 40 m.
+
 ### Wind
 status: shipped · group: world · play: wind-sweep
 `src/wind-audio.js`, airspeed-driven. Preview sweeps 0 → 45 m/s and back.

@@ -990,6 +990,18 @@ const DRIVERS = {
     setTimeout(() => { m.stopCrankAudio(); m.playCatchAudio(); }, 1400);
   },
 };
+// FEAT-341: the blasting charge. On main once the boss lands; until then the prototype worktree's own module.
+async function chargeAudio() {
+  const base = await fetch('/src/charge-audio.js', { method: 'HEAD' }).then(r => r.ok ? '/src/' : '/wt/CarGame-rockcost/src/');
+  await (await import(base + 'engine-audio.js')).getAudioContext().resume();
+  return import(base + 'charge-audio.js');
+}
+DRIVERS['charge-blast'] = async () => (await chargeAudio()).playBlast(8);
+// The fuse on a charge flying 1 → 40 m from the ear over 3 s, then its blast heard from there.
+DRIVERS['charge-fuse'] = async () => {
+  const m = await chargeAudio(), ear = { x: 0, y: 0, z: 0 }, f = { p: { x: 1, y: 0, z: 0 } };
+  ramp(3000, u => { f.p.x = 1 + 39 * u; m.stepFuseAudio([f], ear); }, () => { m.stepFuseAudio([], ear); m.playBlast(40); });
+};
 /** `module.js export` → one-shot (after the module's ensure*Audio, if any); a bare name → a driver. */
 async function playHook(spec) {
   const [mod, fn] = spec.split(/\s+/);

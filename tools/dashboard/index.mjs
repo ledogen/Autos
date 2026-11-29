@@ -1031,6 +1031,8 @@ const MIME = {
  * code, not a copy) and plays takes; uploads drop a take into wip/audio/<slug>/.
  * Upload is loopback-only and never overwrites. */
 const SRC_RE = /^\/src\/[\w-]+\.js$/;
+// A prototype's sounds before it lands: /wt/<sibling worktree>/src/<module>.js, so the tab plays the branch's own code.
+const WT_SRC_RE = /^\/wt\/(CarGame-[\w-]+)(\/src\/[\w-]+\.js)$/;
 const UPLOAD_MAX = 200 * 1048576;
 let soundSlugs = new Set();
 
@@ -1176,6 +1178,8 @@ function serve(port) {
     const p = decodeURIComponent(url.pathname);
     if (DIVE_RE.test(p) && existsSync(join(ROOT, '.planning', p))) { serveFile(res, join(ROOT, '.planning', p), MIME[extname(p)]); return; }
     if (SRC_RE.test(p) && existsSync(join(ROOT, p))) { serveFile(res, join(ROOT, p), MIME['.mjs']); return; }
+    const wt = WT_SRC_RE.exec(p);
+    if (wt && existsSync(join(ROOT, '..', wt[1], wt[2]))) { serveFile(res, join(ROOT, '..', wt[1], wt[2]), MIME['.mjs']); return; }
     for (const base of TAKE_DIRS) {
       if (!p.startsWith(`/${base}/`)) continue;
       const file = join(ROOT, p);
