@@ -285,7 +285,7 @@ const PAGE = String.raw`(async () => {
     // where: the position, and the signed lateral off the road the physics resolves there (null: no road in reach)
     const P0 = window.__vs.position, nr = resolve(P0.x, P0.z)
     const lat = nr ? +((P0.x - nr.point.x) * nr.tangent.z - (P0.z - nr.point.z) * nr.tangent.x).toFixed(1) : null
-    B.samples.push({ t: Date.now(), phase: B.phase, frames: dn, cpu, tris: ri.triangles, calls: ri.calls, map: window.__map2d().isOpen(), v: +Math.hypot(window.__vs.velocity.x, window.__vs.velocity.z).toFixed(1),
+    B.samples.push({ t: Date.now(), phase: B.phase, frames: dn, cpu, tris: ri.triangles, calls: ri.calls, progs: ri.programs, map: window.__map2d().isOpen(), v: +Math.hypot(window.__vs.velocity.x, window.__vs.velocity.z).toFixed(1),
       x: Math.round(P0.x), z: Math.round(P0.z), lat,
       // --probe: the CSS animations and transitions running at the sample (PERF-48: each one restyles every frame)
       ...(window.__benchProbe ? { res, anim: document.getAnimations().filter(a => a.playState === 'running').map(a => (a.effect?.target?.id || '?') + ':' + (a.animationName || a.transitionProperty)) } : {}),
