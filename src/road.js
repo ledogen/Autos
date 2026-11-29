@@ -899,6 +899,7 @@ export const ROAD_ROUTER_VERSION = 'v2'
 const PROTO_ANCHOR_SPACING = 256   // m between macro-grid anchors
 const PROTO_REGEN_MOVE     = 96    // m — re-stream the trunk once the view center moves this far
 const PROTO_SAMPLE_DS      = 4     // m — centerline → polyline sampling spacing (profile/slice/query density)
+const STORY_PIN_M          = 20    // m — FEAT-326 PROTOTYPE: a story piece holds a boss stretch's grade this far from it (addStoryRun)
 // BUG-141 free-roam seat (RoadSystem.freeRoamSeat): the owner's "under a 20% grade", how far from a dead end, the slide step
 const SEAT_MAX_GRADE = 0.20, SEAT_DEAD_END_M = 150, SEAT_STEP_M = 8
 const ACUTE_ELBOW_COS      = Math.cos(75 * Math.PI / 180)   // BUG-86: a deg-2 elbow sharper than 75° gets no through pin
@@ -2784,7 +2785,7 @@ export class RoadSystem {
      *   the sites' places on it are siteS) for whoever walks the whole road.
      */
     addStoryRun(nodes, { yA, gA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax, avoid } = {}) {
-        // The reach at each end of a stretch: the deck goes on straight past the window at the window's own chord grade
+        // The reach at each end of a stretch: the deck goes on straight past the window at the window's own end grade
         // (capped at gMaxRoad), for up to `reach` m and while it stays within the fill the router can start from (fillMax,
         // less 2 m). Following the dug ground instead ran up to 64 % at a site over a crest, and its end grade met the
         // routed piece's with steps of 28–34 %/10 m at the connector (region max 16–22). Where the ground falls off the
@@ -2793,11 +2794,12 @@ export class RoadSystem {
         const reach = this.junctionCutbackDist() + 0.5 * (this._params.roadHalfWidth ?? 5) + DEG2_SHARP_PULLBACK
         const ext = (nd, sgn) => {
             const x0 = nd.x + sgn * nd.dx * nd.hold, z0 = nd.z + sgn * nd.dz * nd.hold, y0 = nd.holdY(x0, z0)
-            const g = Math.max(-C2.gMaxRoad, Math.min(C2.gMaxRoad, (y0 - nd.holdY(nd.x - sgn * nd.dx * nd.hold, nd.z - sgn * nd.dz * nd.hold)) / (2 * nd.hold)))
+            // the window's own end grade (its last metre), so the reach is C1 with the window's deck
+            const g = Math.max(-C2.gMaxRoad, Math.min(C2.gMaxRoad, y0 - nd.holdY(x0 - sgn * nd.dx, z0 - sgn * nd.dz)))
             const yAt = (u) => y0 + g * u
             let L = 0
             for (let u = 1; u <= reach; u++) { if (yAt(u) - this._coarseH(x0 + sgn * nd.dx * u, z0 + sgn * nd.dz * u) > fillLim) break; L = u }
-            return { L, yAt }
+            return { L, yAt, g: sgn * g }   // g: the stretch's grade in its own forward direction
         }
         const ends = nodes.map(nd => {
             if (!nd.hold) return { a: { x: nd.x, z: nd.z }, b: { x: nd.x, z: nd.z }, W: 0 }
@@ -2876,9 +2878,13 @@ export class RoadSystem {
                     // a via and back across itself 5–7 m higher or lower (3655922532, 2829222530).
                     if (avoid && this._storyHits(c, occupied, 2 * (this._params.roadHalfWidth ?? 5))) continue
                     const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
-                    let ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: i === 1 ? gA : undefined })
-                    // the start grade gives way before the route does (slice 10: 3717546984's leg had no profile from its cut's grade)
-                    if ((this._v2Infeasible || 0) > inf0 && i === 1 && gA != null) { this._v2Infeasible = inf0; ts = this._v2GradePts(P, A, { yA: yS, yB: yE }) }
+                    // A piece leaves and meets a stretch on the stretch's own grade over STORY_PIN_M (owner's drive 2026-11-28,
+                    // "really wobbly right where the first rock slide appears": 563656175's first site met a piece climbing
+                    // 21 % against its −4 %, and the junction blend bent the break 1.6 m down into the site's deck).
+                    const gS = i === 1 ? gA : (ends[i - 1].W ? ends[i - 1].B.g : undefined), gE = ends[i].W ? ends[i].A.g : undefined
+                    let ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: gS, gB: gE, pinM: ends[i - 1].W || ends[i].W ? STORY_PIN_M : 0 })
+                    // the grades give way before the route does (slice 10: 3717546984's leg had no profile from its cut's grade)
+                    if ((this._v2Infeasible || 0) > inf0 && (gS != null || gE != null)) { this._v2Infeasible = inf0; this._storyPinDropped = (this._storyPinDropped || 0) + 1; ts = this._v2GradePts(P, A, { yA: yS, yB: yE }) }
                     if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
                     best = { c, P, A, ts }
                     break
@@ -5857,7 +5863,7 @@ export class RoadSystem {
         // cutMax of the ground there (a crest over the ridge), priced == built. Up to three rounds (a
         // re-solve can move a stub); if the forbidding is infeasible the original solve stands.
         const solve = (o) => {
-            if (opts.gA != null) o = { ...o, gA: opts.gA }   // FEAT-326 PROTOTYPE: a story road's start grade (addStoryRun gA)
+            if (opts.gA != null || opts.gB != null) o = { ...o, gA: opts.gA, gB: opts.gB, pinM: opts.pinM }   // FEAT-326 PROTOTYPE: a story piece's end grades (addStoryRun)
             let p = profileSolve(st, yA, yB, o)
             let mask = null
             for (let round = 0; p && round < 3; round++) {

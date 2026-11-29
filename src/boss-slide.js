@@ -163,6 +163,25 @@ export function siteHolds (heightAt, e, s, S = SITE, P = BOSS) {
 }
 
 /**
+ * A boss site's undug deck along its straight (site `q` {x, z, dx, dz}, window ±W m): ONE straight grade, the
+ * least-squares line through the raw ground ~every 2 m, never the ground's short wobble. Owner's drive 2026-11-28: "the road
+ * is really wobbly right where the first rock slide appears" — the deck had been the raw ground less the dig sample by
+ * sample, its grade swinging up to 13 % between neighbouring 4 m samples (563656175's first site). Not a parabola: its end
+ * grades, which the reaches carry on, ran to the 24 % cap on noisy ground.
+ * digNeed measures the dig against the raw ground; digPad covers the ground's wobble about the line.
+ * @returns {(k: number) => number} the line's height k m along the heading from q
+ */
+export function siteDeck (rawH, q, W) {
+  const ks = [], ys = []
+  const m = Math.max(2, Math.round(W))   // 2m + 1 stations ~2 m apart, exactly symmetric about q
+  for (let i = -m; i <= m; i++) { const k = W * i / m; ks.push(k); ys.push(rawH(q.x + q.dx * k, q.z + q.dz * k)) }
+  let skk = 0, sky = 0, sy = 0
+  ks.forEach((k, i) => { skk += k * k; sky += k * ys[i]; sy += ys[i] })   // the stations are symmetric about q: Σk = 0
+  const g = sky / skk, a = sy / ks.length
+  return (k) => a + g * k
+}
+
+/**
  * How far [m] the road must dig in at a site, the deck at `q` ({x, z, y?, tx, tz}; y absent = the raw ground at each
  * station) on raw ground `rawH`. Per side and station (every 4 m along the site's straight, ±(heap/2 + marginM + 5)):
  *   - a DROP: the raw ground falls ≥ 45° for wallLen m along the slope, starting past where the fill (roadFillSlope 3:1
@@ -445,10 +464,13 @@ export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet =
   const skip = plan.sites.map(() => [])
   for (; leg; rounds++) {
     const ss = sites(), last = ss.at(-1) ?? plan.camp
-    // A site is a straight stretch through its window (heap ± marginM, + 5 m); its deck the raw ground less its dig
-    // (DEC-507: dug in up to digMax) all along it, as digNeed measured it.
+    // A site is a straight stretch through its window (heap ± marginM, + 5 m); its deck siteDeck's line less its dig
+    // (DEC-507: dug in up to digMax).
     const W = heapLenM() / 2 + SITE.marginM + 5
-    const dug = (st) => { const D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad); return (x, z) => rawH(x, z) - D }
+    const dug = (st) => {
+      const L = siteDeck(rawH, st, W), D = Math.min(ROUTE.digMax, st.dig + ROUTE.digPad)
+      return (x, z) => L((x - st.x) * st.dx + (z - st.z) * st.dz) - D
+    }
     const lp = leg.path.centerline.primitives.at(-1)   // the boss road leaves the camp the way the leg arrives (no kink at the join)
     const majorNodes = () => { const ss = sites(), last = ss.at(-1) ?? plan.camp
       return [{ ...campNode(), dx: Math.cos(lp.theta1), dz: Math.sin(lp.theta1) }, ...ss.map(st => ({ ...st, hold: W, holdY: dug(st) })), { x: plan.end.x, z: plan.end.z, ...dir(last, plan.end) }] }

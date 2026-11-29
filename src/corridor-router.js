@@ -670,7 +670,9 @@ function makeStepCost(C, yStep) {
  * @param {{s:number[],ground:number[]}} st stations (built by RoadSystem._v2GradePts)
  * @param {number} yA deck height pinned at station 0
  * @param {number} yB deck height pinned at the last station
- * @param {object} [opts] { yStep=0.5, costs=V2_COSTS, noBoreAt, gA } — gA: the start grade, pinned. noBoreAt (BUG-58): a per-station
+ * @param {object} [opts] { yStep=0.5, costs=V2_COSTS, noBoreAt, gA, gB, pinM } — gA / gB: the start / end grade, pinned
+ *        (FEAT-326 story roads): station 1 / n-2, and every station within pinM of that end, within one grid step of the
+ *        end's grade line. noBoreAt (BUG-58): a per-station
  *        Uint8Array; a marked interior station may not be a BORE, so its deck stays within cutMax of
  *        the ground there (see RoadSystem._v2GradePts, which marks the stations of a stub bore).
  * @returns {{y:number[], cls:number[], cost:number, segs:{cls:number,s0:number,s1:number,len:number}[]}|null}
@@ -696,6 +698,15 @@ export function profileSolve(st, yA, yB, opts = {}) {
     const tab = makeStationTables(C, yArr)
 
     const stepCost = makeStepCost(C, yStep)
+    // FEAT-326 PROTOTYPE: the grade pins (a story road leaving a trimmed world road on that road's own grade; a piece meeting
+    // a boss site's straight on the site's grade, so the join has no grade break to blend into the site's deck).
+    const gA = opts.gA == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gA))
+    const gB = opts.gB == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gB))
+    // With pinM the band is half a grid step (the nearest grid height to the line, never further): one step's band let the
+    // first 10 m station leave at the line's grade ± 5 %.
+    const pinM = opts.pinM ?? 0, pins = gA != null || gB != null, tol = pinM > 0 ? yStep / 2 + 1e-9 : yStep
+    const offPin = (i, y) => (gA != null && (i === 1 || st.s[i] - st.s[0] <= pinM) && Math.abs(y - yA - gA * (st.s[i] - st.s[0])) > tol)
+        || (gB != null && (i === n - 2 || st.s[n - 1] - st.s[i] <= pinM) && Math.abs(y - yB + gB * (st.s[n - 1] - st.s[i])) > tol)
 
     // ENDPOINTS ARE EXACT, not grid states: station 0 sits at yA and station n-1 at yB precisely
     // (junction node heights are a boundary CONDITION — a grid snap there would let two edges
@@ -724,11 +735,8 @@ export function profileSolve(st, yA, yB, opts = {}) {
         const kMax = Math.ceil(C.gMaxRoad * ds / yStep) + 1
         const c1 = new Float64Array(ny).fill(Infinity)
         const jNear = Math.round((yA - lo) / yStep)
-        // FEAT-326 PROTOTYPE: opts.gA pins the start grade — station 1 within one grid step of yA + gA·ds (a story road
-        // leaving a trimmed world road on that road's own grade; the world never passes it).
-        const gA = opts.gA == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gA))
         for (let j = Math.max(0, jNear - kMax); j <= Math.min(ny - 1, jNear + kMax); j++) {
-            if (gA != null && Math.abs(yOf(j) - yA - gA * ds) > yStep) continue
+            if (pins && offPin(1, yOf(j))) continue
             if (noBore && noBore[1] && classOf(yOf(j) - st.ground[1], C) === CLS.BORE) continue
             c1[j] = stepCost(yA, st.ground[0], yOf(j), st.ground[1], ds)
         }
@@ -752,6 +760,7 @@ export function profileSolve(st, yA, yB, opts = {}) {
             const y1 = yArr[j]
             const clsJ = clsTo[j], rateJ = rateTo[j], jBore = clsJ === CLS.BORE
             if (jBore && noBore && noBore[i]) { ci[j] = Infinity; continue }
+            if (pins && offPin(i, y1)) { ci[j] = Infinity; continue }
             let best = Infinity, bestK = -1
             for (let k = Math.max(0, j - kMax); k <= Math.min(ny - 1, j + kMax); k++) {
                 const p = prev[k]
