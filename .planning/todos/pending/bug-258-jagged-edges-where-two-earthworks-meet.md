@@ -12,11 +12,9 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-Landing request ready (lane b, 2026-11-29): main merged, owner's limits applied (DEC-538..544), landing run 171/174
-(`wip/bug-258/land-gates.log`). Reds: vertical-curvature (BUG-273's seed-3 portal) and road-clearance (BUG-274's two
-pairs), known per DEC-544; expedition-camp seed 2611481022 is NOT covered by a ruling: the fade picks a sibling leg 51-55 m
-away while its own road has spots 37 and 52 m out (returnPoint = nearest spot of any road). Orchestrator/owner: land with it
-known-red, or fix returnPoint first.
+Landing request ready (lane b, 2026-11-29): main merged, owner's limits applied (DEC-538..544). The expedition-camp red is
+fixed (0336d160: the fade returns on the row's own road, DEC-540). Remaining reds: vertical-curvature (BUG-273) and
+road-clearance (BUG-274), known per DEC-544. Orchestrator: land.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -117,7 +115,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] (B) B2's reds classified (Log 2026-11-27); 3 fixed/re-pinned (vertical-curvature open, scenario-route, camp-reach) + story-start-clear ruler
 - [x] (B) owner rules the three limits and three defects (card bug258-three-limits, DEC-538..544, 2026-11-28); applied 2026-11-29
 - [x] (B) landing run after main merge: 171/174, tutorial seed re-verified (2026-11-29)
-- [ ] (B) expedition-camp seed 2611481022 sibling-leg return: ruled or fixed
+- [x] (B) expedition-camp seed 2611481022 sibling-leg return: fixed, own road first per DEC-540 (0336d160)
 - [ ] (B) landed
 
 ## Decisions
@@ -188,3 +186,6 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   post-merge (7.02 km). Landing run 171/174: bank-steps 10, pad aspect 41.1, connector-bend-bumps green; red vertical-curvature
   (BUG-273), road-clearance (BUG-274, 2 pairs), expedition-camp seed 2611481022 (sibling-leg return, pre-existing on the branch;
   main green on its 8 seeds). Probe wip/bug-258/ec-probe.mjs.
+- 2026-11-29 (lane b): 0336d160 returnPoint returns on the row's own road (road of the nearest barricade within 60 m), falling
+  back to the nearest spot of any road (DEC-540). expedition-camp green on all 8 seeds. Affected run (41 gates, --serial)
+  started detached, log wip/bug-258/ec-gates.log; not finished at hand-off.
