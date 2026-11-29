@@ -61,7 +61,7 @@ import { existsSync, mkdirSync, writeFileSync, appendFileSync, readFileSync } fr
 import { dirname, join, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadavg, cpus } from 'node:os'
-import { CHROME, launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(HERE)
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
@@ -497,6 +497,7 @@ async function session (build, seed, rep) {
     return r
   } catch (e) {
     console.log(`${tag}: FAILED — ${e.message}`)
+    if (/CDP timeout/.test(e.message)) console.log(await freezeProbe(client))   // PERF-56: a hung page names its loop
     return { build: build.name, seed, rep, valid: false, failed: e.message, load }
   } finally { try { tc?.kill() } catch {} tc = null; client.close(); cleanup(); psRoot = 0 }
 }
