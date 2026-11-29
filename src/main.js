@@ -1360,7 +1360,7 @@ function _machineWords () {
 function _paintAlerts (dt) {
   const t = performance.now()
   for (const [id, at] of _wordExpiry) if (t >= at) { _alerts.close(id); _wordExpiry.delete(id) }
-  if (gpsSystem?.wrongWay) _alerts.open('wrongWay', 'Wrong way. Turn around')
+  if (gpsSystem?.wrongWay && !map2d.isOpen()) _alerts.open('wrongWay', 'Wrong way. Turn around')   // BUG-280: never over the map
   else _alerts.close('wrongWay')
   const a = _alerts.tick(dt)
   const el = document.getElementById('machine-word')

@@ -18,7 +18,8 @@ Hide the prompt while the map is open; one check.
 Owner: "Wrong way turnaround should never display over the map"
 
 ## Tracker
-- [ ] No wrong-way prompt while the map is open
+- [x] No wrong-way prompt while the map is open (code; main.js has no pure check, only cdp-smoke covers it; owner look pending)
 
 ## Log
 - 2026-11-28 — minted from the inbox note.
+- 2026-11-28 — lane u: the one place the prompt opens is main.js _paintAlerts (per-frame mirror of gps.wrongWay), which never looked at the map. It now opens only while !map2d.isOpen(); the open alert closes the same frame the map opens. Not run: no gate reaches main.js.
