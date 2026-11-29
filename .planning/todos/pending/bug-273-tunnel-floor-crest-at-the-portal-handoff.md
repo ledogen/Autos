@@ -39,9 +39,8 @@ portal at the junction's slow-speed curvature rule, which is looser than the bor
 - 2026-11-28, owner (card bug258-three-limits item 5): "all else approved": the tunnel's 0.04 per metre limit binds across the portal, its own task (DEC-542).
 
 ## Open questions
-- The recovery needs the bore's own curvature line across a portal (bore samples inside the reach free, held to the bore
-  rule), and src has no bore κ constant (0.04 lives only in the gate). [DEFAULT] the orchestrator mints that as its own
-  task with a number the owner rules; until then the seed-3 0.041 stays red.
+- None. The bore's line in src is DEC-542's own number, 0.04 /m (BORE_FLOOR_KMAX), on the centreline; the gate reads it on
+  the wheel tracks too, where the bank adds a little (all bore sites ≤ 0.039 on 23 seeds).
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from the BUG-258 triage.
