@@ -1215,13 +1215,13 @@ const STEPS = [
     await useItem('spareTire')
     check(await js('document.querySelectorAll("#dmg-screen .ds-pbtn[data-track]:not(:disabled)").length') === 4, 'the spare cannot go on every corner')
     check(await js('!document.querySelector("#dmg-screen [data-act=pick-do]")'), 'a confirm showed before a tire was picked')
-    // BUG-109: the D-pad reaches the pictogram's parts and the list's rows (not only the buttons), lights
-    // the part as the mouse's hover would, and A picks it.
+    // FEAT-336 (owner, 2026-11-28; narrows BUG-109 for a tire pick): the D-pad reaches ONLY the picker's
+    // tire buttons, and A picks one.
     await padOn()
-    const onPart = 'document.querySelector("#dmg-screen .nav-focus")?.matches(".ds-part[data-track^=tire], .ds-row[data-track^=tire]")'
+    const onPart = 'document.querySelector("#dmg-screen .nav-focus")?.matches(".ds-pick .ds-pbtn[data-track^=tire]")'
     for (let i = 0; i < 24 && !await js(onPart); i++) await btn(i < 12 ? 13 : 14)
     const part = await navFocus()
-    check(await js(onPart), `the D-pad on the damage screen never reached a tire's part or row (stuck on "${part}")`)
+    check(await js(onPart), `the D-pad on the damage screen never reached a tire's picker button (stuck on "${part}")`)
     check(await js(`!!document.querySelector('#dmg-screen .hot[data-track="${part}"]')`), `the D-pad on ${part} lit no hover`)
     await btn(0)
     check(await until(() => js('!!document.querySelector("#dmg-screen [data-act=pick-do]")'), 1000), `A on ${part} picked nothing`)
