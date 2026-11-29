@@ -17,6 +17,8 @@ orchestrator set. Options and counts in Open questions (3). The candidate sits o
 not landing-quality: it also turns `seed6 fork -3,1,1` red (27.4 m, rule 28.5, over 16 m). Until the call, road-clearance
 stays red on main at the two named pairs (DEC-544).
 The before/after sheet for that call: wip/bug-274/sheet/contact.png (8 cases; tutorial seed unaffected).
+C4, the narrow candidate (2026-11-29), on `land/bug-274-narrow`: 15 runs move (1.4 %), seed 3's pair fixed, seed 6's stays red
+(its only clearing re-search adds a 12 m-radius hook). Three-column sheet: wip/bug-274/sheet/contact3.jpg + case3-1..10.png.
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -66,6 +68,7 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   | C3 alone | 76 (7.3 %) | 28 / 667 m | 4 (0 graze) | 414 | 23 |
   | C2 + C3 (on the branch) | 88 (8.4 %), 16 of 17 windows | 28 / 667 m | 3 (0 graze) | 416 | 23 |
   | C2 + C3, 16 m band only | 59 (5.7 %) | 25 / 667 m | 6; seed 3 stays red | 415 | 23 |
+  | C4 narrow (`land/bug-274-narrow`) | 15 (1.4 %), 5 of 17 windows | 19 / 169 m | 6 (0 graze); seed 3 fixed, seed 6 stays red | 411 | 23 |
   fingerprint-world: 3 of 6 windows differ (seed6 origin, seed11 origin, seed6 fork). The fix is broad because
   pass-2 losers' fitted lines break the rule against the winners' pass-1 lines often (14–18 re-searches per window),
   and most of those the final T plan resolves today. [DEFAULT, lane b] C2 + C3 after a before/after screenshot sheet of
@@ -82,3 +85,7 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   there). Seen: case 4's "667 m move" is a 1.6 km spur no longer built in that window (place still reached when centred
   on it); cases 2, 3, 5 get uglier (hook, zig-zag, acute V corners). tutorial-seed PASS on the branch, all 7 legs
   identical to main (0.00 m); the 2557780911 census window moves 3 runs by ≤ 16 m, off the route.
+- 2026-11-29 (lane b): C4 @ land/bug-274-narrow: re-search a loser only if its fitted pass-2 line is still short past the geometric
+  throats, bores and pass-1 T cessions; refuse a re-search that costs > 1.25x, tightens min radius, loses feasibility, or crosses a
+  partner. 15 of 1042 runs move (1.4 %), pairs 8 → 6, junctions/components unchanged, 0 places lose a road. road-clearance: seed 3
+  ok, seed 6 red (radius bar), seed6 fork green; tutorial-seed PASS, 7 legs identical. Sheet wip/bug-274/sheet/case3-*.png.
