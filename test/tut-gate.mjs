@@ -184,7 +184,9 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
 // ── 6. FEAT-305 (tutorial round 5) ──
 { const nav = readFileSync(new URL('../src/menu-nav.js', import.meta.url), 'utf8'), hud = readFileSync(new URL('../src/hud-menu.js', import.meta.url), 'utf8')
   // DEC-443: the highlight and the B menu walk every item; a locked one is refused only when pressed (the click listener)
-  ok(/const live = \(c\) => \[\.\.\.c\.querySelectorAll\(ITEMS\)\]\.filter\(el => el\.offsetParent !== null\)\n/.test(nav), 'DEC-443: menu-nav live() fences nothing')
+  ok(/const live = \(c\) => \[\.\.\.c\.querySelectorAll\(c\.classList\.contains\('picking'\) \? PICK_ITEMS : ITEMS\)\]\.filter\(el => el\.offsetParent !== null\)\n/.test(nav), 'DEC-443: menu-nav live() fences nothing (but a tire pick)')
+  ok(/PICK_ITEMS = '\.ds-pick button:not\(:disabled\)'/.test(nav), 'FEAT-336: a tire pick lets the arrows reach only the picker column')
+  ok(/data-act="pick-do" data-primary/.test(readFileSync(new URL('../src/damage-screen.js', import.meta.url), 'utf8')), 'FEAT-336: the pick\'s confirm is the primary, so pick + confirm is two presses')
   ok(/if \(!allowsEl\(cur\)\) return/.test(nav), "DEC-443: a locked slider takes no arrow step")
   ok(/^const items = usable$/m.test(hud) && !/refuse\(/.test(hud), 'DEC-443: the B menu walks every usable icon, and a wrong pick is silent')
   ok(/ \.tut-locked \{ opacity: 0\.35 !important; \}/.test(html) && /input\.tut-locked \{ pointer-events: none/.test(html),

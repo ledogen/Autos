@@ -597,7 +597,7 @@ export class DamageScreen {
     const what = T == null ? null : T.track ? TRACKS[T.track].label : T.corner != null ? CORNER_NAME[T.corner]
       : j.loose.find(r => r.index === T.index)?.name
     h += what
-      ? `<div class="ds-sub">${what}</div>` + j.actions(T).map((a, i) => `<button class="ds-pbtn ok" data-act="pick-do" data-i="${i}">`
+      ? `<div class="ds-sub">${what}</div>` + j.actions(T).map((a, i) => `<button class="ds-pbtn ok" data-act="pick-do" data-primary data-i="${i}">`
         + (a.icon ? `<img src="assets/items/${a.icon}.png" alt="">` : '') + `${a.label}</button>`).join('')
       : `<div class="dp-hint">Pick a ${j.tracks ? 'part' : 'tire'}.</div>`
     this.pickEl.innerHTML = h
