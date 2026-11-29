@@ -45,6 +45,7 @@
 //                  the render at 1200 lines, High/Ultra render device-native, so the pixel count is the window's.
 //        --probe   count road resolves per second (PERF-42) and list the CSS animations running (PERF-48) — wraps a hot
 //                  path, so its ms are not for comparing
+//        --hour=H  PERF-56: push the run clock to hour H (0-24) before the drive, e.g. --hour=21 for night
 //        --fake-audio  Chrome's --disable-audio-output (a fake sink whose clock runs at 1.0 s/s): for a host whose
 //                  CoreAudio is wedged (PERF-47). The game's audio work still runs; nothing reaches the speakers.
 //        --profile PERF-48: a Chrome trace per phase (every thread of every process, the JS sampling profiler, GC) to
@@ -446,6 +447,9 @@ async function session (build, seed, rep) {
     await sleep(2000)
     if (await js('window.__vs.ignition?.state') !== 'running') { await key('i', true); await until(() => js('window.__vs.ignition?.state === "running"'), 8000); await key('i', false) }
     if (await js('!!window.__vs.parked')) await tap(' ')
+    // PERF-56 --hour=H: the run clock pushed forward to that hour (night: lamps, headlights, the lit places) before the drive.
+    if (arg('hour')) await js(`(D => D.advanceMinutes(Math.round(((${+arg('hour')} - D.hour() + 24) % 24) * 60)))(window.__day())`)
+    for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
     await js(`window.__seed = ${seed}`)
     if (has('probe')) await js('window.__benchProbe = true')
     const info = await js(PAGE)
