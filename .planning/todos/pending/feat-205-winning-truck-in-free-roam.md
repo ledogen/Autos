@@ -12,8 +12,7 @@ lane: A
 # FEAT-205: Beating the game saves your truck — load the winning truck in free roam
 
 ## Next steps
-Built and landed (land/shopui-1115, DEC-250); every box ticked. The debug "Save as winning truck" button has not been clicked in
-a live game (card feat205-try answered with the button request). Close after one live click, or close as is.
+The free-roam truck row never drew: the option table had it, index.html had no button for it (owner found it 2026-11-28 on :3889). Fixed on main ff7dae53 and on proto/feat-326-boss. Still to do: the owner sees the row (New game, mode free roam, above gearbox) on :3889; rebuild :8002; one browser check that picking "winning truck" fits the saved parts. Close after that.
 
 ## Summary
 When a run is won, the truck's configuration is written to the save file. Free roam can then load that truck.
@@ -25,7 +24,7 @@ When a run is won, the truck's configuration is written to the save file. Free r
 
 ## Tracker
 - [x] A win writes the truck configuration to the save
-- [x] Free roam offers the saved truck and builds it
+- [ ] Free roam offers the saved truck and builds it (the row was never drawn until ff7dae53; unverified in a browser)
 - [x] A gate round-trips a configuration through the save
 
 ## Decisions
@@ -44,3 +43,4 @@ When a run is won, the truck's configuration is written to the save file. Free r
 - 2026-11-14: built. `putTruck`/`loadTruck` in src/save.js (own key `autos-truck/1`, survives the run's end); `_endRun('win')` writes parts snapshot + gearbox; free-roam setup page gets a `truck` row (stock / winning truck, shown only when one is saved). Free roam now always starts on stock parts (`partsSystem.start()`) unless the winner is picked. Gate: run-save.mjs extended. No DEC conflicts (DEC-008 allows exactly this).
 - 2026-11-15 (lane u, land/shopui-1115): button in debug.js Part selector folder, calls main.js saveTruck -> putTruck({ parts: snapshot(), gearbox }). Not clicked in a live game.
 2026-11-16 (bookkeeping sweep): all Tracker boxes ticked; no open owner card. Ready to close (one live click of the debug button is the only unverified piece).
+- 2026-11-28: owner beat the boss on :3889, no truck row. Cause: no `button.mm-sel[data-key="truck"]` in index.html, ever. Added it + a check in test/run-save.mjs (ff7dae53). Free roam has no rule rows (endless is story-only): as designed.
