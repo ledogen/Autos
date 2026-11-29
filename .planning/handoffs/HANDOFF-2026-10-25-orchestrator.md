@@ -150,13 +150,19 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ### 11-28 night — newest block, wins
 
-- **HOLD LIFTED 11-28 17:15.** Owner: "prioritize the performance regression analysis. mac can be left quiet".
-  **AGENTS RUNNING (2):** c = PERF-56 (Opus, CarGame-perf56 `land/perf-56-thermal`, ref checkout CarGame-perf56-ref
-  @ 1b4cfd7c; bench A/B then bisect) · s = BUG-279 firewood explodes after a freeze (Opus, CarGame-bug279
-  `land/bug-279-cargo-freeze`; told to run nothing heavy while the bench runs). NOTHING else heavy until PERF-56
-  reports. Then: BUG-258 rulings (below), clouds, and a Sonnet agent for BUG-278, BUG-280, FEAT-337, FEAT-336.
-  Intake done: BUG-278..280, FEAT-336..338, PERF-56 minted and replied; FEAT-338 waits on card
-  `feat338-steering-assist-reference`. Next ids: BUG-281 · FEAT-339 · PERF-57.
+- **11-28 19:15. AGENTS RUNNING (2):** c = PERF-56 (Opus, CarGame-perf56 `land/perf-56-thermal`, ref CarGame-perf56-ref
+  @ 1b4cfd7c; owner's top priority, the Mac stays quiet for its bench) · a = boss slice 15 (Opus, CarGame-rockcost
+  `proto/feat-326-boss`, :3889; DEC-527..533: clock from par, HUD, prep card, camp shelf, barrier reset, run-log boss
+  events; runs nothing heavy while the bench runs).
+- **TO LAND when the bench is off the machine:** BUG-279 `land/bug-279-cargo-freeze` @ 71ba35e3 (CarGame-bug279; 49/49
+  affected gates, new gate cargo-park; riders carried when the engine cuts the chassis step short). Merge, smoke,
+  pad-e2e, rebuild :8002 (which also still lacks FEAT-205's row button ff7dae53).
+- **Queue after that:** boss slice 16 (smooth slide sites, the load ASSET-94 + 300 kg DEC-532, FEAT-341 charge juice) ·
+  BUG-281 tire pops at walking speed, then FEAT-340 tire strength (DEC-531) · BUG-258 rulings (below; its records now
+  start at DEC-534) · clouds · a Sonnet agent for BUG-278, BUG-280, FEAT-337, FEAT-336, FEAT-339.
+- Intake done 11-28: BUG-278..281, FEAT-336..341, PERF-56, ASSET-94. Owner drove the boss twice 11-28 evening; his
+  words are in the FEAT-326 ticket log. Still open on the boss: placeholder lines, the gate after "keep playing", empty
+  grade rows on the win card (no card: ask at the slice-15 look card).
 - Main = 770f7f27 + this commit, NOT pushed (origin/main = 281e71a1). :8002 rebuilt. Landed 11-28: saturated terrain
   and prop colours, BUG-276 (route houses left standing in free roam), DEC-525 (sign threshold 15 km/h), BUG-263 closed.
 - **Boss (FEAT-326):** `proto/feat-326-boss` @ 639fc39f on :3889, slices 8-14 done (prep card, cut-off party
@@ -164,13 +170,13 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   Main is not merged into it.
 - **Rounded ridges (BUG-258):** `land/bug-258b-ridge-round` in CarGame-bug258b on :3890. Owner answered
   `bug258-tutorial-seed-pick` (2557780911, DEC-526 on the branch) and `bug258-three-limits` ("wall reset = 10 m inside
-  the wall; all else approved"). TO DO when the hold lifts (agent was stopped minutes in; read the branch log first):
+  the wall; all else approved"). TO DO (agent was stopped minutes in; read the branch log first):
   bank-steps cap 7 to 10, sliver cap 40 to 45, the wall reset rule, re-point connector-bend-bumps + open BUG-277,
-  records from DEC-527, land with BUG-273 / BUG-274 as named single-site known reds.
+  records from DEC-534, land with BUG-273 / BUG-274 as named single-site known reds.
 - **Clouds (FEAT-335):** agent stopped minutes in; worktree CarGame-clouds may exist, port :3891 planned.
-- **Waiting on the owner, by card:** `feat326-boss-drive` · `feat338-steering-assist-reference` · `feat334-free-roam-signs-pick` · `bug271-job-legs-pick` ·
+- **Waiting on the owner, by card:** `feat338-steering-assist-reference` · `feat334-free-roam-signs-pick` · `bug271-job-legs-pick` ·
   `infra16-items-tab-look` · older cards in owed/. My own chore, no card: `items/_lines.json` vs card `givers-lines`.
-- **Next ids: DEC-527 · BUG-277 (reserved, bank reversals) · BUG-281 · FEAT-339 · PERF-57 · ASSET-94 · INFRA-18.**
+- **Next ids: DEC-534 · BUG-277 (reserved, bank reversals) · BUG-282 · FEAT-342 · PERF-57 · ASSET-95 · INFRA-18.**
 
 ### 11-28 late — superseded by the block above
 
