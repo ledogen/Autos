@@ -150,6 +150,17 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ### 11-29 04:00 — newest block, wins
 
+- **UPDATE 11-29 morning (wins over the lines below):** main = 3bf02a31 + this commit, :8002 rebuilt there, smoke 43
+  steps + pad-e2e green. BUG-258 rounded ridges LANDED (DEC-538..544, BUG-277 opened, BUG-275 closed; the barricade
+  reset now returns on the row's own road; known reds vertical-curvature = BUG-273 and road-clearance = BUG-274 only);
+  it is item 11 on `landed-1129-look`. Boss prototype head 000d4415: + the load (ASSET-94 expedition-load.glb, 300 kg
+  welded, items 11-12 on its card); boss-slide-proof's 30 km/h rams are report-only per DEC-523 (one heap in five lets
+  a ram through on both owner seeds, already so before BUG-281; ram RATE vs the tire fix not measured; proof flags
+  --site --ram --variants --opt exist). fingerprint-world identical for the deck change. Clouds built, held for a look:
+  CarGame-clouds `land/feat-335-clouds` @ 9f1d3c8a on :3891, card `feat335-clouds-look` (19/19 gates; merge main before
+  landing). AGENT RUNNING: BUG-285 night stall (bench, quiet Mac). Queue after it: BUG-273, BUG-274 (road, one at a
+  time), FEAT-340 after its card. Next ids: DEC-545 · BUG-286.
+
 - **Main = 0b9a2b1e + this commit, NOT pushed (origin/main = 281e71a1; "dont push" stands).** :8002 rebuilt at
   0b9a2b1e. Landed 11-29 (two rounds; gates green, cdp-smoke 43 steps, pad-e2e ALL OK): PERF-56 map occluder + bench
   fixes, BUG-279, BUG-281 (gate bug281-rubble-pop-lab, BOSS sizes inlined until boss-slide.js lands), batch-1128
