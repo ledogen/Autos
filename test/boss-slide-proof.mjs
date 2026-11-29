@@ -18,7 +18,9 @@
 // throw delay (BOSS.cooldownS) refuses a second charge until it has run out.
 //
 // Run: node test/boss-slide-proof.mjs [--sites=4] [--drives=1] [--reps=3] [--seed=1828043085]   (0 skips a part)
-//   narrow a --boss run: --site=4 drives only that site (0-based, as printed); --ram=3.5,-3.5 drives only those lines, at RAM_KMH
+//   narrow a --boss run: --site=4 drives only that site (0-based, as printed); --ram=3.5,-3.5 drives only those lines, at RAM_KMH;
+//   --variants=K drives each line on K heaps (build seeds si+1, +7919, …: the heap is chaotic, one heap is one sample);
+//   TRACE=1 prints each drive every 0.25 s (s past the near face, speed, body over its rest height, pitch, tire–rock contacts)
 
 import { registerHooks } from 'node:module'
 import fs from 'node:fs'
@@ -52,7 +54,7 @@ const { REGION_RADIUS_M, REGION_WARM_RADIUS_M } = await import('../src/story.js'
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
 const ROUTE = arg('boss', null)    // slice 4: one seed's story region, the boss world (implies --sites=0 --reps=0)
 const REPS = ROUTE ? 0 : +arg('reps', 3), SEED = ROUTE ? parseWorldSeed(ROUTE) : +arg('seed', 1828043085), SITES = ROUTE ? 0 : +arg('sites', 4), DRIVES = +arg('drives', 1)
-const ONLY_SITE = arg('site', null), RAM_ONLY = arg('ram', null)?.split(',').map(Number)
+const ONLY_SITE = arg('site', null), VARIANTS = +arg('variants', 1), RAM_ONLY = arg('ram', null)?.split(',').map(Number)
 const DT = 1 / 60, BED = DEFAULT_VEHICLE_MODEL.bed ?? null
 const q = (a, f) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))] }
 const st = a => `${q(a, 0.5).toFixed(3)} / ${q(a, 0.99).toFixed(3)}`
@@ -219,13 +221,20 @@ function buildAt (site, seed) {
 }
 
 /** Drive at the slide from 25 m short along line `c` at `kmh` for 14 s: m past its far end (> 0 = through). */
+const TR = process.env.TRACE ? { n: 0, down: 0, downD: 0, bodyY: computeStaticEquilibrium(P).bodyY } : null
+if (TR) { const cs = E.contactSphere.bind(E); E.contactSphere = (c, r, o) => { const hs = cs(c, r, o); if (o?.skipWeldedTo !== undefined) for (const h of hs) { TR.n++; if (h.normal.y < -0.1) { TR.down++; TR.downD = Math.max(TR.downD, h.depth) } } return hs } }
 function driveLine (sl, c, kmh = DRIVE_KMH) {
   park(sl.s0 - sl.dir * 25, c, sl.dir); sNear = sl.s0 - sl.dir * 25
   for (let i = 0; i < 20; i++) step()
   const v = kmh / 3.6
   vs.handbrake = false
   vs.velocity.copy(fwd.set(0, 0, -1).applyQuaternion(vs.quaternion).multiplyScalar(v)); vs.wheelOmega = [0, 1, 2, 3].map(() => v / P.wheelRadius)
-  for (let i = 0; i < 14 * 60; i++) { pursue(v, c, sl.dir); step() }
+  for (let i = 0; i < 14 * 60; i++) {
+    pursue(v, c, sl.dir); if (TR) TR.n = TR.down = TR.downD = 0
+    step()
+    if (TR && i % 15 === 14) { const fw = fwd.set(0, 0, -1).applyQuaternion(vs.quaternion), e = new THREE.Euler().setFromQuaternion(vs.quaternion, 'YXZ')
+      console.log(`      t ${((i + 1) / 60).toFixed(2)} s ${((sNear - sl.s0) * sl.dir).toFixed(1)} v ${(vs.velocity.dot(fw) * 3.6).toFixed(1)} km/h lift ${(vs.position.y - deckY(vs.position.x, vs.position.z) - TR.bodyY).toFixed(2)} m pitch ${(e.x * 180 / Math.PI).toFixed(1)}° thr ${vs.throttle.toFixed(2)} rock contacts ${TR.n} (face down ${TR.down}, deepest ${TR.downD.toFixed(3)} m)`) }
+  }
   return (sNear - (sl.s0 + sl.dir * sl.len)) * sl.dir
 }
 
@@ -242,9 +251,9 @@ function blockSite (site, si) {
   if (mp.widest >= TRACK_W) console.log(`    map, c = −${BAND_M} … +${BAND_M} m left to right (1 m squares), ${PRE_M} m short of the heap at the top:\n      ` + mp.pic.join('\n      '))
   for (const [kmh, lines] of !DRIVES ? [] : RAM_ONLY ? [[RAM_KMH, RAM_ONLY]] : [[DRIVE_KMH, LINES], [RAM_KMH, RAMS]]) {
     const through = []
-    for (const c of lines) {
-      const past = driveLine(buildAt(site, si + 1), c, kmh)
-      through.push(`${c}: ${past > 0 ? 'THROUGH' : 'held'} (${past.toFixed(1)} m)`)
+    for (const c of lines) for (let j = 0; j < VARIANTS; j++) {
+      const past = driveLine(buildAt(site, si + 1 + 7919 * j), c, kmh)
+      through.push(`${c}${VARIANTS > 1 ? `#${j}` : ''}: ${past > 0 ? 'THROUGH' : 'held'} (${past.toFixed(1)} m)`)
       if (past > 0) fails++
     }
     console.log(`    drives at ${kmh} km/h, line c → m past the far end: ${through.join(' · ')}`)
