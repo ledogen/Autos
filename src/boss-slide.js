@@ -750,6 +750,80 @@ function meshVolume (geo) {
 }
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _ax = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0)
+const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _q0 = new THREE.Quaternion(), _bp = new THREE.Vector3()
+const _ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+
+/**
+ * FEAT-341: the cartoon blast (owner 2026-11-28: "cute cartoony explosion. fun playful video game vibes"). ART-STYLE.md:
+ * flat colours, faceted, no textures. Balls, not sprites: an unlit fireball cluster (a yellow core, orange and red balls
+ * flung out) under lit faceted dust puffs that billow out and up. Every ball pops up to size fast and then SHRINKS to
+ * nothing (the cartoon "poof") rather than fading, so nothing is transparent. Two instanced meshes = two draw calls
+ * for every blast at once; a blast that finds its pool full overwrites the oldest balls.
+ */
+const FIRE_COLS = [0xffe14d, 0xff9a2e, 0xf2552c]           // [DEFAULT] core, orange, red-orange
+const PUFF_COLS = [0xe8dcc8, 0xcfc4b2, 0xb9ad9a]           // [DEFAULT] warm dust greys
+const FIRE_N = 7, PUFF_N = 9, FX_POOL = 3                   // balls a blast; blasts the pool holds at once
+class CartoonBlast {
+  constructor (scene) {
+    const geo = new THREE.IcosahedronGeometry(1, 1)
+    const mk = (mat, n) => {
+      const m = new THREE.InstancedMesh(geo, mat, n)
+      for (let i = 0; i < n; i++) { m.setMatrixAt(i, _ZERO); m.setColorAt(i, _c.setHex(0xffffff)) }
+      m.count = 0; m.frustumCulled = false
+      scene.add(m)
+      return m
+    }
+    this._fire = mk(new THREE.MeshBasicMaterial(), FIRE_N * FX_POOL)
+    this._puff = mk(new THREE.MeshLambertMaterial({ flatShading: true }), PUFF_N * FX_POOL)
+    this._balls = []   // { mesh, slot, c, dir, dist, rise, smax, delay, life, age }
+    this._cur = new Map([[this._fire, 0], [this._puff, 0]])
+  }
+
+  /** A blast at `c` sized to `R` m (BOSS.blastR). */
+  spawn (c, R) {
+    const ball = (mesh, col, dist, rise, smax, delay, life) => {
+      const n = mesh.instanceMatrix.count, slot = this._cur.get(mesh)
+      this._cur.set(mesh, (slot + 1) % n)
+      const k = this._balls.findIndex(b => b.mesh === mesh && b.slot === slot)
+      if (k >= 0) this._balls.splice(k, 1)
+      mesh.setColorAt(slot, _c.setHex(col)); mesh.instanceColor.needsUpdate = true
+      const a = Math.random() * Math.PI * 2, up = 0.15 + 0.7 * Math.random()   // the upper hemisphere, flattish
+      const dir = new THREE.Vector3(Math.cos(a) * (1 - up), up, Math.sin(a) * (1 - up)).normalize()
+      this._balls.push({ mesh, slot, c: { x: c.x, y: c.y, z: c.z }, dir, dist, rise, smax, delay, life, age: 0 })
+    }
+    ball(this._fire, FIRE_COLS[0], 0, 0.3 * R, 0.35 * R, 0, 0.32)
+    for (let i = 1; i < FIRE_N; i++)
+      ball(this._fire, FIRE_COLS[1 + (i & 1)], (0.25 + 0.25 * Math.random()) * R, 0.1 * R, (0.15 + 0.1 * Math.random()) * R, 0, 0.3 + 0.2 * Math.random())
+    for (let i = 0; i < PUFF_N; i++)
+      ball(this._puff, PUFF_COLS[i % 3], (0.45 + 0.4 * Math.random()) * R, (0.2 + 0.3 * Math.random()) * R,
+        (0.18 + 0.14 * Math.random()) * R, 0.04 + 0.08 * Math.random(), 0.8 + 0.5 * Math.random())
+  }
+
+  update (dt) {
+    if (!this._fire.count && !this._puff.count && !this._balls.length) return
+    for (let i = this._balls.length - 1; i >= 0; i--) {
+      const b = this._balls[i]
+      b.age += dt
+      const u = Math.max(0, (b.age - b.delay) / b.life)
+      if (u >= 1) { this._balls.splice(i, 1); b.mesh.setMatrixAt(b.slot, _ZERO); continue }
+      const out = 1 - (1 - u) ** 3                                  // ease-out flight
+      const grow = 1 - (1 - Math.min(1, u / 0.18)) ** 3             // pops to size in the first 18 % of its life
+      const shrink = u < 0.55 ? 1 : 1 - ((u - 0.55) / 0.45) ** 2    // then shrinks to nothing over the last 45 %
+      const s = b.age < b.delay ? 0 : b.smax * grow * shrink
+      _bp.set(b.c.x + b.dir.x * b.dist * out, b.c.y + b.dir.y * b.dist * out + b.rise * out, b.c.z + b.dir.z * b.dist * out)
+      b.mesh.setMatrixAt(b.slot, _m.compose(_bp, _q0, _s.setScalar(Math.max(1e-4, s))))
+    }
+    for (const m of [this._fire, this._puff]) {
+      m.count = this._balls.some(b => b.mesh === m) ? m.instanceMatrix.count : 0
+      m.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  clear () {
+    for (const b of this._balls) b.mesh.setMatrixAt(b.slot, _ZERO)
+    this._balls.length = 0; this._fire.count = 0; this._puff.count = 0
+  }
+}
 
 export class BossSlide {
   /** @param {{debris, scene, road: () => object, heightAt: (x:number, z:number) => number}} deps */
@@ -776,10 +850,8 @@ export class BossSlide {
     this.shoulders = []        // [{ x, y, z, c, nx, nz, hx, tris (world), R, mesh, p0 }] the static shoulder rocks
     this.shoulderBody = null   // the last slide's static engine body (one a slide)
     this._bodies = []          // every slide's
-    this._flash = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, depthWrite: false }))
-    this._flash.visible = false; this._flashT = 0
-    scene.add(this._flash)
+    this._blastFx = new CartoonBlast(scene)   // FEAT-341
+    this.onBlast = null        // FEAT-341: (c) => void, main.js's sound and dust at a blast; set by the owner of the scene
   }
 
   get active () { return this.rocks.size > 0 || this.flights.length > 0 }
@@ -894,29 +966,24 @@ export class BossSlide {
     if (!body) return false
     this.charges--
     this.cooldown = this.P.cooldownS
-    this.flights.push({ body, t: 0 })
+    this.flights.push({ body, t: 0, p: { x: p.x, y: p.y, z: p.z } })   // p: where it is now (charge-audio.js's fuse)
     return true
   }
 
-  /** One frame: charges in flight go off on their first touch (once armed) or at the fuse; the flash fades. */
+  /** One frame: charges in flight go off on their first touch (once armed) or at the fuse; the blast plays out. */
   update (dt) {
     this.cooldown = Math.max(0, this.cooldown - dt)
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const f = this.flights[i]
       f.t += dt
-      if (!(f.t >= this.P.fuseS || (f.t >= this.P.armS && this._debris.touching(f.body)))) continue
       this._debris.pose(f.body, _p, _q)
+      f.p.x = _p.x; f.p.y = _p.y; f.p.z = _p.z
+      if (!(f.t >= this.P.fuseS || (f.t >= this.P.armS && this._debris.touching(f.body)))) continue
       this._debris.remove([f.body])
       this.flights.splice(i, 1)
       this.detonate({ x: _p.x, y: _p.y, z: _p.z })
     }
-    if (this._flash.visible) {
-      this._flashT += dt
-      const k = this._flashT / 0.3
-      this._flash.scale.setScalar(this.P.blastR * Math.min(1, 0.3 + k))
-      this._flash.material.opacity = Math.max(0, 1 - k)
-      if (k >= 1) this._flash.visible = false
-    }
+    this._blastFx.update(dt)
   }
 
   /**
@@ -952,14 +1019,14 @@ export class BossSlide {
       const J = P.blastK * Math.PI * P.sizeR[r.size] ** 2 * Math.max(0, 1 - r.d / P.blastR) / l
       this._debris.impulse(r.h, { x: J * dx, y: J * dy, z: J * dz }, r.p)
     }
-    this._flash.position.set(c.x, c.y, c.z); this._flash.visible = true; this._flashT = 0
-    this._flash.scale.setScalar(P.blastR * 0.3); this._flash.material.opacity = 1
+    this._blastFx.spawn(c, P.blastR)
+    this.onBlast?.(c)
   }
 
   /** Every rock and charge gone. */
   clear () {
     this._debris.remove([...this.rocks.keys(), ...this.flights.map(f => f.body)])
-    this.rocks.clear(); this.flights.length = 0; this.charges = 0; this.cooldown = 0; this._flash.visible = false
+    this.rocks.clear(); this.flights.length = 0; this.charges = 0; this.cooldown = 0; this._blastFx.clear()
     for (const b of this._bodies) this._eng.destroyBody(b)
     for (const k of this.shoulders) { this._scene.remove(k.mesh); k.mesh.geometry.dispose() }
     this.shoulders = []; this.shoulderBody = null; this._bodies = []

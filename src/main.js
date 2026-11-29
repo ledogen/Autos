@@ -139,6 +139,7 @@ import { stepContactAudio, setContactAudio } from './contact-audio.js'   // FEAT
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio } from './ambient-audio.js'   // FEAT-120: crickets, grass
 import { playCoin, playStinger, playTickTrain, playClack, playThud, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
+import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playGlassBreak, playCargoHit } from './glass-audio.js'   // FEAT-87: the rank tile shattering; FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
@@ -2952,6 +2953,10 @@ const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, s
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
 _bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
+bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and its dust off the ground under it
+  playBlast(Math.hypot(c.x - camera.position.x, c.y - camera.position.y, c.z - camera.position.z))
+  dustSystem.burst(c.x, _fxGroundYAt(c.x, c.z), c.z, bossSlide.P.blastR)
+}
 // FEAT-326 slice 4 PROTOTYPE (DEC-507..510): at story go-live the boss world is built from the seed (never saved): the
 // trim, the open exit, the camp leg and the camp, the boss road and its five sites (boss-slide.js buildBossWorld). The
 // run is the boss road: taken at the camp (6 good deeds, DEC-120), 18 charges then, each slide built when the truck is
@@ -12318,6 +12323,7 @@ function loop (t) {
     bossSlide.update(frameTime)   // FEAT-326 PROTOTYPE: charge fuses + the blast flash
     if (storySystem.isActive()) _bossTick(frameTime)   // FEAT-326 slice 4 PROTOTYPE: the boss road's slides, charges and end
   }
+  stepFuseAudio(bossSlide.flights, camera.position, !(_simHeld || _genHold || _heldPause()))   // FEAT-341: fuses fade with distance
   _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
