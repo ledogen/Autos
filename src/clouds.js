@@ -89,7 +89,8 @@ function buildShape (rnd) {
       tri.push(v.x + x, v.y + y < 0.02 ? 0 : v.y + y, v.z + z)
       if (tri.length < 9) continue
       // Buried = all three corners inside another blob's sphere shrunk by the lumps' 12 %: surely under its surface.
-      const buried = blobs.some(([ox, oy, oz, or], oi) => {
+      // Base triangles stay: the base plane is every blob's outer surface (coplanar copies shade identically).
+      const buried = (tri[1] || tri[4] || tri[7]) && blobs.some(([ox, oy, oz, or], oi) => {
         if (oi === bi) return false
         for (let c = 0; c < 9; c += 3) if ((tri[c] - ox) ** 2 + (tri[c + 1] - oy) ** 2 + (tri[c + 2] - oz) ** 2 >= (or * 0.88) ** 2) return false
         return true
