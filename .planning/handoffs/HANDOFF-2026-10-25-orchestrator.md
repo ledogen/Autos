@@ -157,6 +157,12 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - **TO LAND when the bench is off the machine:** BUG-279 `land/bug-279-cargo-freeze` @ 71ba35e3 (CarGame-bug279; 49/49
   affected gates, new gate cargo-park; riders carried when the engine cuts the chassis step short). Merge, smoke,
   pad-e2e, rebuild :8002 (which also still lacks FEAT-205's row button ff7dae53).
+- **Intake 19:30:** owner answered 7 cards (acted on ~2 h late: CHECK `owed/*.answer.json` EVERY pass). Closed BUG-239,
+  BUG-260, FEAT-233, FEAT-334 (DEC-535), INFRA-16, INFRA-17; the old item setup artifact is deleted (`wip/_items-setup/`
+  still on disk). Minted BUG-282 (chase cam pumps under lag), BUG-283 (particles on the run-end freeze), BUG-284 (major:
+  multi-stop jobs never re-plan; owner "fix it for all jobs"). FEAT-338's reference is BeamNG.drive (research can start).
+  DEC-536: every win offers end run / keep playing (full tank), the endless row is removed; sent to the slice-15 agent.
+  Next ids: DEC-537 · BUG-285 · FEAT-342.
 - **Queue after that:** boss slice 16 (smooth slide sites, the load ASSET-94 + 300 kg DEC-532, FEAT-341 charge juice) ·
   BUG-281 tire pops at walking speed, then FEAT-340 tire strength (DEC-531) · BUG-258 rulings (below; its records now
   start at DEC-534) · clouds · a Sonnet agent for BUG-278, BUG-280, FEAT-337, FEAT-336, FEAT-339.
