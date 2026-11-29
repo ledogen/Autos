@@ -1894,6 +1894,17 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 
 // ── Scene ────────────────────────────────────────────────────────────────────
 const scene = new THREE.Scene()
+// PERF-56: the map window (index.html #map-window, inset 5vh 5vw, opaque) hides the middle 90 % × 90 % of the canvas.
+// While it is open this depth-only quad sits on the near plane there, drawn first, so every world fragment under the
+// window fails the depth test and is never shaded. The frame around the window still renders live at full rate
+// (FEAT-211; PERF-54, owner 11-24: "Keep full rate"). 0.895, not 0.9: a pixel of slack under the window's border.
+const _mapOccluder = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  vertexShader: 'void main () { gl_Position = vec4(position.xy * 0.895, -1.0, 1.0); }',
+  fragmentShader: 'void main () { gl_FragColor = vec4(0.0); }',
+  colorWrite: false, depthFunc: THREE.AlwaysDepth, toneMapped: false, fog: false,
+}))
+_mapOccluder.frustumCulled = false; _mapOccluder.renderOrder = -1e9; _mapOccluder.visible = false
+scene.add(_mapOccluder)
 // The background is SkySystem's sky box (constructed after the lights, below). Fog stays here: its DENSITY
 // — the exp² haze, aerial perspective only — is owned by the quality presets (PERF-03/06); sky.js shades
 // it as the sky itself (a fogged fragment fades to the sky in its own direction) and adds the world-edge
@@ -12125,9 +12136,12 @@ function loop (t) {
   // reversing PERF-38's skip (the frozen frame); the window covers 81 % of it, which the GPU still draws.
   if (menuStage.isActive()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
   else {
+    // PERF-56: the map window is opaque, so the world under it is mask-occluded (_mapOccluder) and the meter holds k
+    // (it would read the black hole the mask leaves).
+    const mapOpen = _mapOccluder.visible = map2d.isOpen()
     liveExposure?.update(frameTime)
     renderer.render(scene, camera)
-    liveExposure?.meter()
+    if (!mapOpen) liveExposure?.meter()
   }
   perfAdd('frame.render', performance.now() - _ptR)  // D-arc: render submit (the ~8.5 s load-cost suspect)
   // PERF-26: stamp the frame's CPU span + the program count, so a shader compile shows up as a
