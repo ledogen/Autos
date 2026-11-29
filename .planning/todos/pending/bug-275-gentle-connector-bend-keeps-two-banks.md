@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-275: A gentle connector bend keeps each leg's own bank (a 10 cm bump)
 
 ## Next steps
-Owner call (below, Open questions): the pinned class-1 site's remaining bump is the leg's OWN bank reversal, not a two-bank node. Branch `land/bug-258b-ridge-round`; probe `wip/bug-258/d/cbb-where.mjs`.
+Owner ruled 2026-11-28 (DEC-541): the class-1 row moves to 792126976; the bank reversal is BUG-277. Closes when connector-bend-bumps is green in BUG-258's landing run (branch `land/bug-258b-ridge-round`).
 
 ## Summary
 Where both legs end at a node the bank chain links neither, so each keeps its own bank (8.02° against 9.17°, bump 10.4 cm against a 6 cm bar). On main's terrain too: 792126976 (435.9, 109.4) 0° / 8.29°; 930855748 (−114, −569) 0° / 5.04°. Likely fix, untested: give gentle connector bends the bank mean bare joins already get (BUG-230).
@@ -20,7 +20,8 @@ Where both legs end at a node the bank chain links neither, so each keeps its ow
 ## Tracker
 - [x] Root fix of the two-bank node: a gentle connector bend takes BUG-230's bank mean (`_runEndpointJunctions`, `join` for connectors too)
 - [x] Census, 20 random seeds × both terrains: nodes with |aA + aB| ≥ 0.5°: 1 → 0 (rr0) and 1 → 0 (rr4) (930855748 (−114, −569) 5.04° / 5.06°)
-- [ ] The gate green on the branch: banks passes at 3872516096 (8.02 / 9.17° → 8.59 / 8.59°); bump 10.4 cm (bar 6) and field 2.0 cm (1.5) stay red: a different class, see Description
+- [x] Owner: re-pin the class-1 row, bank reversals to their own ticket (DEC-541; row → 792126976 (435.9, 109.4), bar 10.3 + 1 cm; BUG-277)
+- [ ] The gate green on the branch (BUG-258 landing run)
 
 ## Description
 Measured 2026-11-28 (lane c). The bank mean makes the legs agree at the node, but it moves NO bump: the connector core
@@ -32,10 +33,11 @@ crease where that slewing bank meets the core's linear bank at the mouth (C0, no
 takes field 2.0 → 0.4 cm, bump 10.4 → 9.1 (still over), and two other sites +0.6–1.0 cm; reverted (DEC-461 says the core
 bank "runs evenly" from mouth to mouth).
 
+## Decisions
+- 2026-11-28, owner (card bug258-three-limits item 4): "all else approved": re-pin the row, open a ticket for bank reversals on plain road (DEC-541).
+
 ## Open questions
-- The class-1 row now pins a camber-slew reversal, not a two-bank node. [DEFAULT] re-pin the row to a class-1 site
-  that stands on the rounded terrain, and open a ticket for the bank reversal rate on plain road (worst seen 7.7 cm here).
-- A C1 core bank (field 2.0 → 0.4 cm) needs DEC-461's "runs evenly" re-ruled: owner's.
+- A C1 core bank (field 2.0 → 0.4 cm) needs DEC-461's "runs evenly" re-ruled: owner's (carried in BUG-277).
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from the BUG-258 triage.
