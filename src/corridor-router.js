@@ -1305,7 +1305,11 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
     }
     // BUG-274: the fitted line's worst shortfall against the winners' lines (m), outside the exempt node
     // throats. The deck is taken at the ground (no profile yet), which is what the rule then reads.
-    const OCC_RETRY = [16, 32], OCC_COST_X = 1.25
+    const OCC_RETRY = [16, 32], OCC_COST_X = 1.25, OCC_LOCAL_M = 64
+    // the farther of the two lines from the other, both ways (m), sampled every 8 m
+    const apart = (a, b) => { let m = 0
+        for (const [p, q] of [[a, b], [b, a]]) for (let s = 0; s <= p.length; s += 8) { const o = p.pointAt(Math.min(s, p.length)); m = Math.max(m, q.nearest(o.x, o.z, 4).dist) }
+        return m }
     const occShort = (cl2) => {
         const L = cl2.length, ex = occupied.exempt || [], hG = (x, z) => hCoarse(x, z)
         let worst = 0
@@ -1343,8 +1347,11 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
         // cell, then a cell. A re-search is taken only if it is less short AND (1) its own search cost is at
         // most OCC_COST_X × the original's (its cost carries the wider band, so this bars the detour from
         // above), (2) its minimum radius is no tighter than the original's, (3) it does not lose the
-        // original's profile feasibility (an infeasible leg can drop, and a place with it). Else the
-        // original line ships and the pair stays reported.
+        // original's profile feasibility (an infeasible leg can drop, and a place with it), (4) it stays within
+        // OCC_LOCAL_M (two cells) of the original everywhere, both ways: a berth moves a line by the shortfall plus
+        // the band, and a re-search that moves it further is a different road, which can cross another and be
+        // deleted (rand 819582010: a 1456 m leg re-routed 667 m away was deleted, its place left with no road).
+        // Else the original line ships and the pair stays reported.
         if (occupied?.refit) {
             let short = occShort(c)
             const cost0 = lastCost, r0 = c.minRadius(), f0 = short > 0 && profileFeasible(c, yA, yB, hCoarse, { costs })
@@ -1358,6 +1365,7 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
                 if (!(s2 < short)) { if (T) T.notBetter++; continue }
                 if (cost2 > OCC_COST_X * cost0) { if (T) T.cost++; continue }
                 if (c2.minRadius() < r0 - 1e-6) { if (T) T.radius++; continue }
+                if (apart(c, c2) > OCC_LOCAL_M) { if (T) T.local++; continue }
                 if (f0 && !profileFeasible(c2, yA, yB, hCoarse, { costs })) { if (T) T.feasible++; continue }
                 if (T) T.taken++
                 c = c2; short = s2
