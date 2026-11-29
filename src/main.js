@@ -11006,10 +11006,10 @@ function _endRun (kind) {
   // DEC-475: death off — a fatal crash or a breakdown (DEC-001's two deaths) is a lost life; winning and giving up still end.
   if ((kind === 'crash' || kind === 'broke') && !DIFFICULTY_ROWS.death[_rulesNow().death].on) { _loseLife(kind); return }
   if (kind === 'win') putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox })   // FEAT-205: free roam can fit it
-  // FEAT-296 (DEC-433): endless — the camp is a milestone, not the end. Its card shows once (the grade, the summary), the
-  // save stays, and its one button, "keep playing", hands the run back: the board keeps posting, prices keep climbing,
-  // and the run ends only by dying or the towel.
-  const goesOn = kind === 'win' && DIFFICULTY_ROWS.endless[_runRules.endless].on
+  // DEC-534 (overrides DEC-475's endless row on this card; the row stays in the menu, its fate the owner's call): EVERY win
+  // asks — "keep playing" (a full tank, the run goes on in the world, the save kept) or "end run" (the save discarded as a
+  // finished run's is, then the main menu). So a win keeps the save until "end run" is clicked; the card shows once.
+  const goesOn = kind === 'win'
   if (goesOn) _endlessWon = true
   else _discardRunSave()
   // Read the run as it ended, before the clock moves on behind the card.
@@ -11023,7 +11023,8 @@ function _endRun (kind) {
     _closeMenus()   // BUG-183: the card owns the screen
     document.getElementById('re-title').textContent = title
     document.getElementById('re-body').innerHTML = body
-    document.getElementById('re-keep').style.display = goesOn ? '' : 'none'
+    document.getElementById('re-keep').style.display = goesOn ? '' : 'none'   // [DEFAULT] the pad's first pick: "keep playing" (first in the row)
+    document.getElementById('re-end').style.display = goesOn ? '' : 'none'
     document.getElementById('re-menu').style.display = goesOn ? 'none' : ''
     document.getElementById('run-end').style.display = 'block'
     _runEndOpen = true
@@ -11117,8 +11118,10 @@ function _upgradeRows (row) {
 /** FEAT-242 (DEC-481): the run log's ONE download, from inside the click that ends or leaves the run (a click-started download is never blocked). */
 function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow() }
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })
-document.getElementById('re-keep')?.addEventListener('click', () => {   // FEAT-296: the endless camp card hands the run back
+document.getElementById('re-end')?.addEventListener('click', () => { _discardRunSave(); _backToMenu(); _downloadRunLog() })   // DEC-534: "end run sends you to the main menu"
+document.getElementById('re-keep')?.addEventListener('click', () => {   // DEC-534: "keep playing gives you a full gas tank and you stay in the world"
   _downloadRunLog()
+  const f = vehicleState.fuel; f.gal = RANGER_PARAMS.fuelTankGal; f.dry = false
   document.getElementById('run-end').style.display = 'none'
   _runEndOpen = false
 })

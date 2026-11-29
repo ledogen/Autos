@@ -2388,30 +2388,38 @@ const STEPS = [
     check(await until(() => js('window.__vs.engineHealth <= 0'), 2000), 'a 0 % engine never reached the truck')
     await js('document.getElementById("pm-towel").click(); document.getElementById("tc-end").click()')
     await ended(/broke down/, /the engine seized — (the tow was \$[\d,.]+, and you gave up|no tow could reach you, you had)/)
-    // The win (FEAT-326, DEC-507): the boss run is the final mission, so the truck reaching the cut-off party ends the run. The
+    // The win (FEAT-326, DEC-507): the boss run is the final mission, so the truck reaching the cut-off party is the win. The
     // test hook is the dev handle window.__bossComplete (what _bossTick calls at the party); no driving loop.
-    await newRun()
-    check(await js('typeof window.__bossComplete === "function"'), 'no boss world on this seed: nothing to win')
-    await js('window.__bossComplete()')
-    await ended(/beat the alpha/)
-    // FEAT-296 (DEC-433): an endless run's win is a milestone — the card's one button is "keep playing", the save stays,
-    // the card never comes back, and the run still ends the ordinary ways (here the towel).
+    // DEC-534: EVERY win asks, whatever the endless row says: "keep playing" (a full tank, the run goes on, the save kept) or
+    // "end run" (the save discarded, the main menu). Endless ON, then OFF (the row no longer changes the card).
+    const winCard = async (tag) => {
+      const et = await until(card, 5000)
+      check(et && /beat the alpha/.test(et) && await js('document.getElementById("re-keep").offsetParent !== null && document.getElementById("re-end").offsetParent !== null && document.getElementById("re-menu").offsetParent === null'),
+        `${tag}: the win card does not offer "keep playing" and "end run" ("${et}")`)
+      await sleep(1500)   // past an autosave tick
+      check(await saved() && await js('JSON.parse(localStorage.getItem("autos-run/1")).data.endlessWon === true'), `${tag}: the win discarded the save (or lost the flag) before the choice`)
+    }
     await js('window.__settings.ruleEndless = "on"')
     await newRun()
     await js('window.__bossComplete()')
-    const et = await until(card, 5000)
-    check(et && /beat the alpha/.test(et) && await js('document.getElementById("re-keep").offsetParent !== null && document.getElementById("re-menu").offsetParent === null'),
-      `endless: the win card offers only "keep playing" ("${et}")`)
+    await winCard('endless on')
     check(/endless on/.test(await js('document.getElementById("re-body").textContent')), 'endless: the summary does not name the run\'s rules')
-    await sleep(1500)   // past an autosave tick
-    check(await saved() && await js('JSON.parse(localStorage.getItem("autos-run/1")).data.endlessWon === true'), 'endless: the win discarded the save or lost the flag')
+    await js('window.__vs.fuel.gal = 3')
     await js('document.getElementById("re-keep").click()')
     await sleep(1500)
-    check(await js(`document.getElementById("run-end").style.display !== "block" && ${live}`), 'endless: "keep playing" did not hand the run back (or the card came back)')
-    check(await js('window.__bossRun.done === true'), 'endless: the boss run is not stood down after the win')
+    check(await js(`document.getElementById("run-end").style.display !== "block" && ${live}`), '"keep playing" did not hand the run back (or the card came back)')
+    check(await js('window.__vs.fuel.gal > 16'), `"keep playing" did not fill the tank: ${await js('window.__vs.fuel.gal')} gal`)
+    check(await js('window.__bossRun.done === true'), 'the boss run is not stood down after the win')
     await js('document.getElementById("pm-towel").click(); document.getElementById("tc-end").click()')
     await ended(/gave up/)
     await js('window.__settings.ruleEndless = "off"')
+    await newRun()
+    await js('window.__bossComplete()')
+    await winCard('endless off')
+    const dl0 = await js('window.__rlSaved.length')
+    await js('document.getElementById("re-end").click()')
+    check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), '"end run": the run log did not download exactly one file (DEC-481)')
+    check(await until(() => js('document.getElementById("main-menu").style.display === "flex"'), 3000) && !await saved(), '"end run": no main menu, or the save outlived the run')
   }],
   ['opening', async () => {
     // FEAT-147: a new run starts PARKED AT THE BURGER JOINT, the firing's cards over a slow orbit of it with the sim held.
