@@ -40,7 +40,7 @@ portal at the junction's slow-speed curvature rule, which is looser than the bor
 
 ## Open questions
 - None. The bore's line in src is DEC-542's own number, 0.04 /m (BORE_FLOOR_KMAX), on the centreline; the gate reads it on
-  the wheel tracks too, where the bank adds a little (all bore sites ≤ 0.039 on 23 seeds).
+  the wheel tracks too, where the bank adds a little (every bore site ≤ 0.039 over the gate's 8 windows and a 15-seed census).
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from the BUG-258 triage.
