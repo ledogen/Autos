@@ -655,7 +655,9 @@ export class MissionSystem {
         if (g && !this._dropped.has(g.customers?.[0]?.id)) return g
         if (!m._legRoutes) {
             const cut = [0, ...m.legs.slice(0, -1).map(l => l.segIdx), m.segments.length]
-            m._legRoutes = m.legs.map((l, i) => ({ segments: m.segments.slice(cut[i], cut[i + 1]), objective: l.objective }))
+            // BUG-284: each leg carries its own poly (the stretch of the job's polyline it covers): the stray test measures against it.
+            m._legRoutes = m.legs.map((l, i) => ({ segments: m.segments.slice(cut[i], cut[i + 1]), objective: l.objective,
+                poly: m.poly?.slice(i ? m.legs[i - 1].polyIdx : 0, l.polyIdx + 1) }))
         }
         return m._legRoutes[this.curLeg()]
     }
