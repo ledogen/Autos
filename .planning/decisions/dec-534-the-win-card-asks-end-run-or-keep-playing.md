@@ -1,6 +1,6 @@
 ---
 id: DEC-534
-status: standing
+status: superseded
 decided: 2026-11-28
 area: story
 governs: FEAT-326, FEAT-296, src/main.js, run end, win card, endless, keep playing
