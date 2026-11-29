@@ -3883,14 +3883,15 @@ export class RoadSystem {
         if (!lines.length) return null
         const out = { lines, exempt, exemptM: THROAT, prm: this._v2ClearPrm() }
         // BUG-274 (C4): re-search only a loser still short on its fitted pass-2 line, and keep the re-search only if
-        // it crosses no partner its pass-2 line did not: a new crossing gets one of the two deleted by the crossing
-        // rung (rand 819582010: the re-searched spur -3,-3,0|-2,-3,2 crossed -1,-4,2|-2,-3,2 116 m from the place
-        // and was deleted, the place losing one of its two roads). Same route-cache keys as the legs that ship.
+        // it crosses no partner: a crossing hands the leg to the crossing rung, and a re-route can flip that rung's
+        // delete verdict (rand 819582010: spur -3,-3,0|-2,-3,2 crosses -1,-4,2|-2,-3,2 116 m from the place both
+        // before and after; re-searched 1456 → 1373 m, it became the one deleted, the place losing one of its two
+        // roads). Same route-cache keys as the legs that ship.
         const base = this._v2EdgeDirsBase(g, drop, kA, kB) || {}
         const S2 = this._v2SampleEdge(c1, c2, { ...base, occupied: out })
         if (S2 && this._v2StillShort(g, drop, kA, kB, ck, S2, judged)) {
             const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } })
-            if (S3 && !this._v2NewCrossing(g, drop, kA, kB, S2, S3, partners)) out.refit = true
+            if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) out.refit = true
             else if (globalThis.__bug274) globalThis.__bug274.crossing++
         }
         memo.set(ck, out)
@@ -3925,15 +3926,14 @@ export class RoadSystem {
         return false
     }
 
-    // BUG-274 (C4): does line S3 of edge (kA,kB) properly cross some clearance partner's pass-1 line more often than S2 does?
-    _v2NewCrossing(g, drop, kA, kB, S2, S3, partners) {
+    // BUG-274 (C4): does line S3 of edge (kA,kB) properly cross some clearance partner's pass-1 line?
+    _v2Crosses(g, drop, kA, kB, S3, partners) {
         for (const [, [q1, q2]] of partners) {
             const Q = this._v2RunSample1(g, drop, q1, q2)
             if (!Q) continue
             const qA = g.key(q1), qB = g.key(q2)
             const sh = [kA, kB].find((k) => k === qA || k === qB)
-            const n = (S) => _pairProperCrossingsXZ(S, sh === kA, Q, sh === qA, !!sh).length
-            if (n(S3) > n(S2)) return true
+            if (_pairProperCrossingsXZ(S3, sh === kA, Q, sh === qA, !!sh).length) return true
         }
         return false
     }
