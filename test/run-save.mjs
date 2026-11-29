@@ -36,6 +36,9 @@ const memory = () => {
   check('the run save ending leaves the truck', loadTruck(st) !== null)
   putTruck({ ...truck, gearbox: 'auto' }, st)
   check('the latest win replaces it', loadTruck(st).gearbox === 'auto')
+  // The row needs its button: FEAT-205 shipped the option table without one, so the row never drew (owner, 2026-11-28).
+  const { readFileSync } = await import('node:fs')
+  check('index.html has the winning-truck row button', readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('class="mm-sel" data-key="truck"'))
   st.m.set('autos-truck/1', '{junk'); check('corrupt is null and dropped', loadTruck(st) === null && st.m.size === 0)
 }
 
