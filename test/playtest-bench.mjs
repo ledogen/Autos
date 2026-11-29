@@ -75,7 +75,9 @@ const REPS = +arg('reps', 1), DRIVE_S = +arg('drive', 300), MAP_S = +arg('map', 
 const MIN_KM = DRIVE_S / 120, MIN_CHUNKS = Math.round(DRIVE_S / 8)
 const QUALITY = arg('quality', 'Normal'), WINDOW = arg('window', '1045,700')
 if (!['Low', 'Normal', 'High', 'Ultra'].includes(QUALITY)) { console.error(`--quality=${QUALITY}: Low, Normal, High or Ultra`); process.exit(1) }
-const BUILDS = [{ name: 'A', dir: resolve(arg('a', ROOT)) }, ...['b', 'c'].filter(k => arg(k)).map(k => ({ name: k.toUpperCase(), dir: resolve(arg(k)) }))]
+// PERF-56: a build may carry URL flags after a '?' (--b=../CarGame?terrainBake=0): the same checkout with a lever off.
+const mkBuild = (name, s) => { const [d, q] = s.split('?'); return { name, dir: resolve(d), query: q ? `&${q}` : '' } }
+const BUILDS = [mkBuild('A', arg('a', ROOT)), ...['b', 'c'].filter(k => arg(k)).map(k => mkBuild(k.toUpperCase(), arg(k)))]
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `bench-${stamp}`)))
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
@@ -409,7 +411,7 @@ async function session (build, seed, rep) {
   const load = +(loadavg()[0] / cpus().length).toFixed(2)
   const tag = `${build.name} seed ${seed} rep ${rep + 1}`
   try {
-    await client.cmd('Page.navigate', { url: `http://localhost:${build.port}/index.html?prof=1` })
+    await client.cmd('Page.navigate', { url: `http://localhost:${build.port}/index.html?prof=1${build.query}` })
     if (!await until(() => js('!!document.getElementById("pm-story") && window.__rsReady === true'), 90000)) throw new Error('the menu never came up')
     await js('document.getElementById("pm-story").click()')
     await js(`document.getElementById("su-seed").value = "${seed}"; document.getElementById("su-start").click()`)
