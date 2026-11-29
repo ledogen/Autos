@@ -250,9 +250,12 @@ export class MissionSystem {
      *        FEAT-53: settle a finished POI job (EconomySystem.settle). Optional, POI jobs only.
      * @param {()=>number} [o.getClockH] — FEAT-113: the absolute world clock (DaySystem.clockH). Optional
      *        — without it (headless gates) `elapsed` sums the update() steps and nothing expires.
+     * @param {()=>?{poly:object[],polyCum:number[]}} [o.getDetour] — BUG-271: the GPS's re-plan of a running job's line from the
+     *        truck (StrayGuide), or null. The map's line and the "to go" read it, so they cannot disagree with the chevrons.
      */
-    constructor({ getRoad, getCar, getSeed, getRegion, teleport, setSpawn, setMapOpen, onChange, getTerms, onSettle, getClockH }) {
+    constructor({ getRoad, getCar, getSeed, getRegion, teleport, setSpawn, setMapOpen, onChange, getTerms, onSettle, getClockH, getDetour }) {
         this._getRoad = getRoad
+        this._getDetour = getDetour || (() => null)
         this._getCar = getCar
         this._getRegion = getRegion || (() => null)
         this._getSeed = getSeed || (() => 0)
@@ -583,7 +586,7 @@ export class MissionSystem {
         if (!this.mission) return null
         const { legs, fetch } = this.mission
         // FEAT-291: a running multi-drop's line is the guide's tour from the truck (the demolition site's _siteLine).
-        return { start: this.mission.start, end: this.mission.end, poly: (this._anyOrder() && this.isOnJob() && this.drops.tour?.poly) || this.mission.poly,
+        return { start: this.mission.start, end: this.mission.end, poly: (this._anyOrder() && this.isOnJob() && this.drops.tour?.poly) || this._getDetour()?.poly || this.mission.poly,   // BUG-271: the GPS's re-plan
                  pickup: fetch ? legs[0].end : null,
                  // FEAT-89: a multi-drop's stops short of the last, in tour order.
                  stops: legs && !fetch ? legs.slice(0, -1).map(l => l.end) : null }
@@ -744,6 +747,8 @@ export class MissionSystem {
         const tour = this._tourLeft()
         if (tour) return tour[0]
         const c = this._getCar()
+        const dt = this._getDetour()   // BUG-271: the re-planned line ends at the same leg end, so the leg left is the arc left along it
+        if (dt?.polyCum) return routeLeftM(dt, c.x, c.z)
         const poly = m.poly, cum = m.polyCum
         const last = this._polyIdx ?? 0
         let bi = last, bd = Infinity

@@ -1,6 +1,6 @@
 ---
 id: DEC-524
-status: standing
+status: superseded
 decided: 2026-11-28
 area: story
 governs: FEAT-326, DEC-511, DEC-507, boss clock, start hour, live slides, camp leg

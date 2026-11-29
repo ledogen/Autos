@@ -4871,6 +4871,7 @@ function _carTelemetry () {
   }
 }
 missionSystem = new MissionSystem({
+  getDetour: () => _jobDetour(),   // BUG-271
   // Missions plan on the PLAY network — the frozen region band story mode built behind its own
   // loading screen (see the header note in mission.js). It is real and CULLED, so a mission can
   // only ever propose roads that actually exist, and there is nothing left to pre-warm.
@@ -5242,6 +5243,14 @@ function _tutLeg () {
     return base?.segments?.length ? { base, door: null } : null
   }
   return _waypointOn() ? { base: _waypoint.route, door: _waypoint.door } : null   // FEAT-211: the waypoint's line follows the truck too
+}
+
+/** BUG-271: a running job's re-plan from the truck (the line the chevrons draw), or null. The map's line and the HUD's "to go"
+ *  read this same object through the mission system, so the three cannot disagree. */
+function _jobDetour () {
+  const l = missionSystem?.isOnJob() && _tutLeg()
+  const r = l && !l.door && _stray.line(l.base)
+  return r && r !== l.base ? r : null
 }
 
 /** The line the GPS shows for `base`: its re-plan from the truck when there is one. */

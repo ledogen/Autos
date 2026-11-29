@@ -139,7 +139,7 @@ export const FLORA_PARAMS = {
               noiseFreq: 1.6, subdiv: 1 },
     // white aspen bark with black flecks (fleck = per-face dark patches baked at palette time)
     barkColor: 0xeae7df, barkFleck: 0x242424, fleckChance: 0.22,
-    canopyColor: 0x86b84a,
+    canopyColor: 0xa7c43b,
     instScale: [0.8, 1.35],
   },
 
@@ -152,7 +152,7 @@ export const FLORA_PARAMS = {
               overlap: 0.45, bend: 0.06, sides: 7,
               stretch: 1.5,    // vertical-only stretch of the cone stack (taller, same width)
               dropFrac: 0.6 }, // canopy base sits this fraction of a cone below the trunk tip
-    barkColor: 0x5a3d22, canopyColor: 0x3b6840,
+    barkColor: 0x5a3d22, canopyColor: 0x5c9245,
     instScale: [0.9, 1.6],
   },
 
@@ -245,7 +245,7 @@ export const FLORA_PARAMS = {
     variants: 4,
     blob:  { radius: [0.5, 1.5], axisScale: [1.1, 0.78, 1.1], irregularity: 0.34,
              noiseFreq: 2.0, subdiv: 1 },
-    color: 0x4f8a3a, colorJitter: 0.12,
+    color: 0x6e7f1a, colorJitter: 0.12,
     instScale: [0.8, 1.3],
   },
 

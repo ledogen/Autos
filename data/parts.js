@@ -187,6 +187,16 @@ export const PARTS = {
                      drop: { Front: 0.059, Rear: 0.054 },
                      patch: { suspensionStiffnessFront: 44550, suspensionStiffnessRear: 44550 },
                      desc: 'Shorter, stiffer springs that drop the truck. Flat and sharp on pavement; they hit the stops sooner on rough ground and tire sooner.' },
+    // FEAT-331 (DEC-518, owner 2026-11-27: "the spring should be mildly softer … works best as a package with the lift
+    // kit"). [DEFAULT] −15 % rate: ride 1.22 / 1.35 Hz front / rear unladen (stock 1.30 / 1.43, tire in series).
+    // `freeLength` (m, per axle): how much longer the spring is than stock — here exactly what keeps the factory ride
+    // height on the softer rate (its sag is 20 / 16 mm deeper), so it reaches 20 / 16 mm further down before it unloads.
+    // Alone it presses the stock shocks onto full droop (560 / 450 N preload there); the off-road shocks give it room
+    // (src/parts.js _rideHeight; test/offroad-suspension.mjs has the measurement).
+    springsOffroad:{ name: 'Off-road springs', slot: 'springs', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 16,
+                     freeLength: { Front: 0.02, Rear: 0.016 },
+                     patch: { suspensionStiffnessFront: 28000, suspensionStiffnessRear: 28000 },
+                     desc: 'Softer, longer springs at factory height. Rough ground comes through gentler; the truck leans and squats more, and on stock shocks the wheels slam to the end of their reach.' },
     dampersOEM:    { name: 'Stock shocks', slot: 'dampers', family: 'oem', rarity: 'common', price: 6, massKg: 6, stock: true,
                      patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 }, desc: 'Factory shocks, tuned for an empty bed.' },
     dampersHD:     { name: 'Heavy-duty shocks', slot: 'dampers', family: 'hd', rarity: 'uncommon', price: 25, massKg: 7,
@@ -195,6 +205,14 @@ export const PARTS = {
     dampersSport:  { name: 'Sport shocks', slot: 'dampers', family: 'sport', rarity: 'uncommon', price: 15, massKg: 6,
                      patch: { suspensionDampingFront: 4900, suspensionDampingRear: 5600 },
                      desc: 'Quick, firm valving. The truck stays flat and the ride gets busy. They wear out faster.' },
+    // FEAT-331 (DEC-518: "the damper should have longer travel"). `droop` (m, per axle): extra extended length, all of it
+    // droop — the bump stop is on the frame, so only the lift kit adds bump travel. [DEFAULT] +50 mm (total stroke 300 mm,
+    // 350 with the lift) at the stock valving: ζ 0.54 / 0.68 front / rear on the off-road springs (0.50 / 0.63 on stock).
+    // The factory springs run out 50 mm before these shocks do and hang slack below that; the off-road springs, 30 / 34 mm.
+    dampersOffroad:{ name: 'Off-road shocks', slot: 'dampers', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 7,
+                     droop: { Front: 0.05, Rear: 0.05 },
+                     patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 },
+                     desc: 'Long-travel shocks. The wheels reach down into holes and keep the ground; the factory springs run out of reach before they do.' },
     // ── Brakes, per axle (DESIGN.md: pad grades per axle set the bias): pads up front, drum shoes at
     //    the rear on this truck. [DEFAULT] torques; the whole ladder rose 10 % with the stock brakes
     //    for ABS (FEAT-135, 2026-10-21).

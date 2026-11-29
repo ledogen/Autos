@@ -122,6 +122,11 @@ Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> 
   `answers/_rarity`); its handoff `wip/_items-setup/HANDOFF.md`.
 - **Mission-feel review** https://claude.ai/artifact/YHLoevQnoJ1y5BYmksVVVZ — done; Q-6 (courier countdown digits) unruled.
 
+**An owner call is a card, or it does not exist (owner, 2026-11-28).** The turn that says "waiting on your drive / your
+call" writes or updates the owed card (URL, what changed, numbered calls). A prototype held for a drive keeps ONE
+standing look card, updated per slice. Every intake pass ends with a reconcile: each item below under "waiting on the
+owner" names its card id; an item with no card gets one or is dropped.
+
 ## Standing rulings you will be asked about
 Pay reads "Pay $x – $y based on speed"; haul "Bundle costs · sells for"; "available for:" / "time limit:". Deeds
 are numerals in the story blue; the run overlay is ONE box of promise lines showing the tier held and its own
@@ -143,7 +148,59 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ## Current state (2026-11-24 23:00; rewrite, don't append)
 
-### 11-28 — newest block, wins
+### 11-28 night — newest block, wins
+
+- **11-28 19:15. AGENTS RUNNING (2):** c = PERF-56 (Opus, CarGame-perf56 `land/perf-56-thermal`, ref CarGame-perf56-ref
+  @ 1b4cfd7c; owner's top priority, the Mac stays quiet for its bench) · a = boss slice 15 (Opus, CarGame-rockcost
+  `proto/feat-326-boss`, :3889; DEC-527..533: clock from par, HUD, prep card, camp shelf, barrier reset, run-log boss
+  events; runs nothing heavy while the bench runs).
+- **TO LAND when the bench is off the machine:** BUG-279 `land/bug-279-cargo-freeze` @ 71ba35e3 (CarGame-bug279; 49/49
+  affected gates, new gate cargo-park; riders carried when the engine cuts the chassis step short). Merge, smoke,
+  pad-e2e, rebuild :8002 (which also still lacks FEAT-205's row button ff7dae53).
+- **Queue after that:** boss slice 16 (smooth slide sites, the load ASSET-94 + 300 kg DEC-532, FEAT-341 charge juice) ·
+  BUG-281 tire pops at walking speed, then FEAT-340 tire strength (DEC-531) · BUG-258 rulings (below; its records now
+  start at DEC-534) · clouds · a Sonnet agent for BUG-278, BUG-280, FEAT-337, FEAT-336, FEAT-339.
+- Intake done 11-28: BUG-278..281, FEAT-336..341, PERF-56, ASSET-94. Owner drove the boss twice 11-28 evening; his
+  words are in the FEAT-326 ticket log. Still open on the boss: placeholder lines, the gate after "keep playing", empty
+  grade rows on the win card (no card: ask at the slice-15 look card).
+- Main = 770f7f27 + this commit, NOT pushed (origin/main = 281e71a1). :8002 rebuilt. Landed 11-28: saturated terrain
+  and prop colours, BUG-276 (route houses left standing in free roam), DEC-525 (sign threshold 15 km/h), BUG-263 closed.
+- **Boss (FEAT-326):** `proto/feat-326-boss` @ 639fc39f on :3889, slices 8-14 done (prep card, cut-off party
+  ASSET-93, reaching it wins). Smoke 43 steps + pad-e2e green. Waits on card `feat326-boss-drive` (8 numbered calls).
+  Main is not merged into it.
+- **Rounded ridges (BUG-258):** `land/bug-258b-ridge-round` in CarGame-bug258b on :3890. Owner answered
+  `bug258-tutorial-seed-pick` (2557780911, DEC-526 on the branch) and `bug258-three-limits` ("wall reset = 10 m inside
+  the wall; all else approved"). TO DO (agent was stopped minutes in; read the branch log first):
+  bank-steps cap 7 to 10, sliver cap 40 to 45, the wall reset rule, re-point connector-bend-bumps + open BUG-277,
+  records from DEC-534, land with BUG-273 / BUG-274 as named single-site known reds.
+- **Clouds (FEAT-335):** agent stopped minutes in; worktree CarGame-clouds may exist, port :3891 planned.
+- **Waiting on the owner, by card:** `feat338-steering-assist-reference` · `feat334-free-roam-signs-pick` · `bug271-job-legs-pick` ·
+  `infra16-items-tab-look` · older cards in owed/. My own chore, no card: `items/_lines.json` vs card `givers-lines`.
+- **Next ids: DEC-534 · BUG-277 (reserved, bank reversals) · BUG-282 · FEAT-342 · PERF-57 · ASSET-95 · INFRA-18.**
+
+### 11-28 late — superseded by the block above
+
+- **Main = b711fa0a, local. origin/main = 281e71a1. "dont push" (owner 11-24) stands.** :8002 is rebuilt at this head.
+- **Landed since the block below:** FEAT-333 (per-corner wheel mass/inertia), FEAT-302 (gravel driveways), FEAT-331
+  (off-road springs + shocks), BUG-271 (map line and "to go" follow a job re-plan), BUG-272 (slide director reads the
+  truck's lane at the truck's own station; found in the boss prototype, free roam had it too). DEC-506..524 written.
+- **Next ids: DEC-525 · BUG-272 is used → BUG-273 · FEAT-335 · INFRA-18.**
+- **Boss (FEAT-326), the priority (owner: "prioritize the boss work"):** `CarGame-rockcost` `proto/feat-326-boss`
+  on :3889, slices 4–9 done (routing, camp, clock 06:30, fog map, rescue so 49/49 census seeds get a boss road;
+  `test/boss-census.mjs`). **Slice 10 agent running** (leg grade step at the exit join, two unbroken straights, two
+  barricade faults, unroutable seed → next seed). After it: the cut-off party model (asset ticket NOT minted: two
+  beat-up heavy-duty 2WD work trucks + tents) and the preparation card (hook `_bossTake`). Owner has driven slices
+  5–7; 8–9 are undriven.
+- **Open owner calls on the boss:** nightfall 20:18 vs 21:18 · backpacks at the camp vs DEC-503 · placeholder lines ·
+  fog band/zoom defaults · whether 18 charges felt right · the longest road leaves only 28 min of slack at par.
+- **Waiting on the owner:** card `bug258-tutorial-seed-pick` (then: merge main into `land/bug-258b-ridge-round`,
+  re-verify the pick with driveways in, pin it, a DEC superseding DEC-402, the other 10 reds) · card `landed-1127` ·
+  FEAT-334 (signs in free roam) yes/no · was the "job box freight" job in the BUG-271 report a fetch with legs? (fetch
+  `_legRoutes` carry no `poly`, so StrayGuide never re-plans them: mint a ticket if yes).
+- **Uncarded defaults the owner has not seen:** driveway set-back and parking strip, FEAT-333 κ = 0.8, FEAT-331
+  numbers. Still owed: a look card for INFRA-16/17, `items/_lines.json` vs card `givers-lines`.
+
+### 11-28 — superseded by the block above
 - Main = this commit, NOT pushed (origin/main = 281e71a1). Landed since the 11-27 block: FEAT-333 tire mass/inertia per corner, FEAT-302 gravel driveways (smoke `wip/smoke/smoke-1128b.log`, 43 steps). :8002 rebuilt.
 - **Running (2 agents):** (1) FEAT-326 slice 7, fog map + barriers on closed exits, PROTOTYPE `CarGame-rockcost` `proto/feat-326-boss` :3889 (slices 4–6 done: routing, joins, camp + mission + leg slides, clock/fail/bed/shelf; left: cut-off party model (asset ticket not minted), preparation card; owner has not yet driven slices 5–6). (2) FEAT-331 off-road spring + damper, `CarGame-feat331` `land/feat-331-offroad-suspension`.
 - **Waiting on the owner:** card `bug258-tutorial-seed-pick` (BUG-258 B2, `CarGame-bug258b` @ 143d3fbe, 10 other reds listed in lanes/a.handoff.md; the picked seed must be RE-VERIFIED with driveways in: merge main first); card `landed-1127`; boss decisions (nightfall 20:18 vs 21:18, packs at the camp vs DEC-503, start hour 06:59 on seed 2780614362).
