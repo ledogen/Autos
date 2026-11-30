@@ -5,7 +5,7 @@ status: open
 severity: major
 opened: 2026-11-29
 source: owner, tracker inbox 2026-11-29 — "we need to unify the ui. lets use the map style to guide us. prompt me to pick a bunch of references i can give you to rework all the menus and styles to match."
-relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
+relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
 ---
 lane: unplaced
 
@@ -28,10 +28,12 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: scope is the Roamer storyline only; the AUTOS main menu is the engine's and is not restyled (DEC-547).
 - 2026-11-29, owner: in-run pause/settings stay AUTOS style (may be simplified to sit under any theme); Roamer cards on cream paper; real-object pieces stay, tent sign redone USGS-style, pump may move to the common colours if it keeps its spinning drums and americana (DEC-548).
 - 2026-11-29, owner: the driving HUD is small paper labels; the mission information may move to a corner, several layouts to be drawn (DEC-549).
+- 2026-11-29, owner: green = dry-hills olive #556B1C; palette approved; one green band; current font set by USGS rules (DEC-550).
+- 2026-11-29, owner, on the HUD layouts (not a ruling yet): "i like the look of 4 the best but dont hate 2. 4 gets rid of the b side bar. spend some cycles rectifying the side menu control style with the visual style and give me a couple more permutations".
 
 ## Open questions
-- The driving HUD's layout: where the mission information sits and how it is organised (several drawn layouts on the picture sheet).
-- The warm green and the rest of the palette; header band colour roles; heading lettering (current font vs USGS style).
+- The driving HUD's layout and how the hold-B side menu looks in it (permutations on the canvas).
+- A red band for trouble cards (not ruled). Tent sign and pump face redraws. Small-town accents.
 
 ## Links
 Design canvas (private to the owner): https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp
