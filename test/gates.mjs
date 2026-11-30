@@ -198,6 +198,8 @@ export const GATES = [
     desc: 'FEAT-48/FEAT-36: wheel-vs-debris coupling is two-way through the translation layer — the truck shoves the barrel, the chassis feels the hit, both settle, no NaN' },
   { file: 'drive-ai-manual.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
     desc: 'BUG-240 (owner 2026-11-19: "the autopilot does not work in manual mode"): the driving AI on the real physics and world, 2 km on two pinned random seeds, on the automatic and on the M5OD-R1 manual with the clutch assistant off (its own clutch foot: launch and hill start without stalling, rev-matched shifts by engine speed and load) and on (seed 1): every drive finishes with no trouble, no reseat, no stall and no missed shift, the manual within 10 % of the automatic\'s mean speed' },
+  { file: 'drive-ai-manual-2.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
+    desc: 'BUG-240: drive-ai-manual on its second pinned seed (1385724447), split off to run in parallel (INFRA-19)' },
   { file: 'drive-ai.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-293 driving AI (src/autopilot.js): a 600 m drive on the real physics and world (seed 909892992, mostly under 8 %, two junctions) finishes with no trouble, never off the deck, lateral error from its lane under 3.5 m p99; and its kinematic self-check: holds its lane on a 100 m ring at the bend speed, stops at a dead end and three-point-turns on the 10 m deck, reverses out when stuck and then reports stuck' },
   { file: 'haul-load.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/firewood-bundle-a.glb', 'assets/models/firewood-bundle-b.glb', 'assets/models/firewood-bundle-c.glb'],

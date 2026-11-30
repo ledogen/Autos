@@ -36,10 +36,11 @@ import { fitTransmission } from '../src/drivetrain.js'
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const GATE = process.argv.includes('--gate') || process.argv[1]?.endsWith('drive-ai.mjs')
-// Run as test/drive-ai-manual.mjs (BUG-240's gate): the same 2 km drive on two pinned random seeds, on the automatic and
-// on the manual with the clutch assistant OFF (the AI's own clutch foot alone) and, on the first seed, ON (both feet).
-const MGATE = process.argv[1]?.endsWith('drive-ai-manual.mjs')
-const MSEEDS = [220671609, 1385724447], MKM = 2, MTOL = 0.10   // mean-speed tolerance, manual vs automatic
+// Run as test/drive-ai-manual.mjs or drive-ai-manual-2.mjs (BUG-240's gate, one registered gate per pinned random seed,
+// INFRA-19): the same 2 km drive on the automatic and on the manual with the clutch assistant OFF (the AI's own clutch
+// foot alone). The assistant ON is manual-gearbox.mjs's section 10 (INFRA-19 dropped this drive's copy: it read the same).
+const MGATE = process.argv[1]?.match(/drive-ai-manual(-2)?\.mjs$/)
+const MSEEDS = MGATE ? [MGATE[1] ? 1385724447 : 220671609] : [], MKM = 2, MTOL = 0.10   // mean-speed tolerance, manual vs automatic
 const BOX = arg('box', null)   // --box=m5odr1: the manual (data/transmissions.js), driven through the clutch assistant as vehicle.js does
 const ASSIST = arg('assist', 'on') !== 'off'   // --assist=off: the manual with the clutch assistant off (the player's setting), the AI's own clutch foot
 const DT = 1 / 60, SLEW = 4.8   // rad/s — PAD_PARAMS.steerSlewRate
@@ -158,8 +159,8 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST } = {}) {
 
 if (MGATE) {
   let bad = 0
-  for (const [k, seed] of MSEEDS.entries()) {
-    const runs = [['automatic', {}], ['manual, assist off', { box: 'm5odr1', assist: false }], ...(k === 0 ? [['manual, assist on', { box: 'm5odr1', assist: true }]] : [])]
+  for (const seed of MSEEDS) {
+    const runs = [['automatic', {}], ['manual, assist off', { box: 'm5odr1', assist: false }]]
     let vAuto = null
     for (const [name, cfg] of runs) {
       const r = await soakSeed(seed, cfg), meanV = r.vSum / Math.max(1, r.n)
