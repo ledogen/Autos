@@ -1541,14 +1541,14 @@
     body.roamer:is(.hud-menu-on, .hud-list) :is(#park-zone) { flex-direction: column; align-items: stretch; gap: 0; }
     body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row { display: flex; justify-content: flex-start; align-items: center; gap: 8px; padding: 4px 10px; border-top: 1px solid var(--r-rule); }
     body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row:first-child, body.roamer:is(.hud-menu-on, .hud-list) #park-zone .hud-row:first-of-type { border-top: 0; }
-    body.roamer:is(.hud-menu-on, .hud-list) .hud-icon { flex-direction: row; width: auto; gap: 8px; opacity: 1; }
+    body.roamer:is(.hud-menu-on, .hud-list) :is(.hud-icon, #camp-icon) { flex-direction: row; width: auto; gap: 8px; opacity: 1; }
     body.roamer:is(.hud-menu-on, .hud-list) .hud-icon .keycap { order: 2; min-width: 3ch; font-size: 12px; }
     body.roamer:is(.hud-menu-on, .hud-list) .hud-row::after { content: attr(data-name); order: 1; flex: 1; font-weight: 700; white-space: nowrap; }
     body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::before { content: 'park first'; order: 3; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
     body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::after { color: var(--r-dim); }
     body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-icon { opacity: 0.35; }
     body.roamer:is(.hud-menu-on, .hud-list) .hud-row:has(.menu-sel) { outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
-    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { flex-direction: row; justify-content: flex-start; padding: 4px 10px; border-top: 1px solid var(--r-rule); font: 700 13px var(--font); text-align: left; white-space: nowrap; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 10px; border-top: 1px solid var(--r-rule); font: 700 13px var(--font); text-align: left; white-space: nowrap; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked .keycap { display: inline-block; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { flex: none; line-height: 22px; font-size: 18px; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked { color: var(--r-dim); }
