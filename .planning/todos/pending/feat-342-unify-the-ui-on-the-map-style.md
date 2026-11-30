@@ -5,7 +5,7 @@ status: open
 severity: major
 opened: 2026-11-29
 source: owner, tracker inbox 2026-11-29 — "we need to unify the ui. lets use the map style to guide us. prompt me to pick a bunch of references i can give you to rework all the menus and styles to match."
-relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
+relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
 ---
 lane: unplaced
 
@@ -34,6 +34,7 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: ink tent on a paper chip; pump per the proposal; accents = double rule + rubber stamp; dry-hills olive everywhere (DEC-551).
 - 2026-11-29, owner: job block bottom left; wallet, time, energy and hunger always visible; room for a minimap top left; layouts 1 and 3 removed (DEC-552).
 - 2026-11-29, owner: side menu = symbol row in the job block (permutation C); job details open from a row in the hold-B menu, click or one key on mouse and keyboard (DEC-553).
+- 2026-11-29, owner: job card keeps both time rows; on a controller the cursor starts on Accept, D-pad up walks the expandable items, detail opens after a short pause; allow for pages; no Decline button (DEC-554).
 
 ## Open questions
 - Job card: one time row or both ("available for" and "time limit"); what replaces hover on a controller.
