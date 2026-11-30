@@ -750,7 +750,7 @@ export class CampSystem {
         }
         this._eval = out
         if (!out.hasRoad) return out   // nothing to hang a bench off — grading has no spot to grade
-        const P = this._P()            // the params copy is for the grade only — not on a memo hit
+        const P = this._P()            // for the grade only — not on a memo hit
 
         // BOTH SIDES OF THE ROAD, EVERY GRADE (FEAT-309, DEC-452). The ray used to run out on the
         // truck's own side only, so a flat meadow across the road was invisible unless the player
@@ -1032,14 +1032,24 @@ export class CampSystem {
     /**
      * One param lookup, live-override first. Deliberately NOT `{...CAMP_PARAMS, ...getParams()}` —
      * that spread copies the whole of RANGER_PARAMS and cost 100+ µs per nearRoadInfo call when it
-     * sat in the query path (measured). The spread form survives only in the cold generation path.
+     * sat in the query path (measured).
      */
     _k (key, dflt) {
         const v = this._d.getParams?.()?.[key]
         return v === undefined ? dflt : v
     }
 
-    _P () { return { ...CAMP_PARAMS, ...(this._d.getParams?.() || {}) } }
+    /**
+     * The camp params, with any `camp*` override the live params carry (only a gate passes one, e.g.
+     * camp-reach's campReachM). The game's live params (RANGER_PARAMS) carry none, so this returns
+     * CAMP_PARAMS itself — no copy of the ~340 RANGER_PARAMS keys on every evaluate miss (QUAL-37).
+     * Read-only: callers never write to it.
+     */
+    _P () {
+        const o = this._d.getParams?.()
+        if (o) for (const k in CAMP_PARAMS) if (k in o) return { ...CAMP_PARAMS, ...o }
+        return CAMP_PARAMS
+    }
 
     /**
      * The one zone seed roll for macro cell (cx,cz), or null. PURE f(seed, cell, params) — this is
