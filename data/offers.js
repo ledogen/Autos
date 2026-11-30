@@ -41,7 +41,6 @@
 //   shockFloorG, onePctG, breakG, sound  (fragile, FEAT-97) the felt g below which the load takes no
 //            harm, the g where one hit costs 1 %, the g one hit needs to destroy it, and its hit
 //            sound — spread from a tier below (fragile.js shockCost).
-//   furniture (optional, FEAT-116) true for the pieces the furniture pad protects.
 //   to       (optional, FEAT-100) the POI tags it may be delivered to — a class (`farm`) or a
 //            fixture tag. Absent = generic: any POI or a roadside spot (cargo.md "From → to").
 //            Tagged things only ever end at a matching POI, never roadside — unless the list
@@ -295,7 +294,7 @@ export const THINGS = [
     { id: 'ornateVase',  phrase: 'an ornate vase',          family: 'fragile', massKg: [9, 9],
       pools: HOUSEWARES, to: ['residence'], load: 'ornateVase', ...VERY_FRAGILE },
     { id: 'mirror',      phrase: 'a full-length mirror',    family: 'fragile', massKg: [16, 16],
-      pools: HOUSEWARES, to: ['residence'], load: 'fullLengthMirror', ...VERY_FRAGILE, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'fullLengthMirror', ...VERY_FRAGILE },
     { id: 'scienceFair', phrase: 'the science-fair project', family: 'fragile', massKg: [6, 6],
       pools: ['school'], to: ['residence'], load: 'largeCrate', ...FRAGILE },   // FEAT-153, PLACEHOLDER; crated until it has a model
     { id: 'windshield',  phrase: 'a windshield',            family: 'fragile', massKg: [14, 14],
@@ -303,13 +302,13 @@ export const THINGS = [
     { id: 'glassPanes',  phrase: 'ten panes of glass',      family: 'fragile', massKg: [240, 240],
       pools: ['generalStore'], load: 'glassPanes', ...VERY_FRAGILE },
     { id: 'diningChairs', phrase: 'four dining chairs',     family: 'fragile', massKg: [24, 24],
-      pools: HOUSEWARES, to: ['residence'], load: 'diningChairs', ...FRAGILE, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'diningChairs', ...FRAGILE },
     { id: 'framedArtwork', phrase: 'a framed painting, crated', family: 'fragile', massKg: [16, 16],
       pools: HOUSEWARES, to: ['residence'], load: 'framedArtwork', ...FRAGILE },
     { id: 'diningTable', phrase: 'a dining table',          family: 'fragile', massKg: [45, 45],
-      pools: HOUSEWARES, to: ['residence'], load: 'diningTable', ...STURDY, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'diningTable', ...STURDY },
     { id: 'wardrobe',    phrase: 'a wardrobe',              family: 'fragile', massKg: [120, 120],
-      pools: HOUSEWARES, to: ['residence'], load: 'wardrobe', ...STURDY, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'wardrobe', ...STURDY },
     { id: 'gardenFountain', phrase: 'a garden fountain',    family: 'fragile', massKg: [200, 200],
       pools: ['generalStore'], load: 'gardenFountain', ...STURDY },
     { id: 'sculptureBronze', phrase: 'a bronze sculpture',  family: 'fragile', massKg: [120, 120],
@@ -317,7 +316,7 @@ export const THINGS = [
     { id: 'sculptureMarble', phrase: 'a marble sculpture',  family: 'fragile', massKg: [220, 220],
       pools: HOUSEWARES, to: ['residence'], load: 'sculptureB', ...STURDY },
     { id: 'uprightPiano', phrase: 'an upright piano',       family: 'fragile', massKg: [230, 230],
-      pools: HOUSEWARES, to: ['residence'], load: 'uprightPiano', ...STURDY, sound: 'piano', furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'uprightPiano', ...STURDY, sound: 'piano' },
 
     // ── Demolition (FEAT-65, owner 2026-11-01): smash what stands on the shoulder along the job's last km
     // of road; a hurried job on the clock, settled when the last one falls (DEC-399). Always a roadside job. The deed is the removal — each
