@@ -21,17 +21,6 @@ import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every h
 import { DAY_PARAMS } from './day-params.js'   // INFRA-19: the tunables in their own module (damage.js / mission.js read only these)
 export { DAY_PARAMS }
 
-
-/**
- * SM-INV-12 RUN-LAYER STATE. This is THE run-scoped state object: the things that belong to a story
- * run rather than to the world. The invariant it exists to keep is a timing one — run state advances
- * only at DAY / SLEEP BOUNDARIES, never per frame, so nothing downstream of it can become a function
- * of how long you idled. Worldgen stays pure f(seed, params) and never reads this.
- *
- * It resets on run reset (start()), and headless gates pin a default `runState` rather than letting
- * a test drift the day. Keep it minimal — a field earns its place here only if a run boundary is the
- * only thing that may move it.
- */
 /**
  * THE CLOCK'S PAUSE PATH ("The clock runs, pauses, or skips", DESIGN.md). main.js's fixed step skips
  * DaySystem.update() while this holds: a pitched camp (FEAT-118; its confirm face is not camp yet), the
@@ -45,6 +34,16 @@ export { DAY_PARAMS }
  */
 export const clockHeld = (camp, service, tutorial, parked, mapAtRest = false) => !!(camp || service || tutorial || parked || mapAtRest)
 
+/**
+ * SM-INV-12 RUN-LAYER STATE. This is THE run-scoped state object: the things that belong to a story
+ * run rather than to the world. The invariant it exists to keep is a timing one — run state advances
+ * only at DAY / SLEEP BOUNDARIES, never per frame, so nothing downstream of it can become a function
+ * of how long you idled. Worldgen stays pure f(seed, params) and never reads this.
+ *
+ * It resets on run reset (start()), and headless gates pin a default `runState` rather than letting
+ * a test drift the day. Keep it minimal — a field earns its place here only if a run boundary is the
+ * only thing that may move it.
+ */
 export const runState = {
     day: 1,   // 1-based day index of the current run; increments at each midnight crossed
 }

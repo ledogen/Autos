@@ -634,8 +634,8 @@ export class CampSystem {
      *   surfaceY  — the road-top Y under the point (null off the graded footprint); Phase D's pad
      *               wants it, and it is already paid for by the resolve above
      *
-     * Phase D's rule will be: zoneAt(x,z) && lateral <= tetherM() && !onSurface — in a zone,
-     * within the tether, but off the pavement.
+     * The camp prompt (main.js) takes a site in a zone (zoneAt), within the tether (tetherM()) and
+     * graded flat with a pad; the pad ladder starts at the shoulder edge, so no site is on the pavement.
      *
      * Uses RoadSystem.queryNearest — the same nearest-centerline machinery gps.js/mission.js/the
      * map's teleport snap read — with the search radius clamped to the tether, so the tile-block

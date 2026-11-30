@@ -308,8 +308,8 @@ export function payoutFor(par, ratio, tier) {
 
 /**
  * FEAT-67: the "Base pay" an offer card quotes — THE GUARANTEED AMOUNT [owner, 2026-09-29]:
- * `baseFrac` of the job's max under `payTier`, times the offer's cash multiplier (BONUS_PAY_MULT on
- * a bonus offer, else 1). It is what settle() pays for a drive slow enough that the tip has run
+ * `baseFrac` of the job's max under `payTier`, times the offer's cash multiplier `payMult` (a haul's
+ * per-bundle rate, else 1). It is what settle() pays for a drive slow enough that the tip has run
  * out, and every faster drive pays this plus a tip.
  *
  * Rounded to the cent exactly the way settle() rounds, so the offer card and the result card can
@@ -524,7 +524,7 @@ export class EconomySystem {
      */
     settle (result, mission) {
         const t = mission?.terms ?? { payTier: regionTier(1) }
-        // FEAT-67: a bonus offer pays `payMult` (BONUS_PAY_MULT) of the line — a multiplier on the
+        // A job pays `payMult` of the line (a haul's per-bundle rate, else 1) — a multiplier on the
         // whole curve, so pay stays continuous in the ratio (SM-INV-4). Frozen on the mission at
         // accept with the rest of the terms; a job with no board offer behind it pays the full line.
         const mult = isFinite(mission?.payMult) ? mission.payMult : 1

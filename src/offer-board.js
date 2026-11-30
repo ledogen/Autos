@@ -98,7 +98,6 @@ const postable = (type) => {
 const RE_ROLLS = 16
 const pick = (r, list) => list[Math.floor(r() * list.length)]
 
-/** Weighted pick over an object of { key: weight }, driven by one uniform draw `u`. */
 /** The bonus reward among eligible REWARDS rows `at`, for a uniform draw `u`: weighted by the stock
  *  table the auto-shop shelf uses (owner, 2026-10-22). A reward the table doesn't list weighs 1 [DEFAULT]. */
 export const pickReward = (at, u) => at.find(x => x.id === pickWeighted(u, Object.fromEntries(at.map(x => [x.id, rewardWeight(x.id)]))))
@@ -130,6 +129,7 @@ export const REWARD_LIST = [...REWARDS, ...Object.entries(PARTS)
 /** FEAT-168: the rewards in categories `cats` that an offer born at `bornH` may carry. */
 export const rewardsIn = (cats, bornH) => REWARD_LIST.filter(w => cats.includes(w.cat) && dayAllows(w, bornH))
 
+/** Weighted pick over an object of { key: weight }, driven by one uniform draw `u`. */
 function pickWeighted (u, weights) {
     const keys = Object.keys(weights)
     const total = keys.reduce((s, k) => s + weights[k], 0)

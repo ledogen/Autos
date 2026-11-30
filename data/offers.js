@@ -47,10 +47,10 @@
 //            Tagged things only ever end at a matching POI, never roadside — unless the list
 //            names 'roadside' too (BUG-88): then a matching POI or a roadside spot.
 //   deadlineSlack (optional, FEAT-113) the deadline as par × (1 + slack), counted from accept.
+//            Absent = the family default in DEADLINE_SLACK below.
 //   targets  (demolition, FEAT-65) what stands on the shoulder along the job's last km: groups of
 //            { kinds, n: [lo, hi], cluster: [lo, hi], side?, face? } (src/demolition.js siteTargets;
 //            kinds are its TARGET_TYPES). massKg is unused — nothing is carried.
-//            Absent = the family default in DEADLINE_SLACK below.
 //   multi    (optional, FEAT-89) the phrase for several of it — "Deb needs {multi} delivered to
 //            Nadia, the Halvorsens and the pump house." Present = the thing may roll a MULTI-DROP
 //            (MULTI_DROP below). PLACEHOLDER picks and words — the owner authors which things.
@@ -679,8 +679,8 @@ export const FREIGHT_TIP_MULT = 0.5
 // the job, so a long run is never short-changed and a short one never sits in hand for days. A
 // thing's own `deadlineSlack` overrides its family's. Owner-set: takeout +50 % (still generous for a
 // new player), other courier +100 %, freight +300 % (2026-10-15, second pass); haul and fragile
-// +200 % (third pass). papers is this side's pick, not a ruling yet. demolition has no things (and
-// no code) yet — give it a slack the day it ships.
+// +200 % (third pass). papers is this side's pick, not a ruling yet. demolition's is
+// FEAT-267's (DEC-399), at its row.
 // A different clock from board expiry (EXPIRY_NOISE, SOURCES.expiryH): when an offer LEAVES the board.
 // FEAT-142 (owner, 2026-10-21): GIVER TRAITS — 0–2 per offer, each a data row that nudges terms the
 // job already has; no new systems. Every trait is a trade except Generous and Stingy. Rolled on their
