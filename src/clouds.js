@@ -14,17 +14,26 @@
  * the group is offset by wind·t, and the cells are picked around the camera's position in that frame.
  *
  * FAR PLANE (camera.far = 1000 m) and THE FOG. The world's fog reaches 100 % at the drawn terrain edge
- * (184 m on Normal), which would erase every cloud, and the clouds stand out to RANGE (9 km). So:
- *   - Depth: the vertex keeps its true screen position, but past REMAP_NEAR (behind every drawn terrain chunk,
- *     ≤ ~780 m on Ultra) its depth is rewritten: log(view depth) from REMAP_NEAR to REMAP_FAR spread over the
- *     whole depth-buffer band from REMAP_NEAR's depth to just short of 1.0 (the sky box and the moon sit AT 1.0).
- *     So nothing is clipped by the far plane, clouds sort behind all terrain and in front of the sky and moon,
- *     and the ~2100 depth steps of that band (24-bit buffer) give ~0.12 % of the distance a step: 2 m at 1.5 km,
- *     11 m at 9 km. Plain far-plane compression gave 400 steps, and the blobs' intersections z-fought.
- *   - Fog: the clouds replace the fog chunk with their own fade, horizontal distance from FADE_START·RANGE to
- *     RANGE, toward the same fog cube the world fades to (sky.js THE FOG CUBE: the sky's colour in that
- *     direction). Fully faded fragments are discarded, so a cloud past the edge never hides the sun disc or the
- *     stars. Cells enter and leave beyond RANGE, where nothing is drawn: the swap is invisible.
+ * (184 m on Normal), which would erase every cloud, and the clouds stand out to 9 km. So:
+ *   - Depth, in two steps at the very start of the opaque pass (the group's renderOrder puts them before
+ *     everything, the map occluder included):
+ *     1. The clouds draw with a depth of THEIR OWN: a perspective depth for near CLOUD_NEAR / far CLOUD_FAR
+ *        (the vertex keeps its true screen position, only gl_Position.z is replaced). Their order among
+ *        themselves gets the whole 24-bit depth buffer: a depth step is ~5 cm at 9 km, ~1 mm at 1.5 km.
+ *     2. One full-screen depth-only quad (`_flatten`, depthFunc GREATER) then rewrites every cloud pixel to
+ *        FLAT_DEPTH, just short of 1.0: behind every terrain fragment, in front of the sky box and the moon
+ *        (both AT 1.0, both depth-tested). Bare-sky pixels (still 1.0) are left alone.
+ *     So the world draws over the clouds wherever it stands, the sky shades only the bare sky, the moon hides
+ *     behind clouds, and nothing is clipped by the far plane.
+ *     BUG (the owner's 11-29 look, "jittering between two layers"): before this the clouds shared the world's
+ *     depth buffer, their depth log-remapped into the band behind the terrain. With near = 0.1 that band is
+ *     only 1 − depth(790 m) ≈ 1.3e-4 wide, ~2100 steps of the 24-bit buffer: 2 m a step at 1.5 km, 11 m at
+ *     9 km. Where two blobs of a cloud cross, their surfaces lie closer than a step over a wide seam, and as
+ *     the wind moved the cloud the winner flipped frame to frame (wip/feat-335/flicker.mjs measures it).
+ *   - Fog: the clouds replace the fog chunk with their own fade, horizontal distance from FADE_START·fadeEnd to
+ *     fadeEnd (CLOUD_PARAMS, set by the quality preset), toward the same fog cube the world fades to (sky.js THE
+ *     FOG CUBE: the sky's colour in that direction). Fully faded fragments are discarded, so a cloud past the
+ *     edge never hides the sun disc or the stars. Cells enter and leave beyond RANGE, where nothing is drawn.
  * LIGHT: MeshLambertMaterial under the scene's own sun / sunFar / hemisphere lights, which sky.js drives, so the
  * clouds take the sun's colour at dusk and go dark at night like the land. No shadows cast or received.
  *
@@ -46,15 +55,19 @@ export const CLOUD_PARAMS = {
   sizeMin: 300,      // [DEFAULT] m, cloud width
   sizeMax: 900,      // [DEFAULT] m
   drift: 4,          // [DEFAULT] m/s, wind speed (direction from the seed)
+  fadeEnd: 6000,     // [DEFAULT] m, horizontal distance where a cloud has sunk fully into the haze; the quality
+                     // preset writes it (cloudFade). Was 9000 on every preset until the owner's 11-29 look.
 }
 const SIZE_MAX_LIMIT = 2000   // the sizeMax slider's top: the cell loop's reach is sized for it
 const CELL = 700              // m, grid cell; at most one cloud a cell
-const RANGE = 9000            // m, horizontal: fully faded here
-const FADE_START = 0.3        // × RANGE: the fade toward the sky colour begins
+const RANGE = 9000            // m, horizontal: the furthest fadeEnd (the slider's top); the cell loop's reach
+const FADE_START = 0.3        // × fadeEnd: the fade toward the sky colour begins
 const CLUMP = 0.55            // how far the cover noise swings the per-cell chance
 const CLUMP_SCALE = 7000      // m, wavelength of the cover noise
-const REMAP_NEAR = 790        // m, view depth past every drawn terrain chunk (see header)
-const REMAP_FAR = 12000       // m, the furthest view depth a cloud vertex can have
+const CLOUD_NEAR = 100        // m, the clouds' own depth near plane: a visible cloud is ≥ ~850 m away from the ground
+const CLOUD_FAR = 12000       // m, beyond the furthest cloud vertex (RANGE + reach + size, all past the fade)
+const FLAT_DEPTH = 1 - 2e-6   // NDC z of the flattened cloud pixels: ~16 steps short of the sky box's 1.0, behind
+                              // every terrain fragment (≤ ~780 m on Ultra sits at depth ≤ 1 − 1.3e-4)
 const SHAPE_COUNT = 6
 const REACH = Math.ceil((RANGE + CELL * Math.SQRT1_2 + SIZE_MAX_LIMIT * 0.6) / CELL)   // cells each side
 const CAPACITY = (2 * REACH + 1) ** 2
@@ -119,18 +132,11 @@ const SKY_FILL = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', 'getHemisphereLightIrradiance( hemisphereLights[ i ], hemisphereLights[ i ].direction )')
 
 const VERT_PARS = /* glsl */`
-uniform vec2 cloudRemap;   // x: REMAP_NEAR, y: 1 / ln(REMAP_FAR / REMAP_NEAR)
+uniform vec2 cloudDepth;   // the clouds' own perspective depth: clip z = x · view z + y (see the header)
 `
-// After project_vertex and fog_vertex: rewrite the depth of a far vertex (see the header).
-const VERT_REMAP = /* glsl */`
-{
-  float dz = -mvPosition.z;
-  if (dz > cloudRemap.x) {
-    float zA = -projectionMatrix[2][2] + projectionMatrix[3][2] / cloudRemap.x;   // NDC depth at REMAP_NEAR
-    float t = min(log(dz / cloudRemap.x) * cloudRemap.y, 1.0);
-    gl_Position.z = gl_Position.w * mix(zA, 1.0 - 1e-6, t);
-  }
-}
+// After project_vertex and fog_vertex: the vertex keeps its screen position (x, y, w), only its depth is the clouds' own.
+const VERT_DEPTH = /* glsl */`
+gl_Position.z = cloudDepth.x * mvPosition.z + cloudDepth.y;
 `
 const FRAG_PARS = /* glsl */`
 uniform vec2 cloudFade;    // horizontal distance (m): fade start, fully faded
@@ -152,21 +158,32 @@ export class CloudSystem {
   constructor (scene, worldSeed) {
     this.group = new THREE.Group()
     this.group.name = 'clouds'
-    this._uRemap = { value: new THREE.Vector2(REMAP_NEAR, 1 / Math.log(REMAP_FAR / REMAP_NEAR)) }
-    this._uFade = { value: new THREE.Vector2(FADE_START * RANGE, RANGE) }
+    const n = CLOUD_NEAR, f = CLOUD_FAR
+    this._uDepth = { value: new THREE.Vector2(-(f + n) / (f - n), -2 * f * n / (f - n)) }
+    this._uFade = { value: new THREE.Vector2() }
     // Albedo above 1 on purpose: a cloud is lit by the whole sky and by light scattered through it, so it reads
     // brighter than any ground under the same sun. It still scales with the lights, so it goes dark at night.
     this.material = new THREE.MeshLambertMaterial()
     this.material.color.setRGB(2.1, 2.15, 2.25)
     this.material.onBeforeCompile = (sh) => {
-      sh.uniforms.cloudRemap = this._uRemap
+      sh.uniforms.cloudDepth = this._uDepth
       sh.uniforms.cloudFade = this._uFade
-      sh.vertexShader = VERT_PARS + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + VERT_REMAP)
+      sh.vertexShader = VERT_PARS + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + VERT_DEPTH)
       sh.fragmentShader = FRAG_PARS + sh.fragmentShader.replace('#include <fog_fragment>', FRAG_FOG)
         .replace('#include <lights_lambert_pars_fragment>', LAMBERT_WRAP)
         .replace('#include <lights_fragment_begin>', SKY_FILL)
     }
     this.meshes = []
+    // Step 2 of the depth (header): after the clouds, before the map occluder and the world.
+    this._flatten = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      vertexShader: `void main () { gl_Position = vec4(position.xy, ${FLAT_DEPTH}, 1.0); }`,
+      fragmentShader: 'void main () { gl_FragColor = vec4(0.0); }',
+      colorWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false, fog: false,
+    }))
+    this._flatten.frustumCulled = false
+    this._flatten.renderOrder = 1     // inside the group: after the cloud meshes (0)
+    this.group.renderOrder = -2e9     // a Group's renderOrder sorts its children before every ungrouped object
+    this.group.add(this._flatten)
     this._ci = this._cj = NaN
     this._wind = new THREE.Vector2()
     this._off = new THREE.Vector2()
@@ -204,6 +221,7 @@ export class CloudSystem {
     if (!P.enabled) return
     this._off.addScaledVector(this._wind, P.drift * dt)
     this.group.position.set(this._off.x, 0, this._off.y)
+    this._uFade.value.set(FADE_START * P.fadeEnd, P.fadeEnd)
     const ci = Math.floor((camera.position.x - this._off.x) / CELL)
     const cj = Math.floor((camera.position.z - this._off.y) / CELL)
     if (ci !== this._ci || cj !== this._cj) this._place(ci, cj)
@@ -249,6 +267,7 @@ export class CloudSystem {
     f.add(CLOUD_PARAMS, 'sizeMin', 50, SIZE_MAX_LIMIT, 10).name('size min (m)').onChange(re)
     f.add(CLOUD_PARAMS, 'sizeMax', 50, SIZE_MAX_LIMIT, 10).name('size max (m)').onChange(re)
     f.add(CLOUD_PARAMS, 'drift', 0, 30, 0.5).name('drift (m/s)')
+    f.add(CLOUD_PARAMS, 'fadeEnd', 2000, RANGE, 100).name('haze: gone at (m)').listen()
     return f
   }
 }

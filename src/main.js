@@ -2551,12 +2551,13 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // terrainBake (PERF-48 lever 6, DEC-234): far ground (≥ 70 m from the truck) drawn from a baked atlas. Off on Low:
 //   its 1-chunk ring lies mostly inside the 55–70 m cross-fade (blend shader: live work + two atlas taps) and its
 //   detail shader is already off (detailScale 0), so the bake would buy little there (not measured).
-// clouds (FEAT-335): the instanced cumulus layer (src/clouds.js). Off on Low; one look everywhere else.
+// clouds (FEAT-335): the instanced cumulus layer (src/clouds.js). Off on Low. cloudFade (m): where a cloud has sunk
+//   fully into the horizon haze, nearer on the nearer-fogged tiers [DEFAULT, owner 11-29 "bring the fog in closer"; was 9000 on all].
 const QUALITY_PRESETS = {
-  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false },
-  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true },
-  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true },
-  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true },
+  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0 },
+  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000 },
+  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500 },
+  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000 },
 }
 
 // PERF-07: set once the bake system exists (browser only — headless never constructs it), so
@@ -2654,6 +2655,7 @@ function applyQuality (name) {
     if (_syncBakedShadows) _syncBakedShadows()
   }
   CLOUD_PARAMS.enabled = p.clouds   // FEAT-335: Low strips them with every other non-gameplay GPU cost
+  if (p.clouds) CLOUD_PARAMS.fadeEnd = p.cloudFade
   if (terrainBake) terrainBake.setEnabled(p.terrainBake)   // PERF-48: on/off per tier, re-bake on every change
   // PERF-06 render resolution: stash the tier's cap, then apply (also re-applied on window resize).
   _qualityResHeight = p.resHeight
