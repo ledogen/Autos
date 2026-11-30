@@ -5,7 +5,7 @@ status: open
 severity: major
 opened: 2026-11-29
 source: owner, tracker inbox 2026-11-29 — "we need to unify the ui. lets use the map style to guide us. prompt me to pick a bunch of references i can give you to rework all the menus and styles to match."
-relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-555, DEC-556, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
+relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-555, DEC-556, DEC-557, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
 ---
 lane: unplaced
 
@@ -37,6 +37,7 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: job card keeps both time rows; on a controller the cursor starts on Accept, D-pad up walks the expandable items, detail opens after a short pause; allow for pages; no Decline button (DEC-554).
 - 2026-11-29, owner: red band for trouble cards; details key = first free of Z, X, C, V, B; pay and deed plain ink; hover mark stays; rank timer, hunger and energy are one creeping scroller under a top arrow, the creep is the only warning (DEC-555).
 - 2026-11-29, owner: energy and hunger scrollers get colours; job-details row only in the open hold-B menu; job card = long Accept + narrower Back with the B glyph; controller prompts use round glyphs (DEC-556).
+- 2026-11-29, owner: abandon job = the lowest row of the hold-B menu, reached with D-pad down; no B+up (DEC-557).
 
 ## Open questions
 - Sign-off on the red trouble card and on the scroller colours (energy olive, hunger brown, worst state red: the orchestrator's pick).
