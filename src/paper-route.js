@@ -1590,10 +1590,6 @@ export class PaperRouteSystem {
     }
 
     /**
-     * The empty truck or the last porch. Prices the route, settles it through the one money path,
-     * and moves the ladder.
-     */
-    /**
      * FEAT-141: out of papers short of N — the round is over, settled exactly like a deadline that
      * passed: accuracy money already banked stays; no fare, no letter, no rung. The board's slot
      * stays taken and locks at the deadline, as an expired round's does.
@@ -1609,6 +1605,10 @@ export class PaperRouteSystem {
         this._onChange()
     }
 
+    /**
+     * The empty truck or the last porch. Prices the route, settles it through the one money path,
+     * and moves the ladder.
+     */
     finish () {
         if (this.state !== 'running') return
         // FEAT-63: a re-plan in flight is answering a question the route no longer has. Dropping it

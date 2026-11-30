@@ -20,61 +20,8 @@ import { Centerline, makePrimitive, primitivePose } from './centerline.js'
 import { PAR_REF } from './par.js'   // FEAT-81: the crest rule is keyed to par's corner-speed model
 import { coarseHeight } from './terrain-height.js'
 
-// ── Physical knobs (FEAT-68 item 8 — engineer-priced, money units per metre of plain road) ──────
-// cRoadM is the numéraire: 1.0 = one metre of flat on-grade road. Everything else is priced
-// relative to it, so the knobs read as "a metre of bore costs the same as N metres of road".
-export const V2_COSTS = {
-    cRoadM: 1.0,      // on-grade road, per m
-    // Grade discomfort is the switchback dial: climbing H metres at grade g costs ≈ H·(1/g + wGrade·g)
-    // per the length-vs-grade trade, minimized at g* = 1/√wGrade. 40 put g* at 16% — the solver just
-    // took steep straights (owner 2026-08-18: "no switchbacks"). 120 puts g* ≈ 9%, forest-road grade,
-    // so length (and the corridor's zigzags) win against sustained steepness.
-    wGrade: 180,      // quadratic grade discomfort: cost/m factor = 1 + wGrade·g²
-    cCutM: 0.15,      // cut, per m of length PER m of depth (linear haul term)
-    // Quadratic cut term (owner 2026-08-18: "no visual difference in the mountaintop above a tunnel —
-    // just carve a clean hole"): real cuttings go superlinear past ~8 m (rock walls, stabilization),
-    // and without this the solver trenched to the 20 m class boundary before conceding a portal
-    // (measured: ~60 m × 19 m exit trench on the canonical bore). Cut ≈ bore at ~9 m — the solver
-    // can't act on that (a bore only exists past cutMax), so extendBorePortals moves each existing
-    // bore's portals out to where it holds.
-    cCut2: 0.12,      // cut, per m of length per m² of depth
-    cFillM: 0.12,     // fill, per m of length per m of height
-    cBoreM: 12.0,     // bore, per m (owner 2026-08-18: "too happy to tunnel" — raised 8 → 12)
-    cPortal: 250,     // fixed, per bore portal (also raised — kills pop-through mini-bores)
-    // Direction-change cost, per radian (the corridor is heading-free, so without this a ladder
-    // of twenty micro-zigzags prices identically to two long traverses — the search has no reason
-    // to prefer the buildable shape). This is v1's roadWTurn lesson as a PHYSICAL knob: curvature
-    // costs money. Evaluated greedily against the parent step's direction (not part of the state
-    // — exact turn accounting would 8× the state space for a tie-shaping term).
-    cTurn: 45,
-    portalCover: 6,   // m of rock over the tube crown at a portal (extendBorePortals) — BUG-81 item 4: 2 → 6
-    cutMax: 25,       // m below ground where a cut becomes a bore (owner 2026-09-07: 20 -> 25) — a 12–25 m trench is an open
-                      // rock CUTTING (road grade cap, priced linearly per m of depth), not a
-                      // tunnel; at 12 the bore's 18% grade cap rate-limited legitimate cliff
-                      // descents through incidental deep-cut pockets (seed 67, 31.7%-mean drop)
-    // QUAL-27: the fill CEILING. Above it there is no state to buy — bridges were de-scoped by the
-    // owner 2026-08-18 (real forest bridges are short, same-elevation water crossings, not grade
-    // machines) and their machinery is now deleted, so the price is simply Infinity and the corridor
-    // must find another way. A way back is a post-router conversion of stream/water crossings only.
-    fillMax: 8,       // m above ground beyond which a deck is unbuildable
-    onTol: 0.75,      // m — |deck − ground| within this counts as on-grade
-    gMaxRoad: 0.24,   // hard vocabulary cap for surface states (sustained ceiling is 0.40)
-    gMaxBore: 0.18,   // bores are gentler by construction (FEAT-40 lineage)
-    // BUG-56 workstream C, owner ruling 2026-08-27: the profile ladder's CEILING rung is the strict
-    // limit, and it is expressed RELATIVE to the cap — gMaxRoad + gradeTol — so it tracks the knob
-    // instead of being a second free-floating number. 0.14 keeps the historical 38 % exactly. It is
-    // deliberately lenient: a road solved at the ceiling is legal by fiat, because a grade failure
-    // is cheaper than a connectivity violation. wGrade keeps its job as the routing preference that
-    // holds AVERAGE grade pleasant; the ceiling is only the backstop that decides condemnation.
-    gradeTol: 0.14,
-    // FEAT-81 (owner 2026-09-08): CREST RATE keyed to the speed the road allows. A crest's vertical
-    // radius must keep at least crestHold·g of load on the wheels at the par corner speed there
-    // (R ≥ v²/(g·crestHold), v = the par envelope capped at PAR_REF.vMax); a sag may add at most
-    // sagLoad·g. Applied by roundCrests as a re-priced post-pass — see it for why not a DP term.
-    // 0 = off (the pre-FEAT-81 "crest airtime is a feature" behaviour).
-    crestHold: 0.5,
-    sagLoad: 1.0,
-}
+// The price list (`costs` below) is data/road-v2.js, handed in by RoadSystem._v2Costs() on every
+// route spec — never a module default here, so a Worker prices exactly what the main thread prices.
 
 // The corridor stage's octave depth. 4 == the full coarse field at default params: the 2.5D plan
 // must see the wrinkles the profile will pay for. ONE constant shared by RoadSystem._v2Trunc and
@@ -237,7 +184,7 @@ export function nearestOnFlat(px, pz, a) {
  * @param {number} ax,az anchor A world XZ · @param {number} yA deck height pinned at A
  * @param {number} bx,bz anchor B world XZ · @param {number} yB deck height pinned at B
  * @param {(x:number,z:number)=>number} hTrunc octave-truncated field
- * @param {object} [opts] { margin=max(800,chord), costs=V2_COSTS, hCoarse (the profile's field,
+ * @param {object} [opts] { margin=max(800,chord), costs (data/road-v2.js), hCoarse (the profile's field,
  *                          default hTrunc), blockedDiscs (ponds, flat [x,z,r,...]), occupied,
  *                          structureCap, startDir, goalDir, sibStart, sibGoal }
  * @returns {{path:{x:number,z:number,y:number}[], cost:number}|null}
@@ -245,7 +192,7 @@ export function nearestOnFlat(px, pz, a) {
 export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     const _unit = (d) => { if (!d) return null; const l = Math.hypot(d.x, d.z); return l > 1e-9 ? { x: d.x / l, z: d.z / l } : null }
     const sDir = _unit(opts.startDir), gDir = _unit(opts.goalDir)
-    const C = opts.costs ?? V2_COSTS
+    const C = opts.costs
     // R5 (owner, 2026-08-31): the SIBLING-DEPARTURE COST — a narrow cost at the node, and nothing
     // wider. On the demoted (unpinned) rung a leg is free to depart on a sibling's bearing, which
     // BUG-53 names as the measured generator of the node-sharing overlap class. Steps near a node
@@ -661,14 +608,14 @@ function makeStepCost(C, yStep) {
  * @param {{s:number[],ground:number[]}} st stations (built by RoadSystem._v2GradePts)
  * @param {number} yA deck height pinned at station 0
  * @param {number} yB deck height pinned at the last station
- * @param {object} [opts] { yStep=0.5, costs=V2_COSTS, noBoreAt } — noBoreAt (BUG-58): a per-station
+ * @param {object} [opts] { yStep=0.5, costs (data/road-v2.js), noBoreAt } — noBoreAt (BUG-58): a per-station
  *        Uint8Array; a marked interior station may not be a BORE, so its deck stays within cutMax of
  *        the ground there (see RoadSystem._v2GradePts, which marks the stations of a stub bore).
  * @returns {{y:number[], cls:number[], cost:number, segs:{cls:number,s0:number,s1:number,len:number}[]}|null}
  *          null = infeasible under the caps (mark-and-ship is the CALLER's job)
  */
 export function profileSolve(st, yA, yB, opts = {}) {
-    const C = opts.costs ?? V2_COSTS
+    const C = opts.costs
     const yStep = opts.yStep ?? 0.5
     const n = st.s.length
     if (n < 2) return null
@@ -1214,7 +1161,7 @@ export function profileFeasible(cl, yA, yB, hCoarse, opts = {}) {
  * @returns {{cl:Centerline}}
  */
 export function routeEdgeV2(spec, hTrunc, hCoarse) {
-    // `costs` rides the spec so a Worker (a SEPARATE module instance with its own V2_COSTS) prices
+    // `costs` rides the spec so a Worker (a SEPARATE module instance) prices
     // exactly what the main thread does — without it, live knob edits would apply only to
     // synchronously-routed edges and the network would be priced two different ways.
     const { ax, az, yA, bx, bz, yB, margin, blockedDiscs, dirs, costs } = spec

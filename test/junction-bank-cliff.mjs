@@ -9,7 +9,8 @@
 //   · no ground step > 0.5 m within 0.1 m whose carved side resolves ≥ 34 m off its run (a bank cut off by the
 //     footprint; steps from other sources are not this gate's);
 //   · the road deck (lateral −4..4 m) is unchanged, 0.000 m, against the same instance with the toe cap lifted
-//     (the pre-fix carve; also proves the transects see the old cliff at the owner's site).
+//     (the pre-fix carve; also proves the transects see the old cliff at the owner's site, the only place the
+//     pre-fix carve is scanned: INFRA-19).
 import { buildWorld, rig } from './bug258-crease-census.mjs'
 import { REGION_RADIUS_M } from '../src/story.js'
 
@@ -69,9 +70,12 @@ for (const site of SITES) {
       legs++
       for (let s = Math.max(0, jc.arc - R); s <= Math.min(L, jc.arc + R); s += 0.5) {
         const q = pose(e, s)
+        // INFRA-19: the pre-fix scan feeds only the owner's-site assert, so it runs only where a step can land within
+        // 30 m of that site (a transect reaches LAT1 off q); the other seeds and the rest of seed 1 skip it.
+        const nearSite = site.x !== undefined && Math.hypot(q.x - site.x, q.z - site.z) < 30 + LAT1 + 1
         for (const side of [-1, 1]) {
           const at = (d) => [q.x + side * d * q.nx, q.z + side * d * q.nz]
-          for (const [t, st] of [[now, scan(at)], [pre, lifted(() => scan(at))]]) {
+          for (const [t, st] of [[now, scan(at)], [pre, nearSite ? lifted(() => scan(at)) : null]]) {
             if (!st) continue
             t.cliffs.add(`${key}|${jc.arc}|${side}`); t.m += 0.5
             if (st.jump > t.worst.jump) t.worst = st
@@ -87,7 +91,8 @@ for (const site of SITES) {
   }
   const f = (t) => `${t.cliffs.size} cliffs, ${t.m.toFixed(1)} m of step, worst ${t.worst.jump.toFixed(2)} m` +
     (t.worst.x !== undefined ? ` at (${t.worst.x.toFixed(0)}, ${t.worst.z.toFixed(0)}), ${t.worst.lat.toFixed(1)} m off its run` : '')
-  console.log(`seed ${site.seed}: ${legs} junction legs, built + scanned ${((Date.now() - t0) / 1000).toFixed(0)} s; pre-fix carve: ${f(pre)}`)
+  console.log(`seed ${site.seed}: ${legs} junction legs, built + scanned ${((Date.now() - t0) / 1000).toFixed(0)} s` +
+    (site.x !== undefined ? `; pre-fix carve within ${30 + LAT1 + 1} m of the owner's site: ${f(pre)}` : ''))
   ok(now.cliffs.size === 0, `bank-end steps > ${STEP} m: ${f(now)}`)
   ok(deck < 5e-4, `road deck vs the pre-fix carve: ${deck.toFixed(3)} m (0.000)`)
   if (site.x !== undefined) ok(siteWorstPre > 2, `pre-fix carve at the owner's site (${site.x}, ${site.z}): ${siteWorstPre.toFixed(2)} m (the transects see the old cliff, > 2 m)`)

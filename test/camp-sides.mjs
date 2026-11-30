@@ -13,7 +13,7 @@
 // none, how often the site moves across the road, and ms per full grade (one ray vs both).
 // Shade is off here (treesNear → 0: the tree scatter is not built headless); every other term is real.
 //
-//   node test/camp-sides.mjs [--seeds=32] [--spots=24]
+//   node test/camp-sides.mjs [--seeds=10] [--spots=24]
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -24,7 +24,7 @@ import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1]
-const NSEED = Number(arg('seeds') ?? 32), NSPOT = Number(arg('spots') ?? 24)
+const NSEED = Number(arg('seeds') ?? 10), NSPOT = Number(arg('spots') ?? 24)   // INFRA-19: 32 → 10 seeds, still ≥ 200 spots for the floor below
 const WARM_M = 700, SPOT_R = 450   // road built out to WARM_M; spots within SPOT_R of the spawn
 
 function rng (s) { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }

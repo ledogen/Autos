@@ -28,7 +28,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, relative, resolve } from 'node:path'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { GATES } from './gates.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))   // .../test
@@ -171,14 +171,22 @@ const runGate = gate => new Promise(resolve => {
     })
 })
 
+// INFRA-19: longest gates first (LPT: the pool's wall then lands near gate-s / pool instead of waiting on a
+// long gate started last). Each gate's last seconds live in a git-ignored file; a gate with no record runs first.
+const TIMES_FILE = join(HERE, '.gate-times.json')
+let times = {}
+try { times = JSON.parse(readFileSync(TIMES_FILE, 'utf8')) } catch {}
+const known = g => times[g.file] ?? Infinity
 console.log(header)
-const queue = [...gates]
+const queue = [...gates].sort((a, b) => known(b) - known(a))
 const results = []
 const suiteT0 = performance.now()
 await Promise.all(Array.from({ length: Math.min(POOL, queue.length) }, async () => {
     while (queue.length) results.push(await runGate(queue.shift()))
 }))
 
+for (const r of results) times[r.gate] = Math.round(r.secs * 10) / 10
+try { writeFileSync(TIMES_FILE, JSON.stringify(times, null, 1)) } catch {}
 const failed = results.filter(r => r.status !== 0).map(r => r.gate)
 const suiteSecs = (performance.now() - suiteT0) / 1000
 const cpuSecs = results.reduce((s, r) => s + r.secs, 0)

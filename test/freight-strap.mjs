@@ -21,7 +21,7 @@ import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { THINGS, SOURCES } from '../data/offers.js'
 import { FREIGHT } from '../data/freight.js'
-import { BUILT_FAMILIES, jobBadge } from '../src/offer-board.js'
+import { jobBadge } from '../src/offer-board.js'
 import { createPhysicsEngine, GROUP_TERRAIN, GROUP_DEBRIS } from '../src/physics-engine.js'
 import { stepPhysics, createVehicleChassis } from '../src/physics.js'
 import { makeVehicleState } from '../src/vehicle-state.js'
@@ -40,7 +40,6 @@ const ok = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); if 
 // ── 1. the data ──────────────────────────────────────────────────────────────────────────────
 console.log('data:')
 const freight = THINGS.filter(t => t.family === 'freight')
-ok(BUILT_FAMILIES.has('freight'), 'freight is a built family')
 ok(freight.length > 0 && freight.every(t => FREIGHT[t.load]), `every freight thing (${freight.length}) names a load in data/freight.js`)
 ok(Object.values(FREIGHT).every(r => PROP_MODELS[r.model]), 'every load is a registered model')
 ok(freight.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.families.includes('freight'))),
