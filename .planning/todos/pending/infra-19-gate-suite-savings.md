@@ -12,20 +12,48 @@ lane: engine & world
 # INFRA-19: Gate suite savings from the 11-30 audit
 
 ## Next steps
-Build on a branch in the order of the Tracker. Proof for the src-touching parts: full suite, result unchanged.
+Built on `land/infra-19-gate-savings` (worktree CarGame-infra19). Orchestrator: land it BEFORE `land/feat-342-roamer-ui` (the
+moved colour tables are listed in the lane report). Owner/orchestrator call: whether to cut `paper-route.js → economy.js` (below).
 
 ## Summary
 The audit measured the suite at about 7,190 gate-s / 1,113 s wall (the 11-29 log's 32,154 / 4,233 was a sleeping Mac).
 The owner approved every proposal on 11-30; details and measurements are in `wip/audit/gates-audit.md` (main checkout).
 
+## Description
+**Assists finding (drive-ai-manual).** The "assist" in BUG-240's drive is the clutch assistant (`src/clutch-assist.js`). Another
+gate tests it ON: `manual-gearbox.mjs` section 10 (full physics: launch from idle, no-pedal upshifts to 5th, brake to a stop
+still running, pedal overrides the assist), and pad-e2e toggles it in the browser. So the "manual, assist on" drive was dropped
+(it read 50.6 / 50.6 km/h against assist off, again in the 11-30 baseline).
+
+**Not cut: `paper-route.js → economy.js`.** That link is not a helper: `PaperRouteSystem` scores a round with the payout line
+itself (`payoutFor`, `splitPayout`, `ECONOMY_PARAMS.k`). Cutting it means moving `ECONOMY_PARAMS` and the payout curve out of
+economy.js (about 200 lines spread over the file, plus the module-header essay that documents them) or moving
+`PaperRouteSystem` (760 lines) out of paper-route.js. Neither is the small mechanical move this ticket asked for. Cost of
+leaving it: an economy.js edit still selects 58 gates (a colour edit no longer does: `ui-colors.js` selects 1).
+
+**Proposal (not built): one shared seed set for the story-region gates.** The road battery's trick (one process, each world
+built once, every gate reads it) works for any gates that build the SAME world. Candidates, today's seeds, in-suite seconds
+(11-30 baseline, loaded machine):
+- Seeds drawn at random, asserting a property any region must have: `poi-headroom` (2468999461, 2669965563; 96 s),
+  `poi-driveway` (52458866, 1363945382, 3776948182; 90 s), `story-poi` (2987375593; 154 s), `camp-reach` (4194356868; 76 s).
+  One set of 3 random seeds built once (story region as main.js builds it) would serve all four: 7 region builds → 3, about
+  100 gate-s. Lost: 4 of today's 7 distinct worlds, i.e. less world variety per suite run, no lost reproducer.
+- `route-houses` and `mailbox-census` (12 seeds each, 9 shared) build differently (spawn-centred vs origin r 2500); sharing
+  needs one of them to change its build, which changes what it measures. Owner call; about 200 gate-s.
+- Battery subsets: `vertical-curvature`, `road-pad-fill`, `connector-deck` build 5 / 3 / 3 battery windows; joining the
+  shared runner saves those 11 builds (about 60 gate-s). Cheapest next step, no seed change at all.
+- Keep their own seeds (each seed is a traced reproducer or holds a property the gate needs): `x-junction`, `tunnel-x-junction`,
+  `self-crossing`, `bore-floor-clear`, `junction-bank-cliff`, `expedition-camp` (a kept and a moved camp), `region-pieces`
+  (seeds that split), `seed-reroll` (refused seeds). Merging these loses the reproducer.
+
 ## Tracker
-- [ ] Longest gates first (runner records each gate's seconds, sorts the queue)
-- [ ] `src/main.js` out of the `extraDeps` of the seven gates that never read it
-- [ ] camp-sides 32 seeds to 10; mailbox-census rebuilds only the POIs; junction-bank-cliff pre-fix scan only near the owner's site; the duplicate registration removed; redundant `extraDeps` removed
-- [ ] drive-ai-manual split per seed; its "assist on" drive dropped ONLY if another gate tests the assists (owner: "is the only thing that tests assists the driving AI? if so keep")
-- [ ] UI colour tables (`STAGE_COLOR`, `HUNGER_COLOR`, `RANK_COLOR`) out of the simulation modules; the four import links cut (poi.js→offer-board.js, paper-route.js→economy.js, damage.js→day.js, mission.js→day.js)
-- [ ] The 9 road-battery windows built once and shared, results unchanged; then a proposal for a shared seed set across similar gates
-- [ ] Every `desc` one line (DEC-564)
+- [x] Longest gates first (runner records each gate's seconds, sorts the queue)
+- [x] `src/main.js` out of the `extraDeps` of the seven gates that never read it
+- [x] camp-sides 32 seeds to 10; mailbox-census rebuilds only the POIs; junction-bank-cliff pre-fix scan only near the owner's site; the duplicate registration removed; redundant `extraDeps` removed
+- [x] drive-ai-manual split per seed; its "assist on" drive dropped ONLY if another gate tests the assists (owner: "is the only thing that tests assists the driving AI? if so keep") — manual-gearbox.mjs §10 does; dropped
+- [ ] UI colour tables (`STAGE_COLOR`, `HUNGER_COLOR`, `RANK_COLOR`) out of the simulation modules; the four import links cut (poi.js→offer-board.js, paper-route.js→economy.js, damage.js→day.js, mission.js→day.js) — all but paper-route.js→economy.js (Description); also offer-board→day.js and offer-board→demolition.js (orchestrator, audit part 2)
+- [x] The 9 road-battery windows built once and shared, results unchanged; then a proposal for a shared seed set across similar gates
+- [x] Every `desc` one line (DEC-564)
 - [ ] shop-stock smaller samples: NOT ruled by the owner, leave
 
 ## Decisions
