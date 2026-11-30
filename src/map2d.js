@@ -141,6 +141,15 @@ const MAP_INK       = '#1a1a1a'   // rules — neatline, collar ticks, scale bar
 const LEGEND_GREEN  = '#2c5234'
 const LEGEND_GOLD   = '#ffc72c'
 const LEGEND_CTL_ROW = 22   // FEAT-327: one controls row in the legend
+/**
+ * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here), or null outside a story run. The
+ * map is free roam's too, and free roam keeps the Forest Service legend and chips; only `body.roamer` takes the paper-label style.
+ */
+function roamerInk() {
+    if (!document.body.classList.contains('roamer')) return null
+    const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim()
+    return { paper: v('--r-paper'), ink: v('--r-ink'), olive: v('--r-olive'), white: v('--r-white'), gap: parseFloat(v('--r-dr-gap')) || 1.5 }
+}
 // Lettering is deliberately LIGHTER than the rules it sits between. On a sheet this dense the
 // type is reference, not content: full-strength black pulled the eye to the margin and away from
 // the terrain. Two strengths only — marginalia (which you read once) and place labels (which you
@@ -1674,10 +1683,11 @@ export class Map2D {
         ctx.font = `12px ${MAP_LABEL_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
         const w = ctx.measureText(txt).width + 22
         const cx = (s.x0 + s.x1) / 2
-        ctx.fillStyle = 'rgba(242,239,228,0.92)'; ctx.fillRect(cx - w / 2, s.y0 + 10, w, 24)
-        ctx.strokeStyle = MAP_INK; ctx.lineWidth = 1
-        ctx.strokeRect(cx - w / 2 + 0.5, s.y0 + 10.5, w - 1, 23)
-        ctx.fillStyle = MAP_TEXT; ctx.fillText(txt, cx, s.y0 + 22)
+        const R = roamerInk()   // FEAT-342 (DEC-566): the paper-label style in a story run
+        ctx.fillStyle = R ? R.paper : 'rgba(242,239,228,0.92)'; ctx.fillRect(cx - w / 2, s.y0 + 10, w, 24)
+        ctx.strokeStyle = R ? R.ink : MAP_INK; ctx.lineWidth = R ? 2 : 1
+        ctx.strokeRect(cx - w / 2 + (R ? 1 : 0.5), s.y0 + (R ? 11 : 10.5), w - (R ? 2 : 1), R ? 22 : 23)
+        ctx.fillStyle = R ? R.ink : MAP_TEXT; ctx.fillText(txt, cx, s.y0 + 22)
         ctx.textAlign = 'left'
     }
 
@@ -3391,8 +3401,10 @@ export class Map2D {
                       'Stream', 'Pond', 'Tunnel', 'Camping area']
         const subH = Math.ceil(fams / 2) * SUB
         const ctlH = this._controlRows().length * LEGEND_CTL_ROW + 22   // FEAT-327: the CONTROLS rows under their own rule + title
+        // Roamer: 3 px paper, then the double rule (3 px ink, the token's gap, 1 px ink) under the band
+        const R = roamerInk(), DR = R ? 3 + 3 + R.gap + 1 : 0
         // collapsed (click the green band): the band alone
-        return { SYM, ROW, SUB, PAD, HEAD, rows, subH, ctlH, H: this._legendOpen ? HEAD + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
+        return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
     }
 
     /**
@@ -3423,18 +3435,22 @@ export class Map2D {
         const groups = new Map()   // colour → its family labels
         for (const [f, c] of Object.entries(FAMILY_COLOR)) groups.set(c, [...(groups.get(c) ?? []), FAMILY_LABEL[f]])
         const fams = [...groups].map(([c, l]) => [c, l.join(' / ')]).concat([[EMPTY_DIAMOND_COLOR, 'NO WORK NOW']])
-        const { SYM, ROW, SUB, PAD, HEAD, rows, subH, ctlH, H } = this._legendBox()
-        ctx.fillStyle = 'rgba(242,239,228,0.95)'; ctx.fillRect(x, y, W, H)
-        ctx.fillStyle = LEGEND_GREEN; ctx.fillRect(x, y, W, HEAD)
-        ctx.strokeStyle = MAP_INK; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1)
+        const { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H } = this._legendBox()
+        const bandInk = R ? R.olive : LEGEND_GREEN, titleInk = R ? R.white : LEGEND_GOLD, ink = R ? R.ink : MAP_INK
+        ctx.fillStyle = R ? R.paper : 'rgba(242,239,228,0.95)'; ctx.fillRect(x, y, W, H)
+        ctx.fillStyle = bandInk; ctx.fillRect(x, y, W, HEAD)
+        ctx.strokeStyle = ink; ctx.lineWidth = R ? 2 : 1; ctx.strokeRect(x + (R ? 1 : 0.5), y + (R ? 1 : 0.5), W - (R ? 2 : 1), H - (R ? 2 : 1))
+        if (R && this._legendOpen) {   // the double rule
+            ctx.fillStyle = ink; ctx.fillRect(x, y + HEAD + 3, W, 3); ctx.fillRect(x, y + HEAD + 6 + R.gap, W, 1)
+        }
         ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-        ctx.fillStyle = LEGEND_GOLD; ctx.fillText('LEGEND', x + PAD, y + HEAD / 2 + 0.5)
+        ctx.fillStyle = titleInk; ctx.fillText('LEGEND', x + PAD, y + HEAD / 2 + 0.5)
         ctx.letterSpacing = '0px'
-        ctx.fillStyle = LEGEND_GOLD; ctx.textAlign = 'right'; ctx.fillText(this._legendOpen ? '\u25BE' : '\u25B4', x + W - PAD, y + HEAD / 2 + 0.5)   // FEAT-327: the fold's chevron
+        ctx.fillStyle = titleInk; ctx.textAlign = 'right'; ctx.fillText(this._legendOpen ? '\u25BE' : '\u25B4', x + W - PAD, y + HEAD / 2 + 0.5)   // FEAT-327: the fold's chevron
         ctx.textAlign = 'left'
         if (!this._legendOpen) { ctx.textBaseline = 'alphabetic'; return }
-        let cy = y + HEAD + PAD
+        let cy = y + HEAD + DR + PAD
         for (const label of rows) {
             if (label === null) {   // the family key, two columns
                 ctx.font = `600 10px ${MAP_LABEL_FONT}`
@@ -3471,8 +3487,8 @@ export class Map2D {
             cy += ROW
         }
         // FEAT-327: the controls, under their own small title (the owner's "controls hint in the legend")
-        ctx.strokeStyle = 'rgba(26,26,26,0.35)'; ctx.beginPath(); ctx.moveTo(x + PAD, cy + 3.5); ctx.lineTo(x + W - PAD, cy + 3.5); ctx.stroke()
-        ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'; ctx.fillStyle = LEGEND_GREEN; ctx.textBaseline = 'middle'
+        ctx.strokeStyle = R ? R.ink : 'rgba(26,26,26,0.35)'; ctx.beginPath(); ctx.moveTo(x + PAD, cy + 3.5); ctx.lineTo(x + W - PAD, cy + 3.5); ctx.stroke()
+        ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'; ctx.fillStyle = R ? R.ink : LEGEND_GREEN; ctx.textBaseline = 'middle'
         ctx.fillText('CONTROLS', x + PAD, cy + 14); ctx.letterSpacing = '0px'
         this._drawControlRows(ctx, x + PAD, cy + 22, W)
         ctx.textBaseline = 'alphabetic'

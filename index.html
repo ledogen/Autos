@@ -1552,6 +1552,24 @@
     #map-list .ml-price { flex: 0 0 auto; color: var(--money); }
     #map-list .ml-bar { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: 1px; border: 1px solid var(--line-control); }
     #map-list .ml-bar i { display: block; height: 100%; }
+    /* FEAT-342 (DEC-566, map pick 11a; spec wip/feat-342/mocks/MapSide.dc.html): the list column on the Roamer palette in a story run. Paper,
+       an olive band holding the two tabs (the showing one a paper tab) and the clock, the double rule, ruled rows. The legend under it is
+       drawn on a canvas (map2d.js _drawLegend), which reads the same tokens. Free roam (no body.roamer) keeps the AUTOS look. */
+    body.roamer #map-side { background: var(--r-paper); border-left: 2px solid var(--r-ink); color: var(--r-ink); font-size: 13px; }
+    body.roamer #map-list-head { align-items: stretch; padding: 0; background: var(--r-olive); color: var(--r-white); font-size: 13px; font-weight: 800; letter-spacing: 1px; }
+    body.roamer #map-list-head > span:first-child { display: flex; }
+    body.roamer #map-list-head .ml-tab { margin: 0; padding: 8px 12px; color: var(--r-white); opacity: 0.85; }
+    body.roamer #map-list-head .ml-tab:hover { color: var(--r-white); opacity: 1; }
+    body.roamer #map-list-head .ml-tab.on { background: var(--r-paper); color: var(--r-ink); opacity: 1; }
+    body.roamer #map-clock { align-self: center; padding: 8px 12px; color: var(--r-white); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+    body.roamer #map-list { margin-top: 3px; border-top: 3px solid var(--r-ink); box-shadow: inset 0 var(--r-dr-gap) 0 var(--r-paper), inset 0 calc(var(--r-dr-gap) + 1px) 0 var(--r-ink); }   /* the double rule */
+    body.roamer #map-list .ml-row { padding: 5px 12px; border-left: 0; border-bottom: 1px solid var(--r-rule); }
+    body.roamer #map-list .ml-row.on { background: color-mix(in srgb, var(--r-ink) 10%, transparent); color: var(--r-ink); font-weight: 800; }
+    body.roamer #map-list .ml-fams i { width: 9px; height: 9px; border: 1.5px solid var(--r-ink); box-sizing: border-box; }
+    body.roamer #map-list :is(.ml-dist, .ml-sub, .ml-open) { color: var(--r-dim); }
+    body.roamer #map-list .ml-desc, body.roamer #map-list .ml-none { color: var(--r-dim); }
+    body.roamer #map-list .ml-price { color: var(--r-money); }
+    body.roamer #map-list .ml-bar { border-color: var(--r-ink); }
     #map-legend { flex: 0 0 auto; display: block; width: calc(100% - 24px); margin: auto 12px 12px; }   /* FEAT-327: auto top margin pins it to the column's bottom */
     /* FEAT-67: the offer card docks in the map's corners — nothing may sit on top of it. */
     body.map-open #quickjob-btn { visibility: hidden; }
