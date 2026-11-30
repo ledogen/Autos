@@ -1606,7 +1606,7 @@ export class Map2D {
     // transform/network changed, then blits it and draws the (moving) car marker + legend on top.
     render() {
         if (!this._open) return
-        if (pad.active !== this._legendPad) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
+        if (pad.active !== this._legendPad || document.body.classList.contains('roamer') !== this._legendRoamer) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
         // Live road-param tracking: show() only checks the signature on OPEN, so a road-slider change
         // made WHILE the map is open would otherwise leave the map's own read-only RoadSystem stale
         // (the play network rebuilds via main.js debouncedRoadRebuild; the map is decoupled). Re-check
@@ -3415,6 +3415,7 @@ export class Map2D {
         const el = this._legendEl
         if (!el) return
         this._legendPad = pad.active
+        this._legendRoamer = document.body.classList.contains('roamer')   // FEAT-342: repainted when a story run starts or ends
         const W = el.clientWidth, H = this._legendBox().H, dpr = this._dpr || 1
         if (!W) return
         el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); el.style.height = H + 'px'
