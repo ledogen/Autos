@@ -142,7 +142,7 @@ export class DaySystem {
         // drain is the hour advance itself (plus hunger's share past the meal's hold, FEAT-169). Floors
         // at −sleepDebtMaxH: past empty the meter keeps falling into sleep debt (owner, 2026-08-02), so
         // the night that repays it must be longer.
-        this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dHour - this._hungerCost(h0, h0 + dHour))
+        this._drainAwake(h0, dHour)
         this._crash()
         this._updateBlinks(dHour, dtSec)
         this._push(false)
@@ -326,6 +326,11 @@ export class DaySystem {
     // not be advanced by it and the scheduler must not deliver the blinks the skipped hours would
     // have bought. `_endSkip` is what enforces that, and both entry points go through it.
 
+    /** Being awake `dH` hours from clockH `h0`: an hour per hour plus hunger's share, floored at −sleepDebtMaxH. */
+    _drainAwake (h0, dH) {
+        this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dH - this._hungerCost(h0, h0 + dH))
+    }
+
     /**
      * Advance the clock by `m` in-game MINUTES with no blinks — the make-camp chore (30 min).
      * Energy drains through exactly the same 1:1 path update() uses: time passed, and being awake
@@ -335,7 +340,7 @@ export class DaySystem {
         const dH = Math.max(0, m) / 60, h0 = this.clockH()
         runLog.on && runLog.event('timeSkip', { min: m, energyH0: this._energyH })
         this._advanceHours(dH)
-        this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dH - this._hungerCost(h0, h0 + dH))
+        this._drainAwake(h0, dH)
         this._crash()
         this._endSkip()
     }

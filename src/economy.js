@@ -439,6 +439,9 @@ export const runEconomy = {
 
 /** Round to whole cents. Money is added a paper at a time now, so drift is a real hazard. */
 const _cents = (v) => Math.round(v * 100) / 100
+/** The pay terms frozen on `mission` at accept: its tier (no terms → day 1's) and its payMult (none → 1). */
+const _payTerms = (mission) => ({ tier: (mission?.terms ?? { payTier: regionTier(1) }).payTier ?? 1,
+    mult: isFinite(mission?.payMult) ? mission.payMult : 1 })
 
 /**
  * Money as the player reads it (owner, 2026-08-15): cents below $100, whole dollars at or above.
@@ -523,11 +526,10 @@ export class EconomySystem {
      * gradeRun used to letter it).
      */
     settle (result, mission) {
-        const t = mission?.terms ?? { payTier: regionTier(1) }
         // A job pays `payMult` of the line (a haul's per-bundle rate, else 1) — a multiplier on the
         // whole curve, so pay stays continuous in the ratio (SM-INV-4). Frozen on the mission at
         // accept with the rest of the terms; a job with no board offer behind it pays the full line.
-        const mult = isFinite(mission?.payMult) ? mission.payMult : 1
+        const { tier, mult } = _payTerms(mission)
         // Base + tip, as the cards state it (owner, 2026-09-29). `payout` stays the total. Every type
         // tips on SPEED, the plain ratio (FEAT-138). FEAT-96: freight's tip is then scaled by its
         // tip multiplier (a FEAT-69 balancing knob). A haul's payMult already carries the pieces
@@ -537,7 +539,6 @@ export class EconomySystem {
         // payout only if the player picks it (offer-board.js itemCost).
         const tipMult = isFinite(mission?.tipMult) ? mission.tipMult : 1
         // FEAT-97: a fragile job (result.health set by main.js) cuts half its base by condition.
-        const tier = t.payTier ?? 1
         const { base, tip, total: payout } = result.health != null
             ? splitFragilePayout(result.par, result.ratio, result.health, tier, mult, tipMult)
             : splitPayout(result.par, result.ratio, tier, mult, tipMult)
@@ -561,8 +562,8 @@ export class EconomySystem {
      * (`mission.sitePaid`, saved with the job), so two falling in one poll pay both, and a resume re-seeing k pays nothing.
      */
     payTarget (mission, k) {
-        const mult = isFinite(mission?.payMult) ? mission.payMult : 1
-        const base = basePay(mission.par, (mission.terms ?? { payTier: regionTier(1) }).payTier ?? 1, mult)
+        const { tier, mult } = _payTerms(mission)
+        const base = basePay(mission.par, tier, mult)
         const paid = sharesPaid(base, mission.targets.length, k)
         const share = this.addSpot(paid - (mission.sitePaid ?? 0))
         mission.sitePaid = Math.max(paid, mission.sitePaid ?? 0)
