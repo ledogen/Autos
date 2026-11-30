@@ -340,6 +340,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             card ??= b.card(o, { nowH: T0, route: { par: 300, distance: 3000, targets: new Array(10) } })
         }
     }
+    check('FEAT-342: a demolition card leads with its Targets row, with a detail', card.rows[0].label === 'Targets' && card.rows[0].lead && card.rows[0].value === '10 targets' && !!card.rows[0].detail, JSON.stringify(card.rows[0]))
     check('demolition rolls only at farms and work sites, always roadside, with a site dressing', demo > 0 && wrong === 0, `${demo} rolled, ${wrong} wrong`)
     // FEAT-267 (DEC-399): a hurried job — its deed and gate are courier's letters on time, and its deadline is par × (1 + 1.25).
     check('a demolition card names its count in the sentence, no smash line (FEAT-256), states the deed and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
@@ -435,6 +436,11 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a plain offer quotes the whole line and what moves it — "Pay $B – $M based on speed" (R-03/R-20)',
         cp.pay === `Pay $${formatMoney(pr.base)} – $${formatMoney(pr.max)} based on speed`, cp.pay)
     check('every courier card states its deed line as numerals (R-09/R-19)', cp.deed === 'Deed: 1 if B or better · 1/2 at C', cp.deed)
+    // FEAT-342 (DEC-554): the Roamer card's table — additive rows, the same words as the old fields.
+    const rl = Object.fromEntries(cp.rows.map(r => [r.label, r.value]))
+    check('FEAT-342: a courier card has rows Pays · Distance · Load · Time limit · Deed, and the Pays row is the pay line without its verb',
+        cp.rows.map(r => r.label).join() === `Pays,Distance,Load,${cp.times.length > 1 ? 'Available for,' : ''}Time limit,Deed`
+        && `Pay ${rl.Pays}` === cp.pay && rl.Deed === cp.deed.slice(6) && cp.rows.every(r => r.value) && !cp.rows.some(r => r.lead), JSON.stringify(cp.rows))
     const cb = b.card(bonused.o, { nowH: bonused.t, payTier: 1.52, route })
     check('a bonus offer quotes the same whole line as a plain one (FEAT-199: its item is optional, off the cash)',
         cb.pay === cp.pay, cb.pay)

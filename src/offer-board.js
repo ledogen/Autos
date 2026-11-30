@@ -1051,7 +1051,7 @@ export class OfferBoard {
      * @param {object|null} [ctx.verdict] FEAT-112: loadVerdict() for this offer's load on the truck as
      *        configured NOW, or null (cab cargo). Computed by the caller — the board never sees the truck
      *        (SM-INV-12), it only words the verdict.
-     * @returns {{family, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
+     * @returns {{family, rows: Array<{label:string,value:string,detail?:string,lead?:boolean}>, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
      *            pay: string|null, terms: string[], times: string[], bonus: string|null,
      *            verdict: {level: 'warning'|'overload', text: string}|null}|null}
      */
@@ -1105,11 +1105,12 @@ export class OfferBoard {
         const money = (v) => `$${formatMoney(v)}`
         // R-20 (owner, 2026-10-24): "Pay $3.63 – $7.27 based on speed" — the range and what moves it,
         // in one breath. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00 by speed".
-        const pay = !range ? null
-            : sp.stock ? `Bundle costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed`
+        const payRow = !range ? null
+            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed` }
             // DEC-403: a demolition base is paid a share per target as each falls; the tip is time alone. PLACEHOLDER words.
-            : sp.targets ? `Pay ${money(range.base)} – ${money(range.max)}: base per target, tip on time`
-            : `Pay ${money(range.base)} – ${money(range.max)} based on speed`
+            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}: base per target, tip on time` }
+            : { label: 'Pays', value: `${money(range.base)} – ${money(range.max)} based on speed` }
+        const pay = payRow && `${payRow.label.replace(/s$/, '')} ${payRow.value}`   // "Pay $a – $b …" / "Bundle costs …"
         const terms = []
         if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)   // what the player is up against (owner, 2026-10-23)
@@ -1132,6 +1133,23 @@ export class OfferBoard {
         // FEAT-272 (DEC-412): the firewood yard's line is shelf stock, always there; the clock is its restock.
         if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock in' : 'available for'}: ${formatGameDuration(expiresInH)}`)
         if (!sp.line && par > 0) times.push(`time limit: ${formatGameDuration(this.deadlineH(offer, par))}`)   // FEAT-113: from accept; never on a job take() gives none
+        // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
+        // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
+        const deedText = sp.family === 'papers' ? null : (sp.deeds === 'none' ? 'Deed: none — off the books'
+            : deedLine(sp.family, this._region, cargoId, km, sp.massKg) + (sp.deeds === 'extraHalf' ? ' · +1/2 at C or better' : '')).replace(/^Deed: /, '')
+        const lead = sp.stock ? { label: 'Stock', value: `${sp.stock} bundles available`, lead: true,
+                detail: `${HAUL_BUNDLE_KG} kg a bundle; you choose how many at the yard and the picker shows the total` }
+            : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
+                detail: 'a share of the base is paid for each one down; the tip is time alone' }
+            : sp.fragile ? { label: 'Fragile type', value: sp.fragile.tierName, lead: true, detail: 'damage docks the base pay; the tip is still speed' }
+            : sp.load ? { label: 'Weight', value: `${sp.massKg} kg`, lead: true,
+                detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
+            : null
+        const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
+            !lead && !sp.stock && !sp.targets && { label: 'Load', value: `${sp.massKg} kg` },
+            isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
+            !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
+            deedText && { label: 'Deed', value: deedText }].filter(Boolean)
         return {
             family: sp.family,
             badge: jobBadge(sp),
@@ -1141,6 +1159,7 @@ export class OfferBoard {
             // FEAT-148: the giver's line on the parked panel (data/offers.js GIVER_LINES), or null — no quote.
             flavor: giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient')),
             sentence,
+            rows,
             pay,
             terms,
             times,
