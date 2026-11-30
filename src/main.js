@@ -10283,11 +10283,11 @@ function _strappedJob () {
   return !paperRouteSystem.isCarrying() && !!missionSystem?.isOnJob() && !!missionSystem.mission?.load
 }
 function _jobCancelLabel () {
-  if (_expiredJob()) return vehicleState.parked ? keycap('J', false) + 'mission expired' : parkPrompt('mission expired')   // FEAT-113
+  if (_expiredJob()) return vehicleState.parked ? keycap('J', false) + 'Mission expired' : parkPrompt('mission expired')   // FEAT-113
   if (!vehicleState.parked) return parkPrompt('park to abandon')
   // An intact strapped load still costs the clean-up hour, but it reads "abandon job" (owner,
   // 2026-10-15: "clean up" only once the cargo is actually wrecked).
-  return keycap('J', false) + (_strappedJob() && missionSystem.mission.failed ? 'cargo destroyed · clean up' : 'abandon job')   // FEAT-97; FEAT-342 (DEC-557): J is the keyboard's, the pad walks the menu
+  return keycap('J', false) + (_strappedJob() && missionSystem.mission.failed ? 'Cargo destroyed · clean up' : 'Abandon job')   // FEAT-97; FEAT-342 (DEC-557): J is the keyboard's, the pad walks the menu
 }
 function _syncJobCancel (hud, on) {
   const b = document.getElementById('job-cancel')

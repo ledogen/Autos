@@ -1460,6 +1460,8 @@
     body.roamer.hud-menu-on #job-cancel { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; margin: 0; padding: 7px 12px; border: 0;
       border-top: 2px solid var(--r-ink); border-radius: 0; background: none; color: var(--r-red); font: 700 13px var(--font); text-align: left; }
     body.roamer.hud-menu-on #job-cancel .keycap { display: none; }
+    body.roamer.hud-menu-on #job-cancel::before { content: '\2715'; flex: none; width: 30px; height: 30px; line-height: 26px; text-align: center; font-size: 20px;
+      border: 2px solid currentColor; box-sizing: border-box; }   /* the row's symbol, like the other rows' chips */
     body.roamer.hud-menu-on #job-cancel.unparked { color: var(--r-dim); }
     body.roamer.hud-menu-on #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
     body.roamer.hud-menu-on #job-cancel.menu-sel { outline: 2px solid var(--r-ink); }

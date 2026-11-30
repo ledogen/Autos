@@ -120,8 +120,8 @@ status: shipped · group: world · play: wind-sweep
 `src/wind-audio.js`, airspeed-driven. Preview sweeps 0 → 45 m/s and back.
 
 ### Heartbeat
-status: shipped · group: ui · play: heartbeat-audio.js playHeartbeat
-FEAT-87 rank-timer lub-dub on a synthesized kick.
+status: dropped (FEAT-342 / DEC-560, 2026-11-29) — `src/heartbeat-audio.js` deleted with the rank pop-up's glow.
+Was the FEAT-87 rank-timer lub-dub on a synthesized kick.
 
 ### Glass break (rank tile)
 status: shipped · group: ui · play: glass-audio.js playGlassBreak
