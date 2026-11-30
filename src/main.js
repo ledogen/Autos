@@ -94,7 +94,7 @@ import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_M
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, basePay, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD colour tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
@@ -109,7 +109,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, deedLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
@@ -120,7 +120,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { AlertCycle, pollWords, wordAction, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
+import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { formatTime, RANK_THRESHOLDS_DEFAULT, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
@@ -1484,7 +1484,6 @@ window.__parts = partsSystem   // dev handle — test/cdp-smoke.mjs fits the FEA
 // while hidden; it is how a drive's wear is evaluated, since wear rates and a tenth-of-a-second
 // impact are otherwise invisible from behind the wheel.
 const damageHUD = new DamageHUD(damageModel, vehicleState)
-window.__damageHUD = damageHUD   // the debug panel's "Diagnostic Readout" checkbox reads this
 // FEAT-90: the player's damage screen (V or the left-edge icon, parked only). The suppress
 // callback runs per frame, long after menuStage is initialised below.
 const damageScreen = new DamageScreen(damageModel, vehicleState, () => menuStage.isActive())
@@ -2787,6 +2786,11 @@ if (_PROF) {
 // Phase 7 (SEED-04 / D-09): rebuildTerrainFull = Path B debounced rebuild (Worker reinit + re-seat);
 //   changeSeed = update worldSeed then fire Path B.
 const _gui = initDebug(RANGER_PARAMS, {
+  damageHUD,   // the Damage folder's "Diagnostic Readout" checkbox
+  // The body sliders push into the engine (called on a slider change, long after the chassis exists).
+  setBodyBounce: (e) => setBodyRestitution(physicsEngine, vehicleChassis, e),
+  setBodyGrip: () => setBodyGrip(physicsEngine, vehicleChassis, RANGER_PARAMS),   // FEAT-193
+  syncChassisMass: () => syncChassisMass(physicsEngine, vehicleChassis, RANGER_PARAMS),   // Mass slider + vehicle preset
   parts: partsSystem,   // FEAT-222: the debug part selector fits through the shop's own path
   saveTruck: () => putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox }),   // FEAT-205: the debug "save as winning truck" button — the record a win writes
   // The ramp is a LAB rig: the mesh shows only there, and the chassis's engine prism follows the
@@ -3188,9 +3192,7 @@ const physicsWireframes = new PhysicsWireframes(physicsEngine, scene)
 const _debrisPose = (h) => debrisSystem.meshOf(h)   // BUG-101: debris wireframes sit on their drawn (interpolated) mesh
 window.__physWireframes = physicsWireframes    // dev handle — debug.js checkbox targets it
 window.__physicsEngine = physicsEngine         // dev handle (counters in the HUD / console)
-window.__setBodyBounce = (e) => setBodyRestitution(physicsEngine, vehicleChassis, e)   // debug.js Body Bounce slider
-window.__setBodyGrip = () => setBodyGrip(physicsEngine, vehicleChassis, RANGER_PARAMS)   // debug.js Body Grip sliders (FEAT-193)
-window.__syncChassisMass = () => syncChassisMass(physicsEngine, vehicleChassis, RANGER_PARAMS)   // debug.js Mass slider + vehicle preset
+window.__syncChassisMass = () => syncChassisMass(physicsEngine, vehicleChassis, RANGER_PARAMS)   // the parts onChange (it can fire before the chassis exists)
 window.__vs = vehicleState                    // dev handle — read live vehicle state from the console / CDP probes
 window.__roadSys = () => roadSystem           // dev handle — the LIVE RoadSystem instance (getter: play swaps instances on seed regen); __road() below is the stats view
 autoDrive.attach({   // FEAT-293: the driving AI drives the live network from where the truck is

@@ -461,23 +461,6 @@ const YARD_GAP = 0.05    // m — clearance between two satellites; a cluster st
 const YARD_SOLID_GAP = 0.15   // m — clearance from the POI model's own collision boxes
 
 /**
- * FEAT-71: place lawn furniture / yard clutter in POI `q`'s yard. Pure, and deterministic in
- * (seed, q.id) — the same discipline as the model pick — so a re-stream of the region rebuilds the
- * identical yard. Returns [{ key, x, y, z, yaw, variant, lift }] in world space; [] for a POI whose
- * class has no pool or that has no yard.
- *
- * `yard` is rectangles in the MODEL's frame (prop-models.js `yard`). 3–6 props, in GROUPS: an asset
- * comes with 1..n of its own kind (its `yardGroup`), the first on a random point of the yard and
- * each next one nearly touching the last at a random bearing, so drums stand in twos and threes
- * instead of evenly sprinkled. A candidate is a CIRCLE enclosing the asset's footprint at any yaw,
- * and it is kept only if it lies wholly inside a yard rectangle AND the carved pad (padSd — so on
- * graded ground, never off the edge onto raw hillside, and the pad already keeps clear of the road),
- * clear of every model collision box, and clear of every satellite already placed.
- *
- * Static dressing only (owner, 2026-09-22): meshes, no bodies, no contact — the truck drives
- * through them.
- */
-/**
  * FEAT-149: a yard satellite's SOLID record — the fields a marker carries (modelX/Z, baseY, modelYaw,
  * collision), so queryContact's box test (the wheels) and PoiPhysics (the chassis) take it unchanged.
  * Null for a knockable ornament (data/prop-models.js `knockable` — main.js makes it a body near the
@@ -533,6 +516,23 @@ export function knockMass (sat, half, fill = null) {
     return { massKg: ms + mc, fill, inertia: { x: Ixx, y: Iyy, z: Izz }, center: { x: 0, y: yStar, z: 0 } }
 }
 
+/**
+ * FEAT-71: place lawn furniture / yard clutter in POI `q`'s yard. Pure, and deterministic in
+ * (seed, q.id) — the same discipline as the model pick — so a re-stream of the region rebuilds the
+ * identical yard. Returns [{ key, x, y, z, yaw, variant, lift }] in world space; [] for a POI whose
+ * class has no pool or that has no yard.
+ *
+ * `yard` is rectangles in the MODEL's frame (prop-models.js `yard`). 3–6 props, in GROUPS: an asset
+ * comes with 1..n of its own kind (its `yardGroup`), the first on a random point of the yard and
+ * each next one nearly touching the last at a random bearing, so drums stand in twos and threes
+ * instead of evenly sprinkled. A candidate is a CIRCLE enclosing the asset's footprint at any yaw,
+ * and it is kept only if it lies wholly inside a yard rectangle AND the carved pad (padSd — so on
+ * graded ground, never off the edge onto raw hillside, and the pad already keeps clear of the road),
+ * clear of every model collision box, and clear of every satellite already placed.
+ *
+ * Placement only. What a satellite does on contact is decided elsewhere: satSolid (FEAT-149, solid)
+ * or the prop's `knockable` (FEAT-251/268, a body near the truck).
+ */
 export function dressYard (q, seed, yard) {
     const tag = q.tags?.find(t => YARD_POOLS[t])
     if (!tag || !yard?.length) return []
@@ -1812,7 +1812,7 @@ export class PoiSystem {
      * because a cube is rotation-invariant — so their contact is bit-identical to before.
      */
     queryContact (cx, cy, cz, r) {
-        const cube = (this._d.getParams?.()?.poiCubeSize ?? POI_PARAMS.poiCubeSize) * 0.5
+        const cube = POI_PARAMS.poiCubeSize * 0.5
         for (const q of this._list) {
             if (q.hidden) continue                    // FEAT-102: a hidden marker has no collider
             const hit = this._boxesContact(q, cube, cx, cy, cz, r)

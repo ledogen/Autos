@@ -30,7 +30,8 @@ import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
 import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
 import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
-import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
+import { ROAD_V2 } from '../data/road-v2.js'   // FEAT-68: the v2 price list (QUAL-37: one copy)
+import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_TRUNC_K, clearReq } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
 import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives } from './centerline.js'
 import { delaunay, urquhartEdges } from './road-graph.js'
@@ -3334,11 +3335,11 @@ export class RoadSystem {
 
     /**
      * FEAT-68: the live v2 price list. RANGER_PARAMS.roadV2 is the real one (debug sliders mutate
-     * it in place, exactly like every other road knob); V2_COSTS is the module default, used only
-     * by headless callers that construct a RoadSystem without it. Read fresh each time — never
+     * it in place, exactly like every other road knob); it IS data/road-v2.js's ROAD_V2, the default
+     * for headless callers that construct a RoadSystem without it. Read fresh each time — never
      * cached — so a slider edit takes effect on the next route with no invalidation of its own.
      */
-    _v2Costs() { return this._params?.roadV2 ?? V2_COSTS }
+    _v2Costs() { return this._params?.roadV2 ?? ROAD_V2 }
 
     /**
      * FEAT-77 — HOW FAR APART TWO ROADS MUST BE HERE (owner rulings 2026-09-07/08). Two adjacent

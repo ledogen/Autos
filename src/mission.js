@@ -126,6 +126,9 @@ export const traceRow = (c, t) => [
 ]
 const TOPO_DS = 2.0                 // m — topology export spacing (matches par's own sampling)
 
+/** Seconds on the page clock (the guide's re-plan cadence; never game state). */
+const _nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000
+
 /**
  * Heading that makes the truck FACE the direction (tx, tz).
  *
@@ -138,9 +141,6 @@ const TOPO_DS = 2.0                 // m — topology export spacing (matches pa
  * hid well: the map showed the route correctly, the truck sat on the road, and the only symptom
  * was a U-turn that also quietly inflated every calibration time it was measured against.
  */
-/** Seconds on the page clock (the guide's re-plan cadence; never game state). */
-const _nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000
-
 export function headingToFace(tx, tz) { return Math.atan2(-tx, -tz) }
 
 /** Inverse of headingToFace: the unit direction a truck seated at `heading` will point. */

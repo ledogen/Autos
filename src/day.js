@@ -21,17 +21,6 @@ import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every h
 import { DAY_PARAMS } from './day-params.js'   // INFRA-19: the tunables in their own module (damage.js / mission.js read only these)
 export { DAY_PARAMS }
 
-
-/**
- * SM-INV-12 RUN-LAYER STATE. This is THE run-scoped state object: the things that belong to a story
- * run rather than to the world. The invariant it exists to keep is a timing one — run state advances
- * only at DAY / SLEEP BOUNDARIES, never per frame, so nothing downstream of it can become a function
- * of how long you idled. Worldgen stays pure f(seed, params) and never reads this.
- *
- * It resets on run reset (start()), and headless gates pin a default `runState` rather than letting
- * a test drift the day. Keep it minimal — a field earns its place here only if a run boundary is the
- * only thing that may move it.
- */
 /**
  * THE CLOCK'S PAUSE PATH ("The clock runs, pauses, or skips", DESIGN.md). main.js's fixed step skips
  * DaySystem.update() while this holds: a pitched camp (FEAT-118; its confirm face is not camp yet), the
@@ -45,6 +34,16 @@ export { DAY_PARAMS }
  */
 export const clockHeld = (camp, service, tutorial, parked, mapAtRest = false) => !!(camp || service || tutorial || parked || mapAtRest)
 
+/**
+ * SM-INV-12 RUN-LAYER STATE. This is THE run-scoped state object: the things that belong to a story
+ * run rather than to the world. The invariant it exists to keep is a timing one — run state advances
+ * only at DAY / SLEEP BOUNDARIES, never per frame, so nothing downstream of it can become a function
+ * of how long you idled. Worldgen stays pure f(seed, params) and never reads this.
+ *
+ * It resets on run reset (start()), and headless gates pin a default `runState` rather than letting
+ * a test drift the day. Keep it minimal — a field earns its place here only if a run boundary is the
+ * only thing that may move it.
+ */
 export const runState = {
     day: 1,   // 1-based day index of the current run; increments at each midnight crossed
 }
@@ -143,7 +142,7 @@ export class DaySystem {
         // drain is the hour advance itself (plus hunger's share past the meal's hold, FEAT-169). Floors
         // at −sleepDebtMaxH: past empty the meter keeps falling into sleep debt (owner, 2026-08-02), so
         // the night that repays it must be longer.
-        this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dHour - this._hungerCost(h0, h0 + dHour))
+        this._drainAwake(h0, dHour)
         this._crash()
         this._updateBlinks(dHour, dtSec)
         this._push(false)
@@ -327,6 +326,11 @@ export class DaySystem {
     // not be advanced by it and the scheduler must not deliver the blinks the skipped hours would
     // have bought. `_endSkip` is what enforces that, and both entry points go through it.
 
+    /** Being awake `dH` hours from clockH `h0`: an hour per hour plus hunger's share, floored at −sleepDebtMaxH. */
+    _drainAwake (h0, dH) {
+        this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dH - this._hungerCost(h0, h0 + dH))
+    }
+
     /**
      * Advance the clock by `m` in-game MINUTES with no blinks — the make-camp chore (30 min).
      * Energy drains through exactly the same 1:1 path update() uses: time passed, and being awake
@@ -336,7 +340,7 @@ export class DaySystem {
         const dH = Math.max(0, m) / 60, h0 = this.clockH()
         runLog.on && runLog.event('timeSkip', { min: m, energyH0: this._energyH })
         this._advanceHours(dH)
-        this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dH - this._hungerCost(h0, h0 + dH))
+        this._drainAwake(h0, dH)
         this._crash()
         this._endSkip()
     }

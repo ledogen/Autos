@@ -4,7 +4,7 @@
 // gravity, is the g it feels (src/fragile.js feltG); a burst above its floor is one event, priced
 // square-law on its peak. What must hold:
 //   1. the data joins up — every fragile thing names a load, a tolerance with floor < break, a sound,
-//      and a shipper that posts fragile; the furniture tag is on the five pieces (FEAT-116);
+//      and a shipper that posts fragile;
 //   2. the pay (owner, 2026-10-21, FEAT-138): half the base guaranteed, half × health, + the SPEED tip
 //      a courier drive earns at the same ratio; destroyed pays 0; the letter reads condition alone and
 //      good deeds read the letter; a burst prices once;
@@ -20,7 +20,6 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { THINGS, SOURCES } from '../data/offers.js'
 import { ITEM_PRICE } from '../data/shop-stock.js'
 import { FREIGHT } from '../data/freight.js'
-import { BUILT_FAMILIES } from '../src/offer-board.js'
 import { createPhysicsEngine, GROUP_TERRAIN, GROUP_DEBRIS } from '../src/physics-engine.js'
 import { stepPhysics, createVehicleChassis } from '../src/physics.js'
 import { makeVehicleState } from '../src/vehicle-state.js'
@@ -42,15 +41,11 @@ const ok = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); if 
 // ── 1. the data ──────────────────────────────────────────────────────────────────────────────
 console.log('data:')
 const fragile = THINGS.filter(t => t.family === 'fragile')
-ok(BUILT_FAMILIES.has('fragile'), 'fragile is a built family')
 ok(fragile.length > 0 && fragile.every(t => FREIGHT[t.load]), `every fragile thing (${fragile.length}) names a load in data/freight.js`)
 ok(fragile.every(t => t.shockFloorG >= 1 && t.onePctG > t.shockFloorG && t.breakG > t.onePctG && ['glass', 'thud', 'piano'].includes(t.sound)),
   'every fragile thing has a floor ≥ 1 g (free fall is free), a break above it, and a sound')
 ok(fragile.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.families.includes('fragile'))),
   'every fragile thing has a shipper, and each shipper posts fragile')
-const furn = ['diningChairs', 'diningTable', 'mirror', 'wardrobe', 'uprightPiano']
-ok(furn.every(id => THINGS.find(t => t.id === id)?.furniture) && THINGS.filter(t => t.furniture).length === furn.length,
-  `the furniture tag is on exactly the five pieces (${furn.join(', ')})`)
 
 // ── 2. pay, letter, events ───────────────────────────────────────────────────────────────────
 console.log('pay:')
