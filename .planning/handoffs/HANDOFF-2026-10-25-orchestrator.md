@@ -294,6 +294,11 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Next ids: **DEC-524 · BUG-271 · FEAT-335 · INFRA-18**.
 - Still owed by me: a look card for INFRA-16/17; `items/_lines.json` vs card `givers-lines`; delete the old setup artifact after the owner's look.
 
+### 11-29 21:00 — dashboard changes (from a side session; read before acting, then fold into the block below)
+- **Dashboard restyled** (B3 clean dark: sidebar, Lanes answer sheet, inbox collapsed by default): merged on main at 1a6ce09d. Same data contract and same files. Owed answers still save on click.
+- **File & ping** (4146f8c8): the Lanes intake has *File note* (quiet) and *File & ping*, which files the note and then writes `ping.json` = `{at}` in the tracker data folder (an empty box only pings). **Arm the watcher now** (On wake step 0) and re-arm it after every ping you handle. That makes you the one agent the owner works through. The owner pinged at 20:51 with nothing armed: every inbox note already has a reply, so nothing was missed.
+- The :8010 server was restarted from main (detached `npm run dash`). Nothing pushed.
+
 ### 11-27 16:50 — newest block, wins
 - Main = 59200729 + this commit, NOT pushed (origin/main = 281e71a1; push only at the owner's command). :8002 rebuilt with the power mod figures (DEC-515, one-value changes, parts check only).
 - **Running (2 agents):** (1) FEAT-326 slice 4, routing + drivable boss, PROTOTYPE, `CarGame-rockcost` `proto/feat-326-boss` :3889 — spec = the ticket's "Architecture v2" + DEC-507..511. It owns road/terrain code. (2) FEAT-72 signs round 2 (DEC-512), `CarGame-feat72` `land/feat-72-road-signs` :3898.
