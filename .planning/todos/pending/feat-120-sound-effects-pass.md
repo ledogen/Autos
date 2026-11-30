@@ -211,6 +211,7 @@ Stands in for wading for now. Spatter layer on wet surfaces: noise bursts (lowpa
 rate ∝ wheel speed, plus a soft squelch on wheel load spikes.
 - **Prototype 2026-11-02, waiting for the owner's ear:** synthesized in `tools/audio-proto/proto-b2.js`, rendered as a take in `wip/audio/wet-ground/`. Not in `src/` or wired yet. The take ramps 0.5 → 12 m/s and back with four squelches. Spatter: 2.5 bursts/s per m/s, fusing at speed into a continuous spray hiss whose level goes as speed^1.5. Squelch: a noise band sliding 450 → 140 Hz over 0.16 s.
 - **Offline check 2026-11-16 (Lane B, no human has listened):** ported into `ambient-audio.js`: `updateAmbientAudio(..., wet)` (default 0, so silent) and `playSquelch(k)`; setAmbientAudio gained an optional wet volume. NOT wired: nothing in the game reports a wet surface or load spike yet. Offline demo (0.5 → 12 → 2 m/s, four squelches): 6.6 s, peak −22.9 dBFS, rms −41.3, top bands 240 / 1360 / 280 Hz. Owner's ear owed.
+- **Cut from src/ 2026-11-30 (QUAL-37):** unwired, so the port above was removed from `ambient-audio.js`; the synth stays in `tools/audio-proto/proto-b2.js`. Re-port it with the ticket that reports a wet surface.
 
 ### Grass and brush swish
 status: shipped · group: world
