@@ -5,7 +5,7 @@ status: open
 severity: major
 opened: 2026-11-29
 source: owner, tracker inbox 2026-11-29 — "we need to unify the ui. lets use the map style to guide us. prompt me to pick a bunch of references i can give you to rework all the menus and styles to match."
-relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-555, DEC-556, DEC-557, DEC-558, DEC-559, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
+relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-555, DEC-556, DEC-557, DEC-558, DEC-559, DEC-560, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
 ---
 lane: unplaced
 
@@ -43,7 +43,7 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: rank scroller coloured, S blue then A-D olive to red; scrollers share one geometry; "go for it" on writing the build plan (DEC-559).
 - 2026-11-29, owner, signing off the canvas ("happy with it"): "i also wanna match the map sidebar to the stule and maybe take a pass over the map itself too." Map sidebar is in scope; the map itself is a maybe, to be mocked first.
 
-## Build plan (2026-11-29, planning agent; AWAITING the owner's sign-off and the five calls below)
+## Build plan (2026-11-29, planning agent; APPROVED by the owner 11-29, DEC-560; calls 1b 2a 3a 4b 5a). Mock-up copies: `CarGame-feat342/wip/feat-342/mocks/`
 Mock-ups are the spec: session scratchpad `roamer-ui/project/*.dc.html` (also on the canvas). Mock px x 1.23 = real px at Small.
 - **Stage 0, scope class.** `body.roamer` on while a story run is live: on at `storySystem.enter` (main.js ~10377), off at the exit cleanup (~10160). Every new rule is prefixed with it. Pause and settings reset the tokens on themselves (DEC-548).
 - **Stage 1, style guide + tokens.** Roamer section in `.planning/research/UI-STYLE.md`; tokens in index.html `:root`; under `body.roamer` re-point the existing tokens (`--hud-bg`, `--card-bg`, `--text*`, `--line*`, `--accent-story`, `--money`, `--bad`, `--accept`) so most story CSS flips with no per-rule edit.
