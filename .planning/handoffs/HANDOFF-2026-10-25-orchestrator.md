@@ -462,3 +462,9 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 ## UPDATE 11-30 16:10: FEAT-342 round one built
 - `land/feat-342-roamer-ui` now contains main (merge cce4b2ab) + DEC-566/567 items + map sidebar; shots `CarGame-feat342/wip/feat-342/round2/`. Affected gates green; vite build not re-run after the last edits; cdp-smoke line 2614 edited blind. Unverified: pad on the new rows, a real late rank scroller.
 - Waiting on the owner: P1-P7 (card `feat342-workshop`), paper-route staging wording. No agent running. NEXT: PERF-57 bench can start (machine quiet).
+
+## UPDATE 11-30 17:10: Roamer round two decided and building
+- DEC-568 (side column one symbol wide, hold above B, keyboard hold-B + hover list, tow truck, fragile readout A, diagnostics colours A, no night mode). Owner chat: red band stays on real trouble cards; out-of-time job keeps olive band. ONLY open pick: key letter under the symbol vs corner tag (card `feat342-workshop`; building "under").
+- Canvas: stale boards Now1..5 and R2Night removed at the owner's word; `NowB.dc.html` = 19 fresh shots of the round-one build (from `CarGame-feat342/wip/feat-342/round2/`, staged in `CarGame/wip/canvas-now2/`). Old screenshot assets left in the artifact's store, unreferenced.
+- RUNNING: (1) Sonnet round-two build on `land/feat-342-roamer-ui`, ends with a FULL recapture into `wip/feat-342/current2/` (+manifest): when it reports, upload and replace NowB with the full set, then the owner drives :3893; on his "good" merge to main + cdp-smoke + pad-e2e (expect fixes: B/C keys, selectors). (2) Opus PERF-57 bench, told to hold benches while Chrome jobs run and may hand back early.
+- Mock generator for round two: session scratchpad `r2gen.py` (copied by the build agent into the branch's `wip/feat-342/mocks/`).
