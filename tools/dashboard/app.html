@@ -1506,6 +1506,7 @@ function viewLanes() {
         <label class="sr" for="in-text">New note</label>
         <textarea id="in-text" rows="1" placeholder="Anything: a bug, an idea, a ruling. One item per note. ⌘↵ files it.">${esc(draft)}</textarea>
         <button class="act pri" id="in-add">File note</button>
+        <button class="act" id="in-ping" title="Files the note (if any), then wakes the orchestrator to read the inbox now">File &amp; ping</button>
       </div>
       <div class="lv-state${lvBad ? ' bad' : ''}" id="lv-state" role="status">${esc(lvState)}</div>
       ${inbox}
@@ -1532,12 +1533,13 @@ function navCounts() {
 }
 async function addItem() {
   const box = document.getElementById('in-text'), text = box.value.trim();
-  if (!text) return;
+  if (!text) return true;
   const at = new Date().toISOString();
   const id = at.replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
-  if (!await putData(`inbox/${id}.json`, { text, at })) return;   // on failure the text stays in the box
+  if (!await putData(`inbox/${id}.json`, { text, at })) return false;   // on failure the text stays in the box
   DATA.inbox[id + '.json'] = { text, at }; draft = ''; lvOpen.add('inbox');
   paintLanes(); document.getElementById('in-text').focus();
+  return true;
 }
 function saveAnswer(id, patch) {
   const a = DATA.owed[id + '.answer.json'] = { choice: '', note: '', ...DATA.owed[id + '.answer.json'], ...patch, at: new Date().toISOString() };
@@ -1554,6 +1556,8 @@ function saveAnswer(id, patch) {
       paintLanes();
     }
     if (e.target.id === 'in-add') addItem();
+    // File & ping: files the note if the box has one, then wakes the orchestrator; an empty box only pings.
+    if (e.target.id === 'in-ping' && await addItem() && await putData('ping.json', { at: new Date().toISOString() })) lvSay('orchestrator pinged ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     const ed = e.target.closest('[data-edit]');   // an answered card folds to one row; "Edit answer" reopens it
     if (ed) { const k = 'ed-' + ed.dataset.edit; lvOpen.has(k) ? lvOpen.delete(k) : lvOpen.add(k); paintLanes(); }
     const del = e.target.closest('[data-del]');

@@ -43,6 +43,10 @@ just spawn a new subagent for task").
   bench window) or days of its own context.
 
 ## On wake
+0. **Arm the inbox ping** (the dashboard's *Ping orchestrator* button writes `ping.json` in the tracker's data folder).
+   Run this with Bash `run_in_background` (detached; it re-invokes you when it exits, with no time limit):
+   `f=/Users/ledogen/CodeShit/ledorepo/projects/cargame/ping.json; t=$(stat -f %m "$f" 2>/dev/null || echo 0); until [ "$(stat -f %m "$f" 2>/dev/null || echo 0)" != "$t" ]; do sleep 5; done; echo "owner pinged: read the inbox"`
+   When it exits, do step 2 now, then arm it again. Keep one armed at a time.
 1. `bash tools/lanes.sh` — every worktree's branch, ahead/behind, uncommitted files (a lane's WIP: never discard).
    A `lanes/<id>.now` line that says `running:` for an agent you are not running is stale: overwrite it with
    `stopped (blocked): <one line> · <HH:MM>`.

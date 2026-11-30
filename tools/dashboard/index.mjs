@@ -1080,6 +1080,7 @@ async function upload(req, res, url) {
  *   dives/<slug>.taken         orchestrator    empty; "acted on": the dive page goes read-only
  *   items/<docId>.json        owner (page)   {answers:{<q>:…}, at}  (INFRA-16: the Items tab's questions; docId = <itemId> | _global | _stock | _rarity | _lines | thumb_<id>_r<N>)
  *   items/<docId>.taken.json   orchestrator   {at}; "folded": a card is unread while answers.at != taken.at
+ *   ping.json                  owner (page)   {at}; "look at the inbox now": the orchestrator's background watcher wakes on its change
  * A deep dive's DOCUMENT is .planning/dives/<slug>.html in this repo (INFRA-12), served at /dives/.
  * GET /file?p=<absolute path> (INFRA-17) serves a path written on a card; see fileRoute.
  * Agents use plain file tools. An owed pair that has been acted on is MOVED to
@@ -1090,7 +1091,7 @@ async function upload(req, res, url) {
 const DATA = process.env.LEDOREPO_DATA || join(homedir(), 'CodeShit', 'ledorepo', 'projects', 'cargame');
 const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives', 'items'];
 const DIVE_RE = /^\/dives\/[\w-]+\.(html|png|jpg|svg)$/;
-const PAGE_PUT = /^(inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json)$/;
+const PAGE_PUT = /^(ping\.json|inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json)$/;
 const PAGE_DEL = /^inbox\/\d{14}-[a-z0-9]{4}\.json$/;
 const DATA_MAX = 65536;
 
