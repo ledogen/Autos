@@ -443,3 +443,10 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - QUEUE, serial: QUAL-37 after INFRA-19 lands; PERF-57 on a quiet machine after that; main.js split (no ticket yet) after FEAT-342 lands.
 - Landing: owner said "clean up" / "implement" → INFRA-19 and QUAL-37 land on main when green, then cdp-smoke on main. FEAT-342 merges after INFRA-19 (colour tables move; values conflict is trivial).
 - Next ids: DEC-566 · FEAT-344 · BUG-287 · PERF-58 · QUAL-38 · INFRA-20 · ASSET-95.
+
+## UPDATE 11-30 13:30: INFRA-19 merged; Roamer screenshots on the canvas
+- main = 8e11b4b6 (merge of `land/infra-19-gate-savings`) + docs. NOT pushed. cdp-smoke + pad-e2e running on main: `wip/smoke/smoke-1130a.log`, `pad-1130a.log`; READ THEM. New files: src/ui-colors.js, day-params.js, demolition-count.js, requisition.js, test/road-battery-gates.mjs. Full suite now reads 205/206 with the combined road gate red (only road-clearance inside it, BUG-274).
+- FEAT-342 merge after INFRA-19: put the branch's colour VALUES into src/ui-colors.js, take the deletions in day.js/economy.js; offer-board.js lines moved to requisition.js (agent's moved-lines list is in lanes/i19.handoff.md in the tracker).
+- Canvas: 72 screenshots uploaded as assets; boards Now1..Now5 at y 7300+, note `worknote` (W1-W8), title `t8`. Generator inputs: `CarGame/wip/canvas-now/` (images), agent output `CarGame-feat342/wip/feat-342/current/` (+manifest.json). Card `feat342-workshop` replaces the drive card.
+- Audit part 2 in (`wip/audit/src-audit-2.md`); its items are in QUAL-37. Cards open from today: `feat342-workshop`, `qual37-road-fallbacks`, `audit2-picks`, `infra19-seed-set`.
+- NEXT: read the smoke; then start QUAL-37 (Opus) on the new main; PERF-57 after it on a quiet machine. Check W7 (rank scroller not showing on a started courier job) with the FEAT-342 fix round.
