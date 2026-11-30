@@ -778,6 +778,16 @@
     }
     #pump-display .pd-hint { padding: 8px 10px 9px; text-align: center; font-size: 12px; color: #3a3226; }
     #pump-display .pd-hint .keycap { color: #1b1b1b; border-color: #6b6150; background: rgba(0, 0, 0, 0.06); }
+    /* FEAT-342 stage 6 (DEC-551, DEC-560): the 2D face on the Roamer palette: paper and ink, two stars on the band, a blue rule under it.
+       The drums are untouched, and so is the 3D pump. */
+    body.roamer #pump-display { background: var(--r-paper); border-color: var(--r-ink); color: var(--r-ink); }
+    body.roamer #pump-display .pd-band { background: var(--r-red); color: var(--r-paper); border-bottom: 4px solid var(--r-blue); }
+    body.roamer #pump-display .pd-band::before { content: '\2605\00a0'; }
+    body.roamer #pump-display .pd-band::after { content: '\00a0\2605'; }
+    body.roamer #pump-display .pd-band + .pd-row { border-top: 3px solid var(--r-ink); padding-top: 5px; }
+    body.roamer #pump-display .pd-foot { background: var(--r-ink); color: var(--r-paper); }
+    body.roamer #pump-display .pd-hint { color: var(--r-ink); }
+    body.roamer #pump-display .pd-hint .keycap { color: var(--r-ink); border-color: var(--r-dim); }
 
     /* FEAT-50: the Recovery card — opens to the left of its chip like the camp card. */
     #recovery-card {
