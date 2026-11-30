@@ -7757,7 +7757,7 @@ function _familyDiamond (family, badge) {
     + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>'
 }
 /** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
-const _STORY_BAND = 'story mode <span class="mp-beta">beta</span>'
+const _STORY_BAND = 'story mode'
 const _BACK_HTML = `${keycap('Esc')}Back`
 /** FEAT-342 (DEC-554): the job card's band, "JOB OFFER" and the job type with its diamond. */
 const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
@@ -8633,7 +8633,7 @@ function _rankTimerSource () {
   }
   return null
 }
-// ── R-17: THE PROMISE LINES — "Cargo 14 bundles aboard", and a courier's "Clock finish in 02:10 or better for S rank" ──
+// ── R-17: THE PROMISE LINES — "Cargo 14 bundles aboard", and a courier's "Clock S rank - 02:10" ──
 // One format on every type (owner, 2026-10-24), in a box in the job block. FEAT-342 (DEC-560) took the live Deed and Item rows
 // out: the rank scroller's creep says what is about to be lost. The courier's clock (Q-6, owner 2026-10-31) is the held band's
 // line as a countdown until the scroller shows (R-22); the scroller then replaces it.
@@ -8648,7 +8648,7 @@ function _promiseRows (m) {
   if (!b || !isFinite(b.t1)) return null
   // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
   const s = Math.max(0, b.t1 - m.elapsed), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
-  return [{ label: 'Clock', what: `finish in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} or better for ${b.letter} rank` }]
+  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` }]   // DEC-567: one line, "S rank - 02:56"
 }
 // BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.
 let _jpRoot = null, _jpKey = null

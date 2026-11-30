@@ -54,7 +54,7 @@
     :root {
       --r-paper: #F4ECD6;  --r-ink: #2B2620;   --r-olive: #556B1C;  --r-brown: #5C3E26;
       --r-blue: #2F6FA8;   --r-red: #C4302A;   --r-money: #1F5F3A;  --r-dim: #6B604F;
-      --r-mustard: #A8862A; --r-orange: #B5622A; --r-rule: #C9BFA6; --r-white: #ffffff;
+      --r-mustard: #A8862A; --r-orange: #B5622A; --r-rule: #C9BFA6; --r-white: #ffffff; --r-dr-gap: 1.5px;
     }
     /* body.roamer is on while a story run is live (main.js onRegionLive .. onRegionExit; scenarios count). It re-points the
        AUTOS tokens at the Roamer palette so story CSS flips without per-rule edits. Every Roamer rule is prefixed with it. */
@@ -581,13 +581,6 @@
       letter-spacing: 2px;
       text-transform: uppercase;
       margin-bottom: 10px;
-    }
-    #mission-panel .mp-beta {
-      color: #101418;
-      background: var(--key);
-      padding: 1px 5px;
-      border-radius: 2px;
-      letter-spacing: 1px;
     }
     #mp-body, #pp-body, #sp-body { line-height: 1.7; }
     #mp-body .mp-big, #pp-body .mp-big, #sp-body .mp-big { font-size: 22px; color: var(--text-bright); }
@@ -1357,7 +1350,7 @@
     body.roamer :is(#mission-panel, #paper-panel) .mp-title .jc-type { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
     body.roamer .mp-title .mp-diamond { width: 28px; height: 28px; }
     body.roamer :is(#mp-body, #pp-body) { margin-top: 3px; padding: 20px 18px 0; border-top: 3px solid var(--r-ink); line-height: 1.5;
-      box-shadow: inset 0 3px 0 var(--r-paper), inset 0 4px 0 var(--r-ink); }   /* the double rule */
+      box-shadow: inset 0 var(--r-dr-gap) 0 var(--r-paper), inset 0 calc(var(--r-dr-gap) + 1px) 0 var(--r-ink); }   /* the double rule: 3 px ink, --r-dr-gap paper, 1 px ink (DEC-566 halved the gap, 3 to 1.5 px) */
     body.roamer .jc-flavor { margin-bottom: 8px; font-size: 14px; font-style: italic; color: var(--r-dim); }
     body.roamer .jc-sentence { margin-bottom: 10px; font-size: 16px; }
     body.roamer .jc-sentence b, body.roamer .jc-v { font-weight: 800; }
@@ -1406,6 +1399,8 @@
     body.roamer #run-hud { line-height: 1.4; }
     /* The scroller's window reads as a track (tape ends are blank paper at the start of a state ladder, not a gap). */
     body.roamer .sc-v { background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
+    /* DEC-567 W5: the tape fades out at the window's two edges, so a word is never cut hard. */
+    body.roamer .sc-v { -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
     body.roamer .sc-l { color: var(--r-dim); }
     body.roamer .sc-arrow { border-top-color: var(--r-ink); }
     body.roamer #run-hud .rh-deeds { color: var(--r-ink); }
@@ -1422,10 +1417,13 @@
     body.roamer :is(#mission-hud, #paper-hud) { position: static; transform: none; background: none; border: 0; padding: 7px 12px 5px; text-align: left;
       white-space: normal; font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--r-ink); }
     body.roamer :is(#mission-hud, #paper-hud).mh-bad { color: var(--r-red); }
-    body.roamer #jb-rows { display: none; grid-template-columns: auto 1fr; column-gap: 12px; padding: 5px 12px; border-top: 1px solid var(--r-ink); }
+    /* One row grammar (DEC-567): every row is ONE line, a dim 13 px label (same case) and a bold ink value, the label column one
+       width in #jb-rows and #job-promise so Due in / Pays / Clock / Cargo line up; a value that is too long clips, never wraps. */
+    body.roamer #jb-rows { display: none; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; padding: 5px 12px; border-top: 1px solid var(--r-ink); line-height: 18px; }
     body.roamer #job-block.has-job #jb-rows { display: grid; }
-    body.roamer #jb-rows .jb-l { color: var(--r-dim); }
-    body.roamer #jb-rows b { font-weight: 700; }
+    body.roamer :is(#jb-rows, #job-promise) :is(.jb-l, .jp-l) { color: var(--r-dim); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; min-width: 0; }
+    body.roamer :is(#jb-rows b, #job-promise .jp-text) { font-weight: 700; color: var(--r-ink); }
+    body.roamer :is(#jb-rows > *, #job-promise .jp-row > *) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     body.roamer #jb-sheet { display: none; padding: 8px 12px 6px; cursor: pointer; pointer-events: auto; }
     body.roamer #job-block.details #jb-sheet { display: block; }
     body.roamer #jb-sheet .jc-sentence { margin-bottom: 6px; font-size: 14px; }
@@ -1437,7 +1435,8 @@
     body.roamer #jb-sheet .jb-abandon { margin-top: 6px; color: var(--r-dim); }
     body.roamer #job-block :is(#rank-timer, #job-promise, #job-g) { background: none; border: 0; border-top: 1px solid var(--r-ink); }
     body.roamer #job-stack { position: static; width: auto; margin: 0; align-items: stretch; z-index: auto; }
-    body.roamer #job-promise { margin: 0; padding: 4px 12px; background: none; border-width: 1px 0 0; border-color: var(--r-ink); }
+    body.roamer #job-promise { margin: 0; padding: 4px 12px; background: none; border-width: 1px 0 0; border-color: var(--r-ink); 
+    body.roamer #job-promise .jp-row { display: grid; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; line-height: 18px; }
     body.roamer #job-g { margin: 0; padding: 6px 12px; justify-content: center; }
     html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }
     html[data-ui-scale=big] body.roamer :is(#job-block, #hud-dock) { zoom: var(--ui-zoom); }
@@ -1732,7 +1731,7 @@
        SM-INV-3: par is NEVER shown while driving — only in the result card. -->
   <div id="accept-stamp">ACCEPTED</div>   <!-- FEAT-342 -->
   <div id="mission-panel">
-    <div class="mp-title">story mode <span class="mp-beta">beta</span></div>
+    <div class="mp-title">story mode</div>
     <div id="mp-body">rolling a job&hellip;</div>
     <!-- FEAT-114: the haul load picker. Outside #mp-body because the offer panel repaints that at
          10 Hz, which would reset a slider inside it. main.js shows it only on a haul offer. -->
