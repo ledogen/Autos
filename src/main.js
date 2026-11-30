@@ -8079,6 +8079,7 @@ function _renderMissionUI () {
         break
       }
       if (r.abandoned) {
+        _setHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
         const site = m.mission?.targets ? _siteCount(m.mission) : null   // DEC-403: the count its shares paid for
         body.innerHTML = _abandonedCard(r, site ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>` : '')
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', !m.mission?.fromPoi)
