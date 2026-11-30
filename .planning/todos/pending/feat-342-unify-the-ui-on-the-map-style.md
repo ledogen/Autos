@@ -38,9 +38,10 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: red band for trouble cards; details key = first free of Z, X, C, V, B; pay and deed plain ink; hover mark stays; rank timer, hunger and energy are one creeping scroller under a top arrow, the creep is the only warning (DEC-555).
 - 2026-11-29, owner: energy and hunger scrollers get colours; job-details row only in the open hold-B menu; job card = long Accept + narrower Back with the B glyph; controller prompts use round glyphs (DEC-556).
 - 2026-11-29, owner: abandon job = the lowest row of the hold-B menu, reached with D-pad down; no B+up (DEC-557).
+- 2026-11-29, owner on the red trouble-card example: "9 looks right". Scroller colours moved behind the state words at his word (olive, mustard #A8862A, orange #B5622A, red); the two new colours await his sign-off.
 
 ## Open questions
-- Sign-off on the red trouble card and on the scroller colours (energy olive, hunger brown, worst state red: the orchestrator's pick).
+- Sign-off on the scroller colour ramp (mustard and orange are new to the palette).
 - Which of Z, X, C, V, B is free for job details (check at build).
 
 ## Links
