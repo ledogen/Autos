@@ -150,6 +150,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ### 11-29 04:00 — newest block, wins
 
+- **UPDATE 11-29 16:20 (main = this commit, NOT pushed).** FEAT-287 closed on the owner's "Good: land it" (DEC-545). Charge blast + fuse are in the Sounds tab, played from the prototype worktree through the tracker's new `/wt/<worktree>/src/` route (FEAT-120 rows, status wip). New: FEAT-342 unify the UI on the map style; card `feat342-ui-references` asks the owner for references and three keep/replace calls on DEC-063; nothing is built before it. No agents running. Next ids: DEC-546 · BUG-286 · FEAT-343 · PERF-57 · ASSET-95 · INFRA-19.
 - **UPDATE 11-29 07:30 (wins over everything below):** main = 95adb793 + this commit, :8002 rebuilt at 95adb793, smoke
   43 steps + pad-e2e green, NOT pushed. BUG-273 LANDED and closed (portal curvature held at 0.04 /m in
   `_recoverFromHold`; 7 runs moved, all at portals). The ONLY red on main is road-clearance = BUG-274's two named pairs.
