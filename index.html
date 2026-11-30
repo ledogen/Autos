@@ -1504,7 +1504,7 @@
        (the .keycap rule below is the ONE rule that places it; the corner-tag variant is in its comment). Held B (either device) or the
        mouse over the column widens it in place into the list (body.hud-menu-on; main.js keeps the class for the keyboard and the hover). */
     body.roamer #hud-icons { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 0;
-      background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; pointer-events: auto; }
+      background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; width: 34px; pointer-events: auto; }   /* 34 = 32 + the border: the resting width, whatever a label says */
     body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-right: 2px solid var(--r-ink); }
     body.roamer #park-zone { flex-direction: column; align-items: stretch; gap: 0; }
     body.roamer #hud-icons .hud-row, body.roamer #park-zone .hud-row { flex-direction: row; justify-content: center; align-items: center; gap: 10px; width: auto; padding: 3px 0; }
@@ -1530,13 +1530,14 @@
     body.roamer #job-cancel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; box-sizing: border-box; margin: 0; padding: 3px 0;
       border: 0; border-radius: 0; background: none; color: var(--r-red); font-size: 0; pointer-events: auto; cursor: pointer; }
     body.roamer #job-cancel::before { content: '\2715'; width: 32px; line-height: 22px; text-align: center; font-size: 20px; font-weight: 700; }
-    body.roamer #job-cancel .keycap { order: 2; font: 700 12px/1 var(--font); color: var(--r-dim); border: 0; background: none; padding: 0; margin: 0; min-width: 0; }
+    body.roamer #job-cancel .keycap { font: 700 12px/1 var(--font); color: var(--r-dim); border: 0; background: none; padding: 0; margin: 0; min-width: 0; }
     body.roamer #job-cancel.unparked { color: var(--r-dim); }
+    body.roamer #job-cancel.unparked .keycap { display: none; }   /* the park prompt's Space cap: list only */
     body.roamer #job-cancel.armed { color: var(--r-red); }
     body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
     /* The list, held B or hover: rows widen the column in place; the panel is pushed right (a flex sibling). */
     body.roamer:is(.hud-menu-on, .hud-list) #hud-b-hint { display: none; }
-    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { min-width: 190px; }
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { width: auto; min-width: 190px; }
     body.roamer:is(.hud-menu-on, .hud-list) :is(#park-zone) { flex-direction: column; align-items: stretch; gap: 0; }
     body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row { display: flex; justify-content: flex-start; align-items: center; gap: 8px; padding: 4px 10px; border-top: 1px solid var(--r-rule); }
     body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row:first-child, body.roamer:is(.hud-menu-on, .hud-list) #park-zone .hud-row:first-of-type { border-top: 0; }
@@ -1548,7 +1549,7 @@
     body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-icon { opacity: 0.35; }
     body.roamer:is(.hud-menu-on, .hud-list) .hud-row:has(.menu-sel) { outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { flex-direction: row; justify-content: flex-start; padding: 4px 10px; border-top: 1px solid var(--r-rule); font: 700 13px var(--font); text-align: left; white-space: nowrap; }
-    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel .keycap { margin-left: auto; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked .keycap { display: inline-block; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { flex: none; line-height: 22px; font-size: 18px; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked { color: var(--r-dim); }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
