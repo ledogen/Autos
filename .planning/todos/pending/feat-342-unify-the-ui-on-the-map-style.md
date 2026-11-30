@@ -41,8 +41,10 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner on the red trouble-card example: "9 looks right". Scroller colours moved behind the state words at his word (olive, mustard #A8862A, orange #B5622A, red); the two new colours await his sign-off.
 - 2026-11-29, owner: scroller colour ramp accepted, more vertical separation between scrollers (DEC-558). Every item on the canvas is now decided.
 - 2026-11-29, owner: rank scroller coloured, S blue then A-D olive to red; scrollers share one geometry; "go for it" on writing the build plan (DEC-559).
+- 2026-11-29, owner, signing off the canvas ("happy with it"): "i also wanna match the map sidebar to the stule and maybe take a pass over the map itself too." Map sidebar is in scope; the map itself is a maybe, to be mocked first.
 
 ## Open questions
+- The map sidebar in the brochure style (mock-up owed on the canvas); whether the map itself gets a pass, and what.
 - Which of Z, X, C, V, B is free for job details (check at build).
 
 ## Links
