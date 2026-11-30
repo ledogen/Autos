@@ -1812,7 +1812,7 @@ export class PoiSystem {
      * because a cube is rotation-invariant — so their contact is bit-identical to before.
      */
     queryContact (cx, cy, cz, r) {
-        const cube = (this._d.getParams?.()?.poiCubeSize ?? POI_PARAMS.poiCubeSize) * 0.5
+        const cube = POI_PARAMS.poiCubeSize * 0.5
         for (const q of this._list) {
             if (q.hidden) continue                    // FEAT-102: a hidden marker has no collider
             const hit = this._boxesContact(q, cube, cx, cy, cz, r)

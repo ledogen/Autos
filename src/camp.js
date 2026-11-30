@@ -688,7 +688,7 @@ export class CampSystem {
     /** How far past the shoulder camp may be tonight: the equipped pack's reach (FEAT-182, items.md §2c),
      *  capped at CAMP_REACH_CAP_M. */
     reachM () {
-        return Math.min(CAMP_REACH_CAP_M, this._d.getReachM?.() ?? this._k('campRoadEdgeM', CAMP_PARAMS.campRoadEdgeM))
+        return Math.min(CAMP_REACH_CAP_M, this._d.getReachM?.() ?? CAMP_PARAMS.campRoadEdgeM)
     }
 
     // ── The site: grading, the vibe score, camps and mom's house (Phase D) ───────────────────
