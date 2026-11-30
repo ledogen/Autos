@@ -61,3 +61,7 @@ built once, every gate reads it) works for any gates that build the SAME world. 
 
 ## Log
 - 2026-11-30 — minted by the orchestrator from the audit and the owner's rulings.
+- 2026-11-30 — built on land/infra-19-gate-savings (ebfa106a..). Full suite, both runs awake (pmset: no sleep), machine shared with
+  another lane: before 9 625 gate-s / 1 544 s wall, after 8 513 / 1 136 (205/206, only red = road-clearance inside
+  road-battery-gates, output identical to before: BUG-274). Fingerprints world + physics identical across the src moves.
+  Unverified: cdp-smoke / pad-e2e (main after the merge). paper-route.js → economy.js not cut (Description).
