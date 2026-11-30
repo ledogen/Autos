@@ -19,7 +19,10 @@
       descent-override: 23.6%;
       line-gap-override: 0%;
     }
-    :root {
+    /* FEAT-342 (DEC-546..560): the AUTOS token set below is the engine's and stays on the main menu, free roam, the pause
+       menu and settings; the pause / main-menu containers re-state it under body.roamer so the Roamer block after it
+       (UI-STYLE.md "Roamer") does not reach them (DEC-548). */
+    :root, body.roamer :is(#pause-menu, #main-menu) {
       --font: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
       /* surfaces + lines */
       --hud-bg: rgba(0, 0, 0, 0.6);
@@ -46,6 +49,25 @@
       --poi: #ff9f43;      --poi-text: #ffb066;
       --haul: #9b5fd1;     /* DEC-421: the haul family's diamond (map + offer panel); the one purple of the palette */
       --camp: #ffdc3c;     --camp-text: #ffe89a;
+    }
+    /* FEAT-342 Roamer palette (DEC-550, DEC-558): USGS / USFS paper and ink. Raw values live here ONLY. */
+    :root {
+      --r-paper: #F4ECD6;  --r-ink: #2B2620;   --r-olive: #556B1C;  --r-brown: #5C3E26;
+      --r-blue: #2F6FA8;   --r-red: #C4302A;   --r-money: #1F5F3A;  --r-dim: #6B604F;
+      --r-mustard: #A8862A; --r-orange: #B5622A; --r-rule: #C9BFA6; --r-white: #ffffff;
+    }
+    /* body.roamer is on while a story run is live (main.js onRegionLive .. onRegionExit; scenarios count). It re-points the
+       AUTOS tokens at the Roamer palette so story CSS flips without per-rule edits. Every Roamer rule is prefixed with it. */
+    body.roamer {
+      --hud-bg: var(--r-paper);  --card-bg: var(--r-paper);  --menu-bg: var(--r-paper);
+      --line: var(--r-rule);  --line-card: var(--r-ink);  --line-control: var(--r-ink);  --line-hover: var(--r-olive);
+      --text-bright: var(--r-ink);  --text: var(--r-ink);  --text-body: var(--r-ink);
+      --text-dim: var(--r-dim);  --text-faint: var(--r-dim);
+      --accent-system: var(--r-olive);  --accent-story: var(--r-blue);  --key: var(--r-mustard);  --money: var(--r-money);
+      --accept: var(--r-olive);  --accept-text: var(--r-olive);
+      --warn: var(--r-orange);  --warn-line: var(--r-orange);  --warn-text: var(--r-orange);
+      --bad: var(--r-red);  --bad-line: var(--r-red);  --bad-text: var(--r-red);
+      --poi: var(--r-orange);  --poi-text: var(--r-orange);  --camp: var(--r-mustard);  --camp-text: var(--r-mustard);
     }
     /* FEAT-248: UI size. ONE lever: CSS `zoom` (scales an element's lengths, text and children by one factor) on every
        top-level 2D element, never on the WebGL canvas (the first <canvas>, a direct child of body). Small = 1 = today.

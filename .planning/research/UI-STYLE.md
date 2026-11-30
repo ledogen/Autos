@@ -185,3 +185,42 @@ band; do not invent a number between bands.
 - Do not put a meaning colour on decoration. Yellow is a promise that a key does something.
 - Do not use a size below 12 px or off the scale.
 - Do not hand-draw a domain palette in a second place. Read it from its owner (§3).
+
+## 8. Roamer (FEAT-342; DEC-546 to DEC-560)
+
+The storyline's look: a USFS brochure, flat colour blocks on paper, small-town midwestern, never pretending it is not a game.
+It applies **only while a story run is live** (`body.roamer`, set in main.js `onRegionLive`, cleared in `onRegionExit`;
+scenarios and the paper scenario count). Every Roamer rule is prefixed `body.roamer`. **What stays AUTOS** (§1 to §7 keep
+governing them, DEC-547/548): the main menu, free roam, the in-run pause menu and settings (the pause and main-menu containers
+re-state the AUTOS tokens), and the debug panel. The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
+
+**Palette** (tokens `--r-*` in the `:root` block; type a raw hex nowhere else):
+
+| Token | Hex | Role |
+|---|---|---|
+| `--r-paper` | #F4ECD6 | every card, label and panel ground |
+| `--r-ink` | #2B2620 | text, borders, rules, the double rule |
+| `--r-olive` | #556B1C | the ONE header band; Accept; "good" |
+| `--r-brown` | #5C3E26 | signs (tent sign, wooden things) |
+| `--r-blue` | #2F6FA8 | map water, S rank, story accent |
+| `--r-red` | #C4302A | trouble: the red band, warnings, "bad" |
+| `--r-money` | #1F5F3A | the wallet and cash only (pay and deeds on a card are plain ink) |
+| `--r-dim` | #6B604F | labels, secondary text |
+| `--r-mustard` | #A8862A | caution step of the scrollers; the key colour |
+| `--r-orange` | #B5622A | worse step of the scrollers; warnings, POI text |
+| `--r-rule` | #C9BFA6 | hairlines between rows |
+
+Under `body.roamer` the AUTOS tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...) are re-pointed at these, so most
+story CSS flips with no per-rule edit.
+
+**Rules**
+- One olive band per card: white bold title, the job type on its right, the family diamond on it (DEC-421). A **red band replaces
+  it only on trouble cards** (failed, expired, damage). Under the band a **double rule** (3 px ink, 3 px paper gap, 1 px ink).
+- Cards are opaque paper with a 2 px ink border. Rows are a label (dim) and a value (ink bold) between hairlines.
+- Buttons are bordered: Accept olive with white text; every other button paper with an ink border.
+- An accepted job is inked with a slightly crooked **rubber stamp** for a moment.
+- **Expandable items** (a fact or modifier with more to say) carry a dotted underline and a small + box; the detail opens on mouse
+  hover, and on a controller when the cursor rests on the item for a short pause. The controller cursor starts on Accept; D-pad up
+  walks the expandable items.
+- **Prompts:** controller buttons are round glyphs, keyboard keys square keycaps (the existing `.kc-round` / `.keycap`).
+- **Type** stays JetBrains Mono on the §4 scale (12 px floor); a mock size snaps to the nearest scale step.
