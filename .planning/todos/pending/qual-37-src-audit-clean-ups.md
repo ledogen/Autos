@@ -24,7 +24,11 @@ The owner approved the audit's safe clean-ups on 11-30. Evidence per item: `wip/
 - [ ] Pad-fill ear-clip fallback: count how often it fires over the gate's seeds; cut it if never (owner: "if pad fill never fires we can cut it")
 - [ ] Road parameter fallbacks that disagree with the data: build the headless `TEST_PARAMS` from the game's parameters, REPORT which gates move, before deleting any fallback (not explicitly ruled by the owner; report first)
 - [ ] Small safe ones: map `_paramSig` revision counter, debug.js `window.__*` globals through the callbacks object
+- [ ] From audit part 2 (`wip/audit/src-audit-2.md`), safe: `BUILT_FAMILIES` always-true filter; five orphaned docblocks and five untrue comments; lookups that never succeed (`poiCubeSize`, `campRoadEdgeM`); dead `traitNames`; `MenuStage.isReady()`
+- [ ] From part 2, needs a gate run: camp.js `_P()` stops copying all 336 parameters on every cache miss (camp-reach passes an override through it); small duplicates in day.js / economy.js
+- [ ] From part 2, waits for FEAT-342: presentation helpers out of simulation modules (`accuracyTier` colours, `campFastLine` HTML, the format* helpers), offer-board duplicates
 - [ ] NOT in this ticket: the instruments (DEC-561 keeps them), dev tooling (DEC-563), the main.js split (waits for FEAT-342 to land), speed fixes (PERF-57 benches first)
 
 ## Log
 - 2026-11-30 — minted by the orchestrator from the audit and the owner's rulings.
+- 2026-11-30 — audit part 2 in; its safe items added. Its two import cuts (offer-board.js→day.js, →demolition.js) went to INFRA-19. Owner calls carded: `audit2-picks`.
