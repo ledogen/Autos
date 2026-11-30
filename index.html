@@ -1341,6 +1341,7 @@
     body.roamer :is(#mission-panel, #paper-panel):not([data-result]) { width: 620px; }
     body.roamer :is(#mission-panel, #paper-panel) .mp-title { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 18px;
       background: var(--r-olive); color: var(--r-white); font-size: 18px; font-weight: 800; letter-spacing: 1px; }
+    body.roamer :is(#mission-panel, #paper-panel)[data-trouble] .mp-title { background: var(--r-red); }   /* DEC-560: failed / expired (main.js sets it); abandoned stays olive */
     body.roamer :is(#mission-panel, #paper-panel) .mp-title .jc-t { font-size: 22px; }
     body.roamer :is(#mission-panel, #paper-panel) .mp-title .jc-type { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
     body.roamer .mp-title .mp-diamond { width: 28px; height: 28px; }

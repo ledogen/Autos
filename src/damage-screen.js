@@ -320,6 +320,11 @@ const CSS = `
   padding: 12px 18px 12px; display: flex; flex-direction: column; align-items: center; }
 #dmg-screen .ds-head { width: 100%; margin-bottom: 4px; }
 #dmg-screen .ds-title { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); }
+/* FEAT-342 (DEC-560): the damage screen is trouble, so the Roamer card wears the red band (paper, ink border, no corners). */
+body.roamer #dmg-screen .ds-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; padding-top: 0; }
+body.roamer #dmg-screen .ds-head { align-self: stretch; width: auto; margin: 0 -18px 4px; padding: 12px 18px; background: var(--r-red); }
+body.roamer #dmg-screen .ds-title { font-size: 14px; font-weight: 800; color: var(--r-white); }
+body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
 #dmg-screen .card-foot { align-self: stretch; }
 #dmg-screen .ds-svg { height: min(60vh, 460px); width: auto; display: block; margin: 4px 0; }
 #dmg-screen .ds-part { cursor: help; transition: filter 0.15s; }

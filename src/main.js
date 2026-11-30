@@ -7941,7 +7941,7 @@ function _abandonedCard (r, extra = '') {
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
 function _renderMissionUI () {
   const panel = document.getElementById('mission-panel')
-  if (panel) delete panel.dataset.result   // BUG-109: set again below while it shows a result
+  if (panel) { delete panel.dataset.result; delete panel.dataset.trouble }   // BUG-109: set again below while it shows a result (FEAT-342: and a red-band card)
   const body  = document.getElementById('mp-body')
   const hud   = document.getElementById('mission-hud')
   const acts  = document.getElementById('mp-actions')
@@ -8064,6 +8064,7 @@ function _renderMissionUI () {
         // DEC-403: a board demolition job keeps its shares (a requisition line's pay nothing: plain "no pay").
         const site = m.mission?.targets && !m.mission.line ? _siteCount(m.mission) : null
         body.innerHTML = _expiredCard(r.dueH, site, r.payout ?? 0)
+        panel.dataset.trouble = ''   // FEAT-342 (DEC-560): a failed or expired card wears the red band (an abandoned one stays olive)
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', false)
         btn('mp-regen', false); btn('mp-prev', false); btn('mp-next', false)
         unmountExportRow('mission-panel')
@@ -8192,7 +8193,7 @@ function _renderMissionUI () {
  */
 function _renderPaperUI () {
   const panel = document.getElementById('paper-panel')
-  if (panel) delete panel.dataset.result   // BUG-109: set again below while it shows a result
+  if (panel) { delete panel.dataset.result; delete panel.dataset.trouble }   // BUG-109: set again below while it shows a result (FEAT-342: and a red-band card)
   const body  = document.getElementById('pp-body')
   const hud   = document.getElementById('paper-hud')
   const acts  = document.getElementById('pp-actions')
@@ -8267,6 +8268,7 @@ function _renderPaperUI () {
       show(panel, true); show(hud, false); show(acts, true, 'flex')
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
+      if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
       if (r.expired) { body.innerHTML = _expiredCard(r.dueH); break }   // FEAT-113: no letter, no pay
       if (r.outOfPapers) {   // FEAT-141: short of N with the truck empty — settled like a passed deadline
         body.innerHTML = `<span class="mp-big mp-bad">out of papers</span>`
