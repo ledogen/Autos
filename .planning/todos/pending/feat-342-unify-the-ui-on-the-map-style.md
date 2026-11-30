@@ -30,9 +30,11 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: the driving HUD is small paper labels; the mission information may move to a corner, several layouts to be drawn (DEC-549).
 - 2026-11-29, owner: green = dry-hills olive #556B1C; palette approved; one green band; current font set by USGS rules (DEC-550).
 - 2026-11-29, owner, on the HUD layouts (not a ruling yet): "i like the look of 4 the best but dont hate 2. 4 gets rid of the b side bar. spend some cycles rectifying the side menu control style with the visual style and give me a couple more permutations".
+- 2026-11-29, owner, canvas comment on the job card: "needs weight if freight, type of fragile if fragile, current stock if haul, etc. use "available for" for the time limit, needs to show the modifier. to reduce the amount of text we can use hover expands to describe the mission modifier, maybe the haul stock information, etc. show me a card for each mission type in the next rev". Drawn on the canvas board Cards (six mission types).
 
 ## Open questions
 - The driving HUD's layout and how the hold-B side menu looks in it (permutations on the canvas).
+- Job card: one time row or both ("available for" and "time limit"); what replaces hover on a controller.
 - A red band for trouble cards (not ruled). Tent sign and pump face redraws. Small-town accents.
 
 ## Links
