@@ -170,7 +170,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
     params._suspStabChecked = false  // re-run stability check with new params
     // Mass and inertia live on the engine body, so a preset has to be pushed there. (Chassis
     // GEOMETRY — hull profile, wheel-core positions — is still the one the body was built with.)
-    window.__syncChassisMass?.()
+    callbacks.syncChassisMass?.()
     gui.controllersRecursive().forEach(c => c.updateDisplay())
   })
 
@@ -198,7 +198,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
     .onChange(v => { params.weightRear = +(1 - v).toFixed(4) })
   // D-08: live mutation of RANGER_PARAMS
   massCgFolder.add(params, 'mass', 500, 3000, 10).name('Mass (kg)')
-    .onChange(() => window.__syncChassisMass?.())   // the engine body keeps its own copy of the mass
+    .onChange(() => callbacks.syncChassisMass?.())   // the engine body keeps its own copy of the mass
 
   // ── Drivetrain & Brakes ─────────────────────────────────────────────────────────
   // D-08 / D-16: all write directly to RANGER_PARAMS (live mutation).
@@ -338,10 +338,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Body-slam rebound (0 = fully-plastic thud). FEAT-48: lives on the chassis shape's engine
   // material now, so the slider pushes the new value into the engine on change.
   driveFolder.add(params, 'bodyRestitution', 0, 0.6, 0.01).name('Body Bounce (restitution)')
-    .onChange(v => { window.__setBodyBounce?.(v) })   // hood/cab/bed hulls only — slab and wheel cores stay pinned at 0
+    .onChange(v => { callbacks.setBodyBounce?.(v) })   // hood/cab/bed hulls only — slab and wheel cores stay pinned at 0
   // FEAT-193: the body's side grip (the flank hulls), by surface. Engine materials, so the change is pushed in.
-  driveFolder.add(params, 'bodyGripOffroad', 0, 1.5, 0.05).name('Body Grip off-road (μ)').onChange(() => window.__setBodyGrip?.())
-  driveFolder.add(params, 'bodyGripRoad', 0, 1.5, 0.05).name('Body Grip road (μ)').onChange(() => window.__setBodyGrip?.())
+  driveFolder.add(params, 'bodyGripOffroad', 0, 1.5, 0.05).name('Body Grip off-road (μ)').onChange(() => callbacks.setBodyGrip?.())
+  driveFolder.add(params, 'bodyGripRoad', 0, 1.5, 0.05).name('Body Grip road (μ)').onChange(() => callbacks.setBodyGrip?.())
 
   // FEAT-36/FEAT-48: what the throw key (F) launches. 'paper' is the scoring newspaper; 'barrel'
   // and 'rock' spawn dynamic engine debris to drive over (src/debris.js) — the physics test rig.
@@ -515,8 +515,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // own the V key; FEAT-90 gave V to the player's damage screen and parked this here.
   const _readoutToggle = { on: false }
   dmgFolder.add(_readoutToggle, 'on').name('Diagnostic Readout').onChange((v) => {
-    const h = typeof window !== 'undefined' ? window.__damageHUD : null
-    if (h) h.toggle(v)
+    callbacks.damageHUD?.toggle(v)
   })
 
   const _pick = { track: TRACK_IDS[0], condition: 1 }
