@@ -1392,6 +1392,10 @@
        x 1.23 (Small UI), snapped to the type scale. */
     body.roamer :is(#run-hud, #energy-meter, #job-block) { background: var(--r-paper); border: 2px solid var(--r-ink); font-size: 13px; }
     body.roamer #run-hud { line-height: 1.4; }
+    /* The scroller's window reads as a track (tape ends are blank paper at the start of a state ladder, not a gap). */
+    body.roamer .sc-v { background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
+    body.roamer .sc-l { color: var(--r-dim); }
+    body.roamer .sc-arrow { border-top-color: var(--r-ink); }
     body.roamer #run-hud .rh-deeds { color: var(--r-ink); }
     body.roamer #run-hud .rh-clock { color: var(--r-ink); font-weight: 700; letter-spacing: 0; }
     body.roamer #job-block { display: block; position: fixed; left: 14px; bottom: 14px; width: 332px; z-index: 88; padding: 0;
