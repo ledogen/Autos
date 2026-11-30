@@ -1574,16 +1574,58 @@
     .cp-view  { color: #b98ae0; }
     .cp-trees { color: #7fd86a; }
     .cp-water { color: #4aa8d8; }
-      /* FEAT-67: parked-panel head — the giver's portrait (placeholder) beside their line. */
-    .mp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left; }
-    /* FEAT-274: the portrait's wrapper carries the job-type diamond, behind the portrait and poking out its top-left. */
-    .mp-pwrap { position: relative; flex: 0 0 64px; }
-    .mp-pwrap .mp-diamond { position: absolute; left: -16px; top: -16px; width: 40px; height: 40px; }
     .mp-diamond text { font: 700 12px var(--font); fill: rgba(0, 0, 0, 0.85); }
-    .mp-portrait { position: relative; flex: 0 0 64px; width: 64px; height: 64px; background: #d9d3c1;
-                   border: 1px solid var(--line-hover); }
-    .mp-portrait svg { display: block; width: 100%; height: 100%; fill: #8a8272; }
-    .mp-flavor { font-style: italic; line-height: 1.45; }
+    /* FEAT-342 (DEC-546..560, UI-STYLE.md section 8): the Roamer job card on #mission-panel and #paper-panel. Paper with an ink
+       border, an olive band, a double rule, a table. Sizes are the mock-ups' x 1.23 snapped to the type scale. Result cards,
+       Quick Job and the export row take the same chrome and keep their DOM. */
+    body.roamer :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(100vw - 32px); }
+    body.roamer :is(#mission-panel, #paper-panel):not([data-result]) { width: 620px; }
+    body.roamer :is(#mission-panel, #paper-panel) .mp-title { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 18px;
+      background: var(--r-olive); color: var(--r-white); font-size: 18px; font-weight: 800; letter-spacing: 1px; }
+    body.roamer :is(#mission-panel, #paper-panel) .mp-title .jc-t { font-size: 22px; }
+    body.roamer :is(#mission-panel, #paper-panel) .mp-title .jc-type { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+    body.roamer .mp-title .mp-diamond { width: 28px; height: 28px; }
+    body.roamer :is(#mp-body, #pp-body) { margin-top: 3px; padding: 20px 18px 0; border-top: 3px solid var(--r-ink); line-height: 1.5;
+      box-shadow: inset 0 3px 0 var(--r-paper), inset 0 4px 0 var(--r-ink); }   /* the double rule */
+    body.roamer .jc-flavor { margin-bottom: 8px; font-size: 14px; font-style: italic; color: var(--r-dim); }
+    body.roamer .jc-sentence { margin-bottom: 10px; font-size: 16px; }
+    body.roamer .jc-sentence b, body.roamer .jc-v { font-weight: 800; }
+    body.roamer .jc-table { border-top: 2px solid var(--r-ink); border-bottom: 2px solid var(--r-ink); font-size: 16px; }
+    body.roamer .jc-row { display: grid; grid-template-columns: 160px 1fr; padding: 7px 0; border-bottom: 1px solid var(--r-rule); }
+    body.roamer .jc-row:last-child { border-bottom: 0; }
+    body.roamer .jc-l { color: var(--r-dim); }
+    body.roamer .jc-lead .jc-v { font-size: 22px; }
+    body.roamer .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+    body.roamer .jc-mod-name { padding: 1px 8px; border: 2px dotted var(--r-ink); letter-spacing: 1px; }
+    body.roamer #mp-body .mp-tip { margin-top: 10px; font-size: 14px; }
+    body.roamer #mp-body .mp-verdict { margin-top: 10px; padding: 5px 8px; border: 2px solid var(--r-red); color: var(--r-red); font-size: 14px; font-weight: 700; }
+    /* An expandable item: dotted underline + a small + box; the detail opens on hover, or on the controller cursor's rest (menu-nav.js .nav-rest). */
+    body.roamer .jc-x { position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 4px; }
+    body.roamer .jc-mod .jc-x { text-decoration: none; }
+    body.roamer .jc-x.nav-focus { outline: 2px solid var(--r-ink); outline-offset: 3px; }
+    body.roamer .jc-plus { display: inline-block; width: 14px; margin-left: 6px; border: 1px solid var(--r-ink); font: 400 12px/14px var(--font); text-align: center; vertical-align: 2px; }
+    body.roamer .jc-detail { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 3; width: max-content; max-width: 420px; padding: 8px 12px;
+      border: 2px dashed var(--r-ink); background: var(--r-paper); font-size: 14px; font-weight: 400; line-height: 1.5; letter-spacing: 0; cursor: default; }
+    body.roamer .jc-x:hover > .jc-detail, body.roamer .jc-x.nav-rest > .jc-detail { display: block; }
+    body.roamer :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; align-items: center; justify-content: stretch; }
+    body.roamer :is(#mission-panel, #paper-panel) button { min-height: 44px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper);
+      color: var(--r-ink); font-size: 16px; font-weight: 700; }
+    body.roamer :is(#mission-panel, #paper-panel) button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); }
+    body.roamer #mission-panel #mp-accept, body.roamer #paper-panel #pp-accept { flex: 1 1 0; background: var(--r-olive); color: var(--r-white); }
+    body.roamer #mp-actions > *, body.roamer #pp-actions > * { order: 6; }
+    body.roamer #mp-actions > #mp-prev { order: 1; } body.roamer #mp-actions > #mp-pager { order: 2; } body.roamer #mp-actions > #mp-next { order: 3; }
+    body.roamer #mp-actions > #mp-accept, body.roamer #pp-actions > #pp-accept { order: 4; } body.roamer #mp-actions > #mp-decline, body.roamer #pp-actions > #pp-decline { order: 5; }
+    body.roamer #mission-panel :is(#mp-prev, #mp-next) { min-height: 0; padding: 0 4px; border: 0; font-weight: 400; background: none; }
+    body.roamer #mp-pager { color: var(--r-dim); font-size: 14px; white-space: nowrap; }
+    body.roamer #mp-pager:empty { display: none; }
+    body.roamer :is(#mp-decline, #pp-decline) { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; }
+    body.roamer :is(#mp-decline, #pp-decline) .keycap { margin: 0; border-color: var(--r-ink); color: var(--r-ink); }
+    body.roamer :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
+    /* The accepted stamp: inked, a little crooked, for a moment (main.js _stampAccepted). */
+    body.roamer #accept-stamp { display: none; position: fixed; z-index: 96; pointer-events: none; padding: 2px 12px; border: 3px double var(--r-red); background: var(--r-paper);
+      color: var(--r-red); font: 700 22px var(--font); letter-spacing: 3px; transform: rotate(-8deg); }
+    body.roamer #accept-stamp.on { display: block; animation: stamp-in 1.5s ease-out forwards; }
+    @keyframes stamp-in { 0% { opacity: 0; scale: 1.6; } 10% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
     /* FEAT-211: the map window, 90 % of the screen (owner, 2026-11-14), over the LIVE world (main.js renders it as
        usual), dimmed by the window's shadow: a spread shadow is the cheapest full-screen tint there is. */
     #map-window { display: none; position: fixed; inset: 5vh 5vw; z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
@@ -1830,6 +1872,7 @@
   <!-- Story-mode beta: mission offer panel (shown over the 2D map before the start countdown)
        and the in-run / result HUD. Wired in main.js from src/mission.js state.
        SM-INV-3: par is NEVER shown while driving — only in the result card. -->
+  <div id="accept-stamp">ACCEPTED</div>   <!-- FEAT-342 -->
   <div id="mission-panel">
     <div class="mp-title">story mode <span class="mp-beta">beta</span></div>
     <div id="mp-body">rolling a job&hellip;</div>
@@ -1859,13 +1902,14 @@
     <div id="mp-actions">
       <!-- FEAT-67: step through the POI's live offers (also Q / E). Hidden when there is one. -->
       <button id="mp-prev" title="previous offer">&lsaquo; <span class="kc-kb">Q</span><span class="kc-pad">LB</span></button>
+      <span id="mp-pager"></span>   <!-- FEAT-342: "job 1 of 3", between the two; empty with one offer -->
       <button id="mp-next" title="next offer"><span class="kc-kb">E</span><span class="kc-pad">RB</span> &rsaquo;</button>
       <button id="mp-decline" title="the same brake tap that releases the truck">decline (space)</button>
       <button id="mp-retry" title="testing only — real story mode has no do-overs">retry</button>
       <button id="mp-regen" title="testing only — real story mode has no do-overs">regenerate</button>
       <!-- FEAT-199: a result card's earned item — the cash less its cost, with the item (main.js _syncItemChoice). -->
       <button id="mp-item" style="display:none">take the item</button>
-      <button id="mp-accept" data-primary>accept mission</button>
+      <button id="mp-accept" data-primary>Accept mission</button>
     </div>
   </div>
   <!-- FEAT-62: the scenario finish card (mission-panel chrome). Filled by main.js _renderScenarioUI;

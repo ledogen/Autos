@@ -1146,7 +1146,7 @@ export class OfferBoard {
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
             : null
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
-            !lead && !sp.stock && !sp.targets && { label: 'Load', value: `${sp.massKg} kg` },
+            !lead && sp.family !== 'papers' && { label: 'Load', value: `${sp.massKg} kg` },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
             deedText && { label: 'Deed', value: deedText }].filter(Boolean)
@@ -1226,8 +1226,12 @@ export class OfferBoard {
             const yard = this.offers(offer.poiId, nowH).map(o => this.spec(o)).find(x => x && !x.line && x.stock)
             terms.push(yard ? `${yard.stock} in stock at the yard` : 'yard out of stock right now')
         }
+        const deed = `Counts ${gateLine('C', sp.family, this._region, sp.fragile?.tier, (route?.distance ?? 0) / 1000)} — else it goes back on the list`
+        const dist = route?.distance > 0 ? formatDistance(route.distance) : null   // FEAT-342: the Roamer card's table (see card())
         return {
             family: sp.family, badge: jobBadge(sp), portrait: null, flavor: null,
+            rows: [{ label: 'Pays', value: 'Unpaid — the camp’s requisition' }, dist && { label: 'Distance', value: dist },
+                { label: 'Cargo', value: terms.slice(dist ? 1 : 0).join(' · ') }, { label: 'Time limit', value: 'none' }, { label: 'Deed', value: deed }].filter(Boolean),
             // A template literal for "from": test/offer-board.mjs's import scan. FEAT-65: the demolition line
             // names its site, not a source — the camp gives it.
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
@@ -1235,7 +1239,7 @@ export class OfferBoard {
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
             pay: 'Unpaid — the camp’s requisition', terms, times: ['no time limit'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", N%+ intact, or the letter.
-            deed: `Counts ${gateLine('C', sp.family, this._region, sp.fragile?.tier, (route?.distance ?? 0) / 1000)} — else it goes back on the list`,
+            deed,
             verdict: verdict && verdict.verdict !== 'fits'
                 ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
                 : null,

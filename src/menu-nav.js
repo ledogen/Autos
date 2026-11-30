@@ -60,7 +60,7 @@ function cardContainer () {
 }
 
 // The inventory's slots are divs; BUG-109: so are the damage screen's list rows, and its pictogram parts are SVG.
-const ITEMS = 'button, input, .inv-slot[data-slot], .inv-slot[data-packslot], .inv-slot[data-ground], #dmg-screen .ds-part[data-track], #dmg-screen .ds-row[data-track]'
+const ITEMS = 'button, input, .jc-x[data-expand], .inv-slot[data-slot], .inv-slot[data-packslot], .inv-slot[data-ground], #dmg-screen .ds-part[data-track], #dmg-screen .ds-row[data-track]'
 /** The items the arrows can land on: every one showing. DEC-443 (owner, 2026-11-19): a tutorial lesson never fences the
  *  highlight; what it locks (src/tut-gate.js) is refused when PRESSED — the click is caught there — so a wrong one does nothing. */
 const live = (c) => [...c.querySelectorAll(c.classList.contains('picking') ? PICK_ITEMS : ITEMS)].filter(el => el.offsetParent !== null)
@@ -72,14 +72,19 @@ let cur = null   // the highlighted item
 // FEAT-133: where it was, so a card that re-renders its innerHTML (the inventory, on every change)
 // keeps the highlight's place instead of starting over: the old node is DETACHED, not hidden.
 let curIdx = -1, curBox = null
+/** FEAT-342 (DEC-554): an expandable item (data-expand) opens its detail once the cursor has rested on it (.nav-rest). */
+let restTimer = 0
+const REST_MS = 500
 
 /** Move the highlight. `focus` (keys) also hands typing to an input; the mouse only moves the class. `scroll`: bring it into view. */
 function highlight (el, focus = true, scroll = focus) {
-  cur?.classList.remove('nav-focus')
+  cur?.classList.remove('nav-focus', 'nav-rest')
+  clearTimeout(restTimer)
   if (focus && cur?.tagName === 'INPUT' && cur !== el) cur.blur()
   cur = el
   if (!el) return
   el.classList.add('nav-focus')
+  if (el.hasAttribute('data-expand')) restTimer = setTimeout(() => el.classList.add('nav-rest'), REST_MS)
   if (focus && el.tagName === 'INPUT') el.focus()
   if (scroll) el.scrollIntoView?.({ block: 'nearest' })
   // BUG-109: a screen that answers HOVER (the damage screen's part info card) gets the hover the

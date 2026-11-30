@@ -98,7 +98,7 @@ import { EconomySystem, ECONOMY_PARAMS, RANK_COLOR, formatDeeds, formatMoney, ba
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
-import { FAMILY_COLOR, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
+import { FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen } from './service-screen.js'
@@ -7743,22 +7743,42 @@ document.getElementById('cp-item')?.addEventListener('click', (e) => { inventory
 document.getElementById('cp-hours')?.addEventListener('input', _syncSleepRow)
 document.getElementById('mp-count')?.addEventListener('input', () => _renderMissionUI())   // FEAT-114
 
-/**
- * FEAT-67: the head of a parked offer panel — the giver's portrait beside their line of dialogue.
- * The portrait is a PLACEHOLDER (owner, 2026-09-28: the map card's flat silhouette). No line, no quote —
- * the alpha shows no bracketed stub (FEAT-148); the portrait slot stays.
- * `flavorHtml` is trusted markup (authored constants or the escaped card flavor), never player input.
- */
-function _panelHead (flavorHtml, family = null, badge = null) {
-  // FEAT-274: the job type's map diamond (family colour, its letters inside) tucked behind the portrait's top-left corner.
-  const diamond = family ? `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`
-    + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>' : ''
-  return '<div class="mp-head">'
-    + `<div class="mp-pwrap">${diamond}`
-    + '<div class="mp-portrait" title="portrait (placeholder)"><svg viewBox="0 0 36 36" aria-hidden="true">'
-    + '<circle cx="18" cy="13.7" r="7.2"/><path d="M5 36 Q5.8 23 18 23 Q30.2 23 31 36 Z"/></svg></div></div>'
-    + (flavorHtml ? `<div class="mp-flavor">${flavorHtml}</div>` : '')
-    + '</div>'
+const _esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+/** Write `html` into `el` only when it differs from what this call last wrote, so a 10 Hz repaint of unchanged content keeps
+ *  the hover / focus on the nodes inside (FEAT-342: the job card's expand boxes). A caller that writes `el` another way resets `el._h`. */
+function _setHtml (el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html } }
+
+/** FEAT-274: the job type's map diamond (family colour, its letters inside), set on the job card's band (FEAT-342, DEC-421). */
+function _familyDiamond (family, badge) {
+  return `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`
+    + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>'
+}
+/** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
+const _STORY_BAND = 'story mode <span class="mp-beta">beta</span>'
+const _BACK_HTML = `${keycap('Esc')}Back`
+/** FEAT-342 (DEC-554): the job card's band, "JOB OFFER" and the job type with its diamond. */
+const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
+/** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
+const _expand = (html, detail) => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">+</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
+/** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
+function _jobCardHtml (card, notes = '') {
+  const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t))
+  return (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
+    + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
+    + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
+      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}</span></div>`).join('')}</div>`
+    + notes
+    + `<div class="jc-mod"><span class="jc-l">${mods.length ? 'Modifier' : 'No modifier'}</span> ${mods.join(' ')}</div>`
+}
+
+/** FEAT-342 (DEC-554): the ACCEPTED rubber stamp, inked over where the card stood (`r`, its rect from before it hid) for a moment. */
+function _stampAccepted (r) {
+  const el = document.getElementById('accept-stamp')
+  if (!el) return
+  el.style.left = `${r.left + r.width * 0.55}px`; el.style.top = `${r.top + 80}px`
+  el.classList.remove('on'); void el.offsetWidth   // restart the animation if a second accept follows at once
+  el.classList.add('on')
+  setTimeout(() => el.classList.remove('on'), 1500)
 }
 
 /** FEAT-103: a requisition line's result rows — the load, then whether the camp counted it. PLACEHOLDER words. */
@@ -7934,6 +7954,9 @@ function _renderMissionUI () {
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
+  // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _setHtml).
+  if (m.state !== 'offer') { body._h = null; _setHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
+  _setHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
 
   // FEAT-113: a job past its deadline reads the same in every on-job state — park and sign it off.
   const expired = m.isOnJob() && !!m.mission?.expired
@@ -7965,25 +7988,18 @@ function _renderMissionUI () {
         ? offerBoard.card(m.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: j,
                                      verdict: _offerVerdict(m.offer, pick ? _haulPick(m.offer).n : null) })
         : null
-      const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      body.innerHTML = (card
-        ? _panelHead(card.flavor != null ? `&ldquo;${esc(card.flavor)}&rdquo;` : null, card.family, card.badge)
-          + (m.offers.length > 1 ? `<span class="mp-dim">offer ${m.offerIdx + 1} / ${m.offers.length}</span><br>` : '')
-          + card.sentence.map(r => r.b ? `<b>${esc(r.t)}</b>` : esc(r.t)).join('') + '<br>'
-          + (card.pay ? `<span class="mp-pay">${esc(card.pay)}</span><br>` : '')   // its own line (owner, 2026-10-24: the haul trade line wrapped the terms)
-          + `<span class="mp-dim">${[...card.terms, ...card.times].map(esc).join(' &middot; ')}</span><br>`
-          + (card.deed ? `<span class="mp-deed">${esc(card.deed)}</span><br>` : '')   // R-09; R-21 deeds wear the story blue
-          + (card.bonus ? `<span class="mp-tip">${esc(card.bonus)}</span><br>` : '')   // FEAT-199: the optional item, off the cash
-          + (card.verdict ? `<span class="mp-verdict mp-${card.verdict.level}">${esc(card.verdict.text)}</span><br>` : '')
-          + (_padWarning(m.offer) ? `<span class="mp-verdict mp-warning">${esc(_padWarning(m.offer))}</span><br>` : '')   // FEAT-116 (DEC-514)
-          + (card.traits ? `<span class="mp-traits">${card.traits.map(esc).join(' &middot; ')}</span><br>` : '')   // FEAT-142: bottom-left
-        : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">`
-          + `${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`)
+      // FEAT-342: the Roamer job card (DEC-554). Written only when it changed: the 10 Hz poll re-runs this, and a rewrite drops hover.
+      const notes = card ? (card.bonus ? `<div class="mp-tip">${_esc(card.bonus)}</div>` : '')   // FEAT-199: the optional item, off the cash
+          + (card.verdict ? `<div class="mp-verdict mp-${card.verdict.level}">${_esc(card.verdict.text)}</div>` : '')
+          + (_padWarning(m.offer) ? `<div class="mp-verdict mp-warning">${_esc(_padWarning(m.offer))}</div>` : '') : ''   // FEAT-116 (DEC-514)
+      _setHtml(panel.querySelector('.mp-title'), card ? _jobBand(card.family, card.badge) : _STORY_BAND)
+      _setHtml(body, card ? _jobCardHtml(card, notes)
+        : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`
         // FEAT-46: a POI job does NOT move you — you are already parked at the marker, and claiming
         // otherwise would have the panel lying about the one thing the player is about to feel. The
         // "starts here — the clock starts when you leave the circle" line is gone (owner, 2026-10-24:
         // the staging readout and the green ring already say it twice).
-        + (j.fromPoi ? '' : `<span class="mp-dim">green pin is the start &mdash; you'll be moved there</span>`)
+        + (j.fromPoi ? '' : `<span class="mp-dim">green pin is the start &mdash; you'll be moved there</span>`))
       // FEAT-46: the offer is exactly three actions — decline · regenerate · accept.
       // FEAT-53: on a PAID (POI) job the regenerate button is hidden outright — a dead button is
       // worse than no button. The mission.js PAID_JOB_DO_OVERS guard stays behind it as defence
@@ -8156,7 +8172,8 @@ function _renderMissionUI () {
       break
   }
   const nb = document.getElementById('mp-accept')
-  if (m.state === 'offer' && nb) nb.textContent = 'accept mission'
+  if (m.state === 'offer' && nb) nb.textContent = 'Accept mission'
+  document.getElementById('mp-pager').textContent = m.state === 'offer' && m.offers.length > 1 ? `job ${m.offerIdx + 1} of ${m.offers.length}` : ''
   if (m.state !== 'offer') _syncHaulPick(null)
   // FEAT-112: an overload cannot be taken — the card line above says why. FEAT-114: nor a haul the
   // wallet can't buy a single piece of.
@@ -8185,6 +8202,7 @@ function _renderPaperUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const p = paperRouteSystem
   const show = (el, on, disp = 'block') => { if (el) el.style.display = on ? disp : 'none' }
+  if (p.state !== 'offer') _setHtml(panel.querySelector('.mp-title'), 'the paper route')   // FEAT-342: the offer's band is set below
   const km = formatDistance
 
   // FEAT-113: past Larry's deadline the round reads the same in staging and running.
@@ -8212,23 +8230,19 @@ function _renderPaperUI () {
       // window from accept, beside the board expiry.
       // FEAT-67: Larry's portrait and his line head the panel, like every giver's. His line was
       // already written (the spare-papers aside), so it moves up into the dialogue slot.
-      body.innerHTML = _panelHead('&ldquo;i gave you a couple extra, feel free to keep what you don&rsquo;t deliver&rdquo;', 'papers', 'P')
-        + `<span class="mp-big">${r.customers.length}</span> `
-        + `<span class="mp-dim">customer${r.customers.length === 1 ? '' : 's'} &mdash; any of them, the GPS shows the shortest</span> `
-        + `&nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${km(r.distance)}</span><br>`
-        + `${stock} papers in the truck `
-        + `<span class="mp-dim">(${stock - r.customers.length} spare)</span><br>`
-        // FEAT-67: Larry's card states base pay only — the fare at par, before the tips.
-        // R-03: base and fast, like every card. R-16: Larry's offer never expires (SOURCES expiryH
-        // null), and this line printed "expires in Infinityd NaNh" — only a finite board clock shows.
-        + (() => { const pr = payRange(r.par, economySystem.terms().payTier); return `<span class="mp-pay">Pay $${formatMoney(pr.base)} &ndash; $${formatMoney(pr.max)} based on speed</span>` })()
-        + (p.offer ? ` &nbsp;<span class="mp-dim">${isFinite(p.offer.expiresH) ? `available for: ${formatGameDuration(p.offer.expiresH - daySystem.clockH())} &middot; ` : ''}`
-          + (offerBoard?.spec(p.offer) ? `time limit: ${formatGameDuration(offerBoard.deadlineH(p.offer, r.par))}` : '')
-          + `</span>` : '')
-        + `<br><span class="mp-deed">Deed: 1 if B or better &middot; 1/2 at C</span>`
+      // FEAT-342 (DEC-554): the same job card as every offer — the board's sentence and rows, Larry's route as the lead fact.
+      const card = offerBoard && p.offer && offerBoard.card(p.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: r, customers: p.sizes() })
+      if (card) {
+        card.flavor = 'i gave you a couple extra, feel free to keep what you don\u2019t deliver'
+        card.rows.unshift({ label: 'Route', value: `${r.customers.length} customers`, lead: true,
+          detail: `any of them, the GPS shows the shortest · ${stock} papers in the truck (${stock - r.customers.length} spare)` })
+        card.rows.push({ label: 'Deed', value: '1 if B or better · 1/2 at C' })
         // BUG-163 (owner, 2026-11-14, "keep the ladder, say it on the card"): FEAT-141's climb, in his words, while a
         // bigger route is still locked.
-        + (p.sizes().length < PAPER_PARAMS.tiers.length ? `<br>&ldquo;I&rsquo;ll expand the route if you finish with a rank of B or better&rdquo;` : '')
+        _setHtml(panel.querySelector('.mp-title'), _jobBand('papers', 'P'))
+        body.innerHTML = _jobCardHtml(card, p.sizes().length < PAPER_PARAMS.tiers.length
+          ? '<div class="jc-flavor">&ldquo;I&rsquo;ll expand the route if you finish with a rank of B or better&rdquo;</div>' : '')
+      }
       break
     }
     case 'staging':
@@ -8313,7 +8327,7 @@ function _renderPaperUI () {
   if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
   const pi = document.getElementById('pp-item')
   if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
-  if (dec) dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // FEAT-62: the scenario IS the round
+  if (dec) { _setHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
 }
 
 document.getElementById('pp-accept')?.addEventListener('click', () => {
@@ -8324,8 +8338,10 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
     paperRouteSystem.decline()
     return
   }
+  const cardRect = document.getElementById('paper-panel').getBoundingClientRect()
   paperRouteSystem.accept()
   gpsSystem?.markStart()   // DEC-287
+  _stampAccepted(cardRect)
 })
 document.getElementById('pp-decline')?.addEventListener('click', () => paperRouteSystem.decline())
 document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEAT-141: drive another unlocked size
@@ -8947,8 +8963,9 @@ function _acceptOffer () {
   // FEAT-103: a requisition line taken AWAY from its source (at the camp) is untimed until you park there.
   if (missionSystem.mission?.line && missionSystem.startZoneExitDist() <= 0) missionSystem.mission.approach = true
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
+  const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) gpsSystem?.markStart()   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect) }   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) economySystem.spend(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
