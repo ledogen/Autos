@@ -430,3 +430,8 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Running: two read-only Opus audits (owner asked): `wip/audit/src-audit.md`, `wip/audit/gates-audit.md`. Report the ranked tops when they finish. (3 agents at once: the audits are grep-level, the owner asked for both and then put the Roamer UI first.)
 - BUG-286 minted from the inbox (props inside the truck at spawn/tow/teleports); not started.
 - Next ids: DEC-561 · FEAT-344 · BUG-287 · PERF-57 · ASSET-95 · INFRA-19.
+
+## UPDATE 11-30 11:00: both audits in, carded
+- Reports in `wip/audit/` (src-audit.md, road-terrain.md, physics-props.md, gates-audit.md). Cards `audit-src-picks`, `audit-gates-picks`. No tickets minted until answered.
+- CORRECTION: the 11-29 full suite's 4233 s wall / 32154 gate-s were inflated by ~52 min of clamshell sleep (lid closed on battery; caffeinate does not prevent that). Real: ~1113 s wall, ~7190 gate-s. The 212/213 result stands. Per-gate seconds in that log are not usable.
+- Lesson for briefs: a colour constant in day.js / economy.js / offer-board.js selects 51-92 gates (drive-ai-manual 780 s is the floor); tell UI lane agents to expect that or run `--only`.
