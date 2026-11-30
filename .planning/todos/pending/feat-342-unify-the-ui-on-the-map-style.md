@@ -5,7 +5,7 @@ status: open
 severity: major
 opened: 2026-11-29
 source: owner, tracker inbox 2026-11-29 — "we need to unify the ui. lets use the map style to guide us. prompt me to pick a bunch of references i can give you to rework all the menus and styles to match."
-relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-555, DEC-556, DEC-557, DEC-558, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
+relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-554, DEC-555, DEC-556, DEC-557, DEC-558, DEC-559, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
 ---
 lane: unplaced
 
@@ -40,6 +40,7 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: abandon job = the lowest row of the hold-B menu, reached with D-pad down; no B+up (DEC-557).
 - 2026-11-29, owner on the red trouble-card example: "9 looks right". Scroller colours moved behind the state words at his word (olive, mustard #A8862A, orange #B5622A, red); the two new colours await his sign-off.
 - 2026-11-29, owner: scroller colour ramp accepted, more vertical separation between scrollers (DEC-558). Every item on the canvas is now decided.
+- 2026-11-29, owner: rank scroller coloured, S blue then A-D olive to red; scrollers share one geometry; "go for it" on writing the build plan (DEC-559).
 
 ## Open questions
 - Which of Z, X, C, V, B is free for job details (check at build).
