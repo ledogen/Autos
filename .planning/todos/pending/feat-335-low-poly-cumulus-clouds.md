@@ -61,3 +61,8 @@ and prop shaders: one extra fetch per ground fragment. The far shadow cascade ca
 - 2026-11-28 — minted from the inbox note.
 - 2026-11-29 — built on land/feat-335-clouds (lane s); cost above; screenshots wip/feat-335/feat335-{noon,dusk,high-horizon}.png.
   Unverified: driving with it (cell swaps at speed), live-exposure metering with big clouds in the centre, a real laptop GPU.
+- 2026-11-29 — owner look 1 acted on (lane c2, 6da543ff): jitter = depth precision, the clouds' log-remapped band behind the terrain
+  was ~2100 steps of the 24-bit buffer (2 m at 1.5 km, 11 m at 9 km), so crossing blobs z-fought as the wind moved them. Fix: own
+  depth first, flattened by a quad. wip/feat-335/flicker.mjs, A→B→A pixels per 1000 cloud px per frame: 24–34 → 0.05–0.07.
+  Haze `fadeEnd` per preset + slider (Normal 9000 → 6000). 17/17 affected gates green. GPU at a road pitch in the noise
+  (on−off −2.3 → −1.0 ms, another lane on the GPU). Unverified: night/moon behind clouds, the map-open frame, a real laptop.
