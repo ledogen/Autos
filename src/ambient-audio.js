@@ -17,7 +17,7 @@
  * (QUAL-37). Its synth lives in tools/audio-proto/proto-b2.js; add it back with the wet-surface ticket.
  */
 
-import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive } from './engine-audio.js'
+import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive, setT } from './engine-audio.js'
 
 let ctx = null
 let started = false
@@ -85,7 +85,7 @@ export function updateAmbientAudio (speed, night, green, dt) {
   // exponential approach in amplitude sounded near-full in ~4 s — the fade is linear and squared.
   const slow = enabled && speed < CRICKET_MAX_MS
   crFade = clamp01(crFade + (slow ? dt / CRICKET_IN_S : -dt / CRICKET_OUT_S))
-  crOut.gain.setTargetAtTime(CRICKET_LEVEL * cricketVol * night * crFade * crFade, now, 0.05)
+  setT(crOut.gain, CRICKET_LEVEL * cricketVol * night * crFade * crFade, now, 0.05)
   if (night > 0) {
     for (const v of voices) {
       if (v.next < now) v.next = now + Math.random() * 0.6   // first frame, or the tab slept
@@ -107,10 +107,10 @@ export function updateAmbientAudio (speed, night, green, dt) {
   const lvl = enabled ? grassVol * green * clamp01(speed / GRASS_FULL_MS) ** 0.8 : 0
   let hits = 0
   for (let p = HITS_PER_MS * speed * green * dt; p > 0; p -= 1) if (Math.random() < Math.min(1, p)) hits++
-  if (!hits) loG.gain.setTargetAtTime(lvl * GRASS_BED * 0.45, now, 0.15)
+  if (!hits) setT(loG.gain, lvl * GRASS_BED * 0.45, now, 0.15)
   for (let i = 0; i < hits; i++) {
     const t = now + Math.random() * dt, peak = lvl * (0.5 + 0.5 * Math.random()), rel = 0.12 + 0.18 * Math.random()
-    loG.gain.setTargetAtTime(peak * 0.45, t, 0.004)
-    loG.gain.setTargetAtTime(lvl * GRASS_BED * 0.45, t + 0.015, rel)
+    setT(loG.gain, peak * 0.45, t, 0.004)
+    setT(loG.gain, lvl * GRASS_BED * 0.45, t + 0.015, rel)
   }
 }
