@@ -450,3 +450,15 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Canvas: 72 screenshots uploaded as assets; boards Now1..Now5 at y 7300+, note `worknote` (W1-W8), title `t8`. Generator inputs: `CarGame/wip/canvas-now/` (images), agent output `CarGame-feat342/wip/feat-342/current/` (+manifest.json). Card `feat342-workshop` replaces the drive card.
 - Audit part 2 in (`wip/audit/src-audit-2.md`); its items are in QUAL-37. Cards open from today: `feat342-workshop`, `qual37-road-fallbacks`, `audit2-picks`, `infra19-seed-set`.
 - NEXT: read the smoke; then start QUAL-37 (Opus) on the new main; PERF-57 after it on a quiet machine. Check W7 (rank scroller not showing on a started courier job) with the FEAT-342 fix round.
+
+## UPDATE 11-30 15:30: QUAL-37 merged; Roamer workshop round one ruled, round two on the canvas
+- main = f437ddc1 (merge `land/qual-37-clean-ups`) + docs; smoke `wip/smoke/smoke-1130b.log` 43 steps green, pad OK. NOT pushed. QUAL-37 stays open for the road fallbacks (card `qual37-road-fallbacks`) and the FEAT-342-dependent items.
+- DEC-566 (map picks 11a/12a/13 a+d, double rule gap halved), DEC-567 (workshop round one).
+- RUNNING: Sonnet on `land/feat-342-roamer-ui` (CarGame-feat342, :3893 --host): merges main in, then builds the ruled items + map sidebar; shots to `wip/feat-342/round2/`. NOT to build: symbol row shape, fragile bars, diagnostics colours, night.
+- Canvas: boards R2Menu / R2Bars / R2Diag / R2Night at x 4700, y 7300+, note `r2note` (P1-P7); generator `scratchpad/r2gen.py` (session scratchpad). Card `feat342-workshop` rewritten for P1-P7.
+- Owner asked for criticism of night darkening: my recommendation on the note is no night mode now, drive a real night first.
+- QUEUE: PERF-57 bench (quiet machine, after the FEAT-342 agent). Open cards from today: feat342-workshop, qual37-road-fallbacks, audit2-picks, infra19-seed-set.
+
+## UPDATE 11-30 16:10: FEAT-342 round one built
+- `land/feat-342-roamer-ui` now contains main (merge cce4b2ab) + DEC-566/567 items + map sidebar; shots `CarGame-feat342/wip/feat-342/round2/`. Affected gates green; vite build not re-run after the last edits; cdp-smoke line 2614 edited blind. Unverified: pad on the new rows, a real late rank scroller.
+- Waiting on the owner: P1-P7 (card `feat342-workshop`), paper-route staging wording. No agent running. NEXT: PERF-57 bench can start (machine quiet).

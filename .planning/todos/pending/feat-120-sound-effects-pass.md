@@ -78,12 +78,14 @@ FEAT-33, `src/engine-audio.js`. Preview holds the starter ~1.4 s, then fires the
   next step is a **recording** of a real starter (fuel-pump relay pulled, ~10 s cranks), played at
   `playbackRate = rpm / recordedRpm` over the engine-sim crank take. The offline render harness that
   measured the fits is `wip/audio-render/render.html` (git-invisible).
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** a 2nd-gen Tacoma cold start, two takes (ZOOM0128): `tacoma-cold-start-1` (crank 5.3 s → catch 8.6 s) and `-2-long-crank` (crank 22.4 → catch 27.5). One shared gain, so the crank-to-catch level is the recording's (auto-level was on). Owner: use for the cranking and catch. In game: FEAT-344.
 
 ### Engine shutoff
 status: shipped · group: truck
 FEAT-120 (2026-10-19): the engine coasting down unfired after the key is cut — the engine-sim motoring
 rows (crank/motor loads) tracking the falling rpm in `src/engine-audio.js` `updateBake`. The FEAT-33
 synth key-off thump is deleted. No preview: it needs a live rpm to follow.
+- **Owner, 2026-11-29:** the in-game shutdown "is not great". The Tacoma take (ZOOM0128) ends in the evap pump screeching (tonal lines 1–3 kHz from ~0.7 s after key-off), which the owner fears would come through, and it would not fit a stall. Candidates: `tacoma-keyoff-1/2-cut-before-screech` (0.85 s, faded before the tones) and `-1-longer-lowpassed` (2.1 s, lowpassed 700 Hz). **Gap:** a stall (the engine lugged to death in gear) has no source; it needs a recording.
 
 ### Tyre slip (screech and dirt tear)
 status: shipped · group: truck
@@ -157,6 +159,7 @@ Level ∝ closing speed at the stop.
 - **Prototype 2026-10-31, waiting for the owner's ear:** synthesized in `tools/audio-proto/proto.js`, rendered as a take in `wip/audio/bump-stop-clunk/`. Not in `src/` or wired yet; trigger: the per-corner peak bump-stop force damage.js already tracks (`_bumpPeak`), so physics.js needs no new event.
 - **Owner's ear, 2026-11-02:** KEEP — "cheap but acceptable for now". Wire it.
 - **In game 2026-11-02 (Spare):** `src/contact-audio.js` `playBumpStop`, on the fixed step: ONE clunk per bump-stop contact, played the step its force stops rising, sized by that peak (silent under 2 kN, full at 30 kN). Sliders: Contact Sounds, Bump / Landing Volume.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** six recorded candidates (`rec-*`, small / med / big) from the drawer slams (ZOOM0115 :09, :13) and the ZOOM0111 :12 hit, for the owner to compare with the shipped synth. In game: FEAT-344.
 
 ### Landing thud
 status: shipped · group: contacts · play: contact-audio.js playLanding
@@ -364,10 +367,11 @@ chase view the engine leads the mix instead of the tyres.
 ## Record
 
 ### Truck body impact (metal)
-status: todo · group: contacts
+status: wip · group: contacts
 The shared body layer for every hit. Contact mic taped inside a door panel or bumper (junkyard panel,
 or your own truck). Hit it with: open palm, fist in a glove, a rubber mallet, a rock, a 2×4. 15 takes
 each, light to hard. This one session unlocks the whole impact system.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** six prebuilt layered hits for review — small / med / big, two each — plus two `layer-debris-falling` mixes. Layers: the drawer-of-screws slams (ZOOM0115 :06 trimmed before the rattle, :09, :13), the ZOOM0111 :12 hit, the Land Cruiser hatch slams (ZOOM0102, high-passed 120 Hz for wind and handling), trash-can kicks (ZOOM0107 :09 long, :12 short) and the screws settling after the :13 slam as cab debris. Owner's plan: pick the ones that all sound good, the game plays a random one per hit, sized small / med / big by impulse. Single layers: `wip/audio/_layers/hits/`. In game: FEAT-344.
 
 ### Material transients (rock, wood, dirt, post)
 status: todo · group: contacts
@@ -376,9 +380,10 @@ log / stump. Dirt: rock or boot into packed earth. Metal post: steel fence post 
 10 takes each. Prop-on-prop and debris knocks reuse these.
 
 ### Handbrake
-status: todo · group: truck
+status: wip · group: truck
 Any car with a lever handbrake. Phone ~10 cm from the lever. 15 slow pulls (ratchet clicks), 15 fast,
 15 releases (button + drop clack). Cut each into its own file.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** the Land Cruiser lever: `lc-pull-0097` and `lc-release-0097` (ZOOM0097 :17). Not a foot brake, but the owner prefers it to the Tacoma foot-brake take (ZOOM0105). Library pick `handbrake_4` also in `wip/sonniss/_keep/`.
 
 ### Damage rattles
 status: todo · group: truck
@@ -403,9 +408,10 @@ Throw a rock or bucket of water into a puddle / bucket / stream, varied sizes. C
 of the spray. 10 takes.
 
 ### Bed cargo slide and thump
-status: todo · group: story
+status: wip · group: story
 Loose haul cargo (FEAT-88). Slide boxes, firewood bundles, a toolbox across a truck bed or plywood
 floor; drop them from 10–30 cm. Contact mic on the bed floor gets the boom.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** `tote-slide-0109`: a plastic tote sliding on plastic (ZOOM0109 :10.5 to the end).
 
 ### Strap creak
 status: todo · group: story
@@ -413,15 +419,17 @@ Strapped freight (FEAT-96/97). A ratchet strap tensioned over a box, flexed by h
 groans, plus the ratchet itself. 20 takes.
 
 ### Ratchet strap click
-status: todo · group: story
+status: wip · group: story
 Accepting a freight or fragile job (FEAT-96/97): the strap going on — a ratchet strap clicking tight,
 6–10 clicks slowing to the last hard one. The owner records this one (2026-10-25). Plays once at
 accept, from the bed (camera-aware mix).
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** `tighten-0121` (ZOOM0121 :31.6–:34; it starts at 31.6 to keep the first click at 31.7). Plays on accepting a freight or fragile job. Owner's idea: the tote slide (ZOOM0109) then the ratchet — `tote-slide-then-tighten`.
 
 ### Ratchet strap release
-status: todo · group: story
+status: wip · group: story
 The same strap let off at the job's end — the pawl flipped, the strap whipping slack, the hook dropped
 on the bed floor. The owner records it with the click. Plays once on the result card.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** the strap BREAKING, on freight/fragile delivery (ZOOM0121, from exactly :25 to keep the fiddle before the bang). `A` stops after the first bang (25.50); `B` runs through the second (25.95). Both stop before the hit at 26.35, which rings.
 
 ### Log drag
 status: todo · group: story
@@ -438,10 +446,26 @@ Split firewood: the strike, the split, the pieces falling. 20 takes; the yard am
 from these at random intervals.
 
 ### Fuel can pour (glug)
-status: todo · group: story
+status: wip · group: story
 Owner, 2026-10-22: a "glug glug glug" for pouring the jerry can and the emergency gas into the tank
 (items.md §1; both are a 10 min parked pour). Tip a can or a big bottle of water into a funnel: the
 glug is air bubbling back up the spout. Slow and fast tilts, 10 takes, plus a 10 s loopable run.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** `glug-0124` (ZOOM0124 :04–:07.6). Replaces the pump-flow stand-in `_pourStop` plays today (main.js).
+
+### Pump motor (interface ambience)
+status: wip · group: story
+Owner, 2026-11-29: a quiet motor-whir bed under the pump face, separate from the nozzle and flow sounds
+(Pump flow and the nozzle stay and sit on top). Entering the pump interface plays `1-spin-up`, which
+runs straight into `2-loop` (seamless, crossfaded) for as long as the interface is open; leaving it plays
+`3-shutoff-wind-down` (the shut-off click and the run-down). Source: ZOOM0134 :26.9 to the end. All three
+share one gain (loop RMS −26 dBFS). `preview-enter-hold-exit` plays the whole sequence. In game: FEAT-344.
+
+### Service shop ambience
+status: wip · group: story
+Owner, 2026-11-29: shop tools sprinkled at random as ambience, **inside the service shop menu only, during
+daytime hours**. 28 single takes in `wip/audio/_layers/shop/`: impact driver driving screws (ZOOM0117, 12),
+an air ratchet free-running (ZOOM0114, 8), impact-wrench rattle (ZOOM0113, 8). `preview-40s-random-sprinkle`
+is 40 s of random takes at random gaps (1.5–6 s) and levels (−8–0 dB). In game: FEAT-344.
 
 ## Library
 
@@ -470,6 +494,7 @@ Yard ambience (R2): saw whine, log handling, a diesel loader. Positional, distan
 ### Quarry crusher
 status: todo · group: story
 Yard ambience (R3): crusher rumble, conveyor, rocks dropping. Positional, distance-faded.
+- **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** `rollup-door-loop-worksite-standin`: the roll-up door rolling (ZOOM0103), the 8 s stretch at constant level (auto-level), looped. Owner: at low volume it stands in for work-site machinery.
 
 ## Engine bake
 
@@ -523,3 +548,4 @@ owner's cadence pass) cranks slower, which `playbackRate = rpm / recordedRpm` ab
 
 - 2026-11-16 (Lane B, `land/feat-120-synth`): the synthesize rows that were wip/todo, finished as far as a numeric check goes. Built paper throw + wet ground (e1d71387); the five in-game wip voices and the register were measured offline (numbers on each row). Offline renders: `node tools/audio-proto/offline.mjs` through a `getAudioContext()` wrapper (the tool alone is silent: `live()` is null until a context exists). Underbody scrape, gravel ping, reverse/diff whine skipped: they wait on the owner's recording or reference clip. No human has listened to any of them.
 2026-11-16 (bookkeeping sweep): owner listen / recording cards: `feat120-synth-listen`, `feat120-clips`, `feat120-straps`. Synth rows landed 0123278b (land/feat-120-synth); no human has listened yet.
+- 2026-11-29 (sound session): the owner's first field session (Zoom H1n, 40 clips, raw in `wip/audio/_field/2026-11-29/`) cut to takes on the cards above per the owner's notes; layered collision and bump-stop candidates built for review; two new cards (Pump motor, Service shop ambience). Spare, unassigned: Land Cruiser tailgate slams (ZOOM0101) and door slams (ZOOM0099), kept raw. Wiring: FEAT-344.
