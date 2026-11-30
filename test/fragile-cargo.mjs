@@ -20,7 +20,6 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { THINGS, SOURCES } from '../data/offers.js'
 import { ITEM_PRICE } from '../data/shop-stock.js'
 import { FREIGHT } from '../data/freight.js'
-import { BUILT_FAMILIES } from '../src/offer-board.js'
 import { createPhysicsEngine, GROUP_TERRAIN, GROUP_DEBRIS } from '../src/physics-engine.js'
 import { stepPhysics, createVehicleChassis } from '../src/physics.js'
 import { makeVehicleState } from '../src/vehicle-state.js'
@@ -42,7 +41,6 @@ const ok = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); if 
 // ── 1. the data ──────────────────────────────────────────────────────────────────────────────
 console.log('data:')
 const fragile = THINGS.filter(t => t.family === 'fragile')
-ok(BUILT_FAMILIES.has('fragile'), 'fragile is a built family')
 ok(fragile.length > 0 && fragile.every(t => FREIGHT[t.load]), `every fragile thing (${fragile.length}) names a load in data/freight.js`)
 ok(fragile.every(t => t.shockFloorG >= 1 && t.onePctG > t.shockFloorG && t.breakG > t.onePctG && ['glass', 'thud', 'piano'].includes(t.sound)),
   'every fragile thing has a floor ≥ 1 g (free fall is free), a break above it, and a sound')

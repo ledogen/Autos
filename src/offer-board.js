@@ -55,13 +55,6 @@ import { basePay, payRange, regionTier, formatMoney, rankTable, fragileLines } f
 import { DAY_PARAMS } from './day-params.js'
 import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
 
-/**
- * The mission families that have gameplay behind them today. demolition is in the tables (so the
- * card, the colours and the lists are ready) but has no code, so it must simply never roll — not
- * be half-built. Add a family here the day its mission ships.
- */
-export const BUILT_FAMILIES = new Set(['delivery', 'papers', 'haul', 'freight', 'fragile', 'demolition'])
-
 // Fixed names for roster types with no NAME_FORMS row (data/offer-names.js) — Larry, mom, and the
 // gas station, which posts work but is still just "the gas station". A destination needs a name:
 // "delivered to <nothing>" is not a sentence. PLACEHOLDERS: the owner authors names.
@@ -93,7 +86,7 @@ const postsThing = (t, type) => t.pools.includes(type) || !!t.fetchBy?.includes(
 /** Every built thing a source `type` can post (empty for a non-source). */
 const postable = (type) => {
     const src = SOURCES[type]
-    return src ? THINGS.filter(t => postsThing(t, type) && src.families.includes(t.family) && BUILT_FAMILIES.has(t.family)) : []
+    return src ? THINGS.filter(t => postsThing(t, type) && src.families.includes(t.family)) : []
 }
 
 /**
@@ -730,7 +723,7 @@ export class OfferBoard {
         return {
             deadlineSlack: (thing.deadlineSlack ?? DEADLINE_SLACK[thing.family]) * tmul('deadline'),   // FEAT-113; FEAT-142
             // FEAT-142: the traits and the terms they move that the spec does not already carry.
-            traits: traits.map(t => t.id), traitNames: traits.map(t => t.name),
+            traits: traits.map(t => t.id),
             tipMult: tmul('tip'), thresholdScale: thing.family === 'delivery' || thing.family === 'demolition' ? tmul('thresholds') : 1,   // FEAT-267: hurried (DEC-399)
             deeds: traits.find(t => t.deeds)?.deeds ?? null,
             shape: fetch ? 'fetch' : stops ? 'multi' : 'courier', from: fetch ? (thing.fetchFrom ?? thing.pools) : null,

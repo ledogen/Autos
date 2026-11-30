@@ -23,7 +23,7 @@
 //      expires, shows no timer, and is unavailable 12 h after a round.
 //   8. CANCEL locks exactly as a completion does — including a cancel after expiry.
 //   9. TAKEN offers are hidden and do not count toward the turnover timer.
-//  10. ONLY BUILT FAMILIES roll (BUILT_FAMILIES) and every built one appears. FEAT-65: demolition rolls
+//  10. Every family in THINGS appears on the boards. FEAT-65: demolition rolls
 //      only where a thing pools it (farms, work sites), always roadside, carrying its site's dressing;
 //      its card counts the targets and states the deed as a share smashed.
 //  11. NAMES — deduplicated within a region; a 'home' giver is "the <last> place", a 'person'
@@ -40,7 +40,7 @@
 //  14. IMPORT DISCIPLINE — the board imports only its tables, requisition.js and economy.js, and never
 //      reads Math.random.
 import { readFileSync } from 'node:fs'
-import { OfferBoard, BUILT_FAMILIES, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick } from '../src/offer-board.js'
+import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
@@ -319,15 +319,14 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a taken offer cannot be taken twice', b.take(o.id, T0) === null)
 }
 
-// ── 10. only built families ─────────────────────────────────────────────────────────────────────
+// ── 10. every family rolls ──────────────────────────────────────────────────────────────────────
 {
     const seen = new Set()
     for (let seed = 1; seed <= 60; seed++) {
         const b = make(seed)
         for (let t = T0; t < T0 + 24 * 5; t += 3) for (const id of b.sources()) for (const o of b.offers(id, t)) seen.add(b.spec(o).family)
     }
-    check('only built families ever roll', [...seen].every(f => BUILT_FAMILIES.has(f)), [...seen].join(','))
-    check('every built family appears', [...BUILT_FAMILIES].every(f => seen.has(f)), [...seen].join(','))
+    check('every family appears', [...new Set(THINGS.map(t => t.family))].every(f => seen.has(f)), [...seen].join(','))
     // FEAT-65
     let demo = 0, wrong = 0, card = null
     for (let seed = 1; seed <= 20; seed++) {
