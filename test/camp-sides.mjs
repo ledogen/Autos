@@ -24,7 +24,7 @@ import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1]
-const NSEED = Number(arg('seeds') ?? 10)   // INFRA-19: 32 → 10, still ≥ 200 spots for the floor below, NSPOT = Number(arg('spots') ?? 24)
+const NSEED = Number(arg('seeds') ?? 10), NSPOT = Number(arg('spots') ?? 24)   // INFRA-19: 32 → 10 seeds, still ≥ 200 spots for the floor below
 const WARM_M = 700, SPOT_R = 450   // road built out to WARM_M; spots within SPOT_R of the spawn
 
 function rng (s) { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
