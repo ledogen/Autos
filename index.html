@@ -1364,7 +1364,8 @@
     body.roamer .jc-plus { display: inline-block; width: 14px; margin-left: 6px; border: 1px solid var(--r-ink); font: 400 12px/14px var(--font); text-align: center; vertical-align: 2px; }
     body.roamer .jc-detail { display: none; margin-top: 6px; padding: 8px 12px; max-width: 420px;   /* inline under its own row, pushing the rows down */
       border: 2px dashed var(--r-ink); background: var(--r-paper); font-size: 14px; font-weight: 400; line-height: 1.5; letter-spacing: 0; cursor: default; }
-    body.roamer .jc-x:hover > .jc-detail, body.roamer .jc-x.nav-rest > .jc-detail { display: block; }
+    body.roamer .jc-x:hover > .jc-detail, body.roamer .jc-x.nav-rest > .jc-detail { display: inline-block; min-width: 100%; vertical-align: top; }   /* inline-block: the dotted underline is not inherited into it; min-width: it opens on its own line */
+    body.roamer .jc-mod .jc-x > .jc-detail { min-width: 0; }
     body.roamer :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; align-items: center; justify-content: stretch; }
     body.roamer :is(#mission-panel, #paper-panel) button { min-height: 44px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper);
       color: var(--r-ink); font-size: 16px; font-weight: 700; }
@@ -1413,7 +1414,7 @@
     body.roamer #job-block.details #jb-sheet { display: block; }
     body.roamer #jb-sheet .jc-sentence { margin-bottom: 6px; font-size: 14px; }
     body.roamer #jb-sheet .jc-table { font-size: 13px; border-width: 1px 0; border-color: var(--r-ink); }
-    body.roamer #jb-sheet .jc-row { grid-template-columns: 84px 1fr; padding: 3px 0; }
+    body.roamer #jb-sheet .jc-row { grid-template-columns: 104px 1fr; padding: 3px 0; }
     body.roamer #jb-sheet .jc-lead .jc-v { font-size: 13px; }
     body.roamer #jb-sheet .jc-mod { font-size: 13px; margin-top: 6px; }
     body.roamer #jb-sheet .jc-detail { font-size: 13px; max-width: 250px; }
@@ -1454,6 +1455,7 @@
     body.roamer.hud-menu-on .hud-row:has(.menu-sel)::after { color: var(--r-white); }
     body.roamer.hud-menu-on #job-cancel { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; margin: 0; padding: 7px 12px; border: 0;
       border-top: 2px solid var(--r-ink); border-radius: 0; background: none; color: var(--r-red); font: 700 13px var(--font); text-align: left; }
+    body.roamer.hud-menu-on #job-cancel .keycap { display: none; }
     body.roamer.hud-menu-on #job-cancel.unparked { color: var(--r-dim); }
     body.roamer.hud-menu-on #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
     body.roamer.hud-menu-on #job-cancel.menu-sel { outline: 2px solid var(--r-ink); }

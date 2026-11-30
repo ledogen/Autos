@@ -224,3 +224,18 @@ story CSS flips with no per-rule edit.
   walks the expandable items.
 - **Prompts:** controller buttons are round glyphs, keyboard keys square keycaps (the existing `.kc-round` / `.keycap`).
 - **Type** stays JetBrains Mono on the §4 scale (12 px floor); a mock size snaps to the nearest scale step.
+
+**The driving HUD** (stage 3, DEC-552, DEC-553, DEC-555 to DEC-560; spec `wip/feat-342/mocks/Hud3.dc.html`)
+- Top right: the wallet tag (money, deeds, clock) and under it one tag with the energy and hunger scrollers, always visible. Top left
+  is left empty for a future minimap. Bottom left is the **job block**: olive band (JOB and the giver), the distance large, Due in
+  and Pays rows in plain ink, the rank scroller, then the **action symbols** as its bottom row (`main.js _mountRoamerHud` moves the
+  existing nodes in; ids unchanged). A click on the block, the **B** key, or the hold-B list's first row opens it to the job
+  details sheet in place.
+- **Scroller** (rank, energy, hunger; `.sc`): a label, a tape of equal-width cells sliding under a fixed small top arrow, the cell
+  colours behind white words (olive, mustard, orange, red; rank S blue). `tapeX` (src/rank-timer.js) places the value; the creep
+  toward the next cell is the only warning. The last cell is open-ended and the arrow stops mid-cell. Colour owners:
+  `STAGE_COLOR` / `HUNGER_COLOR` (day.js), `RANK_COLOR` (economy.js). The rank scroller keeps the offer's gold gate mark and the
+  "bonus lost" / "too slow" word.
+- **Hold B** (RB in Ventura Highway, drawn as a pill): the symbol row grows into a list, Job details, Inventory, Truck ("park first"
+  while locked), Recovery, Make camp, and Abandon job last in red. D-pad up and down move, the ends hold, release opens. Keyboard
+  keys stay direct; the job details key is B, abandon is J.
