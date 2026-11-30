@@ -423,3 +423,10 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - `npm run test:all` on `land/feat-342-roamer-ui` @ ea5e773f: 212/213 green. The one red is `road-clearance`, the known BUG-274 red (DEC-544); main fails it identically (checked). cdp-smoke and pad-e2e not run (after the merge, on main; both edited blind).
 - Dev server :3893 restarted with `--host` (the lane agent's was bound to localhost, so m4air:3893 was dead for the owner). Log `wip/feat-342/dev-3893.log`.
 - Waiting on the owner: `feat342-roamer-ui-drive`, canvas picks 11-13.
+
+## UPDATE 11-30 10:35: owner drove FEAT-342, wants a canvas workshop
+- `feat342-roamer-ui-drive` answered with a note only (copy in tracker `answered/feat342-roamer-ui-drive.answer.1130.json`; points in FEAT-342's log). NOT a "land it". Branch stays off main.
+- Running: Sonnet agent capturing every current Roamer screen into `CarGame-feat342/wip/feat-342/current/` (+ manifest.json). NEXT: upload the shots to the design canvas as new boards ("The game today"), re-reading canvas.json first; then replace the drive card with a workshop card.
+- Running: two read-only Opus audits (owner asked): `wip/audit/src-audit.md`, `wip/audit/gates-audit.md`. Report the ranked tops when they finish. (3 agents at once: the audits are grep-level, the owner asked for both and then put the Roamer UI first.)
+- BUG-286 minted from the inbox (props inside the truck at spawn/tow/teleports); not started.
+- Next ids: DEC-561 · FEAT-344 · BUG-287 · PERF-57 · ASSET-95 · INFRA-19.
