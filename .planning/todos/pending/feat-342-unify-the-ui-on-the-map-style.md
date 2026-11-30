@@ -74,3 +74,5 @@ Reference images: `wip/ui-refs/` in the main checkout (git-invisible).
 
 ## Log
 - 2026-11-29 — minted by the orchestrator from the inbox note.
+- 2026-11-29 — lane s, stages 0-2 on `land/feat-342-roamer-ui` (78bdb92b, 88c9f9c8, d8007881 + gate fix): `body.roamer` (onRegionLive..onRegionExit), `--r-*` tokens + UI-STYLE section 8, job cards (rows table, expand boxes, pager, Back, ACCEPTED stamp, paper card on the same builder). Portraits dropped from the card. Shot pair in `wip/feat-342/s2-offer-*.png`. Unverified: pad cursor/rest, the other five types by eye, result cards. Stage 3 next.
+
