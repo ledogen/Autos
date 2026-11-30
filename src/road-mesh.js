@@ -29,7 +29,7 @@ import { CHUNK_SIZE } from './terrain.js'
 import { addWorldVaryings, tdBumpGLSL } from './terrain-detail.js'  // FEAT-05: shared procedural detail
 import { _hexLin } from './terrain-texture.js'   // BUG-112: the terrain palette's hex → rgb
 import { makeMasonryTextures } from './stone-texture.js' // FEAT-40: portal-ring masonry
-import { crownProfile, potholeNoise, earClip, padFillDelaunay } from './road-carve.js'
+import { crownProfile, potholeNoise, padFillDelaunay } from './road-carve.js'
 // roadQuality lives in road-quality.js (Plan 09-06) to break the terrain.js → road-mesh.js →
 // terrain.js circular import that SURF-06 would otherwise create.
 import { roadQuality } from './road-quality.js'
@@ -47,11 +47,10 @@ const MAX_ROAD_BUILDS_PER_FRAME = 1
 
 // ── Junction pad constants (QUAL-10/11) ──────────────────────────────────────
 // PAD_FILL_SPACING: BUG-82 pad fill point spacing (m) — outline steps + hex-lattice interior, Delaunay-
-// connected. PAD_FILL_MAX_EDGE: red-green subdivision target (m) for the earClip FALLBACK fill.
+// connected.
 // (The pad BOUNDARY ring — weld → hull ladder, STRAIGHT_GAP — moved to
 // road.js so the collision carve and this mesh share ONE ring; see RoadSystem._buildJunctionRing.)
 const PAD_FILL_SPACING = 1.5
-const PAD_FILL_MAX_EDGE = 3.0
 // MARK_JUNCTION_FEATHER: metres over which lane markings fade back in past a junction cutback —
 // real intersections lose the centerline gradually instead of hard-stopping (QUAL-11/QUAL-10).
 const MARK_JUNCTION_FEATHER = 8
@@ -1492,7 +1491,7 @@ export class RoadMeshSystem {
      * (_junctionRingHull) — failure is graceful, never a spike, never a hole.
      *
      * Fill is NON-PLANAR: padFillDelaunay triangulates the ring in XZ (BUG-82 — even outline + hex
-     * lattice, earClip + red-green only as the fallback; _buildPadGeometry), and every vertex rides
+     * lattice; _buildPadGeometry), and every vertex rides
      * this._road.sampleRoadTopY — the QUAL-13 sloped-pad/blended height field IS the pad surface
      * (mesh == collision by construction; the boundary/fill here is GEOMETRY only).
      *
@@ -1718,7 +1717,9 @@ export class RoadMeshSystem {
      * padFillDelaunay (BUG-82: an even outline + hex lattice at PAD_FILL_SPACING, Delaunay-connected —
      * no slivers, so computeVertexNormals follows the field). Mouth chords split into CROSS_SEGS
      * steps, which lands the pad's mouth vertices exactly on the ribbon end's cross-section verts.
-     * If the Delaunay guard trips, the earClip + red-green fill below (_padFillEarClip) takes over.
+     * If the Delaunay guard trips there is no fill (null, no pad): the earClip fallback that stood
+     * behind it fired 0 times in 897 pads over 36 windows (33 seeds) and was cut (QUAL-37); road-pad-fill fails
+     * on a trip.
      * Every vertex Y comes from sampleY (the asphalt-top surface → mesh == collision by
      * construction). Vertex colours = ribbon asphalt base; aMark all-zero → no stripes on the pad
      * (BUG-28 contract).
@@ -1737,7 +1738,6 @@ export class RoadMeshSystem {
         const onMouth = (p, q) => { const k = mouthOf(p); return k >= 0 && k === mouthOf(q) }
         const fill = padFillDelaunay(ring, PAD_FILL_SPACING, (i, L) =>
             onMouth(ring[i], ring[(i + 1) % n]) ? CROSS_SEGS : Math.ceil(L / PAD_FILL_SPACING))
-            ?? this._padFillEarClip(ring)
         if (!fill) return null
         const { verts, tris } = fill
         const V = verts.length
@@ -1754,91 +1754,5 @@ export class RoadMeshSystem {
         // BUG-28: pads share the road shader (reads aMark). All-zero aMark (feather 0) → no stripes.
         return this._withJunctionSkirt(positions, colors, new Float32Array(V * 4), tris, params,
             (a, b) => onMouth(verts[a], verts[b]))
-    }
-
-    /**
-     * Fallback pad fill (the pre-BUG-82 path, used when padFillDelaunay's outline guard trips):
-     * earClip the (verified-simple) ring, force up-facing winding, then red-green midpoint
-     * subdivision — any edge longer than PAD_FILL_MAX_EDGE splits, and the split decision is
-     * PER-EDGE so neighbouring triangles always agree (crack-free). Makes slivers (BUG-82), but never
-     * a hole.
-     *
-     * @param {Array<{x:number,z:number}>} ring — simple XZ boundary (open)
-     * @returns {{verts:Array<{x:number,z:number}>, tris:number[]}|null}
-     */
-    _padFillEarClip(ring) {
-        const tri0 = earClip(ring)
-        if (!tri0 || tri0.length < 3) return null
-        let tris = Array.from(tri0)
-        // Force UP-facing winding PER TRIANGLE. A single global sum-of-areas flip assumes earClip emits
-        // uniformly-wound triangles, but on a strongly NON-CONVEX ring (the open-side back-arc bulb + the
-        // narrow inter-leg crotches of this one-sided trident) earClip returns MIXED winding — here 56 of
-        // 609 tris came out reversed. The global flip then aligns only the majority, leaving those 56
-        // BACK-facing; with the FrontSide pad material they're CULLED, so the terrain/dirt behind the pad
-        // shows THROUGH the holes (the tan wedges) with a dark backing (the "black gash"). Normalising each
-        // triangle independently (UP-facing = CW in XZ, i.e. signed area < 0) makes the whole pad
-        // watertight regardless of earClip's per-tri winding; the red-green split below preserves it.
-        for (let t = 0; t < tris.length; t += 3) {
-            const a = ring[tris[t]], b = ring[tris[t + 1]], c = ring[tris[t + 2]]
-            const areaXZ = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
-            if (areaXZ > 0) { const tmp = tris[t + 1]; tris[t + 1] = tris[t + 2]; tris[t + 2] = tmp }
-        }
-
-        // Red-green refinement: split every edge > PAD_FILL_MAX_EDGE at its midpoint (midpoints
-        // deduped per-edge → no T-junction cracks); 1/2/3-split triangle patterns keep winding.
-        const verts = ring.map(p => ({ x: p.x, z: p.z }))
-        const MAX_E2 = PAD_FILL_MAX_EDGE * PAD_FILL_MAX_EDGE
-        // PASS CAP 5, not 3 (junction-flow): earClip emits edges as long as the pad ring's diameter
-        // (~30 m on a 4-way weld), and halving 30 m three times still leaves ~3.7 m — the old cap
-        // RETIRED before reaching the 3 m target, and those unsplit triangles chorded up to 0.43 m
-        // across the curved (crowned + banked) pad field. That chord IS the residual "car sinks into
-        // the junction" once physics rides the exact vertex field (road.js on-PAD overlay): the wheel
-        // is on the analytic surface, the eye is on the triangle. 5 passes reach the target for every
-        // ring the ladder can produce; the loop still breaks the moment nothing splits, so a pad that
-        // already converged costs exactly what it did.
-        for (let pass = 0; pass < 5; pass++) {
-            const mid = new Map()
-            let split = false
-            const needs = (i, j) => {
-                const dx = verts[i].x - verts[j].x, dz = verts[i].z - verts[j].z
-                return dx * dx + dz * dz > MAX_E2
-            }
-            const midIdx = (i, j) => {
-                const k = i < j ? `${i},${j}` : `${j},${i}`
-                let v = mid.get(k)
-                if (v === undefined) {
-                    v = verts.length
-                    verts.push({ x: (verts[i].x + verts[j].x) * 0.5, z: (verts[i].z + verts[j].z) * 0.5 })
-                    mid.set(k, v)
-                    split = true
-                }
-                return v
-            }
-            const out = []
-            for (let t = 0; t < tris.length; t += 3) {
-                let a = tris[t], b = tris[t + 1], c = tris[t + 2]
-                let sab = needs(a, b), sbc = needs(b, c), sca = needs(c, a)
-                const cnt = (sab ? 1 : 0) + (sbc ? 1 : 0) + (sca ? 1 : 0)
-                if (cnt === 0) { out.push(a, b, c); continue }
-                // Rotate (cyclic — winding preserved) until edge ab is a split edge.
-                while (!sab) { const ta = a; a = b; b = c; c = ta; const s = sab; sab = sbc; sbc = sca; sca = s }
-                if (cnt === 3) {
-                    const mab = midIdx(a, b), mbc = midIdx(b, c), mca = midIdx(c, a)
-                    out.push(a, mab, mca, mab, b, mbc, mca, mbc, c, mab, mbc, mca)
-                } else if (cnt === 2) {
-                    // Rotate so the two split edges are ab and bc.
-                    if (sca) { const tc = c; c = b; b = a; a = tc; sbc = true; sca = false }
-                    const mab = midIdx(a, b), mbc = midIdx(b, c)
-                    out.push(mab, b, mbc, a, mab, mbc, a, mbc, c)
-                } else {
-                    const mab = midIdx(a, b)
-                    out.push(a, mab, c, mab, b, c)
-                }
-            }
-            tris = out
-            if (!split) break
-        }
-
-        return { verts, tris }
     }
 }

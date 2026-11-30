@@ -25,7 +25,8 @@
 //             the pad's mouth edge and the two meshes share it. Ribbon tiles are built with
 //             _buildRoadTile, exactly as the game builds them.
 //
-// Reported, not asserted: Delaunay fallbacks (earClip path), shading-normal error off-crease, ms/pad
+// A tripped Delaunay guard FAILS: there is no fallback fill behind it (QUAL-37 cut earClip; 0 trips in
+// 897 pads over 33 seeds). Reported, not asserted: shading-normal error off-crease, ms/pad
 // (wall-clock asserts are flaky — CLAUDE.md).
 
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -46,7 +47,7 @@ const inTri = (px, pz, ax, az, bx, bz, cx, cz) => {
 }
 const q = (a, f) => a[Math.min(a.length - 1, Math.floor(f * a.length))]
 
-let pads = 0, deg2 = 0, fallbacks = 0, ms = 0
+let pads = 0, deg2 = 0, ms = 0
 const aspects = [], normDev = [], fails = []
 let worstChord = 0, worstChordAt = ''
 let mouthWalls = 0, flipped = 0, noSkirt = 0
@@ -115,7 +116,7 @@ for (const W of WINDOWS.filter((w) => /^seed[367] origin$/.test(w.name))) {
       return Math.abs(ux * l.dx + uz * l.dz) < 0.05 && Math.abs(ux * l.dz - uz * l.dx) <= m.halfWidth + 0.05 })
     const mouthEdge = (i) => { const k = mouthOf(ring[i]); return k >= 0 && k === mouthOf(ring[(i + 1) % n]) }
     if (!padFillDelaunay(ring, 1.5, (i, L) => mouthEdge(i) ? 8 : Math.ceil(L / 1.5))) {
-      fallbacks++; if (VERBOSE) console.log(`  fallback ${at}`)
+      fails.push(`${at}: the Delaunay guard tripped, so the pad has NO fill (a hole)`)
     }
 
     // Weld: every top vert on a welded leg's mouth chord is a ribbon vertex, bit for bit.
@@ -180,7 +181,7 @@ for (const W of WINDOWS.filter((w) => /^seed[367] origin$/.test(w.name))) {
 }
 
 aspects.sort((a, b) => a - b); normDev.sort((a, b) => a - b)
-console.log(`road-pad-fill: ${pads} pads · ${deg2} deg-2 connectors · ${fallbacks} Delaunay fallback(s) · ${(ms / pads).toFixed(2)} ms/pad cold (report only; warm cost: test/_padperf.mjs)`)
+console.log(`road-pad-fill: ${pads} pads · ${deg2} deg-2 connectors · ${(ms / pads).toFixed(2)} ms/pad cold (report only; warm cost: test/_padperf.mjs)`)
 console.log(`  aspect p50/p95/max   ${q(aspects, 0.5).toFixed(1)} / ${q(aspects, 0.95).toFixed(1)} / ${aspects[aspects.length - 1].toFixed(1)}   (limit p95 ${ASPECT_P95}, max ${ASPECT_MAX})`)
 console.log(`  chord off-crease     ${(worstChord * 100).toFixed(1)} cm   (limit ${CHORD_MAX * 100} cm)  ${worstChordAt}`)
 console.log(`  normal err off-crease p50/p95/max ${q(normDev, 0.5).toFixed(2)}° / ${q(normDev, 0.95).toFixed(2)}° / ${normDev[normDev.length - 1].toFixed(2)}° (report only)`)

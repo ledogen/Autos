@@ -309,117 +309,9 @@ export function signedCurvature(T0x, T0z, T1x, T1z, ds) {
     return Math.sign(cross) * (dtLen / ds)
 }
 
-
-
-// ── Junction polygon utilities (P9 plan 04) ──────────────────────────────────
-// NOTE: junction footprint is main-thread only.
-// Used by road-mesh.js buildJunctionFootprint.
-// QUAL-27: isConvexPolygon + triangulateConvexFan deleted — earClip handles convex rings too and
-// was the only one anything called.
-
 /**
- * Ear-clipping polygon triangulation. Works on simple (non-self-intersecting) polygons,
- * both convex and concave. Returns a flat array of triangle indices into the original
- * polygon array.
- *
- * Either winding. The ear test reads convexity against the polygon's OWN orientation (signed
- * area): it used to assume CCW, and the junction pad ring is built CW (legs sorted by bearing), so
- * every REFLEX vertex passed as an ear — each concave crotch between two roads was clipped off and
- * PAVED, up to 3.6 m outside the ring physics rides (owner capture 1791128824374: a wheel dropped
- * 0.3 m through drawn asphalt onto dirt). The pad's per-triangle up-winding pass hid it.
- *
- * Bounded at n² ear-find attempts (DoS guard — T-09-06; a full clip needs ≤ n²/2, the old n*3
- * tripped on any 50-point ring): if exceeded, falls back to a simple fan from the first vertex
- * (degenerate recovery, not correct for non-convex polygons but avoids hanging).
- *
- * @param {Array<{x:number,z:number}>} polygon — simple polygon vertices (CW or CCW)
- * @returns {number[]} Flat triangle index array (indices into the original polygon)
- *
- * Pure function — no imports.
- * Deterministic (D-16).
- */
-export function earClip(polygon) {
-    const n = polygon.length
-    if (n < 3) return []
-    if (n === 3) return [0, 1, 2]
-
-    // Mutable index list — idx[i] = original polygon vertex index for working slot i.
-    const idx = Array.from({ length: n }, (_, i) => i)
-    const tris = []
-    // Orientation: +1 for the CCW convention the ear test is written in, −1 for a CW polygon.
-    let area2 = 0
-    for (let i = 0; i < n; i++) { const a = polygon[i], b = polygon[(i + 1) % n]; area2 += (b.x - a.x) * (b.z + a.z) }
-    const orient = area2 < 0 ? 1 : -1
-
-    // 2D point-in-triangle test (sign-of-cross-product for each edge).
-    const pointInTriangle = (ax, az, bx, bz, cx, cz, px, pz) => {
-        const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz)
-        const d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz)
-        const d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az)
-        const hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0)
-        const hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0)
-        return !(hasNeg && hasPos)
-    }
-
-    // isEar(i): true if the triple (prev, cur, next) at working-index i forms a valid ear.
-    const isEar = (i) => {
-        const m = idx.length
-        const pi = idx[(i - 1 + m) % m]
-        const ci = idx[i]
-        const ni = idx[(i + 1) % m]
-        const ax = polygon[pi].x, az = polygon[pi].z
-        const bx = polygon[ci].x, bz = polygon[ci].z
-        const cx = polygon[ni].x, cz = polygon[ni].z
-        // Must turn the polygon's own way (convex) to be an ear vertex.
-        const cross = orient * ((bx - ax) * (cz - bz) - (bz - az) * (cx - bx))
-        if (cross <= 0) return false
-        // No other polygon vertex may lie strictly inside the ear triangle.
-        for (let j = 0; j < m; j++) {
-            if (j === (i - 1 + m) % m || j === i || j === (i + 1) % m) continue
-            const oj = idx[j]
-            if (pointInTriangle(ax, az, bx, bz, cx, cz, polygon[oj].x, polygon[oj].z)) {
-                return false
-            }
-        }
-        return true
-    }
-
-    // DoS guard (T-09-06): bound total ear-find scan iterations.
-    let attempts = 0
-    const maxAttempts = n * n
-
-    while (idx.length > 3 && attempts < maxAttempts) {
-        let clipped = false
-        for (let i = 0; i < idx.length; i++) {
-            attempts++
-            if (attempts >= maxAttempts) break
-            if (isEar(i)) {
-                const m = idx.length
-                tris.push(idx[(i - 1 + m) % m], idx[i], idx[(i + 1) % m])
-                idx.splice(i, 1)
-                clipped = true
-                break
-            }
-        }
-        if (!clipped) break  // no ear found (degenerate) — stop
-    }
-
-    // Emit remaining vertices (either exactly 3 left, or DoS fallback fan).
-    if (idx.length === 3) {
-        tris.push(idx[0], idx[1], idx[2])
-    } else if (idx.length > 3) {
-        // DoS guard tripped — fall back to simple fan from idx[0].
-        for (let i = 1; i < idx.length - 1; i++) {
-            tris.push(idx[0], idx[i], idx[i + 1])
-        }
-    }
-
-    return tris
-}
-
-/**
- * BUG-82: well-shaped pad fill — the junction pad's triangulation. earClip spans every triangle
- * from one side of the ring to another, and halving those slivers leaves slivers, so the averaged
+ * BUG-82: well-shaped pad fill — the junction pad's triangulation. Ear-clipping (the fill before
+ * it, cut in QUAL-37) spans every triangle from one side of the ring to another, and halving those slivers leaves slivers, so the averaged
  * vertex normals tilted up to 11° and streaked the asphalt. Instead:
  *   1. Even outline: ring edge i is split into `pieces(i, length)` equal steps, every original ring
  *      point kept (the mouth corners are where the pad welds exactly to the ribbon end).
@@ -428,7 +320,7 @@ export function earClip(polygon) {
  *      re-fan the hole from the point) — the triangulation with the largest smallest angle, so no
  *      slivers. Triangles whose centroid is outside the ring are dropped.
  *   4. Guard: every outline step must survive as a triangle edge (a Delaunay mesh can cut across a
- *      concave corner). If one doesn't, returns null and the caller falls back to earClip.
+ *      concave corner). If one doesn't, returns null: no fill (road-pad-fill fails on it).
  * ponytail: naive Bowyer–Watson scans every live triangle per insertion — O(n²), ~0.1 ms at the
  * ~300 points of a pad; walk-to-containing-triangle point location if pads ever get much bigger.
  *
