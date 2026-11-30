@@ -1391,6 +1391,34 @@
     body.roamer #accept-stamp.on { display: block; animation: stamp-in 1.5s ease-out forwards; }
     @keyframes stamp-in { 0% { opacity: 0; scale: 1.6; } 10% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
+    /* FEAT-342 (DEC-567 W6): the inventory screen on the Roamer palette: a paper card with an ink border, an olive band for the
+       title, the double rule under it, bordered square buttons. Layout and behaviour are src/inventory-screen.js's, unchanged;
+       its rarity tints (inline) stay. */
+    body.roamer #inv-screen .is-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; padding: 0 0 14px; color: var(--r-ink); }
+    body.roamer #inv-screen .is-card > :not(.is-head) { margin-left: 16px; margin-right: 16px; }
+    body.roamer #inv-screen .is-head { margin: 0 0 calc(var(--r-dr-gap) + 7px + 14px); padding: 8px 16px; background: var(--r-olive);
+      box-shadow: 0 3px 0 var(--r-paper), 0 6px 0 var(--r-ink), 0 calc(6px + var(--r-dr-gap)) 0 var(--r-paper), 0 calc(7px + var(--r-dr-gap)) 0 var(--r-ink); }   /* the double rule, as shadows (the band's own width) */
+    body.roamer #inv-screen .is-head .is-title { font-size: 14px; font-weight: 800; letter-spacing: 1px; color: var(--r-white); }
+    body.roamer #inv-screen .is-sub { color: var(--r-dim); }
+    body.roamer #inv-screen .is-pending { border: 2px solid var(--r-ink); border-radius: 0; background: none; margin-bottom: 10px; }
+    body.roamer .inv-slot { border-radius: 0; background: none; border: 1px dashed var(--r-dim); }
+    body.roamer .inv-slot.full { border: 2px solid var(--r-ink); background: color-mix(in srgb, var(--r-ink) 6%, transparent); }
+    body.roamer .inv-slot.full:hover { border-color: var(--r-olive); }
+    body.roamer .inv-slot.sel { border-color: var(--r-ink); box-shadow: 0 0 0 3px var(--r-olive); }
+    body.roamer .inv-slot.worn { border-color: var(--r-mustard); }
+    body.roamer .inv-slot.drop { border-color: var(--r-olive); box-shadow: 0 0 0 3px var(--r-olive); }
+    body.roamer .inv-slot .sl-name, body.roamer .inv-slot .sl-n, body.roamer .inv-slot .sl-spoil { color: var(--r-ink); text-shadow: none; }
+    body.roamer .inv-slot .keycap { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-paper); }
+    body.roamer .inv-slot .sl-fresh { border-color: var(--r-ink); background: var(--r-paper); }
+    body.roamer .inv-slot .sl-fresh i { background: var(--r-ink); }
+    body.roamer #inv-screen .is-strip { border-top: 1px solid var(--r-ink); }
+    body.roamer #inv-screen .st-name { font-weight: 700; }
+    body.roamer #inv-screen .st-tag { color: var(--r-mustard); }
+    body.roamer #inv-screen :is(.st-cond, .st-desc, .st-hint) { color: var(--r-dim); }
+    body.roamer #inv-screen .is-btn { color: var(--r-ink); background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; font-weight: 700; }
+    body.roamer #inv-screen .is-btn:hover:not(:disabled) { background: var(--r-olive); border-color: var(--r-ink); color: var(--r-white); }
+    body.roamer #inv-tip { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; color: var(--r-ink); }
+    body.roamer #inv-tip .tp-desc, body.roamer #inv-tip .tp-cond { color: var(--r-dim); }
     /* FEAT-342 stage 3 (DEC-552, DEC-553, DEC-555..559): the Roamer driving HUD. Top right stays the dock (wallet, deeds, clock; one
        tag with the energy and hunger scrollers); top left is left empty for a minimap. Bottom left is the JOB BLOCK: main.js
        _mountRoamerHud moves the run readout, the rank stack and the action symbols into #job-block. Text sizes are the mock's
