@@ -43,6 +43,27 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: rank scroller coloured, S blue then A-D olive to red; scrollers share one geometry; "go for it" on writing the build plan (DEC-559).
 - 2026-11-29, owner, signing off the canvas ("happy with it"): "i also wanna match the map sidebar to the stule and maybe take a pass over the map itself too." Map sidebar is in scope; the map itself is a maybe, to be mocked first.
 
+## Build plan (2026-11-29, planning agent; AWAITING the owner's sign-off and the five calls below)
+Mock-ups are the spec: session scratchpad `roamer-ui/project/*.dc.html` (also on the canvas). Mock px x 1.23 = real px at Small.
+- **Stage 0, scope class.** `body.roamer` on while a story run is live: on at `storySystem.enter` (main.js ~10377), off at the exit cleanup (~10160). Every new rule is prefixed with it. Pause and settings reset the tokens on themselves (DEC-548).
+- **Stage 1, style guide + tokens.** Roamer section in `.planning/research/UI-STYLE.md`; tokens in index.html `:root`; under `body.roamer` re-point the existing tokens (`--hud-bg`, `--card-bg`, `--text*`, `--line*`, `--accent-story`, `--money`, `--bad`, `--accept`) so most story CSS flips with no per-rule edit.
+- **Stage 2, job cards.** `#mission-panel` (index.html ~1811-1848, chrome CSS ~443-607), `_renderMissionUI` 'offer' (main.js ~7957), `OfferBoard.card()` (offer-board.js ~1058) gains an additive `rows: [{label, value, detail}]`. `#mp-prev/#mp-next` become the pager, `#mp-decline` becomes the narrow Back (already Esc / pad B). New: focusable expandable items, double rule, ACCEPTED stamp. Risk: `#mp-body` is rewritten at 10 Hz (drops focus): key the repaint like `_updateJobPromise`. `#paper-panel` is the sixth card.
+- **Stage 3, HUD + hold-B menu + scrollers.** New `#job-block` bottom left; MOVE the existing nodes (`#mission-hud .hud-text`, `#job-promise`, `#rank-timer`, `#hud-icons`). hud-menu.js: "Job details" first row, abandon last, `#hud-menu-label` removed; B+up print removed (gamepad.js ~152, `.bh-abandon`). Scrollers: one pure `tapeX(value, boundaries, cellW)` in src/rank-timer.js for rank, energy, hunger; colours in `STAGE_COLOR`/`HUNGER_COLOR` (day.js ~126) and `RANK_COLOR` (economy.js ~244). Job details sheet reuses Stage 2 `rows`; keyboard key **B** (the only free one of Z, X, C, V, B). Risks: `--job-stack-b` alert anchor, `#skip-hint` bottom left, Big overrides at index.html ~61, tutorial highlight ids must survive.
+- **Stage 4, trouble cards.** `data-trouble` on `#mission-panel` set by `_expiredCard` / the failed 'done' case; damage-screen.js injected CSS gets `body.roamer` rules.
+- **Stage 5, tent sign.** `#camp-icon` SVG fills to `currentColor`, ink on paper.
+- **Stage 6, pump face.** `#pump-display` CSS only (index.html ~722-758); drums untouched. The 3D pump model keeps its own colours.
+- **Stage 7, map sidebar.** `#map-side` DOM/CSS (index.html ~1567-1623; rows built in map2d.js ~1089). The LEGEND and CONTROLS boxes are canvas drawing (map2d.js ~3387-3520), not CSS.
+- **Stage 8 (optional), the map itself.** All canvas constants in src/map2d.js (`LEGEND_GREEN`, `LEGEND_GOLD`, `COLLAR_CREAM`, label font Open Sans). The map is shared with free roam, so a Roamer-only look needs a flag.
+- **Checks.** Gates: rank-timer (greps index.html CSS), tut-gate (highlight ids), offer-board, economy (`RANK_COLOR` hex), paper-route. Browser: cdp-smoke and pad-e2e have blocks for the B+up abandon, `#hud-menu-label`, `#job-stack`, `#hud-icons` that must follow.
+
+### Conflicts with older rulings (owner calls, on card `feat342-build-calls`)
+1. DEC-298 + FEAT-87 rank-timer extras (46 px letter tile, live Deed/Item rows, gate mark, "bonus lost"/"too slow" beats, glow, heartbeat) vs DEC-555 "creep only".
+2. DEC-528 boss HUD ("distance remaining shown at the top") vs DEC-552 job block bottom left.
+3. FEAT-233 note "the 2D pump display stays as is" (2026-11-16) vs DEC-551 pump proposal.
+4. Is an ABANDONED job a trouble card (red), or only failed / expired / damage?
+5. Hold-B menu wraps today: up from the top row lands on abandon. Clamp, or keep the wrap.
+Orchestrator defaults unless told otherwise: scenarios and the paper scenario get the Roamer style (they are story runs); DEC-119 wording "based on speed" stays; text sizes snap to the existing type scale (12 px floor); the job block's pay is plain ink like the card, the wallet stays money green; Ventura Highway shows its RB glyph as a pill; the family diamond stays on the card band (DEC-421) pending canvas item 12.
+
 ## Open questions
 - The map sidebar in the brochure style (mock-up owed on the canvas); whether the map itself gets a pass, and what.
 - Which of Z, X, C, V, B is free for job details (check at build).
