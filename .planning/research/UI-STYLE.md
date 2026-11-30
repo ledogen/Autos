@@ -215,7 +215,7 @@ story CSS flips with no per-rule edit.
 
 **Rules**
 - One olive band per card: white bold title, the job type on its right, the family diamond on it (DEC-421). A **red band replaces
-  it only on trouble cards** (failed, expired, damage). Under the band a **double rule** (3 px ink, 3 px paper gap, 1 px ink).
+  it only on trouble cards** (failed, expired, damage). Under the band a **double rule** (3 px ink, a paper gap, 1 px ink). The gap is the token `--r-dr-gap` (1.5 px; DEC-566 halved it from 3 px); the card, the inventory screen, the map's list column and the map legend all use it. There is no BETA tag anywhere in the UI (DEC-567).
 - Cards are opaque paper with a 2 px ink border. Rows are a label (dim) and a value (ink bold) between hairlines.
 - Buttons are bordered: Accept olive with white text; every other button paper with an ink border.
 - An accepted job is inked with a slightly crooked **rubber stamp** for a moment.
@@ -234,8 +234,17 @@ story CSS flips with no per-rule edit.
 - **Scroller** (rank, energy, hunger; `.sc`): a label, a tape of equal-width cells sliding under a fixed small top arrow, the cell
   colours behind white words (olive, mustard, orange, red; rank S blue). `tapeX` (src/rank-timer.js) places the value; the creep
   toward the next cell is the only warning. The last cell is open-ended and the arrow stops mid-cell. Colour owners:
-  `STAGE_COLOR` / `HUNGER_COLOR` (day.js), `RANK_COLOR` (economy.js). The rank scroller keeps the offer's gold gate mark and the
+  `STAGE_COLOR` / `HUNGER_COLOR` / `RANK_COLOR` (src/ui-colors.js). The tape fades out at both edges of its window (a CSS mask, DEC-567). The rank scroller keeps the offer's gold gate mark and the
   "bonus lost" / "too slow" word.
+- **Rows** (job block): every row is ONE line and never wraps. A dim 13 px label in sentence case and a bold ink 13 px value, in one
+  two-column grid (`7ch` label column) shared by `#jb-rows` (Due in, Pays) and `#job-promise` (Clock "S rank - 02:56", Cargo); a value
+  that is too long is clipped. **Objective** (no job, a destination on the readout): the same olive band reading OBJECTIVE, the text
+  only the distance and the place ("1.5 mi to Mom's"), one 2 px rule under it. "leave the green circle to start" is the lighter
+  15 px / 500 `mh-sub` line.
+- **Inventory and map** (DEC-566, DEC-567): the inventory screen is a paper card with an olive title band and the double rule; in a story
+  run the map's list column is paper with an olive band holding the tabs and the clock, and the legend canvas (map2d.js, tokens read
+  off the page) is a boxed panel with the same band and rule. The "double click to teleport" chip takes the paper-label style. Free
+  roam keeps the AUTOS look (everything keys off `body.roamer`).
 - **Hold B** (RB in Ventura Highway, drawn as a pill): the symbol row grows into a list, Job details, Inventory, Truck ("park first"
   while locked), Recovery, Make camp, and Abandon job last in red. D-pad up and down move, the ends hold, release opens. Keyboard
   keys stay direct; the job details key is B, abandon is J.
