@@ -37,7 +37,8 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: job card keeps both time rows; on a controller the cursor starts on Accept, D-pad up walks the expandable items, detail opens after a short pause; allow for pages; no Decline button (DEC-554).
 
 ## Open questions
-- Job card: one time row or both ("available for" and "time limit"); what replaces hover on a controller.
+- Job card: pay and deed colour (square, coloured text, or none); the hover mark; a "B back" hint or nothing.
+- Sign-off on the redrawn HUD board.
 - A red band for trouble cards (not ruled).
 - Which keyboard key opens the job details.
 
