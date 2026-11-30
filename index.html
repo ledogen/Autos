@@ -993,6 +993,8 @@
     }
     /* FEAT-139: fragile's felt-g bar. The fill scales by per-frame transform, never a transition. */
     #job-g { display: none; margin-top: 8px; gap: 18px; font-family: var(--font); color: var(--text); }
+    #job-g.on { display: flex; }   /* main.js _updateFragileG; the bars' values are custom properties (--jg-v fill, --jg-pos mark, --jg-h health %) so Roamer can lay the same nodes out flat */
+    #job-g .jg-r { display: none; }
     #job-g .jg-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
     #job-g .jg-val { font-size: 14px; margin-top: -2px; }
     #job-g .jg-mark span {
@@ -1004,8 +1006,11 @@
     #job-g .jg-ten span { color: var(--text-bright); }
     #job-g .jg-break span { color: var(--bad-text); }
     #job-g .jg-bar { position: relative; width: 12px; height: 90px; background: var(--hud-bg); border: 1px solid var(--line-control); }
-    #job-g .jg-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: var(--text); transform-origin: bottom; transform: scaleY(0); }
-    #job-g .jg-mark { position: absolute; left: -4px; right: -4px; height: 2px; }
+    #job-g .jg-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: var(--text); transform-origin: bottom; transform: scaleY(var(--jg-v, 0)); }
+    #job-g .jg-fill[data-band=warn] { background: var(--warn); }
+    #job-g .jg-fill[data-band=bad] { background: var(--bad); }
+    #job-g .jg-health { background: color-mix(in oklch, var(--money) calc(var(--jg-h, 100) * 1%), var(--bad)); }
+    #job-g .jg-mark { position: absolute; left: -4px; right: -4px; height: 2px; bottom: calc(var(--jg-pos, 0) * 100% - 1px); }
     #job-g .jg-floor { background: var(--warn); }
     #job-g .jg-ten { background: var(--text-bright); }
     #job-g .jg-break { background: var(--bad); }
@@ -1423,7 +1428,7 @@
        tag with the energy and hunger scrollers); top left is left empty for a minimap. Bottom left is the JOB BLOCK: main.js
        _mountRoamerHud moves the run readout, the rank stack and the action symbols into #job-block. Text sizes are the mock's
        x 1.23 (Small UI), snapped to the type scale. */
-    body.roamer :is(#run-hud, #energy-meter, #job-block) { background: var(--r-paper); border: 2px solid var(--r-ink); font-size: 13px; }
+    body.roamer :is(#run-hud, #energy-meter, #jb-panel) { background: var(--r-paper); border: 2px solid var(--r-ink); font-size: 13px; }
     body.roamer #run-hud { line-height: 1.4; }
     /* The scroller's window reads as a track (tape ends are blank paper at the start of a state ladder, not a gap). */
     body.roamer .sc-v { background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
@@ -1433,9 +1438,13 @@
     body.roamer .sc-arrow { border-top-color: var(--r-ink); }
     body.roamer #run-hud .rh-deeds { color: var(--r-ink); }
     body.roamer #run-hud .rh-clock { color: var(--r-ink); font-weight: 700; letter-spacing: 0; }
-    body.roamer #job-block { display: block; position: fixed; left: 14px; bottom: 14px; width: 332px; z-index: 88; padding: 0;
+    /* DEC-568: #job-block is a bare row, bottom left: the symbol column (#hud-icons) attached to the LEFT of the panel (#jb-panel),
+       bottom-aligned. The column is one symbol wide at rest and widens in place into the list, pushing the panel right. */
+    body.roamer #job-block { display: flex; align-items: flex-end; position: fixed; left: 14px; bottom: 14px; z-index: 88; padding: 0;
       font-family: var(--font); color: var(--r-ink); pointer-events: none; }
-    body.roamer #job-block.details { width: 418px; }
+    body.roamer #jb-panel { width: 332px; box-sizing: border-box; pointer-events: none; }
+    body.roamer #job-block:not(.has-job, .objective) #jb-panel { display: none; }
+    body.roamer #job-block.details #jb-panel { width: 418px; }
     body.roamer #jb-band { display: none; justify-content: space-between; padding: 6px 12px; background: var(--r-olive); color: var(--r-white);
       font-weight: 800; letter-spacing: 1px; }
     body.roamer #jb-band span + span { font-weight: 500; letter-spacing: 0; }
@@ -1464,55 +1473,86 @@
     body.roamer #jb-sheet .jc-detail { font-size: 13px; max-width: 250px; }
     body.roamer #jb-sheet .jb-abandon { margin-top: 6px; color: var(--r-dim); }
     body.roamer #job-block :is(#rank-timer, #job-promise, #job-g) { background: none; border: 0; border-top: 1px solid var(--r-ink); }
+    /* DEC-568 (FEAT-139, style A): the fragile load's two bars become two rows in the rows' own grammar: "Cargo 95% [bar]" and
+       "Shock [track marked where one hit costs 1 / 10 / 100 %]". The nodes are the free-roam bars'; the values arrive as custom properties. */
+    body.roamer #job-g.on { display: grid; grid-template-columns: 7ch 4ch minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 5px 12px 6px; line-height: 18px; }
+    body.roamer #job-g .jg-col { display: contents; }
+    body.roamer #job-g .jg-f { display: none; }
+    body.roamer #job-g .jg-r { display: inline; }
+    body.roamer #job-g .rt-label { font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; text-shadow: none; color: var(--r-dim); grid-column: 1; }
+    body.roamer #job-g .jg-val { grid-column: 2; order: 2; margin: 0; font-size: 13px; font-weight: 700; color: var(--r-ink); }
+    body.roamer #job-g .jg-col:last-child .rt-label { order: 1; }
+    body.roamer #job-g .jg-col:last-child .jg-bar { order: 3; }
+    body.roamer #job-g .jg-col:first-child .rt-label { order: 4; }
+    body.roamer #job-g .jg-col:first-child .jg-bar { order: 5; margin-bottom: 14px; }
+    body.roamer #job-g .jg-bar { grid-column: 3; width: auto; height: 8px; background: var(--r-sunk, color-mix(in srgb, var(--r-ink) 9%, transparent)); border: 1px solid var(--r-ink); }
+    body.roamer #job-g .jg-fill { right: auto; width: 100%; top: 0; height: auto; transform-origin: left; transform: scaleX(var(--jg-v, 0)); background: var(--r-ink); }
+    body.roamer #job-g .jg-fill[data-band=warn] { background: var(--r-mustard); }
+    body.roamer #job-g .jg-fill[data-band=bad] { background: var(--r-red); }
+    body.roamer #job-g .jg-health { background: color-mix(in oklch, var(--r-olive) calc(var(--jg-h, 100) * 1%), var(--r-red)); }
+    body.roamer #job-g .jg-mark { top: -3px; bottom: -3px; left: calc(var(--jg-pos, 0) * 100%); right: auto; width: 0; height: auto; background: none; border-left: 1px solid var(--r-ink); }
+    body.roamer #job-g .jg-mark span { top: calc(100% + 2px); right: 0; transform: none; font-size: 12px; line-height: 1; color: var(--r-dim); text-shadow: none; }
     body.roamer #job-stack { position: static; width: auto; margin: 0; align-items: stretch; z-index: auto; }
     body.roamer #job-promise { margin: 0; padding: 5px 12px; background: none; border-width: 1px 0 0; border-color: var(--r-ink); }
     body.roamer #job-promise .jp-row { display: grid; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; line-height: 18px; }
-    body.roamer #job-g { margin: 0; padding: 6px 12px; justify-content: center; }
+    body.roamer #job-g { margin: 0; }
     html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }
     html[data-ui-scale=big] body.roamer :is(#job-block, #hud-dock) { zoom: var(--ui-zoom); }
-    /* The action symbols: the block's bottom row, ink tiles (their art is white). Held B grows the row into the list. */
-    body.roamer #hud-icons { margin: 0; padding: 8px 10px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px;
-      border-top: 2px solid var(--r-ink); pointer-events: none; }
-    body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-top: 0; }
-    body.roamer #hud-icons .hud-row, body.roamer #park-zone { flex-direction: row; align-items: center; gap: 10px; }
-    body.roamer #park-zone .hud-row { width: auto; }
+    /* DEC-568 (replaces DEC-553's symbol ROW): the action symbols are a COLUMN attached to the left of the job panel, one symbol wide
+       at rest (32 px at Small UI), unframed ink on paper, the panel's own border. States: plain = cannot act (dim), .ready = can act,
+       .on = in use (an olive ring). The controller shows "hold" over the B glyph at the top; the keyboard shows each key UNDER its symbol
+       (the .keycap rule below is the ONE rule that places it; the corner-tag variant is in its comment). Held B (either device) or the
+       mouse over the column widens it in place into the list (body.hud-menu-on; main.js keeps the class for the keyboard and the hover). */
+    body.roamer #hud-icons { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 0;
+      background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; pointer-events: auto; }
+    body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-right: 2px solid var(--r-ink); }
+    body.roamer #park-zone { flex-direction: column; align-items: stretch; gap: 0; }
+    body.roamer #hud-icons .hud-row, body.roamer #park-zone .hud-row { flex-direction: row; justify-content: center; align-items: center; gap: 10px; width: auto; padding: 3px 0; }
     body.roamer #park-zone .pz-badge { display: none; }
-    /* FEAT-342 stage 5 (DEC-560): the symbols are ink on a paper chip (a campground on a topo map is a plain ink symbol). Three states:
-       plain = cannot act (dim), .ready = can act (full), .on = in use (a heavy olive border). The cutouts take the chip's paper. */
-    body.roamer .hud-icon, body.roamer #camp-icon { width: 40px; height: 40px; border-radius: 0; background: var(--r-paper); border: 2px solid var(--r-ink); color: var(--r-ink); }
+    body.roamer .hud-icon, body.roamer #camp-icon { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      width: 32px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--r-ink); }
+    body.roamer .hud-icon svg { width: 22px; height: 22px; flex: none; }
     body.roamer :is(.hud-icon.ready, .hud-icon.on) { opacity: 1; }
-    body.roamer :is(.hud-icon.on, #camp-icon.on) { border-width: 4px; border-color: var(--r-olive); }
+    body.roamer :is(.hud-icon.on, #camp-icon.on) { box-shadow: inset 0 0 0 2px var(--r-olive); }
     body.roamer .hud-icon .cut-f { fill: var(--r-paper); }
     body.roamer .hud-icon .cut-s { stroke: var(--r-paper); }
     body.roamer #inv-icon svg { stroke: var(--r-ink); }
-    body.roamer .hud-icon .keycap { background: var(--r-ink); border-color: var(--r-paper); color: var(--r-paper); }
-    body.roamer #hud-b-hint { color: var(--r-ink); font-size: 13px; letter-spacing: 0; text-transform: lowercase; text-shadow: none; }
-    body.roamer #hud-b-hint :is(.kc-round, .keycap) { border: 0; background: var(--r-ink); color: var(--r-paper); font-weight: 700; }
+    /* KEY PLACEMENT (the owner has not picked "under" or "corner tag"): this ONE rule is "under". Corner tag instead = replace its
+       declarations with: position: absolute; right: 1px; bottom: 0; padding: 0 2px; background: var(--r-ink); color: var(--r-paper); */
+    body.roamer .hud-icon .keycap { position: static; width: auto; height: auto; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+      color: var(--r-dim); font: 700 12px/1 var(--font); text-transform: none; }
+    body.roamer #hud-b-hint { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 0 3px; border-bottom: 1px solid var(--r-rule);
+      color: var(--r-dim); font-size: 12px; line-height: 1; letter-spacing: 0; text-transform: lowercase; text-shadow: none; }
+    body.roamer #hud-b-hint :is(.kc-round, .keycap) { border: 0; background: var(--r-ink); color: var(--r-paper); font-weight: 700; text-transform: none; }
     body.roamer #hud-b-hint .keycap { padding: 1px 9px; border-radius: 999px; }   /* a bumper (Ventura Highway's RB) is a pill */
-    body.roamer .hud-row > :is(#recovery-card, #camp-prompt) { position: absolute; left: 0; bottom: calc(100% + 8px); width: 320px; }
-    body.roamer #hud-icons { position: relative; }
-    body.roamer #job-cancel { display: none; }
-    body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; border-color: var(--r-ink); outline: 2px solid var(--r-white); outline-offset: -4px; }
-    body.roamer.hud-menu-on #hud-b-hint { display: none; }
-    body.roamer.hud-menu-on #hud-icons { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
-    body.roamer.hud-menu-on :is(#park-zone) { flex-direction: column; align-items: stretch; gap: 0; }
-    body.roamer.hud-menu-on #hud-icons .hud-row { display: flex; align-items: center; gap: 10px; padding: 5px 12px; border-top: 1px solid var(--r-rule); width: auto; }
-    body.roamer.hud-menu-on #hud-icons .hud-row:first-child, body.roamer.hud-menu-on #park-zone .hud-row:first-of-type { border-top: 0; }
-    body.roamer.hud-menu-on .hud-row::after { content: attr(data-name); order: 1; flex: 1; font-weight: 700; }
-    body.roamer.hud-menu-on #park-zone.locked .hud-row::before { content: 'park first'; order: 2; color: var(--r-dim); font-size: 12px; }
-    body.roamer.hud-menu-on #park-zone.locked .hud-row::after { color: var(--r-dim); }
-    body.roamer.hud-menu-on .hud-icon { width: 30px; height: 30px; padding: 3px; }
-    body.roamer.hud-menu-on .hud-icon .keycap { display: none; }
-    body.roamer.hud-menu-on .hud-row:has(.menu-sel) { background: var(--r-olive); color: var(--r-white); }
-    body.roamer.hud-menu-on .hud-row:has(.menu-sel)::after { color: var(--r-white); }
-    body.roamer.hud-menu-on #job-cancel { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; margin: 0; padding: 7px 12px; border: 0;
-      border-top: 2px solid var(--r-ink); border-radius: 0; background: none; color: var(--r-red); font: 700 13px var(--font); text-align: left; }
-    body.roamer.hud-menu-on #job-cancel .keycap { display: none; }
-    body.roamer.hud-menu-on #job-cancel::before { content: '\2715'; flex: none; width: 30px; height: 30px; line-height: 26px; text-align: center; font-size: 20px;
-      border: 2px solid currentColor; box-sizing: border-box; }   /* the row's symbol, like the other rows' chips */
-    body.roamer.hud-menu-on #job-cancel.unparked { color: var(--r-dim); }
-    body.roamer.hud-menu-on #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
-    body.roamer.hud-menu-on #job-cancel.menu-sel { outline: 2px solid var(--r-ink); }
+    body.roamer .hud-row > :is(#recovery-card, #camp-prompt) { position: absolute; left: calc(100% + 8px); bottom: 0; width: 320px; }
+    /* Abandon job at rest: a red cross like the other symbols (its words show only in the list), its key under it. */
+    body.roamer #job-cancel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; box-sizing: border-box; margin: 0; padding: 3px 0;
+      border: 0; border-radius: 0; background: none; color: var(--r-red); font-size: 0; pointer-events: auto; cursor: pointer; }
+    body.roamer #job-cancel::before { content: '\2715'; width: 32px; line-height: 22px; text-align: center; font-size: 20px; font-weight: 700; }
+    body.roamer #job-cancel .keycap { order: 2; font: 700 12px/1 var(--font); color: var(--r-dim); border: 0; background: none; padding: 0; margin: 0; min-width: 0; }
+    body.roamer #job-cancel.unparked { color: var(--r-dim); }
+    body.roamer #job-cancel.armed { color: var(--r-red); }
+    body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
+    /* The list, held B or hover: rows widen the column in place; the panel is pushed right (a flex sibling). */
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-b-hint { display: none; }
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { min-width: 190px; }
+    body.roamer:is(.hud-menu-on, .hud-list) :is(#park-zone) { flex-direction: column; align-items: stretch; gap: 0; }
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row { display: flex; justify-content: flex-start; align-items: center; gap: 8px; padding: 4px 10px; border-top: 1px solid var(--r-rule); }
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row:first-child, body.roamer:is(.hud-menu-on, .hud-list) #park-zone .hud-row:first-of-type { border-top: 0; }
+    body.roamer:is(.hud-menu-on, .hud-list) .hud-icon { flex-direction: row; width: auto; gap: 8px; opacity: 1; }
+    body.roamer:is(.hud-menu-on, .hud-list) .hud-icon .keycap { order: 2; min-width: 3ch; font-size: 12px; }
+    body.roamer:is(.hud-menu-on, .hud-list) .hud-row::after { content: attr(data-name); order: 1; flex: 1; font-weight: 700; white-space: nowrap; }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::before { content: 'park first'; order: 3; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::after { color: var(--r-dim); }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-icon { opacity: 0.35; }
+    body.roamer:is(.hud-menu-on, .hud-list) .hud-row:has(.menu-sel) { outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { flex-direction: row; justify-content: flex-start; padding: 4px 10px; border-top: 1px solid var(--r-rule); font: 700 13px var(--font); text-align: left; white-space: nowrap; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel .keycap { margin-left: auto; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { flex: none; line-height: 22px; font-size: 18px; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked { color: var(--r-dim); }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.menu-sel { outline: 2px solid var(--r-ink); outline-offset: -2px; }
     /* FEAT-211: the map window, 90 % of the screen (owner, 2026-11-14), over the LIVE world (main.js renders it as
        usual), dimmed by the window's shadow: a spread shadow is the cheapest full-screen tint there is. */
     #map-window { display: none; position: fixed; inset: 5vh 5vw; z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
@@ -1878,7 +1918,7 @@
       <div id="hud-b-hint">hold <span class="kc-pad kc-round">B</span></div>
       <!-- FEAT-342 (DEC-553): the hold-B menu's first row while a job is in hand; main.js shows it, hud-menu.js walks to it. -->
       <div class="hud-row" id="jobdet-row" data-name="Job details" style="display:none">
-        <div class="hud-icon" id="jobdet-icon" title="job details (B)"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M9,4 H31 V36 H9 Z M14,13 H26 M14,20 H26 M14,27 H22" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg><span class="keycap">B</span></div>
+        <div class="hud-icon" id="jobdet-icon" title="job details"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M9,4 H31 V36 H9 Z M14,13 H26 M14,20 H26 M14,27 H22" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg></div>
       </div>
       <!-- FEAT-122: the park zone — damage-screen.js and inventory-screen.js append their rows. -->
       <div id="park-zone" class="locked"><span class="pz-badge" aria-label="park">PARK</span></div>
@@ -1890,14 +1930,14 @@
            is clear you park to use it, rather than a chip that appears from nowhere); main.js moves it
            in after the V and Tab rows. Always there in a story run, backgrounded until parked; X or a
            click opens the card. -->
-      <div class="hud-row" id="recovery-row" data-name="Recovery" style="display:none">
-        <div class="hud-icon" id="recovery-icon" title="recovery (X)">
+      <div class="hud-row" id="recovery-row" data-name="Tow truck" style="display:none">
+        <div class="hud-icon" id="recovery-icon" title="tow truck (X)">
           <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3,27 V17 H17 V11 H25 L30,19 H35 V27 Z" fill="currentColor"/>
-            <path class="cut-f" d="M19,13 H24 L27.5,19 H19 Z" fill="#1b2026"/>
-            <path d="M5,17 L13,6 M13,6 V12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-            <circle cx="10" cy="28.5" r="4" fill="currentColor" stroke="#1b2026" class="cut-s" stroke-width="2"/>
-            <circle cx="28" cy="28.5" r="4" fill="currentColor" stroke="#1b2026" class="cut-s" stroke-width="2"/>
+            <path d="M2,21 H20 V29 H2 Z M20,15 H27 L32,21 H38 V29 H20 Z" fill="currentColor"/>
+            <path class="cut-f" d="M22.5,17.5 H26 L29,21 H22.5 Z" fill="#1b2026"/>
+            <path d="M5,21 L14,6 L18,21 M14,6 V13 M14,13 V16.5 a2.2,2.2 0 1 1 -2.2,2.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <circle cx="10" cy="30" r="4.2" fill="currentColor" stroke="#1b2026" class="cut-s" stroke-width="2"/>
+            <circle cx="30" cy="30" r="4.2" fill="currentColor" stroke="#1b2026" class="cut-s" stroke-width="2"/>
           </svg>
           <span class="keycap">X</span>
         </div>
@@ -1937,9 +1977,11 @@
        (#mission-hud / #paper-hud), the rank stack (#job-stack) and the action symbols (#hud-icons) in while body.roamer is on
        and puts them home after. #jb-sheet is the job details sheet; the block opens to it in place. -->
   <div id="job-block">
-    <div id="jb-band"><span>JOB</span><span id="jb-giver"></span></div>
-    <div id="jb-main"><div id="jb-rows"><span class="jb-l">Due in</span><b id="jb-due"></b><span class="jb-l">Pays</span><b id="jb-pays"></b></div></div>
-    <div id="jb-sheet"></div>
+    <div id="jb-panel">
+      <div id="jb-band"><span>JOB</span><span id="jb-giver"></span></div>
+      <div id="jb-main"><div id="jb-rows"><span class="jb-l">Due in</span><b id="jb-due"></b><span class="jb-l">Pays</span><b id="jb-pays"></b></div></div>
+      <div id="jb-sheet"></div>
+    </div>
   </div>
 
   <!-- FEAT-87: the live rank timer, FEAT-342 (DEC-555): the rank scroller, the same geometry as energy and hunger. The tape is
@@ -1959,8 +2001,8 @@
        the felt g, marked where one hit costs 1 % of health (amber) and 100 % (red, the break). HEALTH
        is the condition, full green → empty red, its percent under it. -->
   <div id="job-g">
-    <div class="jg-col"><div class="jg-bar"><div class="jg-fill"></div><div class="jg-mark jg-floor"><span>1%</span></div><div class="jg-mark jg-ten"><span>10%</span></div><div class="jg-mark jg-break"><span>100%</span></div></div><span class="rt-label">Damage</span></div>
-    <div class="jg-col"><div class="jg-bar"><div class="jg-fill jg-health"></div></div><span class="rt-label">Health</span><span class="jg-val"></span></div>
+    <div class="jg-col"><div class="jg-bar"><div class="jg-fill"></div><div class="jg-mark jg-floor"><span>1%</span></div><div class="jg-mark jg-ten"><span>10%</span></div><div class="jg-mark jg-break"><span>100%</span></div></div><span class="rt-label"><span class="jg-f">Damage</span><span class="jg-r">Shock</span></span></div>
+    <div class="jg-col"><div class="jg-bar"><div class="jg-fill jg-health"></div></div><span class="rt-label"><span class="jg-f">Health</span><span class="jg-r">Cargo</span></span><span class="jg-val"></span></div>
   </div>
   </div>
 

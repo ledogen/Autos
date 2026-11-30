@@ -75,11 +75,12 @@ const CONSEQUENCE = {
  * a band change means the truck has started doing something new. The top band is deliberately
  * muted: a sound part should not compete with a damaged one for the eye.
  */
+// The colours are custom properties (:root below; body.roamer redefines them, DEC-568: olive / mustard / orange / red, every part inked).
 const BANDS = [
-  { min: 0.8, color: '#5f7a6b' },   // sound — desaturated grey-green (was 0.9; owner 2026-11-05)
-  { min: 0.5, color: '#d9c04a' },   // worn
-  { min: 0.3, color: '#e8893a' },   // damaged
-  { min: 0,   color: '#e5574a' },   // failing
+  { min: 0.8, color: 'var(--ds-sound)' },   // sound — desaturated grey-green (was 0.9; owner 2026-11-05)
+  { min: 0.5, color: 'var(--ds-worn)' },   // worn
+  { min: 0.3, color: 'var(--ds-damaged)' },   // damaged
+  { min: 0,   color: 'var(--ds-failing)' },   // failing
 ]
 export const bandColor = (c) => BANDS.find(b => c >= b.min).color
 /** Condition as the eye should read it: a flat tire is failing however much tread it has left. */
@@ -305,6 +306,10 @@ function buildIcon () {
 }
 
 const CSS = `
+:root { --ds-sound: #5f7a6b; --ds-worn: #d9c04a; --ds-damaged: #e8893a; --ds-failing: #e5574a; }
+body.roamer { --ds-sound: var(--r-olive); --ds-worn: var(--r-mustard); --ds-damaged: var(--r-orange); --ds-failing: var(--r-red); }
+body.roamer #dmg-screen .ds-part:not([data-paint="stroke"]):not([data-paint="none"]) { stroke: var(--r-ink); stroke-width: 1.2; }   /* an ink outline, so mustard reads on paper */
+body.roamer #dmg-screen .ds-bar { border: 1px solid var(--r-ink); height: 8px; border-radius: 0; gap: 0; }
 /* The chip itself is the shared .hud-icon (index.html), square like every other (owner, 2026-10-21;
    it was 62 px tall for the truck); only the alert look is specific to it. */
 #dmg-icon.on { border-color: var(--bad); }

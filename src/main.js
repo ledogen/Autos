@@ -3141,18 +3141,19 @@ function _updateFragileG (dt) {
   // the moment the job is taken (_loadFreight at accept, _fragileStep ungated), so the bars show it.
   const fr = f?.health && f.mission && f.mission === m.mission && m.isOnJob() && !m.mission.expired ? f.mission.fragile : null
   if (!fr) {
-    if (_jgKey) { _jgEls.root.style.display = 'none'; _jgKey = null; _jgShown = 0 }
+    if (_jgKey) { _jgEls.root.classList.remove('on'); _jgKey = null; _jgShown = 0 }
     return
   }
   const top = fr.breakG * JG_TOP
   if (_jgKey !== f.mission) {
     _jgKey = f.mission
-    _jgEls.root.style.display = 'flex'
+    _jgEls.root.classList.add('on')
     _jgFloor = onePctG(fr)   // the tier's 1 % mark (fragile.js)
     // FEAT-237: a logarithmic meter (fragile.js meterPos) — ticks at 1 % / 10 % / 100 % damage
-    _jgEls.floor.style.bottom = `calc(${100 * meterPos(_jgFloor, top)}% - 1px)`
-    _jgEls.ten.style.bottom = `calc(${100 * meterPos(tenPctG(fr), top)}% - 1px)`
-    _jgEls.brk.style.bottom = `calc(${100 * meterPos(fr.breakG, top)}% - 1px)`
+    // DEC-568: the marks and fills are custom properties (index.html #job-g): the same nodes read as a tall bar in free roam and a flat track in Roamer
+    _jgEls.floor.style.setProperty('--jg-pos', meterPos(_jgFloor, top))
+    _jgEls.ten.style.setProperty('--jg-pos', meterPos(tenPctG(fr), top))
+    _jgEls.brk.style.setProperty('--jg-pos', meterPos(fr.breakG, top))
     // The posted reward moved to the promise lines (R-17): it floated bare here and was unreadable
     // against the sky (owner, 2026-10-24).
   }
@@ -3160,12 +3161,12 @@ function _updateFragileG (dt) {
   f.gPeak = 0
   if (peak >= _jgShown) { _jgShown = peak; if (peak > _jgFloor) _jgHoldUntil = now + JG_HOLD_S }
   else if (now >= _jgHoldUntil) _jgShown *= Math.exp(-dt / JG_FALL_S)
-  _jgEls.fill.style.transform = `scaleY(${meterPos(_jgShown, top)})`
-  const band = _jgShown >= fr.breakG ? 'var(--bad)' : _jgShown > fr.shockFloorG ? 'var(--warn)' : 'var(--text)'
-  if (band !== _jgBand) { _jgBand = band; _jgEls.fill.style.background = band }
+  _jgEls.fill.style.setProperty('--jg-v', meterPos(_jgShown, top))
+  const band = _jgShown >= fr.breakG ? 'bad' : _jgShown > fr.shockFloorG ? 'warn' : ''
+  if (band !== _jgBand) { _jgBand = band; _jgEls.fill.dataset.band = band }
   const h = f.health.health
-  _jgEls.health.style.transform = `scaleY(${h})`
-  _jgEls.health.style.background = `color-mix(in oklch, var(--money) ${Math.round(h * 100)}%, var(--bad))`
+  _jgEls.health.style.setProperty('--jg-v', h)
+  _jgEls.health.style.setProperty('--jg-h', Math.round(h * 100))
   const pct = `${Math.floor(h * 100)}%`
   if (_jgEls.val.textContent !== pct) _jgEls.val.textContent = pct
 }
@@ -8368,13 +8369,27 @@ function _mountRoamerHud (on) {
     _roamerHome = els.map(el => [el.parentNode, el.nextSibling])
     const rows = document.getElementById('jb-rows')
     for (const el of els.slice(0, 2)) rows.before(el)
-    for (const el of els.slice(2)) block.append(el)
+    document.getElementById('jb-panel').append(els[2])
+    block.prepend(els[3])   // DEC-568: the symbol column sits left of the panel
   } else {
     for (let i = els.length - 1; i >= 0; i--) _roamerHome[i][0].insertBefore(els[i], _roamerHome[i][1])   // last first: a recorded sibling may itself have moved
     _roamerHome = null
-    _jbDetails = false
+    _jbDetails = _jbAuto = false
+    _kbB = false; _syncHudList()
   }
 }
+// DEC-568: the side column widens into the list (body.hud-list) while B is held on the keyboard, while the mouse is over it, and while
+// the abandon button is armed ("confirm?" needs its words). The controller's hold-B list is hud-menu.js's own class (hud-menu-on).
+let _kbB = false
+function _syncHudList () {
+  const ic = document.getElementById('hud-icons')
+  document.body.classList.toggle('hud-list', !!_roamerHome && (_kbB || ic?.matches(':hover') || !!ic?.querySelector('#job-cancel.armed')))
+}
+window.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey && e.target?.tagName !== 'INPUT' && !pad.menuActive()) { _kbB = true; _syncHudList() } })
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b' && _kbB) { _kbB = false; _syncHudList() } })
+window.addEventListener('blur', () => { _kbB = false; _syncHudList() })
+document.getElementById('hud-icons')?.addEventListener('mouseenter', _syncHudList)
+document.getElementById('hud-icons')?.addEventListener('mouseleave', _syncHudList)
 /** OfferBoard.card() of the job in hand, or null: a Quick Job, a scenario and a tutorial errand have no board offer. */
 function _liveCard () {
   const m = missionSystem, p = paperRouteSystem, nowH = daySystem.clockH(), payTier = economySystem.terms().payTier
@@ -8382,9 +8397,10 @@ function _liveCard () {
   if (p?.isCarrying() && p.offer) return offerBoard?.card(p.offer, { nowH, payTier, route: p.route, customers: p.route?.customers?.length })
   return null
 }
-let _jbDetails = false, _jbJob = null, _jbCard = null
+let _jbDetails = false, _jbJob = null, _jbCard = null, _jbAuto = false
 function _toggleJobDetails (on = !_jbDetails) {
   if (_jbCard || !on) _jbDetails = on
+  _jbAuto = false   // the player's own call stands
   _updateJobBlock()
 }
 /** The job block's words, on the 10 Hz HUD poll: the band and giver, due and pay, and (once opened) the details sheet. */
@@ -8392,9 +8408,16 @@ function _updateJobBlock () {
   const block = document.getElementById('job-block')
   if (!block || !_roamerHome) return
   const job = missionSystem?.isOnJob() ? missionSystem.mission : paperRouteSystem?.isCarrying() ? paperRouteSystem.run : null
-  if (job !== _jbJob) { _jbJob = job; _jbCard = job ? _liveCard() : null }
+  if (job !== _jbJob) { _jbJob = job; _jbCard = job ? _liveCard() : null; _jbAuto = !!_jbCard }
   const card = _jbCard
-  if (!card) _jbDetails = false
+  // DEC-567/568: the details show right after accepting and fold away when the truck leaves the start circle (the state leaves
+  // staging) or the player opens the side list. Not animated yet.
+  if (_jbAuto) {
+    const staged = missionSystem?.isOnJob() ? ['loading', 'staging'].includes(missionSystem.state) : paperRouteSystem?.state === 'staging'
+    if (staged && !document.body.classList.contains('hud-list') && !document.body.classList.contains('hud-menu-on')) _jbDetails = true
+    else { _jbDetails = false; _jbAuto = false }
+  }
+  if (!card) _jbDetails = _jbAuto = false
   block.classList.toggle('has-job', !!card)
   // DEC-567 W1/W2: no job but an objective on the readout (the way to Mom's, the waypoint): the same band, reading OBJECTIVE.
   const objective = !card && ['mission-hud', 'paper-hud'].some(id => document.getElementById(id).style.display === 'block')
@@ -8421,10 +8444,8 @@ function _updateJobBlock () {
 document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
 document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.target.closest('.jc-x')) _toggleJobDetails(false) })
 document.getElementById('jobdet-icon')?.addEventListener('click', () => _toggleJobDetails())
-// DEC-555: the details key, the first free of Z X C V B on the keyboard; the pad's way is the hold-B menu's first row.
-window.addEventListener('keydown', (e) => {
-  if (!e.repeat && e.key.toLowerCase() === 'b' && e.target?.tagName !== 'INPUT' && !pad.menuActive() && document.body.classList.contains('roamer')) _toggleJobDetails()
-})
+// DEC-568: B is the keyboard's hold key now, and C (the first free key) is the camera's (camera.js), so the details have NO key yet:
+// the list's first row, a click on the block, or the pad's hold-B menu. The owner picks the key.
 
 // ── FEAT-53: the run wallet (top-right) ────────────────────────────────────────────────────
 // Painted on the ~10 Hz HUD cadence; the snapshot key skips the DOM write when nothing changed
@@ -10280,6 +10301,7 @@ function _disarmJobCancel () {
   _jobCancelArm = 0
   const b = document.getElementById('job-cancel')
   if (b) { b.classList.remove('armed'); b.innerHTML = _jobCancelLabel() }
+  _syncHudList()
 }
 // FEAT-96: on a strapped job the button reads "clean up cargo" — the load has to come off before the
 // job can go, and that costs CLEANUP_H on the day clock. Same two-click confirm, same slot lock.
@@ -10336,7 +10358,7 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   }
   if (!_jobCancelArm) {
     _jobCancelArm = setTimeout(_disarmJobCancel, JOB_CANCEL_ARM_S * 1000)
-    b.classList.add('armed')
+    b.classList.add('armed'); _syncHudList()
     // FEAT-96: say the clean-up cost. Armed, the pad's confirm is a plain B (the armed abandon is the B
     // menu's pre-selection, BUG-120), so its keycap reads B.
     b.innerHTML = keycap('J', padRoleName('menu')) + (_strappedJob() ? `confirm? <small>· takes ${CLEANUP_H} hour</small>` : 'confirm?')
