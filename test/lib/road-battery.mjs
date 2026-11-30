@@ -38,6 +38,23 @@ export const WINDOWS = [
  * TRAP: a string seed MUST go through parseWorldSeed — a raw 'lone-pine' builds a garbage world.
  */
 export function buildWindow(W, P) {
+  if (_shared) {
+    const hit = _shared.get(W)
+    if (hit?.P === P) return hit.road
+    const road = buildWindow1(W, P)
+    _shared.set(W, { P, road })
+    return road
+  }
+  return buildWindow1(W, P)
+}
+
+// INFRA-19: test/road-battery-gates.mjs runs the battery gates in one process; after shareWindows() every gate gets the
+// SAME RoadSystem per window (keyed by the WINDOWS entry and the params object), built once. Off by default: a gate run
+// alone builds each window as before and lets it go.
+let _shared = null
+export function shareWindows () { _shared ??= new Map() }
+
+function buildWindow1(W, P) {
   const ws = parseWorldSeed(W.seed)
   const road = new RoadSystem(ws, P)
   if (W.spawn) {

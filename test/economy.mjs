@@ -22,10 +22,11 @@
 //
 // Pure node: no THREE, no worldgen, no DOM.
 import {
-  ECONOMY_PARAMS, RANK_COLOR, dayTier, regionTier, rankTable, payoutFor, pointsFor,
+  ECONOMY_PARAMS, dayTier, regionTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, basePay, payRange, splitPayout, bonusEarned, RANKS,
   expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
 } from '../src/economy.js'
+import { RANK_COLOR } from '../src/ui-colors.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT, amountGrade, PAR_SLACK } from '../src/par.js'
 import { runState } from '../src/day.js'
 import { itemCost, REWARD_LIST } from '../src/offer-board.js'   // FEAT-199: the item's price, capped at the pay

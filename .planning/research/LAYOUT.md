@@ -106,11 +106,11 @@ FEAT-85 grass/brush clumps) · `prop-scatter.js` (+ the FEAT-85 cover pass) · `
 
 **Audio** — `engine-audio.js` · `gearbox-audio.js` (FEAT-126 missed-shift grind) · `knock-audio.js` (FEAT-162 rod knock + seize bang) · `tire-audio.js` (tonal stick-slip) · `wind-audio.js` · `heartbeat-audio.js` (FEAT-87 rank-bar lub-dub) · `glass-audio.js` (FEAT-87 rank tile shatter; FEAT-97 fragile cargo hits) · `pump-audio.js` (FEAT-50 gas pump: nozzle, flow, gallon bell, shutoff, register) · `phone-audio.js` (FEAT-288 P7 phone ring and flip-shut, played from the dialogue frame cards).
 
-**Story mode & gameplay** — `story.js` (FEAT-43 gamemode sandbox) · `day.js` (day clock, FEAT-47) ·
+**Story mode & gameplay** — `story.js` (FEAT-43 gamemode sandbox) · `day.js` (day clock, FEAT-47) · `day-params.js` (DAY_PARAMS, the clock's tunables; day.js re-exports it, INFRA-19) ·
 `economy.js` (payout/wallet/points spine, FEAT-53) · `difficulty.js` (FEAT-296 a run's rules: the difficulty rows of `data/difficulty.js` — damage / hunger / cost scaling / endless, and the Zen / Casual / Classic presets — written into DAMAGE_PARAMS / DAY_PARAMS / ECONOMY_PARAMS from defaults captured at load, the world-presets pattern; run state, never in the world code) · `inventory.js` (FEAT-122 per-run inventory —
 slots, stacking, swap-prompt pending, quick-slot binding, stowed mass; pure) · `inventory-screen.js`
 (FEAT-122 Tab screen — slot grid with thumbnails, pack popup, parked-only via the HUD park zone, extra confirm choices per item from main.js (plugging a tire) — + quick keys 1–4) · `offer-board.js` (FEAT-67 mission board —
-slots, expiry timers, seeded offers, names, card view-model; pure) · `demolition.js` (FEAT-65 — where a
+slots, expiry timers, seeded offers, names, card view-model; pure) · `requisition.js` (FEAT-292 the requisition's loaded total + the board's seeded streams, shared with poi.js's camp choice, INFRA-19) · `demolition-count.js` (FEAT-256 the target count a demolition card names, INFRA-19) · `demolition.js` (FEAT-65 — where a
 demolition job's targets stand on the shoulder of the route's last km, seeded; TARGET_TYPES; pure) · `load-verdict.js` (FEAT-112 fits / warning / overload
 for the truck as configured + the overloaded-tire cap; pure, no imports) · `mission.js` (mission generator
 + run state machine) · `par.js` (FEAT-29 par oracle) · `poi.js` (lay-by POIs, FEAT-46) · `fuel-stop.js` (FEAT-50 the pump
@@ -147,6 +147,7 @@ touch it, same rule as `debris.js`) · `settings.js` (FEAT-41 the player's saved
 preset, gearbox, assists — under one localStorage key, defaults on any storage failure; main.js applies
 them) · `menu-nav.js` (FEAT-41 ↑/↓/←/→/Enter over whichever menu owns the screen — one path for keyboard
 and pad, the pad reaching it through gamepad.js's menu key map; a `.nav-focus` class, never DOM focus) ·
+`ui-colors.js` (INFRA-19 the HUD colour tables STAGE_COLOR / HUNGER_COLOR / RANK_COLOR; presentation only, no simulation module imports it) ·
 `hud-menu.js` (the pad's B-hold icon menu over the HUD column: D-pad ↑/↓ walks the usable icons,
 release clicks the pick; gamepad.js drives it through `pad.hudMenu`) · `tut-gate.js` (FEAT-288 P2 the
 tutorial's lock and highlight in one place: main.js hands it the step — the lesson card up, `allow` / `hi` from
