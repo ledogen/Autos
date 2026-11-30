@@ -30,12 +30,19 @@ import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { CHUNK_SIZE } from '../src/terrain.js'
 
 // seed, node x, z, class, wheel-track bar (m: the branch's measured bump + ~1 cm), main's bump (m, for the report)
+// BUG-258 (B2, DEC-502 ridge rounding, 2026-11-28): two sites no longer stand as connector bends and are re-pinned by the
+// BUG-236 census (wip/bug-236/c5-main.jsonl, |own| > 15 cm): the capture's node 1225608752 (−765.9, 222.7) is now a T
+// (class 1 stays pinned by its three census sites below), and class 2's worst 2973054976 (956.3, −66.4) is gone; the
+// next-worst gentle class-2 bend that stands, 2389020160 (49, 350.3), kink 37.7° (the old one's 37.2°), takes its row.
+// BUG-275 (owner 2026-11-28, card bug258-three-limits item 4): class 1's 3872516096 (915.0, 157.7) now carries one leg's
+// own S-bend bank reversal (−15° → +13° at the slew limit, through the mouth: BUG-277, not a two-bank node), so its row
+// moves to the census's other class-1 site 792126976 (435.9, 109.4), which stands on the rounded terrain with a real bank
+// (±2.95°, main 8.3° apart); bar = its 10.3 cm + ~1 cm.
 const SITES = [
-  ['1225608752', -765.9, 222.7, 'capture', 0.06, 0.282],
-  ['3872516096', 915.0, 157.7, 'class 1', 0.06, 0.163],
+  ['792126976', 435.9, 109.4, 'class 1', 0.115, 0.215],
   ['2215738496', -756.9, -500.2, 'class 1', 0.09, 0.296],
   ['2619533952', -735.0, 440.2, 'class 1', 0.07, 0.217],
-  ['2973054976', 956.3, -66.4, 'class 2', 0.155, 0.552],
+  ['2389020160', 49, 350.3, 'class 2', 0.135, 0.388],
   ['4082309632', 255.5, -692.1, 'class 3', 0.145, 0.335],
   ['3138363520', 874.2, -108.8, 'class 4', 0.12, 0.376],
 ]

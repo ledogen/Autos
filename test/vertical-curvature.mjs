@@ -74,7 +74,9 @@ const JN_KMAX = 0.11     // 1/m — hard line in junction zones
 // left a 0.041 /m sag on its floor, over the line. The recovery now stops at the first bore sample (the floor stays the
 // solver's rounded deck); its handoff at the portal adds two kinks under the line: seed 3 (−992, −464) crest 0.036 and
 // seed 20 (316, −1302) sag 0.035. Driven fresh (wip/bug-200/drive216.mjs, both ways): no bump-stop event at 60 or 80 km/h.
-const CEIL = { open: 18, junction: 169, bore: 3 }
+// bore 3 → 1 (2026-11-29, BUG-273 / DEC-542): the recovery runs on into a bore, held to the 0.04 line on every sample
+// whose stencil touches one; seed 3's portal crest (0.041) goes, seed 6's 0.032 sag stays. 15-seed census: bore 3 → 2.
+const CEIL = { open: 18, junction: 169, bore: 1 }
 const JN_ZONE = 40       // m from a run end
 const WB = 2.85          // m — Ranger wheelbase: the span the chassis bridges
 const DS = 0.5
@@ -177,7 +179,12 @@ for (const Wn of windows) {
     // BUG-216: inside a bore the wheels ride the tube's DECK, not the hill's skin — analyticHeight resolves the deck for a
     // probe below the apex (the run's grade + 1 m), the same height the contact query asks with. Bores used to be skipped
     // here, and a station corner on a bore floor (7.3 %/m, seed 660454599 (461, 976)) bottomed a new truck at 60 km/h.
-    const hRun = (x, z, a) => inBore(a) ? terr.analyticHeight(x, z, undefined, road.runProfile(a, key).gradeY + 1) : h(x, z)
+    // BUG-258 (B2): the height read takes the deck probe 5 cm either side of a span too. A span that starts exactly on the
+    // 0.5 m sample grid (seed 11's g:-3,1,0:-2,1,0 portal at s0 = 40.000) put a sample at the face with a = 39.99999 by
+    // the resample and ≥ 40 by the carve's own resolve, so the probe-less read returned the hill's skin 9.5 m up: a
+    // "2.3 /m crest" no wheel can meet (the contact query asks with the probe). The zone (open / bore) is unchanged.
+    const nearBore = spans ? (s) => spans.some(sp => s >= sp.s0 - 0.05 && s <= sp.s1 + 0.05) : () => false
+    const hRun = (x, z, a) => nearBore(a) ? terr.analyticHeight(x, z, undefined, road.runProfile(a, key).gradeY + 1) : h(x, z)
     const skip = (s, x, z) => nearEnd(s) && !drawn(x, z)
     const zone = (s, L, a) => inBore(a) ? 'bore' : Math.min(s, L - s) < JN_ZONE ? 'junction' : 'open'
     for (const off of LANES) samples += scanLine(line, off, hRun, skip, zone, hits)

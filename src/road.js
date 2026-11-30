@@ -122,6 +122,7 @@ const JN_HOLD_MARGIN = 1.0
 const JN_HOLD_MAX_PLANE = 30.0
 const JN_HOLD_MAX_SURFACE = 60.0
 const JN_ANCHOR_KEEP = 15.0   // m of a T's through piece, from P, that no far-end blend may touch
+const BORE_FLOOR_KMAX = 0.04  // 1/m — a tube floor's vertical-curvature line, across its portals too (DEC-542, BUG-273)
 const JN_FADE_IN = 22.0
 // BUG-112 (FEAT-40's lining ramp, now shared — RoadSystem.boreShade): a bore is lit at its portals and dark
 // inside — this deep, reached over this many metres from the nearer portal.
@@ -12580,7 +12581,7 @@ export class RoadSystem {
             // hold must fit the speed the run allows, not an 18 m corner's.
             let vNode2 = PAR_REF.mu * PAR_REF.g * PAR_REF.junctionRadius
             let inside = null   // BUG-90: a gentle deg-2 kink's inside direction (see _applyJunctionBlend)
-            let join = null     // BUG-230: a BARE deg-2 join's other leg (see _applyJunctionBlend's bank mean)
+            let join = null     // BUG-230/275: a gentle deg-2 join's other leg, bare or connector (see _applyJunctionBlend's bank mean)
             let curve = null    // BUG-236: a CONNECTOR bend's other leg — the two runs meet on one vertical curve (_applyJunctionBlend)
             let bend = null     // BUG-236: a SHARP connector bend's strands — its plane is fitted to the two runs (_deg2BendPlane)
             if (d === 2) {
@@ -12596,8 +12597,13 @@ export class RoadSystem {
                     const oth = strands[0].key === runKey ? strands[1] : strands[0], oe = this._network.get(oth.key)
                     const other = oe && oth.key !== runKey ? { key: oth.key, isStart: this._proto.graph.key(oe.cellA) === this._proto.graph.key(id) } : null
                     if (kink >= DEG2_PLANE_KINK) flatCamber = true
-                    else if (kinkMin > 0 && kink > kinkMin) inside = { x: strands[0].wx + strands[1].wx, z: strands[0].wz + strands[1].wz, other }
-                    else join = other
+                    else {
+                        if (kinkMin > 0 && kink > kinkMin) inside = { x: strands[0].wx + strands[1].wx, z: strands[0].wz + strands[1].wz, other }
+                        // BUG-275: a gentle CONNECTOR bend takes the bank mean too: where both legs END (or both start) at the
+                        // node the camber chain links neither, so each kept its own bank (8.02° meeting 9.17°: a 10 cm bump).
+                        // A crest-side node still runs both off first (BUG-236 option 1, DEC-461): joinCam yields to flatS/E.
+                        join = other
+                    }
                     // BUG-236: a GENTLE connector bend joins its two runs on one vertical curve; a sharp one (≥ DEG2_PLANE_KINK)
                     // keeps its legs on one shared plane while their pavements overlap (_deg2BendPlane).
                     if (kinkMin > 0 && kink > kinkMin && other) { if (kink < DEG2_PLANE_KINK) curve = other; else bend = { strands, other } }
@@ -13231,6 +13237,12 @@ export class RoadSystem {
             const vv = Math.max(1, vAt(i)) ** 2
             cCrest[i] = ds * ds * g * crestHold / vv
             cSag[i] = sagLoad > 0 ? ds * ds * g * sagLoad / vv : Infinity
+            // DEC-542: a sample whose stencil touches a bore is held to the tube floor's line too, so it binds across
+            // the portal (the junction-approach rule is looser than it only near the node).
+            if (bore && (bore(arcPos[i - 1]) || bore(arcPos[i]) || bore(arcPos[i + 1]))) {
+                const kb = ds * ds * BORE_FLOOR_KMAX
+                cCrest[i] = Math.min(cCrest[i], kb); cSag[i] = Math.min(cSag[i], kb)
+            }
         }
         const C = this._v2Costs()
         const capG = (C.gMaxRoad ?? 0.24) + (C.gradeTol ?? 0.14)   // the ceiling — a leg may be steep, never illegal
@@ -13267,8 +13279,6 @@ export class RoadSystem {
                 let res = 0
                 for (let i = Math.max(1, i0); i < Math.min(M - 1, i1 + 1); i++) {
                     const d = dAt(i); if (d < hold - 8 || d > hold + r + 8) continue
-                    // a bore's pinned floor (see `open` below): no window can change it, so it says nothing about the fit
-                    if (over && !interior(i - 1) && !interior(i) && !interior(i + 1)) continue
                     const d2 = y[i - 1] - 2 * y[i] + y[i + 1]
                     res = Math.max(res, -d2 - cC[i], d2 - cS[i])
                     if (over && (fr(i) || fr(i + 1))) res = Math.max(res, Math.abs(y[i + 1] - y[i]) - capAt(i) * (s[i + 1] - s[i]))
@@ -13313,16 +13323,11 @@ export class RoadSystem {
         // A leg whose pavement still overlaps a sibling's past the plane's 30 m hold cap (a merge shape) keeps its start
         // values out to where they part: climbing out at the design maximum there tore 0.48 m across shared pavement
         // (BUG-179 site #13, seed 209215080), where the old pass's late ceiling climb happened to stay on the deck.
-        // BUG-216 x BUG-200: the design-maximum recovery never reshapes a bore's floor (the solver's deck, corner-rounded):
-        // its long window reached 26 m into a tube on seed 11 (981, −171) and left a 0.041 /m sag on the floor (the bore
-        // line is 0.04). Bore samples stay pinned; where that leaves no fit, the old ceiling pass runs as before.
-        // The window stops at the first bore sample from the node: it never frees road on a tube's far side either.
-        // BUG-259: not when the node itself is in the bore (an underground junction): every sample is then a bore sample,
-        // nothing could move, and the ceiling pass shipped the recovery at 48 % (seed 2280440363's X, solved at 20 %).
-        let dBore = Infinity
-        if (bore && !bore(arcPos[iN])) for (let i = 0; i < N; i++) if (bore(arcPos[i])) dBore = Math.min(dBore, dOf(i))
-        const open = (k) => dOf(k) < dBore
-        let ext = { ...base, edge: EDGE, hold: Math.max(hold, part), interior: (i) => i > 0 && i < N - 1 && open(i) }
+        // BUG-273 (DEC-542): the recovery runs on into a bore like any road, and the bore's samples carry the tube floor's
+        // curvature line (cCrest/cSag above). BUG-216 x BUG-200 had pinned them instead, but pinned at the smoothstep
+        // start, unprojected: where the blend's reach ran past a portal the floor kept the blend's crest (seed 3 (−992,
+        // −464), 0.041 /m against 0.04).
+        let ext = { ...base, edge: EDGE, hold: Math.max(hold, part) }
         if (ghost) {
             const h = Math.abs(arcPos[iA] - arcPos[iN]), yG = gradeY[iN] - deckSlope * h
             const vN2 = Math.max(1, vAt(iN)) ** 2
@@ -13333,7 +13338,7 @@ export class RoadSystem {
             const iG = pre ? 0 : N, iNx = iN + off
             s[iG] = pre ? arcPos[0] - h : arcPos[N - 1] + h; y0[iG] = yG
             cC[iNx] = cG; cS[iNx] = sG
-            ext = { s, y0, cC, cS, off, edge: EDGE, hold: ext.hold, dAt: (i) => i === iG ? -h : dOf(i - off), interior: (i) => i - off > 0 && i - off < N - 1 && open(i - off) }
+            ext = { s, y0, cC, cS, off, edge: EDGE, hold: ext.hold, dAt: (i) => i === iG ? -h : dOf(i - off), interior: (i) => i - off > 0 && i - off < N - 1 }
         }
         const segG = (i) => { const k = i - ext.off; return k < 0 || k >= N - 1 ? 0 : Math.abs(own[k + 1] - own[k]) / ((arcPos[k + 1] - arcPos[k]) || 1) }
         const rung = (gc) => solve(ext, (i) => (i - ext.off < 0 || i - ext.off >= N - 1) ? Infinity : Math.min(capG, Math.max(gc, segG(i))), true)

@@ -43,6 +43,10 @@ just spawn a new subagent for task").
   bench window) or days of its own context.
 
 ## On wake
+0. **Arm the inbox ping** (the dashboard's *Ping orchestrator* button writes `ping.json` in the tracker's data folder).
+   Run this with Bash `run_in_background` (detached; it re-invokes you when it exits, with no time limit):
+   `f=/Users/ledogen/CodeShit/ledorepo/projects/cargame/ping.json; t=$(stat -f %m "$f" 2>/dev/null || echo 0); until [ "$(stat -f %m "$f" 2>/dev/null || echo 0)" != "$t" ]; do sleep 5; done; echo "owner pinged: read the inbox"`
+   When it exits, do step 2 now, then arm it again. Keep one armed at a time.
 1. `bash tools/lanes.sh` — every worktree's branch, ahead/behind, uncommitted files (a lane's WIP: never discard).
    A `lanes/<id>.now` line that says `running:` for an agent you are not running is stale: overwrite it with
    `stopped (blocked): <one line> · <HH:MM>`.
@@ -150,6 +154,46 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ### 11-29 04:00 — newest block, wins
 
+- **UPDATE 11-29 20:55 (REAL clock; the 'UPDATE 11-29 21:00 … 11-30 00:50' stamps above this line's siblings were written about 3 h fast, their order is right).** The ping watcher was NOT armed after the compact: re-armed (step 0 below; re-arm after every compact and every time it fires). Missed since 16:18: `feat335-clouds-look` = Not right (z-fighting/jitter, fog closer on Normal) → agent c2 RUNNING (Opus, CarGame-clouds, :3891). Inbox: tip per rank band → FEAT-343 + card `feat343-tip-by-rank-band` (reverses SM-INV-4, waits). TWO AGENTS RUNNING: s (FEAT-342 stages 0-2) and c2 (clouds). Next ids: DEC-561 · FEAT-344.
+- **UPDATE 11-30 00:50.** FEAT-342 build APPROVED (DEC-560; five calls taken as recommended, the owner said only "approved"). Lane s agent RUNNING stages 0-2 (scope class, style guide + tokens, job cards) in CarGame-feat342, branch `land/feat-342-roamer-ui`, port 3893; mock copies in its `wip/feat-342/mocks/`. On its report: check, then a FRESH agent for stage 3 (HUD + hold-B menu + scrollers), then 4-6. Stage 7/8 wait on canvas picks 11-13 (card `feat342-ui-references`). Nothing lands on main before the owner's drive. Next ids: DEC-561 · FEAT-343.
+- **UPDATE 11-30 00:30.** FEAT-342: DEC-559 (rank scroller colours, S blue). BUILD PLAN is in the ticket (section 'Build plan'), awaiting the owner's sign-off + five conflict calls on owed card `feat342-build-calls`. Scope grew: map sidebar (mock board MapSide on the canvas, picks 11-13 open), map itself a maybe. Do not start the build before the sign-off; then one lane on a `land/feat-342-*` branch, stage by stage. Next ids: DEC-560 · FEAT-343.
+- **UPDATE 11-29 23:50.** FEAT-342 canvas FULLY DECIDED: DEC-557 (abandon = lowest hold-B row, no B+up), DEC-558 (scroller colour ramp olive/mustard/orange/red behind the state words), trouble card signed off. The owner hand-edits board files too: re-read the BOARD file, not only the index, before publishing. NEXT: plan the build (plan mode, owner sign-off): Roamer section of UI-STYLE.md, then job cards, HUD + hold-B menu, trouble cards, tent sign, pump face. Check which of Z,X,C,V,B is free. Next ids: DEC-559 · FEAT-343.
+- **UPDATE 11-29 23:20.** DEC-556: energy/hunger scrollers coloured; job-details row only in the open hold-B menu; job card = long Accept + narrower Back with a round B glyph. Canvas redrawn. Left: 9 trouble card sign-off, 10 scroller colours sign-off; then plan the build (UI-STYLE.md for Roamer first). Next ids: DEC-557 · FEAT-343.
+- **UPDATE 11-29 23:00.** DEC-555 (canvas comment): rank timer / hunger / energy = one creeping scroller under a top arrow; red band for trouble cards; pay and deed plain ink; details key = first free of Z,X,C,V,B. Canvas: Hud3 redrawn with scrollers, Cards without colour squares, new board Trouble. Left: 7 HUD sign-off, 8 'B back' hint, 9 trouble card sign-off. Next ids: DEC-556 · FEAT-343.
+- **UPDATE 11-29 22:40.** DEC-554: job card keeps both time rows; pad cursor starts on Accept, D-pad up walks the expandable items, detail after a short pause; pages; no Decline button. Cards board redrawn. Decisions left on the orange note: 3 red band, 4 keyboard key, 5 pay/deed colour, 6 hover mark, 7 HUD sign-off, 8 'B back' hint. Next ids: DEC-555 · FEAT-343.
+- **UPDATE 11-29 22:20.** Canvas trimmed at the owner's word to two boards: Hud3 (the decided HUD) and Cards (six job cards; hoverables now dotted underline + a + box, pay/deed ink with a colour square). The removed boards' sources stay in the session scratchpad `roamer-ui/project/` (lost on reboot; the rulings are DEC-546..553). The orange note carries a numbered list of 7 decisions left. Two comment threads open on Cards.
+- **UPDATE 11-29 22:00.** DEC-553 (from canvas comments): side menu = symbol row in the job block (permutation C), job details from the first row of the hold-B list, click / one key on mouse and keyboard. Canvas board Hud3 = the current HUD (driving, B held, details open); Hud and Hud2 are history. OPEN: one or two time rows on the job card, hover on a pad, red band for trouble, the keyboard key for details. One comment thread open (job card). Next: when the owner closes those, plan the build (rewrite UI-STYLE.md for Roamer, then screens). Next ids: DEC-554 · FEAT-343.
+- **UPDATE 11-29 21:40.** DEC-552: Roamer HUD = job block bottom left; wallet, time, energy, hunger always visible; room for a minimap top left (not built, place reserved). Canvas board Hud3 draws it with the two side-menu options left (A folded tab, C symbol row in the job block) and the details sheet. OPEN: side menu A or C, the details button, one or two time rows on the job card, hover on a pad, red band for trouble. Next ids: DEC-553 · FEAT-343.
+- **UPDATE 11-29 21:00.** DEC-551: ink tent on a paper chip, pump per proposal, accents = double rule + rubber stamp, olive everywhere. Owner removed HUD layouts 1 and 3 (2 and 4 remain). Canvas also has Cards (one job card per mission type, hover expands) and Hud2 row D (job details on demand). The owner edits the canvas by hand: ALWAYS re-read `project/canvas.json` and any board from the artifact before publishing. OPEN: side menu A/B/C, the details button, one or two time rows, hover on a pad, red band for trouble. Two comment threads open on the canvas. Next ids: DEC-552 · FEAT-343.
+- **UPDATE 11-29 20:15.** DEC-550: green #556B1C (dry-hills olive), palette, one green band, JetBrains Mono set by USGS rules. Owner on HUD: likes layout 4 best, does not hate 2, wants the hold-B side menu reconciled with the style. Canvas now also has Hud2 (side menu A folded tab / B above the travel tag / C one legend box, each driving + B held), Objects (tent sign, pump face), Accents. OPEN on the canvas: HUD layout + side menu, tent, pump, accents, red band for trouble. Next ids: DEC-551 · FEAT-343.
+- **UPDATE 11-29 19:30.** Lane s DONE (no commits; materials in CarGame-feat342/wip/feat-342/: screenshots, `research.md`, `hud-inventory.md`, `old-dive/` mock-ups for tent, pump, lettering, accents, 5th HUD layout). NO AGENTS RUNNING. Canvas boards now: Main (5 greens, rec live oak #3F6B22), Hud (4 layouts over real day + night shots at true Small size, Tweaks switch for Big), Offer (today vs proposed), Palette (Set A). Still to put on the canvas: tent sign, pump face, lettering, accents. Canvas source copy: scratchpad only, re-read from the artifact before editing. Agent's passing note, not investigated: the PARK stencil covers the Tab/V keycap letters while driving.
+- **UPDATE 11-29 17:30.** FEAT-342 moved to a DESIGN CANVAS at the owner's word: https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp (Design type; source files in the artifact, edit by reading `project/<file>` then publishing with the same url; boards so far `Main.dc.html` = four greens, `Hud.dc.html` = four HUD layouts). DEC-549: HUD = paper labels, layout open. Agent s was redirected: NO dive page; it hands back screenshots + `research.md` + `hud-inventory.md` in CarGame-feat342/wip/feat-342/, which go onto the canvas (upload screenshots as assets). Next ids: DEC-550 · FEAT-343.
+- **UPDATE 11-29 17:00.** FEAT-342 narrowed by the owner in chat: DEC-546 (USFS brochure style), DEC-547 (Roamer storyline only; AUTOS menu/pause/settings are the engine's), DEC-548 (cream paper cards, real objects stay). **AGENT RUNNING: s (Opus) = the FEAT-342 picture sheet, a deep dive `.planning/dives/FEAT-342-roamer-brochure-style.html` on `land/feat-342-style-sheet` (CarGame-feat342, Vite 3893).** On hand-back: land the dive on main, point card `feat342-ui-references` at it. Next ids: DEC-549 · FEAT-343.
+- **UPDATE 11-29 16:20 (main = this commit, NOT pushed).** FEAT-287 closed on the owner's "Good: land it" (DEC-545). Charge blast + fuse are in the Sounds tab, played from the prototype worktree through the tracker's new `/wt/<worktree>/src/` route (FEAT-120 rows, status wip). New: FEAT-342 unify the UI on the map style; card `feat342-ui-references` asks the owner for references and three keep/replace calls on DEC-063; nothing is built before it. No agents running. Next ids: DEC-546 · BUG-286 · FEAT-343 · PERF-57 · ASSET-95 · INFRA-19.
+- **UPDATE 11-29 07:30 (wins over everything below):** main = 95adb793 + this commit, :8002 rebuilt at 95adb793, smoke
+  43 steps + pad-e2e green, NOT pushed. BUG-273 LANDED and closed (portal curvature held at 0.04 /m in
+  `_recoverFromHold`; 7 runs moved, all at portals). The ONLY red on main is road-clearance = BUG-274's two named pairs.
+  BUG-274 is the owner's pick, card `bug274-hugging-roads-reach`: narrow candidate C4 on `land/bug-274-narrow`
+  (CarGame-bug274n @ 9ffef0ae; 15 runs move, seed 3 fixed, seed 6 pair stays red; needs its measurement tally
+  stripped, a network-thread cost check and full gates before landing) vs broad C2+C3 on `land/bug-274-hugging-legs`
+  (CarGame-bug274 @ f919b790; 88 runs, a place loses its road). Sheet: CarGame-bug274n/wip/bug-274/sheet/contact3.jpg.
+  BUG-285 night stall: NOT reproduced in 12 sessions (cool machine; the originals were on a hot one), left open; bench
+  now records the program count. NO AGENTS RUNNING. Everything else waits on cards: `landed-1129-look`,
+  `feat326-boss-slice15-drive`, `feat338-assists-drive`, `feat335-clouds-look`, `feat340-tire-strength-after-fix`,
+  `bug274-hugging-roads-reach`, `givers-lines`, `tutorial-test-drives`. Unmeasured, cheap if asked: boss ram success
+  rate with vs without the BUG-281 fix (`boss-slide-proof --ram=3.5,-3.5 --variants=3`). Next ids: DEC-545 · BUG-286.
+
+- **UPDATE 11-29 morning (wins over the lines below):** main = 3bf02a31 + this commit, :8002 rebuilt there, smoke 43
+  steps + pad-e2e green. BUG-258 rounded ridges LANDED (DEC-538..544, BUG-277 opened, BUG-275 closed; the barricade
+  reset now returns on the row's own road; known reds vertical-curvature = BUG-273 and road-clearance = BUG-274 only);
+  it is item 11 on `landed-1129-look`. Boss prototype head 000d4415: + the load (ASSET-94 expedition-load.glb, 300 kg
+  welded, items 11-12 on its card); boss-slide-proof's 30 km/h rams are report-only per DEC-523 (one heap in five lets
+  a ram through on both owner seeds, already so before BUG-281; ram RATE vs the tire fix not measured; proof flags
+  --site --ram --variants --opt exist). fingerprint-world identical for the deck change. Clouds built, held for a look:
+  CarGame-clouds `land/feat-335-clouds` @ 9f1d3c8a on :3891, card `feat335-clouds-look` (19/19 gates; merge main before
+  landing). AGENT RUNNING: BUG-285 night stall (bench, quiet Mac). Queue after it: BUG-273, BUG-274 (road, one at a
+  time), FEAT-340 after its card. Next ids: DEC-545 · BUG-286.
+
 - **Main = 0b9a2b1e + this commit, NOT pushed (origin/main = 281e71a1; "dont push" stands).** :8002 rebuilt at
   0b9a2b1e. Landed 11-29 (two rounds; gates green, cdp-smoke 43 steps, pad-e2e ALL OK): PERF-56 map occluder + bench
   fixes, BUG-279, BUG-281 (gate bug281-rubble-pop-lab, BOSS sizes inlined until boss-slide.js lands), batch-1128
@@ -167,7 +211,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `feat338-assists-drive`. Merge main before landing.
 - **Cards open:** `landed-1129-look` · `feat326-boss-slice15-drive` · `feat338-assists-drive` ·
   `feat340-tire-strength-after-fix` (does DEC-531 stand now the pops were a bug; FEAT-340 waits on it) ·
-  `tutorial-test-drives` · `givers-lines` (rewritten: Items tab) · `feat287-bent-wheel-feel` · `feat120-clips` ·
+  `tutorial-test-drives` · `givers-lines` (rewritten: Items tab) · `feat120-clips` ·
   `feat120-straps` · `feat167-descs` · `feat247-vibration-feel`. CHECK `owed/*.answer.json` EVERY pass.
 - **Queue:** BUG-285 (major, night stall; needs a quiet Mac for the bench's freeze probe) · BUG-258 rulings on
   `land/bug-258b-ridge-round` (:3890; records from DEC-538) · FEAT-335 clouds (CarGame-clouds) · FEAT-340 after its card.

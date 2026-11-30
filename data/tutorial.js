@@ -1,11 +1,12 @@
 // ── FEAT-184: the tutorial seed ─────────────────────────────────────────────────────────────
-// THE SEED IS THE WHOLE WORLD (as data/scenarios.js). The owner's pick 2026-11-17 (DEC-402, from the round-3
-// search, wip/tut-seed-search-r3/): a 10.33 km day, the least hard driving over the whole tutorial (no climb over 20 %).
-// It replaced 3590618618 (DEC-351, too steep), which replaced 822480141 (FEAT-184's pick).
+// THE SEED IS THE WHOLE WORLD (as data/scenarios.js). The owner's pick 2026-11-28 (DEC-526, from the BUG-258 search on
+// the rounded ridges, wip/tut-r5/): a 7.04 km day, longest leg 1.75 km, 1436 hard metres, steepest climb/descent 24.5 %.
+// It replaced 1872706826 (DEC-402; the rounded ridges, DEC-513, moved its places so the tutorial no longer played),
+// which replaced 3590618618 (DEC-351, too steep), which replaced 822480141 (FEAT-184's pick).
 // It is the owner's named exception to "there is no default seed" (DEC-111, DEC-149): the first playthrough
 // ever is on it, and so is the main menu's "tutorial". Every other world stays random unless the player
 // types one. A world-generation change can move its places (BUG-121 moved every region once): re-pick then.
-export const TUTORIAL = { seed: '1872706826' }
+export const TUTORIAL = { seed: '2557780911' }
 
 // FEAT-184 (DEC-238): where mom's toss lands Larry's old pack — model-local m on her trailer-home-a (it faces −Z: the door
 // spans x 0.6–1.5, the stoop runs out to z −2.8), out in the yard (FEAT-288, owner 11-20: it used to land 1.6 m off the siding; now ~3 m once settled (the fresh item is set 0.6 m toward the house of where it is dropped), 0.1 m inside the pad's road-side edge at z −5.7), dropped from y m so it falls to the ground.

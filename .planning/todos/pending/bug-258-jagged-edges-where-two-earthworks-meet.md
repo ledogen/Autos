@@ -12,9 +12,9 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-(A) the bank-cliff fix is BUILT on `land/bug-258-bank-cliff` (worktree `CarGame-bug258a`), gate `junction-bank-cliff` green;
-landing waits on the affected gates (`node test/run-all.mjs --serial --changed=src/road.js,test/junction-bank-cliff.mjs,test/gates.mjs,test/bug258-crease-census.mjs`)
-and `fingerprint-world` vs main. Then owner: (B) rounded natural ridges is undecided — he asked for a better sheet.
+Landing request ready (lane b, 2026-11-29): main merged, owner's limits applied (DEC-538..544). The expedition-camp red is
+fixed (0336d160: the fade returns on the row's own road, DEC-540). Remaining reds: vertical-curvature (BUG-273) and
+road-clearance (BUG-274), known per DEC-544. Orchestrator: land.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -105,15 +105,26 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] Fix proposed to the owner with screenshot sheets (MESH == PHYSICS holds) — card `bug258-jagged-pick`
 - [x] (A) bank-cliff fix built as code, gate `junction-bank-cliff` (2026-11-24)
 - [ ] (A) affected gates green + fingerprint-world vs main, landed
-- [ ] (B) decided on a better sheet (owner)
+- [x] (B) decided: 4 m, offset knob declined (DEC-502, 2026-11-25)
+- [x] (B) built on `land/bug-258b-ridge-round`; ridgeRoundM 0 reproduces main's fingerprint bit for bit (2026-11-26)
+- [x] (B) owner: work toward B2, re-pick the tutorial seed (DEC-513, 2026-11-27); branch at B2
+- [x] (B) tutorial seed searched on B2 (334 random seeds), top 3 with sheets → owner card (2026-11-27)
+- [x] (B) owner picks the seed (B 2557780911, 2026-11-28); pinned in data/tutorial.js + test/tutorial-seed.mjs (DEC-526)
+- [x] (B) router-unrounded variant B1 built and measured against B2 (2026-11-26)
+- [x] (B) B1's red gates classified (Log 2026-11-26 b); seed-reroll re-pinned
+- [x] (B) B2's reds classified (Log 2026-11-27); 3 fixed/re-pinned (vertical-curvature open, scenario-route, camp-reach) + story-start-clear ruler
+- [x] (B) owner rules the three limits and three defects (card bug258-three-limits, DEC-538..544, 2026-11-28); applied 2026-11-29
+- [x] (B) landing run after main merge: 171/174, tutorial seed re-verified (2026-11-29)
+- [x] (B) expedition-camp seed 2611481022 sibling-leg return: fixed, own road first per DEC-540 (0336d160)
+- [ ] (B) landed
 
 ## Decisions
+- 2026-11-28, owner (card bug258-three-limits): "3. sure but with a buffer maybe '10m inside the wall' / all else approved" (DEC-538..544).
 - 2026-11-24, owner (card bug258-jagged-pick): "2. Build (A) only: the bank-cliff fix, no change to the raw world" — "start with A since its a pure bug fix and put it on main."
 - 2026-11-24, owner: BUG-64 closes; overlap walls stay in FEAT-77; this ticket covers the jagged edges, with BUG-64's sites as examples.
 
 ## Open questions
-- (B): build or not, on a better sheet. (C) not picked.
-- (B) changes the raw world (ridge tops ≤ 2.8 m lower; routes and streams re-derive). Acceptable for "rounder ridges"?
+- expedition-camp seed 2611481022 (Next steps): land known-red, or returnPoint prefers the truck's own road first.
 
 ## Links
 Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
@@ -132,3 +143,49 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   `junction-bank-cliff` (3 story regions, every junction leg): main 45 / 61 / 46 cliffs, worst 6.41 / 5.67 / 6.35 m
   (3.20 m at (−557, 163)) → 0; deck 0.000 m. Affected gates + fingerprint held at the orchestrator's word (owner playing).
 - 2026-11-25: fix (A) looked at, "All good". (B) picked at 4 m (DEC-502): landing branch next.
+- 2026-11-26 (lane a, `land/bug-258b-ridge-round` @ e74f6bf3, off main 82aba641): ridgeRoundM = 4 default, route workers
+  get it at init, `truncatedHeightField` now calls coarseHeight (its hand copy would miss the knob). No coarseOctaveOffset.
+  rr 0 = main bit for bit (fingerprint-world). 3 random seeds, rr 0 → 4: streams +0.3 / +2.1 / +8.2 % m, roads −1.7 / −0.7 /
+  −1.8 % km, nodes 71→65 / 73→66 / 70→70. Gates 144/162: re-fixed x-junction (BUG-179 two-leg bends) + tunnel-x-junction
+  (re-picked seeds); still red, all green on main: vertical-curvature (2.33 /m open-road crest, seed11), road-clearance,
+  road-overlap-join, road-loop-trim, bank-steps (10 > 7), connector-bend-bumps, road-pad-fill, rockslide-physics,
+  scenario-route, expedition-camp, story-start-clear, seed-reroll, tutorial-seed, demolition-site, paper-guide-keep,
+  camp-reach. Log `wip/bug-258/gates-land.log`; sheet `wip/bug-258/land-sheet.jpg` (worktree, git-invisible).
+- 2026-11-26 b (lane a, head 93d5bd1a): B1 = router corridor field unrounded (4f8604aa). Field gap rounded vs not: p50 0.2 m, p99 1.6 m,
+  p99.9 2.5-3.0 m (≈1.44 m per octave crest, 5.7 m only at the noise origin). 3 seeds roads −2.6/+0.04/−0.5 %, nodes −2/0/0 (B2 −1.7/−0.7/−1.8 %,
+  −6/−7/0); fingerprint sections differ in all 6 windows for both (surface moves by design). Gates 151/162 (B2 146): red connector-bend-bumps
+  (capture node now a T; class-4 grade +0.2 %), rockslide replay, story-poi + multi-drop-tour + paper-reroute (seed 6/3200351065 planners),
+  expedition-camp, demolition-site, camp-reach, stream-carve (1/368 probe 1.08 m), tutorial-seed. seed-reroll re-pinned 873064618 (82af9929).
+- 2026-11-27 (lane a): branch → B2 (reverted B1 4f8604aa/93d5bd1a), main merged. Affected gates 148/162 → fixes: 9fb718ae
+  vertical-curvature reads the deck probe within 5 cm of a span (seed 11's 2.33 /m "crest" was the hill's skin at a portal face
+  on the sample grid; the wheel query uses the probe); 24899960 scenario-route 4 poses re-extracted (same runs, 1.6-11.9 m);
+  dcfec117 growArea bisects ρ to 1 cm (a 3-front ball fell > 1 m short, seed 6 655/656 m); 0a70e41c story-start-clear ruler
+  362666972 → 3752065126. Re-runs green (scenario-route, camp-reach, camp gates; vertical-curvature open). Still red, B2-caused,
+  code unchanged: vertical-curvature bore 0.041 > 0.040 /m (seed 3 portal, main 0.036) · road-clearance 2 pairs, two legs of one
+  node (24.0 / 26.6 m vs 28.5) · connector-bend-bumps 2 pinned sites gone + class-1 3872516096 banks/bump/field (field 2.0 cm) ·
+  road-pad-fill aspect 41 > 40 (seed 7 pad) · expedition-camp 3 seeds, fade return on the row's road 135-238 m away (rule 100 m) ·
+  demolition-site turn-back premise at reqSigns@54 · paper-guide-keep (seed 1's tie gone; FEAT-311 12 rises). Instance gone, re-pin
+  by census: road-loop-trim (2 of 4 sites), road-overlap-join (its one pair). bank-steps 7 → 10 sites: rate main vs B2 pending.
+  tutorial-seed red until the owner's pick. paper-reroute (BUG-267) green. Log wip/bug-258/gates-b2*.log.
+- 2026-11-28 (lane c, merge 7f316ea4): main merged clean. Seed B re-walked on the merged tree: every card figure the same
+  (7.04 km, longest 1.75 km, 1436 hard m, 24.5/24.5 %) except mom's-door sun now behind a tree (block 15.3° vs 13.9°;
+  the joint's sun still clear). Pinned b1fb1172 (DEC-526). Re-pins: road-loop-trim 6f74835f (2 sites route loop-free,
+  + 2859146312), overlap-join 714a0dae (promoted T moved 62 m), demolition-site 0807079d (turn-back premise), paper-guide-keep
+  d77bb5ef (tie → seed 24) + fix 3d5e6c50 (distancesLeft matched a twice-driven road's first pass: 12 rises → 0).
+- 2026-11-28 b (lane c): the four lane reds are PRE-EXISTING classes rounding moved onto pinned sites (rr0 = main's terrain;
+  censuses in wip/bug-258/c/). poi-pad-spike: the 0.149 m vertex is a driveway mouth flush with the asphalt (DEC-498), 0.15 m
+  over the no-pad shoulder; the gate's envelope omits driveway designs: 8/8 random seeds at rr0 read 0.148-0.150 m. vertical-curvature: 12 seeds bore
+  sharpest 0.035 (rr0) vs 0.036 (rr4). road-clearance: gated shared-node pairs 2/10 seeds rr0, 0/10 rr4. connector-bend-bumps: class-1
+  banks disagree at gentle connectors on main too (792126976 (435.9,109.4) 0/8.29°; 930855748 (-114,-569) 0/5.04°); 2 gone sites re-pinned 77d6a87c.
+- 2026-11-28 c (lane c): poi-pad-spike green 152d8308: the band takes each bench's driveway design (road-carve.js driveAt, less
+  the clearance eased by its s, as _withPoiPad grades it) + a check that ground + 0.2 m at the widest mouth vertex still reads as
+  a spike. Census 10 random seeds × 2 terrains: pad-only band worst 0.126-0.151 m (18 of 20 windows) → 0.000 m with driveways.
+  BUG-275 bank mean landed (58d9fb31); BUG-273 and BUG-274 stopped with diagnoses in their tickets.
+- 2026-11-29 (lane b): merged main (53483c43, clean). 809e89c0 bank-steps 7 -> 10, pad-fill aspect 40 -> 45, expedition-camp own-road
+  return = first spot within 10 m of the 10 m-inside line; DEC-538..544 0d0e3e17; BUG-277 opened, BUG-275 closed. tutorial-seed green
+  post-merge (7.02 km). Landing run 171/174: bank-steps 10, pad aspect 41.1, connector-bend-bumps green; red vertical-curvature
+  (BUG-273), road-clearance (BUG-274, 2 pairs), expedition-camp seed 2611481022 (sibling-leg return, pre-existing on the branch;
+  main green on its 8 seeds). Probe wip/bug-258/ec-probe.mjs.
+- 2026-11-29 (lane b): 0336d160 returnPoint returns on the row's own road (road of the nearest barricade within 60 m), falling
+  back to the nearest spot of any road (DEC-540). expedition-camp green on all 8 seeds. Affected run (41 gates, --serial)
+  started detached, log wip/bug-258/ec-gates.log; not finished at hand-off.
