@@ -228,8 +228,8 @@ story CSS flips with no per-rule edit.
 **The driving HUD** (stage 3, DEC-552, DEC-553, DEC-555 to DEC-560; spec `wip/feat-342/mocks/Hud3.dc.html`)
 - Top right: the wallet tag (money, deeds, clock) and under it one tag with the energy and hunger scrollers, always visible. Top left
   is left empty for a future minimap. Bottom left is the **job block**: olive band (JOB and the giver), the distance large, Due in
-  and Pays rows in plain ink, the rank scroller, then the **action symbols** as its bottom row (`main.js _mountRoamerHud` moves the
-  existing nodes in; ids unchanged). A click on the block, the **B** key, or the hold-B list's first row opens it to the job
+  and Pays rows in plain ink, the rank scroller, with the **action symbols** as a column on its left (`main.js _mountRoamerHud` moves the
+  existing nodes in; ids unchanged). A click on the block or the list's first row opens it to the job
   details sheet in place.
 - **Scroller** (rank, energy, hunger; `.sc`): a label, a tape of equal-width cells sliding under a fixed small top arrow, the cell
   colours behind white words (olive, mustard, orange, red; rank S blue). `tapeX` (src/rank-timer.js) places the value; the creep
@@ -245,6 +245,21 @@ story CSS flips with no per-rule edit.
   run the map's list column is paper with an olive band holding the tabs and the clock, and the legend canvas (map2d.js, tokens read
   off the page) is a boxed panel with the same band and rule. The "double click to teleport" chip takes the paper-label style. Free
   roam keeps the AUTOS look (everything keys off `body.roamer`).
-- **Hold B** (RB in Ventura Highway, drawn as a pill): the symbol row grows into a list, Job details, Inventory, Truck ("park first"
-  while locked), Recovery, Make camp, and Abandon job last in red. D-pad up and down move, the ends hold, release opens. Keyboard
-  keys stay direct; the job details key is B, abandon is J.
+- **The side column** (DEC-568, replaces the symbol row of DEC-553; spec `wip/feat-342/mocks/R2Menu.dc.html`): the action symbols are a
+  vertical column attached to the LEFT of the job panel (`#hud-icons` before `#jb-panel` in `#job-block`, bottom-aligned), exactly one
+  symbol wide at rest (34 px incl. its border at Small UI), unframed ink on paper with the panel's own 2 px border. Dim = cannot act, full = can,
+  a 2 px olive ring = in use. Controller: "hold" stacked over the B glyph at the top, symbols only. Keyboard: each key under its symbol
+  (ONE rule, `body.roamer .hud-icon .keycap`; its comment holds the corner-tag variant: a one-rule switch). Hold B (RB in Ventura
+  Highway) on a controller, or the keyboard's B held, or the mouse over the column, widens it IN PLACE into the list and pushes the panel
+  right: Job details, Inventory, Truck ("park first" while locked), Tow truck, Make camp, Abandon job last in red; cursor row outlined,
+  D-pad up and down, the ends hold, release opens. Keyboard rows show their key. Every key works without opening it. With no job only
+  the symbols that apply show. Keyboard keys: Tab inventory, V truck, X tow truck, Z camp, J abandon; **Job details has no key** (B is
+  the hold key; C, the first free letter, is the camera's, camera.js), so it is the list's first row or a click on the block. Job
+  details open on their own right after accepting and fold away when the truck leaves the start circle or the list opens (no animation yet).
+- **Fragile readout** (DEC-568, style A): two rows in the rows' grammar inside the block: "Cargo 95% [bar]" (the load's condition, olive
+  to red) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
+  mustard past the 1 % mark, red at the break). Same nodes as the free-roam tall bars, driven by `--jg-v` / `--jg-pos` / `--jg-h`.
+- **Vehicle diagnostics** (DEC-568, style A): the damage screen's four bands read olive (80-100), mustard (50-80), orange (30-50), red
+  (0-30) (`--ds-sound/-worn/-damaged/-failing`, src/damage-screen.js), every part outlined in ink, the legend bar the same four. Whether the
+  screen's band is red or olive is not ruled; it stays red. The palette is the colour-blind-hostile one the owner accepted; an
+  accessibility scale is his later idea. No night dimming (ruled out).

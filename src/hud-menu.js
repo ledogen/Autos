@@ -1,9 +1,9 @@
 /**
  * The controller's icon menu (owner, 2026-10-21): hold B (RB in the Ventura Highway pad layout, DEC-431 — gamepad.js
- * drives it either way) and the action symbols (index.html #hud-icons, the bottom row of the Roamer job block) grow into a
+ * drives it either way) and the action symbols (index.html #hud-icons, the side column left of the Roamer job panel, DEC-568) widen into a
  * list. D-pad ↑/↓ walks it, releasing B opens the highlighted row, and a quick tap opens the pre-selected
  * one. gamepad.js drives it through pad.hudMenu (open / move / select / cancel). The keyboard never
- * does: Tab / V / Z / X / B / J stay direct.
+ * walks it (its B hold and the mouse hover open the same list as body.hud-list, main.js); Tab / V / Z / X / J stay direct.
  *
  * It owns no actions. Every row is a .hud-icon whose click handler already does its job, so selecting is a click().
  * FEAT-342 (DEC-553, DEC-556, DEC-557): the list reads Job details (while a job is in hand), Inventory, Truck, Recovery, Make
