@@ -12,7 +12,7 @@ lane: engine & world
 # PERF-57: Bench the audit's suspected wasted work
 
 ## Next steps
-Owner: one call per suspect. Audio is the only measured win: −1.1 % of main-thread work driving, −1.7 % parked. Land it or not. Physics allocations and the HUD: recommend no fix. The suspect 2 bench was still running at hand-off: its log is `../CarGame-perf57-base/perf-runs/p57-alloc.log`. The next agent reads it, fills the row below, and checks `pmset -g log` for sleep after 13:56.
+Owner: one call per suspect. Audio is the only measured win: −1.1 % of main-thread work driving, −1.7 % parked. Land it or not. Physics allocations and the HUD: recommend no fix. The suspect 2 bench was stopped at hand-off: the machine stopped being quiet (FEAT-342 lane), so the session is void. It is OWED on a quiet machine: from `../CarGame-perf57-base`, run `node test/playtest-bench.mjs --b=../CarGame-perf57-2 --reps=2 --seeds=1 --fake-audio --out=perf-runs/p57-alloc`, then fill the row below.
 
 ## Summary
 Three suspects, all from reading only: (1) about 100 audio parameter writes per frame, mostly repeats; (2) 250 to 350 throwaway objects per physics step; (3) HUD work redone every frame (rank timer styles, job-promise rows, the offer card rebuilt 10 times a second while parked; note FEAT-342's branch rewrites the rank timer).
@@ -44,7 +44,7 @@ fingerprint-physics base vs trial: **ALL IDENTICAL**.
 | heap allocated / step (node) | 151.5–152.2 KB | 144.3–144.7 KB (−5 %, ≈ 190 objects) |
 | µs / step, 3 interleaved runs | 63.2–64.1 | 64.1–64.7 (no change) |
 | GC / step for ALL physics garbage | 0.71–0.82 µs | same (≈ 0.05 ms/s) |
-| bench drive mainMi / physMi p99 | pending: p57-alloc.log | |
+| bench drive mainMi / physMi p99 | OWED (the session was void, stopped when the machine stopped being quiet) | |
 
 47 % of the step's bytes (68 KB) are attributed to `stepSuspensionSubsteps` itself, which makes no object literals. That is most likely number boxing: doubles stored as small heap objects in mid-tier (Maglev) code. The function never reached the top tier (TurboFan) in node. The audit's named sites are about 24 % of the bytes.
 Verdict (pending the bench): **not worth it** unless the bench shows a drop outside noise. Fix touches physics.js, suspension.js and physics-engine.js. Risk: fingerprint-physics plus the debris gates.
@@ -60,4 +60,4 @@ Verdict: **not worth it.** A real fix would key the offer branch of `_renderMiss
 
 ## Log
 - 2026-11-30 — minted by the orchestrator.
-- 2026-11-30 — p57: trials perf/57-audio 72e742fc (bench −20/−16 Minstr/s drive/park, outside noise) and perf/57-alloc 819d077f (fingerprint identical, heap −5 %, no node time change; bench running at hand-off). HUD on feat-342: churn already gone. Not measured: audio render thread, in-browser GC.
+- 2026-11-30 — p57: trials perf/57-audio 72e742fc (bench −20/−16 Minstr/s drive/park, outside noise) and perf/57-alloc 819d077f (fingerprint identical, heap −5 %, no node time change; bench owed: void, stopped when the machine stopped being quiet). HUD on feat-342: churn already gone. Not measured: audio render thread, in-browser GC.
