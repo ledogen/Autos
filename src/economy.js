@@ -240,9 +240,6 @@ export const ECONOMY_PARAMS = {
     roadsideMarkup: 1.5,  // [DEFAULT]
 }
 
-/** Rank colours, ratified: D·C·B·A·S = red·orange·yellow·white·blue (DESIGN.md). */
-export const RANK_COLOR = { D: '#ff5a4e', C: '#ff9f43', B: '#ffdc3c', A: '#ffffff', S: '#5ab6ff' }
-
 // ── Pure functions ─────────────────────────────────────────────────────────────────────────
 
 /**

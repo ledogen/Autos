@@ -41,7 +41,7 @@
 
 import { computePar, routeDistance, gradeRun, PAR_REF, PAR_SLACK } from './par.js'
 import { roadQuality } from './road-quality.js'
-import { DAY_PARAMS } from './day.js'
+import { DAY_PARAMS } from './day-params.js'
 import { runLog, scalars } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
 // FEAT-291: a multi-drop is ordered and guided by the paper round's tour planner. A cycle (paper-route.js imports this
 // file) that is safe: neither module touches the other's bindings at load time, only inside functions.

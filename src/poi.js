@@ -24,7 +24,7 @@
 
 import { PROP_MODELS, modelsTagged } from '../data/prop-models.js'   // FEAT-59/60: authored collision metadata
 import { REGION_MARGIN, buildGraphAdj, graphDijkstra, edgeLeaves, MissionSystem } from './mission.js'   // FEAT-61: the wall a customer must sit inside; FEAT-103: the camp's road; BUG-128: a road that leaves it; FEAT-292: the planner that measures the requisition
-import { requisitionTotal } from './offer-board.js'   // FEAT-292 (DEC-424): the requisition's loaded total, as the board plans it
+import { requisitionTotal } from './requisition.js'   // FEAT-292 (DEC-424): the requisition's loaded total, as the board plans it
 import { houseRungs, roadDistFromLarry, idKey } from './paper-route.js'   // FEAT-61: the ladder placement serves, in road metres
 import { SOURCES } from '../data/offers.js'           // FEAT-67: which types post offers (→ `jobs`)
 import { hash32, mulberry32 } from './seed.js'        // per-edge / per-POI PRNG keys (byte-stable)
