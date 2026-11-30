@@ -8444,6 +8444,8 @@ function _updateJobBlock () {
 document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
 document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.target.closest('.jc-x')) _toggleJobDetails(false) })
 document.getElementById('jobdet-icon')?.addEventListener('click', () => _toggleJobDetails())
+// DEC-568: in the open list a row is its words too: a click on the row itself (not on a card inside it) presses its symbol.
+document.getElementById('hud-icons')?.addEventListener('click', (e) => { if (e.target.classList.contains('hud-row')) e.target.querySelector('.hud-icon')?.click() })
 // DEC-568: B is the keyboard's hold key now, and C (the first free key) is the camera's (camera.js), so the details have NO key yet:
 // the list's first row, a click on the block, or the pad's hold-B menu. The owner picks the key.
 
