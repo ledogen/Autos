@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-342: Unify the Roamer storyline's UI on the map's style
 
 ## Next steps
-Lane: build the picture sheet (a deep dive page) with the open picks drawn in real colours. Owner: answer it. No game screen changes before that.
+The discussion lives on a design canvas (Links). Orchestrator: add real screenshots and the remaining boards when lane s hands back its materials. Owner: pick on the canvas or in chat. No game screen changes before that.
 
 ## Summary
 Every menu, card and HUD piece is reworked to one style, guided by the in-game map. The owner supplies the references.
@@ -34,6 +34,7 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - The warm green and the rest of the palette; header band colour roles; heading lettering (current font vs USGS style).
 
 ## Links
+Design canvas (private to the owner): https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp
 Reference images: `wip/ui-refs/` in the main checkout (git-invisible).
 
 ## Log
