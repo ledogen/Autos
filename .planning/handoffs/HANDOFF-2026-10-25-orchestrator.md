@@ -458,3 +458,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Canvas: boards R2Menu / R2Bars / R2Diag / R2Night at x 4700, y 7300+, note `r2note` (P1-P7); generator `scratchpad/r2gen.py` (session scratchpad). Card `feat342-workshop` rewritten for P1-P7.
 - Owner asked for criticism of night darkening: my recommendation on the note is no night mode now, drive a real night first.
 - QUEUE: PERF-57 bench (quiet machine, after the FEAT-342 agent). Open cards from today: feat342-workshop, qual37-road-fallbacks, audit2-picks, infra19-seed-set.
+
+## UPDATE 11-30 16:10: FEAT-342 round one built
+- `land/feat-342-roamer-ui` now contains main (merge cce4b2ab) + DEC-566/567 items + map sidebar; shots `CarGame-feat342/wip/feat-342/round2/`. Affected gates green; vite build not re-run after the last edits; cdp-smoke line 2614 edited blind. Unverified: pad on the new rows, a real late rank scroller.
+- Waiting on the owner: P1-P7 (card `feat342-workshop`), paper-route staging wording. No agent running. NEXT: PERF-57 bench can start (machine quiet).
