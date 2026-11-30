@@ -5,7 +5,7 @@ status: open
 severity: major
 opened: 2026-11-29
 source: owner, tracker inbox 2026-11-29 — "we need to unify the ui. lets use the map style to guide us. prompt me to pick a bunch of references i can give you to rework all the menus and styles to match."
-relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
+relates: DEC-546, DEC-547, DEC-548, DEC-549, DEC-550, DEC-551, DEC-552, DEC-553, DEC-063, DEC-383, DEC-421, DEC-528, .planning/research/UI-STYLE.md, src/map2d.js, index.html
 ---
 lane: unplaced
 
@@ -33,12 +33,12 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner, canvas comment on the job card: "needs weight if freight, type of fragile if fragile, current stock if haul, etc. use "available for" for the time limit, needs to show the modifier. to reduce the amount of text we can use hover expands to describe the mission modifier, maybe the haul stock information, etc. show me a card for each mission type in the next rev". Drawn on the canvas board Cards (six mission types).
 - 2026-11-29, owner: ink tent on a paper chip; pump per the proposal; accents = double rule + rubber stamp; dry-hills olive everywhere (DEC-551).
 - 2026-11-29, owner: job block bottom left; wallet, time, energy and hunger always visible; room for a minimap top left; layouts 1 and 3 removed (DEC-552).
+- 2026-11-29, owner: side menu = symbol row in the job block (permutation C); job details open from a row in the hold-B menu, click or one key on mouse and keyboard (DEC-553).
 
 ## Open questions
-- How the hold-B side menu looks in the decided layout: a folded tab on the right edge, or a symbol row in the job block.
 - Job card: one time row or both ("available for" and "time limit"); what replaces hover on a controller.
 - A red band for trouble cards (not ruled).
-- Which button opens the job details (D-pad up, a row in the hold-B index, click / a key).
+- Which keyboard key opens the job details.
 
 ## Links
 Design canvas (private to the owner): https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp
