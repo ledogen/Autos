@@ -240,8 +240,8 @@ export const ECONOMY_PARAMS = {
     roadsideMarkup: 1.5,  // [DEFAULT]
 }
 
-/** Rank colours, ratified: D·C·B·A·S = red·orange·yellow·white·blue (DESIGN.md). */
-export const RANK_COLOR = { D: '#ff5a4e', C: '#ff9f43', B: '#ffdc3c', A: '#ffffff', S: '#5ab6ff' }
+/** Rank colours (DEC-559, replacing DESIGN.md's white A): S blue, then A·B·C·D = olive · mustard · orange · red, the Roamer palette. */
+export const RANK_COLOR = { D: '#C4302A', C: '#B5622A', B: '#A8862A', A: '#556B1C', S: '#2F6FA8' }
 
 // ── Pure functions ─────────────────────────────────────────────────────────────────────────
 

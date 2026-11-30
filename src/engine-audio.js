@@ -85,7 +85,7 @@ export function audioClockLive () {
  *
  *   world sounds → WORLD bus ─┬─ dry ────────────────┬─ cab lowpass ─→ MASTER bus → speakers
  *                             └─ tunnel reverb (wet) ─┘                    ↑
- *   UI sounds (the rank bar's heartbeat and glass, the result card) ───────┘
+ *   UI sounds (the result card) ───────┘
  *
  * The WORLD bus carries everything that happens in the world (engine, tires, wind, the truck's
  * contacts, the pump, crickets…). On it: FEAT-163's tunnel reverb, a ConvolverNode (the browser's

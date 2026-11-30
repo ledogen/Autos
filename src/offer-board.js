@@ -1145,11 +1145,12 @@ export class OfferBoard {
             : sp.load ? { label: 'Weight', value: `${sp.massKg} kg`, lead: true,
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
             : null
+        const bonusText = sp.bonus && `${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))}) — ${gateLine(sp.bonus.gate, sp.family, this._region, cargoId, km)}`
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
             !lead && sp.family !== 'papers' && { label: 'Load', value: `${sp.massKg} kg` },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
-            deedText && { label: 'Deed', value: deedText }].filter(Boolean)
+            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText }].filter(Boolean)
         return {
             family: sp.family,
             badge: jobBadge(sp),
@@ -1167,8 +1168,7 @@ export class OfferBoard {
             // result card: "Optional item: Compressor (−$20) — if B or better". Larry's card never rolls one.
             // The price is capped at what the job pays (itemCost), so the card
             // prints a plain "(−$N)" (DEC-254, owner 2026-11-15: "at most" dropped).
-            bonus: sp.bonus ? `Optional item: ${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))})`
-                + ` — ${gateLine(sp.bonus.gate, sp.family, this._region, cargoId, km)}` : null,
+            bonus: bonusText && `Optional item: ${bonusText}`,
             // R-09: the deed line — what this job adds toward the camp, and the number behind it.
             // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better.
             deed: sp.family === 'papers' ? null

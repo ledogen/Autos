@@ -172,6 +172,7 @@ export class InventoryScreen {
     this.dock = document.createElement('div')
     this.dock.id = 'inv-dock'
     this.dock.className = 'hud-row'
+    this.dock.dataset.name = 'Inventory'   // FEAT-342: the Roamer hold-B list's row name
     this.dock.innerHTML = `<div id="inv-icon" class="hud-icon" title="inventory (Tab, parked)">${ICON}${keycap('Tab')}</div>`
     ;(this.zone || document.getElementById('hud-icons') || document.body).appendChild(this.dock)
     this.iconEl = this.dock.querySelector('#inv-icon')

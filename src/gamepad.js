@@ -146,10 +146,11 @@ export const BINDINGS = [
   { action: 'damage screen',         key: 'v',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   { action: 'camp',                  key: 'z',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   { action: 'recovery',              key: 'x',         pad: 'B (hold, ↑/↓, release)', role: 1 },
-  // FEAT-125 pad audit [DEFAULT]: the job's two-press abandon button, mouse-only until now — the B menu's
-  // last entry (never pre-selected, hud-menu.js) and J on the keyboard. FEAT-195 (owner, 2026-11-11): its pad
-  // binding is B held + ↑ — ↑ from the pre-selection (the top) wraps straight to it — and the keycap says so.
-  { action: 'abandon job (parked; twice)', key: 'j',  pad: 'B + ↑ (hold B, ↑, release)', role: 1 },
+  // FEAT-342 (DEC-553, DEC-555): the job details sheet is the hold-B menu's first row and B on the keyboard.
+  { action: 'job details',           key: 'b',         pad: 'B (hold, ↑/↓, release)', role: 1 },
+  // FEAT-125 pad audit [DEFAULT]: the job's two-press abandon button, mouse-only until now. FEAT-342 (DEC-557): the hold-B menu's LAST
+  // row, reached with ↓ (no B + ↑ shortcut); J on the keyboard. The row names the action for src/tut-gate.js.
+  { action: 'abandon job (parked; twice)', key: 'j',  pad: 'B (hold, ↓ to the last row, release)', role: 1 },
 ]
 const BUTTON_KEYS = Object.fromEntries(BINDINGS.filter(b => b.button != null).map(b => [b.button, b.key]))
 // While a menu owns the screen (pad.menuActive, from src/menu-nav.js) the pad speaks the menu's keys

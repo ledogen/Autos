@@ -8,18 +8,15 @@
 //      D open-ended, degenerate par → no layout.
 //   2. The offer's gate maps to the line where that letter LAPSES (gate X earned at X-or-better,
 //      economy.js bonusEarned): S→S/A, A→A/B, B→B/C, C→C/D; no gate → no marker; D never a gate.
-//   3. Calm → flashy near the edge, and nowhere else: intensity is exactly 0 further than
-//      escalateS from the next line, ramps monotonically to 1 on it, drops back when the line
-//      goes past, and is 0 for good once in D (nothing left to sweat).
-//   4. The beats fire ONCE, on the crossing step — the bonus gate ("bonus lost") and the C/D line
+//   3. The beats fire ONCE, on the crossing step — the bonus gate ("bonus lost") and the C/D line
 //      ("too slow") — whatever the step size, and never when the clock stands still.
-//   5. The gate and the C/D line are HEAVY; the lines you were not banking on are not.
-//   6. NO DIGITS ON THE SURFACE. The DOM driver in main.js never calls formatTime and never
+//   6. tapeX (FEAT-342, DEC-555): the scrollers' shared geometry — equal cells, piecewise linear, the open last cell stops mid-cell.
+//   4. NO DIGITS ON THE SURFACE. The DOM driver in main.js never calls formatTime and never
 //      writes a time string — the module hands out seconds for the strip's geometry only.
-//   7. rank-timer.js imports nothing (pure; headless by construction).
+//   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, DEED_KEEP, rewardTone } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from '../src/rank-timer.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
 import { bonusEarned } from '../src/economy.js'
 import { readFileSync } from 'node:fs'
@@ -56,7 +53,7 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('uses the thresholds handed in (frozen at accept), not the default', near(Lt.bands[0].t1, 0.70 * PAR) && near(Lt.bands[2].t1, 0.78 * PAR))
   check('degenerate par → null layout', rankTimerLayout(0, T) === null && rankTimerLayout(NaN, T) === null && rankTimerLayout(-5, T) === null)
   check('missing thresholds → null layout', rankTimerLayout(PAR, null) === null)
-  check('null layout → calm frame', rankTimerFrame(null, 10, 9).intensity === 0 && rankTimerFrame(null, 10, 9).next === null)
+  check('null layout → hidden frame', !rankTimerFrame(null, 10, 9).shown)
 }
 
 // ── 2. the gate marks where that letter lapses ───────────────────────────────────────────────
@@ -72,30 +69,6 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('D is never a gate → no marker', rankTimerLayout(PAR, T, 'D').gateT === null)
 }
 
-// ── 3. calm → flashy near the edge, nowhere else ─────────────────────────────────────────────
-{
-  const L = rankTimerLayout(PAR, T, 'S')
-  const sLine = T.S * PAR
-  check('intensity is exactly 0 beyond escalateS from the next line',
-    rankTimerFrame(L, sLine - P.escalateS - 0.01, 0).intensity === 0 && rankTimerFrame(L, 0, 0).intensity === 0)
-  let mono = true, prev = -1
-  for (let e = sLine - P.escalateS; e <= sLine; e += 0.1) {
-    const i = rankTimerFrame(L, e, e - 0.1).intensity
-    if (i < prev - 1e-12 || i < 0 || i > 1) { mono = false; break }
-    prev = i
-  }
-  check('intensity ramps monotonically 0 → 1 over the last escalateS seconds', mono && near(prev, 1, 1e-6))
-  check('on the line, intensity is 1', near(rankTimerFrame(L, sLine, sLine - 0.1).intensity, 1))
-  // Day-1 A and B bands are 0.04 × par = 7.2 s wide, inside the window: past the S line the bar
-  // is already sweating the A/B line (lightly — see 5).
-  const justPast = rankTimerFrame(L, sLine + 0.1, sLine)
-  check('past the S line the next line is A→B and the ramp restarts against it',
-    justPast.next.letter === 'B' && near(justPast.intensity, 1 - (T.A * PAR - (sLine + 0.1)) / P.escalateS))
-  check('in D nothing is ahead and the bar is calm',
-    rankTimerFrame(L, PAR + 5, PAR + 4.9).next === null && rankTimerFrame(L, PAR + 5, PAR + 4.9).intensity === 0
-    && rankTimerFrame(L, 10 * PAR, 10 * PAR - 1).letter === 'D')
-}
-
 // ── 3b. not on screen until it matters (owner, 2026-10-01) ───────────────────────────────────
 {
   const L = rankTimerLayout(PAR, T, 'S')
@@ -106,24 +79,6 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('…and stays shown through A, C and D to the end of the job',
     rankTimerFrame(L, sLine + 1, sLine).shown && rankTimerFrame(L, PAR - 1, PAR - 2).shown && rankTimerFrame(L, 3 * PAR, 3 * PAR - 1).shown)
   check('a job whose S band is shorter than appearS shows from the start', rankTimerFrame(rankTimerLayout(15, T, null), 0, 0).shown)
-  // Owner, 2026-10-03: closeAfterDS into D the strip closes; the Rank: D tile (`shown`) stays.
-  const dLine = L.slowT
-  check('the strip is up with the timer before D and on the C/D line',
-    rankTimerFrame(L, sLine + 1, sLine).barShown && rankTimerFrame(L, dLine, dLine - 0.1).barShown)
-  check('…still up just short of closeAfterDS into D',
-    rankTimerFrame(L, dLine + P.closeAfterDS - 0.01, dLine + P.closeAfterDS - 0.02).barShown)
-  check('…closed closeAfterDS into D while the tile stays',
-    !rankTimerFrame(L, dLine + P.closeAfterDS, dLine + P.closeAfterDS - 0.01).barShown &&
-    rankTimerFrame(L, dLine + P.closeAfterDS, dLine + P.closeAfterDS - 0.01).shown &&
-    rankTimerFrame(L, dLine + P.closeAfterDS, dLine + P.closeAfterDS - 0.01).letter === 'D')
-  check('the strip is never up while the timer is hidden', !rankTimerFrame(L, 0, 0).barShown)
-  check('appearS is inside what the view shows ahead (the line is on screen the moment the bar pops)',
-    P.appearS <= (1 - P.pointerFrac) * P.viewW / P.pxPerS)
-  // Owner, 2026-10-01: the targets are A–D, so from the moment the bar pops they hold at least
-  // half of it — the S band (what is behind the pointer + appearS ahead) is at most half the view.
-  check('at the pop the S band is at most HALF the view (A–D get the rest)',
-    P.pointerFrac * P.viewW + P.appearS * P.pxPerS <= P.viewW / 2 + 1e-9)
-  check('the day-1 A and B bands are real targets, not slivers (≥ 40 px each)', 0.04 * PAR * P.pxPerS >= 40)
 }
 
 // ── 4. the beats fire once, on the crossing step ─────────────────────────────────────────────
@@ -156,19 +111,19 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('gate C: the bonus and the slow beat land on the same step', fc.lost && fc.slow)
 }
 
-// ── 5. heavy lines ───────────────────────────────────────────────────────────────────────────
+// ── 5. tapeX: the scrollers' shared geometry ─────────────────────────────────────────────────
 {
+  const B = [0, 10, 30, 40, 100], W = 80   // four cells; the last is open-ended
+  check('tapeX: before the start and at it is the left edge', tapeX(-5, B, W) === 0 && tapeX(0, B, W) === 0)
+  check('tapeX: each boundary lands on a cell edge', tapeX(10, B, W) === W && tapeX(30, B, W) === 2 * W && tapeX(40, B, W) === 3 * W)
+  check('tapeX: piecewise linear — a long state takes one cell, so the arrow creeps slower across it', near(tapeX(5, B, W), W / 2) && near(tapeX(20, B, W), 1.5 * W))
+  check('tapeX: the open last cell stops mid-cell, at its end boundary and beyond', near(tapeX(100, B, W), 3.5 * W) && near(tapeX(1e6, B, W), 3.5 * W) && near(tapeX(70, B, W), 3.25 * W))
   const L = rankTimerLayout(PAR, T, 'B')
-  const at = (e) => rankTimerFrame(L, e, e - 0.1)
-  check('the S/A line is light when the gate is B', !at(T.S * PAR - 1).heavy)
-  check('the A/B line is light when the gate is B', !at(T.A * PAR - 1).heavy)
-  check('the B/C line is HEAVY — it is the gate', at(T.B * PAR - 1).heavy)
-  check('the C/D line is HEAVY always', at(PAR - 1).heavy && rankTimerFrame(rankTimerLayout(PAR, T, null), PAR - 1, PAR - 1.1).heavy)
-  const Ls = rankTimerLayout(PAR, T, 'S')
-  check('the S/A line is HEAVY when the gate is S', rankTimerFrame(Ls, T.S * PAR - 1, T.S * PAR - 1.1).heavy)
+  check('rank tape: S/A line on the first edge, C/D line on the fourth, the arrow stops mid-D', near(tapeX(T.S * PAR, L.tape, W), W) && near(tapeX(PAR, L.tape, W), 4 * W) && near(tapeX(10 * PAR, L.tape, W), 4.5 * W))
+  check('rank tape: the gate mark is the B/C edge', near(tapeX(L.gateT, L.tape, W), 3 * W))
 }
 
-// ── 6. no digits on the surface; 7. pure module ──────────────────────────────────────────────
+// ── 6. no digits on the surface; pure module ──────────────────────────────────────────────
 {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   const start = main.indexOf('function _rankTimerSource')
@@ -184,34 +139,11 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
     !/(textContent|innerHTML)\s*=\s*[^\n]*(toFixed|Math\.round|Math\.floor|remaining|elapsed|\bpar\b)/.test(block))
   check('the driver is called from the frame loop', /_updateRankTimer\(\)\s*\n/.test(main.slice(end)))
-  check('a letter change breaks the old letter and slams the new one (RANK: readout)',
-    /_rtBreakLetter\(old\)/.test(block) && /rt-slam/.test(block) && /rt-shard/.test(block))
   check('the driver gates the DOM on the module\'s `shown` (no second appear rule)', /f\.shown/.test(block) && !/appearS/.test(block.replace(/\/\/[^\n]*/g, '')))
   const mod = readFileSync(new URL('../src/rank-timer.js', import.meta.url), 'utf8')
   check('rank-timer.js imports nothing', !/^\s*import\s/m.test(mod))
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-  check('the pointer fraction and view width in index.html match RANK_TIMER_PARAMS', (() => {
-    const view = /#rank-timer \.rt-view\s*{[^}]*width:\s*(\d+)px/.exec(html)
-    const ptr = /#rank-timer \.rt-pointer\s*{[^}]*left:\s*([\d.]+)%/.exec(html)
-    return view && +view[1] === P.viewW && ptr && near(+ptr[1] / 100, P.pointerFrac, 1e-3)
-  })())
-  // Owner, 2026-10-01: no tick marks on the strip — they don't line up with the transitions and
-  // distract from the moment. The only lines are the band edges.
-  check('no tick gradient rides the strip', !/#rank-timer \.rt-strip::after/.test(html) && !/repeating-linear-gradient[^;]*#rank-timer/.test(html))
-  check('the pulse is one deterministic oscillator (no Math.random in the driver)', !/Math\.random/.test(block) && /_rtPhase \+=/.test(block))
-  // Owner, 2026-10-02: the card does not shake — nothing in the driver writes a transform, and the
-  // pulse drives a heartbeat on its peaks.
-  check('the card never shakes (no inline transform written by the driver)', !/style\.transform\s*=/.test(block.replace(/E\.strip\.style\.transform/g, '')))
-  check('the pulse peaks fire the heartbeat', /playHeartbeat\(/.test(block))
-  check('the oscillator tops out at 140 bpm, a heartbeat not a buzz', near(P.pulseHzMax * 60, 140, 1e-9) && P.pulseHzMin < P.pulseHzMax)
+  check('all three scrollers use tapeX', (main.match(/tapeX\(/g) ?? []).length >= 3)
 }
-
-// QUAL-36 (DEC-298): the reward colour rule. The owner's example: deed 1 (kept at S/A/B) is green at S, yellow at A, red at B.
-const tone = (keepOf) => RANK_ORDER.map(l => rewardTone(keepOf, l)).join(' ')
-check('QUAL-36: deed tone S..D = good warn bad bad gone (owner: green, yellow, red, then it drops to half / none)',
-  tone(l => DEED_KEEP[l]) === 'good warn bad bad gone', tone(l => DEED_KEEP[l]))
-check('QUAL-36: item with gate B = good warn bad gone gone; gate S = bad gone gone gone gone',
-  tone(l => RANK_ORDER.indexOf(l) <= 2 ? 'item' : 'none') === 'good warn bad gone gone' && tone(l => l === 'S' ? 'item' : 'none') === 'bad gone gone gone gone')
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)
 process.exit(fails === 0 ? 0 : 1)

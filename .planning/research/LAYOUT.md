@@ -104,7 +104,7 @@ FEAT-85 grass/brush clumps) · `prop-scatter.js` (+ the FEAT-85 cover pass) · `
 `model-service.js` (FEAT-59 .glb import service) · `campfire.js` (FEAT-66 lit campfire: ASSET-24 + flames/embers/point light; FEAT-264 swaps in ASSET-90 `campfire-dead.glb` when it burns out) · `smoke.js` · `dust.js` (also owns the shared billboard sheet `makeBillboardMesh` + `rotateByQuat`, used by smoke/dirt-spray) · `dirt-spray.js` ·
 `map2d.js` (M-key dev map).
 
-**Audio** — `engine-audio.js` · `gearbox-audio.js` (FEAT-126 missed-shift grind) · `knock-audio.js` (FEAT-162 rod knock + seize bang) · `tire-audio.js` (tonal stick-slip) · `wind-audio.js` · `heartbeat-audio.js` (FEAT-87 rank-bar lub-dub) · `glass-audio.js` (FEAT-87 rank tile shatter; FEAT-97 fragile cargo hits) · `pump-audio.js` (FEAT-50 gas pump: nozzle, flow, gallon bell, shutoff, register) · `phone-audio.js` (FEAT-288 P7 phone ring and flip-shut, played from the dialogue frame cards).
+**Audio** — `engine-audio.js` · `gearbox-audio.js` (FEAT-126 missed-shift grind) · `knock-audio.js` (FEAT-162 rod knock + seize bang) · `tire-audio.js` (tonal stick-slip) · `wind-audio.js` · `glass-audio.js` (FEAT-87 rank tile shatter; FEAT-97 fragile cargo hits) · `pump-audio.js` (FEAT-50 gas pump: nozzle, flow, gallon bell, shutoff, register) · `phone-audio.js` (FEAT-288 P7 phone ring and flip-shut, played from the dialogue frame cards).
 
 **Story mode & gameplay** — `story.js` (FEAT-43 gamemode sandbox) · `day.js` (day clock, FEAT-47) ·
 `economy.js` (payout/wallet/points spine, FEAT-53) · `difficulty.js` (FEAT-296 a run's rules: the difficulty rows of `data/difficulty.js` — damage / hunger / cost scaling / endless, and the Zen / Casual / Classic presets — written into DAMAGE_PARAMS / DAY_PARAMS / ECONOMY_PARAMS from defaults captured at load, the world-presets pattern; run state, never in the world code) · `inventory.js` (FEAT-122 per-run inventory —
@@ -122,7 +122,7 @@ screen, opened by the brake at an auto shop) · `shop-stock.js` (FEAT-137 each a
 fitSpare and plugTire, the roadside tire work the inventory screen offers; pure, the DOM is in main.js) · `units.js` (FEAT-332 the one display formatter: metres → miles / feet, pure) · `jalopy.js` (SM-3 the run's starting truck — a seeded roll of wear, tires, front bar and the under-bed spare over stock parts; pure) · `camp.js` (dispersed
 camping, FEAT-45) · `dialogue.js` (character channel) · `paper-route.js` + `throw.js` (FEAT-61; FEAT-277: the thrown paper is a debris.js body, `PaperThrows` settles it at rest) ·
 `gps.js` (FEAT-39 nav overlay) · `alerts.js` (DEC-287 HUD alert cycle) · `cluster.js` (FEAT-49 gauge cluster — instrument panel, not
-clustering) · `rank-timer.js` (FEAT-87 live rank timer — band line-up, escalation, beats; pure, the
+clustering) · `rank-timer.js` (FEAT-87 live rank timer — band line-up, beats, `tapeX` for the three scrollers; pure, the
 DOM ticker is in main.js) · `damage-screen.js` (FEAT-90 player damage pictogram + left-edge alert
 icon, V, parked only) · `park-badge.js` (FEAT-90 orange P-in-a-circle "park first" badge + keycap
 markup) · `lab.js` (FEAT-31 testing lab world) · `scenario.js` (FEAT-62 scenario run rules — countdown,

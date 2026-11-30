@@ -118,20 +118,19 @@ export const DAY_PARAMS = {
 }
 
 /**
- * Deprivation-stage colours (owner, 2026-08-02): the sleep slider + energy meter wear the stage.
- * sleepy/tired/exhausted deliberately reuse the ratified rank hexes for B/C/D (economy.js
- * RANK_COLOR — yellow/orange/red mean the same escalation everywhere); rested is green
- * (owner, 2026-08-02 — was white for a day; green reads "healthy" on the energy meter).
+ * Deprivation-stage colours: the sleep slider and the energy scroller wear the stage. FEAT-342 (DEC-558): the Roamer
+ * ramp, olive → mustard → orange → red, the same escalation as the rank scroller (economy.js RANK_COLOR). White text
+ * sits on every one of them.
  */
-export const STAGE_COLOR = { rested: '#7ed957', sleepy: '#ffdc3c', tired: '#ff9f43', exhausted: '#ff5a4e' }
+export const STAGE_COLOR = { rested: '#556B1C', sleepy: '#A8862A', tired: '#B5622A', exhausted: '#C4302A' }
 
 /**
- * FEAT-198: the hunger words' colours (the energy box's hunger line and bar), on the same escalation ramp as
- * STAGE_COLOR so no new hex enters the UI: fed is green, peckish yellow, hungry orange.
+ * FEAT-198: the hunger words' colours (the hunger scroller), on the same ramp as STAGE_COLOR so no new hex enters the
+ * UI: fed is olive, content mustard, peckish orange, hungry red (DEC-558).
  */
 export const HUNGER_COLOR = {
-    stuffed: STAGE_COLOR.rested, full: STAGE_COLOR.rested, content: STAGE_COLOR.rested,
-    peckish: STAGE_COLOR.sleepy, hungry: STAGE_COLOR.tired,
+    stuffed: STAGE_COLOR.rested, full: STAGE_COLOR.rested, content: STAGE_COLOR.sleepy,
+    peckish: STAGE_COLOR.tired, hungry: STAGE_COLOR.exhausted,
 }
 
 
