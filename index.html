@@ -840,6 +840,7 @@
     }
     .hud-icon.ready { opacity: 0.75; }
     .hud-icon.on, .hud-icon:hover { opacity: 1; }
+    .hud-icon { color: var(--text-bright); }   /* the symbols are drawn in currentColor (FEAT-342) */
     .hud-icon svg { width: 100%; height: 100%; display: block; }
     /* The key tab: one size and shape for every chip, whatever the label (V, Tab, a pad button),
        so the tabs line up down the column (owner, 2026-10-21). On the pad they go: the whole column
@@ -1437,7 +1438,14 @@
     body.roamer #hud-icons .hud-row, body.roamer #park-zone { flex-direction: row; align-items: center; gap: 10px; }
     body.roamer #park-zone .hud-row { width: auto; }
     body.roamer #park-zone .pz-badge { display: none; }
-    body.roamer .hud-icon { width: 40px; height: 40px; border-radius: 0; background: var(--r-ink); border-color: var(--r-ink); }
+    /* FEAT-342 stage 5 (DEC-560): the symbols are ink on a paper chip (a campground on a topo map is a plain ink symbol). Three states:
+       plain = cannot act (dim), .ready = can act (full), .on = in use (a heavy olive border). The cutouts take the chip's paper. */
+    body.roamer .hud-icon, body.roamer #camp-icon { width: 40px; height: 40px; border-radius: 0; background: var(--r-paper); border: 2px solid var(--r-ink); color: var(--r-ink); }
+    body.roamer :is(.hud-icon.ready, .hud-icon.on) { opacity: 1; }
+    body.roamer :is(.hud-icon.on, #camp-icon.on) { border-width: 4px; border-color: var(--r-olive); }
+    body.roamer .hud-icon .cut-f { fill: var(--r-paper); }
+    body.roamer .hud-icon .cut-s { stroke: var(--r-paper); }
+    body.roamer #inv-icon svg { stroke: var(--r-ink); }
     body.roamer .hud-icon .keycap { background: var(--r-ink); border-color: var(--r-paper); color: var(--r-paper); }
     body.roamer #hud-b-hint { color: var(--r-ink); font-size: 13px; letter-spacing: 0; text-transform: lowercase; text-shadow: none; }
     body.roamer #hud-b-hint :is(.kc-round, .keycap) { border: 0; background: var(--r-ink); color: var(--r-paper); font-weight: 700; }
@@ -1813,7 +1821,7 @@
       <div id="hud-b-hint">hold <span class="kc-pad kc-round">B</span></div>
       <!-- FEAT-342 (DEC-553): the hold-B menu's first row while a job is in hand; main.js shows it, hud-menu.js walks to it. -->
       <div class="hud-row" id="jobdet-row" data-name="Job details" style="display:none">
-        <div class="hud-icon" id="jobdet-icon" title="job details (B)"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M9,4 H31 V36 H9 Z M14,13 H26 M14,20 H26 M14,27 H22" stroke="#fff" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg><span class="keycap">B</span></div>
+        <div class="hud-icon" id="jobdet-icon" title="job details (B)"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M9,4 H31 V36 H9 Z M14,13 H26 M14,20 H26 M14,27 H22" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg><span class="keycap">B</span></div>
       </div>
       <!-- FEAT-122: the park zone — damage-screen.js and inventory-screen.js append their rows. -->
       <div id="park-zone" class="locked"><span class="pz-badge" aria-label="park">PARK</span></div>
@@ -1828,11 +1836,11 @@
       <div class="hud-row" id="recovery-row" data-name="Recovery" style="display:none">
         <div class="hud-icon" id="recovery-icon" title="recovery (X)">
           <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3,27 V17 H17 V11 H25 L30,19 H35 V27 Z" fill="#fff"/>
-            <path d="M19,13 H24 L27.5,19 H19 Z" fill="#1b2026"/>
-            <path d="M5,17 L13,6 M13,6 V12" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-            <circle cx="10" cy="28.5" r="4" fill="#fff" stroke="#1b2026" stroke-width="2"/>
-            <circle cx="28" cy="28.5" r="4" fill="#fff" stroke="#1b2026" stroke-width="2"/>
+            <path d="M3,27 V17 H17 V11 H25 L30,19 H35 V27 Z" fill="currentColor"/>
+            <path class="cut-f" d="M19,13 H24 L27.5,19 H19 Z" fill="#1b2026"/>
+            <path d="M5,17 L13,6 M13,6 V12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+            <circle cx="10" cy="28.5" r="4" fill="currentColor" stroke="#1b2026" class="cut-s" stroke-width="2"/>
+            <circle cx="28" cy="28.5" r="4" fill="currentColor" stroke="#1b2026" class="cut-s" stroke-width="2"/>
           </svg>
           <span class="keycap">X</span>
         </div>
@@ -1841,10 +1849,10 @@
       <div class="hud-row" id="camp-row" data-name="Make camp">
         <div class="hud-icon" id="camp-icon" title="look for a campsite (Z)">
           <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <path d="M14,4 L26,16 M26,4 L14,16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M20,10 L35,33 H5 Z" fill="#fff"/>
-            <path d="M20,19 L26,33 H14 Z" fill="#6b4423"/>
-            <path d="M3,34.5 H37" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M14,4 L26,16 M26,4 L14,16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M20,10 L35,33 H5 Z" fill="currentColor"/>
+            <path class="cut-f" d="M20,19 L26,33 H14 Z" fill="#6b4423"/>
+            <path d="M3,34.5 H37" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
           </svg>
           <span class="keycap">Z</span>
         </div>

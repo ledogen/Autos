@@ -6860,6 +6860,7 @@ function _updateParkTriggers (zParked = false) {
   if (!_campUi) _updateCampMarker(showCamp && site ? site : null)
   if (!showCamp) return
   document.getElementById('camp-icon')?.classList.toggle('on', seeking || unmade)
+  document.getElementById('camp-icon')?.classList.toggle('ready', !!vehicleState.parked)   // FEAT-342: the tent's second state (parked: the site can be committed)
   const hunting = seeking && !_campUi   // the card that just opened is the prompt now
   document.getElementById('camp-prompt').style.display = hunting ? 'block' : 'none'
   if (!hunting) return
