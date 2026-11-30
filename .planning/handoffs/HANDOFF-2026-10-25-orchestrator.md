@@ -419,3 +419,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 **Next free ids** (verify by grep): DEC-484 · BUG-258 · FEAT-327 · PERF-56 · ASSET-93 · QUAL-37 · INFRA-16.
 
 **Lessons:** a full browser smoke takes ~19 min here: never cap one under 25 min. A lane that leaves a detached smoke behind has broken its brief; wait on the pid, do not start a second. `?seed=` pins the world and (DEC-483) prefills the seed box; it never starts a run. A stitched run log needs `tools/run-log-summary.mjs` given both files. Merge in separate small commands. In zsh `for x in $var` does not split. A `git merge --no-commit` then an edit leaves that edit unstaged: `git add` it. Finished subagents can be closed with TaskStop when they still show as held open.
+## UPDATE 11-29 23:20: FEAT-342 full suite on the branch
+- `npm run test:all` on `land/feat-342-roamer-ui` @ ea5e773f: 212/213 green. The one red is `road-clearance`, the known BUG-274 red (DEC-544); main fails it identically (checked). cdp-smoke and pad-e2e not run (after the merge, on main; both edited blind).
+- Dev server :3893 restarted with `--host` (the lane agent's was bound to localhost, so m4air:3893 was dead for the owner). Log `wip/feat-342/dev-3893.log`.
+- Waiting on the owner: `feat342-roamer-ui-drive`, canvas picks 11-13.
