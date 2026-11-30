@@ -1411,11 +1411,13 @@
     body.roamer #jb-band { display: none; justify-content: space-between; padding: 6px 12px; background: var(--r-olive); color: var(--r-white);
       font-weight: 800; letter-spacing: 1px; }
     body.roamer #jb-band span + span { font-weight: 500; letter-spacing: 0; }
-    body.roamer #job-block.has-job #jb-band { display: flex; }
+    body.roamer #job-block:is(.has-job, .objective) #jb-band { display: flex; }
     body.roamer #jb-main { pointer-events: auto; cursor: pointer; }
     body.roamer #job-block.details #jb-main { display: none; }
     body.roamer :is(#mission-hud, #paper-hud) { position: static; transform: none; background: none; border: 0; padding: 7px 12px 5px; text-align: left;
       white-space: normal; font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--r-ink); }
+    /* DEC-567: the staging line ("leave the green circle to start") is lighter and smaller so it holds one line, with room below. */
+    body.roamer :is(#mission-hud, #paper-hud).mh-sub { font-size: 15px; font-weight: 500; padding-bottom: 12px; }
     body.roamer :is(#mission-hud, #paper-hud).mh-bad { color: var(--r-red); }
     /* One row grammar (DEC-567): every row is ONE line, a dim 13 px label (same case) and a bold ink value, the label column one
        width in #jb-rows and #job-promise so Due in / Pays / Clock / Cargo line up; a value that is too long clips, never wraps. */
@@ -1443,7 +1445,7 @@
     /* The action symbols: the block's bottom row, ink tiles (their art is white). Held B grows the row into the list. */
     body.roamer #hud-icons { margin: 0; padding: 8px 10px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px;
       border-top: 2px solid var(--r-ink); pointer-events: none; }
-    body.roamer #job-block:not(.has-job) #hud-icons { border-top: 0; }
+    body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-top: 0; }
     body.roamer #hud-icons .hud-row, body.roamer #park-zone { flex-direction: row; align-items: center; gap: 10px; }
     body.roamer #park-zone .hud-row { width: auto; }
     body.roamer #park-zone .pz-badge { display: none; }

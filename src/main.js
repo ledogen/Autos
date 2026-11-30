@@ -7966,6 +7966,7 @@ function _renderMissionUI () {
   // R-23: the readout goes red for bad news (the running case and the expired case set it; every other
   // state clears it — toggled only there so the pop animation runs once per turn, not per tick).
   if (m.state !== 'running' && !expired) hud.classList.remove('mh-bad')
+  hud.classList.remove('mh-sub')   // the staging line's lighter weight (DEC-567); the staging cases set it
   switch (expired ? 'expired' : m.state) {
     case 'expired':
       show(panel, false); show(hud, true)
@@ -8035,6 +8036,7 @@ function _renderMissionUI () {
         hudText.textContent = `${km(Math.hypot(z.x - vp.x, z.z - vp.z))} to ${offerBoard?.placeLabel(m.mission.fromPoi) ?? 'the pickup'} · park there to start`
         break
       }
+      hud.classList.add('mh-sub')
       hudText.textContent = 'leave the green circle to start' + _dueSuffix()
       break
     case 'running': {
@@ -8152,9 +8154,7 @@ function _renderMissionUI () {
       unmountExportRow('mission-panel')
       if (m.error) console.info('[mission]', m.error)
       if (_tutDrive()) {   // FEAT-170: no job, only the way home (FEAT-184: the morning's, to the paycheck)
-        const q = _eveTarget(), vp = vehicleState.position, what = { mom: 'park at her door', pack: "load the pack by mom's steps",
-          larry: 'park there with his pack', snack: 'park at the store and buy a snack', pump: 'fill up at a pump',
-          camp: 'find a good spot and make camp', home: 'park there to sleep', joint: 'park there for your last check' }[_dayStop()]
+        const q = _eveTarget(), vp = vehicleState.position
         // FEAT-217 (DEC-270): the distance is along the line the GPS shows (its re-plan, when the truck strayed), as a job's
         // "to go" is; crow-flies only when there is no line. DEC-271: from the flat until the tire is fixed, the one order.
         const line = q && _tutLine(_homeGuide())
@@ -8163,7 +8163,7 @@ function _renderMissionUI () {
         else if (q) {
           const left = km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z))
           hudText.textContent = _tutRanchPin() ? `drive out to the old McGill ranch · ${left}`   // DEC-345's guiding text
-            : `${left} to ${q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)} · ${what}`   // FEAT-184: PLACEHOLDER words
+            : `${left} to ${q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)}`   // DEC-567 W2: just the distance and the place
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_waypointOn()) {   // FEAT-211: the way to the waypoint
@@ -8252,7 +8252,8 @@ function _renderPaperUI () {
       // Same words the POI job uses, because it is the same threshold and the same promise: sort
       // yourself out on the pad for as long as you like, the clock starts at the green line.
       show(panel, false); show(hud, true); show(acts, false, 'flex')
-      hudText.textContent = 'leave the green circle to start the route' + _dueSuffix()
+      hud.classList.add('mh-sub')
+      hudText.textContent = 'leave the green circle to start' + _dueSuffix()   // DEC-567: one line at 304 px, same words as a job
       break
     case 'running': {
       show(panel, false); show(hud, true)
@@ -8394,6 +8395,10 @@ function _updateJobBlock () {
   const card = _jbCard
   if (!card) _jbDetails = false
   block.classList.toggle('has-job', !!card)
+  // DEC-567 W1/W2: no job but an objective on the readout (the way to Mom's, the waypoint): the same band, reading OBJECTIVE.
+  const objective = !card && ['mission-hud', 'paper-hud'].some(id => document.getElementById(id).style.display === 'block')
+  block.classList.toggle('objective', objective)
+  if (objective) _hudText(document.getElementById('jb-band').children[0], 'OBJECTIVE'), _hudText(document.getElementById('jb-band').children[1], '')
   block.classList.toggle('details', _jbDetails)
   document.getElementById('jobdet-row').style.display = card ? '' : 'none'
   if (!card) return
