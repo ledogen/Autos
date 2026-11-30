@@ -435,3 +435,11 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Reports in `wip/audit/` (src-audit.md, road-terrain.md, physics-props.md, gates-audit.md). Cards `audit-src-picks`, `audit-gates-picks`. No tickets minted until answered.
 - CORRECTION: the 11-29 full suite's 4233 s wall / 32154 gate-s were inflated by ~52 min of clamshell sleep (lid closed on battery; caffeinate does not prevent that). Real: ~1113 s wall, ~7190 gate-s. The 212/213 result stands. Per-gate seconds in that log are not usable.
 - Lesson for briefs: a colour constant in day.js / economy.js / offer-board.js selects 51-92 gates (drive-ai-manual 780 s is the floor); tell UI lane agents to expect that or run `--only`.
+
+## UPDATE 11-30 11:40: owner ruled on both audits
+- Records DEC-561 (road instruments stay) · DEC-562 (furniture = freight, tag removed) · DEC-563 (dev tooling ships until the beta cut) · DEC-564 (gate descriptions one line) · DEC-565 (gate runs may use 8 processes; supersedes DEC-096).
+- Tickets INFRA-19 (gate savings), QUAL-37 (src clean-ups), PERF-57 (bench the suspected waste). Cards `audit-src-picks` / `audit-gates-picks` moved to answered.
+- RUNNING: (1) Sonnet capture of the current Roamer UI → canvas (owner's FIRST priority); (2) Opus read-only audit part 2 → `wip/audit/src-audit-2.md`; (3) Opus INFRA-19 on `land/infra-19-gate-savings`, worktree CarGame-infra19 (will run a full suite).
+- QUEUE, serial: QUAL-37 after INFRA-19 lands; PERF-57 on a quiet machine after that; main.js split (no ticket yet) after FEAT-342 lands.
+- Landing: owner said "clean up" / "implement" → INFRA-19 and QUAL-37 land on main when green, then cdp-smoke on main. FEAT-342 merges after INFRA-19 (colour tables move; values conflict is trivial).
+- Next ids: DEC-566 · FEAT-344 · BUG-287 · PERF-58 · QUAL-38 · INFRA-20 · ASSET-95.
