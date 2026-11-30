@@ -77,7 +77,8 @@
     .brand small { display:none; }
     nav { flex-direction:row; overflow-x:auto; min-width:0; flex:1; }
     nav a { flex:none; }
-    .side-foot { margin:0; flex-direction:row; flex-basis:100%; }
+    .side-foot { margin:0 0 0 auto; flex-direction:row; flex:0 1 auto; }
+    .side-foot:has(#search:not([hidden])) { flex:1 1 100%; }
     #search { flex:1; }
   }
 
@@ -92,9 +93,9 @@
   }
   .chip .n { color:var(--dimmer); font-size:11px; font-variant-numeric:tabular-nums; }
   .chip:hover, .chip:focus-visible { background:var(--panel2); color:var(--fg); }
-  .chip.on { color:var(--fg); background:color-mix(in srgb,var(--accent) 14%,transparent); border-color:color-mix(in srgb,var(--accent) 55%,var(--line)); }
+  .chip.on { color:var(--fg); background:color-mix(in srgb,var(--c,var(--accent)) 14%,transparent); border-color:color-mix(in srgb,var(--c,var(--accent)) 55%,var(--line)); }
   .chip.on .n { color:var(--dim); }
-  .chip .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .chip .dot { width:7px; height:7px; border-radius:50%; background:var(--c,currentColor); }
 
   /* list */
   .count { color:var(--dimmer); font-size:12px; margin:2px 0 8px; }
@@ -631,7 +632,8 @@ const fmtNum = (n) => n.toLocaleString();
 const daysAgo = (iso) => Math.round((Date.now() - new Date(iso)) / 86400000);
 
 function chip(kind, value, on, count, color) {
-  const style = on && color ? ` style="background:${color}"` : color ? ` style="color:${color}"` : '';
+  // the chip's colour is its dot (and, when on, a faint tint + border); the text stays readable
+  const style = color ? ` style="--c:${color}"` : '';
   return `<button class="chip${on ? ' on' : ''}" data-kind="${kind}" data-val="${value}"${style}>`
     + `<i class="dot"></i>${value}<span class="n">${count}</span></button>`;
 }
