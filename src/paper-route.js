@@ -256,8 +256,8 @@ export function scoreRoute (accuracies, customers, elapsed, par, payTier = 1, P 
     // Priced on the round's par, like the letter (FEAT-141). The line's floor is the base pay,
     // guaranteed for a finished round; `base`/`tip` are the two rows the result card states, split
     // exactly as economy.js settles a POI job (the same splitPayout, so the cards agree to the cent).
-    const timeMoney = par > 0 ? payoutFor(par, elapsed / par, payTier) : 0
-    const { base, tip } = par > 0 ? splitPayout(par, elapsed / par, payTier) : { base: 0, tip: 0 }
+    const timeMoney = par > 0 ? payoutFor(par, elapsed / par, payTier, thresholds) : 0
+    const { base, tip } = par > 0 ? splitPayout(par, elapsed / par, payTier, 1, 1, thresholds) : { base: 0, tip: 0 }
 
     // TWO INCOME STREAMS, PAID AT DIFFERENT TIMES [owner, 2026-08-15].
     //

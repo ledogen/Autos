@@ -4,18 +4,15 @@
 //
 //     ratio  = elapsed / par                    (par = referenceTime × PAR_SLACK — see par.js)
 //     max    = k × par × payTier                the most a job can pay (payTier = regionTier — FEAT-168)
-//     tip    = clamp((TIP_ZERO − ratio) / (TIP_ZERO − FULL_TIP_RATIO), 0, 1)     share of the tip pool
+//     tip    = TIP_SHARE[rank band of ratio], 0 past tipZero          share of the tip pool (DEC-572)
 //     payout = max × (BASE_FRAC + (1 − BASE_FRAC) × tip)
 //
 // THE LINE, RE-CUT [owner, 2026-09-30 — SM-INV-4 amended; supersedes the 2026-08-16 anchors]:
 //   • COMPLETION ALONE PAYS HALF THE MAX. `baseFrac` 0.5 — the guaranteed BASE PAY every offer card
 //     quotes. A job can be failed on time (a D) and still settle it. There is no time limit.
-//   • THE CLOCK EARNS THE OTHER HALF, AS A TIP. The whole tip at the day-1 S threshold (ratio 0.652,
-//     `fullTipRatio`) and faster — the max is a hard ceiling, there is nothing above it. Half the
-//     tip exactly at par (ratio 1.0, the C/D line), so a bare C pays base + 25 % of max = 75 %.
-//     `tipZero` is SOLVED from that, never picked: (z − 1)/(z − fullTipRatio) = 0.5 ⇒
-//     z = 2 − fullTipRatio = 1.348. Between par and z a near-miss D still earns a shrinking tip
-//     (the payout stays continuous in ratio — no cliff at the pass line); past z a D is base only.
+//   • THE CLOCK EARNS THE OTHER HALF, AS A TIP, ONE FIXED AMOUNT PER RANK BAND (DEC-572, 2026-11-30,
+//     supersedes DEC-004's line): ECONOMY_PARAMS.TIP_SHARE. The max is a hard ceiling (an S). Past
+//     `tipZero` (the D band's end) the tip is 0, base only.
 //   • k IS THE MAX RATE, anchored to the owner's day-1 numbers on the AVERAGE region-1 job:
 //     completion $5, max $10. The average job is par 180 s = 3 game hours — MEASURED 2026-09-30
 //     (303 anchored rolls through the real planner, seeds 6 + 90: mean 182 s, median 182 s), and
@@ -39,9 +36,9 @@
 // parts, repairs, the tow and fuel are × dayTier. So a day's work buys less as the run drags on, and
 // the deeds gate is the thing to hurry for. Base and tip are both shares of the same max, so the tip
 // keeps its share of the PAY; against the day's costs it shrinks, by design. What does NOT move is the pair of
-// RATIOS the tip is earned between. SM-INV-4: payout is continuous in the ratio and rank is display
-// only, so money must never be a function of the letter. `fullTipRatio` is pinned to region 1's
-// time S threshold (RANK_TABLE.time), so an S earns the whole tip.
+// RATIOS the bands sit between. DEC-572 (owner, 2026-11-30): the tip steps at the rank lines, so the
+// rank scroller shows exactly where the pay changes (rankBand is the one line function, shared with
+// par.js gradeRun).
 //
 // SM-INV-2 — the difficulty ramp lives HERE, never in par. The rank thresholds step by REGION
 //   (RANK_TABLE, owner 2026-10-21 — design-amendments-2026-10-21-mission-recut.md §11b; the day
@@ -66,37 +63,13 @@
  * Tunables. ⚠ PROVISIONAL (FEAT-53, 2026-08-01) — the owner's balancing pass (Phase D) replaces
  * these; the SHAPE is ratified, the numbers are not.
  *
- * ⚠ THE PAYOUT LINE WAS RE-CUT 2026-09-30 (module header). The `k` / `breakEven` / `payoutZero`
- * bullets below are the HISTORY of the retired line — `breakEven` and the cap no longer exist, and
- * k is now the MAX rate (10/180 $ per par-second, header), not the break-even rate. They stay because they explain how the
- * rank bands and the tier table got their values, which the re-cut did not touch.
+ * k is the MAX rate (10/234 $ per par-second, below); its retired break-even history lives in git (FEAT-53, FEAT-69).
  *
- * Derivation notes:
- *   • k is a pure currency-scale choice (break-even is an identity under SM-INV-4 — one day's
- *     maintenance is DEFINED as k × the day's par-seconds at the break-even ratio, so any k
- *     balances). 0.30 $/s was derived 2026-08-02 against the mu-0.90 par scale.
- *     RE-DERIVED 2026-08-16 for the re-anchor: k_new = k_old × breakEven = 0.30 × 0.80 = 0.24.
- *     The derivation: a day spent driving at the break-even ratio b covers real time T, so its
- *     par-time is T/b; requiring k_new × (T/b) × m(b) = k_old × T with m(b) = 1 gives k_new =
- *     k_old × b. This holds the dollar VALUE of a break-even day fixed across the re-anchor, so
- *     the $130-190 region-1 day and SM-3's repair bills authored against it stay valid — even
- *     though par itself grew by PAR_SLACK and mu dropped 0.90 → 0.80.
- *     RE-DERIVED AGAIN 2026-09-07 by the SAME rule, for the v2 band re-cut (see par.js
- *     RANK_THRESHOLDS_DEFAULT): breakEven rode B from 0.80 to 0.85, so k ∝ b gives
- *     k = 0.024 × 0.85/0.80 = 0.0255. A break-even day is worth exactly the same dollars as before
- *     — 0.024 × T/0.80 === 0.0255 × T/0.85 === 0.03·T — which is the whole point of the rule: the
- *     letters moved, the wage did not.
  *   • dayTierTable is the COST curve since FEAT-168 (pay left it). RE-CUT 2026-11-05 to
  *     1.065^(d−1): day 7 = 1.46×, day 12 = 2.0×, day 20 = 3.3×. The old ×1.15/day curve (2.66 by
  *     day 8, a ~5× asymptote) reached 3.68× by day 12, the owner's expected region-1 run length:
  *     a day's costs (1.5 × a base pay) would be $27.60 against ~$20 for two top jobs at flat pay.
  *     At 1.065, two average B jobs (~$17.80) still clear day 12's $15 of costs.
- *   • payoutZero was re-solved alongside breakEven in the 2026-09-07 re-cut, from the SAME anchor
- *     that fixed it at 1.20 before: par (ratio 1.0) pays exactly half a unit. m(1) = 0.5 with
- *     b = 0.85 gives (z − 1)/(z − 0.85) = 0.5 ⇒ z = 1.15. Consequence worth knowing: the anchors
- *     now sit 0.30 of ratio apart instead of 0.40, so the payout LINE is ~33% steeper — margin is
- *     worth more per unit of ratio, while both anchor VALUES are unchanged. That steepening falls
- *     out of the band re-cut; it was not a separate decision.
  *   • C is pinned at exactly 1.0 in every region: par is the pass line by definition (the 2026-08-16
  *     re-anchor). The day ramp that once tightened S/A/B by day (rankDayLate, −0.02 by day 20)
  *     retired 2026-10-21 (FEAT-138); thresholds step by region instead (RANK_TABLE).
@@ -108,16 +81,17 @@ export const ECONOMY_PARAMS = {
     // THE MAX RATE [owner, 2026-09-30]: $ per second of par a job pays at its ceiling (an S drive),
     // before the day/region tier. Anchored to the day-1 AVERAGE job — par 180 s (measured), region
     // 1 — completing for $5 and maxing at $10. Pure currency scale: every ratio and relative price
-    // is independent of it. (History: 0.30 → 0.24 → 0.024 → 0.0255 as the BREAK-EVEN rate of the
-    // retired line; see the docblock above.) FEAT-69 (owner, 2026-11-06): PAR_SLACK 1.15 → 1.495 made
+    // is independent of it. FEAT-69 (owner, 2026-11-06): PAR_SLACK 1.15 → 1.495 made
     // that same average job's par 180 × 1.3 = 234 s, so k ÷ 1.3 holds its $5 / $10 — pay at each letter's
     // line stays put, and only the times move.
     k:            10 / 234,
 
     // The payout line, as named anchors rather than magic numbers in the formula (module header).
     baseFrac:     0.5,    // completion alone: this share of the max is guaranteed — the card's "Base pay"
-    fullTipRatio: 0.652,  // the whole tip at this ratio and faster — MUST equal RANK_TABLE.time[0].S (gated)
-    tipZero:      1.348,  // where the tip runs out — SOLVED: 2 − fullTipRatio, so par earns half (gated)
+    // DEC-572 (owner, 2026-11-30): the speed tip is ONE share of the full tip per rank band; it steps at the
+    // rank lines (the job's frozen time thresholds). Past `tipZero` (the D band's end) the tip is 0.
+    TIP_SHARE:    { S: 1, A: 0.88, B: 0.72, C: 0.57, D: 0.25 },
+    tipZero:      1.348,  // the D band's end: past this ratio a job pays base only
     // FEAT-139: health a fragile line eases per km of route, per tier (owner, 2026-10-24: 3 / 2 / 1 points/km).
     fragileLinePerKm: { veryFragile: 0.03, fragile: 0.02, sturdy: 0.01 },
 
@@ -187,17 +161,6 @@ export const ECONOMY_PARAMS = {
         },
     },
 
-    // THE END-OF-RUN PAYOUT CEILING [measured 2026-08-17 at the then k 0.024 — RESOLVED by regionMult
-    // below; the figures are that day's, and region-1 par now measures ~3 h]. The owner's stated targets are ~$5-15
-    // per mission at the start and ~$500-1500 at the end — a ~100× spread. The economy cannot
-    // deliver that, and k cannot fix it, because k scales BOTH ends equally. The whole spread comes
-    // from two multipliers: the day tier (1.00 → 4.58 by day 20) and mission length (region 1 par
-    // ~5-7 in-game h → region 6 ~12 h, and 1 in-game hour is 60 s real at dayLengthSec 1440). That
-    // is 4.58 × 2 ≈ 9× total. Measured end-of-run mission at k 0.024: ~$85, not $500-1500.
-    // Closing it needs a structural change, not a tuning one: raise the tier asymptote well past
-    // its ratified ~5× ceiling, make late missions far longer, or add a per-region multiplier
-    // (a new dial). All three are owner decisions — do not pick one here.
-    //
     // ── PER-REGION PAYOUT MULTIPLIER [owner, 2026-08-17] ──────────────────────────────────────
     // 1-based by region index; region 7+ holds the last entry. THE reason to push into new country.
     //
@@ -290,20 +253,30 @@ export function fragileLines (region, tier, km) {
 }
 
 /**
- * The SM-INV-4 payout line [RE-CUT 2026-09-30 — module header]. Continuous in ratio — the rank
- * letter is a display skin over this curve, never an input to it. Returns 0 for any degenerate
- * input (par ≤ 0, non-finite ratio): a mispriced or broken route pays nothing rather than NaN-ing
- * the wallet.
- *
- * Bounded on both sides: never below the base (`baseFrac` of the max — completion alone), never
- * above the max (the whole tip, at `fullTipRatio` and faster). Both anchors are fixed — see the
- * module header on why money must never follow the letters.
+ * The rank band of a time ratio against a job's thresholds `{S, A, B, C}` (ratio ≤ line is the better band).
+ * THE one rank-line function: par.js gradeRun letters through it and tipShare() pays through it, so the
+ * HUD's rank and the tip can never disagree.
  */
-export function payoutFor(par, ratio, tier) {
+export function rankBand (ratio, t) {
+    return ratio <= t.S ? 'S' : ratio <= t.A ? 'A' : ratio <= t.B ? 'B' : ratio <= t.C ? 'C' : 'D'
+}
+
+/** DEC-572: the share of the full tip a drive at `ratio` earns — TIP_SHARE of its rank band, 0 past `tipZero`. */
+export function tipShare (ratio, thresholds = ECONOMY_PARAMS.RANK_TABLE.time[0]) {
+    const P = ECONOMY_PARAMS
+    return ratio > P.tipZero ? 0 : P.TIP_SHARE[rankBand(ratio, thresholds)]
+}
+
+/**
+ * The payout line (DEC-572; module header): base, plus the tip's share at the rank band `ratio` falls in on
+ * the job's frozen time `thresholds` (default: region 1's). Returns 0 for any degenerate input (par ≤ 0,
+ * non-finite ratio): a mispriced or broken route pays nothing rather than NaN-ing the wallet.
+ * Bounded: never below the base, never above the max (an S).
+ */
+export function payoutFor(par, ratio, tier, thresholds) {
     if (!isFinite(par) || par <= 0 || !isFinite(ratio) || !isFinite(tier)) return 0
     const P = ECONOMY_PARAMS
-    const tip = Math.min(Math.max((P.tipZero - ratio) / (P.tipZero - P.fullTipRatio), 0), 1)
-    return P.k * par * tier * (P.baseFrac + (1 - P.baseFrac) * tip)
+    return P.k * par * tier * (P.baseFrac + (1 - P.baseFrac) * tipShare(ratio, thresholds))
 }
 
 /**
@@ -330,7 +303,7 @@ export function basePay (par, payTier, payMult = 1) {
  */
 export function payRange (par, payTier, payMult = 1, tipMult = 1) {
     const base = basePay(par, payTier, payMult)
-    const line = _cents(payoutFor(par, 0, payTier) * payMult)   // ratio 0: the whole tip
+    const line = _cents(payoutFor(par, 0, payTier) * payMult)   // ratio 0: an S, the whole tip
     return { base, max: _cents(base + (line - base) * tipMult) }
 }
 
@@ -342,8 +315,8 @@ export function payRange (par, payTier, payMult = 1, tipMult = 1) {
  * paid. The subtraction runs in integer cents: in float dollars 7.33 − 5.17 is not 2.16. tip ≥ 0
  * by construction: the line never pays below its floor, and rounding is monotone.
  */
-export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1) {
-    const lineC = Math.round(payoutFor(par, ratio, payTier) * payMult * 100)
+export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1, thresholds) {
+    const lineC = Math.round(payoutFor(par, ratio, payTier, thresholds) * payMult * 100)
     const baseC = Math.min(lineC, Math.round(basePay(par, payTier, payMult) * 100))   // min: a non-finite ratio pays 0 for both
     // FEAT-96: `tipMult` scales the tip ALONE (freight tips less — data/offers.js FREIGHT_TIP_MULT).
     const tipC  = Math.round((lineC - baseC) * tipMult)
@@ -358,10 +331,10 @@ export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1) {
  * the load. Destroyed (health 0) has failed and pays nothing. Integer cents, so base + tip === total
  * exactly, as splitPayout guarantees.
  */
-export function splitFragilePayout (par, ratio, health, payTier, payMult = 1, tipMult = 1) {
+export function splitFragilePayout (par, ratio, health, payTier, payMult = 1, tipMult = 1, thresholds) {
     const h = isFinite(health) ? Math.min(1, Math.max(0, health)) : 0
     if (h <= 0) return { base: 0, tip: 0, total: 0 }
-    const line = splitPayout(par, ratio, payTier, payMult, tipMult)
+    const line = splitPayout(par, ratio, payTier, payMult, tipMult, thresholds)
     const baseC = Math.round(line.base * 100 * (0.5 + 0.5 * h))
     const tipC = Math.round(line.tip * 100)
     return { base: baseC / 100, tip: tipC / 100, total: (baseC + tipC) / 100 }
@@ -540,8 +513,8 @@ export class EconomySystem {
         const tipMult = isFinite(mission?.tipMult) ? mission.tipMult : 1
         // FEAT-97: a fragile job (result.health set by main.js) cuts half its base by condition.
         const { base, tip, total: payout } = result.health != null
-            ? splitFragilePayout(result.par, result.ratio, result.health, tier, mult, tipMult)
-            : splitPayout(result.par, result.ratio, tier, mult, tipMult)
+            ? splitFragilePayout(result.par, result.ratio, result.health, tier, mult, tipMult, mission?.terms?.thresholds)
+            : splitPayout(result.par, result.ratio, tier, mult, tipMult, mission?.terms?.thresholds)
         // FEAT-138: good deeds read the letter on EVERY type — and the letter is already the type's
         // own axis (haul's count, freight's kg, fragile's health). The share and health bands retired.
         // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better.

@@ -13,7 +13,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { computePar, PAR_REF, PAR_SLACK, gradeRun } from '../src/par.js'
-import { ECONOMY_PARAMS as E, payoutFor, pointsFor, dayTier } from '../src/economy.js'
+import { ECONOMY_PARAMS as E, tipShare, payoutFor, pointsFor, dayTier } from '../src/economy.js'
 
 const ROOT = resolve(new URL('..', import.meta.url).pathname)
 const DRAWS = +(process.argv.find(a => a.startsWith('--draws='))?.slice(8) ?? 20000)
@@ -63,7 +63,7 @@ const SETS = { v1: load('runs', 'v1'), oldTire: load('runs-v2/pre-feat80-grip', 
 const ALL = Object.values(SETS).flat()
 
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
-const tip = r => Math.min(Math.max((E.tipZero - r) / (E.tipZero - E.fullTipRatio), 0), 1)
+const tip = r => tipShare(r)   // DEC-572: the stepped tip
 console.log(`today: PAR_SLACK ${PAR_SLACK}, mu ${BASE.mu}; time lines S ${E.RANK_TABLE.time[0].S} A ${E.RANK_TABLE.time[0].A} B ${E.RANK_TABLE.time[0].B} C 1`)
 for (const [name, runs] of Object.entries(SETS)) {
     const n = runs.length, L = { S: 0, A: 0, B: 0, C: 0, D: 0 }

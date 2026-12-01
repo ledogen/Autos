@@ -14,7 +14,7 @@
  *
  * Pure math: no THREE, no DOM, no globals. Consumers pass duck-typed geometry
  * (`curvatureAt(s)`, `tangentAt(s)`, `length`) plus a `gradeAt(s)` elevation callback, so this
- * imports nothing and runs headlessly like tire.js.
+ * imports only economy.js's rankBand (itself import-free) and runs headlessly like tire.js.
  *
  * DESIGN.md ("Where missions and POIs live", RATIFIED 2026-07-20): mission endpoints and POIs
  * are arbitrary (runKey, arcS) points on an edge, never snapped to graph nodes. So the unit of
@@ -22,6 +22,7 @@
  * last partial. The speed profile is solved across the WHOLE chain, not per-segment, or a fast
  * approach into a slow corner one edge later would price as free.
  */
+import { rankBand } from './economy.js'
 
 /**
  * Fixed reference vehicle (SM-INV-2). A competent driver in a competent truck — deliberately
@@ -515,10 +516,5 @@ export function amountGrade (amount, t) {
  */
 export function gradeRun(elapsed, par, thresholds = RANK_THRESHOLDS_DEFAULT) {
     const ratio = par > 0 ? elapsed / par : Infinity
-    let letter = 'D'
-    if (ratio <= thresholds.S) letter = 'S'
-    else if (ratio <= thresholds.A) letter = 'A'
-    else if (ratio <= thresholds.B) letter = 'B'
-    else if (ratio <= thresholds.C) letter = 'C'
-    return { ratio, letter, margin: par - elapsed }
+    return { ratio, letter: rankBand(ratio, thresholds), margin: par - elapsed }   // DEC-572: economy.js rankBand, the line the tip steps on
 }

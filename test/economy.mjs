@@ -22,7 +22,7 @@
 //
 // Pure node: no THREE, no worldgen, no DOM.
 import {
-  ECONOMY_PARAMS, dayTier, regionTier, rankTable, payoutFor, pointsFor,
+  rankBand, ECONOMY_PARAMS, dayTier, regionTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, basePay, payRange, splitPayout, bonusEarned, RANKS,
   expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
 } from '../src/economy.js'
@@ -50,8 +50,8 @@ check('pinned: tier table has 30 days, tier(1) === 1', P.dayTierTable.length ===
 // DEC-364: the day renumbering (DEC-360, free will opens on day 1) moved no cost. Run-day k read as the OLD main numbering k-1.
 check('DEC-364: run-day 1..8 tiers equal the pre-renumbering ones',
   [1, 2, 3, 4, 5, 6, 7, 8].every(k => dayTier(econDayOf(k)) === dayTier(k - 1)) && econDayOf(3) === 2 && dayTier(econDayOf(1)) === 1 && dayTier(econDayOf(2)) === 1)
-check('pinned: baseFrac 0.5, fullTipRatio 0.652, tipZero 1.348',
-  P.baseFrac === 0.5 && P.fullTipRatio === 0.652 && P.tipZero === 1.348)
+check('pinned: baseFrac 0.5, tipZero 1.348, DEC-572 TIP_SHARE S 1 · A .88 · B .72 · C .57 · D .25',
+  P.baseFrac === 0.5 && P.tipZero === 1.348 && JSON.stringify(P.TIP_SHARE) === JSON.stringify({ S: 1, A: 0.88, B: 0.72, C: 0.57, D: 0.25 }))
 // FEAT-69 RANK SPREAD (owner, 2026-11-06: "S 10% more forgiving. D 30% more forgiving. interpolate between"):
 // par 30 % later (PAR_SLACK 1.15 → 1.495), each line's TIME later by a share interpolated on where it sat
 // between S and C, and k ÷ 1.3 so pay at each line stays put. In seconds on the average job (par 180 → 234):
@@ -68,42 +68,41 @@ check('pinned: PAR_SLACK 1.495 and the FEAT-69 lines S 0.652 · A 0.707 · B 0.7
 // now (1.5 base pays), not a ratio, and the max is a hard ceiling so there is no cap to insure.
 check('the retired anchors are deleted (breakEven, payoutZero, payoutCap, payoutFloor)',
   P.breakEven === undefined && P.payoutZero === undefined && P.payoutCap === undefined && P.payoutFloor === undefined)
-// Neither ratio anchor is a free number. The whole tip lands ON the day-1 S threshold, so a rank
-// refit must move it; and tipZero is solved from "par earns exactly half the tip", so it must move
-// with fullTipRatio. Assert the identities, so a band re-cut that forgets either fails here.
-check('fullTipRatio IS region 1\'s time S threshold, not an independent constant', P.fullTipRatio === P.RANK_TABLE.time[0].S)
-check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 * 1.0 - P.fullTipRatio))
+// DEC-572: the tip steps on the job's own rank lines; tipZero is only where the D band ends.
+check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero > P.RANK_TABLE.time[0].C)
 
 // ── 1. SM-INV-4: the payout line's anchors [RE-CUT 2026-09-30, owner] ───────────────────────────
-// "You get 50% of the possible max value for a mission from completion alone; going quickly and
-// getting S rank gives you the other 50%, C rank 25%." Base is half the max, the tip is the other
-// half, and the line between is continuous in the ratio — the letters name points on it, they do
-// not price it.
+// DEC-572 (2026-11-30): completion alone pays half the max; the tip is the other half, ONE share per rank band
+// (TIP_SHARE S 100 · A 88 · B 72 · C 57 · D 25 %), 0 past tipZero. Pay is constant inside a band and steps at each line.
 {
   const par = 180, tier = 1.0
   const max = P.k * par * tier, base = P.baseFrac * max
-  check('the max is k·par·tier, paid at the S threshold', near(payoutFor(par, P.fullTipRatio, tier), max))
+  const R1 = rankTable('time', 1)
+  const frac = (r) => payoutFor(par, r, tier) / max
+  const want = (sh) => P.baseFrac + (1 - P.baseFrac) * sh
+  check('the max is k·par·tier, paid at the S threshold', near(payoutFor(par, R1.S, tier), max))
   check('…and it is a CEILING: a faster drive pays no more (ratio 0.5, 0, −5)',
     near(payoutFor(par, 0.5, tier), max) && near(payoutFor(par, 0, tier), max) && near(payoutFor(par, -5, tier), max))
-  check('completion alone pays HALF the max (ratio tipZero, 1.5, 10)',
-    near(payoutFor(par, P.tipZero, tier), base) && near(payoutFor(par, 1.5, tier), base) && near(payoutFor(par, 10, tier), base))
-  check('par (ratio 1.0, a bare C) pays base + 25% of max = 75%', near(payoutFor(par, 1.0, tier), 0.75 * max),
-    `got ${(payoutFor(par, 1.0, tier) / max).toFixed(3)} of max`)
-  check('a near-miss D still earns a shrinking tip — no cliff at the pass line',
-    payoutFor(par, 1.1, tier) > base + 1e-9 && payoutFor(par, 1.1, tier) < 0.75 * max
-      && Math.abs(payoutFor(par, 1.0001, tier) - payoutFor(par, 0.9999, tier)) < 1e-3 * max)
-  check('the tip is LINEAR in ratio between the anchors (one straight line, S threshold → tipZero)', (() => {
-    const slope = (r0, r1) => (payoutFor(par, r1, tier) - payoutFor(par, r0, tier)) / (r1 - r0)
-    return near(slope(0.8, 0.9), slope(1.0, 1.2), 1e-9 * max + 1e-9)
+  check('completion alone pays HALF the max (past tipZero: 1.4, 1.5, 10)',
+    near(payoutFor(par, 1.4, tier), base) && near(payoutFor(par, 1.5, tier), base) && near(payoutFor(par, 10, tier), base))
+  check('DEC-572: pay is CONSTANT inside each band (mid-band == both ends, to the cent)', (() => {
+    const bands = [[0, R1.S, 'S'], [R1.S, R1.A, 'A'], [R1.A, R1.B, 'B'], [R1.B, R1.C, 'C'], [R1.C, P.tipZero, 'D']]
+    return bands.every(([lo, hi, L]) => [lo + 1e-6 + 0.01 * (hi - lo), (lo + hi) / 2, hi].every(r => near(frac(r), want(P.TIP_SHARE[L]), 1e-9)))
   })())
-  // The letters, read off the line on day 1 — what the owner's ladder comes out as.
-  const frac = (r) => payoutFor(par, r, tier) / max
-  const R1 = rankTable('time', 1)
-  check('day-1 ladder: every S pays 100%, every C 75–90%, a slow D 50%',
-    frac(R1.S) === 1 && frac(R1.S - 0.07) === 1 && frac(1.0) >= 0.75 - 1e-12 && frac(R1.B + 0.001) < 0.90 && frac(2) === 0.5,
-    `S ${frac(R1.S).toFixed(3)} · B/C ${frac(R1.B).toFixed(3)} · par ${frac(1).toFixed(3)} · D ${frac(2).toFixed(3)}`)
-  check('an S earns the WHOLE tip in every region (no region\'s S sits above fullTipRatio)', (() => {
-    for (let rg = 1; rg <= 6; rg++) if (!near(payoutFor(par, rankTable('time', rg).S, tier), max)) return false
+  check('DEC-572: pay DROPS at each rank line and again past the D band (one second past a line costs a band)',
+    [[R1.S, 'S', 'A'], [R1.A, 'A', 'B'], [R1.B, 'B', 'C'], [R1.C, 'C', 'D'], [P.tipZero, 'D', null]].every(([line, a, b]) =>
+      near(frac(line), want(P.TIP_SHARE[a]), 1e-9) && near(frac(line + 1e-6), b ? want(P.TIP_SHARE[b]) : P.baseFrac, 1e-9)
+      && frac(line + 1e-6) < frac(line)))
+  check('tipShare bands agree with gradeRun letters at, either side of, and between every line (HUD and tip cannot disagree)', (() => {
+    for (let r = 0.3; r < 1.6; r += 0.0037) if (rankBand(r, R1) !== gradeRun(r * 180, 180, R1).letter) return false
+    return [R1.S, R1.A, R1.B, R1.C].every(l => rankBand(l, R1) === gradeRun(l * 180, 180, R1).letter)
+  })())
+  check('the tip steps on the JOB\'s thresholds: a region-3 job pays by region-3 lines', (() => {
+    const t = rankTable('time', 3)
+    return near(payoutFor(par, t.A, tier, t) / max, want(P.TIP_SHARE.A), 1e-9) && near(payoutFor(par, t.A + 1e-6, tier, t) / max, want(P.TIP_SHARE.B), 1e-9)
+  })())
+  check('an S earns the WHOLE tip in every region', (() => {
+    for (let rg = 1; rg <= 6; rg++) if (!near(payoutFor(par, rankTable('time', rg).S, tier, rankTable('time', rg)), max)) return false
     return true
   })())
   check('tier multiplies linearly', near(payoutFor(par, 1.0, 2.66), 2.66 * payoutFor(par, 1.0, 1.0)))
@@ -115,7 +114,7 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
     for (const t of [...P.dayTierTable, ...P.regionMult]) {
       const b = P.baseFrac * P.k * par * t
       if (!near(payoutFor(par, 0.5, t) - b, b, 1e-9 * b + 1e-12)) return false        // whole tip === base
-      if (!near(payoutFor(par, 1.0, t) - b, 0.5 * b, 1e-9 * b + 1e-12)) return false   // par: half of it
+      if (!near(payoutFor(par, 1.0, t) - b, P.TIP_SHARE.C * b, 1e-9 * b + 1e-12)) return false   // par (a C): its band's share
     }
     return true
   })())
@@ -127,10 +126,10 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
   // touching REF.
   const REF = AVG_PAR, t1 = dayTier(1) * regionTier(1)
   check('day 1: a D completion pays $5', near(payoutFor(REF, 2, t1), 5, 1e-9) && near(basePay(REF, t1), 5, 1e-9))
-  check('day 1: the max (an S) pays $10', near(payoutFor(REF, P.fullTipRatio, t1), 10, 1e-9))
-  check('day 1: a bare C at par pays $7.50 — exactly the day\'s break-even on one job', near(payoutFor(REF, 1, t1), 7.5, 1e-9))
+  check('day 1: the max (an S) pays $10', near(payoutFor(REF, P.RANK_TABLE.time[0].S, t1), 10, 1e-9))
+  check('day 1: a bare C at par pays $7.85 (base + the C band\'s 57 % of the tip)', near(payoutFor(REF, 1, t1), 10 * (0.5 + 0.5 * P.TIP_SHARE.C), 1e-9))
   check('day 1 break-even ($7.50 = 1.5 base pays): two poor jobs OR one excellent job clear it, one poor job does not',
-    2 * payoutFor(REF, 2, t1) > 7.5 && payoutFor(REF, P.fullTipRatio, t1) > 7.5 && payoutFor(REF, 2, t1) < 7.5)
+    2 * payoutFor(REF, 2, t1) > 7.5 && payoutFor(REF, P.RANK_TABLE.time[0].S, t1) > 7.5 && payoutFor(REF, 2, t1) < 7.5)
 
   // Base + tip, as the two cards state it (owner, 2026-09-29): the offer quotes base, the result
   // answers base + tip, and they sum to the cent.
@@ -179,7 +178,7 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
 {
   let ok = true
   const base = ECONOMY_PARAMS.baseFrac * ECONOMY_PARAMS.k * 180 * 1.5
-  for (let r = P.tipZero; r <= 10; r += 0.1) {
+  for (let r = P.tipZero + 0.001; r <= 10; r += 0.1) {
     const p = payoutFor(180, r, 1.5)
     if (!(near(p, base) && isFinite(p))) ok = false
   }
@@ -340,7 +339,7 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
   check('settle accrues money + points + mission count',
     runEconomy.money === cents(ECONOMY_PARAMS.startCash + r.payout) && eco.points() === 1 && eco.missionCount() === 1)
   check('payout is to the cent', r.payout === cents(r.payout))
-  check('payout keeps its cents (par 235 at par pays $7.53, not $8)', splitPayout(235, 1, dayTier(1) * regionTier(1)).total === 7.53)
+  check('payout keeps its cents (par 235 at par pays $7.53, not $8)', splitPayout(235, 1, dayTier(1) * regionTier(1)).total === 7.88)
   check('runState stays narrow — no money/points on the day-boundary object',
     !('money' in runState) && !('halfPoints' in runState) && !('points' in runState))
 }
@@ -389,7 +388,7 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
   day = 4                            // midnight passes mid-drive
   // Settle AT the full-tip ratio so the expected payout is exactly the max (k·par·tier) and the arithmetic
   // below stays readable. (At ratio 1.0 it would be half a unit — see the re-anchored payout line.)
-  const settled = eco.settle({ par: AVG_PAR, ratio: ECONOMY_PARAMS.fullTipRatio, letter: 'S' }, { terms })
+  const settled = eco.settle({ par: AVG_PAR, ratio: P.RANK_TABLE.time[0].S, letter: 'S' }, { terms })
   check('settle pays the region tier, never the day\'s (day 3 accept, day 4 finish: $10)',
     settled.payout === cents(ECONOMY_PARAMS.k * AVG_PAR * regionTier(1)) && settled.payout === 10)
   check('terms carry the region\'s thresholds (frozen)',
@@ -406,7 +405,7 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
   const terms = eco.terms()                 // accepted in region 2
   check('terms carry the region and its tier', terms.region === 2 && terms.regionTier === regionTier(2))
   region = 5                                // player drives on into region 5 before settling
-  const settled = eco.settle({ par: 180, ratio: ECONOMY_PARAMS.fullTipRatio, letter: 'S' }, { terms })
+  const settled = eco.settle({ par: 180, ratio: P.RANK_TABLE.time[0].S, letter: 'S' }, { terms })
   check('region tier reaches the payout (region 2 pays 1.6× region 1)',
     settled.payout === cents(ECONOMY_PARAMS.k * 180 * dayTier(1) * regionTier(2)),
     `got ${settled.payout}`)
@@ -428,9 +427,9 @@ check('tipZero is solved from tip(1.0) === 0.5, not picked', near(P.tipZero, 2 *
   check('basePay === what settle pays for a job FAILED on time (the card never lies)',
     basePay(par, terms.payTier) === slow.payout && slow.tip === 0 && slow.base === slow.payout,
     `${basePay(par, terms.payTier)} vs ${slow.payout}`)
-  check('an at-par drive settles base + half the tip pool (75% of the max)',
+  check('an at-par drive (a C) settles base + the C band share of the tip pool',
     atPar.base === basePay(par, terms.payTier) && sumsTo(atPar.base, atPar.tip, atPar.payout)
-      && atPar.payout === cents(0.75 * ECONOMY_PARAMS.k * par * terms.payTier))
+      && atPar.payout === cents((0.5 + 0.5 * ECONOMY_PARAMS.TIP_SHARE.C) * ECONOMY_PARAMS.k * par * terms.payTier))
   const k0 = ECONOMY_PARAMS.k
   const b1 = ECONOMY_PARAMS.baseFrac * k0 * par * terms.payTier
   ECONOMY_PARAMS.k = k0 * 2

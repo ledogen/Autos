@@ -49,7 +49,7 @@ ok(fragile.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.famil
 
 // ── 2. pay, letter, events ───────────────────────────────────────────────────────────────────
 console.log('pay:')
-const S = ECONOMY_PARAMS.fullTipRatio, SLOW = 1.5   // a ratio at the whole tip, and one past the tip's end
+const S = ECONOMY_PARAMS.RANK_TABLE.time[0].S, SLOW = 1.5   // a ratio at the whole tip, and one past the tip's end
 const courier = (r) => splitPayout(180, r, 1)
 const at = (h, r = S) => splitFragilePayout(180, r, h, 1)
 const base = courier(S).base
