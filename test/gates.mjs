@@ -391,7 +391,7 @@ export const GATES = [
     desc: 'SM-3: every jalopy roll starts inside its class range' },
   { file: 'meal-waste.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'BUG-211: inventory warns "too full" when a meal would add nothing' },
-  { file: 'inventory.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+  { file: 'inventory.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js'],
     desc: 'FEAT-122: inventory rules (empty at start, one kind per stack slot) hold' },
   { file: 'camp-gear.mjs', subsystem: 'story', cost: 'fast',
     extraDeps: ['assets/models/campfire.glb', 'assets/models/tent.glb', 'assets/models/awning.glb', 'assets/models/shade-tarp.glb', 'assets/models/cooking-kit.glb',
