@@ -61,7 +61,7 @@ cylinder: three lines across the tread, closest surface point to the axle, radia
 `world-contacts.js`) · `world-contacts.js` (the contact query `stepPhysics` is handed — ground per sample, props, POI
 cubes, bore walls — ONE definition built from the world's systems: main.js the game's, `test/drive-soak.mjs` a headless
 one; also the sphere-vs-triangle contact `_triContacts` / `closestPointOnTriangle` the lab ramp and kick ramp use,
-gate `test/tri-contact.mjs`) · `job-card.js` (QUAL-38 the job offer / result card HTML builders as strings — band, body, expired, abandoned, reveal; imports only; `_payRows` and `_runEndWhy` stay in main.js; gate `test/job-card.mjs`) · `traction.js` (FEAT-159 throttle
+gate `test/tri-contact.mjs`) · `job-card.js` (QUAL-38 the job offer / result card HTML builders as strings — band, body, expired, abandoned, reveal; imports only; `_payRows` and `_runEndWhy` stay in main.js; gate `test/job-card.mjs`) · `dialogue-view.js` (QUAL-38 step 3: the dialogue card's DOM — paint, word stream, speaker slide; `initDialogueView` is handed the DialogueSystem, the two screens a card shuts and `setCardHold`; main.js keeps `_cardHold`; no gate, DOM only) · `traction.js` (FEAT-159 throttle
 assist + traction control — wheel + yaw sensors → a pedal cap the drivetrain reads and TC brake pressure on the rears; pure,
 stepped by `physics.js`) · `fuel.js` (FEAT-50 engine fuel map — rpm × pedal
 table off `data/engines.js` by the Willans line — and the tank's per-step drain; pure) · `ignition.js` (key/starter state machine,
