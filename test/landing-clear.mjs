@@ -20,7 +20,8 @@
 //
 // Each seat is checked twice. RAW is the seat as main seated it before BUG-286 (the ruler: it must find the bug
 // somewhere in the sample, or the gate is not looking). CLEARED is clearLanding's: the truck's exact plan box (no
-// margin) overlaps nothing. Seeds: seed 6 (the test seed) plus two random ones per run, printed so a miss replays.
+// margin) overlaps nothing. Seeds: seed 6 (the test seed), the report's shape (REPORT, below) and one random seed per
+// run, printed so a miss replays.
 // Heavy: a full story region per seed (~30 s each).
 //
 // Run: node test/landing-clear.mjs [seed …]
@@ -60,9 +61,12 @@ async function loadHalves (keys) {
 }
 
 const rand = () => { let s; do s = String((Math.random() * 2 ** 32) >>> 0); while (s === '6'); return s }
-const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : ['6', rand(), rand()]
+// A random seed with the owner's sighting's shape: a skipped opening seats the truck at mom's, and a grade sign stands
+// inside it (found 2026-11-30 in a sample of two random seeds; the owner's own seed is not known).
+const REPORT = '3434494790'
+const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : ['6', REPORT, rand()]
 const hit = (seat, blockers) => { const t = truckRect(seat.x, seat.z, seat.heading, CHASSIS_PROFILE); return blockers.filter(b => rectsOverlap(t, b)) }
-let rawHits = 0, total = 0
+let rawHits = 0, total = 0, reportSeen = false
 for (const s of SEEDS) {
   const t0 = Date.now()
   const reg = buildStoryRegion(s), poi = reg.poi
@@ -75,9 +79,10 @@ for (const s of SEEDS) {
   await loadHalves(new Set([...sats.map(t => t.key), 'roadBarrier']))
   const halfOf = k => halves.get(k)
   // What main.js _landingBlockers hands clearLanding, minus what needs the running game.
-  const blockers = solidRects([...poi.list().filter(q => !q.hidden), ...poi.routeHouses()], POI_PARAMS.poiCubeSize)
-  placedRects(sats, halfOf, blockers)
-  for (const b of bars) blockers.push(placedRect(b, halfOf('roadBarrier')))
+  const blockers = []
+  for (const q of [...poi.list().filter(q => !q.hidden), ...poi.routeHouses()]) for (const r of solidRects([q], POI_PARAMS.poiCubeSize)) blockers.push({ ...r, what: `${q.type ?? 'a route house'}'s box` })
+  for (const t of sats) for (const r of placedRects([t], halfOf)) blockers.push({ ...r, what: t.key })
+  for (const b of bars) blockers.push({ ...placedRect(b, halfOf('roadBarrier')), what: 'a barricade' })
 
   const seats = []
   const along = (x, z, label) => {
@@ -108,7 +113,12 @@ for (const s of SEEDS) {
   for (const seat of seats) {
     const k = byKind[seat.kind] ??= { n: 0, raw: 0, bad: [] }
     k.n++; total++
-    if (hit(seat, blockers).length) { k.raw++; rawHits++ }
+    const raw = hit(seat, blockers)
+    if (raw.length) {
+      k.raw++; rawHits++
+      if (seat.kind !== 'road' && seat.kind !== 'resume') console.log(`       raw ${seat.kind} seat ${seat.label}: ${raw.map(b => b.what).join(', ')}`)
+      if (s === REPORT && seat.kind === 'start') reportSeen = true
+    }
     const c = clearLanding(seat, blockers, CHASSIS_PROFILE)
     const left = hit(c, blockers)
     if (left.length) { k.bad.push(`${seat.label} @ ${seat.x.toFixed(1)},${seat.z.toFixed(1)}`); stuck++ }
@@ -122,6 +132,7 @@ for (const s of SEEDS) {
 }
 console.log(`  RAW (the seat before BUG-286): ${rawHits} of ${total} seats had a prop inside the truck`)
 check('the ruler sees the bug: some raw seat in the sample is blocked', rawHits > 0, 'no raw seat blocked: the gate is not looking')
+if (SEEDS.includes(REPORT)) check(`the ruler sees the report: a raw story start seat on ${REPORT} is blocked`, reportSeen, 'clear')
 
 console.log(fails ? `\n${fails} FAILED` : '\nlanding-clear: ALL OK')
 process.exit(fails ? 1 : 0)
