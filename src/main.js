@@ -150,6 +150,7 @@ import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-
 import { PropSystem } from './props/prop-system.js'        // FEAT-06: procedural trees/rocks/bushes
 import { StreamMotion } from './stream-priority.js'         // PERF-33: travel direction + jump detection for streaming order
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
+import { createGenHold } from './gen-hold.js'              // PERF-33: the freeze guard's hold/warn timing (pure)
 import { ClutterQueue } from './clutter.js'                // FEAT-278: world clutter streams in after the loading screen
 import { placeRoadSigns } from './road-signs.js'          // FEAT-72 (DEC-501): warning signs derived from the road
 import { scatterTreePositions } from './props/prop-scatter.js'  // FEAT-45: read-only tree re-roll (camp shade score)
@@ -413,24 +414,17 @@ function roadStreamCenter () {
 // ── PERF-33: shared streaming budget + the freeze guard ─────────────────────────────────────────
 // Owner ruling 2026-09-24: smooth driving beats everything EXCEPT at the edge of generation — if the
 // truck would reach ground that is not built (terrain chunk, ribbon tile, road network
-// covering it) within HOLD_ENTER_S at its current speed, it is OK to freeze until drivable road exists.
+// covering it) within HOLD_ENTER_S (gen-hold.js) at its current speed, it is OK to freeze until drivable road exists.
 // Built, not current: a chunk or tile queued for an in-place rebuild is still drivable and never holds.
 // The hold is a silent sim pause (last frame stays up, streaming gets the FILL budget) plus a small
 // yellow warning triangle — the FPS-game "network issue" idiom — telling a slow machine to drop a
 // graphics preset. Driving only: free-cam never holds (nothing to protect, and it outruns everything).
 const _streamBudget = new StreamBudget()
 let _streamSpentMs = 0
-const HOLD_ENTER_S = 2.0       // hold when ready ground ahead < this many seconds of travel
-const HOLD_EXIT_S = 3.0        // release once this much is ready (hysteresis — no hold/release flapping)
-const HOLD_MAX_S = 8           // a hold that has not cleared by now gives up (never soft-lock the game)…
-const HOLD_COOLDOWN_S = 5      // …and the guard stands down this long before it may hold again
+const _genHoldStep = createGenHold()   // the timing (enter/exit/give-up/cooldown/linger) lives in gen-hold.js
 const HOLD_MIN_SPEED = 1.0     // m/s — below this there is no "ahead"
 const HOLD_STEP_M = 16         // lookahead sample spacing (quarter chunk)
-const HOLD_WARN_LINGER_S = 3   // the triangle outlives the hold so a sub-second one is still seen
 let _genHold = false
-let _genHoldSince = 0
-let _genHoldCooldownUntil = 0
-let _genWarnUntil = 0
 let _genWarnEl = null
 /** Is the ground at world (x, z) ready to drive on? */
 function _groundReadyAt (x, z) {
@@ -455,21 +449,10 @@ function _readyAheadS (lookS) {
 }
 function _updateGenHold (nowS) {
   const guardOn = terrainSystem && !_labActive && !_simHeld && !_spawnWarmActive && getCameraMode() !== 'freecam'
-  if (!guardOn) {
-    _genHold = false
-  } else if (_genHold) {
-    const timedOut = nowS - _genHoldSince > HOLD_MAX_S
-    if (timedOut || _readyAheadS(HOLD_EXIT_S) >= HOLD_EXIT_S) {
-      _genHold = false
-      if (timedOut) _genHoldCooldownUntil = nowS + HOLD_COOLDOWN_S
-    }
-  } else if (nowS >= _genHoldCooldownUntil && _readyAheadS(HOLD_ENTER_S) < HOLD_ENTER_S) {
-    _genHold = true
-    _genHoldSince = nowS
-    perfEvent('stream.hold')
-  }
-  if (_genHold) _genWarnUntil = nowS + HOLD_WARN_LINGER_S
-  _setGenWarning(nowS < _genWarnUntil)
+  const { hold, warn } = _genHoldStep(nowS, guardOn, _readyAheadS)
+  if (hold && !_genHold) perfEvent('stream.hold')
+  _genHold = hold
+  _setGenWarning(warn)
 }
 function _setGenWarning (on) {
   if (!on && !_genWarnEl) return
