@@ -76,7 +76,7 @@ import { loadSettings, saveSettings } from './settings.js'   // FEAT-41: the pla
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
 import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
-import { putRun, putTruck, loadTruck, loadRun, hasRun, clearRun, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
+import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
 import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padRbBrakes } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
@@ -1683,7 +1683,8 @@ const SELECTORS = {
   ruleTows:     _ruleRow('tows', 'free tows'),
   ruleDeath:    _ruleRow('death', 'death'),
   // FEAT-205: free roam's truck — stock, or the one a won run saved. Page state, never saved; shown only with a winner to pick.
-  truck:        { name: 'truck', opts: [['stock', 'stock'], ['winner', 'winning truck']], show: () => _setupMode === 'freeroam' && !!loadTruck(),
+  // DEC-575: every win is kept: 'stock', then 0.. = the list index (save.js truckName: "Winning truck N").
+  truck:        { name: 'truck', get opts () { return [['stock', 'stock'], ...loadTrucks().map((_, i) => [i, truckName(i).toLowerCase()])] }, show: () => _setupMode === 'freeroam' && loadTrucks().length > 0,
                   get: () => _setupTruck, set: (t) => { _setupTruck = t } },
   gearbox:      { name: 'gearbox',         opts: [['auto', 'automatic'], ['manual', 'manual']] },
   steerAssist:  { name: 'steering assist', opts: [[true, 'on'], [false, 'off']] },
@@ -1804,7 +1805,7 @@ async function _startFromSetup () {
   await _worldReady
   applyWorld(_world())
   // FEAT-205: stock parts, or the winning truck (parts + its gearbox); the seat's damage wipe makes either new.
-  const winner = _setupTruck === 'winner' ? loadTruck() : null
+  const winner = _setupTruck === 'stock' ? null : loadTruck(_setupTruck)
   partsSystem.start()
   if (winner) partsSystem.restore(winner.parts)
   _fitGearbox(winner?.gearbox)
