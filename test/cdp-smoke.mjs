@@ -1984,7 +1984,7 @@ const STEPS = [
     check(await until(() => vis('mp-accept'), 2000), `the offer card did not come back on the next brake pull after the map (mission ${await js('window.__mission().state')}, parked ${await js('window.__vs.parked')}, map ${await js('window.__map2d().isOpen()')})`)
     await js('document.getElementById("mp-accept").click()')
     const hudText = () => js('document.querySelector("#mission-hud .hud-text").textContent.trim()')
-    check(await until(async () => await vis('mission-hud') && await hudText(), 5000), `no mission HUD after accept: ${JSON.stringify(await js('[document.getElementById("mission-hud").style.display, document.getElementById("mission-hud").textContent.trim(), document.getElementById("mission-panel")?.style.display, document.getElementById("mission-panel")?.textContent.trim().slice(0, 200)]'))}`)
+    check(await until(async () => await vis('job-block') && await hudText(), 5000), /* FEAT-342: a fresh job opens the block on its details sheet, so the block is the thing to see */ `no mission HUD after accept: ${JSON.stringify(await js('[document.getElementById("mission-hud").style.display, document.getElementById("mission-hud").textContent.trim(), document.getElementById("mission-panel")?.style.display, document.getElementById("mission-panel")?.textContent.trim().slice(0, 200)]'))}`)
     check(await vis('job-cancel'), 'abandon-job button not shown on a job')
     const staged = await hudText()
     // Pull away from the road beside the pad, facing along it: the pad itself is boxed in by the
