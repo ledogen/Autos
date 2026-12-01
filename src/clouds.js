@@ -1,8 +1,8 @@
 /**
  * src/clouds.js — FEAT-335: low-poly cumulus, real geometry, out to the horizon for a handful of draw calls.
  *
- * THE TRICK. SHAPE_COUNT cloud shapes are built once at load (merged, displaced icospheres, flat-bottomed,
- * faceted). Each shape is ONE InstancedMesh (instancing: the GPU draws every copy of one mesh in a single draw
+ * THE TRICK. SHAPE_COUNT cloud shapes are built once at load (merged, displaced icospheres, squashed
+ * below the base, faceted). Each shape is ONE InstancedMesh (instancing: the GPU draws every copy of one mesh in a single draw
  * call, each copy with its own transform), so the whole sky is SHAPE_COUNT draw calls whatever the cover.
  * Placement is a pure hash of a world grid cell (seedFor(seed, 'clouds', i, j)): each cell holds at most one
  * cloud, its position jittered over the WHOLE cell, its size, yaw, height, squash and shape all drawn from the
@@ -69,12 +69,16 @@ const CLOUD_FAR = 12000       // m, beyond the furthest cloud vertex (RANGE + re
 const FLAT_DEPTH = 1 - 2e-6   // NDC z of the flattened cloud pixels: ~16 steps short of the sky box's 1.0, behind
                               // every terrain fragment (≤ ~780 m on Ultra sits at depth ≤ 1 − 1.3e-4)
 const SHAPE_COUNT = 6
+const BASE_SQUASH = 0.3       // [DEFAULT] the underside's depth below the base plane, × the unsquashed blobs' (top: 1)
 const REACH = Math.ceil((RANGE + CELL * Math.SQRT1_2 + SIZE_MAX_LIMIT * 0.6) / CELL)   // cells each side
 const CAPACITY = (2 * REACH + 1) ** 2
 
-/** One cumulus: a row of overlapping lumpy blobs, biggest in the middle, a tower or two on top, all clipped flat at
- *  the base and scaled to unit width. A triangle buried inside another blob is dropped (never seen, and it would
- *  z-fight the surface over it). Non-indexed with face normals: it shades faceted. */
+/** One cumulus: a row of overlapping lumpy blobs, biggest in the middle, a tower or two on top, scaled to unit width.
+ *  A triangle buried inside another blob is dropped (never seen, and it would z-fight the surface over it). The part
+ *  of every blob below the base plane (y = 0) is squashed by BASE_SQUASH: a real cumulus base is flatter than its top
+ *  but not a plane, so the underside is a row of shallow faceted domes, one per blob, creased where they cross.
+ *  BUG (the owner's 11-30 look, "the bottoms are flat"): the base used to be clipped to y = 0, one plane, one shade.
+ *  Non-indexed with face normals: it shades faceted. */
 function buildShape (rnd) {
   const blobs = []
   const n = 4 + Math.floor(rnd() * 4)
@@ -98,17 +102,16 @@ function buildShape (rnd) {
       let d = 0
       for (const [ax, ay, az, ph] of wav) d += Math.sin((v.x + x) * ax + (v.y + y) * ay + (v.z + z) * az + ph)
       v.multiplyScalar(1 + 0.04 * d)
-      // The flat base, snapped from 2 % of the width so no near-flat sliver lies a few metres off the base plane.
-      tri.push(v.x + x, v.y + y < 0.02 ? 0 : v.y + y, v.z + z)
+      tri.push(v.x + x, v.y + y, v.z + z)
       if (tri.length < 9) continue
       // Buried = all three corners inside another blob's sphere shrunk by the lumps' 12 %: surely under its surface.
-      // Base triangles stay: the base plane is every blob's outer surface (coplanar copies shade identically).
-      const buried = (tri[1] || tri[4] || tri[7]) && blobs.some(([ox, oy, oz, or], oi) => {
+      // Tested before the squash, which maps all of space the same way, so inside stays inside.
+      const buried = blobs.some(([ox, oy, oz, or], oi) => {
         if (oi === bi) return false
         for (let c = 0; c < 9; c += 3) if ((tri[c] - ox) ** 2 + (tri[c + 1] - oy) ** 2 + (tri[c + 2] - oz) ** 2 >= (or * 0.88) ** 2) return false
         return true
       })
-      if (!buried) out.push(...tri)
+      if (!buried) for (let c = 0; c < 9; c += 3) out.push(tri[c], tri[c + 1] < 0 ? tri[c + 1] * BASE_SQUASH : tri[c + 1], tri[c + 2])
       tri.length = 0
     }
   })
