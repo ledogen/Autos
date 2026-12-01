@@ -1055,7 +1055,7 @@ function viewStats() {
  * Takes (wip/audio, assets/audio) play in <audio>; dropping a file on a card
  * uploads it into wip/audio/<slug>/. */
 const SOUND_SOURCES = ['Synthesize', 'Record', 'Library', 'Engine bake'];
-const SOUND_STATUSES = ['todo', 'wip', 'shipped', 'cut'];
+const SOUND_STATUSES = ['todo', 'wip', 'shipped'];   // `cut` rows stay in FEAT-120's body as the record; the tab hides them (owner 2026-11-30, DEC-571)
 const SOUND_COLOR = { todo: '#8b94a3', wip: '#ffc25c', shipped: '#7fd97f', cut: '#4d545f' };
 
 /** Preview drivers for sustained voices that need parameters swept to be heard. */
@@ -1068,27 +1068,11 @@ function ramp(ms, step, end) {
   }, 30);
 }
 const DRIVERS = {
-  async 'engine-sweep'() {
-    const m = await import('/src/engine-audio.js');
-    m.ensureEngineAudio();
-    ramp(4000, u => m.updateEngineAudio(800 + 4200 * u, 1), () => m.updateEngineAudio(5000, 0, false));
-  },
   async 'wind-sweep'() {
     const m = await import('/src/wind-audio.js');
     m.ensureWindAudio();
     const at = v => m.updateWindAudio({ velocity: { x: v, y: 0, z: 0 } });
     ramp(5000, u => at(45 * Math.sin(Math.PI * u)), () => at(0));
-  },
-  // FEAT-162: the rod knock at 10 % engine, full throttle, 800 → 4000 rpm.
-  async 'knock-sweep'() {
-    const m = await import('/src/knock-audio.js');
-    m.ensureKnockAudio();
-    ramp(5000, u => m.updateKnockAudio(0.1, 800 + 3200 * u, 1, true), () => m.updateKnockAudio(1, 800, 0, false));
-  },
-  async crank() {
-    const m = await import('/src/engine-audio.js');
-    m.startCrankAudio();
-    setTimeout(() => { m.stopCrankAudio(); m.playCatchAudio(); }, 1400);
   },
 };
 // FEAT-341: the blasting charge. On main once the boss lands; until then the prototype worktree's own module.
@@ -1140,7 +1124,7 @@ function soundCard(x) {
 }
 
 function viewSounds() {
-  const all = SOUNDS.sounds;
+  const all = SOUNDS.sounds.filter(x => x.status !== 'cut');
   const f = readFilters('sounds');
   const q = document.getElementById('search').value.trim().toLowerCase();
   const shown = all.filter(x => soundMatches(x, f, q));
@@ -1148,7 +1132,7 @@ function viewSounds() {
   const groups = [...new Set(all.map(x => x.group).filter(Boolean))];
 
   const sections = SOUND_SOURCES.map(src => {
-    const mine = all.filter(x => x.source === src && x.status !== 'cut');
+    const mine = all.filter(x => x.source === src);
     const rows = shown.filter(x => x.source === src);
     if (!rows.length) return '';
     const done = mine.filter(x => x.status === 'shipped').length;
@@ -1164,7 +1148,7 @@ function viewSounds() {
       <div class="frow"><span class="flabel">Group</span>
         ${groups.map(v => chip('group', v, f.group.includes(v), n('group', x => x.group === v))).join('')}</div>
     </div>
-    <div class="count">${shown.length} of ${all.length} sounds${q ? ` matching “${esc(q)}”` : ''}
+    <div class="count">${shown.length} of ${all.length} sounds (cut ones hidden)${q ? ` matching “${esc(q)}”` : ''}
       · from <a class="pathref" href="vscode://file${STATS.root}/${SOUNDS.file}">${SOUNDS.file}</a></div>
     ${sections || '<ul class="list"><li><span class="tblurb">nothing matches</span></li></ul>'}`;
 }

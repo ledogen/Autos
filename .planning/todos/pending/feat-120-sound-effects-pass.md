@@ -325,7 +325,8 @@ FEAT-131 P1, `src/result-audio.js`. The deed tally flipping old → new: a wood 
 - **Owner's ear, 2026-11-30:** "deed sound is ok".
 
 ### Rank timer music bed
-status: dropped (DEC-192, 2026-11-14) — `src/rank-music.js` deleted; the owner heard it and said "drop it".
+status: cut · group: ui
+Dropped (DEC-192, 2026-11-14): `src/rank-music.js` deleted; the owner heard it and said "drop it".
 
 ### Miss thud
 status: cut · group: story · play: result-audio.js playThud
