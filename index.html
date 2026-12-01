@@ -376,7 +376,7 @@
     /* FEAT-133: the in-game cards each style their buttons their own way, so the pad's highlight is an
        outline that reads on all of them (light paper cards and dark screens alike). */
     #mission-panel .nav-focus, #paper-panel .nav-focus, #scenario-panel .nav-focus, #camp-panel .nav-focus,
-    #recovery-card .nav-focus, #run-end .nav-focus, #inv-screen .nav-focus, #dmg-screen .nav-focus, #svc-screen .nav-focus { outline: 2px solid var(--accent-system); outline-offset: 2px; }
+    #recovery-card .nav-focus, #run-end .nav-focus, #inv-screen .nav-focus, #dmg-screen .nav-focus, #svc-screen .nav-focus { outline: 2px solid var(--accent-system); outline-offset: 2px; scroll-margin: 4px; }
     body.roamer #dmg-screen .nav-focus { outline-color: var(--r-ink); }   /* DEC-570 review: the cursor ring was the one System-green stroke on a Roamer card */
     /* FEAT-62: the scenario list — the new-game page's scenarios mode (FEAT-156). Buttons are built from
        data/scenarios.js by main.js (_renderScenarioList); each carries a dim blurb line. */
@@ -1402,11 +1402,11 @@
     body.roamer :is(#mp-decline, #pp-decline) { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; }
     body.roamer :is(#mp-decline, #pp-decline) .keycap { margin: 0; border-color: var(--r-ink); color: var(--r-ink); }
     body.roamer :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
-    /* The camp card and its prompt (owner 2026-12-01: "camp is wrong style"): the job card's family. Olive band title, ink rules,
+    /* The camp card and its prompt (owner 2026-12-01: "camp is wrong style"): the job card's family. Ink bold title (DEC-573), ink rules,
        ink focus ring. The vibe code is Roamer colours only: flat mustard, view orange, shade olive, water blue (bar, legend, words). */
     body.roamer #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(100vw - 32px); }
-    body.roamer #camp-panel .mp-title { margin: 0 -18px 12px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white);
-      font-size: 18px; font-weight: 800; letter-spacing: 1px; text-align: left; }
+    body.roamer #camp-panel .mp-title { margin: 0 -18px 12px; padding: 12px 18px 8px; background: none; color: var(--r-ink);
+      font-size: 18px; font-weight: 800; letter-spacing: 1px; text-align: left; border-bottom: 2px solid var(--r-ink); }   /* DEC-573: plain ink bold on paper, not the olive band */
     body.roamer #camp-panel button { min-height: 40px; padding: 7px 12px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper); color: var(--r-ink); font-size: 14px; font-weight: 700; }
     body.roamer #camp-panel button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); color: var(--r-ink); border-color: var(--r-ink); }
     body.roamer #camp-panel button:disabled { color: var(--r-dim); border-color: var(--r-rule); }

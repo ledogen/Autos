@@ -65,21 +65,25 @@ body:has(#dmg-screen.open) #svc-screen { visibility: hidden; }   /* FEAT-212: Ve
 body:has(#svc-screen.open) #quickjob-btn, body:has(#svc-screen.open) #cluster,
 body:has(#svc-screen.open:not(.store)):not(.map-open) #hud-dock { visibility: hidden; }
 /* FEAT-300 (owner 11-19: "at the joint it should show your hunger, sleep and the time"): a storefront's shop is where you
-   choose what to eat, so the dock (energy, hunger, the wallet's clock) stays, slid left of the card — one card's width + its gutters. */
-body:has(#svc-screen.open.store):not(.map-open) #hud-dock { right: calc(min(520px, 100vw - 32px) + 32px); }
+   choose what to eat, so the dock (energy, hunger, the wallet's clock) stays. DEC-573: in its own corner, the card below it. */
+#svc-screen.store { --svc-top: max(10%, 108px); }   /* DEC-573: the dock stays in the corner (above the card, z 96); the card starts beneath it (dock bottom = 100 px, 14 + 86) */
+body:has(#svc-screen.open.store):not(.map-open) #hud-dock { z-index: 96; }
 /* …only the readouts: the icon column (park badge, hold-B hint) and the start-the-truck hint are off; the card has its own Back. */
 body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen.open.store) #ignition-hint { display: none !important; }
 #svc-screen .sv-card { pointer-events: auto; background: var(--card-bg); border: 1px solid var(--line-card);
-  padding: 12px 16px 14px; width: min(520px, calc(100vw - 32px)); max-height: calc(90% - 32px); position: relative; top: 10%;   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
+  padding: 12px 16px 14px; width: min(520px, calc(100vw - 32px)); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
   display: flex; flex-direction: column; }
 /* FEAT-288 P3b: max-height in %, not vh — under Big's zoom (FEAT-248) a vh is zoomed with the card, so 100vh ran 1.5 screens
    tall and the wallet, the cart's check out and back fell off a short screen; % of the full-height screen box stays one. */
 /* FEAT-212: the card's body scrolls; the cart's subtotal and the back button stay on its foot, below it */
 /* BUG-170: the rows bleed 6 px each side (margin 0 -6px) so their hover bar reaches past the text; the scrolling body
    carries that 6 px as padding (and gives it back as margin), else the row's right edge overhung it and scrolled sideways. */
-#svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 0 6px; margin: 0 -6px; }
+/* BUG (owner 2026-12-01, DEC-573): a scroller clips what is outside its box, and the cursor ring (2 px line + 2 px offset, index.html .nav-focus)
+   is outside its row's: the last row's ring lost its bottom and sides, the first its top. The scroller keeps 4 px of air on all four sides
+   (padding, handed back as a negative margin, so nothing moves); .nav-focus's scroll-margin keeps the same 4 px when it scrolls a row into view. */
+#svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-#svc-screen .sv-title { flex: 1; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-story); }
+#svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
 #svc-screen .sv-clock { font-size: 12px; color: var(--text-dim); }
 #svc-screen .sv-tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
@@ -96,6 +100,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
   box-sizing: content-box; font: 14px var(--font); color: var(--text-body); text-align: left; background: transparent;
   border: 0; cursor: pointer; transition: background 0.1s; }
 #svc-screen .sv-line:hover, #svc-screen .sv-line.on { background: rgba(255,255,255,0.09); color: var(--text-bright); }
+#svc-screen .sv-line:not(.sv-ibtn) { border-bottom: 1px solid var(--r-rule); }   /* DEC-573: a faint rule between entries */
 #svc-screen .sv-name { flex: 1; min-width: 0; }
 #svc-screen .sv-acts { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 4px; }
 #svc-screen .sv-desc { font-size: 12px; color: var(--text-dim); line-height: 1.35; }

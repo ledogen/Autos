@@ -381,7 +381,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen .ds-pbtn .dr-top > * { pointer-events: none; }
 #dmg-screen .dp-line { display: block; color: var(--text-dim); margin-top: 2px; }
 #dmg-screen .dp-flat { color: var(--bad-text); }
-#dmg-screen .ds-scroll { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+#dmg-screen .ds-scroll { max-height: 160px; padding: 4px; margin: -4px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 #dmg-screen .dp-about { font-size: 12px; line-height: 1.4; color: var(--text-body); margin-top: 6px; }
 #dmg-screen .dp-hint { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
 #dmg-tip { display: none; position: fixed; z-index: 96; pointer-events: none; max-width: 260px;
