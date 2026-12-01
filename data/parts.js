@@ -122,6 +122,18 @@ export const partIcon = (id) => PARTS[id].icon ?? PARTS[id].slot.replace(/(Front
 // The standard tire's 0.9 is its own (the oem family also covers springs and brakes); sport's 0.8 too.
 export const FAMILY_DURABILITY = { old: 0.7, oem: 1, sport: 0.7, offroad: 1.2, hd: 2 }
 
+// DEC-531 (FEAT-340, owner 2026-11-28): a tire family's strength, a factor on today's puncture thresholds (damage.js).
+//   rock  — a rock hit: the hazard pops (core force, pinch work) and a rim pinch while a rock squashes the carcass.
+//   shock — the suspension slamming through: the bump-stop puncture curve and a rim pinch on the ground (a landing).
+// "The current level of resilience is well suited to standard tires." A family not listed (hd, the load-range E tire)
+// stays at today's 1 × both until the owner rules it.
+export const TIRE_STRENGTH = {
+    old:     { rock: 0.7, shock: 1 },
+    oem:     { rock: 1,   shock: 1.2 },
+    sport:   { rock: 1,   shock: 1.2 },
+    offroad: { rock: 1.5, shock: 1.5 },
+}
+
 const LT_LOAD = { tires: { softKg: 800, hardKg: 1100, popKg: 850 } }
 const HD_SPRINGS = { springs: { softKg: 800, hardKg: 1100 } }
 const HD_DAMPERS = { dampers: { softKg: 800, hardKg: 1100 } }

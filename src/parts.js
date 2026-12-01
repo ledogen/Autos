@@ -14,7 +14,7 @@
 // Run-layer state is a plain module object (the runEconomy / runInventory pattern). Imports only the
 // catalog, so the headless gate runs it in pure node; damage arrives as a constructor dependency.
 
-import { PARTS, SLOTS, FAMILY_DURABILITY, stockPart, takes, socketsFor } from '../data/parts.js'
+import { PARTS, SLOTS, FAMILY_DURABILITY, TIRE_STRENGTH, stockPart, takes, socketsFor } from '../data/parts.js'
 import { TIRE_IDS, WHEEL_IDS } from './damage.js'
 import { ENGINES } from '../data/engines.js'
 import { engineTorqueAt } from './drivetrain.js'
@@ -198,7 +198,7 @@ export class PartsSystem {
     }
 
     /** FEAT-330/333: publish one corner's tire radius, unsprung mass and spin inertia (null = stock) off its fitted tire
-     *  and wheel. A socket not fitted yet (start() fits the tires before the wheels) reads as its stock part. */
+     *  and wheel, and (FEAT-340) the tire family's DEC-531 strength. A socket not fitted yet (start() fits the tires before the wheels) reads as its stock part. */
     _corner (i) {
         const p = this._params, part = (s) => PARTS[runParts.fitted[s] ?? stockPart(s)]
         const tire = part(TIRE_IDS[i])
@@ -206,6 +206,7 @@ export class PartsSystem {
         ;(p._wheelRadius ??= [null, null, null, null])[i] = tire.radius ?? null
         ;(p._wheelMass ??= [null, null, null, null])[i] = mi?.mass ?? null
         ;(p._wheelInertia ??= [null, null, null, null])[i] = mi?.inertia ?? null
+        ;(p._tireStrength ??= [null, null, null, null])[i] = TIRE_STRENGTH[tire.family] ?? null   // DEC-531: read by damage.js
     }
 
     /** The lift owns the strut's length and bump travel; a lowering spring (`drop`) takes its drop off
