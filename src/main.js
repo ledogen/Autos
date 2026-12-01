@@ -7972,6 +7972,7 @@ function _renderMissionUI () {
   const km = formatDistance
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
+  btn('mp-map', false)   // DEC-573: the offer shows it (below)
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
   // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _setHtml).
   if (m.state !== 'offer') { body._h = null; _setHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
@@ -8023,7 +8024,7 @@ function _renderMissionUI () {
       // FEAT-53: on a PAID (POI) job the regenerate button is hidden outright — a dead button is
       // worse than no button. The mission.js PAID_JOB_DO_OVERS guard stays behind it as defence
       // against a devtools click; Quick Job (the unpaid calibration rig) keeps the button.
-      btn('mp-accept', true); btn('mp-decline', true); btn('mp-retry', false)
+      btn('mp-accept', true); btn('mp-decline', true); btn('mp-retry', false); btn('mp-map', true)
       btn('mp-regen', !j.fromPoi)
       btn('mp-prev', m.offers.length > 1); btn('mp-next', m.offers.length > 1)
       unmountExportRow('mission-panel')
@@ -8354,6 +8355,8 @@ function _renderPaperUI () {
   if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
   const pi = document.getElementById('pp-item')
   if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
+  const pm = document.getElementById('pp-map')
+  if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
   if (dec) { _setHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
 }
 
@@ -8371,6 +8374,7 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
   _stampAccepted(cardRect)
 })
 document.getElementById('pp-decline')?.addEventListener('click', () => paperRouteSystem.decline())
+document.getElementById('pp-map')?.addEventListener('click', () => _setMapOpen(true, paperRouteSystem.markers()))   // DEC-573: framed on the route, like the job's
 document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEAT-141: drive another unlocked size
   const b = e.target.closest('button[data-size]')
   if (b) paperRouteSystem.setSize(Number(b.dataset.size))
@@ -8921,6 +8925,7 @@ function _refreshParkedOffers () {
 // leave the mode. (Leaving is the pause menu's job.) Walking away
 // from an offer is an ordinary thing to do; quitting the game mode is not. FEAT-197: from a shop's jobs, back to the shop.
 document.getElementById('mp-decline')?.addEventListener('click', _declineOffer)
+document.getElementById('mp-map')?.addEventListener('click', () => _setMapOpen(true, missionSystem?.markers()))   // DEC-573: the map, framed on this offer's route
 document.getElementById('mp-regen')?.addEventListener('click', () => missionSystem.regenerate())
 document.getElementById('mp-retry')?.addEventListener('click', () => missionSystem.retry())
 // FEAT-30 calibration: dump the finished run's route shape + score to a file. A score alone can't
