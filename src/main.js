@@ -6259,19 +6259,25 @@ function _planOne (o, exclude) {
  */
 function _poiInReach () {
   if (!storySystem.isActive() || storySystem.isEntering()) return null
-  if (missionSystem && missionSystem.state !== 'idle') return null
+  // BUG-291 (DEC-051): a job in hand answers only the expedition camp (its card is a bed, a shelf and a fire, not just a giver);
+  // a card still up (generating / offer / done) answers nothing.
+  if (missionSystem && missionSystem.state !== 'idle' && !_jobHeld()) return null
   if (_tutDrive()) return null   // FEAT-170: the tutorial is for getting home, then for the paycheck — no job before free will
   // FEAT-61: a route is a job in flight, same as any other — you cannot take work while doing work,
   // and Larry's own marker must not re-offer the route you are three houses into.
-  if (paperRouteSystem.isActive()) return null
+  if (paperRouteSystem.isActive() && !_jobHeld()) return null
   if (_campUi?.exped) return null   // FEAT-326: the expedition camp's own card is up (its prompt would show through it)
   // Only a job source answers the park trigger (FEAT-60). Without this the roster's other types would each win the
   // trigger and then have nothing to say — and mom's house, which outranks her own front door in the precedence below,
   // would offer freight instead of bed. FEAT-318: the one whose parking spot the truck is in.
-  const q = poiSystem.list().find(q => q.jobs && !q.hidden && _inPoiSpot(q))
+  const held = _jobHeld()
+  const q = poiSystem.list().find(q => q.jobs && !q.hidden && _inPoiSpot(q) && (!held || (q.type === 'expeditionCamp' && _campOffer())))
   if (q && _jointQuiet(q.id, daySystem.clockH())) return null
   return q ?? null
 }
+
+/** BUG-291: a job (a board mission or the paper route) is in hand: driving it, not just looking at its card. */
+const _jobHeld = () => ['countdown', 'loading', 'staging', 'running'].includes(missionSystem?.state) || !!paperRouteSystem?.isCarrying()
 
 /** A giver's card opens on its live offers. */
 function _openOffers (poi, offers) {
@@ -6320,7 +6326,7 @@ function _campGateText () {
   // PLACEHOLDER words (the owner's): the line before six deeds, the offer prompt, the line once taken.
   // Slice 6: with a boss road the brake opens the camp card (a bed, the shelf, the run), so every line carries the PARK badge.
   const boss = _campLine()
-  if (boss) return `${boss}<br>${parkPrompt(_campOffer() === 'offer' ? 'park to take the run, shop or rest' : 'park to shop or rest')}`
+  if (boss) return `${boss}<br>${parkPrompt(_campOffer() === 'offer' && !_jobHeld() ? 'park to take the run, shop or rest' : 'park to shop or rest')}`
   const lines = offerBoard?.lines() ?? []
   if (lines.length && lines.every(l => l.state === 'done')) return 'the requisition is complete'
   if (lines.some(l => l.state !== 'closed')) return 'nothing to take here right now'
@@ -7180,7 +7186,7 @@ function _updateParkTriggers (zParked = false) {
     if (poi) {
       // FEAT-67: an empty board says when it fills, rather than inviting a park that opens nothing.
       const now = daySystem.clockH()
-      const live = _takeableOffers(poi.id, now).length
+      const live = _jobHeld() ? 0 : _takeableOffers(poi.id, now).length   // BUG-291: no second job at the camp
       const next = offerBoard?.nextTurnoverH(poi.id, now)
       // FEAT-90: every "park to …" line carries the PARK badge; the status line does not.
       _hudHtml(poiEl, !live
@@ -7963,7 +7969,7 @@ function _renderCampUI () {
   show('cp-cook',   fire && inventorySystem.list().some(r => r.id === 'potato'))   // FEAT-230; at a dead fire too: cooking relights it (DEC-397)
   show('cp-cook-beans', fire && inventorySystem.list().some(r => r.id === 'cannedBeans'))   // DEC-407: heated like the potato, no kit
   // FEAT-326 slice 6: the camp's run to take (DEC-511: refused after the start hour until the next morning) and its shelf.
-  const offer = st.exped && st.mode === 'moms' && _campOffer() === 'offer', skipH = offer ? takeSkipH(daySystem.hour(), _bossStartH()) : null
+  const offer = st.exped && st.mode === 'moms' && _campOffer() === 'offer' && !_jobHeld(), skipH = offer ? takeSkipH(daySystem.hour(), _bossStartH()) : null
   show('cp-boss', offer)
   const bb = document.getElementById('cp-boss')
   // DEC-529: the preparation card opens at any hour; only its "go" waits for the window (midnight to the start hour).
