@@ -399,6 +399,10 @@ export const REWARDS = [
     { id: 'hiLiftJack', name: 'Hi-lift jack', kind: 'tool',     gates: ['A', 'S'], cat: 'recovery' },
     // The spare air filter (items.md, ratified).
     { id: 'airFilterStock', name: 'Air filter', kind: 'part',   gates: ['B', 'A'], cat: 'engine' },
+    // FEAT-189 (owner, 2026-11-08): the power mods' own rank gates, which their rarity's (RARITY_GATES) would not give.
+    { id: 'exhaustHeaders', name: 'Open headers', kind: 'part', gates: ['C', 'B'], cat: 'engine' },
+    { id: 'exhaustRace',    name: 'Race exhaust', kind: 'part', gates: ['A', 'S'], cat: 'engine' },
+    { id: 'chipRace',       name: 'Race ECU',     kind: 'part', gates: ['A', 'S'], cat: 'engine' },
     // Items setup page rulings (owner, 2026-10-20/21).
     { id: 'energyDrink', name: 'Energy drink', kind: 'consumable', gates: ['C', 'B'], cat: 'drink' },
     { id: 'stopLeak',   name: 'Stop-leak',   kind: 'consumable', gates: ['B', 'A'], cat: 'engine' },

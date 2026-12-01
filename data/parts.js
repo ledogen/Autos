@@ -367,6 +367,17 @@ export const PARTS = {
                      icon: 'engine', patch: {}, desc: 'The factory pipes and muffler.' },
     exhaustMod:    { name: 'Exhaust',              slot: 'exhaust', family: 'sport', rarity: 'uncommon', price: 15, massKg: 12,
                      icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'Wider pipes and a straight-through muffler. More pull everywhere.' },
+    // FEAT-189: the rest of the exhaust ladder, one exhaust at a time (stock → sport → open headers → race, owner 2026-11-08),
+    // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
+    // headers' −3 % midrange dip, the race exhaust's +4 % midrange, the masses and the shelf weights are [DEFAULT]. The
+    // headers' heat and noise and the race ECU's +750 rpm limiter are NOT built: no mod has a heat, sound or redline field.
+    // Rarity: 'epic' is not a tier until FEAT-192, so the race rungs read 'rare' [DEFAULT].
+    exhaustHeaders:{ name: 'Open headers',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 15, massKg: 8,
+                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {},
+                     desc: 'Tube headers dumped open, no muffler. A little softer in the middle, more pull near the top.' },
+    exhaustRace:   { name: 'Race exhaust',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 35, massKg: 10,
+                     icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {},
+                     desc: 'Big straight pipes, tuned. A little more pull in the middle, a lot more up high.' },
     flywheelStock: { name: 'Stock flywheel',       slot: 'flywheel', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory flywheel.' },
     flywheelLight: { name: 'Light flywheel',       slot: 'flywheel', family: 'sport', rarity: 'uncommon', price: 10, massKg: 6,
@@ -379,6 +390,8 @@ export const PARTS = {
                      icon: 'engine', patch: {}, desc: 'The factory engine computer.' },
     chipTune:      { name: 'Chip tune',            slot: 'chip', family: 'sport', rarity: 'uncommon', price: 10, massKg: 0.2,
                      icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
+    chipRace:      { name: 'Race ECU',             slot: 'chip', family: 'sport', rarity: 'rare', price: 35, massKg: 1,
+                     icon: 'engine', torque: [[0, 0.08]], patch: {}, desc: 'A race engine computer in place of the factory one. More pull everywhere.' },
     inductionNone: { name: 'No forced induction',  slot: 'induction', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The engine breathes on its own.' },
     turbo:         { name: 'Turbo',                slot: 'induction', family: 'sport', rarity: 'legendary', price: 60, massKg: 15,
