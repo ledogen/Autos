@@ -61,7 +61,7 @@ cylinder: three lines across the tread, closest surface point to the axle, radia
 `world-contacts.js`) · `world-contacts.js` (the contact query `stepPhysics` is handed — ground per sample, props, POI
 cubes, bore walls — ONE definition built from the world's systems: main.js the game's, `test/drive-soak.mjs` a headless
 one; also the sphere-vs-triangle contact `_triContacts` / `closestPointOnTriangle` the lab ramp and kick ramp use,
-gate `test/tri-contact.mjs`) · `job-card.js` (QUAL-38 the job offer / result card HTML builders as strings — band, body, expired, abandoned, reveal; imports only; `_payRows` and `_runEndWhy` stay in main.js; gate `test/job-card.mjs`) · `dialogue-view.js` (QUAL-38 step 3: the dialogue card's DOM — paint, word stream, speaker slide; `initDialogueView` is handed the DialogueSystem, the two screens a card shuts and `setCardHold`; main.js keeps `_cardHold`; no gate, DOM only) · `traction.js` (FEAT-159 throttle
+gate `test/tri-contact.mjs`) · `job-card.js` (QUAL-38 the job offer / result card HTML builders as strings — band, body, expired, abandoned, reveal; imports only; `_payRows` and `_runEndWhy` stay in main.js; gate `test/job-card.mjs`) · `scenario-view.js` (QUAL-38 step 6: the scenario's light columns, its HUD readout and the two result cards — `_renderScenarioUI`, `_renderPaperScenarioCard`; `initScenarioView` is handed the scenario/leaderboard/paper systems, `scene`, the column materials main.js builds with `_ringMat`, and getters for `roadSystem`, `_paperScenario`, `_paperSizeIdx`; reads only, writes no main.js state; no gate, DOM/scene only) · `run-hud.js` (QUAL-38 step 5: the run HUD's scrollers — energy, hunger, rank-timer ticker — the promise lines, `_jobBeat` and the job-due text; `initRunHud` is handed the systems, the haul/boss/mission helpers and getters for `missionSystem` and `_haul`; main.js keeps `_dueSuffix`; no gate of its own, `test/rank-timer.mjs` reads it) · `dialogue-view.js` (QUAL-38 step 3: the dialogue card's DOM — paint, word stream, speaker slide; `initDialogueView` is handed the DialogueSystem, the two screens a card shuts and `setCardHold`; main.js keeps `_cardHold`; no gate, DOM only) · `traction.js` (FEAT-159 throttle
 assist + traction control — wheel + yaw sensors → a pedal cap the drivetrain reads and TC brake pressure on the rears; pure,
 stepped by `physics.js`) · `fuel.js` (FEAT-50 engine fuel map — rpm × pedal
 table off `data/engines.js` by the Willans line — and the tank's per-step drain; pure) · `ignition.js` (key/starter state machine,
@@ -125,9 +125,9 @@ fitSpare and plugTire, the roadside tire work the inventory screen offers; pure,
 camping, FEAT-45) · `dialogue.js` (character channel) · `paper-route.js` + `throw.js` (FEAT-61; FEAT-277: the thrown paper is a debris.js body, `PaperThrows` settles it at rest) ·
 `gps.js` (FEAT-39 nav overlay) · `alerts.js` (DEC-287 HUD alert cycle) · `cluster.js` (FEAT-49 gauge cluster — instrument panel, not
 clustering) · `rank-timer.js` (FEAT-87 live rank timer — band line-up, beats, `tapeX` for the three scrollers; pure, the
-DOM ticker is in main.js) · `damage-screen.js` (FEAT-90 player damage pictogram + left-edge alert
+DOM ticker is in run-hud.js) · `damage-screen.js` (FEAT-90 player damage pictogram + left-edge alert
 icon, V, parked only) · `park-badge.js` (FEAT-90 orange P-in-a-circle "park first" badge + keycap
-markup) · `lab.js` (FEAT-31 testing lab world) · `scenario.js` (FEAT-62 scenario run rules — countdown,
+markup) · `lab.js` (FEAT-31 testing lab world; QUAL-38 step 7 also holds the lab floor mesh + grid shader `_gridGroundPlane` and the lab panel/HUD painter `_renderLabUI` via `initLabUi({ getLabSystem })`; `enterLab`/`exitLab` and the lab colliders stay in main.js — shared `let`s and the engine seam; no gate) · `scenario.js` (FEAT-62 scenario run rules — countdown,
 fixed-step clock, gate/finish line crossings; pure, the columns + HUD + finish card are in main.js) ·
 `leaderboard.js` (FEAT-62 best times per scenario behind a `{load, save}` store hook — session memory
 until the FEAT-42 save file; the hook is documented in its header).

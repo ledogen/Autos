@@ -64,9 +64,9 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 - [x] Step 2: card HTML + gate
 - [x] Step 3: dialogue DOM
 - [x] Step 4: freeze guard + gate
-- [ ] Step 5: HUD meters
-- [ ] Step 6: scenario view
-- [ ] Step 7: lab floor
+- [x] Step 5: HUD meters
+- [x] Step 6: scenario view
+- [x] Step 7: lab floor
 - [ ] Step 8 (optional): dev handles
 - [ ] LAYOUT.md updated in every step's commit
 
@@ -84,3 +84,6 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 - 2026-12-01 step 2 (branch qual/38-step-2-job-card): 10 of the 12 builders + `_esc` (the one-line escape `_expand` needs; exported and imported back) moved to `src/job-card.js`, -138 lines in main.js. `_payRows` (reads `economySystem`) and `_runEndWhy` (reads `damageModel`, `_recoveryState`, `runEconomy`) stayed. So `test/job-card.mjs` pins the card, abandoned, expired and line rows, not Base pay / Tip / deeds / Bonus. Browser smoke not run.
 - 2026-12-01 step 3 (branch qual/38-step-3-dialogue-view): all five functions + `_dlg`, DLG_* constants, `_DLG_PAD_KEYS` moved verbatim to `src/dialogue-view.js` (main.js -121 net with imports); `initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold })` called right after `dialogueSystem` is built. Only `_renderDialogue` and `_dlgFill` are exported. Browser smoke not run.
 - 2026-12-01 step 4 (branch qual/38-step-4-gen-hold): the hold/warn decision + its 5 timing constants moved to pure `src/gen-hold.js` (`createGenHold()` → `step(nowS, guardOn, readyAheadS)`, `readyAheadS` a lazy `lookS => s` so the world is queried on the same branches as before); main.js keeps `_groundReadyAt`, `_readyAheadS`, `_genHold`, `perfEvent`, the triangle, and the call site in `loop()`. Old vs new compared on 4,000,000 random steps: identical. Gate `test/gen-hold.mjs`. Browser smoke not run.
+- 2026-12-01 step 5 (branch qual/38-step-5-run-hud): scrollers, energy/hunger, rank ticker, promise lines, `_jobBeat`, job-due text and their state moved verbatim to `src/run-hud.js` (`initRunHud`; getters for `missionSystem`/`_haul`); `_dueSuffix` stays (reads `_roamerHome`); `test/rank-timer.mjs` re-pointed to run-hud.js.
+- 2026-12-01 step 6 (branch qual/38-steps-6-7): `_clearScenarioColumns`/`_buildScenarioColumns`/`_seatScenarioColumns`/`_syncScenarioColumns`, `_renderScenarioUI`, `_renderPaperScenarioCard` + the column state moved verbatim to `src/scenario-view.js` (main.js -125 net); `initScenarioView` called right after `_scnColMat` (which stays: it uses `_ringMat`, load-order sensitive); getters for `roadSystem`, `_paperScenario`, `_paperSizeIdx`; reads only. No gate re-pointed. Browser smoke not run.
+- 2026-12-01 step 7 (branch qual/38-steps-6-7): lab floor (constants, shader material, `_gridGroundPlane`) and `_renderLabUI` moved verbatim to `src/lab.js` (main.js -122 net; `initLabUi({ getLabSystem })` right after `labSystem` is built; main.js still does `scene.add(_gridGroundPlane)` at the old spot). `enterLab`/`exitLab`, `_setWorldgenVisible`, the lab colliders stay (shared `let`s, engine seam); lab.js gains no `physics-engine.js` import. No gate re-pointed. Browser smoke not run.
