@@ -1651,7 +1651,8 @@ const STEPS = [
     await js('document.querySelector("#svc-screen [data-act=jobs]").click()')
     check(await until(() => vis('mp-accept'), 2000), "the farm's jobs button did not bring up the farm's own offer card")
     await js('document.getElementById("mp-accept").click()')
-    check(await until(async () => await vis('mission-hud') && await js('document.querySelector("#mission-hud .hud-text").textContent.trim()'), 5000), 'accepting the farm offer started no mission')
+    // FEAT-342: the job block is hidden while the shop it was accepted from is still open, so read the mission, not the block's visibility.
+    check(await until(async () => await js('window.__mission().state === "staging"') && await js('document.querySelector("#mission-hud .hud-text").textContent.trim()'), 5000), 'accepting the farm offer started no mission')
     console.log(`  farm: shop, jobs button, offer card, accepted → mission ${await js('window.__mission().state')}`)
     await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')   // abandon: two clicks (the confirm)
     check(await until(async () => !await js('window.__mission().isOnJob()'), 3000), 'abandoning the farm job did not end it')
