@@ -147,7 +147,7 @@ touch it, same rule as `debris.js`) · `settings.js` (FEAT-41 the player's saved
 preset, gearbox, assists — under one localStorage key, defaults on any storage failure; main.js applies
 them) · `menu-nav.js` (FEAT-41 ↑/↓/←/→/Enter over whichever menu owns the screen — one path for keyboard
 and pad, the pad reaching it through gamepad.js's menu key map; a `.nav-focus` class, never DOM focus) ·
-`ui-colors.js` (INFRA-19 the HUD colour tables STAGE_COLOR / HUNGER_COLOR / RANK_COLOR; presentation only, no simulation module imports it) ·
+`ui-colors.js` (INFRA-19 the HUD colour tables STAGE_COLOR / HUNGER_COLOR / RANK_COLOR / RARITY_COLOR; presentation only, no simulation module imports it) ·
 `hud-menu.js` (the pad's B-hold icon menu over the HUD column: D-pad ↑/↓ walks the usable icons,
 release clicks the pick; gamepad.js drives it through `pad.hudMenu`) · `tut-gate.js` (FEAT-288 P2 the
 tutorial's lock and highlight in one place: main.js hands it the step — the lesson card up, `allow` / `hi` from

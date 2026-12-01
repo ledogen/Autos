@@ -93,6 +93,12 @@ this ramp. The CSS drifted from it; the CSS is what moves.
 | `--poi` / `-text` | `#ff9f43` / `#ffb066` | Points of interest, recovery | `#ff7a18`, `#ffd9a8` |
 | `--haul` | `#9b5fd1` | The haul mission family's diamond (DEC-421, owner 2026-11-18: purple may designate a mission type). Not for anything else | — |
 | `--camp` / `-text` | `#ffdc3c` / `#ffe89a` | Camping (map casing, tent "on", camp prompt) | — |
+| `--rarity-common` | `#8a929b` | Part rarity: common, the tint behind a part's icon (owner, 2026-10-20: gray) | — |
+| `--rarity-uncommon` | `#4fa35a` | Part rarity: uncommon (green) | — |
+| `--rarity-rare` | `#3f7fd6` | Part rarity: rare (blue) | — |
+| `--rarity-legendary` | `#e0892c` | Part rarity: legendary (orange) | — |
+
+The `--rarity-*` tokens are set in JS, not in `:root`: `RARITY_COLOR` in `src/ui-colors.js` is their one copy (§3 domain palettes), tinted with an alpha suffix behind icons.
 
 The `-text` variant is the light tint used for body text on that colour's panel. The `-line`
 variant is a darker border for a resting state.
@@ -107,14 +113,14 @@ shows it reads from that place.
 
 | Palette | Owner | Notes |
 |---|---|---|
-| Rank S/A/B/C/D | `RANK_COLOR`, `src/economy.js` | rank timer strip, tiles, cards |
-| Energy stages | `STAGE_COLOR`, `src/day.js` | energy meter, sleep bar |
-| Hunger words | `HUNGER_COLOR`, `src/day.js` | the energy box's hunger line and bar; built from `STAGE_COLOR`'s ramp (FEAT-198) |
+| Rank S/A/B/C/D | `RANK_COLOR`, `src/ui-colors.js` | rank timer strip, tiles, cards |
+| Energy stages | `STAGE_COLOR`, `src/ui-colors.js` | energy meter, sleep bar |
+| Hunger words | `HUNGER_COLOR`, `src/ui-colors.js` | the energy box's hunger line and bar; built from `STAGE_COLOR`'s ramp (FEAT-198) |
 | Job family (papers = `--key` yellow, haul = `--haul` purple, DEC-421) | `FAMILY_COLOR`, `data/map-icons.js` | map diamonds, the offer panel's diamond, list rows, legend |
 | Camp vibe (flat / view / shade / water) | `.vseg-*` / `.lg-*` / `.cp-*` in `index.html` | currently copied in 3 places; a future cleanup folds them into vars |
 | Part condition (sound / worn / damaged / failing) | condition bands, `src/damage-screen.js` | damage pictogram and legend |
 | Equipped item | `#c9a24a`, `src/inventory-screen.js` | slot border, tag, tooltip |
-| Item rarity (common / uncommon / rare / legendary; epic proposed `#9b5fd1`, FEAT-192) | `RARITY_COLOR`, `data/parts.js` | the tint behind an item or part icon (inventory, service screen) |
+| Item rarity (common / uncommon / rare / legendary; epic proposed `#9b5fd1`, FEAT-192) | `RARITY_COLOR`, `src/ui-colors.js` | the tint behind an item or part icon (inventory, service screen) |
 
 ## 4. Type
 
