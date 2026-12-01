@@ -12,7 +12,7 @@ lane: engine & world
 # INFRA-19: Gate suite savings from the 11-30 audit
 
 ## Next steps
-On main since 2026-12-01 (night train, then the seed-set savings 5549ae63): the suite is 204 gates, full verdict 203/204 with `road-clearance` the one expected red. Open: `story-poi` is still tied to seed 6; the boxes below.
+On main since 2026-12-01 (night train, then the seed-set savings 5549ae63): the suite is 204 gates, full verdict 203/204 with `road-clearance` the one expected red. `story-poi` stays on seed 6 (reason in the Log and atop the gate); the boxes below.
 
 ## Summary
 The audit measured the suite at about 7,190 gate-s / 1,113 s wall (the 11-29 log's 32,154 / 4,233 was a sleeping Mac).
@@ -73,3 +73,4 @@ built once, every gate reads it) works for any gates that build the SAME world. 
   but gates here are pinned, so the shared set is PINNED not re-drawn: 2468999461, 2669965563 (thin) + 4194356868 (camp-reach's);
   lost: driveway's 3 drawn seeds, camp-reach's seeds 1 and 6.
 - 2026-12-01 — orchestrator: seed-set savings landed on main 5549ae63; suite 204 gates.
+- 2026-12-01: story-poi re-checked and kept on seed 6, on purpose: it builds one world its own way (RoadSystem + terrain + water at r 2200, no validateArea), not through `test/lib/story-region.mjs`, and runs five checks off that one build; moving it means a rewrite onto the shared builder and 3x its 154 s. Reason added as a comment atop `test/story-poi.mjs`.
