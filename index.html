@@ -1533,7 +1533,7 @@
        the list (body.hud-menu-on = held B on the pad or the keyboard; body.hud-list = the mouse over the column, or the abandon armed)
        moves NOTHING: the column keeps its 44 px, the rows grow to the right over the panel (width 280) and a frame (#hud-icons::after) is
        drawn behind the words. The whole row (symbol, key, words) is one target: highlight and click. States: plain = cannot act (dim),
-       .ready = can act, .on = in use (an olive ring); body.rolling (truck moving) greys every symbol but the tent. */
+       .ready = can act, .on = in use (an olive ring); body.rolling (truck moving) greys every symbol but the tent and Job details. */
     body.roamer #hud-icons { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 0;
       background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; width: 44px; pointer-events: auto; }   /* 44 = 5 + 32 + 5 + the border: the width, open or shut */
     body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-right: 2px solid var(--r-ink); }
@@ -1570,10 +1570,10 @@
     body.roamer #job-cancel.unparked .keycap { display: none; }   /* the park prompt's Space cap: list only */
     body.roamer #job-cancel.armed { color: var(--r-red); }
     body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
-    /* DEC-570: the truck is moving: every symbol goes grey but the tent (the brake latch makes camp). Job details still works
-       moving; the owner's rule greys it anyway (reported). */
-    body.roamer.rolling .hud-icon:not(#camp-icon, #close-icon) { opacity: 0.38; }
-    body.roamer.rolling #camp-icon { opacity: 1; }
+    /* DEC-570: the truck is moving: every symbol goes grey but the tent (the brake latch makes camp). Job details works moving too
+       (DEC-573 reversed the grey). */
+    body.roamer.rolling .hud-icon:not(#camp-icon, #close-icon, #jobdet-icon) { opacity: 0.38; }   /* DEC-573: Job details works moving too */
+    body.roamer.rolling :is(#camp-icon, #jobdet-icon) { opacity: 1; }
     body.roamer.rolling #job-cancel { color: var(--r-dim); }
     /* The list: the rows grow right over the panel; the frame is the words' paper. */
     body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { z-index: 3; }
