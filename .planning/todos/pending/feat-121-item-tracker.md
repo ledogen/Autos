@@ -790,7 +790,7 @@ Shovel row says `campGateUnevenM` 1.2 m but the code value is 1.5 m.
 | Burger | — (16 h spoil built, FEAT-230 slice 2) | none | done |
 | Packed lunch | B–A reward row (residence, farm, vendor) (24 h fresh built) | none | built (reward row, FEAT-232; pinned FEAT-348) |
 | Bag of peanuts | C–B reward row; stack cap 3; find | find | built (reward row and stack 3, FEAT-232; pinned FEAT-348); find open |
-| Gummy worms, Spicy chips, Candy bar | whole item, gas-station shelf, C–B reward, stack caps; thumbnails exist | none | needs price + mass numbers |
+| Gummy worms, Spicy chips, Candy bar | — (checked 2026-12-01: items with mass 0.1 kg and stack caps 5/3/4 in `data/items.js`, on the gas-station shelf with prices in `data/shop-stock.js`; gummy worms has its C–B reward row, the other two reward rows not checked) | none | built |
 | Rubber bed mat | visual built in code (black slab between the wheelhouses, DEC-352, FEAT-231) | none | built at $8 [DEFAULT] |
 | Bedliner | thumbnail (visual built in code: a charcoal shell over floor, walls and arches, DEC-352; item, μ 0.60, shelf, A–S reward built, FEAT-231) | none | built at $20 [DEFAULT], Hardly ever |
 | Air mattress, Sleeping pad, Deluxe sleeping pad, Blanket, Sleeping bag | general-store shelf (all else ships) | none | built (shelf, FEAT-121; pinned FEAT-348); price = REWARD_VALUE [DEFAULT] |
