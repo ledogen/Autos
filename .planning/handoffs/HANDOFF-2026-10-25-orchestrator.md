@@ -521,3 +521,10 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Branch waiting: `land/dec-575-orbit-sliders` (worktree CarGame-dec575, off night; gates NOT run). Card `feat337-orbit-sliders` posted.
 - Owner answers 12-01: tracker layout good; round four all good (camp card stays bottom centre, Esc closes Job details, map button on paper-route offers stays); BUG-288 is log-only.
 - AFTER THE BENCH: UI agent (Big offer card fix, reshoot round four, canvas, two diagnostics styles, boss camp buttons in Roamer style, shop text hint for mismatched suspension is NOT asked for); dec-575 gates + land; BUG-274 narrow perf check; QUAL-37 coverage/12 m floor/delete fallbacks then INFRA-19; FEAT-347; lane C FEAT-344 → 345; BUG-288; BUG-287; remove merged worktrees.
+
+### 12-01 03:30 PST: POWER BENCH DONE (6 of 6 sessions valid, thermal level 0 throughout)
+- `wip/night/bench-abc.log`. Seed 1768572700 only, 2 reps each, Normal, 2045 × 1200 px. A = main 18c4fb5a, B = 54379091 (before clouds), C = 0d60ffdd (before tonight).
+- Drive: main thread 1788 / 1728 / 1731 Minstr/s (A/B/C) → tonight's landing +3.3 %, clouds ~0. GPU 784 / 761 / 790 Mcyc/s → clouds +29 (+3.8 %), tonight within noise. 60 fps, p99 19 ms in all.
+- Park: GPU 709 / 678 / 705 → clouds +27 (+4 %). Map: GPU 310 / 287 / 304.
+- Verdict: nothing landed since 11-29 costs more than ~4 %. The owner's heat on 12-01 was a second game instance (an agent's screenshot captures) plus background load, not main. NOT recorded to history.jsonl (one seed; history rows are three seeds).
+- Running: UI agent (worktree CarGame-ui5, branch land/feat-342-r5: Big offer card fix, boss buttons Roamer, reshoot to wip/canvas-now7); dec-575 affected gates (`wip/night/gates-dec575.log`).
