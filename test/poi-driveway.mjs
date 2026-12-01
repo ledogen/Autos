@@ -18,14 +18,13 @@
 //   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc.
 // Reports the grade / tilt distribution by shape and road grade at the mouth. Exit 1 on any failure.
 import { writeFileSync } from 'node:fs'
-import { buildStoryRegion } from './lib/story-region.mjs'
+import { buildStoryRegion, STORY_SEEDS } from './lib/story-region.mjs'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { driveAt, driveRibbon } from '../src/road-carve.js'
 
 const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02
-const SEEDS = ['52458866', '1363945382', '3776948182']   // drawn at random 2026-11-27; the test seed 6 is not one
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
-const seeds = arg('seed', SEEDS.join(',')).split(',')
+const seeds = arg('seed', STORY_SEEDS.join(',')).split(',')
 const rows = [], fails = []
 const fail = (s, q, what) => { fails.push(`seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}: ${what}`) }
 
