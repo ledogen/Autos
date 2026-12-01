@@ -319,6 +319,8 @@ export const GATES = [
   { file: 'world-determinism.mjs', subsystem: 'story', cost: 'heavy',
     extraDeps: ['src/main.js', 'src/story.js'],
     desc: 'The seed is an absolute determinism machine: spawn, network and world are pure functions of it' },
+  { file: 'poi-nearest-type.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-345: PoiSystem.nearest filters by type, so the job-site ambience bed finds its site past a nearer POI' },
   { file: 'poi-night.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-214: night lights on shops, pumps and residences follow their hours' },
   { file: 'clutter-stream.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],

@@ -1886,12 +1886,15 @@ export class PoiSystem {
      * `jobsOnly` restricts the answer to markers that actually open an offer (see `jobs` on
      * POI_ROSTER). Without it, parking at mom's house would win the park trigger and answer with
      * "park to begin mission" — mom does not hand out freight.
+     * `type` restricts it the same way (FEAT-345: the job-site ambience bed asks for the nearest 'workSite', not the
+     * nearest POI of any type — a nearer shop must not silence it).
      */
-    nearest (x, z, maxR, jobsOnly = false) {
+    nearest (x, z, maxR, jobsOnly = false, type = null) {
         let best = null, bestD = maxR
         for (const q of this._list) {
             if (q.hidden) continue                    // FEAT-102: an absent motorist answers nothing
             if (jobsOnly && !q.jobs) continue
+            if (type && q.type !== type) continue
             const d = Math.hypot(q.x - x, q.z - z)
             if (d < bestD) { bestD = d; best = q }
         }
