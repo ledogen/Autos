@@ -3086,7 +3086,7 @@ function _prepHtml () {
     fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal, tankGal: RANGER_PARAMS.fuelTankGal,
     fedLeftH: daySystem.fedLeftH(), energyH: daySystem.energyH(), startH: _bossStartH(), endH: c?.endH ?? 24, charges: bossSlide.P.charges,
   })
-  const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span style="color:var(--money)">&#10003;</span>' : '<span style="color:var(--bad-text)">&#10007;</span>'
+  const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span class="cp-ok">&#10003;</span>' : '<span class="cp-no">&#10007;</span>'
   // DEC-529: shown at any hour; outside the window an explicit line says when the run can be taken.
   const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null
   return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>`
@@ -10761,8 +10761,8 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
     b.classList.add('armed'); _syncHudList()
     // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad)
     // and its back (Esc / B); FEAT-96: say the clean-up cost.
-    const back = `<span class="kc-kb">Esc</span><span class="kc-pad">B</span> back`
-    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · takes ${CLEANUP_H} h · ${back}` : `abandon job? · ${back}`)
+    const back = `${keycap('Esc', 'B')}back`
+    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · ${CLEANUP_H} h ${back}` : `abandon job? ${back}`)
     return
   }
   _disarmJobCancel()

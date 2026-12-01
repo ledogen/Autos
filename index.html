@@ -1188,6 +1188,7 @@
     body.roamer #machine-word.bad { border-left-color: var(--r-red); color: var(--r-ink); }
     body.roamer #ignition-hint .k { color: var(--r-paper); }
     body.roamer #ignition-hint .k > span { display: inline-block; min-width: 20px; margin: 0 2px; padding: 0 4px; box-sizing: border-box; background: var(--r-ink); border-radius: 3px; text-align: center; }
+    body.roamer #ignition-hint .k > .kc-pad { display: none; } body.roamer.pad-on #ignition-hint .k > .kc-pad { display: inline-block; } body.roamer.pad-on #ignition-hint .k > .kc-kb { display: none; }   /* the rule above won the device swap: both glyphs showed */
     /* FEAT-47: the doze/blink overlay. Two eyelids that meet in the middle — a crossfade to black
        reads as a fade-out, closing lids read as a blink, which is the whole point. Above the HUD
        and panels, below the story loading screen (z 200). JS only ever writes the two transforms
@@ -1345,6 +1346,7 @@
     #cp-hours { width: 160px; }
     .cp-dim { color: var(--text-dim); }
     .cp-warn { color: var(--warn-text); }   /* BUG-209: a refused cook */
+    .cp-ok { color: var(--money); } .cp-no { color: var(--bad-text); }   /* FEAT-326 prep list: met / not met */
     /* The confirm face's stats line. The judgement words wear the vibe bar's colours (see the
        colour-code note on .vseg-*) so the reader can tie a word to a segment; the vibe number
        itself is neutral white because it is the sum of all four. */
@@ -1374,6 +1376,9 @@
     body.roamer .jc-table { border-top: 2px solid var(--r-ink); border-bottom: 2px solid var(--r-ink); font-size: 16px; }
     body.roamer .jc-row { display: grid; grid-template-columns: 160px 1fr; padding: 7px 0; border-bottom: 1px solid var(--r-rule); }
     body.roamer .jc-row:last-child { border-bottom: 0; }
+    /* Big UI zoom 1.4: a 7-row offer is 507 css px tall, taller than a 720 px screen's 514 minus the 26 px gap; tighten the rows only there (Small untouched). */
+    html[data-ui-scale=big] body.roamer .jc-row { padding: 3px 0; }
+    html[data-ui-scale=big] body.roamer :is(#mp-body, #pp-body) { padding-top: 12px; }
     body.roamer .jc-l { color: var(--r-dim); }
     body.roamer .jc-lead .jc-v { font-size: 22px; }
     body.roamer .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
@@ -1413,6 +1418,7 @@
     body.roamer #camp-panel button:disabled { color: var(--r-dim); border-color: var(--r-rule); }
     body.roamer #camp-panel button .keycap { border-color: var(--r-ink); color: var(--r-ink); }
     body.roamer #camp-panel .kc-round { border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
+    body.roamer #camp-panel .cp-dim { color: var(--r-dim); } body.roamer #camp-panel .cp-warn, body.roamer #camp-panel .cp-no { color: var(--r-red); } body.roamer #camp-panel .cp-ok { color: var(--r-olive); }   /* FEAT-326 boss card + prep list on paper */
     body.roamer #camp-prompt { border: 2px solid var(--r-ink); color: var(--r-ink); }
     body.roamer :is(.vibe-bar, .energy-bar) { background: var(--r-rule); border-color: var(--r-ink); }
     body.roamer .energy-bar .ezero { background: var(--r-ink); }
@@ -1581,7 +1587,12 @@
     body.roamer #job-cancel .keycap { position: absolute; left: 5px; bottom: 2px; width: 32px; font: 700 12px/12px var(--font); color: var(--r-dim); border: 0; background: none; padding: 0; margin: 0; min-width: 0; text-align: center; }
     body.roamer #job-cancel.unparked { color: var(--r-dim); }
     body.roamer #job-cancel.unparked .keycap { display: none; }   /* the park prompt's Space cap: list only */
-    body.roamer #job-cancel.armed { color: var(--r-red); }
+    body.roamer #job-cancel.armed { background: var(--r-red); color: var(--r-white); border-color: var(--r-red); }
+    /* DEC-574: armed, the button names its own keys inline: confirm glyph, then back glyph (not the list's under-the-cross cap). */
+    body.roamer #job-cancel.armed .keycap { position: static; width: auto; min-width: 20px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 16px; color: var(--r-white); border: 1px solid var(--r-white); background: none; }
+    body.roamer #job-cancel.armed { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; white-space: normal; height: auto; min-height: 36px; padding: 3px 8px 3px 0; box-sizing: border-box; }
+    body.roamer #job-cancel.armed .keycap:has(> .kc-round) { border: 0; padding: 0; min-width: 0; }
+    body.roamer #job-cancel.armed .kc-round { width: 20px; height: 20px; border-color: var(--r-white); background: var(--r-white); color: var(--r-red); font-size: 12px; }
     body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
     /* DEC-570: the truck is moving: every symbol goes grey but the tent (the brake latch makes camp). Job details works moving too
        (DEC-573 reversed the grey). */
