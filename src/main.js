@@ -1844,7 +1844,7 @@ function _syncPadLayout () {
   const keyName = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k
   if (t) t.innerHTML = `<tr><td></td><td>keyboard</td><td>pad (${PAD_PARAMS.padLayout})</td></tr>`
     + BINDINGS.map(b => `<tr><td>${b.action}</td><td>${keyName(b.key)}</td><td>${padOf(b)}</td></tr>`).join('')
-  const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint > .kc-pad')
+  const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint .kc-pad')   // FEAT-342: the glyph sits inside the Close menu row's button
   if (hint) { hint.textContent = m; hint.className = m.length > 1 ? 'kc-pad keycap' : 'kc-pad kc-round' }   // a bumper is a keycap, A–Y round
 }
 _syncPadLayout()
