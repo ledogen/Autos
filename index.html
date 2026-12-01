@@ -1531,6 +1531,7 @@
     body.roamer .hud-icon .keycap { position: static; width: auto; height: 12px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
       color: var(--r-dim); font: 700 12px/12px var(--font); text-transform: none; }
     /* The top row: "hold" over the B glyph; in the list it reads Close menu and is the default cursor (DEC-570). */
+    body.roamer #hud-icons > #hud-b-hint { height: 40px; }   /* "hold" over the glyph needs its 4 px of air; the symbol rows are 36 */
     body.roamer #hud-b-hint { display: flex; color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
     body.roamer #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
     body.roamer #close-icon :is(.kc-round, .cl-key) { box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--r-ink); color: var(--r-paper);
