@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-343: Tip as a constant per rank band instead of a continuous curve
 
 ## Next steps
-Owner: answer card `feat343-tip-by-rank-band`. It reverses a standing invariant, so nothing is built before that.
+Built on branch land/econ-1130 (2026-11-30), awaiting landing. Nothing owner-side open; the five shares are the card's defaults and stand until he changes them (DEC-572).
 
 ## Summary
 Today the speed tip is a straight line in the time ratio: the whole tip at the S threshold, half at par, none at ratio 1.348
@@ -26,10 +26,13 @@ continuity. Effects to weigh: a step puts a cliff at each threshold (one second 
 gained by driving faster inside a band. Numbers to choose: the tip share per band.
 
 ## Tracker
-- [ ] Owner ruling (card `feat343-tip-by-rank-band`)
-- [ ] Per-band tip shares chosen
-- [ ] Built in `src/economy.js`, gate `test/economy.mjs` updated
+- [x] Owner ruling (card `feat343-tip-by-rank-band`) — DEC-572
+- [x] Per-band tip shares chosen — `ECONOMY_PARAMS.TIP_SHARE` S 1 / A .88 / B .72 / C .57 / D .25, 0 past `tipZero`
+- [x] Built in `src/economy.js` (`rankBand`, `tipShare`, `payoutFor`; par.js `gradeRun` letters through `rankBand`), gates `economy`, `paper-route` (+ fragile-cargo, freight-strap, budget-recount reads) updated; DESIGN.md SM-INV-4 amended
 
 ## Open questions
 - Step or keep the line; if step, the share per band.
 - 2026-11-30 — owner picked 'Step it: one tip per rank band', no numbers: DEC-572 (supersedes DEC-004). Defaults S 100 / A 88 / B 72 / C 57 / D 25 % of the tip. To build.
+
+## Log
+- 2026-11-30 — built (branch land/econ-1130). `payoutFor`/`splitPayout`/`splitFragilePayout` take the job's frozen time thresholds (settle reads `mission.terms.thresholds`, paper route its own); `fullTipRatio` deleted (S varies by region). payRange's max is unchanged (an S, whole tip), so offer card, job block "Pays" and map pay read the same function as before; the result card and run log read settle's split.

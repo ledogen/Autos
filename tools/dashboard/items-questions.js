@@ -61,7 +61,7 @@ const RARITY_QS = [
   one('tints', 'S', '3. The icon tint follows the new rarity', ['Accept: the stock engine is tinted epic (recommended)', 'Raise the stock engine to common, so it stays grey'],
     { hint: 'Rarity becomes frequency, so the colour behind each icon follows it. The stock engine goes grey → epic and the helical LSD blue → epic: both are hardly ever on the shelf. Heavy-duty springs and shocks and the sport anti-roll bars go green → epic. About ten more parts move one tier (the list is in FEAT-192). Tools, consumables and camp gear get a tint for the first time.' }),
   one('epicColour', 'S', '4. The epic colour', ['Purple #9b5fd1, between blue and orange (recommended)', 'Another colour: say which in the box'],
-    { hint: 'Today’s four are yours (10-20): grey, green, blue, orange. Rarity tints sit outside the UI token palette on purpose. Like the rank colours, rarity is a domain palette with one owner (data/parts.js RARITY_COLOR); UI-STYLE.md lists it.' }),
+    { hint: 'Today’s four are yours (10-20): grey, green, blue, orange. Rarity tints sit outside the UI token palette on purpose. Like the rank colours, rarity is a domain palette with one owner (src/ui-colors.js RARITY_COLOR); UI-STYLE.md lists it.' }),
 ]
 // [old word, weight, tier, weight, one auto shop over a 12-day run, tint (null = new)]
 const RARITY_MAP = [['Often', '10', 'common', '10', '~1.5 times', '#8a929b'], ['Sometimes', '4', 'uncommon', '4', '~0.6 times', '#4fa35a'],

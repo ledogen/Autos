@@ -27,7 +27,8 @@
 import { keycap, hintPark, BACK_BUTTON, placeTip } from './park-badge.js'
 import { ITEMS } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
-import { PARTS, RARITY_COLOR } from '../data/parts.js'
+import { PARTS } from '../data/parts.js'
+import { RARITY_COLOR } from './ui-colors.js'
 
 const THUMB = (id) => `assets/items/${ITEMS[id]?.thumb ?? id}.png`
 
@@ -115,7 +116,7 @@ export function condLine (r, { air: withAir = true } = {}) {
 /** One slot square. `it` is a catalog row (+ n/key/equipped for truck entries), or null for empty. */
 function slotHtml (it, attrs = '', cls = '') {
   if (!it) return `<div class="inv-slot ${cls}" ${attrs}></div>`
-  // A part's rarity tints the slot behind its shared per-slot icon (data/parts.js RARITY_COLOR).
+  // A part's rarity tints the slot behind its shared per-slot icon (src/ui-colors.js RARITY_COLOR).
   const tint = it.rarity ? ` style="background:${RARITY_COLOR[it.rarity]}40"` : ''
   return `<div class="inv-slot full${it.equipped ? ' worn' : ''} ${cls}" data-id="${it.id}" ${attrs}${tint}>`   // data-id: FEAT-288 P2's lesson selectors
     + `<img src="${THUMB(it.id)}" alt="" onerror="this.parentNode.classList.add('noimg'); this.remove()">`

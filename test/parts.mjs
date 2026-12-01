@@ -20,7 +20,8 @@
 //
 // Pure node: no THREE, no DOM.
 import { stepDrivetrain, engineTorqueAt } from '../src/drivetrain.js'
-import { PARTS, SLOTS, FAMILY_DURABILITY, RARITY_COLOR, takes, socketsFor, partChoices } from '../data/parts.js'
+import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices } from '../data/parts.js'
+import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { PartsSystem, runParts } from '../src/parts.js'

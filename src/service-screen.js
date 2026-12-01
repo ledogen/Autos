@@ -38,11 +38,12 @@
  *
  * Described, never scored (SM-INV-10): parts are names, prices are money, conditions are colour bars
  * with their percentage (wear is a state, not a score: owner, 2026-10-22),
- * rarity is the tint behind the icon (data/parts.js RARITY_COLOR). Rules live in src/service.js; this
+ * rarity is the tint behind the icon (src/ui-colors.js RARITY_COLOR). Rules live in src/service.js; this
  * reads it and the DOM only (the inventory-screen.js layout).
  */
 
-import { PARTS, SLOTS, REPAIRS, REPAIR_CAP, RARITY_COLOR, socketsFor } from '../data/parts.js'
+import { PARTS, SLOTS, REPAIRS, REPAIR_CAP, socketsFor } from '../data/parts.js'
+import { RARITY_COLOR } from './ui-colors.js'
 import { ITEMS } from '../data/items.js'
 import { TRACKS, DAMAGE_PARAMS } from './damage.js'
 import { infoHtml } from '../data/component-info.js'

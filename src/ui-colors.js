@@ -20,3 +20,6 @@ export const HUNGER_COLOR = {
     stuffed: STAGE_COLOR.rested, full: STAGE_COLOR.rested, content: STAGE_COLOR.rested,
     peckish: STAGE_COLOR.sleepy, hungry: STAGE_COLOR.tired,
 }
+
+/** The tint behind a part's icon, per rarity (owner, 2026-10-20: gray, green, blue, orange). Moved from data/parts.js. */
+export const RARITY_COLOR = { common: '#8a929b', uncommon: '#4fa35a', rare: '#3f7fd6', legendary: '#e0892c' }
