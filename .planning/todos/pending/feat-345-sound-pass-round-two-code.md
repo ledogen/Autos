@@ -106,4 +106,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 
 ## Log
 - 2026-11-30: minted from the owner's listen. Takes cut the same day; this is the code half.
-- 2026-11-30: owner answered the coin and the job-site questions (DEC-570).
+- 2026-11-30: owner answered the coin and the job-site questions (DEC-571).

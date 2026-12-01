@@ -1,12 +1,12 @@
 ---
-id: DEC-570
+id: DEC-571
 status: standing
 decided: 2026-11-30
 area: assets
 governs: FEAT-120, FEAT-345, src/result-audio.js, src/engine-audio.js, Sounds tab, coin, job site, engine drone, starter
 supersedes:
 ---
-# DEC-570: Sound pass 2026-11-30, second note: the coins replace the synth coin; job-site ambience; one ▶ per row
+# DEC-571: Sound pass 2026-11-30, second note: the coins replace the synth coin; job-site ambience; one ▶ per row
 
 **Ruling.** The owner, answering the questions after the 2026-11-30 listen:
 
