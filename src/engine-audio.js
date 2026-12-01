@@ -15,6 +15,8 @@
  * is called from main.js on any keydown / pointerdown / pad input; updateEngineAudio(rpm, throttle) is called each render frame.
  */
 
+import { playSample, loopSample, fadeOut } from './sample-audio.js'   // FEAT-344 (a cycle: only used at call time)
+
 let ctx = null
 let master = null        // GainNode — overall volume
 let lp = null            // BiquadFilterNode — lowpass, cutoff tracks revs
@@ -576,25 +578,21 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // ── FEAT-33 / FEAT-120: starter and catch ─────────────────────────────────────────────────────────
 //
 // STARTER: two recorded layers. The ENGINE being dragged over compression is the engine-sim crank take
-// (updateBake above, through the exhaust like every other loop). The STARTER MOTOR itself — whine,
-// pinion on the ring gear — is a recording: Freesound #520773 "Car not starting" by Ika.Komura, CC0
-// (assets/audio/CREDITS.md), cut to a 33-pulse loop of its steady crank. Four synthesized starter
-// voices were tried and rejected by the owner (FEAT-120 ticket); don't re-propose them.
+// (updateBake above, through the exhaust like every other loop). The STARTER MOTOR itself is the owner's
+// Tacoma cold-start recording (FEAT-344, cut in three on the FEAT-120 card): the key click and starter
+// engaging (starter-1-crank-head), then two chugs LOOPED for as long as the crank lasts (the crank time
+// is the game's: ignitionCatchTime 0.25 s new → 2.0 s worn), then the catch and flare (starter-3-catch,
+// playCatchAudio). The loop plays at playbackRate = rpm / STARTER_REF_RPM, so it tracks the live crank
+// speed. main.js hands in the STARTER's speed, not the engine's: past starterFreeRPM the overrunning
+// clutch lets go, so grinding a running engine stays at the starter's free speed.
+// ponytail: STARTER_REF_RPM is a guess at the Tacoma's crank speed (nobody measured the take); retune
+// it by ear if the chugs fight the engine-sim crank.
 //
-// Its donor cranks at ~136 rpm (4.55 Hz compression pulses, most likely a four-cylinder). It plays
-// at playbackRate = rpm / STARTER_REF_RPM, so it sounds as recorded at the game's nominal crank and
-// tracks the live crank speed around that. ponytail: the donor's own chug rides along at its own
-// rhythm; if it fights the engine-sim chug on the V6, key the rate to pulse rate instead.
-// main.js hands in the STARTER's speed, not the engine's: past starterFreeRPM the overrunning clutch
-// lets go, so grinding a running engine stays at the starter's free speed.
-//
-// The solenoid and pinion clicks stay synthesized (short filtered noise bursts). The catch is a
-// one-shot voice that creates, ramps and disposes. Key-off has no one-shot: the coast-down is the
-// motoring rows in updateBake.
+// The pinion-out click on release stays synthesized. Key-off is the recorded keyoff take
+// (playKeyOffAudio); the coast-down rows in updateBake carry on underneath it.
 
-const STARTER_FILE = 'starter-520773.flac'
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
-const STARTER_LEVEL = 0.35    // default starter-motor level, before the user volume scale
+const STARTER_LEVEL = 0.35    // default starter-motor level slider; the recording plays at 0.8 here
 // Both crank layers play no slower than this. The crank spins up from 0 in the first ~100 ms, and
 // following it down there slows the recordings to a growl (owner, 2026-10-19). A settled crank
 // rides 124–251 rpm cold / 155–268 warm, so the floor only shaves the deepest cold troughs.
@@ -602,27 +600,11 @@ const STARTER_LEVEL = 0.35    // default starter-motor level, before the user vo
 const CRANK_SOUND_FLOOR_RPM = 150
 const MOTOR_FADE_RPM = 40    // the motoring rows are silent below this (see updateBake)
 
-let starterGain = null   // GainNode — the starter loop's on/off gate; its source runs for the life of the page
-let starterSrc = null
+let starterLoop = null   // { src, gain } — the chug loop while the key is held at START
 let starterLevel = STARTER_LEVEL
 let crankOn = false      // level state, so the per-frame calls from main.js are idempotent
 
-async function ensureStarter () {
-  if (starterGain || !getAudioContext()) return
-  starterGain = ctx.createGain()
-  starterGain.gain.value = 0
-  starterGain.connect(getWorldBus())
-  try {
-    const buf = await ctx.decodeAudioData(await (await fetch(BAKE_DIR + STARTER_FILE)).arrayBuffer())
-    starterSrc = ctx.createBufferSource()
-    starterSrc.buffer = buf
-    starterSrc.loop = true
-    starterSrc.connect(starterGain)
-    starterSrc.start(0, Math.random() * buf.duration)
-  } catch (e) {
-    console.warn('[engine-audio] starter recording failed to load; the starter is clicks only', e)
-  }
-}
+const starterGain = () => volume * starterLevel / STARTER_LEVEL * 0.8
 
 /**
  * Starter engaged — LEVEL, not an edge: main.js calls this every frame the key is held at START,
@@ -631,23 +613,20 @@ async function ensureStarter () {
  * @param {number} rpm - the starter's speed in crank rpm (main.js caps it at starterFreeRPM)
  */
 export function startCrankAudio (rpm = STARTER_REF_RPM) {
-  if (!enabled) return
-  ensureStarter()
-  if (!starterGain || !audioClockLive()) return
-  if (starterSrc) setT(starterSrc.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
-  setT(starterGain.gain, volume * starterLevel, ctx.currentTime, 0.02)
+  if (!enabled || !getAudioContext(false) || !audioClockLive()) return
+  if (starterLoop) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
   if (crankOn) return
+  const head = playSample('engine/starter-1-crank-head', { gain: starterGain(), jitter: false })
+  if (!head) return   // takes not decoded yet: try again next frame
   crankOn = true
-  // FEAT-120: the solenoid clicks and the pinion slams into mesh.
-  _noiseHit(0, 0.012, 'highpass', 2500, 0.7, 0.30)
-  _noiseHit(0.03, 0.08, 'lowpass', 380, 1.2, 0.75)
+  starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), at: head.dur })
 }
 
 /** Key released off START (whether it caught or not). Idempotent. */
 export function stopCrankAudio () {
   if (!crankOn) return
   crankOn = false
-  if (starterGain && ctx) setT(starterGain.gain, 0, ctx.currentTime, 0.04)
+  if (starterLoop) { fadeOut(starterLoop, 0.04); starterLoop = null }
   if (enabled && ctx) _noiseHit(0, 0.035, 'bandpass', 1500, 1.5, 0.30)   // FEAT-120: the pinion throws out
 }
 
@@ -667,35 +646,17 @@ function _noiseHit (at, dur, type, freq, Q, peak) {
 }
 
 /**
- * One-shot voice: a lowpassed sawtooth sweeping f0 → f1 over `dur` with a percussive envelope.
- * Nodes are stopped and left for GC — WebAudio tears down a stopped source's graph on its own.
- */
-function _blip (f0, f1, dur, peak, cutoff) {
-  if (!enabled || !getAudioContext(false)) return
-  const now = ctx.currentTime
-  const osc = ctx.createOscillator()
-  osc.type = 'sawtooth'
-  osc.frequency.setValueAtTime(f0, now)
-  osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), now + dur)
-  const lpB = ctx.createBiquadFilter()
-  lpB.type = 'lowpass'
-  lpB.frequency.value = cutoff
-  const g = ctx.createGain()
-  g.gain.setValueAtTime(0.0001, now)
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume * peak), now + dur * 0.18)
-  g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
-  osc.connect(lpB); lpB.connect(g); g.connect(getWorldBus())
-  osc.start(now)
-  osc.stop(now + dur + 0.02)
-}
-
-/**
  * The engine catches. Its OWN sound, and deliberately loud enough to cut through the starter —
  * the crank keeps grinding underneath if the driver is still holding the key, so the catch has to
  * be what tells them they can let go. The idle drone fades in behind it on its own.
  */
 export function playCatchAudio () {
-  _blip(38, 96, 0.42, 0.46, 2400)   // cranking firing rate → up past idle
+  if (enabled) playSample('engine/starter-3-catch', { gain: starterGain(), jitter: false })
+}
+
+/** The key turned off (not a stall: that has no take yet). The recorded Tacoma cut, before its evap-pump screech. */
+export function playKeyOffAudio () {
+  if (enabled) playSample('engine/keyoff', { gain: volume * 0.8 })
 }
 
 /**

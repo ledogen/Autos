@@ -2,9 +2,9 @@
 
 - `engine/*` engine loops, crank takes and `muffler-stock.flac`: rendered with **engine-sim** v0.1.11a by
   AngeTheGreat (Ange Yaghi), MIT licence (Copyright 2022). Bake notes: `src/engine/NOTES.md`.
-- `engine/starter-520773.flac`: cut from Freesound #520773, "Car not starting.wav" by **Ika.Komura**,
-  CC0 1.0 (public domain, no credit required). https://freesound.org/people/Ika.Komura/sounds/520773/
-  Cut from the site's HQ preview: 33 whole compression pulses (7.24 s) from 0.548 s, 30 ms crossfade at the wrap.
+- `engine/keyoff.flac`, `engine/starter-*.flac`, `pump/`, `strap/`, `glug/`, `bump/`, `handbrake/`, `hits/`,
+  `shop/impact-*`, `shop/air-ratchet-*`: the owner's own recordings (Zoom H1n field session, 2026-11-29), cut
+  and layered for FEAT-344. The `hits/` and `bump/` takes are layered with the Sonniss files below.
 
 ## Sonniss #GameAudioGDC bundles
 
@@ -15,4 +15,10 @@ remain the property of their recordists and are NOT covered by this repo's CC BY
 used to train AI. Never put one in a store item. DEC-209. Each line: our file ← bundle year, publisher -
 pack, original file name.
 
-(none shipped yet)
+- `hits/*` (layers): GDC Game Audio Bundle 3of5, Mechanical Wave - Undoing-Computer, "Hit Impact Hard Metal Scrap Debris_UC 01"
+- `hits/*` (layers): GDC 2020 Part 5of14, PMSFX - Rocky Impacts, "PM_RI_Source_53 Rocks Impact Hit Single Stone"
+- `hits/*` (layers): GDC 2017 Part 5of9, Mindful Audio - Elements - Ice, "thick ice hits impacts debris bright 03"
+- `shop/miter-saw-1.flac`: GDC 2020 Part14of14, Wav Junction Sound Effects - Power Tools, "0008_Miter_Chop_Saw_2"
+- `shop/change-tyre-1.flac`: GDC 2016 Part 1of6, Chupapsound - Megane RS Sport car, "change tyre 2"
+- `shop/socket-wrench-1.flac`: GDC 2019 Part 2of8, Cfry - Hand Tools, "socket wrench 5"
+- `shop/air-blow-gun-1.flac`: GDC 2017 Part 4of9, Fascinated Sound - Scene Shop Tool Box, "Compressed Air 06 Hiss and Spurt"

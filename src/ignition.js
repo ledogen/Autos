@@ -41,6 +41,7 @@ export function makeIgnitionState (state = RUNNING) {
     crank: 0,          // s — how long the starter has been engaged this attempt (discarded on release)
     startHeld: false,  // key physically held at START — drives the 2 o'clock detent past the catch
     prevKey: false,    // key state last step — rising-edge detection (press, not hold)
+    keyOff: false,     // the step the key was turned off by hand (FEAT-344)
     event: null,       // one-shot this step: 'crank' | 'catch' | 'abort' | 'shutoff'. Consumed by audio.
     starterSpin: false, // FEAT-258: the engine's speed is the starter's, left over from an aborted crank
   }
@@ -80,6 +81,7 @@ export function stepIgnition (vehicleState, params, dt, keyDown) {
   const held = !!keyDown
   const press = held && !ign.prevKey
   ign.event = null
+  ign.keyOff = false   // FEAT-344: this step's key-turned-off edge (event 'shutoff' also covers a stall, a dry tank, a seize)
 
   // FEAT-258: last step's engine speed (drivetrain.js writes it after this runs); absent drivetrain = at rest.
   const rpm = vehicleState.drivetrain?.engineRPM ?? 0
@@ -91,7 +93,7 @@ export function stepIgnition (vehicleState, params, dt, keyDown) {
   else if (ign.state === RUNNING) {
     // A TAP kills it — not a hold. Allowed at any speed (owner, 2026-08-22): you really can turn the
     // key off at 50 mph, and the truck then coasts on a dragged engine rather than freewheeling.
-    if (press) { ign.state = OFF; ign.crank = 0; ign.startHeld = false; ign.event = 'shutoff' }
+    if (press) { ign.state = OFF; ign.crank = 0; ign.startHeld = false; ign.event = 'shutoff'; ign.keyOff = true }
   } else {
     if (ign.state === OFF && press && rpm > bumpRPM && !ign.starterSpin && catchTime(vehicleState, params) < Infinity) {
       ign.state = RUNNING                   // FEAT-258 bump start: already turning, it fires on the press

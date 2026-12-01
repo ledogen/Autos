@@ -12,6 +12,7 @@ lane: unplaced
 # FEAT-344: Recorded takes in game (2026-11-29 field session)
 
 ## Next steps
+Built on `land/feat-344-recorded-takes` (2026-12-01), awaiting the owner's ear. Open: stall take, FEAT-345 takes.
 Every pick is in (owner, 2026-11-30). A lane builds the sample player and the wiring below. FEAT-345 adds more takes on the same player (coins, rank missed, ambiences).
 
 ## Summary
@@ -60,16 +61,16 @@ Freight and fragile acceptance and delivery are mission hooks. If the arc trial 
 them on `proto/arc-trial`, wire to whatever the job flow on main is, and leave the trial branch alone.
 
 ## Tracker
-- [ ] Sample player (one-shot + loop, random take, pitch/gain jitter, camera-aware mix)
-- [ ] Pump motor bed on the pump interface
-- [ ] Strap tighten on freight/fragile accept; strap break on delivery
-- [ ] Glug on the jerry-can / emergency-gas pour
-- [ ] Shop ambience in the service shop menu, daytime only
-- [ ] Collision hits by size (after the owner's pick)
-- [ ] Bump-stop takes (after the owner's pick)
-- [ ] Handbrake pull / release
-- [ ] Recorded starter crank and catch; key-off take
-- [ ] Takes promoted to `assets/audio/`, shipped by the vite copy plugin, FEAT-120 cards set to shipped
+- [x] Sample player (one-shot + loop, random take, pitch/gain jitter, camera-aware mix)
+- [x] Pump motor bed on the pump interface
+- [x] Strap tighten on freight/fragile accept; strap break on delivery
+- [x] Glug on the jerry-can / emergency-gas pour
+- [x] Shop ambience in the service shop menu, daytime only
+- [x] Collision hits by size (after the owner's pick)
+- [x] Bump-stop takes (after the owner's pick)
+- [x] Handbrake pull / release
+- [x] Recorded starter crank and catch; key-off take
+- [x] Takes promoted to `assets/audio/`, shipped by the vite copy plugin, FEAT-120 cards set to shipped
 
 ## Open questions
 - A stall has no take yet. It needs a recording (a manual stalled in gear).
@@ -77,3 +78,4 @@ them on `proto/arc-trial`, wire to whatever the job flow on main is, and leave t
 ## Log
 - 2026-11-29: minted from the owner's field-session notes. Takes cut and on the FEAT-120 cards.
 - 2026-11-30: the owner's picks after the full listen: all six collision hits, three bump-stop sizes over the synth, the compressed strap break, the trimmed starter and the key-off. Takes recut on the FEAT-120 cards.
+- 2026-12-01: lane C built it all on land/feat-344-recorded-takes (src/sample-audio.js; takes in assets/audio/<dir>/, FLAC). Collision sized by the landed impact's Δv, not raw impulse. Unheard.

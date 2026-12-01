@@ -22,11 +22,16 @@
  *              struck partials at 2.4 and 3.2 kHz ringing 0.4 s, each a detuned pair so it
  *              shimmers — and under the bell the drawer rolls open and hits its stop.
  *
+ *   MOTOR    — setPumpMotor(open): FEAT-344, the recorded motor bed while the pump interface is open:
+ *              spin-up, handed to a loop, then a wind-down crossfaded off the loop. Under the flow voice.
+ *   GLUG     — playGlug(): the jerry can / emergency gas pour (a recorded take).
+ *
  * Every voice is silent unless the context is already running (it starts on the first user
  * gesture, engine-audio.js), and nothing here ever throws on a missing WebAudio.
  */
 
 import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise } from './engine-audio.js'
+import { playSample, loopSample, fadeOut } from './sample-audio.js'
 
 const LEVEL = 0.45   // overall peak gain for the one-shots
 let _noise = null
@@ -180,3 +185,25 @@ export function setPumpFlow (on) {
     const { master } = _ensureFlow(ctx)
     master.gain.setTargetAtTime(on ? LEVEL * 0.35 : 0, ctx.currentTime, on ? 0.08 : 0.05)
 }
+
+// ── FEAT-344: the recorded motor bed (owner takes, wip/audio/pump-motor-interface-ambience) ──
+const MOTOR_LEVEL = 0.6
+const MOTOR_XFADE_S = 0.03   // the wind-down crossfades about 30 ms off the loop
+let _motor = null            // { up, loop } while the interface is open
+/** Per frame, edge-driven: true while the pump interface is open. */
+export function setPumpMotor (open) {
+    if (open === !!_motor) return
+    if (open) {
+        const up = playSample('pump/spin-up', { gain: MOTOR_LEVEL, jitter: false })
+        if (!up) return
+        _motor = { up, loop: loopSample('pump/loop', { gain: MOTOR_LEVEL, at: up.dur }) }
+        return
+    }
+    fadeOut(_motor.up, MOTOR_XFADE_S)
+    if (_motor.loop) fadeOut(_motor.loop, MOTOR_XFADE_S)
+    playSample('pump/wind-down', { gain: MOTOR_LEVEL, jitter: false, fadeIn: MOTOR_XFADE_S })
+    _motor = null
+}
+
+/** The glug of a can emptying into the tank. */
+export function playGlug () { playSample('glug/glug', { gain: 0.8 }) }

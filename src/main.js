@@ -55,7 +55,7 @@ window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase he
 import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
-import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb } from './engine-audio.js'
+import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, playKeyOffAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb } from './engine-audio.js'
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem } from './terrain.js'
@@ -131,11 +131,12 @@ import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'   // FEAT-87; FEAT-342 (DEC-555): the scrollers' tapeX
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
-import { playNozzle, playGallonClick, playShutoff, playRegister, setPumpFlow } from './pump-audio.js'
+import { playNozzle, playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
+import { ensureSamples, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
 import { playGearGrind } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
-import { stepContactAudio, setContactAudio } from './contact-audio.js'   // FEAT-120: bump stop, landing
+import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio } from './ambient-audio.js'   // FEAT-120: crickets, grass
 import { playCoin, playStinger, playTickTrain, playClack, playThud, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
@@ -4253,7 +4254,7 @@ function _pourGasCan () {
   f.dry = false
   _pourStop()
 }
-function _pourStop () { playNozzle(); setPumpFlow(true); setTimeout(() => setPumpFlow(false), 1200); daySystem.advanceMinutes(10) }
+function _pourStop () { playNozzle(); playGlug(); daySystem.advanceMinutes(10) }   // FEAT-344: the recorded glug (was setPumpFlow as a stand-in)
 
 // The jerry can (items.md §1): poured the same way, but the can stays — as much as it holds or the
 // tank takes, lighter by what went in. The pick is deferred like the spare's, so use() has put it back.
@@ -6299,7 +6300,7 @@ function _updateLinePrompt (poiEl, pulled) {
   if (!q || !_inPoiSpot(q)) return false
   // FEAT-157: a freight / fragile line's load is handed over here, where it is, not at the camp's accept.
   const j = missionSystem.mission
-  if (pulled && missionSystem.reachSource() && j.load) void _loadFreight(j.load, j.cargoKg, j)
+  if (pulled && missionSystem.reachSource() && j.load) { void _loadFreight(j.load, j.cargoKg, j); playStrapTighten() }
   if (poiEl) {
     poiEl.style.display = pulled ? 'none' : 'block'
     if (!pulled) _hudHtml(poiEl, parkPrompt(q.drop ? 'park to load the firewood' : 'park to pick up'))
@@ -9221,7 +9222,7 @@ function _acceptOffer () {
   // FEAT-157: a line taken at the camp gets it at its source (_updateLinePrompt).
   const j = missionSystem.mission
   if (j?.fragile && missionSystem.isOnJob()) _padJob(j, inventorySystem.takePads())   // FEAT-116 (DEC-514): the use is spent as the job is taken
-  if (j?.load && !j.approach && missionSystem.isOnJob()) void _loadFreight(j.load, j.cargoKg, j)
+  if (j?.load && !j.approach && missionSystem.isOnJob()) { void _loadFreight(j.load, j.cargoKg, j); playStrapTighten() }
   if (j?.loose && missionSystem.isOnJob()) _loadLoose(j.loose.kind, j.loose.massKg, j)
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
 }
@@ -11476,7 +11477,7 @@ document.addEventListener('visibilitychange', () => setAudioPageActive(!document
 // FEAT-23: WebAudio may only start inside a user gesture (browser autoplay policy). ANY gesture
 // counts — a click too: a resumed run is reached by mouse alone (continue → resume) with the engine
 // already idling, and a keydown-only unlock left it silent until the first key. Idempotent.
-function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio() }
+function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio(); ensureSamples() }
 // BUG-239: window + capture, so no menu / card handler (menu-nav.js and the dialogue card stopPropagation on the
 // keys a keyboard-only player uses) can swallow it. It stays armed until the context reports `running`: a key the
 // browser does not count as a gesture (Escape) leaves it suspended, and the next key resumes it.
@@ -11521,6 +11522,7 @@ document.addEventListener('keydown', e => {
 // ── Game loop ─────────────────────────────────────────────────────────────────
 // Fixed-timestep accumulator (RESEARCH §Pattern 2, gafferongames.com/post/fix_your_timestep/)
 // PHYSICS_DT = 1/60s; MAX_FRAME_TIME = 0.25s (T-01-04: spiral-of-death mitigation)
+let _handbrakeWas = false   // FEAT-344: the handbrake lever's last state, for its pull / release takes
 let _ignEdge = null   // S-61: the ignition catch edge, latched per step, played once per frame
 // PERF-48 (DEC-185): the frame cap. rAF (requestAnimationFrame, the browser's once-per-display-refresh
 // callback) fires at the display's rate: 120 on a ProMotion screen. A capped frame that is not yet due
@@ -11622,7 +11624,8 @@ function loop (t) {
     // catch on step 1 is gone by the time the frame reads it. Latch the edge here, per step.
     const ignEv = vehicleState.ignition?.event
     if (ignEv === 'catch') { _ignEdge = ignEv; padHit('engineStart') }
-    else if (ignEv === 'shutoff' && seized(vehicleState)) { _ignEdge = 'seize'; padHit('engineSeize') }   // FEAT-162: the running engine seized
+    else if (ignEv === 'shutoff' && seized(vehicleState)) { _ignEdge = 'seize'; padHit('engineSeize') }
+    else if (vehicleState.ignition?.keyOff) _ignEdge = 'keyoff'   // FEAT-344: the key turned off (a stall or an empty tank is no keyoff)   // FEAT-162: the running engine seized
     if (resetRequested) {
       runLog.on && runLog.event('reset', { camped: !!_campUi })   // FEAT-242: R pressed
       // R-12: R while camped breaks camp first — the same close the dialogue's "break camp" button
@@ -11745,7 +11748,7 @@ function loop (t) {
       const landed = damageModel.feedContact(
         classifyImpactRegion(hit.point, hit.normal), hit.impulse, RANGER_PARAMS.mass, PHYSICS_DT,
         vehicleState.velocity)
-      if (landed) { damageHUD.noteImpact(landed); damageScreen.alert(); padHit('impact', Math.min(1, landed.v / 20)) }   // FEAT-247: Δv 20 m/s (45 mph) = full
+      if (landed) { damageHUD.noteImpact(landed); damageScreen.alert(); playImpact(landed.v); padHit('impact', Math.min(1, landed.v / 20)) }   // FEAT-247: Δv 20 m/s (45 mph) = full
       // FEAT-146: death (SM-INV-1) — a live story run ends on its first fatal hit.
       if (damageModel.fatalImpact && storySystem.isActive() && !storySystem.isEntering()) _endRun('crash')
     }
@@ -12168,6 +12171,7 @@ function loop (t) {
     if (_starterEngaged(ign)) startCrankAudio(Math.min(dtrain?.engineRPM ?? 0, RANGER_PARAMS.starterFreeRPM ?? 280)); else stopCrankAudio()   // the overrunning clutch: the starter never turns faster than its free speed
     if (_ignEdge === 'catch') playCatchAudio()   // key-off has no one-shot: the coast-down is the motoring rows (engine-audio.js)
     if (_ignEdge === 'seize') playSeizeBang()
+    if (_ignEdge === 'keyoff') playKeyOffAudio()
     ign.event = null
   }
   _ignEdge = null
@@ -12205,6 +12209,10 @@ function loop (t) {
     const green = !_labActive && terrainSystem && _looseSurfaceFactorAt(p.x, p.z) >= 1 ? terrainSystem.groundAt(p.x, p.z).green : 0
     setAmbientAudio(heard && RANGER_PARAMS.ambientAudioEnabled !== false, RANGER_PARAMS.cricketVolume ?? 0.5, RANGER_PARAMS.grassVolume ?? 0.5)
     updateAmbientAudio(Math.hypot(v.x, v.z), nightWeight(SKY_CYCLE.hour), green, frameTime)
+    // FEAT-344: the recorded takes with a frame-level trigger — the pump motor bed, the shop's tools by day, the handbrake lever.
+    setPumpMotor(fuelStop.isOpen)
+    stepShopAmbience(serviceScreen.isOpen && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
+    if (!!vehicleState.handbrake !== _handbrakeWas) playHandbrake(_handbrakeWas = !!vehicleState.handbrake)
   }
 
   // PERF-16: throttle all HUD DOM + debug-canvas writes to ~10 Hz. These are human-readable readouts;
@@ -12239,6 +12247,7 @@ function loop (t) {
     // mission and stays until replaced.) The weld dies with the body.
     if (_freight?.mission && (!missionSystem?.isOnJob() || missionSystem.mission !== _freight.mission)) {
       debrisSystem.remove([_freight.body]); _freight = null
+      playStrapBreak()   // FEAT-344: the strap comes off
     }
     if (_loose && (!missionSystem?.isOnJob() || missionSystem.mission !== _loose.mission)) {
       debrisSystem.remove([_loose.body]); _loose = null
