@@ -12,8 +12,7 @@ lane: unplaced
 # QUAL-38: Split main.js in small behaviour-identical moves
 
 ## Next steps
-Orchestrator: after BUG-291 and the FEAT-345 follow-up land, one lane agent per step, starting with step 1. Each step is
-one commit: move, smoke green, gate (where named), LAYOUT.md line. Owner: how far to go (card `qual38-split-depth`).
+Steps 1 to 7 are on main (2026-12-01); main.js went from 12,575 to 11,771 lines, with new gates `tri-contact`, `job-card`, `gen-hold`. STOPPED here on purpose. Owner: step 8 (dev handles, not covered by the smoke) and the story-run code are the card `qual38-split-depth`. `_payRows`, `_runEndWhy`, `_dueSuffix`, `_scnColMat` and the scenario/lab seat functions stayed in main.js (they read or write run state).
 
 ## Summary
 `src/main.js` is 12,575 lines and only the browser smoke covers it. Eight ordered extractions take out about 1,050
@@ -87,3 +86,4 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 - 2026-12-01 step 5 (branch qual/38-step-5-run-hud): scrollers, energy/hunger, rank ticker, promise lines, `_jobBeat`, job-due text and their state moved verbatim to `src/run-hud.js` (`initRunHud`; getters for `missionSystem`/`_haul`); `_dueSuffix` stays (reads `_roamerHome`); `test/rank-timer.mjs` re-pointed to run-hud.js.
 - 2026-12-01 step 6 (branch qual/38-steps-6-7): `_clearScenarioColumns`/`_buildScenarioColumns`/`_seatScenarioColumns`/`_syncScenarioColumns`, `_renderScenarioUI`, `_renderPaperScenarioCard` + the column state moved verbatim to `src/scenario-view.js` (main.js -125 net); `initScenarioView` called right after `_scnColMat` (which stays: it uses `_ringMat`, load-order sensitive); getters for `roadSystem`, `_paperScenario`, `_paperSizeIdx`; reads only. No gate re-pointed. Browser smoke not run.
 - 2026-12-01 step 7 (branch qual/38-steps-6-7): lab floor (constants, shader material, `_gridGroundPlane`) and `_renderLabUI` moved verbatim to `src/lab.js` (main.js -122 net; `initLabUi({ getLabSystem })` right after `labSystem` is built; main.js still does `scene.add(_gridGroundPlane)` at the old spot). `enterLab`/`exitLab`, `_setWorldgenVisible`, the lab colliders stay (shared `let`s, engine seam); lab.js gains no `physics-engine.js` import. No gate re-pointed. Browser smoke not run.
+- 2026-12-01 — orchestrator: steps 3 (3496b2fa), 4 (b5961fdd) and 5-7 landed; each stack smoked (cdp-smoke 44 steps, pad-e2e ALL OK) before its merge.
