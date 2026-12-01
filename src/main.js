@@ -3086,7 +3086,7 @@ function _prepHtml () {
     fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal, tankGal: RANGER_PARAMS.fuelTankGal,
     fedLeftH: daySystem.fedLeftH(), energyH: daySystem.energyH(), startH: _bossStartH(), endH: c?.endH ?? 24, charges: bossSlide.P.charges,
   })
-  const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span style="color:var(--money)">&#10003;</span>' : '<span style="color:var(--bad-text)">&#10007;</span>'
+  const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span class="cp-ok">&#10003;</span>' : '<span class="cp-no">&#10007;</span>'
   // DEC-529: shown at any hour; outside the window an explicit line says when the run can be taken.
   const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null
   return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>`

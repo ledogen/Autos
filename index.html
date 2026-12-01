@@ -1345,6 +1345,7 @@
     #cp-hours { width: 160px; }
     .cp-dim { color: var(--text-dim); }
     .cp-warn { color: var(--warn-text); }   /* BUG-209: a refused cook */
+    .cp-ok { color: var(--money); } .cp-no { color: var(--bad-text); }   /* FEAT-326 prep list: met / not met */
     /* The confirm face's stats line. The judgement words wear the vibe bar's colours (see the
        colour-code note on .vseg-*) so the reader can tie a word to a segment; the vibe number
        itself is neutral white because it is the sum of all four. */
@@ -1416,6 +1417,7 @@
     body.roamer #camp-panel button:disabled { color: var(--r-dim); border-color: var(--r-rule); }
     body.roamer #camp-panel button .keycap { border-color: var(--r-ink); color: var(--r-ink); }
     body.roamer #camp-panel .kc-round { border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
+    body.roamer #camp-panel .cp-dim { color: var(--r-dim); } body.roamer #camp-panel .cp-warn, body.roamer #camp-panel .cp-no { color: var(--r-red); } body.roamer #camp-panel .cp-ok { color: var(--r-olive); }   /* FEAT-326 boss card + prep list on paper */
     body.roamer #camp-prompt { border: 2px solid var(--r-ink); color: var(--r-ink); }
     body.roamer :is(.vibe-bar, .energy-bar) { background: var(--r-rule); border-color: var(--r-ink); }
     body.roamer .energy-bar .ezero { background: var(--r-ink); }
