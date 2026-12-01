@@ -63,7 +63,7 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 - [x] Step 1: triangle contact + gate
 - [x] Step 2: card HTML + gate
 - [x] Step 3: dialogue DOM
-- [ ] Step 4: freeze guard + gate
+- [x] Step 4: freeze guard + gate
 - [ ] Step 5: HUD meters
 - [ ] Step 6: scenario view
 - [ ] Step 7: lab floor
@@ -83,3 +83,4 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
   `src/world-contacts.js` exports (main.js −79 net); no main.js state needed passing. Gate `test/tri-contact.mjs` added.
 - 2026-12-01 step 2 (branch qual/38-step-2-job-card): 10 of the 12 builders + `_esc` (the one-line escape `_expand` needs; exported and imported back) moved to `src/job-card.js`, -138 lines in main.js. `_payRows` (reads `economySystem`) and `_runEndWhy` (reads `damageModel`, `_recoveryState`, `runEconomy`) stayed. So `test/job-card.mjs` pins the card, abandoned, expired and line rows, not Base pay / Tip / deeds / Bonus. Browser smoke not run.
 - 2026-12-01 step 3 (branch qual/38-step-3-dialogue-view): all five functions + `_dlg`, DLG_* constants, `_DLG_PAD_KEYS` moved verbatim to `src/dialogue-view.js` (main.js -121 net with imports); `initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold })` called right after `dialogueSystem` is built. Only `_renderDialogue` and `_dlgFill` are exported. Browser smoke not run.
+- 2026-12-01 step 4 (branch qual/38-step-4-gen-hold): the hold/warn decision + its 5 timing constants moved to pure `src/gen-hold.js` (`createGenHold()` → `step(nowS, guardOn, readyAheadS)`, `readyAheadS` a lazy `lookS => s` so the world is queried on the same branches as before); main.js keeps `_groundReadyAt`, `_readyAheadS`, `_genHold`, `perfEvent`, the triangle, and the call site in `loop()`. Old vs new compared on 4,000,000 random steps: identical. Gate `test/gen-hold.mjs`. Browser smoke not run.

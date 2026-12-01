@@ -252,6 +252,8 @@ export const GATES = [
     desc: 'QUAL-38: sphere-vs-triangle contact (src/world-contacts.js; lab ramp, kick ramp) for face, edge, vertex and miss' },
   { file: 'job-card.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'QUAL-38: job / result card HTML builders (src/job-card.js) keep their row order and escaping' },
+  { file: 'gen-hold.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
+    desc: 'QUAL-38 / PERF-33: freeze guard timing (src/gen-hold.js): enter < 2 s, release at 3 s, give up > 8 s, 5 s cooldown, guard off, warning linger' },
   { file: 'diff-clutch.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-166: clutch-type LSD packs sit between the open diff and locked on split grip' },
   { file: 'engine-seize.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],

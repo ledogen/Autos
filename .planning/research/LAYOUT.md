@@ -79,7 +79,8 @@ rock classification) · `map-cover.js` (map-resolution forest cover) · `water.j
 generation) · `water-render.js` · `stone-texture.js` (procedural riverbed texture) ·
 `terrain-texture.js` (FEAT-84: procedural grass/dirt/rock surface maps, DataTexture, headless-safe) · `terrain-bake.js` (PERF-48 lever 6, on by default except the Low tier, `?terrainBake=0` = off: the terrain material baked into a toroidal atlas, used for ground ≥ 70 m from the truck, DEC-207/DEC-234).
 `stream-priority.js` (PERF-33 near-then-ahead queue order + stream-centre motion/jump detection,
-zero-dep) · `stream-budget.js` (PERF-33 the one shared per-frame streaming budget, zero-dep).
+zero-dep) · `stream-budget.js` (PERF-33 the one shared per-frame streaming budget, zero-dep) · `gen-hold.js` (PERF-33 / QUAL-38 step 4: the freeze guard's
+decision, pure — enter/release/give-up/cooldown/warning-linger timing; main.js keeps what "ready ground" means and every side effect; gate `test/gen-hold.mjs`).
 
 **Road network** — `road.js` (RoadSystem: streaming, resolve, surface queries) · `road-graph.js`
 (blue-noise anchors + Urquhart topology) · `road-carve.js` (pure carve helpers: crown, potholes,
