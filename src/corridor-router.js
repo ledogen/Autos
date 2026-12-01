@@ -1308,18 +1308,14 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
         if (occupied?.refit) {
             let short = occShort(c)
             const cost0 = lastCost, r0 = c.minRadius(), f0 = short > 0 && profileFeasible(c, yA, yB, hCoarse, { costs })
-            const T = globalThis.__bug274   // measurement tally (wip, never lands)
-            if (T) T[short > 0 ? 'legs' : 'routerClear']++
             for (const m of short > 0 ? OCC_RETRY : []) {
                 const c2 = attempt(p, { ...extra, occMargin: m }), cost2 = lastCost
-                if (T) { T.tried++; (T.log ??= []).push([m, +short.toFixed(1), Math.round(r0), c2 ? Math.round(c2.minRadius()) : null, +(cost2 / cost0).toFixed(2), c2 ? +occShort(c2).toFixed(1) : null, Math.round(c.length), c2 ? Math.round(c2.length) : null]) }
-                if (!c2 || !(c2.length > 1e-6) || !clearsDiscs(c2) || selfCrossing(c2)) { if (T) T.invalid++; continue }
+                if (!c2 || !(c2.length > 1e-6) || !clearsDiscs(c2) || selfCrossing(c2)) continue
                 const s2 = occShort(c2)
-                if (!(s2 < short)) { if (T) T.notBetter++; continue }
-                if (cost2 > OCC_COST_X * cost0) { if (T) T.cost++; continue }
-                if (c2.minRadius() < r0 - 1e-6) { if (T) T.radius++; continue }
-                if (f0 && !profileFeasible(c2, yA, yB, hCoarse, { costs })) { if (T) T.feasible++; continue }
-                if (T) T.taken++
+                if (!(s2 < short)) continue
+                if (cost2 > OCC_COST_X * cost0) continue
+                if (c2.minRadius() < r0 - 1e-6) continue
+                if (f0 && !profileFeasible(c2, yA, yB, hCoarse, { costs })) continue
                 c = c2; short = s2
                 if (short <= 0) break
             }

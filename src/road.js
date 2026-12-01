@@ -4137,9 +4137,7 @@ export class RoadSystem {
         const S2 = this._v2SampleEdge(c1, c2, { ...base, occupied: out })
         if (S2 && this._v2StillShort(g, drop, kA, kB, ck, S2, judged)) {
             const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } })
-            const T = globalThis.__bug274, moved = S3 && Math.abs(S3.L - S2.L) > 0.01   // T: measurement tally (wip, never lands)
-            if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) { out.refit = true; if (T && moved) (T.shipK ??= {})[ck] = 1 }
-            else if (T && moved) (T.crossK ??= {})[ck] = 1
+            if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) out.refit = true
         }
         memo.set(ck, out)
         return out
@@ -4171,7 +4169,6 @@ export class RoadSystem {
                 if (inBore(Q, h.cum) || !(h.d < this._v2ClearReq(S2.pts[i], h))) continue
                 if (ceded(cedS ??= this._v2CededPass1(g, drop, ck, kA, S2.L), s)) continue
                 if (ceded(cedQ ??= this._v2CededPass1(g, drop, pk, qA, Q.L), h.cum)) continue
-                if (globalThis.__bug274) globalThis.__bug274.flagged++
                 return true
             }
         }
