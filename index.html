@@ -377,6 +377,7 @@
        outline that reads on all of them (light paper cards and dark screens alike). */
     #mission-panel .nav-focus, #paper-panel .nav-focus, #scenario-panel .nav-focus, #camp-panel .nav-focus,
     #recovery-card .nav-focus, #run-end .nav-focus, #inv-screen .nav-focus, #dmg-screen .nav-focus, #svc-screen .nav-focus { outline: 2px solid var(--accent-system); outline-offset: 2px; }
+    body.roamer #dmg-screen .nav-focus { outline-color: var(--r-ink); }   /* DEC-570 review: the cursor ring was the one System-green stroke on a Roamer card */
     /* FEAT-62: the scenario list — the new-game page's scenarios mode (FEAT-156). Buttons are built from
        data/scenarios.js by main.js (_renderScenarioList); each carries a dim blurb line. */
     #mm-scenario-list { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
