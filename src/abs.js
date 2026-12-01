@@ -99,7 +99,7 @@ export function stepAbs (a, pedal, omega, vel, fwd, params, dt) {
     }
     const slip = (a.ref - v[i]) / a.ref
     const decel = (vPrev[i] - v[i]) / dt
-    const slipping = slip > (params.absSlipDump ?? 0.2)
+    const slipping = slip > params.absSlipDump
     const mode = slipping && decel > 0 ? DUMP
                : slipping || decel > (params.absDecelHold ?? 15.7) || -decel > (params.absAccelHold ?? 10) ? HOLD : BUILD
     if (mode === DUMP) {

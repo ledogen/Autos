@@ -11065,7 +11065,7 @@ function loop (t) {
   // FEAT-22: water submersion flag — CG vs the local water surface (pond plane). Once per render
   // frame (not per physics substep): v1 only SETS the flag; nothing in stepPhysics consumes it yet.
   if (waterSystem && !_labActive) {
-    const cgY = vehicleState.position.y + (RANGER_PARAMS.cgHeight ?? 0)
+    const cgY = vehicleState.position.y + RANGER_PARAMS.cgHeight
     const sub = waterSystem.submergedAt(vehicleState.position.x, cgY, vehicleState.position.z)
     vehicleState.submerged = sub.submerged
     vehicleState.submergedDepth = sub.depth
@@ -11426,7 +11426,7 @@ function loop (t) {
   // per-wheel slip velocity. Same every-frame reasoning as the engine drone above — a throttled
   // update would step the squeal audibly. No-op until the first keypress unlocks WebAudio.
   setTireAudioEnabled(heard && RANGER_PARAMS.tireAudioEnabled !== false)
-  setTireAudioVolumes(RANGER_PARAMS.tireScreechVolume ?? 0.5, RANGER_PARAMS.tireDirtVolume ?? 0.3,
+  setTireAudioVolumes(RANGER_PARAMS.tireScreechVolume, RANGER_PARAMS.tireDirtVolume ?? 0.3,
     RANGER_PARAMS.tireRoadVolume ?? 0.4)
   updateTireAudio(vehicleState, RANGER_PARAMS, looseSurfaceFactor)
 

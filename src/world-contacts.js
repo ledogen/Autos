@@ -84,7 +84,7 @@ export function makeQueryContacts (w) {
     // square ahead of the tire, never drops a real contact (no overlap on one axis is a separation), at worst a few mm of
     // phantom at the tread's corner.
     if (footprint && axle && r > 0) {
-      const hw = (w.params.wheelWidth || 0.25) / 2
+      const hw = w.params.wheelWidth / 2
       let k = solidFrom
       for (let i = solidFrom; i < hits.length; i++) {
         const h = hits[i], c = Math.abs(h.normal.x * axle.x + h.normal.y * axle.y + h.normal.z * axle.z)

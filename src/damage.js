@@ -1124,7 +1124,7 @@ export class DamageModel {
     const heatW = vehicleState.drivetrain?.fuelPowerW ?? 0
     let T = this.engineTempC
     if (heatW > 0) {
-      const M = T < P.tempThermostatC ? (params.engineWarmMass ?? 70000) / clock : (params.engineThermalMass ?? 500000)
+      const M = T < P.tempThermostatC ? params.engineWarmMass / clock : params.engineThermalMass
       T += (heatW - this.coolingW(T, params)) * dt / M
     } else {
       T -= (T - P.tempAmbientC) * dt * clock / P.tempOffTau
@@ -1361,7 +1361,7 @@ export class DamageModel {
   }
 
   /** Static wheel load [N] — one corner's share of the vehicle's weight. The yield scale. */
-  static staticWheelLoad (params) { return (params.mass || 0) * 9.81 / 4 }
+  static staticWheelLoad (params) { return params.mass * 9.81 / 4 }
 
   /**
    * Land one completed bump-stop event on one corner: the suspension bottomed out, and this is how
