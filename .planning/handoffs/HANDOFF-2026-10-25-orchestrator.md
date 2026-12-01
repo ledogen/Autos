@@ -528,3 +528,11 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Park: GPU 709 / 678 / 705 → clouds +27 (+4 %). Map: GPU 310 / 287 / 304.
 - Verdict: nothing landed since 11-29 costs more than ~4 %. The owner's heat on 12-01 was a second game instance (an agent's screenshot captures) plus background load, not main. NOT recorded to history.jsonl (one seed; history rows are three seeds).
 - Running: UI agent (worktree CarGame-ui5, branch land/feat-342-r5: Big offer card fix, boss buttons Roamer, reshoot to wip/canvas-now7); dec-575 affected gates (`wip/night/gates-dec575.log`).
+
+### 12-01 06:30 PST: main green end to end, play build rebuilt
+- Main head bb147801 (NOT pushed; "dont push" stands). Full suite 208/209 (known red road-clearance, seed 6 pair), cdp-smoke 43 steps green, pad-e2e ALL OK (`wip/night/gates-1201b.log`, `wip/smoke/smoke-1201m.log`, `pad-1201e.log`).
+- Landed since the 03:30 entry: ui5 (Big offer card, boss prep colours), DEC-575 orbit sliders + numbered winning trucks, BUG-274 narrow fix (+3 % network build, worst window +7 %), QUAL-37 part 2 (gate coverage on seeds 6/777/42, 29 road fallbacks deleted, fingerprint identical), FEAT-344 recorded takes (`src/sample-audio.js`, `assets/audio/`), plus eight stale cdp-smoke expectations rewritten for Roamer (DEC-570/573/574).
+- Play build: `npm run build && rsync -a --delete dist/ wip/play-build/` from the main checkout; served on :8002. Rebuilt at bb147801.
+- Lesson: read a branch's FINISHED gate log before merging (FEAT-344's had audio-clock-guard red: a leftover `ensureStarter()` call; fixed bb147801). A lone `SMOKE_STEPS=boot,story,papers` fails on any commit (pad state from earlier steps): not a signal.
+- Owed, new: `feat347-scenario-pick` (branch land/feat-347-scenario, data only, lands on his word), `bug290-router-ignores-min-radius` (router hard-codes rMin 12; setting says 15).
+- Next: diagnostics two styles (DEC-573) → canvas + card; FEAT-345; INFRA-19 seed set; BUG-288; BUG-287; FEAT-340; lower canvas boards reshoot; worktree clean-up.
