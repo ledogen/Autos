@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-345: Sound pass round two (the code changes)
 
 ## Next steps
-On main since 2026-12-01 (0e5e4b38). Follow-ups on `fix/feat-345-bed-follow-ups`: the job-site bed picks the nearest POI of any type (silent when another is nearer), and the 4 Hz stream-proximity poll's cold cost is being measured. For the owner's ear: all bed levels are first guesses, strap-break plays on cancel too, pump register and coin overlap, reverse whine only prototyped. The Tracker boxes below were not re-ticked at landing: check each against the code before trusting them.
+On main since 2026-12-01 (0e5e4b38); Tracker re-ticked against the code 2026-12-01. Still owed: **rank missed** (the take `money/rank-missed` is preloaded in `sample-audio.js:31` but nothing plays it, and the old glass-break rank hook is gone), the reverse whine in `src/` (a prototype only, not matched to the reference by ear), and the offline render of each changed voice (not checked). For the owner's ear: all bed levels are first guesses, strap-break plays on cancel too, pump register and coin overlap.
 
 ## Summary
 On 2026-11-30 the owner listened to every card on the Sounds tab. The takes were recut the same day (FEAT-120 log). This ticket covers the parts that need code: synth tweaks, a silent rod knock, removals, gating and level changes. Sample playback for the recorded takes is FEAT-344, not this ticket.
@@ -84,19 +84,19 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - **Job site:** *Hammer on Wood*, a quiet ambience when near the job-site POI (owner: "construction site = job site. quiet ambiance when near the poi").
 
 ## Tracker
-- [ ] Charge blast: more noise (boss branch)
-- [ ] Engine seize: sharper crack
-- [ ] Landing thud: fast noise slap on the hit
-- [ ] Reverse whine: sawtooth prototype matched to the owner's reference
-- [ ] Rod knock audible (PeriodicWave normalisation); its ▶ back on the FEAT-120 card (the `knock-sweep` driver was deleted from `tools/dashboard/app.html` in 089fe6de: re-add it from git)
-- [ ] Tick train, miss thud, pump nozzle and synth coin removed
-- [ ] Coins on paid and on paying (with FEAT-344)
-- [ ] Rank missed: the mug-break take (with FEAT-344)
-- [ ] Bush crash: a new voice on the bush overlap, speed dependent
-- [ ] Crickets −20 %
-- [ ] Phone: one ring
-- [ ] Day birds, campfire, camp zip, stream and job-site ambience (with FEAT-344)
-- [ ] An offline render of each changed voice on its FEAT-120 card
+- [x] Charge blast: more noise (on main: `src/charge-audio.js` puff 5 kHz → 400 Hz, gain 1.1, 1.0 s)
+- [x] Engine seize: sharper crack (`src/knock-audio.js:69-81` highpass 1.5 kHz, 12 ms crack)
+- [x] Landing thud: fast noise slap on the hit (`src/contact-audio.js:101`)
+- [ ] Reverse whine: sawtooth prototype matched to the owner's reference (prototype built, `tools/audio-proto/proto-b2.js` `_whine(..., saw)` lowpass 4.8 kHz; match to the reference by ear unchecked; no voice in `src/`)
+- [x] Rod knock audible (`src/knock-audio.js:37` `disableNormalization`, level 0.25); its ▶ back (`tools/dashboard/app.html:1096` `knock-sweep`) on the FEAT-120 card (the `knock-sweep` driver was deleted from `tools/dashboard/app.html` in 089fe6de: re-add it from git)
+- [x] Tick train, miss thud, pump nozzle and synth coin removed (no `playTickTrain`/`playThud`/`playNozzle`/`playCoin` left in `src/`)
+- [x] Coins on paid and on paying (with FEAT-344) (`src/main.js:7712`, `:8276` paid; `_pay` at `:6574` paying)
+- [ ] Rank missed: the mug-break take (with FEAT-344) (NOT built: take preloaded at `sample-audio.js:31`, no `playSample('money/rank-missed')` anywhere)
+- [x] Bush crash: a new voice on the bush overlap, speed dependent (`src/ambient-audio.js:124` `playBushCrash`, called at `src/main.js:11747`)
+- [x] Crickets −20 % (`src/ambient-audio.js:33` 0.024)
+- [x] Phone: one ring (`src/phone-audio.js:52` `CYCLES = 1`)
+- [x] Day birds, campfire, camp zip, stream and job-site ambience (with FEAT-344) (`src/main.js:6602-6613` beds, `:7822` zip)
+- [ ] An offline render of each changed voice on its FEAT-120 card (not verified; only the knock's ▶ was re-added)
 
 ## Links
 - FEAT-120: the cards, with each "Owner's ear, 2026-11-30" bullet.
@@ -109,3 +109,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - 2026-12-01 — orchestrator: landed on main 0e5e4b38; follow-up lane started for the bed's POI choice and the stream poll cost.
 - 2026-12-01: BUG fixed: the job-site bed took `poiSystem.nearest()` of ANY type and then checked `type === 'workSite'`, so a nearer shop/house silenced it. `PoiSystem.nearest` now takes a `type` filter (poi.js), main.js `_stepAmbienceBeds` asks for 'workSite'. Gate `test/poi-nearest-type.mjs`.
 - 2026-12-01: MEASURED the 4 Hz stream poll headless (3 random seeds, 600 polls each at 24 m/s through fresh cells). Cold, nothing prebuilt: median 0.04 ms, p99 2.6-3.6 ms, worst 4-8 ms on a new cell, 45-51 ms on the very first poll (first water-cell build + JIT). Warm: worst 0.14-0.22 ms. The cold cost is the water-cell build (streamMaxLength 1400 m margin = 9x9 cells), which terrain chunk carving (terrain.js:1365 `streamsNear`) already pays ahead of the car; with an 800 m terrain-like query run first the poll is worst 0.17-0.25 ms. So the poll itself is not the hitch. No change. Unverified in-browser (no Chrome allowed): whether a hitch exists comes from the shared cell build, not this poll.
+- 2026-12-01: Tracker re-ticked against main's code. Not built: rank missed (no hook plays the take), reverse whine in src/ (prototype only). Offline renders unchecked.

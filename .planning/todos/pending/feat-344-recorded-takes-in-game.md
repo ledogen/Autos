@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-344: Recorded takes in game (2026-11-29 field session)
 
 ## Next steps
-On main since 2026-12-01 (9018f263, plus bb147801 removing a leftover `ensureStarter()` call). Awaiting the owner's ear. `STARTER_REF_RPM = 200` is a guess. Open: stall take.
+On main since 2026-12-01 (9018f263, plus bb147801 removing a leftover `ensureStarter()` call). Awaiting the owner's ear. `STARTER_REF_RPM = 200` is a guess. Open: stall take (checked 2026-12-01: still no take and no stall voice; `src/engine-audio.js:656` says so).
 
 ## Summary
 The game's sounds are all synthesized today, except the engine bakes and a library starter. The owner
