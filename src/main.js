@@ -30,7 +30,7 @@ import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides,
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
-import { makeQueryContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
+import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
 import { MenuStage } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
@@ -125,6 +125,7 @@ import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
+import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, RANK_THRESHOLDS_DEFAULT, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown / gates / finish rules
@@ -2386,84 +2387,6 @@ const RAMP_TRIS = [
 // which returned `{ height, normal }` — every freecam sweep in test/profile.mjs, hitch-report.mjs and
 // teleport-fill.mjs was therefore placed at a non-numeric height (BUG-34's lesson, un-learned).
 window.terrain = (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0
-
-/** Sphere-vs-triangle contacts for a list of [[x,y,z]×3] triangles — the lab ramp and the kick ramp. */
-function _triContacts (tris, cx, cy, cz, r, hits) {
-  for (const [[ax, ay, az], [bx, by, bz], [ex, ey, ez]] of tris) {
-    const cp = closestPointOnTriangle(cx, cy, cz, ax, ay, az, bx, by, bz, ex, ey, ez)
-    const dx = cx - cp.x, dy = cy - cp.y, dz = cz - cp.z
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    const depth = r - dist
-    if (depth <= 0) continue
-    // WR-05: skip degenerate contacts where sphere center lies exactly on the triangle surface.
-    // inv = 0 would produce a zero-length normal; applying it gives Fn*zero = no force despite
-    // positive depth, allowing the object to penetrate silently. Use triangle face normal as
-    // fallback only when we can safely recover it — for now, skip and rely on adjacent contacts.
-    if (dist < 1e-8) continue
-    const inv = 1 / dist
-    hits.push({
-      normal: new THREE.Vector3(dx * inv, dy * inv, dz * inv),
-      depth,
-      contactPoint: cp
-    })
-  }
-}
-
-/**
- * Closest point on a filled triangle ABC to query point P.
- * Algorithm: Ericson "Real-Time Collision Detection" §5.1.5 — barycentric-coordinate clamping.
- * All arithmetic on plain scalars; returns a new THREE.Vector3.
- */
-function closestPointOnTriangle (px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) {
-  // Edge vectors
-  const abx = bx - ax, aby = by - ay, abz = bz - az
-  const acx = cx - ax, acy = cy - ay, acz = cz - az
-
-  // P − A
-  const apx = px - ax, apy = py - ay, apz = pz - az
-
-  const d1 = abx * apx + aby * apy + abz * apz
-  const d2 = acx * apx + acy * apy + acz * apz
-  if (d1 <= 0 && d2 <= 0) return new THREE.Vector3(ax, ay, az)  // vertex A
-
-  // P − B
-  const bpx = px - bx, bpy = py - by, bpz = pz - bz
-  const d3 = abx * bpx + aby * bpy + abz * bpz
-  const d4 = acx * bpx + acy * bpy + acz * bpz
-  if (d3 >= 0 && d4 <= d3) return new THREE.Vector3(bx, by, bz)  // vertex B
-
-  // P − C
-  const cpx = px - cx, cpy = py - cy, cpz = pz - cz
-  const d5 = abx * cpx + aby * cpy + abz * cpz
-  const d6 = acx * cpx + acy * cpy + acz * cpz
-  if (d6 >= 0 && d5 <= d6) return new THREE.Vector3(cx, cy, cz)  // vertex C
-
-  // Edge AB
-  const vc = d1 * d4 - d3 * d2
-  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
-    const v = d1 / (d1 - d3)
-    return new THREE.Vector3(ax + v * abx, ay + v * aby, az + v * abz)
-  }
-
-  // Edge AC
-  const vb = d5 * d2 - d1 * d6
-  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
-    const w = d2 / (d2 - d6)
-    return new THREE.Vector3(ax + w * acx, ay + w * acy, az + w * acz)
-  }
-
-  // Edge BC
-  const va = d3 * d6 - d5 * d4
-  if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
-    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
-    return new THREE.Vector3(bx + w * (cx - bx), by + w * (cy - by), bz + w * (cz - bz))
-  }
-
-  // Interior
-  const denom = 1 / (va + vb + vc)
-  const v = vb * denom, w = vc * denom
-  return new THREE.Vector3(ax + v * abx + w * acx, ay + v * aby + w * acy, az + v * abz + w * acz)
-}
 
 // (queryVertexContacts deleted 2026-08-15 — it fed the retired hand-rolled body-contact
 // solver; the engine chassis collides via its own hull compound now. The lab ramp solid it
@@ -8153,54 +8076,13 @@ document.getElementById('cp-item')?.addEventListener('click', (e) => { inventory
 document.getElementById('cp-hours')?.addEventListener('input', _syncSleepRow)
 document.getElementById('mp-count')?.addEventListener('input', () => _renderMissionUI())   // FEAT-114
 
-const _esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 /** Write `html` into `el` only when it differs from what this call last wrote, so a 10 Hz repaint of unchanged content keeps
  *  the hover / focus on the nodes inside (FEAT-342: the job card's expand boxes). A caller that writes `el` another way resets `el._h`. */
 function _setHtml (el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html } }
 
-/** FEAT-274: the job type's map diamond (family colour, its letters inside), set on the job card's band (FEAT-342, DEC-421). */
-function _familyDiamond (family, badge) {
-  return `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`
-    + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>'
-}
 /** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
 const _STORY_BAND = 'story mode'
 const _BACK_HTML = `${keycap('Esc')}Back`
-/** FEAT-342 (DEC-554): the job card's band, "JOB OFFER" and the job type with its diamond. */
-const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
-/** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
-const _expand = (html, detail) => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">+</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
-/** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
-function _jobCardHtml (card, notes = '') {
-  const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t))
-  return (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
-    + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
-    + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
-      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}</span></div>`).join('')}</div>`
-    + notes
-    + (mods.length ? `<div class="jc-mod"><span class="jc-l">Modifier</span> ${mods.join(' ')}</div>` : '')
-}
-
-/** FEAT-342 (DEC-554): the ACCEPTED rubber stamp, inked over where the card stood (`r`, its rect from before it hid) for a moment. */
-function _stampAccepted (r) {
-  const el = document.getElementById('accept-stamp')
-  if (!el) return
-  el.style.left = `${r.left + r.width * 0.55}px`; el.style.top = `${r.top + 80}px`
-  el.classList.remove('on'); void el.offsetWidth   // restart the animation if a second accept follows at once
-  el.classList.add('on')
-  setTimeout(() => el.classList.remove('on'), 1500)
-}
-
-/** FEAT-103: a requisition line's result rows — the load, then whether the camp counted it. PLACEHOLDER words. */
-function _lineRows (r) {
-  const L = r.line
-  return (r.loaded ? `<br><span class="mp-dim">Firewood delivered</span> <span class="mp-pay">${r.aboard} / ${r.loaded}</span>` : '')
-    + (r.targets != null ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${r.smashed} / ${r.targets}</span>` : '')
-    + (L.delivered ? `<br><span class="mp-deed">Requisition ${L.done} / ${L.of}</span>`
-      + (L.supply ? `<br><span class="mp-dim">The camp sends back</span> <span class="mp-pay">${L.supply}</span>` : '')   // PLACEHOLDER words
-      : `<br><span class="mp-bad">not counted &mdash; back on the list</span> <span class="mp-dim">(needed ${L.need})</span>`)
-}
-
 /**
  * THE MONEY ROWS, shared by both result cards (owner, 2026-09-29: the offer card and the result
  * card are a pair). The offer card quotes ONE number, "Base pay" — the guaranteed amount. The
@@ -8256,95 +8138,6 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
     + deed
     + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
 }
-/**
- * N-04: run the result card's reveal on the rows _payRows just wrote: each `data-countup` amount counts
- * up over 0.5–1.4 s by its size once its row has landed (an ease-out, so the last cents settle), and each `data-tally`
- * flips from the old total to the new half a second after its row. Idempotent per render — a re-render
- * writes fresh rows and the stale timers find theirs disconnected.
- */
-const COUNTUP_FULL = 20   // $ — a tip this big counts up for the longest (1.4 s) [DEFAULT]: day 1's S tip is $5
-function _revealResult (body, letter = null) {
-  const t0 = performance.now()
-  const delayOf = (el) => (parseFloat(el.closest('.mp-reveal')?.style.animationDelay) || 0) * 1000
-  // FEAT-120 / FEAT-131 P1: a coin as each money row that paid lands, then the grade's stinger a beat
-  // after the last row — the grade is heard, never printed.
-  const rows = [...body.querySelectorAll('.mp-reveal')]
-  for (const el of rows) {
-    const pay = el.querySelector('.mp-pay:not(.mp-bad)')   // money only: counts and conditions share the class
-    const amt = pay && (pay.dataset.countup != null || pay.textContent.includes('$'))
-      ? parseFloat(pay.dataset.countup ?? pay.textContent.replace(/[^0-9.]/g, '')) : 0
-    if (amt > 0) setTimeout(() => { if (el.isConnected) playSample('money/paid') }, delayOf(el))
-    // …and the missed line nudges once just after: "no deed", an item missed, a load that never arrived (not a cost)
-    const miss = el.querySelector('.mp-bad:not(.mp-pay), [data-miss]')
-    if (miss) {
-      miss.style.animationDelay = `${delayOf(el) + 350}ms`
-      miss.classList.add('mp-nudge')
-    }
-  }
-  // P2: a full deed warms the box's border as its row lands — re-armed on every reveal (the box outlives it)
-  const box = body.closest('#mission-panel, #paper-panel'), full = body.querySelector('[data-full]')
-  box?.classList.remove('mp-warm')
-  if (box && full) setTimeout(() => { if (full.isConnected) box.classList.add('mp-warm') }, delayOf(full))
-  if (rows.length && letter) setTimeout(() => { if (body.isConnected) playStinger(letter) }, delayOf(rows.at(-1)) + 450)
-  for (const el of body.querySelectorAll('[data-countup]')) {
-    const target = parseFloat(el.dataset.countup), delay = delayOf(el)
-    // P2: a bigger tip takes visibly longer — 0.5 s, up to 1.4 s at COUNTUP_FULL and over
-    const dur = 500 + 900 * Math.min(1, target / COUNTUP_FULL)
-    el.textContent = '$0.00'
-    const tick = (t) => {
-      if (!el.isConnected) return
-      const k = Math.min(1, Math.max(0, (t - t0 - delay) / dur))
-      el.textContent = `$${formatMoney(target * (1 - Math.pow(1 - k, 3)))}`
-      if (k < 1) requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }
-  for (const el of body.querySelectorAll('[data-tally]')) {
-    setTimeout(() => {
-      if (!el.isConnected) return
-      if (el.textContent !== `· ${el.dataset.tally}`) playClack()   // a tally that moved; "no deed" stays put
-      el.textContent = `· ${el.dataset.tally}`
-      el.classList.add('mp-tick')
-    }, delayOf(el) + 500)
-  }
-}
-
-/**
- * FEAT-113: the result card of a job signed off past its deadline (POI job and paper route alike). DEC-403: a demolition
- * job (`site` = { smashed, of }) keeps the shares its hits paid (`kept`), and gets no tip.
- */
-function _expiredCard (dueH, site = null, kept = 0) {
-  if (!site) return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no pay</span>`
-  return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no tip</span>`
-    + `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>`
-    + `<br><span class="mp-dim">Paid per target</span> <span class="mp-pay${kept > 0 ? '' : ' mp-bad'}">$${formatMoney(kept)}</span>`
-    + ` <span class="mp-dim">yours to keep</span>`
-}
-/**
- * The abandoned job's card (owner, 2026-10-15): the word, the time, what became of the cargo, and $0.
- * `cargo` is _abandonCargo's read; `extra` is any mission-specific line (the paper route's count).
- */
-function _abandonedCard (r, extra = '') {
-  const dim = (t) => `<br><span class="mp-dim">${t}</span>`
-  const c = r.cargo
-  const cargo = !c ? ''
-    : c.kind === 'haul' ? (c.aboard > 0
-      ? dim(`Firewood remaining</span> <span class="mp-pay">${c.aboard} / ${c.loaded}`)
-      : '<br><span class="mp-bad">Firewood all lost</span>')
-    : c.kind === 'fragile' ? (c.health > 0
-      ? dim(`Cargo condition</span> <span class="mp-pay">${Math.round(c.health * 100)}%`)
-      : '<br><span class="mp-bad">Cargo destroyed</span>')
-    : dim('Cargo remaining</span> <span class="mp-pay">1 / 1')
-  // FEAT-114 §5b: the stock was bought at accept and is not refunded.
-  const bought = c?.bought > 0 ? `<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(c.bought)}</span>` : ''
-  return `<span class="mp-big mp-bad">Abandoned</span>`
-    + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>`
-    + extra + cargo + bought
-    // DEC-403: a demolition job's hits already paid their shares (r.payout), and they stay paid.
-    + (r.payout > 0 ? `<br><span class="mp-dim">Paid per target</span> <span class="mp-pay">$${formatMoney(r.payout)}</span> <span class="mp-dim">yours to keep</span>`
-      : `<br><span class="mp-dim">Pay</span> <span class="mp-pay mp-bad">$${formatMoney(0)}</span>`)
-}
-
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
 function _renderMissionUI () {
@@ -9074,6 +8867,7 @@ const _hmTopH = () => DAY_PARAMS.satietyCapH
 const RT = RANK_TIMER_PARAMS
 let _rtEls = null, _rtKey = null, _rtLayout = null, _rtPrev = -1
 let _rtBeatT = 0, _rtShown = false
+let _rtLetter = null   // FEAT-345: the band last seen under the arrow; a worse one = a line went past
 let _rtNearKey = null, _rtNear = false   // R-22: the near-the-goal latch, per job
 function _rankTimerSource () {
   const m = missionSystem
@@ -9184,7 +8978,7 @@ function _updateRankTimer () {
     // A new job in hand: lay the tape out from its contract (the gate's mark is the only part that moves with it).
     _rtKey = src.key
     _rtLayout = rankTimerLayout(src.par, src.thresholds, src.gate)
-    _rtPrev = -1; _rtShown = false
+    _rtPrev = -1; _rtShown = false; _rtLetter = null
     E.root.classList.remove('rt-lost', 'rt-slow')
     E.root.style.display = 'none'
     E.gate.classList.remove('lost')
@@ -9201,6 +8995,9 @@ function _updateRankTimer () {
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
   _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
+  // FEAT-345: the old tile-shatter's event (FEAT-87, a line goes past) takes the recorded mug break, once per rank missed. Gain 0.8 is a guess (as money/paying).
+  if (_rtLetter && f.letter !== _rtLetter) playSample('money/rank-missed', { gain: 0.8 })
+  _rtLetter = f.letter
   // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
   // re-trigger it). Both fire once, on the crossing frame.
   const now = performance.now() / 1000
@@ -11171,14 +10968,6 @@ function _runEndWhy (kind) {
     : 'no tow could reach you'}${o && runEconomy.money + 1e-9 >= o.price ? ', and you gave up' : `, you had $${formatMoney(runEconomy.money)}`}</div>`
 }
 
-/** The truck's upgrades — the five most valuable parts fitted this run, or "stock" (owner, 2026-10-31). */
-function _upgradeRows (row) {
-  const n = {}
-  for (const [socket, id] of Object.entries(runParts.fitted)) if (PARTS[id] && id !== jalopyStart(socket) && PARTS[id].price > 0 && PARTS[id].family !== 'old') n[id] = (n[id] || 0) + 1   // a $0 "none" part is a removal, an old part counts as stock (owner, 2026-10-31)
-  const ups = Object.keys(n).sort((a, b) => PARTS[b].price - PARTS[a].price).slice(0, 5)
-  if (!ups.length) return row('truck', 'stock', true)
-  return ups.map((id, i) => row(i ? '' : 'truck', PARTS[id].name + (n[id] > 1 ? ` ×${n[id]}` : ''), !i)).join('')
-}
 /** FEAT-242 (DEC-481): the run log's ONE download, from inside the click that ends or leaves the run (a click-started download is never blocked). */
 function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow() }
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })
