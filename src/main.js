@@ -117,6 +117,7 @@ import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './cam
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
+import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
@@ -9408,109 +9409,12 @@ const scenarioSystem = new ScenarioSystem({
 // The light columns: the POI curtain material (_ringMat — vertical alpha ramp, lit, no
 // depth write) on a thin open cylinder, one each side of the road. Tall enough to read over a crest
 // from a few hundred metres; sunk so a slope can never open a gap under one.
-const _SCN_COL_R = 0.35     // m
-const _SCN_COL_H = 14       // m
-const _SCN_COL_SINK = 1.5   // m
-const _scnColGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true)
 const _scnColMat = {
   start:  _ringMat(0xffffff, 0.55),
   gate:   _ringMat(0x2fe6ff, 0.55),
   finish: _ringMat(0xff3030, 0.6),
 }
-let _scnGroup = null
-let _scnPairs = []   // { kind, idx, x, z, meshes:[left,right], seated }
-
-function _clearScenarioColumns () {
-  if (_scnGroup) scene.remove(_scnGroup)   // geometry + materials are shared singletons
-  _scnGroup = null
-  _scnPairs = []
-}
-function _buildScenarioColumns (def) {
-  _clearScenarioColumns()
-  _scnGroup = new THREE.Group()
-  _scnGroup.name = 'scenario-columns'
-  scene.add(_scnGroup)
-  const add = (pose, kind, idx) => {
-    // Body +X (the road's right) at this heading — the yaw rotation of (1, 0, 0).
-    const rx = Math.cos(pose.heading), rz = -Math.sin(pose.heading)
-    const meshes = [-1, 1].map(side => {
-      const m = new THREE.Mesh(_scnColGeo, _scnColMat[kind])
-      m.scale.set(_SCN_COL_R, _SCN_COL_H, _SCN_COL_R)
-      m.position.set(pose.x + rx * def.gateHalfWidth * side, 0, pose.z + rz * def.gateHalfWidth * side)
-      m.renderOrder = 5
-      _scnGroup.add(m)
-      return m
-    })
-    _scnPairs.push({ kind, idx, x: pose.x, z: pose.z, meshes, seated: false })
-  }
-  add(def.start, 'start', 0)
-  def.gates.forEach((g, i) => add(g, 'gate', i))
-  add(def.finish, 'finish', 0)
-  _seatScenarioColumns()
-}
-/**
- * Stand each pair on the road. A gate 1.5 km away is not streamed yet, so its first height is the
- * bare terrain; the 10 Hz poll keeps re-sampling until the road surface is under it, then stops.
- * One height per pair (the centreline), so the pair stays level across a cambered road.
- */
-function _seatScenarioColumns () {
-  for (const p of _scnPairs) {
-    if (p.seated) continue
-    const y = _groundSampleY(p.x, p.z)
-    for (const m of p.meshes) m.position.y = y - _SCN_COL_SINK + _SCN_COL_H * 0.5
-    if (roadSystem?.sampleRoadTopY(p.x, p.z) != null) p.seated = true
-  }
-}
-/** A gate goes dark the moment it is crossed — the crossing confirmation. */
-function _syncScenarioColumns () {
-  for (const p of _scnPairs) {
-    const on = p.kind !== 'gate' || !scenarioSystem.passed[p.idx]
-    for (const m of p.meshes) m.visible = on
-  }
-}
-
-function _renderScenarioUI () {
-  const hud = document.getElementById('mission-hud')
-  const panel = document.getElementById('scenario-panel')
-  if (panel) delete panel.dataset.result   // BUG-109: set again below while it shows a result
-  if (!hud || !panel) return
-  const hudText = hud.querySelector('.hud-text') ?? hud
-  const sc = scenarioSystem
-  const show = (el, on) => { el.style.display = on ? 'block' : 'none' }
-  switch (sc.state) {
-    case 'countdown':
-      show(panel, false); show(hud, true)
-      hudText.innerHTML = `<span class="mh-count">${Math.max(1, Math.ceil(sc.countdown))}</span>`
-      break
-    case 'running':
-      show(panel, false); show(hud, true)
-      hudText.textContent = `${formatTime(sc.elapsed)}   gate ${sc.gatesPassed()} / ${sc.def.gates.length}`
-      break
-    case 'done': {
-      show(hud, false); show(panel, true)
-      panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
-      const r = sc.result
-      const title = document.getElementById('sp-title')
-      if (title) title.textContent = `scenario · ${sc.def.name}`
-      const status = !r.valid
-        ? `<span class="sp-miss">missed ${r.missed} gate${r.missed === 1 ? '' : 's'} &mdash; time not recorded</span>`
-        : r.newBest ? '<span class="sp-best">NEW BEST</span>'
-        : r.rank ? `<span class="mp-dim">#${r.rank} on the board</span>`
-        : '<span class="mp-dim">off the board</span>'
-      const rows = scenarioLeaderboard.entries(sc.def.id).slice(0, 5)
-        .map((e, i) => `<tr class="${r.valid && r.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
-          + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`)
-        .join('')
-      document.getElementById('sp-body').innerHTML =
-        `<span class="mp-big">${formatTime(r.elapsed)}</span><br>${status}`
-        + (rows ? `<table class="sp-board">${rows}</table>` : '')
-      break
-    }
-    default:
-      show(hud, false); show(panel, false)
-  }
-}
-
+initScenarioView({ scenarioSystem, scenarioLeaderboard, paperRouteSystem, scene, _scnColMat, _groundSampleY, getRoadSystem: () => roadSystem, getPaperScenario: () => _paperScenario, getPaperSizeIdx: () => _paperSizeIdx })   // QUAL-38 step 6: after everything it receives exists
 function _nextFrame () { return new Promise(res => requestAnimationFrame(() => res())) }
 
 /** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. */
@@ -9634,35 +9538,6 @@ function _paperScenarioOver (kind) {
   if (paperRouteSystem.isCarrying()) paperRouteSystem.abort()
   if (kind === 'crash') renderer.domElement.style.filter = 'grayscale(1)'
   _renderPaperScenarioCard({ over: RUN_END_TITLE[kind] ?? 'run over' })
-}
-
-/** The scenario's result card (#scenario-panel), from the paper round's result or a run-ender. */
-function _renderPaperScenarioCard ({ over = null } = {}) {
-  const panel = document.getElementById('scenario-panel')
-  if (!panel) return
-  const r = over ? null : paperRouteSystem.result
-  const valid = !!r && !r.abandoned && !r.outOfPapers && !r.expired && !!r.letter
-  const n = r?.customers ?? PAPER_PARAMS.tiers[_paperSizeIdx]
-  const board = `${_paperScenario.id}:${n}`
-  let status
-  if (over) status = `<span class="sp-miss">${over} &mdash; no time</span>`
-  else if (!valid) status = `<span class="sp-miss">${r?.abandoned ? 'abandoned' : 'not every paper delivered'} &mdash; no time</span>`
-  else {
-    if (r._boardKey !== board) { r._sub = scenarioLeaderboard.submit(board, r.elapsed); r._boardKey = board }   // once per result
-    const sub = r._sub
-    status = `<b>${r.letter}</b> &nbsp;<span class="mp-dim">par ${formatTime(r.par)}</span> &nbsp;`
-      + (sub.newBest ? '<span class="sp-best">NEW BEST</span>' : sub.rank ? `<span class="mp-dim">#${sub.rank} on the board</span>` : '<span class="mp-dim">off the board</span>')
-  }
-  const rows = scenarioLeaderboard.entries(board).slice(0, 5)
-    .map((e, i) => `<tr class="${valid && r._sub?.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
-      + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`)
-    .join('')
-  document.getElementById('sp-title').textContent = `scenario · ${_paperScenario.name} · ${n} customers`
-  document.getElementById('sp-body').innerHTML = (valid ? `<span class="mp-big">${formatTime(r.elapsed)}</span><br>` : '') + status
-    + (rows ? `<table class="sp-board">${rows}</table>` : '')
-  document.getElementById('paper-panel').style.display = 'none'
-  panel.style.display = 'block'
-  panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
 }
 
 // ── Story Mode (FEAT-43) — sandboxed gamemode ─────────────────────────────────────────────
