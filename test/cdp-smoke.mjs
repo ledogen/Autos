@@ -3600,8 +3600,10 @@ const STEPS = [
         before: ["inv-screen","dmg-screen","svc-screen"].filter(i => document.getElementById(i)?.classList.contains("open")).concat(["camp-panel","mission-panel","paper-panel","scenario-panel","recovery-card"].filter(i => document.getElementById(i)?.style.display === "block")).map(i => i + ": " + document.getElementById(i).innerText.replace(/\\s+/g, " ").slice(0, 100)) }) })()` })).result.result.value
     await js('__fp.b[1] = 1'); await frames(4, 200)
     const menu = modes + await js('JSON.stringify({ on: document.body.classList.contains("hud-menu-on"), sel: document.querySelector(".menu-sel")?.id, zone: document.getElementById("park-zone").className, parked: window.__vs.parked, icons: [...document.querySelectorAll("#hud-icons .hud-icon")].map(e => e.id + (e.offsetParent ? "" : "·hidden")), dlg: getComputedStyle(document.getElementById("dialogue-panel")).display, cards: ["inv-screen","dmg-screen","svc-screen"].filter(i => document.getElementById(i)?.classList.contains("open")).concat(["camp-panel","mission-panel","paper-panel","scenario-panel","recovery-card"].filter(i => document.getElementById(i)?.style.display === "block")).map(i => i + ": " + document.getElementById(i).innerText.replace(/\\s+/g, " ").slice(0, 80)) })')
+    // DEC-570: the pre-selection is "Close menu", so B held, D-pad down to the inventory row, B let go.
+    for (let i = 0; i < 6 && await js('document.querySelector(".menu-sel")?.id') !== 'inv-icon'; i++) { await js('__fp.b[13] = 1'); await frames(3, 80); await js('__fp.b[13] = 0'); await frames(2, 60) }
     await js('__fp.b[1] = 0'); await frames(4, 250)
-    check(await until(() => js('document.getElementById("inv-screen").classList.contains("open")'), 2000), `a B tap did not open the inventory: ${menu}`)
+    check(await until(() => js('document.getElementById("inv-screen").classList.contains("open")'), 2000), `B held, D-pad to the inventory row, B let go did not open the inventory: ${menu}`)
     check(await js('[...document.querySelectorAll("#inv-screen .inv-slot .keycap")].every(k => getComputedStyle(k).display === "none")'), 'the inventory shows quick-slot keys while the pad drives')
     await btn(1); check(await until(() => js('!document.getElementById("inv-screen").classList.contains("open")'), 2000), 'B did not close the inventory')
     // The map (View tap), FEAT-211's approved controls: the D-pad walks the Missions list to a giver (the map snaps to it
@@ -3672,13 +3674,11 @@ const STEPS = [
     check(await padCap() === '' && !await js('!!document.querySelector("#hud-b-hint .bh-abandon, #hud-menu-label")'), `a B + ↑ abandon is still printed (keycap "${await padCap()}")`)
     const a1 = await pick()
     check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu first (DEC-570), abandon last and the end holds: ${JSON.stringify(a1)}`)
-    check(/confirm\?/.test(await js('document.getElementById("job-cancel").textContent')), 'picking "abandon job" did not arm it')
-    check(await padCap() === 'B', `armed, the abandon does not print its plain-B confirm (keycap "${await padCap()}")`)
-    // BUG-120: a second trip down the menu ran the 3 s arm out on a real pad — B held, released, nothing walked.
-    await js('__fp.b[1] = 1'); await frames(4, 200)
-    check(await js('document.querySelector(".menu-sel")?.id') === 'job-cancel', 'the armed abandon is not the B menu\'s pre-selection (BUG-120)')
-    await js('__fp.b[1] = 0'); await frames(4, 200)
-    check(await until(() => js('window.__mission().state === "done"'), 3000), 'one B press on the armed abandon did not abandon the job')
+    // DEC-574: armed, the row names its controls (A confirms, B backs out); B never confirms.
+    check(/abandon/.test(await js('document.getElementById("job-cancel").textContent')) && await js(`document.getElementById("job-cancel").classList.contains("armed")`), `picking "abandon job" did not arm it: "${await js('document.getElementById("job-cancel").textContent')}" class "${await js('document.getElementById("job-cancel").className')}"`)
+    check(/A/.test(await padCap()) && /B/.test(await padCap()), `armed, the abandon does not print its A confirm and B back glyphs (keycaps "${await padCap()}")`)
+    await btn(0)
+    check(await until(() => js('window.__mission().state === "done"'), 3000), 'A on the armed abandon did not abandon the job')
     await btn(13); await btn(0)
     check(await until(() => js('!window.__mission().isActive()'), 2000), 'A on the abandoned job\'s result card left it up')
     // The pump: LT held pumps (DEC-467), RB lets go of the brake and pays.
