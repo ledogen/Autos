@@ -8412,7 +8412,14 @@ function _syncHudList () {
   const ic = document.getElementById('hud-icons')
   document.body.classList.toggle('hud-list', !!_roamerHome && ((!_hoverShut && ic?.matches(':hover')) || !!ic?.querySelector('#job-cancel.armed')))
 }
-function _kbBEnd (pick) { if (!_kbB) return; _kbB = false; if (pick) pad.hudMenu.select(); else pad.hudMenu.cancel() }
+function _kbBEnd (pick) {
+  if (!_kbB) return
+  _kbB = false
+  // DEC-573: no list came up (a storefront's shop hides the column): B is still the plain back.
+  if (pick && !document.body.classList.contains('hud-menu-on')) _topWindowClose()?.()
+  else if (pick) pad.hudMenu.select()
+  else pad.hudMenu.cancel()
+}
 window.addEventListener('keydown', (e) => {
   if (e.target?.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || !_roamerHome || pad.menuActive()) return
   const k = e.key.toLowerCase()
