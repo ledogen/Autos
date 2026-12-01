@@ -11,7 +11,8 @@
 //      Hairpin: the road ahead turns ≥ 135° one way within its window, mirrored to that hand. Advisory: a bend ahead
 //      turns the way the arrow points, its posted MPH is below par's approach and at or under par's speed in the bend,
 //      and the face's number is that MPH. No rock slide sign anywhere (DEC-512).
-//   2. CLEARANCE — no road centreline within 5.5 m (off every asphalt), outside every junction pad and POI lot,
+//   2. CLEARANCE — no road centreline within 5.5 m (off every asphalt), outside every junction pad, POI lot and POI
+//      parking spot (BUG-287: FEAT-318's shoulder strip or the model's PARK box),
 //      out of water, not in a tunnel span, ground within 1 m of the driven deck, inside the region.
 //   3. NONE MISSING — every series, every downgrade, every 3-way stem, every 4-way approach, every hairpin and every
 //      advisory bend in the region has its sign, or an exemption with its reason (no spot clear inside its window). Exemptions ≤ 5 % a type.
@@ -25,12 +26,13 @@ import { REGION_RADIUS_M } from '../src/story.js'
 import { parseWorldSeed } from '../src/seed.js'
 import { placeRoadSigns, runHazards, SIGN_PARAMS as SP } from '../src/road-signs.js'
 import { runAt } from '../src/rockslide.js'
+import { overDropZone } from '../src/poi.js'
 import { buildStoryRegion } from './lib/story-region.mjs'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 
-// The dive's census seeds, first six.
+// The dive's census seeds, first six, + BUG-287's (a grade sign stood in mom's parking strip).
 const SEEDS = (process.argv.find(a => a.startsWith('--seeds='))?.slice(8).split(',')) ??
-    ['2069442103', '700250272', '1571169822', '1500982618', '453603903', '546567621']
+    ['2069442103', '700250272', '1571169822', '1500982618', '453603903', '546567621', '3434494790']
 let pass = 0, fail = 0
 const log = (ok, name, msg) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${ok ? '✓' : '✗'} ${name}\n        ${msg}`); ok ? pass++ : fail++ }
 const tot = { km: 0, n: {}, ex: {}, need: {}, ms: [] }
@@ -191,6 +193,7 @@ for (const seedStr of SEEDS) {
         if (Math.abs(f.d) < 5.5 || Math.abs(f.d) > 7.5) bl(`${f.d.toFixed(1)} m off its own centreline`)
         if (road.junctionPadBlocked(g.x, g.z, 0)) bl('in a junction pad')
         if (road.poiPadBlocked(g.x, g.z, 0)) bl('in a POI lot')
+        if (road._padsAll?.some(q => q.park && overDropZone(q, g.x, g.z, 0, q.park))) bl('in a parking spot')   // BUG-287
         if (isWater(g.x, g.z)) bl('in water')
         if (e.tunnelSpans?.some(sp => f.s > sp.s0 && f.s < sp.s1)) bl('in a tunnel')
         const deck = road.sampleRoadTopY(runAt(e.points, e.polyCum, f.s).x, runAt(e.points, e.polyCum, f.s).z)
