@@ -4154,20 +4154,25 @@ export class RoadSystem {
     _v2StillShort(g, drop, kA, kB, ck, S2, judged) {
         const inBore = (P, s) => (P.spans || []).some((sp) => s >= sp.s0 - 80 && s <= sp.s1 + 80)
         const ceded = (iv, x) => iv.some(([a, b]) => x >= a && x <= b)
-        const cedS = this._v2CededPass1(g, drop, ck, kA, S2.L)
+        // The ceded stretches are asked last and only at a short sample: the pass-1 T plans they read can demand
+        // routes the build otherwise never makes (3 extra routes per 1400 m window when asked up front).
+        let cedS = null
         for (const { Q, pk, qA, shA, shB } of judged) {
             const tA = shA ? this._v2ThroatLen(S2, true, Q) : 0, tB = shB ? this._v2ThroatLen(S2, false, Q) : 0
             const nQ = shA ? kA : shB ? kB : null, qFwd = nQ === qA
             const tQ = nQ ? this._v2ThroatLen(Q, qFwd, S2) : 0
-            const cedQ = this._v2CededPass1(g, drop, pk, qA, Q.L)
+            let cedQ = null
             for (let i = 0; i < S2.pts.length; i++) {
                 const s = S2.polyCum[i]
-                if (s < tA || s > S2.L - tB || inBore(S2, s) || ceded(cedS, s)) continue
+                if (s < tA || s > S2.L - tB || inBore(S2, s)) continue
                 const h = _nearestWithinXZ(S2.pts[i].x, S2.pts[i].z, Q.pts, Q.polyCum, 60)
                 if (!h || h.d > 60) continue
                 if (nQ && (qFwd ? h.cum < tQ : h.cum > Q.L - tQ)) continue
-                if (inBore(Q, h.cum) || ceded(cedQ, h.cum)) continue
-                if (h.d < this._v2ClearReq(S2.pts[i], h)) { if (globalThis.__bug274) globalThis.__bug274.flagged++; return true }
+                if (inBore(Q, h.cum) || !(h.d < this._v2ClearReq(S2.pts[i], h))) continue
+                if (ceded(cedS ??= this._v2CededPass1(g, drop, ck, kA, S2.L), s)) continue
+                if (ceded(cedQ ??= this._v2CededPass1(g, drop, pk, qA, Q.L), h.cum)) continue
+                if (globalThis.__bug274) globalThis.__bug274.flagged++
+                return true
             }
         }
         return false
