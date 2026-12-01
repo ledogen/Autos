@@ -1188,6 +1188,7 @@
     body.roamer #machine-word.bad { border-left-color: var(--r-red); color: var(--r-ink); }
     body.roamer #ignition-hint .k { color: var(--r-paper); }
     body.roamer #ignition-hint .k > span { display: inline-block; min-width: 20px; margin: 0 2px; padding: 0 4px; box-sizing: border-box; background: var(--r-ink); border-radius: 3px; text-align: center; }
+    body.roamer #ignition-hint .k > .kc-pad { display: none; } body.roamer.pad-on #ignition-hint .k > .kc-pad { display: inline-block; } body.roamer.pad-on #ignition-hint .k > .kc-kb { display: none; }   /* the rule above won the device swap: both glyphs showed */
     /* FEAT-47: the doze/blink overlay. Two eyelids that meet in the middle — a crossfade to black
        reads as a fade-out, closing lids read as a blink, which is the whole point. Above the HUD
        and panels, below the story loading screen (z 200). JS only ever writes the two transforms
@@ -1587,6 +1588,11 @@
     body.roamer #job-cancel.unparked { color: var(--r-dim); }
     body.roamer #job-cancel.unparked .keycap { display: none; }   /* the park prompt's Space cap: list only */
     body.roamer #job-cancel.armed { color: var(--r-red); }
+    /* DEC-574: armed, the button names its own keys inline: confirm glyph, then back glyph (not the list's under-the-cross cap). */
+    body.roamer #job-cancel.armed .keycap { position: static; width: auto; min-width: 20px; margin: 0 8px 0 0; padding: 0 4px; font-size: 12px; line-height: 16px; color: var(--r-red); border: 1px solid var(--r-red); background: none; }
+    body.roamer #job-cancel.armed .keycap:not(:first-child) { margin: 0 6px 0 8px; }
+    body.roamer #job-cancel.armed .keycap:has(> .kc-round) { border: 0; padding: 0; min-width: 0; }
+    body.roamer #job-cancel.armed .kc-round { width: 20px; height: 20px; border-color: var(--r-red); background: none; color: var(--r-red); font-size: 12px; }
     body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
     /* DEC-570: the truck is moving: every symbol goes grey but the tent (the brake latch makes camp). Job details works moving too
        (DEC-573 reversed the grey). */

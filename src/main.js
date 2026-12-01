@@ -10761,7 +10761,7 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
     b.classList.add('armed'); _syncHudList()
     // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad)
     // and its back (Esc / B); FEAT-96: say the clean-up cost.
-    const back = `<span class="kc-kb">Esc</span><span class="kc-pad">B</span> back`
+    const back = `${keycap('Esc', 'B')}back`
     b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · takes ${CLEANUP_H} h · ${back}` : `abandon job? · ${back}`)
     return
   }
