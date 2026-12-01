@@ -88,7 +88,7 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - [ ] Engine seize: sharper crack
 - [ ] Landing thud: fast noise slap on the hit
 - [ ] Reverse whine: sawtooth prototype matched to the owner's reference
-- [ ] Rod knock audible (PeriodicWave normalisation); its ▶ back on the FEAT-120 card
+- [ ] Rod knock audible (PeriodicWave normalisation); its ▶ back on the FEAT-120 card (the `knock-sweep` driver was deleted from `tools/dashboard/app.html` in 089fe6de: re-add it from git)
 - [ ] Tick train, miss thud, pump nozzle and synth coin removed
 - [ ] Coins on paid and on paying (with FEAT-344)
 - [ ] Rank missed: the mug-break take (with FEAT-344)
