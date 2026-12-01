@@ -7,8 +7,8 @@
  *          (the inverse-distance law WebAudio's PannerNode uses, done as one gain), and a lowpass closes with
  *          distance (air takes the top end first), so the sizzle fades as the charge flies away. No panning.
  *   BLAST  cartoony, not a real bang (owner 2026-11-28: "cute cartoony explosion. fun playful video game vibes"):
- *          a bright POP, a round POMF (a sine dropping 170 → 42 Hz), a soft PUFF (noise under a lowpass sweeping
- *          shut) and a PITTER-PATTER of rubble ticks landing over the next second. Same distance law, FAR
+ *          a bright POP, a round POMF (a sine dropping 170 → 42 Hz), a broad PUFF (noise under a lowpass sweeping
+ *          shut, FEAT-345) and a PITTER-PATTER of rubble ticks landing over the next second. Same distance law, FAR
  *          reference (BLAST_REF), so a blast across the slide is still a blast.
  *
  * Shares the one AudioContext and the world bus (engine-audio.js), like glass-audio.js: fixed levels, no setting.
@@ -105,15 +105,15 @@ export function playBlast (d) {
   // POMF — the round body.
   const pomf = ctx.createOscillator(); pomf.type = 'sine'
   pomf.frequency.setValueAtTime(170, t); pomf.frequency.exponentialRampToValueAtTime(42, t + 0.4)
-  env(pomf, t, 1.0, 0.006, 0.7)
+  env(pomf, t, 0.8, 0.006, 0.7)
   pomf.start(t); pomf.stop(t + 0.72)
 
-  // PUFF — noise under a lowpass sweeping 3.5 kHz → 250 Hz.
+  // PUFF — noise under a lowpass sweeping 5 kHz → 400 Hz. FEAT-345 (owner: "sounds like a tom drum"): louder and longer, so the blast is broadband.
   const puff = ctx.createBufferSource(); puff.buffer = noise
   const pf = ctx.createBiquadFilter(); pf.type = 'lowpass'; pf.Q.value = 1.2
-  pf.frequency.setValueAtTime(3500, t); pf.frequency.exponentialRampToValueAtTime(250, t + 0.55)
-  puff.connect(pf); env(pf, t, 0.7, 0.01, 0.8)
-  puff.start(t, Math.random() * 0.2); puff.stop(t + 0.82)
+  pf.frequency.setValueAtTime(5000, t); pf.frequency.exponentialRampToValueAtTime(400, t + 0.8)
+  puff.connect(pf); env(pf, t, 1.1, 0.01, 1.0)
+  puff.start(t); puff.stop(t + 1.0)
 
   // PITTER-PATTER — rubble landing: ~11 short bandpassed ticks, thinning out over 0.25 → 1.3 s.
   for (let i = 0; i < 11; i++) {

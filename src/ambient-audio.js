@@ -12,6 +12,8 @@
  *              release" — the take's symmetric swells did not). The blades' broad ~3 kHz white-noise band
  *              is gone: it was the "high freq hiss thats super loud offroad" (owner, 2026-11-07), ~4× the
  *              stems' level where the ear is most sensitive. A recorded gravel/brush take is owed.
+ *   bush     — FEAT-345: playBushCrash, once as the truck enters a bush (the prop system's soft drag): a
+ *              white-noise burst whose level, brightness and length rise with speed.
  *
  * The wet-ground voice (FEAT-120) is not here: nothing reports a wet surface yet, so it was cut
  * (QUAL-37). Its synth lives in tools/audio-proto/proto-b2.js; add it back with the wet-surface ticket.
@@ -28,7 +30,7 @@ let grassVol = 0.5
 const CRICKET_MAX_MS = 5 * 0.44704   // 5 mph
 const CRICKET_IN_S = 10             // s — the fade in, parked [DEFAULT] (owner, 2026-11-02: "~10 s")
 const CRICKET_OUT_S = 1.5            // s — the fade out above 5 mph
-const CRICKET_LEVEL = 0.03           // the take's level — halved, −6 dB (owner, 2026-11-06: "Cut the sound volume of the crickets in half")
+const CRICKET_LEVEL = 0.024           // the take's level — halved, −6 dB (owner, 2026-11-06: "Cut the sound volume of the crickets in half")
 const GRASS_FULL_MS = 12             // m/s — the brush is at full level from here
 const GRASS_BED = 0.25               // the continuous bed under the hits, as a share of the hit level
 const HITS_PER_MS = 0.6              // brush hits per second per m/s through full cover (10 m/s → 6/s)
@@ -113,4 +115,24 @@ export function updateAmbientAudio (speed, night, green, dt) {
     setT(loG.gain, peak * 0.45, t, 0.004)
     setT(loG.gain, lvl * GRASS_BED * 0.45, t + 0.015, rel)
   }
+}
+
+const BUSH_FULL_MS = 15              // m/s — the crash is at full level from here
+const BUSH_LEVEL = 0.6
+let bushNoise = null
+
+/** Entering a bush at `speed` m/s: broadband noise, 0.2–0.5 s, brighter and louder the faster. Silent until audio runs. */
+export function playBushCrash (speed) {
+  if (!started || !enabled || !audioClockLive()) return
+  const s = clamp01(speed / BUSH_FULL_MS)
+  if (s < 0.1) return
+  const t = ctx.currentTime, dur = 0.2 + 0.3 * s
+  const src = ctx.createBufferSource()
+  src.buffer = (bushNoise ??= whiteNoiseBuffer(ctx, 1))
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600 + 2600 * s; f.Q.value = 0.7
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(BUSH_LEVEL * grassVol * (0.2 + 0.8 * s * s), t)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  src.connect(f); f.connect(g); g.connect(getWorldBus())
+  src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02)
 }

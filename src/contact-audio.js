@@ -99,6 +99,7 @@ export function playLanding (s = 0.6) {
   const t = ctx.currentTime, p = jit(0.05), o = out(ctx, volume * (0.2 + 0.7 * s) * jit(0.15))
   tone(ctx, o, t, 120 * p, 0.9, 0.35, 38 * p, 0.08)
   noiseHit(ctx, o, t, 0.03, 'lowpass', 1200, 0.7, 0.35)
+  noiseHit(ctx, o, t, 0.045, 'highpass', 400, 0.7, 0.3 + 0.5 * s)   // FEAT-345: the rubber slap, broadband, fast decay
   const n = 2 + Math.round(4 * s)
   for (let i = 0; i < n; i++) {
     const dt = 0.05 + i * (0.035 + Math.random() * 0.03)
