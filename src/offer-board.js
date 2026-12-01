@@ -1014,7 +1014,7 @@ export class OfferBoard {
      * @param {object|null} [ctx.verdict] FEAT-112: loadVerdict() for this offer's load on the truck as
      *        configured NOW, or null (cab cargo). Computed by the caller — the board never sees the truck
      *        (SM-INV-12), it only words the verdict.
-     * @returns {{family, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
+     * @returns {{family, rows: Array<{label:string,value:string,detail?:string,lead?:boolean}>, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
      *            pay: string|null, terms: string[], times: string[], bonus: string|null,
      *            verdict: {level: 'warning'|'overload', text: string}|null}|null}
      */
@@ -1068,11 +1068,12 @@ export class OfferBoard {
         const money = (v) => `$${formatMoney(v)}`
         // R-20 (owner, 2026-10-24): "Pay $3.63 – $7.27 based on speed" — the range and what moves it,
         // in one breath. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00 by speed".
-        const pay = !range ? null
-            : sp.stock ? `Bundle costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed`
+        const payRow = !range ? null
+            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed` }
             // DEC-403: a demolition base is paid a share per target as each falls; the tip is time alone. PLACEHOLDER words.
-            : sp.targets ? `Pay ${money(range.base)} – ${money(range.max)}: base per target, tip on time`
-            : `Pay ${money(range.base)} – ${money(range.max)} based on speed`
+            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}: base per target, tip on time` }
+            : { label: 'Pays', value: `${money(range.base)} – ${money(range.max)} based on speed` }
+        const pay = payRow && `${payRow.label.replace(/s$/, '')} ${payRow.value}`   // "Pay $a – $b …" / "Bundle costs …"
         const terms = []
         if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)   // what the player is up against (owner, 2026-10-23)
@@ -1095,6 +1096,24 @@ export class OfferBoard {
         // FEAT-272 (DEC-412): the firewood yard's line is shelf stock, always there; the clock is its restock.
         if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock in' : 'available for'}: ${formatGameDuration(expiresInH)}`)
         if (!sp.line && par > 0) times.push(`time limit: ${formatGameDuration(this.deadlineH(offer, par))}`)   // FEAT-113: from accept; never on a job take() gives none
+        // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
+        // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
+        const deedText = sp.family === 'papers' ? null : (sp.deeds === 'none' ? 'Deed: none — off the books'
+            : deedLine(sp.family, this._region, cargoId, km, sp.massKg) + (sp.deeds === 'extraHalf' ? ' · +1/2 at C or better' : '')).replace(/^Deed: /, '')
+        const lead = sp.stock ? { label: 'Stock', value: `${sp.stock} bundles available`, lead: true,
+                detail: `${HAUL_BUNDLE_KG} kg a bundle; you choose how many at the yard and the picker shows the total` }
+            : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
+                detail: 'a share of the base is paid for each one down; the tip is time alone' }
+            : sp.fragile ? { label: 'Fragile type', value: sp.fragile.tierName, lead: true, detail: 'damage docks the base pay; the tip is still speed' }
+            : sp.load ? { label: 'Weight', value: `${sp.massKg} kg`, lead: true,
+                detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
+            : null
+        const bonusText = sp.bonus && `${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))}) — ${gateLine(sp.bonus.gate, sp.family, this._region, cargoId, km)}`
+        const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
+            !lead && sp.family !== 'papers' && { label: 'Load', value: `${sp.massKg} kg` },
+            isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
+            !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
+            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText }].filter(Boolean)
         return {
             family: sp.family,
             badge: jobBadge(sp),
@@ -1104,6 +1123,7 @@ export class OfferBoard {
             // FEAT-148: the giver's line on the parked panel (data/offers.js GIVER_LINES), or null — no quote.
             flavor: giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient')),
             sentence,
+            rows,
             pay,
             terms,
             times,
@@ -1111,8 +1131,7 @@ export class OfferBoard {
             // result card: "Optional item: Compressor (−$20) — if B or better". Larry's card never rolls one.
             // The price is capped at what the job pays (itemCost), so the card
             // prints a plain "(−$N)" (DEC-254, owner 2026-11-15: "at most" dropped).
-            bonus: sp.bonus ? `Optional item: ${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))})`
-                + ` — ${gateLine(sp.bonus.gate, sp.family, this._region, cargoId, km)}` : null,
+            bonus: bonusText && `Optional item: ${bonusText}`,
             // R-09: the deed line — what this job adds toward the camp, and the number behind it.
             // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better.
             deed: sp.family === 'papers' ? null
@@ -1170,8 +1189,12 @@ export class OfferBoard {
             const yard = this.offers(offer.poiId, nowH).map(o => this.spec(o)).find(x => x && !x.line && x.stock)
             terms.push(yard ? `${yard.stock} in stock at the yard` : 'yard out of stock right now')
         }
+        const deed = `Counts ${gateLine('C', sp.family, this._region, sp.fragile?.tier, (route?.distance ?? 0) / 1000)} — else it goes back on the list`
+        const dist = route?.distance > 0 ? formatDistance(route.distance) : null   // FEAT-342: the Roamer card's table (see card())
         return {
             family: sp.family, badge: jobBadge(sp), portrait: null, flavor: null,
+            rows: [{ label: 'Pays', value: 'Unpaid — the camp’s requisition' }, dist && { label: 'Distance', value: dist },
+                { label: 'Cargo', value: terms.slice(dist ? 1 : 0).join(' · ') }, { label: 'Time limit', value: 'none' }, { label: 'Deed', value: deed }].filter(Boolean),
             // A template literal for "from": test/offer-board.mjs's import scan. FEAT-65: the demolition line
             // names its site, not a source — the camp gives it.
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
@@ -1179,7 +1202,7 @@ export class OfferBoard {
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
             pay: 'Unpaid — the camp’s requisition', terms, times: ['no time limit'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", N%+ intact, or the letter.
-            deed: `Counts ${gateLine('C', sp.family, this._region, sp.fragile?.tier, (route?.distance ?? 0) / 1000)} — else it goes back on the list`,
+            deed,
             verdict: verdict && verdict.verdict !== 'fits'
                 ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
                 : null,

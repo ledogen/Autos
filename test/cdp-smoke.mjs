@@ -1720,9 +1720,9 @@ const STEPS = [
     check(await js('window.__site().gps?.noRing === true'), 'the demolition GPS leg carries a destination circle (FEAT-187)')
     check(await js('window.__mission().state') === 'running', `arriving with targets standing settled the line: ${await js('window.__mission().state')}`)
     check(await until(() => js('document.getElementById("rank-timer").checkVisibility()'), 3000), 'no rank bar on the demolition job at its site (DEC-399: hurried)')
-    // BUG-204: the alerts row ("Wrong way") sits under the job stack, with a fragile load's bars added too.
+    // BUG-204 / FEAT-342: the alerts row ("Wrong way") never sits on the job stack (bottom left in the Roamer HUD), with a fragile load's bars added too.
     const clash = () => js(`(() => { const s = document.getElementById('job-stack').getBoundingClientRect(), w = document.getElementById('machine-word').getBoundingClientRect()
-      return w.top < s.bottom ? Math.round(s.bottom) + ' / ' + Math.round(w.top) : '' })()`)
+      return w.top < s.bottom && s.top < w.bottom && w.left < s.right && s.left < w.right ? Math.round(s.bottom) + ' / ' + Math.round(w.top) : '' })()`)
     const c204 = [await clash()]
     await js(`document.head.appendChild(Object.assign(document.createElement('style'), { id: 'bug204', textContent: '#job-g { display: flex !important }' }))`)
     await frames(4, 60); c204.push(await clash()); await js(`document.getElementById('bug204').remove()`)
@@ -2611,7 +2611,7 @@ const STEPS = [
     const e0 = await eve()
     check(e0.s === 'idle' && e0.tut === 'day', `the firing day is not job-free: ${JSON.stringify(e0)}`)
     // FEAT-184 stage 3 (DEC-306): the tank starts near empty, for the station's pump later; the line goes to mom's.
-    check(/to Mom's · park at her door/.test(e0.hud) && await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
+    check(/to Mom's$/.test(e0.hud) && await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
       `the day does not open on mom's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
     check(await until(async () => (await eve()).gps, 5000), "the GPS has no way to mom's")
     // BUG-135: the played run's start, the joint's lay-by, drives off too.
@@ -2896,7 +2896,7 @@ const STEPS = [
     const ranch = await js('({ w: window.__map2d()._getWaypoint(), d: window.__tutorial().camp })')
     check(ranch.w && ranch.d && Math.hypot(ranch.w.x - ranch.d.x, ranch.w.z - ranch.d.z) < 1 && ranch.w.poly?.length > 1,   // FEAT-288 P4: and its line
       `the tank filled, no waypoint or no line on the camping area: ${JSON.stringify({ ...ranch, w: ranch.w && { ...ranch.w, poly: ranch.w.poly?.length } })}`)
-    check(/^drive out to the old McGill ranch · /.test((await eve()).hud), `the drive to the camping area does not read "drive out to the old McGill ranch" ("${(await eve()).hud}")`)
+    check(/^\S+ \S+ Drive out to the old McGill ranch$/.test((await eve()).hud), `the drive to the camping area does not read "drive out to the old McGill ranch" ("${(await eve()).hud}")`)
     const door = await js(`(() => { const d = window.__tutorial().camp, nr = window.__roadSys().queryNearest(d.x, d.z, 30)
       return { x: nr.point.x, z: nr.point.z, h: Math.atan2(-nr.tangent.x, -nr.tangent.z) } })()`)
     await js(`window.__seated = false; window.__teleport(${door.x}, ${door.z}, ${door.h}).then(() => { window.__seated = true })`)
@@ -3184,7 +3184,7 @@ const STEPS = [
     // The morning: breakfast, then mom's reminder (DEC-326, DEC-422), the last drive on rails. FEAT-184 stage 5: breakfast is the
     // player's to eat now (her card asks for a packed lunch). FEAT-229: the day's stamps are lived hours (energy and hunger
     // pay for them), so the driver may wake hungry; the lunch she asks for feeds him.
-    const stage = () => js('document.getElementById("hm-stage").textContent')   // FEAT-198: hunger's own line
+    const stage = () => js('document.getElementById("hm-strip").querySelector("b:nth-child(" + ([...document.getElementById("hm-strip").children].findIndex(c => c.getBoundingClientRect().left <= document.querySelector("#hm-view .sc-arrow").getBoundingClientRect().left && c.getBoundingClientRect().right > document.querySelector("#hm-view .sc-arrow").getBoundingClientRect().left) + 1) + ")")?.textContent')   // FEAT-198, FEAT-342: hunger's word is the cell under its arrow
     let morn = await readCards()   // up to her breakfast card, which waits for a lunch eaten (DEC-359)
     // (her breakfast card clears itself the moment a lunch is gone: DEC-359). DEC-426 (Q4): she hands over four, you leave with three.
     check(await js('window.__inv.list().filter(e => e.id === "packedLunch").reduce((k, e) => k + e.n, 0)') === 4, `FEAT-288: mom did not hand over four lunches at breakfast: ${await js('JSON.stringify(window.__inv.list().filter(e => e.id === "packedLunch"))')}`)
@@ -3583,14 +3583,15 @@ const STEPS = [
     check(await until(async () => await skipDone() && await js(live), 60000, 250), `holding View did not skip the opening: ${await skipPeek()}`)
     // The glyphs: the pad drove last, so every keycap reads its button.
     check(await js('document.body.classList.contains("pad-on")'), 'body.pad-on is off while the pad drives')
-    // The B menu's "abandon job": its LAST entry, never the pre-selection (no B tap can arm it), labelled by its words;
-    // ↑ wraps to it, the release arms it, and armed it IS the pre-selection: one B press confirms (BUG-120). Driven at
-    // the giver below, on a job taken there.
+    // The B menu's "abandon job": its LAST row (FEAT-342, DEC-557), never the pre-selection (no B tap can arm it); ↓ walks to
+    // it and stops there (no wrap), the release arms it, and armed it IS the pre-selection: one B press confirms (BUG-120).
+    // Driven at the giver below, on a job taken there.
     const pick = async () => {
       await js('__fp.b[1] = 1'); await frames(4, 200)
       const first = await js('document.querySelector(".menu-sel")?.id')
-      await btn(12)
-      const r = { first, sel: await js('document.querySelector(".menu-sel")?.id'), label: await js('document.getElementById("hud-menu-label").textContent') }
+      for (let i = 0; i < 8 && await js('document.querySelector(".menu-sel")?.id') !== 'job-cancel'; i++) await btn(13)
+      await btn(13)   // one more: the list stops at its end
+      const r = { first, sel: await js('document.querySelector(".menu-sel")?.id') }
       await js('__fp.b[1] = 0'); await frames(4, 200)
       return r
     }
@@ -3678,18 +3679,14 @@ const STEPS = [
     })())`))
     // Take it (A on accept), then put it down through the B menu: the abandon entry, armed, confirmed, and its result card.
     await padTo('mp-accept'); await btn(0)
-    check(await until(() => js('window.__mission().isOnJob() && !!document.getElementById("job-cancel").offsetParent'), 3000), 'A on accept took no job with an abandon button')
-    check(await js('getComputedStyle(document.querySelector("#job-cancel .kc-pad")).display !== "none" && getComputedStyle(document.querySelector("#job-cancel .kc-kb")).display === "none"'),
-      `the abandon button does not show its pad glyph: "${await js('document.getElementById("job-cancel").innerHTML')}"`)
-    // FEAT-195: the binding is printed — B + ↑ on the button's keycap and "↑ abandon job" on the menu's "hold B" line;
-    // armed, the keycap reads plain B (the confirm) and the line drops it.
+    check(await until(() => js('window.__mission().isOnJob() && document.getElementById("job-cancel").style.display !== "none"'), 3000), 'A on accept took no job with an abandon button')
+    // FEAT-342 (DEC-557): no B + ↑ shortcut is printed any more (the keyboard's J is a keyboard-only cap); armed, the keycap reads plain B (the confirm).
     const padCap = () => js('[...document.querySelectorAll("#job-cancel .kc-pad")].map(e => e.textContent).join("")')
-    const hintOn = () => js('getComputedStyle(document.querySelector("#hud-b-hint .bh-abandon")).display !== "none"')
-    check(await padCap() === 'B+↑' && await hintOn(), `the abandon's B + ↑ is not printed (keycap "${await padCap()}", hint line ${await hintOn()})`)
+    check(await padCap() === '' && !await js('!!document.querySelector("#hud-b-hint .bh-abandon, #hud-menu-label")'), `a B + ↑ abandon is still printed (keycap "${await padCap()}")`)
     const a1 = await pick()
-    check(a1.first !== 'job-cancel' && a1.sel === 'job-cancel' && /abandon job/.test(a1.label), `the B menu's abandon entry: ${JSON.stringify(a1)}`)
+    check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu first (DEC-570), abandon last and the end holds: ${JSON.stringify(a1)}`)
     check(/confirm\?/.test(await js('document.getElementById("job-cancel").textContent')), 'picking "abandon job" did not arm it')
-    check(await padCap() === 'B' && !await hintOn(), `armed, the abandon does not print its plain-B confirm (keycap "${await padCap()}", hint line ${await hintOn()})`)
+    check(await padCap() === 'B', `armed, the abandon does not print its plain-B confirm (keycap "${await padCap()}")`)
     // BUG-120: a second trip down the menu ran the 3 s arm out on a real pad — B held, released, nothing walked.
     await js('__fp.b[1] = 1'); await frames(4, 200)
     check(await js('document.querySelector(".menu-sel")?.id') === 'job-cancel', 'the armed abandon is not the B menu\'s pre-selection (BUG-120)')
