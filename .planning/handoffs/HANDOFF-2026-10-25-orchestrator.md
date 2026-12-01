@@ -492,6 +492,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Lesson: an agent's screenshot captures ran a second copy of the game while the owner played and heated the Mac. Ask before any Chrome capture when he may be playing.
 - **Queue for after the release, in order:**
   1. FEAT-342 round four (DEC-573), branch `land/feat-342-roamer-ui`, built but NOT verified: run the 13 affected gates + `vite build`; find why both shop shots in `wip/canvas-now6/` carry a "GIVE UP" dialog (capture slip, or the new B-back opening it); reshoot; canvas; new owed card with the three questions (camp card position, Esc closing Job details, map button on paper-route offers).
+     Also in item 1 (DEC-574): on the side menu's abandon confirm, a tap of B backs out and never confirms; the confirm control is shown as a glyph on the abandon button itself.
   2. **Power bench, owner's task for tonight:** `node test/playtest-bench.mjs --b=<checkout at the commit before b77b99fb> --reps=2 --fake-audio --record`, quiet machine. Question: what do the clouds (FEAT-335, never benched) cost in GPU active cycles. Last record 11-21 (a7a241e8): drive main 188 ms/s, CPU 0.83 W, GPU 2.7 W.
   3. Vehicle diagnostics: two styles for the owner to pick (DEC-573), after item 1.
   4. Owner's tracker answers, loaded during the hold.
