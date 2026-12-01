@@ -1180,6 +1180,14 @@
     :is(#spawn-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px); }
+    /* FEAT-342 (DEC-573): the strip's toasts in the Roamer card family: paper, 2 px ink border, bold ink words, no glow. A warning (--r-mustard) and
+       a failure (--r-red) change the border and a 6 px side bar only; the words stay ink. The key is an ink chip, like the hold-B row's. */
+    body.roamer :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { padding: 6px 14px; background: var(--r-paper); border: 2px solid var(--r-ink);
+      color: var(--r-ink); font: 700 14px/18px var(--font); letter-spacing: 0; text-shadow: none; white-space: nowrap; box-shadow: 0 2px 0 rgba(43, 38, 32, 0.25); }
+    body.roamer #machine-word { border-left: 6px solid var(--r-mustard); color: var(--r-ink); }
+    body.roamer #machine-word.bad { border-left-color: var(--r-red); color: var(--r-ink); }
+    body.roamer #ignition-hint .k { color: var(--r-paper); }
+    body.roamer #ignition-hint .k > span { display: inline-block; min-width: 20px; margin: 0 2px; padding: 0 4px; box-sizing: border-box; background: var(--r-ink); border-radius: 3px; text-align: center; }
     /* FEAT-47: the doze/blink overlay. Two eyelids that meet in the middle — a crossfade to black
        reads as a fade-out, closing lids read as a blink, which is the whole point. Above the HUD
        and panels, below the story loading screen (z 200). JS only ever writes the two transforms
