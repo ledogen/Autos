@@ -1875,7 +1875,7 @@ const STEPS = [
                d: Math.hypot(c.x - q.x, c.z - q.z).toFixed(1), slot: b?.status(q.id), park: !!q.park, drop: !!q.drop } })()`))}`)
     const view = () => js(`(() => { const p = window.__paper.system
       return { n: p.route?.customers.length, sizes: [...document.querySelectorAll('#pp-sizes button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '),
-               deadline: /time limit/.test(document.getElementById('pp-body').textContent) } })()`)
+               deadline: /time limit/i.test(document.getElementById('pp-body').textContent) } })()`)
     const top = await view()
     check(top.n === 7 && top.sizes === '4 7*' && top.deadline, `Larry's offer: ${JSON.stringify(top)} — want 7 customers, sizes "4 7*" and a time limit`)   // BUG-134: the ladder 4 / 7 / 9 / 11
     // FEAT-133: a card's first D-pad / arrow press lands on its main action, not the size row above it.
