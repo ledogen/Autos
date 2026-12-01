@@ -8164,8 +8164,13 @@ function _renderMissionUI () {
         if (_flatOwed()) hudText.innerHTML = `pull over and check your tire with ${keycap('V')}`
         else if (q) {
           const left = km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z))
-          hudText.textContent = _tutRanchPin() ? `drive out to the old McGill ranch · ${left}`   // DEC-345's guiding text
-            : `${left} to ${q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)}`   // DEC-567 W2: just the distance and the place
+          const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
+          // DEC-570: the distance, then a verb phrase for the stop (tutorial only; jobs keep their card rows). The verbs are an
+          // agent's wording (the owner edits them here): only 'Drive to' and 'Camp at' / 'Pump gas' were his examples.
+          const todo = { joint: `Collect your last paycheck at ${place}`, mom: `Drive to ${place}`, pack: `Pick up the pack at ${place}`, larry: `Take the pack to ${place}`,
+            snack: `Buy peanuts at ${place}`, pump: `Pump gas at ${place}`, camp: `Camp at ${place}`, home: `Drive home to ${place}` }[_dayStop()] ?? `Drive to ${place}`
+          hudText.textContent = _tutRanchPin() ? `${left} Drive out to the old McGill ranch`   // DEC-345's guiding place
+            : `${left} ${todo}`
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_waypointOn()) {   // FEAT-211: the way to the waypoint
@@ -8378,18 +8383,29 @@ function _mountRoamerHud (on) {
     _kbB = false; _syncHudList()
   }
 }
-// DEC-568: the side column widens into the list (body.hud-list) while B is held on the keyboard, while the mouse is over it, and while
-// the abandon button is armed ("confirm?" needs its words). The controller's hold-B list is hud-menu.js's own class (hud-menu-on).
-let _kbB = false
+// DEC-568/570: the side column lists its words (body.hud-list) while the mouse is over it and while the abandon button is armed
+// ("confirm?" needs its words). Held B opens the SAME list on both devices through hud-menu.js (body.hud-menu-on, a cursor that starts
+// on Close menu): the pad's B, and the keyboard's B with the arrow keys ↑/↓ walking it (swallowed while B is held, so they do not
+// also drive the truck) and its release picking the row, as the pad's does. Clicking Close menu closes the hover list too, until the
+// mouse leaves the column.
+let _kbB = false, _hoverShut = false
 function _syncHudList () {
   const ic = document.getElementById('hud-icons')
-  document.body.classList.toggle('hud-list', !!_roamerHome && (_kbB || ic?.matches(':hover') || !!ic?.querySelector('#job-cancel.armed')))
+  document.body.classList.toggle('hud-list', !!_roamerHome && ((!_hoverShut && ic?.matches(':hover')) || !!ic?.querySelector('#job-cancel.armed')))
 }
-window.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey && e.target?.tagName !== 'INPUT' && !pad.menuActive()) { _kbB = true; _syncHudList() } })
-window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b' && _kbB) { _kbB = false; _syncHudList() } })
-window.addEventListener('blur', () => { _kbB = false; _syncHudList() })
+function _kbBEnd (pick) { if (!_kbB) return; _kbB = false; if (pick) pad.hudMenu.select(); else pad.hudMenu.cancel() }
+window.addEventListener('keydown', (e) => {
+  if (e.target?.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || !_roamerHome || pad.menuActive()) return
+  const k = e.key.toLowerCase()
+  if (k === 'b' && !e.repeat && !_kbB && !document.body.classList.contains('map-open')) { _kbB = true; pad.hudMenu.open() }
+  else if (_kbB && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pad.hudMenu.move(e.key === 'ArrowUp' ? -1 : 1) }
+  else if (k === 'n' && !e.repeat && _jbCard && !document.body.classList.contains('map-open')) _toggleJobDetails()   // DEC-570: the map's N drops a waypoint, map-only (map2d.js), so the two never both fire
+}, true)
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b') _kbBEnd(true) })
+window.addEventListener('blur', () => { _kbBEnd(false); _syncHudList() })
 document.getElementById('hud-icons')?.addEventListener('mouseenter', _syncHudList)
-document.getElementById('hud-icons')?.addEventListener('mouseleave', _syncHudList)
+document.getElementById('hud-icons')?.addEventListener('mouseleave', () => { _hoverShut = false; _syncHudList() })
+document.getElementById('close-icon')?.addEventListener('click', () => { _hoverShut = true; _syncHudList() })
 /** OfferBoard.card() of the job in hand, or null: a Quick Job, a scenario and a tutorial errand have no board offer. */
 function _liveCard () {
   const m = missionSystem, p = paperRouteSystem, nowH = daySystem.clockH(), payTier = economySystem.terms().payTier
@@ -8407,6 +8423,7 @@ function _toggleJobDetails (on = !_jbDetails) {
 function _updateJobBlock () {
   const block = document.getElementById('job-block')
   if (!block || !_roamerHome) return
+  document.body.classList.toggle('rolling', !vehicleState.parked)   // DEC-570: moving greys the symbols (CSS) but the tent
   const job = missionSystem?.isOnJob() ? missionSystem.mission : paperRouteSystem?.isCarrying() ? paperRouteSystem.run : null
   if (job !== _jbJob) { _jbJob = job; _jbCard = job ? _liveCard() : null; _jbAuto = !!_jbCard }
   const card = _jbCard
@@ -8446,8 +8463,7 @@ document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.t
 document.getElementById('jobdet-icon')?.addEventListener('click', () => _toggleJobDetails())
 // DEC-568: in the open list a row is its words too: a click on the row itself (not on a card inside it) presses its symbol.
 document.getElementById('hud-icons')?.addEventListener('click', (e) => { if (e.target.classList.contains('hud-row')) e.target.querySelector('.hud-icon')?.click() })
-// DEC-568: B is the keyboard's hold key now, and C (the first free key) is the camera's (camera.js), so the details have NO key yet:
-// the list's first row, a click on the block, or the pad's hold-B menu. The owner picks the key.
+// DEC-570: Job details is N (the first of Z X C V B N not taken: Z camp, X tow, C camera, V truck, B the hold); see the capture keydown above.
 
 // ── FEAT-53: the run wallet (top-right) ────────────────────────────────────────────────────
 // Painted on the ~10 Hz HUD cadence; the snapshot key skips the DOM write when nothing changed

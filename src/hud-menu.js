@@ -2,14 +2,15 @@
  * The controller's icon menu (owner, 2026-10-21): hold B (RB in the Ventura Highway pad layout, DEC-431 — gamepad.js
  * drives it either way) and the action symbols (index.html #hud-icons, the side column left of the Roamer job panel, DEC-568) widen into a
  * list. D-pad ↑/↓ walks it, releasing B opens the highlighted row, and a quick tap opens the pre-selected
- * one. gamepad.js drives it through pad.hudMenu (open / move / select / cancel). The keyboard never
- * walks it (its B hold and the mouse hover open the same list as body.hud-list, main.js); Tab / V / Z / X / J stay direct.
+ * one. DEC-570: in the Roamer HUD the top row is "Close menu" (#close-icon, the "hold B" row at rest) and the pre-selection:
+ * releasing B on it closes with no action. gamepad.js drives it through pad.hudMenu (open / move / select / cancel). The keyboard never
+ * walks it too since DEC-570 (main.js: B held opens, ↑/↓ move, B released picks; the mouse's hover opens the same words as body.hud-list); Tab / V / Z / X / J / N stay direct.
  *
  * It owns no actions. Every row is a .hud-icon whose click handler already does its job, so selecting is a click().
  * FEAT-342 (DEC-553, DEC-556, DEC-557): the list reads Job details (while a job is in hand), Inventory, Truck, Recovery, Make
  * camp, and the job's "abandon job" button LAST. Only what can be used now is walked: the park zone's rows stay on the list,
  * dimmed with "park first", while it is locked (unparked, or the brake belongs to a POI), but the cursor skips them. The list
- * STOPS at its ends (DEC-560: no wrap). Nothing usable → no menu, the PARK stencil pulses instead. The pre-selection is always
+ * STOPS at its ends (DEC-560: no wrap). Nothing usable → no menu, the PARK stencil pulses instead (Roamer: the list opens on Close menu alone and the stencil pulses too). The pre-selection is always
  * the top row (owner, 2026-10-22; was recovery, then camp, then the last pick).
  *
  * FEAT-125 pad audit (2026-11-06) [DEFAULT]: the job in hand's "abandon job" button (main.js #job-cancel — a mouse-only
@@ -28,7 +29,7 @@ const abandon = () => { const b = document.getElementById('job-cancel'); return 
 
 /** The column's usable icons, top to bottom as drawn (CSS `order` puts inventory first), then the abandon button. */
 const usable = () => [...document.querySelectorAll('#hud-icons .hud-icon')]
-  .filter(el => el.offsetParent !== null && !el.closest('#park-zone.locked'))
+  .filter(el => el.offsetParent !== null && !el.closest('#park-zone.locked') && (el.id !== 'close-icon' || document.body.classList.contains('roamer')))
   .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
   .concat(abandon() ?? [])
 /** DEC-443 (FEAT-305): the menu walks every usable icon, in the tutorial too; one its lesson locks is refused when picked
@@ -51,10 +52,11 @@ pad.hudMenu = {
     document.body.classList.add('hud-menu-on')   // first: the list's rows (job details, abandon) show only while it is open
     const list = items()
     if (!list.length) { close(); hintPark(); return }
+    if (!list.some(el => el.id !== 'close-icon')) hintPark()   // DEC-570: only Close menu is walkable (Roamer): the list still opens, and the PARK stencil pulses
     // Never the abandon button: the D-pad walks to it. BUG-120: once ARMED (its "confirm?"), it is — the confirm is
     // then one B press, inside its 3 s; walking the menu to it a second time ran the arm out on the pad.
     const ab = abandon()
-    mark(ab?.classList.contains('armed') ? ab : list.find(el => el !== ab) ?? null)
+    mark(ab?.classList.contains('armed') ? ab : list.find(el => el !== ab) ?? null)   // DEC-570: the top row, Close menu, in the Roamer HUD
   },
   move (d) {
     const list = items(), i = list.indexOf(sel)

@@ -146,9 +146,9 @@ export const BINDINGS = [
   { action: 'damage screen',         key: 'v',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   { action: 'camp',                  key: 'z',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   { action: 'recovery',              key: 'x',         pad: 'B (hold, ↑/↓, release)', role: 1 },
-  // FEAT-342 (DEC-553, DEC-568): the job details sheet is the side list's first row. B is the keyboard's HOLD key (it opens the list,
-  // as does hovering the column); C, the first free letter, is the camera's, so the details have no key of their own yet.
-  { action: 'job details',           key: 'hold B, click the row', pad: 'B (hold, ↑/↓, release)', role: 1 },
+  // FEAT-342 (DEC-553, DEC-570): the job details sheet is the side list's second row (the first is Close menu). N is the first free of
+  // Z X C V B N (B is the hold; N on the open map drops a waypoint, map-only, so the two never both fire).
+  { action: 'job details',           key: 'n',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   // FEAT-125 pad audit [DEFAULT]: the job's two-press abandon button, mouse-only until now. FEAT-342 (DEC-557): the hold-B menu's LAST
   // row, reached with ↓ (no B + ↑ shortcut); J on the keyboard. The row names the action for src/tut-gate.js.
   { action: 'abandon job (parked; twice)', key: 'j',  pad: 'B (hold, ↓ to the last row, release)', role: 1 },

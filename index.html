@@ -674,7 +674,7 @@
       background: var(--hud-bg); border: 1px solid var(--line); padding: 6px 12px 8px;
       font: 12px var(--font); color: var(--text-dim);
     }
-    body.roamer #skip-hint { left: 360px; bottom: 14px; }   /* FEAT-342: the job block owns the corner */
+    body.roamer #skip-hint { left: 50%; bottom: auto; top: 14px; transform: translateX(-50%); white-space: nowrap; }   /* FEAT-342 (DEC-570): top centre, clear of the minimap room (top left) and the dock (top right) */
     #skip-hint::after {
       content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
       background: var(--accent-system); transform: scaleX(0); transform-origin: left;
@@ -858,6 +858,8 @@
       letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
     body.pad-on #hud-b-hint { display: flex; }
     #hud-b-hint .kc-round { color: var(--text); }
+    #hud-b-hint .hud-icon { display: flex; align-items: center; gap: 6px; width: auto; height: auto; padding: 0; background: none; border: 0; opacity: 1; cursor: default; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-shadow: inherit; }
+    #hud-b-hint .cl-key { display: none; }   /* the legacy HUD's hint is the pad's alone */
     /* FEAT-122: the PARK ZONE — the icons that only work while parked (damage V, inventory Tab),
        grouped under the PARK stencil that owns them (owner, 2026-10-16). Camp stays outside:
        the brake is how you make camp. Locked (not parked, or the brake belongs to a POI here): the
@@ -1429,12 +1431,16 @@
        _mountRoamerHud moves the run readout, the rank stack and the action symbols into #job-block. Text sizes are the mock's
        x 1.23 (Small UI), snapped to the type scale. */
     body.roamer :is(#run-hud, #energy-meter, #jb-panel) { background: var(--r-paper); border: 2px solid var(--r-ink); font-size: 13px; }
-    body.roamer #run-hud { line-height: 1.4; }
+    body.roamer #run-hud { line-height: 1.4; display: flex; flex-direction: column; justify-content: center; }
+    /* DEC-570: the dock is one ROW, energy and hunger LEFT of the wallet / deeds / clock, both boxes the same height (stretch). */
+    body.roamer #hud-dock { flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; align-items: stretch; gap: 8px; }
+    body.roamer #hud-dock > #lab-panel { flex: 0 0 100%; }
+    body.roamer #energy-meter { align-content: center; }   /* main.js sets display block/none inline */
     /* The scroller's window reads as a track (tape ends are blank paper at the start of a state ladder, not a gap). */
     body.roamer .sc-v { background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
     /* DEC-567 W5: the tape fades out at the window's two edges, so a word is never cut hard. */
     body.roamer .sc-v { -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
-    body.roamer .sc-l { color: var(--r-dim); }
+    body.roamer .sc-l { color: var(--r-dim); align-self: center; height: 32px; line-height: 32px; }   /* DEC-570: centred on the WHOLE scroller (window + arrow), not on the tape */
     body.roamer .sc-arrow { border-top-color: var(--r-ink); }
     body.roamer #run-hud .rh-deeds { color: var(--r-ink); }
     body.roamer #run-hud .rh-clock { color: var(--r-ink); font-weight: 700; letter-spacing: 0; }
@@ -1498,62 +1504,69 @@
     body.roamer #job-g { margin: 0; }
     html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }
     html[data-ui-scale=big] body.roamer :is(#job-block, #hud-dock) { zoom: var(--ui-zoom); }
-    /* DEC-568 (replaces DEC-553's symbol ROW): the action symbols are a COLUMN attached to the left of the job panel, one symbol wide
-       at rest (32 px at Small UI), unframed ink on paper, the panel's own border. States: plain = cannot act (dim), .ready = can act,
-       .on = in use (an olive ring). The controller shows "hold" over the B glyph at the top; the keyboard shows each key UNDER its symbol
-       (the .keycap rule below is the ONE rule that places it; the corner-tag variant is in its comment). Held B (either device) or the
-       mouse over the column widens it in place into the list (body.hud-menu-on; main.js keeps the class for the keyboard and the hover). */
+    /* DEC-568/570: the action symbols are a COLUMN attached to the left of the job panel, unframed ink on paper, the panel's own border.
+       EVERY row (the "hold B" row on top, the symbols, the abandon cross) is one box, 36 px tall, symbol 32 px wide at x = 5: a symbol
+       with its key UNDER it (the .keycap rule below is the ONE rule that places it; the corner-tag variant is in its comment). Opening
+       the list (body.hud-menu-on = held B on the pad or the keyboard; body.hud-list = the mouse over the column, or the abandon armed)
+       moves NOTHING: the column keeps its 44 px, the rows grow to the right over the panel (width 232) and a frame (#hud-icons::after) is
+       drawn behind the words. The whole row (symbol, key, words) is one target: highlight and click. States: plain = cannot act (dim),
+       .ready = can act, .on = in use (an olive ring); body.rolling (truck moving) greys every symbol but the tent. */
     body.roamer #hud-icons { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 0;
-      background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; width: 34px; pointer-events: auto; }   /* 34 = 32 + the border: the resting width, whatever a label says */
+      background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; width: 44px; pointer-events: auto; }   /* 44 = 5 + 32 + 5 + the border: the width, open or shut */
     body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-right: 2px solid var(--r-ink); }
     body.roamer #park-zone { flex-direction: column; align-items: stretch; gap: 0; }
-    body.roamer #hud-icons .hud-row, body.roamer #park-zone .hud-row { flex-direction: row; justify-content: center; align-items: center; gap: 10px; width: auto; padding: 3px 0; }
+    body.roamer :is(#hud-icons, #park-zone) .hud-row, body.roamer #job-cancel { position: relative; z-index: 1; display: flex; flex-direction: row; justify-content: flex-start; align-items: center;
+      gap: 0; width: auto; height: 36px; margin: 0; padding: 0 5px; box-sizing: border-box; box-shadow: inset 0 -1px 0 var(--r-rule); cursor: pointer; }
     body.roamer #park-zone .pz-badge { display: none; }
-    body.roamer .hud-icon, body.roamer #camp-icon { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-      width: 32px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--r-ink); }
-    body.roamer .hud-icon svg { width: 22px; height: 22px; flex: none; }
+    body.roamer .hud-icon, body.roamer #camp-icon { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+      width: 32px; height: 32px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--r-ink); }
+    body.roamer .hud-icon svg { width: 20px; height: 20px; flex: none; }
     body.roamer :is(.hud-icon.ready, .hud-icon.on) { opacity: 1; }
     body.roamer :is(.hud-icon.on, #camp-icon.on) { box-shadow: inset 0 0 0 2px var(--r-olive); }
     body.roamer .hud-icon .cut-f { fill: var(--r-paper); }
     body.roamer .hud-icon .cut-s { stroke: var(--r-paper); }
     body.roamer #inv-icon svg { stroke: var(--r-ink); }
-    /* KEY PLACEMENT (the owner has not picked "under" or "corner tag"): this ONE rule is "under". Corner tag instead = replace its
+    /* KEY PLACEMENT (owner picked "under", 2026-11-30): this ONE rule is "under". Corner tag instead = replace its
        declarations with: position: absolute; right: 1px; bottom: 0; padding: 0 2px; background: var(--r-ink); color: var(--r-paper); */
-    body.roamer .hud-icon .keycap { position: static; width: auto; height: auto; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
-      color: var(--r-dim); font: 700 12px/1 var(--font); text-transform: none; }
-    body.roamer #hud-b-hint { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 0 3px; border-bottom: 1px solid var(--r-rule);
-      color: var(--r-dim); font-size: 12px; line-height: 1; letter-spacing: 0; text-transform: lowercase; text-shadow: none; }
-    body.roamer #hud-b-hint :is(.kc-round, .keycap) { border: 0; background: var(--r-ink); color: var(--r-paper); font-weight: 700; text-transform: none; }
-    body.roamer #hud-b-hint .keycap { padding: 1px 9px; border-radius: 999px; }   /* a bumper (Ventura Highway's RB) is a pill */
+    body.roamer .hud-icon .keycap { position: static; width: auto; height: 12px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+      color: var(--r-dim); font: 700 12px/12px var(--font); text-transform: none; }
+    /* The top row: "hold" over the B glyph; in the list it reads Close menu and is the default cursor (DEC-570). */
+    body.roamer #hud-b-hint { display: flex; color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
+    body.roamer #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
+    body.roamer #close-icon :is(.kc-round, .cl-key) { box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--r-ink); color: var(--r-paper);
+      font: 700 12px/20px var(--font); text-align: center; text-transform: none; }
+    body.roamer #close-icon .cl-key { display: block; border-radius: 3px; }
+    body.pad-on #close-icon .cl-key { display: none; }
     body.roamer .hud-row > :is(#recovery-card, #camp-prompt) { position: absolute; left: 0; bottom: calc(100% + 8px); width: 320px; }
-    /* Abandon job at rest: a red cross like the other symbols (its words show only in the list), its key under it. */
-    body.roamer #job-cancel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; box-sizing: border-box; margin: 0; padding: 3px 0;
-      border: 0; border-radius: 0; background: none; color: var(--r-red); font-size: 0; pointer-events: auto; cursor: pointer; }
-    body.roamer #job-cancel::before { content: '\2715'; width: 32px; line-height: 22px; text-align: center; font-size: 20px; font-weight: 700; }
-    body.roamer #job-cancel .keycap { font: 700 12px/1 var(--font); color: var(--r-dim); border: 0; background: none; padding: 0; margin: 0; min-width: 0; }
+    /* Abandon job: a red cross like the other symbols, its key under it; the words show only in the list. */
+    body.roamer #job-cancel { width: 100%; border: 0; border-radius: 0; background: none; color: var(--r-red); font: 700 0/1 var(--font); text-align: left; white-space: nowrap; pointer-events: auto; }
+    body.roamer #job-cancel::before { content: '\2715'; flex: none; width: 32px; height: 32px; padding-bottom: 12px; box-sizing: border-box; text-align: center; font-size: 20px; line-height: 20px; font-weight: 700; }
+    body.roamer #job-cancel .keycap { position: absolute; left: 5px; bottom: 2px; width: 32px; font: 700 12px/12px var(--font); color: var(--r-dim); border: 0; background: none; padding: 0; margin: 0; min-width: 0; text-align: center; }
     body.roamer #job-cancel.unparked { color: var(--r-dim); }
     body.roamer #job-cancel.unparked .keycap { display: none; }   /* the park prompt's Space cap: list only */
     body.roamer #job-cancel.armed { color: var(--r-red); }
     body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
-    /* The list, held B or hover: rows widen the column in place; the panel is pushed right (a flex sibling). */
-    body.roamer:is(.hud-menu-on, .hud-list) #hud-b-hint { display: none; }
-    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { width: auto; min-width: 190px; }
-    body.roamer:is(.hud-menu-on, .hud-list) :is(#park-zone) { flex-direction: column; align-items: stretch; gap: 0; }
-    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row { display: flex; justify-content: flex-start; align-items: center; gap: 8px; padding: 4px 10px; border-top: 1px solid var(--r-rule); }
-    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons .hud-row:first-child, body.roamer:is(.hud-menu-on, .hud-list) #park-zone .hud-row:first-of-type { border-top: 0; }
-    body.roamer:is(.hud-menu-on, .hud-list) :is(.hud-icon, #camp-icon) { flex-direction: row; width: auto; gap: 8px; opacity: 1; }
-    body.roamer:is(.hud-menu-on, .hud-list) .hud-icon .keycap { order: 2; min-width: 3ch; font-size: 12px; }
-    body.roamer:is(.hud-menu-on, .hud-list) .hud-row::after { content: attr(data-name); order: 1; flex: 1; font-weight: 700; white-space: nowrap; }
-    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::before { content: 'park first'; order: 3; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
+    /* DEC-570: the truck is moving: every symbol goes grey but the tent (the brake latch makes camp). Job details still works
+       moving; the owner's rule greys it anyway (reported). */
+    body.roamer.rolling .hud-icon:not(#camp-icon, #close-icon) { opacity: 0.38; }
+    body.roamer.rolling #camp-icon { opacity: 1; }
+    body.roamer.rolling #job-cancel { color: var(--r-dim); }
+    /* The list: the rows grow right over the panel; the frame is the words' paper. */
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { z-index: 3; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-block:not(.has-job, .objective) #hud-icons { border-right: 0; }
+    body.roamer:is(.hud-menu-on, .hud-list) #hud-icons::after { content: ''; position: absolute; z-index: 0; left: 100%; top: -2px; bottom: -2px; width: 188px;
+      background: var(--r-paper); border: 2px solid var(--r-ink); border-left: 0; box-sizing: border-box; }
+    body.roamer:is(.hud-menu-on, .hud-list) :is(#hud-icons, #park-zone) .hud-row, body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { width: 232px; font-size: 13px; }
+    body.roamer:is(.hud-menu-on, .hud-list) .hud-row::after { content: attr(data-name); order: 1; flex: 1; padding-left: 8px; font-weight: 700; white-space: nowrap; }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::before { content: 'park first'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
     body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::after { color: var(--r-dim); }
     body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-icon { opacity: 0.35; }
-    body.roamer:is(.hud-menu-on, .hud-list) .hud-row:has(.menu-sel) { outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
-    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 10px; border-top: 1px solid var(--r-rule); font: 700 13px var(--font); text-align: left; white-space: nowrap; }
-    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked .keycap { display: inline-block; }
-    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { flex: none; line-height: 22px; font-size: 18px; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked { color: var(--r-dim); }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
-    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.menu-sel { outline: 2px solid var(--r-ink); outline-offset: -2px; }
+    body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { margin-right: 8px; }
+    /* One target, the whole row: the mouse's hover and the cursor (pad or keyboard) draw the same box. */
+    body.roamer:is(.hud-menu-on, .hud-list) :is(#hud-icons, #park-zone) .hud-row:is(:hover, :has(.menu-sel)), body.roamer:is(.hud-menu-on, .hud-list) #job-cancel:is(:hover, .menu-sel) {
+      outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
     /* FEAT-211: the map window, 90 % of the screen (owner, 2026-11-14), over the LIVE world (main.js renders it as
        usual), dimmed by the window's shadow: a spread shadow is the cheapest full-screen tint there is. */
     #map-window { display: none; position: fixed; inset: 5vh 5vw; z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
@@ -1916,10 +1929,10 @@
 
     <!-- The icon column. damage-screen.js prepends its own row (the truck, V) above these. -->
     <div id="hud-icons">
-      <div id="hud-b-hint">hold <span class="kc-pad kc-round">B</span></div>
+      <div class="hud-row" id="hud-b-hint" data-name="Close menu"><div class="hud-icon" id="close-icon" title="hold B: the list; pick this row to close it">hold <span class="kc-pad kc-round">B</span><span class="kc-kb cl-key">B</span></div></div>
       <!-- FEAT-342 (DEC-553): the hold-B menu's first row while a job is in hand; main.js shows it, hud-menu.js walks to it. -->
       <div class="hud-row" id="jobdet-row" data-name="Job details" style="display:none">
-        <div class="hud-icon" id="jobdet-icon" title="job details"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M9,4 H31 V36 H9 Z M14,13 H26 M14,20 H26 M14,27 H22" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg></div>
+        <div class="hud-icon" id="jobdet-icon" title="job details"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M9,4 H31 V36 H9 Z M14,13 H26 M14,20 H26 M14,27 H22" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg><span class="keycap">N</span></div>
       </div>
       <!-- FEAT-122: the park zone — damage-screen.js and inventory-screen.js append their rows. -->
       <div id="park-zone" class="locked"><span class="pz-badge" aria-label="park">PARK</span></div>
