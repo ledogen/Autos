@@ -1787,6 +1787,35 @@ const STEPS = [
     await seat(camp.x, camp.z, camp.h)
     check(await until(() => js('window.__edgeArmed()'), 2000), 'seated at the camp (on the way out), the edge return stayed disarmed')
   }],
+  ['campJob', async () => {
+    // BUG-291 (DEC-051: a job is player state): with a job in hand the expedition camp still shows its prompt and its card
+    // (bed, shelf, fire). The card must not offer the boss run on top of the held job, and the job stays held throughout.
+    // Needs the deeds from the 'expedition' step above (halfPoints at the camp threshold).
+    const camp = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'expeditionCamp')
+      return q ? { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } : null })()`)
+    check(camp, 'no expedition camp in the region')
+    const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
+    const held = () => js('["countdown", "loading", "staging", "running"].includes(window.__mission().state)')
+    await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
+    await js('window.__mission().enter()')   // the Quick Job: a mission of its own, no board
+    check(await until(() => js('window.__mission().state === "offer"'), 10000), 'the quick job never reached its offer')
+    await js('document.getElementById("mp-accept").click()')
+    check(await until(held, 10000), `accepting the quick job left the mission in "${await js('window.__mission().state')}"`)
+    await seat(camp.x, camp.z, camp.h)
+    check(await held(), 'the teleport to the camp dropped the held job')
+    const pr = await until(() => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent'), 2000) || ''
+    check(/shop or rest/.test(pr) && !/take the run/.test(pr), `the camp's prompt with a job held: "${pr}"`)
+    if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
+    await tap(' ')
+    check(await until(() => vis('cp-shop'), 3000), 'parking at the camp with a job held opened no camp card')
+    check(!await vis('cp-boss') && !await vis('mp-accept'), 'the camp card offered a run or a second job while one was held')
+    check(await held(), 'opening the camp card dropped the held job')
+    await js('document.getElementById("cp-break").click()')   // leave
+    await sleep(500)
+    await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')   // abandon: two clicks (the confirm)
+    check(await until(async () => !await js('window.__mission().isOnJob()'), 3000), 'abandoning the quick job did not end it')
+    await js('window.__mission().exit()')
+  }],
   // FEAT-65: the camp's own demolition line (the requisition is open from the step above). Taken at the
   // camp it starts there (no approach); its targets stand as models along the route's last km; near
   // the truck they are bodies, ASLEEP until touched; a kicked one counts smashed on the HUD. Slice 2:
