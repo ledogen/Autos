@@ -27,3 +27,4 @@ Owner: "id like to add clouds. they should be cumulus style, opaque, low poly al
 
 ## Log
 - 2026-11-28 — minted from the inbox note.
+- 2026-11-30 — owner (second look): 'good enough to land. the bottoms of the clouds are flat though, probably a modeling artifact... you could possibly flip the models if theyre vertically symmetrical otherwise just finish modeling the bottoms'. Land, then fix the bottoms.

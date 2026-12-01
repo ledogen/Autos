@@ -32,3 +32,4 @@ gained by driving faster inside a band. Numbers to choose: the tip share per ban
 
 ## Open questions
 - Step or keep the line; if step, the share per band.
+- 2026-11-30 — owner picked 'Step it: one tip per rank band', no numbers: DEC-572 (supersedes DEC-004). Defaults S 100 / A 88 / B 72 / C 57 / D 25 % of the tip. To build.

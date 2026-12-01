@@ -24,3 +24,4 @@ Rock impacts: old 0.7 x today, standard and sport as today, all-terrain 1.5 x. S
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from the owner's boss drive notes.
+- 2026-11-30 — owner (card feat340-tire-strength-after-fix): 'Keep the table as ruled'. The ruling stands after the BUG-281 fix; tune its numbers against the fixed physics.

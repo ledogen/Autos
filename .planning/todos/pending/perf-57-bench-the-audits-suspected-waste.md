@@ -61,3 +61,4 @@ Verdict: **not worth it.** A real fix would key the offer branch of `_renderMiss
 ## Log
 - 2026-11-30 — minted by the orchestrator.
 - 2026-11-30 — p57: trials perf/57-audio 72e742fc (bench −20/−16 Minstr/s drive/park, outside noise) and perf/57-alloc 819d077f (fingerprint identical, heap −5 %, no node time change; bench owed: void, stopped when the machine stopped being quiet). HUD on feat-342: churn already gone. Not measured: audio render thread, in-browser GC.
+- 2026-11-30 — owner: 'Land the audio fix'. Suspects 2 and 3 dropped.

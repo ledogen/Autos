@@ -65,3 +65,4 @@ built once, every gate reads it) works for any gates that build the SAME world. 
   another lane: before 9 625 gate-s / 1 544 s wall, after 8 513 / 1 136 (205/206, only red = road-clearance inside
   road-battery-gates, output identical to before: BUG-274). Fingerprints world + physics identical across the src moves.
   Unverified: cdp-smoke / pad-e2e (main after the merge). paper-route.js → economy.js not cut (Description).
+- 2026-11-30 — owner: seed-set proposal A and B yes, C no, D leave.
