@@ -6895,6 +6895,21 @@ const _campCardUnmade = () => !!_campUi && !_campBusy && (!!_campUi.truck || _ca
 
 /** The live card's "back" — the button that closes it without committing to anything — or null.
  *  Breaking a real camp is not a back (it costs the pad), so a made camp has none. */
+/** DEC-573: the topmost open window's closer, or null with none. ONE walk for Esc and for B (the key, the pad, the side list's
+ *  Back row): screens first (the camp card opens the inventory over itself), then the cards' own back, the Recovery card (BUG-113: no
+ *  back button of its own), the map, last the job details sheet. A card with no back (camp face "break camp · sleep · fish", the
+ *  dialogue, the run end) is not a window here: leaving camp stays a button press. */
+function _topWindowClose () {
+  if (damageScreen.isOpen) return () => damageScreen.close()
+  if (inventoryScreen.isOpen) return () => inventoryScreen.close()
+  if (serviceScreen.isOpen && !map2d.isOpen()) return () => serviceScreen.back()   // a full cart asks first (FEAT-212)
+  const back = _cardBackButton()
+  if (back) return () => back.click()
+  if (_recoveryOpen) return () => { _recoveryOpen = false; _updateRecovery() }
+  if (map2d.isOpen()) return () => map2d.hide()
+  if (_jbDetails) return () => _toggleJobDetails(false)
+  return null
+}
 function _cardBackButton () {
   const up = (id) => { const b = document.getElementById(id); return b && b.offsetParent !== null && !b.disabled ? b : null }
   return up('cp-sleep-back') ?? up('cp-cancel') ?? up('mp-decline') ?? up('pp-decline')
@@ -8397,7 +8412,10 @@ function _kbBEnd (pick) { if (!_kbB) return; _kbB = false; if (pick) pad.hudMenu
 window.addEventListener('keydown', (e) => {
   if (e.target?.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || !_roamerHome || pad.menuActive()) return
   const k = e.key.toLowerCase()
-  if (k === 'b' && !e.repeat && !_kbB && !document.body.classList.contains('map-open')) { _kbB = true; pad.hudMenu.open() }
+  if (k === 'b' && !e.repeat && !_kbB) {
+    if (document.body.classList.contains('map-open')) _topWindowClose()?.()   // DEC-573: over the map B is a plain back (no list over the sheet)
+    else { _kbB = true; _syncBackLabel(); pad.hudMenu.open() }
+  }
   else if (_kbB && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pad.hudMenu.move(e.key === 'ArrowUp' ? -1 : 1) }
   else if (k === 'n' && !e.repeat && _jbCard && !document.body.classList.contains('map-open')) _toggleJobDetails()   // DEC-570: the map's N drops a waypoint, map-only (map2d.js), so the two never both fire
 }, true)
@@ -8405,7 +8423,9 @@ window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b') _kbBE
 window.addEventListener('blur', () => { _kbBEnd(false); _syncHudList() })
 document.getElementById('hud-icons')?.addEventListener('mouseenter', _syncHudList)
 document.getElementById('hud-icons')?.addEventListener('mouseleave', () => { _hoverShut = false; _syncHudList() })
-document.getElementById('close-icon')?.addEventListener('click', () => { _hoverShut = true; _syncHudList() })
+document.getElementById('close-icon')?.addEventListener('click', () => { _hoverShut = true; _syncHudList(); _topWindowClose()?.() })   // DEC-573: with a window open the row is Back
+/** DEC-573: the list's top row reads Back (and closes the topmost window) while any window is open, Close menu otherwise. */
+function _syncBackLabel () { document.getElementById('hud-b-hint').dataset.name = _topWindowClose() ? 'Back' : 'Close menu' }
 /** OfferBoard.card() of the job in hand, or null: a Quick Job, a scenario and a tutorial errand have no board offer. */
 function _liveCard () {
   const m = missionSystem, p = paperRouteSystem, nowH = daySystem.clockH(), payTier = economySystem.terms().payTier
@@ -8423,6 +8443,7 @@ function _toggleJobDetails (on = !_jbDetails) {
 function _updateJobBlock () {
   const block = document.getElementById('job-block')
   if (!block || !_roamerHome) return
+  _syncBackLabel()
   document.body.classList.toggle('rolling', !vehicleState.parked)   // DEC-570: moving greys the symbols (CSS) but the tent
   const job = missionSystem?.isOnJob() ? missionSystem.mission : paperRouteSystem?.isCarrying() ? paperRouteSystem.run : null
   if (job !== _jbJob) { _jbJob = job; _jbCard = job ? _liveCard() : null; _jbAuto = !!_jbCard }
@@ -10971,10 +10992,10 @@ document.addEventListener('keydown', e => {
   // BUG-119: Esc / pad B on the towel's confirm is its back — it fell through to the pause toggle, which showed the
   // menu over the still-open card, and the pad (menu-nav reads the card first) kept driving the card.
   if (document.getElementById('towel-card').style.display === 'flex') { document.getElementById('tc-back').click(); return }
-  // FEAT-90: an open damage screen takes Esc too — one press closes it, the next one pauses.
-  if (damageScreen.isOpen) { damageScreen.close(); return }
-  if (inventoryScreen.isOpen) { inventoryScreen.close(); return }   // FEAT-122: same rule
-  if (serviceScreen.isOpen && !map2d.isOpen()) { serviceScreen.back(); return }   // SM-3: same rule (the map over it goes first); FEAT-212: a full cart asks first
+  // FEAT-90: an open damage screen takes Esc too — one press closes it, the next one pauses. FEAT-122 / SM-3: same rule for the
+  // inventory and the shop (the map over it goes first). DEC-573: the cards, the Recovery card, the map and the job details are
+  // the same walk (_topWindowClose), and B (key or pad) is the same BACK; only with nothing open does Esc pause.
+  if (document.getElementById('pause-menu')?.style.display !== 'flex') { const close = _topWindowClose(); if (close) { close(); return } }
   // There is nothing to pause while the stage owns the screen — the sim is held, and the pause menu
   // is one of the panels body.stage-on hides, so it would open invisibly. Esc steps back out of the
   // settings page and is otherwise inert until the world is handed back.
@@ -10984,12 +11005,6 @@ document.addEventListener('keydown', e => {
   if (el.classList.contains('settings')) { _closeSettings(); return }   // Esc steps back to the pause list
   // Esc / pad B is the general BACK (owner, 2026-10-20): a card up steps back out of it, then the map
   // closes — only with neither does it pause. Not while paused: there Esc resumes, as before.
-  if (el.style.display !== 'flex') {
-    const back = _cardBackButton()
-    if (back) { back.click(); return }
-    if (_recoveryOpen) { _recoveryOpen = false; _updateRecovery(); return }   // BUG-113: the Recovery card has no back button of its own
-    if (map2d.isOpen()) { map2d.hide(); return }
-  }
   if (el.style.display === 'none' || el.style.display === '') {
     _showPauseMenu()
   } else {

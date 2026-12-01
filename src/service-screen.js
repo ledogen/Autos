@@ -83,7 +83,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
    (padding, handed back as a negative margin, so nothing moves); .nav-focus's scroll-margin keeps the same 4 px when it scrolls a row into view. */
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-#svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
+#svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
 #svc-screen .sv-clock { font-size: 12px; color: var(--text-dim); }
 #svc-screen .sv-tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }

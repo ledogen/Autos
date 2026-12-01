@@ -3,7 +3,7 @@
  * drives it either way) and the action symbols (index.html #hud-icons, the side column left of the Roamer job panel, DEC-568) widen into a
  * list. D-pad ↑/↓ walks it, releasing B opens the highlighted row, and a quick tap opens the pre-selected
  * one. DEC-570: in the Roamer HUD the top row is "Close menu" (#close-icon, the "hold B" row at rest) and the pre-selection:
- * releasing B on it closes with no action. gamepad.js drives it through pad.hudMenu (open / move / select / cancel). The keyboard never
+ * releasing B on it closes with no action. DEC-573: with any window open (main.js _topWindowClose) the row reads "Back" and its pick closes the topmost window, so a B tap always backs out. gamepad.js drives it through pad.hudMenu (open / move / select / cancel). The keyboard never
  * walks it too since DEC-570 (main.js: B held opens, ↑/↓ move, B released picks; the mouse's hover opens the same words as body.hud-list); Tab / V / Z / X / J / N stay direct.
  *
  * It owns no actions. Every row is a .hud-icon whose click handler already does its job, so selecting is a click().
