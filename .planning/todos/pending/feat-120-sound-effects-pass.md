@@ -244,6 +244,11 @@ Needs a flora-density read at the bumper.
   - Nothing else off-road hisses. The rolling dirt voice is brown noise lowpassed below 1.1 kHz. The dirt "spray" plays only while a tyre slips, at gain 0.05. Gravel ping is not wired.
   - **Cut:** the blades band is deleted from `src/ambient-audio.js`. The grass is now the ~900 Hz stems' brush hits alone, keeping their attack and release. A recorded take replaces it once the owner supplies one (see Gravel ping).
 - **Owner's ear, 2026-11-30:** "i dont hate the first bush swish sound" (`in-game-attack-release-2026-11-02`). It "should only play when you're in the bush and only above 5mph". The prototype take moved to `_removed/`. Gate: FEAT-345.
+- **Owner, 2026-11-30 (third note):** "nevermind what i said its good on all grass". The grass stays as it is: on all green ground, no 5 mph gate. Crashing through a bush is its own row below.
+
+### Bush crash
+status: todo · group: world
+Driving through a bush (owner, 2026-11-30: "we should add a row for crashing through a bush. similar white noise base is fine. speed dependent"). A white-noise base like the grass hits, louder and brighter with speed, with a burst on entry. Trigger: main.js's bush soft drag (FEAT-06b, `propSystem.bushDragForce` is non-zero while the chassis overlaps a bush); speed from the body velocity. Code: FEAT-345.
 
 ### Tunnel reverb
 status: cut · group: world

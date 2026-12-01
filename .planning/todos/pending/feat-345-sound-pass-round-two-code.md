@@ -66,9 +66,10 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - It plays through the sample player (FEAT-344), on the same hook.
 
 ### Gating and levels
-- **Grass and brush swish:** "should only play when you're in the bush and only above 5mph".
-  - Gate the hits and the bed at road speed > 2.24 m/s (5 mph).
-  - "In the bush" needs a read; see Open questions.
+- **Bush crash** (new FEAT-120 row): "we should add a row for crashing through a bush. similar white noise base is fine. speed dependent".
+  - A white-noise base like the grass hits, plus a burst when the truck enters a bush. Level and brightness rise with speed.
+  - Trigger: the bush soft drag in main.js (~11418, `propSystem.bushDragForce` returns non-zero while the chassis overlaps a bush).
+  - The grass swish itself is unchanged (owner: "nevermind what i said its good on all grass").
 - **Night crickets:** "reduce in game volume by 20%". Set `CRICKET_LEVEL` 0.03 → 0.024 in `ambient-audio.js`.
 - **Phone ring:** "phone should only ring once in game (ring-ring)". Set `CYCLES` 6 → 1 in `phone-audio.js`: one double burst, then it stops.
 
@@ -91,14 +92,11 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - [ ] Tick train, miss thud, pump nozzle and synth coin removed
 - [ ] Coins on paid and on paying (with FEAT-344)
 - [ ] Rank missed: the mug-break take (with FEAT-344)
-- [ ] Grass: only above 5 mph and only in the bush
+- [ ] Bush crash: a new voice on the bush overlap, speed dependent
 - [ ] Crickets −20 %
 - [ ] Phone: one ring
 - [ ] Day birds, campfire, camp zip, stream and job-site ambience (with FEAT-344)
 - [ ] An offline render of each changed voice on its FEAT-120 card
-
-## Open questions
-- Grass: "in the bush" is read today as the terrain's green share, off the road. Does the owner mean literal bushes and shrubs (the flora props) instead?
 
 ## Links
 - FEAT-120: the cards, with each "Owner's ear, 2026-11-30" bullet.
@@ -107,3 +105,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 ## Log
 - 2026-11-30: minted from the owner's listen. Takes cut the same day; this is the code half.
 - 2026-11-30: owner answered the coin and the job-site questions (DEC-571).
+- 2026-11-30: owner withdrew the grass gate ("its good on all grass") and asked for a bush-crash row instead.
