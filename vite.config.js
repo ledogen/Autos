@@ -64,8 +64,9 @@ function copyRuntimeAssets () {
         .filter((f) => f.endsWith('.png'))
         .map((f) => `assets/items/${f}`)
       // FEAT-120: the baked engine loops + manifest + muffler IR, fetched by URL from engine-audio.js.
-      // Only assets/audio/engine/ ships; assets/audio/src/ (raw takes, references, tools) never does.
-      const engineAudio = readdirSync(resolve(root, 'assets/audio/engine')).map((f) => `assets/audio/engine/${f}`)
+      // FEAT-344: every recorded-take folder ships too; only assets/audio/src/ (raw takes, references, tools) never does.
+      const audioDirs = readdirSync(resolve(root, 'assets/audio'), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'src')
+      const engineAudio = audioDirs.flatMap((d) => readdirSync(resolve(root, 'assets/audio', d.name)).map((f) => `assets/audio/${d.name}/${f}`))
       for (const rel of [...RUNTIME_ASSETS, ...DIAGNOSTIC_ASSETS, ...glbs, ...thumbs, ...engineAudio]) {
         const dest = resolve(outDir, rel)
         mkdirSync(dirname(dest), { recursive: true })
