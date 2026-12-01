@@ -104,7 +104,7 @@ export const ROUTE = {
   keepOutM: 300,      // [DEFAULT] every site this far outside the trim radius (clear of the closed exits' stubs)
   repick: 2,          // [DEFAULT] rounds of re-picking a site that fails as built
   siteGrade: 0.10,    // [DEFAULT] the ground's grade along a site's straight at most this (its deck follows the ground)
-  siteGradeMax: 0.24, // ... and over every 8 m of it at most this: the profile solve's own cap (corridor-router.js V2_COSTS.gMaxRoad)
+  siteGradeMax: 0.24, // ... and over every 8 m of it at most this: the profile solve's own cap (data/road-v2.js ROAD_V2.gMaxRoad)
   digPad: 0.45,       // [DEFAULT] m dug past the need (within digMax): the deck's crown and the ground's own wobble
   rescue: 6,          // [DEFAULT] slice 9: rounds of moving a node of a piece that does not route (buildBossWorld)
   endTurn: [0, 8, -8, 16, -16],   // [DEFAULT] the end's bearing about the camp, degrees off the axis, tried in turn
