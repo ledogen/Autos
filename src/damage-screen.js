@@ -75,11 +75,12 @@ const CONSEQUENCE = {
  * a band change means the truck has started doing something new. The top band is deliberately
  * muted: a sound part should not compete with a damaged one for the eye.
  */
+// The colours are custom properties (:root below; body.roamer redefines them, DEC-568: olive / mustard / orange / red, every part inked).
 const BANDS = [
-  { min: 0.8, color: '#5f7a6b' },   // sound — desaturated grey-green (was 0.9; owner 2026-11-05)
-  { min: 0.5, color: '#d9c04a' },   // worn
-  { min: 0.3, color: '#e8893a' },   // damaged
-  { min: 0,   color: '#e5574a' },   // failing
+  { min: 0.8, color: 'var(--ds-sound)' },   // sound — desaturated grey-green (was 0.9; owner 2026-11-05)
+  { min: 0.5, color: 'var(--ds-worn)' },   // worn
+  { min: 0.3, color: 'var(--ds-damaged)' },   // damaged
+  { min: 0,   color: 'var(--ds-failing)' },   // failing
 ]
 export const bandColor = (c) => BANDS.find(b => c >= b.min).color
 /** Condition as the eye should read it: a flat tire is failing however much tread it has left. */
@@ -305,6 +306,10 @@ function buildIcon () {
 }
 
 const CSS = `
+:root { --ds-sound: #5f7a6b; --ds-worn: #d9c04a; --ds-damaged: #e8893a; --ds-failing: #e5574a; }
+body.roamer { --ds-sound: var(--r-olive); --ds-worn: var(--r-mustard); --ds-damaged: var(--r-orange); --ds-failing: var(--r-red); }
+body.roamer #dmg-screen .ds-part:not([data-paint="stroke"]):not([data-paint="none"]) { stroke: var(--r-ink); stroke-width: 1.2; }   /* an ink outline, so mustard reads on paper */
+body.roamer #dmg-screen .ds-bar { border: 1px solid var(--r-ink); height: 8px; border-radius: 0; gap: 0; }
 /* The chip itself is the shared .hud-icon (index.html), square like every other (owner, 2026-10-21;
    it was 62 px tall for the truck); only the alert look is specific to it. */
 #dmg-icon.on { border-color: var(--bad); }
@@ -320,6 +325,11 @@ const CSS = `
   padding: 12px 18px 12px; display: flex; flex-direction: column; align-items: center; }
 #dmg-screen .ds-head { width: 100%; margin-bottom: 4px; }
 #dmg-screen .ds-title { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); }
+/* FEAT-342 (DEC-560): the damage screen is trouble, so the Roamer card wears the red band (paper, ink border, no corners). */
+body.roamer #dmg-screen .ds-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; padding-top: 0; }
+body.roamer #dmg-screen .ds-head { align-self: stretch; width: auto; margin: 0 -18px 4px; padding: 12px 18px; background: var(--r-red); }
+body.roamer #dmg-screen .ds-title { font-size: 14px; font-weight: 800; color: var(--r-white); }
+body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
 #dmg-screen .card-foot { align-self: stretch; }
 #dmg-screen .ds-svg { height: min(60vh, 460px); width: auto; display: block; margin: 4px 0; }
 #dmg-screen .ds-part { cursor: help; transition: filter 0.15s; }
@@ -371,7 +381,7 @@ const CSS = `
 #dmg-screen .ds-pbtn .dr-top > * { pointer-events: none; }
 #dmg-screen .dp-line { display: block; color: var(--text-dim); margin-top: 2px; }
 #dmg-screen .dp-flat { color: var(--bad-text); }
-#dmg-screen .ds-scroll { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+#dmg-screen .ds-scroll { max-height: 160px; padding: 4px; margin: -4px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 #dmg-screen .dp-about { font-size: 12px; line-height: 1.4; color: var(--text-body); margin-top: 6px; }
 #dmg-screen .dp-hint { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
 #dmg-tip { display: none; position: fixed; z-index: 96; pointer-events: none; max-width: 260px;
@@ -415,6 +425,7 @@ export class DamageScreen {
     this.dock = document.createElement('div')
     this.dock.id = 'dmg-dock'
     this.dock.className = 'hud-row'
+    this.dock.dataset.name = 'Truck'   // FEAT-342: the Roamer hold-B list's row name
     this.dock.innerHTML = `<div id="dmg-icon" class="hud-icon" title="vehicle condition (V)">${buildIcon()}${keycap('V')}</div>`
     // FEAT-122: inside the park zone (index.html), the top of the right-hand icon column.
     const column = document.getElementById('park-zone') || document.getElementById('hud-icons') || document.body

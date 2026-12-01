@@ -286,10 +286,9 @@ const inv = () => js(`!!document.querySelector("#inv-screen.open")`)
 const pick = () => js('document.querySelector("#hud-icons .menu-sel")?.id ?? null')
 const before = await inv()
 await js('__fp.b[1] = 1'); await sleep(200)
-const tag = () => js('document.getElementById("hud-menu-label").textContent')
-check(await menuOn() && await pick() === 'inv-icon' && await tag() === 'inventory', `B held: icon menu up on the inventory, named (${await pick()} · ${await tag()})`)
+check(await menuOn() && await pick() === 'inv-icon', `B held: icon menu up on the inventory (${await pick()})`)
 await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150)
-check(await pick() === 'dmg-icon' && await tag() === 'vehicle condition', `D-pad down under B walks to the damage icon, the label follows (${await pick()} · ${await tag()})`)
+check(await pick() === 'dmg-icon', `D-pad down under B walks to the damage icon (${await pick()})`)
 await js('__fp.b[12] = 1'); await sleep(150); await js('__fp.b[12] = 0'); await sleep(150)
 // FEAT-254: the left stick walks the B menu too, one step per deflection.
 await js('__fp.axes[1] = 1'); await sleep(200); await js('__fp.axes[1] = 0'); await sleep(150)
@@ -338,11 +337,11 @@ await js(`(async () => { const g = ${mod('/src/tut-gate.js')}, d = ${mod('/data/
 await sleep(300)
 const dmgOpen = () => js('document.getElementById("dmg-screen").classList.contains("open")')
 await js('__fp.b[1] = 1'); await sleep(250)
-const flatPick = await pick(), flatSolo = await js('document.getElementById("hud-menu-label").classList.contains("solo")')
+const flatPick = await pick()
 const marks = await js('({ hi: document.getElementById("dmg-icon").classList.contains("tut-hi"), locked: document.getElementById("inv-icon").classList.contains("tut-locked") })')
 await js('__fp.b[1] = 0'); await sleep(500)
-check(flatPick === 'inv-icon' && !flatSolo && marks.hi && marks.locked,
-  `DEC-443: the flat's card — B held offers the whole menu from its top (${flatPick}, solo ${flatSolo}), the damage screen ringed / the inventory dimmed ${JSON.stringify(marks)}`)
+check(flatPick === 'inv-icon' && marks.hi && marks.locked,
+  `DEC-443: the flat's card — B held offers the whole menu from its top (${flatPick}), the damage screen ringed / the inventory dimmed ${JSON.stringify(marks)}`)
 check(!await inv() && !await dmgOpen(), 'DEC-443: released on the locked inventory, something opened')
 await js('__fp.b[1] = 1'); await sleep(250)
 for (let i = 0; i < 6 && await pick() !== 'dmg-icon'; i++) { await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150) }
@@ -499,10 +498,10 @@ check(lay === 'Ventura Highway' && JSON.parse(await js('localStorage.getItem("au
 const chart = () => js(`Object.fromEntries([...document.querySelectorAll('#cs-bindings tr')].map(r => [r.cells[0].textContent, r.cells[2].textContent]))`)
 let ch = await chart()
 check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'B' && ch['downshift (manual)'] === 'X' && ch['clutch (manual)'] === 'LB'
-  && ch.inventory === 'RB (hold, ↑/↓, release)' && ch['abandon job (parked; twice)'] === 'RB + ↑ (hold RB, ↑, release)'
+  && ch.inventory === 'RB (hold, ↑/↓, release)' && ch['abandon job (parked; twice)'] === 'RB (hold, ↓ to the last row, release)'
   && ch['back (menus, cards, map)'] === 'B (pump: pays · result card: parked)' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
   `the binding chart shows Ventura Highway's buttons: ${JSON.stringify(ch)}`)
-check(await js('document.querySelector("#hud-b-hint > .kc-pad").textContent') === 'RB', 'the side menu\'s "hold" line reads RB')
+check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'RB', 'the side menu\'s "hold" line reads RB')
 await press(B)
 check(!await shown('mm-settings-panel') && await shown('pm-resume'), 'B steps back to the pause list')
 await press(START)

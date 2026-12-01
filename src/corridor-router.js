@@ -608,7 +608,9 @@ function makeStepCost(C, yStep) {
  * @param {{s:number[],ground:number[]}} st stations (built by RoadSystem._v2GradePts)
  * @param {number} yA deck height pinned at station 0
  * @param {number} yB deck height pinned at the last station
- * @param {object} [opts] { yStep=0.5, costs (data/road-v2.js), noBoreAt } — noBoreAt (BUG-58): a per-station
+ * @param {object} [opts] { yStep=0.5, costs (data/road-v2.js), noBoreAt, gA, gB, pinM } — gA / gB: the start / end grade, pinned
+ *        (FEAT-326 story roads): station 1 / n-2, and every station within pinM of that end, within one grid step of the
+ *        end's grade line. noBoreAt (BUG-58): a per-station
  *        Uint8Array; a marked interior station may not be a BORE, so its deck stays within cutMax of
  *        the ground there (see RoadSystem._v2GradePts, which marks the stations of a stub bore).
  * @returns {{y:number[], cls:number[], cost:number, segs:{cls:number,s0:number,s1:number,len:number}[]}|null}
@@ -634,6 +636,15 @@ export function profileSolve(st, yA, yB, opts = {}) {
     const tab = makeStationTables(C, yArr)
 
     const stepCost = makeStepCost(C, yStep)
+    // FEAT-326 PROTOTYPE: the grade pins (a story road leaving a trimmed world road on that road's own grade; a piece meeting
+    // a boss site's straight on the site's grade, so the join has no grade break to blend into the site's deck).
+    const gA = opts.gA == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gA))
+    const gB = opts.gB == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gB))
+    // With pinM the band is half a grid step (the nearest grid height to the line, never further): one step's band let the
+    // first 10 m station leave at the line's grade ± 5 %.
+    const pinM = opts.pinM ?? 0, pins = gA != null || gB != null, tol = pinM > 0 ? yStep / 2 + 1e-9 : yStep
+    const offPin = (i, y) => (gA != null && (i === 1 || st.s[i] - st.s[0] <= pinM) && Math.abs(y - yA - gA * (st.s[i] - st.s[0])) > tol)
+        || (gB != null && (i === n - 2 || st.s[n - 1] - st.s[i] <= pinM) && Math.abs(y - yB + gB * (st.s[n - 1] - st.s[i])) > tol)
 
     // ENDPOINTS ARE EXACT, not grid states: station 0 sits at yA and station n-1 at yB precisely
     // (junction node heights are a boundary CONDITION — a grid snap there would let two edges
@@ -663,6 +674,7 @@ export function profileSolve(st, yA, yB, opts = {}) {
         const c1 = new Float64Array(ny).fill(Infinity)
         const jNear = Math.round((yA - lo) / yStep)
         for (let j = Math.max(0, jNear - kMax); j <= Math.min(ny - 1, jNear + kMax); j++) {
+            if (pins && offPin(1, yOf(j))) continue
             if (noBore && noBore[1] && classOf(yOf(j) - st.ground[1], C) === CLS.BORE) continue
             c1[j] = stepCost(yA, st.ground[0], yOf(j), st.ground[1], ds)
         }
@@ -686,6 +698,7 @@ export function profileSolve(st, yA, yB, opts = {}) {
             const y1 = yArr[j]
             const clsJ = clsTo[j], rateJ = rateTo[j], jBore = clsJ === CLS.BORE
             if (jBore && noBore && noBore[i]) { ci[j] = Infinity; continue }
+            if (pins && offPin(i, y1)) { ci[j] = Infinity; continue }
             let best = Infinity, bestK = -1
             for (let k = Math.max(0, j - kMax); k <= Math.min(ny - 1, j + kMax); k++) {
                 const p = prev[k]
@@ -998,7 +1011,7 @@ export function projectProfile(s, y, o) {
  * @param {Float64Array|number[]} v design speed per station (stationSpeeds)
  * @returns {object} a profile of the same shape — the input untouched when the rule is off
  */
-export function roundCrests(st, prof, C, v) {
+export function roundCrests(st, prof, C, v, fixed = null) {
     const n = st.s.length
     const hold = C.crestHold ?? 0
     const sag = C.sagLoad ?? 0
@@ -1006,7 +1019,7 @@ export function roundCrests(st, prof, C, v) {
     const g = PAR_REF.g
     const y0 = prof.y
     const y = y0.slice()
-    const free = (i) => i > 0 && i < n - 1
+    const free = (i) => i > 0 && i < n - 1 && !fixed?.(i)
     // Per-station limits on the second difference (m), from the local design speed.
     const cCrest = new Float64Array(n), cSag = new Float64Array(n)
     for (let i = 1; i < n - 1; i++) {
@@ -1070,7 +1083,7 @@ export function roundCrests(st, prof, C, v) {
  * @param {object} C the price list (class thresholds + caps; the smoothing itself is fixed, see below)
  * @returns {object} a profile of the same shape — the input untouched when nothing legal smooths
  */
-export function dequantizeProfile(st, prof, C) {
+export function dequantizeProfile(st, prof, C, fixed = null) {
     const n = st.s.length
     if (n < 5) return prof
     // FIXED, and deliberately NOT the user's smoothing knob. This pass removes a SOLVER ARTIFACT —
@@ -1084,7 +1097,7 @@ export function dequantizeProfile(st, prof, C) {
     let y = y0.slice()
     const next = y0.slice()
     for (let p = 0; p < passes; p++) {
-        for (let i = 1; i < n - 1; i++) next[i] = 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1]
+        for (let i = 1; i < n - 1; i++) next[i] = fixed?.(i) ? y[i] : 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1]
         for (let i = 1; i < n - 1; i++) y[i] = next[i]
     }
     // Guarantee 2: clamp each interior station back inside its own bore status, and under the fill

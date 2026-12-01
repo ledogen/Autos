@@ -21,7 +21,6 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   ruleFuel: 'normal',       // off · low · normal (DEC-475)
   ruleTows: '0',            // free tows a run: 0 · 1 · 3 · 5 · 10 · infinite (DEC-475)
   ruleDeath: 'on',          // on · off (DEC-475)
-  ruleEndless: 'off',       // off · on
   gearbox: 'auto',          // 'auto' = the truck's own automatic · 'manual' = the M5OD-R1 (FEAT-126)
   steerAssist: true,        // PAD_PARAMS.steerAssist (FEAT-125)
   clutchAssist: true,       // RANGER_PARAMS.clutchAssist (FEAT-126)

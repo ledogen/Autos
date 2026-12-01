@@ -14,7 +14,6 @@
 //   hunger.graceH  hours the satiety counter may fall below empty before the hungry drain starts (0 = today)
 //   hunger.energy  × the extra energy drain of being hungry (hungryRate − 1, starvingRate − 1)
 //   cost.growth    the per-day price multiplier of the cost curve (economy.js dayTierTable = growth^(day − 1))
-//   endless.on     the expedition camp is a milestone, not the run's end (main.js _endRun)
 //   hunger.off     hunger does nothing: no word, no bar, no extra drain (DAY_PARAMS.hungerOn false)
 //   fuel.burn      × the engine's fuel burn (RANGER_PARAMS.fuelBurnScale); 0 = the tank never drains
 //   tows.n         tows on the house per run, before a tow costs money (main.js _towQuote)
@@ -52,21 +51,19 @@ export const DIFFICULTY_ROWS = {
     on:  { on: true },
     off: { on: false },
   },
-  endless: {
-    off: { on: false },
-    on:  { on: true },
-  },
 }
 
 /** Each row's level when a value is missing or unknown (an old save, a junk setting): today's. */
-export const CLASSIC_RULES = Object.freeze({ damage: 'medium', hunger: 'normal', cost: 'normal', fuel: 'normal', tows: '0', death: 'on', endless: 'off' })
+export const CLASSIC_RULES = Object.freeze({ damage: 'medium', hunger: 'normal', cost: 'normal', fuel: 'normal', tows: '0', death: 'on' })
+// DEC-536: the "endless" row is gone (every win now asks, keep playing or end run); a save or setting that still carries
+// it is read without it (legalRules walks CLASSIC_RULES' rows only).
 /** Level names a row used to have, read as today's (an old save or setting): DEC-475 renamed cost "medium" to "normal". */
 export const RULE_ALIASES = { cost: { medium: 'normal' } }
 
 /** The presets: a world (src/world-presets.js WORLD_PRESETS id) and a level per row. Zen (owner): "low-cost scaling,
- *  low damage, and every other setting will be the same as classic", endless on. Easiest first. */
+ *  low damage, and every other setting will be the same as classic" (DEC-536: "zen will play like any other mode"). Easiest first. */
 export const DIFFICULTY_PRESETS = {
-  zen:     { world: 'classic', ...CLASSIC_RULES, damage: 'low', cost: 'low', endless: 'on' },
+  zen:     { world: 'classic', ...CLASSIC_RULES, damage: 'low', cost: 'low' },
   // DEC-475: Casual's fuel is low; its 3 free tows are a [DEFAULT] (Classic's 0 is the row's least).
   casual:  { world: 'casual',  ...CLASSIC_RULES, damage: 'low', hunger: 'low', cost: 'low', fuel: 'low', tows: '3' },
   classic: { world: 'classic', ...CLASSIC_RULES },

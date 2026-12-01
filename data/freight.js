@@ -49,4 +49,6 @@ export const FREIGHT = {
   sculptureB:        { label: 'Sculpture, marble (fragile)',    model: 'sculptureB',       massKg: 220, form: 'boxed' },
   uprightPiano:      { label: 'Upright piano (fragile)',        model: 'uprightPiano',     massKg: 230, form: 'boxed' },
   xrayMachine:       { label: 'X-ray machine (fragile)',        model: 'xrayMachine',      massKg: 450, form: 'boxed' },
+  // ── The boss run's load (FEAT-326, DEC-532: "300 kg ... sounds good"): strapped at the take (src/boss-prep.js BOSS_LOAD) ──
+  expeditionLoad:    { label: 'Expedition load (the boss run)', model: 'expeditionLoad',   massKg: 300, form: 'boxed' },
 }

@@ -141,6 +141,15 @@ const MAP_INK       = '#1a1a1a'   // rules — neatline, collar ticks, scale bar
 const LEGEND_GREEN  = '#2c5234'
 const LEGEND_GOLD   = '#ffc72c'
 const LEGEND_CTL_ROW = 22   // FEAT-327: one controls row in the legend
+/**
+ * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here), or null outside a story run. The
+ * map is free roam's too, and free roam keeps the Forest Service legend and chips; only `body.roamer` takes the paper-label style.
+ */
+function roamerInk() {
+    if (!document.body.classList.contains('roamer')) return null
+    const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim()
+    return { paper: v('--r-paper'), ink: v('--r-ink'), olive: v('--r-olive'), white: v('--r-white'), gap: parseFloat(v('--r-dr-gap')) || 1.5 }
+}
 // Lettering is deliberately LIGHTER than the rules it sits between. On a sheet this dense the
 // type is reference, not content: full-strength black pulled the eye to the margin and away from
 // the terrain. Two strengths only — marginalia (which you read once) and place labels (which you
@@ -332,6 +341,13 @@ const TOPO_TIERS      = [4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64]
 // it is fixed to the screen while the sheet slides under it, and painting it last also masks
 // whatever the map layer bled into the margin — no clip-region juggling.
 const COLLAR_CREAM  = '#f2efe4'   // the off-white paper of the margin
+// FEAT-326 PROTOTYPE (DEC-507): the fog past the region's edge is the margin's blank paper (_drawFog).
+const FOG_RGB       = '242,239,228'   // COLLAR_CREAM
+const FOG_IN_M      = 60    // m inside the edge fade's line where the fog starts [DEFAULT]
+const FOG_OUT_M     = 140   // m past it where the fog is opaque: short of the trim at region + 100 m (2600 m vs 2550 m) [DEFAULT]
+const FOG_BAR_M     = 100   // m from that line a barricade row is marked on the map [DEFAULT]
+const BARRIER_BAR_PX = 14   // px — the closed-road bar across the road [DEFAULT]
+const BARRIER_INK   = '#ff965a'   // the old region ring's orange (FEAT-43), now only the closed-road bar
 const COLLAR        = 30          // px — margin on the top/left/right edges
 const COLLAR_BOTTOM = 56          // px — deeper: it also carries the scale bar + interval note
 const COLLAR_TICK   = 7           // px — length of a grid tick into the margin
@@ -437,7 +453,7 @@ export class Map2D {
      *        offers: no other POI's hover card (offers or shelf) then, so an accidental icon hover never
      *        claims the mouse or distracts from the panel (owner, 2026-10-30).
      */
-    constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint }) {
+    constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getBarriers, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint }) {
         this._canvas    = canvas
         this._ctx       = canvas.getContext('2d')
         // BUG-182: a GPU reset blanks every 2D canvas (contextrestored fires on each): the cached tiles and background
@@ -460,6 +476,7 @@ export class Map2D {
         // FEAT-43: story-mode region boundary — {x,z,r} or null. Drawn as a wall + dimmed exterior
         // so the player can see where the region ends instead of discovering it by hitting it.
         this._getRegion   = getRegion    || (() => null)
+        this._getBarriers = getBarriers  || (() => [])   // FEAT-326 (DEC-509): the barricade rows, marked where a closed road meets the fog
         // FEAT-46: story-mode POIs. This is how the player finds one — see an icon, drive to it,
         // park (latch the handbrake). Empty outside story mode.
         this._getPois     = getPois      || (() => null)
@@ -1597,7 +1614,7 @@ export class Map2D {
     // transform/network changed, then blits it and draws the (moving) car marker + legend on top.
     render() {
         if (!this._open) return
-        if (pad.active !== this._legendPad) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
+        if (pad.active !== this._legendPad || document.body.classList.contains('roamer') !== this._legendRoamer) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
         // Live road-param tracking: show() only checks the signature on OPEN, so a road-slider change
         // made WHILE the map is open would otherwise leave the map's own read-only RoadSystem stale
         // (the play network rebuilds via main.js debouncedRoadRebuild; the map is decoupled). Re-check
@@ -1646,12 +1663,12 @@ export class Map2D {
 
         this._padStep()          // FEAT-133: before the hover pick, which reads the cursor it moves
         this._updateHover()      // FEAT-67: before the layers — the hovered offer replaces the drawn route
-        this._drawRegion(ctx)    // under the mission route — it's world furniture, not the subject
         this._drawCampZones(ctx) // FEAT-45: yellow casing on the road stretches inside a camp zone
         this._drawTunnels(ctx)   // FEAT-40: over the casing — a bore inside a zone must still read
         this._drawCustomers(ctx) // FEAT-61: newspaper customers, UNDER the POIs — there are 15 of
                                  // them and one of them is mom, so they must never mask a landmark
         this._drawPois(ctx)      // likewise furniture: placed at entry, so not in the cached bg
+        this._drawFog(ctx)       // FEAT-326 (DEC-507): over the furniture, under the job line — the region's edge
         this._drawWaypoint(ctx)  // FEAT-211: UNDER the job's line and pins — a waypoint never hides a job's destination
         this._drawMission(ctx)   // under the car marker, over the cached bg
         this._drawStartArrow(ctx)   // FEAT-61: which way to set off, on any drawn mission line
@@ -1674,10 +1691,11 @@ export class Map2D {
         ctx.font = `12px ${MAP_LABEL_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
         const w = ctx.measureText(txt).width + 22
         const cx = (s.x0 + s.x1) / 2
-        ctx.fillStyle = 'rgba(242,239,228,0.92)'; ctx.fillRect(cx - w / 2, s.y0 + 10, w, 24)
-        ctx.strokeStyle = MAP_INK; ctx.lineWidth = 1
-        ctx.strokeRect(cx - w / 2 + 0.5, s.y0 + 10.5, w - 1, 23)
-        ctx.fillStyle = MAP_TEXT; ctx.fillText(txt, cx, s.y0 + 22)
+        const R = roamerInk()   // FEAT-342 (DEC-566): the paper-label style in a story run
+        ctx.fillStyle = R ? R.paper : 'rgba(242,239,228,0.92)'; ctx.fillRect(cx - w / 2, s.y0 + 10, w, 24)
+        ctx.strokeStyle = R ? R.ink : MAP_INK; ctx.lineWidth = R ? 2 : 1
+        ctx.strokeRect(cx - w / 2 + (R ? 1 : 0.5), s.y0 + (R ? 11 : 10.5), w - (R ? 2 : 1), R ? 22 : 23)
+        ctx.fillStyle = R ? R.ink : MAP_TEXT; ctx.fillText(txt, cx, s.y0 + 22)
         ctx.textAlign = 'left'
     }
 
@@ -2497,7 +2515,7 @@ export class Map2D {
         if (!path) {
             path = new Path2D()
             for (const e of road._network.values()) {
-                if (!e.points || e.points.length < 2) continue
+                if (!e.points || e.points.length < 2 || e.mapHidden) continue   // FEAT-326 (DEC-507): the boss road is not drawn
                 // Bored stretches are SKIPPED here and drawn by _drawTunnels in a lighter ink. Cutting
                 // them out at the source is what makes that possible: the alternative — laying the
                 // black road down whole and painting the tunnel over it — would need an opaque erase
@@ -2580,12 +2598,12 @@ export class Map2D {
     // out underneath it — a tunnel inside a camping area simply vanished. Running the pass up here
     // also means it rides the LIVE transform instead of the background bitmap's blit delta, so the
     // portals stay pinned to their bores mid-pan rather than sliding with the stale bitmap.
-    _drawTunnels(ctx) {
+    _drawTunnels(ctx, keep = null) {
         const road = this._road
         if (!road || !road._network) return
         ctx.lineJoin = 'round'
         for (const e of road._network.values()) {
-            if (!e.tunnelSpans || !e.points || !e.polyCum) continue
+            if (!e.tunnelSpans || !e.points || !e.polyCum || e.mapHidden || (keep && !keep(e))) continue
             for (const sp of e.tunnelSpans) {
                 // The bore itself: same centreline, lighter ink and a shade thinner, so it reads as
                 // road-under-ground without competing with the surface network.
@@ -2621,50 +2639,60 @@ export class Map2D {
         ctx.lineCap = 'butt'
     }
 
-    // FEAT-43: story-mode region boundary — the map is where the player reads where the region ends.
+    // FEAT-43: story-mode region edge — the map is where the player reads where the region ends.
     //
-    // BUG-103 (owner 2026-11-01, ruling (f), "the honest map"): the line drawn is the EDGE FADE's
-    // (FEAT-154: the planners' wall at REGION_RADIUS_M − REGION_MARGIN, plus poiEdgeFadeM), not the
-    // 2500 m region ring. The network is built out to the ring, so drawing the ring showed kilometres
-    // of road past the fade as open — a loop behind the expedition camp looked like a way around its
-    // closure when the fade already cut it. The radius is read from the same constants main.js
-    // _checkEdge uses, so the two cannot drift. The FEAT-154 barricade rows stay in the world but
-    // are not drawn (FEAT-210, owner 2026-11-13).
+    // BUG-103 (owner 2026-11-01, ruling (f), "the honest map"): the edge is the EDGE FADE's line (FEAT-154: the planners'
+    // wall at REGION_RADIUS_M − REGION_MARGIN, plus poiEdgeFadeM), read from the same constants main.js _checkEdge uses.
     //
-    // Drawn as: everything OUTSIDE the circle dimmed (the "you can't go there" read, done with an
-    // evenodd fill so it needs no clip/save juggling), a solid boundary ring and a distance label.
-    // Per-frame layer, not the cached bg: the region is captured after entry and the bg may already
-    // have been baked by then.
-    _drawRegion(ctx) {
+    // FEAT-326 PROTOTYPE (DEC-507, owner 2026-11-27): "the crisp circle is not shown but instead a fog of war enshrouds the
+    // edges of the map" — fixed, the whole region visible from the start. A radial gradient (a fill whose opacity is set by
+    // distance from the region centre) in the sheet's blank margin paper, clear inside rFade − FOG_IN_M and opaque from
+    // rFade + FOG_OUT_M, laid over every map layer but the job line, the waypoint and the truck. So nothing out there shows
+    // (roads, POIs, labels, the boss road's ground) except what is drawn back over it: the open exit and the camp leg
+    // (network entries flagged mapOpen, boss-slide.js buildBossWorld), the camp, and a bar where each closed road meets the
+    // fog (its FEAT-154 barricade row). Per-frame layer, not the cached bg: the region is captured after entry.
+    _fogR() {
         const reg = this._getRegion()
-        if (!reg) return
-        const rFade = reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
-        const cx = this._sx(reg.x), cy = this._sy(reg.z), r = rFade * this._zoom
-        const W = this._cssW, H = this._cssH
-        // Dim the exterior: full-canvas rect MINUS the region disc (evenodd), so only outside fills.
-        ctx.beginPath()
-        ctx.rect(0, 0, W, H)
-        ctx.arc(cx, cy, r, 0, Math.PI * 2)
-        ctx.fillStyle = 'rgba(8,10,14,0.42)'
-        ctx.fill('evenodd')
-        // The wall itself.
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2)
-        ctx.strokeStyle = 'rgba(255,150,90,0.9)'
-        ctx.lineWidth = 2
-        ctx.stroke()
-        // Region center tick — the spawn, and the anchor the radius is measured from.
-        ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2)
-        ctx.fillStyle = 'rgba(255,150,90,0.9)'; ctx.fill()
-        // Label the boundary where it crosses straight up from the center, clamped into view so it
-        // stays readable when the player has panned/zoomed away from the region edge.
-        const ly = Math.min(H - 10, Math.max(14, cy - r))
-        ctx.font = `600 11px ${MAP_LABEL_FONT}`
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        const txt = `Region boundary · ${formatDistance(rFade)}`
-        const tw = ctx.measureText(txt).width + 14
-        ctx.fillStyle = 'rgba(8,10,14,0.75)'; ctx.fillRect(cx - tw / 2, ly - 9, tw, 18)
-        ctx.fillStyle = '#ff965a'; ctx.fillText(txt, cx, ly)
-        ctx.textAlign = 'left'
+        return reg && { reg, r: reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM }
+    }
+
+    _drawFog(ctx) {
+        const f = this._fogR()
+        if (!f) return
+        const cx = this._sx(f.reg.x), cy = this._sy(f.reg.z), z = this._zoom
+        const g = ctx.createRadialGradient(cx, cy, Math.max(0, f.r - FOG_IN_M) * z, cx, cy, (f.r + FOG_OUT_M) * z)
+        for (const [t, a] of [[0, 0], [0.25, 0.16], [0.5, 0.5], [0.75, 0.84], [1, 1]]) g.addColorStop(t, `rgba(${FOG_RGB},${a})`)   // ~smoothstep
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, this._cssW, this._cssH)
+        // The way out, drawn back over the fog: its surface road in road ink, its bores as _drawTunnels draws them.
+        const road = this._road
+        if (road?._network) {
+            ctx.lineJoin = 'round'; ctx.lineCap = 'round'
+            ctx.strokeStyle = ROAD_INK; ctx.lineWidth = ROAD_W
+            ctx.beginPath()
+            for (const e of road._network.values()) {
+                if (!e.mapOpen || !e.points || e.points.length < 2) continue
+                for (const seg of this._surfaceSlices(e)) {
+                    ctx.moveTo(this._sx(seg[0].x), this._sy(seg[0].z))
+                    for (let i = 1; i < seg.length; i++) ctx.lineTo(this._sx(seg[i].x), this._sy(seg[i].z))
+                }
+            }
+            ctx.stroke()
+            this._drawTunnels(ctx, e => e.mapOpen)
+        }
+        // DEC-509: a bar across each closed road where it meets the fog, along its barricade row (main.js _barricadeRows).
+        // Only rows within FOG_BAR_M of the edge: the boss road's own row stands kilometres out, on a road the map never draws.
+        ctx.lineCap = 'round'
+        for (const row of this._getBarriers()) {
+            if (Math.abs(Math.hypot(row.x - f.reg.x, row.z - f.reg.z) - f.r) > FOG_BAR_M || row.poses.length < 2) continue
+            const a = row.poses[0].pos, b = row.poses.at(-1).pos, l = Math.hypot(b.x - a.x, b.z - a.z) || 1
+            const ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, sx = this._sx(row.x), sy = this._sy(row.z), h = BARRIER_BAR_PX / 2
+            ctx.beginPath(); ctx.moveTo(sx - ux * h, sy - uz * h); ctx.lineTo(sx + ux * h, sy + uz * h)
+            ctx.strokeStyle = ROAD_INK; ctx.lineWidth = 6; ctx.stroke()
+            ctx.strokeStyle = BARRIER_INK; ctx.lineWidth = 3.5; ctx.stroke()
+        }
+        // The camp, over the fog (its pictogram and label; nothing else that stands out there is drawn).
+        this._drawPois(ctx, q => q.type === 'expeditionCamp' && Math.hypot(q.x - f.reg.x, q.z - f.reg.z) > f.r - FOG_IN_M)
     }
 
     // Story-mode mission overlay: the planned route + start/end pins. Per-frame layer (NOT the
@@ -2900,12 +2928,12 @@ export class Map2D {
     // under the mission overlay and the car) rather than into the cached background: POIs are
     // placed at story-mode entry, by which time the background may already have been baked. Empty
     // outside story mode.
-    _drawPois(ctx) {
+    _drawPois(ctx, keep = null) {
         const list = this._getPois()
         if (!list || !list.length) return
         const board = this._getBoard()
         for (const q of list) {
-            if (q.hidden) continue    // FEAT-102: an absent motorist is not on the map either
+            if (q.hidden || q.noMap || (keep && !keep(q))) continue    // FEAT-102: an absent motorist is not on the map either
             const ico = POI_ICONS[q.type] ?? POI_ICONS.diamond
             const sx = this._sx(q.x), sy = this._sy(q.z)
             const st = board?.status(q.id) ?? null
@@ -3391,8 +3419,10 @@ export class Map2D {
                       'Stream', 'Pond', 'Tunnel', 'Camping area']
         const subH = Math.ceil(fams / 2) * SUB
         const ctlH = this._controlRows().length * LEGEND_CTL_ROW + 22   // FEAT-327: the CONTROLS rows under their own rule + title
+        // Roamer: 3 px paper, then the double rule (3 px ink, the token's gap, 1 px ink) under the band
+        const R = roamerInk(), DR = R ? 3 + 3 + R.gap + 1 : 0
         // collapsed (click the green band): the band alone
-        return { SYM, ROW, SUB, PAD, HEAD, rows, subH, ctlH, H: this._legendOpen ? HEAD + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
+        return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
     }
 
     /**
@@ -3403,6 +3433,7 @@ export class Map2D {
         const el = this._legendEl
         if (!el) return
         this._legendPad = pad.active
+        this._legendRoamer = document.body.classList.contains('roamer')   // FEAT-342: repainted when a story run starts or ends
         const W = el.clientWidth, H = this._legendBox().H, dpr = this._dpr || 1
         if (!W) return
         el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); el.style.height = H + 'px'
@@ -3423,18 +3454,22 @@ export class Map2D {
         const groups = new Map()   // colour → its family labels
         for (const [f, c] of Object.entries(FAMILY_COLOR)) groups.set(c, [...(groups.get(c) ?? []), FAMILY_LABEL[f]])
         const fams = [...groups].map(([c, l]) => [c, l.join(' / ')]).concat([[EMPTY_DIAMOND_COLOR, 'NO WORK NOW']])
-        const { SYM, ROW, SUB, PAD, HEAD, rows, subH, ctlH, H } = this._legendBox()
-        ctx.fillStyle = 'rgba(242,239,228,0.95)'; ctx.fillRect(x, y, W, H)
-        ctx.fillStyle = LEGEND_GREEN; ctx.fillRect(x, y, W, HEAD)
-        ctx.strokeStyle = MAP_INK; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1)
+        const { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H } = this._legendBox()
+        const bandInk = R ? R.olive : LEGEND_GREEN, titleInk = R ? R.white : LEGEND_GOLD, ink = R ? R.ink : MAP_INK
+        ctx.fillStyle = R ? R.paper : 'rgba(242,239,228,0.95)'; ctx.fillRect(x, y, W, H)
+        ctx.fillStyle = bandInk; ctx.fillRect(x, y, W, HEAD)
+        ctx.strokeStyle = ink; ctx.lineWidth = R ? 2 : 1; ctx.strokeRect(x + (R ? 1 : 0.5), y + (R ? 1 : 0.5), W - (R ? 2 : 1), H - (R ? 2 : 1))
+        if (R && this._legendOpen) {   // the double rule
+            ctx.fillStyle = ink; ctx.fillRect(x, y + HEAD + 3, W, 3); ctx.fillRect(x, y + HEAD + 6 + R.gap, W, 1)
+        }
         ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-        ctx.fillStyle = LEGEND_GOLD; ctx.fillText('LEGEND', x + PAD, y + HEAD / 2 + 0.5)
+        ctx.fillStyle = titleInk; ctx.fillText('LEGEND', x + PAD, y + HEAD / 2 + 0.5)
         ctx.letterSpacing = '0px'
-        ctx.fillStyle = LEGEND_GOLD; ctx.textAlign = 'right'; ctx.fillText(this._legendOpen ? '\u25BE' : '\u25B4', x + W - PAD, y + HEAD / 2 + 0.5)   // FEAT-327: the fold's chevron
+        ctx.fillStyle = titleInk; ctx.textAlign = 'right'; ctx.fillText(this._legendOpen ? '\u25BE' : '\u25B4', x + W - PAD, y + HEAD / 2 + 0.5)   // FEAT-327: the fold's chevron
         ctx.textAlign = 'left'
         if (!this._legendOpen) { ctx.textBaseline = 'alphabetic'; return }
-        let cy = y + HEAD + PAD
+        let cy = y + HEAD + DR + PAD
         for (const label of rows) {
             if (label === null) {   // the family key, two columns
                 ctx.font = `600 10px ${MAP_LABEL_FONT}`
@@ -3471,8 +3506,8 @@ export class Map2D {
             cy += ROW
         }
         // FEAT-327: the controls, under their own small title (the owner's "controls hint in the legend")
-        ctx.strokeStyle = 'rgba(26,26,26,0.35)'; ctx.beginPath(); ctx.moveTo(x + PAD, cy + 3.5); ctx.lineTo(x + W - PAD, cy + 3.5); ctx.stroke()
-        ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'; ctx.fillStyle = LEGEND_GREEN; ctx.textBaseline = 'middle'
+        ctx.strokeStyle = R ? R.ink : 'rgba(26,26,26,0.35)'; ctx.beginPath(); ctx.moveTo(x + PAD, cy + 3.5); ctx.lineTo(x + W - PAD, cy + 3.5); ctx.stroke()
+        ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'; ctx.fillStyle = R ? R.ink : LEGEND_GREEN; ctx.textBaseline = 'middle'
         ctx.fillText('CONTROLS', x + PAD, cy + 14); ctx.letterSpacing = '0px'
         this._drawControlRows(ctx, x + PAD, cy + 22, W)
         ctx.textBaseline = 'alphabetic'
