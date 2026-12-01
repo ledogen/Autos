@@ -1,7 +1,7 @@
 ---
 id: BUG-289
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-01
 source: owner inbox note, 2026-12-01
@@ -34,3 +34,4 @@ None.
 
 ## Log
 - 2026-12-01: minted from the owner's inbox note; evidence found in his run log.
+- 2026-12-01 — CLOSED. On main c8c33334 (merged c0d1e973): the skip no longer tops up lunches; the smoke checks 0 after skip and exactly 3 at the intro.

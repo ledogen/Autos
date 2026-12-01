@@ -1,7 +1,7 @@
 ---
 id: INFRA-20
 type: infra
-status: open
+status: closed
 severity: minor
 opened: 2026-12-01
 source: owner inbox notes, 2026-12-01 (two notes)
@@ -35,3 +35,4 @@ None.
 
 ## Log
 - 2026-12-01: minted from two inbox notes.
+- 2026-12-01 — CLOSED. On main 754ba3bc (merged 7adaed26); owner looked: "good".
