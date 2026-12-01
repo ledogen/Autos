@@ -25,9 +25,9 @@ line that was added and removed). The summary tool therefore reports "tires chan
 gone 4".
 
 ## Tracker
-- [ ] Log or inventory: which one is doubled (check the inventory after a one-tire swap)
-- [ ] One fit and one grant per purchased line, none for a line removed from the cart
-- [ ] Gate case
+- [x] Log or inventory: which one is doubled: the LOG only (owner 12-01)
+- [x] One fit and one grant per purchased line, none for a line removed from the cart
+- [x] Gate case (test/service.mjs, BUG-288 checks)
 
 ## Decisions
 None.
@@ -37,3 +37,4 @@ None.
 
 ## Log
 - 2026-12-01: minted. Evidence at log lines 1565–1697 (copy in wip/run-logs/).
+- 2026-12-01: fixed on fix/bug-288-service-log. Cause: queue() runs the job at once, so its `fit` and `item grant` events logged when added, again when remove() replayed the lines, and the purchase lines held none; fix: runLog.hold parks a line's events, checkout() emits them, a removed line drops them.

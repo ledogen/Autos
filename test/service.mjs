@@ -45,6 +45,7 @@ import { repairTargets } from '../src/service.js'
 import { worstUnder } from '../src/service-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
+import { runLog } from '../src/run-log.js'
 import { dayTier } from '../src/economy.js'
 
 let fails = 0
@@ -390,6 +391,17 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
         JSON.stringify({ total: svc.total(), paid, worked }))
     check('checkout pays it once and runs the clock once', svc.checkout() && near(1000 - wallet, paid) && near(hours, worked) && JSON.stringify(shelf) === shelf1
         && truck() === s1 && !svc.cart.length && !svc.pending(), JSON.stringify({ wallet, hours }))
+
+    // BUG-288: a cart line logs its fit/grant once, at checkout; a line removed before paying logs nothing.
+    setup()
+    runLog.on = true; runLog._buf.length = 0
+    const logged = () => runLog._buf.map(l => JSON.parse(l)).filter(e => e.e === 'fit' || (e.e === 'item' && e.act === 'grant'))
+    svc.queue('buyAndFit', [0, 'tireRR'], 'tire'); svc.queue('changeOil', [], 'oil')
+    svc.remove(0)
+    check('BUG-288: nothing logs while the cart is open, a removed line never does', logged().length === 0, JSON.stringify(logged()))
+    svc.queue('buyAndFit', [0, 'tireRR'], 'tire'); svc.checkout()
+    check('BUG-288: one fit and its grant per purchased line, logged once at checkout', logged().filter(e => e.e === 'fit').length === 1 && logged().length === 2, JSON.stringify(logged()))
+    runLog.on = false; runLog._buf.length = 0
 
     setup()
     queue(ALL)
