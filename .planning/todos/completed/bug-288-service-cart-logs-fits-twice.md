@@ -1,7 +1,7 @@
 ---
 id: BUG-288
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-01
 source: orchestrator, reading the owner's run log autos-run-3536081374-2026-12-01T09-30-42-125Z.jsonl
@@ -38,3 +38,4 @@ None.
 ## Log
 - 2026-12-01: minted. Evidence at log lines 1565–1697 (copy in wip/run-logs/).
 - 2026-12-01: fixed on fix/bug-288-service-log. Cause: queue() runs the job at once, so its `fit` and `item grant` events logged when added, again when remove() replayed the lines, and the purchase lines held none; fix: runLog.hold parks a line's events, checkout() emits them, a removed line drops them.
+- 2026-12-01 — CLOSED. Merged into main (9aaf0a44); cart events are held and logged once at checkout.
