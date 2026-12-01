@@ -226,7 +226,7 @@ story CSS flips with no per-rule edit.
 - **Type** stays JetBrains Mono on the §4 scale (12 px floor); a mock size snaps to the nearest scale step.
 
 **The driving HUD** (stage 3, DEC-552, DEC-553, DEC-555 to DEC-560; spec `wip/feat-342/mocks/Hud3.dc.html`)
-- Top right: the wallet tag (money, deeds, clock) and under it one tag with the energy and hunger scrollers, always visible. Top left
+- Top right: the energy and hunger tag, then (to its right) the wallet tag (money, deeds, clock), same height, always visible (DEC-570). Top left
   is left empty for a future minimap. Bottom left is the **job block**: olive band (JOB and the giver), the distance large, Due in
   and Pays rows in plain ink, the rank scroller, with the **action symbols** as a column on its left (`main.js _mountRoamerHud` moves the
   existing nodes in; ids unchanged). A click on the block or the list's first row opens it to the job
