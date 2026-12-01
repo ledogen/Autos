@@ -24,6 +24,8 @@ import { computeStaticEquilibrium, getWheelPosition } from '../src/suspension.js
 import { RUNNING } from '../src/ignition.js'
 import { DEBRIS_TYPES } from '../src/debris.js'
 import { DamageModel, DAMAGE_PARAMS as D } from '../src/damage.js'
+import { TIRE_STRENGTH, PARTS } from '../data/parts.js'
+import { PartsSystem } from '../src/parts.js'
 
 let fail = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fail = 1 }
@@ -152,6 +154,37 @@ console.log('\n§2 the real truck into a resting rock at a held speed — core f
     `the same hit replays to the same forces (${(hit.peak / 1000).toFixed(3)} / ${(hit.pinch / 1000).toFixed(3)} kN) and the same puncture`)
   const plain = await drive(50, lat, false)
   ok(!plain.popped && plain.peak === 0 && plain.pinch === 0, 'the same hit on the same rock WITHOUT the hazard flag pops nothing — the flag gates the path')
+}
+
+console.log('\n§3 DEC-531 (FEAT-340): each tire family scales today\'s pop thresholds — rock hits by `rock`, shock loads by `shock`')
+{
+  const STATIC = DamageModel.staticWheelLoad(RANGER_PARAMS)
+  const withFamily = (fam) => { const P = structuredClone(RANGER_PARAMS); P._tireStrength = [null, TIRE_STRENGTH[fam], null, null]; return P }
+  const vsOf = () => ({ rimForce: [0, 0, 0, 0], rimForceRoad: [0, 0, 0, 0], rimHazard: [0, 0, 0, 0], rimHazardSoft: [0, 0, 0, 0], rimHazardWork: [0, 0, 0, 0] })
+  /** One step of `field` = n on corner 1 (then, for a rim strike, one quiet step so the event banks). */
+  const hit = (P, set, cond = 1) => {
+    const d = new DamageModel({ params: P }); d.set('tireFR', cond)
+    const vs = vsOf(); set(vs); d.step(vs, P, DT)
+    d.step(vsOf(), P, DT)
+    return d.flat[1]
+  }
+  const edge = (P, f, set, cond) => !hit(P, vs => set(vs, f * 0.99), cond) && hit(P, vs => set(vs, f * 1.01), cond)
+  const PINCH_N = D.rimPinchRoadMult * STATIC
+  for (const [fam, { rock, shock }] of Object.entries(TIRE_STRENGTH)) {
+    const P = withFamily(fam)
+    ok(edge(P, POP_N * rock, (vs, n) => { vs.rimHazard[1] = n }), `${fam}: the rock core force pops at ${rock} × today (${(POP_N * rock / 1000).toFixed(0)} kN)`)
+    ok(edge(P, PINCH_J * rock, (vs, n) => { vs.rimHazardWork[1] = n }), `${fam}: the rock pinch work pops at ${rock} × today (${PINCH_J * rock} J)`)
+    ok(edge(P, PINCH_N * rock, (vs, n) => { vs.rimForceRoad[1] = n; vs.rimHazardSoft[1] = 1 }), `${fam}: a rim pinch on a ROCK pops at ${rock} × today (${(PINCH_N * rock / 1000).toFixed(0)} kN)`)
+    ok(edge(P, PINCH_N * shock, (vs, n) => { vs.rimForceRoad[1] = n }), `${fam}: a rim pinch on the GROUND pops at ${shock} × today (${(PINCH_N * shock / 1000).toFixed(0)} kN)`)
+    const d = new DamageModel({ params: P }), bumpAt40 = d.punctureThreshold(0.4) * shock
+    const bump = (n) => { const m = new DamageModel({ params: P }); m.set('tireFR', 0.4); m._landBumpStop(1, n, P); return m.flat[1] }
+    ok(!bump(bumpAt40 * 0.99) && bump(bumpAt40 * 1.01), `${fam}: a 40% tire's bump-stop pop at ${shock} × today (${(bumpAt40 / 1000).toFixed(1)} kN)`)
+  }
+  // The fitted tire publishes its family: src/parts.js _corner → params._tireStrength.
+  const P = structuredClone(RANGER_PARAMS), ps = new PartsSystem({ params: P, damage: new DamageModel({ params: P }) })
+  ps.start(); ps.fit('tireOffroad', 1, 'tireRL'); ps.fit('tireOld', 1, 'tireFL')
+  ok(P._tireStrength[2] === TIRE_STRENGTH.offroad && P._tireStrength[0] === TIRE_STRENGTH.old && P._tireStrength[1] === TIRE_STRENGTH[PARTS[ps.fitted('tireFR')].family],
+    'fitting a tire publishes its family\'s strength on its own corner only')
 }
 
 console.log(fail ? '\nFAIL — hazard punctures have drifted' : '\nPASS — a hard rock hit pops any tire; a crawl, or anything but a hazard, does not')
