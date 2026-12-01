@@ -12,7 +12,7 @@ lane: engine & world
 # QUAL-37: Clean-ups from the 11-30 code audit
 
 ## Next steps
-Road fallbacks are on main since 2026-12-01 (09d01a7a): 29 disagreeing fallbacks deleted, fingerprint identical. Owner: BUG-290 (owed card). Still open: the boxes below, and the physics/audio fallbacks (out of scope so far; `wip/q37b/scan.mjs` lists them). The main.js split no longer waits for FEAT-342.
+Road fallbacks are on main since 2026-12-01 (09d01a7a): 29 disagreeing fallbacks deleted, fingerprint identical. Owner: BUG-290 (owed card). Physics/audio fallbacks done on branch `qual/37-fallbacks-3` (47 deleted, none reached by any gate; see "Physics and audio fallbacks" below), awaiting landing. Still open: the boxes below. The main.js split no longer waits for FEAT-342.
 
 ## Summary
 The owner approved the audit's safe clean-ups on 11-30. Evidence per item: `wip/audit/src-audit.md`, `road-terrain.md`, `physics-props.md` in the main checkout.
@@ -24,6 +24,7 @@ The owner approved the audit's safe clean-ups on 11-30. Evidence per item: `wip/
 - [x] Pad-fill ear-clip fallback: count how often it fires over the gate's seeds; cut it if never (owner: "if pad fill never fires we can cut it"): 0 of 897 pads over 33 seeds, cut; road-pad-fill now FAILS on a tripped guard
 - [x] Road parameter fallbacks that disagree with the data: build the headless `TEST_PARAMS` from the game's parameters, REPORT which gates move — done on branch `qual/37-road-fallbacks`, see "Road fallbacks report" below
 - [x] Road fallbacks (owner 12-01, DEC-577: "Keep the gates on the game's values, win the coverage back, then delete the fallbacks"): gates on game values; coverage won back with pinned seeds 6/777/42 and wider windows (table in the Log); all 29 disagreeing (key, fallback) pairs deleted in road/terrain/world code (78 sites, plus `roadV2 ?? {}`), phantom knobs `camberArcWindow` 20 and `wClear` 12 now data keys; fingerprint-world identical. The 12.000 m worst radius is BUG-290
+- [x] Physics and audio fallbacks that disagree with the data: 47 deleted (branch `qual/37-fallbacks-3`), 0 reached by any gate (probe), 6 tire.js held; fingerprint-physics identical. Details below
 - [x] Small safe one: debug.js `window.__*` globals through the callbacks object (`__syncChassisMass` stays: main.js's parts onChange calls it before the chassis exists)
 - [ ] Small safe one: map `_paramSig` revision counter — SKIPPED: road/tunnel params change through several paths (road sliders, surface sliders, world presets), no single place to bump a counter
 - [x] From audit part 2 (`wip/audit/src-audit-2.md`), safe (all but `MenuStage.isReady()`: test/bug60-rock-contact.mjs calls `window.__stage.isReady()`, so it stays): `BUILT_FAMILIES` always-true filter; five orphaned docblocks and five untrue comments; lookups that never succeed (`poiCubeSize`, `campRoadEdgeM`); dead `traitNames`; `MenuStage.isReady()`
@@ -124,6 +125,42 @@ bias 0, carve radius 7 m) now at game values, the invariance gates finally exerc
 adding a seed in the 8 gates (sized to ≈ the old edge count), not by going back to the subset. Then delete
 the disagreeing fallbacks: once every gate passes complete params, no caller reaches them, and each one is a
 second, wrong copy of a number.
+
+## Physics and audio fallbacks (2026-12-01)
+
+**Method.** `test/fallback-scan.mjs` lists every `obj.key ?? literal` / `|| literal` and compares the literal
+with `RANGER_PARAMS` and every `VEHICLES` preset (all presets spread `RANGER_PARAMS`, parts only `Object.assign`
+over it, so every vehicle publishes every key). `test/fallback-probe.mjs`, a node preload, then logged which
+disagreeing sites the 72 affected gates actually REACH (a key read on an object that lacks it): **none of the
+53**. The `||` sites were also checked against the debug sliders' minimums and the parts' patches: none can
+set those keys to 0, so no `||` literal fires through a falsy value either.
+
+**Counts** (physics: physics, tire, suspension, drivetrain, damage, abs, fuel, alignment, world-contacts,
+clutch-assist, vehicle, physics-engine, terrain-physics, main.js's physics reads):
+- (a) agrees with the data: ~110, left (as the road pass did). Includes `|| 0` on keys whose data is 0.
+- (b) disagrees: 53. **47 deleted**: physics.js 16 (brake torque ×2, wheelWidth ×5, frictionCoeff ×2,
+  tireSlipVelRef, tireRelaxationLength ×2, camberThrustCoeff, rollingResistanceCoeff, aeroDragArea, carcass
+  damp ×2), drivetrain.js 12 (reverseRatio ×2, idleColdRPM ×2, ignitionCrankRPM ×2, engineTorqueCurve,
+  shiftUpRPM, shiftUpLightRPM, kickdownRPM, shiftHysteresisLight, engineOffRpmLag), suspension.js 6,
+  alignment.js 3, damage.js 3, abs.js / fuel.js / world-contacts.js 1 each, main.js 1 (cgHeight). **6 held**
+  in tire.js (`gripLoad`'s four `?? 0 / ?? Infinity`, `computeTireForces`' tireSlipVelRef and frictionCoeff):
+  unreached by any gate too, but `gripLoad`'s literals switch load sensitivity off when absent, so they read
+  as an optional-feature default rather than a lie; left for a decision.
+- (c) guards, not fallbacks: 69 on keys no data file defines (runtime `_scale` keys from damage.js,
+  `_drivenInertia`, `stowedKg`/`fittedKg` written by main.js, vehicle state, opts), plus per-wheel array and
+  division guards.
+- (d) phantom knobs: none.
+
+**Audio** (`src/*-audio.js`, `sample-audio.js`, the volume calls in main.js): 1 disagreeing, deleted at both
+ends: `tireScreechVolume ?? 0.5` (data 0.7) in main.js and `screech ?? 0.5` in `setTireAudioVolumes` (its only
+caller passes the live `RANGER_PARAMS`). The other volume fallbacks agree. Guards left: the `??=` lazy noise
+buffers, `BLIP_HZ[speaker] ?? 587`, `ENGINE_TRIM_DB[engine] ?? 0`, `|| 0` on live signals. Not a fallback but
+the same kind of stale copy: `tire-audio.js` `let screechVol = 0.5` (data 0.7); main.js sets the volume before
+every update, so 0.5 is never heard.
+
+**Out of scope, listed only** (FX / debug / render, same class): dirt-spray.js:496 `wheelWidth || 0.25`,
+dust.js:340/381 `dustColor ?? 0`, smoke.js:182 `smokeColor ?? 0`, debug.js:1507 `tireSlipVelRef || 1.0`,
+vehicle-model.js:870 `suspensionBodyOffsetRear || 0`.
 
 ## Log
 - 2026-11-30 — minted by the orchestrator from the audit and the owner's rulings.
