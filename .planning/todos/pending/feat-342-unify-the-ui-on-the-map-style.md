@@ -25,7 +25,8 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 
 - [x] Round one built (DEC-566, DEC-567): double-rule gap halved (`--r-dr-gap`), BETA tag gone, scroller edge fade, one-line rows + "S rank - 02:56", OBJECTIVE band, abandoned card band, inventory + map sidebar/legend/teleport chip on Roamer
 - [x] Round two built (DEC-568): side column left of the panel (one symbol wide, hold over B, keys under symbols, widens on held B / hover), tow truck symbol, details on accept, fragile style A rows, diagnostics palette; shots in `wip/feat-342/current2/` (manifest.json)
-- [ ] Owner look at `wip/feat-342/current2/`: the key placement pick (under vs corner tag) and a key for Job details (C is the camera's); cdp-smoke / pad-e2e on main after landing
+- [x] Round three built (DEC-570): Job details N, skip prompt top centre, tutorial objectives "<dist> <verb phrase>", scrollers centred on the whole tape, dock = energy/hunger left of the wallet at equal height, side list moves nothing (words to the right, Close menu row = default cursor, kb mirrors the pad, grey while moving but the tent, whole-row hover/click); shots in `wip/feat-342/current3/`
+- [ ] Owner look at `wip/feat-342/current3/`; cdp-smoke / pad-e2e on main after landing (two selectors and one expected string edited blind, see Log)
 - [ ] (old) Owner look at round-two shots `wip/feat-342/round2/`; cdp-smoke / pad-e2e on main after landing (not run on the branch)
 
 ## Decisions
@@ -71,7 +72,7 @@ Orchestrator defaults unless told otherwise: scenarios and the paper scenario ge
 
 ## Open questions
 - The map sidebar in the brochure style (mock-up owed on the canvas); whether the map itself gets a pass, and what.
-- Which of Z, X, C, V, B is free for job details (check at build).
+- (answered, DEC-570) Job details key: N.
 
 ## Links
 Design canvas (private to the owner): https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp
@@ -93,3 +94,4 @@ Reference images: `wip/ui-refs/` in the main checkout (git-invisible).
 - 2026-11-30 — lane s, round two built (DEC-568) on `land/feat-342-roamer-ui`: #job-block is a flex row (#hud-icons column | #jb-panel); column 34 px at rest, widens on `body.hud-menu-on` (pad) or `body.hud-list` (keyboard B held, mouse hover, armed abandon); tow truck symbol, "Tow truck" row; details auto-open at accept, fold on leaving `staging` or opening the list; fragile rows via --jg-v/--jg-pos/--jg-h; damage bands via --ds-* vars. **C clashes**: camera.js C cycles chase/hood, so Job details has no key (list row or click). DAMAGE = felt g of the latest hit (peak held 1 s, log scale vs the 1/10/100 % cost marks), HEALTH = the load's condition: the orchestrator's reading was right; rows read Shock and Cargo. Shots + manifest in `wip/feat-342/current2/`; haul offer unreachable by teleport (firewood yard), listed missing.
 - 2026-11-30 — canvas comments (owner) on the redrawn column board: on frame 2 (keyboard, key letter under each symbol) "this one is cleanest key indicators"; on frame 4 (controller, hold stacked above the B glyph) "love this". The orchestrator reads the first as the key-placement pick: under the symbol. That is what the round-two build already makes. No design pick is open.
 - 2026-11-30 — round two (DEC-568) built on `land/feat-342-roamer-ui` (0d55d78a..38dab40e): column 34 px at Small / 47.6 at Big, 14 affected gates green, `vite build` passes. cdp-smoke and pad-e2e not run and not edited. C clashes (camera chase/hood, map pan): Job details has NO keyboard key until the owner picks one. Shots in the branch's `wip/feat-342/current2/` (56 + 31 crops, manifest). Missing shots: haul offer, out-of-time result card, pad list with no job while parked. Canvas wiped to this build only at the owner's word. Card `feat342-round2-drive`.
+- 2026-11-30 — lane s, round three (DEC-570) built on `land/feat-342-roamer-ui`. Side column: every row one 36 px box (hold row 40), column 44 px, list rows grow right to 280 px over the panel, nothing moves (measured identical shut/open, Small and Big, kb and pad). Close menu is the default cursor; kb B held walks with arrow Up/Down (swallowed in capture so they do not steer), release picks. `body.rolling` greys all symbols but the tent. N = Job details. Tutorial strings in main.js `_renderMissionUI` (agent wording, owner edits). 14 affected gates green (--serial), `vite build` ok. Blind test edits: cdp-smoke B-list first row = close-icon, ranch objective regex; pad-e2e `#hud-b-hint .kc-pad`. Haul offer card still unreachable (firewood yard is a drop POI; the prompt never turns to shop).
