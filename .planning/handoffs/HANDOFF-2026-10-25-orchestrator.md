@@ -495,3 +495,4 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   2. **Power bench, owner's task for tonight:** `node test/playtest-bench.mjs --b=<checkout at the commit before b77b99fb> --reps=2 --fake-audio --record`, quiet machine. Question: what do the clouds (FEAT-335, never benched) cost in GPU active cycles. Last record 11-21 (a7a241e8): drive main 188 ms/s, CPU 0.83 W, GPU 2.7 W.
   3. Vehicle diagnostics: two styles for the owner to pick (DEC-573), after item 1.
   4. Owner's tracker answers, loaded during the hold.
+  5. FEAT-347: scenario from the auto shop south to the owner's capture (seed 3536081374); Opus agent, headless route extraction.
