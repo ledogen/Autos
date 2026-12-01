@@ -1219,6 +1219,13 @@ export class PropSystem {
     return near
   }
 
+  /** BUG-286: the hard collidables (trunks, logs, rocks) streamed in within about `r` of (x, z): what a put-down lands
+   *  clear of (main.js _landingBlockers). A shared scratch array — read it before the next query. */
+  collidablesNear(x, z, r) {
+    this._ensureGrid()
+    return this._cellsAround(x, z, r)
+  }
+
   /**
    * Hard-contact query: sphere (cx,cy,cz,r) vs nearby trees (capsule) + rocks/boulders (sphere).
    * Returns [{ normal:THREE.Vector3, depth, contactPoint:THREE.Vector3 }] — the SAME shape main.js

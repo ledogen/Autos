@@ -407,6 +407,8 @@ export const GATES = [
     desc: 'FEAT-103 alpha: the expedition camp and its requisition work at their spawns' },
   { file: 'story-start-clear.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
     desc: 'BUG-135: a story run never starts parked over an obstacle (mom\'s fire pit)' },
+  { file: 'landing-clear.mjs', subsystem: 'props', cost: 'heavy', extraDeps: ['src/main.js'],
+    desc: 'BUG-286: every put-down (spawn, start, tow, edge return, road reset, resume) lands clear of every prop collider' },
   { file: 'casserole-plans.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
     desc: 'BUG-124: mom\'s to Larry\'s job always plans (placement rule stays after FEAT-184)' },
   { file: 'seed-reroll.mjs', subsystem: 'story', cost: 'heavy', extraDeps: ['src/main.js'],

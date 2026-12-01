@@ -20,7 +20,7 @@ import * as THREE from 'three'
 import { formatDistance } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry } from './physics.js'
+import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
 import { HiLift, basin, rollDeg } from './hilift.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero truck's open-bed collider
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
@@ -156,6 +156,7 @@ import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuni
 import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEAT-214: POI night lights
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
 import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modelled asset import service
+import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
 import { WaterSystem } from './water.js'                   // FEAT-22/17/18: ponds + streams detection (leaf, injected heightFn)
@@ -1151,6 +1152,42 @@ function _seatOnGroundPlane (cx, cz, heading, eq, drop) {
   return { x: cx + _seatNormal.x * lift, y: meanGy + _seatNormal.y * lift, z: cz + _seatNormal.z * lift, quat }
 }
 
+// ── BUG-286: every put-down lands clear of the props (src/landing.js) ──────────────────────────────────────────────
+// Owner, 2026-11-30: "clear the spawn area, all tow resets and any other teleports". Both seats below slide the
+// landing to the nearest spot where the truck meets none of: the POI markers' and route houses' boxes (what
+// _syncPoiPhysics builds), every yard satellite, mailbox, road sign and barricade where it stands (from the placement
+// data, so a sign whose model has not streamed in yet still counts) or lies knocked (_ornaments), every live debris
+// body but the truck's own load, and the trees and rocks streamed in round the seat. A far teleport lands before its
+// trees stream; they are kept off roads and pads by the scatter, so only a free-cam drop in the woods can meet one.
+const LANDING_SCAN_M = 40   // m round the seat the blockers are gathered from (clearLanding's reach plus the widest thing)
+const _modelHalves = new Map()   // model key → its plan reach (landing.js modelHalf), measured once
+function _landingPlaced (x, z) {
+  const near = (t) => Math.hypot(t.x - x, t.z - z) < LANDING_SCAN_M
+  return [...poiSystem.list().flatMap(q => q.satellites ?? []), ...poiSystem.mailboxes(), ..._roadSigns].filter(near)
+}
+/** The knockables near (x, z) need their model's reach; the seat awaits it (a cold boot's models may still be loading). */
+function _loadLandingModels (x, z) {
+  const keys = new Set([..._landingPlaced(x, z), ..._ornaments.map(o => o.sat)].map(t => t.key)).add('roadBarrier')
+  return Promise.all([...keys].filter(k => !_modelHalves.has(k)).map(k => getModel(k).then(r => { _modelHalves.set(k, modelHalf(r.template)) })))
+}
+function _landingBlockers (x, z) {
+  const halfOf = k => _modelHalves.get(k)
+  const out = solidRects([...poiSystem.list().filter(q => !q.hidden), ...poiSystem.routeHouses()], POI_PARAMS.poiCubeSize)
+  placedRects(_landingPlaced(x, z), halfOf, out)
+  for (const o of _ornaments) {   // a knocked one lying where it came to rest (a model again past ORNAMENT_OFF_M)
+    const h = o.body == null && halfOf(o.sat.key)
+    if (h) out.push(placedRect({ x: o.mesh.position.x, z: o.mesh.position.z, yaw: o.sat.yaw }, h))
+  }
+  const bar = halfOf('roadBarrier')
+  if (bar) for (const b of poiSystem.barricades()) if (Math.hypot(b.x - x, b.z - z) < LANDING_SCAN_M) out.push(placedRect(b, bar))
+  debrisSystem.planRects(out)
+  if (propSystem) propRects(propSystem.collidablesNear(x, z, LANDING_SCAN_M), FLORA_PARAMS.collision.trunkRadiusScale, out)
+  return out
+}
+/** The seat at (x, z) facing `heading`, slid clear (landing.js clearLanding). Not in the lab: its slab is its own world. */
+const _clearLanding = (x, z, heading) => _labActive ? { x, z, heading, moved: false }
+  : clearLanding({ x, z, heading }, _landingBlockers(x, z), CHASSIS_PROFILE)
+
 async function _reseatTruckAtSpawnInner () {
   const eq = computeStaticEquilibrium(RANGER_PARAMS)
   // A teleport (any _spawnOverride) lands somewhere the streamed network may not reach yet. The
@@ -1172,14 +1209,25 @@ async function _reseatTruckAtSpawnInner () {
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
   }
-  if (_spawnOverride && _spawnOverride.align === false) {
-    // Exact pose (free-cam "teleport here", Shift+R) — floating/off-road allowed, applied verbatim.
+  const exact = _spawnOverride && _spawnOverride.align === false
+  let land = null
+  if (exact) {
+    // BUG-286: an exact pose with a prop inside the truck (a resumed run parked where a knocked sign stood: it stands
+    // again on the resume, DEC-473) becomes a ground seat at the nearest clear spot, same heading, a 0.3 m drop.
+    _headingProbe.set(0, 0, -1).applyQuaternion(_spawnOverride.quat)
+    await _loadLandingModels(_spawnOverride.x, _spawnOverride.z)
+    land = _clearLanding(_spawnOverride.x, _spawnOverride.z, Math.atan2(-_headingProbe.x, -_headingProbe.z))
+  }
+  if (exact && !land.moved) {
+    // Exact pose (free-cam "teleport here", Shift+R, a resumed run) — floating/off-road allowed, applied verbatim.
     vehicleState.position.set(_spawnOverride.x, _spawnOverride.y, _spawnOverride.z)
     vehicleState.quaternion.copy(_spawnOverride.quat)
   } else {
     // Ground-aligned seat: normal seed spawn, or a map double-click drop. Fit to the local plane.
     let cx, cz, heading, drop
-    if (_spawnOverride) {   // align === true
+    if (exact) {
+      cx = land.x; cz = land.z; heading = land.heading; drop = 0.3
+    } else if (_spawnOverride) {   // align === true
       cx = _spawnOverride.x; cz = _spawnOverride.z; heading = _spawnOverride.heading; drop = _spawnOverride.drop || 0
     } else {
       const { position: spawnPos, heading: h } = await resolveSpawn(worldSeed, RANGER_PARAMS)
@@ -1189,6 +1237,10 @@ async function _reseatTruckAtSpawnInner () {
       const fr = _gameMode === 'freeroam' ? roadSystem?.freeRoamSeat(roadSystem.queryNearest(cx, cz, 5)) : null
       // The seat's tangent is the way the nose points; _seatOnGroundPlane's heading puts the nose at −(sin h, cos h).
       if (fr) { cx = fr.point.x; cz = fr.point.z; heading = Math.atan2(-fr.tangent.x, -fr.tangent.z) }
+    }
+    if (!exact) {   // BUG-286: slid clear of every prop
+      await _loadLandingModels(cx, cz)
+      ;({ x: cx, z: cz } = _clearLanding(cx, cz, heading))
     }
     const seat = _seatOnGroundPlane(cx, cz, heading, eq, drop)
     vehicleState.position.set(seat.x, seat.y, seat.z)
@@ -1231,8 +1283,9 @@ async function _reseatTruckAtSpawnInner () {
 // Re-fit the truck to the region's ground in place — same XZ and heading, so the region centre and
 // the seed's determinism are untouched. Every other seat state from the spawn seat still stands.
 function _reseatOnRegionGround () {
-  const p = vehicleState.position
-  const seat = _seatOnGroundPlane(p.x, p.z, _currentHeading(), computeStaticEquilibrium(RANGER_PARAMS), 0)
+  const p = vehicleState.position, h = _currentHeading()
+  const land = _clearLanding(p.x, p.z, h)   // BUG-286 (no POI or sign stands yet here: the region's are placed when it goes live)
+  const seat = _seatOnGroundPlane(land.x, land.z, h, computeStaticEquilibrium(RANGER_PARAMS), 0)
   vehicleState.position.set(seat.x, seat.y, seat.z)
   vehicleState.quaternion.copy(seat.quat)
   vehicleState.velocity.set(0, 0, 0)

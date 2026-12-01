@@ -201,7 +201,7 @@ const BED_SHAPE_MU      = bedShapeMu(BED_CARGO_MU)                              
 // as a tonneau cover, owner ruling 2026-08-15). A model with a real open bed carries a `bed` spec
 // in data/vehicle-models.js and gets a hollow well instead (see createVehicleChassis) so cargo can
 // ride in it; ranger.glb does (owner, 2026-09-29).
-const CHASSIS_PROFILE = {
+export const CHASSIS_PROFILE = {
   noseZ: -2.053,       // front bumper face (the chrome blade)
   bumperLowY: -0.06,   // the blade's bottom edge (ranger.py Z_BUMP0: 0.49 m above the ground at ride height)
   tailZ: 2.651,        // rear bumper face
