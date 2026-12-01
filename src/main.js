@@ -116,7 +116,8 @@ import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPri
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
-import { DialogueSystem, cardSlide } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
+import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
+import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
@@ -139,8 +140,8 @@ import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
-import { playStinger, playClack, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
-import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
+import { playStinger, playClack, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
+import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
@@ -4395,124 +4396,7 @@ _menu('offers', () => (missionSystem?.state === 'offer' && !!missionSystem.missi
 // file owns the DOM (the mission-panel pattern).
 const dialogueSystem = new DialogueSystem(PHONE)   // DEC-354: phone calls framed (ring, <click>)
 
-/**
- * Paint the dialogue card. Called on every state change rather than per-frame: a card is static
- * until a key advances it, so there is nothing for the frame loop to do here.
- *
- * innerHTML is correct and safe on .dlg-text — cards are authored constants in data/dialogue.js
- * carrying <span class="dlg-key"> glyphs, never player input. See the note there.
- */
-// THE WORD STREAM (owner, 2026-11-06, feat120-blip: "word by word text stream in where a keypress skips to the
-// whole card filled. blip at the end."). A new card is laid out whole with every word hidden, so it never
-// reflows as it fills, then shown a word per DLG_WORD_MS on the wall clock — a card that holds the sim still
-// streams. The first press fills it (the advance handlers below), the next one turns it; one blip when full.
-const DLG_WORD_MS = 80   // [DEFAULT] ~12 words a second
-const _DLG_PAD_KEYS = new Set(['w', 's', 'm', 'v', 'tab', 'space', 'x'])   // FEAT-125: see _renderDialogue; FEAT-184: X (recovery)
-const _dlg = { card: null, words: null, n: 0, t0: 0, timer: 0, anims: [], delay: 0 }
-// FEAT-288 P8 (DEC-426 Q2): a change of speaker slides, the same speaker's next card cycles in place (dialogue.js cardSlide).
-// The card going out is a copy of the panel (.dlg-ghost: no ids, takes no pointer) that leaves to the right (FEAT-305);
-// the live panel, ALREADY the new card (so the tutorial gate, menu-nav and every check read the card that is up), comes in
-// from the left once the copy is gone. Web Animations on `translate` (composited by the browser; no per-frame JS).
-// A press mid-slide lands it at once, filled, and is spent (_dlgFill): no card is ever turned unread, none is lost.
-// prefers-reduced-motion (the browser's "avoid motion" accessibility setting): an instant swap.
-const DLG_OUT_MS = 150, DLG_IN_MS = 200   // [DEFAULT] short: 350 ms door to door on a change of speaker, 200 ms for a first card
-const _dlgOff = (s) => s < 0 ? 'calc(-100vw - 100%)' : 'calc(100vw + 100%)'   // past the screen's edge from anywhere on it
-function _dlgSlide (panel, prev, next) {
-  for (const a of _dlg.anims) a.finish()   // a slide still running lands first
-  const m = cardSlide(prev, next)
-  _dlg.anims = []; _dlg.delay = 0
-  if (!m.out && !m.in || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  if (m.out) {
-    const g = panel.cloneNode(true)
-    for (const n of [g, ...g.querySelectorAll('[id]')]) n.removeAttribute('id')
-    g.classList.add('dlg-ghost')
-    panel.after(g)
-    const a = g.animate([{ translate: '0px' }, { translate: _dlgOff(m.out) }], { id: 'dlg-out', duration: DLG_OUT_MS, easing: 'cubic-bezier(.5, 0, 1, 1)', fill: 'forwards' })
-    a.onfinish = () => g.remove()
-    _dlg.anims.push(a)
-  }
-  if (m.in) {
-    _dlg.delay = m.out ? DLG_OUT_MS : 0
-    _dlg.anims.push(panel.animate([{ translate: _dlgOff(m.in) }, { translate: '0px' }], { id: 'dlg-in', duration: DLG_IN_MS, delay: _dlg.delay, easing: 'cubic-bezier(0, 0, .2, 1)', fill: 'backwards' }))
-  }
-}
-/** Wrap every word of `el` (text nodes, inside .dlg-key spans too) in a hidden span; returns them in order.
- *  FEAT-174: the other input's half of a line (kc-kb / kc-pad) is left whole, so the stream spends no time on
- *  words that are not shown, and a switch mid-card shows that half at once. */
-function _hideWords (el) {
-  const words = []
-  const off = document.body.classList.contains('pad-on') ? 'kc-kb' : 'kc-pad'
-  const walk = (node) => {
-    for (const c of [...node.childNodes]) {
-      if (c.nodeType !== Node.TEXT_NODE) { if (!c.classList?.contains(off)) walk(c); continue }
-      const frag = document.createDocumentFragment()
-      for (const part of c.textContent.split(/(\s+)/)) {
-        if (!part) continue
-        if (/^\s+$/.test(part)) { frag.append(part); continue }
-        const w = document.createElement('span'); w.textContent = part; w.style.visibility = 'hidden'
-        frag.append(w); words.push(w)
-      }
-      c.replaceWith(frag)
-    }
-  }
-  walk(el)
-  return words
-}
-/** Show the card's first n words; at the last, stop and blip. */
-function _dlgShow (n) {
-  const d = _dlg
-  if (!d.words) return
-  for (; d.n < Math.min(n, d.words.length); d.n++) d.words[d.n].style.visibility = ''
-  if (d.n < d.words.length) return
-  clearInterval(d.timer); d.timer = 0; d.words = null
-  playBlip(d.card.speaker)
-}
-/** The press that lands on a card still filling fills it, and is spent. */
-function _dlgFill () {
-  if (_dlg.anims.some(a => a.playState === 'running')) {   // FEAT-288 P8: mid-slide, the press lands the card, whole
-    for (const a of _dlg.anims) a.finish()
-    _dlg.anims = []; _dlgShow(Infinity); return true
-  }
-  if (!_dlg.words) return false
-  _dlgShow(Infinity)
-  return true
-}
-
-function _renderDialogue () {
-  const panel = document.getElementById('dialogue-panel')
-  if (!panel) return
-  const card = dialogueSystem.current()
-  // FEAT-305 (owner: the inventory stayed open under Katie's talk, and B could not shut it): a card that owns every key
-  // shuts the screens under it first — nothing can work them while it is up (Katie's talk, after the peanuts; mom's
-  // send-off, after breakfast).
-  if (card && card !== _dlg.card && !card.until) { damageScreen.close(); inventoryScreen.close() }   // this order: a pick's close goes back to the inventory
-  if (card !== _dlg.card) _dlgSlide(panel, _dlg.card, card)   // before the paint: the copy that leaves carries the card that was up
-  panel.style.display = card ? 'block' : 'none'
-  panel.classList.toggle('dlg-waits', !!card?.until)   // DEC-359: menu-nav.js lets the pad work the card under a waiting one
-  if (card?.call !== 'ring') stopRing()   // FEAT-288 P7: any other card, or none (skip, pause, run end), ends the ringer
-  if (!card) { _cardHold = false; clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
-  const sp = document.getElementById('dlg-speaker')
-  const tx = document.getElementById('dlg-text')
-  const mo = document.getElementById('dlg-more')
-  if (sp) sp.textContent = card.speaker
-  if (tx && card !== _dlg.card) {   // a new card streams in; a repaint of the same one leaves it be
-    if (card.call === 'ring') playRing(); else if (card.call === 'click') playPhoneShut()   // FEAT-288 P7
-    tx.innerHTML = card.text
-    // FEAT-125: a key a card names reads the pad's button while the pad drives — the prompts' keycap(). Only keys the
-    // pad has ONE button for: A / D (the stick steers) and F (the stick aims, RB throws) need the card's own pad words,
-    // and a grade or a phrase (B, "ten good deeds") is emphasis, never a key. FEAT-305: a key inside a pad half (kc-pad) is
-    // already the pad's button — its X (the map's Shopping tab) is not the keyboard's X (recovery, held B).
-    for (const k of tx.querySelectorAll('.dlg-key')) if (!k.closest('.kc-pad') && _DLG_PAD_KEYS.has(k.textContent.trim().toLowerCase())) k.innerHTML = keycap(k.textContent.trim())
-    for (const k of tx.querySelectorAll('[data-pad]')) k.textContent = padRoleName(k.dataset.pad)   // DEC-431: a pad half's driving button, in the layout
-    clearInterval(_dlg.timer)
-    Object.assign(_dlg, { card, words: _hideWords(tx), n: 0, t0: performance.now() + _dlg.delay })   // P8: streams as it slides in
-    _dlg.timer = setInterval(() => _dlgShow(Math.floor((performance.now() - _dlg.t0) / DLG_WORD_MS) + 1), DLG_WORD_MS / 2)
-    _dlgShow(1)
-  }
-  const p = dialogueSystem.progress()
-  // The affordance is "press anything", so name no key — the brief's press-any-key-to-continue.
-  if (mo) mo.textContent = p ? `${p.n} / ${p.of}${card.until ? '' : '  —  press any key'}` : ''
-}
+initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold: (v) => { _cardHold = v } })   // QUAL-38 step 3: after the screens it shuts exist
 
 // ── FEAT-61: the throw ────────────────────────────────────────────────────────
 // Hold F to aim, release to throw. The mission (Phase E) consumes landing points; this section only
