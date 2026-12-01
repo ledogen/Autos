@@ -33,7 +33,7 @@ gone 4".
 None.
 
 ## Open questions
-- Did the owner end with four extra old tires in the inventory? He sold four.
+- Answered, owner 2026-12-01: no extra tires. Only the LOG is doubled; the inventory is right.
 
 ## Log
 - 2026-12-01: minted. Evidence at log lines 1565–1697 (copy in wip/run-logs/).

@@ -304,7 +304,16 @@
   .blk { margin:6px 0 0; font-size:13px; color:var(--dim); overflow-wrap:anywhere; }
   .blk b { font-weight:600; color:color-mix(in srgb,var(--blocked) 75%,var(--fg)); margin-right:6px; }
   .ac-b { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,380px); gap:28px; margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
-  .brief { font-size:13.5px; color:var(--dim); white-space:pre-wrap; overflow-wrap:anywhere; max-height:280px; overflow-y:auto; padding-right:8px; }
+  /* contain:size takes the brief out of the row's height, so the row is as tall as the answer column (the note box can grow it)
+     and the brief, stretched to that row, scrolls inside it. A fixed max-height used to pin it at 280px. */
+  .brief-w { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+  .brief { align-self:stretch; flex:1; contain:size; min-height:160px; overflow-y:auto; font-size:13.5px; color:var(--dim); white-space:pre-wrap; overflow-wrap:anywhere; padding-right:8px; }
+  .brief-w.open .brief { contain:none; overflow:visible; }
+  .more { background:none; border:0; color:var(--dim); cursor:pointer; padding:2px 10px; font-size:16px; line-height:1; border-radius:var(--r-ctl); }
+  .more:hover, .more:focus-visible { color:var(--fg); background:var(--panel2); }
+  .more svg { display:block; transition:transform var(--t); } .brief-w.open .more svg { transform:rotate(180deg); }
+  .star { background:none; border:0; cursor:pointer; color:var(--dimmer); font-size:16px; line-height:1; padding:2px 4px; }
+  .star:hover, .star:focus-visible, .star.on { color:var(--perf); }
   .brief.none { color:var(--dimmer); font-style:italic; }
   .ans { display:flex; flex-direction:column; gap:8px; align-items:stretch; }
   .ans .act.pri { align-self:flex-start; text-decoration:none; }
@@ -336,6 +345,8 @@
   .ln-x .body { font-size:13px; max-height:320px; overflow-y:auto; }
   @media (max-width:1000px) { .ac-b { grid-template-columns:minmax(0,1fr); } }
   @media (max-width:640px) {
+    .brief { contain:none; max-height:280px; min-height:0; } .brief-w.open .brief { max-height:none; }
+    .more, .star { min-height:44px; min-width:44px; }
     .ac { padding:16px; } .bub { max-width:92%; }
     .ib > summary { flex-wrap:wrap; } .ib-prev { flex-basis:100%; order:5; }
     .sent { grid-template-columns:22px auto minmax(0,1fr); } .sent .t, .sent .ch, .sent .act { grid-column:1 / -1; }
@@ -584,7 +595,7 @@ const STATUSES = ['open', 'idea', 'closed', 'cancelled'];
 const RELEASES = ['alpha', 'beta', 'later'];
 const STATUS_COLOR = { open: '#6fb3ff', idea: '#d9b36f', closed: '#7fd97f', cancelled: '#8b94a3' };
 const DEFAULTS = {
-  tickets: { type: [], status: ['open'], sev: [], lane: [], rel: [] },
+  tickets: { type: [], status: ['open'], sev: [], lane: [], rel: [], fav: [] },
   cargo: { kind: [], region: [], place: [], asset: [] },
   sounds: { status: [], group: [] },
   items: { build: [], needs: [], where: [], design: [], status: [] },
@@ -617,6 +628,7 @@ function matches(t, f, q) {
   if (f.status.length && !f.status.includes(t.status)) return false;
   if (f.sev.length && !f.sev.includes(t.severity)) return false;   // t.severity null ⇒ excluded
   if (f.lane.length && !f.lane.includes(t.lane)) return false;     // lanes come from MILESTONES.md tables
+  if (f.fav.length && !isFav(t.id)) return false;                  // the star chip (INFRA-20)
   if (f.rel.length && !f.rel.includes(t.release)) return false;    // so do releases (§ Release cuts)
   if (q) {
     const hay = `${t.id} ${t.title} ${t.blurb} ${t.body}`.toLowerCase();
@@ -631,6 +643,8 @@ const fmtBytes = (b) => (b >= 1e6 ? `${(b / 1048576).toFixed(1)} MB`
 const fmtNum = (n) => n.toLocaleString();
 const daysAgo = (iso) => Math.round((Date.now() - new Date(iso)) / 86400000);
 
+const isFav = (id) => !!DATA.favourites?.[id + '.json'];
+const star = (id) => `<button class="star${isFav(id) ? ' on' : ''}" data-fav="${id}" aria-pressed="${isFav(id)}" aria-label="Favourite ${id}" title="Favourite">${isFav(id) ? '★' : '☆'}</button>`;
 function chip(kind, value, on, count, color) {
   // the chip's colour is its dot (and, when on, a faint tint + border); the text stays readable
   const style = color ? ` style="--c:${color}"` : '';
@@ -662,11 +676,14 @@ function viewTickets() {
           ? `<span class="sev" style="color:${css('milestone')}">${t.phase}</span>`
           : `<span class="sev" style="color:${css(t.severity)}">${t.severity}</span>`}
         <span class="st ${t.status}">${t.status}</span>
+        ${star(t.id)}
       </span>
     </li>`).join('');
 
   return `
     <div class="filters">
+      <div class="frow"><span class="flabel">Mine</span>
+        ${chip('fav', 'favourites', f.fav.includes('favourites'), TICKETS.filter(t => isFav(t.id) && matches(t, { ...f, fav: [] }, q)).length, 'var(--perf)')}</div>
       <div class="frow"><span class="flabel">Type</span>
         ${TYPES.map(v => chip('type', v, f.type.includes(v), nType(v), css(v))).join('')}</div>
       <div class="frow"><span class="flabel">Status</span>
@@ -766,6 +783,7 @@ function viewTicket(id) {
         <h1>${esc(t.title)}</h1>
       </div>
       <div class="spacer">
+        ${star(t.id)}
         <a class="act" style="display:inline-block"
            href="vscode://file${STATS.root}/${t.file}:${t.line || 1}">Open in editor</a>
       </div>
@@ -1450,7 +1468,10 @@ function viewLanes() {
         <h3>${inline(esc(head))}</h3></div>
       ${o.blocks ? `<p class="blk"><b>Blocks</b>${inline(esc(o.blocks))}</p>` : ''}
       <div class="ac-b">
-        <div class="brief${brief ? '' : ' none'}">${brief ? inline(esc(brief)) : 'No further detail.'}</div>
+        <div class="brief-w${lvOpen.has('ex-' + o.id) ? ' open' : ''}">
+          <div class="brief${brief ? '' : ' none'}">${brief ? inline(esc(brief)) : 'No further detail.'}</div>
+          ${brief ? `<button class="more" data-more="${attr(o.id)}" aria-expanded="${lvOpen.has('ex-' + o.id)}" aria-label="Show the full text"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6l5 5 5-5"/></svg></button>` : ''}
+        </div>
         <div class="ans">${o.dive ? `<a class="act pri" href="/dives/${attr(o.dive)}.html" target="_blank" rel="noopener">Open the deep dive</a>${diveTag(o.dive)}` : `
           <span class="lab">Your answer</span>
           <div class="opts">${owedOptions(o).map((opt, i) =>
@@ -1542,6 +1563,8 @@ function saveAnswer(id, patch) {
     if (e.target.id === 'in-add') addItem();
     // File & ping: files the note if the box has one, then wakes the orchestrator; an empty box only pings.
     if (e.target.id === 'in-ping' && await addItem() && await putData('ping.json', { at: new Date().toISOString() })) lvSay('orchestrator pinged ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    const mo = e.target.closest('[data-more]');   // the arrow under a brief: full text / back to the scroller
+    if (mo) { const k = 'ex-' + mo.dataset.more; lvOpen.has(k) ? lvOpen.delete(k) : lvOpen.add(k); paintLanes(); }
     const ed = e.target.closest('[data-edit]');   // an answered card folds to one row; "Edit answer" reopens it
     if (ed) { const k = 'ed-' + ed.dataset.edit; lvOpen.has(k) ? lvOpen.delete(k) : lvOpen.add(k); paintLanes(); }
     const del = e.target.closest('[data-del]');
@@ -1622,7 +1645,15 @@ function render() {
   if (!path.startsWith('#/t/')) window.scrollTo(0, 0);
 }
 
-document.getElementById('app').addEventListener('click', (e) => {
+document.getElementById('app').addEventListener('click', async (e) => {
+  const fv = e.target.closest('[data-fav]');
+  if (fv) {   // star toggle: the file's presence is the state (INFRA-20)
+    const k = fv.dataset.fav + '.json', path = 'favourites/' + k;
+    const ok = isFav(fv.dataset.fav) ? (await fetch('/data/' + path, { method: 'DELETE' }).catch(() => null))?.ok
+      : await putData(path, { at: new Date().toISOString() });
+    if (ok) { await loadData(); render(); } else lvSay('NOT SAVED: is the dashboard server running?', true);
+    return;
+  }
   const c = e.target.closest('.chip');
   if (c) toggle(c.dataset.kind, c.dataset.val);
   const p = e.target.closest('[data-play]');
