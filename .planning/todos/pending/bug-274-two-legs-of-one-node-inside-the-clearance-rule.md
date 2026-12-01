@@ -12,8 +12,7 @@ lane: engine & world
 # BUG-274: Two legs of one node run closer than the clearance rule
 
 ## Next steps
-LANDING (2026-12-01, lane b274): owner picked the narrow fix (DEC-576). `land/bug-274-narrow` is merged with main, the measurement
-tallies are stripped, and its cost is measured (Log). The orchestrator lands it; road-clearance stays red on the seed 6 pair only.
+The narrow fix (DEC-576) is on main since 2026-12-01 (160ea291); it fixes the seed 3 pair. Cost: +3.1 % wall, +1.7 % CPU on a network build over 13 windows, worst window +7 %. This ticket stays open only for the seed 6 pair, which keeps `road-clearance` red (the one expected red, 203/204).
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -92,3 +91,4 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   0.7–1.47 (noise). Work: extra routes 0–5 + re-searches 0–6 per build of 144–207 routes (seed 3: 11/171 = 6 %). run-all --all
   208/209, only road-clearance red at seed 6 (6325,−1003) (main: also seed 3 (630,−721)). fingerprint-world: only seed11 origin
   differs (network…water, all road-derived; props same). Tutorial and 3536081374 regions: 0 of 169 / 197 runs differ.
+- 2026-12-01 — orchestrator: narrow fix landed on main 160ea291; open for the seed 6 pair only.

@@ -12,8 +12,7 @@ lane: engine & world
 # INFRA-19: Gate suite savings from the 11-30 audit
 
 ## Next steps
-Built on `land/infra-19-gate-savings` (worktree CarGame-infra19). Orchestrator: land it BEFORE `land/feat-342-roamer-ui` (the
-moved colour tables are listed in the lane report). Owner/orchestrator call: whether to cut `paper-route.js → economy.js` (below).
+On main since 2026-12-01 (night train, then the seed-set savings 5549ae63): the suite is 204 gates, full verdict 203/204 with `road-clearance` the one expected red. Open: `story-poi` is still tied to seed 6; the boxes below.
 
 ## Summary
 The audit measured the suite at about 7,190 gate-s / 1,113 s wall (the 11-29 log's 32,154 / 4,233 was a sleeping Mac).
@@ -73,3 +72,4 @@ built once, every gate reads it) works for any gates that build the SAME world. 
   two seeds are the census's thinnest margins and its header demands fixed seeds (orchestrator 11-07), DEC-059 forbids a standing set
   but gates here are pinned, so the shared set is PINNED not re-drawn: 2468999461, 2669965563 (thin) + 4194356868 (camp-reach's);
   lost: driveway's 3 drawn seeds, camp-reach's seeds 1 and 6.
+- 2026-12-01 — orchestrator: seed-set savings landed on main 5549ae63; suite 204 gates.

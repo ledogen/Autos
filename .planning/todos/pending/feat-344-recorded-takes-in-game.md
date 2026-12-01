@@ -12,8 +12,7 @@ lane: unplaced
 # FEAT-344: Recorded takes in game (2026-11-29 field session)
 
 ## Next steps
-Built on `land/feat-344-recorded-takes` (2026-12-01), awaiting the owner's ear. Open: stall take, FEAT-345 takes.
-Every pick is in (owner, 2026-11-30). A lane builds the sample player and the wiring below. FEAT-345 adds more takes on the same player (coins, rank missed, ambiences).
+On main since 2026-12-01 (9018f263, plus bb147801 removing a leftover `ensureStarter()` call). Awaiting the owner's ear. `STARTER_REF_RPM = 200` is a guess. Open: stall take.
 
 ## Summary
 The game's sounds are all synthesized today, except the engine bakes and a library starter. The owner
@@ -79,3 +78,4 @@ them on `proto/arc-trial`, wire to whatever the job flow on main is, and leave t
 - 2026-11-29: minted from the owner's field-session notes. Takes cut and on the FEAT-120 cards.
 - 2026-11-30: the owner's picks after the full listen: all six collision hits, three bump-stop sizes over the synth, the compressed strap break, the trimmed starter and the key-off. Takes recut on the FEAT-120 cards.
 - 2026-12-01: lane C built it all on land/feat-344-recorded-takes (src/sample-audio.js; takes in assets/audio/<dir>/, FLAC). Collision sized by the landed impact's Δv, not raw impulse. Unheard.
+- 2026-12-01 — orchestrator: landed on main 9018f263; bb147801 fixed audio-clock-guard (leftover ensureStarter call).

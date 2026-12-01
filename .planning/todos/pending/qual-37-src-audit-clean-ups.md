@@ -12,7 +12,7 @@ lane: engine & world
 # QUAL-37: Clean-ups from the 11-30 code audit
 
 ## Next steps
-Road fallbacks: done on branch `qual/37-fallbacks-2` (worktree `CarGame-q37b`, based on `land/bug-274-narrow`): land it after BUG-274. Owner: BUG-290 (the router's 12 m hairpin radius vs `roadMinTurnRadius` 15). Still open: the map `_paramSig` counter (skipped, see Log) and the FEAT-342 items.
+Road fallbacks are on main since 2026-12-01 (09d01a7a): 29 disagreeing fallbacks deleted, fingerprint identical. Owner: BUG-290 (owed card). Still open: the boxes below, and the physics/audio fallbacks (out of scope so far; `wip/q37b/scan.mjs` lists them). The main.js split no longer waits for FEAT-342.
 
 ## Summary
 The owner approved the audit's safe clean-ups on 11-30. Evidence per item: `wip/audit/src-audit.md`, `road-terrain.md`, `physics-props.md` in the main checkout.
@@ -132,3 +132,4 @@ second, wrong copy of a number.
 - 2026-11-30 — owner picks: road fallbacks = report first (point the gates at the game's values, show which gates move, delete nothing yet); audit part 2 = delete the retired pay-model derivations, add the rarity colours to the palette as they are.
 - 2026-11-30 — econ lane, branch `land/econ-1130`: audit part 2 picks done. S-6 comment derivations gone (economy.js's went with the FEAT-343 tip rewrite, paper-route.js's header and PAPER_PARAMS block cut to one copy, 24 lines); rarity colours added to UI-STYLE.md §3 as `--rarity-*` (values unchanged), table moved from data/parts.js to src/ui-colors.js, imports in inventory-screen, service-screen, test/parts.mjs.
 - 2026-11-30 — roadfb lane, branch `qual/37-road-fallbacks` (8fde927a): `TEST_PARAMS` = the game's params. test:all before/after both 205/206 (road-clearance, BUG-274); 8 road-headless gates move numbers, none flips; fingerprint-world identical. Report above. Unverified: the 12.000 m radius floor's source; bore-collider's stub not probed.
+- 2026-12-01 — orchestrator: road fallbacks landed on main 09d01a7a.

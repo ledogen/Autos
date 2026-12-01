@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-345: Sound pass round two (the code changes)
 
 ## Next steps
-A lane builds the rows below. They are all small, independent edits in `src/*-audio.js` and `main.js`. Each one that changes a sound gets an offline render dropped on its FEAT-120 card for the owner's ear.
+On main since 2026-12-01 (0e5e4b38). Follow-ups on `fix/feat-345-bed-follow-ups`: the job-site bed picks the nearest POI of any type (silent when another is nearer), and the 4 Hz stream-proximity poll's cold cost is being measured. For the owner's ear: all bed levels are first guesses, strap-break plays on cancel too, pump register and coin overlap, reverse whine only prototyped. The Tracker boxes below were not re-ticked at landing: check each against the code before trusting them.
 
 ## Summary
 On 2026-11-30 the owner listened to every card on the Sounds tab. The takes were recut the same day (FEAT-120 log). This ticket covers the parts that need code: synth tweaks, a silent rod knock, removals, gating and level changes. Sample playback for the recorded takes is FEAT-344, not this ticket.
@@ -106,3 +106,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - 2026-11-30: minted from the owner's listen. Takes cut the same day; this is the code half.
 - 2026-11-30: owner answered the coin and the job-site questions (DEC-571).
 - 2026-11-30: owner withdrew the grass gate ("its good on all grass") and asked for a bush-crash row instead.
+- 2026-12-01 — orchestrator: landed on main 0e5e4b38; follow-up lane started for the bed's POI choice and the stream poll cost.

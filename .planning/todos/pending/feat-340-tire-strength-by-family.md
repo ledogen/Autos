@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-340: Tire strength by family (DEC-531)
 
 ## Next steps
-Built on `land/feat-340-tire-tables` (not merged). Owner: the two picks under Open questions, then a drive on old and all-terrain tires over rocks. Orchestrator: land after the picks (or as-is: the picks only add to it).
+On main since 2026-12-01 (e2930851) and in the play build. Owner: the load-range E tire pick (owed card `feat340-hd-tire-strength`), then a drive on old and all-terrain tires over rocks.
 
 ## Summary
 Rock impacts: old 0.7 x today, standard and sport as today, all-terrain 1.5 x. Shock loading: old as today, standard and sport 1.2 x, all-terrain 1.5 x. Note: the starting jalopy runs old tires, so it gets weaker against rocks.
@@ -56,3 +56,4 @@ data/parts.js (TIRE_STRENGTH), src/parts.js (_corner), src/damage.js (strength, 
 - 2026-11-28 — minted by the orchestrator from the owner's boss drive notes.
 - 2026-11-30 — owner (card feat340-tire-strength-after-fix): 'Keep the table as ruled'. The ruling stands after the BUG-281 fix; tune its numbers against the fixed physics.
 - 2026-12-01 — lane agent, `land/feat-340-tire-tables`: DEC-531 table built in data and read by the damage model; gate §3 green; `fingerprint-physics` identical (the damage model is not in it, and no physics changed). Numbers above. Unverified: owner feel.
+- 2026-12-01 — orchestrator: landed on main e2930851; affected gates 55/55, smoke and pad test green.
