@@ -532,9 +532,15 @@ Audit 2026-11-16: `diffClutchLSD` and `diffLSD` ship on the shelf and as rewards
 shop; an S-only reward from the auto shop, stranded motorists and residences, very rare.
 
 ### Power mods
-status: todo · design: ratified · build: effect · where: autoShop, reward, found
+status: partial · design: ratified · build: effect · where: autoShop, reward, found
 **Scope: alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: none of the ten exist; no modifier layer in data/engines.js. Ticket: FEAT-189 (open).
+**2026-12-01: all ten exist as parts.** Seven shipped as FEAT-325 (DEC-515's figures); open headers ($15, C–B, +8 % at the
+top with a −3 % midrange dip), race exhaust ($35, A–S, +12 % top, +4 % mid) and race ECU ($35, A–S, +8 % flat) are on
+the same `src/parts.js` `engineFor()` layer (FEAT-189, `land/feat-189-last-three-mods`). One socket per kind is the slot
+rule: the exhaust ladder is four parts in the `exhaust` socket, the ECU two in `chip`. Not built: every redline change
+(chip +350, cams +250, race ECU +750), the headers' heat and loudness, the intake's wear and the sport exhaust's sound;
+epic reads rare until FEAT-192. Open in FEAT-189.
 A worse car without the literacy — the cursed item nobody had to author. Ten pieces, each its own item,
 with the owner's figures from the setup page (2026-11-08). **FEAT-189 builds them** (lane B): the first
 modifier layer on `data/engines.js`.

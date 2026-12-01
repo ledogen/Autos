@@ -11,11 +11,27 @@ lane: B (build) · C (fold into items.md / FEAT-121 + the page)
 
 # FEAT-189: power mods — ten engine mods, multiplicative, with slots
 
-The ten pieces split out on 2026-10-24 now have the owner's figures. `data/engines.js` says "an engine upgrade
-is a PATCHED entry … there is no modifier layer yet; build one when the first upgrade exists". This is that first
-upgrade.
+## Next steps
+Owner: rule the four open questions below (race ECU limiter, the headers' heat and noise, epic rarity, the redline
+mods in general). Orchestrator: land `land/feat-189-last-three-mods` after QUAL-37 (it stacks on `qual/37-fallbacks-3`).
 
-## Rules (owner, 2026-11-08, `powermods` card)
+## Summary
+Ten engine mods with the owner's figures. Seven shipped as FEAT-325 (arc trial, DEC-515's figures) on the
+`src/parts.js` `engineFor()` modifier layer. The last three (open headers, race exhaust, race ECU) are built on the
+same layer (2026-12-01). What is still missing is every effect that is not a torque gain: heat, sound, redline.
+
+## Description
+
+### How a mod works (as built, FEAT-325)
+A mod's `torque` field is a gain curve over rpm, read like the engine's own curve (linear between points, flat past
+the ends). The engine's torque at every rpm is multiplied by (1 + gain), and fitted mods compound multiplicatively.
+So a "+8 %" mod is +8 % torque, and +8 % power, at the rpm where it reaches its full gain. Every mod fits both
+engines. A shaped gain (cams: softer low, stronger high) is just a curve with more points. One socket per mod kind
+(`intake`, `exhaust`, `flywheel`, `cams`, `chip`, `induction`): fitting a part swaps out what the socket held. That
+is the whole exclusivity rule, so the exhaust ladder is four parts in the one `exhaust` socket and the ECU rungs
+are two parts in the `chip` socket.
+
+### Rules (owner, 2026-11-08, `powermods` card)
 
 - **They multiply:** "multiplicative power mods is more accurate" (1.03 × 1.30 = +33.9 %).
 - **One ECU slot:** chip tune OR race ECU.
@@ -28,7 +44,7 @@ upgrade.
 - Sold at the auto shop. Rewards from the auto shop, stranded motorists and residences (per mod below).
 - The old flat "+3 % per rung" (10-22) is superseded by the per-mod gains below.
 
-## The mods (owner's answers, 2026-11-08)
+### The mods (owner's answers, 2026-11-08)
 
 The owner typed rarity into each card's free-text box; FEAT-192 makes rarity its own field.
 
@@ -47,25 +63,65 @@ The owner typed rarity into each card's free-text box; FEAT-192 makes rarity its
 
 Sold at: the auto shop, every mod.
 
-## Open (bring to the owner with numbers, not before the build)
+### As built (2026-12-01, FEAT-189's last three)
 
-- **The gains don't reach the targets.** The best legal stack (race exhaust, cold-air intake, cams, race ECU,
-  turbo) multiplies to ×1.75. That puts the I4 (143 hp) at ~250 hp against 275, and the Vulcan V6 (~145 hp) at
-  ~254 hp against 350. Is the target or the per-mod gain the anchor? (FEAT-191's per-engine turbo could close it.)
-- **Which V6?** The 350 hp V6 target is ×2.4 on the Vulcan 3.0 but ×1.7 on the Ranger's 4.0 L SOHC (207 hp),
-  which is close to the I4's ×1.9 and the V8's ×2.0. Under FEAT-190 the V6 is a mod, so it may be the 4.0.
-- The light flywheel's 0.135 kg·m² was written against the V6. Apply −25 % to whichever engine is fitted.
-- Engine labour $15 is also "where engine repair should start": that's the FEAT-69 repair re-price.
+| Mod | id | Gain curve `[[rpm, gain], …]` | Rarity | Price | Rank gate | Shelf weight |
+|---|---|---|---|---|---|---|
+| Open headers | `exhaustHeaders` | `[[2500, 0], [3500, -0.03], [4750, 0.08]]` | rare | $15 | C–B | 1 (Rarely) |
+| Race exhaust | `exhaustRace` | `[[1500, 0], [3000, 0.04], [4750, 0.12]]` | rare (epic stand-in) | $35 | A–S | 0.25 (Hardly ever) |
+| Race ECU | `chipRace` | `[[0, 0.08]]` | rare (epic stand-in) | $35 | A–S | 0.25 (Hardly ever) |
 
-## Acceptance
+Rewards: cat `engine` like the shipped seven, so the auto shop, the stranded motorist, a residence's rare pull and
+Larry's house hand them out; so do the gas station and the office (the engine category's other givers, as for the
+shipped seven). Also on the expedition camp's shelf beside the other mods. Thumbnail: the engine's (`icon: 'engine'`),
+the shipped mods' placeholder. Debug sliders: Story · Parts → Engine & power mods.
+
+Peak power, measured on the 10 rpm grid idle → redline (`test/parts.mjs` § 9):
+
+| Fitted | V6 (Vulcan 3.0) | I4 (detuned 2.3) |
+|---|---|---|
+| stock | 157.0 hp @ 5200 | 129.4 hp @ 5250 |
+| Open headers | 169.6 hp @ 5200 (×1.08) | 139.7 hp @ 5250 (×1.08) |
+| Race exhaust | 175.8 hp @ 5200 (×1.12) | 144.9 hp @ 5250 (×1.12) |
+| Race ECU | 169.6 hp @ 5200 (×1.08) | 139.7 hp @ 5250 (×1.08) |
+| Best stack: race exhaust, intake, cams, race ECU, turbo | 277.3 hp @ 5200 (×1.766) | 228.5 hp @ 5250 (×1.766) |
+
+The peak rpm does not move: every gain is at its full value from 4750 rpm up, below both power peaks.
+
+## Tracker
 
 - [ ] A modifier layer: the fitted mods patch the engine entry (torque curve shape, redline, inertia, heat per
-      fuel), multiplicatively, and the fuel table rebuilds from the patched entry (FEAT-50 contract).
-- [ ] Slots enforced: one exhaust, one ECU, one forced induction.
-- [ ] ITEMS + REWARDS + shop rows for all ten (a ruled reward needs both rows, items-setup rule).
-- [ ] A headless gate: each mod's peak-power change matches its card; stacks multiply.
-- [ ] items.md §3b and FEAT-121 § Power mods carry the figures.
+      fuel), multiplicatively, and the fuel table rebuilds from the patched entry (FEAT-50 contract). Built: torque
+      curve shape and inertia (FEAT-325, `src/parts.js` `engineFor`). Not built: redline, heat per fuel.
+- [x] Slots enforced: one exhaust, one ECU, one forced induction (one socket each; `test/parts.mjs` § 9).
+- [x] ITEMS + REWARDS + shop rows for all ten (the three new ones 2026-12-01; turbo and supercharger stay reward-only, FEAT-325).
+- [x] A headless gate: each new mod's peak-power change matches its card; the best stack multiplies (`test/parts.mjs` § 9).
+- [ ] items.md §3b and FEAT-121 § Power mods carry the figures (FEAT-121 done 2026-12-01; items.md not touched).
+
+## Decisions
+- 2026-11-25, owner (DEC-504): power mods are alpha work. "build power mods or explicitly tell me what you need from me in a card".
+- 2026-11-27, owner (DEC-515): "dont chase the targets. intake 10, +4%. flywheel $10 inertia 75%. chip +5%. cams $15 +8%.
+  turbo +30%". Rows he did not name keep the arc trial's figures; the last three were never in the trial, so they take 11-08's.
+
+## Open questions
+
+- **Race ECU's limiter +750 rpm, the chip tune's +350, the cams' +250: not built.** No mod has a redline field. The
+  V6's curve also ends at 5800 rpm and reads flat past its last point, so a higher limiter needs the curve extended
+  too. Build a `redlineRpm` field on the mods (and extend the curves), or keep them as pure torque gains?
+- **Open headers: "hotter" and "the loudest" are not built.** No mod has a heat or sound field. Build them (a heat-per-fuel
+  factor in the cooling model, a louder exhaust chain in `src/engine-audio.js`), or ship the headers as a torque shape only?
+- **Epic.** The race rungs are epic on the 11-08 cards, but there is no epic tier until FEAT-192; they read rare. [DEFAULT]
+- **The [DEFAULT]s of the build:** the headers' −3 % dip at 3500 rpm and its 2500/4750 corners; the race exhaust's +4 % at
+  3000 rpm and its 1500/4750 corners; masses 8 / 10 / 1 kg; shelf weights 1 / 0.25 / 0.25; the expedition camp's 10 each.
+- Which V6 a later V6 swap is (FEAT-190); the power targets themselves are not chased (DEC-515).
+- Engine labour $15 is also "where engine repair should start": that's the FEAT-69 repair re-price.
+
+## Files
+`data/parts.js` · `data/offers.js` · `data/stock-weights.js` · `data/shop-stock.js` · `src/parts.js` · `test/parts.mjs`
 
 ## Log
 
 - 2026-11-25: DEC-504: alpha. Owner: build the power mods, or say in a card what is needed.
+- 2026-12-01: open headers, race exhaust, race ECU on the FEAT-325 layer (`land/feat-189-last-three-mods`, 7288f87a),
+  stacked on `qual/37-fallbacks-3`. `test/parts.mjs` § 9 pins price, gates, shelf, one-per-socket and peak power (table
+  above). Not built: limiter, heat, sound (Open questions). Unverified in the browser (no Chrome on a lane).
