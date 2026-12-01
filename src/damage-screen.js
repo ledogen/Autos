@@ -426,6 +426,14 @@ body.roamer #dmg-screen[class*="diag-"] .ds-row:hover, body.roamer #dmg-screen[c
 #dmg-screen.diag-b .ds-row { padding: 8px 10px; }
 #dmg-screen.diag-b .dr-top { font-size: 14px; }
 #dmg-screen.diag-b .ds-legend { margin-top: 10px; }
+/* Big UI (1.4x zoom, 514 css px of a 720 screen): shorter drawing, a detail pane that scrolls instead of growing, tighter rows */
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { max-height: 96px; overflow-y: auto; min-height: 0; }
+html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(40vh / var(--ui-zoom)); }
+html[data-ui-scale=big] #dmg-screen.diag-b .ds-svg { height: calc(34vh / var(--ui-zoom)); }
+html[data-ui-scale=big] #dmg-screen.diag-b .ds-row { padding: 3px 8px; }
+html[data-ui-scale=big] #dmg-screen.diag-b .dr-top { font-size: 12px; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .dr-sym { line-height: 1.2; margin-top: 0; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-legend { margin-top: 6px; }
 `
 
 export class DamageScreen {
