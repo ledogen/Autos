@@ -40,7 +40,7 @@ export function mountLocal (corner, params) {
       ? -(isFront ? params.trackFront : params.trackRear) / 2
       :  (isFront ? params.trackFront : params.trackRear) / 2,
     y: -(params.cgHeight - params.wheelRadius) +
-      (isFront ? (params.suspensionBodyOffsetFront || 0) : (params.suspensionBodyOffsetRear || 0)),
+      (isFront ? (params.suspensionBodyOffsetFront || 0) : params.suspensionBodyOffsetRear),
     z: isFront
       ? -(params.wheelbase * params.weightRear)
       :  (params.wheelbase * params.weightFront),
@@ -554,12 +554,12 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       // tireStopDampingRatio of the body-on-tire critical (0.5 ⇒ ≈ 5.8 kN·s/m), every contact by the
       // same factor (a rock keeps its own lower rate's proportion); off the stop the road ride's
       // tireDamping is untouched. Faded in over the stop's first TIRE_STOP_RAMP of overshoot.
-      const travel = isFront ? (params.suspensionTravelFront || 0.12) : (params.suspensionTravelRear || 0.14)
+      const travel = isFront ? params.suspensionTravelFront : params.suspensionTravelRear
       const onStop = Math.min(1, Math.max(0, (strutCompI - travel) / TIRE_STOP_RAMP))
       let stopMult = 1
       if (onStop > 0) {
         const mCorner = params.mass * (isFront ? params.weightFront : params.weightRear) / 2
-        const cStop = (params.tireStopDampingRatio ?? 0) * 2 * Math.sqrt(params.tireStiffness * mCorner)
+        const cStop = params.tireStopDampingRatio * 2 * Math.sqrt(params.tireStiffness * mCorner)
         stopMult = 1 + onStop * Math.max(0, cStop / params.tireDamping - 1)
       }
       for (let ci = 0; ci < nC; ci++) {
@@ -594,7 +594,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
         if (sv) {
           // A debris contact damps at its own rate (params.tireDampingDebris, BUG-99): the road's
           // is a ride tune, and against a free rock it decides whether the carcass ever bottoms.
-          eng = Math.min(1, c.depth / TIRE_DAMP_ENGAGE) * (params.tireDampingDebris ?? params.tireDamping) / params.tireDamping
+          eng = Math.min(1, c.depth / TIRE_DAMP_ENGAGE) * params.tireDampingDebris / params.tireDamping
           cvE = -((_mountVX[i] - sv.x) * c.normal.x + (_mountVY[i] - sv.y) * c.normal.y + (_mountVZ[i] - sv.z) * c.normal.z) * eng
           cvV = bUp * eng
         } else { cvE = -(_mountVX[i] * c.normal.x + _mountVY[i] * c.normal.y + _mountVZ[i] * c.normal.z); cvV = bUp }
@@ -635,7 +635,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       if (bumpOvershoot > 0) {
         const u = bumpOvershoot / (params.bumpStopProgressiveM || 0.05)
         kBump = params.bumpStopStiffness * Math.min(8, 1 + u * u)
-        cBump = strutCompVelI > 0 ? (params.bumpStopDamping || 0) : 0
+        cBump = strutCompVelI > 0 ? params.bumpStopDamping : 0
       }
       // Droop stop: engages when strut extends past rest (strutComp < 0); pulls hub back toward body (positive)
       const droopOvershoot = -strutCompI  // positive when strutComp < 0
@@ -829,7 +829,7 @@ export function computeStaticEquilibrium (p) {
     const hubY       = wheelRadiusOf(i, p) - tireComp   // FEAT-330: this corner's tire; the mount below stays the chassis'
     // Subtract suspensionBodyOffset to invert getWheelPosition's mount-Y (which now includes it,
     // BUG-05) — keeps the spawn height exact at any ride-height tuning instead of settling a frame.
-    const bodyOffset = isFront ? (p.suspensionBodyOffsetFront || 0) : (p.suspensionBodyOffsetRear || 0)
+    const bodyOffset = isFront ? (p.suspensionBodyOffsetFront || 0) : p.suspensionBodyOffsetRear
     bodyYCorner[i]   = hubY + (L_S - strutComp[i]) + (p.cgHeight - p.wheelRadius) - bodyOffset
   }
   // Use average of front-pair bodyY for initial CG height (front/rear should be nearly equal

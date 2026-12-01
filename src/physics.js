@@ -104,7 +104,7 @@ function getBrakeTorque (wheelIndex, vehicleState, params, longVel) {
   // FEAT-126: in a MANUAL, S is always just the brake — reverse is a gear (R), not the pedal.
   // ABS (src/abs.js) owns the line pressure at each wheel when present: the pedal, less whatever the
   // controller has vented. Without vehicleState.abs (headless gates) the pedal goes straight through.
-  const maxBt = isRear ? (params.maxBrakeTorqueRear ?? 800) : (params.maxBrakeTorqueFront ?? 1200)
+  const maxBt = isRear ? params.maxBrakeTorqueRear : params.maxBrakeTorqueFront
   let service = 0
   if (vehicleState.brake > 0 && (longVel > REV_THRESHOLD || params.transmissionType === 'manual')) {
     service = (vehicleState.abs ? vehicleState.abs.p[wheelIndex] : vehicleState.brake) * maxBt * brakeDmg
@@ -227,7 +227,7 @@ export const CHASSIS_PROFILE = {
 export function rollBalance (params) {
   const deg = 180 / Math.PI
   return {
-    wheelsDeg: Math.atan2(params.trackFront / 2 + (params.wheelWidth || 0.25) / 2, params.cgHeight) * deg,
+    wheelsDeg: Math.atan2(params.trackFront / 2 + params.wheelWidth / 2, params.cgHeight) * deg,
     roofDeg: 180 - Math.atan2(CHASSIS_PROFILE.cabHalfW, CHASSIS_PROFILE.roofY) * deg,
   }
 }
@@ -540,7 +540,7 @@ export function syncChassisMass (engine, chassis, params) {
  *  `tireR`. APPROXIMATION (FEAT-333): the disk, not the corner's wheelInertiaOf — the core only answers debris within one
  *  step and is re-seated on the hub's velocity every step, so its spin tensor never reaches the wheel's ω. */
 function wheelCoreInertia (tireR, mu, params) {
-  const R = tireR - WHEEL_SOFT_BAND, w = params.wheelWidth || 0.25
+  const R = tireR - WHEEL_SOFT_BAND, w = params.wheelWidth
   const across = mu * (R * R / 4 + w * w / 12)
   return { x: mu * R * R / 2, y: across, z: across }
 }
@@ -655,7 +655,7 @@ const RIM_MATERIAL = { friction: 0.5, restitution: 0, group: GROUP_CHASSIS, coll
  */
 function wheelCorePoints (cx, cy, cz, tireR, params) {
   const R = tireR - WHEEL_SOFT_BAND
-  const halfW = (params.wheelWidth || 0.25) / 2
+  const halfW = params.wheelWidth / 2
   const pts = []
   for (let k = 0; k < RIM_SIDES; k++) {
     const a = (k + 0.5) * 2 * Math.PI / RIM_SIDES   // +0.5 so a FLAT faces down, not a vertex
@@ -816,7 +816,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     let slab = null
     if (corner !== undefined) {
       _slab.axis = _axle[corner]
-      _slab.halfWidth = (params.wheelWidth || 0.25) / 2 + ahead
+      _slab.halfWidth = params.wheelWidth / 2 + ahead
       slab = _slab
     }
     const dyn = engine.contactSphere({ x: cx, y: cy, z: cz }, r + ahead, { collidesWith: GROUP_DEBRIS, dynamicOnly: true, skipWeldedTo: chassis, slab })
@@ -902,7 +902,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const tx = sx / slide, ty = sy / slide, tz = sz / slide
     const I = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, as the ω solve
     const lever = a.x * (cy * tz - cz * ty) + a.y * (cz * tx - cx * tz) + a.z * (cx * ty - cy * tx)   // â·(r × t)
-    const mu = (params.frictionCoeff ?? 1) * (params.pacejkaD ?? 1) * (params._tireMuScale?.[i] ?? 1)
+    const mu = params.frictionCoeff * (params.pacejkaD ?? 1) * (params._tireMuScale?.[i] ?? 1)
     const J = Math.min(slide / (proxyYield(p, rx, ry, rz, tx, ty, tz) + lever * lever / I), mu * Fn * dts)
     if (!(J > 0)) return null
     const jx = J * tx, jy = J * ty, jz = J * tz
@@ -1056,7 +1056,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
         // The normal is the residual plus the strut share; its part across the axle points from the cap edge to the hub.
         const ux = xz.x + fzS * up.x - xa * A.x, uy = xz.y + fzS * up.y - xa * A.y, uz = xz.z + fzS * up.z - xa * A.z
         const ul = Math.hypot(ux, uy, uz), ur = ul > 1e-9 ? -wheelRadiusOf(i, params) / ul : 0
-        const hw = (xa > 0 ? -1 : 1) * (params.wheelWidth || 0.25) / 2
+        const hw = (xa > 0 ? -1 : 1) * params.wheelWidth / 2
         rHubX += tilt * (hw * A.x + ur * ux); rHubY += tilt * (hw * A.y + ur * uy); rHubZ += tilt * (hw * A.z + ur * uz)
       }
       totalForce.x  += xz.x
@@ -1073,7 +1073,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
         let vz = v.z + w.x * rHubY - w.y * rHubX
         const vn = vx * nx + vy * ny + vz * nz
         vx -= vn * nx; vy -= vn * ny; vz -= vn * nz
-        const k = -(params.frictionCoeff ?? 1) * (params._tireMuScale?.[i] ?? 1) * N
+        const k = -params.frictionCoeff * (params._tireMuScale?.[i] ?? 1) * N
                 / Math.max(Math.hypot(vx, vy, vz), SIDEWALL_V_REG)
         const fx = vx * k, fy = vy * k, fz = vz * k
         totalForce.x += fx; totalForce.y += fy; totalForce.z += fz
@@ -1087,7 +1087,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // ── Step 3: Per-wheel force accumulation ──────────────────────────────────
   // BUG-20: friction-circle break-away limit on the stored slip (in Pacejka-ARGUMENT space × vRef,
   // so it auto-scales with tireSlipVelRef). Shared by the force block and the ω integrator.
-  const sBreak = (params.tireBreakawaySlip || 0.18) * (params.tireSlipVelRef || 1.0)
+  const sBreak = (params.tireBreakawaySlip || 0.18) * params.tireSlipVelRef
   for (let i = 0; i < 4; i++) {
     const rW = wheelRadiusOf(i, params)   // FEAT-330: this corner's fitted tire
     // Phase 4: write per-wheel fz from substep result FIRST (D-12), then airborne check (D-14).
@@ -1238,7 +1238,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // BUG-167: no speed floor on the ground. At rest the relaxation term is 0 and the deflection holds (a
       // parked truck does not creep); the carcass damper below settles it. SLIP_EPSILON is airborne-only.
       const vCon       = Math.max(Math.abs(omegaCur), Math.abs(longVelCur))
-      const L          = params.tireRelaxationLength || 0.3
+      const L          = params.tireRelaxationLength
       const relaxDen   = 1 + dt * vCon / L
       const sLongPrev  = vehicleState.slipLong[i]
       const sLatPrev   = vehicleState.slipLat[i]
@@ -1304,7 +1304,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // Straight-line it cancels left against right; in a corner the loaded outside wheel wins,
       // which is why negative camber pays off only once weight has transferred.
       if (lean !== 0) {
-        wheelForce.addScaledVector(wheelRight, (params.camberThrustCoeff || 0) * Fn * lean)
+        wheelForce.addScaledVector(wheelRight, params.camberThrustCoeff * Fn * lean)
       }
       totalForce.add(wheelForce)
       totalTorque.add(new THREE.Vector3().crossVectors(rContact, wheelForce))
@@ -1457,7 +1457,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // so scaling by Σ Fn means the drag vanishes when airborne and matches static weight on flat ground.
   // 0.05 m/s deadband prevents creep oscillation at standstill.
   {
-    const Cr = params.rollingResistanceCoeff || 0
+    const Cr = params.rollingResistanceCoeff
     if (Cr > 0 && totalGroundFn > 0) {
       const vx = vehicleState.velocity.x
       const vz = vehicleState.velocity.z
@@ -1476,7 +1476,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // is what settles top-gear cruise at a believable terminal speed. Applies in air too (body drag).
   // aeroDragArea is the lumped Cd·A [m²]; 0 disables. ρ ≈ 1.225 kg/m³ (sea-level air) folded into ½ρ.
   {
-    const CdA = params.aeroDragArea || 0
+    const CdA = params.aeroDragArea
     if (CdA > 0) {
       const HALF_RHO = 0.6125   // ½ · 1.225 kg/m³
       const vx = vehicleState.velocity.x
@@ -1578,7 +1578,7 @@ function stepAirborneWheel (i, vehicleState, params, dt, longVel) {
   vehicleState.wheelOmega[i] = params._wheelCollapseR?.[i] || (brakeTorque > 0 && Math.sign(omegaNew) !== spinSign) ? 0 : omegaNew
   if (vehicleState.slipLong && vehicleState.slipLat) {
     const vCon = Math.max(Math.abs(omega0 * wheelRadiusOf(i, params)), SLIP_EPSILON)
-    const relaxDen = 1 + dt * vCon / (params.tireRelaxationLength || 0.3)
+    const relaxDen = 1 + dt * vCon / params.tireRelaxationLength
     vehicleState.slipLong[i] /= relaxDen
     vehicleState.slipLat[i]  /= relaxDen
   }
@@ -1608,9 +1608,9 @@ const SLIP_EPSILON = 0.05
  * break-away force (breakawayScale), so a wheel breaking loose from rest never feels it: driving is main's to < 1 %.
  */
 function carcassDamping (k, Fn, vCon, params) {
-  const fade = 1 - vCon / (params.tireCarcassDampV || 1)
+  const fade = 1 - vCon / params.tireCarcassDampV
   if (!(fade > 0) || !(k > 0) || !(Fn > 0)) return 0
-  return fade * 2 * (params.tireCarcassDampRatio ?? 0) * Math.sqrt(k * Fn / 9.81)
+  return fade * 2 * params.tireCarcassDampRatio * Math.sqrt(k * Fn / 9.81)
 }
 
 /**

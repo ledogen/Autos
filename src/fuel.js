@@ -152,7 +152,7 @@ export function stepFuel (vehicleState, params, dt) {
     const rpm = st?.engineRPM ?? params.engineIdleRPM
     const redline = params.engineRedlineRPM
     const cut = rpm > redline ? Math.max(0, 1 - (rpm - redline) / 200) : 1   // the limiter cuts fuel with torque
-    const gph = fuelRateGph(fuelMapFor(params), rpm, st?.pedal ?? 0) * cut * (params.fuelBurnScale ?? 1)
+    const gph = fuelRateGph(fuelMapFor(params), rpm, st?.pedal ?? 0) * cut * params.fuelBurnScale
     f.gal = Math.max(f.floorGal, f.gal - gph * dt / 3600)
     stepSputter(f, params, dt, gph / 3600)
     if (f.gal <= 0 && ign) {
