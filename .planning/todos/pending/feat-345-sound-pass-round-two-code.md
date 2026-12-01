@@ -91,7 +91,7 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - [ ] Rod knock audible (PeriodicWave normalisation); its ▶ back on the FEAT-120 card (the `knock-sweep` driver was deleted from `tools/dashboard/app.html` in 089fe6de: re-add it from git)
 - [ ] Tick train, miss thud, pump nozzle and synth coin removed
 - [ ] Coins on paid and on paying (with FEAT-344)
-- [ ] Rank missed: the mug-break take (with FEAT-344)
+- [x] Rank missed: the mug-break take (with FEAT-344)
 - [ ] Bush crash: a new voice on the bush overlap, speed dependent
 - [ ] Crickets −20 %
 - [ ] Phone: one ring
@@ -109,3 +109,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - 2026-12-01 — orchestrator: landed on main 0e5e4b38; follow-up lane started for the bed's POI choice and the stream poll cost.
 - 2026-12-01: BUG fixed: the job-site bed took `poiSystem.nearest()` of ANY type and then checked `type === 'workSite'`, so a nearer shop/house silenced it. `PoiSystem.nearest` now takes a `type` filter (poi.js), main.js `_stepAmbienceBeds` asks for 'workSite'. Gate `test/poi-nearest-type.mjs`.
 - 2026-12-01: MEASURED the 4 Hz stream poll headless (3 random seeds, 600 polls each at 24 m/s through fresh cells). Cold, nothing prebuilt: median 0.04 ms, p99 2.6-3.6 ms, worst 4-8 ms on a new cell, 45-51 ms on the very first poll (first water-cell build + JIT). Warm: worst 0.14-0.22 ms. The cold cost is the water-cell build (streamMaxLength 1400 m margin = 9x9 cells), which terrain chunk carving (terrain.js:1365 `streamsNear`) already pays ahead of the car; with an 800 m terrain-like query run first the poll is worst 0.17-0.25 ms. So the poll itself is not the hitch. No change. Unverified in-browser (no Chrome allowed): whether a hitch exists comes from the shared cell build, not this poll.
+- 2026-12-01: rank missed wired in main.js `_updateRankTimer`: `money/rank-missed` (gain 0.8, a guess) plays once each time the band under the arrow gets worse. That is the old `_rtBreakLetter` event (FEAT-87 4273b443; hook deleted with the letter tile in FEAT-342/DEC-560). By ear only: no gate observes played samples.

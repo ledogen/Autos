@@ -8867,6 +8867,7 @@ const _hmTopH = () => DAY_PARAMS.satietyCapH
 const RT = RANK_TIMER_PARAMS
 let _rtEls = null, _rtKey = null, _rtLayout = null, _rtPrev = -1
 let _rtBeatT = 0, _rtShown = false
+let _rtLetter = null   // FEAT-345: the band last seen under the arrow; a worse one = a line went past
 let _rtNearKey = null, _rtNear = false   // R-22: the near-the-goal latch, per job
 function _rankTimerSource () {
   const m = missionSystem
@@ -8977,7 +8978,7 @@ function _updateRankTimer () {
     // A new job in hand: lay the tape out from its contract (the gate's mark is the only part that moves with it).
     _rtKey = src.key
     _rtLayout = rankTimerLayout(src.par, src.thresholds, src.gate)
-    _rtPrev = -1; _rtShown = false
+    _rtPrev = -1; _rtShown = false; _rtLetter = null
     E.root.classList.remove('rt-lost', 'rt-slow')
     E.root.style.display = 'none'
     E.gate.classList.remove('lost')
@@ -8994,6 +8995,9 @@ function _updateRankTimer () {
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
   _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
+  // FEAT-345: the old tile-shatter's event (FEAT-87, a line goes past) takes the recorded mug break, once per rank missed. Gain 0.8 is a guess (as money/paying).
+  if (_rtLetter && f.letter !== _rtLetter) playSample('money/rank-missed', { gain: 0.8 })
+  _rtLetter = f.letter
   // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
   // re-trigger it). Both fire once, on the crossing frame.
   const now = performance.now() / 1000
