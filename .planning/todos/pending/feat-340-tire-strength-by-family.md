@@ -12,16 +12,47 @@ lane: unplaced
 # FEAT-340: Tire strength by family (DEC-531)
 
 ## Next steps
-Build DEC-531's table as per-family factors in data/parts.js. After BUG-281, so the factors scale a threshold that is read against a real force.
+Built on `land/feat-340-tire-tables` (not merged). Owner: the two picks under Open questions, then a drive on old and all-terrain tires over rocks. Orchestrator: land after the picks (or as-is: the picks only add to it).
 
 ## Summary
 Rock impacts: old 0.7 x today, standard and sport as today, all-terrain 1.5 x. Shock loading: old as today, standard and sport 1.2 x, all-terrain 1.5 x. Note: the starting jalopy runs old tires, so it gets weaker against rocks.
 
+## Description
+### What the two words map to (damage.js's four tire-pop thresholds)
+- **Rock impacts** (`rock`): the hazard pops (core force 100 kN, pinch work 2000 J), and a rim pinch (80 kN) in a step where a hazard rock is squashing the carcass onto the rim. That last one is how the BUG-281 rubble pops arrived.
+- **Shock loading** (`shock`): the bump-stop puncture curve (worn tires, below 50 %) and a rim pinch (80 kN) on the ground: a landing or a kerb.
+- The factor multiplies the threshold in its own unit (N or J). On the pinch work, 1.5 × the energy is about 1.22 × the impact speed.
+- Data: `TIRE_STRENGTH` in data/parts.js. src/parts.js `_corner` publishes the fitted tire's row per corner on `params._tireStrength`, and damage.js reads it (1 when unset).
+- Approximation, flagged: a road-path rim pinch counts as a rock impact if ANY hazard contact was past the soft band in that step (`rimHazardSoft > 0`). A ground pinch with a rock touching at the same moment reads as a rock impact.
+
+### Measured (headless, stock 0.368 m tire geometry on every family, so only the factor differs)
+Rock: `census-rock-strike --big --family=…` (270 hits per speed, one resting rock, front-left), pops per speed, 5 → 55 mph in 5s:
+- old 0.7: 0 0 6 23 40 51 24 29 31 31 50 (2.2 % at 15 mph, 19 % at 30, 19 % at 55)
+- standard/sport 1.0 (today): 0 0 1 2 4 15 9 11 8 13 32
+- all-terrain 1.5: 0 0 0 0 1 0 0 2 0 1 13
+Rubble (`bug281-rubble-pop-lab --seeds=40`, 80 boss rocks per heap): 5 m/s 0 / 0 / 0 pops for old / standard / all-terrain; 10 m/s 5 / 4 / 1.
+Shock: flat drops, peak front bump-stop force → drop that pops a worn tire, today → ×1.2 → ×1.5: 50 % tire 84 kN 3.3 m → 101 kN 3.8 m → 126 kN 4.4 m; 25 % 72 kN 2.9 m → 86 kN 3.4 m → 108 kN 4.1 m; 10 % 30 kN 1.6 m → 36 kN 1.8 m → 45 kN 2.1 m. The rim pinch (any condition) is 80 → 96 → 120 kN, but the rim residual climbs about 40 kN per 10 cm of drop near 7 m, so the pop drop moves only 7.0 → about 7.1 m. Kerbs read the same force (45 mph straight 79 kN, 45° 215 kN, per damage.js).
+
 ## Tracker
-- [ ] Factors in data, read by the damage model
-- [ ] Gate
+- [x] Factors in data, read by the damage model
+- [x] Gate (`damage-hazard-puncture` §3: every family's rock and shock edge, and the fitted tire publishing its row)
+- [ ] Owner picks (the load-range E tire; the rubble rim pinch as rock)
 - [ ] Owner feel
+
+## Decisions
+- DEC-531 — the table, as ruled. Owner 2026-11-30 (card feat340-tire-strength-after-fix): "Keep the table as ruled."
+
+## Open questions
+- The load-range E tire (family hd) is not in DEC-531, so it stays at today's 1 × both, which leaves it below the standard tire on shock (1.2). Pick: (a) leave it, (b) rock 1, shock 1.5 (stiff sidewalls carry shock, the tread is ordinary), (c) as the all-terrain, 1.5 × both. Recommendation: (b).
+- A rim pinch while a rock squashes the carcass is built as a rock impact (that is what popped the owner's two all-terrain tires). Pick: (a) keep, (b) count every rim pinch as shock loading. Recommendation: (a).
+
+## Links
+DEC-531 · BUG-281 · test/damage-hazard-puncture.mjs · test/census-rock-strike.mjs · test/bug281-rubble-pop-lab.mjs
+
+## Files
+data/parts.js (TIRE_STRENGTH), src/parts.js (_corner), src/damage.js (strength, the three pop sites), src/damage-hud.js (note), test/damage-hazard-puncture.mjs, test/census-rock-strike.mjs, test/bug281-rubble-pop-lab.mjs (--family)
 
 ## Log
 - 2026-11-28 — minted by the orchestrator from the owner's boss drive notes.
 - 2026-11-30 — owner (card feat340-tire-strength-after-fix): 'Keep the table as ruled'. The ruling stands after the BUG-281 fix; tune its numbers against the fixed physics.
+- 2026-12-01 — lane agent, `land/feat-340-tire-tables`: DEC-531 table built in data and read by the damage model; gate §3 green; `fingerprint-physics` identical (the damage model is not in it, and no physics changed). Numbers above. Unverified: owner feel.
