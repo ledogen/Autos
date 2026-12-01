@@ -111,7 +111,7 @@ let orbitRadius  = ORBIT_RADIUS_DEFAULT // actual camera-to-car distance, synced
 // FEAT-125 right-stick look: the stick drives the SAME orbit angles as the drag (chase, camp focus)
 // and the same hood look offset, as a RATE. While padLookT > 0 the view counts as dragged; it is
 // re-armed to PAD_PARAMS.orbitHold by any deflection and runs down once the stick is centred, so
-// the chase swing-back (or hood recentre) starts orbitHold seconds after the last touch (FEAT-337: 0 by default, so on release).
+// the chase swing-back (or hood recentre) starts orbitHold seconds after the last touch (DEC-575: a settings slider, 2 s by default).
 let padLookT     = 0
 let _stickLook   = false   // the right stick is deflected this frame
 let padReturnT   = 0   // FEAT-337: seconds left of the eased return onto the vehicle heading, armed when the look ends
@@ -539,12 +539,12 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
       const boost   = swinging ? CHASE_SWING_BOOST : 1
       if (snap) camYaw = bodyYaw
       else {
-        // FEAT-337: just after the stick lets go, the yaw closes the error in orbitReturn seconds (≈98 % by then) with no rate cap.
-        if (padReturnT > 0 && calm) camYaw += yawErr * (1 - Math.exp(-4 * followDt / PAD_PARAMS.orbitReturn))
-        else {
-          const cap = CHASE_YAW_MAX_RATE * boost * horiz * horiz * followDt
-          camYaw   += Math.max(-cap, Math.min(cap, yawErr))
-        }
+        // FEAT-337 / DEC-575: just after the stick lets go, the yaw closes the error in orbitReturn seconds (≈98 % by then) with no
+        // rate cap, weighted by orbitReturnGain: 0 = the old capped swing-back exactly, 1 = the full ease, between = the blend.
+        const cap = CHASE_YAW_MAX_RATE * boost * horiz * horiz * followDt
+        let step  = Math.max(-cap, Math.min(cap, yawErr))
+        if (padReturnT > 0 && calm) step += PAD_PARAMS.orbitReturnGain * (yawErr * (1 - Math.exp(-4 * followDt / PAD_PARAMS.orbitReturn)) - step)
+        camYaw += step
       }
       const yawQ = _yawQ.setFromAxisAngle(_AXIS_Y, camYaw)
 

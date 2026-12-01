@@ -231,7 +231,7 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }
   putTruck({ parts: parts.snapshot(), gearbox: 'auto' }, st)
   const p2 = { ...RANGER_PARAMS }, ps2 = new PartsSystem({ params: p2, damage: new DamageModel({ params: p2 }) })
-  ps2.start(); ps2.restore(loadTruck(st).parts)
+  ps2.start(); ps2.restore(loadTruck(0, st).parts)
   check('save: a saved truck restores its engine and its mods', JSON.stringify([p2.engine, p2.engineTorqueCurve, p2.engineInertia]) === want)
   parts.start()
   check('engine: back to stock puts the V6 curve back exactly', JSON.stringify(params.engineTorqueCurve.filter(([r]) => ENGINES.vulcan30.engineTorqueCurve.some(([q]) => q === r)))

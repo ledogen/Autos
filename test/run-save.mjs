@@ -12,7 +12,7 @@
 //      identical board at every later hour. A call that did not take (an offer no longer live) is not
 //      logged, so a replay never re-tries it.
 import * as save from '../src/save.js'
-import { putTruck, loadTruck, putRun, loadRun, hasRun, clearRun, logBoard, RUN_SAVE_VERSION } from '../src/save.js'
+import { putTruck, loadTruck, loadTrucks, truckName, putRun, loadRun, hasRun, clearRun, logBoard, RUN_SAVE_VERSION } from '../src/save.js'
 import { OfferBoard } from '../src/offer-board.js'
 
 let fails = 0
@@ -29,17 +29,25 @@ const memory = () => {
 {
   const st = memory()
   const truck = { parts: { fitted: { tireFront: 'tireStock' }, condition: { engine: 0.4 }, flat: [false, true, false, false] }, gearbox: 'manual' }
-  check('no truck yet is null', loadTruck(st) === null)
+  check('no truck yet is null', loadTruck(0, st) === null && loadTrucks(st).length === 0)
   check('putTruck stores', putTruck(truck, st))
-  check('truck round-trips', JSON.stringify(loadTruck(st)) === JSON.stringify(truck))
+  check('truck round-trips', JSON.stringify(loadTruck(0, st)) === JSON.stringify(truck))
   putRun({ x: 1 }, st); clearRun(st)
-  check('the run save ending leaves the truck', loadTruck(st) !== null)
-  putTruck({ ...truck, gearbox: 'auto' }, st)
-  check('the latest win replaces it', loadTruck(st).gearbox === 'auto')
+  check('the run save ending leaves the truck', loadTruck(0, st) !== null)
+  putTruck({ ...truck, gearbox: 'auto' }, st)   // DEC-575: each win is kept, in win order
+  check('the next win is truck 2, truck 1 stays', loadTrucks(st).length === 2 && loadTruck(0, st).gearbox === 'manual' && loadTruck(1, st).gearbox === 'auto')
+  check('named by win order', truckName(0) === 'Winning truck 1' && truckName(3) === 'Winning truck 4')
+  { // migration: the pre-DEC-575 single slot becomes truck 1, ahead of newer wins, and is retired
+    const m = memory()
+    m.m.set('autos-truck/1', JSON.stringify({ v: RUN_SAVE_VERSION, truck }))
+    check('old single truck reads as truck 1', loadTrucks(m).length === 1 && loadTruck(0, m).gearbox === 'manual' && !m.m.has('autos-truck/1'))
+    putTruck({ ...truck, gearbox: 'auto' }, m)
+    check('a win after migration is truck 2', loadTrucks(m).length === 2 && loadTruck(1, m).gearbox === 'auto')
+  }
   // The row needs its button: FEAT-205 shipped the option table without one, so the row never drew (owner, 2026-11-28).
   const { readFileSync } = await import('node:fs')
   check('index.html has the winning-truck row button', readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('class="mm-sel" data-key="truck"'))
-  st.m.set('autos-truck/1', '{junk'); check('corrupt is null and dropped', loadTruck(st) === null && st.m.size === 0)
+  st.m.set('autos-trucks/1', '{junk'); check('corrupt list reads as none', loadTrucks(st).length === 0)
 }
 
 // ── 1. one slot, always now ──────────────────────────────────────────────────────────────────────

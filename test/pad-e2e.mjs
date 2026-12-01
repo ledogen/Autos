@@ -220,7 +220,9 @@ const off = () => js(`(() => { const c = __cam().position, p = __vs.position, q 
   return Math.atan2(Math.sin(cb - behind), Math.cos(cb - behind)) * 180 / Math.PI })()`)
 await js('__fp.axes[2] = 1'); await sleep(600); await js('__fp.axes[2] = 0')
 const o1 = await off(); check(Math.abs(o1) > 45, `0.6 s full right stick orbits the view (${o1.toFixed(0)} deg off behind)`)
-await sleep(1500); const o2 = await off(); check(Math.abs(o2) < 5, `FEAT-337: 1.5 s after release the view is back behind the truck (${o2.toFixed(0)} deg)`)
+// DEC-575: the defaults are the OLD re-centre (orbitHold 2 s, strength 0), so a stopped truck's view lingers again.
+await sleep(1500); const o2 = await off(); check(Math.abs(o2 - o1) < 3, `1.5 s after release it HOLDS (${o2.toFixed(0)} deg)`)
+await sleep(2500); const o3 = await off(); check(Math.abs(o3 - o1) < 3, `stopped, ~4 s after release it still lingers (${o3.toFixed(0)} deg)`)
 // FEAT-194 part 1 + DEC-255: on the AUTOMATIC (this truck) LT at rest is the reverse pedal and releases the park
 // latch like gas (the manual keeps it a pure brake: test/park-brake.mjs). The LT hold backs the truck out, so the
 // D-pad → hold below puts it back parked at rest for the checks after.
