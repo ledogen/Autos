@@ -37,8 +37,8 @@
 // the deeds gate is the thing to hurry for. Base and tip are both shares of the same max, so the tip
 // keeps its share of the PAY; against the day's costs it shrinks, by design. What does NOT move is the pair of
 // RATIOS the bands sit between. DEC-572 (owner, 2026-11-30): the tip steps at the rank lines, so the
-// rank scroller shows exactly where the pay changes (rankBand is the one line function, shared with
-// par.js gradeRun).
+// rank scroller shows exactly where the pay changes (rankBand, in par.js, is the one line function, shared with
+// gradeRun).
 //
 // SM-INV-2 — the difficulty ramp lives HERE, never in par. The rank thresholds step by REGION
 //   (RANK_TABLE, owner 2026-10-21 — design-amendments-2026-10-21-mission-recut.md §11b; the day
@@ -52,12 +52,14 @@
 //   letter (FEAT-138 — haul's count, freight's kg, fragile's health, courier's time). Run-layer,
 //   resets with the run. Points buy access (region gating, SM-4); money buys parts (SM-3).
 //
-// Isolation discipline (the story.js / day.js rule): imports NOTHING. Day arrives through the
+// Isolation discipline (the story.js / day.js rule): imports only the leaf par.js (rankBand, DEC-572; par.js imports nothing). Day arrives through the
 // deps adapter; thresholds flow OUT to par.js's gradeRun as an argument. Headless by nature.
 //
 // ECONOMY_PARAMS lives here, deliberately NOT in RANGER_PARAMS: an economy key landing in that
 // object would re-route the whole world every time a payout tunable moved (the same reason
 // DAY_PARAMS and POI_PARAMS stand apart).
+
+import { rankBand } from './par.js'
 
 /**
  * Tunables. ⚠ PROVISIONAL (FEAT-53, 2026-08-01) — the owner's balancing pass (Phase D) replaces
@@ -250,15 +252,6 @@ export function fragileLines (region, tier, km) {
     const d = ECONOMY_PARAMS.fragileLinePerKm[tier] * Math.max(0, km || 0)
     const ease = (x) => Math.max(0, Math.round((x - d) * 100) / 100)
     return { S: ease(t.S), A: ease(t.A), B: ease(t.B), C: ease(t.C) }
-}
-
-/**
- * The rank band of a time ratio against a job's thresholds `{S, A, B, C}` (ratio ≤ line is the better band).
- * THE one rank-line function: par.js gradeRun letters through it and tipShare() pays through it, so the
- * HUD's rank and the tip can never disagree.
- */
-export function rankBand (ratio, t) {
-    return ratio <= t.S ? 'S' : ratio <= t.A ? 'A' : ratio <= t.B ? 'B' : ratio <= t.C ? 'C' : 'D'
 }
 
 /** DEC-572: the share of the full tip a drive at `ratio` earns — TIP_SHARE of its rank band, 0 past `tipZero`. */

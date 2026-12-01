@@ -13,7 +13,7 @@
 //      points may ever increase with time taken.
 //   4. SM-INV-2 (as amended) — the difficulty ramp lives in dayTier + rank thresholds; day 1
 //      deep-equals par.js's RANK_THRESHOLDS_DEFAULT, C IS par (C === 1.0) on EVERY day and never
-//      tightens, S stays reachable at day 20, and economy.js imports nothing (so `day` cannot
+//      tightens, S stays reachable at day 20, and economy.js imports only par.js's rankBand (so `day` cannot
 //      reach computePar even by accident).
 //   5. The terms lock — a job settles on the region tier/thresholds frozen at ACCEPT, not at finish.
 //      FEAT-168: the day no longer moves pay (payTier = regionTier); dayTier is the COST curve.
@@ -22,12 +22,12 @@
 //
 // Pure node: no THREE, no worldgen, no DOM.
 import {
-  rankBand, ECONOMY_PARAMS, dayTier, regionTier, rankTable, payoutFor, pointsFor,
+  ECONOMY_PARAMS, dayTier, regionTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, basePay, payRange, splitPayout, bonusEarned, RANKS,
   expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
 } from '../src/economy.js'
 import { RANK_COLOR } from '../src/ui-colors.js'
-import { gradeRun, RANK_THRESHOLDS_DEFAULT, amountGrade, PAR_SLACK } from '../src/par.js'
+import { gradeRun, rankBand, RANK_THRESHOLDS_DEFAULT, amountGrade, PAR_SLACK } from '../src/par.js'
 import { runState } from '../src/day.js'
 import { itemCost, REWARD_LIST } from '../src/offer-board.js'   // FEAT-199: the item's price, capped at the pay
 import { readFileSync } from 'node:fs'
@@ -489,7 +489,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   }
   check('pure functions referentially transparent over 1000 calls', stable)
   const src = readFileSync(new URL('../src/economy.js', import.meta.url), 'utf8')
-  check('economy.js imports nothing (day can never reach computePar)', !/^\s*import\b/m.test(src))
+  check('economy.js imports only rankBand from par.js (day can never reach computePar)', (src.match(/^import\b.*$/gm) ?? []).join('\n') === "import { rankBand } from './par.js'")
   check('RANK_COLOR covers all five letters', ['D', 'C', 'B', 'A', 'S'].every(k => /^#[0-9a-f]{6}$/i.test(RANK_COLOR[k])))
 }
 

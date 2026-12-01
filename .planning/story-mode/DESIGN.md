@@ -635,11 +635,11 @@ These are the load-bearing walls. Cite them in tickets and code comments as `SM-
   > tip is now ONE share of the full tip per rank band, read off the job's frozen time thresholds: **S 100 % · A 88 % · B 72 % · C 57 % ·
   > D 25 %**, and **0 past the D band's end (ratio 1.348)**. Pay is constant inside a band and drops at each rank line. This REVERSES
   > "continuous, no pay term reads the letter": the rank line is now a pay line, and the rank scroller shows where it falls. Accepted
-  > costs: one second past a line costs a whole band, and speed inside a band earns nothing more. One function (`economy.js tipShare` over
-  > `rankBand`, which `par.js gradeRun` also letters through) so the HUD rank and the tip cannot disagree.
+  > costs: one second past a line costs a whole band, and speed inside a band earns nothing more. One function (`par.js rankBand`, which both
+  > `gradeRun` and `economy.js tipShare` use) so the HUD rank and the tip cannot disagree.
 
-  [RATIFIED 2026-08-01 — was DEFAULT] Payout is a **continuous linear function of the par ratio**,
-  not a set of bins. ~~Three anchors fix the line: **+20% over par pays ~nothing · par pays one day's
+  [RATIFIED 2026-08-01, reversed 2026-11-30 by DEC-572] Payout is base pay (half the max, for completing) plus a **tip that is one fixed
+  share per rank band** of the par ratio, not a continuous line. The older text below is history. ~~Three anchors fix the line: **+20% over par pays ~nothing · par pays one day's
   maintenance · −20% under par pays generously (2×)**.~~ *(anchors re-set 2026-08-16 — see below)*
 
   > ~~**The anchor, stated exactly: a day driven entirely at par is break-even.**~~ Below par you profit,

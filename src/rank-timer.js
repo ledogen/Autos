@@ -26,7 +26,7 @@
 //     gate 'S' is the S/A line, 'A' the A/B line, 'B' the B/C line, 'C' the C/D line. `lost` fires
 //     on exactly the frame elapsed steps over it.
 //   • D IS VISUAL PRESSURE, NOT A CLIFF. `slow` fires when the C/D line goes past so the bar can
-//     make a moment of it; the payout underneath is the same continuous line (SM-INV-4) and this
+//     make a moment of it; the tip underneath steps at these same lines (SM-INV-4, DEC-572) and this
 //     module never touches money. Past D nothing is ahead, so the bar goes calm — there is nothing
 //     left to sweat — and `closeAfterDS` later the strip closes (`barShown`), leaving only the tile.
 //

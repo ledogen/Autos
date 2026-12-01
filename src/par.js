@@ -14,7 +14,7 @@
  *
  * Pure math: no THREE, no DOM, no globals. Consumers pass duck-typed geometry
  * (`curvatureAt(s)`, `tangentAt(s)`, `length`) plus a `gradeAt(s)` elevation callback, so this
- * imports only economy.js's rankBand (itself import-free) and runs headlessly like tire.js.
+ * imports nothing and runs headlessly like tire.js.
  *
  * DESIGN.md ("Where missions and POIs live", RATIFIED 2026-07-20): mission endpoints and POIs
  * are arbitrary (runKey, arcS) points on an edge, never snapped to graph nodes. So the unit of
@@ -22,8 +22,6 @@
  * last partial. The speed profile is solved across the WHOLE chain, not per-segment, or a fast
  * approach into a slow corner one edge later would price as free.
  */
-import { rankBand } from './economy.js'
-
 /**
  * Fixed reference vehicle (SM-INV-2). A competent driver in a competent truck — deliberately
  * NOT the Ranger, and deliberately not tied to it: these are design knobs for the payout curve.
@@ -506,6 +504,15 @@ export function amountGrade (amount, t) {
 }
 
 /**
+ * THE one rank-line function (DEC-572): the band of a time ratio against a job's thresholds `{S, A, B, C}`
+ * (ratio <= line is the better band). gradeRun letters through it and economy.js tipShare() pays through it,
+ * so the HUD's rank and the tip can never disagree.
+ */
+export function rankBand (ratio, t) {
+    return ratio <= t.S ? 'S' : ratio <= t.A ? 'A' : ratio <= t.B ? 'B' : ratio <= t.C ? 'C' : 'D'
+}
+
+/**
  * Grade a finished run against par. Margin is par-relative so it reads the same on a 2-minute
  * hop and a 20-minute haul; the letter is a bucketing of that ratio.
  *
@@ -516,5 +523,5 @@ export function amountGrade (amount, t) {
  */
 export function gradeRun(elapsed, par, thresholds = RANK_THRESHOLDS_DEFAULT) {
     const ratio = par > 0 ? elapsed / par : Infinity
-    return { ratio, letter: rankBand(ratio, thresholds), margin: par - elapsed }   // DEC-572: economy.js rankBand, the line the tip steps on
+    return { ratio, letter: rankBand(ratio, thresholds), margin: par - elapsed }
 }
