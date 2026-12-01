@@ -302,7 +302,14 @@ export class StorySystem {
     // than merely intended: placement can only ever READ a finished network, never feed it. Still
     // behind the loading screen, because it re-bakes the carve tables of the chunks already built
     // around the spawn so the new pads are actually flattened in them.
-    this._d.onRegionLive?.(this._center, this._R)
+    // FEAT-326 PROTOTYPE (slice 10): onRegionLive answers false when the seed, built, has no boss road; the entry is then
+    // refused like an unplayable seed (a fresh run re-rolls: main.js onSeedRejected), before any handover.
+    if (this._d.onRegionLive?.(this._center, this._R) === false) {
+      this._phase = 'rejected'; this._frozen = false; this._report = null
+      this._d.setLoading(false)
+      this._d.onSeedRejected?.(this._seed, null)
+      return
+    }
     // Hold the loading screen until the ground under the player is finished. onRegionLive just
     // re-carved the ring for the pads; lifting the screen here handed the player a world with the
     // terrain still streaming in (measured 2026-09-22: 0 chunks and 0 ground colliders for 0.8 s at
@@ -407,6 +414,9 @@ export class StorySystem {
     const d = Math.hypot(dx, dz)
     if (d <= this._R) { this._armed = true; return }
     if (!this._armed) return   // outside but not yet armed (returning from a mission) — let them in
+    // FEAT-326 PROTOTYPE: past the wall on the boss world's roads (or far out past it, where only they lead) the wall
+    // stands aside; main.js's edge fade brings a truck that leaves them back.
+    if (d > this._R + 100 || this._d.onStoryRoad?.(vehicleState.position.x, vehicleState.position.z)) return
     // Hard wall: clamp back onto the circle and kill the outward velocity component.
     const nx = dx / d, nz = dz / d
     vehicleState.position.x = this._center.x + nx * this._R

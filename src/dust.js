@@ -408,6 +408,31 @@ export class DustSystem {
     part.vz = (Math.random() - 0.5) * SPREAD + backZ * kick
   }
 
+  /**
+   * FEAT-341: a blast's dust, from the same pool and integrator. `n` big puffs thrown out flat across the ground
+   * (DRAG bleeds the throw, so they stop near `R` m out) and n/2 grit grains flung up and out, landing within ~2R.
+   * Integrated and packed by the next update(), like the wheels' own.
+   */
+  burst (x, groundY, z, R, n = 36) {
+    if (this._params.dustEnabled === false) return
+    for (let i = 0; i < n; i++) {
+      this._spawn(x, groundY, z, 1, 0, 0, 0, 1)
+      const part = this._p[(this._cursor + POOL_SIZE - 1) % POOL_SIZE]
+      const a = Math.random() * Math.PI * 2, v = DRAG * R * (0.3 + 0.7 * Math.random())
+      part.vx = Math.cos(a) * v; part.vz = Math.sin(a) * v
+      part.vy = 0.5 + 2 * Math.random()
+      part.scale0 *= 2.6; part.life *= 2.2; part.peak = 0.6
+    }
+    for (let i = 0; i < n / 2; i++) {
+      this._spawnGrit(x, groundY, z, 1, 0, 0, 0, 0, 1)
+      const part = this._p[(this._cursor + POOL_SIZE - 1) % POOL_SIZE]
+      const a = Math.random() * Math.PI * 2, v = 2 + 4 * Math.random()
+      part.vx = Math.cos(a) * v; part.vz = Math.sin(a) * v
+      part.vy = 3 + 4 * Math.random()
+      part.scale0 *= 2.5; part.life = 2
+    }
+  }
+
   /** Pack live puffs into the instanced attributes and upload only the used prefix. */
   _pack () {
     const pos = this._aPos.array, par = this._aParam.array, col = this._aColor.array

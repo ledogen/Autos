@@ -609,7 +609,7 @@
     #mission-panel button:hover, #scenario-panel button:hover, #run-end button:hover, #camp-panel button:hover:not(:disabled) { background: rgba(255,255,255,0.09); color: var(--text-bright); border-color: var(--line-hover); }
     #camp-panel button:disabled { color: var(--text-faint); border-color: var(--line); cursor: default; }
     #camp-panel button .keycap { margin: 0 7px 0 0; }   /* the back's key, before its word (.card-back's order) */
-    #mp-accept { border-color: var(--accept); color: var(--accept-text); }
+    #mp-accept, #cp-prep-go { border-color: var(--accept); color: var(--accept-text); }
     #mp-decline { border-color: var(--line-control); color: var(--text-dim); }
     #mp-export-row { display: none; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
     #mp-note, #mp-driver {
@@ -1817,7 +1817,6 @@
       <button class="mm-sel" data-key="ruleFuel"></button>
       <button class="mm-sel" data-key="ruleTows"></button>
       <button class="mm-sel" data-key="ruleDeath"></button>
-      <button class="mm-sel" data-key="ruleEndless"></button>
       <div class="mm-group">truck</div>
       <!-- FEAT-205: free roam's winning truck; main.js shows it only in free roam with a truck saved. -->
       <button class="mm-sel" data-key="truck"></button>
@@ -1915,8 +1914,8 @@
   <div id="run-end">
     <div class="mp-title" id="re-title"></div>
     <div id="re-body"></div>
-    <!-- FEAT-296: an endless run's camp card goes on (main.js _endRun); every other card has the one way out. -->
-    <div id="re-actions"><button id="re-keep" style="display:none">keep playing</button><button id="re-menu">main menu</button></div>
+    <!-- DEC-534: a win asks, keep playing or end run (main.js _endRun); every other ending has the one way out. -->
+    <div id="re-actions"><button id="re-keep" style="display:none" data-primary>keep playing</button><button id="re-end" style="display:none">end run</button><button id="re-menu">main menu</button></div>
   </div>
   <div id="scenario-panel">
     <div class="mp-title" id="sp-title">scenario</div>
@@ -2158,11 +2157,15 @@
       <button id="cp-cook">cook a potato &middot; 30 min</button>
       <button id="cp-cook-beans">heat a can of beans &middot; 30 min</button>
       <button id="cp-cook-groceries">cook groceries &middot; 30 min</button>
+      <button id="cp-boss">take the run past the slides</button>
+      <button id="cp-shop">shop</button>
       <button id="cp-item">inventory</button>
       <button id="cp-map">open map</button>
       <button id="cp-spirits" disabled title="not implemented yet">talk to the spirits (wip)</button>
       <button id="cp-sleep-go">sleep</button>
       <button id="cp-sleep-back">back</button>
+      <button id="cp-prep-go">go</button>   <!-- FEAT-326 slice 11: the preparation card (src/boss-prep.js) -->
+      <button id="cp-prep-back">not yet</button>
     </div>
   </div>
 

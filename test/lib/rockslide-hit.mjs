@@ -132,10 +132,10 @@ export async function driveSlide (w, debris, cand, v, lane, seed, { maxS = 40, o
 }
 
 /** The world + debris for a seed, the truck parked out of the way. */
-export async function hitWorld (seed) {
+export async function hitWorld (seed, opts = {}) {
   const P = { ...RANGER_PARAMS, _tireFz: [0, 0, 0, 0], _suspForceAccum: [0, 0, 0, 0], _hubNormalXZ: [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 })) }
   const vs = makeVehicleState(P, RUNNING)
-  const w = await buildWorld(seed, P, vs, { radius: 1500 })
+  const w = await buildWorld(seed, P, vs, { radius: 1500, ...opts })
   w.vs = vs
   const debris = new DebrisSystem(w.engine, new THREE.Scene())
   return { w, debris, heightAt: (x, z) => w.terr.analyticHeight(x, z) }

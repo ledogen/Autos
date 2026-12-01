@@ -602,6 +602,22 @@ export const PROP_MODELS = {
     },
   },
 
+  // ASSET-93 — the cut-off party (FEAT-326's end): two beat-up GMT400 2WD work trucks, a canvas wall tent, two small
+  // tents, a fire. 8530 tris, 26 materials, no images. Origin at the centre of a 20 x 12 m pad on the ground, forward -Z
+  // (the road side). Solid: the pickup, the utility truck, the wall tent (measured from the .glb's vertices; the trucks
+  // yaw 12 and -6 degrees, so their boxes are the axis-aligned bound). Soft: the small tents, fire, chairs, table, cans.
+  cutOffParty: {
+    url: 'assets/models/cut-off-party.glb',
+    collision: {
+      shape: 'box', size: [20, 3.3, 12],
+      boxes: [
+        { c: [-7.35, 0.92, 0.27], s: [3.02, 1.83, 5.74] },   // pickup
+        { c: [-3.50, 1.18, 0.83], s: [3.17, 2.36, 5.85] },   // utility truck
+        { c: [3.40, 1.65, 2.55], s: [3.92, 3.30, 2.93] },    // wall tent
+      ],
+    },
+  },
+
   // ASSET-71 kit — a 3.0 m Type III barricade: three orange/white rails on white uprights, steel
   // feet, sandbags, an amber lamp. 532 tris, 5 materials, striped face -Z. FEAT-103 sets it across
   // the deck past the expedition camp (the road is blocked, not hidden), as many as the 10 m deck
@@ -1489,6 +1505,7 @@ export const PROP_MODELS = {
   // tailgate's top edge, the rest hanging past the gate. The mesh's forward-most point is the headboard contact and
   // its lowest point (the strap anchors) is the floor, so main.js's bbox placement lands the overhang by itself.
   railwayTies: { url: 'assets/models/railway-ties.glb', collision: { shape: 'hull-from-mesh', size: [0.75, 0.94, 2.70] } },   // ASSET-52, 72 tris, five ties 3 + 2 tilted 13.3° from the floor at the headboard onto the gate; no recolour hook
+  expeditionLoad: { url: 'assets/models/expedition-load.glb', collision: { shape: 'hull-from-mesh', size: [1.40, 0.69, 1.79] }, floorSeated: true },   // ASSET-94 (DEC-532), 3138 tris, the boss run's load: a tarp over the front half, crates at the tailgate; built AROUND the wheelhouses to the bed's own numbers, so `floorSeated` keeps the loader from lifting it onto them; no recolour hook
   plywoodSheets: { url: 'assets/models/plywood-sheets.glb', collision: { shape: 'hull-from-mesh', size: [1.24, 0.60, 2.46] }, floorSeated: true },   // ASSET-54, 156 tris, twelve sheets tilted 8.7° on the wheelhouse front corners and the gate — the model already stands on the arches, so `floorSeated` keeps the loader from lifting it onto them again; no recolour hook
   cinderBlockPallet: { url: 'assets/models/cinder-block-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.71, 1.20] } },   // ASSET-55, 778 tris, 45 blocks in three courses; no recolour hook
   producePalletTomatoes: { url: 'assets/models/produce-pallet-tomatoes.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.72, 1.20] } },   // ASSET-56, 2880 tris, eight slatted crates on one fill, whole fruit clipped at the fill; recolour hook Produce
