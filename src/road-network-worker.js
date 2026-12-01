@@ -71,9 +71,9 @@ export function snapshotRoadParams(v) {
  * and grew an extra graph node). Ponds are a handful of floats each, so overshoot is free.
  */
 export function pondDiscPad(params) {
-    const S = params?.roadSiteSpacing ?? 256
+    const S = params.roadSiteSpacing
     const M = Math.max(1, Math.round(params?.roadGraphMargin ?? 3))
-    const W = Math.max(1, Math.ceil((params?.roadSiteMinDist ?? 90) / S) + 1)
+    const W = Math.max(1, Math.ceil(params.roadSiteMinDist / S) + 1)
     return 2 * 256                 // band macro-col margin (ROAD_BAND_MARGIN + rounding)
          + (M + W + 2) * S        // graph margin + Poisson window + cell-floor slack, in site cells
          + 1024                   // corridor-search bbox margin slack

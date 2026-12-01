@@ -268,7 +268,7 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     // BUG-274: `occMargin` widens the priced band on routeEdgeV2's retry (the fitted line broke the rule; see there)
     const occM = opts.occMargin ?? 0
     const occReq = (i, y1) => reqOf(occ.prm, y1 - occGa[i], occHb[i], Math.abs(y1 - occY[i]), y1 >= occY[i]) + occM
-    const C_wClear = C.wClear ?? 12
+    const C_wClear = C.wClear
     // Hard no-go cells (pond+skirt discs): 0 unknown, 1 open, 2 blocked — resolved lazily.
     const discs = opts.blockedDiscs
     const blockedArr = discs && discs.length ? new Uint8Array(W * Hn) : null
@@ -354,12 +354,12 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     open.push(startS, EPS_W * hEu(sx, sz, bOf(yA)))
     // PERF: the hot loop read these off `C` on every one of ~114 M iterations. Hoisted to locals.
     const C_cRoadM = C.cRoadM, C_wGrade = C.wGrade, C_gMaxBore = C.gMaxBore, C_gMaxRoad = C.gMaxRoad
-    const C_cPortal = C.cPortal, C_cTurn = C.cTurn ?? 0
+    const C_cPortal = C.cPortal, C_cTurn = C.cTurn
     // …and the class thresholds + station rates: classOf / stationRateCls are written out in the
     // bin loop below (same comparisons, same arithmetic) because as calls they were ~9 % of a
     // region build's self time on their own.
     const C_onTol = C.onTol, C_cutMax = C.cutMax, C_fillMax = C.fillMax
-    const C_cCutM = C.cCutM, C_cCut2 = C.cCut2 ?? 0, C_cFillM = C.cFillM, C_cBoreM = C.cBoreM
+    const C_cCutM = C.cCutM, C_cCut2 = C.cCut2, C_cFillM = C.cFillM, C_cBoreM = C.cBoreM
     const BORE = CLS.BORE
     const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
     // PERF: the per-direction quantities are LOOP-INVARIANT. dx/dz are 0/+/-1, so the step diagonal
@@ -528,7 +528,7 @@ function stationRate(d, C) { return stationRateCls(classOf(d, C), d, C) }
 function stationRateCls(cls, d, C) {
     switch (cls) {
         case CLS.ON: return C.cRoadM
-        case CLS.CUT: return C.cRoadM + C.cCutM * (-d) + (C.cCut2 ?? 0) * d * d
+        case CLS.CUT: return C.cRoadM + C.cCutM * (-d) + C.cCut2 * d * d
         // QUAL-27: above fillMax there is no buildable state. This used to classify BRIDGE and price
         // at Infinity via bridgesOn:false — the same Infinity, one class and three knobs lighter.
         case CLS.FILL: return d > C.fillMax ? Infinity : C.cRoadM + C.cFillM * d
@@ -828,9 +828,9 @@ export function priceProfile(st, y, C) {
 // A portal's stopping depth: the deeper of the buildability floor (bore radius + portal cover) and the cut = bore
 // price crossover (cRoadM + cCutM·d + cCut2·d² = cBoreM; ≈ 9.0 m at the defaults). Also road.js BUG-147.
 export function boreStopDepth(C, boreRadius) {
-    const a2 = C.cCut2 ?? 0, a1 = C.cCutM, a0 = C.cRoadM - C.cBoreM
+    const a2 = C.cCut2, a1 = C.cCutM, a0 = C.cRoadM - C.cBoreM
     const dCross = a2 > 0 ? (-a1 + Math.sqrt(a1 * a1 - 4 * a2 * a0)) / (2 * a2) : -a0 / a1
-    return Math.max(boreRadius + (C.portalCover ?? 2), dCross)
+    return Math.max(boreRadius + C.portalCover, dCross)
 }
 
 export function extendBorePortals(st, prof, C, boreRadius, endGuard, minLen) {
@@ -1015,8 +1015,8 @@ export function projectProfile(s, y, o) {
  */
 export function roundCrests(st, prof, C, v, fixed = null) {
     const n = st.s.length
-    const hold = C.crestHold ?? 0
-    const sag = C.sagLoad ?? 0
+    const hold = C.crestHold
+    const sag = C.sagLoad
     if (n < 4 || !(hold > 0)) return prof
     const g = PAR_REF.g
     const y0 = prof.y

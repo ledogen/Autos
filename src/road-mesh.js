@@ -127,7 +127,7 @@ export class RoadMeshSystem {
         // fbm + uDetailScale kill-switch.
         this._roadUniforms = {
             uDetailScale:  { value: params.terrainDetailScale ?? 1.0  },
-            uNoiseScale:   { value: params.terrainNoiseScale   ?? 0.15 },
+            uNoiseScale:   { value: params.terrainNoiseScale },
             uShoulderBump: { value: params.roadShoulderBump    ?? 0.5  },
             // BUG-28: ribbon half-width drives the per-fragment edge-line distance test.
             uRoadHalf:     { value: params.roadHalfWidth       ?? 5    },
@@ -489,7 +489,7 @@ export class RoadMeshSystem {
         const raw = this._terrainRef ? this._terrainRef(edgeX, edgeZ) : NaN
         let k = 0                                                       // headless stub → plain dirt skirt
         if (Number.isFinite(raw)) {
-            const delta = (edgeY - (params.roadClearanceMargin ?? 0.25)) - raw   // + fill, − cut
+            const delta = (edgeY - params.roadClearanceMargin) - raw   // + fill, − cut
             const t = Math.max(0, Math.min(1, (-delta + cutFade) / (2 * cutFade)))
             k = t * t * (3 - 2 * t)
         }
@@ -1102,7 +1102,7 @@ export class RoadMeshSystem {
         const SEG = 20                       // arch segments (θ 0..π)
         const halfWidth   = params.roadHalfWidth       ?? 5
         const crownH      = params.crownHeight          ?? 0.05
-        const clearance   = params.roadClearanceMargin  ?? 0.25
+        const clearance   = params.roadClearanceMargin
         // BUG-107: the apron floors the WHOLE bore from the centreline out. Tucked only under the ribbon
         // edge (halfWidth − 0.8), it left the floor open wherever the asphalt is not the run's ribbon: a
         // bore ending at a node's pad (seed 19), where the pad's edge leaves the run's line and the sky

@@ -137,6 +137,9 @@ export const ROAD_V2 = {
   // at 60° are inside 22 m of each other for the first 22 m out by geometry. There the planner
   // keeps its old proximity (mergeProxM).
   clearThroatM: 30,
+  // wClear (FEAT-77): the router's surcharge, in metres of road, on each metre driven inside another
+  // road's clearance, graded × (1 − distance / owed clearance). A cost, never a gate (corridorSearch).
+  wClear: 12,
   shoveClearM: 12,
   // BUG-55 pair census: an edge is a CANDIDATE conflict partner of a registering edge when its
   // node-to-node CHORD comes within this of the registering edge's ROUTE polyline. Chord-to-

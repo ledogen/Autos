@@ -289,7 +289,7 @@ function rebuildWaterSystem () {
     // FEAT-24: widest possible channel half-width + bank — the stream-table fetch pad bound.
     maxReach: () => {
       const k = waterSystem.k
-      return k.streamWidth * Math.max(k.widthFlatScale ?? 1, 1) + k.streamBankWidth
+      return k.streamWidth * Math.max(k.widthFlatScale, 1) + k.streamBankWidth
     },
     sampleAt: (x, z, streams, raw) => {
       let list = streams
@@ -629,8 +629,8 @@ function _spawnProbeBase (wseed, params) {
     spawnSeed,
     baseX: ((spawnSeed & 0xFFFF) / 0xFFFF - 0.5) * 200,   // ±100 m initial offset
     baseZ: (((spawnSeed >>> 16) & 0xFFFF) / 0xFFFF - 0.5) * 200,
-    tightR: Math.max(320, Math.round((params.roadSiteSpacing ?? 256) * 0.85)),
-    spawnR: Math.max(200, Math.round((params.roadSiteSpacing ?? 256) * 1.5)),
+    tightR: Math.max(320, Math.round(params.roadSiteSpacing * 0.85)),
+    spawnR: Math.max(200, Math.round(params.roadSiteSpacing * 1.5)),
   }
 }
 

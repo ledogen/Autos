@@ -38,9 +38,10 @@ export function COARSE_HEIGHT(x, z) {
 // QUAL-37: the GAME's road params, built exactly as the network worker gets them in play
 // (snapshotRoadParams(RANGER_PARAMS): a deep copy, so a gate can never mutate the live object).
 // It used to be a 7-key subset, so every other key fell through to its `?? N` fallback in src/,
-// and ~10 of those disagree with the data (site spacing 256 vs 640, min turn radius 45 vs 15, …):
-// the gates judged a different road from the one players drive. A gate that wants a variant
-// spreads this and overrides, it never re-lists keys.
+// and ~10 of those disagreed with the data (site spacing 256 vs 640, min turn radius 45 vs 15, …):
+// the gates judged a different road from the one players drive. Those fallbacks are gone now, so a
+// missing key no longer builds a quietly different road. A gate that wants a variant spreads this
+// and overrides, it never re-lists keys.
 export const TEST_PARAMS = snapshotRoadParams(RANGER_PARAMS)
 
 // ── Fold floor ─────────────────────────────────────────────────────────────────
