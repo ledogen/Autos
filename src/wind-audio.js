@@ -19,7 +19,7 @@
  * own master gain into the world bus (getWorldBus), so wind volume is independent of engine/tire.
  */
 
-import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive } from './engine-audio.js'
+import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive, setT } from './engine-audio.js'
 
 const V_FLOOR   = 4.0    // m/s — below this there is no wind noise at all
 const V_REF     = 45.0   // m/s (~160 km/h) — speed at which the level curve reaches 1
@@ -102,16 +102,16 @@ export function updateWindAudio (vehicleState) {
   if (u > 1) u = 1
   const level = Math.pow(u, WIND_EXP)
 
-  bodyLp.frequency.setTargetAtTime(BODY_LP_BASE + BODY_LP_RISE * u, now, TC)
-  hissBp.frequency.setTargetAtTime(HISS_BP_BASE + HISS_BP_RISE * u, now, TC)
-  bodyGain.gain.setTargetAtTime(volume * BODY_GAIN * level, now, TC)
+  setT(bodyLp.frequency, BODY_LP_BASE + BODY_LP_RISE * u, now, TC)
+  setT(hissBp.frequency, HISS_BP_BASE + HISS_BP_RISE * u, now, TC)
+  setT(bodyGain.gain, volume * BODY_GAIN * level, now, TC)
   // Hiss squared on top of `level`: it should be inaudible at town speed and obvious on the highway.
-  hissGain.gain.setTargetAtTime(volume * HISS_GAIN * level * level, now, TC)
+  setT(hissGain.gain, volume * HISS_GAIN * level * level, now, TC)
 }
 
 function _mute (now) {
-  bodyGain.gain.setTargetAtTime(0, now, TC)
-  hissGain.gain.setTargetAtTime(0, now, TC)
+  setT(bodyGain.gain, 0, now, TC)
+  setT(hissGain.gain, 0, now, TC)
 }
 
 export function setWindAudioEnabled (on) {
