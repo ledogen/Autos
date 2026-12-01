@@ -544,6 +544,19 @@ export class DebrisSystem {
     }
   }
 
+  /** BUG-286: every live body but a load in the truck's bed (cargo, as the last beforeStep found it) as a plan square
+   *  ({ x, z, hx, hz, yaw }) of its hull's longest half-extent, so it covers the body at any attitude. */
+  planRects (out = []) {
+    for (const rec of this._live) {
+      const h = !rec.cargo && this.halfExtents(rec.kind)
+      if (!h) continue
+      const r = Math.max(h.x, h.y, h.z)
+      this._eng.getTransform(rec.body, _p, _q)
+      out.push({ x: _p.x, z: _p.z, hx: r, hz: r, yaw: 0 })
+    }
+    return out
+  }
+
   /** FEAT-277: a live body's linear and angular velocity into `lin` / `ang` ({x,y,z}); false if not debris. */
   velocity (body, lin, ang) {
     if (!this._live.some(r => r.body === body)) return false
