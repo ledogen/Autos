@@ -96,7 +96,7 @@ export const padRoleName = (role) => NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 export const pad = { active: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
-  pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
+  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
   // DEC-465 (Ventura Highway): atRest — the truck is parked or under PARK_SPEED (the result card's B is back, else the
   // upshift); pumpClose — B closes the pump and pays (set by main.js; a no-op under mom's forced fill-up)..
   atRest: () => true, pumpClose: null }
@@ -357,6 +357,7 @@ function poll () {
       if (keys === L.result) k = pad.atRest() ? 'Escape' : BUTTON_KEYS[0]
       else if (keys === L.pump) { pad.pumpClose?.(); pad.active = true }
     }
+    if (drive && i === 0 && pad.abandonArmed()) { pad.abandonConfirm(); pad.active = true; k = null }   // DEC-574: A confirms an armed abandon, silent as a drive key
     if (k == null || (drive && bDown && i === DOWN)) k = null
     held.set(i, k)
     if (k != null) { sendKey('keydown', k); pad.active = true; pad.mouseLive = false }

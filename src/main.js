@@ -7197,6 +7197,7 @@ const _campCardUnmade = () => !!_campUi && !_campBusy && (!!_campUi.truck || _ca
  *  back button of its own), the map, last the job details sheet. A card with no back (camp face "break camp · sleep · fish", the
  *  dialogue, the run end) is not a window here: leaving camp stays a button press. */
 function _topWindowClose () {
+  if (_jobCancelArm) return _disarmJobCancel   // DEC-574: an armed abandon's "confirm?" is the topmost thing: Esc / B cancel it
   if (damageScreen.isOpen) return () => damageScreen.close()
   if (inventoryScreen.isOpen) return () => inventoryScreen.close()
   if (serviceScreen.isOpen && !map2d.isOpen()) return () => serviceScreen.back()   // a full cart asks first (FEAT-212)
@@ -10742,6 +10743,9 @@ function _abandonCargo () {
   return null
 }
 document.getElementById('job-cancel')?.addEventListener('mousedown', (e) => e.preventDefault())
+document.getElementById('job-cancel')?.addEventListener('disarm', _disarmJobCancel)   // DEC-574: hud-menu.js, a B press while armed
+pad.abandonArmed = () => !!_jobCancelArm         // DEC-574: the pad's A confirms it (gamepad.js sends the click, not the drive key)
+pad.abandonConfirm = () => document.getElementById('job-cancel')?.click()
 document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   const b = e.currentTarget
   if (!vehicleState.parked) return
@@ -10755,9 +10759,10 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   if (!_jobCancelArm) {
     _jobCancelArm = setTimeout(_disarmJobCancel, JOB_CANCEL_ARM_S * 1000)
     b.classList.add('armed'); _syncHudList()
-    // FEAT-96: say the clean-up cost. Armed, the pad's confirm is a plain B (the armed abandon is the B
-    // menu's pre-selection, BUG-120), so its keycap reads B.
-    b.innerHTML = keycap('J', padRoleName('menu')) + (_strappedJob() ? `confirm? <small>· takes ${CLEANUP_H} hour</small>` : 'confirm?')
+    // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad)
+    // and its back (Esc / B); FEAT-96: say the clean-up cost.
+    const back = `<span class="kc-kb">Esc</span><span class="kc-pad">B</span> back`
+    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · takes ${CLEANUP_H} h · ${back}` : `abandon job? · ${back}`)
     return
   }
   _disarmJobCancel()
@@ -10768,7 +10773,7 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
 // FEAT-125 pad audit [DEFAULT]: J presses the same button from the keyboard (the pad's way is the B menu's last
 // entry, DEC-557) — not while typing, nor under a menu, where the HUD it sits on is not the player's.
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || e.key.toLowerCase() !== 'j' || e.target?.tagName === 'INPUT' || pad.menuActive()) return
+  if (e.repeat || (e.key.toLowerCase() !== 'j' && !(e.key === 'Enter' && _jobCancelArm)) || e.target?.tagName === 'INPUT' || pad.menuActive()) return   // DEC-574: Enter confirms an armed abandon too
   const b = document.getElementById('job-cancel')
   if (b && b.style.display !== 'none') b.click()   // FEAT-342: shown or not (the Roamer HUD hides it but for the held-B list), it is there while a job is
 })

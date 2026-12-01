@@ -15,8 +15,8 @@
  *
  * FEAT-125 pad audit (2026-11-06) [DEFAULT]: the job in hand's "abandon job" button (main.js #job-cancel — a mouse-only
  * control until then, and the only way to clear an expired job) is the menu's LAST entry while it can act (parked). It is never
- * the pre-selection, even alone, so no B tap can arm it: the D-pad has to walk to it. Its own two-press confirm stands; once
- * armed it IS the pre-selection (BUG-120), so the confirm is one B press.
+ * the pre-selection, even alone, so no B tap can arm it: the D-pad has to walk to it. Its own two-press confirm stands; DEC-574: the
+ * confirm is never B. Armed, the pad's A (gamepad.js) or the keyboard's J / Enter confirms, and a B press cancels the arm.
  */
 
 import { pad } from './gamepad.js'
@@ -53,10 +53,11 @@ pad.hudMenu = {
     const list = items()
     if (!list.length) { close(); hintPark(); return }
     if (!list.some(el => el.id !== 'close-icon')) hintPark()   // DEC-570: only Close menu is walkable (Roamer): the list still opens, and the PARK stencil pulses
-    // Never the abandon button: the D-pad walks to it. BUG-120: once ARMED (its "confirm?"), it is — the confirm is
-    // then one B press, inside its 3 s; walking the menu to it a second time ran the arm out on the pad.
+    // Never the abandon button: the D-pad walks to it. DEC-574: a B press while it is ARMED cancels the arm (B never confirms;
+    // the pad's A and the keyboard's J / Enter do).
     const ab = abandon()
-    mark(ab?.classList.contains('armed') ? ab : list.find(el => el !== ab) ?? null)   // DEC-570: the top row, Close menu, in the Roamer HUD
+    ab?.dispatchEvent(new Event('disarm'))
+    mark(list.find(el => el !== ab) ?? null)   // DEC-570: the top row, Close menu, in the Roamer HUD
   },
   move (d) {
     const list = items(), i = list.indexOf(sel)
