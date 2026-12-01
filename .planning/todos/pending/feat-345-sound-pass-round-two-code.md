@@ -58,7 +58,7 @@ The owner wants these:
 - `Coin_Wood_Table_Singles…` **when you pay for something**.
 
 They take over the tick train's job. The takes are on the "Payout coin and grade stingers" card. They play through FEAT-344's sample player, so this row lands with it or after it.
-- The paid hook is the result card's dollar rows (main.js ~7849 `playCoin`). Whether the synth coin stays under them is open.
+- The paid hook is the result card's dollar rows (main.js ~7849 `playCoin`). The synth coin GOES (owner, 2026-11-30: "coins: old sounds go"): delete `playCoin`, and the carpet drop plays there instead.
 - The paying hook is every `economySystem.spend` the player causes: pump sale, shop buys and service.
 
 ### Rank missed (was "Glass break (rank tile)")
@@ -80,27 +80,25 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
   - Far layer: *Rapid small river flow 02*, when near a stream.
   - Near layer: *Calm small river flow 01*, on the bank or in the water.
   - Distance comes from the water system's stream geometry.
-- **Construction site:** *Hammer on Wood*. Where a construction site is in the world is open.
+- **Job site:** *Hammer on Wood*, a quiet ambience when near the job-site POI (owner: "construction site = job site. quiet ambiance when near the poi").
 
 ## Tracker
 - [ ] Charge blast: more noise (boss branch)
 - [ ] Engine seize: sharper crack
 - [ ] Landing thud: fast noise slap on the hit
 - [ ] Reverse whine: sawtooth prototype matched to the owner's reference
-- [ ] Rod knock audible (PeriodicWave normalisation)
-- [ ] Tick train, miss thud and pump nozzle removed
+- [ ] Rod knock audible (PeriodicWave normalisation); its ▶ back on the FEAT-120 card
+- [ ] Tick train, miss thud, pump nozzle and synth coin removed
 - [ ] Coins on paid and on paying (with FEAT-344)
 - [ ] Rank missed: the mug-break take (with FEAT-344)
 - [ ] Grass: only above 5 mph and only in the bush
 - [ ] Crickets −20 %
 - [ ] Phone: one ring
-- [ ] Day birds, campfire, camp zip and stream ambience (with FEAT-344)
+- [ ] Day birds, campfire, camp zip, stream and job-site ambience (with FEAT-344)
 - [ ] An offline render of each changed voice on its FEAT-120 card
 
 ## Open questions
 - Grass: "in the bush" is read today as the terrain's green share, off the road. Does the owner mean literal bushes and shrubs (the flora props) instead?
-- Coins: does the synth coin stay under the carpet drop when you get paid, or go?
-- Construction site ambience: which place in the world plays it?
 
 ## Links
 - FEAT-120: the cards, with each "Owner's ear, 2026-11-30" bullet.
@@ -108,3 +106,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 
 ## Log
 - 2026-11-30: minted from the owner's listen. Takes cut the same day; this is the code half.
+- 2026-11-30: owner answered the coin and the job-site questions (DEC-570).

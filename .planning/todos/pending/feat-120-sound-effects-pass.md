@@ -59,13 +59,8 @@ engine types) or a lookup from contact point → terrain / road / prop class.
 
 ## Synthesize
 
-### Engine drone
-status: shipped · group: truck · play: engine-sweep
-FEAT-23 oscillator stack in `src/engine-audio.js`. The preview sweeps 800 → 5000 rpm at full throttle,
-then cuts the ignition. To be replaced or layered by the engine-sim bake below.
-
 ### Starter crank and catch
-status: shipped · group: truck · play: crank
+status: shipped · group: truck
 FEAT-33, `src/engine-audio.js`. Preview holds the starter ~1.4 s, then fires the catch.
 - **2026-10-19 (`feature/starter-sounds`):** the crank RPM is now real dynamics (`drivetrain.js`
   `stepStart`: starter torque line, compression ripple, manifold-fed catch flare, cold fast idle), and
@@ -80,6 +75,8 @@ FEAT-33, `src/engine-audio.js`. Preview holds the starter ~1.4 s, then fires the
   measured the fits is `wip/audio-render/render.html` (git-invisible).
 - **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** a 2nd-gen Tacoma cold start, two takes (ZOOM0128): `tacoma-cold-start-1` (crank 5.3 s → catch 8.6 s) and `-2-long-crank` (crank 22.4 → catch 27.5). One shared gain, so the crank-to-catch level is the recording's (auto-level was on). Owner: use for the cranking and catch. In game: FEAT-344.
 - **Owner's ear, 2026-11-30:** keep only the second Tacoma take, trimmed to the starter: `tacoma-start-key-crank-catch` (ZOOM0128 26.55–29.0 s: the key click, a ~0.6 s crank, the catch and the flare; the door and getting in are cut). The other four takes (the 2000 Ranger reference, the fitted synth A/B, Tacoma take 1) moved to `wip/audio/_removed/`.
+- **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `crank` preview is removed from this row (the recorded take replaces the synth and library starter).
+- "i hear the key turning before the start. start the sample later": now `tacoma-start-crank-catch`, from 27.00 s (the key turn is at 26.70–26.90, and the starter engages at ~27.03).
 
 ### Engine shutoff
 status: shipped · group: truck
@@ -140,9 +137,10 @@ FEAT-87 rank-timer lub-dub on a synthesized kick.
 - **Owner's ear, 2026-11-30:** "heartbeat is good".
 
 ### Rank missed
-status: shipped · group: ui · play: glass-audio.js playGlassBreak
+status: shipped · group: ui
 FEAT-87 tempered side-window pop.
 - **Owner's ear, 2026-11-30:** renamed from "Glass break (rank tile)". The library take `mug-tile-break-1s` (MUG_Tile_Floor_Drop_and_Break, its first second) could replace the synth; ▶ still plays the synth. Swap: FEAT-345.
+- **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `glass-audio.js playGlassBreak` preview is removed from this row (the mug-break take replaces the synth).
 
 ### Gear grind (missed shift)
 status: shipped · group: truck · play: gearbox-audio.js playGearGrind
@@ -151,11 +149,12 @@ rate (engine rpm/60 × 8, sagging 20 %) over the pulse train itself. ~0.4 s.
 - **Owner's ear, 2026-11-30:** "i like the gear grind".
 
 ### Rod knock (a dying engine)
-status: shipped · group: truck · play: knock-sweep
+status: shipped · group: truck
 FEAT-162 P3: below 20 % the engine knocks — a wavetable impulse train at crank rate (rpm/60) ringing a
 1.8 kHz bandpass (Q 6), louder toward 0 % and with throttle. Preview: 10 % engine, full throttle, 800 →
 4000 rpm. `src/knock-audio.js`.
 - **Owner's ear, 2026-11-30:** "rod knock doesnt play in the sounds menu". **Root cause (2026-11-30):** it does play, at about −53 dBFS. The impulse train is a PeriodicWave with 2048 equal harmonics, and the browser normalises a PeriodicWave to a peak of 1, so each harmonic is ~1/2048 and the 1.8 kHz bandpass passes almost nothing. The game is just as quiet. Take: the in-game sweep +30 dB so it can be judged. Fix: FEAT-345.
+- **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `knock-sweep` preview is removed from this row (it is near silent until FEAT-345 fixes it; the +30 dB render stays. Put the ▶ back with the fix).
 
 ### Engine seize bang
 status: shipped · group: truck · play: knock-audio.js playSeizeBang
@@ -164,14 +163,15 @@ then the existing shutoff silence.
 - **Owner's ear, 2026-11-30:** "should be sharper crack". FEAT-345.
 
 ### Paper throw whoosh and impact
-status: wip · group: story · play: result-audio.js playPaperThrow
+status: wip · group: story
 Tracked in FEAT-64. Whoosh = bandpassed noise with a fast pitch sweep; impact = short thump + paper
 slap (noise burst, highpassed).
 - **Offline check 2026-11-16 (Lane B, no human has listened):** `result-audio.js` `playPaperThrow` (bandpassed noise 2.2 kHz → 700 Hz over 0.3 s) and `playPaperSlap` (140 → 80 Hz thump + highpassed slap), world bus. Hooked in main.js at the paper throw (whoosh now, slap at the solver's landing time). Offline: whoosh 0.2 s audible, peak −22.6 dBFS, rms −45.5, top band 1.1–1.9 kHz; slap 0.04 s, peak −15.8, rms −37.6, top 100–140 Hz. Owner's ear owed.
 - **Owner's ear, 2026-11-30:** "paper throw woosh is good the impact doesnt play in sounds but im pretty sure i like it in game". ▶ calls `playPaperThrow` only; the slap is `playPaperSlap`, fired at the landing. Take `in-game-throw-then-slap` has both.
+- **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `result-audio.js playPaperThrow` preview is removed from this row (it played the throw only; the take has the throw and the impact).
 
 ### Bump-stop clunk
-status: shipped · group: contacts · play: contact-audio.js playBumpStop
+status: shipped · group: contacts
 A strut reaching full compression (`suspension.js` travel limit; the event is raised in `physics.js`).
 Low sine thump (~90 → 50 Hz in 40 ms) + a short metallic click (bandpassed noise ~2 kHz, 10 ms).
 Level ∝ closing speed at the stop.
@@ -180,6 +180,7 @@ Level ∝ closing speed at the stop.
 - **In game 2026-11-02 (Spare):** `src/contact-audio.js` `playBumpStop`, on the fixed step: ONE clunk per bump-stop contact, played the step its force stops rising, sized by that peak (silent under 2 kN, full at 30 kN). Sliders: Contact Sounds, Bump / Landing Volume.
 - **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** six recorded candidates (`rec-*`, small / med / big) from the drawer slams (ZOOM0115 :09, :13) and the ZOOM0111 :12 hit, for the owner to compare with the shipped synth. In game: FEAT-344.
 - **Owner's ear, 2026-11-30:** keep `rec-small-1-drawer09`, `rec-med-1-drawer09-0111`, `rec-big-2-drawer13-can-0111` as low / med / high, the recording QUIET over the synth thump (the synth does the lifting: these lack low end). Built: `1-low-…`, `2-med-…`, `3-high-…-over-synth`: each the game's `playBumpStop` sine (no jitter, at s = 0.25 / 0.6 / 1.0) with the recording 9 dB under it. The other takes moved to `_removed/`. In game: FEAT-344.
+- **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `contact-audio.js playBumpStop` preview is removed from this row (the three takes hold the synth thump and replace it).
 
 ### Landing thud
 status: shipped · group: contacts · play: contact-audio.js playLanding
@@ -189,6 +190,7 @@ touchdown, plus a suspension-rattle tail. Fires once per landing, not per wheel.
 - **Owner's ear, 2026-11-02:** KEEP — "cheap but acceptable for now". Wire it.
 - **In game 2026-11-02 (Spare):** `contact-audio.js` `playLanding`: the first wheel back down after ≥ 0.25 s with all four off, level from the vertical speed (silent under 1 m/s, full at 8 m/s).
 - **Owner's ear, 2026-11-30:** "could have fast decaying white noise on the hit. like rubber slapping the road". FEAT-345.
+- **Owner, 2026-11-30 (second note):** one ▶ per row: the 10-31 prototype take is removed, and ▶ plays the game's code.
 
 ### Underbody and bumper scrape
 status: todo · group: contacts
@@ -262,6 +264,7 @@ dusk from the day clock.
 - **In game 2026-11-02 (Spare):** `ambient-audio.js`, on the sky's own night (`sky.js nightWeight`, the keyframes setTimeOfDay blends). Only under 5 mph: a 10 s swell in [DEFAULT] (linear, squared — an exponential sounded full in ~4 s), 1.5 s out. Take: `wip/audio/night-crickets/in-game-10s-fade-2026-11-02.wav`.
 - **Owner's ear, 2026-11-07 (feat120-listen):** "crickets are good".
 - **Owner's ear, 2026-11-30:** "crickets are good. reduce in game volume by 20%". FEAT-345.
+- **Owner, 2026-11-30 (second note):** one take per row: the 11-02 prototype is removed; `in-game-10s-fade` is what plays.
 
 ### Dialogue text blips
 status: wip · group: story · play: result-audio.js playBlip
@@ -287,7 +290,7 @@ FEAT-288 P7. `playPhoneShut()`: hinge tick (highpassed noise, 12 ms) and a dulle
 - **Owner's ear, 2026-11-30:** "phone flip is good".
 
 ### Payout coin and grade stingers
-status: shipped · group: story · play: result-audio.js playCoin
+status: shipped · group: story
 Coin: two quick high sine pings (~2.6 / 3.9 kHz) on payout and wallet changes. Stingers: short
 musical hits on the D / par / S card reveal, rising in pitch and length with the grade.
 - **Prototype 2026-10-31, waiting for the owner's ear:** synthesized in `tools/audio-proto/proto.js`, rendered as a take in `wip/audio/payout-coin-and-grade-stingers/`. Not in `src/` or wired yet; trigger: the coin on payout and wallet changes, the stinger on main.js `_revealResult`; stingers are five figures, D one low note up to S a run into a held chord.
@@ -295,6 +298,8 @@ musical hits on the D / par / S card reveal, rising in pitch and length with the
 - **In game 2026-11-02 (Spare) — FEAT-131 phase 1, coin + stinger only:** `src/result-audio.js`. A coin as each paid dollar row lands; the grade's stinger a beat after the last row (heard, never printed). UI path, straight out — not the world bus. P1's tick train, clack and thud: built 2026-11-05, their own entries below.
 - **Owner's ear, 2026-11-07 (feat120-listen):** the stinger is "good not amazing". It stays.
 - **Owner's ear, 2026-11-30:** the Sonniss coins: `when-paid-coins-drop-carpet` (Coins_Drop_Carpet_06) when you get paid, `when-paying-coins-wood-table` (Coin_Wood_Table_Singles…) when you pay for something. They also take over the tick train's job. Wiring: FEAT-345.
+- **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `result-audio.js playCoin` preview is removed from this row (the coins replace the synth coin).
+- "coins: old sounds go": the synth coin is removed; the Sonniss coins replace it in game (FEAT-345). The stingers stay. Take `synth-coin-4-takes` removed.
 
 ### Result tick train
 status: cut · group: story · play: result-audio.js playTickTrain
@@ -371,6 +376,7 @@ point and the handbrake-down trigger.
 - **Redone 2026-11-02 (Spare) to the reference, read off its spectrum:** ~0.2 s of key/gear clatter (cha); a bell on the reference's inharmonic partials 2.1 / 4.8 / 7.4 / 7.75 / 10.9 kHz, the 2.1 kHz ringing ~1 s (ching); the drawer released, rolled and slammed, coins settling. Replaces 6b67588d's take. Take: `wip/audio/pump-register-sale-final/redo-2026-11-02.wav` — owner's ear owed.
 - **Offline check 2026-11-16 (Lane B, no human has listened):** `playRegister` (the 2026-11-02 redo, in src): 1.4 s audible, peak −8.6 dBFS (loudest of the set, no clip), rms −32.8, energy mostly 100–140 Hz drawer/thunk under the bell.
 - **Owner's ear, 2026-11-30:** keep `redo-2026-11-02`, or a Sonniss register: none is on disk; candidates to re-download are GDC 2017 Part 8of9 (*The Soundcatcher – Electric Cash Register*) and GDC 2019 Part 5of8 (*SoundBits – Antiques*, Antique-Cash-Register). The 10-31 synth take moved to `_removed/`.
+- **Owner, 2026-11-30 (second note):** one ▶ per row: the `redo-2026-11-02` take is the same code as ▶, so the take is removed.
 
 ### Low-fuel sputter
 status: shipped · group: truck · play: engine-audio.js playSputterPop
@@ -385,6 +391,7 @@ engine-audio.js) with a low pop or two (short lowpassed noise bursts), timed to 
 - **Redone 2026-11-02 (Spare):** the stumble now POPS in the exhaust 2–5 times on the firing grid at the live rpm (rpm/60 × cylinders/2), more and louder the deeper it goes, and the re-light is a bang; each pop a crack (lowpassed noise), a thump (130 → 55 Hz) and the pipe ringing (~250 Hz). Take: `wip/audio/low-fuel-sputter/redo-2026-11-02.wav` (deep, 2000 rpm) — owner's ear owed.
 - **Owner's ear, 2026-11-07 (feat120-listen):** "low fuel sputter is sufficient not amazing". The redo stays.
 - **Owner's ear, 2026-11-30:** "good".
+- **Owner, 2026-11-30 (second note):** one ▶ per row: the `redo-2026-11-02` take is the same code as ▶, so the take is removed.
 
 ### Camera-aware mix
 status: shipped · group: mix
@@ -460,6 +467,7 @@ Accepting a freight or fragile job (FEAT-96/97): the strap going on — a ratche
 accept, from the bed (camera-aware mix).
 - **Owner field session 2026-11-29 (Zoom H1n, auto-level on; raw MP3s in `wip/audio/_field/2026-11-29/`):** `tighten-0121` (ZOOM0121 :31.6–:34; it starts at 31.6 to keep the first click at 31.7). Plays on accepting a freight or fragile job. Owner's idea: the tote slide (ZOOM0109) then the ratchet — `tote-slide-then-tighten`.
 - **Owner's ear, 2026-11-30:** "i like the slide and then tighten for mission accept". `tote-slide-then-tighten` rebuilt with the 1 s slide.
+- **Owner, 2026-11-30 (second note):** `tighten-0121` alone is removed; `tote-slide-then-tighten` is the accept sound.
 
 ### Ratchet strap release
 status: wip · group: story
@@ -473,6 +481,7 @@ status: cut · group: story
 The log-drag mission. Drag a log or heavy branch across dirt and gravel with a rope, steady and in
 bursts. 30 s per surface, loopable.
 - **Owner's ear, 2026-11-30:** "kill log drag forever".
+- **Owner, 2026-11-30 (second note):** confirmed: the sound only, not the mission.
 
 ### Tent zip
 status: todo · group: story
@@ -537,7 +546,7 @@ Near streams, by distance. Two quiet layers (owner, 2026-11-30): far = *Rapid sm
 
 ### Construction site ambience
 status: wip · group: story
-Owner, 2026-11-30: *Hammer on Wood* (Sonniss) as construction-site ambience. Take `hammer-on-wood`. Where a construction site is in the world is open.
+The job-site POI: a quiet ambience when near it (owner, 2026-11-30: "construction site = job site. quiet ambiance when near the poi"). Take `hammer-on-wood` (Sonniss *Hammer on Wood*). In game: FEAT-345.
 
 ### Sawmill
 status: todo · group: story
@@ -602,3 +611,4 @@ owner's cadence pass) cranks slower, which `playbackRate = rpm / recordedRpm` ab
 2026-11-16 (bookkeeping sweep): owner listen / recording cards: `feat120-synth-listen`, `feat120-clips`, `feat120-straps`. Synth rows landed 0123278b (land/feat-120-synth); no human has listened yet.
 - 2026-11-29 (sound session): the owner's first field session (Zoom H1n, 40 clips, raw in `wip/audio/_field/2026-11-29/`) cut to takes on the cards above per the owner's notes; layered collision and bump-stop candidates built for review; two new cards (Pump motor, Service shop ambience). Spare, unassigned: Land Cruiser tailgate slams (ZOOM0101) and door slams (ZOOM0099), kept raw. Wiring: FEAT-344.
 - 2026-11-30 (sound session): the owner's full listen of the Sounds tab, every card answered (the "Owner's ear, 2026-11-30" bullets). Takes recut and rebuilt; removed takes went to `wip/audio/_removed/<card>/` (never deleted). In-game voices with no preview rendered offline as takes. Code changes: FEAT-345. Recorded takes into the game: FEAT-344.
+- 2026-11-30 (sound session, second note): one ▶ per row (the old previews and the duplicate takes removed), the Engine drone row dropped (the engine bake below replaces it), the starter take restarted after the key turn, the coins and job-site rulings (DEC-570).
