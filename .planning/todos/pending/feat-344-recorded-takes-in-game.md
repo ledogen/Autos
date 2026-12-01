@@ -5,15 +5,14 @@ status: open
 severity: minor
 opened: 2026-11-29
 source: owner, 2026-11-29 — the first field session (Zoom H1n, 40 clips) with per-clip notes on where each sound plays.
-relates: FEAT-120, FEAT-50, FEAT-96, FEAT-97, FEAT-33, src/pump-audio.js, src/contact-audio.js, src/engine-audio.js, src/main.js
+relates: FEAT-120, FEAT-345, FEAT-50, FEAT-96, FEAT-97, FEAT-33, src/pump-audio.js, src/contact-audio.js, src/engine-audio.js, src/main.js
 ---
 lane: unplaced
 
 # FEAT-344: Recorded takes in game (2026-11-29 field session)
 
 ## Next steps
-Owner: review the candidates on the dashboard's Sounds tab (FEAT-120 cards) and say which hits to keep.
-Then a lane builds the wiring below. The pump, strap, glug and shop rows need no further pick and can start now.
+Every pick is in (owner, 2026-11-30). A lane builds the sample player and the wiring below. FEAT-345 adds more takes on the same player (coins, rank missed, ambiences).
 
 ## Summary
 The game's sounds are all synthesized today, except the engine bakes and a library starter. The owner
@@ -33,20 +32,24 @@ several takes, pick a different one from last time (FEAT-120 § How to source). 
   runs while the interface is open. Leaving plays `3-shutoff-wind-down`, crossfaded about 30 ms off the loop.
   It sits UNDER the existing nozzle and `setPumpFlow` sounds, which stay as they are. The hook is
   `fuelStop.open` in main.js and its close/reset.
-- **Ratchet strap click:** plays on accepting a freight or fragile job. The owner suggests the tote slide,
-  then the ratchet (`tote-slide-then-tighten`).
-- **Ratchet strap release:** the strap breaking, on freight or fragile delivery (take A or B, owner's pick).
-- **Fuel can glug:** the jerry can and emergency-gas pour. Today `_pourStop` in main.js plays
+- **Ratchet strap click:** plays on accepting a freight or fragile job: `tote-slide-then-tighten` (the 1 s tote
+  slide, then the ratchet; owner confirmed 2026-11-30).
+- **Ratchet strap release:** the strap breaking, on freight or fragile delivery: `strap-break-compressed`.
+- **Fuel can glug:** `glug-0124-2s`, the jerry can and emergency-gas pour. Today `_pourStop` in main.js plays
   `setPumpFlow` as a stand-in.
-- **Service shop ambience:** random takes from `wip/audio/_layers/shop/` at 1.5–6 s gaps. Only while the
+- **Service shop ambience:** takes from `wip/audio/_layers/shop/` (the field takes plus `lib-*`: miter saw, tyre
+  change, socket wrench, air blow gun) at 1.5–5 s gaps. Pick a TOOL first, never the same one twice running, then a take. Only while the
   service shop menu is open, and only during daytime hours on the day clock.
-- **Collision:** the owner's picks from `truck-body-impact-metal`, played as a random one per hit, sized
-  small / med / big by `maxContactImpulse()`. Big hits can add a `layer-debris-falling` mix.
-- **Bump stop:** the owner's picks from `bump-stop-clunk` (`rec-*`), replacing or layering under
-  `playBumpStop`, sized by the existing peak force (2–30 kN).
-- **Handbrake:** `lc-pull-0097` and `lc-release-0097` on the handbrake input. Note the pump register
+- **Collision:** all six `truck-body-impact-metal` hits (owner, 2026-11-30: "really good"), a random one of the
+  two per size, sized small / med / big by `maxContactImpulse()`. Big hits can add a `layer-debris-falling` take.
+- **Bump stop:** `1-low` / `2-med` / `3-high` from `bump-stop-clunk`, sized by the existing peak force
+  (2–30 kN). Each take already holds the synth thump with the recording 9 dB under it, so it REPLACES
+  `playBumpStop`'s sine (owner: the synth does the lifting, the recording stays quiet).
+- **Handbrake:** `lc-pull-0097` and `lc-release-0097` on the handbrake input (owner approved 2026-11-30). Note the pump register
   already fires on handbrake-down.
-- **Starter:** the Tacoma cold-start takes for the crank and the catch. The current library starter
+- **Engine key-off:** `tacoma-keyoff-1-cut-before-screech` when the key is turned off (owner's pick 2026-11-30).
+  Never on a stall: that needs its own recording.
+- **Starter:** `tacoma-start-key-crank-catch` (the only take kept) for the crank and the catch. The current library starter
   (`STARTER_FILE`, engine-audio.js) is the slot. Split crank from catch, and play the crank at
   `rpm / recordedRpm` as FEAT-120's Starter card describes.
 
@@ -63,14 +66,12 @@ them on `proto/arc-trial`, wire to whatever the job flow on main is, and leave t
 - [ ] Collision hits by size (after the owner's pick)
 - [ ] Bump-stop takes (after the owner's pick)
 - [ ] Handbrake pull / release
-- [ ] Recorded starter crank and catch
+- [ ] Recorded starter crank and catch; key-off take
 - [ ] Takes promoted to `assets/audio/`, shipped by the vite copy plugin, FEAT-120 cards set to shipped
 
 ## Open questions
-- Which collision and bump-stop candidates stay (the owner, on the Sounds tab).
-- Strap break: take A (first bang only) or B (through the second bang)?
-- Key-off and stall: the Tacoma key-off has an evap screech. Two cuts that avoid it are on the Engine
-  shutoff card, and a stall needs a recording.
+- A stall has no take yet. It needs a recording (a manual stalled in gear).
 
 ## Log
 - 2026-11-29: minted from the owner's field-session notes. Takes cut and on the FEAT-120 cards.
+- 2026-11-30: the owner's picks after the full listen: all six collision hits, three bump-stop sizes over the synth, the compressed strap break, the trimmed starter and the key-off. Takes recut on the FEAT-120 cards.
