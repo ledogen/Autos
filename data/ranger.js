@@ -756,6 +756,9 @@ export const RANGER_PARAMS = {
   // the clamp-flip spike (bug #4). Must be ≤ MAX_DCAMBER_DEG_PER_M=2.0 (harness gate).
   // Default 1.5 °/m: eases banking smoothly; tight corners ramp up over ~4 m instead of spiking.
   roadCamberRate: 1.5,     // °/m — max camber slew rate along run arc-length (D2)
+  // camberArcWindow: the arc length (m) over which a run's curvature is measured for its camber —
+  // a fixed distance, not a point count, so banking does not depend on point spacing (BUG-12).
+  camberArcWindow: 20,     // m
 
   // ── Phase 9 Road Surface — Plan 04 junction params (SURF-07 / D-12–D-15) ────
   // roadJunctionBlendLength: how far before a junction node each road's design grade

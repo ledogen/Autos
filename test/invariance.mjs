@@ -13,7 +13,7 @@
 //
 // Run: node test/invariance.mjs   (exit 0 = invariant holds; exit 1 = window-variant, i.e. the bug)
 
-import { buildNetwork, sampleRegion } from './lib/road-headless.mjs'
+import { buildNetwork, sampleRegion, GATE_SEEDS } from './lib/road-headless.mjs'
 
 const CENTER_A = { x: 0,   z: 0 }   // spawn
 const CENTER_B = { x: 256, z: 0 }   // +256 m east — a different canonical band (center_mx 0 vs 1).
@@ -32,17 +32,21 @@ const log = (ok, name, msg) => {
 }
 const eqArr = (p, q) => p.length === q.length && p.every((v, i) => v === q[i])
 
-const A = sampleRegion(buildNetwork(CENTER_A), REGION)
-const B = sampleRegion(buildNetwork(CENTER_B), REGION)
-
-console.log(`(centers: A=(${CENTER_A.x},${CENTER_A.z}) B=(${CENTER_B.x},${CENTER_B.z}); region x[${REGION.x0},${REGION.x1}] z[${REGION.z0},${REGION.z1}] step ${REGION.step})`)
+// QUAL-37: every check runs once per seed — at the game's 640 m site spacing one seed's region holds
+// about half the road the old 256 m test network did; the first two pinned seeds win it back.
+const SEEDS = GATE_SEEDS.slice(0, 2)
+console.log(`(centers: A=(${CENTER_A.x},${CENTER_A.z}) B=(${CENTER_B.x},${CENTER_B.z}); region x[${REGION.x0},${REGION.x1}] z[${REGION.z0},${REGION.z1}] step ${REGION.step}; seeds ${SEEDS})`)
+for (const seed of SEEDS) {
+const A = sampleRegion(buildNetwork(CENTER_A, { seed }), REGION)
+const B = sampleRegion(buildNetwork(CENTER_B, { seed }), REGION)
+const tag = `seed ${seed}`
 
 // ── (a) run identity ──────────────────────────────────────────────────────────────
-log(eqArr(A.runKeys, B.runKeys), 'RUNKEY-SET-INVARIANT',
+log(eqArr(A.runKeys, B.runKeys), `RUNKEY-SET-INVARIANT (${tag})`,
     `runKeys covering region — A=[${A.runKeys}] B=[${B.runKeys}] (band-relative "mz:runIndex" → differs per center)`)
 
 // ── (b) run geometry (should already hold — geometry is world-pure) ─────────────────
-log(eqArr(A.regionPoints, B.regionPoints), 'GEOMETRY-INVARIANT',
+log(eqArr(A.regionPoints, B.regionPoints), `GEOMETRY-INVARIANT (${tag})`,
     `network points inside region (value-compared, key-agnostic): ${A.regionPoints.length} A / ${B.regionPoints.length} B identical = ${eqArr(A.regionPoints, B.regionPoints)}`)
 
 // ── (c) per-world-point arcS + (d) per-world-point gradeY ───────────────────────────
@@ -57,14 +61,15 @@ for (const s of A.worldSamples) {
     if (dA > ARC_EPS) { arcMis++; if (dA > worstArc) { worstArc = dA; ex = { x: s.x, z: s.z, a: s.arcS, b: t.arcS } } }
     if (dG > ARC_EPS) { gradeMis++; worstGrade = Math.max(worstGrade, dG) }
 }
-log(arcMis === 0, 'ARCS-INVARIANT',
+log(arcMis === 0, `ARCS-INVARIANT (${tag})`,
     `${both} pts on-road in BOTH builds; arcS mismatch = ${arcMis} (worst Δ ${worstArc.toFixed(1)} m${ex ? ` @(${ex.x},${ex.z}): ${ex.a.toFixed(1)} vs ${ex.b.toFixed(1)}` : ''})`)
-log(gradeMis === 0, 'GRADEY-INVARIANT',
+log(gradeMis === 0, `GRADEY-INVARIANT (${tag})`,
     `${both} pts on-road in both; gradeY mismatch = ${gradeMis} (worst Δ ${worstGrade.toFixed(3)} m) — resolved physics surface height`)
 
 // ── (e) slice arcS boundaries ───────────────────────────────────────────────────────
-log(eqArr(A.sliceBoundaries, B.sliceBoundaries), 'SLICE-BOUNDARY-INVARIANT',
+log(eqArr(A.sliceBoundaries, B.sliceBoundaries), `SLICE-BOUNDARY-INVARIANT (${tag})`,
     `per-tile slice arcS0,arcS1 over region: ${A.sliceBoundaries.length} A / ${B.sliceBoundaries.length} B identical = ${eqArr(A.sliceBoundaries, B.sliceBoundaries)}`)
+}
 
 console.log('\n' + '='.repeat(64))
 console.log(`INVARIANCE GATES: ${pass} pass, ${fail} FAIL (${pass + fail} total) — exit ${fail ? 1 : 0}`)

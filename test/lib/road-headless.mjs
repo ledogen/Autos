@@ -38,9 +38,10 @@ export function COARSE_HEIGHT(x, z) {
 // QUAL-37: the GAME's road params, built exactly as the network worker gets them in play
 // (snapshotRoadParams(RANGER_PARAMS): a deep copy, so a gate can never mutate the live object).
 // It used to be a 7-key subset, so every other key fell through to its `?? N` fallback in src/,
-// and ~10 of those disagree with the data (site spacing 256 vs 640, min turn radius 45 vs 15, …):
-// the gates judged a different road from the one players drive. A gate that wants a variant
-// spreads this and overrides, it never re-lists keys.
+// and ~10 of those disagreed with the data (site spacing 256 vs 640, min turn radius 45 vs 15, …):
+// the gates judged a different road from the one players drive. Those fallbacks are gone now, so a
+// missing key no longer builds a quietly different road. A gate that wants a variant spreads this
+// and overrides, it never re-lists keys.
 export const TEST_PARAMS = snapshotRoadParams(RANGER_PARAMS)
 
 // ── Fold floor ─────────────────────────────────────────────────────────────────
@@ -59,15 +60,26 @@ export const HARD_RADIUS_FLOOR_M = 8
 
 const WORLD_SEED = 6   // matches the seed used in the BUG-14 instrumented logs (memory)
 
+/**
+ * GATE_SEEDS — the pinned seeds the coverage-hungry gates loop over (QUAL-37). Seed 6 first (the test
+ * seed every older log and capture names), then two arbitrary pinned seeds. At the game's site spacing
+ * (640 m) one seed's window holds 2–7× less road than the old 7-key subset did, so the gates sample
+ * several worlds instead of going back to a denser, non-game network. There is no standard seed set:
+ * these are test fixtures, nothing more.
+ */
+export const GATE_SEEDS = [6, 777, 42]
+
 // ── buildNetwork ───────────────────────────────────────────────────────────────
 /**
  * Fresh RoadSystem streamed + sliced around `center`. A new instance per call gives each center an
  * independent streaming history — the faithful headless analogue of freecam-jumping vs driving-in.
  * @param {{x:number,z:number}} center — stream center (world XZ)
+ * @param {{seed?:number, radius?:number}} [opts] — world seed (default 6) and streamed radius (m)
  * @returns {RoadSystem}
  */
-export function buildNetwork(center) {
-    const road = new RoadSystem(WORLD_SEED, TEST_PARAMS, COARSE_HEIGHT)
+export function buildNetwork(center, { seed = WORLD_SEED, radius = 0 } = {}) {
+    const road = new RoadSystem(seed, TEST_PARAMS, COARSE_HEIGHT)
+    if (radius) road.setRadius(radius)   // streamed road radius (default 640 m, the game's)
     road.update(new THREE.Vector3(center.x, 0, center.z))   // _streamNetwork + _sliceNetwork (no scene → no viz)
     return road
 }
@@ -80,8 +92,8 @@ export function buildNetwork(center) {
  * @param {Array<{x:number,z:number}>} centers — visited in order; the LAST is the final state
  * @returns {RoadSystem}
  */
-export function buildNetworkPath(centers, { probe = false } = {}) {
-    const road = new RoadSystem(WORLD_SEED, TEST_PARAMS, COARSE_HEIGHT)
+export function buildNetworkPath(centers, { probe = false, seed = WORLD_SEED } = {}) {
+    const road = new RoadSystem(seed, TEST_PARAMS, COARSE_HEIGHT)
     for (const c of centers) {
         road.update(new THREE.Vector3(c.x, 0, c.z))
         // probe=true mirrors the real game: queries run EVERY frame, so runProfile/camberProfile

@@ -18,7 +18,7 @@
 //
 // Run: node test/road-minradius.mjs   (exit 0 = all green)
 
-import { buildNetwork, TEST_PARAMS, HARD_RADIUS_FLOOR_M } from './lib/road-headless.mjs'
+import { buildNetwork, TEST_PARAMS, HARD_RADIUS_FLOOR_M, GATE_SEEDS } from './lib/road-headless.mjs'
 
 let pass = 0, fail = 0
 const log = (ok, name, msg) => {
@@ -67,8 +67,10 @@ function collectRun(road, runKey) {
 // ribbon samples it. Cross-tile-seam continuity (C0/C1) is a separate concern owned by
 // ribbon-carve.mjs; concatenating across seams here would only inject false kinks from the
 // independent per-slice Catmull-Rom endpoint tangents.
+let sliceCount = 0
 function worstSliceRadius(slices) {
     let worst = { min: Infinity, atX: 0, atZ: 0 }
+    sliceCount += slices.length
     for (const s of slices) {
         if (!s.samples || s.samples.length < 5) continue   // too short to measure interior curvature
         const r = denseMinRadius(s.samples, 1)
@@ -77,9 +79,11 @@ function worstSliceRadius(slices) {
     return worst
 }
 
+let runCount = 0
 function worstRunRadius(road) {
     let worst = { min: Infinity, atX: 0, atZ: 0, runKey: null }
     for (const runKey of road._network.keys()) {
+        runCount++
         const r = worstSliceRadius(collectRun(road, runKey))
         if (r.min < worst.min) worst = { ...r, runKey }
     }
@@ -88,21 +92,22 @@ function worstRunRadius(road) {
 
 const foldFloor = (params) => (params.roadHalfWidth ?? 5) + (params.roadClearanceMargin ?? 0.5)
 
-// ── Fixture 1: synthetic headless network (broad coverage over several stream centers) ───────────
+// ── Fixture 1: synthetic headless network (broad coverage over several seeds) ───────────────────
+// QUAL-37: at the game's 640 m site spacing four overlapping 640 m windows of one seed held ~40 distinct
+// runs (the old 256 m test network ~290), so the gate now streams one 1500 m window per pinned seed.
 {
     const FLOOR = foldFloor(TEST_PARAMS)
     const HARD = HARD_RADIUS_FLOOR_M   // QUAL-28: a fixed bar, not a parameter
-    const centers = [{ x: 0, z: 0 }, { x: 512, z: 256 }, { x: -512, z: -256 }, { x: 256, z: -512 }]
-    let worst = { min: Infinity, atX: 0, atZ: 0, runKey: null, center: null }
-    for (const c of centers) {
-        const road = buildNetwork(c)
+    let worst = { min: Infinity, atX: 0, atZ: 0, runKey: null, seed: null }
+    for (const seed of GATE_SEEDS) {
+        const road = buildNetwork({ x: 0, z: 0 }, { seed, radius: 1500 })
         const w = worstRunRadius(road)
-        if (w.min < worst.min) worst = { ...w, center: c }
+        if (w.min < worst.min) worst = { ...w, seed }
     }
     log(worst.min >= FLOOR, 'SYNTHETIC:dense-min-radius',
-        `worst dense centerline radius = ${worst.min === Infinity ? '∞' : worst.min.toFixed(2)}m ` +
-        `(fold floor ${FLOOR}m, hardR target ${HARD}m) at run ${worst.runKey} near ` +
-        `(${worst.atX.toFixed(0)},${worst.atZ.toFixed(0)}), stream center (${worst.center?.x},${worst.center?.z})`)
+        `worst dense centerline radius = ${worst.min === Infinity ? '∞' : worst.min.toFixed(2)}m over ${runCount} runs / ` +
+        `${sliceCount} slices, seeds ${GATE_SEEDS} (fold floor ${FLOOR}m, hardR target ${HARD}m) at run ${worst.runKey} near ` +
+        `(${worst.atX.toFixed(0)},${worst.atZ.toFixed(0)}), seed ${worst.seed}`)
 }
 
 console.log(`\n================================================================`)

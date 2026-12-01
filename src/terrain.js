@@ -153,7 +153,7 @@ export class TerrainSystem {
             uCliffLo:     { value: params.roadCliffSlopeLo       ?? 0.3  },
             uCliffHi:     { value: params.roadCliffSlopeHi       ?? 0.6  },
             uTreeLo:      { value: params.terrainTreelineLo      ?? 60   },
-            uTreeHi:      { value: params.terrainTreelineHi      ?? 105  },
+            uTreeHi:      { value: params.terrainTreelineHi },
             // PERF-07: baked prop-shadow atlas (toroidal clipmap; prop-shadow-bake.js). setShadowAtlas
             // wires the live texture + strength; uShadowStrength 0 (default / headless) skips the sample.
             uShadowAtlas:    { value: null },
@@ -187,7 +187,7 @@ export class TerrainSystem {
             uSurfAlbD: { value: this._surfTex.dirt.map },  uSurfNrmD: { value: this._surfTex.dirt.normalMap },
             uSurfAlbR: { value: this._surfTex.rock.map },  uSurfNrmR: { value: this._surfTex.rock.normalMap },
             uSurfScale:  { value: new THREE.Vector3(
-                1 / (params.terrainTexTileGrass ?? 1.6),
+                1 / params.terrainTexTileGrass,
                 1 / (params.terrainTexTileDirt  ?? 2.4),
                 1 / (params.terrainTexTileRock  ?? 8.0)) },
             uSurfDepth:  { value: params.terrainTexBlendDepth ?? 0.22 },
@@ -220,7 +220,7 @@ export class TerrainSystem {
             // Rock coverage curve (owner 2026-09-25, scene 10): rock may occupy share^γ of the
             // tile, tallest fragments first — a light blend is a few rocks poking through, not a
             // faint rock wash. 1 = linear; higher = sparser at the soft end.
-            uRockSparsity:    { value: params.terrainRockSparsity    ?? 2.0  },
+            uRockSparsity:    { value: params.terrainRockSparsity },
             // … and pure dirt keeps a small floor of its own (a few rocks poking through a
             // basin's dirt rim); grass contributes nothing, so a lowland meadow shows none.
             uDirtRockFloor:   { value: params.terrainDirtRockFloor   ?? 0.03 },
@@ -1779,7 +1779,7 @@ export class TerrainSystem {
         // rank rule), so scaling the share by (1 − bury)^(1/γ) scales COVERAGE by (1 − bury): as the
         // fill thins toward its toe the tallest fragments surface first — the height contest the
         // owner asked for ("use the height wiring to bring the rocks below the dirt"), not a weight.
-        const fillBury = this._params.roadFillRockBury ?? 0.6
+        const fillBury = this._params.roadFillRockBury
         const invGamma = 1 / (this._params.terrainRockSparsity ?? 6)
 
         const nrmAttr = geom.attributes.normal
@@ -1803,16 +1803,16 @@ export class TerrainSystem {
         // Replaces the old desert warm-brown set. Natural biome is dirt→grass→rock, selected
         // by slope + altitude (treeline); engineered cut/fill zones still override via carve.
         const p = this._params
-        const [DT_R, DT_G, DT_B] = _hexLin(p.terrainDirtColor   ?? 0x7c6346) // dirt — the "general" mid
-        const [GR_R, GR_G, GR_B] = _hexLin(p.terrainGrassColor  ?? 0x4c5e38) // FERTILE/forest green (flat bench)
-        const [MD_R, MD_G, MD_B] = _hexLin(p.terrainMeadowColor ?? 0x5c7a30) // MEADOW green (local basins)
+        const [DT_R, DT_G, DT_B] = _hexLin(p.terrainDirtColor) // dirt — the "general" mid
+        const [GR_R, GR_G, GR_B] = _hexLin(p.terrainGrassColor) // FERTILE/forest green (flat bench)
+        const [MD_R, MD_G, MD_B] = _hexLin(p.terrainMeadowColor) // MEADOW green (local basins)
         // (granite — terrainRockColor — is painted by the SHADER by the share rock wins; see uColRock)
         const [CO_R, CO_G, CO_B] = _hexLin(p.terrainCutoutColor ?? 0x757066) // engineered cut face (D-10)
         const [DF_R, DF_G, DF_B] = _hexLin(p.terrainFillColor   ?? 0x6b5740) // dirt fill foundation (D-07)
         // Biome thresholds (slope = 1 - normal.y; altitude = raw terrain world Y).
         const grassSlopeMax = p.terrainGrassSlopeMax ?? 0.16
         const treeLo = p.terrainTreelineLo ?? 60
-        const treeHi = p.terrainTreelineHi ?? 105
+        const treeHi = p.terrainTreelineHi
         // Relative-elevation thresholds (meadow). rel = worldH - localMean.
         const relLo = p.terrainMeadowRelLo ?? -12
         const relHi = p.terrainMeadowRelHi ?? -2
@@ -1933,15 +1933,15 @@ export class TerrainSystem {
     _syncSurfacePalette() {
         const p = this._params, U = this._terrainUniforms
         if (!U || !U.uColGrass) return
-        const grass = _hexLin(p.terrainGrassColor ?? 0x426917)
+        const grass = _hexLin(p.terrainGrassColor)
         U.uColGrass.value.setRGB(...grass)
-        U.uColDirt.value.setRGB(..._hexLin(p.terrainDirtColor ?? 0x7c6346))
-        U.uColRock.value.setRGB(..._hexLin(p.terrainRockColor ?? 0x59544f))
+        U.uColDirt.value.setRGB(..._hexLin(p.terrainDirtColor))
+        U.uColRock.value.setRGB(..._hexLin(p.terrainRockColor))
         U.uSurfAlbW.value.set(p.terrainTexAlbedoGrass ?? 0, p.terrainTexAlbedoDirt ?? 0, p.terrainTexAlbedoRock ?? 0.55)
         U.uUnderRockGreen.value  = p.terrainUnderRockGreen  ?? 0.8
         U.uBiomeDither.value.set(p.terrainBiomeDither ?? 0.5, p.terrainBiomeDitherFreq ?? 0.3)
-        U.uRockGapGreen.value.setRGB(..._hexLin(p.terrainRockGapGreen ?? 0x2d372a))
-        U.uRockSparsity.value    = p.terrainRockSparsity    ?? 2.0
+        U.uRockGapGreen.value.setRGB(..._hexLin(p.terrainRockGapGreen))
+        U.uRockSparsity.value    = p.terrainRockSparsity
         U.uDirtRockFloor.value   = p.terrainDirtRockFloor   ?? 0.03
         U.uDirtPebbleGrey.value  = p.terrainDirtPebbleGrey  ?? 0.35
         U.uRockGreenSlope.value.set(p.terrainRockGreenSlopeLo ?? 0.25, p.terrainRockGreenSlopeHi ?? 0.5)
@@ -1962,11 +1962,11 @@ export class TerrainSystem {
         const p = this._params
         // Only the dirt base is baked in; the rock colour reaches the shader as uColRock, so a rock
         // colour change must not trigger a ~40 ms re-bake that produces identical bytes.
-        return `${p.terrainDirtColor ?? 0x7c6346}`
+        return `${p.terrainDirtColor}`
     }
     _bakeSurfaceTextures() {
         const p = this._params
-        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor ?? 0x7c6346 })
+        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor })
         t.key = this._surfTexKey()
         return t
     }
@@ -1990,7 +1990,7 @@ export class TerrainSystem {
      *  litter's ground grid takes its slope from its own height grid instead of analyticNormal). */
     groundClassify(slope, h) {
         const p = this._params
-        const treeLo = p.terrainTreelineLo ?? 60, treeHi = p.terrainTreelineHi ?? 105
+        const treeLo = p.terrainTreelineLo ?? 60, treeHi = p.terrainTreelineHi
         const green = vegBlendOf(slope, h, p.terrainGrassSlopeMax ?? 0.16, treeLo, treeHi)
         const rock = Math.max(_smooth01(p.roadCliffSlopeLo ?? 0.3, p.roadCliffSlopeHi ?? 0.6, slope), _smooth01(treeLo, treeHi, h))
         return { green, rock }

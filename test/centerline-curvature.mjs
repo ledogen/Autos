@@ -14,11 +14,11 @@
 //
 // Run: node test/centerline-curvature.mjs   (exit 0 = all green)
 
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
-import { COARSE_HEIGHT, TEST_PARAMS, HARD_RADIUS_FLOOR_M } from './lib/road-headless.mjs'
+import { buildNetwork, TEST_PARAMS, HARD_RADIUS_FLOOR_M, GATE_SEEDS } from './lib/road-headless.mjs'
 
-const SEED = 6
+// QUAL-37: at the game's 640 m site spacing one 1200 m window held ~45 edges (the old 256 m test network
+// ~130), so each gate now samples every pinned seed at a 1800 m streamed radius (~100 edges a seed).
+const RADIUS = 1800
 
 let pass = 0, fail = 0
 const log = (ok, name, msg) => {
@@ -36,40 +36,38 @@ function* edges(road) {
     }
 }
 
-function freshRoad(center) {
-    const road = new RoadSystem(SEED, TEST_PARAMS, COARSE_HEIGHT)
-    road.setRadius(1200)   // wide enough that a sparse blue-noise band still yields a healthy edge sample
-    road.update(new THREE.Vector3(center.x, 0, center.z))   // streams + assembles the graph
-    return road
+// One build per (seed, center), shared by the three gates (a build is the expensive part).
+const built = new Map()
+function freshRoad(seed, center) {
+    const k = `${seed}:${center.x},${center.z}`
+    if (!built.has(k)) built.set(k, buildNetwork(center, { seed, radius: RADIUS }))
+    return built.get(k)
 }
+const ORIGIN = { x: 0, z: 0 }
 
 // ── Gate 1: exact min radius ≥ fold floor over every edge across several centers ───────────────────
 {
     const FLOOR = foldFloor(TEST_PARAMS)
     const HARD = HARD_RADIUS_FLOOR_M   // QUAL-28: a fixed bar, not a parameter
-    const centers = [{ x: 0, z: 0 }, { x: 512, z: 256 }, { x: -512, z: -256 }, { x: 256, z: -512 }]
-    let worst = { r: Infinity, key: '', center: null }
+    let worst = { r: Infinity, key: '', seed: null }
     let count = 0
-    for (const c of centers) {
-        const road = freshRoad(c)
-        for (const { key, cl } of edges(road)) {
+    for (const seed of GATE_SEEDS) {
+        for (const { key, cl } of edges(freshRoad(seed, ORIGIN))) {
             count++
             const r = cl.minRadius()
-            if (r < worst.r) worst = { r, key, center: c }
+            if (r < worst.r) worst = { r, key, seed }
         }
     }
     log(count > 0 && worst.r >= FLOOR, 'EXACT:min-radius',
         `worst exact centerline radius = ${worst.r === Infinity ? '∞' : worst.r.toFixed(3)}m over ${count} ` +
-        `edges (fold floor ${FLOOR}m, hardR ${HARD}m) at edge ${worst.key} ` +
-        `center (${worst.center?.x},${worst.center?.z})`)
+        `edges, seeds ${GATE_SEEDS} (fold floor ${FLOOR}m, hardR ${HARD}m) at edge ${worst.key} seed ${worst.seed}`)
 }
 
 // ── Gate 2: every primitive's endpoint curvature is itself bounded (no stray sub-floor primitive) ─
 {
     const FLOOR = foldFloor(TEST_PARAMS)
-    const road = freshRoad({ x: 0, z: 0 })
     let bad = 0, total = 0, worstK = 0
-    for (const { cl } of edges(road)) {
+    for (const { cl } of GATE_SEEDS.flatMap(seed => [...edges(freshRoad(seed, ORIGIN))])) {
         for (const p of cl.primitives) {
             total++
             const k = Math.abs(p.kappa)   // QUAL-27: primitives are constant-curvature (line | arc)
@@ -84,12 +82,12 @@ function freshRoad(center) {
 
 // ── Gate 3: window-invariance — same edge from two centers ⇒ identical primitives (D-16) ──────────
 {
-    const cA = { x: 0, z: 0 }, cB = { x: 0, z: 384 }
-    const roadA = freshRoad(cA), roadB = freshRoad(cB)
-    const mapB = new Map()
-    for (const { key, cl } of edges(roadB)) mapB.set(key, cl)
+    const cB = { x: 0, z: 384 }
     let compared = 0, mismatched = 0, worstD = 0
-    for (const { key, cl } of edges(roadA)) {
+    for (const seed of GATE_SEEDS) {
+    const mapB = new Map()
+    for (const { key, cl } of edges(freshRoad(seed, cB))) mapB.set(key, cl)
+    for (const { key, cl } of edges(freshRoad(seed, ORIGIN))) {
         const other = mapB.get(key)
         if (!other) continue
         compared++
@@ -102,6 +100,7 @@ function freshRoad(center) {
             if (d > worstD) worstD = d
             if (d > 1e-9) { mismatched++; break }
         }
+    }
     }
     log(compared > 0 && mismatched === 0, 'INVARIANT:two-center',
         `${compared} shared edges compared, ${mismatched} mismatched (worst descriptor Δ = ${worstD.toExponential(2)})`)

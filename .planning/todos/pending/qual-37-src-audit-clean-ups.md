@@ -12,7 +12,7 @@ lane: engine & world
 # QUAL-37: Clean-ups from the 11-30 code audit
 
 ## Next steps
-Branch `land/qual-37-clean-ups` (worktree `CarGame-qual37`) holds every item below that is ticked: land it. Left open: the road fallbacks — the report is in (branch `qual/37-road-fallbacks`, worktree `CarGame-roadfb`, section below); the owner picks keep / revert / delete, the map `_paramSig` counter (skipped, see Log), and the FEAT-342 items.
+Road fallbacks: done on branch `qual/37-fallbacks-2` (worktree `CarGame-q37b`, based on `land/bug-274-narrow`): land it after BUG-274. Owner: BUG-290 (the router's 12 m hairpin radius vs `roadMinTurnRadius` 15). Still open: the map `_paramSig` counter (skipped, see Log) and the FEAT-342 items.
 
 ## Summary
 The owner approved the audit's safe clean-ups on 11-30. Evidence per item: `wip/audit/src-audit.md`, `road-terrain.md`, `physics-props.md` in the main checkout.
@@ -23,7 +23,7 @@ The owner approved the audit's safe clean-ups on 11-30. Evidence per item: `wip/
 - [x] `furniture` flag removed from offers (DEC-562)
 - [x] Pad-fill ear-clip fallback: count how often it fires over the gate's seeds; cut it if never (owner: "if pad fill never fires we can cut it"): 0 of 897 pads over 33 seeds, cut; road-pad-fill now FAILS on a tripped guard
 - [x] Road parameter fallbacks that disagree with the data: build the headless `TEST_PARAMS` from the game's parameters, REPORT which gates move — done on branch `qual/37-road-fallbacks`, see "Road fallbacks report" below
-- [ ] Road fallbacks, the owner's next choice: keep the gates on game values (and win back coverage) / revert / also delete the fallbacks
+- [x] Road fallbacks (owner 12-01, DEC-577: "Keep the gates on the game's values, win the coverage back, then delete the fallbacks"): gates on game values; coverage won back with pinned seeds 6/777/42 and wider windows (table in the Log); all 29 disagreeing (key, fallback) pairs deleted in road/terrain/world code (78 sites, plus `roadV2 ?? {}`), phantom knobs `camberArcWindow` 20 and `wClear` 12 now data keys; fingerprint-world identical. The 12.000 m worst radius is BUG-290
 - [x] Small safe one: debug.js `window.__*` globals through the callbacks object (`__syncChassisMass` stays: main.js's parts onChange calls it before the chassis exists)
 - [ ] Small safe one: map `_paramSig` revision counter — SKIPPED: road/tunnel params change through several paths (road sliders, surface sliders, world presets), no single place to bump a counter
 - [x] From audit part 2 (`wip/audit/src-audit-2.md`), safe (all but `MenuStage.isReady()`: test/bug60-rock-contact.mjs calls `window.__stage.isReady()`, so it stays): `BUILT_FAMILIES` always-true filter; five orphaned docblocks and five untrue comments; lookups that never succeed (`poiCubeSize`, `campRoadEdgeM`); dead `traitNames`; `MenuStage.isReady()`
