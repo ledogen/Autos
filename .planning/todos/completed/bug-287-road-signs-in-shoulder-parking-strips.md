@@ -1,7 +1,7 @@
 ---
 id: BUG-287
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-30
 source: BUG-286 agent finding, 2026-11-30
@@ -26,3 +26,4 @@ Signs avoid POI pads but not the parking strips beside them. That is how a grade
 
 ## Log
 - 2026-11-30 — minted by the orchestrator from the BUG-286 agent's report.
+- 2026-12-01 — CLOSED. Merged into main e247d910; cdp-smoke and pad-e2e green after it.
