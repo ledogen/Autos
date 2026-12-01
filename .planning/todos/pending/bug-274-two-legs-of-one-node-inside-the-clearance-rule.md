@@ -12,13 +12,8 @@ lane: engine & world
 # BUG-274: Two legs of one node run closer than the clearance rule
 
 ## Next steps
-OWNER CALL (2026-11-29, lane b): the root fix measured, and it moves 88 of 1042 runs (8.4 %), over the 5 % bar the
-orchestrator set. Options and counts in Open questions (3). The candidate sits on `land/bug-274-hugging-legs` @ 3b84f993,
-not landing-quality: it also turns `seed6 fork -3,1,1` red (27.4 m, rule 28.5, over 16 m). Until the call, road-clearance
-stays red on main at the two named pairs (DEC-544).
-The before/after sheet for that call: wip/bug-274/sheet/contact.png (8 cases; tutorial seed unaffected).
-C4, the narrow candidate (2026-11-29), on `land/bug-274-narrow`: 15 runs move (1.4 %), seed 3's pair fixed, seed 6's stays red
-(its only clearing re-search adds a 12 m-radius hook). Three-column sheet: wip/bug-274/sheet/contact3.jpg + case3-1..10.png.
+LANDING (2026-12-01, lane b274): owner picked the narrow fix (DEC-576). `land/bug-274-narrow` is merged with main, the measurement
+tallies are stripped, and its cost is measured (Log). The orchestrator lands it; road-clearance stays red on the seed 6 pair only.
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -26,8 +21,9 @@ Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m 
 ## Tracker
 - [x] Diagnosis per site, with numbers (Description 3–4)
 - [x] Census: 17 windows (15 random + the two gate windows), candidates C2, C3, C2+C3, C2+C3 half-cell (wip/bug-274/cen-*.json)
-- [ ] Owner call on the reach (Open questions 3)
-- [ ] Root fix landed, road-clearance green on every window, affected gates green
+- [x] Owner call on the reach: the narrow fix, seed 6 stays a known red (DEC-576)
+- [x] Cost on the road-building path measured (Log 2026-12-01)
+- [ ] Narrow fix landed, full gates green but road-clearance's seed 6 pair (DEC-576)
 
 ## Description
 Where legs are separated: `_v2ClearPartners` (road.js ~3794), pass 2. A shared-node pair is judged past the FIXED 30 m
@@ -53,6 +49,7 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
    then 32 m wider, keep the first that clears).
 
 ## Decisions
+- 2026-12-01, owner: the narrow fix (C4); the seed 6 pair stays a known red; check the perf impact (DEC-576).
 - 2026-11-28, owner (card bug258-three-limits item 6): "all else approved": its own task, with a count of how many roads move (DEC-543).
 
 ## Open questions
@@ -89,3 +86,9 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   throats, bores and pass-1 T cessions; refuse a re-search that costs > 1.25x, tightens min radius, loses feasibility, or crosses a
   partner. 15 of 1042 runs move (1.4 %), pairs 8 → 6, junctions/components unchanged, 0 places lose a road. road-clearance: seed 3
   ok, seed 6 red (radius bar), seed6 fork green; tutorial-seed PASS, 7 legs identical. Sheet wip/bug-274/sheet/case3-*.png.
+- 2026-12-01 (lane b274): merged main (04c491fd, clean); ceded stretches asked only at a short sample (2afb37d3: asked up front they
+  demanded ~3 routes per window the build never used); tallies stripped (75284914). Cost, 13 windows × 6 builds, A/B in one process,
+  ABBA order: sum of medians +3.1 % wall, +1.7 % CPU; worst window median +7 % (rand 176859070, one leg re-routed), spread per pair
+  0.7–1.47 (noise). Work: extra routes 0–5 + re-searches 0–6 per build of 144–207 routes (seed 3: 11/171 = 6 %). run-all --all
+  208/209, only road-clearance red at seed 6 (6325,−1003) (main: also seed 3 (630,−721)). fingerprint-world: only seed11 origin
+  differs (network…water, all road-derived; props same). Tutorial and 3536081374 regions: 0 of 169 / 197 runs differ.
