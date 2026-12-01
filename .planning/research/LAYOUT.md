@@ -127,7 +127,7 @@ camping, FEAT-45) · `dialogue.js` (character channel) · `paper-route.js` + `th
 clustering) · `rank-timer.js` (FEAT-87 live rank timer — band line-up, beats, `tapeX` for the three scrollers; pure, the
 DOM ticker is in run-hud.js) · `damage-screen.js` (FEAT-90 player damage pictogram + left-edge alert
 icon, V, parked only) · `park-badge.js` (FEAT-90 orange P-in-a-circle "park first" badge + keycap
-markup) · `lab.js` (FEAT-31 testing lab world) · `scenario.js` (FEAT-62 scenario run rules — countdown,
+markup) · `lab.js` (FEAT-31 testing lab world; QUAL-38 step 7 also holds the lab floor mesh + grid shader `_gridGroundPlane` and the lab panel/HUD painter `_renderLabUI` via `initLabUi({ getLabSystem })`; `enterLab`/`exitLab` and the lab colliders stay in main.js — shared `let`s and the engine seam; no gate) · `scenario.js` (FEAT-62 scenario run rules — countdown,
 fixed-step clock, gate/finish line crossings; pure, the columns + HUD + finish card are in main.js) ·
 `leaderboard.js` (FEAT-62 best times per scenario behind a `{load, save}` store hook — session memory
 until the FEAT-42 save file; the hook is documented in its header).

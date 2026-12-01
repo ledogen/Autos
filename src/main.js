@@ -86,7 +86,7 @@ import { createVehicleModel } from './vehicle-model.js'
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
 import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM } from './mission.js'  // story mode (beta)
-import { LabSystem } from './lab.js'                     // FEAT-31: isolated flat testing lab + timing gates
+import { LabSystem, initLabUi, _renderLabUI, _gridGroundPlane } from './lab.js'                     // FEAT-31: isolated flat testing lab + timing gates
 import { StorySystem } from './story.js'                 // FEAT-43: sandboxed Story Mode gamemode (seed entry + frozen region)
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
 import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGround, satSolid, knockMass, towSeat, startSeat } from './poi.js'         // FEAT-46: story-mode POIs on lay-by pads
@@ -5725,6 +5725,7 @@ labSystem = new LabSystem(scene, () => ({
   brake: vehicleState.brake,
   throttle: vehicleState.throttle,
 }))
+initLabUi({ getLabSystem: () => labSystem })   // QUAL-38 step 7: right after labSystem is built
 
 // ── FEAT-46: POI interaction ────────────────────────────────────────────────────────────────
 // Within range of a marker cube, with no job already in flight → "park to begin mission". The
@@ -9019,78 +9020,7 @@ document.addEventListener('keydown', e => {
   }
 })
 
-// ── FEAT-31: the lab floor (grid + pad) ──────────────────────────────────────
-// A metre grid and a ground plane at y=0, shown only in the testing lab. Both recenter on the view
-// each frame (the grid snapped to its cell size so its lines appear stationary rather than
-// crawling) so the floor reads as INFINITE while driving — see the loop.
-const LAB_FLOOR_SIZE = 1000       // m span; large enough that the follow never shows an edge
-
-// The pad the tracks are painted on, with the reference grid drawn INTO it by the fragment shader
-// rather than as geometry. THREE.GridHelper draws 1-px LineSegments: at a grazing angle the cell
-// spacing goes sub-pixel, the rasteriser keeps or drops each line arbitrarily, and whole families of
-// lines vanish or shimmer (the long-standing grid-world aliasing). A shader grid measures the cell
-// coordinate's screen-space derivative (fwidth) and widens the line to at least one pixel, so a
-// receding grid fades smoothly to a flat tone instead of tearing itself apart. It is also cheaper
-// than the geometry it replaces — one extra material on one quad against 402 line segments — so it
-// is NOT quality-gated; there is nothing to save by turning it off.
-// Physics never reads this mesh; it reads LabSystem.groundHeight.
-const LAB_GRID_FINE = 5           // m — minor cell
-const LAB_GRID_MAJOR = 25         // m — major cell
-const _labFloorMaterial = new THREE.ShaderMaterial({
-  uniforms: {
-    uBase:  { value: new THREE.Color(0x33373c) },
-    uMinor: { value: new THREE.Color(0x4c525a) },
-    uMajor: { value: new THREE.Color(0x79828c) },
-    uFine:  { value: LAB_GRID_FINE },
-    uCoarse:{ value: LAB_GRID_MAJOR },
-    uFade:  { value: 700 },        // m — beyond this only the major grid survives, then nothing
-  },
-  vertexShader: `
-    varying vec3 vWorld;
-    varying float vDist;
-    void main () {
-      vec4 w = modelMatrix * vec4(position, 1.0);
-      vWorld = w.xyz;
-      vec4 mv = viewMatrix * w;
-      vDist = -mv.z;
-      gl_Position = projectionMatrix * mv;
-    }`,
-  fragmentShader: `
-    uniform vec3 uBase, uMinor, uMajor;
-    uniform float uFine, uCoarse, uFade;
-    varying vec3 vWorld;
-    varying float vDist;
-    // Coverage of a grid line at cell size s, antialiased by the screen-space derivative of the
-    // cell coordinate. This is the whole trick: near the camera fwidth is tiny and the line is
-    // crisp; far away fwidth grows, the line widens to a pixel and then washes out, so the grid
-    // dissolves instead of moireing.
-    float gridCoverage (vec2 p, float s, float widthPx) {
-      vec2 c = p / s;
-      vec2 g = abs(fract(c - 0.5) - 0.5) / fwidth(c);
-      return 1.0 - min(min(g.x, g.y) / widthPx, 1.0);
-    }
-    void main () {
-      float fine  = gridCoverage(vWorld.xz, uFine,   1.0);
-      float major = gridCoverage(vWorld.xz, uCoarse, 1.4);
-      // Retire the fine grid first — it is the one that goes sub-pixel soonest.
-      fine  *= 1.0 - smoothstep(uFade * 0.10, uFade * 0.40, vDist);
-      major *= 1.0 - smoothstep(uFade * 0.45, uFade,        vDist);
-      vec3 col = mix(uBase, uMinor, fine);
-      col = mix(col, uMajor, major);
-      gl_FragColor = vec4(col, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      #include <dithering_fragment>
-    }`,
-})
-const _gridGroundPlane = new THREE.Mesh(
-  new THREE.PlaneGeometry(LAB_FLOOR_SIZE * 2, LAB_FLOOR_SIZE * 2),
-  _labFloorMaterial
-)
-_gridGroundPlane.rotation.x = -Math.PI / 2
-_gridGroundPlane.receiveShadow = true
-_gridGroundPlane.visible = false
-scene.add(_gridGroundPlane)
+scene.add(_gridGroundPlane)   // the floor itself (mesh, shader, grid constants) lives in lab.js
 
 // ── FEAT-31: enter / exit the testing lab ────────────────────────────────────
 // Supersedes grid world (D-18/D-19, deleted 2026-07-20), which did neither half of this.
@@ -9280,54 +9210,6 @@ async function _startBarrelCube () {
   if (storySystem.isActive()) storySystem.exit()
   if (!_labActive) enterLab()
   _buildBarrelCube()
-}
-
-// Lab readout: live status, the best of each track, and the DERIVED number each track exists to
-// produce (implied accel / decel, and the skidpad's realized mu). The mu column is the point —
-// compared against test/measure-vehicle-limits.mjs's steady-state mu it gives the k factor that
-// sets PAR_REF (FEAT-30).
-function _renderLabUI () {
-  const el = document.getElementById('lab-panel')
-  const hudEl = document.getElementById('lab-hud')
-  if (!el) return
-  if (!labSystem.isActive()) {
-    el.style.display = 'none'
-    if (hudEl) hudEl.style.display = 'none'
-    return
-  }
-  el.style.display = 'block'
-  const rows = [...labSystem.best.values()]
-    .map(r => `<tr><td>${r.track}</td><td class="lb-num">${r.value.toFixed(r.unit === 's' ? 2 : 1)} ${r.unit}</td>`
-      + `<td class="lb-dim">${r.detail || ''}</td><td class="lb-hi">${r.derived || ''}</td></tr>`)
-    .join('')
-  document.getElementById('lab-status').textContent = labSystem.status
-  // Live skidpad readout (L2): radius error vs the ring, speed, and instantaneous mu — the
-  // feedback that makes limit-finding possible while the lap is still running.
-  const liveEl = document.getElementById('lab-live')
-  if (liveEl) {
-    const l = labSystem.liveLap()
-    if (l) {
-      const dr = l.radius - l.targetR
-      liveEl.style.display = 'block'
-      liveEl.textContent = `${l.name} lap ${l.t.toFixed(1)} s · ${Math.round(l.frac * 100)}%`
-        + ` · line ${dr >= 0 ? '+' : ''}${dr.toFixed(1)} m · ${(l.speed * 3.6).toFixed(0)} km/h`
-        + ` · live mu ${l.mu.toFixed(2)}`
-    } else {
-      liveEl.style.display = 'none'
-    }
-  }
-  document.getElementById('lab-rows').innerHTML = rows
-    || '<tr><td colspan="4" class="lb-dim">no runs yet — stage in the box or cross a green line</td></tr>'
-  // Big center overlay: staging countdown / GO / FALSE START / NEW BEST.
-  if (hudEl) {
-    const h = labSystem.hud()
-    if (h) {
-      hudEl.style.display = 'block'
-      hudEl.innerHTML = `<span class="lh-${h.cls}">${h.text}</span>`
-    } else {
-      hudEl.style.display = 'none'
-    }
-  }
 }
 
 // ── Pause-menu helpers ────────────────────────────────────────────────────────
