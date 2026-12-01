@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-345: Sound pass round two (the code changes)
 
 ## Next steps
-On main since 2026-12-01 (0e5e4b38); Tracker re-ticked against the code 2026-12-01. Still owed: **rank missed** (the take `money/rank-missed` is preloaded in `sample-audio.js:31` but nothing plays it, and the old glass-break rank hook is gone), the reverse whine in `src/` (a prototype only, not matched to the reference by ear), and the offline render of each changed voice (not checked). For the owner's ear: all bed levels are first guesses, strap-break plays on cancel too, pump register and coin overlap.
+On main since 2026-12-01 (0e5e4b38); Tracker re-ticked against the code 2026-12-01; rank missed landed the same day (de7c1509). Still owed: the reverse whine in `src/` (a prototype only, not matched to the owner's reference) and the offline renders for the FEAT-120 cards. For the owner's ear: the rank-missed level (0.8, a guess) and that it shares its take with fragile-cargo hits; all bed levels; strap-break on cancel; pump register and coin overlap.
 
 ## Summary
 On 2026-11-30 the owner listened to every card on the Sounds tab. The takes were recut the same day (FEAT-120 log). This ticket covers the parts that need code: synth tweaks, a silent rod knock, removals, gating and level changes. Sample playback for the recorded takes is FEAT-344, not this ticket.
