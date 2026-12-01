@@ -4,7 +4,7 @@
 // (FEAT-53). Laid out along a time axis those thresholds are four lines ahead of the player —
 // S→A, A→B, B→C, C→D — and the run starts in S. This module turns a mission's contract into that
 // line-up (`rankTimerLayout`) and, per frame, answers "which band am I in, and did a line just go
-// past" (`rankTimerFrame`). main.js owns the DOM: the rank scroller (FEAT-342, DEC-555) — a tape of
+// past" (`rankTimerFrame`). run-hud.js owns the DOM: the rank scroller (FEAT-342, DEC-555) — a tape of
 // equal-width cells, one per letter, sliding under a fixed arrow. `tapeX` is the one piece of
 // geometry the rank, energy and hunger scrollers share.
 //

@@ -97,7 +97,7 @@ import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: th
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
 import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
-import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD colour tables
+import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD colour tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
@@ -116,6 +116,7 @@ import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPri
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
+import { initRunHud, _previewEat, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
@@ -127,11 +128,10 @@ import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
 import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, RANK_THRESHOLDS_DEFAULT, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
+import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown / gates / finish rules
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
-import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'   // FEAT-87; FEAT-342 (DEC-555): the scrollers' tapeX
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
 import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
@@ -8656,231 +8656,7 @@ function _renderRunHud () {
   el.style.display = 'block'
 }
 
-// ── FEAT-342 (DEC-555): the scrollers ──────────────────────────────────────────────────────
-// Rank, energy and hunger share ONE geometry (index.html .sc): a label, then a tape of equal-width cells sliding under a fixed
-// arrow at the view's middle, toward the next state (the creep is the only warning). tapeX (rank-timer.js) says where a value
-// sits on the tape; the tape is snapped to a device pixel and written only when it moves (PERF-48). TAPE_CELL_W / TAPE_VIEW_W
-// are the CSS --sc-cell / --sc-view, in px at Small UI.
-const TAPE_CELL_W = 79, TAPE_VIEW_W = 251
-function _tapeTo (strip, x) {
-  const dpr = window.devicePixelRatio, t = Math.round((TAPE_VIEW_W / 2 - x) * dpr) / dpr
-  if (strip._x !== t) { strip._x = t; strip.style.transform = `translateX(${t}px)` }
-}
-/** Paint a tape's cells (`<prefix>-<state>`) from the state → colour table that owns them (day.js, economy.js). */
-function _paintCells (prefix, colours) { for (const k in colours) document.getElementById(`${prefix}-${k}`).style.background = colours[k] }
-
-// ── FEAT-55: the Energy meter and (FEAT-198) hunger under it, top-right under the wallet ───
-// The tape is the [fullEnergyH … −sleepDebtMaxH] timeline, one cell a stage, so one in-game hour of waking creeps a different
-// distance in each: sleepy and tired are 2 h cells, rested and exhausted are long. Per frame, because the creep is the point.
-let _emEls = null, _emOn = false, _emKnots = null, _hmKnots = null
-function _updateEnergyMeter () {
-  if (!_emEls) {
-    const root = document.getElementById('energy-meter')
-    if (!root) return
-    _emEls = { root, strip: document.getElementById('em-strip'), hView: document.getElementById('hm-view'), hStrip: document.getElementById('hm-strip') }
-    _paintCells('em-seg', STAGE_COLOR)
-    _paintCells('hm-seg', HUNGER_COLOR)
-  }
-  const on = storySystem.isActive() && !storySystem.isEntering()
-  if (on !== _emOn) {
-    _emOn = on
-    _emEls.root.style.display = on ? 'block' : 'none'
-    if (on) {
-      // Cell boundaries from the LIVE thresholds — they are debug sliders, so lay the tapes out each time they come up.
-      const full = daySystem.fullEnergyH(), top = _hmTopH()
-      _emKnots = [0, full - DAY_PARAMS.sleepyAtH, full - DAY_PARAMS.tiredAtH, full, full - daySystem.debtFloorH()]
-      // FEAT-198: hunger's cells are the hungerWords bands from the satiety cap down to 0 h left, then 'hungry' for the hunger
-      // ramp (past the ramp the drain is flat, so the arrow stops).
-      _hmKnots = [0, ...DAY_PARAMS.hungerWords.map(([h]) => top - h), top + DAY_PARAMS.hungryRampH]
-    }
-  }
-  if (!on) return
-  _tapeTo(_emEls.strip, tapeX(daySystem.fullEnergyH() - daySystem.energyH(), _emKnots, TAPE_CELL_W))
-  // FEAT-198 (owner, 2026-11-11): hunger mirrors energy. Hidden with hunger switched off (the debug toggle: hungerWord() is null).
-  const hLeft = _hmPreviewH ?? daySystem.fedLeftH()
-  const hw = daySystem.hungerWord(hLeft)
-  if (hw !== _hmWord) { _hmWord = hw; _emEls.hView.style.display = hw ? '' : 'none' }
-  if (hw) _tapeTo(_emEls.hStrip, tapeX(_hmTopH() - hLeft, _hmKnots, TAPE_CELL_W))
-}
-/** FEAT-301 (DEC-438, replacing FEAT-283's green box, which ran off the strip on a big meal): hovering "eat" draws the
- *  hunger strip and its word at the level the meal leaves (DaySystem.leftAfterMeal: the one rule eat() applies). `id` null clears it. */
-let _hmPreviewH = null
-function _previewEat (id) {
-  const it = id && ITEMS[id]
-  _hmPreviewH = it?.kind === 'food' && it.satiety != null ? daySystem.leftAfterMeal(foodSatietyH(id, _kitAtCamp())) : null
-}
-let _hmWord
-/** The hunger strip's full end: the satiety cap (FEAT-250: foods stack up to it — DaySystem.eat). */
-const _hmTopH = () => DAY_PARAMS.satietyCapH
-
-// ── FEAT-87: the live rank timer — the rank scroller (FEAT-342, DEC-555) ───────────────────
-// The job's rank bands — S·A·B·C·D, cut at the thresholds FROZEN at accept × par — are the five cells of a tape slid under a fixed
-// arrow by the MISSION clock (the same `elapsed` the result card grades on, so the bar and the letter cannot disagree). Pure
-// geometry and the per-frame read live in rank-timer.js (rankTimerLayout / rankTimerFrame / tapeX); this is the DOM. Per frame,
-// because the creep IS the display. It sits in the job block (bottom left) with the other two scrollers.
-//
-// Binding (SM-INV-3 as amended 2026-08-17; FEAT-87 rulings): NO digits on this surface — the only text is the letters on the
-// cells. Boundary proximity, never `3:41 remaining`. The creep toward the next cell is the only warning (DEC-555, DEC-560: no
-// glow, no heartbeat, no letter tile). The offer's bonus gate is a gold mark on the tape; crossing it plays the "bonus lost"
-// beat, crossing the C/D line "too slow". Both are display only — the payout underneath is the same continuous line (SM-INV-4).
-//
-// NOT ON SCREEN UNTIL IT MATTERS [owner, 2026-10-01]: the bar shows RT.appearS seconds before the S/A line (rank-timer.js `shown`)
-// and stays to the end of the job; on a courier job only once the goal is near (R-22).
-//
-// Sources: a POI/Quick job (missionSystem — countdown / staging / running, with `mission.bonus.gate` as the marked line) or a
-// paper round (paperRouteSystem — staging / running). The paper route's letter is graded on par × coverage, which is not known
-// until the round is in; the bar draws the full-coverage bands, i.e. the clock you are held to if you serve everyone, and marks
-// no gate (rounds carry no bonus item).
-const RT = RANK_TIMER_PARAMS
-let _rtEls = null, _rtKey = null, _rtLayout = null, _rtPrev = -1
-let _rtBeatT = 0, _rtShown = false
-let _rtLetter = null   // FEAT-345: the band last seen under the arrow; a worse one = a line went past
-let _rtNearKey = null, _rtNear = false   // R-22: the near-the-goal latch, per job
-function _rankTimerSource () {
-  const m = missionSystem
-  if (m && m.mission && (m.state === 'countdown' || m.state === 'staging' || m.state === 'running')) {
-    if (m.mission.expired) return null   // FEAT-113: a job that pays nothing has no rank to chase
-    // QUAL-36 (DEC-399, superseding DEC-178; DEC-181): a job is HURRIED or CALM. Courier-family jobs and demolition are
-    // hurried; fragile, haul and freight are calm (their letter is condition / count / kg, so a time bar would promise a
-    // grade the job does not give) unless the giver is Impatient — then the bar shows the TIP only.
-    const calm = !!(m.mission.fragile || m.mission.bundles || m.mission.cargoKg)
-    if (calm && !m.mission.traits?.includes('impatient')) return null
-    // R-22 (owner, 2026-10-24): the bar shows only once the goal is NEAR — the last nearFrac of the
-    // route (never under nearMinM) — and stays from there. Latched per job, so a GPS re-plan that
-    // lengthens the route cannot take it away again.
-    if (_rtNearKey !== m.mission) { _rtNearKey = m.mission; _rtNear = false }
-    if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
-    return { key: m.mission, elapsed: m.elapsed, par: m.mission.par,
-             thresholds: m.mission.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT,
-             gate: calm ? null : m.mission.bonus?.gate ?? null, near: _rtNear }
-  }
-  const p = paperRouteSystem
-  if (p && p.isCarrying() && p.run && p.route && !p.run.expired) {
-    return { key: p.run, elapsed: p.run.elapsed, par: p.route.par,
-             thresholds: p.run.thresholds ?? RANK_THRESHOLDS_DEFAULT, gate: null }
-  }
-  return null
-}
-// ── R-17: THE PROMISE LINES — "Cargo 14 bundles aboard", and a courier's "Clock S rank - 02:10" ──
-// One format on every type (owner, 2026-10-24), in a box in the job block. FEAT-342 (DEC-560) took the live Deed and Item rows
-// out: the rank scroller's creep says what is about to be lost. The courier's clock (Q-6, owner 2026-10-31) is the held band's
-// line as a countdown until the scroller shows (R-22); the scroller then replaces it.
-function _promiseRows (m) {
-  const j = m.mission
-  if (!j || !m.isOnJob() || j.expired || j.failed || !j.fromPoi) return null
-  const kind = _missionKind(j)
-  if (kind === 'haul') { const n = _haul?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
-  if (kind === 'freight') return [{ label: 'Cargo', what: `${j.cargoKg} kg` }]
-  if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
-  const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
-  if (!b || !isFinite(b.t1)) return null
-  // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
-  const s = Math.max(0, b.t1 - m.elapsed), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
-  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` }]   // DEC-567: one line, "S rank - 02:56"
-}
-// BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.
-let _jpRoot = null, _jpKey = null
-function _updateJobPromise () {
-  if (!_jpRoot) { _jpRoot = document.getElementById('job-promise'); if (!_jpRoot) return }
-  const rows = storySystem.isActive() && !storySystem.isEntering() ? (_bossLive() ? _bossRows() : _promiseRows(missionSystem)) : null   // FEAT-326 (DEC-528)
-  const key = rows ? rows.map(r => r.label).join('|') : ''
-  if (key !== _jpKey) {
-    _jpKey = key
-    _jpRoot.innerHTML = rows ? rows.map(r => `<div class="jp-row"><span class="jp-l">${r.label}</span><span class="jp-text"></span></div>`).join('') : ''
-    _jpRoot.style.display = key ? 'block' : 'none'
-  }
-  rows?.forEach((r, i) => _hudText(_jpRoot.children[i].querySelector('.jp-text'), r.what))
-}
-// R-23 (owner, 2026-10-24): the top-centre readout lands the bad news LIVE — the moment the job turns,
-// not on the result card. Persistent while the condition holds; a partial spill flashes for a beat.
-const HUD_BEAT_S = 3
-let _spill = { key: null, aboard: -1, lost: 0, until: 0 }
-function _jobBeat (m) {
-  const j = m.mission
-  if (!j) return null
-  if (j.failed) return j.fragile ? 'CARGO DESTROYED · park and clean up' : 'CARGO LOST · park and abandon the job'
-  if (j.cargoOut) return 'TIRE OUT OF THE BED · go back for it'   // FEAT-144
-  if (j.bundles && _haul?.mission === j) {
-    const aboard = _haulAboard(), now = performance.now() / 1000
-    if (_spill.key !== j) _spill = { key: j, aboard, lost: 0, until: 0 }
-    if (aboard < _spill.aboard) { _spill.lost += _spill.aboard - aboard; _spill.until = now + HUD_BEAT_S }
-    else if (now >= _spill.until) _spill.lost = 0
-    _spill.aboard = aboard
-    if (aboard === 0) return 'LOAD LOST · nothing left in the bed'
-    if (now < _spill.until) return `${_spill.lost} BUNDLE${_spill.lost > 1 ? 'S' : ''} LOST`   // the Cargo row says what is left (R-29)
-  }
-  return null
-}
-// R-30 (owner, 2026-10-24): "due in" moved UP into the top readout beside the distance ("1.24 km to go ·
-// due in 2h 05m") so the overlay under it is one box (#job-promise). This keeps the string current.
-let _jobDueText = ''
-function _updateJobDue () {
-  let h = null
-  if (storySystem.isActive() && !storySystem.isEntering()) {
-    const m = missionSystem, p = paperRouteSystem
-    if (m?.isOnJob() && !m.mission?.expired) h = m.mission?.dueH
-    else if (p?.isCarrying() && !p.run?.expired) h = p.run?.dueH
-  }
-  _jobDueText = Number.isFinite(h) ? formatGameDuration(h - daySystem.clockH()) : ''
-}
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
-function _updateRankTimer () {
-  if (!_rtEls) {
-    const root = document.getElementById('rank-timer')
-    if (!root) return
-    _paintCells('rt-seg', RANK_COLOR)
-    _rtEls = { root, strip: document.getElementById('rt-strip'), gate: document.getElementById('rt-gate'), beat: document.getElementById('rt-beat') }
-  }
-  const E = _rtEls
-  const src = (storySystem.isActive() && !storySystem.isEntering()) ? _rankTimerSource() : null
-  if (!src) {
-    if (_rtKey !== null) {       // the job ended or was put down: hide once, forget the layout
-      _rtKey = null; _rtLayout = null; _rtShown = false
-      E.root.style.display = 'none'
-      E.root.classList.remove('rt-lost', 'rt-slow')
-    }
-    return
-  }
-  if (src.key !== _rtKey) {
-    // A new job in hand: lay the tape out from its contract (the gate's mark is the only part that moves with it).
-    _rtKey = src.key
-    _rtLayout = rankTimerLayout(src.par, src.thresholds, src.gate)
-    _rtPrev = -1; _rtShown = false; _rtLetter = null
-    E.root.classList.remove('rt-lost', 'rt-slow')
-    E.root.style.display = 'none'
-    E.gate.classList.remove('lost')
-    E.gate.style.display = _rtLayout?.gateT != null ? 'block' : 'none'
-    if (_rtLayout?.gateT != null) E.gate.style.left = `${tapeX(_rtLayout.gateT, _rtLayout.tape, TAPE_CELL_W)}px`
-  }
-  if (!_rtLayout) return
-  const e = src.elapsed
-  const f = rankTimerFrame(_rtLayout, e, _rtPrev < 0 ? e : _rtPrev, RT)
-  _rtPrev = e
-  // A paper round shows appearS before the S/A line; a courier job when the goal is near (R-22, `src.near`); then to the end.
-  const shown = src.near != null ? src.near : f.shown
-  _rtShown = shown
-  E.root.style.display = shown ? 'block' : 'none'
-  if (!shown) return
-  _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
-  // FEAT-345: the old tile-shatter's event (FEAT-87, a line goes past) takes the recorded mug break, once per rank missed. Gain 0.8 is a guess (as money/paying).
-  if (_rtLetter && f.letter !== _rtLetter) playSample('money/rank-missed', { gain: 0.8 })
-  _rtLetter = f.letter
-  // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
-  // re-trigger it). Both fire once, on the crossing frame.
-  const now = performance.now() / 1000
-  if (f.lost || f.slow) {
-    E.root.classList.remove('rt-lost', 'rt-slow')
-    void E.root.offsetWidth    // restart the CSS animation if a beat is already playing
-    E.root.classList.add(f.lost ? 'rt-lost' : 'rt-slow')
-    E.beat.textContent = f.lost ? 'bonus lost' : 'too slow'
-    if (f.lost) E.gate.classList.add('lost')
-    _rtBeatT = now + RT.beatS
-  } else if (_rtBeatT && now >= _rtBeatT) {
-    _rtBeatT = 0
-    E.root.classList.remove('rt-lost', 'rt-slow')
-  }
-}
-
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode
 // (#story-seed-modal), and offering it again in the job panel meant a full world rebuild could fire
 // under a live mission planner mid-run. The debug panel's seed field remains the one testing path.
@@ -10178,6 +9954,7 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
+initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
 /**

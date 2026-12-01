@@ -126,10 +126,11 @@ const PAR = 180   // the measured day-1 average (economy.js)
 // ── 6. no digits on the surface; pure module ──────────────────────────────────────────────
 {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
-  const start = main.indexOf('function _rankTimerSource')
-  const end = main.indexOf('// FEAT-46: the mission panel', start)
-  check('the rank timer driver exists in main.js', start > 0 && end > start)
-  const block = main.slice(start, end)
+  const hud = readFileSync(new URL('../src/run-hud.js', import.meta.url), 'utf8')   // QUAL-38 step 5: the driver moved out of main.js
+  const start = hud.indexOf('function _rankTimerSource')
+  const end = hud.length   // _updateRankTimer is the last function in run-hud.js
+  check('the rank timer driver exists in run-hud.js', start > 0 && end > start)
+  const block = hud.slice(start, end)
   // FEAT-139 (§2b): freight's letter is the kg, so it gets no bar — like fragile and haul (FEAT-97).
   // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): calm jobs have no bar unless the giver is Impatient (then tip-only);
   // demolition (targets) is hurried — never in the calm set.
@@ -138,11 +139,11 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
     !/(textContent|innerHTML)\s*=\s*[^\n]*(toFixed|Math\.round|Math\.floor|remaining|elapsed|\bpar\b)/.test(block))
-  check('the driver is called from the frame loop', /_updateRankTimer\(\)\s*\n/.test(main.slice(end)))
+  check('the driver is called from the frame loop', /_updateRankTimer\(\)\s*\n/.test(main))
   check('the driver gates the DOM on the module\'s `shown` (no second appear rule)', /f\.shown/.test(block) && !/appearS/.test(block.replace(/\/\/[^\n]*/g, '')))
   const mod = readFileSync(new URL('../src/rank-timer.js', import.meta.url), 'utf8')
   check('rank-timer.js imports nothing', !/^\s*import\s/m.test(mod))
-  check('all three scrollers use tapeX', (main.match(/tapeX\(/g) ?? []).length >= 3)
+  check('all three scrollers use tapeX', (hud.match(/tapeX\(/g) ?? []).length >= 3)
 }
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)
