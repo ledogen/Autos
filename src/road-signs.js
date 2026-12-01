@@ -30,7 +30,7 @@
  * once its slides are built), signIcy (no ice). Not built: the grade-percent plaque, the hidden side-road sign.
  *
  * CLEARANCE RULE (every sign): on the travel-right, 7 m (else 6 m) from the centreline (2 m or 1 m out on the 2.5 m
- * shoulder, never the asphalt), else the same on the left; no other road's asphalt within asphaltClearM; outside every junction pad and every POI lot (pads,
+ * shoulder, never the asphalt), else the same on the left; no other road's asphalt within asphaltClearM; outside every junction pad, every POI lot and every POI parking spot (BUG-287;
  * keepOut padClearM); not in a tunnel span ± tunnelClearM (3 m: a STOP fits between a portal and the pad it opens onto, BUG-262); not in a pond or a stream channel; the ground under it within
  * maxDeckDy of the deck (so never on a bridge, a causeway fill, in a bore or a cut face); clear of another sign by
  * minGapM; inside the region disc. A spot that fails slides along the road inside the sign's window; none fits → the
@@ -40,6 +40,7 @@
 import { computePar, PAR_REF } from './par.js'
 import { runAt } from './rockslide.js'
 import { throughPair } from './road.js'
+import { overDropZone } from './poi.js'   // BUG-287: a POI's parking spot, in its own frame
 
 /** The posted values: the owner, 2026-11-27 (round-2 card): "do signs every 10mph". */
 export const ADVISORY_MPH = [10, 20, 30, 40, 50, 60]
@@ -263,6 +264,8 @@ function seat (ctx, e, h, dir, tries, placed) {
         if (nr && Math.hypot(nr.point.x - x, nr.point.z - z) < P.asphaltClearM) { no('asphalt'); continue }
         if (road.junctionPadBlocked(x, z, P.padClearM)) { no('junction pad'); continue }
         if (road.poiPadBlocked(x, z, P.padClearM)) { no('POI lot'); continue }
+        // BUG-287: nor in a POI's parking spot (FEAT-318's shoulder strip, or the model's own PARK box), which reaches out of the lot onto the shoulder
+        if (road._padsAll?.some(q => q.park && overDropZone(q, x, z, P.padClearM, q.park))) { no('parking spot'); continue }
         if (isWater(x, z)) { no('water'); continue }
         const y = height(x, z), deck = road.sampleRoadTopY(c.x, c.z) ?? c.y   // the driven surface (a junction blends it)
         if (Math.abs(y - deck) > P.maxDeckDy) { no('ground off the deck'); continue }
