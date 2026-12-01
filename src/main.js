@@ -6609,8 +6609,8 @@ function _stepAmbienceBeds (on, p, dt) {
   }
   setBed('ambience/stream-near', STREAM_LEVEL * _streamNear)
   setBed('ambience/stream-far', STREAM_LEVEL * _streamFar)
-  const site = on ? poiSystem.nearest(p.x, p.z, JOBSITE_REACH_M) : null
-  setBed('ambience/jobsite', site?.type === 'workSite' ? JOBSITE_LEVEL * k(Math.hypot(site.x - p.x, site.z - p.z), JOBSITE_REACH_M) : 0)
+  const site = on ? poiSystem.nearest(p.x, p.z, JOBSITE_REACH_M, false, 'workSite') : null
+  setBed('ambience/jobsite', site ? JOBSITE_LEVEL * k(Math.hypot(site.x - p.x, site.z - p.z), JOBSITE_REACH_M) : 0)
 }
 /** The pump's close: the sale on the counter is final — paid, the cans topped up, the receipt held a beat. */
 function _settlePump () {
