@@ -239,7 +239,6 @@ export function ensureEngineAudio () {
     oscs.push({ osc, gain: g, mult: r.mult })
   }
   started = true
-  ensureStarter()
 }
 
 /**
