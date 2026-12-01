@@ -150,7 +150,7 @@ rate (engine rpm/60 × 8, sagging 20 %) over the pulse train itself. ~0.4 s.
 - **Owner's ear, 2026-11-30:** "i like the gear grind".
 
 ### Rod knock (a dying engine)
-status: shipped · group: truck
+status: shipped · group: truck · play: knock-sweep
 FEAT-162 P3: below 20 % the engine knocks — a wavetable impulse train at crank rate (rpm/60) ringing a
 1.8 kHz bandpass (Q 6), louder toward 0 % and with throttle. Preview: 10 % engine, full throttle, 800 →
 4000 rpm. `src/knock-audio.js`.

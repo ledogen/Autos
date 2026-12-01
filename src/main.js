@@ -131,14 +131,14 @@ import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'   // FEAT-87; FEAT-342 (DEC-555): the scrollers' tapeX
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
-import { playNozzle, playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
-import { ensureSamples, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
+import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
 import { playGearGrind } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
-import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio } from './ambient-audio.js'   // FEAT-120: crickets, grass
-import { playCoin, playStinger, playTickTrain, playClack, playThud, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
+import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
+import { playStinger, playClack, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
@@ -4254,7 +4254,7 @@ function _pourGasCan () {
   f.dry = false
   _pourStop()
 }
-function _pourStop () { playNozzle(); playGlug(); daySystem.advanceMinutes(10) }   // FEAT-344: the recorded glug (was setPumpFlow as a stand-in)
+function _pourStop () { playGlug(); daySystem.advanceMinutes(10) }   // FEAT-344: the recorded glug (was setPumpFlow as a stand-in)
 
 // The jerry can (items.md §1): poured the same way, but the can stays — as much as it holds or the
 // tank takes, lighter by what went in. The pick is deferred like the spare's, so use() has put it back.
@@ -4323,7 +4323,7 @@ let _servicePoi = null
 let _jobsShop = null   // FEAT-197: the shop whose "go to jobs" put the offers up — declining them goes back to it
 const serviceCenter = new ServiceCenter({
   damage: damageModel, parts: partsSystem, inventory: inventorySystem,
-  money: () => economySystem.money(), spend: ($) => economySystem.spend($), earn: ($) => economySystem.addSpot($),
+  money: () => economySystem.money(), spend: _pay, earn: ($) => economySystem.addSpot($),
   tier: () => economySystem.tierNow(),
   advanceHours: (h) => daySystem.advanceMinutes(h * 60), eat: (h) => daySystem.eat(h),   // FEAT-232: the food vendor's dinner meal
   stock: () => shelf(_servicePoi.id, daySystem.clockH(), _servicePoi.type), unstock: (i) => takeShelf(_servicePoi.id, i),
@@ -6564,12 +6564,54 @@ function _momMakesYouFill () {
   const room = RANGER_PARAMS.fuelTankGal - vehicleState.fuel.gal > 0.05
   return room && economySystem.money() - fuelStop.sale >= fuelStop.price * 0.05   // a twentieth of a gallon's worth left
 }
+/** Every spend the player causes (pump, shop, service, tow, job stock): the wallet's answer, and a coin on wood when it paid (FEAT-345, DEC-571). */
+function _pay ($) {
+  const ok = economySystem.spend($)
+  if (ok && $ > 0) playSample('money/paying', { gain: 0.8 })
+  return ok
+}
+// FEAT-345 (DEC-571): the library loops that follow the world. Day birds on the sky's day, the camp fire while it burns,
+// the two stream layers by distance to the nearest stream, the job site's hammering near its POI. All quiet by design.
+const BIRDS_LEVEL = 0.1, FIRE_LEVEL = 0.3, STREAM_LEVEL = 0.12, JOBSITE_LEVEL = 0.12
+const STREAM_REACH_M = 120, STREAM_NEAR_M = 20, JOBSITE_REACH_M = 70
+let _bushWas = false
+let _streamT = 0, _streamNear = 0, _streamFar = 0
+/** Distance [m] from (x, z) to the nearest stream's bank edge (0 inside it), or Infinity. */
+function _streamBankDist (x, z) {
+  let best = Infinity
+  for (const st of waterSystem.streamsInBBox(x - STREAM_REACH_M, z - STREAM_REACH_M, x + STREAM_REACH_M, z + STREAM_REACH_M)) {
+    const pts = st.points
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], abx = b.x - a.x, abz = b.z - a.z, len2 = abx * abx + abz * abz
+      if (len2 < 1e-9) continue
+      const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / len2))
+      best = Math.min(best, Math.hypot(x - a.x - abx * t, z - a.z - abz * t) - (a.w ?? st.width) - st.bankWidth)
+    }
+  }
+  return Math.max(0, best)
+}
+function _stepAmbienceBeds (on, p, dt) {
+  const k = (m, reach) => on ? Math.max(0, 1 - m / reach) : 0
+  const day = on ? 1 - nightWeight(SKY_CYCLE.hour) : 0
+  setBed('ambience/birds-1', BIRDS_LEVEL * day)
+  setBed('ambience/birds-2', BIRDS_LEVEL * day)
+  setBed('ambience/campfire', on && campfire.lit && !_campBusy ? FIRE_LEVEL : 0, 0.4)
+  if ((_streamT -= dt) <= 0) {   // the stream walk is a polyline scan: 4 Hz is plenty for a fade
+    _streamT = 0.25
+    const d = on && waterSystem && !_labActive ? _streamBankDist(p.x, p.z) : Infinity
+    _streamNear = k(d, STREAM_NEAR_M); _streamFar = k(d, STREAM_REACH_M)
+  }
+  setBed('ambience/stream-near', STREAM_LEVEL * _streamNear)
+  setBed('ambience/stream-far', STREAM_LEVEL * _streamFar)
+  const site = on ? poiSystem.nearest(p.x, p.z, JOBSITE_REACH_M) : null
+  setBed('ambience/jobsite', site?.type === 'workSite' ? JOBSITE_LEVEL * k(Math.hypot(site.x - p.x, site.z - p.z), JOBSITE_REACH_M) : 0)
+}
 /** The pump's close: the sale on the counter is final — paid, the cans topped up, the receipt held a beat. */
 function _settlePump () {
   const { sale } = fuelStop.settle()
   if (fuelStop.cans.length) inventorySystem.refill(fuelStop.cans)
   setPumpFlow(false)
-  if (sale > 0) { economySystem.spend(sale); playRegister() } else playNozzle()
+  if (sale > 0) { _pay(sale); playRegister() }
   if (sale > 0 && _evePump && !_evePump.done) { _evePump.done = true; _eveningGuide = undefined; _renderMissionUI() }   // FEAT-184
   _pumpReceiptT = sale > 0 ? 2.5 : 0
 }
@@ -6684,7 +6726,7 @@ const _SERVICE_CENTER = q => q.type === 'autoShop'
  * truck lands parked and owes the destination its answer (_towOwed): the pump opens, the service screen opens.
  */
 function _towTo (t, seat) {
-  if (!t || !economySystem.spend(t.price)) return
+  if (!t || !_pay(t.price)) return
   if (t.free) _towsUsed++   // DEC-475
   runLog.on && runLog.event('tow', { to: t.q?.type, poiId: t.q?.id, km: t.km, price: t.price, hours: t.hours, wallet: economySystem.money() })   // FEAT-242
   if (_firingDay()) _eveTowed = true   // FEAT-184 stage 5: the worst day's tow — it's night when you drive home
@@ -6848,7 +6890,7 @@ const _RC_GO = {
   towFuel: _towToFuel, towShop: _towToShop,
   tireService: () => {   // FEAT-162 amendment 5: fixed where it stands; the wait and the fitting on the clock
     const q = _recoveryState().tireService
-    if (!q || !economySystem.spend(q.price)) return
+    if (!q || !_pay(q.price)) return
     tireService(partsSystem, damageModel, q)
     _recoveryOpen = false
     _afterRoadsideWork(q.hours)
@@ -7052,7 +7094,6 @@ function _updateParkTriggers (zParked = false) {
     if (pump && (pulled || _towOwed)) {
       _towOwed = false
       fuelStop.open(pump.id, _pumpPrice(pump), inventorySystem.cans())   // the cans fill on the same counter
-      playNozzle()
       _tut('tut-fuel')   // FEAT-147
     }
     if (poiEl) {
@@ -7662,7 +7703,7 @@ function _paySiteShare (m, down) {
   runLog.on && runLog.event('share', { offerId: m.offerId, down, of: m.targets.length, share, paid: m.sitePaid, wallet: economySystem.money() })   // FEAT-242
   if (!(share > 0)) return
   _showThrowReadout(`<span style="color:var(--money)">${down} / ${m.targets.length} smashed &nbsp;·&nbsp; +$${formatMoney(share)}</span>`)
-  playCoin()
+  playSample('money/paid')
 }
 
 /**
@@ -7772,6 +7813,7 @@ function _sleepAtCamp () {
   const back = _campHome(_campUi)
   const evening = _firingDay(), atMoms = !!_campUi.moms
   runLog.on && runLog.event('sleepSite', { at: back, hours, vibe, site: _campUi.site ? { ...scalars(_campUi.site), assist: vibeAssist(_campUi.site, inventorySystem.fills()) } : null })   // FEAT-242
+  playSample('ambience/camp-zip', { gain: 0.7 })   // FEAT-345: the tent's zip as you turn in
   _campFade(() => {
     daySystem.sleep(hours, vibe, _campRest(_campUi))
     _endEvening()   // FEAT-170: any night ends the opening's evening
@@ -8225,12 +8267,10 @@ function _revealResult (body, letter = null) {
     const pay = el.querySelector('.mp-pay:not(.mp-bad)')   // money only: counts and conditions share the class
     const amt = pay && (pay.dataset.countup != null || pay.textContent.includes('$'))
       ? parseFloat(pay.dataset.countup ?? pay.textContent.replace(/[^0-9.]/g, '')) : 0
-    if (amt > 0) setTimeout(() => { if (el.isConnected) playCoin() }, delayOf(el))
-    // …and a thud as a miss lands: "no deed", an item missed, a load that never arrived (not a cost); P2: the
-    // line nudges once just after
+    if (amt > 0) setTimeout(() => { if (el.isConnected) playSample('money/paid') }, delayOf(el))
+    // …and the missed line nudges once just after: "no deed", an item missed, a load that never arrived (not a cost)
     const miss = el.querySelector('.mp-bad:not(.mp-pay), [data-miss]')
     if (miss) {
-      setTimeout(() => { if (el.isConnected) playThud() }, delayOf(el))
       miss.style.animationDelay = `${delayOf(el) + 350}ms`
       miss.classList.add('mp-nudge')
     }
@@ -8245,7 +8285,6 @@ function _revealResult (body, letter = null) {
     // P2: a bigger tip takes visibly longer — 0.5 s, up to 1.4 s at COUNTUP_FULL and over
     const dur = 500 + 900 * Math.min(1, target / COUNTUP_FULL)
     el.textContent = '$0.00'
-    if (target > 0) setTimeout(() => { if (el.isConnected) playTickTrain(dur / 1000) }, delay)
     const tick = (t) => {
       if (!el.isConnected) return
       const k = Math.min(1, Math.max(0, (t - t0 - delay) / dur))
@@ -9191,7 +9230,7 @@ function _acceptOffer () {
     // The dinner invitation, taken: 30 min at their table, then fed like a standard meal (FEAT-169). FEAT-199:
     // off the cash, like any optional item (capped at the job's pay, so the wallet always covers it).
     const aw = missionSystem.result?.award
-    if (aw?.stowed === 'dinner' && economySystem.spend(aw.cost)) { daySystem.advanceMinutes(30); daySystem.eat(DAY_PARAMS.mealHoldH) }
+    if (aw?.stowed === 'dinner' && _pay(aw.cost)) { daySystem.advanceMinutes(30); daySystem.eat(DAY_PARAMS.mealHoldH) }
     missionSystem.exit(); return
   }
   // FEAT-67: take the offer OFF THE BOARD first, re-checking it is still live — a food offer lives
@@ -9217,7 +9256,7 @@ function _acceptOffer () {
   missionSystem.accept()
   if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect) }   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
-  if (pick && missionSystem.isOnJob()) economySystem.spend(pick.cost)
+  if (pick && missionSystem.isOnJob()) _pay(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
   // FEAT-157: a line taken at the camp gets it at its source (_updateLinePrompt).
   const j = missionSystem.mission
@@ -9248,7 +9287,7 @@ function _syncItemChoice () {
 /** DEC-291: the item option on a result card — charged at once and in full (the cost, capped at the pay), exactly as on any job. */
 function _takeItem (sys, done) {
   const aw = sys.state === 'done' ? sys.result?.award : null
-  if (!aw || aw.stowed || !inventorySystem.fits(aw.rewardId) || !economySystem.spend(aw.cost)) return
+  if (!aw || aw.stowed || !inventorySystem.fits(aw.rewardId) || !_pay(aw.cost)) return
   aw.stowed = inventorySystem.grant(aw.rewardId, 1, null, 'job:reward')
   done()
 }
@@ -11698,7 +11737,10 @@ function loop (t) {
     if (!_labActive && propSystem) {
       const p = vehicleState.position, v = vehicleState.velocity
       const f = propSystem.bushDragForce(p.x, p.y, p.z, v.x, v.y, v.z, _bushDragF)
-      if (f.x || f.y || f.z) {
+      const inBush = !!(f.x || f.y || f.z)
+      if (inBush && !_bushWas) playBushCrash(Math.hypot(v.x, v.z))   // FEAT-345: one crash per entry
+      _bushWas = inBush
+      if (inBush) {
         const k = PHYSICS_DT / RANGER_PARAMS.mass
         v.x += f.x * k; v.y += f.y * k; v.z += f.z * k
       }
@@ -12209,6 +12251,7 @@ function loop (t) {
     const green = !_labActive && terrainSystem && _looseSurfaceFactorAt(p.x, p.z) >= 1 ? terrainSystem.groundAt(p.x, p.z).green : 0
     setAmbientAudio(heard && RANGER_PARAMS.ambientAudioEnabled !== false, RANGER_PARAMS.cricketVolume ?? 0.5, RANGER_PARAMS.grassVolume ?? 0.5)
     updateAmbientAudio(Math.hypot(v.x, v.z), nightWeight(SKY_CYCLE.hour), green, frameTime)
+    _stepAmbienceBeds(heard && RANGER_PARAMS.ambientAudioEnabled !== false, p, frameTime)   // FEAT-345
     // FEAT-344: the recorded takes with a frame-level trigger — the pump motor bed, the shop's tools by day, the handbrake lever.
     setPumpMotor(fuelStop.isOpen)
     stepShopAmbience(serviceScreen.isOpen && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)

@@ -4,8 +4,6 @@
  * (getWorldBus) — the glass-audio.js pattern. The visit is the stop the player makes over and over,
  * so it is meant to feel like a machine (owner, 2026-10-16: "polish and some juice").
  *
- *   NOZZLE   — playNozzle(): the nozzle seating in the filler neck. A sine thunk 170 → 55 Hz in
- *              70 ms under a short lowpassed noise scuff. On open.
  *   FLOW     — setPumpFlow(on): held while F pumps. Three layers built once and only gain-ramped:
  *              the pump motor (a sawtooth at 62 Hz with a slow 5 Hz wobble, lowpassed to a hum),
  *              a sine on its fundamental for weight (the bass, owner 2026-10-20), and the gas
@@ -69,13 +67,6 @@ function _burst (ctx, out, t, dur, type, freq, q, g) {
     src.connect(f); f.connect(e); e.connect(out)
     src.start(t, Math.random() * 0.8)
     src.stop(t + dur + 0.01)
-}
-
-export function playNozzle () {
-    const ctx = _live(); if (!ctx) return
-    const t = ctx.currentTime, out = _out(ctx)
-    _thunk(ctx, out, t, 170, 55, 0.07, 0.6)
-    _burst(ctx, out, t, 0.06, 'lowpass', 900, 0.7, 0.35)
 }
 
 export function playGallonClick () {
