@@ -3684,7 +3684,7 @@ const STEPS = [
     const padCap = () => js('[...document.querySelectorAll("#job-cancel .kc-pad")].map(e => e.textContent).join("")')
     check(await padCap() === '' && !await js('!!document.querySelector("#hud-b-hint .bh-abandon, #hud-menu-label")'), `a B + ↑ abandon is still printed (keycap "${await padCap()}")`)
     const a1 = await pick()
-    check(a1.first === 'jobdet-icon' && a1.sel === 'job-cancel', `the B menu's list: Job details first, abandon last and the end holds: ${JSON.stringify(a1)}`)
+    check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu first (DEC-570), abandon last and the end holds: ${JSON.stringify(a1)}`)
     check(/confirm\?/.test(await js('document.getElementById("job-cancel").textContent')), 'picking "abandon job" did not arm it')
     check(await padCap() === 'B', `armed, the abandon does not print its plain-B confirm (keycap "${await padCap()}")`)
     // BUG-120: a second trip down the menu ran the 3 s arm out on a real pad — B held, released, nothing walked.

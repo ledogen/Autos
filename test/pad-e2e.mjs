@@ -501,7 +501,7 @@ check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'B' && 
   && ch.inventory === 'RB (hold, ↑/↓, release)' && ch['abandon job (parked; twice)'] === 'RB (hold, ↓ to the last row, release)'
   && ch['back (menus, cards, map)'] === 'B (pump: pays · result card: parked)' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
   `the binding chart shows Ventura Highway's buttons: ${JSON.stringify(ch)}`)
-check(await js('document.querySelector("#hud-b-hint > .kc-pad").textContent') === 'RB', 'the side menu\'s "hold" line reads RB')
+check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'RB', 'the side menu\'s "hold" line reads RB')
 await press(B)
 check(!await shown('mm-settings-panel') && await shown('pm-resume'), 'B steps back to the pause list')
 await press(START)
