@@ -67,6 +67,7 @@ import { RoadMeshSystem } from './road-mesh.js'
 import { DustSystem, SUN_SHADE_UNIFORMS } from './dust.js'
 import { TireSmokeSystem } from './smoke.js'
 import { DirtSpraySystem } from './dirt-spray.js'
+import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced low-poly cumulus to the horizon
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
@@ -951,6 +952,7 @@ async function _rebuildFullNow () {
 function applyWorldSeed (v) {
   _reseedRequestedAt = performance.now()   // PERF-27: start of the debounce+scheduling gap
   worldSeed = parseWorldSeed(v)
+  cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
   _spawnOverride = null
   offerBoard?.clearRoutes()   // FEAT-67: memoised offer routes pin centerlines from the outgoing network
@@ -2098,6 +2100,7 @@ function applyShadowResolution (mapSize, extent) {
 // colour) from one simulated atmosphere — see sky.js. It owns the moon disc and the background mesh.
 const skySystem = new SkySystem({ scene, renderer, sun, sunFar, farSplit: SHADOW_FAR_SPLIT, ambient })
 // FEAT-221 (DEC-262): live exposure, the camera metering its own frame (src/exposure.js). `?ae=0` = off (A/B).
+const cloudSystem = new CloudSystem(scene, worldSeed)   // FEAT-335: lit by the sky's lights, faded to its fog cube
 const liveExposure = _urlParams.get('ae') === '0' ? null : new LiveExposure(renderer, skySystem)
 window.sky = skySystem   // debug handle (mirrors window.terrain) — drive presets/time-of-day from console
 // NB `window.terrain` is the ground-height FUNCTION (returns metres), not the streaming system. This is the system
@@ -2548,11 +2551,13 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // terrainBake (PERF-48 lever 6, DEC-234): far ground (≥ 70 m from the truck) drawn from a baked atlas. Off on Low:
 //   its 1-chunk ring lies mostly inside the 55–70 m cross-fade (blend shader: live work + two atlas taps) and its
 //   detail shader is already off (detailScale 0), so the bake would buy little there (not measured).
+// clouds (FEAT-335): the instanced cumulus layer (src/clouds.js). Off on Low. cloudFade (m): where a cloud has sunk
+//   fully into the horizon haze, nearer on the nearer-fogged tiers [DEFAULT, owner 11-29 "bring the fog in closer"; was 9000 on all].
 const QUALITY_PRESETS = {
-  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false },
-  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true  },
-  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true  },
-  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true  },
+  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0 },
+  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000 },
+  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500 },
+  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000 },
 }
 
 // PERF-07: set once the bake system exists (browser only — headless never constructs it), so
@@ -2649,6 +2654,8 @@ function applyQuality (name) {
     FLORA_PARAMS.shadows.tilePx = p.shadowTilePx
     if (_syncBakedShadows) _syncBakedShadows()
   }
+  CLOUD_PARAMS.enabled = p.clouds   // FEAT-335: Low strips them with every other non-gameplay GPU cost
+  if (p.clouds) CLOUD_PARAMS.fadeEnd = p.cloudFade
   if (terrainBake) terrainBake.setEnabled(p.terrainBake)   // PERF-48: on/off per tier, re-bake on every change
   // PERF-06 render resolution: stash the tier's cap, then apply (also re-applied on window resize).
   _qualityResHeight = p.resHeight
@@ -9204,6 +9211,7 @@ addPropGui(_gui, {
 addGpsGui(_gui, gpsSystem)
 // QUAL-02: sky/lighting tuning folder (self-contained — attaches to _gui like the props folder).
 skySystem.addGui(_gui)   // the moon's folder sits inside it
+cloudSystem.addGui(_gui)   // FEAT-335
 // FEAT-47: story day clock folder (self-contained, same pattern).
 daySystem.addGui(_gui)
 // FEAT-53: economy folder — wallet/deeds/tier read-outs + the PROVISIONAL k and cap tunables.
@@ -12052,6 +12060,7 @@ function loop (t) {
 
   // The sky box and the moon billboard follow the posed camera; a playing debug cycle advances.
   skySystem.update(camera)
+  cloudSystem.update(camera, frameTime)   // FEAT-335: drift; re-places only when the camera crosses a cell
   // Unlit particles get the look's irradiance as a flat multiplier (see SkySystem.particleLight).
   // Pushed here, once, rather than threaded through three different update() signatures.
   skySystem.particleLight(_particleLight)

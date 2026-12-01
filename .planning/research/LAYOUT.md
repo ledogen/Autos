@@ -99,7 +99,7 @@ FEAT-85 cover material: wind sway + distance fade) · `prop-geometry.js` (blobs/
 FEAT-85 grass/brush clumps) · `prop-scatter.js` (+ the FEAT-85 cover pass) · `prop-collider.js` ·
 `prop-impostor.js` · `prop-shadow-bake.js` · `prop-debug.js`.
 
-**Rendering & atmosphere** — `sky.js` (time-of-day, ACES) · `moon.js` · `shadow-fade.js` ·
+**Rendering & atmosphere** — `sky.js` (time-of-day, ACES) · `moon.js` · `clouds.js` (FEAT-335 instanced low-poly cumulus to 9 km, hash-placed per grid cell) · `shadow-fade.js` ·
 `camera.js` (chase/cockpit/fly) · `vehicle-model.js` (procedural truck + cast lights) ·
 `model-service.js` (FEAT-59 .glb import service) · `campfire.js` (FEAT-66 lit campfire: ASSET-24 + flames/embers/point light; FEAT-264 swaps in ASSET-90 `campfire-dead.glb` when it burns out) · `smoke.js` · `dust.js` (also owns the shared billboard sheet `makeBillboardMesh` + `rotateByQuat`, used by smoke/dirt-spray) · `dirt-spray.js` ·
 `map2d.js` (M-key dev map).
