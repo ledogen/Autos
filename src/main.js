@@ -30,7 +30,7 @@ import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides,
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
-import { makeQueryContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
+import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
 import { MenuStage } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
@@ -2386,84 +2386,6 @@ const RAMP_TRIS = [
 // which returned `{ height, normal }` — every freecam sweep in test/profile.mjs, hitch-report.mjs and
 // teleport-fill.mjs was therefore placed at a non-numeric height (BUG-34's lesson, un-learned).
 window.terrain = (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0
-
-/** Sphere-vs-triangle contacts for a list of [[x,y,z]×3] triangles — the lab ramp and the kick ramp. */
-function _triContacts (tris, cx, cy, cz, r, hits) {
-  for (const [[ax, ay, az], [bx, by, bz], [ex, ey, ez]] of tris) {
-    const cp = closestPointOnTriangle(cx, cy, cz, ax, ay, az, bx, by, bz, ex, ey, ez)
-    const dx = cx - cp.x, dy = cy - cp.y, dz = cz - cp.z
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    const depth = r - dist
-    if (depth <= 0) continue
-    // WR-05: skip degenerate contacts where sphere center lies exactly on the triangle surface.
-    // inv = 0 would produce a zero-length normal; applying it gives Fn*zero = no force despite
-    // positive depth, allowing the object to penetrate silently. Use triangle face normal as
-    // fallback only when we can safely recover it — for now, skip and rely on adjacent contacts.
-    if (dist < 1e-8) continue
-    const inv = 1 / dist
-    hits.push({
-      normal: new THREE.Vector3(dx * inv, dy * inv, dz * inv),
-      depth,
-      contactPoint: cp
-    })
-  }
-}
-
-/**
- * Closest point on a filled triangle ABC to query point P.
- * Algorithm: Ericson "Real-Time Collision Detection" §5.1.5 — barycentric-coordinate clamping.
- * All arithmetic on plain scalars; returns a new THREE.Vector3.
- */
-function closestPointOnTriangle (px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) {
-  // Edge vectors
-  const abx = bx - ax, aby = by - ay, abz = bz - az
-  const acx = cx - ax, acy = cy - ay, acz = cz - az
-
-  // P − A
-  const apx = px - ax, apy = py - ay, apz = pz - az
-
-  const d1 = abx * apx + aby * apy + abz * apz
-  const d2 = acx * apx + acy * apy + acz * apz
-  if (d1 <= 0 && d2 <= 0) return new THREE.Vector3(ax, ay, az)  // vertex A
-
-  // P − B
-  const bpx = px - bx, bpy = py - by, bpz = pz - bz
-  const d3 = abx * bpx + aby * bpy + abz * bpz
-  const d4 = acx * bpx + acy * bpy + acz * bpz
-  if (d3 >= 0 && d4 <= d3) return new THREE.Vector3(bx, by, bz)  // vertex B
-
-  // P − C
-  const cpx = px - cx, cpy = py - cy, cpz = pz - cz
-  const d5 = abx * cpx + aby * cpy + abz * cpz
-  const d6 = acx * cpx + acy * cpy + acz * cpz
-  if (d6 >= 0 && d5 <= d6) return new THREE.Vector3(cx, cy, cz)  // vertex C
-
-  // Edge AB
-  const vc = d1 * d4 - d3 * d2
-  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
-    const v = d1 / (d1 - d3)
-    return new THREE.Vector3(ax + v * abx, ay + v * aby, az + v * abz)
-  }
-
-  // Edge AC
-  const vb = d5 * d2 - d1 * d6
-  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
-    const w = d2 / (d2 - d6)
-    return new THREE.Vector3(ax + w * acx, ay + w * acy, az + w * acz)
-  }
-
-  // Edge BC
-  const va = d3 * d6 - d5 * d4
-  if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
-    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
-    return new THREE.Vector3(bx + w * (cx - bx), by + w * (cy - by), bz + w * (cz - bz))
-  }
-
-  // Interior
-  const denom = 1 / (va + vb + vc)
-  const v = vb * denom, w = vc * denom
-  return new THREE.Vector3(ax + v * abx + w * acx, ay + v * aby + w * acy, az + v * abz + w * acz)
-}
 
 // (queryVertexContacts deleted 2026-08-15 — it fed the retired hand-rolled body-contact
 // solver; the engine chassis collides via its own hull compound now. The lab ramp solid it

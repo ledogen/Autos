@@ -60,7 +60,7 @@ The story-run code (4969-9554, about 4,500 lines, about 40 shared run flags). Sp
 object first, a new pattern across code only the smoke covers. Revisit after step 7.
 
 ## Tracker
-- [ ] Step 1: triangle contact + gate
+- [x] Step 1: triangle contact + gate
 - [ ] Step 2: card HTML + gate
 - [ ] Step 3: dialogue DOM
 - [ ] Step 4: freeze guard + gate
@@ -79,3 +79,5 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 
 ## Log
 - 2026-12-01 — orchestrator: minted from a read-only plan (no code changed).
+- 2026-12-01 — step 1 (branch qual/38-step-1-tri-contact): `_triContacts` + `closestPointOnTriangle` moved verbatim to
+  `src/world-contacts.js` exports (main.js −79 net); no main.js state needed passing. Gate `test/tri-contact.mjs` added.

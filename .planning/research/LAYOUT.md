@@ -60,7 +60,8 @@ controller — wheel + decel sensors → per-wheel line pressure; pure, stepped 
 cylinder: three lines across the tread, closest surface point to the axle, radial normal at edges; pure, called by
 `world-contacts.js`) · `world-contacts.js` (the contact query `stepPhysics` is handed — ground per sample, props, POI
 cubes, bore walls — ONE definition built from the world's systems: main.js the game's, `test/drive-soak.mjs` a headless
-one) · `traction.js` (FEAT-159 throttle
+one; also the sphere-vs-triangle contact `_triContacts` / `closestPointOnTriangle` the lab ramp and kick ramp use,
+gate `test/tri-contact.mjs`) · `traction.js` (FEAT-159 throttle
 assist + traction control — wheel + yaw sensors → a pedal cap the drivetrain reads and TC brake pressure on the rears; pure,
 stepped by `physics.js`) · `fuel.js` (FEAT-50 engine fuel map — rpm × pedal
 table off `data/engines.js` by the Willans line — and the tank's per-step drain; pure) · `ignition.js` (key/starter state machine,
