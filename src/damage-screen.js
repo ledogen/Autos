@@ -86,6 +86,7 @@ export const bandColor = (c) => BANDS.find(b => c >= b.min).color
 /** Condition as the eye should read it: a flat tire is failing however much tread it has left. */
 const shownCond = (m, id) => (TRACKS[id].cls === 'tire' && m.flat[TRACKS[id].wheel] ? 0 : m.get(id))
 const LIST_ROWS = 5
+const PANE_EMPTY = '<div class="dp-empty">Point at a part, or move the cursor to it, for its condition.</div>'   // FEAT-342 candidate layouts
 
 /** FEAT-126: a manualOnly track (the transmission) exists only on a truck with a manual fitted; FEAT-166:
  *  a clutchOnly track (the diff's packs) only with a clutch-type LSD. */
@@ -394,6 +395,37 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-tip .dt-extra { color: var(--bad-text); }
 #dmg-tip .dt-why { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); color: var(--text-dim);
   white-space: normal; }
+/* FEAT-342 (DEC-573): TWO candidate layouts, picked by ?diag=a|b (read once, in the constructor). TEMPORARY: the owner picks one, the other
+   and the parameter and the unused .ds-pane rules are deleted. No parameter = today's layout, untouched. Layout only: the same rows,
+   the same cursor, the same parts. The pane is the part's detail pinned on the card (the hover card hides while a layout is on).
+   A: list LEFT, narrow (200 px), big diagram, detail strip UNDER the diagram.  B: list RIGHT, wide (360 px), smaller diagram, detail UNDER the list. */
+#dmg-screen .ds-pane { display: none; }
+#dmg-screen[class*="diag-"] ~ #dmg-tip { display: none !important; }
+#dmg-screen[class*="diag-"] .ds-body { display: grid; gap: 4px 18px; }
+#dmg-screen[class*="diag-"] .ds-pane { display: block; font: 12px/1.45 var(--font); color: var(--text); padding: 8px 10px 8px 12px;
+  border: 1px solid var(--line); border-left: 6px solid var(--r-ink, var(--line)); min-height: 4.4em; box-sizing: border-box; }
+#dmg-screen .ds-pane .dt-pct { font-size: 16px; font-weight: bold; margin-right: 8px; }
+#dmg-screen .ds-pane .dt-name { font-weight: 700; }
+#dmg-screen .ds-pane .dt-extra { color: var(--bad-text); }
+#dmg-screen .ds-pane .dt-why { margin-top: 4px; color: var(--text-dim); }
+#dmg-screen .ds-pane .dp-empty { color: var(--text-dim); }
+#dmg-screen[class*="diag-"] .ds-list { padding: 4px 4px 2px; margin: -4px -4px 0; }   /* 4 px of air: the focus ring is never clipped on the last row */
+#dmg-screen[class*="diag-"] .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); }
+#dmg-screen[class*="diag-"] .ds-row:last-child { border-bottom-color: transparent; }
+body.roamer #dmg-screen[class*="diag-"] .ds-row:hover, body.roamer #dmg-screen[class*="diag-"] .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
+/* A: narrow list on the left, the truck large, the strip under it */
+#dmg-screen.diag-a .ds-body { grid-template-columns: 200px auto; grid-template-areas: "side svg" "side pane"; }
+#dmg-screen.diag-a .ds-side { grid-area: side; width: auto; }
+#dmg-screen.diag-a .ds-svg { grid-area: svg; height: calc(min(62vh, 470px) / var(--ui-zoom, 1)); }
+#dmg-screen.diag-a .ds-pane { grid-area: pane; }
+/* B: wide list on the right, the truck smaller, the detail directly under the list */
+#dmg-screen.diag-b .ds-body { grid-template-columns: auto 360px; grid-template-areas: "svg side" "svg pane"; align-items: start; }
+#dmg-screen.diag-b .ds-svg { grid-area: svg; height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
+#dmg-screen.diag-b .ds-side { grid-area: side; width: auto; }
+#dmg-screen.diag-b .ds-pane { grid-area: pane; }
+#dmg-screen.diag-b .ds-row { padding: 8px 10px; }
+#dmg-screen.diag-b .dr-top { font-size: 14px; }
+#dmg-screen.diag-b .ds-legend { margin-top: 10px; }
 `
 
 export class DamageScreen {
@@ -440,10 +472,13 @@ export class DamageScreen {
     // The screen.
     this.screen = document.createElement('div')
     this.screen.id = 'dmg-screen'
+    const diag = new URLSearchParams(location.search).get('diag')   // FEAT-342: temporary layout switch, see the CSS note
+    if (diag === 'a' || diag === 'b') this.screen.classList.add(`diag-${diag}`)
     this.screen.innerHTML =
       `<div class="ds-card">`
       + `<div class="ds-head"><span class="ds-title"></span></div>`
       + `<div class="ds-body">${buildPictogram()}`
+      + `<div class="ds-pane"></div>`
       + `<div class="ds-side"><div class="ds-sub">Worst parts</div><div class="ds-list"></div><div class="ds-pick"></div>`
       + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
       + `<div class="ds-legend">${buildLegend()}</div></div></div>`
@@ -471,6 +506,8 @@ export class DamageScreen {
     this.listEl = this.screen.querySelector('.ds-list')
     this.pickEl = this.screen.querySelector('.ds-pick')
     this.titleEl = this.screen.querySelector('.ds-title')
+    this.paneEl = this.screen.querySelector('.ds-pane')
+    this.paneEl.innerHTML = PANE_EMPTY
     this._listKey = ''
     this._job = null       // pick mode's job (pick()), else null
     this.onSwap = null     // FEAT-177: main.js's corner swap — the "Swap two wheels" button opens it
@@ -737,13 +774,15 @@ export class DamageScreen {
     const all = () => [...this.parts, ...this.listEl.children]
     if (this._hover) for (const el of all()) if (el.dataset.track === this._hover) el.classList.remove('hot')
     this._hover = id
-    if (!id) { this.tip.style.display = 'none'; return }
+    if (!id) { this.tip.style.display = 'none'; this.paneEl.innerHTML = PANE_EMPTY; return }
     for (const el of all()) if (el.dataset.track === id) el.classList.add('hot')
     this._renderTip(id)
     this.tip.style.display = 'block'
   }
 
-  _renderTip (id) {
+  _renderTip (id) { this._fillTip(id); this.paneEl.innerHTML = this.tip.innerHTML }
+
+  _fillTip (id) {
     const m = this.model
     const t = TRACKS[id]
     const c = m.get(id)
