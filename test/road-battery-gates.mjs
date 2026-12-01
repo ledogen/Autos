@@ -1,4 +1,4 @@
-// test/road-battery-gates.mjs — INFRA-19: the eight gates that each build the whole BUG-56 road battery
+// test/road-battery-gates.mjs — INFRA-19: the eleven gates that each build the whole BUG-56 road battery
 // (test/lib/road-battery.mjs WINDOWS, 9 windows on RANGER_PARAMS) run in ONE process, so each window is built once
 // and handed to every gate (shareWindows() memoises buildWindow). Each gate's own file is unchanged and still runs
 // alone: `node test/<gate>.mjs`. Its output here is the same as alone, line for line (proven at INFRA-19's landing).
@@ -17,6 +17,9 @@ const GATES = [
   ['wye-release',      () => import('./wye-release.mjs')],
   ['promoted-node-id', () => import('./promoted-node-id.mjs')],
   ['road-clearance',   () => import('./road-clearance.mjs')],
+  ['vertical-curvature', () => import('./vertical-curvature.mjs')],
+  ['road-pad-fill',    () => import('./road-pad-fill.mjs')],
+  ['connector-deck',   () => import('./connector-deck.mjs')],
 ]
 
 shareWindows()

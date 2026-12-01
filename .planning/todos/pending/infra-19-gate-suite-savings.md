@@ -54,6 +54,8 @@ built once, every gate reads it) works for any gates that build the SAME world. 
 - [ ] UI colour tables (`STAGE_COLOR`, `HUNGER_COLOR`, `RANK_COLOR`) out of the simulation modules; the four import links cut (poi.js→offer-board.js, paper-route.js→economy.js, damage.js→day.js, mission.js→day.js) — all but paper-route.js→economy.js (Description); also offer-board→day.js and offer-board→demolition.js (orchestrator, audit part 2)
 - [x] The 9 road-battery windows built once and shared, results unchanged; then a proposal for a shared seed set across similar gates
 - [x] Every `desc` one line (DEC-564)
+- [x] Seed-set A (owner 11-30 yes): camp-reach + poi-headroom + poi-driveway in `test/story-region-gates.mjs` on `STORY_SEEDS` (3 pinned, `test/lib/story-region.mjs`); story-poi NOT joined (Log 12-01)
+- [x] Seed-set B (owner 11-30 yes): vertical-curvature, road-pad-fill, connector-deck joined `road-battery-gates.mjs`
 - [ ] shop-stock smaller samples: NOT ruled by the owner, leave
 
 ## Decisions
@@ -66,3 +68,8 @@ built once, every gate reads it) works for any gates that build the SAME world. 
   road-battery-gates, output identical to before: BUG-274). Fingerprints world + physics identical across the src moves.
   Unverified: cdp-smoke / pad-e2e (main after the merge). paper-route.js → economy.js not cut (Description).
 - 2026-11-30 — owner: seed-set proposal A and B yes, C no, D leave.
+- 2026-12-01 — parts A and B built on infra/19-seed-set. B as written. A differs from the proposal: (1) story-poi is NOT a random-seed
+  gate: it builds ONE world, seed 6 (`SEED = 6`, r 2200, no validateArea), and 2987375593 is only a comment; left alone. (2) poi-headroom's
+  two seeds are the census's thinnest margins and its header demands fixed seeds (orchestrator 11-07), DEC-059 forbids a standing set
+  but gates here are pinned, so the shared set is PINNED not re-drawn: 2468999461, 2669965563 (thin) + 4194356868 (camp-reach's);
+  lost: driveway's 3 drawn seeds, camp-reach's seeds 1 and 6.
