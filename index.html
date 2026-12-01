@@ -675,7 +675,7 @@
       font: 12px var(--font); color: var(--text-dim);
     }
     body.roamer #skip-hint { left: 50%; bottom: auto; top: 14px; transform: translateX(-50%); white-space: nowrap; }   /* FEAT-342 (DEC-570): top centre, clear of the minimap room (top left) and the dock (top right) */
-    html[data-ui-scale=big] body.roamer #skip-hint { max-width: 160px; white-space: normal; text-align: center; }   /* Big UI: the dock is 690 px wide, so the prompt wraps to stay left of it */
+    html[data-ui-scale=big] body.roamer #skip-hint { left: calc(50% - 32px); max-width: 160px; white-space: normal; text-align: center; }   /* Big UI: the dock is 690 px wide, so the prompt wraps to stay left of it */
     #skip-hint::after {
       content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
       background: var(--accent-system); transform: scaleX(0); transform-origin: left;
