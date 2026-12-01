@@ -30,6 +30,8 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   stickDeadzone: 0.10,      // PAD_PARAMS.stickDeadzone — keep equal to gamepad.js's default
   steerShape: 1,            // PAD_PARAMS.steerShape — likewise, 100 % when first toggled on (DEC-489) (0 linear … 1 parabolic … 1.5)
   padLayout: 'Professor',   // PAD_PARAMS.padLayout — DEC-431: 'Professor' · 'Ventura Highway' (gamepad.js PAD_LAYOUTS)
+  orbitHold: 2,             // PAD_PARAMS.orbitHold — DEC-575: orbit re-centre time, s (2 = the old wait … 0 = FEAT-337's instant)
+  orbitReturnGain: 0,       // PAD_PARAMS.orbitReturnGain — DEC-575: orbit re-centre strength (0 = the old capped swing-back … 1 = FEAT-337's 0.25 s ease)
   vibration: 1,             // RUMBLE_PARAMS.vibration — controller vibration master: 0 off · 0.5 low · 1 normal · 1.5 high (FEAT-247)
   uiScale: 'small',         // FEAT-248: the 2D layer's size — 'small' (today's, the default) · 'big' (a TV): index.html `html[data-ui-scale=big]` zooms it
   frameCap: 60,             // PERF-48 (DEC-185): render frames per second — 60 · 30 · 90 · 120 · 0 = the display's own rate (BUG-169, DEC-224). Physics is not capped

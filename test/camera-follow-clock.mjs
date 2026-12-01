@@ -84,8 +84,8 @@ for (const [name, sched] of Object.entries(SCHED)) {
 // (orbitReturn 0.25 s) — the old capped swing-back (2 rad/s, orbitHold 2 s) needs > 3 s. orbitReturn 0 restores that.
 {
   const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
-  const trial = (ease) => {
-    PAD_PARAMS.orbitReturn = ease
+  const trial = (gain) => {
+    PAD_PARAMS.orbitHold = 0; PAD_PARAMS.orbitReturnGain = gain   // DEC-575: gain 1 + no wait = FEAT-337; gain 0 = the capped swing-back
     const cam = new THREE.PerspectiveCamera()
     const vs = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(0, 0, -10),
       angularVelocity: new THREE.Vector3(), throttle: 0.5, brake: 0 }
@@ -96,10 +96,10 @@ for (const [name, sched] of Object.entries(SCHED)) {
     pad.lookX = 0; for (let i = 0; i < 30; i++) step()           // 0.5 s after release
     return { swung, off: Math.abs(cam.position.x - vs.position.x) }
   }
-  const eased = trial(0.25), capped = trial(0)
+  const eased = trial(1), capped = trial(0)
   ok(eased.swung > 3 && eased.off < 1, `stick release: ${eased.swung.toFixed(1)} m round → ${eased.off.toFixed(2)} m off the heading 0.5 s later`)
-  ok(capped.off > 1.5, `orbitReturn 0 keeps the capped swing-back (${capped.off.toFixed(2)} m off after 0.5 s)`)
-  PAD_PARAMS.orbitReturn = 0.25
+  ok(capped.off > 1.5, `orbitReturnGain 0 keeps the capped swing-back (${capped.off.toFixed(2)} m off after 0.5 s)`)
+  PAD_PARAMS.orbitHold = 2; PAD_PARAMS.orbitReturnGain = 0   // back to the defaults
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\ncamera-follow-clock: ALL OK')
