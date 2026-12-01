@@ -1,7 +1,7 @@
 ---
 id: BUG-291
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-01
 source: orchestrator static trace, 2026-12-01 (not yet reproduced in a browser)
@@ -25,7 +25,7 @@ Fix: with a job held (`_jobHeld`: mission countdown/loading/staging/running, or 
 - [x] Camp prompt and card reachable with a job held
 - [x] No second job offered at the camp while one is held
 - [x] Smoke step `campJob`
-- [ ] `node test/cdp-smoke.mjs` green at landing
+- [x] `node test/cdp-smoke.mjs` green at landing
 
 ## Open questions
 - Should "take the run past the slides" be offered with a job held? The records do not say (DEC-532 only says freight already aboard stays). Built: hidden while a job is held, since the boss HUD rows replace the job's promise rows and a boss fail teleports to camp mid-job.
@@ -35,3 +35,4 @@ Fix: with a job held (`_jobHeld`: mission countdown/loading/staging/running, or 
 
 ## Log
 - 2026-12-01: built on fix/bug-291-camp-with-a-job; smoke not run.
+- 2026-12-01 — orchestrator: RESOLVED. Landed on main 707b2d4e. Branch smoke 44 steps (campJob included), then on main: affected gates 49/49, cdp-smoke PASS 44 steps, pad-e2e ALL OK. The boss run stays hidden while a job is held until the owner answers card `bug291-boss-run-with-a-job`.
