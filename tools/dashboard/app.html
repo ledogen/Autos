@@ -3,77 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AUTOS — planning dashboard</title>
+<title>CarGame — dashboard</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
+  /* Clean dark theme (owner, 2026-11-30: design "B3 · Clean dark"). The old token NAMES stay so every
+     tab restyles from here; --hover/--r/--r-ctl/--t are new. */
   :root {
-    --bg:#14161a; --panel:#1b1e24; --panel2:#22262e; --line:#2c313b;
-    --fg:#dfe3ea; --dim:#8b94a3; --dimmer:#646c7a;
-    --accent:#6fb3ff;
+    --bg:#0f1114; --panel:#171a1f; --panel2:#1d2127; --hover:#232831; --line:#2a2f37;
+    --fg:#e6e8eb; --dim:#9aa1ab; --dimmer:#858c97;
+    --accent:#4c8dff; --accent-hi:#6a9fff;
     --feature:#6fb3ff; --bug:#ff7a7a; --perf:#ffc25c; --quality:#b78bff;
     --infra:#5fd0c0; --asset:#7fd97f; --unknown:#8b94a3; --milestone:#ff9ad5; --decision:#d9b36f;
     --critical:#ff5c5c; --high:#ff8a5c; --major:#ffc25c;
     --medium:#9fd06f; --minor:#6a7382; --trivial:#4d545f;
+    --todo:#8b94a3; --doing:#6fb3ff; --blocked:#f2c14e; --done:#6fcf8f;
     --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+    --r:10px; --r-ctl:6px; --t:.12s ease;
   }
   * { box-sizing:border-box; }
   body {
     margin:0; background:var(--bg); color:var(--fg);
-    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    font:14px/1.55 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
   }
-  a { color:var(--accent); text-decoration:none; }
+  a { color:var(--accent-hi); text-decoration:none; }
   a:hover { text-decoration:underline; }
+  button { transition:background var(--t),border-color var(--t),color var(--t),transform var(--t); }
+  button:not([disabled]):active { transform:translateY(1px); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; transform:none !important; } }
 
-  header {
-    position:sticky; top:0; z-index:10; background:var(--panel);
-    border-bottom:1px solid var(--line); padding:10px 18px;
-    display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+  /* shell: slim sidebar + content (a top bar under 820px) */
+  .shell { display:grid; grid-template-columns:232px minmax(0,1fr); min-height:100vh; }
+  aside {
+    position:sticky; top:0; height:100vh; z-index:10; background:var(--panel);
+    border-right:1px solid var(--line); padding:18px 12px; display:flex; flex-direction:column; gap:14px;
   }
-  .brand { font-weight:600; letter-spacing:.3px; margin-right:4px; }
-  .brand span { color:var(--dimmer); font-weight:400; }
+  .brand { display:flex; align-items:center; gap:10px; padding:2px 8px; font-size:15px; font-weight:500; }
+  .brand svg { width:24px; height:24px; flex:none; color:var(--dim); }
+  .brand small { display:block; font-size:12px; color:var(--dimmer); font-weight:400; line-height:1.2; }
+  nav { display:flex; flex-direction:column; gap:2px; }
   nav a {
-    padding:4px 10px; border-radius:6px; color:var(--dim);
+    display:flex; align-items:center; justify-content:space-between; gap:8px; height:36px; padding:0 10px;
+    border-radius:var(--r-ctl); color:var(--dim); white-space:nowrap; transition:background var(--t),color var(--t);
   }
-  nav a.on { background:var(--panel2); color:var(--fg); }
-  nav a:hover { text-decoration:none; color:var(--fg); }
+  nav a:hover, nav a:focus-visible { background:var(--panel2); color:var(--fg); text-decoration:none; }
+  nav a.on { background:color-mix(in srgb,var(--accent) 14%,transparent); color:var(--fg); font-weight:500; }
+  .nb { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px;
+        font-size:12px; font-weight:600; background:var(--panel2); color:var(--dim); border:1px solid var(--line); }
+  .nb:empty { display:none; }
+  nav a.on .nb { background:var(--accent); border-color:var(--accent); color:#fff; }
   #search {
-    margin-left:auto; background:var(--bg); border:1px solid var(--line);
-    color:var(--fg); border-radius:6px; padding:5px 10px; width:260px; font:inherit;
+    background:var(--bg); border:1px solid var(--line); color:var(--fg);
+    border-radius:var(--r-ctl); padding:0 10px; height:34px; width:100%; font:inherit;
   }
   #search:focus { outline:none; border-color:var(--accent); }
+  .side-foot { margin-top:auto; display:flex; flex-direction:column; gap:8px; }
   button.act {
-    background:var(--panel2); border:1px solid var(--line); color:var(--dim);
-    border-radius:6px; padding:5px 10px; font:inherit; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; height:34px; padding:0 14px;
+    background:var(--panel2); border:1px solid var(--line); color:var(--fg);
+    border-radius:var(--r-ctl); font:inherit; font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;
   }
-  button.act:hover { color:var(--fg); border-color:var(--dimmer); }
+  button.act:hover, button.act:focus-visible { background:var(--hover); border-color:#363c46; }
+  button.act.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.act.pri:hover, button.act.pri:focus-visible { background:var(--accent-hi); border-color:var(--accent-hi); }
 
-  main { max-width:1080px; margin:0 auto; padding:18px; }
+  main { max-width:1120px; width:100%; margin:0 auto; padding:28px 32px 64px; min-width:0; }
+  @media (max-width:820px) {
+    .shell { grid-template-columns:minmax(0,1fr); }
+    aside { height:auto; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:8px 12px;
+            border-right:0; border-bottom:1px solid var(--line); }
+    .brand small { display:none; }
+    nav { flex-direction:row; overflow-x:auto; min-width:0; flex:1; }
+    nav a { flex:none; }
+    .side-foot { margin:0 0 0 auto; flex-direction:row; flex:0 1 auto; }
+    .side-foot:has(#search:not([hidden])) { flex:1 1 100%; }
+    #search { flex:1; }
+  }
 
   /* filters */
   .filters { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
   .frow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .flabel { color:var(--dimmer); font-size:11px; text-transform:uppercase;
-            letter-spacing:.8px; width:62px; flex:none; }
+  .flabel { color:var(--dim); font-size:12px; font-weight:500; width:62px; flex:none; }
   .chip {
     border:1px solid var(--line); background:transparent; color:var(--dim);
-    border-radius:999px; padding:3px 11px; font:inherit; font-size:12.5px;
+    border-radius:999px; padding:0 11px; height:28px; font:inherit; font-size:13px;
     cursor:pointer; display:flex; gap:6px; align-items:center;
   }
   .chip .n { color:var(--dimmer); font-size:11px; font-variant-numeric:tabular-nums; }
-  .chip:hover { border-color:var(--dimmer); color:var(--fg); }
-  .chip.on { color:#12151a; background:var(--fg); font-weight:600; border-color:transparent; }
-  .chip.on .n { color:rgba(0,0,0,.5); }
-  .chip .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .chip:hover, .chip:focus-visible { background:var(--panel2); color:var(--fg); }
+  .chip.on { color:var(--fg); background:color-mix(in srgb,var(--c,var(--accent)) 14%,transparent); border-color:color-mix(in srgb,var(--c,var(--accent)) 55%,var(--line)); }
+  .chip.on .n { color:var(--dim); }
+  .chip .dot { width:7px; height:7px; border-radius:50%; background:var(--c,currentColor); }
 
   /* list */
   .count { color:var(--dimmer); font-size:12px; margin:2px 0 8px; }
   ul.list { list-style:none; margin:0; padding:0;
-            border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+            border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--panel); }
   ul.list li {
-    display:flex; gap:12px; align-items:baseline; padding:7px 12px;
+    display:flex; gap:12px; align-items:baseline; padding:11px 16px;
     border-bottom:1px solid var(--line);
   }
   ul.list li:last-child { border-bottom:0; }
-  ul.list li:nth-child(even) { background:rgba(255,255,255,.015); }
   ul.list li:hover { background:var(--panel2); }
   .tid { font-family:var(--mono); font-size:12.5px; width:92px; flex:none; }
   .ttitle { flex:none; max-width:44%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -108,7 +140,7 @@
   .body p, .body li { line-height:1.65; }
   .body code { font-family:var(--mono); font-size:12.5px; background:var(--panel2);
                padding:1px 5px; border-radius:4px; }
-  .body pre { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  .body pre { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
               padding:11px 13px; overflow-x:auto; }
   .body pre code { background:none; padding:0; font-size:12.5px; line-height:1.5; }
   .body blockquote { margin:12px 0; padding:2px 14px; border-left:3px solid var(--line);
@@ -131,15 +163,13 @@
   /* stats */
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(168px,1fr));
            gap:10px; margin-bottom:22px; }
-  .tile { background:var(--panel); border:1px solid var(--line); border-radius:8px;
-          padding:12px 14px; }
-  .tile .k { color:var(--dimmer); font-size:11px; text-transform:uppercase;
-             letter-spacing:.8px; }
-  .tile .v { font-size:24px; font-variant-numeric:tabular-nums; margin:4px 0 1px;
-             font-family:var(--mono); }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+          padding:14px 16px; }
+  .tile .k { color:var(--dim); font-size:12px; font-weight:500; }
+  .tile .v { font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; margin:4px 0 1px; }
   .tile .s { color:var(--dimmer); font-size:11.5px; }
-  h2.sec { font-size:13px; text-transform:uppercase; letter-spacing:.9px;
-           color:var(--dim); margin:26px 0 10px; }
+  h2.sec { font-size:15px; font-weight:600; color:var(--fg); margin:32px 0 12px; }
+  h2.sec .count, h2.sec .muted { font-weight:400; }
   table.data { border-collapse:collapse; width:100%; font-size:13px; }
   table.data th { text-align:left; color:var(--dimmer); font-weight:400; font-size:11px;
                   text-transform:uppercase; letter-spacing:.6px;
@@ -150,7 +180,7 @@
   table.data td.name { font-family:var(--mono); font-size:12.5px; }
   .stale { color:var(--perf); }
   .note { color:var(--dimmer); font-size:12px; margin:6px 0 0; }
-  .thead { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin:12px 0;
+  .thead { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:12px 16px; margin:12px 0;
            display:flex; flex-direction:column; gap:10px; }
   .thead p { margin:0 0 6px; } .thead p:last-child { margin:0; }
   .tnext { border-left:3px solid var(--accent); padding-left:12px; }
@@ -161,14 +191,13 @@
 
   /* cargo + places */
   .warns { border:1px solid rgba(255,194,92,.4); background:rgba(255,194,92,.05);
-           border-radius:8px; padding:8px 12px; margin-bottom:14px; }
+           border-radius:var(--r); padding:8px 12px; margin-bottom:14px; }
   .warns h3 { color:var(--perf); font-size:11px; text-transform:uppercase;
               letter-spacing:.8px; margin:0 0 4px; font-weight:600; }
   .warns td { border:0 !important; padding:2px 8px 2px 0 !important; vertical-align:top; }
   h2.grp { display:flex; gap:10px; align-items:center; }
   h2.grp::after { content:""; flex:1; border-top:1px solid var(--line); }
-  h3.subgrp { font-size:11px; text-transform:uppercase; letter-spacing:.8px;
-              color:var(--dimmer); margin:12px 0 6px; font-weight:400; }
+  h3.subgrp { font-size:13px; color:var(--dim); margin:16px 0 8px; font-weight:500; }
   ul.list li.crow { flex-wrap:wrap; row-gap:1px; }
   .creg { font-family:var(--mono); font-size:12.5px; width:26px; flex:none; color:var(--dimmer); }
   .cname { flex:1 1 220px; }
@@ -181,7 +210,7 @@
   .cmeta { margin-left:auto; flex:none; display:flex; gap:12px; align-items:baseline;
            font-size:12px; color:var(--dim); }
   .cnote { flex-basis:100%; padding-left:38px; color:var(--dimmer); font-size:12.5px; }
-  .pcard { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  .pcard { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
            padding:9px 13px; margin-bottom:8px; }
   .pcard .ph { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
   .pcard .pt { font-family:var(--mono); font-size:13.5px; }
@@ -201,48 +230,134 @@
   .scard .thumb { float:left; width:56px; height:56px; object-fit:contain; margin:0 12px 4px 0;
                   background:var(--panel2); border-radius:6px; }
   .scard .drop { color:var(--dimmer); font-size:11.5px; margin-left:auto; }
-  .guide { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  .guide { background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
            padding:2px 14px; margin-bottom:14px; }
   .guide summary { cursor:pointer; padding:8px 0; color:var(--dim); }
 
-  /* lanes tab (INFRA-11) — the owner's intake box, owed cards and the lane board */
-  .lv { display:flex; flex-direction:column; gap:22px; }
+  /* lanes tab (INFRA-11) — intake, the inbox, the owed answer sheet and the lane board (design "B3 · Clean dark") */
+  .lv { display:flex; flex-direction:column; gap:8px; }
   .lv textarea {
     width:100%; box-sizing:border-box; background:var(--bg); border:1px solid var(--line); color:var(--fg);
-    border-radius:6px; padding:8px 10px; font:inherit; font-size:16px; /* 16px: iOS zooms the page below that */
-    resize:vertical; min-height:2.6em; field-sizing:content;
+    border-radius:var(--r-ctl); padding:8px 10px; font:inherit; font-size:16px; /* 16px: iOS zooms the page below that */
+    resize:vertical; min-height:2.6em; field-sizing:content; transition:border-color var(--t);
   }
   .lv textarea:focus { outline:none; border-color:var(--accent); }
+  .lv textarea::placeholder { color:var(--dimmer); }
   .lv-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .lv-state { color:var(--dimmer); font-size:12px; }
+  .lv-state { color:var(--dimmer); font-size:12px; min-height:18px; margin:6px 2px 10px; }
   .lv-state.bad { color:var(--critical); font-weight:600; }
-  .lv-in { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:6px; }
-  .lv-in li { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px;
-              display:grid; grid-template-columns:auto 1fr auto; gap:4px 10px; align-items:baseline; }
-  .lv-in .txt, .lv-ow .txt { min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; }
-  .lv-in .reply { grid-column:2 / -1; color:var(--dim); border-left:2px solid var(--line); padding-left:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .lv-in .when { grid-column:2 / -1; color:var(--dimmer); font-size:11.5px; }
-  .lv-tag { font:11px var(--mono); text-transform:uppercase; letter-spacing:.5px; border:1px solid var(--line);
-            border-radius:4px; padding:1px 6px; color:var(--dim); white-space:nowrap; }
-  .lv-tag.new { color:var(--accent); border-color:var(--accent); }
-  .lv-tag.question, .lv-tag.blocked { color:var(--major); border-color:var(--major); }
-  .lv-tag.done { color:var(--asset); } .lv-tag.doing { color:var(--accent); } .lv-tag.ticket { color:var(--quality); }
-  .lv-x { background:none; border:none; color:var(--dimmer); cursor:pointer; font:inherit; font-size:12px; padding:0; }
-  .lv-x:hover { color:var(--critical); }
-  .lv-og { display:flex; flex-direction:column; gap:8px; }
-  .lv-og.blocking { border-top:2px solid var(--critical); padding-top:10px; }
-  .lv-ow { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px;
-           display:flex; flex-direction:column; gap:8px; }
-  .lv-ow.answered .txt { color:var(--dim); }
-  .lv-ow .blocks { color:var(--critical); font-size:12.5px; }
+  /* the one tag: dot + text on a faint tint (lanes, inbox, items) */
+  .tg, .lv-tag { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; line-height:20px; padding:0 8px;
+    border-radius:999px; white-space:nowrap; --c:var(--unknown);
+    background:color-mix(in srgb,var(--c) 11%,transparent); color:color-mix(in srgb,var(--c) 70%,var(--fg)); }
+  .tg::before, .lv-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--c); flex:none; }
+  .lv-tag.new, .lv-tag.doing { --c:var(--doing); } .lv-tag.question, .lv-tag.blocked { --c:var(--blocked); }
+  .lv-tag.done { --c:var(--done); } .lv-tag.ticket { --c:var(--quality); }
   .lv-opts { display:flex; gap:6px; flex-wrap:wrap; }
-  .lv-opt { border:1px solid var(--line); background:var(--panel2); color:var(--fg); border-radius:6px;
-            padding:6px 12px; font:inherit; cursor:pointer; text-align:left; }
-  .lv-opt:hover { border-color:var(--dimmer); text-decoration:none; }
-  .lv-opt.on { border-color:var(--asset); color:var(--asset); font-weight:600; }
+  .lv-opt, .opt { border:1px solid var(--line); background:none; color:var(--fg); border-radius:var(--r-ctl);
+    padding:7px 12px; font:inherit; font-size:13.5px; cursor:pointer; text-align:left; }
+  .lv-opt:hover, .lv-opt:focus-visible, .opt:hover, .opt:focus-visible { background:var(--panel2); border-color:#363c46; text-decoration:none; }
+  .lv-opt.on, .opt.on { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); }
+  .empty { padding:20px; text-align:center; color:var(--dimmer); margin:0; }
+  .lnk { background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat; border:0; padding:0; color:var(--dim);
+    font:inherit; font-size:12px; cursor:pointer; transition:background-size var(--t),color var(--t); }
+  .lnk:hover, .lnk:focus-visible { background-size:100% 1px; color:var(--critical); }
+  .lv .nb { margin-left:2px; vertical-align:1px; }
+  .pgh { display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .pgh h1 { font-size:22px; font-weight:600; line-height:1.3; margin:0; }
+  .pgh p { margin:4px 0 0; color:var(--dim); font-size:13px; }
+  .prog { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--dim); padding-top:6px; }
+  .prog i { display:block; width:140px; height:6px; border-radius:999px; background:var(--panel2); overflow:hidden; }
+  .prog i b { display:block; height:100%; border-radius:999px; background:var(--accent); transition:width var(--t); }
+  /* intake */
+  .cmd { display:flex; align-items:flex-end; gap:8px; padding:6px; transition:border-color var(--t); }
+  .cmd:focus-within { border-color:var(--accent); }
+  .lv .cmd textarea { border:0; background:none; min-height:34px; padding:6px 8px; resize:none; }
+  /* inbox: one collapsed row, chat bubbles when open */
+  .ib > summary { display:flex; align-items:center; gap:10px; padding:12px 16px; cursor:pointer; list-style:none; min-width:0; border-radius:var(--r); }
+  .ib > summary::-webkit-details-marker { display:none; }
+  .ib > summary:hover { background:var(--panel2); }
+  .ib > summary svg { width:18px; height:18px; color:var(--dim); flex:none; }
+  .ib-prev { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); font-size:13px; }
+  .ib-prev em { font-style:normal; color:var(--dimmer); }
+  .ib-cue::after { content:"Expand"; font-size:13px; font-weight:500; color:var(--accent-hi); }
+  .ib[open] > summary .ib-cue::after { content:"Collapse"; }
+  .ib[open] > summary { border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; }
+  .thread { display:flex; flex-direction:column; gap:6px; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .bub { max-width:min(680px,80%); padding:10px 14px; border-radius:12px; font-size:13.5px; overflow-wrap:anywhere; white-space:pre-wrap; }
+  .bub .meta { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--dimmer); margin-bottom:4px; white-space:normal; }
+  .bub.me { align-self:flex-end; background:color-mix(in srgb,var(--accent) 16%,var(--panel)); border-bottom-right-radius:4px; }
+  .bub.me .meta { justify-content:flex-end; color:var(--dim); }
+  .bub.ag { align-self:flex-start; background:var(--panel2); border-bottom-left-radius:4px; color:var(--dim); }
+  .thread.pending .bub.ag { background:none; border:1px dashed var(--line); color:var(--dimmer); font-style:italic; }
+  .ib-done > summary { padding:12px 16px; cursor:pointer; color:var(--dim); font-size:13px; }
+  .ib-done > summary:hover { color:var(--fg); }
+  /* owed: the answer sheet */
+  .sheet { display:flex; flex-direction:column; gap:12px; }
+  .ac { padding:18px 20px 20px; }
+  .ac-h { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .ord { font-size:13px; color:var(--dimmer); font-variant-numeric:tabular-nums; min-width:28px; }
+  .tk { font-size:13px; }
+  .ac h3 { font-size:15px; font-weight:600; line-height:1.4; flex:1 1 100%; margin:8px 0 0; overflow-wrap:anywhere; }
+  .blk { margin:6px 0 0; font-size:13px; color:var(--dim); overflow-wrap:anywhere; }
+  .blk b { font-weight:600; color:color-mix(in srgb,var(--blocked) 75%,var(--fg)); margin-right:6px; }
+  .ac-b { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,380px); gap:28px; margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
+  /* contain:size takes the brief out of the row's height, so the row is as tall as the answer column (the note box can grow it)
+     and the brief, stretched to that row, scrolls inside it. A fixed max-height used to pin it at 280px. */
+  .brief-w { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+  .brief { align-self:stretch; flex:1; contain:size; min-height:160px; overflow-y:auto; font-size:13.5px; color:var(--dim); white-space:pre-wrap; overflow-wrap:anywhere; padding-right:8px; }
+  .brief-w.open .brief { contain:none; overflow:visible; }
+  .more { background:none; border:0; color:var(--dim); cursor:pointer; padding:2px 10px; font-size:16px; line-height:1; border-radius:var(--r-ctl); }
+  .more:hover, .more:focus-visible { color:var(--fg); background:var(--panel2); }
+  .more svg { display:block; transition:transform var(--t); } .brief-w.open .more svg { transform:rotate(180deg); }
+  .star { background:none; border:0; cursor:pointer; color:var(--dimmer); font-size:16px; line-height:1; padding:2px 4px; }
+  .star:hover, .star:focus-visible, .star.on { color:var(--perf); }
+  .brief.none { color:var(--dimmer); font-style:italic; }
+  .ans { display:flex; flex-direction:column; gap:8px; align-items:stretch; }
+  .ans .act.pri { align-self:flex-start; text-decoration:none; }
+  .lab { font-size:12px; font-weight:500; color:var(--dim); }
+  .opts { display:flex; flex-direction:column; gap:6px; margin-bottom:4px; }
+  .opt { display:flex; align-items:center; gap:10px; min-height:36px; }
+  .opt::before { content:""; width:14px; height:14px; border-radius:50%; border:1.5px solid var(--dimmer); flex:none; box-sizing:border-box; transition:border var(--t); }
+  .opt.on::before { border:4px solid var(--accent); }
+  .sent { display:grid; grid-template-columns:22px auto auto minmax(0,1fr) minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 16px; }
+  .sent .ck { width:22px; height:22px; display:grid; place-items:center; border-radius:50%; background:color-mix(in srgb,var(--done) 16%,transparent); color:var(--done); font-size:12px; }
+  .sent .t { color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px; }
+  .sent .ch { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sent .ch em { font-style:normal; color:var(--dimmer); }
+  /* lanes */
+  .lanes { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; align-items:start; }
+  .ln { min-width:0; padding:16px; display:flex; flex-direction:column; gap:10px; transition:border-color var(--t),background var(--t); }
+  .ln:hover, .ln:focus-within { border-color:#363c46; background:#191c22; }
+  .ln-h { display:flex; align-items:center; gap:10px; min-width:0; }
+  .av { display:grid; place-items:center; min-width:32px; height:32px; padding:0 6px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; font-weight:600; color:var(--dim); flex:none; }
+  .ln-n { flex:1; min-width:0; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ln-g { font-size:12px; color:var(--dimmer); overflow-wrap:anywhere; }
+  .ln-now { font-size:13px; color:var(--dim); overflow-wrap:anywhere; }
+  .ln-m { display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--dimmer); }
+  .ln-m .br { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+  .ln-x { border-top:1px solid var(--line); padding-top:10px; font-size:13px; color:var(--dim); }
+  .ln-x > summary { cursor:pointer; color:var(--accent-hi); font-size:13px; }
+  .ln-x ul { list-style:none; margin:10px 0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  .ln-x li { display:flex; gap:8px; align-items:baseline; overflow-wrap:anywhere; }
+  .ln-x .body { font-size:13px; max-height:320px; overflow-y:auto; }
+  @media (max-width:1000px) { .ac-b { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:640px) {
+    .brief { contain:none; max-height:280px; min-height:0; } .brief-w.open .brief { max-height:none; }
+    .more, .star { min-height:44px; min-width:44px; }
+    .ac { padding:16px; } .bub { max-width:92%; }
+    .ib > summary { flex-wrap:wrap; } .ib-prev { flex-basis:100%; order:5; }
+    .sent { grid-template-columns:22px auto minmax(0,1fr); } .sent .t, .sent .ch, .sent .act { grid-column:1 / -1; }
+    .lanes { grid-template-columns:minmax(0,1fr); } .prog { margin-left:0; }
+    .cmd { flex-wrap:wrap; } .cmd .act { width:100%; }
+    .act, .opt, .lv-opt, .chip, nav a, .ib > summary, .ln-x > summary, .lnk { min-height:44px; }
+    .lnk { display:inline-flex; align-items:center; }
+  }
   /* items tab: the questions (INFRA-16) and linked paths (INFRA-17) */
   .iq { display:flex; flex-direction:column; gap:10px; }
-  .iqc { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; display:flex; gap:12px; }
+  .iqc { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:10px 14px; display:flex; gap:12px; }
   .iqc .pic { flex:none; width:56px; height:56px; object-fit:contain; background:var(--panel2); border-radius:6px; }
   .iqc .main { min-width:0; flex:1; }
   .iqc .sum { color:var(--dimmer); font-size:12.5px; margin:2px 0; }
@@ -257,28 +372,21 @@
   .iq-thumbs { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
   .iq-thumbs .iqc { flex-direction:column; } .iq-thumbs img.big { width:96px; height:96px; object-fit:contain; }
   .fthumb { height:44px; vertical-align:middle; border-radius:4px; border:1px solid var(--line); margin-right:6px; }
-  .lv-board { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; align-items:start; }
-  .lv-lane { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
-  .lv-lane h3 { margin:0 0 2px; font-size:14.5px; }
-  .lv-lane .now { margin:8px 0; padding:6px 10px; background:var(--panel2); border-radius:6px; font-size:13px; overflow-wrap:anywhere; }
-  .lv-lane .meta { color:var(--dimmer); font-size:12px; overflow-wrap:anywhere; }
-  .lv-lane ul { list-style:none; margin:8px 0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:13px; }
-  .lv-lane li { overflow-wrap:anywhere; }
-  .lv-lane summary { cursor:pointer; color:var(--dim); font-size:12.5px; }
   #search[hidden] { display:none; }
   #search[hidden] + #reindex { margin-left:auto; }
-  @media (max-width:600px) {
-    main { padding:12px; }
-    #search { width:100%; margin-left:0; }
-  }
+  @media (max-width:640px) { main { padding:20px 16px 48px; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">AUTOS <span>· planning</span></div>
-  <nav>
-    <a href="#/lanes" data-nav="lanes">Lanes</a>
-    <a href="#/tickets" data-nav="tickets">Tickets</a>
+<div class="shell">
+<aside>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14l2-5.5A2 2 0 0 1 6.9 7h10.2a2 2 0 0 1 1.9 1.5L21 14v3a1 1 0 0 1-1 1h-1.5M3 14v3a1 1 0 0 0 1 1h1.5M3 14h18M8.5 18h7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>
+    <div>CarGame<small>Dashboard</small></div>
+  </div>
+  <nav aria-label="Sections">
+    <a href="#/lanes" data-nav="lanes">Lanes <span class="nb" id="nb-lanes"></span></a>
+    <a href="#/tickets" data-nav="tickets">Tickets <span class="nb" id="nb-tickets"></span></a>
     <a href="#/decisions" data-nav="decisions">Decisions</a>
     <a href="#/cargo" data-nav="cargo">Cargo</a>
     <a href="#/places" data-nav="places">Places</a>
@@ -286,10 +394,13 @@
     <a href="#/sounds" data-nav="sounds">Sounds</a>
     <a href="#/stats" data-nav="stats">Overview</a>
   </nav>
-  <input id="search" type="search" placeholder="filter by id, title, text…" autocomplete="off">
-  <button class="act" id="reindex" title="Rescan .planning and re-measure the repo">Reindex</button>
-</header>
+  <div class="side-foot">
+    <input id="search" type="search" placeholder="Filter by id, title, text…" aria-label="Filter" autocomplete="off">
+    <button class="act" id="reindex" title="Rescan .planning and re-measure the repo">Reindex</button>
+  </div>
+</aside>
 <main id="app">loading…</main>
+</div>
 
 <script type="module">
 /* ─────────────────────────── data ─────────────────────────── */
@@ -484,7 +595,7 @@ const STATUSES = ['open', 'idea', 'closed', 'cancelled'];
 const RELEASES = ['alpha', 'beta', 'later'];
 const STATUS_COLOR = { open: '#6fb3ff', idea: '#d9b36f', closed: '#7fd97f', cancelled: '#8b94a3' };
 const DEFAULTS = {
-  tickets: { type: [], status: ['open'], sev: [], lane: [], rel: [] },
+  tickets: { type: [], status: ['open'], sev: [], lane: [], rel: [], fav: [] },
   cargo: { kind: [], region: [], place: [], asset: [] },
   sounds: { status: [], group: [] },
   items: { build: [], needs: [], where: [], design: [], status: [] },
@@ -517,6 +628,7 @@ function matches(t, f, q) {
   if (f.status.length && !f.status.includes(t.status)) return false;
   if (f.sev.length && !f.sev.includes(t.severity)) return false;   // t.severity null ⇒ excluded
   if (f.lane.length && !f.lane.includes(t.lane)) return false;     // lanes come from MILESTONES.md tables
+  if (f.fav.length && !isFav(t.id)) return false;                  // the star chip (INFRA-20)
   if (f.rel.length && !f.rel.includes(t.release)) return false;    // so do releases (§ Release cuts)
   if (q) {
     const hay = `${t.id} ${t.title} ${t.blurb} ${t.body}`.toLowerCase();
@@ -531,8 +643,11 @@ const fmtBytes = (b) => (b >= 1e6 ? `${(b / 1048576).toFixed(1)} MB`
 const fmtNum = (n) => n.toLocaleString();
 const daysAgo = (iso) => Math.round((Date.now() - new Date(iso)) / 86400000);
 
+const isFav = (id) => !!DATA.favourites?.[id + '.json'];
+const star = (id) => `<button class="star${isFav(id) ? ' on' : ''}" data-fav="${id}" aria-pressed="${isFav(id)}" aria-label="Favourite ${id}" title="Favourite">${isFav(id) ? '★' : '☆'}</button>`;
 function chip(kind, value, on, count, color) {
-  const style = on && color ? ` style="background:${color}"` : color ? ` style="color:${color}"` : '';
+  // the chip's colour is its dot (and, when on, a faint tint + border); the text stays readable
+  const style = color ? ` style="--c:${color}"` : '';
   return `<button class="chip${on ? ' on' : ''}" data-kind="${kind}" data-val="${value}"${style}>`
     + `<i class="dot"></i>${value}<span class="n">${count}</span></button>`;
 }
@@ -561,11 +676,14 @@ function viewTickets() {
           ? `<span class="sev" style="color:${css('milestone')}">${t.phase}</span>`
           : `<span class="sev" style="color:${css(t.severity)}">${t.severity}</span>`}
         <span class="st ${t.status}">${t.status}</span>
+        ${star(t.id)}
       </span>
     </li>`).join('');
 
   return `
     <div class="filters">
+      <div class="frow"><span class="flabel">Mine</span>
+        ${chip('fav', 'favourites', f.fav.includes('favourites'), TICKETS.filter(t => isFav(t.id) && matches(t, { ...f, fav: [] }, q)).length, 'var(--perf)')}</div>
       <div class="frow"><span class="flabel">Type</span>
         ${TYPES.map(v => chip('type', v, f.type.includes(v), nType(v), css(v))).join('')}</div>
       <div class="frow"><span class="flabel">Status</span>
@@ -665,6 +783,7 @@ function viewTicket(id) {
         <h1>${esc(t.title)}</h1>
       </div>
       <div class="spacer">
+        ${star(t.id)}
         <a class="act" style="display:inline-block"
            href="vscode://file${STATS.root}/${t.file}:${t.line || 1}">Open in editor</a>
       </div>
@@ -954,7 +1073,7 @@ function viewStats() {
  * Takes (wip/audio, assets/audio) play in <audio>; dropping a file on a card
  * uploads it into wip/audio/<slug>/. */
 const SOUND_SOURCES = ['Synthesize', 'Record', 'Library', 'Engine bake'];
-const SOUND_STATUSES = ['todo', 'wip', 'shipped', 'cut'];
+const SOUND_STATUSES = ['todo', 'wip', 'shipped'];   // `cut` rows stay in FEAT-120's body as the record; the tab hides them (owner 2026-11-30, DEC-571)
 const SOUND_COLOR = { todo: '#8b94a3', wip: '#ffc25c', shipped: '#7fd97f', cut: '#4d545f' };
 
 /** Preview drivers for sustained voices that need parameters swept to be heard. */
@@ -967,32 +1086,29 @@ function ramp(ms, step, end) {
   }, 30);
 }
 const DRIVERS = {
-  async 'engine-sweep'() {
-    const m = await import('/src/engine-audio.js');
-    m.ensureEngineAudio();
-    ramp(4000, u => m.updateEngineAudio(800 + 4200 * u, 1), () => m.updateEngineAudio(5000, 0, false));
-  },
   async 'wind-sweep'() {
     const m = await import('/src/wind-audio.js');
     m.ensureWindAudio();
     const at = v => m.updateWindAudio({ velocity: { x: v, y: 0, z: 0 } });
     ramp(5000, u => at(45 * Math.sin(Math.PI * u)), () => at(0));
   },
-  // FEAT-162: the rod knock at 10 % engine, full throttle, 800 → 4000 rpm.
-  async 'knock-sweep'() {
-    const m = await import('/src/knock-audio.js');
-    m.ensureKnockAudio();
-    ramp(5000, u => m.updateKnockAudio(0.1, 800 + 3200 * u, 1, true), () => m.updateKnockAudio(1, 800, 0, false));
-  },
-  async crank() {
-    const m = await import('/src/engine-audio.js');
-    m.startCrankAudio();
-    setTimeout(() => { m.stopCrankAudio(); m.playCatchAudio(); }, 1400);
-  },
+};
+// FEAT-341: the blasting charge. On main once the boss lands; until then the prototype worktree's own module.
+async function chargeAudio() {
+  const base = await fetch('/src/charge-audio.js', { method: 'HEAD' }).then(r => r.ok ? '/src/' : '/wt/CarGame-rockcost/src/');
+  await (await import(base + 'engine-audio.js')).getAudioContext().resume();
+  return import(base + 'charge-audio.js');
+}
+DRIVERS['charge-blast'] = async () => (await chargeAudio()).playBlast(8);
+// The fuse on a charge flying 1 → 40 m from the ear over 3 s, then its blast heard from there.
+DRIVERS['charge-fuse'] = async () => {
+  const m = await chargeAudio(), ear = { x: 0, y: 0, z: 0 }, f = { p: { x: 1, y: 0, z: 0 } };
+  ramp(3000, u => { f.p.x = 1 + 39 * u; m.stepFuseAudio([f], ear); }, () => { m.stepFuseAudio([], ear); m.playBlast(40); });
 };
 /** `module.js export` → one-shot (after the module's ensure*Audio, if any); a bare name → a driver. */
 async function playHook(spec) {
   const [mod, fn] = spec.split(/\s+/);
+  if (!fn && !DRIVERS[mod]) throw new Error(`this tab is older than the row "${mod}": reload the page`);
   if (!fn) return DRIVERS[mod]();
   const m = await import('/src/' + mod);
   for (const [k, f] of Object.entries(m)) if (/^ensure\w*Audio$/.test(k)) f();
@@ -1026,7 +1142,7 @@ function soundCard(x) {
 }
 
 function viewSounds() {
-  const all = SOUNDS.sounds;
+  const all = SOUNDS.sounds.filter(x => x.status !== 'cut');
   const f = readFilters('sounds');
   const q = document.getElementById('search').value.trim().toLowerCase();
   const shown = all.filter(x => soundMatches(x, f, q));
@@ -1034,7 +1150,7 @@ function viewSounds() {
   const groups = [...new Set(all.map(x => x.group).filter(Boolean))];
 
   const sections = SOUND_SOURCES.map(src => {
-    const mine = all.filter(x => x.source === src && x.status !== 'cut');
+    const mine = all.filter(x => x.source === src);
     const rows = shown.filter(x => x.source === src);
     if (!rows.length) return '';
     const done = mine.filter(x => x.status === 'shipped').length;
@@ -1050,7 +1166,7 @@ function viewSounds() {
       <div class="frow"><span class="flabel">Group</span>
         ${groups.map(v => chip('group', v, f.group.includes(v), n('group', x => x.group === v))).join('')}</div>
     </div>
-    <div class="count">${shown.length} of ${all.length} sounds${q ? ` matching “${esc(q)}”` : ''}
+    <div class="count">${shown.length} of ${all.length} sounds (cut ones hidden)${q ? ` matching “${esc(q)}”` : ''}
       · from <a class="pathref" href="vscode://file${STATS.root}/${SOUNDS.file}">${SOUNDS.file}</a></div>
     ${sections || '<ul class="list"><li><span class="tblurb">nothing matches</span></li></ul>'}`;
 }
@@ -1301,81 +1417,134 @@ const owedItems = () => Object.keys(DATA.owed).filter(f => !f.endsWith('.answer.
   .map(f => ({ id: f.slice(0, -5), ...DATA.owed[f], answer: DATA.owed[f.slice(0, -5) + '.answer.json'] || {} }))
   .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
+// The status tag colour (one tag style: dot + text on a faint tint), by inbox / task / dive state.
+const TG = { new: 'var(--doing)', doing: 'var(--doing)', question: 'var(--blocked)', blocked: 'var(--blocked)',
+  done: 'var(--done)', ticket: 'var(--quality)', todo: 'var(--todo)', submitted: 'var(--done)', partial: 'var(--doing)', opened: 'var(--blocked)',
+  drive: 'var(--feature)', look: 'var(--quality)', pick: 'var(--blocked)', decide: 'var(--blocked)', make: 'var(--asset)' };
+const tg = (label, key = label) => `<span class="tg" style="--c:${TG[key] || 'var(--unknown)'}">${esc(label)}</span>`;
+// An owed card's text: the first line is its headline, the rest the brief.
+const owedSplit = (text = '') => {
+  const t = text.replace(/[ \t]+(?=\(\d+\)\s|\d+[.)]\s+[A-Z])/g, '\n'), nl = t.indexOf('\n');
+  return nl < 0 ? [t, ''] : [t.slice(0, nl), t.slice(nl + 1).trim()];
+};
+
 function viewLanes() {
-  const ids = Object.keys(DATA.inbox).filter(f => !f.endsWith('.reply.json')).map(f => f.slice(0, -5));
-  const item = (id) => {
+  const ids = Object.keys(DATA.inbox).filter(f => !f.endsWith('.reply.json')).map(f => f.slice(0, -5)).sort();
+  const thread = (id) => {
     const it = DATA.inbox[id + '.json'], rp = DATA.inbox[id + '.reply.json'];
     const st = rp?.status || 'new';
-    return `<li><span class="lv-tag ${attr(st)}">${esc(st)}</span><span class="txt">${inline(esc(it.text || ''))}</span>
-      <button class="lv-x" data-del="${id}" title="remove this item">remove</button>
-      ${rp?.reply ? `<div class="reply">${inline(esc(rp.reply))}</div>` : ''}
-      <div class="when">${when(it.at)}${rp?.handledAt ? ' → ' + when(rp.handledAt) : ''}</div></li>`;
+    return `<div class="thread${rp?.reply ? '' : ' pending'}">
+      <div class="bub me"><div class="meta">${when(it.at)} <button class="lnk" data-del="${id}">Remove note</button></div>${inline(esc(it.text || ''))}</div>
+      <div class="bub ag"><div class="meta">${tg(st)}${rp?.handledAt ? when(rp.handledAt) : ''}</div>${rp?.reply ? inline(esc(rp.reply)) : 'Waiting for the orchestrator to pick this up.'}</div>
+    </div>`;
   };
   // A question back from the agent stays in the open list: it is waiting on the owner.
   const isOpen = (id) => { const s = DATA.inbox[id + '.reply.json']?.status; return !s || s === 'new' || s === 'question'; };
-  const open = ids.filter(isOpen), handled = ids.filter(id => !isOpen(id)).reverse();
-  const details = (key, summary, body) =>
-    `<details data-key="${attr(key)}"${lvOpen.has(key) ? ' open' : ''}><summary>${summary}</summary>${body}</details>`;
+  const open = ids.filter(isOpen).reverse(), handled = ids.filter(id => !isOpen(id)).reverse();
+  const details = (key, summary, body, cls = '') =>
+    `<details class="${cls}" data-key="${attr(key)}"${lvOpen.has(key) ? ' open' : ''}><summary>${summary}</summary>${body}</details>`;
+  const latest = ids.length ? DATA.inbox[ids[ids.length - 1] + '.json'] : null;
+  // The inbox starts collapsed (owner, 2026-11-30); filing a note opens it.
+  const inbox = details('inbox', `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>
+      <b>Inbox</b><span class="nb">${ids.length}</span>${open.length ? tg(`${open.length} open`, 'new') : ''}
+      <span class="ib-prev">${latest ? `Latest: ${esc((latest.text || '').split('\n')[0])} <em>· ${when(latest.at)}</em>` : 'No notes yet'}</span>
+      <span class="ib-cue" aria-hidden="true"></span>`,
+    `${open.map(thread).join('') || '<p class="empty">Nothing open: every note has an answer.</p>'}
+      ${handled.length ? details('in-done', `Handled <span class="nb">${handled.length}</span>`, lvOpen.has('in-done') ? handled.map(thread).join('') : '', 'ib-done') : ''}`,
+    'card ib');
 
-  const owed = owedItems();
+  const owed = owedItems(), done = owed.filter(owedDone).length;
+  const card = (o) => {
+    const [head, brief] = owedSplit(o.text), ans = o.answer || {};
+    if (owedDone(o) && !lvOpen.has('ed-' + o.id)) return `<div class="card sent">
+        <span class="ck" aria-hidden="true">✓</span>${tg(o.kind || 'owed', o.kind)}<span class="tk">${inline(esc(o.tk || ''))}</span>
+        <span class="t">${inline(esc(head))}</span>
+        <span class="ch">${o.dive ? diveStatus(o.dive) : esc(ans.choice || '')}${ans.note ? ` <em>· ${esc(ans.note)}</em>` : ''}</span>
+        <button class="act" data-edit="${attr(o.id)}">Edit answer</button></div>`;
+    return `<div class="card ac">
+      <div class="ac-h"><span class="ord">#${o.order ?? ''}</span>${tg(o.kind || 'owed', o.kind)}<span class="tk">${inline(esc(o.tk || ''))}</span>
+        ${owedDone(o) ? `<button class="act" data-edit="${attr(o.id)}" style="margin-left:auto">Done editing</button>` : ''}
+        <h3>${inline(esc(head))}</h3></div>
+      ${o.blocks ? `<p class="blk"><b>Blocks</b>${inline(esc(o.blocks))}</p>` : ''}
+      <div class="ac-b">
+        <div class="brief-w${lvOpen.has('ex-' + o.id) ? ' open' : ''}">
+          <div class="brief${brief ? '' : ' none'}">${brief ? inline(esc(brief)) : 'No further detail.'}</div>
+          ${brief ? `<button class="more" data-more="${attr(o.id)}" aria-expanded="${lvOpen.has('ex-' + o.id)}" aria-label="Show the full text"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6l5 5 5-5"/></svg></button>` : ''}
+        </div>
+        <div class="ans">${o.dive ? `<a class="act pri" href="/dives/${attr(o.dive)}.html" target="_blank" rel="noopener">Open the deep dive</a>${diveTag(o.dive)}` : `
+          <span class="lab">Your answer</span>
+          <div class="opts">${owedOptions(o).map((opt, i) =>
+            `<button class="opt${ans.choice === opt ? ' on' : ''}" data-owed="${attr(o.id)}" data-i="${i}" aria-pressed="${ans.choice === opt}">${esc(opt)}</button>`).join('')}</div>
+          <label class="lab" for="note-${attr(o.id)}">Note</label>
+          <textarea id="note-${attr(o.id)}" data-note="${attr(o.id)}" placeholder="Optional. Saves as you type.">${esc(ans.note || '')}</textarea>`}
+        </div>
+      </div>
+    </div>`;
+  };
   const owedHtml = OWED_GROUPS.map(([key, title, test]) => {
     const rows = owed.filter(test);
     if (!rows.length) return '';
-    return `<div class="lv-og ${key}"><h3 class="subgrp">${title} <span class="count">${rows.length}</span></h3>${rows.map(o => `
-      <div class="lv-ow${owedDone(o) ? ' answered' : ''}">
-        <div class="lv-row"><span class="lv-tag">${esc(o.kind || '')}</span><span>${inline(esc(o.tk || ''))}</span></div>
-        <div class="txt">${inline(esc((o.text || '').replace(/[ \t]+(?=\(\d+\)\s|\d+[.)]\s+[A-Z])/g, '\n')))}</div>
-        ${o.blocks ? `<div class="blocks">blocks: ${inline(esc(o.blocks))}</div>` : ''}
-        ${o.dive ? `<div class="lv-row"><a class="lv-opt" href="/dives/${attr(o.dive)}.html" target="_blank" rel="noopener">open the deep dive</a>${diveTag(o.dive)}</div>` : `
-        <div class="lv-opts">${owedOptions(o).map((opt, i) =>
-          `<button class="lv-opt${o.answer.choice === opt ? ' on' : ''}" data-owed="${attr(o.id)}" data-i="${i}">${esc(opt)}</button>`).join('')}</div>
-        <textarea data-note="${attr(o.id)}" placeholder="note (saves as you type)">${esc(o.answer.note || '')}</textarea>`}
-      </div>`).join('')}</div>`;
+    return `<h3 class="subgrp">${title} <span class="nb">${rows.length}</span></h3><div class="sheet">${rows.map(card).join('')}</div>`;
   }).join('');
 
   const laneIds = Object.keys(DATA.lanes).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
   const board = laneIds.map(id => {
     const l = DATA.lanes[id + '.json'], now = (DATA.lanes[id + '.now'] || '').trim(), ho = DATA.lanes[id + '.handoff.md'];
-    return `<div class="lv-lane"><h3>${esc(l.name || id)}</h3><div class="meta">${esc(l.goal || '')}</div>
-      <div class="now">${now ? inline(esc(now)) : '<span class="muted">no agent running</span>'}</div>
-      <div class="meta">${esc(l.branch || '')}${l.port ? ` · <a href="http://${location.hostname}:${l.port}/">:${l.port}</a>` : ''}${l.owns ? ` · owns ${esc(l.owns)}` : ''}</div>
-      <ul>${(l.tasks || []).map(t => `<li><span class="lv-tag ${attr(t.status || 'todo')}">${esc(t.status || 'todo')}</span>
-        <b>${inline(esc(t.id || ''))}</b> ${inline(esc(t.what || ''))}${t.note ? ` <span class="muted">— ${inline(esc(t.note))}</span>` : ''}</li>`).join('')}</ul>
-      ${ho ? details('ho-' + id, 'handoff', `<div class="body">${md(ho)}</div>`) : ''}</div>`;
+    const tasks = l.tasks || [];
+    return `<div class="card ln">
+      <div class="ln-h"><span class="av" aria-hidden="true">${esc(id.toUpperCase())}</span><span class="ln-n">${esc(l.name || id)}</span></div>
+      ${l.goal ? `<div class="ln-g">${esc(l.goal)}</div>` : ''}
+      <div class="ln-now">${now ? inline(esc(now)) : '<span class="muted">No agent running</span>'}</div>
+      <div class="ln-m">${l.branch ? `<span class="br">${esc(l.branch)}</span>` : ''}${l.port ? `<a href="http://${location.hostname}:${l.port}/">:${l.port}</a>` : ''}${l.owns ? `<span>owns ${esc(l.owns)}</span>` : ''}</div>
+      ${tasks.length || ho ? details('ln-' + id, `${tasks.length} task${tasks.length === 1 ? '' : 's'}${ho ? ' · handoff' : ''}`, `
+        <ul>${tasks.map(t => `<li>${tg(t.status || 'todo')}<span><b>${inline(esc(t.id || ''))}</b> ${inline(esc(t.what || ''))}${t.note ? ` <span class="muted">— ${inline(esc(t.note))}</span>` : ''}</span></li>`).join('')}</ul>
+        ${ho ? `<div class="body">${md(ho)}</div>` : ''}`, 'ln-x') : ''}
+    </div>`;
   }).join('');
 
   return `<div class="lv">
+    <div class="pgh"><div><h1>Lanes</h1><p>Your notes, what the agents are waiting on, and what each lane is doing.</p></div>
+      <div class="prog" title="answers save as you pick them"><i><b style="width:${owed.length ? Math.round(100 * done / owed.length) : 0}%"></b></i>${done} of ${owed.length} answered</div></div>
     <section>
-      <h2 class="sec">Intake</h2>
-      <textarea id="in-text" placeholder="Anything: a bug, an idea, a ruling. One item per add. ⌘↵ adds.">${esc(draft)}</textarea>
-      <div class="lv-row" style="margin-top:8px"><button class="act" id="in-add">add</button>
-        <span class="lv-state${lvBad ? ' bad' : ''}" id="lv-state">${esc(lvState)}</span></div>
-      <ul class="lv-in">${open.map(item).join('')}</ul>
-      ${handled.length ? details('in-done', `handled (${handled.length})`, lvOpen.has('in-done') ? `<ul class="lv-in">${handled.map(item).join('')}</ul>` : '') : ''}
+      <div class="card cmd">
+        <label class="sr" for="in-text">New note</label>
+        <textarea id="in-text" rows="1" placeholder="Anything: a bug, an idea, a ruling. One item per note. ⌘↵ files it.">${esc(draft)}</textarea>
+        <button class="act pri" id="in-add">File note</button>
+        <button class="act" id="in-ping" title="Files the note (if any), then wakes the orchestrator to read the inbox now">File &amp; ping</button>
+      </div>
+      <div class="lv-state${lvBad ? ' bad' : ''}" id="lv-state" role="status">${esc(lvState)}</div>
+      ${inbox}
     </section>
     <section>
-      <h2 class="sec">Owed by you <span class="count">${owed.filter(o => !owedDone(o)).length} open of ${owed.length}</span></h2>
-      <div class="lv" style="gap:16px">${owedHtml || '<p class="muted">nothing owed</p>'}</div>
+      <h2 class="sec">Owed by you <span class="nb">${owed.length - done}</span></h2>
+      ${owedHtml || '<p class="empty">Nothing owed.</p>'}
     </section>
     <section>
-      <h2 class="sec">Lanes</h2>
-      <div class="lv-board">${board || '<p class="muted">no lanes</p>'}</div>
+      <h2 class="sec">Lanes <span class="nb">${laneIds.length}</span></h2>
+      <div class="lanes">${board || '<p class="empty">No lanes.</p>'}</div>
     </section>
   </div>`;
 }
 function paintLanes() {
   if (!onLanes()) return;
   document.getElementById('app').innerHTML = viewLanes();
-  lvDirty = false;
+  lvDirty = false; navCounts();
+}
+// Sidebar badges: owed cards still open, and open tickets.
+function navCounts() {
+  document.getElementById('nb-lanes').textContent = DATA?.owed ? (owedItems().filter(o => !owedDone(o)).length || '') : '';
+  document.getElementById('nb-tickets').textContent = TICKETS.filter(t => t.status === 'open').length || '';
 }
 async function addItem() {
   const box = document.getElementById('in-text'), text = box.value.trim();
-  if (!text) return;
+  if (!text) return true;
   const at = new Date().toISOString();
   const id = at.replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
-  if (!await putData(`inbox/${id}.json`, { text, at })) return;   // on failure the text stays in the box
-  DATA.inbox[id + '.json'] = { text, at }; draft = '';
+  if (!await putData(`inbox/${id}.json`, { text, at })) return false;   // on failure the text stays in the box
+  DATA.inbox[id + '.json'] = { text, at }; draft = ''; lvOpen.add('inbox');
   paintLanes(); document.getElementById('in-text').focus();
+  return true;
 }
 function saveAnswer(id, patch) {
   const a = DATA.owed[id + '.answer.json'] = { choice: '', note: '', ...DATA.owed[id + '.answer.json'], ...patch, at: new Date().toISOString() };
@@ -1392,6 +1561,12 @@ function saveAnswer(id, patch) {
       paintLanes();
     }
     if (e.target.id === 'in-add') addItem();
+    // File & ping: files the note if the box has one, then wakes the orchestrator; an empty box only pings.
+    if (e.target.id === 'in-ping' && await addItem() && await putData('ping.json', { at: new Date().toISOString() })) lvSay('orchestrator pinged ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    const mo = e.target.closest('[data-more]');   // the arrow under a brief: full text / back to the scroller
+    if (mo) { const k = 'ex-' + mo.dataset.more; lvOpen.has(k) ? lvOpen.delete(k) : lvOpen.add(k); paintLanes(); }
+    const ed = e.target.closest('[data-edit]');   // an answered card folds to one row; "Edit answer" reopens it
+    if (ed) { const k = 'ed-' + ed.dataset.edit; lvOpen.has(k) ? lvOpen.delete(k) : lvOpen.add(k); paintLanes(); }
     const del = e.target.closest('[data-del]');
     if (del) {
       const id = del.dataset.del;
@@ -1466,10 +1641,19 @@ function render() {
   search.style.visibility = page === 'stats' || page === 'places' ? 'hidden' : 'visible';
   search.hidden = page === 'lanes';   // gone, not just invisible: on a phone it would cost a whole header row
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.nav === page);
+  navCounts();
   if (!path.startsWith('#/t/')) window.scrollTo(0, 0);
 }
 
-document.getElementById('app').addEventListener('click', (e) => {
+document.getElementById('app').addEventListener('click', async (e) => {
+  const fv = e.target.closest('[data-fav]');
+  if (fv) {   // star toggle: the file's presence is the state (INFRA-20)
+    const k = fv.dataset.fav + '.json', path = 'favourites/' + k;
+    const ok = isFav(fv.dataset.fav) ? (await fetch('/data/' + path, { method: 'DELETE' }).catch(() => null))?.ok
+      : await putData(path, { at: new Date().toISOString() });
+    if (ok) { await loadData(); render(); } else lvSay('NOT SAVED: is the dashboard server running?', true);
+    return;
+  }
   const c = e.target.closest('.chip');
   if (c) toggle(c.dataset.kind, c.dataset.val);
   const p = e.target.closest('[data-play]');

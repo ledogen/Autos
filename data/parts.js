@@ -118,9 +118,6 @@ export const socketsFor = (id) => PARTS[id]?.mounted ? [] : Object.keys(SLOTS).f
  *  front and rear halves share one. */
 export const partIcon = (id) => PARTS[id].icon ?? PARTS[id].slot.replace(/(Front|Rear)$/, '')
 
-/** The tint behind a part's icon, per rarity (owner, 2026-10-20: gray, green, blue, orange). */
-export const RARITY_COLOR = { common: '#8a929b', uncommon: '#4fa35a', rare: '#3f7fd6', legendary: '#e0892c' }
-
 // FEAT-168 (owner, 2026-11-05: "put standard tires to .9 durability. sport to .8 old to .7"): old 0.6 → 0.7.
 // The standard tire's 0.9 is its own (the oem family also covers springs and brakes); sport's 0.8 too.
 export const FAMILY_DURABILITY = { old: 0.7, oem: 1, sport: 0.7, offroad: 1.2, hd: 2 }

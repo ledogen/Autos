@@ -8,7 +8,7 @@
 //
 // What it exposes:
 //   COARSE_HEIGHT          — the synthetic terrain function (smooth, curving, real grade)
-//   TEST_PARAMS            — RANGER_PARAMS subset the router + surface queries read
+//   TEST_PARAMS            — the game's road params (QUAL-37: snapshotRoadParams(RANGER_PARAMS))
 //   buildNetwork(center)   — a RoadSystem streamed + sliced around `center` (a fresh instance each
 //                            call → independent streaming history, i.e. "freecam" vs "drive-in")
 //   sampleRegion(road, region) → { runKeys, regionPoints, worldSamples, sliceBoundaries }
@@ -18,6 +18,8 @@
 
 import * as THREE from 'three'
 import { RoadSystem } from '../../src/road.js'
+import { snapshotRoadParams } from '../../src/road-network-worker.js'
+import { RANGER_PARAMS } from '../../data/ranger.js'
 
 // ── Synthetic coarse terrain ────────────────────────────────────────────────────
 // Smooth, low-frequency, multi-axis — produces gently curving valley-snapped anchors and roads with
@@ -33,26 +35,13 @@ export function COARSE_HEIGHT(x, z) {
 }
 
 // ── Params ───────────────────────────────────────────────────────────────────────
-// Coarse + D-09 routing values (Phase 7/8 locked), plus the Phase 9 surface/query + arc-router
-// fields the streaming + queryNearest paths read.
-export const TEST_PARAMS = {
-    // Coarse terrain layer (router ignores these when an override is supplied, but ctor still reads
-    // them to build the simplex closure; harmless).
-    coarseAmplitude: 150, coarseFreq: 0.0005, coarseOctaves: 4, ridgeSharpness: 1.6, ridgeRoundM: 4,
-
-    // QUAL-28: the v1 arc-lattice weight family (maxRoadGrade, roadWDist/WAlt/WGrade/WOver/WTurn,
-    // roadArcHardRadius/GentleRadius/HeurWeight) is GONE — FEAT-68 deleted the router that priced
-    // with them and QUAL-27 deleted its last consumers. They lingered here as fixture keys nothing
-    // read. Do not re-add a key here without a live reader in src/; the v2 price list is
-    // RANGER_PARAMS.roadV2 and it is physical, not a weight set.
-
-    // Geometry the surface + clearance paths genuinely read.
-    roadClearanceMargin: 0.5,
-    roadMinTurnRadius: 45,
-
-    // Phase 9 surface / query geometry (the queryNearest footprint).
-    roadHalfWidth: 5, roadShoulderWidth: 2.5,
-}
+// QUAL-37: the GAME's road params, built exactly as the network worker gets them in play
+// (snapshotRoadParams(RANGER_PARAMS): a deep copy, so a gate can never mutate the live object).
+// It used to be a 7-key subset, so every other key fell through to its `?? N` fallback in src/,
+// and ~10 of those disagree with the data (site spacing 256 vs 640, min turn radius 45 vs 15, …):
+// the gates judged a different road from the one players drive. A gate that wants a variant
+// spreads this and overrides, it never re-lists keys.
+export const TEST_PARAMS = snapshotRoadParams(RANGER_PARAMS)
 
 // ── Fold floor ─────────────────────────────────────────────────────────────────
 /**

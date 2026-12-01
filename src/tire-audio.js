@@ -41,7 +41,7 @@
  * into the world bus (getWorldBus), so tire volume is independent of engine volume.
  */
 
-import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive } from './engine-audio.js'
+import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive, setT } from './engine-audio.js'
 import { wheelRadiusOf } from './suspension.js'
 
 // ── Gating constants (user spec) ──────────────────────────────────────────────────────────
@@ -528,37 +528,37 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   let f = (SCREECH_F0 + SCREECH_F_RISE * t) * pull + _wander
   if (f < SCREECH_F_MIN) f = SCREECH_F_MIN
   else if (f > SCREECH_F_MAX) f = SCREECH_F_MAX
-  osc1.frequency.setTargetAtTime(f, now, TC)
-  osc2.frequency.setTargetAtTime(f * 2, now, TC)
-  osc3.frequency.setTargetAtTime(f * 3, now, TC)
-  screechBp.frequency.setTargetAtTime(f * 1.2, now, TC)            // formant rides just above f0
-  breathBp.frequency.setTargetAtTime(f, now, TC)
+  setT(osc1.frequency, f, now, TC)
+  setT(osc2.frequency, f * 2, now, TC)
+  setT(osc3.frequency, f * 3, now, TC)
+  setT(screechBp.frequency, f * 1.2, now, TC)            // formant rides just above f0
+  setT(breathBp.frequency, f, now, TC)
 
   // 0.26 → 0.20: the bus now carries the noise bed as well as the tone, so the per-voice coefficient
   // comes down to keep the tuned loudness roughly where it was.
   const scLevel = screechVol * 0.20 * screechLvl
-  screechGain.gain.setTargetAtTime(scLevel, now, TC)
-  judderDepth.gain.setTargetAtTime(JUDDER_DEPTH * scLevel, now, TC) // AM depth follows the level
+  setT(screechGain.gain, scLevel, now, TC)
+  setT(judderDepth.gain, JUDDER_DEPTH * scLevel, now, TC) // AM depth follows the level
   // The scrub bed tracks the same level but is NOT on the juddered bus — see the note in the build.
-  scrubGain.gain.setTargetAtTime(SCRUB_MIX * scLevel, now, TC)
+  setT(scrubGain.gain, SCRUB_MIX * scLevel, now, TC)
   // Irregular judder: re-roll the rate a couple of times a second so the tremolo never sounds metered.
-  if (Math.random() < 0.03) judderLfo.frequency.setTargetAtTime(24 + Math.random() * 10, now, 0.2)
+  if (Math.random() < 0.03) setT(judderLfo.frequency, 24 + Math.random() * 10, now, 0.2)
 
 
   // ── Dirt slip: the tear. Low sweep + resonance — see the DIRT_ constants.
-  dirtLp.frequency.setTargetAtTime(DIRT_LP_BASE + DIRT_LP_RISE * t, now, TC)
-  dirtGain.gain.setTargetAtTime(dirtVol * DIRT_SLIP_GAIN * dirtLvl, now, TC)
-  sprayGain.gain.setTargetAtTime(dirtVol * SPRAY_GAIN * dirtLvl * t, now, TC)   // thrown grit: slip only
+  setT(dirtLp.frequency, DIRT_LP_BASE + DIRT_LP_RISE * t, now, TC)
+  setT(dirtGain.gain, dirtVol * DIRT_SLIP_GAIN * dirtLvl, now, TC)
+  setT(sprayGain.gain, dirtVol * SPRAY_GAIN * dirtLvl * t, now, TC)   // thrown grit: slip only
 
   // ── Dirt rolling: same generator, own band, swept by road speed rather than slip.
-  rollDirtLp.frequency.setTargetAtTime(ROLL_DIRT_LP_BASE + ROLL_DIRT_LP_RISE * roll, now, TC)
-  rollDirtGain.gain.setTargetAtTime(roadVol * ROAD_DIRT_GAIN * roll * rollLoose, now, TC)
+  setT(rollDirtLp.frequency, ROLL_DIRT_LP_BASE + ROLL_DIRT_LP_RISE * roll, now, TC)
+  setT(rollDirtGain.gain, roadVol * ROAD_DIRT_GAIN * roll * rollLoose, now, TC)
 
   // ── Blacktop rolling: low body + tread-block impacts.
-  roadLp.frequency.setTargetAtTime(ROAD_LP_BASE + ROAD_LP_RISE * roll, now, TC)
-  roadSlamBp.frequency.setTargetAtTime(ROAD_SLAM_F + ROAD_SLAM_RISE * roll, now, TC)
+  setT(roadLp.frequency, ROAD_LP_BASE + ROAD_LP_RISE * roll, now, TC)
+  setT(roadSlamBp.frequency, ROAD_SLAM_F + ROAD_SLAM_RISE * roll, now, TC)
   const pavedRoll = roadVol * roll * rollPaved
-  roadHumGain.gain.setTargetAtTime(ROAD_HUM_GAIN * pavedRoll, now, TC)
+  setT(roadHumGain.gain, ROAD_HUM_GAIN * pavedRoll, now, TC)
 
   // Impact rate rides ACTUAL wheel revolutions (v / 2πr), not the speed ramp — so the slams stay
   // locked to how fast the tyre is turning and slow down honestly as the truck rolls to a stop.
@@ -567,39 +567,39 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   let slamHz = SLAM_PER_REV * rev
   if (slamHz < SLAM_HZ_MIN) slamHz = SLAM_HZ_MIN
   else if (slamHz > SLAM_HZ_MAX) slamHz = SLAM_HZ_MAX
-  slamLfo.frequency.setTargetAtTime(slamHz, now, TC)
+  setT(slamLfo.frequency, slamHz, now, TC)
   const slamLevel = ROAD_SLAM_GAIN * pavedRoll
-  roadSlamGain.gain.setTargetAtTime(slamLevel, now, TC)
+  setT(roadSlamGain.gain, slamLevel, now, TC)
   // Depth follows the level AND fades as the impacts fuse — carving deep gaps at 25+ slams/second is
   // what made cruising buzz/pop rather than growl.
   let fuse = (slamHz - SLAM_FUSE_LO) / (SLAM_FUSE_HI - SLAM_FUSE_LO)
   if (fuse < 0) fuse = 0
   else if (fuse > 1) fuse = 1
-  slamDepth.gain.setTargetAtTime(SLAM_DEPTH * (1 - SLAM_FUSE_CUT * fuse) * slamLevel, now, TC)
+  setT(slamDepth.gain, SLAM_DEPTH * (1 - SLAM_FUSE_CUT * fuse) * slamLevel, now, TC)
 
   // ── Rim grind: pitch on road speed, one bite per wheel turn — see the GRIND_ constants.
-  grindBp.frequency.setTargetAtTime(GRIND_F + GRIND_F_RISE * roll, now, TC)
-  grindLfo.frequency.setTargetAtTime(Math.max(0.5, grindRev), now, TC)
+  setT(grindBp.frequency, GRIND_F + GRIND_F_RISE * roll, now, TC)
+  setT(grindLfo.frequency, Math.max(0.5, grindRev), now, TC)
   const grindLevel = roadVol * GRIND_GAIN * Math.sqrt(ru) * grindLvl
-  grindGain.gain.setTargetAtTime(grindLevel, now, TC)
-  grindDepth.gain.setTargetAtTime(GRIND_DEPTH * grindLevel, now, TC)
+  setT(grindGain.gain, grindLevel, now, TC)
+  setT(grindDepth.gain, GRIND_DEPTH * grindLevel, now, TC)
 }
 
 /** Ramp every voice to silence. judderDepth MUST go to 0 too, or the AM LFO keeps swinging the
  *  screech gain around zero (i.e. it would still be audible at a 0 base level). */
 function _muteAll (now) {
-  screechGain.gain.setTargetAtTime(0, now, TC)
-  judderDepth.gain.setTargetAtTime(0, now, TC)
-  scrubGain.gain.setTargetAtTime(0, now, TC)   // now its own bus, so it needs its own mute
-  dirtGain.gain.setTargetAtTime(0, now, TC)
-  sprayGain.gain.setTargetAtTime(0, now, TC)
-  rollDirtGain.gain.setTargetAtTime(0, now, TC)
-  roadHumGain.gain.setTargetAtTime(0, now, TC)
-  roadSlamGain.gain.setTargetAtTime(0, now, TC)
-  slamDepth.gain.setTargetAtTime(0, now, TC)   // same rule as judderDepth: a live AM depth would
+  setT(screechGain.gain, 0, now, TC)
+  setT(judderDepth.gain, 0, now, TC)
+  setT(scrubGain.gain, 0, now, TC)   // now its own bus, so it needs its own mute
+  setT(dirtGain.gain, 0, now, TC)
+  setT(sprayGain.gain, 0, now, TC)
+  setT(rollDirtGain.gain, 0, now, TC)
+  setT(roadHumGain.gain, 0, now, TC)
+  setT(roadSlamGain.gain, 0, now, TC)
+  setT(slamDepth.gain, 0, now, TC)   // same rule as judderDepth: a live AM depth would
                                                // keep swinging the impact gain around zero
-  grindGain.gain.setTargetAtTime(0, now, TC)
-  grindDepth.gain.setTargetAtTime(0, now, TC)
+  setT(grindGain.gain, 0, now, TC)
+  setT(grindDepth.gain, 0, now, TC)
 }
 
 /**

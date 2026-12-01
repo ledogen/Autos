@@ -20,12 +20,13 @@ import * as THREE from 'three'
 import { formatDistance } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry } from './physics.js'
+import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
 import { HiLift, basin, rollDeg } from './hilift.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero truck's open-bed collider
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
+import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -67,6 +68,7 @@ import { RoadMeshSystem } from './road-mesh.js'
 import { DustSystem, SUN_SHADE_UNIFORMS } from './dust.js'
 import { TireSmokeSystem } from './smoke.js'
 import { DirtSpraySystem } from './dirt-spray.js'
+import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced low-poly cumulus to the horizon
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
@@ -93,12 +95,14 @@ import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
-import { DaySystem, DAY_PARAMS, STAGE_COLOR, HUNGER_COLOR, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, RANK_COLOR, formatDeeds, formatMoney, basePay, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD colour tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
-import { FAMILY_COLOR, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
+import { FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
+import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen } from './service-screen.js'
@@ -108,7 +112,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, deedLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
@@ -119,15 +123,13 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { AlertCycle, pollWords, wordAction, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
+import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { formatTime, RANK_THRESHOLDS_DEFAULT, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown / gates / finish rules
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
-import { RANK_TIMER_PARAMS, RANK_ORDER, DEED_KEEP, rewardTone,
-         rankTimerLayout, rankTimerFrame } from './rank-timer.js'   // FEAT-87; QUAL-36 (DEC-298)
-import { playHeartbeat, HEARTBEAT_DUB_DELAY, HEARTBEAT_DUB_LEVEL } from './heartbeat-audio.js'   // FEAT-87: the bar's lub-dub
+import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'   // FEAT-87; FEAT-342 (DEC-555): the scrollers' tapeX
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playNozzle, playGallonClick, playShutoff, playRegister, setPumpFlow } from './pump-audio.js'
 import { playGearGrind } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
@@ -137,7 +139,8 @@ import { stepContactAudio, setContactAudio } from './contact-audio.js'   // FEAT
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio } from './ambient-audio.js'   // FEAT-120: crickets, grass
 import { playCoin, playStinger, playTickTrain, playClack, playThud, playBlip, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut, setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
-import { playGlassBreak, playCargoHit } from './glass-audio.js'   // FEAT-87: the rank tile shattering; FEAT-97 cargo hits
+import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
+import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
@@ -154,6 +157,7 @@ import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuni
 import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEAT-214: POI night lights
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
 import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modelled asset import service
+import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
 import { WaterSystem } from './water.js'                   // FEAT-22/17/18: ponds + streams detection (leaf, injected heightFn)
@@ -950,6 +954,7 @@ async function _rebuildFullNow () {
 function applyWorldSeed (v) {
   _reseedRequestedAt = performance.now()   // PERF-27: start of the debounce+scheduling gap
   worldSeed = parseWorldSeed(v)
+  cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
   _spawnOverride = null
   offerBoard?.clearRoutes()   // FEAT-67: memoised offer routes pin centerlines from the outgoing network
@@ -1148,6 +1153,42 @@ function _seatOnGroundPlane (cx, cz, heading, eq, drop) {
   return { x: cx + _seatNormal.x * lift, y: meanGy + _seatNormal.y * lift, z: cz + _seatNormal.z * lift, quat }
 }
 
+// ── BUG-286: every put-down lands clear of the props (src/landing.js) ──────────────────────────────────────────────
+// Owner, 2026-11-30: "clear the spawn area, all tow resets and any other teleports". Both seats below slide the
+// landing to the nearest spot where the truck meets none of: the POI markers' and route houses' boxes (what
+// _syncPoiPhysics builds), every yard satellite, mailbox, road sign and barricade where it stands (from the placement
+// data, so a sign whose model has not streamed in yet still counts) or lies knocked (_ornaments), every live debris
+// body but the truck's own load, and the trees and rocks streamed in round the seat. A far teleport lands before its
+// trees stream; they are kept off roads and pads by the scatter, so only a free-cam drop in the woods can meet one.
+const LANDING_SCAN_M = 40   // m round the seat the blockers are gathered from (clearLanding's reach plus the widest thing)
+const _modelHalves = new Map()   // model key → its plan reach (landing.js modelHalf), measured once
+function _landingPlaced (x, z) {
+  const near = (t) => Math.hypot(t.x - x, t.z - z) < LANDING_SCAN_M
+  return [...poiSystem.list().flatMap(q => q.satellites ?? []), ...poiSystem.mailboxes(), ..._roadSigns].filter(near)
+}
+/** The knockables near (x, z) need their model's reach; the seat awaits it (a cold boot's models may still be loading). */
+function _loadLandingModels (x, z) {
+  const keys = new Set([..._landingPlaced(x, z), ..._ornaments.map(o => o.sat)].map(t => t.key)).add('roadBarrier')
+  return Promise.all([...keys].filter(k => !_modelHalves.has(k)).map(k => getModel(k).then(r => { _modelHalves.set(k, modelHalf(r.template)) })))
+}
+function _landingBlockers (x, z) {
+  const halfOf = k => _modelHalves.get(k)
+  const out = solidRects([...poiSystem.list().filter(q => !q.hidden), ...poiSystem.routeHouses()], POI_PARAMS.poiCubeSize)
+  placedRects(_landingPlaced(x, z), halfOf, out)
+  for (const o of _ornaments) {   // a knocked one lying where it came to rest (a model again past ORNAMENT_OFF_M)
+    const h = o.body == null && halfOf(o.sat.key)
+    if (h) out.push(placedRect({ x: o.mesh.position.x, z: o.mesh.position.z, yaw: o.sat.yaw }, h))
+  }
+  const bar = halfOf('roadBarrier')
+  if (bar) for (const b of poiSystem.barricades()) if (Math.hypot(b.x - x, b.z - z) < LANDING_SCAN_M) out.push(placedRect(b, bar))
+  debrisSystem.planRects(out)
+  if (propSystem) propRects(propSystem.collidablesNear(x, z, LANDING_SCAN_M), FLORA_PARAMS.collision.trunkRadiusScale, out)
+  return out
+}
+/** The seat at (x, z) facing `heading`, slid clear (landing.js clearLanding). Not in the lab: its slab is its own world. */
+const _clearLanding = (x, z, heading) => _labActive ? { x, z, heading, moved: false }
+  : clearLanding({ x, z, heading }, _landingBlockers(x, z), CHASSIS_PROFILE)
+
 async function _reseatTruckAtSpawnInner () {
   const eq = computeStaticEquilibrium(RANGER_PARAMS)
   // A teleport (any _spawnOverride) lands somewhere the streamed network may not reach yet. The
@@ -1169,14 +1210,25 @@ async function _reseatTruckAtSpawnInner () {
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
   }
-  if (_spawnOverride && _spawnOverride.align === false) {
-    // Exact pose (free-cam "teleport here", Shift+R) — floating/off-road allowed, applied verbatim.
+  const exact = _spawnOverride && _spawnOverride.align === false
+  let land = null
+  if (exact) {
+    // BUG-286: an exact pose with a prop inside the truck (a resumed run parked where a knocked sign stood: it stands
+    // again on the resume, DEC-473) becomes a ground seat at the nearest clear spot, same heading, a 0.3 m drop.
+    _headingProbe.set(0, 0, -1).applyQuaternion(_spawnOverride.quat)
+    await _loadLandingModels(_spawnOverride.x, _spawnOverride.z)
+    land = _clearLanding(_spawnOverride.x, _spawnOverride.z, Math.atan2(-_headingProbe.x, -_headingProbe.z))
+  }
+  if (exact && !land.moved) {
+    // Exact pose (free-cam "teleport here", Shift+R, a resumed run) — floating/off-road allowed, applied verbatim.
     vehicleState.position.set(_spawnOverride.x, _spawnOverride.y, _spawnOverride.z)
     vehicleState.quaternion.copy(_spawnOverride.quat)
   } else {
     // Ground-aligned seat: normal seed spawn, or a map double-click drop. Fit to the local plane.
     let cx, cz, heading, drop
-    if (_spawnOverride) {   // align === true
+    if (exact) {
+      cx = land.x; cz = land.z; heading = land.heading; drop = 0.3
+    } else if (_spawnOverride) {   // align === true
       cx = _spawnOverride.x; cz = _spawnOverride.z; heading = _spawnOverride.heading; drop = _spawnOverride.drop || 0
     } else {
       const { position: spawnPos, heading: h } = await resolveSpawn(worldSeed, RANGER_PARAMS)
@@ -1186,6 +1238,10 @@ async function _reseatTruckAtSpawnInner () {
       const fr = _gameMode === 'freeroam' ? roadSystem?.freeRoamSeat(roadSystem.queryNearest(cx, cz, 5)) : null
       // The seat's tangent is the way the nose points; _seatOnGroundPlane's heading puts the nose at −(sin h, cos h).
       if (fr) { cx = fr.point.x; cz = fr.point.z; heading = Math.atan2(-fr.tangent.x, -fr.tangent.z) }
+    }
+    if (!exact) {   // BUG-286: slid clear of every prop
+      await _loadLandingModels(cx, cz)
+      ;({ x: cx, z: cz } = _clearLanding(cx, cz, heading))
     }
     const seat = _seatOnGroundPlane(cx, cz, heading, eq, drop)
     vehicleState.position.set(seat.x, seat.y, seat.z)
@@ -1228,8 +1284,9 @@ async function _reseatTruckAtSpawnInner () {
 // Re-fit the truck to the region's ground in place — same XZ and heading, so the region centre and
 // the seed's determinism are untouched. Every other seat state from the spawn seat still stands.
 function _reseatOnRegionGround () {
-  const p = vehicleState.position
-  const seat = _seatOnGroundPlane(p.x, p.z, _currentHeading(), computeStaticEquilibrium(RANGER_PARAMS), 0)
+  const p = vehicleState.position, h = _currentHeading()
+  const land = _clearLanding(p.x, p.z, h)   // BUG-286 (no POI or sign stands yet here: the region's are placed when it goes live)
+  const seat = _seatOnGroundPlane(land.x, land.z, h, computeStaticEquilibrium(RANGER_PARAMS), 0)
   vehicleState.position.set(seat.x, seat.y, seat.z)
   vehicleState.quaternion.copy(seat.quat)
   vehicleState.velocity.set(0, 0, 0)
@@ -1374,7 +1431,8 @@ function _paintAlerts (dt) {
   const stack = document.getElementById('job-stack')
   if (stack) new ResizeObserver(() => {
     const h = stack.offsetHeight
-    if (h > 0) document.body.style.setProperty('--job-stack-b', `${stack.offsetTop + h + 8}px`)
+    // FEAT-342: in the Roamer job block (bottom left) the stack is off the strip's way, so nothing is anchored under it.
+    if (h > 0 && !document.body.classList.contains('roamer')) document.body.style.setProperty('--job-stack-b', `${stack.offsetTop + h + 8}px`)
     else document.body.style.removeProperty('--job-stack-b')
   }).observe(stack)
 }
@@ -1483,7 +1541,6 @@ window.__parts = partsSystem   // dev handle — test/cdp-smoke.mjs fits the FEA
 // while hidden; it is how a drive's wear is evaluated, since wear rates and a tenth-of-a-second
 // impact are otherwise invisible from behind the wheel.
 const damageHUD = new DamageHUD(damageModel, vehicleState)
-window.__damageHUD = damageHUD   // the debug panel's "Diagnostic Readout" checkbox reads this
 // FEAT-90: the player's damage screen (V or the left-edge icon, parked only). The suppress
 // callback runs per frame, long after menuStage is initialised below.
 const damageScreen = new DamageScreen(damageModel, vehicleState, () => menuStage.isActive())
@@ -1600,7 +1657,7 @@ const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own auto
 const _world = () => ({ t: _settings.worldTerrain, p: _settings.worldPoi, r: _settings.worldRoads })
 const _setWorld = (w) => { _settings.worldTerrain = w.t; _settings.worldPoi = w.p; _settings.worldRoads = w.r }
 /** FEAT-296: the setup page's rules, from the saved rows (settings keys rule<Row>). */
-const _RULE_KEY = { damage: 'ruleDamage', hunger: 'ruleHunger', cost: 'ruleCost', fuel: 'ruleFuel', tows: 'ruleTows', death: 'ruleDeath', endless: 'ruleEndless' }
+const _RULE_KEY = { damage: 'ruleDamage', hunger: 'ruleHunger', cost: 'ruleCost', fuel: 'ruleFuel', tows: 'ruleTows', death: 'ruleDeath' }
 const _setupRules = () => legalRules(Object.fromEntries(Object.entries(_RULE_KEY).map(([row, k]) => [row, _settings[k]])))
 for (const [row, lv] of Object.entries(_setupRules())) _settings[_RULE_KEY[row]] = lv   // DEC-475: a renamed or junk level reads as its legal one
 const _difficultyOf = (w, r) => Object.keys(DIFFICULTY_PRESETS).find(id => {
@@ -1625,7 +1682,6 @@ const SELECTORS = {
   ruleFuel:     _ruleRow('fuel', 'fuel burn'),     // DEC-475
   ruleTows:     _ruleRow('tows', 'free tows'),
   ruleDeath:    _ruleRow('death', 'death'),
-  ruleEndless:  _ruleRow('endless', 'endless'),
   // FEAT-205: free roam's truck — stock, or the one a won run saved. Page state, never saved; shown only with a winner to pick.
   truck:        { name: 'truck', opts: [['stock', 'stock'], ['winner', 'winning truck']], show: () => _setupMode === 'freeroam' && !!loadTruck(),
                   get: () => _setupTruck, set: (t) => { _setupTruck = t } },
@@ -1788,7 +1844,7 @@ function _syncPadLayout () {
   const keyName = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k
   if (t) t.innerHTML = `<tr><td></td><td>keyboard</td><td>pad (${PAD_PARAMS.padLayout})</td></tr>`
     + BINDINGS.map(b => `<tr><td>${b.action}</td><td>${keyName(b.key)}</td><td>${padOf(b)}</td></tr>`).join('')
-  const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint > .kc-pad')
+  const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint .kc-pad')   // FEAT-342: the glyph sits inside the Close menu row's button
   if (hint) { hint.textContent = m; hint.className = m.length > 1 ? 'kc-pad keycap' : 'kc-pad kc-round' }   // a bumper is a keycap, A–Y round
 }
 _syncPadLayout()
@@ -2098,6 +2154,7 @@ function applyShadowResolution (mapSize, extent) {
 // colour) from one simulated atmosphere — see sky.js. It owns the moon disc and the background mesh.
 const skySystem = new SkySystem({ scene, renderer, sun, sunFar, farSplit: SHADOW_FAR_SPLIT, ambient })
 // FEAT-221 (DEC-262): live exposure, the camera metering its own frame (src/exposure.js). `?ae=0` = off (A/B).
+const cloudSystem = new CloudSystem(scene, worldSeed)   // FEAT-335: lit by the sky's lights, faded to its fog cube
 const liveExposure = _urlParams.get('ae') === '0' ? null : new LiveExposure(renderer, skySystem)
 window.sky = skySystem   // debug handle (mirrors window.terrain) — drive presets/time-of-day from console
 // NB `window.terrain` is the ground-height FUNCTION (returns metres), not the streaming system. This is the system
@@ -2218,6 +2275,7 @@ const map2d = new Map2D({
   // FEAT-43: the story-mode region boundary, so the player can see where the wall is rather than
   // finding it by driving into it. Null outside story mode (and until the region center is captured).
   getRegion: () => storySystem?.region() ?? null,
+  getBarriers: () => _barricadeRows,   // FEAT-326 (DEC-509): each closed road's bar where it meets the map's fog
   // FEAT-46: POI icons — how the player finds one to drive to. Empty outside story mode.
   getPois: () => poiSystem.list(),
   // FEAT-61: you cannot drive a route you cannot see. DEC-398: only the round's planned houses still owed — never the rest.
@@ -2419,6 +2477,7 @@ const _QC_UP = { x: 0, y: 1, z: 0 }
 // The contact query stepPhysics is handed (src/world-contacts.js — one definition, which the headless drive soak builds
 // from the same systems): the lab's own surface in the testing lab, the analytic terrain otherwise, each sample's road
 // run resolved at its own x, z and the query's own height (FEAT-40) choosing the level.
+let _bossWheels = null   // FEAT-326 PROTOTYPE: the boss slide (built further down), whose static shoulder rocks the wheels hit
 const queryContacts = makeQueryContacts({
   params: RANGER_PARAMS,
   groundH: (x, z, y, hint) => _labActive ? labSystem.groundHeight(x, z) : (terrainSystem ? terrainSystem.analyticHeight(x, z, hint !== undefined ? hint : _qcHintAt(x, z), y) : 0),
@@ -2431,6 +2490,7 @@ const queryContacts = makeQueryContacts({
   extra: (cx, cy, cz, r, hits) => {
     if (_labActive && RANGER_PARAMS.rampEnabled !== false) _triContacts(RAMP_TRIS, cx, cy, cz, r, hits)
     if (_kick) _triContacts(_kick.tris, cx, cy, cz, r, hits)
+    _bossWheels?.wheelContacts(cx, cy, cz, r, hits)   // FEAT-326 PROTOTYPE (DEC-496): the static shoulder rocks
   },
 })
 
@@ -2548,11 +2608,13 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // terrainBake (PERF-48 lever 6, DEC-234): far ground (≥ 70 m from the truck) drawn from a baked atlas. Off on Low:
 //   its 1-chunk ring lies mostly inside the 55–70 m cross-fade (blend shader: live work + two atlas taps) and its
 //   detail shader is already off (detailScale 0), so the bake would buy little there (not measured).
+// clouds (FEAT-335): the instanced cumulus layer (src/clouds.js). Off on Low. cloudFade (m): where a cloud has sunk
+//   fully into the horizon haze, nearer on the nearer-fogged tiers [DEFAULT, owner 11-29 "bring the fog in closer"; was 9000 on all].
 const QUALITY_PRESETS = {
-  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false },
-  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true  },
-  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true  },
-  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true  },
+  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0 },
+  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000 },
+  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500 },
+  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000 },
 }
 
 // PERF-07: set once the bake system exists (browser only — headless never constructs it), so
@@ -2649,6 +2711,8 @@ function applyQuality (name) {
     FLORA_PARAMS.shadows.tilePx = p.shadowTilePx
     if (_syncBakedShadows) _syncBakedShadows()
   }
+  CLOUD_PARAMS.enabled = p.clouds   // FEAT-335: Low strips them with every other non-gameplay GPU cost
+  if (p.clouds) CLOUD_PARAMS.fadeEnd = p.cloudFade
   if (terrainBake) terrainBake.setEnabled(p.terrainBake)   // PERF-48: on/off per tier, re-bake on every change
   // PERF-06 render resolution: stash the tier's cap, then apply (also re-applied on window resize).
   _qualityResHeight = p.resHeight
@@ -2786,6 +2850,11 @@ if (_PROF) {
 // Phase 7 (SEED-04 / D-09): rebuildTerrainFull = Path B debounced rebuild (Worker reinit + re-seat);
 //   changeSeed = update worldSeed then fire Path B.
 const _gui = initDebug(RANGER_PARAMS, {
+  damageHUD,   // the Damage folder's "Diagnostic Readout" checkbox
+  // The body sliders push into the engine (called on a slider change, long after the chassis exists).
+  setBodyBounce: (e) => setBodyRestitution(physicsEngine, vehicleChassis, e),
+  setBodyGrip: () => setBodyGrip(physicsEngine, vehicleChassis, RANGER_PARAMS),   // FEAT-193
+  syncChassisMass: () => syncChassisMass(physicsEngine, vehicleChassis, RANGER_PARAMS),   // Mass slider + vehicle preset
   parts: partsSystem,   // FEAT-222: the debug part selector fits through the shop's own path
   saveTruck: () => putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox }),   // FEAT-205: the debug "save as winning truck" button — the record a win writes
   // The ramp is a LAB rig: the mesh shows only there, and the chassis's engine prism follows the
@@ -2834,6 +2903,11 @@ const _gui = initDebug(RANGER_PARAMS, {
   },
   loadFreight:         (key, massKg) => _loadFreight(key, massKg),   // FEAT-96 scaffolding: '' empties the bed
   rockslideNow:        () => rockslides.trigger(),   // FEAT-26: arm a slide at the next candidate ahead (parked: the nearest)
+  bossSlideNow:        () => {   // FEAT-326 PROTOTYPE: the boss slide 40 m up the road ahead; F / RB throw its charges
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(vehicleState.quaternion)
+    const r = bossSlide.build({ x: vehicleState.position.x, z: vehicleState.position.z, fx: f.x, fz: f.z }, (Math.random() * 1e9) | 0)
+    if (!r) _showThrowReadout('boss slide: drive onto a road first')   // else _paintBossReadout takes the line
+  },
   applyQuality:        (name) => applyQuality(name),   // PERF-06: master Quality tier (draw distance + shadows + props + res)
   rebuildTerrain:      ()  => { if (terrainSystem) terrainSystem.rebuildAllChunks() },
   rebuildTerrainFull:  ()  => debouncedRebuildFull(),
@@ -2937,9 +3011,176 @@ const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roa
 // The fade shader compiles at boot, not on the first slide: compiled lazily it was one 267 ms frame at the spawn.
 renderer.compile(new THREE.Mesh(rockslides._geos[0], rockslides.fadeMaterial()), camera, scene)
 window.__rockslide = rockslides   // dev handle — the debug panel's "Rock slide now" and test/cdp-smoke.mjs
-/** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line. */
+// FEAT-326 PROTOTYPE: one boss slide on the road ahead (debug panel), broken with thrown charges (F while it stands).
+// DEC-496: its static shoulder rocks are an engine body it builds through the handed engine, and the wheels' `extra` contacts.
+const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, scene, road: () => roadSystem,
+  heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
+_bossWheels = bossSlide
+window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
+bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and its dust off the ground under it
+  playBlast(Math.hypot(c.x - camera.position.x, c.y - camera.position.y, c.z - camera.position.z))
+  dustSystem.burst(c.x, _fxGroundYAt(c.x, c.z), c.z, bossSlide.P.blastR)
+}
+// FEAT-326 slice 4 PROTOTYPE (DEC-507..510): at story go-live the boss world is built from the seed (never saved): the
+// trim, the open exit, the camp leg and the camp, the boss road and its five sites (boss-slide.js buildBossWorld). The
+// run is the boss road: taken at the camp (6 good deeds, DEC-120), 18 charges then, each slide built when the truck is
+// within the low-quality render distance and the ground collider is under it, all rubble gone at the end pad.
+// Slice 5: the camp leg throws 3–5 live slides at every drive (DEC-507, boss-slide.js LegSlides), and a barricade row
+// closes the boss road until the mission is taken (DEC-509).
+let _boss = null   // { way, wayBoss, gate, sites: [{ e, s, built }], camp, end, taken, done, marker }
+let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slides
+const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
+const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
+const BOSS_END_M = 20   // [DEFAULT] the end pad's reach
+function _buildBossWorld (center, radius) {
+  if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
+  _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
+  const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
+  const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
+  const bw = buildBossWorld({ road: roadSystem, pois: poiSystem, center, R: radius, isWet,
+    rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt })
+  window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
+  if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
+  _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
+  window.__legSlides = _legSlides   // dev handle — the in-game proof counts its drives and slides
+  // ponytail: a bare model, no collider (FEAT-72's knockable sign path is not on this branch)
+  for (const sp of legSignSpots(roadSystem, bw.leg)) {
+    const m = spawnModel('signRockslide', { castShadow: true }); m.position.set(sp.x, heightAt(sp.x, sp.z), sp.z); m.rotation.y = sp.yaw; _legSigns.add(m)
+  }
+  if (!bw.boss) { _boss = { way: bw.way, bulge: bw.bulge, sites: [], done: true }; console.warn('[FEAT-326] the camp leg, but no boss road for this seed'); return false }
+  const e = bw.boss.path, last = e.points.at(-1), first = e.points[0]   // the boss road starts at the camp's node
+  // Slice 12: the cut-off party stands on its own pad beside the end (a POI, poi.js addCutOffParty). With no pad that fits, the
+  // end keeps slice 4's placeholder: a 6 m orange disc on the road's end.
+  let marker = null
+  if (!bw.party) {
+    marker = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), new THREE.MeshLambertMaterial({ color: 0xff8c1a }))
+    marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
+  }
+  _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
+    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
+    clock: bossClock(roadSystem, bw.boss), route: { poly: e.points, polyCum: e.polyCum } }   // DEC-527: starts at 21:18 − par − five slide allowances
+  window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
+  window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
+  window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
+  const ck = _boss.clock
+  console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
+    `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
+    (ck ? `; par ${ck.parS.toFixed(0)} s + slides ${(ck.totalS - ck.parS).toFixed(0)} s, starts ${_hm(ck.startH)}, ends ${_hm(ck.endH)}` : '; no par'))
+  return true
+}
+/** An attempt is live: taken, not yet done or failed. */
+const _bossLive = () => !!_boss?.taken && !_boss.done
+const _bossGuard = new BypassGuard()
+/** True on the way out (the road to the open exit, the exit, the camp leg; the boss road past its barrier once taken): the wall and the edge fade leave it alone. */
+function _onBossRoads (x, z) {
+  return !!_boss && sparedOnWay(_boss, _boss.taken, x, z, _bossLive())
+}
+/** DEC-527: the start hour, 21:18 − par − the slide allowances (24 with no par: never refused). */
+const _bossStartH = () => _boss?.clock?.startH ?? 24
+/** A clock hour (0..24) as "8:18 pm". */
+const _hm = (h) => formatDue(h).split(', ')[1]
+/** FEAT-326 slice 11: the preparation card's body — each recommended line, marked met or not from the live state (src/boss-prep.js). */
+function _prepHtml () {
+  const c = _boss.clock, T = PREP_TEXT
+  const rows = prepLines({
+    fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal, tankGal: RANGER_PARAMS.fuelTankGal,
+    fedLeftH: daySystem.fedLeftH(), energyH: daySystem.energyH(), startH: _bossStartH(), endH: c?.endH ?? 24, charges: bossSlide.P.charges,
+  })
+  const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span style="color:var(--money)">&#10003;</span>' : '<span style="color:var(--bad-text)">&#10007;</span>'
+  // DEC-529: shown at any hour; outside the window an explicit line says when the run can be taken.
+  const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null
+  return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>`
+    + (shut ? `<br><span class="cp-warn">${T.window.replace('{start}', _hm(_bossStartH()))}</span>` : '')
+    + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('')
+}
+/** DEC-120 / DEC-507: what the camp has for the driver ('deeds' | 'offer' | 'taken' | 'done'), or null with no boss road. */
+function _campOffer () {
+  return _boss?.end ? campOffer(economySystem.snapshot().halfPoints, _boss) : null
+}
+/**
+ * THE TAKE POINT (FEAT-326): the camp card's "take the run" with six good deeds. DEC-511: taken before the start hour the
+ * clock skips to it (the awake timeskip, advanceMinutes); after it, refused until the next morning (returns false). Then the
+ * 18 charges are issued, the boss road's barricade row goes, and 21:18 is the deadline (DEC-527). FEAT-326's preparation card hooks in here.
+ */
+function _bossTake () {
+  const b = _boss, skip = takeSkipH(daySystem.hour(), _bossStartH())
+  if (skip === null) return false
+  // DEC-529: "freeze the energy level where it's at instead of running it down by waiting".
+  if (skip > 0) { const e = daySystem.energyH(); daySystem.advanceMinutes(skip * 60); daySystem.setEnergy(e) }
+  b.taken = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges; _bossGuard.offS = 0
+  b.deadlineH = b.clock ? daySystem.clockH() + b.clock.endH - daySystem.hour() : null
+  poiSystem.openBossGate(b.gate); _placeBarricades()
+  // DEC-532: the crew's load, 300 kg, strapped (welded) in the bed like a freight job's; a retake re-straps it, a fail keeps it.
+  // [DEFAULT] a freight job's load already aboard stays (one load at a time; replacing it would strand that job).
+  if (!_freight?.mission) void _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)
+  _showThrowReadout(`the run is on: the crew calls it at ${b.clock ? _hm(b.clock.endH) : '—'}`)   // PLACEHOLDER words
+  console.info(`[FEAT-326] boss mission taken at ${_hm(daySystem.hour())} (skipped ${(skip * 60).toFixed(0)} min): ${bossSlide.charges} charges, the barrier is open`)
+  const ck = b.clock   // FEAT-242: the boss's own lines, so a drive can be read from the file (tools/run-log-summary.mjs BOSS)
+  runLog.on && runLog.event('bossTake', { skipMin: Math.round(skip * 60), charges: bossSlide.charges, startH: ck?.startH, endH: ck?.endH,
+    parS: ck && Math.round(ck.parS), allowS: ck?.allowS.map(x => +x.toFixed(1)), km: ck && +ck.km.toFixed(2) })
+  return true
+}
+/**
+ * THE COMPLETE POINT (FEAT-326): the truck reached the end pad. All rubble goes (owner: "all rubble is deleted on
+ * completion").
+ */
+function _bossComplete () {
+  runLog.on && runLog.event('bossWin', { leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242 (finish hour = the line's hr)
+  _boss.done = true; bossSlide.clear()
+  _showThrowReadout('<span style="color:var(--money)">Boss road complete: you reached the cut-off party</span>')
+  console.info('[FEAT-326] boss complete')
+  // DEC-507: the boss run is the final mission, so reaching the party is the win (the same card and DEC-536
+  // "keep playing" the fifth requisition line used). [DEFAULT] after "keep playing": the boss gate stays OPEN
+  // (shutting it would trap the truck on the far side), the rubble is gone, done=true stops the run; the camp offer reads 'done'.
+  _endRun('win')
+}
+/**
+ * THE FAIL POINT (DEC-511): nightfall, a reset (R, or a lost life), or the bypass guard. "it cant cost you anything but the
+ * mission attempt": the truck keeps its damage, the money and the day stand. The rubble goes, the five slides build afresh
+ * on the next attempt (18 charges with its take), the barrier stands again, the clock goes to 22:00 and the truck to the
+ * camp's PARK spot, where the camp card has a bed.
+ */
+function _bossFail (why) {
+  const b = _boss
+  runLog.on && runLog.event('bossFail', { why, leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242
+  failRun(b); bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
+  poiSystem.closeBossGate(b.gate); _placeBarricades()
+  const skip = failSkipH(daySystem.hour())
+  if (skip > 0) daySystem.advanceMinutes(skip * 60)
+  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b.camp
+  _edgeReturn({ x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() })
+  _showThrowReadout(`the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
+  console.info(`[FEAT-326] boss attempt failed (${why}): camp at ${_hm(daySystem.hour())}, day ${daySystem.day()}`)
+}
+let _bossWarnN = 0
+function _bossTick (dt) {
+  const b = _boss, p = vehicleState.position
+  if (!b || b.done || !b.taken) return
+  if (b.deadlineH != null && daySystem.clockH() >= b.deadlineH) { _bossFail('out of time'); return }
+  // The bypass guard (FEAT-326, 2026-11-23): past the region's line only (inside it the run just carries on), more than 25 m
+  // from the road's edge for 5 s, after a warning. No teleport meanwhile (sparedOnWay's live reach).
+  const reg = storySystem.region(), out = !!reg && Math.hypot(p.x - reg.x, p.z - reg.z) > reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
+  const left = _bossGuard.step(dt, out && BypassGuard.off(b, p.x, p.z))
+  if (left < 0) { _bossWarnN = 0; _bossFail('off the road'); return }
+  const n = Math.ceil(left)
+  if (n && n !== _bossWarnN) _showThrowReadout(`<span style="color:var(--bad)">back to the road: the run is off in ${n}</span>`)   // PLACEHOLDER words
+  _bossWarnN = n
+  for (const [k, st] of b.sites.entries()) {
+    if (st.built) continue
+    const q = st.e.points[Math.min(st.e.points.length - 1, Math.round(st.s / 4))]
+    if (Math.hypot(p.x - q.x, p.z - q.z) > BOSS_LOAD_M || !terrainPhysics.hasChunkAt(q.x, q.z)) continue
+    const len = bossSlide.buildOn(st.e, st.s - heapLenM() / 2, 1, (worldSeed ^ (0xb055 + k)) >>> 0, true)?.len
+    st.built = true
+    if (len) console.info(`[FEAT-326] slide ${k + 1} built (${bossSlide.rocks.size} rocks standing, ${bossSlide.charges} charges)`)
+    runLog.on && runLog.event('bossSlide', { k: k + 1, built: !!len, rocks: bossSlide.rocks.size, charges: bossSlide.charges })   // FEAT-242
+  }
+  if (Math.hypot(p.x - b.end.x, p.z - b.end.z) < BOSS_END_M) _bossComplete()
+}
+/** DEC-425: the director's story gate — null in free roam (DEC-400's rate); in story, armed only on a flagged line.
+ *  FEAT-326 (DEC-507, replaces DEC-425): with a boss world, only the camp leg's drives arm it (LegSlides). */
 function _slideStory () {
   if (!storySystem.isActive()) return null
+  if (_legSlides) { const p = vehicleState.position, v = vehicleState.velocity; return _legSlides.gate({ x: p.x, z: p.z, vx: v.x, vz: v.z }, rockslides) }
   const ms = missionSystem, m = ms?.state === 'running' ? ms.mission : null
   return storySlideGate(rockslides.lines, rockslides.fired, m?.line ?? null, m?.distance, () => ms.routeRemaining())
 }
@@ -3137,18 +3378,19 @@ function _updateFragileG (dt) {
   // the moment the job is taken (_loadFreight at accept, _fragileStep ungated), so the bars show it.
   const fr = f?.health && f.mission && f.mission === m.mission && m.isOnJob() && !m.mission.expired ? f.mission.fragile : null
   if (!fr) {
-    if (_jgKey) { _jgEls.root.style.display = 'none'; _jgKey = null; _jgShown = 0 }
+    if (_jgKey) { _jgEls.root.classList.remove('on'); _jgKey = null; _jgShown = 0 }
     return
   }
   const top = fr.breakG * JG_TOP
   if (_jgKey !== f.mission) {
     _jgKey = f.mission
-    _jgEls.root.style.display = 'flex'
+    _jgEls.root.classList.add('on')
     _jgFloor = onePctG(fr)   // the tier's 1 % mark (fragile.js)
     // FEAT-237: a logarithmic meter (fragile.js meterPos) — ticks at 1 % / 10 % / 100 % damage
-    _jgEls.floor.style.bottom = `calc(${100 * meterPos(_jgFloor, top)}% - 1px)`
-    _jgEls.ten.style.bottom = `calc(${100 * meterPos(tenPctG(fr), top)}% - 1px)`
-    _jgEls.brk.style.bottom = `calc(${100 * meterPos(fr.breakG, top)}% - 1px)`
+    // DEC-568: the marks and fills are custom properties (index.html #job-g): the same nodes read as a tall bar in free roam and a flat track in Roamer
+    _jgEls.floor.style.setProperty('--jg-pos', meterPos(_jgFloor, top))
+    _jgEls.ten.style.setProperty('--jg-pos', meterPos(tenPctG(fr), top))
+    _jgEls.brk.style.setProperty('--jg-pos', meterPos(fr.breakG, top))
     // The posted reward moved to the promise lines (R-17): it floated bare here and was unreadable
     // against the sky (owner, 2026-10-24).
   }
@@ -3156,12 +3398,12 @@ function _updateFragileG (dt) {
   f.gPeak = 0
   if (peak >= _jgShown) { _jgShown = peak; if (peak > _jgFloor) _jgHoldUntil = now + JG_HOLD_S }
   else if (now >= _jgHoldUntil) _jgShown *= Math.exp(-dt / JG_FALL_S)
-  _jgEls.fill.style.transform = `scaleY(${meterPos(_jgShown, top)})`
-  const band = _jgShown >= fr.breakG ? 'var(--bad)' : _jgShown > fr.shockFloorG ? 'var(--warn)' : 'var(--text)'
-  if (band !== _jgBand) { _jgBand = band; _jgEls.fill.style.background = band }
+  _jgEls.fill.style.setProperty('--jg-v', meterPos(_jgShown, top))
+  const band = _jgShown >= fr.breakG ? 'bad' : _jgShown > fr.shockFloorG ? 'warn' : ''
+  if (band !== _jgBand) { _jgBand = band; _jgEls.fill.dataset.band = band }
   const h = f.health.health
-  _jgEls.health.style.transform = `scaleY(${h})`
-  _jgEls.health.style.background = `color-mix(in oklch, var(--money) ${Math.round(h * 100)}%, var(--bad))`
+  _jgEls.health.style.setProperty('--jg-v', h)
+  _jgEls.health.style.setProperty('--jg-h', Math.round(h * 100))
   const pct = `${Math.floor(h * 100)}%`
   if (_jgEls.val.textContent !== pct) _jgEls.val.textContent = pct
 }
@@ -3187,9 +3429,7 @@ const physicsWireframes = new PhysicsWireframes(physicsEngine, scene)
 const _debrisPose = (h) => debrisSystem.meshOf(h)   // BUG-101: debris wireframes sit on their drawn (interpolated) mesh
 window.__physWireframes = physicsWireframes    // dev handle — debug.js checkbox targets it
 window.__physicsEngine = physicsEngine         // dev handle (counters in the HUD / console)
-window.__setBodyBounce = (e) => setBodyRestitution(physicsEngine, vehicleChassis, e)   // debug.js Body Bounce slider
-window.__setBodyGrip = () => setBodyGrip(physicsEngine, vehicleChassis, RANGER_PARAMS)   // debug.js Body Grip sliders (FEAT-193)
-window.__syncChassisMass = () => syncChassisMass(physicsEngine, vehicleChassis, RANGER_PARAMS)   // debug.js Mass slider + vehicle preset
+window.__syncChassisMass = () => syncChassisMass(physicsEngine, vehicleChassis, RANGER_PARAMS)   // the parts onChange (it can fire before the chassis exists)
 window.__vs = vehicleState                    // dev handle — read live vehicle state from the console / CDP probes
 window.__roadSys = () => roadSystem           // dev handle — the LIVE RoadSystem instance (getter: play swaps instances on seed regen); __road() below is the stats view
 autoDrive.attach({   // FEAT-293: the driving AI drives the live network from where the truck is
@@ -4188,7 +4428,8 @@ function _serviceInReach () {
   // is charged off the wallet (_takeItem) and needs room in the truck, so a purchase made first could take either
   // away. Only this ordering: with no result card up the shop is open as ever (DEC-051).
   if (missionSystem?.state === 'done' || paperRouteSystem?.state === 'done') return null
-  const q = poiSystem.list().find(q => SHOP_TYPES.has(q.type) && !q.hidden && _inPoiSpot(q))
+  // FEAT-326: the expedition camp's shelf opens from its camp card (_campCard), not on the brake.
+  const q = poiSystem.list().find(q => SHOP_TYPES.has(q.type) && q.type !== 'expeditionCamp' && !q.hidden && _inPoiSpot(q))
   // FEAT-104: a storefront's shop too, except on the tutorial's firing day (the givers' rule, _poiInReach) — but for
   // the snack's station at its stop (DEC-304).
   if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && !(_dayStop() === 'snack' && q === _snackShop()))) return null
@@ -4373,6 +4614,38 @@ let _aimHoldTimer = 0
 let _lastCursorX = 0, _lastCursorY = 0
 document.addEventListener('mousemove', e => { _lastCursorX = e.clientX; _lastCursorY = e.clientY })
 
+// FEAT-326 (DEC-528): during an attempt the top readout is the road left to the cut-off party, in the mission readout's place
+// (#mission-hud); the charges and, from 90 s left, the countdown are rows of the mission terms box (#job-promise, _bossRows).
+// "no overlay regarding the slides other than the charge counter". Written only when the text changes.
+const BOSS_COUNT_S = 90   // DEC-528: "countdown shows up at 90s remaining" ([DEFAULT] real seconds)
+let _bossHudText = ''
+function _paintBossReadout () {
+  const hud = document.getElementById('mission-hud')
+  if (!hud) return
+  const live = _bossLive() && storySystem.isActive() && !!_boss.route, p = vehicleState.position
+  const text = live ? `${formatDistance(routeLeftM(_boss.route, p.x, p.z))} to the cut-off party` : ''   // PLACEHOLDER words
+  if (text === _bossHudText) return
+  if (!text && _bossHudText) { _bossHudText = ''; _renderMissionUI(); return }   // the attempt ended: the readout goes back to its owner
+  _bossHudText = text
+  hud.style.display = 'block'; hud.classList.remove('mh-bad')
+  ;(hud.querySelector('.hud-text') ?? hud).textContent = text
+}
+/** Real seconds left in a live attempt (to CLOCK.endH), or null. */
+const _bossLeftS = () => _bossLive() && _boss.deadlineH != null ? Math.max(0, _boss.deadlineH - daySystem.clockH()) * DAY_PARAMS.dayLengthSec / 24 : null
+/** DEC-528: the attempt's rows in the mission terms box: the countdown (from BOSS_COUNT_S left, the courier Clock row's form) and the charges. */
+function _bossRows () {
+  const rows = [], left = _bossLeftS()
+  if (left != null && left <= BOSS_COUNT_S) {
+    const mm = Math.floor(left / 60), ss = Math.floor(left % 60)
+    rows.push({ label: 'Clock', what: `the crew calls it in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` })   // PLACEHOLDER words
+  }
+  // FEAT-342 (DEC-567): the box is plain text now (no tone, no struck-out row), so the charge's state rides the line itself.
+  const n = bossSlide.charges
+  const next = !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : 'ready · F / RB'
+  rows.push({ label: 'Charges', what: next ? `${n} · ${next}` : `${n}` })
+  return rows
+}
+
 /** Show the landing readout for a moment, then let it fade out of the way. */
 function _showThrowReadout (html) {
   const el = document.getElementById('throw-readout')
@@ -4397,6 +4670,14 @@ function _throwRoll () {
   // the way down the screen, so those two directions are ~15° apart — using the camera axis is what
   // made the throw land short of everything you were pointing at.
   _aimDir.set(0, 1 - 2 * AIM_RETICLE_Y, 0.5).unproject(camera).sub(camera.position).normalize()
+
+  // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
+  if (bossSlide.active) {
+    const pd = vehicleState.position
+    if (bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity)))
+      runLog.on && runLog.event('bossCharge', { left: bossSlide.charges })   // FEAT-242
+    return null   // refused while the delay runs or when none are left; the Charges row (_bossRows) says which
+  }
 
   // FEAT-36/FEAT-48: debug projectile selector. Barrels and rocks are DYNAMIC ENGINE BODIES too, with
   // no scoring: the engine flies them, bounces them and lets you drive over them (the whole point).
@@ -4487,7 +4768,7 @@ function _clearThrownRolls () {
 // circles and the ballistics were proved to agree); debris throws are a physics test and stay.
 function _canThrow () {
   const throwingPaper = (RANGER_PARAMS.throwProjectile ?? 'paper') === 'paper'
-  return !throwingPaper || !storySystem.isActive() || paperRouteSystem.isRunning()
+  return bossSlide.active || !throwingPaper || !storySystem.isActive() || paperRouteSystem.isRunning()   // FEAT-326 PROTOTYPE: charges
 }
 
 // FEAT-133: the PAD's throw (owner, 2026-10-19). On a running paper route, rolling above 5 mph or
@@ -4497,12 +4778,16 @@ function _canThrow () {
 // The speed / owed-house gate keeps a tap at rest a PARK, except right at a customer's door.
 const PAD_THROW_MIN_SPEED = 2.235   // m/s = 5 mph
 const PAD_THROW_NEAR_M    = 30      // m to a customer still owed a paper
+// FEAT-326 PROTOTYPE (DEC-496, "rb should throw the charges"): while a boss slide stands an RB tap throws a charge at any
+// speed and with no stick aim needed (the reticle stays up); a hold past throwTapMs is still RB's drive role.
 pad.canThrow = () => {
-  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase' || !paperRouteSystem.isRunning()) return false
+  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase') return false
+  if (bossSlide.active) return true
+  if (!paperRouteSystem.isRunning()) return false
   const v = vehicleState.velocity, p = vehicleState.position
   return Math.hypot(v.x, v.z) > PAD_THROW_MIN_SPEED || paperRouteSystem.owedWithin(p.x, p.z, PAD_THROW_NEAR_M)
 }
-pad.throwReady = () => pad.active && isPadLooking() && pad.canThrow()
+pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding   // FEAT-288: B turns a press-any-key card (gamepad.js)
 let _padReticle = false   // the pad's aim put the reticle up
 document.addEventListener('keydown', e => {
@@ -5345,7 +5630,6 @@ function _skipOpening () {
   _closeMenus()   // BUG-183: her sleep card, the pump, the shop, every menu (after _undoWorstDay: its own pump is undone, not paid)
   _tutQueue.length = 0
   dialogueSystem.restoreSeen([DLG.skipped])   // no first-use cards this run (_tut)
-  _topUpLunches()   // DEC-381: a skipper leaves with mom's three, as the tutorial's breakfast would have
   _eveningGuide = undefined
   _syncTutCard()
   if (!_returnSeed) _seatAt(_joint() ?? _mom())   // on the tutorial seed, the load back seats it (_returnToRunWorld)
@@ -5521,7 +5805,8 @@ const _lunches = () => inventorySystem.list().filter(r => r.id === 'packedLunch'
 /** BUG-198 / DEC-381 (owner, 2026-11-17: "make sure we get the three free meals when starting a new game"): the run proper
  *  starts on mom's three packed lunches (FEAT-173, items.md §1d). DEC-422/426: a played tutorial gets them at breakfast
  *  (four, one eaten there), so a run that opens on the firing has none until then; a skip, the tutorial's end and the
- *  paper scenario top them up to three. */
+ *  paper scenario top them up to three. BUG-289: the skip tops up only in _checkOpeningEnd, AFTER the clock jumps
+ *  to free will's 07:00 — a lunch granted before the jump aged 24 h, rotted, and the later top-up added three more. */
 function _topUpLunches () { const n = 3 - _lunches(); if (n > 0) inventorySystem.grant('packedLunch', n, null, 'tutorial') }
 
 function _checkOpeningEnd () {
@@ -5974,6 +6259,7 @@ function _poiInReach () {
   // FEAT-61: a route is a job in flight, same as any other — you cannot take work while doing work,
   // and Larry's own marker must not re-offer the route you are three houses into.
   if (paperRouteSystem.isActive()) return null
+  if (_campUi?.exped) return null   // FEAT-326: the expedition camp's own card is up (its prompt would show through it)
   // Only a job source answers the park trigger (FEAT-60). Without this the roster's other types would each win the
   // trigger and then have nothing to say — and mom's house, which outranks her own front door in the precedence below,
   // would offer freight instead of bed. FEAT-318: the one whose parking spot the truck is in.
@@ -6018,7 +6304,18 @@ function _updateLinePrompt (poiEl, pulled) {
 }
 
 /** FEAT-103: what the camp says when it has nothing to take. PLACEHOLDER words. */
+/** FEAT-326 (DEC-120, DEC-507): the camp's line with a boss road, or null. PLACEHOLDER words (the owner's). */
+function _campLine () {
+  const boss = _campOffer()
+  return boss === 'deeds' ? 'come back when you have made a name for yourself' : boss === 'offer' ? 'the crew needs a driver past the slides'
+    : boss ? 'the road past the camp is open' : null
+}
 function _campGateText () {
+  // FEAT-326 slice 5 (DEC-120, DEC-507): with a boss road the camp offers the boss mission, never the requisition.
+  // PLACEHOLDER words (the owner's): the line before six deeds, the offer prompt, the line once taken.
+  // Slice 6: with a boss road the brake opens the camp card (a bed, the shelf, the run), so every line carries the PARK badge.
+  const boss = _campLine()
+  if (boss) return `${boss}<br>${parkPrompt(_campOffer() === 'offer' ? 'park to take the run, shop or rest' : 'park to shop or rest')}`
   const lines = offerBoard?.lines() ?? []
   if (lines.length && lines.every(l => l.state === 'done')) return 'the requisition is complete'
   if (lines.some(l => l.state !== 'closed')) return 'nothing to take here right now'
@@ -6790,6 +7087,9 @@ function _updateParkTriggers (zParked = false) {
     // siblings — each leaves 'idle' and each other's reach test then returns null.
     // FEAT-67: what is on offer is the BOARD's — live offers only. With nothing live the brake opens
     // nothing and the prompt says when the next offer turns up (the prompt shows it; see below).
+    // FEAT-326 slice 6 (DEC-511): with a boss road the camp's brake opens its card — mom's face (her sleep path) with the
+    // run to take, the shelf and the cook fire.
+    if (poi.type === 'expeditionCamp' && _campOffer()) { _campUi = { mode: 'moms', site: null, moms: true, exped: true }; _renderCampUI(); if (poiEl) poiEl.style.display = 'none'; return }
     const offers = _takeableOffers(poi.id, daySystem.clockH())
     if (!offers.length) return
     if (poi.type === 'larrysHouse') paperRouteSystem.open(poi, offers[0])
@@ -6861,6 +7161,7 @@ function _updateParkTriggers (zParked = false) {
   if (!_campUi) _updateCampMarker(showCamp && site ? site : null)
   if (!showCamp) return
   document.getElementById('camp-icon')?.classList.toggle('on', seeking || unmade)
+  document.getElementById('camp-icon')?.classList.toggle('ready', !!vehicleState.parked)   // FEAT-342: the tent's second state (parked: the site can be committed)
   const hunting = seeking && !_campUi   // the card that just opened is the prompt now
   document.getElementById('camp-prompt').style.display = hunting ? 'block' : 'none'
   if (!hunting) return
@@ -6891,9 +7192,25 @@ const _campCardUnmade = () => !!_campUi && !_campBusy && (!!_campUi.truck || _ca
 
 /** The live card's "back" — the button that closes it without committing to anything — or null.
  *  Breaking a real camp is not a back (it costs the pad), so a made camp has none. */
+/** DEC-573: the topmost open window's closer, or null with none. ONE walk for Esc and for B (the key, the pad, the side list's
+ *  Back row): screens first (the camp card opens the inventory over itself), then the cards' own back, the Recovery card (BUG-113: no
+ *  back button of its own), the map, last the job details sheet. A card with no back (camp face "break camp · sleep · fish", the
+ *  dialogue, the run end) is not a window here: leaving camp stays a button press. */
+function _topWindowClose () {
+  if (_jobCancelArm) return _disarmJobCancel   // DEC-574: an armed abandon's "confirm?" is the topmost thing: Esc / B cancel it
+  if (damageScreen.isOpen) return () => damageScreen.close()
+  if (inventoryScreen.isOpen) return () => inventoryScreen.close()
+  if (serviceScreen.isOpen && !map2d.isOpen()) return () => serviceScreen.back()   // a full cart asks first (FEAT-212)
+  const back = _cardBackButton()
+  if (back) return () => back.click()
+  if (_recoveryOpen) return () => { _recoveryOpen = false; _updateRecovery() }
+  if (map2d.isOpen()) return () => map2d.hide()
+  if (_jbDetails) return () => _toggleJobDetails(false)
+  return null
+}
 function _cardBackButton () {
   const up = (id) => { const b = document.getElementById(id); return b && b.offsetParent !== null && !b.disabled ? b : null }
-  return up('cp-sleep-back') ?? up('cp-cancel') ?? up('mp-decline') ?? up('pp-decline')
+  return up('cp-sleep-back') ?? up('cp-prep-back') ?? up('cp-cancel') ?? up('mp-decline') ?? up('pp-decline')
     ?? (_campUi && (_campUi.truck || _campUi.moms) ? up('cp-break') : null)
 }
 
@@ -7353,17 +7670,21 @@ function _checkEdge () {
   const reg = storySystem.region(), p = vehicleState.position
   if (!reg) return
   if (Math.hypot(p.x - reg.x, p.z - reg.z) <= reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM) { _edgeArmed = true; return }
+  // FEAT-326 PROTOTYPE: the open exit, the camp leg and the boss road lie past the line. DEC-533: being on them ARMS the return
+  // too, as being inside the line does: a teleport to the camp (the owner's 11-28 drive) left it disarmed, so the truck went
+  // past the boss road's barrier and 1.2 km up it without a reset. Now leaving them (past the barrier untaken) always returns.
+  if (_onBossRoads(p.x, p.z)) { _edgeArmed = true; return }
   if (_edgeArmed) _edgeReturn()
 }
 
-/** Fade to black, seat the truck on the return spot the way a tow does, reset the rows, fade back. */
-function _edgeReturn () {
+/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back. */
+function _edgeReturn (to = null) {
   _edgeBusy = true
   const el = document.getElementById('camp-fade')
   el?.classList.add('on')
   const done = () => { el?.classList.remove('on'); _edgeBusy = false }
   setTimeout(() => {
-    const p = vehicleState.position, back = poiSystem.returnPoint(p.x, p.z)
+    const p = vehicleState.position, back = to ?? poiSystem.returnPoint(p.x, p.z)
     if (!back || !storySystem.isActive() || _runEnded) { done(); return }
     const prev = _spawnOverride
     _spawnOverride = { align: true, drop: 0.3, x: back.x, z: back.z, heading: back.heading }
@@ -7577,9 +7898,9 @@ function _renderCampUI () {
   const isHome = st.mode === 'camp' || st.mode === 'moms' || st.mode === 'truck'
   const vibe = st.moms ? 0.5 : st.site ? _siteVibe(st.site) : 0
 
-  set('cp-title', st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
+  set('cp-title', st.exped ? 'expedition camp' : st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
   show('cp-make',   isConfirm)
-  const noBed = _firingDay() && !st.moms   // DEC-308: on the tutorial's firing day only mom's offers sleep
+  const noBed = (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall)
   show('cp-truck',  isConfirm && !noBed)
   // The confirm face's truck fallback obeys the same shoulder rule as the brake does.
   const truckOnRoad = isConfirm && _truckOnRibbon()
@@ -7591,11 +7912,21 @@ function _renderCampUI () {
   show('cp-fish',   st.mode === 'camp' && !!st.site?.waterFound)
   show('cp-item',   isHome)   // FEAT-245: mom's too (eat and use things at her table); isHome = camp, truck, mom's
   show('cp-light',  st.mode === 'camp' && !!st.fireOut)   // FEAT-286: woken at a dead fire (DEC-393), relight it (DEC-397's path)
-  show('cp-cook',   st.mode === 'camp' && inventorySystem.list().some(r => r.id === 'potato'))   // FEAT-230; at a dead fire too: cooking relights it (DEC-397)
-  show('cp-cook-beans', st.mode === 'camp' && inventorySystem.list().some(r => r.id === 'cannedBeans'))   // DEC-407: heated like the potato, no kit
+  const fire = st.mode === 'camp' || (st.exped && st.mode === 'moms')   // FEAT-326 (DEC-511): "cook, eat, sleep" at the expedition camp's fire
+  show('cp-cook',   fire && inventorySystem.list().some(r => r.id === 'potato'))   // FEAT-230; at a dead fire too: cooking relights it (DEC-397)
+  show('cp-cook-beans', fire && inventorySystem.list().some(r => r.id === 'cannedBeans'))   // DEC-407: heated like the potato, no kit
+  // FEAT-326 slice 6: the camp's run to take (DEC-511: refused after the start hour until the next morning) and its shelf.
+  const offer = st.exped && st.mode === 'moms' && _campOffer() === 'offer', skipH = offer ? takeSkipH(daySystem.hour(), _bossStartH()) : null
+  show('cp-boss', offer)
+  const bb = document.getElementById('cp-boss')
+  // DEC-529: the preparation card opens at any hour; only its "go" waits for the window (midnight to the start hour).
+  if (bb && offer) { bb.disabled = false; bb.textContent = `the run past the slides${skipH === null ? '' : skipH > 0 ? ` · wait to ${_hm(_bossStartH())}` : ''}` }   // PLACEHOLDER words
+  show('cp-shop', st.exped && st.mode === 'moms')
   show('cp-cook-groceries', st.mode === 'camp' && _kitAtCamp() && inventorySystem.list().some(r => r.id === 'groceries'))   // FEAT-230 slice 3: only with the cooking kit deployed
   show('cp-map',    isHome)
   show('cp-spirits', st.mode === 'camp')
+  show('cp-prep-go', st.mode === 'prep' && takeSkipH(daySystem.hour(), _bossStartH()) !== null)   // DEC-529: shown at any hour, taken only in the window
+  show('cp-prep-back', st.mode === 'prep')
   show('cp-sleep-go',   isSleep)
   show('cp-sleep-back', isSleep)
   show('cp-sleep-panel', isSleep)
@@ -7608,6 +7939,8 @@ function _renderCampUI () {
   html('cp-break', st.moms || st.truck ? `${keycap('Space', back)}leave` : 'break camp')
   html('cp-cancel', `${keycap('Space', back)}abandon`)
   html('cp-sleep-back', `${keycap('Space', back)}back`)
+  html('cp-prep-back', `${keycap('Space', back)}${PREP_TEXT.back}`)
+  set('cp-prep-go', PREP_TEXT.go)
   show('cp-vibe',        isConfirm)
   show('cp-vibe-legend', isConfirm)
   if (isConfirm) _renderVibeBar(st.site, document.getElementById('cp-vibe'))
@@ -7640,10 +7973,14 @@ function _renderCampUI () {
         // No water ⇒ the word is simply absent. A greyed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
+    } else if (st.mode === 'prep') {
+      body.innerHTML = _prepHtml()
     } else if (isSleep) {
       body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE}` : '')
     } else if (st.truck) {
       body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE}`   // owner, 2026-10-20
+    } else if (st.exped) {
+      body.innerHTML = `${_campLine()}.<br><span class="cp-dim">a cot in the crew tent, an average night&rsquo;s sleep</span>`   // PLACEHOLDER words (the owner's)
     } else if (st.moms) {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
@@ -7710,12 +8047,32 @@ document.getElementById('cp-truck')?.addEventListener('click', () => {
   _renderCampUI()
 })
 document.getElementById('cp-sleep-go')?.addEventListener('click', _sleepAtCamp)
+// FEAT-326 slice 6: the expedition camp card's run (DEC-511's timeskip behind the camp fade) and its shelf (the store screen).
+document.getElementById('cp-boss')?.addEventListener('click', () => {
+  if (!_campUi?.exped || _campBusy || _campOffer() !== 'offer') return
+  _campUi = { ..._campUi, mode: 'prep' }   // slice 11: the preparation card first; its "go" takes the run
+  _renderCampUI()
+})
+document.getElementById('cp-prep-go')?.addEventListener('click', () => {
+  if (!_campUi || _campBusy || _campUi.mode !== 'prep' || _campOffer() !== 'offer' || takeSkipH(daySystem.hour(), _bossStartH()) === null) return
+  _campFade(() => { _closeCampUi(); _bossTake() })
+})
+document.getElementById('cp-prep-back')?.addEventListener('click', () => {
+  if (!_campUi) return
+  _campUi = { ..._campUi, mode: _campHome(_campUi) }
+  _renderCampUI()
+})
+document.getElementById('cp-shop')?.addEventListener('click', () => {
+  const c = _campUi?.exped && poiSystem.list().find(q => q.type === 'expeditionCamp')
+  if (!c || _campBusy) return
+  _closeCampUi(); _openShop(c)
+})
 // FEAT-230: one raw potato (slice 1) or one bag of groceries (slice 3, kit deployed) on the camp fire, 30 min behind the
 // fade like the make-camp chore.
 for (const [btn, raw, cooked, needsKit] of [['cp-cook', 'potato', 'potatoCooked', false], ['cp-cook-beans', 'cannedBeans', 'beansHeated', false], ['cp-cook-groceries', 'groceries', 'groceriesCooked', true]]) {
   document.getElementById(btn)?.addEventListener('click', (e) => {
     e.currentTarget.blur()
-    if (!_campUi || _campBusy || _campUi.mode !== 'camp' || (needsKit && !_kitAtCamp())) return
+    if (!_campUi || _campBusy || !(_campUi.mode === 'camp' || (_campUi.exped && _campUi.mode === 'moms')) || (needsKit && !_kitAtCamp())) return   // FEAT-326: the expedition camp's fire too
     _relightFire()   // DEC-397 (owner): "if you cook at a dead fire the fire is instantly relit"
     // BUG-209: no room for the result refuses up front, before the fade and the 30 minutes.
     if (!inventorySystem.canConvert(raw, cooked)) { _campUi = { ..._campUi, note: 'inventory full' }; _renderCampUI(); return }
@@ -7743,22 +8100,42 @@ document.getElementById('cp-item')?.addEventListener('click', (e) => { inventory
 document.getElementById('cp-hours')?.addEventListener('input', _syncSleepRow)
 document.getElementById('mp-count')?.addEventListener('input', () => _renderMissionUI())   // FEAT-114
 
-/**
- * FEAT-67: the head of a parked offer panel — the giver's portrait beside their line of dialogue.
- * The portrait is a PLACEHOLDER (owner, 2026-09-28: the map card's flat silhouette). No line, no quote —
- * the alpha shows no bracketed stub (FEAT-148); the portrait slot stays.
- * `flavorHtml` is trusted markup (authored constants or the escaped card flavor), never player input.
- */
-function _panelHead (flavorHtml, family = null, badge = null) {
-  // FEAT-274: the job type's map diamond (family colour, its letters inside) tucked behind the portrait's top-left corner.
-  const diamond = family ? `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`
-    + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>' : ''
-  return '<div class="mp-head">'
-    + `<div class="mp-pwrap">${diamond}`
-    + '<div class="mp-portrait" title="portrait (placeholder)"><svg viewBox="0 0 36 36" aria-hidden="true">'
-    + '<circle cx="18" cy="13.7" r="7.2"/><path d="M5 36 Q5.8 23 18 23 Q30.2 23 31 36 Z"/></svg></div></div>'
-    + (flavorHtml ? `<div class="mp-flavor">${flavorHtml}</div>` : '')
-    + '</div>'
+const _esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+/** Write `html` into `el` only when it differs from what this call last wrote, so a 10 Hz repaint of unchanged content keeps
+ *  the hover / focus on the nodes inside (FEAT-342: the job card's expand boxes). A caller that writes `el` another way resets `el._h`. */
+function _setHtml (el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html } }
+
+/** FEAT-274: the job type's map diamond (family colour, its letters inside), set on the job card's band (FEAT-342, DEC-421). */
+function _familyDiamond (family, badge) {
+  return `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`
+    + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>'
+}
+/** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
+const _STORY_BAND = 'story mode'
+const _BACK_HTML = `${keycap('Esc')}Back`
+/** FEAT-342 (DEC-554): the job card's band, "JOB OFFER" and the job type with its diamond. */
+const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
+/** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
+const _expand = (html, detail) => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">+</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
+/** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
+function _jobCardHtml (card, notes = '') {
+  const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t))
+  return (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
+    + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
+    + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
+      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}</span></div>`).join('')}</div>`
+    + notes
+    + (mods.length ? `<div class="jc-mod"><span class="jc-l">Modifier</span> ${mods.join(' ')}</div>` : '')
+}
+
+/** FEAT-342 (DEC-554): the ACCEPTED rubber stamp, inked over where the card stood (`r`, its rect from before it hid) for a moment. */
+function _stampAccepted (r) {
+  const el = document.getElementById('accept-stamp')
+  if (!el) return
+  el.style.left = `${r.left + r.width * 0.55}px`; el.style.top = `${r.top + 80}px`
+  el.classList.remove('on'); void el.offsetWidth   // restart the animation if a second accept follows at once
+  el.classList.add('on')
+  setTimeout(() => el.classList.remove('on'), 1500)
 }
 
 /** FEAT-103: a requisition line's result rows — the load, then whether the camp counted it. PLACEHOLDER words. */
@@ -7922,7 +8299,7 @@ function _abandonedCard (r, extra = '') {
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
 function _renderMissionUI () {
   const panel = document.getElementById('mission-panel')
-  if (panel) delete panel.dataset.result   // BUG-109: set again below while it shows a result
+  if (panel) { delete panel.dataset.result; delete panel.dataset.trouble }   // BUG-109: set again below while it shows a result (FEAT-342: and a red-band card)
   const body  = document.getElementById('mp-body')
   const hud   = document.getElementById('mission-hud')
   const acts  = document.getElementById('mp-actions')
@@ -7933,13 +8310,18 @@ function _renderMissionUI () {
   const km = formatDistance
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
+  btn('mp-map', false)   // DEC-573: the offer shows it (below)
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
+  // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _setHtml).
+  if (m.state !== 'offer') { body._h = null; _setHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
+  _setHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
 
   // FEAT-113: a job past its deadline reads the same in every on-job state — park and sign it off.
   const expired = m.isOnJob() && !!m.mission?.expired
   // R-23: the readout goes red for bad news (the running case and the expired case set it; every other
   // state clears it — toggled only there so the pop animation runs once per turn, not per tick).
   if (m.state !== 'running' && !expired) hud.classList.remove('mh-bad')
+  hud.classList.remove('mh-sub')   // the staging line's lighter weight (DEC-567); the staging cases set it
   switch (expired ? 'expired' : m.state) {
     case 'expired':
       show(panel, false); show(hud, true)
@@ -7965,30 +8347,22 @@ function _renderMissionUI () {
         ? offerBoard.card(m.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: j,
                                      verdict: _offerVerdict(m.offer, pick ? _haulPick(m.offer).n : null) })
         : null
-      const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      body.innerHTML = (card
-        ? _panelHead(card.flavor != null ? `&ldquo;${esc(card.flavor)}&rdquo;` : null, card.family, card.badge)
-          + (m.offers.length > 1 ? `<span class="mp-dim">offer ${m.offerIdx + 1} / ${m.offers.length}</span><br>` : '')
-          + card.sentence.map(r => r.b ? `<b>${esc(r.t)}</b>` : esc(r.t)).join('') + '<br>'
-          + (card.pay ? `<span class="mp-pay">${esc(card.pay)}</span><br>` : '')   // its own line (owner, 2026-10-24: the haul trade line wrapped the terms)
-          + `<span class="mp-dim">${[...card.terms, ...card.times].map(esc).join(' &middot; ')}</span><br>`
-          + (card.deed ? `<span class="mp-deed">${esc(card.deed)}</span><br>` : '')   // R-09; R-21 deeds wear the story blue
-          + (card.bonus ? `<span class="mp-tip">${esc(card.bonus)}</span><br>` : '')   // FEAT-199: the optional item, off the cash
-          + (card.verdict ? `<span class="mp-verdict mp-${card.verdict.level}">${esc(card.verdict.text)}</span><br>` : '')
-          + (_padWarning(m.offer) ? `<span class="mp-verdict mp-warning">${esc(_padWarning(m.offer))}</span><br>` : '')   // FEAT-116 (DEC-514)
-          + (card.traits ? `<span class="mp-traits">${card.traits.map(esc).join(' &middot; ')}</span><br>` : '')   // FEAT-142: bottom-left
-        : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">`
-          + `${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`)
+      // FEAT-342: the Roamer job card (DEC-554). Written only when it changed: the 10 Hz poll re-runs this, and a rewrite drops hover.
+      const notes = card ? (card.verdict ? `<div class="mp-verdict mp-${card.verdict.level}">${_esc(card.verdict.text)}</div>` : '')
+          + (_padWarning(m.offer) ? `<div class="mp-verdict mp-warning">${_esc(_padWarning(m.offer))}</div>` : '') : ''   // FEAT-116 (DEC-514)
+      _setHtml(panel.querySelector('.mp-title'), card ? _jobBand(card.family, card.badge) : _STORY_BAND)
+      _setHtml(body, card ? _jobCardHtml(card, notes)
+        : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`
         // FEAT-46: a POI job does NOT move you — you are already parked at the marker, and claiming
         // otherwise would have the panel lying about the one thing the player is about to feel. The
         // "starts here — the clock starts when you leave the circle" line is gone (owner, 2026-10-24:
         // the staging readout and the green ring already say it twice).
-        + (j.fromPoi ? '' : `<span class="mp-dim">green pin is the start &mdash; you'll be moved there</span>`)
+        + (j.fromPoi ? '' : `<span class="mp-dim">green pin is the start &mdash; you'll be moved there</span>`))
       // FEAT-46: the offer is exactly three actions — decline · regenerate · accept.
       // FEAT-53: on a PAID (POI) job the regenerate button is hidden outright — a dead button is
       // worse than no button. The mission.js PAID_JOB_DO_OVERS guard stays behind it as defence
       // against a devtools click; Quick Job (the unpaid calibration rig) keeps the button.
-      btn('mp-accept', true); btn('mp-decline', true); btn('mp-retry', false)
+      btn('mp-accept', true); btn('mp-decline', true); btn('mp-retry', false); btn('mp-map', true)
       btn('mp-regen', !j.fromPoi)
       btn('mp-prev', m.offers.length > 1); btn('mp-next', m.offers.length > 1)
       unmountExportRow('mission-panel')
@@ -8017,6 +8391,7 @@ function _renderMissionUI () {
         hudText.textContent = `${km(Math.hypot(z.x - vp.x, z.z - vp.z))} to ${offerBoard?.placeLabel(m.mission.fromPoi) ?? 'the pickup'} · park there to start`
         break
       }
+      hud.classList.add('mh-sub')
       hudText.textContent = 'leave the green circle to start' + _dueSuffix()
       break
     case 'running': {
@@ -8050,6 +8425,7 @@ function _renderMissionUI () {
         // DEC-403: a board demolition job keeps its shares (a requisition line's pay nothing: plain "no pay").
         const site = m.mission?.targets && !m.mission.line ? _siteCount(m.mission) : null
         body.innerHTML = _expiredCard(r.dueH, site, r.payout ?? 0)
+        panel.dataset.trouble = ''   // FEAT-342 (DEC-560): a failed or expired card wears the red band (an abandoned one stays olive)
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', false)
         btn('mp-regen', false); btn('mp-prev', false); btn('mp-next', false)
         unmountExportRow('mission-panel')
@@ -8058,6 +8434,7 @@ function _renderMissionUI () {
         break
       }
       if (r.abandoned) {
+        _setHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
         const site = m.mission?.targets ? _siteCount(m.mission) : null   // DEC-403: the count its shares paid for
         body.innerHTML = _abandonedCard(r, site ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>` : '')
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', !m.mission?.fromPoi)
@@ -8129,13 +8506,11 @@ function _renderMissionUI () {
       break
     }
     default:
-      show(panel, false); show(hud, (_tutDrive() && !!_eveTarget()) || _waypointOn())   // DEC-356: camped at the ranch, no line
+      show(panel, false); show(hud, (_tutDrive() && !!_eveTarget()) || _waypointOn() || !!_bossHudText)   // DEC-356: camped at the ranch, no line; FEAT-326: the boss road's line
       unmountExportRow('mission-panel')
       if (m.error) console.info('[mission]', m.error)
       if (_tutDrive()) {   // FEAT-170: no job, only the way home (FEAT-184: the morning's, to the paycheck)
-        const q = _eveTarget(), vp = vehicleState.position, what = { mom: 'park at her door', pack: "load the pack by mom's steps",
-          larry: 'park there with his pack', snack: 'park at the store and buy a snack', pump: 'fill up at a pump',
-          camp: 'find a good spot and make camp', home: 'park there to sleep', joint: 'park there for your last check' }[_dayStop()]
+        const q = _eveTarget(), vp = vehicleState.position
         // FEAT-217 (DEC-270): the distance is along the line the GPS shows (its re-plan, when the truck strayed), as a job's
         // "to go" is; crow-flies only when there is no line. DEC-271: from the flat until the tire is fixed, the one order.
         const line = q && _tutLine(_homeGuide())
@@ -8143,10 +8518,17 @@ function _renderMissionUI () {
         if (_flatOwed()) hudText.innerHTML = `pull over and check your tire with ${keycap('V')}`
         else if (q) {
           const left = km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z))
-          hudText.textContent = _tutRanchPin() ? `drive out to the old McGill ranch · ${left}`   // DEC-345's guiding text
-            : `${left} to ${q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)} · ${what}`   // FEAT-184: PLACEHOLDER words
+          const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
+          // DEC-570: the distance, then a verb phrase for the stop (tutorial only; jobs keep their card rows). The verbs are an
+          // agent's wording (the owner edits them here): only 'Drive to' and 'Camp at' / 'Pump gas' were his examples.
+          const todo = { joint: `Collect your last paycheck at ${place}`, mom: `Drive to ${place}`, pack: `Pick up the pack at ${place}`, larry: `Take the pack to ${place}`,
+            snack: `Buy peanuts at ${place}`, pump: `Pump gas at ${place}`, camp: `Camp at ${place}`, home: `Drive home to ${place}` }[_dayStop()] ?? `Drive to ${place}`
+          hudText.textContent = _tutRanchPin() ? `${left} Drive out to the old McGill ranch`   // DEC-345's guiding place
+            : `${left} ${todo}`
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
+      } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
+        hudText.textContent = _bossHudText
       } else if (_waypointOn()) {   // FEAT-211: the way to the waypoint
         // BUG-205 (owner 11-17): along the line the GPS shows (its re-plan when the truck strays), DEC-270's rule; it was
         // crow-flies, so on a winding road it read short and grew while the line was driven correctly.
@@ -8156,7 +8538,8 @@ function _renderMissionUI () {
       break
   }
   const nb = document.getElementById('mp-accept')
-  if (m.state === 'offer' && nb) nb.textContent = 'accept mission'
+  if (m.state === 'offer' && nb) nb.textContent = 'Accept mission'
+  document.getElementById('mp-pager').textContent = m.state === 'offer' && m.offers.length > 1 ? `job ${m.offerIdx + 1} of ${m.offers.length}` : ''
   if (m.state !== 'offer') _syncHaulPick(null)
   // FEAT-112: an overload cannot be taken — the card line above says why. FEAT-114: nor a haul the
   // wallet can't buy a single piece of.
@@ -8177,7 +8560,7 @@ function _renderMissionUI () {
  */
 function _renderPaperUI () {
   const panel = document.getElementById('paper-panel')
-  if (panel) delete panel.dataset.result   // BUG-109: set again below while it shows a result
+  if (panel) { delete panel.dataset.result; delete panel.dataset.trouble }   // BUG-109: set again below while it shows a result (FEAT-342: and a red-band card)
   const body  = document.getElementById('pp-body')
   const hud   = document.getElementById('paper-hud')
   const acts  = document.getElementById('pp-actions')
@@ -8185,6 +8568,7 @@ function _renderPaperUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const p = paperRouteSystem
   const show = (el, on, disp = 'block') => { if (el) el.style.display = on ? disp : 'none' }
+  if (p.state !== 'offer') _setHtml(panel.querySelector('.mp-title'), 'the paper route')   // FEAT-342: the offer's band is set below
   const km = formatDistance
 
   // FEAT-113: past Larry's deadline the round reads the same in staging and running.
@@ -8212,30 +8596,27 @@ function _renderPaperUI () {
       // window from accept, beside the board expiry.
       // FEAT-67: Larry's portrait and his line head the panel, like every giver's. His line was
       // already written (the spare-papers aside), so it moves up into the dialogue slot.
-      body.innerHTML = _panelHead('&ldquo;i gave you a couple extra, feel free to keep what you don&rsquo;t deliver&rdquo;', 'papers', 'P')
-        + `<span class="mp-big">${r.customers.length}</span> `
-        + `<span class="mp-dim">customer${r.customers.length === 1 ? '' : 's'} &mdash; any of them, the GPS shows the shortest</span> `
-        + `&nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${km(r.distance)}</span><br>`
-        + `${stock} papers in the truck `
-        + `<span class="mp-dim">(${stock - r.customers.length} spare)</span><br>`
-        // FEAT-67: Larry's card states base pay only — the fare at par, before the tips.
-        // R-03: base and fast, like every card. R-16: Larry's offer never expires (SOURCES expiryH
-        // null), and this line printed "expires in Infinityd NaNh" — only a finite board clock shows.
-        + (() => { const pr = payRange(r.par, economySystem.terms().payTier); return `<span class="mp-pay">Pay $${formatMoney(pr.base)} &ndash; $${formatMoney(pr.max)} based on speed</span>` })()
-        + (p.offer ? ` &nbsp;<span class="mp-dim">${isFinite(p.offer.expiresH) ? `available for: ${formatGameDuration(p.offer.expiresH - daySystem.clockH())} &middot; ` : ''}`
-          + (offerBoard?.spec(p.offer) ? `time limit: ${formatGameDuration(offerBoard.deadlineH(p.offer, r.par))}` : '')
-          + `</span>` : '')
-        + `<br><span class="mp-deed">Deed: 1 if B or better &middot; 1/2 at C</span>`
+      // FEAT-342 (DEC-554): the same job card as every offer — the board's sentence and rows, Larry's route as the lead fact.
+      const card = offerBoard && p.offer && offerBoard.card(p.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: r, customers: p.sizes() })
+      if (card) {
+        card.flavor = 'i gave you a couple extra, feel free to keep what you don\u2019t deliver'
+        card.rows.unshift({ label: 'Route', value: `${r.customers.length} customers`, lead: true,
+          detail: `any of them, the GPS shows the shortest · ${stock} papers in the truck (${stock - r.customers.length} spare)` })
+        card.rows.push({ label: 'Deed', value: '1 if B or better · 1/2 at C' })
         // BUG-163 (owner, 2026-11-14, "keep the ladder, say it on the card"): FEAT-141's climb, in his words, while a
         // bigger route is still locked.
-        + (p.sizes().length < PAPER_PARAMS.tiers.length ? `<br>&ldquo;I&rsquo;ll expand the route if you finish with a rank of B or better&rdquo;` : '')
+        _setHtml(panel.querySelector('.mp-title'), _jobBand('papers', 'P'))
+        body.innerHTML = _jobCardHtml(card, p.sizes().length < PAPER_PARAMS.tiers.length
+          ? '<div class="jc-flavor">&ldquo;I&rsquo;ll expand the route if you finish with a rank of B or better&rdquo;</div>' : '')
+      }
       break
     }
     case 'staging':
       // Same words the POI job uses, because it is the same threshold and the same promise: sort
       // yourself out on the pad for as long as you like, the clock starts at the green line.
       show(panel, false); show(hud, true); show(acts, false, 'flex')
-      hudText.textContent = 'leave the green circle to start the route' + _dueSuffix()
+      hud.classList.add('mh-sub')
+      hudText.textContent = 'leave the green circle to start' + _dueSuffix()   // DEC-567: one line at 304 px, same words as a job
       break
     case 'running': {
       show(panel, false); show(hud, true)
@@ -8255,6 +8636,7 @@ function _renderPaperUI () {
       show(panel, true); show(hud, false); show(acts, true, 'flex')
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
+      if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
       if (r.expired) { body.innerHTML = _expiredCard(r.dueH); break }   // FEAT-113: no letter, no pay
       if (r.outOfPapers) {   // FEAT-141: short of N with the truck empty — settled like a passed deadline
         body.innerHTML = `<span class="mp-big mp-bad">out of papers</span>`
@@ -8313,7 +8695,9 @@ function _renderPaperUI () {
   if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
   const pi = document.getElementById('pp-item')
   if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
-  if (dec) dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // FEAT-62: the scenario IS the round
+  const pm = document.getElementById('pp-map')
+  if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
+  if (dec) { _setHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
 }
 
 document.getElementById('pp-accept')?.addEventListener('click', () => {
@@ -8324,14 +8708,134 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
     paperRouteSystem.decline()
     return
   }
+  const cardRect = document.getElementById('paper-panel').getBoundingClientRect()
   paperRouteSystem.accept()
   gpsSystem?.markStart()   // DEC-287
+  _stampAccepted(cardRect)
 })
 document.getElementById('pp-decline')?.addEventListener('click', () => paperRouteSystem.decline())
+document.getElementById('pp-map')?.addEventListener('click', () => _setMapOpen(true, paperRouteSystem.markers()))   // DEC-573: framed on the route, like the job's
 document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEAT-141: drive another unlocked size
   const b = e.target.closest('button[data-size]')
   if (b) paperRouteSystem.setSize(Number(b.dataset.size))
 })
+
+// ── FEAT-342 (DEC-552, DEC-553): the Roamer job block, bottom left ─────────────────────────
+// body.roamer moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
+// after. The nodes keep their ids, so the code that writes them (and the tutorial's highlights, tut-gate.js ZONES) never knows.
+const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack', 'hud-icons']
+let _roamerHome = null
+function _mountRoamerHud (on) {
+  const block = document.getElementById('job-block')
+  if (!block || on === !!_roamerHome) return
+  const els = _ROAMER_NODES.map(id => document.getElementById(id))
+  if (on) {
+    _roamerHome = els.map(el => [el.parentNode, el.nextSibling])
+    const rows = document.getElementById('jb-rows')
+    for (const el of els.slice(0, 2)) rows.before(el)
+    document.getElementById('jb-panel').append(els[2])
+    block.prepend(els[3])   // DEC-568: the symbol column sits left of the panel
+  } else {
+    for (let i = els.length - 1; i >= 0; i--) _roamerHome[i][0].insertBefore(els[i], _roamerHome[i][1])   // last first: a recorded sibling may itself have moved
+    _roamerHome = null
+    _jbDetails = _jbAuto = false
+    _kbB = false; _syncHudList()
+  }
+}
+// DEC-568/570: the side column lists its words (body.hud-list) while the mouse is over it and while the abandon button is armed
+// ("confirm?" needs its words). Held B opens the SAME list on both devices through hud-menu.js (body.hud-menu-on, a cursor that starts
+// on Close menu): the pad's B, and the keyboard's B with the arrow keys ↑/↓ walking it (swallowed while B is held, so they do not
+// also drive the truck) and its release picking the row, as the pad's does. Clicking Close menu closes the hover list too, until the
+// mouse leaves the column.
+let _kbB = false, _hoverShut = false
+function _syncHudList () {
+  const ic = document.getElementById('hud-icons')
+  document.body.classList.toggle('hud-list', !!_roamerHome && ((!_hoverShut && ic?.matches(':hover')) || !!ic?.querySelector('#job-cancel.armed')))
+}
+function _kbBEnd (pick) {
+  if (!_kbB) return
+  _kbB = false
+  // DEC-573: no list came up (a storefront's shop hides the column): B is still the plain back.
+  if (pick && !document.body.classList.contains('hud-menu-on')) _topWindowClose()?.()
+  else if (pick) pad.hudMenu.select()
+  else pad.hudMenu.cancel()
+}
+window.addEventListener('keydown', (e) => {
+  if (e.target?.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || !_roamerHome || pad.menuActive()) return
+  const k = e.key.toLowerCase()
+  if (k === 'b' && !e.repeat && !_kbB) {
+    if (document.body.classList.contains('map-open')) _topWindowClose()?.()   // DEC-573: over the map B is a plain back (no list over the sheet)
+    else { _kbB = true; _syncBackLabel(); pad.hudMenu.open() }
+  }
+  else if (_kbB && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pad.hudMenu.move(e.key === 'ArrowUp' ? -1 : 1) }
+  else if (k === 'n' && !e.repeat && _jbCard && !document.body.classList.contains('map-open')) _toggleJobDetails()   // DEC-570: the map's N drops a waypoint, map-only (map2d.js), so the two never both fire
+}, true)
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b') _kbBEnd(true) })
+window.addEventListener('blur', () => { _kbBEnd(false); _syncHudList() })
+document.getElementById('hud-icons')?.addEventListener('mouseenter', _syncHudList)
+document.getElementById('hud-icons')?.addEventListener('mouseleave', () => { _hoverShut = false; _syncHudList() })
+document.getElementById('close-icon')?.addEventListener('click', () => { _hoverShut = true; _syncHudList(); _topWindowClose()?.() })   // DEC-573: with a window open the row is Back
+/** DEC-573: the list's top row reads Back (and closes the topmost window) while any window is open, Close menu otherwise. */
+function _syncBackLabel () { document.getElementById('hud-b-hint').dataset.name = _topWindowClose() ? 'Back' : 'Close menu' }
+/** OfferBoard.card() of the job in hand, or null: a Quick Job, a scenario and a tutorial errand have no board offer. */
+function _liveCard () {
+  const m = missionSystem, p = paperRouteSystem, nowH = daySystem.clockH(), payTier = economySystem.terms().payTier
+  if (m?.isOnJob()) { const o = offerBoard?.taken(m.mission?.offerId); return o ? offerBoard.card(o, { nowH, payTier, route: m.mission }) : null }
+  if (p?.isCarrying() && p.offer) return offerBoard?.card(p.offer, { nowH, payTier, route: p.route, customers: p.route?.customers?.length })
+  return null
+}
+let _jbDetails = false, _jbJob = null, _jbCard = null, _jbAuto = false
+function _toggleJobDetails (on = !_jbDetails) {
+  if (_jbCard || !on) _jbDetails = on
+  _jbAuto = false   // the player's own call stands
+  _updateJobBlock()
+}
+/** The job block's words, on the 10 Hz HUD poll: the band and giver, due and pay, and (once opened) the details sheet. */
+function _updateJobBlock () {
+  const block = document.getElementById('job-block')
+  if (!block || !_roamerHome) return
+  _syncBackLabel()
+  document.body.classList.toggle('rolling', !vehicleState.parked)   // DEC-570: moving greys the symbols (CSS) but the tent
+  const job = missionSystem?.isOnJob() ? missionSystem.mission : paperRouteSystem?.isCarrying() ? paperRouteSystem.run : null
+  if (job !== _jbJob) { _jbJob = job; _jbCard = job ? _liveCard() : null; _jbAuto = !!_jbCard }
+  const card = _jbCard
+  // DEC-567/568: the details show right after accepting and fold away when the truck leaves the start circle (the state leaves
+  // staging) or the player opens the side list. Not animated yet.
+  if (_jbAuto) {
+    const staged = missionSystem?.isOnJob() ? ['loading', 'staging'].includes(missionSystem.state) : paperRouteSystem?.state === 'staging'
+    if (staged && !document.body.classList.contains('hud-list') && !document.body.classList.contains('hud-menu-on')) _jbDetails = true
+    else { _jbDetails = false; _jbAuto = false }
+  }
+  if (!card) _jbDetails = _jbAuto = false
+  block.classList.toggle('has-job', !!card)
+  // DEC-567 W1/W2: no job but an objective on the readout (the way to Mom's, the waypoint): the same band, reading OBJECTIVE.
+  const objective = !card && ['mission-hud', 'paper-hud'].some(id => document.getElementById(id).style.display === 'block')
+  block.classList.toggle('objective', objective)
+  if (objective) _hudText(document.getElementById('jb-band').children[0], 'OBJECTIVE'), _hudText(document.getElementById('jb-band').children[1], '')
+  block.classList.toggle('details', _jbDetails)
+  document.getElementById('jobdet-row').style.display = card ? '' : 'none'
+  if (!card) return
+  const band = document.getElementById('jb-band').children
+  _hudText(band[0], _jbDetails ? `JOB · ${card.family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[card.family] ?? card.family.toUpperCase()}` : 'JOB')
+  _hudText(band[1], card.sentence[0].t)
+  _hudText(document.getElementById('jb-due'), _jobDueText)
+  const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
+  _hudText(document.getElementById('jb-pays'), pay?.value ?? '')
+  if (!_jbDetails) return
+  // The sheet is the offer card's own table minus the board's clocks, with the live due time written into its row (a 1 Hz
+  // rewrite of the whole sheet would drop the hover on its expand boxes).
+  const sheet = document.getElementById('jb-sheet')
+  const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
+  _setHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
+    + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)}</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job</span></div>`)
+  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
+}
+document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
+document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.target.closest('.jc-x')) _toggleJobDetails(false) })
+document.getElementById('jobdet-icon')?.addEventListener('click', () => _toggleJobDetails())
+// DEC-568: in the open list a row is its words too: a click on the row itself (not on a card inside it) presses its symbol.
+document.getElementById('hud-icons')?.addEventListener('click', (e) => { if (e.target.classList.contains('hud-row')) e.target.querySelector('.hud-icon')?.click() })
+// DEC-570: Job details is N (the first of Z X C V B N not taken: Z camp, X tow, C camera, V truck, B the hold); see the capture keydown above.
 
 // ── FEAT-53: the run wallet (top-right) ────────────────────────────────────────────────────
 // Painted on the ~10 Hz HUD cadence; the snapshot key skips the DOM write when nothing changed
@@ -8406,8 +8910,8 @@ function _renderRunHud () {
   if (!el) return
   const s = economySystem.snapshot()
   // FEAT-103: the camp's gate. Every deed source settles through the wallet, and this poll reads it,
-  // so this is the one place the requisition opens (openLines is idempotent).
-  if (offerBoard && !_paperScenario && s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds) offerBoard.openLines(daySystem.clockH())   // DEC-442: no card (Larry's was a played tutorial's only)
+  // so this is the one place the requisition opens (openLines is idempotent). FEAT-326 slice 5: never with a boss road (the boss replaces it).
+  if (offerBoard && !_paperScenario && !_boss?.end && s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds) offerBoard.openLines(daySystem.clockH())   // DEC-442: no card (Larry's was a played tutorial's only)
   if (daySystem.clockH() >= _eveWakeH()) _endEvening()   // FEAT-170: 07:00 reached awake ends the evening too
   _syncTutCard()       // FEAT-184: the intro's card, back after a resume
   _untilTick()         // DEC-359
@@ -8421,6 +8925,7 @@ function _renderRunHud () {
   if (!storySystem.isActive() || storySystem.isEntering()) return   // FEAT-184: …which may have left for the run's own world
   _pumpTut()           // …and any first-use card waiting its turn
   _checkMidnight()     // FEAT-148: the midnight overlay
+  _updateJobBlock()    // FEAT-342: the Roamer job block's words
   const req = offerBoard?.lines() ?? []
   // FEAT-146: the win — every line delivered, and the last one's result card put away.
   if (req.length && req.every(l => l.state === 'done') && !missionSystem?.isActive() && !_endlessWon) _endRun('win')
@@ -8441,90 +8946,51 @@ function _renderRunHud () {
   el.style.display = 'block'
 }
 
-// ── FEAT-55: the Energy meter (RoR2 ticker, top-right under the wallet) ────────────────────
-// The stage strip scrolls under a fixed centre pointer as energy drains — the strip is the
-// [fullEnergyH … −sleepDebtMaxH] timeline at EM_PX_PER_H, so one in-game hour of waking is a
-// constant number of pixels of scroll. Per-frame (one transform write) because the scroll is
-// the point: at the 24-min day it creeps visibly, exactly the RoR2 feel. Segment widths and
-// colours are derived once from DAY_PARAMS/STAGE_COLOR so the palette and thresholds have one
-// owner; the 2 h sleepy/tired slivers carry no inline label — the title names the current
-// stage in its colour (that's where the text goes when the band is too thin to hold it).
-const EM_PX_PER_H = 25   // also baked into the .em-strip::after hour-tick gradient — keep in step
-const EM_VIEW_W = 100
-let _emEls = null, _emStage = '', _emOn = false
+// ── FEAT-342 (DEC-555): the scrollers ──────────────────────────────────────────────────────
+// Rank, energy and hunger share ONE geometry (index.html .sc): a label, then a tape of equal-width cells sliding under a fixed
+// arrow at the view's middle, toward the next state (the creep is the only warning). tapeX (rank-timer.js) says where a value
+// sits on the tape; the tape is snapped to a device pixel and written only when it moves (PERF-48). TAPE_CELL_W / TAPE_VIEW_W
+// are the CSS --sc-cell / --sc-view, in px at Small UI.
+const TAPE_CELL_W = 79, TAPE_VIEW_W = 251
+function _tapeTo (strip, x) {
+  const dpr = window.devicePixelRatio, t = Math.round((TAPE_VIEW_W / 2 - x) * dpr) / dpr
+  if (strip._x !== t) { strip._x = t; strip.style.transform = `translateX(${t}px)` }
+}
+/** Paint a tape's cells (`<prefix>-<state>`) from the state → colour table that owns them (day.js, economy.js). */
+function _paintCells (prefix, colours) { for (const k in colours) document.getElementById(`${prefix}-${k}`).style.background = colours[k] }
+
+// ── FEAT-55: the Energy meter and (FEAT-198) hunger under it, top-right under the wallet ───
+// The tape is the [fullEnergyH … −sleepDebtMaxH] timeline, one cell a stage, so one in-game hour of waking creeps a different
+// distance in each: sleepy and tired are 2 h cells, rested and exhausted are long. Per frame, because the creep is the point.
+let _emEls = null, _emOn = false, _emKnots = null, _hmKnots = null
 function _updateEnergyMeter () {
   if (!_emEls) {
     const root = document.getElementById('energy-meter')
     if (!root) return
-    _emEls = {
-      root,
-      strip: document.getElementById('em-strip'),
-      stage: document.getElementById('em-stage'),
-      hTitle: document.getElementById('hm-title'),
-      hView: document.getElementById('hm-view'),
-      hStrip: document.getElementById('hm-strip'),
-      hStage: document.getElementById('hm-stage'),
-      segs: {
-        rested:    document.getElementById('em-seg-rested'),
-        sleepy:    document.getElementById('em-seg-sleepy'),
-        tired:     document.getElementById('em-seg-tired'),
-        exhausted: document.getElementById('em-seg-exhausted'),
-      },
-    }
+    _emEls = { root, strip: document.getElementById('em-strip'), hView: document.getElementById('hm-view'), hStrip: document.getElementById('hm-strip') }
+    _paintCells('em-seg', STAGE_COLOR)
+    _paintCells('hm-seg', HUNGER_COLOR)
   }
   const on = storySystem.isActive() && !storySystem.isEntering()
   if (on !== _emOn) {
     _emOn = on
     _emEls.root.style.display = on ? 'block' : 'none'
     if (on) {
-      // Band widths from the LIVE thresholds — they are debug sliders, so lay the strip out each
-      // time it comes up rather than once at boot.
-      const hours = {
-        rested:    daySystem.fullEnergyH() - DAY_PARAMS.sleepyAtH,
-        sleepy:    DAY_PARAMS.sleepyAtH - DAY_PARAMS.tiredAtH,
-        tired:     DAY_PARAMS.tiredAtH,
-        exhausted: -daySystem.debtFloorH(),
-      }
-      for (const [k, el] of Object.entries(_emEls.segs)) {
-        el.style.width = `${hours[k] * EM_PX_PER_H}px`
-        el.style.background = STAGE_COLOR[k]
-      }
-      // FEAT-198: the hunger strip, laid out the same way — the hungerWords bands from the satiety cap
-      // down to 0 h left, then 'hungry' for the hunger ramp (past the ramp the drain is flat, so the bar stops).
-      let top = _emEls.hTop = _hmTopH()
-      for (const [h, w] of DAY_PARAMS.hungerWords) { _hmSeg(w, top - h); top = h }
-      _hmSeg('hungry', DAY_PARAMS.hungryRampH)
+      // Cell boundaries from the LIVE thresholds — they are debug sliders, so lay the tapes out each time they come up.
+      const full = daySystem.fullEnergyH(), top = _hmTopH()
+      _emKnots = [0, full - DAY_PARAMS.sleepyAtH, full - DAY_PARAMS.tiredAtH, full, full - daySystem.debtFloorH()]
+      // FEAT-198: hunger's cells are the hungerWords bands from the satiety cap down to 0 h left, then 'hungry' for the hunger
+      // ramp (past the ramp the drain is flat, so the arrow stops).
+      _hmKnots = [0, ...DAY_PARAMS.hungerWords.map(([h]) => top - h), top + DAY_PARAMS.hungryRampH]
     }
   }
   if (!on) return
-  // PERF-48: each strip is written only when its drawn DEVICE pixel moves. Any inline-style write dirties the page's
-  // style, and the next style-dependent call in the frame (the cluster's ctx.font) then pays a whole-document style
-  // recalculation for it, ~0.3 ms. The strips creep ~0.8 device px a second, so a write every frame was 60 recalcs a
-  // second for under a pixel of motion. Snapped, the bar steps one device pixel at a time (crisp edges, never a
-  // fractional one) and writes about once a second.
-  const e = daySystem.energyH(), dpr = window.devicePixelRatio
-  const ex = Math.round((EM_VIEW_W / 2 - (daySystem.fullEnergyH() - e) * EM_PX_PER_H) * dpr) / dpr
-  if (ex !== _emX) { _emX = ex; _emEls.strip.style.transform = `translateX(${ex}px)` }
-  const st = daySystem.stage()
-  if (st !== _emStage) {
-    _emStage = st
-    _emEls.stage.textContent = st
-    _emEls.stage.style.color = STAGE_COLOR[st]
-  }
-  // FEAT-198 (owner, 2026-11-11): hunger mirrors energy — its word in its colour, then its own scrolling bar.
-  // Hidden with hunger switched off (the debug toggle: hungerWord() is null).
+  _tapeTo(_emEls.strip, tapeX(daySystem.fullEnergyH() - daySystem.energyH(), _emKnots, TAPE_CELL_W))
+  // FEAT-198 (owner, 2026-11-11): hunger mirrors energy. Hidden with hunger switched off (the debug toggle: hungerWord() is null).
   const hLeft = _hmPreviewH ?? daySystem.fedLeftH()
   const hw = daySystem.hungerWord(hLeft)
-  if (hw !== _hmWord) {
-    _hmWord = hw
-    _emEls.hTitle.style.display = _emEls.hView.style.display = hw ? '' : 'none'
-    if (hw) { _emEls.hStage.textContent = hw; _emEls.hStage.style.color = HUNGER_COLOR[hw] }
-  }
-  if (hw) {
-    const top = _emEls.hTop, left = Math.min(top, Math.max(-DAY_PARAMS.hungryRampH, hLeft))
-    const hx = Math.round((EM_VIEW_W / 2 - (top - left) * EM_PX_PER_H) * dpr) / dpr
-    if (hx !== _hmX) { _hmX = hx; _emEls.hStrip.style.transform = `translateX(${hx}px)` }
-  }
+  if (hw !== _hmWord) { _hmWord = hw; _emEls.hView.style.display = hw ? '' : 'none' }
+  if (hw) _tapeTo(_emEls.hStrip, tapeX(_hmTopH() - hLeft, _hmKnots, TAPE_CELL_W))
 }
 /** FEAT-301 (DEC-438, replacing FEAT-283's green box, which ran off the strip on a big meal): hovering "eat" draws the
  *  hunger strip and its word at the level the meal leaves (DaySystem.leftAfterMeal: the one rule eat() applies). `id` null clears it. */
@@ -8533,57 +8999,32 @@ function _previewEat (id) {
   const it = id && ITEMS[id]
   _hmPreviewH = it?.kind === 'food' && it.satiety != null ? daySystem.leftAfterMeal(foodSatietyH(id, _kitAtCamp())) : null
 }
-let _hmWord, _emX, _hmX   // the strips' last written translateX (PERF-48)
+let _hmWord
 /** The hunger strip's full end: the satiety cap (FEAT-250: foods stack up to it — DaySystem.eat). */
 const _hmTopH = () => DAY_PARAMS.satietyCapH
-function _hmSeg (word, hours) {
-  const el = document.getElementById(`hm-seg-${word}`)
-  el.style.width = `${hours * EM_PX_PER_H}px`
-  el.style.background = HUNGER_COLOR[word]
-}
 
-// ── FEAT-87: the live rank timer (RoR2 ticker, top-centre under the mission readout) ───────
-// The job's rank bands — S·A·B·C·D, cut at the thresholds FROZEN at accept × par — laid along a
-// time axis at RT.pxPerS and scrolled under a fixed pointer by the MISSION clock (the same
-// `elapsed` the result card grades on, so the bar and the letter cannot disagree). Pure geometry
-// and the per-frame read live in rank-timer.js; this is the DOM. Per frame, like the Energy
-// meter, because the creep IS the display — and because the escalation (glow, scale, heartbeat)
-// runs on a pulse up to 2 Hz that a 10 Hz poll would stutter.
+// ── FEAT-87: the live rank timer — the rank scroller (FEAT-342, DEC-555) ───────────────────
+// The job's rank bands — S·A·B·C·D, cut at the thresholds FROZEN at accept × par — are the five cells of a tape slid under a fixed
+// arrow by the MISSION clock (the same `elapsed` the result card grades on, so the bar and the letter cannot disagree). Pure
+// geometry and the per-frame read live in rank-timer.js (rankTimerLayout / rankTimerFrame / tapeX); this is the DOM. Per frame,
+// because the creep IS the display. It sits in the job block (bottom left) with the other two scrollers.
 //
-// Binding (SM-INV-3 as amended 2026-08-17; FEAT-87 rulings): NO digits on this surface — the
-// only text is the letter in the title and the letters on the bands. Boundary proximity, never
-// `3:41 remaining`. Calm for the quiet middle of a band; flashy only inside RT.escalateS of the
-// next line (the "glanceable and peripheral" relaxation is local to boundaries). Crossing the
-// offer's bonus gate plays the "bonus lost" beat; crossing the C/D line plays "too slow". Both are
-// display only — the payout underneath is the same continuous line (SM-INV-4).
+// Binding (SM-INV-3 as amended 2026-08-17; FEAT-87 rulings): NO digits on this surface — the only text is the letters on the
+// cells. Boundary proximity, never `3:41 remaining`. The creep toward the next cell is the only warning (DEC-555, DEC-560: no
+// glow, no heartbeat, no letter tile). The offer's bonus gate is a gold mark on the tape; crossing it plays the "bonus lost"
+// beat, crossing the C/D line "too slow". Both are display only — the payout underneath is the same continuous line (SM-INV-4).
 //
-// NOT ON SCREEN UNTIL IT MATTERS [owner, 2026-10-01]: the bar POPS UP RT.appearS seconds before
-// the S/A line (rank-timer.js `shown`) and stays to the end of the job — except the strip itself,
-// which closes RT.closeAfterDS after the C/D line (`barShown`, owner 2026-10-03): in D there is
-// nothing ahead to show. The Rank: D tile stays until the job is finished. Before that it has nothing
-// useful to say and is simply absent. It sits top-centre under #mission-hud / #paper-hud — the
-// spot the "leave the green circle" line and the elapsed readout occupy — not with the wallet.
+// NOT ON SCREEN UNTIL IT MATTERS [owner, 2026-10-01]: the bar shows RT.appearS seconds before the S/A line (rank-timer.js `shown`)
+// and stays to the end of the job; on a courier job only once the goal is near (R-22).
 //
-// THE RANK: READOUT [owner, 2026-10-01 — "something dramatic"]: the band under the pointer as a
-// dark letter on a solid TILE in its colour, floating centred BELOW the card (owner, 2026-10-02:
-// "the card should just be the bar"; the bare glowing letter "isn't doing it", so it is a tile).
-// As a line nears, the tile THUMPS on every kick of the heartbeat — a scale punch and a flash that
-// decay in RT.punchTau, once for the lub and softer for the dub — so it moves with the sound
-// rather than breathing on a sine. When a line goes past the OLD tile cracks in two and the halves
-// tumble away (_rtBreakLetter — two clipped clones, CSS-animated, self-removing) while the new
-// letter slams in.
-//
-// Sources: a POI/Quick job (missionSystem — countdown / staging / running, with `mission.bonus.gate`
-// as the marked line) or a paper round (paperRouteSystem — staging / running). The paper route's
-// letter is graded on par × coverage, which is not known until the round is in; the bar draws the
-// full-coverage bands, i.e. the clock you are held to if you serve everyone, and marks no gate
-// (rounds carry no bonus item).
+// Sources: a POI/Quick job (missionSystem — countdown / staging / running, with `mission.bonus.gate` as the marked line) or a
+// paper round (paperRouteSystem — staging / running). The paper route's letter is graded on par × coverage, which is not known
+// until the round is in; the bar draws the full-coverage bands, i.e. the clock you are held to if you serve everyone, and marks
+// no gate (rounds carry no bonus item).
 const RT = RANK_TIMER_PARAMS
-let _rtEls = null, _rtKey = null, _rtLayout = null, _rtPrev = -1, _rtLetter = '', _rtHot = false
-let _rtBeatT = 0, _rtShown = false, _rtPhase = 0, _rtLastNow = 0
-let _rtKickT = -1   // performance.now()/1000 of the last heartbeat (-1: none since calm) — drives the tile's thump
+let _rtEls = null, _rtKey = null, _rtLayout = null, _rtPrev = -1
+let _rtBeatT = 0, _rtShown = false
 let _rtNearKey = null, _rtNear = false   // R-22: the near-the-goal latch, per job
-let _rtLive = '', _rtLiveInt = 0   // R-28: the band the clock is in NOW + how close the next line is — the promise line's rung
 function _rankTimerSource () {
   const m = missionSystem
   if (m && m.mission && (m.state === 'countdown' || m.state === 'staging' || m.state === 'running')) {
@@ -8609,118 +9050,35 @@ function _rankTimerSource () {
   }
   return null
 }
-// FEAT-113: the job's deadline, "DUE IN: 2h 05m", under the rank tile (owner, 2026-10-15: the due
-// time and the rank timer are related, so they read together). A COUNTDOWN to the deadline since
-// 2026-10-23 (owner; SM-INV-3 amended — it was a fixed clock time). Never to par: the deadline is
-// par × (1 + slack), 1.5–4× par, so the digits never reveal the rank lines. Game time, so it ticks
-// once a game minute (one real second). Its own element in #job-stack, so it shows from accept, and
-// on fragile and haul jobs, which have no rank bar.
-// ── R-17: THE PROMISE LINES — "Reward [icon] Coffee · if 80%+ intact", "Deed 1 if 18+ bundles delivered" ──
-// One format on every type (owner, 2026-10-24: "stylistically align these common information displays
-// so even though they're different they're all familiar to the novice player"), in a dark box so it
-// reads against the sky (the fragile reward used to float bare on #job-g). Each line is the card's own
-// promise restated live, and its COLOUR is the feeler: green with margin, amber on the line, red once
-// lost — fragile by health against its line, haul by the count still aboard, freight is earned on
-// arrival, courier by the letter under the rank bar once that bar is showing (before that the line
-// stays neutral: R-22 hides the clock until the goal is near, and a colour must not leak it early).
-let _jpRoot = null
-function _promiseTone (margin) {   // margin ≥ 0: how far inside the line (1 = comfortable); < 0: lost
-  if (margin == null) return 'var(--text)'
-  if (margin < 0) return 'var(--bad-text)'
-  return `color-mix(in oklch, var(--money) ${Math.round(100 * Math.min(1, margin))}%, var(--warn))`
-}
-// R-28 (owner, 2026-10-24): descending rewards show ONLY THE TIER HELD and its own condition — "1 · 18+
-// bundles", then "1/2 · 14+ bundles", then "no deed" — never the whole ladder (the owner's second note:
-// "1 · below 18" read as if 14–18 still paid 1). A ladder is [{ what, line }] top-down; the held rung is
-// the first whose line the live value still clears. The colour is the margin to that line; a lost
-// reward (or deed) is struck out (R-33).
+// ── R-17: THE PROMISE LINES — "Cargo 14 bundles aboard", and a courier's "Clock S rank - 02:10" ──
+// One format on every type (owner, 2026-10-24), in a box in the job block. FEAT-342 (DEC-560) took the live Deed and Item rows
+// out: the rank scroller's creep says what is about to be lost. The courier's clock (Q-6, owner 2026-10-31) is the held band's
+// line as a countdown until the scroller shows (R-22); the scroller then replaces it.
 function _promiseRows (m) {
   const j = m.mission
   if (!j || !m.isOnJob() || j.expired || j.failed || !j.fromPoi) return null
-  const region = j.terms?.region ?? 1
   const kind = _missionKind(j)
-  // The job's own axis: the live value, the line for a letter, how a line is spoken, and the margin
-  // that counts as comfortable in its units (health: all the headroom; bundles: four spare).
-  let value = null, lineOf, below, marginTo, clock = null
-  if (kind === 'fragile') {
-    const L = _fragileLinesOf(j)
-    if (_freight?.mission === j && _freight.health) value = _freight.health.health
-    lineOf = (l) => L[l]; below = (x) => `${Math.round(x * 100)}%+ intact`
-    marginTo = (x) => (value - x) / Math.max(0.01, 1 - x)
-  } else if (kind === 'haul') {
-    const T = rankTable('haul', region, 'firewood')
-    value = _haul?.mission === j ? _haulAboard() : j.bundles
-    lineOf = (l) => T[l]; below = (x) => `${x}+ bundles`; marginTo = (x) => (value - x) / 4
-  } else if (kind === 'freight') {
-    const T = rankTable('freight', region)
-    value = j.cargoKg; lineOf = (l) => T[l]; below = () => 'upon delivery'; marginTo = () => 1
-  } else {
-    // Courier: the rung is the band the clock is in NOW (_rtLive, read every frame whether or not the
-    // bar is showing — R-22 hides the bar, not the deed you still hold); the margin is how close the
-    // next line is (rank-timer's own escalateS ramp: amber through the last ten seconds). No digits.
-    value = _rtLive ? 4 - 'SABCD'.indexOf(_rtLive) : null
-    lineOf = (l) => 4 - 'SABCD'.indexOf(l); below = (x) => gateText('SABCD'[4 - x])
-    marginTo = () => 1 - _rtLiveInt
-    // Q-6 (owner, 2026-10-31, reversing the no-digits rule): until the rank bar shows (R-22, near the
-    // goal) the held band's line is a countdown above the reward line; the bar then replaces it.
-    if (!_rtShown && _rtLayout && _rtKey === j) {
-      const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
-      if (b && isFinite(b.t1)) {
-        // BUG-245: the minutes are padded too, so the line keeps one width and the centred box (and the Reward row in it) never shifts.
-        const s = Math.max(0, b.t1 - m.elapsed), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
-        clock = { label: 'Clock', what: `finish in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} or better for ${b.letter} rank`, tone: _promiseTone(1 - _rtLiveInt) }
-      }
-    }
-  }
-  const rung = (ladder) => {
-    if (value == null) return { what: ladder[0].what, next: below(ladder[0].line), tone: _promiseTone(null) }
-    const i = ladder.findIndex(r => r.line == null || value >= r.line)
-    const held = ladder[i]
-    if (held.line == null) return { what: held.what, next: null, tone: 'var(--bad-text)', lost: true }
-    return { what: held.what, next: below(held.line), tone: _promiseTone(marginTo(held.line)) }
-  }
-  const rows = clock ? [clock] : []
-  if (j.bonus) rows.push({ label: 'Reward', icon: j.bonus.rewardId, ...rung([{ what: j.bonus.name, line: lineOf(j.bonus.gate) }, { what: j.bonus.name, line: null }]) })
-  // The deed: 1 at the B line, 1/2 at C (SM-INV-14). Freight's C is 0 kg (R-18), so it never reads "0".
-  // R-33: at the bottom it reads "no deed", struck through (owner: "i know i said numbers only").
-  rows.push({ label: 'Deed', ...rung([{ what: '1', line: lineOf('B') }, { what: '1/2', line: lineOf('C') }, { what: 'no deed', line: null }]) })
-  // QUAL-36 (DEC-298): a courier job's deed and item are coloured by how close the reward is to
-  // being lost, off the rank under the clock right now (rewardTone): green / amber / red, struck through once gone.
-  if (!kind && _rtLive) {   // courier = no kind
-    const TONE = { good: 'var(--money)', warn: 'var(--warn)', bad: 'var(--bad-text)', gone: 'var(--bad-text)' }
-    for (const r of rows) {
-      if (r.label !== 'Deed' && r.label !== 'Reward') continue
-      const keepOf = r.label === 'Deed' ? (l) => DEED_KEEP[l]
-        : (l) => RANK_ORDER.indexOf(l) <= RANK_ORDER.indexOf(j.bonus.gate) ? 'item' : 'none'
-      const t = rewardTone(keepOf, _rtLive)
-      r.tone = TONE[t]; r.lost = t === 'gone'
-    }
-  }
-  // R-29: the load's count lives here too (it was its own bare line, #job-cargo), so the overlay is one box.
-  if (kind === 'haul') rows.unshift({ label: 'Cargo', what: `${value} bundle${value === 1 ? '' : 's'} aboard`, tone: 'var(--text)' })
-  else if (kind === 'freight') rows.unshift({ label: 'Cargo', what: `${j.cargoKg} kg`, tone: 'var(--text)' })
-  return rows
+  if (kind === 'haul') { const n = _haul?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
+  if (kind === 'freight') return [{ label: 'Cargo', what: `${j.cargoKg} kg` }]
+  if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
+  const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
+  if (!b || !isFinite(b.t1)) return null
+  // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
+  const s = Math.max(0, b.t1 - m.elapsed), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
+  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` }]   // DEC-567: one line, "S rank - 02:56"
 }
-// BUG-245: the rows (label, icon, struck-out or not) are built only when they change; the live text and colour are then
-// written into the SAME elements. Rebuilding the whole box each second re-created the reward icon every tick.
-let _jpKey = null
+// BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.
+let _jpRoot = null, _jpKey = null
 function _updateJobPromise () {
   if (!_jpRoot) { _jpRoot = document.getElementById('job-promise'); if (!_jpRoot) return }
-  const rows = storySystem.isActive() && !storySystem.isEntering() ? _promiseRows(missionSystem) : null
-  const key = rows?.length ? rows.map(r => `${r.label}|${r.icon ?? ''}|${r.lost ? 1 : 0}`).join('\n') : ''
-  const text = (r) => `<span${r.lost ? ' class="jp-lost"' : ''}>${r.what}</span>${r.next ? ` · ${r.next}` : ''}`   // R-33: lost = struck out
+  const rows = storySystem.isActive() && !storySystem.isEntering() ? (_bossLive() ? _bossRows() : _promiseRows(missionSystem)) : null   // FEAT-326 (DEC-528)
+  const key = rows ? rows.map(r => r.label).join('|') : ''
   if (key !== _jpKey) {
     _jpKey = key
-    _jpRoot.innerHTML = key ? rows.map(r => `<div class="jp-row"><span class="rt-label${r.label === 'Deed' ? ' jp-deed' : ''}">${r.label}</span>`
-      + (r.icon ? `<img src="assets/items/${r.icon}.png" alt="" onerror="this.style.display='none'">` : '') + `<span class="jp-text"></span></div>`).join('') : ''
+    _jpRoot.innerHTML = rows ? rows.map(r => `<div class="jp-row"><span class="jp-l">${r.label}</span><span class="jp-text"></span></div>`).join('') : ''
     _jpRoot.style.display = key ? 'block' : 'none'
   }
-  if (!key) return
-  rows.forEach((r, i) => {
-    const el = _jpRoot.children[i].querySelector('.jp-text'), html = text(r)
-    if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html }
-    if (el.style.color !== r.tone) el.style.color = r.tone
-  })
+  rows?.forEach((r, i) => _hudText(_jpRoot.children[i].querySelector('.jp-text'), r.what))
 }
 // R-23 (owner, 2026-10-24): the top-centre readout lands the bad news LIVE — the moment the job turns,
 // not on the result card. Persistent while the condition holds; a partial spill flashes for a beat.
@@ -8754,88 +9112,48 @@ function _updateJobDue () {
   }
   _jobDueText = Number.isFinite(h) ? formatGameDuration(h - daySystem.clockH()) : ''
 }
-const _dueSuffix = () => _jobDueText ? ` · due in ${_jobDueText}` : ''
+const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 function _updateRankTimer () {
   if (!_rtEls) {
     const root = document.getElementById('rank-timer')
     if (!root) return
-    _rtEls = { root, strip: document.getElementById('rt-strip'), gate: document.getElementById('rt-gate'),
-               letter: document.getElementById('rt-letter'), letterBox: document.getElementById('rt-letter-box'),
-               beat: document.getElementById('rt-beat'), card: document.getElementById('rt-card'), segs: [] }
+    _paintCells('rt-seg', RANK_COLOR)
+    _rtEls = { root, strip: document.getElementById('rt-strip'), gate: document.getElementById('rt-gate'), beat: document.getElementById('rt-beat') }
   }
+  const E = _rtEls
   const src = (storySystem.isActive() && !storySystem.isEntering()) ? _rankTimerSource() : null
   if (!src) {
     if (_rtKey !== null) {       // the job ended or was put down: hide once, forget the layout
-      _rtKey = null; _rtLayout = null; _rtHot = false; _rtShown = false; _rtLive = ''; _rtLiveInt = 0
-      _rtEls.root.style.display = 'none'
-      _rtEls.root.classList.remove('rt-lost', 'rt-slow', 'rt-in', 'rt-closed')
-      _rtEls.card.style.boxShadow = ''; _rtEls.card.style.borderColor = ''
-      _rtEls.letterBox.style.scale = ''; _rtEls.letterBox.style.filter = ''
+      _rtKey = null; _rtLayout = null; _rtShown = false
+      E.root.style.display = 'none'
+      E.root.classList.remove('rt-lost', 'rt-slow')
     }
     return
   }
-  const E = _rtEls
   if (src.key !== _rtKey) {
-    // A new job in hand: rebuild the strip from its contract. One DOM build per accept.
+    // A new job in hand: lay the tape out from its contract (the gate's mark is the only part that moves with it).
     _rtKey = src.key
     _rtLayout = rankTimerLayout(src.par, src.thresholds, src.gate)
-    _rtPrev = -1; _rtLetter = ''; _rtHot = false; _rtShown = false
-    E.letterBox.style.scale = ''; E.letterBox.style.filter = ''; _rtKickT = -1   // the last job may have ended mid-thump
-    for (const el of E.segs) el.remove()
-    E.segs = []
-    for (const sh of E.letterBox.querySelectorAll('.rt-shard')) sh.remove()
-    E.letter.classList.remove('rt-slam')
-    E.root.classList.remove('rt-lost', 'rt-slow', 'rt-in', 'rt-closed')
+    _rtPrev = -1; _rtShown = false
+    E.root.classList.remove('rt-lost', 'rt-slow')
     E.root.style.display = 'none'
     E.gate.classList.remove('lost')
-    if (_rtLayout) {
-      for (const b of _rtLayout.bands) {
-        const el = document.createElement('div')
-        // D runs off the end of any window the strip can show — par again, plus the view.
-        const w = (isFinite(b.t1) ? b.t1 - b.t0 : src.par + RT.viewW / RT.pxPerS) * RT.pxPerS
-        el.className = w > RT.viewW / 2 ? 'rt-seg wide' : 'rt-seg'   // wide: letter at the left edge
-        el.style.width = `${w}px`
-        el.style.background = RANK_COLOR[b.letter]
-        el.textContent = w >= 8 ? b.letter : ''   // a word half-clipped reads worse than none
-        E.strip.insertBefore(el, E.gate)
-        E.segs.push(el)
-      }
-      if (_rtLayout.gateT != null) {
-        E.gate.style.left = `${_rtLayout.gateT * RT.pxPerS}px`
-        E.gate.style.display = 'block'
-      } else E.gate.style.display = 'none'
-    }
+    E.gate.style.display = _rtLayout?.gateT != null ? 'block' : 'none'
+    if (_rtLayout?.gateT != null) E.gate.style.left = `${tapeX(_rtLayout.gateT, _rtLayout.tape, TAPE_CELL_W)}px`
   }
   if (!_rtLayout) return
   const e = src.elapsed
   const f = rankTimerFrame(_rtLayout, e, _rtPrev < 0 ? e : _rtPrev, RT)
   _rtPrev = e
-  _rtLive = f.letter; _rtLiveInt = f.intensity
-  // The pop: a paper round pops appearS before the S/A line; a courier job pops when the goal is
-  // near (R-22, `src.near`). Then on for the rest of the job (the rt-in class runs the entrance once).
-  const now = performance.now() / 1000
+  // A paper round shows appearS before the S/A line; a courier job when the goal is near (R-22, `src.near`); then to the end.
   const shown = src.near != null ? src.near : f.shown
-  if (shown !== _rtShown) {
-    _rtShown = shown
-    E.root.classList.toggle('rt-in', shown)
-  }
+  _rtShown = shown
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
-  // Deep in D the strip closes (rank-timer.js closeAfterDS); the tile below it stays to the end.
-  E.root.classList.toggle('rt-closed', !f.next && e >= _rtLayout.slowT + RT.closeAfterDS)
-  // The scroll: the pointer is at pointerFrac of the view; the strip's origin (elapsed 0) slides
-  // left of it by elapsed × pxPerS.
-  E.strip.style.transform = `translateX(${RT.viewW * RT.pointerFrac - e * RT.pxPerS}px)`
-  if (f.letter !== _rtLetter) {
-    const old = _rtLetter
-    _rtLetter = f.letter
-    if (old) _rtBreakLetter(old)   // a line went past: the old letter breaks and falls
-    E.letter.textContent = f.letter
-    E.letterBox.style.background = RANK_COLOR[f.letter]   // the tile; the letter on it is dark (CSS)
-    if (old) { E.letter.classList.remove('rt-slam'); void E.letter.offsetWidth; E.letter.classList.add('rt-slam') }
-  }
-  // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed
-  // on the clock so a second beat can re-trigger it). Both fire once, on the crossing frame.
+  _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
+  // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
+  // re-trigger it). Both fire once, on the crossing frame.
+  const now = performance.now() / 1000
   if (f.lost || f.slow) {
     E.root.classList.remove('rt-lost', 'rt-slow')
     void E.root.offsetWidth    // restart the CSS animation if a beat is already playing
@@ -8846,63 +9164,6 @@ function _updateRankTimer () {
   } else if (_rtBeatT && now >= _rtBeatT) {
     _rtBeatT = 0
     E.root.classList.remove('rt-lost', 'rt-slow')
-  }
-  // The escalation. Calm = no inline style at all (reset once). Near a line: a glow in the colour
-  // of the band about to be lost, beating faster as it nears, with a heartbeat kick on every peak
-  // that the rank tile thumps in time with. The card itself does NOT move (owner, 2026-10-02: the old
-  // sideways shake is gone). The bonus gate and the C/D line hit harder than the S/A, A/B lines
-  // you were not banking on.
-  const i = f.intensity
-  if (i <= 0) {
-    if (_rtHot) {
-      _rtHot = false; _rtPhase = 0
-      E.card.style.boxShadow = ''; E.card.style.borderColor = ''
-      E.letterBox.style.scale = ''; E.letterBox.style.filter = ''; _rtKickT = -1
-    }
-    _rtLastNow = now
-    return
-  }
-  // ONE oscillator. Its frequency ramps pulseHzMin → pulseHzMax (48 → 140 bpm) with intensity² —
-  // slow for most of the approach, then quickly up to a racing heartbeat at the line. The phase
-  // INTEGRATES (phase += 2π·f·dt) so the frequency ramp is continuous: no jumps as f changes.
-  // Everything the escalation moves — the card's glow, the heartbeat and the tile's thump — rides
-  // this one signal. The heartbeat fires on the step the phase crosses a PEAK (sin = 1, i.e. phase =
-  // π/2 + 2πk), so the lub lands as the glow tops out.
-  const dtF = _rtHot ? Math.min(0.1, now - _rtLastNow) : 0
-  _rtLastNow = now; _rtHot = true
-  const freq = RT.pulseHzMin + (RT.pulseHzMax - RT.pulseHzMin) * i * i
-  const peaksBefore = Math.floor((_rtPhase - Math.PI / 2) / (2 * Math.PI))
-  _rtPhase += 2 * Math.PI * freq * dtF
-  const osc = Math.sin(_rtPhase)
-  const weight = f.heavy ? 1 : 0.5
-  if (Math.floor((_rtPhase - Math.PI / 2) / (2 * Math.PI)) > peaksBefore) {
-    playHeartbeat((RT.heartMin + (1 - RT.heartMin) * i) * weight)
-    _rtKickT = now
-  }
-  const pulse = 0.5 + 0.5 * osc                       // 0..1, the same rhythm for every effect
-  const colour = RANK_COLOR[f.letter]
-  E.card.style.borderColor = colour
-  E.card.style.boxShadow = `0 0 ${((3 + 16 * i * pulse) * weight).toFixed(1)}px ${colour}, 0 2px 10px rgba(0,0,0,0.45)`
-  // The tile's thump: an exponential punch on each kick, the lub at full and the dub
-  // HEARTBEAT_DUB_DELAY later at HEARTBEAT_DUB_LEVEL — the same two hits heartbeat-audio.js plays.
-  const env = (t) => (t >= 0 ? Math.exp(-t / RT.punchTau) : 0)
-  const k = _rtKickT < 0 ? 0
-    : env(now - _rtKickT) + HEARTBEAT_DUB_LEVEL * env(now - _rtKickT - HEARTBEAT_DUB_DELAY)
-  E.letterBox.style.scale = `${(1 + RT.punchScale * (0.4 + 0.6 * i) * weight * k).toFixed(3)}`
-  E.letterBox.style.filter = `brightness(${(1 + 0.6 * k).toFixed(3)})`
-}
-// The break: two clones of the OLD tile (its colour, its letter), each clipped (CSS) to one side of
-// a jagged crack, dropped over the tile; their fall animations remove them when done. It sounds
-// like a car side window going (glass-audio.js).
-function _rtBreakLetter (old) {
-  playGlassBreak()
-  for (const side of ['l', 'r']) {
-    const sh = document.createElement('span')
-    sh.className = `rt-shard ${side}`
-    sh.textContent = old
-    sh.style.background = RANK_COLOR[old]
-    sh.addEventListener('animationend', () => sh.remove(), { once: true })
-    _rtEls.letterBox.appendChild(sh)
   }
 }
 
@@ -8947,8 +9208,9 @@ function _acceptOffer () {
   // FEAT-103: a requisition line taken AWAY from its source (at the camp) is untimed until you park there.
   if (missionSystem.mission?.line && missionSystem.startZoneExitDist() <= 0) missionSystem.mission.approach = true
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
+  const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) gpsSystem?.markStart()   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect) }   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) economySystem.spend(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
@@ -9010,6 +9272,7 @@ function _refreshParkedOffers () {
 // leave the mode. (Leaving is the pause menu's job.) Walking away
 // from an offer is an ordinary thing to do; quitting the game mode is not. FEAT-197: from a shop's jobs, back to the shop.
 document.getElementById('mp-decline')?.addEventListener('click', _declineOffer)
+document.getElementById('mp-map')?.addEventListener('click', () => _setMapOpen(true, missionSystem?.markers()))   // DEC-573: the map, framed on this offer's route
 document.getElementById('mp-regen')?.addEventListener('click', () => missionSystem.regenerate())
 document.getElementById('mp-retry')?.addEventListener('click', () => missionSystem.retry())
 // FEAT-30 calibration: dump the finished run's route shape + score to a file. A score alone can't
@@ -9201,6 +9464,7 @@ addPropGui(_gui, {
 addGpsGui(_gui, gpsSystem)
 // QUAL-02: sky/lighting tuning folder (self-contained — attaches to _gui like the props folder).
 skySystem.addGui(_gui)   // the moon's folder sits inside it
+cloudSystem.addGui(_gui)   // FEAT-335
 // FEAT-47: story day clock folder (self-contained, same pattern).
 daySystem.addGui(_gui)
 // FEAT-53: economy folder — wallet/deeds/tier read-outs + the PROVISIONAL k and cap tunables.
@@ -9986,6 +10250,7 @@ const storySystem = new StorySystem({
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, LOAD_HINT_STORY); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
+  onStoryRoad: (x, z) => _onBossRoads(x, z),   // FEAT-326 PROTOTYPE: the wall leaves the boss world's roads alone
   /**
    * One step of the region routing warm. Widens the play RoadSystem to the region radius and pumps
    * warmBandComplete(), which dispatches every un-cached connection in the band to the road Worker
@@ -10049,6 +10314,7 @@ const storySystem = new StorySystem({
    */
   onRegionLive: (center, radius) => {
     if (!center) return
+    document.body.classList.add('roamer'); _mountRoamerHud(true)   // FEAT-342 (DEC-547): the Roamer storyline's look; scenarios are story runs too. Off in onRegionExit.
     // FEAT-47: the run's clock opens at dayStartHour and takes over the sky — FEAT-170: a NEW run's at the
     // opening's 7:30 pm on day 0 (a resume puts its own clock back below).
     if (_paperScenario) daySystem.start(1, DAY_PARAMS.dayStartHour)   // FEAT-62: a working morning, no opening
@@ -10082,6 +10348,10 @@ const storySystem = new StorySystem({
     // BUG-85: only the main piece hosts POIs and customers — stranded pieces get none.
     const mainNodes = storySystem.region()?.nodes ?? null
     poiSystem.build(center, radius, mainNodes)
+    // FEAT-326 slice 4 PROTOTYPE: the boss world, from the seed (never saved); moves the camp, before the houses' pads. Slice 10:
+    // a fresh run on a seed with no boss road is refused (story.js _goLive → onSeedRejected re-rolls, as for a condemned road);
+    // a resume or the tutorial keeps today's answer, the mission marked done.
+    if (!_buildBossWorld(center, radius) && !_pendingResume && !_paperScenario) { console.info('[FEAT-326] no boss road — the seed is refused'); return false }
     // FEAT-61: AFTER build() — mom is a newspaper customer, and she is a roster POI, so the roster
     // has to exist before customers() can be asked who receives a paper. FEAT-295: it adds the route houses' pads to
     // the roster's, so the re-bake below (storyPadReach) carves both.
@@ -10140,6 +10410,7 @@ const storySystem = new StorySystem({
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
+    document.body.classList.remove('roamer'); _mountRoamerHud(false)   // FEAT-342
     runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
       _paperScenario = null
@@ -10328,7 +10599,7 @@ let _runWorld = null       // ...and the world knobs, so a BUG-100 re-roll keeps
 // FEAT-296 (DEC-433): ...and its rules, one level per difficulty row — RUN state: copied from the setup page when a new
 // game starts, carried by the save, kept across the tutorial's world hop and a re-roll, Classic in a scenario.
 let _runRules = CLASSIC_RULES
-let _endlessWon = false    // FEAT-296: an endless run's camp card has been shown (saved: it never shows again)
+let _endlessWon = false    // DEC-536: the run's win card has been shown and the player kept playing (saved: it never shows again; the old endless row's save key)
 let _towsUsed = 0          // DEC-475: the run's free tows taken (saved); the tows row says how many it has
 /** FEAT-296: the rules in play — the run's own in a story run past its tutorial (DEC-151: the tutorial plays Classic),
  *  Classic everywhere else (free roam, the lab, the menu). */
@@ -10427,6 +10698,7 @@ function _disarmJobCancel () {
   _jobCancelArm = 0
   const b = document.getElementById('job-cancel')
   if (b) { b.classList.remove('armed'); b.innerHTML = _jobCancelLabel() }
+  _syncHudList()
 }
 // FEAT-96: on a strapped job the button reads "clean up cargo" — the load has to come off before the
 // job can go, and that costs CLEANUP_H on the day clock. Same two-click confirm, same slot lock.
@@ -10442,17 +10714,20 @@ function _strappedJob () {
   return !paperRouteSystem.isCarrying() && !!missionSystem?.isOnJob() && !!missionSystem.mission?.load
 }
 function _jobCancelLabel () {
-  if (_expiredJob()) return vehicleState.parked ? keycap('J') + 'mission expired' : parkPrompt('mission expired')   // FEAT-113
+  if (_expiredJob()) return vehicleState.parked ? keycap('J', false) + 'Mission expired' : parkPrompt('mission expired')   // FEAT-113
   if (!vehicleState.parked) return parkPrompt('park to abandon')
   // An intact strapped load still costs the clean-up hour, but it reads "abandon job" (owner,
   // 2026-10-15: "clean up" only once the cargo is actually wrecked).
-  return keycap('J') + (_strappedJob() && missionSystem.mission.failed ? 'cargo destroyed · clean up' : 'abandon job')   // FEAT-97
+  return keycap('J', false) + (_strappedJob() && missionSystem.mission.failed ? 'Cargo destroyed · clean up' : 'Abandon job')   // FEAT-97; FEAT-342 (DEC-557): J is the keyboard's, the pad walks the menu
 }
 function _syncJobCancel (hud, on) {
   const b = document.getElementById('job-cancel')
   if (!b) return
-  if (on && b.parentElement !== hud) { _disarmJobCancel(); hud.appendChild(b) }
-  if (b.parentElement !== hud) return   // the other HUD owns it; leave it alone
+  // FEAT-342 (DEC-557): in the Roamer HUD the button is the hold-B menu's last row, so it lives with the symbols (#hud-icons);
+  // `b._hud` still says which HUD (mission or paper) owns it.
+  const home = _roamerHome ? document.getElementById('hud-icons') : hud
+  if (on && (b._hud !== hud || b.parentElement !== home)) { _disarmJobCancel(); b._hud = hud; home.appendChild(b) }
+  if (b._hud !== hud) return   // the other HUD owns it; leave it alone
   b.style.display = on ? '' : 'none'
   if ((!on || !vehicleState.parked) && _jobCancelArm) _disarmJobCancel()
   if (on && !_jobCancelArm) { const t = _jobCancelLabel(); if (b.innerHTML !== t) b.innerHTML = t }
@@ -10468,6 +10743,9 @@ function _abandonCargo () {
   return null
 }
 document.getElementById('job-cancel')?.addEventListener('mousedown', (e) => e.preventDefault())
+document.getElementById('job-cancel')?.addEventListener('disarm', _disarmJobCancel)   // DEC-574: hud-menu.js, a B press while armed
+pad.abandonArmed = () => !!_jobCancelArm         // DEC-574: the pad's A confirms it (gamepad.js sends the click, not the drive key)
+pad.abandonConfirm = () => document.getElementById('job-cancel')?.click()
 document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   const b = e.currentTarget
   if (!vehicleState.parked) return
@@ -10480,10 +10758,11 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   }
   if (!_jobCancelArm) {
     _jobCancelArm = setTimeout(_disarmJobCancel, JOB_CANCEL_ARM_S * 1000)
-    b.classList.add('armed')
-    // FEAT-96: say the clean-up cost. FEAT-195: armed, the pad's confirm is a plain B (the armed abandon is the B
-    // menu's pre-selection, BUG-120), so its keycap reads B, not the arming's B + ↑.
-    b.innerHTML = keycap('J', padRoleName('menu')) + (_strappedJob() ? `confirm? <small>· takes ${CLEANUP_H} hour</small>` : 'confirm?')
+    b.classList.add('armed'); _syncHudList()
+    // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad)
+    // and its back (Esc / B); FEAT-96: say the clean-up cost.
+    const back = `<span class="kc-kb">Esc</span><span class="kc-pad">B</span> back`
+    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · takes ${CLEANUP_H} h · ${back}` : `abandon job? · ${back}`)
     return
   }
   _disarmJobCancel()
@@ -10492,11 +10771,11 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   if (id) offerBoard?.abandon(id, daySystem.clockH())
 })
 // FEAT-125 pad audit [DEFAULT]: J presses the same button from the keyboard (the pad's way is the B menu's last
-// entry) — not while typing, nor under a menu, where the HUD it sits on is not the player's.
+// entry, DEC-557) — not while typing, nor under a menu, where the HUD it sits on is not the player's.
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || e.key.toLowerCase() !== 'j' || e.target?.tagName === 'INPUT' || pad.menuActive()) return
+  if (e.repeat || (e.key.toLowerCase() !== 'j' && !(e.key === 'Enter' && _jobCancelArm)) || e.target?.tagName === 'INPUT' || pad.menuActive()) return   // DEC-574: Enter confirms an armed abandon too
   const b = document.getElementById('job-cancel')
-  if (b?.offsetParent) b.click()
+  if (b && b.style.display !== 'none') b.click()   // FEAT-342: shown or not (the Roamer HUD hides it but for the held-B list), it is there while a job is
 })
 // FEAT-41: back out to the main menu. The mode is left FIRST — dropping to a menu while story mode
 // still holds a frozen region and a live day clock would leave both running behind the scene.
@@ -10730,7 +11009,8 @@ function _loseLife (kind) {
   damageModel.publish(RANGER_PARAMS)
   const f = vehicleState.fuel
   if (f) { f.gal = Math.max(f.gal, LIFE_FLOOR * RANGER_PARAMS.fuelTankGal); f.dry = false }
-  _resetToRoad()
+  if (_bossLive()) _bossFail('a wreck')   // FEAT-326: a lost life on the boss road is a reset: the attempt fails, back at the camp
+  else _resetToRoad()
 }
 
 /** End the run `kind` ('win' | 'crash' | 'broke' | 'towel'). The first ending wins. */
@@ -10740,10 +11020,10 @@ function _endRun (kind) {
   // DEC-475: death off — a fatal crash or a breakdown (DEC-001's two deaths) is a lost life; winning and giving up still end.
   if ((kind === 'crash' || kind === 'broke') && !DIFFICULTY_ROWS.death[_rulesNow().death].on) { _loseLife(kind); return }
   if (kind === 'win') putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox })   // FEAT-205: free roam can fit it
-  // FEAT-296 (DEC-433): endless — the camp is a milestone, not the end. Its card shows once (the grade, the summary), the
-  // save stays, and its one button, "keep playing", hands the run back: the board keeps posting, prices keep climbing,
-  // and the run ends only by dying or the towel.
-  const goesOn = kind === 'win' && DIFFICULTY_ROWS.endless[_runRules.endless].on
+  // DEC-536 (retires the endless row of DEC-433/475): EVERY win
+  // asks — "keep playing" (a full tank, the run goes on in the world, the save kept) or "end run" (the save discarded as a
+  // finished run's is, then the main menu). So a win keeps the save until "end run" is clicked; the card shows once.
+  const goesOn = kind === 'win'
   if (goesOn) _endlessWon = true
   else _discardRunSave()
   // Read the run as it ended, before the clock moves on behind the card.
@@ -10757,7 +11037,8 @@ function _endRun (kind) {
     _closeMenus()   // BUG-183: the card owns the screen
     document.getElementById('re-title').textContent = title
     document.getElementById('re-body').innerHTML = body
-    document.getElementById('re-keep').style.display = goesOn ? '' : 'none'
+    document.getElementById('re-keep').style.display = goesOn ? '' : 'none'   // [DEFAULT] the pad's first pick: "keep playing" (first in the row)
+    document.getElementById('re-end').style.display = goesOn ? '' : 'none'
     document.getElementById('re-menu').style.display = goesOn ? 'none' : ''
     document.getElementById('run-end').style.display = 'block'
     _runEndOpen = true
@@ -10851,8 +11132,10 @@ function _upgradeRows (row) {
 /** FEAT-242 (DEC-481): the run log's ONE download, from inside the click that ends or leaves the run (a click-started download is never blocked). */
 function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow() }
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })
-document.getElementById('re-keep')?.addEventListener('click', () => {   // FEAT-296: the endless camp card hands the run back
+document.getElementById('re-end')?.addEventListener('click', () => { _discardRunSave(); _backToMenu(); _downloadRunLog() })   // DEC-534: "end run sends you to the main menu"
+document.getElementById('re-keep')?.addEventListener('click', () => {   // DEC-534: "keep playing gives you a full gas tank and you stay in the world"
   _downloadRunLog()
+  const f = vehicleState.fuel; f.gal = RANGER_PARAMS.fuelTankGal; f.dry = false
   document.getElementById('run-end').style.display = 'none'
   _runEndOpen = false
 })
@@ -11075,10 +11358,10 @@ document.addEventListener('keydown', e => {
   // BUG-119: Esc / pad B on the towel's confirm is its back — it fell through to the pause toggle, which showed the
   // menu over the still-open card, and the pad (menu-nav reads the card first) kept driving the card.
   if (document.getElementById('towel-card').style.display === 'flex') { document.getElementById('tc-back').click(); return }
-  // FEAT-90: an open damage screen takes Esc too — one press closes it, the next one pauses.
-  if (damageScreen.isOpen) { damageScreen.close(); return }
-  if (inventoryScreen.isOpen) { inventoryScreen.close(); return }   // FEAT-122: same rule
-  if (serviceScreen.isOpen && !map2d.isOpen()) { serviceScreen.back(); return }   // SM-3: same rule (the map over it goes first); FEAT-212: a full cart asks first
+  // FEAT-90: an open damage screen takes Esc too — one press closes it, the next one pauses. FEAT-122 / SM-3: same rule for the
+  // inventory and the shop (the map over it goes first). DEC-573: the cards, the Recovery card, the map and the job details are
+  // the same walk (_topWindowClose), and B (key or pad) is the same BACK; only with nothing open does Esc pause.
+  if (document.getElementById('pause-menu')?.style.display !== 'flex') { const close = _topWindowClose(); if (close) { close(); return } }
   // There is nothing to pause while the stage owns the screen — the sim is held, and the pause menu
   // is one of the panels body.stage-on hides, so it would open invisibly. Esc steps back out of the
   // settings page and is otherwise inert until the world is handed back.
@@ -11088,12 +11371,6 @@ document.addEventListener('keydown', e => {
   if (el.classList.contains('settings')) { _closeSettings(); return }   // Esc steps back to the pause list
   // Esc / pad B is the general BACK (owner, 2026-10-20): a card up steps back out of it, then the map
   // closes — only with neither does it pause. Not while paused: there Esc resumes, as before.
-  if (el.style.display !== 'flex') {
-    const back = _cardBackButton()
-    if (back) { back.click(); return }
-    if (_recoveryOpen) { _recoveryOpen = false; _updateRecovery(); return }   // BUG-113: the Recovery card has no back button of its own
-    if (map2d.isOpen()) { map2d.hide(); return }
-  }
   if (el.style.display === 'none' || el.style.display === '') {
     _showPauseMenu()
   } else {
@@ -11361,6 +11638,7 @@ function loop (t) {
       else if (_paperScenario) _restartPaperScenario()   // FEAT-62: back to Larry's, same rung
       else if (_barrelCube) _buildBarrelCube(_barrelCube.side, _barrelCube.count)   // a fresh cube AND a fresh run-up
       else if (_tutDrive()) _resetToRoad()   // FEAT-170: the tutorial puts you back on the road
+      else if (_bossLive()) _bossFail('reset')   // FEAT-326 (owner, 2026-11-23): a reset during the boss fails the attempt: back at the camp
       else void _reseatTruckAtSpawn()
     }
 
@@ -12035,7 +12313,11 @@ function loop (t) {
   if (!(_simHeld || _genHold || _heldPause())) {
     rockslides.update(frameTime, { x: vehicleState.position.x, y: vehicleState.position.y, z: vehicleState.position.z,
       vx: vehicleState.velocity.x, vz: vehicleState.velocity.z }, !_labActive && !_inTutorial(), _slideStory())
+    bossSlide.update(frameTime)   // FEAT-326 PROTOTYPE: charge fuses + the blast flash
+    if (storySystem.isActive()) _bossTick(frameTime)   // FEAT-326 slice 4 PROTOTYPE: the boss road's slides, charges and end
   }
+  stepFuseAudio(bossSlide.flights, camera.position, !(_simHeld || _genHold || _heldPause()))   // FEAT-341: fuses fade with distance
+  _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
   vehicleState.position  = _physPos
@@ -12049,6 +12331,7 @@ function loop (t) {
 
   // The sky box and the moon billboard follow the posed camera; a playing debug cycle advances.
   skySystem.update(camera)
+  cloudSystem.update(camera, frameTime)   // FEAT-335: drift; re-places only when the camera crosses a cell
   // Unlit particles get the look's irradiance as a flat multiplier (see SkySystem.particleLight).
   // Pushed here, once, rather than threaded through three different update() signatures.
   skySystem.particleLight(_particleLight)

@@ -10,9 +10,17 @@ source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fig
 # FEAT-326: The blasting run — one boss mission for the arc trial
 
 ## Next steps
-- DESIGN ONLY for the boss itself. Step 1 is built on `land/feat-326-rock-rest-cost`: our own JavaScript cost per resting rock (lever 3), a pure win for today's slides, awaiting landing.
-- Rigid-body ceiling measured (§ Research below): ≈ 300 rocks per slide (≤ 400 awake), ≈ 1500 total, one slide awake at a time.
-  Owner calls it raises: a collider simpler than the drawn rock (12-vertex hull, 2.2× cheaper) and ~1500 rocks against DEC-400's 5–15.
+- **Slice 15 built** (the owner's 11-28 drive, DEC-527..530, 533; Log 2026-11-28 slice 15): the start hour from par to 21:18, the
+  boss HUD (road left at the top, Charges row, a Clock row from 90 s), the preparation card at any hour (3/4 tank, power vs the V6,
+  HD or off-road suspension, energy frozen through the wait), emergency gas + all four packs at the camp, the way out arms the edge
+  return (the barrier hole), boss lines in the run log. Owner drive on :3889; read the file with `node tools/run-log-summary.mjs`.
+- Owner calls still open: par's tightness (DEC-527 "we can work on actual passing time later": the slice-15 Log has his two runs
+  against the derived start), the placeholder words (`PREP_TEXT`, the HUD rows, the take/fail lines), card calls 3, 5, 8.
+- Road smooth at slide sites: built (Log 2026-11-29, gate `boss-deck-smooth`); owner drive on :3889 + the 3 m dig call.
+- The load (DEC-532, ASSET-94): built, strapped at the take (Log 2026-11-29 load); owner look on :3889.
+- Not built, owner rulings waiting: charge juice (FEAT-341);
+  tire strength (DEC-531, FEAT-340); the AT pops on rubble (BUG-281).
+- Lever 3 (`land/feat-326-rock-rest-cost`) awaits landing; the prototype branch is built on it.
 
 ## Summary
 One pass-or-fail mission replaces the 5-mission expedition camp ending in the arc trial (FEAT-325). The player
@@ -123,9 +131,29 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
 - [x] Lever 3 built: the wheel query asks the engine's broad phase, the pose cache and debris sync follow the engine's move events.
 - [ ] Census: how much the route's bends and grade still vary at constant par, over random seeds.
 - [ ] Seven rock sizes (asset tickets).
-- [ ] Charges: throw, blast impulse, split and delete rules.
-- [ ] Route pick, slide placement, clock, retry, rubble removal.
-- [ ] Preparation card.
+- [x] Prototype slice 1 (physics core): one 150-rock slide, 7 oblong sizes, 12-point hulls, 12 thrown charges, split/delete (branch `proto/feat-326-boss`).
+- [ ] Charges: throw, blast impulse, split and delete rules — the owner's drive of the prototype settles the [DEFAULT]s.
+- [x] Route pick prototype (slice 3): `bossSites` / `legToCamp` in `src/boss-slide.js`, the slide built on story go-live's pick.
+- [x] Route pick settled (DEC-507..510): the boss drives its own routed road; five sites are picked first.
+- [x] Slice 4: trim, open exit, camp leg and camp, boss road through five dug-in sites, 20 charges, slides at 96 m, rubble cleared at the end pad.
+- [x] The way out is never reset (corridor test, driven sweep in the proof); the leg goes through the world's road sites; boss road hidden on the map.
+- [x] Road quality: every join of the leg and the boss road is a world deg-2 join (connector fillet, camber blend, weld); 0 kinks, min radius ≥ the region's on 9 seeds.
+- [ ] Boss road go-live cost: 16 s on seed 2971426336 (was 25 s; a piece with no corridor at all costs ~9 s to find out); 4–9 s on the rest (was 3–6 s).
+- [ ] The 30 km/h ram through a fresh pile (10 of 360 drives, all on the deck lines) — the owner's call.
+- [x] Slice 5: the camp is a place (PARK spot), the deed gate (6 deeds → the mission; 18 charges on taking it), the boss road's barricade row + reset, 3–5 live slides per leg drive both ways, ROCK SLIDE signs.
+- [x] Slice 6: the clock (start hour = nightfall − par − five slide allowances, early take timeskips, late take refused), fail and
+  retry (nightfall, a reset, the bypass guard → camp at 22:00, slides rebuilt, rubble gone, damage kept), the camp's bed and shelf.
+- [x] Slice 7: the fog map (no region ring; the open exit, the leg and the camp drawn through the fog; the boss road never), a barricade row on every
+  closed exit (FEAT-154's rows; the old camp's road keeps its own), exits must lead into the region.
+- [x] Slice 8 (DEC-524): start 06:30 on every seed; the director's arrival time reads the truck's lane at its own station; a boss piece
+  boring past the region's longest bore is re-routed through a world site; the region roads' bulges past the line are spared.
+- [x] Slice 9: census of 49 random seeds (`test/boss-census.mjs`); a boss road on every one (rescue), knoll sites refused, long straights and hairpin joins re-routed.
+- [x] Slice 10: no story piece crosses or runs onto another road, the leg leaves its cut on the exit's grade, straights give way, the
+  camp's exact row, the camp on any leg piece, a seed with no boss road re-rolls.
+- [ ] Slide placement of five, rubble removal (built in slices 4–6; the owner's drive settles them).
+- [x] Preparation card (slice 11, prototype; the owner's wording and thresholds pending).
+- [x] Cut-off party model at the end (slice 12, prototype): pad, model, colliders; reaching the end still completes.
+- [x] Slice 15 (DEC-527..530, 533): derived start to 21:18, HUD rows, prep card at any hour + new rows, camp shelf, barrier always returns, boss run-log lines.
 
 ## Decisions
 - DEC-425 limits story rock slides to three expedition missions. Owner, 2026-11-23: "we can change or remove
@@ -140,12 +168,179 @@ Still open: the drop-side leak and the 30 km/h ram from slice 3 (the new static-
   rigid bodies that are in neighboring cells. When the agent that is responsible for building rock slides looks
   into it, they should do research on this topic to determine what the right max number of entities is."
 - Instant heal items in the boss: already instant everywhere in FEAT-325.
+- Prototype slice 1 picks, all [DEFAULT] (the ticket is silent; `src/boss-slide.js` `BOSS`), for the owner's drive:
+  - [DEFAULT] Throw: the existing throw key, F (hold to aim through the reticle, release), throws a charge while a boss slide stands. No new key.
+  - [DEFAULT] **Pad binding: none yet.** The pad's throw (RB tap) only works on a paper route. Which pad input throws a charge is the owner's call.
+  - [DEFAULT] Fuse: impact — it goes off on its first touch (road, rock, anything) once 0.15 s out, or at 4 s.
+  - [DEFAULT] Direct hit = a rock whose surface is within 1.2 m of the charge. "Small" = the two smallest sizes (today's slide-rock size and the next): a direct hit deletes them. A larger rock splits into two of the next size down, side by side along its long axis.
+  - [DEFAULT] Push: every rock within 4 m (to its surface) takes an impulse K · πr² · (1 − d/4 m), K = 5000 N·s/m², away from the charge (pressure on its cross-section: at 1 m the 5.8 t rock takes ~3 m/s, the 44 kg one ~17 m/s).
+  - [DEFAULT] Charge: 2.5 kg, a red 0.3 × 0.12 × 0.12 m box; a 0.3 s orange flash marks the blast. No sound yet.
+  - [DEFAULT] Slide: near face 40 m up the road from the truck, 12 m across (the 10 m deck + 1 m each side), a drop heap ~1.5 m mean fill that settles in ~6 s. Rocks lie flat, random yaw. Boss rocks are `hazard` like every rock (a hard strike can pop a tyre).
+  - [DEFAULT] Rocks are placeholder blobs (rockGeo at 2 : 1 : 1.3), one shape per size; the physics shape is the drawn rock's 12 most spread-out vertices (DEC-491), so the hull sits just inside the drawn rock (75–100 % of its volume); the mass is the drawn rock's, granite at 2650 kg/m³: 44, 106, 215, 474, 978, 2185 and 5828 kg.
+- Slice 3 picks (the route pick: `src/boss-slide.js` `SITE`, `bossSites`, `legToCamp`), all [DEFAULT]:
+  - [DEFAULT] **The leg.** No design text names the boss's road. Stand-in: the shortest road route from the region's centre
+    (the spawn) to the expedition camp, then the camp's own run (FEAT-103's connector). Which road the boss drives is the owner's.
+  - [DEFAULT] **No site on the leg: no slide.** The prototype logs it and builds nothing (the debug button still works). The fallback is the owner's.
+  - [DEFAULT] No bypass = on both sides, from 15 m before the heap to 15 m past it, a wall or drop within 24 m of the centre line:
+    1 m steps each ≥ 45°, 2 m of them in a row. The source = the live slide finder's face (35° over ≥ 4 m) beside the heap.
+  - [DEFAULT] Staging: 100 m of the same run before the heap, the heap's near face seen from every 10 m of it (eye 1.3 m).
+    Clear: no tunnel, no junction or POI pad within 10 m, no stream channel or bank, 40 m from the run's ends.
+  - [DEFAULT] Best site = the narrowest open ground between asphalt and wall on its worse side, then the higher source face.
+  - [DEFAULT] The slide is built when the truck comes within 250 m of the site and the ground collider is under it.
+
+- Slice 4 picks (`src/boss-slide.js` `SITE`, `ROUTE`, `buildBossWorld`; `src/road.js` `storyTrim`, `addStoryRun`), all [DEFAULT]:
+  - [DEFAULT] Trim radius = region + 100 m (2600 m); a run with one end inside is cut at its first point past it.
+  - [DEFAULT] Exit score = sites found (of 5) along a 7 km straight axis from the exit, then the total dig they need.
+  - [DEFAULT] "3 m up the slope" read as 3 m of slant length at ≥ 45°. A dug bank is a plane at slope 1.2 (50°) from the 8 m core edge.
+  - [DEFAULT] A site needs raw grade ≤ 10 % along its 44 m straight and no water; the straight is flat across (no camber) and dug 0.45 m past need (≤ 3 m).
+  - [DEFAULT] The boss road starts at the leg's end node (the camp sits beside it, 20–400 m back); not a separate spur.
+  - [DEFAULT] Charges are issued within 40 m of the boss road's start; the end pad completes within 20 m. Placeholder end pad: an orange disc.
+  - [DEFAULT] The old camp's barricades within 60 m and on the open exit are dropped.
+
+- Slice 5 picks (`src/boss-slide.js` `GATE`, `LEG`; main.js `_campGateText`), all [DEFAULT] unless the owner's:
+  - PLACEHOLDER words (the owner's to write): before six deeds "come back when you have made a name for yourself"; the offer
+    "park to take the run past the slides"; once taken "the road past the camp is open".
+  - [DEFAULT] Taking the mission = parking in the camp's PARK spot with 6 good deeds; no card yet (the preparation card goes there).
+  - [DEFAULT] The boss road's barricade row stands 20 m up it from the camp's node; a truck pushed past is reset ~5 m on, to 8 m
+    short of the row facing the camp. The row stays open after the boss is done. Taking the mission is not saved: a reload closes the row again.
+  - [DEFAULT] Leg slides: each drive rolls 3–5 arm points (uniform 3–5), ≥ 150 m apart, from 60 m past where the drive starts to
+    400 m short of the far end; passing one arms the free-roam slide director, which takes the next candidate slope ahead at
+    the truck's own speed. A drive = coming onto the leg, or turning round on it faster than 3 m/s. Under 5 m/s (18 km/h) no slide is released (the director's own rule).
+  - [DEFAULT] A leg with fewer candidate slopes than arm points: an armed director keeps looking ahead (400 m) along the leg; what
+    it never finds before the leg ends is not fired. No fallback slope rule.
+  - [DEFAULT] ROCK SLIDE sign (DEC-512's model, taken from `land/feat-72-road-signs`): 40 m in from each end, travel-right, 7 m from
+    the centre line. A bare model, no collider (FEAT-72's knockable sign path is not on this branch).
+  - With a boss road the camp never opens the five-line requisition (DEC-052's requisition; DEC-425's flagged lines are replaced by the leg's drives).
+
+- Slice 6 picks (`src/boss-slide.js` `CLOCK`, `slideAllowS`, `bossClock`; main.js `_bossTake` / `_bossFail`; `data/shop-stock.js` `expeditionCamp`), all [DEFAULT]:
+  - [DEFAULT] Nightfall = sunset, 20:18 (sky.js `SUNSET_H`); full dark is 21:18.
+  - [DEFAULT] Slide allowance = par's own reference (PAR_REF): brake from the par profile's speed at the site at 7 m/s², stand 3 × 3 s
+    (three throws, the third's 3 s to let its blast clear), accelerate back at 3 m/s² against par's drag. The time lost against driving
+    through at that speed: 11.4 / 12.7 / 14.1 s at 10 / 15 / 20 m/s; 13.5–18.0 s at the built sites. Not multiplied by PAR_SLACK.
+  - [DEFAULT] Taking it after the start hour: refused until the next morning (after midnight the hour is early again). On seed
+    2780614362 the start hour is 06:59, a minute before a run's first morning (07:00), so day 1 is always too late there.
+  - [DEFAULT] Taking the mission = the camp card's "take the run" button (was: parking, slice 5). Parking at the camp now always opens its
+    card: mom's face (her sleep path, vibe 0.5) with the run, the shelf ("shop", the store screen) and the cook buttons (potato, beans).
+  - [DEFAULT] No bed during a live attempt (a night would sleep through nightfall).
+  - [DEFAULT] A fail: nightfall, R, a lost life on the boss road, or the bypass guard. The guard counts only past the region's line, and
+    measures to the boss road or the camp leg (so the camp is "on the road"); its warning is the throw readout's line, once a second.
+    While an attempt is live the wall and the edge fade spare 250 m from those roads, so no teleport lands inside the warning.
+  - [DEFAULT] The fail puts the truck in the camp's PARK spot at 22:00 behind the edge fade; the clock skips as awake time (energy and
+    hunger pay for it). Not handled: a tow mid-attempt (the attempt runs on; nightfall fails it).
+  - PLACEHOLDER words (the owner's): "the crew needs a driver past the slides", "a cot in the crew tent, an average night's sleep",
+    "take the run past the slides · wait to 6:30 am", "the run leaves by 6:30 am: come back in the morning" (DEC-524: the hour is 06:30), "back to the road: the run is
+    off in 5", "the run is off (nightfall): back at the camp, 10 pm"; the camp prompt "park to take the run, shop or rest" / "park to shop or rest".
+  - [DEFAULT] The camp shelf: every weight in `data/shop-stock.js` `expeditionCamp` (the owner's tiers: his "more frequent" list Often 10,
+    the rest of the off-road kit Sometimes 4, sport parts Rarely 1); it rolls on its own scale (every fill lands on one of its lines),
+    so it shows ~4.3 rotating items as the auto shop does. Turbo and supercharger stay S-rank rewards.
+
+- Slice 7 picks (`src/map2d.js` `FOG_*`, `_drawFog`; `src/boss-slide.js` `leadsIn`; `src/poi.js` `_campWallRows`), all [DEFAULT]:
+  - [DEFAULT] The fog: the margin's blank paper (COLLAR_CREAM), clear to 60 m inside the edge fade's line (2410 m), opaque from 140 m past it
+    (2550 m, short of the 2600 m trim), a smoothstep-like ramp between. Drawn over the map's furniture, under the job line, the waypoint and the truck.
+  - [DEFAULT] The closed-road mark: a 14 px bar across the road at its barricade row, in the old region ring's orange over black; rows within 100 m
+    of the line only (the boss road's row is not marked). The ring's centre tick and "Region boundary · 2.4 km" label are gone with it.
+  - [DEFAULT] Trim kept at region + 100 m. Barriers are FEAT-154's rows at the planners' wall (2400 m), the edge fade 10 m past them (unchanged).
+  - [DEFAULT] Zoom unchanged (6000 m widest): centred on the region the camp (~4.5 km out) is off the sheet; panning reaches it. No pan limit exists.
+  - Found: a region road that bulges past the line and back (both ends inside) has no row (FEAT-154: a planners' road never gets one) yet the
+    edge fade returns a truck past 2410 m on it: on 3 of 7 seeds, 2–4 such crossings. The owner's call whether those get rows or are spared.
+  - Fixed: the old camp's road lost its wall row when the camp moved (2780614362: one closed exit unbarred); an exit whose inner end does not lead
+    into the region could open (2415355188: the open exit was unreachable by road).
+
+- Slice 8 picks (DEC-524; `src/boss-slide.js` `CLOCK.startH`, `bossClock`, `vias`/`boreMax`, `bulge`; `src/rockslide.js` `_latToTruck`):
+  - DEC-524: the start hour is 06:30 on every seed. [DEFAULT] Taken after 06:30: refused until the next morning (unchanged). Par + the five
+    allowances stay as a reported par finish hour: 18:02–19:50 on 6 seeds (5 random + 3358738440), 28–136 min of slack to nightfall (20:18).
+  - Leg slides: no new number. The director timed its release with the truck's offset across the road measured against the face's own
+    station normal; a truck v·T back round a bend read up to ~10 m off its lane (d²κ/2), so a fast truck's slides came seconds late or early.
+    It now reads the truck's offset at the truck's own station. The same director runs free roam, so free roam gets the fix too.
+  - Long straights = long bores: a boss piece between two sites (~1.1–1.3 km, no via at twice the spacing) ran dead straight through a ridge.
+    [DEFAULT] A boss piece whose bore is longer than the region's own longest bore is routed again through one world site (spaced no wider
+    than half the piece); every other piece is unchanged. A via on every piece over 640 m was tried: ~25 % twistier than the region, new
+    defects (R 5.7 m, 46 %/10 m grade steps), so not kept.
+  - Region roads bulging past the line and back (both ends inside the planners' wall) are spared by the edge fade and the wall (25 m reach).
+  - Found, not fixed: seed 2840007499's boss road does not route; 1117504956's boss road has a 56 %/10 m grade step and a 40° camber
+    step (before and after); 3635579653: boss min radius 8.8 m (region 10.3) and one barricade row on the way out (before and after).
+
+- Slice 9 picks (every seed a boss; `src/boss-slide.js` `ROUTE.rescue`/`endTurn`/`joinMax`/`siteGradeMax`, `straights`, `tooStraight`;
+  `src/road.js` `addStoryRun` `joinMax`, `_storyFailAt`; census `test/boss-census.mjs`), all [DEFAULT]:
+  - [DEFAULT] A boss road that does not route: the piece the bare node list failed on gives way. Its far node moves first, then its near
+    one (never the camp): a site is re-picked in its own window past the spots tried, the end is turned about the camp by 8°, then −8°,
+    16°, −16°. Up to 6 rounds; then the nodes as they stand with sharp joins allowed. If that also fails the seed has no boss road and
+    the game does what it does today: the camp and leg stand, the mission is marked done (main.js `_buildBossWorld`). Open, the owner's:
+    advance the seed instead, as story mode does for a condemned road ([DEFAULT] recommended; no census seed reaches it). Not built: trying the next-best exit (no census seed needed it).
+  - [DEFAULT] A site's ground must climb no more than 24 % over every 8 m of its stretch (the profile solve's own cap), as well as ≤ 10 %
+    end to end. A stretch's deck is the ground dug in by a constant, so a knoll under it became the deck (2715667106: +30 % / −55 %).
+  - [DEFAULT] A boss piece on a straight longer than the region's longest straight is routed again like a long bore (slice 8), and a
+    forced via is now the nearest world site at least 1/8 of the spacing off the chord (the nearest one lay on it and the road stayed
+    straight). Tried and dropped: the same for the leg (its vias did not move; the farthest-off site bent it to R 7.1 m).
+  - [DEFAULT] A story piece that leaves or meets a pinned node more than 110° off its heading counts as not routed (the router's unpinned
+    rung had left 148–161° joins, R 4.8–5.7 m). Region roads' own joins reach 90–134°.
+  - The census's "row on the way out" now means on the deck (within 8 m of the way's line); 3635579653's row was a closed exit's row
+    20–25 m beside a rim road of the way, on its own road.
+
+- Slice 10 picks (`src/road.js` `storyTrim`/`addStoryRun` `gA`·`avoid`/`_storyHits`, `src/corridor-router.js` `profileSolve` `gA`,
+  `src/boss-slide.js` `legTry`/`moveNode`/forced vias, `src/poi.js` `moveCamp`, `src/story.js` `_goLive`), all [DEFAULT]:
+  - Diagnosis: two of the three "exit cut" steps were not at the cut. The leg hooked round a via and came back across its own earlier
+    piece 5–7 m higher or lower; the world's at-grade crossing blend took the difference up (3655922532 39 %, 2829222530 31 %).
+  - [DEFAULT] A story piece may not come within a deck width (10 m centre to centre) of another road outside its two nodes' 12.5 m
+    mouths: its own pieces and stretches, the other story road, and the world roads near the trim. That is a rung of its own, tried
+    first; then slice 9's rules. A leg piece that fails it drops a via (far node first, never the camp or the cut).
+  - [DEFAULT] The leg leaves the cut on the exit's own grade over its first 10 m station (it gives way if no profile solves from it).
+  - [DEFAULT] A run whose outer end node is also the end of a run the trim left whole is not cut; it is listed at that node
+    (878477069: the exit was cut 22 m short of its node, and the other road's end there sat on the leg's line, 4 m above it). That
+    seed's open exit changed with it.
+  - [DEFAULT] A boss gap the forced via left straight (or boring) gives way like the rescue: its far node moves (a site re-picked, the
+    end turned), up to 6 rounds. A forced via with no world site off the chord is the flattest dry ground a quarter spacing off it.
+  - moveCamp takes away only the old camp's own row (a 60 m radius also took a closed exit's row, 3752460204) and searches every leg
+    piece from the end (1577578090: none of the last 471 m passed, the camp stayed in the region and a row stood on the way out).
+  - [DEFAULT] Unroutable seed: a fresh run whose seed has no boss road is refused like an unplayable one (story.js `_goLive` →
+    main.js `onSeedRejected`, the BUG-100 re-roll, up to 3, then the seed card). A resume and the tutorial keep the old answer
+    (the mission marked done). No census seed reaches it.
+- Slice 12 picks (the cut-off party: `src/poi.js` `addCutOffParty`, `PAD_KINDS.party`, `PARTY_SLOT`; `data/prop-models.js` `cutOffParty`; `src/boss-slide.js`
+  `buildBossWorld` returns `party`; main.js keeps the orange disc only when no pad fits; proof line `PARTY pad` in `test/boss-slide-proof.mjs`).
+  - Built as an ordinary POI of type `cutOffParty` (the same path as the expedition camp: pad carve, model, `PoiPhysics` colliders, drawn when its
+    terrain chunk is), so MESH == PHYSICS comes free. Not on the map (`q.noMap`) and in no tag list: the boss road is not drawn there either.
+  - [DEFAULT] The pad is 20 x 12 m (the model's), beside the road (never on the deck), the nearest to the road's end that passes the POI battery,
+    searched 10 m at a time back from the end, up to 300 m. The model's -Z faces the road, as every POI faces its road; the arriving truck passes
+    it side-on, it does not look down the road at the truck.
+  - [DEFAULT] This pad's earthwork cap is 6 m (a lay-by's is 3) and its cross-slope limit 0.3 (a lay-by's 0.12): on seed 1128367080 the 0.12 test
+    refused every site within 90 m of the end (a sidehill road). Distances from the road's end on the three proof seeds: 17 m each.
+  - [DEFAULT] Solid: the pickup, the utility truck, the wall tent (3 boxes measured off the .glb; the trucks are yawed 12 and -6 degrees, so
+    their boxes are the axis-aligned bound, a little fat). The small tents, fire, chairs and cans are soft. The wheels see these boxes only through
+    the chassis body (the analytic wheel query is for the lay-by pads), as with every POI model.
+  - Completion unchanged: within `BOSS_END_M` (20 m) of the road's end; the party's pad is about 17 m from it, so the truck is in sight of the model.
+- Slice 11 picks (the preparation card: `src/boss-prep.js` `PREP`, `PREP_TEXT`, `prepLines`; main.js `_prepHtml`, the camp card's `prep` face;
+  gate `test/boss-prep.mjs`). Owner spec: "Before the mission, a card compares the truck's parts and condition, and the player's food and
+  rest, against a recommended list. The player may go regardless. Wording is the owner's."
+  - Built as a face of the camp card (the card component, its Space/B back and pad focus; no new bindings): "take the run" on the camp
+    card opens it; two buttons, go and not yet. A line is ticked or crossed from live state; the charges line is information only.
+  - [DEFAULT] The list: heavy-duty springs and shocks on both axles (part family hd); the lift kit; all-terrain tires on all four corners;
+    worst tire, engine, body (mean of the four armour panels) at or over 60 %; fuel; food; rest; the 18 charges.
+  - [DEFAULT] Fuel = (2 x boss km + leg km) / 9 km per gal + 3 gal reserve (the dash's low-fuel lamp). The leg km is the 2 km straight-line
+    leg (`ROUTE.legM`); the road is a little longer.
+  - [DEFAULT] Food: 4 h or more of food left (the "full" word). Rest: energy at the start hour (waiting drains 1 h per hour) at or over
+    the hours the run takes by par (the +sleepy margin would top the 16 h tank on a 12 h run).
+  - [DEFAULT] The heavy-load and rubble lines are always on the list (the prototype carries no load of its own; the line stands for it).
+  - PLACEHOLDER words (the owner's, all in `PREP_TEXT`): "before the run"; "the run leaves at {start} and nightfall ({night}) ends it. the
+    crew's list, against your truck:"; "heavy-duty springs and shocks: the load is heavy"; "a lift kit: the rubble is rough"; "all-terrain
+    tires, all four"; "tires / an engine / a body in good shape"; "fuel for {km} km out, back and the leg home"; "a full stomach"; "rest for
+    the whole run"; "charges: the crew issues {n} when you take the run"; the notes (fitted, not fitted, stock suspension, {n} of 4 are
+    not, the worst is at {pct}%, {gal} gal aboard, want {need}, fed, tired); the buttons "go" and "not yet".
+  - Proof: `wip/feat-326/prep-card.png` (seed 1128367080, 6 deeds, 05:00, stock truck); `wip/feat-326/prep-shot.mjs` drives it.
+- Slice 14 picks (the win: `src/main.js` `_bossComplete` -> `_endRun('win')`; smoke hook `window.__bossComplete`):
+  - Reaching the party calls the existing win path and card unchanged (title, summary rows, endless "keep playing"; DEC-433 governs endless,
+    DEC-507 makes the boss the final mission). No decision record conflicts; the card's "expedition grade" rows read the requisition lines, which
+    no longer exist on this branch, so they simply do not show (a boss-run grade is the owner's call).
+  - [DEFAULT] After "keep playing": the boss gate stays OPEN (shutting it would trap the truck on the far side of the barrier), the rubble is gone,
+    `done` stops the run (no fail, no clock), the camp card reads `done`. The exits behave as before the win.
+  - Smoke: win + endless-win restored through the dev handle `window.__bossComplete` (no driving loop). Demolition step: the camp-line half is replaced by
+    driving the same site checks (FEAT-65, FEAT-187, FEAT-267, FEAT-320, BUG-212) on a BOARD demolition job; the offer exists on seed 6 at day 1 only.
 
 ## Links
 FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept on main) · DEC-120 · DEC-425 ·
 `src/debris.js` (rock slides today)
 
 ## Log
+- 2026-11-28 slice 12 (bd7cf53f): the cut-off party stands beside the boss road's end (pad 17 m from it on 3 proof seeds). boss-slide-proof RESULT x3, fingerprint-world ALL IDENTICAL, 19 POI/boss/model gates green; shot wip/feat-326/party-1128367080.png; _bossComplete fires with the model there, 0 console errors. Not run: the full 70-gate set, cdp-smoke, the proof's drive loop.
 - 2026-11-23: design rounds with the owner; this ticket holds the state so far.
 - 2026-11-24: rigid-body ceiling measured, `test/rigid-body-ceiling.mjs` (rainy-day). Node only, busy machine (load 3–5), 3 reps each.
   Not measured: GPU, browser timing, the unbuilt grid/move-event fixes.
@@ -154,6 +349,85 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   driving through 0.952 → 0.126 and 1.012 → 0.199. 400: rest 0.182 → 0.012, 0.166 → 0.020. 150: rest 0.063 → 0.012, 0.050 → 0.005. Step totals are load noise (no-rock base 11–20 ms).
   Identity: fingerprint-physics identical; slide settle + blast + drive-through at 150 and 400 rocks bit-identical (truck, every rock pose, every wheel hit); the drawn rotation of a resting rock differs by ≤ 1.1e-16.
   Affected gates 47/47 green (serial; cdp-smoke and pad-e2e left to the orchestrator). Unverified: browser timing.
+- 2026-11-24, prototype slice 1 (branch proto/feat-326-boss, not for main): `src/boss-slide.js`, debug button, F throws charges. `test/boss-slide-proof.mjs` (rainy-day), seed 1828043085, 3 reps, median (spread), slide ms/step = engine step + debris JS:
+  rest 0.038 (0.038–0.043), 3 s after a charge 0.80 (0.59–0.89), p99 1.95; driving through 0.18 (0.17–0.43). Asleep after one charge: 5 s 0.99 (0.65–1.00), 15 s 1.00. Settle 6 s (4–6.5).
+  The truck got through after four charges at 20 km/h in all 3 (0.7–29 m past the far end); in the browser it rammed through from a 40 m run-up with no gap.
+  fingerprint-physics identical to main. Browser: one boot, button, 3 charges, drive through, no console error; shots in wip/feat-326/. In the browser a charge thrown at the paper throw's default aim lands ~10 m out.
+
+- 2026-11-24, prototype slice 2 (DEC-496, proto/feat-326-boss): 8 static shoulder rocks a side (3.0 × 1.5 × 1.95 m, ×1.25 the largest
+  loose rock; static mesh body + wheel triangles, tilted onto the ground), heap on the asphalt only, depthM 2.5, 3 s throw delay + readout,
+  RB tap throws. `test/boss-slide-proof.mjs --sites=4` (4 random sites, seed 1828043085), before → after: widest corridor ≥ 8 → 0.2–1.0 m
+  (truck 1.67), shoulder drive-arounds THROUGH at 3/3 sites → 48/48 drives held (12 and 30 km/h, c 0…±14 m), deck crest 0.62–0.75 → 0.30–0.81 m,
+  settle 0.4–0.5 ms/step (p99 ≤ 1.3). Affected gates 16/16 green (browser two left to the orchestrator). Logs wip/feat-326/block-*.log.
+
+- 2026-11-25: owner on slice 2: "Blocks now, feels right". Next slice: the route pick (a slide needs a hillside or a drop beside the road).
+- 2026-11-26, prototype slice 3, the route pick (proto/feat-326-boss, main merged). `node test/boss-slide-proof.mjs --route=<seed>`, 6 random seeds
+  (151902563 1935563664 2780614362 3737406792 382913398 3899682485). Leg spawn → camp 2.2–5.5 km: sites 0 0 2 1 1 2 (median 1, zero on 2 of 6),
+  none on the connector; region 34–41 km of planner road: 15–23 sites (0.41–0.68 per km, zero on 0 of 6). Picks: open ground asphalt → wall 7–14 m
+  on the worse side, walls/drops ≥ 2 m, source face 4.7–12.3 m. Drives at the 6 picks: 68 of 72 held; through: the 14 m line on the drop side
+  at 2 sites, and the centre and 3.5 m lane at 30 km/h at one (seed 2780614362, flat approach). Corridor map 0.0–0.2 m at all 6. Affected gates 15/15 green.
+  In-game pick = headless pick (3 seeds, sheet). Logs wip/feat-326/route-*.log.
+
+- 2026-11-27, prototype slice 4, routing plus a drivable boss (DEC-507..511, proto/feat-326-boss). `node test/boss-slide-proof.mjs --boss=<seed>`,
+  6 random seeds (828625760 4270238195 2238213026 1774187194 3720184970 2415355188): leg 1.85–2.77 km, boss road 8.52–10.21 km, sites found 5/5 on
+  all 6, holding the barrier check as built 5/5 on 3 seeds and 4/5 on 3 (the failing site misses at 1 station-side), dig ≤ 3.0 m, steepest grade 24.4–32.4 %, open cut ≤ 20.6 m,
+  pick + routing 2.3–5.5 s. Drives at every site (12 km/h × 9 lines, 30 km/h × 3): 350 of 360 held; all 10 leaks at 30 km/h on the deck lines
+  (0 / ±3.5 m), 0–75 m past the far end; no shoulder line leaked. In-game (seed 2780614362, headless Chrome): boss world 3.4 s, 20 charges at camp,
+  each slide built in reach, all rubble gone at the end pad, no console error. fingerprint-world main vs branch: ALL IDENTICAL. Affected gates 113/113 green.
+  Owner drive: story, seed 2780614362, skip the tutorial; leave by the open exit at (1611, 2028); camp (3452, 3153); sites (4210, 4040) (5409, 4772)
+  (5953, 5353) (6666, 6202) (7688, 7146); end pad (8994, 7566). Sheet wip/feat-326/boss-sheet.png, logs wip/feat-326/boss-drive-*-headless.log.
+
+- 2026-11-27, slice 4 fix round (owner's drives). (1) The reset on the way to the camp: the wall and the edge fade spared a
+  truck only when the NEAREST run was the exit, the leg or the boss road. Region roads that lead to the exit's inner end out past
+  the 2410 m fade line (an exit run starting 2424–2593 m out, or a road skirting the edge into it) were never spared, and at a node
+  the nearest run can be a closed stub. Driven sweep (every 5 m, 0/±4/±8 m across, every road into the exit, the exit, the leg),
+  6 random seeds: old test returns the truck at 1828 / 344 / 0 / 381 / 411 / 58 poses; new test 0 on all 6. The new test is a
+  corridor, `onWayOut` (within 25 m of the way out: those roads, the exit, the leg, the boss road), shared by main.js, story.js,
+  poi.js's barricade filter and the proof. Also: no boss road no longer leaves the leg unspared, and a re-pick that does not route
+  keeps the last boss road (it used to delete it). (2) The leg was straighter than the world's roads: one 2 km routed edge has no
+  reason to turn; the world's roads join valley-snapped sites ~640 m apart. The leg now goes through those sites (same router, same
+  cTurn/wGrade). Heading change °/km and bends/km, means over the seeds: region 336 / 5.45; leg before 256 / 4.07 (5 seeds), after
+  315 / 4.79 (6; spread 113–448); boss road 325 / 5.25 (unchanged: its five sites already bend it; vias at 640 m made it 401 / 6.1).
+  The boss road tries sites at 1280 m, then 640 m, then none; one seed in 12 (2971426336) needs the fallback and takes 30 s at go-live.
+  (3) The boss road is hidden on the map (`mapHidden`, DEC-507); the leg and camp stay. fingerprint-world ALL IDENTICAL.
+
+- 2026-11-27, owner's second drive: ramming is fine (damage prices it); charges 20 → 18 (done); the leg no longer straight (good);
+  "more defects than is typical … sharp dips, camber transitions, bumps", one tear (capture wip/feat-326/autos-capture-1795836446287.json,
+  seed 2780614362). Root cause: a story run is spliced from several routed pieces, and the router keeps a lattice step near a heading
+  pin (or drops it), so the joins kink: leg 60.7° at the tear (minR 8.4 m), boss 15–60° at both ends of every site stretch. World
+  runs have no internal joins (0 kinks over 37.7 km). Fix not built yet; options and numbers in lanes/b.handoff.md.
+- 2026-11-27, road quality (proto/feat-326-boss @ e0ced6e0): each routed piece and each site stretch is its own run, so every join is a world
+  deg-2 node (connector fillet, camber blend, weld); stretches get a reach for the connector at the window's chord grade; story pieces routed
+  with FEAT-77's berth from the road's own lines; a draped piece is never shipped. 9 seeds (6 random + 3 named), measured on the driven surface:
+  kinks 2 / 9–14 → 0 / 0, min radius 6.4–9.8 → ≥ 10.1 m (region 5.7–10.2), leg Δgrade max to 8–12 %/10 m (region 16–46); boss within the
+  region's max on 8 of 9 (1577578090: 48.7 in a solved piece, unchanged). Proof checks kinks + min radius. Open cuts and grades: within the world's own.
+- 2026-11-27, slice 5 (proto/feat-326-s5 → proto/feat-326-boss): the camp gets FEAT-318's shoulder PARK spot (moveCamp never set one: no way to
+  park there); deed gate (`campOffer`), barricade row + reset on the boss road (`poi.bossGate`, `sparedOnWay`), take/complete in main.js
+  `_bossTake`/`_bossComplete`; leg slides = 3–5 rolled arm points per drive arming the free-roam director (`LegSlides`); ROCK SLIDE signs.
+  `boss-slide-proof.mjs --boss=<seed> --camp=1`, 7 seeds: candidate slopes ≥ 100 m apart 14–25 a way; 42/42 kinematic drives fire 3–5; 0 inside the region.
+  In-game 2780614362 (AI): 1 and 3 slides before the rocks put the AI off the road / on its roof; gate, 18 charges, slide 1 built, no console error. fingerprint-world ALL IDENTICAL.
+- 2026-11-28, slice 7 (proto/feat-326-boss 4a0004eb..): the fog map (`map2d._drawFog`), closed-exit bars from FEAT-154's rows, `leadsIn`,
+  `_campWallRows`. `boss-slide-proof --boss=<seed> --drives=0`, 6 random seeds + the tutorial's: barriers = exits − 1 on all 7, every row on the
+  deck at 2394–2403 m, none on the way out, every closed-exit pose past the fade returned inside its row; boss road mapHidden, only exit + leg
+  mapOpen. In-game (fog-map.mjs, 3 seeds): 0 boss-road pixels off the fog paper at 3 framings (1029–1590 points). fingerprint-world ALL IDENTICAL.
+- 2026-11-28, slice 8 (proto/feat-326-boss 93cd8c78..): main merged (one conflict, map2d `_fogR`: kept the fog). 06:30 start, `_latToTruck`,
+  bore re-route, bulge sparing. `boss-slide-proof --lead=1` (3 seeds, 10–25 m/s, 21–27 slides a speed): first rock on the deck p50 1.44/1.59/
+  1.26/2.08 s ahead → 1.38/1.47/1.22/1.31 s, p90 2.4–11.9 → 1.9–2.1 s, behind the truck 2/3/5/6 → 0/0/2/4. `--straight=1` (6 seeds): boss
+  road longest straight 1110 → 365 m (3358738440, the owner's capture: a 657 m bore), 1320 → 555 m (1117504956); 4 seeds unchanged.
+- 2026-11-28, slice 9 (proto/feat-326-boss 8b3d66a5..): census, `node test/boss-census.mjs --out=<f> --seeds=…` then `--table=<f>`, 44 random
+  seeds (mulberry32 key 9) + 5 named. Before → after (story roads vs the same seed's region roads): no boss world 4/49 → 0/49; min radius
+  under the region's 4/45 → 0/49; grade over the region's max 14/45 (worst 109.7 %) → 8/49 (worst 33.7 vs 25.2, the rest ≤ 3.6 points over);
+  grade step 17/45 (worst 103 %/10 m) → 7/49 (worst 39.2, the leg's join at the exit cut on 3); camber step 12/45 (64°) → 4/49 (18.8°);
+  straight 14/45 → 6/49; bore 7/45 → 5/49; build p50/p90/max 4.2/10.5/14.0 s → 3.4/5.9/8.1 s. Data: wip/feat-326/census-s9/ (before/after.jsonl, *-table.txt, seeds).
+
+- 2026-11-28, slice 10 (proto/feat-326-boss 968ab343..): the same 49 seeds, slice 9 → 10 (story / region): grade step 7 → 3 (worst
+  39.2 → 18.9 vs 17.0), straight 6 → 3, bore 5 → 3, join angle 2 → 1, camber step 4 → 5 (all ≤ 1.3° over), grade 8 → 8 (≤ 4.6 points
+  over), site fails as built 2 → 2, proof FAIL lines 4 → 1; rows on the way out 1 → 0, closed exits without a row 1 → 0; build
+  p50/p90/max 3.4/5.9/8.1 → 4.2/9.0/13.7 s. Data wip/feat-326/census-s10/. Affected gates 115/115 green; fingerprint-world vs main ALL IDENTICAL.
+- 2026-11-29, load (proto/feat-326-boss 65b31041, 94ab8164): `_bossTake` straps `expeditionLoad` (ASSET-94, 300 kg, `BOSS_LOAD` in boss-prep.js)
+  through the freight path: welded to the chassis, so the 300 kg is rigidly part of the truck (a freight job's load aboard is left alone).
+  Gates green: boss-prep (pins 300 kg), freight-strap, load-verdict, fragile-cargo, model-palette, model-variant, dist-assets, tow-seat,
+  demolition-site. Not run: the other ~67 affected gates (gates.mjs + main.js select 76), cdp-smoke. Unverified: in game (owner look on :3889).
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`
@@ -338,4 +612,37 @@ make it 7: an InstancedMesh draws many copies of one mesh in a single call.
 GPU time and draw-call cost; browser timing (node only; the truck's browser cost comes from PERF-40); the two JavaScript fixes
 (grid walk, move-event sync), which are not built; `b3World_Explode`; a truck stopped by an intact blocking heap; contact
 manifold points; seven-size piles over ~800 rocks (they ran off the harness's collider).
-- 2026-11-25: owner on slice 2: "Blocks now, feels right". Next slice: the route pick (a slide needs a hillside or a drop beside the road).
+- 2026-11-28, slice 6 (proto/feat-326-boss): `bossClock` / `slideAllowS` / `takeSkipH` / `failSkipH` / `BypassGuard` / `failRun` (boss-slide.js), main.js
+  `_bossTake` (timeskip / refusal) + `_bossFail` (camp at 22:00 behind the edge fade), the camp card hub (run, shop, sleep, cook), `STOREFRONT.expeditionCamp`.
+  `boss-slide-proof.mjs --boss=<seed> --clock=1`, 7 seeds: par 582–721 s over 8.98–10.77 km, allowances 13.5–18.0 s, start 06:59–09:20, length 11.0–13.3 game h.
+  In-game 2780614362 (wip/feat-326/clock-drive.mjs): 10/10 checks, no console error. AI leg drives at ~par speed, 6 random seeds: 5/6 reach the camp (one flat tire after 3 of 5 slides).
+  Affected gates 56/56 green after the shop-stock / inventory checks learnt the camp shelf; fingerprint-world ALL IDENTICAL.
+- 2026-11-28 evening — OWNER DROVE slices 8-14 twice on :3889 (logs `~/Downloads/autos-run-1872706826-2026-11-29T01-48-46-585Z.jsonl` jalopy, `autos-run-563656175-2026-11-29T02-23-10-702Z.jsonl` upgraded; both won). His words, to become decision records at slice 15 (not built yet):
+  - "it feels really good. I feel like a skilled player could beat this mission with the jalopy. It might be bordering on slightly too easy but I think I'd like to leave the difficulty how it is for now."
+  - "We should add a check for the player to have the truck mostly fueled up, maybe three-quarter tank or more, add it to the list of checks that we run. We should also show the player those checks even if they can't start the mission because it's the wrong time of day. We should also be explicit about when the player can start the mission. It should say come back between midnight and 6:30."
+  - "I did not feel time constrained. I thought we had a plan to synchronize the mission start time with the par time so that you would be racing against sunset but it feels like I had more than enough time." / "I never felt time pressure at all. It didn't seem like it was getting dark either. There was no visible timer, so I'm not sure how I would know."
+  - "The expedition camp should also always sell emergency gas (the item)."
+  - Card answers: 1 "21:18" · 2 "backpacks should be available at the camp" · 4 "feels good. Sometimes you have to stop quite abruptly but low players don't have the option of a further draw distance so I think it has to be this way. We can chalk it up to it being a dangerous road that maybe you should slow down on." · 6 "This feels good, but it should be visible even if the player can't start the mission. It's better to give them the recommendation up front and have it easy to read instead of forcing them to sleep before showing that info." "It seems like this card thinks I'm tired even though I'm rested. I see what's happening is if you take the mission early it forces you to wait which can run down your rest. Let's instead freeze the energy level where it's at instead of running it down by waiting." "It should accept the off-road suspension or the heavy-duty suspension." "Let's add a power recommendation. It should say at least as much power as the V6 engine provides. However, if they have a heavily upgraded i4, it will compare the actual horsepower value to that V6 target and to approve regardless." · 7 "leave it for now". Calls 3, 5 (see the clock), 8 not answered.
+  - "The soft reset isn't working. I was able to just drive right past the roadblock and keep going."
+  - "There's no load for the mission yet, I think we should build an asset which is a cluttered truck bed with a tarp stretched over the front half and various expedition supplies in crates near the tailgate."
+  - "The road is really wobbly right where the first rock side appears. I think we can generate these rock side locations but keep it nice and smooth."
+  - "I popped an all-terrain tire trying to bounce over the rock pile. ... I think all-terrain tires should be more robust to rock punctures than standard tires. Old tires should be the most vulnerable and sport and standard should be somewhere in the middle. The current level of resilience is well suited to standard tires. I popped a second AT tire and I felt like I wasn't moving very quickly or it was a weird collision so look into that one".
+  - Orchestrator's read of the logs: boss drive 06:30 to 17:00 (9.72 km, 639 s real, 95 s stopped) and 06:30 to 16:16 (10.62 km, 593 s, 53 s stopped). Run 2 burned 7.2 gal one way (16.5 to 9.3); the prep card's fuel row assumes 9 km/gal. AT punctures: corner 1 at (-3381, -4316), 3.0 m/s, rim strike 124 kN vs 80 kN, strut 7.9 m/s; corner 0 at (-6802, -7184), 2.3 m/s, 245 kN vs 80 kN, strut 17.2 m/s, load -415 N (a strut closing at 17 m/s on a truck doing 2.3 m/s: suspect a height step under the single ground probe on the rubble). Run 2, day 1 08:51: four bump stops at 31 m/s at (-3372, -4321) and (-3405, -4329), the first slide site, 1.2 km up the boss road before the mission was taken (past the barrier), reseat 28 s later. The run log records no boss events (take, slide, charge, fail, win site): add them.
+  - Later the same evening: "id like to add the extra clearance from the suspension mods helped a ton with getting over the smaller rocks left behind from the blasting. as intended". So the lift and the leftover rubble sizes stand as built; do not retune them.
+- 2026-11-28, slice 15 (proto/feat-326-boss 4bb4a565..): DEC-527..530, 533, 536. Start = 21:18 − par − allowances (`bossClock`); the
+  barrier hole was the teleport rule: the owner teleported to the camp (reseat day 1 07:00 at (-2397, -3595)), which disarms the edge
+  return until the truck is back inside the line, and he never was; the way out now arms it (`_checkEdge`). His two runs against the
+  derived clock (`boss-slide-proof --clock=1`): 1872706826 par 708 s + 75 s, start 08:15, his 10.51 game h → 18:45, 2.54 h (152 s) to spare;
+  563656175 par 716 s + 79 s, start 08:03, his 9.78 h → 17:49, 3.48 h (209 s) to spare. Par not retuned. Also DEC-536: every win asks keep playing (full tank) / end run;
+  the endless row removed. Affected gates 61/61 green (inventory learnt DEC-530), cdp-smoke PASS 43 steps, pad-e2e ALL OK, proof fails 0 x2.
+  Unverified: an owner drive (the HUD rows' look, the prep card at a shut hour, the barrier after a teleport in play).
+- 2026-11-29, road smooth at slide sites (d4cb4c75, 5e06635b): cause proven headless on both his seeds (wip/feat-326/wobble/probe.mjs): a site's straight was the raw ground
+  less the dig, sample by sample (grade swinging 13 % per 4 m), and the routed piece met it with a 12–25 % grade break that the junction blend bent up to 1.33 m
+  into the deck (563656175 site 0, where his bump stops were). Now the deck is one least-squares line (`siteDeck`), and each piece holds the stretch's grade
+  for 20 m (gA/gB pins, those stations left alone by dequantize/crest rounding). Straight's 2 m grade-change rms 1.5–3.4 % → 0.07–1.3 % (region roads 0.85–0.97 median);
+  bend ≤ 0.23 m; all 10 sites hold, same picks. Gate boss-deck-smooth (≤ 1.5× the road beside; main 1.7–3.9×). Unverified: his drive. Owner call: the cut reaches 3.9 m under bumps (DEC-507 "up to 3 m").
+- 2026-11-29 (lane a, slide-hold bisect): the 30 km/h ram on the ±3.5 m lines already went THROUGH at e91c64f7 (before BUG-281):
+  563656175 site 2 +3.5 (41.5 m past), 1872706826 site 2 +3.5 (1.5 m); head's THROUGHs are at site 4 / site 3. The heap is chaotic
+  (a narrowed one-site run of 563656175 site 4 settles a different heap and HOLDS at both e91c64f7 and head), so one heap is one sample.
+  Proof flags 760c9fe8 / 3f8e8c37 / 2aff4f10: --site, --ram, --variants=K, --opt=k:v, TRACE=1. Unverified: hold RATE head vs BUG-281
+  reverted (not run), the depthM/rocks options (not run); DEC-523 allows ramming, so whether a 30 km/h THROUGH is a fail is the owner's.

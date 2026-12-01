@@ -33,6 +33,7 @@ import { resolveBuild } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
 import { THROW_PARAMS } from './throw.js'                      // FEAT-61 Phase F: throw feel
+import { BOSS } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the charge's starting values, tuned live
 import { PAPER_PARAMS, RR_PARAMS } from './paper-route.js'     // FEAT-61 Phase F: payout + re-plan
 import { DAMAGE_PARAMS, TRACKS, TRACK_IDS } from './damage.js' // SM-3: component condition model
 import { FREIGHT } from '../data/freight.js'                     // FEAT-96 scaffolding: Load Cargo
@@ -170,7 +171,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
     params._suspStabChecked = false  // re-run stability check with new params
     // Mass and inertia live on the engine body, so a preset has to be pushed there. (Chassis
     // GEOMETRY — hull profile, wheel-core positions — is still the one the body was built with.)
-    window.__syncChassisMass?.()
+    callbacks.syncChassisMass?.()
     gui.controllersRecursive().forEach(c => c.updateDisplay())
   })
 
@@ -198,7 +199,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
     .onChange(v => { params.weightRear = +(1 - v).toFixed(4) })
   // D-08: live mutation of RANGER_PARAMS
   massCgFolder.add(params, 'mass', 500, 3000, 10).name('Mass (kg)')
-    .onChange(() => window.__syncChassisMass?.())   // the engine body keeps its own copy of the mass
+    .onChange(() => callbacks.syncChassisMass?.())   // the engine body keeps its own copy of the mass
 
   // ── Drivetrain & Brakes ─────────────────────────────────────────────────────────
   // D-08 / D-16: all write directly to RANGER_PARAMS (live mutation).
@@ -338,10 +339,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Body-slam rebound (0 = fully-plastic thud). FEAT-48: lives on the chassis shape's engine
   // material now, so the slider pushes the new value into the engine on change.
   driveFolder.add(params, 'bodyRestitution', 0, 0.6, 0.01).name('Body Bounce (restitution)')
-    .onChange(v => { window.__setBodyBounce?.(v) })   // hood/cab/bed hulls only — slab and wheel cores stay pinned at 0
+    .onChange(v => { callbacks.setBodyBounce?.(v) })   // hood/cab/bed hulls only — slab and wheel cores stay pinned at 0
   // FEAT-193: the body's side grip (the flank hulls), by surface. Engine materials, so the change is pushed in.
-  driveFolder.add(params, 'bodyGripOffroad', 0, 1.5, 0.05).name('Body Grip off-road (μ)').onChange(() => window.__setBodyGrip?.())
-  driveFolder.add(params, 'bodyGripRoad', 0, 1.5, 0.05).name('Body Grip road (μ)').onChange(() => window.__setBodyGrip?.())
+  driveFolder.add(params, 'bodyGripOffroad', 0, 1.5, 0.05).name('Body Grip off-road (μ)').onChange(() => callbacks.setBodyGrip?.())
+  driveFolder.add(params, 'bodyGripRoad', 0, 1.5, 0.05).name('Body Grip road (μ)').onChange(() => callbacks.setBodyGrip?.())
 
   // FEAT-36/FEAT-48: what the throw key (F) launches. 'paper' is the scoring newspaper; 'barrel'
   // and 'rock' spawn dynamic engine debris to drive over (src/debris.js) — the physics test rig.
@@ -363,9 +364,16 @@ export function initDebug (params, callbacks = {}, options = {}) {
   })
   const massCtl = debrisFolder.add(cargo, 'massKg', 5, 1500, 5).name('Cargo Mass (kg)')
     .onFinishChange(v => { if (cargo.load) callbacks.loadFreight?.(cargo.load, v) })
-  debrisFolder.add({ clear: () => window.__debris?.clear() }, 'clear').name('Clear Debris')
+  debrisFolder.add({ clear: () => { window.__bossSlide?.clear(); window.__debris?.clear() } }, 'clear').name('Clear Debris')
   // FEAT-26: a rock slide at the next candidate cut ahead (the rate draw skipped); parked, at the nearest one in 80 m.
   debrisFolder.add({ slide: () => callbacks.rockslideNow?.() }, 'slide').name('Rock Slide Now (FEAT-26)')
+  // FEAT-326 PROTOTYPE: 150 oblong rocks closing the road 40 m ahead, 12 charges; F (hold to aim) throws one.
+  debrisFolder.add({ boss: () => callbacks.bossSlideNow?.() }, 'boss').name('Boss slide (FEAT-326 proto)')
+  debrisFolder.add(BOSS, 'blastK', 500, 20000, 250).name('Charge push K (N·s/m²)')
+  debrisFolder.add(BOSS, 'blastR', 1, 10, 0.25).name('Charge reach (m)')
+  debrisFolder.add(BOSS, 'directR', 0, 4, 0.1).name('Charge direct hit (m)')
+  debrisFolder.add(BOSS, 'cooldownS', 0, 6, 0.5).name('Throw delay (s, DEC-496)')
+  debrisFolder.add(BOSS, 'depthM', 1, 4, 0.25).name('Boss slide fill height (m)')
   // Collider wireframes (physics-debug.js) — same toggle the backtick key drives. The checkbox
   // won't visually follow a key toggle (one-way onChange), which is fine for a debug control.
   debrisFolder.add({ wireframes: false }, 'wireframes').name('Collider Wireframes (`)')
@@ -515,8 +523,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // own the V key; FEAT-90 gave V to the player's damage screen and parked this here.
   const _readoutToggle = { on: false }
   dmgFolder.add(_readoutToggle, 'on').name('Diagnostic Readout').onChange((v) => {
-    const h = typeof window !== 'undefined' ? window.__damageHUD : null
-    if (h) h.toggle(v)
+    callbacks.damageHUD?.toggle(v)
   })
 
   const _pick = { track: TRACK_IDS[0], condition: 1 }

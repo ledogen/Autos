@@ -10,7 +10,7 @@
 //   · every paper-route house (poi.mailboxes(), the orchestrator's reading of DEC-429's "30% can remain just boxes")
 //     has one on the shoulder in front of its target (within 3.5 m along the road), held to the same tests
 //   · ZERO lone boxes (FEAT-280 withdrawn): every mailbox belongs to a non-RV residence or a route house
-//   · deterministic: a second build of the same seed gives the identical list
+//   · deterministic: a second POI build on the same road gives the identical list (INFRA-19: the road is built once)
 // Census per seed: mailboxes, and every residence with none and why (RV / no viable spot).
 // Heavy: 12 routed worlds. MAILBOX_SEEDS=a,b,c overrides the set (the 12-random-seed census).
 import * as THREE from 'three'
@@ -39,9 +39,12 @@ function world (seed) {
     road.setRadius(R); road.update(new THREE.Vector3(C.x, 0, C.z))
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))
+    return { road, water, terrain, poi: pois(seed, road, water, terrain) }
+}
+function pois (seed, road, water, terrain) {
     const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terrain, getSeed: () => seed, getParams: () => P })
     poi.build(C, R); poi.buildHouses(C, R)
-    return { road, water, terrain, poi }
+    return poi
 }
 const mailboxesOf = (poi) => poi.list().flatMap(q => (q.satellites ?? []).filter(s => isMailbox(s.key)).map(s => ({ q, s })))
 const idOf = (s) => s.id   // a route mailbox names the house it serves
@@ -102,7 +105,7 @@ for (const seed of SEEDS) {
         const u = (s.x - h.x) * h.tx + (s.z - h.z) * h.tz
         check(`seed ${seed}: ${h.id} mailbox in front of its target`, Math.abs(u) <= 3.5, `${u.toFixed(1)} m along`)
     }
-    const w2 = world(seed).poi
+    const w2 = pois(seed, road, water, terrain)   // INFRA-19: the POIs again on the same road (road determinism is world-determinism's)
     const again = [...mailboxesOf(w2).map(fmt), ...w2.mailboxes().map(s => fmt({ q: { id: 'route' }, s }))].join(';')
         === [...mailboxesOf(poi).map(fmt), ...route.map(s => fmt({ q: { id: 'route' }, s }))].join(';')
     check(`seed ${seed}: deterministic`, again)

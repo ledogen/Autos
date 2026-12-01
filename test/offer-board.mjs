@@ -23,7 +23,7 @@
 //      expires, shows no timer, and is unavailable 12 h after a round.
 //   8. CANCEL locks exactly as a completion does — including a cancel after expiry.
 //   9. TAKEN offers are hidden and do not count toward the turnover timer.
-//  10. ONLY BUILT FAMILIES roll (BUILT_FAMILIES) and every built one appears. FEAT-65: demolition rolls
+//  10. Every family in THINGS appears on the boards. FEAT-65: demolition rolls
 //      only where a thing pools it (farms, work sites), always roadside, carrying its site's dressing;
 //      its card counts the targets and states the deed as a share smashed.
 //  11. NAMES — deduplicated within a region; a 'home' giver is "the <last> place", a 'person'
@@ -37,10 +37,10 @@
 //      take() stamps dueH = take + par × (1 + slack) (60 real s of par = one game hour); no par → no
 //      deadline; a taken slot still in hand at dueH locks AT dueH (always-on and budget alike), and a
 //      late complete/cancel is then a no-op.
-//  14. IMPORT DISCIPLINE — the board imports only its tables, seed.js and economy.js, and never
+//  14. IMPORT DISCIPLINE — the board imports only its tables, requisition.js and economy.js, and never
 //      reads Math.random.
 import { readFileSync } from 'node:fs'
-import { OfferBoard, BUILT_FAMILIES, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick } from '../src/offer-board.js'
+import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
@@ -319,15 +319,14 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a taken offer cannot be taken twice', b.take(o.id, T0) === null)
 }
 
-// ── 10. only built families ─────────────────────────────────────────────────────────────────────
+// ── 10. every family rolls ──────────────────────────────────────────────────────────────────────
 {
     const seen = new Set()
     for (let seed = 1; seed <= 60; seed++) {
         const b = make(seed)
         for (let t = T0; t < T0 + 24 * 5; t += 3) for (const id of b.sources()) for (const o of b.offers(id, t)) seen.add(b.spec(o).family)
     }
-    check('only built families ever roll', [...seen].every(f => BUILT_FAMILIES.has(f)), [...seen].join(','))
-    check('every built family appears', [...BUILT_FAMILIES].every(f => seen.has(f)), [...seen].join(','))
+    check('every family appears', [...new Set(THINGS.map(t => t.family))].every(f => seen.has(f)), [...seen].join(','))
     // FEAT-65
     let demo = 0, wrong = 0, card = null
     for (let seed = 1; seed <= 20; seed++) {
@@ -340,6 +339,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             card ??= b.card(o, { nowH: T0, route: { par: 300, distance: 3000, targets: new Array(10) } })
         }
     }
+    check('FEAT-342: a demolition card leads with its Targets row, with a detail', card.rows[0].label === 'Targets' && card.rows[0].lead && card.rows[0].value === '10 targets' && !!card.rows[0].detail, JSON.stringify(card.rows[0]))
     check('demolition rolls only at farms and work sites, always roadside, with a site dressing', demo > 0 && wrong === 0, `${demo} rolled, ${wrong} wrong`)
     // FEAT-267 (DEC-399): a hurried job — its deed and gate are courier's letters on time, and its deadline is par × (1 + 1.25).
     check('a demolition card names its count in the sentence, no smash line (FEAT-256), states the deed and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
@@ -435,6 +435,11 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a plain offer quotes the whole line and what moves it — "Pay $B – $M based on speed" (R-03/R-20)',
         cp.pay === `Pay $${formatMoney(pr.base)} – $${formatMoney(pr.max)} based on speed`, cp.pay)
     check('every courier card states its deed line as numerals (R-09/R-19)', cp.deed === 'Deed: 1 if B or better · 1/2 at C', cp.deed)
+    // FEAT-342 (DEC-554): the Roamer card's table — additive rows, the same words as the old fields.
+    const rl = Object.fromEntries(cp.rows.map(r => [r.label, r.value]))
+    check('FEAT-342: a courier card has rows Pays · Distance · Load · Time limit · Deed, and the Pays row is the pay line without its verb',
+        cp.rows.map(r => r.label).join() === `Pays,Distance,Load,${cp.times.length > 1 ? 'Available for,' : ''}Time limit,Deed`
+        && `Pay ${rl.Pays}` === cp.pay && rl.Deed === cp.deed.slice(6) && cp.rows.every(r => r.value) && !cp.rows.some(r => r.lead), JSON.stringify(cp.rows))
     const cb = b.card(bonused.o, { nowH: bonused.t, payTier: 1.52, route })
     check('a bonus offer quotes the same whole line as a plain one (FEAT-199: its item is optional, off the cash)',
         cb.pay === cp.pay, cb.pay)
@@ -850,8 +855,8 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     const src = readFileSync(new URL('../src/offer-board.js', import.meta.url), 'utf8')
     const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map(m => m[1]).sort()
     // R-07: parts.js and shop-stock.js (both data) price a reward for the card's "Tip: Compressor ($20)".
-    const allowed = ['../data/offer-names.js', '../data/offers.js', '../data/parts.js', '../data/shop-stock.js', '../data/stock-weights.js', './day.js', './demolition.js', './economy.js', './seed.js', './units.js']
-    check('offer-board.js imports only its tables (stock-weights.js: the reward pick, 2026-10-22; parts.js + shop-stock.js: reward prices, R-07), seed.js, economy.js day.js (the clock unit) units.js (FEAT-332: the miles formatter) and demolition.js (FEAT-256: the card rolled count)',
+    const allowed = ['../data/offer-names.js', '../data/offers.js', '../data/parts.js', '../data/shop-stock.js', '../data/stock-weights.js', './day-params.js', './demolition-count.js', './economy.js', './requisition.js', './units.js']
+    check('offer-board.js imports only its tables (stock-weights.js: the reward pick, 2026-10-22; parts.js + shop-stock.js: reward prices, R-07), requisition.js (its seeded streams, INFRA-19), economy.js day-params.js (the clock unit) units.js (FEAT-332: the miles formatter) and demolition-count.js (FEAT-256: the card rolled count)',
         JSON.stringify(imports) === JSON.stringify(allowed), imports.join(', '))
     check('offer-board.js never reads Math.random', !/Math\.random/.test(src.replace(/\/\/.*$/gm, '')))
 }

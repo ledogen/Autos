@@ -10,20 +10,14 @@
 //     time  =  payoutFor(par, elapsed/par, payTier)   — the SAME function a POI job uses
 //     tips  =  paperTip x k x par x payTier, per customer, scaled by throw accuracy
 //
-// This REVERSES the original ruling, which was that the route must price its own time money and
-// never call payoutFor(). The reasoning then was that the margin line is the wrong shape for this
-// mission; what that produced in practice was two time-payout curves with different ceilings. The
-// route's own bonus SATURATED at expediteFull while the margin line kept climbing, so a paper round
-// paid best relative to a POI job when you drove SLOWLY and inverted below ratio ~0.66 — the exact
-// opposite of a reward. Sharing the function removes the possibility by construction.
+// One time-payout function for every mission type, so the route can never out-earn a POI job by driving slowly (2026-08-17).
 //
 // The owner's framing: you are paid for the drive like any other job, and every customer tips you
 // on top for making the delivery and for how well you placed it. Not realistic; it does not need to
 // be. The premium over a POI job is therefore largest at par (where the fare is smallest) and
-// tapers as you drive faster — a fixed gratuity on a growing fare — and never inverts.
+// tapers as you drive faster — a fixed gratuity on a growing fare — and never inverts. (The fare steps at the rank lines, DEC-572; the premium still never inverts.)
 //
-// SM-INV-4 is not bent by this: the margin line IS the invariant, and this mission now uses it
-// verbatim instead of running a parallel curve beside it.
+// The clock line is economy.js's, verbatim (SM-INV-4, DEC-572: a tip per rank band).
 //
 // The consequence that matters: this is the income floor (missions.md, ratified 2026-08-05). Papers
 // you delivered are money you keep — the TIPS are the floor, banked per throw, and they survive a
@@ -37,11 +31,8 @@
 // call, applied game-wide), the region's thresholds (FEAT-138) — gated on full coverage,
 // because you can always be quick by skipping people.
 //
-// The shape this used to buy: "slow and careful" and "fast and ragged" paid about the same, which
-// is what fixed bonusMax at 0.70. That equivalence RETIRED with the 2026-08-17 reshape — the fare
-// is now the margin line, which rewards pace without limit, so speed carries more of the total than
-// accuracy does. Accuracy is a tip, deliberately: `paperTip` is the one dial for how much it is
-// worth, and raising it is how you give throwing more weight again.
+// Accuracy is a tip, deliberately: `paperTip` is the one dial for how much it is worth, and raising it is how
+// you give throwing more weight against speed (2026-08-17 reshape).
 //
 // It replaced coverage × meanAccuracy, which made "how well did you throw" and "how well did you
 // do" the same question and left the clock nothing to say.
@@ -97,32 +88,17 @@ export const PAPER_PARAMS = {
 
     // THE TIP POOL [owner, 2026-08-17 — replaces paperW / bonusMax / expediteFull].
     //
-    // The model changed shape, not just value. A paper round now pays:
-    //
-    //     time  =  EXACTLY the point-to-point margin line (economy.js payoutFor)
+    // A paper round pays the shared margin line (economy.js payoutFor) for the clock, plus
     //     tips  =  paperTip x k x par x payTier, split per customer and scaled by accuracy
-    //
-    // The owner's framing: every customer tips you for making the delivery and for how well you
-    // placed it, on top of being paid for the drive like any other job. Not realistic; it does not
-    // need to be. What it buys is that the CLOCK is priced identically to every other mission —
-    // same function, same curve, no second time-payout with its own ceiling to drift out of step.
-    //
-    // Why the old shape had to go: the round's whole payout was a flat rate plus an expediency
-    // bonus that SATURATED at expediteFull, while the margin line it was meant to beat keeps
-    // climbing. So the paper route paid best relative to a POI job when you drove slowly and
-    // INVERTED below ratio ~0.66. Worse, `bonusMax` was carrying two incompatible jobs at once:
-    // 0.70 to hold the accuracy/speed equivalence, 1.50 to hold a flat premium. One constant,
-    // two equations. Reusing the margin line deletes the conflict rather than trading it off.
+    // on top. The old flat-rate + saturating-bonus shape is gone (git, 2026-08-17).
     //
     // 0.30 = a perfect round's accuracy money is ~30% of the round's MAX fare (k·par·tier — the
-    // yardstick moved with the 2026-09-30 payout re-cut; was a day-tier unit) on top of the fare [owner, 2026-08-17,
+    // on top of the fare [owner, 2026-08-17,
     // raised from the 0.20 that matched the original "about 20% more" ask]. The premium is largest
     // at par (where the fare is smallest) and tapers as you drive faster — how a tip behaves: a
     // fixed gratuity on a growing fare.
     //
-    // This is ALSO the accuracy dial, and the only one. The fare rewards pace without a ceiling, so
-    // raising paperTip is the single way to buy throwing more weight back against speed; the
-    // accuracy swing on the total scales directly with it.
+    // This is ALSO the accuracy dial, and the only one: raising paperTip buys throwing more weight against speed.
     paperTip:    0.30,
 }
 
@@ -256,8 +232,8 @@ export function scoreRoute (accuracies, customers, elapsed, par, payTier = 1, P 
     // Priced on the round's par, like the letter (FEAT-141). The line's floor is the base pay,
     // guaranteed for a finished round; `base`/`tip` are the two rows the result card states, split
     // exactly as economy.js settles a POI job (the same splitPayout, so the cards agree to the cent).
-    const timeMoney = par > 0 ? payoutFor(par, elapsed / par, payTier) : 0
-    const { base, tip } = par > 0 ? splitPayout(par, elapsed / par, payTier) : { base: 0, tip: 0 }
+    const timeMoney = par > 0 ? payoutFor(par, elapsed / par, payTier, thresholds) : 0
+    const { base, tip } = par > 0 ? splitPayout(par, elapsed / par, payTier, 1, 1, thresholds) : { base: 0, tip: 0 }
 
     // TWO INCOME STREAMS, PAID AT DIFFERENT TIMES [owner, 2026-08-15].
     //
@@ -1590,10 +1566,6 @@ export class PaperRouteSystem {
     }
 
     /**
-     * The empty truck or the last porch. Prices the route, settles it through the one money path,
-     * and moves the ladder.
-     */
-    /**
      * FEAT-141: out of papers short of N — the round is over, settled exactly like a deadline that
      * passed: accuracy money already banked stays; no fare, no letter, no rung. The board's slot
      * stays taken and locks at the deadline, as an expired round's does.
@@ -1609,6 +1581,10 @@ export class PaperRouteSystem {
         this._onChange()
     }
 
+    /**
+     * The empty truck or the last porch. Prices the route, settles it through the one money path,
+     * and moves the ladder.
+     */
     finish () {
         if (this.state !== 'running') return
         // FEAT-63: a re-plan in flight is answering a question the route no longer has. Dropping it

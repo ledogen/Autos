@@ -3,32 +3,27 @@
 // A mission's rank is the par ratio (elapsed / par) bucketed by the thresholds FROZEN at accept
 // (FEAT-53). Laid out along a time axis those thresholds are four lines ahead of the player —
 // S→A, A→B, B→C, C→D — and the run starts in S. This module turns a mission's contract into that
-// line-up (`rankTimerLayout`) and, per frame, answers "which band am I in, which line is next, how
-// hard should the bar be sweating, and did a line just go past" (`rankTimerFrame`). main.js owns
-// the DOM: a ticker strip in the style of the FEAT-55 energy meter that scrolls these bands past a
-// fixed pointer, sited on the run HUD (top-right), never over the road.
+// line-up (`rankTimerLayout`) and, per frame, answers "which band am I in, and did a line just go
+// past" (`rankTimerFrame`). main.js owns the DOM: the rank scroller (FEAT-342, DEC-555) — a tape of
+// equal-width cells, one per letter, sliding under a fixed arrow. `tapeX` is the one piece of
+// geometry the rank, energy and hunger scrollers share.
 //
 // What is binding here (DESIGN.md SM-INV-3 as amended 2026-08-17, and the FEAT-87 rulings):
 //   • BOUNDARY PROXIMITY ON THE BAR; the digits live elsewhere. This module hands out seconds so the
-//     strip can be drawn to scale; the bar itself never shows them. Q-6 (owner, 2026-10-31) reversed
-//     the old digit ban: BEFORE the bar shows, the promise overlay prints "finish in x:xx or better
-//     for S rank" from these same seconds (main.js _promiseRows); once the bar is up it replaces that.
+//     tape can be placed; the bar itself never shows them. Q-6 (owner, 2026-10-31) reversed the old
+//     digit ban: BEFORE the bar shows, the promise overlay prints "finish in x:xx or better for S
+//     rank" from these same seconds (main.js _promiseRows); once the bar is up it replaces that.
 //   • NOT THERE UNTIL IT MATTERS (owner, 2026-10-01). The bar pops up `appearS` (15) seconds before
-//     the S/A line and stays for the rest of the job. For most of a drive it has nothing to say — the
-//     player only gets useful data from it when the mission is almost over — so until then it is
-//     not on screen at all. `shown` is that decision.
-//   • CALM → FLASHY NEAR THE EDGE. `intensity` is 0 for the whole quiet middle of a band and ramps
-//     to 1 only inside the last `escalateS` seconds before the NEXT line. The 2026-08-17
-//     "glanceable and peripheral" constraint is relaxed near boundaries only — the ramp is what
-//     keeps the relaxation local.
+//     the S/A line and stays for the rest of the job. `shown` is that decision.
+//   • THE CREEP IS THE ONLY WARNING (DEC-555, DEC-560): no glow, no heartbeat, no letter tile. The
+//     next cell slides toward the arrow; that is all the player is told before a line goes past.
 //   • THE OFFER'S GATE IS MARKED, AND CROSSING IT IS THE "BONUS LOST" BEAT. A gate of X is earned
 //     at X or better (economy.js bonusEarned), so the bonus lapses the instant the X band ends:
 //     gate 'S' is the S/A line, 'A' the A/B line, 'B' the B/C line, 'C' the C/D line. `lost` fires
 //     on exactly the frame elapsed steps over it.
 //   • D IS VISUAL PRESSURE, NOT A CLIFF. `slow` fires when the C/D line goes past so the bar can
-//     make a moment of it; the payout underneath is the same continuous line (SM-INV-4) and this
-//     module never touches money. Past D nothing is ahead, so the bar goes calm — there is nothing
-//     left to sweat — and `closeAfterDS` later the strip closes (`barShown`), leaving only the tile.
+//     make a moment of it; the tip underneath steps at these same lines (SM-INV-4, DEC-572) and this
+//     module never touches money.
 //
 // Pure: imports nothing, no DOM, no clock of its own (elapsed comes from the mission state
 // machine, which is what the result card grades on — the bar and the letter cannot disagree).
@@ -36,40 +31,7 @@
 /** Rank letters in the order the bands lie along the time axis. */
 export const RANK_ORDER = ['S', 'A', 'B', 'C', 'D']
 
-/**
- * QUAL-36 (DEC-298, owner 2026-11-16; supersedes DEC-292): the bar shows rank LETTERS, and what a rank keeps
- * is told by the DEED / ITEM text rows above it, coloured by how close the reward is to being lost (rewardTone).
- * Neither explains the tip.
- */
-
-/** What each rank keeps of a courier job's deed (SM-INV-14: 1 at B or better, ½ at C, none at D). */
-export const DEED_KEEP = { S: 'full', A: 'full', B: 'full', C: 'half', D: 'none' }
-
-/**
- * The colour state of a reward held on rank `letter`. `keepOf(l)` says what rank l keeps ('none' = nothing).
- * n = how many ranks from this one down (this one included) keep the SAME thing:
- *   3+ → 'good' (green), 2 → 'warn' (yellow: this rank and the next keep it, the one after does not),
- *   1 → 'bad' (red: losing THIS rank loses or reduces it), nothing kept → 'gone' (struck through).
- * Owner's example (deed 1 at S/A/B): S green, A yellow, B red. The item reads the same against its gate.
- */
-export function rewardTone (keepOf, letter) {
-    const k = keepOf(letter)
-    if (k === 'none') return 'gone'
-    let n = 0
-    for (let i = RANK_ORDER.indexOf(letter); i < RANK_ORDER.length && keepOf(RANK_ORDER[i]) === k; i++) n++
-    return n >= 3 ? 'good' : n === 2 ? 'warn' : 'bad'
-}
-
-// GEOMETRY [owner, 2026-10-01]: the targets are A·B·C·D, so they get the bar. The pointer sits
-// near the LEFT edge (little of the past is worth showing), the scale is 6 px/s so the 7-second
-// A and B bands are real targets (43 px) rather than slivers, and the view is 40 s wide. The bar
-// pops appearS = 15 s before the S/A line, so AT THE POP the S band is exactly half the view
-// (5 s behind + 15 s ahead = 20 of 40 s) and A–D the other half — from there S only shrinks.
-// Gated: appearS·pxPerS + pointerFrac·viewW ≤ viewW/2.
 export const RANK_TIMER_PARAMS = {
-    pxPerS:     6,      // strip scale — one second of elapsed is this many pixels of scroll
-    viewW:      240,    // px — the visible window of the strip (40 s; 35 s of it AHEAD)
-    pointerFrac: 1 / 8, // the fixed pointer sits this far across the view (so 7/8 of it is AHEAD)
     appearS:    15,     // s — the bar pops up this long before the S/A line, not before (paper rounds)
     // R-22 (owner, 2026-10-24): on a courier job the bar shows only NEAR THE GOAL — "if you're
     // definitely not making C there's no need to watch it go S > A > B". main.js latches it on once the
@@ -77,22 +39,26 @@ export const RANK_TIMER_PARAMS = {
     // to the end of the job. A paper round has no one goal, so it keeps appearS.
     nearFrac:   0.25,
     nearMinM:   400,    // m
-    escalateS:  10,     // s — a line within this many seconds ramps the bar from calm to flashy
-    // The pulse [owner, 2026-10-01: "slow and mild leading into fast, stronger pulsing right
-    // before breakaway"; top raised 120 → 140 bpm with the kick-drum heartbeat, 2026-10-02]: ONE
-    // oscillator whose frequency ramps with intensity, no randomness. 140 bpm is 2.33 Hz — a racing
-    // heartbeat, not a buzz; the ramp starts under a beat a second (48 bpm) and reaches 140 at the
-    // line. It drives the card's glow, and on every peak a heartbeat kick (heartbeat-audio.js)
-    // and the rank tile's thump. The card no longer shakes (owner, 2026-10-02).
-    pulseHzMin: 0.8,    // Hz — the oscillator at the start of the ramp (48 bpm)
-    pulseHzMax: 140 / 60, // Hz — …at the line (140 bpm)
-    heartMin:   0.35,   // heartbeat loudness at the start of the ramp (→ 1 at the line; × 0.5 for a light line)
-    punchScale: 0.22,   // the rank tile's scale kick per heartbeat at full intensity (× 0.5 for a light line)
-    punchTau:   0.08,   // s — the thump's exponential decay
     beatS:      1.4,    // s — how long the "bonus lost" / "too slow" beat holds on screen
-    // In D nothing is ahead, so the strip has nothing left to say. It CLOSES this long after the
-    // C/D line; the Rank: D tile stays until the job is finished (owner, 2026-10-03).
-    closeAfterDS: 30,   // s
+}
+
+/**
+ * FEAT-342 (DEC-555): where a value sits on a scroller's tape, in px from the tape's left edge. The tape is equal-width
+ * cells; cell k covers `boundaries[k]` .. `boundaries[k + 1]` of the value, so a state that lasts twice as long still
+ * takes one cell and the arrow creeps across it at half the speed (piecewise linear). The last cell is open-ended:
+ * `boundaries.at(-1)` is where the arrow reaches its MIDDLE and stops.
+ * @param {number} value
+ * @param {number[]} boundaries  ascending, one more than there are cells
+ * @param {number} cellW
+ */
+export function tapeX (value, boundaries, cellW) {
+    const n = boundaries.length - 1
+    if (value <= boundaries[0]) return 0
+    for (let k = 0; k < n; k++) {
+        const lo = boundaries[k], hi = boundaries[k + 1]
+        if (value < hi) return (k + (value - lo) / (hi - lo) * (k === n - 1 ? 0.5 : 1)) * cellW
+    }
+    return (n - 0.5) * cellW
 }
 
 /**
@@ -101,9 +67,10 @@ export const RANK_TIMER_PARAMS = {
  * @param {number} par — the job's par (seconds)
  * @param {{S:number,A:number,B:number,C:number}} thresholds — the ratios frozen at accept
  * @param {string|null} [gate] — the offer's bonus gate letter (S/A/B/C), or null for no bonus
- * @returns {{bands:Array<{letter:string,t0:number,t1:number}>, gateT:number|null, slowT:number}|null}
+ * @returns {{bands:Array<{letter:string,t0:number,t1:number}>, gateT:number|null, slowT:number, tape:number[]}|null}
  *   `bands` run S→D contiguous from 0; D's `t1` is Infinity. `gateT` is the second the bonus
- *   lapses (null without a gate). `slowT` is the C/D line. Null for a degenerate par.
+ *   lapses (null without a gate). `slowT` is the C/D line. `tape` is the boundaries `tapeX` wants (D's end: one C band
+ *   past the C/D line, where the arrow stops mid-cell). Null for a degenerate par.
  */
 export function rankTimerLayout (par, thresholds, gate = null) {
     if (!isFinite(par) || par <= 0 || !thresholds) return null
@@ -115,7 +82,7 @@ export function rankTimerLayout (par, thresholds, gate = null) {
     // `par`/`thresholds` ride along so the frame can bucket by RATIO with gradeRun's own
     // arithmetic (`ratio <= threshold`), not by comparing seconds against a product — the two
     // differ by an ulp at the line, and the bar must never show a letter the card won't.
-    return { bands, gateT, slowT: edges[4], par, thresholds: { ...thresholds } }
+    return { bands, gateT, slowT: edges[4], tape: [...edges.slice(0, 5), 2 * edges[4] - edges[3]], par, thresholds: { ...thresholds } }
 }
 
 /** The band a ratio falls in — gradeRun's bucketing, verbatim (on the line is still the better letter). */
@@ -134,26 +101,19 @@ function letterAt (ratio, T) {
  * @param {number} elapsed — seconds on the mission clock now
  * @param {number} prevElapsed — the same, last frame (crossings are detected on the step)
  * @param {object} [P]
- * @returns {{shown:boolean, barShown:boolean, letter:string, next:{letter:string,t:number}|null, intensity:number,
- *            heavy:boolean, lost:boolean, slow:boolean}}
+ * @returns {{shown:boolean, letter:string, lost:boolean, slow:boolean}}
  *   `shown`     the timer is on screen — from appearS before the S/A line to the end of the job
- *   `barShown`  …and its strip with it — false from closeAfterDS after the C/D line (the tile stays)
- *   `letter`    the band under the pointer now
- *   `next`      the line ahead (the letter it lapses TO and when), null once in D
- *   `intensity` 0 (calm) → 1 (on the line), ramping only inside the last escalateS seconds
- *   `heavy`     the line ahead is a heavy one — the bonus gate or the C/D line
+ *   `letter`    the band under the arrow now
  *   `lost`      the bonus gate went past on THIS step (fires once)
  *   `slow`      the C/D line went past on THIS step (fires once)
  */
 export function rankTimerFrame (layout, elapsed, prevElapsed, P = RANK_TIMER_PARAMS) {
-    if (!layout) return { shown: false, barShown: false, letter: 'D', next: null, intensity: 0, heavy: false, lost: false, slow: false }
+    if (!layout) return { shown: false, letter: 'D', lost: false, slow: false }
     const e = Math.max(0, elapsed), T = layout.thresholds
     const shown = e >= layout.bands[0].t1 - P.appearS
     const letter = letterAt(e / layout.par, T)
     const prevLetter = letterAt(Math.max(0, prevElapsed) / layout.par, T)
     const i = RANK_ORDER.indexOf(letter)
-    const band = layout.bands[i]
-    const next = i < 4 ? { letter: RANK_ORDER[i + 1], t: band.t1 } : null
     // A line is crossed on the step whose letter is worse than the last step's — by letters, so a
     // beat fires on exactly the frame the card's letter would change, never an ulp early or late.
     const li = RANK_ORDER.indexOf(prevLetter)
@@ -162,12 +122,5 @@ export function rankTimerFrame (layout, elapsed, prevElapsed, P = RANK_TIMER_PAR
         const k = layout.bands.findIndex(b => b.t1 === t)     // the band that ends on this line
         return li <= k && i > k
     }
-    if (!next) {
-        const barShown = shown && e < layout.slowT + (P.closeAfterDS ?? Infinity)
-        return { shown, barShown, letter: 'D', next: null, intensity: 0, heavy: false,
-                 lost: crossed(layout.gateT), slow: crossed(layout.slowT) }
-    }
-    const intensity = Math.min(1, Math.max(0, 1 - (next.t - e) / P.escalateS))
-    const heavy = next.t === layout.gateT || next.t === layout.slowT
-    return { shown, barShown: shown, letter, next, intensity, heavy, lost: crossed(layout.gateT), slow: crossed(layout.slowT) }
+    return { shown, letter, lost: crossed(layout.gateT), slow: crossed(layout.slowT) }
 }

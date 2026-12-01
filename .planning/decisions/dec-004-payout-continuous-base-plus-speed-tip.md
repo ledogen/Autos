@@ -1,6 +1,6 @@
 ---
 id: DEC-004
-status: standing
+status: superseded
 decided: 2026-10-15
 area: economy
 governs: SM-INV-4, FEAT-53, FEAT-113, src/economy.js, payout, base pay, tip

@@ -44,6 +44,13 @@ const RECIPE = [
  * built the context. Constructing it costs ~38 ms, and a landing thud fired from the fixed step was doing
  * it inside a physics step (PERF-28, headless runs with no gesture).
  */
+// PERF-57 trial: skip a setTargetAtTime whose target and time constant repeat the last one on that param (the
+// exponential approach is already heading there). Measurement only.
+export function setT (p, v, now, tc) {
+  if (p._t === v && p._tc === tc) return
+  p._t = v; p._tc = tc; p.setTargetAtTime(v, now, tc)
+}
+
 export function getAudioContext (create = true) {
   if (ctx) { if (pageActive && ctx.state === 'suspended') ctx.resume(); return ctx }
   if (!create) return null
@@ -85,7 +92,7 @@ export function audioClockLive () {
  *
  *   world sounds → WORLD bus ─┬─ dry ────────────────┬─ cab lowpass ─→ MASTER bus → speakers
  *                             └─ tunnel reverb (wet) ─┘                    ↑
- *   UI sounds (the rank bar's heartbeat and glass, the result card) ───────┘
+ *   UI sounds (the result card) ───────┘
  *
  * The WORLD bus carries everything that happens in the world (engine, tires, wind, the truck's
  * contacts, the pump, crickets…). On it: FEAT-163's tunnel reverb, a ConvolverNode (the browser's
@@ -122,7 +129,7 @@ export function getWorldBus () {
 }
 /** Camera-aware mix (FEAT-120, the owner kept the take 2026-11-02): true while the camera is in the cab. */
 export function setCabView (inCab) {
-  if (worldLp && audioClockLive()) worldLp.frequency.setTargetAtTime(inCab ? CAB_GLASS_HZ : CAB_OPEN_HZ, ctx.currentTime, 0.08)
+  if (worldLp && audioClockLive()) setT(worldLp.frequency, inCab ? CAB_GLASS_HZ : CAB_OPEN_HZ, ctx.currentTime, 0.08)
 }
 
 // ── FEAT-163: the tunnel reverb ──────────────────────────────────────────────────────────────────
@@ -172,7 +179,7 @@ export function setInTunnel (inBore) {
   }
   if (!tunnelConv) return
   if (want) tunnelOnUntil = now + TUNNEL_RT60 + 1   // keep the send until the tail and the fade are done
-  tunnelWet.gain.setTargetAtTime(want ? tunnelLevel : 0, now, TUNNEL_FADE_TC)
+  setT(tunnelWet.gain, want ? tunnelLevel : 0, now, TUNNEL_FADE_TC)
   if (!want && tunnelOnUntil && now > tunnelOnUntil) { worldBus.disconnect(tunnelConv); tunnelOnUntil = 0 }
 }
 
@@ -249,33 +256,33 @@ export function updateEngineAudio (rpm, throttle, firing = true, cylinders = 6, 
   activeEngine = engine
   const bake = bakes[engine]
   if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && (crankOn || keyOff), now)
-  if (!enabled || bake) { master.gain.setTargetAtTime(0, now, tc); return }
+  if (!enabled || bake) { setT(master.gain, 0, now, tc); return }
 
   // FEAT-33: `firing` is false whenever the ignition is not RUNNING. This drone models COMBUSTION,
   // so it has to go silent for a dead engine — including the case that would otherwise sound worst,
   // an off-key coast at speed where the driveline is dragging the engine round at 1300 rpm and the
   // stack would happily drone as if the truck were still running. Kept as a fade, not a cut, so
   // shutting the key off at idle dies away instead of clicking.
-  if (!firing) { master.gain.setTargetAtTime(0, now, 0.12); return }
+  if (!firing) { setT(master.gain, 0, now, 0.12); return }
 
   const r = Math.max(RPM_MIN, rpm || RPM_MIN)
   const f0 = Math.max(F_MIN, (r / 60) * cylinders / 2)   // 4-stroke firing fundamental: cylinders/2 per rev
-  for (const o of oscs) o.osc.frequency.setTargetAtTime(f0 * o.mult, now, tc)
+  for (const o of oscs) setT(o.osc.frequency, f0 * o.mult, now, tc)
 
   // Filter opens with revs + throttle → brighter under load / at high RPM.
   const th = Math.min(1, Math.max(0, throttle || 0))
   const cutoff = 320 + r * 0.42 + th * 900
-  lp.frequency.setTargetAtTime(Math.min(cutoff, 8000), now, tc)
+  setT(lp.frequency, Math.min(cutoff, 8000), now, tc)
 
   // Modest, load-aware master gain — idle hum lifts toward a fuller note on throttle. Kept low on purpose.
   const gain = volume * (0.05 + 0.085 * th + 0.00001 * r)
-  master.gain.setTargetAtTime(gain, now, tc)
+  setT(master.gain, gain, now, tc)
 }
 
 export function setEngineAudioEnabled (on) {
   if (enabled === !!on) return   // called every frame; while off, updateEngineAudio holds the mute
   enabled = !!on
-  if (!on && started && ctx) master.gain.setTargetAtTime(0, ctx.currentTime, 0.05)
+  if (!on && started && ctx) setT(master.gain, 0, ctx.currentTime, 0.05)
   if (!on) stopCrankAudio()          // FEAT-33: the starter hangs off its own gate, not `master`
 }
 
@@ -489,8 +496,8 @@ async function loadBake (engine) {
 }
 
 function silence (bake, now) {
-  for (const row of bake.rows) for (const v of row.voices) v.gain.gain.setTargetAtTime(0, now, 0.05)
-  for (const v of bake.motor) v.gain.gain.setTargetAtTime(0, now, 0.05)
+  for (const row of bake.rows) for (const v of row.voices) setT(v.gain.gain, 0, now, 0.05)
+  for (const v of bake.motor) setT(v.gain.gain, 0, now, 0.05)
 }
 
 /**
@@ -512,12 +519,12 @@ function updateBake (bake, rpm, throttle, on, unfired, now) {
     const wr = m.length < 2 ? 0 : Math.min(1, Math.max(0, Math.log(r / m[j].rpmMeasured) / Math.log(m[j + 1].rpmMeasured / m[j].rpmMeasured)))
     m.forEach((v, i) => {
       const w = i === j ? 1 - wr : i === j + 1 ? wr : 0
-      v.gain.gain.setTargetAtTime(Math.sqrt(w) * fade * lift(v), now, 0.04)
-      if (w > 0) v.src.playbackRate.setTargetAtTime(r / v.rpmMeasured, now, 0.02)
+      setT(v.gain.gain, Math.sqrt(w) * fade * lift(v), now, 0.04)
+      if (w > 0) setT(v.src.playbackRate, r / v.rpmMeasured, now, 0.02)
     })
   }
   if (!on) {
-    for (const row of bake.rows) for (const v of row.voices) v.gain.gain.setTargetAtTime(0, now, 0.12)   // same fade-out as the drone
+    for (const row of bake.rows) for (const v of row.voices) setT(v.gain.gain, 0, now, 0.12)   // same fade-out as the drone
   } else {
     const rows = bake.rows
     const r = Math.max(rows[0].rpm * 0.5, rpm || rows[0].rpm)
@@ -533,21 +540,21 @@ function updateBake (bake, rpm, throttle, on, unfired, now) {
       const w = i === j ? 1 - wr : i === j + 1 ? wr : 0
       row.voices.forEach((v, l) => {
         // sqrt: equal-power crossfade — the loops are uncorrelated, so their powers add, not amplitudes.
-        v.gain.gain.setTargetAtTime(Math.sqrt(w * wl[l]) * lift(v), now, tc)
-        v.src.playbackRate.setTargetAtTime(r / v.rpmMeasured, now, tc)
+        setT(v.gain.gain, Math.sqrt(w * wl[l]) * lift(v), now, tc)
+        setT(v.src.playbackRate, r / v.rpmMeasured, now, tc)
       })
     })
   }
 
   const x = exterior ? 1 : 0
-  cabin.gain.setTargetAtTime(1 - x, now, 0.08)
-  outside.gain.setTargetAtTime(x * Math.pow(10, EXTERIOR_TRIM_DB / 20), now, 0.08)
-  hiShelf.gain.setTargetAtTime(extBrightDb, now, tc)
-  loShelf.gain.setTargetAtTime(extBoomDb, now, tc)
+  setT(cabin.gain, 1 - x, now, 0.08)
+  setT(outside.gain, x * Math.pow(10, EXTERIOR_TRIM_DB / 20), now, 0.08)
+  setT(hiShelf.gain, extBrightDb, now, tc)
+  setT(loShelf.gain, extBoomDb, now, tc)
   // Trim: undo the muffler's lift, plus the per-engine headroom trim.
-  bakeTrim.gain.setTargetAtTime(Math.pow(10, (bake.trimDb - MUFFLER_GAIN_DB) / 20), now, tc)
-  comp.ratio.setTargetAtTime(compRatio, now, tc)
-  bakeOut.gain.setTargetAtTime(enabled ? volume * Math.pow(10, -compMakeupDb() / 20) : 0, now, tc)
+  setT(bakeTrim.gain, Math.pow(10, (bake.trimDb - MUFFLER_GAIN_DB) / 20), now, tc)
+  setT(comp.ratio, compRatio, now, tc)
+  setT(bakeOut.gain, enabled ? volume * Math.pow(10, -compMakeupDb() / 20) : 0, now, tc)
 }
 
 /**
@@ -627,8 +634,8 @@ export function startCrankAudio (rpm = STARTER_REF_RPM) {
   if (!enabled) return
   ensureStarter()
   if (!starterGain || !audioClockLive()) return
-  if (starterSrc) starterSrc.playbackRate.setTargetAtTime(Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
-  starterGain.gain.setTargetAtTime(volume * starterLevel, ctx.currentTime, 0.02)
+  if (starterSrc) setT(starterSrc.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
+  setT(starterGain.gain, volume * starterLevel, ctx.currentTime, 0.02)
   if (crankOn) return
   crankOn = true
   // FEAT-120: the solenoid clicks and the pinion slams into mesh.
@@ -640,7 +647,7 @@ export function startCrankAudio (rpm = STARTER_REF_RPM) {
 export function stopCrankAudio () {
   if (!crankOn) return
   crankOn = false
-  if (starterGain && ctx) starterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.04)
+  if (starterGain && ctx) setT(starterGain.gain, 0, ctx.currentTime, 0.04)
   if (enabled && ctx) _noiseHit(0, 0.035, 'bandpass', 1500, 1.5, 0.30)   // FEAT-120: the pinion throws out
 }
 

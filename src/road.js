@@ -30,9 +30,10 @@ import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
 import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
 import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
-import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_COSTS, V2_TRUNC_K, clearReq } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
+import { ROAD_V2 } from '../data/road-v2.js'   // FEAT-68: the v2 price list (QUAL-37: one copy)
+import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, priceProfile, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_TRUNC_K, clearReq, nearestOnFlat } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
-import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives } from './centerline.js'
+import { centerlineFromDescriptors, CenterlineCurve, Centerline, reversePrimitives, makePrimitive } from './centerline.js'
 import { delaunay, urquhartEdges } from './road-graph.js'
 
 // A CHUNK_SIZE tile's (tx, tz) as ONE number — a Map key that costs no string build per lookup.
@@ -900,6 +901,7 @@ export const ROAD_ROUTER_VERSION = 'v2'
 const PROTO_ANCHOR_SPACING = 256   // m between macro-grid anchors
 const PROTO_REGEN_MOVE     = 96    // m — re-stream the trunk once the view center moves this far
 const PROTO_SAMPLE_DS      = 4     // m — centerline → polyline sampling spacing (profile/slice/query density)
+const STORY_PIN_M          = 20    // m — FEAT-326 PROTOTYPE: a story piece holds a boss stretch's grade this far from it (addStoryRun)
 // BUG-141 free-roam seat (RoadSystem.freeRoamSeat): the owner's "under a 20% grade", how far from a dead end, the slide step
 const SEAT_MAX_GRADE = 0.20, SEAT_DEAD_END_M = 150, SEAT_STEP_M = 8
 const ACUTE_ELBOW_COS      = Math.cos(75 * Math.PI / 180)   // BUG-86: a deg-2 elbow sharper than 75° gets no through pin
@@ -2538,6 +2540,8 @@ export class RoadSystem {
                 tunnelSpans: e.tunnelSpans ?? null,
                 offCurveSpans: e.offCurveSpans ?? null,
                 rerouted: !!e.rerouted, condemned: !!e.condemned,
+                ...(e.mapHidden ? { mapHidden: true } : {}),   // FEAT-326 PROTOTYPE (DEC-507): the boss road is not drawn on the map
+                ...(e.mapOpen ? { mapOpen: true } : {}),       // …and the open exit and the camp leg are drawn through the fog
             })
         }
         // Band box parsed back out of the sig (mz0:mz1:mx0:mx1:gen) — the adopter re-composes the
@@ -2639,6 +2643,8 @@ export class RoadSystem {
             // Optional fields mirror the registration sites: absent on a plain run, present on a
             // merged/shoved one — consumers distinguish by presence.
             if (r.offCurveSpans) entry.offCurveSpans = r.offCurveSpans
+            if (r.mapHidden) entry.mapHidden = true
+            if (r.mapOpen) entry.mapOpen = true
             if (r.rerouted) entry.rerouted = true
             if (r.condemned) entry.condemned = true
             this._network.set(r.key, entry)
@@ -2699,6 +2705,246 @@ export class RoadSystem {
 
     /** BUG-76: the dirty discs of the last positional adopt (see _adoptDirtyRegions), or null. */
     lastAdoptDirty() { return this._lastAdoptDirty ?? null }
+
+    // ── FEAT-326 PROTOTYPE (DEC-508, DEC-509): roads the story builds OUTSIDE its region ─────────────────────────────
+    // Story mode may only trim inside the region; outside it routes its own roads (the camp leg, the boss road) with the
+    // same router (routeEdgeV2 via _edgeCenterline) and the same profile solve (_v2GradePts). A pure function of the
+    // seed and the region's network, edited after the region's build: storyTrim, then addStoryRun per road, then
+    // storyRoadsDone. Free roam never calls them.
+
+    /**
+     * DEC-509's trim at radius R around c: a run with every point past R is dropped; a run with one end inside that
+     * leaves is cut at its first point past R. Its points are kept as built (nothing inside moves) and so is its key
+     * (road quality hashes it); its outer end becomes a bend node at the cut, seated at the deck there. A run with both
+     * ends outside that dips inside is left alone, and so is one whose only point past R is its outer end. A run whose
+     * outer end node is also an end of a run left whole is not cut either (slice 10, 878477069: the open exit was cut 22 m
+     * short of its node, and the road left whole there ended on the camp leg's line, 4 m above it); it is listed at that node.
+     * @returns {Array<{ key, id, x, z, y, tx, tz, g }>} each cut end: the run, its new node, the deck there, the outward tangent,
+     *   the run's grade there going outward (its last 10 m: _runAwayGrade)
+     */
+    storyTrim(c, R) {
+        const out = [], d = p => Math.hypot(p.x - c.x, p.z - c.z)
+        const cutAt = (pts) => {   // the index of the first point past R from the inside end, or −1 for a run left whole
+            const n = pts.length, inA = d(pts[0]) <= R
+            if (inA === d(pts[n - 1]) <= R) return -1
+            for (let k = 0; k < n; k++) { const i = inA ? k : n - 1 - k; if (d(pts[i]) > R) return i > 0 && i < n - 1 ? i : -1 }
+            return -1
+        }
+        const whole = new Set()
+        for (const e of this._network.values()) if (!e.points.every(p => d(p) > R) && cutAt(e.points) < 0) for (const id of [e.cellA, e.cellB]) if (id) whole.add(_idKey(id))
+        for (const [key, e] of [...this._network]) {
+            const pts = e.points, n = pts.length
+            if (pts.every(p => d(p) > R)) { this._network.delete(key); continue }
+            const inA = d(pts[0]) <= R
+            const j = cutAt(pts)
+            if (j < 0) continue
+            const outer = inA ? e.cellB : e.cellA
+            if (outer && whole.has(_idKey(outer))) {
+                const p = pts[inA ? n - 1 : 0], q = pts[inA ? n - 2 : 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1
+                out.push({ key, id: outer, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l, g: -(this._runAwayGrade(key, !inA)?.g ?? 0) })
+                continue
+            }
+            const L = e.clArc[n - 1], arcJ = e.clArc[j], polyJ = e.polyCum[j], polyL = e.polyCum[n - 1]
+            const [i0, i1] = inA ? [0, j + 1] : [j, n]
+            const base = inA ? 0 : polyJ, baseCl = inA ? 0 : arcJ
+            const spans = (sp) => sp ? sp.filter(t => inA ? t.s0 < polyJ : t.s1 > polyJ)
+                .map(t => ({ ...t, s0: Math.max(0, t.s0 - base), s1: Math.min((inA ? polyJ : polyL) - base, t.s1 - base) })) : null
+            const p = pts[j], id = _bendId(p.x, p.z)
+            ;(this._bendPos ??= new Map()).set(_idKey(id), new THREE.Vector3(p.x, p.y, p.z))
+            const entry = { points: pts.slice(i0, i1), arcOrigin: 0, polyCum: e.polyCum.slice(i0, i1).map(v => v - base),
+                clArc: e.clArc.slice(i0, i1).map(v => v - baseCl), centerline: e.centerline ? e.centerline.slice(inA ? 0 : arcJ, inA ? arcJ : L) : null,
+                tunnelSpans: spans(e.tunnelSpans), cellA: inA ? e.cellA : id, cellB: inA ? id : e.cellB }
+            if (e.offCurveSpans) entry.offCurveSpans = spans(e.offCurveSpans)
+            if (e.rerouted) entry.rerouted = true
+            if (e.condemned) entry.condemned = true
+            this._network.set(key, entry)
+            const q = pts[inA ? j - 1 : j + 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1
+            out.push({ key, id, x: p.x, z: p.z, y: p.y, tx: (p.x - q.x) / l, tz: (p.z - q.z) / l, g: -(this._runAwayGrade(key, !inA)?.g ?? 0) })
+        }
+        return out.sort((a, b) => a.key < b.key ? -1 : 1)
+    }
+
+    /**
+     * One story road through `nodes` ([{ id?, x, z, dx, dz, hold?, holdY?(x, z) }], the heading each is passed at).
+     * EACH PIECE IS ITS OWN RUN, joined node to node the way the world's roads join (owner's ride, 2026-11-27: one run
+     * spliced from several routed pieces kinked at every join, up to 60°, R 8.4 m — the router keeps a heading pin only
+     * to within its lattice cone). So every join is a world deg-2 node and gets what the world gives one: the connector
+     * fillet (_buildDeg2ArcGeom), its carve and camber blend, the weld (DEC-068). Each piece is keyed g:<a>:<b>.
+     * A node with `hold` W is a straight stretch along its heading: the window c ± W·d (a boss site: the heap lies on a
+     * straight), its deck holdY(x, z) at each sample (DEC-507: the caller's ground, dug in), and a reach at each end of up
+     * to what a connector there may take (cutback + halfWidth/2 + the sharp-kink pullback), so the window stays on the
+     * stretch's own ribbon (the reach's deck: below, at `ext`). Its bank is the storyCut face (_carveCrossSection) over
+     * ± bankCore m of the middle, eased in over bankFade m. Between stretches each piece is routed by _edgeCenterline with
+     * both headings pinned and solved by the world's own profile solve (_v2GradePts), its ends pinned to the stretch's
+     * deck (yA pins the road's start, e.g. a storyTrim cut; an unpinned end takes the node-height rule).
+     * Nothing is registered unless every piece routes; when one does not, `_storyFailAt` = its far node's index. With
+     * `joinMax` [°] a piece that leaves or meets a pinned node more than that off its heading counts as not routed; with
+     * `avoid` (more lines to keep clear of, [{x, z, y}] each) so does one that comes within a deck width of another road
+     * outside its two nodes' mouths.
+     * `gA` pins the road's start grade (with yA: a storyTrim cut's own grade, `g`).
+     * @returns {{ keys, entries, ids, sites: Array<{ e, s }>, path, siteS: number[] } | null} sites = each stretch's run
+     *   and its middle on it; path = the pieces end to end (points, polyCum, centerline, tunnelSpans; NOT a network entry:
+     *   the sites' places on it are siteS) for whoever walks the whole road.
+     */
+    addStoryRun(nodes, { yA, gA, bankCore = 30, bankFade = 10, bankSlope = 1.2, joinMax, avoid } = {}) {
+        // The reach at each end of a stretch: the deck goes on straight past the window at the window's own end grade
+        // (capped at gMaxRoad), for up to `reach` m and while it stays within the fill the router can start from (fillMax,
+        // less 2 m). Following the dug ground instead ran up to 64 % at a site over a crest, and its end grade met the
+        // routed piece's with steps of 28–34 %/10 m at the connector (region max 16–22). Where the ground falls off the
+        // heading it stops short, and the connector there takes the difference out of the window's outer end.
+        const C2 = this._v2Costs(), fillLim = C2.fillMax - 2
+        const reach = this.junctionCutbackDist() + 0.5 * (this._params.roadHalfWidth ?? 5) + DEG2_SHARP_PULLBACK
+        const ext = (nd, sgn) => {
+            const x0 = nd.x + sgn * nd.dx * nd.hold, z0 = nd.z + sgn * nd.dz * nd.hold, y0 = nd.holdY(x0, z0)
+            // the window's own end grade (its last metre), so the reach is C1 with the window's deck
+            const g = Math.max(-C2.gMaxRoad, Math.min(C2.gMaxRoad, y0 - nd.holdY(x0 - sgn * nd.dx, z0 - sgn * nd.dz)))
+            const yAt = (u) => y0 + g * u
+            let L = 0
+            for (let u = 1; u <= reach; u++) { if (yAt(u) - this._coarseH(x0 + sgn * nd.dx * u, z0 + sgn * nd.dz * u) > fillLim) break; L = u }
+            return { L, yAt, g: sgn * g }   // g: the stretch's grade in its own forward direction
+        }
+        const ends = nodes.map(nd => {
+            if (!nd.hold) return { a: { x: nd.x, z: nd.z }, b: { x: nd.x, z: nd.z }, W: 0 }
+            const W = nd.hold, A = ext(nd, -1), B = ext(nd, 1)
+            return { a: { x: nd.x - nd.dx * (W + A.L), z: nd.z - nd.dz * (W + A.L) }, b: { x: nd.x + nd.dx * (W + B.L), z: nd.z + nd.dz * (W + B.L) },
+                W, A, B, len: 2 * W + A.L + B.L }
+        })
+        const ids = nodes.map((nd, i) => nd.id ?? _bendId(nd.x, nd.z))
+        // A stretch's deck t m along it from its start: holdY over the window, the reach's deck either side of it.
+        const stY = (i, t) => {
+            const nd = nodes[i], E = ends[i], u = t - E.A.L
+            return u < 0 ? E.A.yAt(-u) : u > 2 * E.W ? E.B.yAt(u - 2 * E.W) : nd.holdY(E.a.x + nd.dx * t, E.a.z + nd.dz * t)
+        }
+        const flat = (P) => { const f = new Float64Array(P.length * 3); P.forEach((q, k) => { f[3 * k] = q.x; f[3 * k + 1] = q.y; f[3 * k + 2] = q.z }); return f }
+        const stLines = ends.flatMap((E, i) => {
+            if (!E.W) return []
+            const nd = nodes[i], P = []
+            for (let t = 0; t <= E.len; t += PROTO_SAMPLE_DS) P.push({ x: E.a.x + nd.dx * t, y: stY(i, t), z: E.a.z + nd.dz * t })
+            return [flat(P)]
+        })
+        const others = [...[...this._network.values()].filter(e => e.story).map(e => e.points), ...(avoid ?? [])].map(flat)
+        const endId = (i, p) => (ends[i].W ? _bendId(p.x, p.z) : ids[i])
+        const sample = (c) => {
+            const m = Math.max(1, Math.ceil(c.length / PROTO_SAMPLE_DS)), P = new Array(m + 1), A = new Float64Array(m + 1)
+            for (let i = 0; i <= m; i++) { const t = c.length * i / m, q = c.pointAt(t); A[i] = t; P[i] = new THREE.Vector3(q.x, this._coarseH(q.x, q.z), q.z) }
+            return { P, A }
+        }
+        // Each piece on its own: a routed one is solved with its ends pinned, and re-planned on the hard-grade rungs when
+        // it cannot solve (the never-drape ladder _registerRun climbs).
+        const prims = [], pieces = [], pts = [], arcs = [], tunnelSpans = [], runs = []
+        let s = 0
+        const add = (c, P, A, hold, ts, ia, ib) => {
+            const pc = new Float64Array(P.length)
+            for (let i = 1; i < P.length; i++) pc[i] = pc[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)
+            const clA = Float64Array.from(A)
+            runs.push({ key: `g:${_idKey(ia)}:${_idKey(ib)}`, entry: { points: P, arcOrigin: 0, centerline: c, polyCum: pc, clArc: clA, cellA: ia, cellB: ib,
+                tunnelSpans: ts?.length ? spansOnPolyCum(ts, clA, pc) : null, story: true,
+                storyCut: hold >= 0 ? { at: [ends[hold].A.L + ends[hold].W], core: bankCore, fade: bankFade, slope: bankSlope } : null } })
+            prims.push(...c.primitives)
+            for (let i = pts.length ? 1 : 0; i < P.length; i++) { pts.push(P[i]); arcs.push(s + A[i]) }
+            for (const t of ts ?? []) tunnelSpans.push({ ...t, s0: t.s0 + s, s1: t.s1 + s })
+            pieces.push({ s0: s, s1: s + c.length, hold }); s += c.length
+        }
+        for (let i = 0; i < nodes.length; i++) {
+            if (i > 0) {
+                const a = nodes[i - 1], b = nodes[i], ia = endId(i - 1, ends[i - 1].b), ib = endId(i, ends[i].a)
+                // G1 at a via (a node with no stretch): its heading is whatever the road arrives with — the piece in is not
+                // pinned there, the piece out leaves along it. A pinned via whose pin the router had to drop (it retries
+                // unpinned) left a heading kink: owner's tear, 2026-11-27, a 58° fold on the leg (R 8.4 m).
+                const last = prims.at(-1), arrived = last ? { x: Math.cos(last.theta1), z: Math.sin(last.theta1) } : null
+                const dirs = { startDir: i > 1 && !ends[i - 1].W && arrived ? arrived : { x: a.dx, z: a.dz },
+                    goalDir: ends[i].W || i === nodes.length - 1 ? { x: b.dx, z: b.dz } : undefined }
+                // FEAT-77's berth (the world's second pass): the piece is routed clear of the road's stretches, its pieces
+                // so far and the story's other roads, each a line with its deck heights. Its own two nodes are exempt over the
+                // connector's mouth (cutback + halfWidth/2), not the world's 30 m throat: seed 3077161972's piece looped round
+                // 10 m above its site's stretch, 3 m beside it and 21 m from their node.
+                const occupied = { lines: [...stLines, ...runs.map(r => flat(r.entry.points)), ...others], exemptM: reach - DEG2_SHARP_PULLBACK,
+                    exempt: [ends[i - 1].b.x, ends[i - 1].b.z, 0, ends[i].a.x, ends[i].a.z, 0], prm: this._v2ClearPrm() }
+                dirs.occupied = occupied
+                const yS = i === 1 ? yA : (ends[i - 1].W ? stY(i - 1, ends[i - 1].len) : undefined)
+                const yE = ends[i].W ? stY(i, 0) : undefined
+                // Never drape (BUG-56 C): a piece no rung solves is not shipped terrain-following (seed 2780614362, 106 %
+                // over 10 m); the road does not route and the caller tries its next set of nodes.
+                let best = null
+                for (const mult of [0, ...HARD_GRADE_RUNGS]) {
+                    const c = this._edgeCenterline(ia, ib, dirs, mult || undefined)
+                    if (!c || !(c.length > 1e-6)) { if (mult) continue; break }   // no corridor at all: grade prices will not open one (seed 2971426336: 4 × 10 s)
+                    // Slice 9: a router that dropped its heading pin (its unpinned rung) can leave a node at any angle; past
+                    // `joinMax` the connector there is a hairpin (159° → R 4.8 m on seed 3949025947), so the rung is passed over.
+                    if (joinMax != null) {
+                        const dev = (th, d) => d ? Math.acos(Math.max(-1, Math.min(1, Math.cos(th) * d.x + Math.sin(th) * d.z))) : 0
+                        if (Math.max(dev(c.primitives[0].theta0, dirs.startDir), dev(c.primitives.at(-1).theta1, dirs.goalDir)) > joinMax * Math.PI / 180) continue
+                    }
+                    // Slice 10 (with `avoid`): nor may it cross or run onto another road (the berth above only prices nearness).
+                    // The world's at-grade crossing blend took up the height difference: 30–39 %/10 m where the leg hooked round
+                    // a via and back across itself 5–7 m higher or lower (3655922532, 2829222530).
+                    if (avoid && this._storyHits(c, occupied, 2 * (this._params.roadHalfWidth ?? 5))) continue
+                    const { P, A } = sample(c), inf0 = this._v2Infeasible || 0
+                    // A piece leaves and meets a stretch on the stretch's own grade over STORY_PIN_M (owner's drive 2026-11-28,
+                    // "really wobbly right where the first rock slide appears": 563656175's first site met a piece climbing
+                    // 21 % against its −4 %, and the junction blend bent the break 1.6 m down into the site's deck).
+                    const gS = i === 1 ? gA : (ends[i - 1].W ? ends[i - 1].B.g : undefined), gE = ends[i].W ? ends[i].A.g : undefined
+                    let ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: gS, gB: gE, pinM: ends[i - 1].W || ends[i].W ? STORY_PIN_M : 0 })
+                    // the grades give way before the route does (slice 10: 3717546984's leg had no profile from its cut's grade)
+                    if ((this._v2Infeasible || 0) > inf0 && (gS != null || gE != null)) { this._v2Infeasible = inf0; this._storyPinDropped = (this._storyPinDropped || 0) + 1; ts = this._v2GradePts(P, A, { yA: yS, yB: yE }) }
+                    if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
+                    best = { c, P, A, ts }
+                    break
+                }
+                if (!best) { this._storyFailAt = i; return null }   // the piece nodes[i − 1] → nodes[i]: the caller may move one of them
+                add(best.c, best.P, best.A, -1, best.ts, ia, ib)
+            }
+            if (ends[i].W) {
+                const nd = nodes[i]
+                const c = new Centerline([makePrimitive(ends[i].a.x, ends[i].a.z, Math.atan2(nd.dz, nd.dx), ends[i].len, 0)])
+                const { P, A } = sample(c)
+                for (let k = 0; k < P.length; k++) P[k].y = stY(i, A[k])
+                add(c, P, A, i, null, endId(i, ends[i].a), endId(i, ends[i].b))
+            }
+        }
+        const cl = new Centerline(prims), n = pts.length - 1, clArc = Float64Array.from(arcs)
+        const near = (t) => { let i = 0; while (i < n && clArc[i] < t - 1e-6) i++; return i }
+        const polyCum = new Float64Array(n + 1)
+        for (let i = 1; i <= n; i++) polyCum[i] = polyCum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
+        const siteS = pieces.filter(pc => pc.hold >= 0).map(pc => polyCum[near(pc.s0 + ends[pc.hold].A.L + ends[pc.hold].W)])
+        const path = { points: pts, polyCum, centerline: cl, clArc, tunnelSpans: tunnelSpans.length ? spansOnPolyCum(tunnelSpans, clArc, polyCum) : null }
+        for (const r of runs) this._network.set(r.key, r.entry)
+        const sites = runs.filter(r => r.entry.storyCut).map(r => ({ e: r.entry, s: r.entry.storyCut.at[0] }))
+        return { keys: runs.map(r => r.key), entries: runs.map(r => r.entry), ids, sites, path, siteS }
+    }
+
+    /** FEAT-326 PROTOTYPE (slice 10): does centerline `c` come within `d` m of a line of `occ` (addStoryRun's berth: flat
+     *  [x, y, z, …] lines, its two nodes' mouths exempt), sampled every PROTO_SAMPLE_DS? */
+    _storyHits(c, occ, d) {
+        const ex = occ.exempt, r = occ.exemptM
+        for (let t = 0; t <= c.length; t += PROTO_SAMPLE_DS) {
+            const q = c.pointAt(t)
+            if (Math.hypot(q.x - ex[0], q.z - ex[1]) < r || Math.hypot(q.x - ex[3], q.z - ex[4]) < r) continue
+            for (const ln of occ.lines) if (nearestOnFlat(q.x, q.z, ln).d < d) return true
+        }
+        return false
+    }
+
+    /** After the story's edits: what adoptNetwork does after a swap (a rev bump that keeps the frozen deletes, node
+     *  incidence, crossings, slices), and one generation bump so ribbons and carve rebuild against it. */
+    storyRoadsDone() {
+        this.invalidateProfileCaches()
+        this._slicedFrom = null
+        if (this._tiles) this._tiles.clear()
+        if (this._junctions) this._junctions.clear()
+        this._junctionsRev = -1
+        this._proto.nodeInc.clear()
+        for (const [runKey, e] of this._network) {
+            for (const id of [e.cellA, e.cellB]) {
+                if (!id) continue
+                const k = _idKey(id)
+                ;(this._proto.nodeInc.get(k) ?? this._proto.nodeInc.set(k, []).get(k)).push(runKey)
+            }
+        }
+        this._detectJunctions()
+        this._sliceNetwork()
+        this._generation++
+    }
 
     /**
      * Conservative lateral reach of a road's carve from its centerline (m): ribbon + carve core +
@@ -3334,11 +3580,11 @@ export class RoadSystem {
 
     /**
      * FEAT-68: the live v2 price list. RANGER_PARAMS.roadV2 is the real one (debug sliders mutate
-     * it in place, exactly like every other road knob); V2_COSTS is the module default, used only
-     * by headless callers that construct a RoadSystem without it. Read fresh each time — never
+     * it in place, exactly like every other road knob); it IS data/road-v2.js's ROAD_V2, the default
+     * for headless callers that construct a RoadSystem without it. Read fresh each time — never
      * cached — so a slider edit takes effect on the next route with no invalidation of its own.
      */
-    _v2Costs() { return this._params?.roadV2 ?? V2_COSTS }
+    _v2Costs() { return this._params?.roadV2 ?? ROAD_V2 }
 
     /**
      * FEAT-77 — HOW FAR APART TWO ROADS MUST BE HERE (owner rulings 2026-09-07/08). Two adjacent
@@ -5677,6 +5923,7 @@ export class RoadSystem {
         // cutMax of the ground there (a crest over the ridge), priced == built. Up to three rounds (a
         // re-solve can move a stub); if the forbidding is infeasible the original solve stands.
         const solve = (o) => {
+            if (opts.gA != null || opts.gB != null) o = { ...o, gA: opts.gA, gB: opts.gB, pinM: opts.pinM }   // FEAT-326 PROTOTYPE: a story piece's end grades (addStoryRun)
             let p = profileSolve(st, yA, yB, o)
             let mask = null
             for (let round = 0; p && round < 3; round++) {
@@ -5734,7 +5981,19 @@ export class RoadSystem {
         // Vertical dequantise: the DP's elevation grid makes grade come in 5% quanta, so a gentle
         // steady grade would ship as a 0%/±5% staircase — micro-crests the suspension feels. This
         // low-passes them out, pins the endpoints, preserves every span, and re-prices.
-        prof = dequantizeProfile(st, prof, C)
+        // FEAT-326 PROTOTYPE: a story piece's pinned stations (opts.gA / gB within pinM of an end) ride the end's grade line
+        // exactly, and neither pass below moves them: the sag or crest into the piece's own profile starts past them.
+        let fixed = null
+        if (opts.pinM > 0 && (opts.gA != null || opts.gB != null)) {
+            const s0 = st.s[0], s1 = st.s[nSt]
+            const lineA = (i) => opts.gA != null && st.s[i] - s0 <= opts.pinM ? yA + opts.gA * (st.s[i] - s0) : null
+            const lineB = (i) => opts.gB != null && s1 - st.s[i] <= opts.pinM ? yB - opts.gB * (s1 - st.s[i]) : null
+            fixed = (i) => lineA(i) != null || lineB(i) != null
+            const y = prof.y.slice()
+            for (let i = 1; i < nSt; i++) y[i] = lineA(i) ?? lineB(i) ?? y[i]
+            prof = priceProfile(st, y, C) ?? prof
+        }
+        prof = dequantizeProfile(st, prof, C, fixed)
         // FEAT-81: crest/sag rounding at the design speed the corners here allow (owner ruling
         // 2026-09-08 — replaces "crest airtime is a FEATURE"). Curvature per station from the
         // routed XZ polyline (the same 3-point estimate par prices with).
@@ -5742,7 +6001,7 @@ export class RoadSystem {
             const cl = _pointSampler(pts, clArc)
             const kappa = new Float64Array(nSt + 1)
             for (let i = 0; i <= nSt; i++) kappa[i] = Math.abs(cl.curvatureAt(st.s[i]))
-            prof = roundCrests(st, prof, C, stationSpeeds(st, kappa))
+            prof = roundCrests(st, prof, C, stationSpeeds(st, kappa), fixed)
         }
         let k = 1
         for (let i = 0; i < n; i++) {
@@ -12217,6 +12476,21 @@ export class RoadSystem {
             const u = Math.min(1, (radDist - carveHalfWidth) / ramp)
             blendW = 1.0 - u * u * (3.0 - 2.0 * u)
         }
+        // FEAT-326 PROTOTYPE (DEC-507): at a boss site the cut bank is a plane face rising at storyCut.slope from the
+        // core edge, so the dig makes a barrier to skipping: the smoothstep face above never reaches 45° under a 5 m cut
+        // (its peak slope is 1.5·h / (shoulder + h)). Eased in along the road over storyCut.fade m. Shared by the mesh
+        // and physics carve, like the rest of the section.
+        const sc = rawAmp > designY ? this._network.get(runKey)?.storyCut : null
+        if (sc && radDist >= carveHalfWidth) {
+            let w = 0
+            for (const s of sc.at) {
+                const d = Math.abs(arcSEff - s) - sc.core
+                w = Math.max(w, d <= 0 ? 1 : d >= sc.fade ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d / sc.fade))
+            }
+            // The face rises from the core EDGE's design height, so the deck's camber does not lay it back.
+            const yEdge = this._carveDirtY(Math.sign(signedLat || 1) * carveHalfWidth, arcSEff, runKey, camberSign, wx, wz)
+            if (w > 0) blendW += (Math.min(1, Math.max(0, 1 - (yEdge + (radDist - carveHalfWidth) * sc.slope - designY) / (rawAmp - designY))) - blendW) * w
+        }
 
         return { blendW, gradeY: designY }
     }
@@ -13486,6 +13760,13 @@ export class RoadSystem {
         // A ≥3-way node is a flat plaza: the junction blend's camber-kill is the last word on banking.
         this._applyJunctionBlend(runKey, prof.arcPos, null, prof.camberRad, netEntry.points)   // FEAT-10: camber→0 at shared-anchor junctions
         this._applyMidspanJunctionBlend(runKey, prof.arcPos, null, prof.camberRad)   // FEAT-07 Step 2: camber→0 at AT_GRADE crossings
+        // FEAT-326 PROTOTYPE: a boss site's straight is flat across (its banks are measured from the deck), eased over 20 m.
+        const sc = netEntry.storyCut
+        if (sc) for (let i = 0; i < prof.arcPos.length; i++) {
+            let w = 0
+            for (const s of sc.at) { const d = Math.abs(prof.arcPos[i] - s) - sc.core; w = Math.max(w, d <= 0 ? 1 : d >= 20 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d / 20)) }
+            prof.camberRad[i] *= 1 - w
+        }
         return prof
     }
 

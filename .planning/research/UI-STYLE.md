@@ -93,6 +93,12 @@ this ramp. The CSS drifted from it; the CSS is what moves.
 | `--poi` / `-text` | `#ff9f43` / `#ffb066` | Points of interest, recovery | `#ff7a18`, `#ffd9a8` |
 | `--haul` | `#9b5fd1` | The haul mission family's diamond (DEC-421, owner 2026-11-18: purple may designate a mission type). Not for anything else | — |
 | `--camp` / `-text` | `#ffdc3c` / `#ffe89a` | Camping (map casing, tent "on", camp prompt) | — |
+| `--rarity-common` | `#8a929b` | Part rarity: common, the tint behind a part's icon (owner, 2026-10-20: gray) | — |
+| `--rarity-uncommon` | `#4fa35a` | Part rarity: uncommon (green) | — |
+| `--rarity-rare` | `#3f7fd6` | Part rarity: rare (blue) | — |
+| `--rarity-legendary` | `#e0892c` | Part rarity: legendary (orange) | — |
+
+The `--rarity-*` tokens are set in JS, not in `:root`: `RARITY_COLOR` in `src/ui-colors.js` is their one copy (§3 domain palettes), tinted with an alpha suffix behind icons.
 
 The `-text` variant is the light tint used for body text on that colour's panel. The `-line`
 variant is a darker border for a resting state.
@@ -107,14 +113,14 @@ shows it reads from that place.
 
 | Palette | Owner | Notes |
 |---|---|---|
-| Rank S/A/B/C/D | `RANK_COLOR`, `src/economy.js` | rank timer strip, tiles, cards |
-| Energy stages | `STAGE_COLOR`, `src/day.js` | energy meter, sleep bar |
-| Hunger words | `HUNGER_COLOR`, `src/day.js` | the energy box's hunger line and bar; built from `STAGE_COLOR`'s ramp (FEAT-198) |
+| Rank S/A/B/C/D | `RANK_COLOR`, `src/ui-colors.js` | rank timer strip, tiles, cards |
+| Energy stages | `STAGE_COLOR`, `src/ui-colors.js` | energy meter, sleep bar |
+| Hunger words | `HUNGER_COLOR`, `src/ui-colors.js` | the energy box's hunger line and bar; built from `STAGE_COLOR`'s ramp (FEAT-198) |
 | Job family (papers = `--key` yellow, haul = `--haul` purple, DEC-421) | `FAMILY_COLOR`, `data/map-icons.js` | map diamonds, the offer panel's diamond, list rows, legend |
 | Camp vibe (flat / view / shade / water) | `.vseg-*` / `.lg-*` / `.cp-*` in `index.html` | currently copied in 3 places; a future cleanup folds them into vars |
 | Part condition (sound / worn / damaged / failing) | condition bands, `src/damage-screen.js` | damage pictogram and legend |
 | Equipped item | `#c9a24a`, `src/inventory-screen.js` | slot border, tag, tooltip |
-| Item rarity (common / uncommon / rare / legendary; epic proposed `#9b5fd1`, FEAT-192) | `RARITY_COLOR`, `data/parts.js` | the tint behind an item or part icon (inventory, service screen) |
+| Item rarity (common / uncommon / rare / legendary; epic proposed `#9b5fd1`, FEAT-192) | `RARITY_COLOR`, `src/ui-colors.js` | the tint behind an item or part icon (inventory, service screen) |
 
 ## 4. Type
 
@@ -185,3 +191,89 @@ band; do not invent a number between bands.
 - Do not put a meaning colour on decoration. Yellow is a promise that a key does something.
 - Do not use a size below 12 px or off the scale.
 - Do not hand-draw a domain palette in a second place. Read it from its owner (§3).
+
+## 8. Roamer (FEAT-342; DEC-546 to DEC-560)
+
+The storyline's look: a USFS brochure, flat colour blocks on paper, small-town midwestern, never pretending it is not a game.
+It applies **only while a story run is live** (`body.roamer`, set in main.js `onRegionLive`, cleared in `onRegionExit`;
+scenarios and the paper scenario count). Every Roamer rule is prefixed `body.roamer`. **What stays AUTOS** (§1 to §7 keep
+governing them, DEC-547/548): the main menu, free roam, the in-run pause menu and settings (the pause and main-menu containers
+re-state the AUTOS tokens), and the debug panel. The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
+
+**Palette** (tokens `--r-*` in the `:root` block; type a raw hex nowhere else):
+
+| Token | Hex | Role |
+|---|---|---|
+| `--r-paper` | #F4ECD6 | every card, label and panel ground |
+| `--r-ink` | #2B2620 | text, borders, rules, the double rule |
+| `--r-olive` | #556B1C | the ONE header band; Accept; "good" |
+| `--r-brown` | #5C3E26 | signs (tent sign, wooden things) |
+| `--r-blue` | #2F6FA8 | map water, S rank, story accent |
+| `--r-red` | #C4302A | trouble: the red band, warnings, "bad" |
+| `--r-money` | #1F5F3A | the wallet and cash only (pay and deeds on a card are plain ink) |
+| `--r-dim` | #6B604F | labels, secondary text |
+| `--r-mustard` | #A8862A | caution step of the scrollers; the key colour |
+| `--r-orange` | #B5622A | worse step of the scrollers; warnings, POI text |
+| `--r-rule` | #C9BFA6 | hairlines between rows |
+
+Under `body.roamer` the AUTOS tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...) are re-pointed at these, so most
+story CSS flips with no per-rule edit.
+
+**Rules**
+- One olive band per card: white bold title, the job type on its right, the family diamond on it (DEC-421). A **red band replaces
+  it only on trouble cards** (failed, expired, damage). Under the band a **double rule** (3 px ink, a paper gap, 1 px ink). The gap is the token `--r-dr-gap` (1.5 px; DEC-566 halved it from 3 px); the card, the inventory screen, the map's list column and the map legend all use it. There is no BETA tag anywhere in the UI (DEC-567).
+- Cards are opaque paper with a 2 px ink border. Rows are a label (dim) and a value (ink bold) between hairlines.
+- Buttons are bordered: Accept olive with white text; every other button paper with an ink border.
+- An accepted job is inked with a slightly crooked **rubber stamp** for a moment.
+- **Expandable items** (a fact or modifier with more to say) carry a dotted underline and a small + box; the detail opens on mouse
+  hover, and on a controller when the cursor rests on the item for a short pause. The controller cursor starts on Accept; D-pad up
+  walks the expandable items.
+- **Prompts:** controller buttons are round glyphs, keyboard keys square keycaps (the existing `.kc-round` / `.keycap`).
+- **Type** stays JetBrains Mono on the §4 scale (12 px floor); a mock size snaps to the nearest scale step.
+
+**The driving HUD** (stage 3, DEC-552, DEC-553, DEC-555 to DEC-560; spec `wip/feat-342/mocks/Hud3.dc.html`)
+- Top right: the energy and hunger tag, then (to its right) the wallet tag (money, deeds, clock), same height, always visible (DEC-570). Top left
+  is left empty for a future minimap. Bottom left is the **job block**: olive band (JOB and the giver), the distance large, Due in
+  and Pays rows in plain ink, the rank scroller, with the **action symbols** as a column on its left (`main.js _mountRoamerHud` moves the
+  existing nodes in; ids unchanged). A click on the block or the list's first row opens it to the job
+  details sheet in place.
+- **Scroller** (rank, energy, hunger; `.sc`): a label, a tape of equal-width cells sliding under a fixed small top arrow, the cell
+  colours behind white words (olive, mustard, orange, red; rank S blue). `tapeX` (src/rank-timer.js) places the value; the creep
+  toward the next cell is the only warning. The last cell is open-ended and the arrow stops mid-cell. Colour owners:
+  `STAGE_COLOR` / `HUNGER_COLOR` / `RANK_COLOR` (src/ui-colors.js). The tape fades out at both edges of its window (a CSS mask, DEC-567). The rank scroller keeps the offer's gold gate mark and the
+  "bonus lost" / "too slow" word.
+- **Rows** (job block): every row is ONE line and never wraps. A dim 13 px label in sentence case and a bold ink 13 px value, in one
+  two-column grid (`7ch` label column) shared by `#jb-rows` (Due in, Pays) and `#job-promise` (Clock "S rank - 02:56", Cargo); a value
+  that is too long is clipped. **Objective** (no job, a destination on the readout): the same olive band reading OBJECTIVE, the text
+  only the distance and the place ("1.5 mi to Mom's"), one 2 px rule under it. "leave the green circle to start" is the lighter
+  15 px / 500 `mh-sub` line.
+- **Inventory and map** (DEC-566, DEC-567): the inventory screen is a paper card with an olive title band and the double rule; in a story
+  run the map's list column is paper with an olive band holding the tabs and the clock, and the legend canvas (map2d.js, tokens read
+  off the page) is a boxed panel with the same band and rule. The "double click to teleport" chip takes the paper-label style. Free
+  roam keeps the AUTOS look (everything keys off `body.roamer`).
+- **The side column** (DEC-568, DEC-570; spec `wip/feat-342/mocks/R2Menu.dc.html`): the action symbols are a vertical column attached to
+  the LEFT of the job panel (`#hud-icons` before `#jb-panel` in `#job-block`, bottom-aligned), 44 px wide incl. its border at Small UI
+  (a symbol is 32 px at x = 5, so 5 px of margin each side), unframed ink on paper with the panel's own 2 px border. EVERY row is one box of
+  one height (36 px; the top "hold B" row 40): a 20 px symbol with its 12 px key UNDER it (ONE rule, `body.roamer .hud-icon .keycap`; its
+  comment holds the corner-tag variant). **Opening the list moves nothing**: the column keeps its width, each row grows to the right over the
+  panel (232 px) and the words appear beside the symbol, like a minimised menu popping open (`#hud-icons::after` is the words' paper).
+  The top row is "hold" over the B glyph (a keycap B on the keyboard too); in the list it reads **Close menu**, and it is the default cursor.
+  Held B (RB in Ventura Highway) on the controller **or the keyboard** (`body.hud-menu-on`, hud-menu.js drives both): arrow keys Up / Down
+  (D-pad) walk the cursor, the ends hold, **releasing B picks**; picking Close menu closes with no action. While B is held the arrow keys
+  only move the cursor (main.js swallows them in the capture phase, so they do not also drive the truck). The mouse over the column
+  opens the same words (`body.hud-list`); the **whole row** (symbol, key, words) is one target: it highlights (ink outline + 9 % ink tint,
+  the cursor's look too) and a click anywhere on it presses the symbol. **While the truck is moving every symbol goes grey (opacity .38) except
+  the tent** (`body.rolling`, set on the 10 Hz block poll from `!vehicleState.parked`); parked they are inked again, a locked row in the list reads
+  "park first". Dim = cannot act, full = can, a 2 px olive ring = in use. Keys: Tab inventory, V truck, X tow truck, Z camp, J abandon, **N Job
+  details** (the first free of Z X C V B N; N on the open map drops a waypoint, map-only, so the two never both fire). Job details open on their
+  own right after accepting and fold away when the truck leaves the start circle or the list opens (no animation yet).
+- **The dock** (DEC-570): top right is ONE row, the energy and hunger tag on the LEFT of the wallet / deeds / clock tag, both the same height
+  (`#hud-dock` row, stretch). Every scroller's label (Energy, Hunger, Rank) is centred on the WHOLE scroller (window plus its arrow), not on the
+  tape. The tutorial's "hold M to skip" prompt is top centre (`#skip-hint`, centred on the screen).
+- **Fragile readout** (DEC-568, style A): two rows in the rows' grammar inside the block: "Cargo 95% [bar]" (the load's condition, olive
+  to red) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
+  mustard past the 1 % mark, red at the break). Same nodes as the free-roam tall bars, driven by `--jg-v` / `--jg-pos` / `--jg-h`.
+- **Vehicle diagnostics** (DEC-568, style A): the damage screen's four bands read olive (80-100), mustard (50-80), orange (30-50), red
+  (0-30) (`--ds-sound/-worn/-damaged/-failing`, src/damage-screen.js), every part outlined in ink, the legend bar the same four. Whether the
+  screen's band is red or olive is not ruled; it stays red. The palette is the colour-blind-hostile one the owner accepted; an
+  accessibility scale is his later idea. No night dimming (ruled out).

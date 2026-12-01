@@ -24,7 +24,7 @@
 
 import { PROP_MODELS, modelsTagged } from '../data/prop-models.js'   // FEAT-59/60: authored collision metadata
 import { REGION_MARGIN, buildGraphAdj, graphDijkstra, edgeLeaves, MissionSystem } from './mission.js'   // FEAT-61: the wall a customer must sit inside; FEAT-103: the camp's road; BUG-128: a road that leaves it; FEAT-292: the planner that measures the requisition
-import { requisitionTotal } from './offer-board.js'   // FEAT-292 (DEC-424): the requisition's loaded total, as the board plans it
+import { requisitionTotal } from './requisition.js'   // FEAT-292 (DEC-424): the requisition's loaded total, as the board plans it
 import { houseRungs, roadDistFromLarry, idKey } from './paper-route.js'   // FEAT-61: the ladder placement serves, in road metres
 import { SOURCES } from '../data/offers.js'           // FEAT-67: which types post offers (→ `jobs`)
 import { hash32, mulberry32 } from './seed.js'        // per-edge / per-POI PRNG keys (byte-stable)
@@ -326,6 +326,8 @@ export const POI_ROSTER = [
  * The ASSET-71 camp model. It posts nothing (no SOURCES row) and no ordinary job ends there
  * (NOT_A_DESTINATION): the requisition is its only business.
  */
+/** FEAT-326 slice 12: the boss road's end — not a roster slot (addCutOffParty places it). */
+const PARTY_SLOT = { type: 'cutOffParty', model: 'cutOffParty', jobs: false }
 export const CAMP_SLOT = { type: 'expeditionCamp', count: 1, model: 'expeditionCamp', siting: 'camp', jobs: true }
 
 /**
@@ -461,23 +463,6 @@ const YARD_GAP = 0.05    // m — clearance between two satellites; a cluster st
 const YARD_SOLID_GAP = 0.15   // m — clearance from the POI model's own collision boxes
 
 /**
- * FEAT-71: place lawn furniture / yard clutter in POI `q`'s yard. Pure, and deterministic in
- * (seed, q.id) — the same discipline as the model pick — so a re-stream of the region rebuilds the
- * identical yard. Returns [{ key, x, y, z, yaw, variant, lift }] in world space; [] for a POI whose
- * class has no pool or that has no yard.
- *
- * `yard` is rectangles in the MODEL's frame (prop-models.js `yard`). 3–6 props, in GROUPS: an asset
- * comes with 1..n of its own kind (its `yardGroup`), the first on a random point of the yard and
- * each next one nearly touching the last at a random bearing, so drums stand in twos and threes
- * instead of evenly sprinkled. A candidate is a CIRCLE enclosing the asset's footprint at any yaw,
- * and it is kept only if it lies wholly inside a yard rectangle AND the carved pad (padSd — so on
- * graded ground, never off the edge onto raw hillside, and the pad already keeps clear of the road),
- * clear of every model collision box, and clear of every satellite already placed.
- *
- * Static dressing only (owner, 2026-09-22): meshes, no bodies, no contact — the truck drives
- * through them.
- */
-/**
  * FEAT-149: a yard satellite's SOLID record — the fields a marker carries (modelX/Z, baseY, modelYaw,
  * collision), so queryContact's box test (the wheels) and PoiPhysics (the chassis) take it unchanged.
  * Null for a knockable ornament (data/prop-models.js `knockable` — main.js makes it a body near the
@@ -533,6 +518,23 @@ export function knockMass (sat, half, fill = null) {
     return { massKg: ms + mc, fill, inertia: { x: Ixx, y: Iyy, z: Izz }, center: { x: 0, y: yStar, z: 0 } }
 }
 
+/**
+ * FEAT-71: place lawn furniture / yard clutter in POI `q`'s yard. Pure, and deterministic in
+ * (seed, q.id) — the same discipline as the model pick — so a re-stream of the region rebuilds the
+ * identical yard. Returns [{ key, x, y, z, yaw, variant, lift }] in world space; [] for a POI whose
+ * class has no pool or that has no yard.
+ *
+ * `yard` is rectangles in the MODEL's frame (prop-models.js `yard`). 3–6 props, in GROUPS: an asset
+ * comes with 1..n of its own kind (its `yardGroup`), the first on a random point of the yard and
+ * each next one nearly touching the last at a random bearing, so drums stand in twos and threes
+ * instead of evenly sprinkled. A candidate is a CIRCLE enclosing the asset's footprint at any yaw,
+ * and it is kept only if it lies wholly inside a yard rectangle AND the carved pad (padSd — so on
+ * graded ground, never off the edge onto raw hillside, and the pad already keeps clear of the road),
+ * clear of every model collision box, and clear of every satellite already placed.
+ *
+ * Placement only. What a satellite does on contact is decided elsewhere: satSolid (FEAT-149, solid)
+ * or the prop's `knockable` (FEAT-251/268, a body near the truck).
+ */
 export function dressYard (q, seed, yard) {
     const tag = q.tags?.find(t => YARD_POOLS[t])
     if (!tag || !yard?.length) return []
@@ -654,6 +656,7 @@ function _withParked (col, parked) {
  */
 export const PAD_KINDS = {
     farm: { halfLen: 11, halfWid: 5.6 },   // 22 m along the road x 11.2 m deep
+    party: { halfLen: 10, halfWid: 6, maxCutFill: 6, maxCrossSlope: 0.3 },    // FEAT-326: the cut-off party (ASSET-93), 20 x 12 m, earthwork cap 6 m and cross-slope 0.3 [DEFAULTs] (a mountain road's end: on seed 1128367080 the cross-slope test 0.12 refused every pad within 90 m); sited by addCutOffParty, never by the roster
 }
 
 /**
@@ -734,6 +737,98 @@ export class PoiSystem {
 
     /** FEAT-154: every barricade's base pose { x, y, z, yaw } — the camp's row, then the roads out. */
     barricades () { return this._barricades ?? [] }
+
+    /**
+     * FEAT-326 PROTOTYPE (DEC-510): the expedition camp moves to the end of the story's camp leg, run aId → bId (road.js
+     * addStoryRun): the pad nearest the leg's end that passes the ordinary battery (_evaluate), dressed as build()
+     * dresses it. The old camp's barricade row and every row on the way out (`onWay(x, z)`, boss-slide.js onWayOut) go. Hands the pads over
+     * again. `pieces` = the leg's runs [[aId, bId], …] from its end back: slice 10 (1577578090: no pad passed on the last 471 m,
+     * so the camp stayed in the region and a row stood on the way out) searches each in turn, up to 400 m back along each.
+     * False (camp unchanged, the rows on the way out still go) when no pad fits on any.
+     */
+    moveCamp (pieces, onWay) {
+        const road = this._d.getRoad(), P = { ...POI_PARAMS, ...this._d.getParams() }, seed = this._d.getSeed()
+        const i = this._list?.findIndex(q => q.type === CAMP_SLOT.type) ?? -1
+        // Slice 10 (3752460204): only the old camp's own row goes; a 60 m radius about the camp also took a closed exit's row.
+        const unrow = () => { this._barricades = this.barricades().filter(b => !onWay(b.x, b.z)) }
+        if (i < 0) { unrow(); return false }
+        const lat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + P.poiPadGap + P.poiPadHalfWid
+        for (const [aId, bId] of pieces) {
+            const ed = road.edgeParData(aId, bId)
+            if (!ed) continue
+            const L = ed.centerline.length
+            for (let t = P.poiPadHalfLen + 20; t <= Math.min(400, L - P.poiPadHalfLen); t += 15) {
+                const s = L - t
+                let best = null
+                for (const side of [1, -1]) { const c = this._evaluate(road, ed, s, side, lat, P); if (c && (!best || c.cut < best.cut)) best = c }
+                if (!best) continue
+                const old = this._list[i], key = ed.key
+                const rec = { id: `camp:${key}`, index: old.index, aId, bId, edge: key, padKind: 'std', s, runKey: key, ...best, roadM: 0, rowS: s }
+                const q = this._list[i] = this._dress(rec, CAMP_SLOT, slotPadKind(CAMP_SLOT), null, seed, P)
+                q.index = old.index
+                // FEAT-318 (DEC-474), as build() does: the camp brings no PARK box, so it parks on the shoulder in front of it.
+                q.park = this._shoulderStrip(road, q)
+                q.satellites = q.satellites.filter(sat => !overDropZone(q, sat.x, sat.z, SAT_SPOT_CLEAR + satReach(sat.key), q.park))
+                this._barricades = [...this.barricades().filter(b => !this._campRow?.includes(b)), ...(this._campWallRows ?? [])]
+                this._rowsOf?.set(old.edge, this._campWallRows ?? [])   // DEC-540: the old camp's road is now known by its wall rows
+                unrow()
+                road.setPoiPads(this._list)
+                return true
+            }
+        }
+        unrow()
+        return false
+    }
+
+    /**
+     * FEAT-326 PROTOTYPE (slice 12, DEC-507 "the end is a model"): the cut-off party's pad beside the boss road's last piece
+     * (run aId → bId, its far end the road's end): a 20 x 12 m bench (PAD_KINDS.party) through the ordinary battery
+     * (_evaluate), the nearest to the end first, dressed as a POI of type 'cutOffParty' (model, colliders, carve all by the
+     * POI path). Not on the map and in no tag list: the boss road is not drawn there either. Returns the pad record, or null
+     * when no pad fits within 300 m of the end.
+     */
+    addCutOffParty (aId, bId) {
+        const road = this._d.getRoad(), seed = this._d.getSeed(), ed = road.edgeParData(aId, bId)
+        if (!ed?.centerline) return null
+        const P = { ...POI_PARAMS, ...this._d.getParams(), poiPadHalfLen: PAD_KINDS.party.halfLen, poiPadHalfWid: PAD_KINDS.party.halfWid, poiMaxCutFill: PAD_KINDS.party.maxCutFill, poiMaxCrossSlope: PAD_KINDS.party.maxCrossSlope }
+        const L = ed.centerline.length, lat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + POI_PARAMS.poiPadGap + P.poiPadHalfWid
+        for (let t = P.poiPadHalfLen; t <= Math.min(300, L - P.poiPadHalfLen); t += 10) {
+            let best = null
+            for (const side of [1, -1]) { const c = this._evaluate(road, ed, L - t, side, lat, P); if (c && (!best || c.cut < best.cut)) best = c }
+            if (!best) continue
+            const rec = { id: `party:${ed.key}`, index: this._list.length, aId, bId, edge: ed.key, padKind: 'party', s: L - t, runKey: ed.key, ...best }
+            const q = this._dress(rec, PARTY_SLOT, 'party', null, seed, P)
+            q.tags = []; q.noMap = true
+            this._list.push(q)
+            road.setPoiPads(this._list)
+            return q
+        }
+        return null
+    }
+
+    /**
+     * FEAT-326 PROTOTYPE (DEC-509): the boss road's soft barrier — a barricade row across run aId → bId `atM` along it from
+     * its end nearest (x, z) (the camp's node), its stripes toward the camp, and a return spot `backM` short of it for the
+     * edge fade. Returns the row's poses (openBossGate takes them away), or null.
+     */
+    bossGate (aId, bId, x, z, atM, backM) {
+        const road = this._d.getRoad(), P = { ...POI_PARAMS, ...this._d.getParams() }, ed = road.edgeParData(aId, bId)
+        if (!ed?.centerline) return null
+        const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length, a = ed.centerline.pointAt(off), b = ed.centerline.pointAt(off + L)
+        const inward = Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? -1 : 1   // along the arc, back toward the camp
+        const s = inward < 0 ? off + atM : off + L - atM
+        const row = this._rowOnPlane(road, ed, s, s - 5, s + 5, inward, P)
+        this._barricades = [...this.barricades(), ...row]
+        this._rowsOf?.set(ed.key, [...(this._rowsOf.get(ed.key) ?? []), ...row])   // DEC-540: returnPoint finds this road through its row
+        const sb = s + inward * backM, p = ed.centerline.pointAt(sb), t = ed.centerline.tangentAt(sb), tl = Math.hypot(t.x, t.z) || 1
+        this._returns = [...(this._returns ?? []), { x: p.x, z: p.z, tx: t.x / tl, tz: t.z / tl, ek: ed.key }]
+        return row
+    }
+
+    /** FEAT-326 PROTOTYPE: the boss mission is taken; its barricade row goes (main.js re-places the rows). */
+    openBossGate (row) { this._barricades = this.barricades().filter(b => !row?.includes(b)) }
+    /** FEAT-326 PROTOTYPE (DEC-511): a failed attempt; the row stands again until the mission is taken again. */
+    closeBossGate (row) { this._barricades = [...this.barricades().filter(b => !row?.includes(b)), ...(row ?? [])] }
 
     /**
      * FEAT-154: where the edge fade puts the truck back — headed along its road the way that leads inward:
@@ -906,8 +1001,12 @@ export class PoiSystem {
         const campRow = camp ? this._barrierRow(road, road.edgeParData(camp.aId, camp.bId), camp.rowS, Math.sign(camp.s - camp.rowS), P) : []
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
         this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
+        this._campRow = campRow   // FEAT-326 PROTOTYPE: moveCamp takes exactly these away
         this._returns = this._returnSpots(road, canon, r, wall - P.poiEdgeReturnM, adj, rowsOf, P)
         this._rowsOf = rowsOf   // DEC-540: returnPoint finds the row's own road through it
+        // FEAT-326 PROTOTYPE (DEC-509): the camp's road's own rows at the wall, which its pad's row stands in for; moveCamp
+        // puts them back when the camp leaves that road (a closed exit must not lose its barrier with the camp).
+        this._campWallRows = camp ? this._edgeRows(road, canon, r, wall, adj, null, P, new Map(), camp.edge) : []
 
         this._list = out
         this._pool = pool
@@ -1812,7 +1911,7 @@ export class PoiSystem {
      * because a cube is rotation-invariant — so their contact is bit-identical to before.
      */
     queryContact (cx, cy, cz, r) {
-        const cube = (this._d.getParams?.()?.poiCubeSize ?? POI_PARAMS.poiCubeSize) * 0.5
+        const cube = POI_PARAMS.poiCubeSize * 0.5
         for (const q of this._list) {
             if (q.hidden) continue                    // FEAT-102: a hidden marker has no collider
             const hit = this._boxesContact(q, cube, cx, cy, cz, r)
@@ -2102,10 +2201,10 @@ export class PoiSystem {
      * camp's edge is skipped: its row stands at the pad. BUG-63's parallel runs are roads out too (_wallRoads).
      * Each road's rows are also filed under its key in `rowsOf` (read by _returnSpots).
      */
-    _edgeRows (road, canon, r, wall, adj, campEdge, P, rowsOf) {
+    _edgeRows (road, canon, r, wall, adj, campEdge, P, rowsOf, only = null) {
         const rows = []
         for (const w of this._wallRoads(road, canon)) {
-            if (w.ek === campEdge || (adj.has(w.ka) && adj.has(w.kb))) continue
+            if (w.ek === campEdge || (adj.has(w.ka) && adj.has(w.kb)) || (only && w.ek !== only)) continue
             const ed = w.ed()
             if (!ed?.centerline) continue
             const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length

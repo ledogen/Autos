@@ -1,5 +1,5 @@
 /**
- * src/glass-audio.js — FEAT-87: the rank tile breaking, as a car side window going. FEAT-97 adds
+ * src/glass-audio.js — FEAT-87: a car side window going (the rank tile's break, retired with the tile in FEAT-342). FEAT-97 adds
  * the fragile load's hit sounds (playCargoHit, at the bottom), which reuse the same voices.
  *
  * Owner, 2026-10-03: "short and poppy, like a car side window". A side window is TEMPERED glass:
@@ -46,7 +46,7 @@ function _noiseHit (ctx, out, t0, dur, type, freq, q, g) {
 
 /** The side window going. Silent unless the shared AudioContext is running. `world`: a load in the bed
  *  breaking (the world bus) rather than the rank tile (UI, straight out). */
-export function playGlassBreak (level = 1, world = false) {
+function playGlassBreak (level = 1, world = false) {
   const ctx = getAudioContext(false)
   if (!ctx || ctx.state !== 'running' || level <= 0) return
   const t = ctx.currentTime

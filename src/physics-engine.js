@@ -185,7 +185,7 @@ export class PhysicsEngine {
     this._movers = new Map()               // _bodyKey(id) → record, every non-static body: step()'s move events land here
     this._shapeToHandle = new Map()        // shapeId.index1<<21|generation-ish key → body handle
     this._nextHandle = 1
-    this._welds = new Map()                // weld joint → [handleA, handleB, B's position and rotation in A's frame] (destroyJoint clears weldedTo)
+    this._welds = new Map()                // weld joint → [handleA, handleB, B's position and rotation in A's frame] (destroyBody clears both)
     this._carriers = new Set()             // BUG-279: body records with riders (ride()): step() carries them through a swept-collision park
     this._heightfields = new Map()         // handle → b3HeightFieldData (owned, freed on destroy)
     this._meshDatas = new Map()            // handle → b3MeshData[] (owned, freed on destroy)
@@ -1072,24 +1072,7 @@ export class PhysicsEngine {
     return out
   }
 
-  // ── Joints (log-drag etc.) ────────────────────────────────────────────────
-
-  /** Rope/distance joint between two bodies at world anchor points. */
-  createDistanceJoint (handleA, handleB, worldAnchorA, worldAnchorB, { maxLength = null } = {}) {
-    const a = this._bodies.get(handleA), b = this._bodies.get(handleB)
-    const la = [0, 0, 0], lb = [0, 0, 0]
-    _b3.b3Body_GetLocalPoint(la, a.id, [worldAnchorA.x, worldAnchorA.y, worldAnchorA.z])
-    _b3.b3Body_GetLocalPoint(lb, b.id, [worldAnchorB.x, worldAnchorB.y, worldAnchorB.z])
-    const jd = _b3.b3DefaultDistanceJointDef()
-    jd.base.bodyIdA = a.id
-    jd.base.bodyIdB = b.id
-    jd.base.localFrameA = { position: la, quaternion: [0, 0, 0, 1] }
-    jd.base.localFrameB = { position: lb, quaternion: [0, 0, 0, 1] }
-    const dx = worldAnchorB.x - worldAnchorA.x, dy = worldAnchorB.y - worldAnchorA.y, dz = worldAnchorB.z - worldAnchorA.z
-    jd.length = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    if (maxLength != null) { jd.enableLimit = true; jd.minLength = 0; jd.maxLength = maxLength }
-    return _b3.b3CreateDistanceJoint(this._world, jd)   // opaque to callers; only destroyJoint consumes it
-  }
+  // ── Joints ──────────────────────────────────────────────────────────────
 
   /**
    * Rigid weld holding two bodies at their CURRENT relative pose (FEAT-96 strapped cargo). Hertz 0
@@ -1122,26 +1105,6 @@ export class PhysicsEngine {
     this._welds.set(joint, [handleA, handleB, rel, [aw * bx - ax * bw - ay * bz + az * by, aw * by + ax * bz - ay * bw - az * bx,
       aw * bz - ax * by + ay * bx - az * bw, aw * bw + ax * bx + ay * by + az * bz]])
     return joint
-  }
-
-  destroyJoint (joint) {
-    const w = this._welds.get(joint)
-    if (w) {
-      this._bodies.get(w[0])?.weldedTo?.delete(w[1])
-      this._bodies.get(w[1])?.weldedTo?.delete(w[0])
-      this._welds.delete(joint)
-    }
-    _b3.b3DestroyJoint(joint, true)
-  }
-
-  /**
-   * The force a joint applied over the last step [N], world frame (FEAT-97: the strap's pull on a
-   * fragile load — ÷ its mass is the acceleration the load feels). Reuses _v as the out buffer.
-   */
-  jointForce (joint, out) {
-    _b3.b3Joint_GetConstraintForce(this._v, joint)
-    out.x = this._v[0]; out.y = this._v[1]; out.z = this._v[2]
-    return out
   }
 
   /** Monotonic revision — bumps on body create/destroy (debug-viz change detection). */

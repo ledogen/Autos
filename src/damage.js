@@ -35,7 +35,7 @@
 // This is FEAT-26's flag-gated-nondeterminism pattern applied to damage. (seed.js is pure maths, so
 // the "imports nothing from the physics stack" seam below still holds.)
 import { mulberry32 } from './seed.js'
-import { DAY_PARAMS } from './day.js'
+import { DAY_PARAMS } from './day-params.js'
 // FEAT-242 (DEC-358): the opt-in run logger. Every hook below is behind `runLog.on`, so with logging off the
 // model does exactly what it did before and allocates nothing for it.
 import { runLog } from './run-log.js'
