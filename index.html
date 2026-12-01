@@ -1394,6 +1394,27 @@
     body.roamer :is(#mp-decline, #pp-decline) { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; }
     body.roamer :is(#mp-decline, #pp-decline) .keycap { margin: 0; border-color: var(--r-ink); color: var(--r-ink); }
     body.roamer :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
+    /* The camp card and its prompt (owner 2026-12-01: "camp is wrong style"): the job card's family. Olive band title, ink rules,
+       ink focus ring. The vibe code is Roamer colours only: flat mustard, view orange, shade olive, water blue (bar, legend, words). */
+    body.roamer #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(100vw - 32px); }
+    body.roamer #camp-panel .mp-title { margin: 0 -18px 12px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white);
+      font-size: 18px; font-weight: 800; letter-spacing: 1px; text-align: left; }
+    body.roamer #camp-panel button { min-height: 40px; padding: 7px 12px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper); color: var(--r-ink); font-size: 14px; font-weight: 700; }
+    body.roamer #camp-panel button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); color: var(--r-ink); border-color: var(--r-ink); }
+    body.roamer #camp-panel button:disabled { color: var(--r-dim); border-color: var(--r-rule); }
+    body.roamer #camp-panel button .keycap { border-color: var(--r-ink); color: var(--r-ink); }
+    body.roamer #camp-panel .kc-round { border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
+    body.roamer #camp-prompt { border: 2px solid var(--r-ink); color: var(--r-ink); }
+    body.roamer :is(.vibe-bar, .energy-bar) { background: var(--r-rule); border-color: var(--r-ink); }
+    body.roamer .energy-bar .ezero { background: var(--r-ink); }
+    body.roamer :is(.vseg-flat, .lg-flat) { background: var(--r-mustard); }
+    body.roamer :is(.vseg-view, .lg-view) { background: var(--r-orange); }
+    body.roamer :is(.vseg-shade, .vseg-ghost, .lg-shade) { background: var(--r-olive); }
+    body.roamer :is(.vseg-water, .lg-water) { background: var(--r-blue); }
+    body.roamer .cp-flat { color: var(--r-mustard); }
+    body.roamer .cp-view { color: var(--r-orange); }
+    body.roamer .cp-trees { color: var(--r-olive); }
+    body.roamer .cp-water { color: var(--r-blue); }
     /* The accepted stamp: inked, a little crooked, for a moment (main.js _stampAccepted). */
     body.roamer #accept-stamp { display: none; position: fixed; z-index: 96; pointer-events: none; padding: 2px 12px; border: 3px double var(--r-red); background: var(--r-paper);
       color: var(--r-red); font: 700 22px var(--font); letter-spacing: 3px; transform: rotate(-8deg); }
