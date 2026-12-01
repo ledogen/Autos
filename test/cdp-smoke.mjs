@@ -1533,7 +1533,7 @@ const STEPS = [
     const red = await js(`['twbs', 'tw', 'RR', 'tire'].map(id => getComputedStyle(document.querySelector('#svc-screen [data-act=node][data-id="' + id + '"] .sv-name')).color)`)
     mkdirSync('wip/small-1117', { recursive: true })
     writeFileSync('wip/small-1117/repair-flat.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
-    check(red.every(c => c === 'rgb(196, 48, 42)'),   // FEAT-342: the Roamer failing band is road red (--r-red) `FEAT-244: a flat rear-right tire is not red at every level: ${JSON.stringify(red)}`)
+    check(red.every(c => c === 'rgb(196, 48, 42)'), /* FEAT-342: the Roamer failing band is road red (--r-red) */ `FEAT-244: a flat rear-right tire is not red at every level: ${JSON.stringify(red)}`)
     await js('window.__damage.flat[3] = false; document.querySelector("#svc-screen [data-tab=maint]")?.click()')
     // FEAT-213: an open part's (i) button shows the owner's text, names coloured.
     for (const id of ['brakes']) await js(`document.querySelector('#svc-screen [data-act=node][data-id="${id}"]')?.click()`)
