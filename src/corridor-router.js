@@ -265,7 +265,9 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
         occGa[i] = hCoarse(px + ux * occ.prm.HW, pz + uz * occ.prm.HW)
         return best.d
     }
-    const occReq = (i, y1) => reqOf(occ.prm, y1 - occGa[i], occHb[i], Math.abs(y1 - occY[i]), y1 >= occY[i])
+    // BUG-274: `occMargin` widens the priced band on routeEdgeV2's retry (the fitted line broke the rule; see there)
+    const occM = opts.occMargin ?? 0
+    const occReq = (i, y1) => reqOf(occ.prm, y1 - occGa[i], occHb[i], Math.abs(y1 - occY[i]), y1 >= occY[i]) + occM
     const C_wClear = C.wClear ?? 12
     // Hard no-go cells (pond+skirt discs): 0 unknown, 1 open, 2 blocked — resolved lazily.
     const discs = opts.blockedDiscs
@@ -1179,12 +1181,14 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
     // synchronously-routed edges and the network would be priced two different ways.
     const { ax, az, yA, bx, bz, yB, margin, blockedDiscs, dirs, costs } = spec
     const occupied = dirs && dirs.occupied ? dirs.occupied : undefined   // FEAT-77 second pass
+    let lastCost = Infinity   // BUG-274: the last search's own cost, for the re-search's cost bar
     const attempt = (pin, extra) => {
         const c = corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, {
             margin, blockedDiscs, costs, occupied, hCoarse,
             ...(pin ? { startDir: pin.startDir, goalDir: pin.goalDir } : {}),
             ...extra,
         })
+        lastCost = c ? c.cost : Infinity
         return c ? corridorCenterline(c.path,
             pin ? { keepStart: !!pin.startDir, keepEnd: !!pin.goalDir } : {}) : null
     }
@@ -1259,6 +1263,26 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
         }
         return null
     }
+    // BUG-274: the fitted line's worst shortfall against the winners' lines (m), outside the exempt node
+    // throats. The deck is taken at the ground (no profile yet), which is what the rule then reads.
+    const OCC_RETRY = [16, 32], OCC_COST_X = 1.25
+    const occShort = (cl2) => {
+        const L = cl2.length, ex = occupied.exempt || [], hG = (x, z) => hCoarse(x, z)
+        let worst = 0
+        for (let s = 0; s <= L; s += DISC_STEP) {
+            const p2 = cl2.pointAt(Math.min(s, L))
+            let inEx = false
+            for (let k = 0; k + 2 < ex.length; k += 3) if (Math.hypot(p2.x - ex[k], p2.z - ex[k + 1]) < Math.max(ex[k + 2] || 0, occupied.exemptM)) { inEx = true; break }
+            if (inEx) continue
+            const pa = { x: p2.x, y: hG(p2.x, p2.z), z: p2.z }
+            for (const ln of occupied.lines) {
+                const h = nearestOnFlat(p2.x, p2.z, ln)
+                if (h.d > 60) continue
+                worst = Math.max(worst, clearReq(pa, h, hG, occupied.prm) - h.d)
+            }
+        }
+        return worst
+    }
     let cl = null, first = null, wet = null, loop = null
     const tryRung = (p, extra) => {
         let c = attempt(p, extra)
@@ -1269,6 +1293,32 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
             loop ??= c
             c = attempt(p, { ...extra, blockedDiscs: [...(blockedDiscs ?? []), x.x, x.z, 32] })
             if (!c || !(c.length > 1e-6) || !clearsDiscs(c) || selfCrossing(c)) return 'loop'
+        }
+        // BUG-274: the berth is priced at LATTICE cell centres (32 m pitch), but the line that ships is the
+        // fitted one, which RDP (32–44 m tolerance) and the fillet fitter may move by most of a cell — so a
+        // loser whose cells clear the rule can still ship inside it (seed 6 (6325, −1003): 26.6 m where the
+        // rule wants 28.5; seed 3 (630, −721): 17–24 m). Only a loser the PLANNER found still short on its
+        // fitted pass-2 line, after the Ts' ceded stretches, bores and the geometric throats are taken out
+        // (`occupied.refit`, RoadSystem._v2StillShort), is re-searched: same rung, priced band widened by half a
+        // cell, then a cell. A re-search is taken only if it is less short AND (1) its own search cost is at
+        // most OCC_COST_X × the original's (its cost carries the wider band, so this bars the detour from
+        // above), (2) its minimum radius is no tighter than the original's, (3) it does not lose the
+        // original's profile feasibility (an infeasible leg can drop, and a place with it). Else the original
+        // line ships and the pair stays reported. (A fourth bar, a new crossing, is the planner's: _v2ClearanceFor.)
+        if (occupied?.refit) {
+            let short = occShort(c)
+            const cost0 = lastCost, r0 = c.minRadius(), f0 = short > 0 && profileFeasible(c, yA, yB, hCoarse, { costs })
+            for (const m of short > 0 ? OCC_RETRY : []) {
+                const c2 = attempt(p, { ...extra, occMargin: m }), cost2 = lastCost
+                if (!c2 || !(c2.length > 1e-6) || !clearsDiscs(c2) || selfCrossing(c2)) continue
+                const s2 = occShort(c2)
+                if (!(s2 < short)) continue
+                if (cost2 > OCC_COST_X * cost0) continue
+                if (c2.minRadius() < r0 - 1e-6) continue
+                if (f0 && !profileFeasible(c2, yA, yB, hCoarse, { costs })) continue
+                c = c2; short = s2
+                if (short <= 0) break
+            }
         }
         if (!first) first = c
         if (profileFeasible(c, yA, yB, hCoarse, { costs })) { cl = c; return true }

@@ -3741,7 +3741,7 @@ export class RoadSystem {
         if (dirs.occupied) {
             let hsh = 0x811c9dc5
             for (const ln of dirs.occupied.lines) for (let i = 0; i < ln.length; i++) { hsh ^= Math.round(ln[i] * 100) & 0xffffffff; hsh = Math.imul(hsh, 0x01000193) >>> 0 }
-            o = `#o${dirs.occupied.lines.length}:${hsh.toString(16)}`
+            o = `#o${dirs.occupied.lines.length}:${hsh.toString(16)}${dirs.occupied.refit ? 'r' : ''}`
         }
         return `#p${f(dirs.startDir)};${f(dirs.goalDir)};${fs(dirs.sibStart)};${fs(dirs.sibGoal)}${o}`
     }
@@ -4040,7 +4040,7 @@ export class RoadSystem {
         const C = this._v2Costs()
         const PROX = C.mergeProxM ?? 18, THROAT = C.clearThroatM ?? 30
         const partners = this._v2ClearPartners(g, drop, kA, kB, S)
-        const lines = [], exempt = []
+        const lines = [], exempt = [], judged = []
         for (const [pk, [q1, q2]] of partners) {
             const Q = this._v2RunSample1(g, drop, q1, q2)
             if (!Q) continue
@@ -4122,13 +4122,69 @@ export class RoadSystem {
             const flat = new Float64Array(Q.pts.length * 3)
             for (let i = 0; i < Q.pts.length; i++) { flat[3 * i] = Q.pts[i].x; flat[3 * i + 1] = Q.pts[i].y; flat[3 * i + 2] = Q.pts[i].z }
             lines.push(flat)
+            judged.push({ Q, pk, qA, shA, shB })
             // exempt = [x, z, r, …]: the shared node and the fixed clearThroatM radius (corridor-router occAt)
             for (const nk of [kA, kB]) if (nk === qA || nk === qB) { const p = this._nodePos(nk.split(',').map(Number)); exempt.push(p.x, p.z, nk === kA ? tAx : tBx) }
         }
         if (!lines.length) return null
         const out = { lines, exempt, exemptM: THROAT, prm: this._v2ClearPrm() }
+        // BUG-274 (C4): re-search only a loser still short on its fitted pass-2 line, and keep the re-search only if
+        // it crosses no partner: a crossing hands the leg to the crossing rung, and a re-route can flip that rung's
+        // delete verdict (rand 819582010: spur -3,-3,0|-2,-3,2 crosses -1,-4,2|-2,-3,2 116 m from the place both
+        // before and after; re-searched 1456 → 1373 m, it became the one deleted, the place losing one of its two
+        // roads). Same route-cache keys as the legs that ship.
+        const base = this._v2EdgeDirsBase(g, drop, kA, kB) || {}
+        const S2 = this._v2SampleEdge(c1, c2, { ...base, occupied: out })
+        if (S2 && this._v2StillShort(g, drop, kA, kB, ck, S2, judged)) {
+            const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } })
+            if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) out.refit = true
+        }
         memo.set(ck, out)
         return out
+    }
+
+    // BUG-274 (C4): is the loser's FITTED pass-2 line still inside the rule against a winner, judged as the gate
+    // judges it — past the GEOMETRIC throat on both legs, outside bores (±80 m), and off the stretches the pass-1
+    // T plan cedes on either run? Only then does the router re-search it with a wider band (`refit`). Most losers'
+    // fitted lines break the rule only where a T, a bore or the junction's own throat takes the pair over, and
+    // re-routing those reshapes Ts that were already right (C3 re-searched 14–18 losers per window, 8.4 % of runs
+    // moved). The pass-2 line is the one this occupancy routes (same route-cache key), so this costs no extra route.
+    _v2StillShort(g, drop, kA, kB, ck, S2, judged) {
+        const inBore = (P, s) => (P.spans || []).some((sp) => s >= sp.s0 - 80 && s <= sp.s1 + 80)
+        const ceded = (iv, x) => iv.some(([a, b]) => x >= a && x <= b)
+        // The ceded stretches are asked last and only at a short sample: the pass-1 T plans they read can demand
+        // routes the build otherwise never makes (3 extra routes per 1400 m window when asked up front).
+        let cedS = null
+        for (const { Q, pk, qA, shA, shB } of judged) {
+            const tA = shA ? this._v2ThroatLen(S2, true, Q) : 0, tB = shB ? this._v2ThroatLen(S2, false, Q) : 0
+            const nQ = shA ? kA : shB ? kB : null, qFwd = nQ === qA
+            const tQ = nQ ? this._v2ThroatLen(Q, qFwd, S2) : 0
+            let cedQ = null
+            for (let i = 0; i < S2.pts.length; i++) {
+                const s = S2.polyCum[i]
+                if (s < tA || s > S2.L - tB || inBore(S2, s)) continue
+                const h = _nearestWithinXZ(S2.pts[i].x, S2.pts[i].z, Q.pts, Q.polyCum, 60)
+                if (!h || h.d > 60) continue
+                if (nQ && (qFwd ? h.cum < tQ : h.cum > Q.L - tQ)) continue
+                if (inBore(Q, h.cum) || !(h.d < this._v2ClearReq(S2.pts[i], h))) continue
+                if (ceded(cedS ??= this._v2CededPass1(g, drop, ck, kA, S2.L), s)) continue
+                if (ceded(cedQ ??= this._v2CededPass1(g, drop, pk, qA, Q.L), h.cum)) continue
+                return true
+            }
+        }
+        return false
+    }
+
+    // BUG-274 (C4): does line S3 of edge (kA,kB) properly cross some clearance partner's pass-1 line?
+    _v2Crosses(g, drop, kA, kB, S3, partners) {
+        for (const [, [q1, q2]] of partners) {
+            const Q = this._v2RunSample1(g, drop, q1, q2)
+            if (!Q) continue
+            const qA = g.key(q1), qB = g.key(q2)
+            const sh = [kA, kB].find((k) => k === qA || k === qB)
+            if (_pairProperCrossingsXZ(S3, sh === kA, Q, sh === qA, !!sh).length) return true
+        }
+        return false
     }
 
     // BUG-105: will a T own pair ck × pk? _v2MergeFor's own answer on the PASS-1 lines, either way round —
@@ -4141,6 +4197,10 @@ export class RoadSystem {
             const sp = spell.get(l)
             if (!sp) continue
             for (const spec of this._v2MergeFor(g, drop, sp[0], sp[1], true) || []) {
+                // BUG-274: a T owns the pair only if its fork CLEARS. A residual T (no fork clears; the best one ships)
+                // leaves the rest of the hug to nobody: seed 3 (630, −721), node 0,−1,2's two legs fork 73 m out, the
+                // decks part by 16 m on the side slope, and they run 17–24 m apart for 100 m past the fork.
+                if (this._v2PromotableFor(g, drop, spec, sp[0], sp[1], true)?.fork?.why) continue
                 const a = g.key(spec.winner[0]), b = g.key(spec.winner[1])
                 if ((a < b ? a + '|' + b : b + '|' + a) === w) return true
             }
