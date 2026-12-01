@@ -414,13 +414,13 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen[class*="diag-"] .ds-row:last-child { border-bottom-color: transparent; }
 body.roamer #dmg-screen[class*="diag-"] .ds-row:hover, body.roamer #dmg-screen[class*="diag-"] .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
 /* A: narrow list on the left, the truck large, the strip under it */
-#dmg-screen.diag-a .ds-body { grid-template-columns: 200px auto; grid-template-areas: "side svg" "side pane"; }
+#dmg-screen.diag-a .ds-body { grid-template-columns: 200px 460px; grid-template-areas: "side svg" "side pane"; }
 #dmg-screen.diag-a .ds-side { grid-area: side; width: auto; }
-#dmg-screen.diag-a .ds-svg { grid-area: svg; height: calc(min(62vh, 470px) / var(--ui-zoom, 1)); }
+#dmg-screen.diag-a .ds-svg { grid-area: svg; justify-self: center; height: calc(min(62vh, 470px) / var(--ui-zoom, 1)); }
 #dmg-screen.diag-a .ds-pane { grid-area: pane; }
 /* B: wide list on the right, the truck smaller, the detail directly under the list */
-#dmg-screen.diag-b .ds-body { grid-template-columns: auto 360px; grid-template-areas: "svg side" "svg pane"; align-items: start; }
-#dmg-screen.diag-b .ds-svg { grid-area: svg; height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
+#dmg-screen.diag-b .ds-body { grid-template-columns: 300px 360px; grid-template-areas: "svg side" "svg pane"; align-items: start; }
+#dmg-screen.diag-b .ds-svg { grid-area: svg; justify-self: center; align-self: center; height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
 #dmg-screen.diag-b .ds-side { grid-area: side; width: auto; }
 #dmg-screen.diag-b .ds-pane { grid-area: pane; }
 #dmg-screen.diag-b .ds-row { padding: 8px 10px; }
