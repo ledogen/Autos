@@ -125,6 +125,7 @@ import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
+import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, RANK_THRESHOLDS_DEFAULT, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown / gates / finish rules
@@ -8075,54 +8076,13 @@ document.getElementById('cp-item')?.addEventListener('click', (e) => { inventory
 document.getElementById('cp-hours')?.addEventListener('input', _syncSleepRow)
 document.getElementById('mp-count')?.addEventListener('input', () => _renderMissionUI())   // FEAT-114
 
-const _esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 /** Write `html` into `el` only when it differs from what this call last wrote, so a 10 Hz repaint of unchanged content keeps
  *  the hover / focus on the nodes inside (FEAT-342: the job card's expand boxes). A caller that writes `el` another way resets `el._h`. */
 function _setHtml (el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html } }
 
-/** FEAT-274: the job type's map diamond (family colour, its letters inside), set on the job card's band (FEAT-342, DEC-421). */
-function _familyDiamond (family, badge) {
-  return `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`
-    + (badge ? `<text x="20" y="21" text-anchor="middle" dominant-baseline="middle">${badge}</text>` : '') + '</svg>'
-}
 /** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
 const _STORY_BAND = 'story mode'
 const _BACK_HTML = `${keycap('Esc')}Back`
-/** FEAT-342 (DEC-554): the job card's band, "JOB OFFER" and the job type with its diamond. */
-const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
-/** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
-const _expand = (html, detail) => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">+</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
-/** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
-function _jobCardHtml (card, notes = '') {
-  const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t))
-  return (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
-    + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
-    + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
-      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}</span></div>`).join('')}</div>`
-    + notes
-    + (mods.length ? `<div class="jc-mod"><span class="jc-l">Modifier</span> ${mods.join(' ')}</div>` : '')
-}
-
-/** FEAT-342 (DEC-554): the ACCEPTED rubber stamp, inked over where the card stood (`r`, its rect from before it hid) for a moment. */
-function _stampAccepted (r) {
-  const el = document.getElementById('accept-stamp')
-  if (!el) return
-  el.style.left = `${r.left + r.width * 0.55}px`; el.style.top = `${r.top + 80}px`
-  el.classList.remove('on'); void el.offsetWidth   // restart the animation if a second accept follows at once
-  el.classList.add('on')
-  setTimeout(() => el.classList.remove('on'), 1500)
-}
-
-/** FEAT-103: a requisition line's result rows — the load, then whether the camp counted it. PLACEHOLDER words. */
-function _lineRows (r) {
-  const L = r.line
-  return (r.loaded ? `<br><span class="mp-dim">Firewood delivered</span> <span class="mp-pay">${r.aboard} / ${r.loaded}</span>` : '')
-    + (r.targets != null ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${r.smashed} / ${r.targets}</span>` : '')
-    + (L.delivered ? `<br><span class="mp-deed">Requisition ${L.done} / ${L.of}</span>`
-      + (L.supply ? `<br><span class="mp-dim">The camp sends back</span> <span class="mp-pay">${L.supply}</span>` : '')   // PLACEHOLDER words
-      : `<br><span class="mp-bad">not counted &mdash; back on the list</span> <span class="mp-dim">(needed ${L.need})</span>`)
-}
-
 /**
  * THE MONEY ROWS, shared by both result cards (owner, 2026-09-29: the offer card and the result
  * card are a pair). The offer card quotes ONE number, "Base pay" — the guaranteed amount. The
@@ -8178,95 +8138,6 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
     + deed
     + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
 }
-/**
- * N-04: run the result card's reveal on the rows _payRows just wrote: each `data-countup` amount counts
- * up over 0.5–1.4 s by its size once its row has landed (an ease-out, so the last cents settle), and each `data-tally`
- * flips from the old total to the new half a second after its row. Idempotent per render — a re-render
- * writes fresh rows and the stale timers find theirs disconnected.
- */
-const COUNTUP_FULL = 20   // $ — a tip this big counts up for the longest (1.4 s) [DEFAULT]: day 1's S tip is $5
-function _revealResult (body, letter = null) {
-  const t0 = performance.now()
-  const delayOf = (el) => (parseFloat(el.closest('.mp-reveal')?.style.animationDelay) || 0) * 1000
-  // FEAT-120 / FEAT-131 P1: a coin as each money row that paid lands, then the grade's stinger a beat
-  // after the last row — the grade is heard, never printed.
-  const rows = [...body.querySelectorAll('.mp-reveal')]
-  for (const el of rows) {
-    const pay = el.querySelector('.mp-pay:not(.mp-bad)')   // money only: counts and conditions share the class
-    const amt = pay && (pay.dataset.countup != null || pay.textContent.includes('$'))
-      ? parseFloat(pay.dataset.countup ?? pay.textContent.replace(/[^0-9.]/g, '')) : 0
-    if (amt > 0) setTimeout(() => { if (el.isConnected) playSample('money/paid') }, delayOf(el))
-    // …and the missed line nudges once just after: "no deed", an item missed, a load that never arrived (not a cost)
-    const miss = el.querySelector('.mp-bad:not(.mp-pay), [data-miss]')
-    if (miss) {
-      miss.style.animationDelay = `${delayOf(el) + 350}ms`
-      miss.classList.add('mp-nudge')
-    }
-  }
-  // P2: a full deed warms the box's border as its row lands — re-armed on every reveal (the box outlives it)
-  const box = body.closest('#mission-panel, #paper-panel'), full = body.querySelector('[data-full]')
-  box?.classList.remove('mp-warm')
-  if (box && full) setTimeout(() => { if (full.isConnected) box.classList.add('mp-warm') }, delayOf(full))
-  if (rows.length && letter) setTimeout(() => { if (body.isConnected) playStinger(letter) }, delayOf(rows.at(-1)) + 450)
-  for (const el of body.querySelectorAll('[data-countup]')) {
-    const target = parseFloat(el.dataset.countup), delay = delayOf(el)
-    // P2: a bigger tip takes visibly longer — 0.5 s, up to 1.4 s at COUNTUP_FULL and over
-    const dur = 500 + 900 * Math.min(1, target / COUNTUP_FULL)
-    el.textContent = '$0.00'
-    const tick = (t) => {
-      if (!el.isConnected) return
-      const k = Math.min(1, Math.max(0, (t - t0 - delay) / dur))
-      el.textContent = `$${formatMoney(target * (1 - Math.pow(1 - k, 3)))}`
-      if (k < 1) requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }
-  for (const el of body.querySelectorAll('[data-tally]')) {
-    setTimeout(() => {
-      if (!el.isConnected) return
-      if (el.textContent !== `· ${el.dataset.tally}`) playClack()   // a tally that moved; "no deed" stays put
-      el.textContent = `· ${el.dataset.tally}`
-      el.classList.add('mp-tick')
-    }, delayOf(el) + 500)
-  }
-}
-
-/**
- * FEAT-113: the result card of a job signed off past its deadline (POI job and paper route alike). DEC-403: a demolition
- * job (`site` = { smashed, of }) keeps the shares its hits paid (`kept`), and gets no tip.
- */
-function _expiredCard (dueH, site = null, kept = 0) {
-  if (!site) return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no pay</span>`
-  return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no tip</span>`
-    + `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>`
-    + `<br><span class="mp-dim">Paid per target</span> <span class="mp-pay${kept > 0 ? '' : ' mp-bad'}">$${formatMoney(kept)}</span>`
-    + ` <span class="mp-dim">yours to keep</span>`
-}
-/**
- * The abandoned job's card (owner, 2026-10-15): the word, the time, what became of the cargo, and $0.
- * `cargo` is _abandonCargo's read; `extra` is any mission-specific line (the paper route's count).
- */
-function _abandonedCard (r, extra = '') {
-  const dim = (t) => `<br><span class="mp-dim">${t}</span>`
-  const c = r.cargo
-  const cargo = !c ? ''
-    : c.kind === 'haul' ? (c.aboard > 0
-      ? dim(`Firewood remaining</span> <span class="mp-pay">${c.aboard} / ${c.loaded}`)
-      : '<br><span class="mp-bad">Firewood all lost</span>')
-    : c.kind === 'fragile' ? (c.health > 0
-      ? dim(`Cargo condition</span> <span class="mp-pay">${Math.round(c.health * 100)}%`)
-      : '<br><span class="mp-bad">Cargo destroyed</span>')
-    : dim('Cargo remaining</span> <span class="mp-pay">1 / 1')
-  // FEAT-114 §5b: the stock was bought at accept and is not refunded.
-  const bought = c?.bought > 0 ? `<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(c.bought)}</span>` : ''
-  return `<span class="mp-big mp-bad">Abandoned</span>`
-    + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>`
-    + extra + cargo + bought
-    // DEC-403: a demolition job's hits already paid their shares (r.payout), and they stay paid.
-    + (r.payout > 0 ? `<br><span class="mp-dim">Paid per target</span> <span class="mp-pay">$${formatMoney(r.payout)}</span> <span class="mp-dim">yours to keep</span>`
-      : `<br><span class="mp-dim">Pay</span> <span class="mp-pay mp-bad">$${formatMoney(0)}</span>`)
-}
-
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
 function _renderMissionUI () {
@@ -11093,14 +10964,6 @@ function _runEndWhy (kind) {
     : 'no tow could reach you'}${o && runEconomy.money + 1e-9 >= o.price ? ', and you gave up' : `, you had $${formatMoney(runEconomy.money)}`}</div>`
 }
 
-/** The truck's upgrades — the five most valuable parts fitted this run, or "stock" (owner, 2026-10-31). */
-function _upgradeRows (row) {
-  const n = {}
-  for (const [socket, id] of Object.entries(runParts.fitted)) if (PARTS[id] && id !== jalopyStart(socket) && PARTS[id].price > 0 && PARTS[id].family !== 'old') n[id] = (n[id] || 0) + 1   // a $0 "none" part is a removal, an old part counts as stock (owner, 2026-10-31)
-  const ups = Object.keys(n).sort((a, b) => PARTS[b].price - PARTS[a].price).slice(0, 5)
-  if (!ups.length) return row('truck', 'stock', true)
-  return ups.map((id, i) => row(i ? '' : 'truck', PARTS[id].name + (n[id] > 1 ? ` ×${n[id]}` : ''), !i)).join('')
-}
 /** FEAT-242 (DEC-481): the run log's ONE download, from inside the click that ends or leaves the run (a click-started download is never blocked). */
 function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow() }
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })

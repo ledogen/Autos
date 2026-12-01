@@ -61,7 +61,7 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 
 ## Tracker
 - [x] Step 1: triangle contact + gate
-- [ ] Step 2: card HTML + gate
+- [x] Step 2: card HTML + gate
 - [ ] Step 3: dialogue DOM
 - [ ] Step 4: freeze guard + gate
 - [ ] Step 5: HUD meters
@@ -81,3 +81,4 @@ object first, a new pattern across code only the smoke covers. Revisit after ste
 - 2026-12-01 — orchestrator: minted from a read-only plan (no code changed).
 - 2026-12-01 — step 1 (branch qual/38-step-1-tri-contact): `_triContacts` + `closestPointOnTriangle` moved verbatim to
   `src/world-contacts.js` exports (main.js −79 net); no main.js state needed passing. Gate `test/tri-contact.mjs` added.
+- 2026-12-01 step 2 (branch qual/38-step-2-job-card): 10 of the 12 builders + `_esc` (the one-line escape `_expand` needs; exported and imported back) moved to `src/job-card.js`, -138 lines in main.js. `_payRows` (reads `economySystem`) and `_runEndWhy` (reads `damageModel`, `_recoveryState`, `runEconomy`) stayed. So `test/job-card.mjs` pins the card, abandoned, expired and line rows, not Base pay / Tip / deeds / Bonus. Browser smoke not run.

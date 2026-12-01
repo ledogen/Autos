@@ -250,6 +250,8 @@ export const GATES = [
     desc: 'FEAT-70: tire cylinder contact (src/tire-contact.js) rolls onto kerbs correctly' },
   { file: 'tri-contact.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'QUAL-38: sphere-vs-triangle contact (src/world-contacts.js; lab ramp, kick ramp) for face, edge, vertex and miss' },
+  { file: 'job-card.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'QUAL-38: job / result card HTML builders (src/job-card.js) keep their row order and escaping' },
   { file: 'diff-clutch.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-166: clutch-type LSD packs sit between the open diff and locked on split grip' },
   { file: 'engine-seize.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
