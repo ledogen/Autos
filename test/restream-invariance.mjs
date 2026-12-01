@@ -14,7 +14,7 @@
 // Run: node test/restream-invariance.mjs   (exit 0 = re-stream is stale-free; exit 1 = staleness)
 
 import * as THREE from 'three'
-import { buildNetwork, buildNetworkPath, sampleRegion } from './lib/road-headless.mjs'
+import { buildNetwork, buildNetworkPath, sampleRegion, GATE_SEEDS } from './lib/road-headless.mjs'
 
 const FINAL = { x: 0, z: 0 }
 // Region inside the stream radius at FINAL, same footprint discipline as invariance.mjs.
@@ -27,10 +27,8 @@ const log = (ok, name, msg) => {
 }
 const eqArr = (p, q) => p.length === q.length && p.every((v, i) => v === q[i])
 
-const ref = sampleRegion(buildNetwork(FINAL), REGION)
-
 // Compare a driven instance's final-state region to the fresh reference.
-const cmp = (driven, name, how) => {
+const cmp = (ref, driven, name, how) => {
     const d = sampleRegion(driven, REGION)
     const keysOk = eqArr(d.runKeys, ref.runKeys)
     const geomOk = eqArr(d.regionPoints, ref.regionPoints)
@@ -55,11 +53,15 @@ const cmp = (driven, name, how) => {
 // probe:true populates runProfile/camberProfile caches at each intermediate center (the real
 // game queries every frame) so the final comparison exercises cache invalidation across re-streams,
 // not just a clean final-state rebuild.
-cmp(buildNetworkPath([{ x: -800, z: 0 }, { x: -600, z: 0 }, { x: -400, z: 0 }, { x: -200, z: 0 }, FINAL], { probe: true }),
-    'DRIVE-IN-MATCHES-FRESH', 'drove east into (0,0) from x=-800, querying each frame')
-
-cmp(buildNetworkPath([FINAL, { x: 1200, z: 0 }, FINAL], { probe: true }),
-    'REVISIT-MATCHES-FRESH', 'sat at (0,0), jumped to x=1200, returned, querying each frame')
+// QUAL-37: at the game's 640 m site spacing one seed's region holds under half the road the old 256 m
+// test network did, so both paths run on the first two pinned seeds.
+for (const seed of GATE_SEEDS.slice(0, 2)) {
+    const ref = sampleRegion(buildNetwork(FINAL, { seed }), REGION)
+    cmp(ref, buildNetworkPath([{ x: -800, z: 0 }, { x: -600, z: 0 }, { x: -400, z: 0 }, { x: -200, z: 0 }, FINAL], { probe: true, seed }),
+        `DRIVE-IN-MATCHES-FRESH (seed ${seed})`, 'drove east into (0,0) from x=-800, querying each frame')
+    cmp(ref, buildNetworkPath([FINAL, { x: 1200, z: 0 }, FINAL], { probe: true, seed }),
+        `REVISIT-MATCHES-FRESH (seed ${seed})`, 'sat at (0,0), jumped to x=1200, returned, querying each frame')
+}
 
 // ── (perf) within-cell re-stream skips the rebuild and PRESERVES caches ──────────────
 // Moving >PROTO_REGEN_MOVE but within the same 256 m macro-cell yields an identical network
