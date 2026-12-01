@@ -40,6 +40,9 @@ A.setAmbientAudio(true, 0.5, 0.5); K.setKnockAudio(true, 0.5)
 const vs = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 12, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } }
 const params = { wheelbase: 2.85, trackFront: 1.5, trackRear: 1.5, wheelRadius: 0.36, cgHeight: 0.6, mass: 1500, weightFront: 0.55, weightRear: 0.45 }
 const DT = 1 / 60
+// PERF-57: a write that repeats its last target is skipped, so these constant inputs leave ~7 events a frame (was ~100).
+// The gate only needs "a live clock schedules every frame", so the floor is well under that.
+const LIVE_MIN = 5
 // One frame of main.js's audio block (the frame loop's per-frame calls), then the wall moves on.
 function frame (clockRuns) {
   const before = events
@@ -62,7 +65,7 @@ let fail = 0
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fail++ }
 
 const live = run(120, true)
-check(Math.min(...live) >= 20, `live clock: every frame schedules (min ${Math.min(...live)}, mean ${(sum(live) / live.length).toFixed(0)} events/frame)`)
+check(Math.min(...live) >= LIVE_MIN, `live clock: every frame schedules (min ${Math.min(...live)}, mean ${(sum(live) / live.length).toFixed(0)} events/frame)`)
 
 const stalled = run(600, false)   // 10 s with the clock held
 const tail = sum(stalled.slice(30))
@@ -70,11 +73,11 @@ check(tail === 0, `stalled clock: 0 events after the first 0.5 s (got ${tail}; $
 
 const back = run(60, true)
 const firstLive = back.findIndex(x => x > 0)
-check(firstLive >= 0 && firstLive * DT <= 0.5 && Math.min(...back.slice(firstLive)) >= 20, `clock moves again: scheduling resumes after ${(firstLive * DT).toFixed(2)} s and stays on`)
+check(firstLive >= 0 && firstLive * DT <= 0.5 && Math.min(...back.slice(firstLive)) >= LIVE_MIN, `clock moves again: scheduling resumes after ${(firstLive * DT).toFixed(2)} s and stays on`)
 
 wall += 5000   // a hidden tab: rAF stops, the context is suspended, then both come back together
 const shown = run(30, true)
-check(Math.min(...shown) >= 20, `after a 5 s hidden-tab gap the live clock schedules from the first frame (min ${Math.min(...shown)})`)
+check(Math.min(...shown) >= LIVE_MIN, `after a 5 s hidden-tab gap the live clock schedules from the first frame (min ${Math.min(...shown)})`)
 
 console.warn = warn
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASS')
