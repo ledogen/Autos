@@ -1397,6 +1397,7 @@
     body.roamer #mp-actions > #mp-prev { order: 1; } body.roamer #mp-actions > #mp-pager { order: 2; } body.roamer #mp-actions > #mp-next { order: 3; }
     body.roamer #mp-actions > #mp-accept, body.roamer #pp-actions > #pp-accept { order: 4; } body.roamer #mp-actions > #mp-decline, body.roamer #pp-actions > #pp-decline { order: 5; }
     body.roamer #mission-panel :is(#mp-prev, #mp-next) { min-height: 0; padding: 0 4px; border: 0; font-weight: 400; background: none; }
+    body.roamer :is(#mp-map, #pp-map) { order: 5; flex: none; padding: 0 14px; }   /* DEC-573: after Back, same plain button */
     body.roamer #mp-pager { color: var(--r-dim); font-size: 14px; white-space: nowrap; }
     body.roamer #mp-pager:empty { display: none; }
     body.roamer :is(#mp-decline, #pp-decline) { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; }
