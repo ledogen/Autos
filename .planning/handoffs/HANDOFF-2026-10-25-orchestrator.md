@@ -498,3 +498,5 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   4. Owner's tracker answers, loaded during the hold.
   6. Lane C: FEAT-344 (sample player + recorded takes), then FEAT-345 (round-two code), one Sonnet agent each, fresh worktree off main.
   5. FEAT-347: scenario from the auto shop south to the owner's capture (seed 3536081374); Opus agent, headless route extraction.
+- **Owner observation 12-01, NO call yet ("wait for more data"):** "Feels like I can get through maintenance by day three and start looking at upgrades. Maybe we should raise the number of good deeds again." Run log `wip/run-logs/autos-run-3536081374-2026-12-01T09-30-42-125Z.jsonl`: 3 jobs and 3 of 6 deeds by day 2 15:15; income $61.64 over two days; day-2 maintenance $55.96 (4 standard tires, oil, front springs + dampers to 80 %); left worn: rear dampers 32 %, rear springs 45 %, air filter 34 %. One run is not a calibration signal. Collect more logs before any card.
+- BUG-288 minted from the same log (service cart logs fits twice).
