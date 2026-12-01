@@ -19,6 +19,7 @@
 //      digit (SM-INV-10 — described, never scored).
 //
 // Pure node: no THREE, no DOM.
+import { readFileSync } from 'node:fs'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { ITEMS, foodSatietyH, COOKING_KIT_FOOD_MULT } from '../data/items.js'
 import { REWARD_CATS } from '../data/offers.js'
@@ -260,6 +261,12 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('FEAT-306 (DEC-448): …but not deleted: it is "Rotten packed lunch", cannot be eaten, and can be dropped',
     n('rottenPackedLunch') === 1 && ITEMS.rottenPackedLunch.name === 'Rotten packed lunch' && !f.usable('rottenPackedLunch')
     && f.drop(f.list().findIndex(r => r.id === 'rottenPackedLunch')) && n('rottenPackedLunch') === 0)
+  {   // BUG-289: a skip's clock jump (day 0 -> free will's day-1 07:00) ages a lunch granted BEFORE it 24 h into rot, so the later top-up doubled to six
+    const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+    const skip = src.slice(src.indexOf('function _skipOpening'), src.indexOf('function _playOpening'))
+    check('BUG-289: _skipOpening grants no lunches (the top-up in _checkOpeningEnd follows the clock jump; 3 on skip and played paths)',
+      skip.length > 100 && !skip.includes('_topUpLunches') && src.includes("function _checkOpeningEnd"))
+  }
   f = mk()
   f.tick(0); f.grant('packedLunch'); f.tick(10)
   check('FEAT-310 (DEC-449): the timer reads 14 h at 10 h of a 24 h lunch',

@@ -5630,7 +5630,6 @@ function _skipOpening () {
   _closeMenus()   // BUG-183: her sleep card, the pump, the shop, every menu (after _undoWorstDay: its own pump is undone, not paid)
   _tutQueue.length = 0
   dialogueSystem.restoreSeen([DLG.skipped])   // no first-use cards this run (_tut)
-  _topUpLunches()   // DEC-381: a skipper leaves with mom's three, as the tutorial's breakfast would have
   _eveningGuide = undefined
   _syncTutCard()
   if (!_returnSeed) _seatAt(_joint() ?? _mom())   // on the tutorial seed, the load back seats it (_returnToRunWorld)
@@ -5806,7 +5805,8 @@ const _lunches = () => inventorySystem.list().filter(r => r.id === 'packedLunch'
 /** BUG-198 / DEC-381 (owner, 2026-11-17: "make sure we get the three free meals when starting a new game"): the run proper
  *  starts on mom's three packed lunches (FEAT-173, items.md §1d). DEC-422/426: a played tutorial gets them at breakfast
  *  (four, one eaten there), so a run that opens on the firing has none until then; a skip, the tutorial's end and the
- *  paper scenario top them up to three. */
+ *  paper scenario top them up to three. BUG-289: the skip tops up only in _checkOpeningEnd, AFTER the clock jumps
+ *  to free will's 07:00 — a lunch granted before the jump aged 24 h, rotted, and the later top-up added three more. */
 function _topUpLunches () { const n = 3 - _lunches(); if (n > 0) inventorySystem.grant('packedLunch', n, null, 'tutorial') }
 
 function _checkOpeningEnd () {
