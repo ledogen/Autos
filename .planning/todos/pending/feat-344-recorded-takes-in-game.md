@@ -49,7 +49,9 @@ several takes, pick a different one from last time (FEAT-120 § How to source). 
   already fires on handbrake-down.
 - **Engine key-off:** `tacoma-keyoff-1-cut-before-screech` when the key is turned off (owner's pick 2026-11-30).
   Never on a stall: that needs its own recording.
-- **Starter:** `tacoma-start-key-crank-catch` (the only take kept) for the crank and the catch. The current library starter
+- **Starter:** the Tacoma parts in `wip/audio/_layers/starter/`: `1-crank-head`, then `2-crank-loop-2-chugs` looped
+  for the crank time (`ignitionCatchTime` 0.25 s → `ignitionCatchTimeWorn` 2.0 s by engine health), then `3-catch-and-flare`
+  at the catch (owner, 2026-11-30: loop the chugs to match the in-game crank time). The current library starter
   (`STARTER_FILE`, engine-audio.js) is the slot. Split crank from catch, and play the crank at
   `rpm / recordedRpm` as FEAT-120's Starter card describes.
 

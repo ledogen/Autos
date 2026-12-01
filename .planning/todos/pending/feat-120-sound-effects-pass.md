@@ -77,6 +77,7 @@ FEAT-33, `src/engine-audio.js`. Preview holds the starter ~1.4 s, then fires the
 - **Owner's ear, 2026-11-30:** keep only the second Tacoma take, trimmed to the starter: `tacoma-start-key-crank-catch` (ZOOM0128 26.55–29.0 s: the key click, a ~0.6 s crank, the catch and the flare; the door and getting in are cut). The other four takes (the 2000 Ranger reference, the fitted synth A/B, Tacoma take 1) moved to `wip/audio/_removed/`.
 - **Owner, 2026-11-30 (second note):** one ▶ per row, the old one goes: the `crank` preview is removed from this row (the recorded take replaces the synth and library starter).
 - "i hear the key turning before the start. start the sample later": now `tacoma-start-crank-catch`, from 27.00 s (the key turn is at 26.70–26.90, and the starter engages at ~27.03).
+- **Owner, 2026-11-30 (fourth note):** "push it even later about .25s. you can loop the starter chugs as necessary to get it to match the start time in game (an older engine takes longer to catch)". The take now starts at 27.25 s. It is cut into three parts in `wip/audio/_layers/starter/`: `1-crank-head` (45 ms), `2-crank-loop-2-chugs` (80 ms, seamless, the chugs ~40 ms apart) and `3-catch-and-flare` (the last chug, the catch at 27.48, the flare). In game: head, then the loop repeated for the crank time (`ignitionCatchTime` 0.25 s healthy → `ignitionCatchTimeWorn` 2.0 s worn, linear in engine health), then the catch. Previews: `tacoma-start-1-healthy-0.25s-crank`, `-2-half-worn-1.1s-crank`, `-3-worn-2.0s-crank`.
 
 ### Engine shutoff
 status: shipped · group: truck
