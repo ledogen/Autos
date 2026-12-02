@@ -1615,7 +1615,7 @@ export class TerrainSystem {
                     // Y-less physics path in _sampleCarveWorld), else fall through to the
                     // next-nearest surface run / raw hill.
                     const aLat = adx * nr.tangent.z - adz * nr.tangent.x
-                    notch = this._roadSystem._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawH)
+                    notch = this._roadSystem._boreSkinCS(nr, aArc, aLat, rawH, undefined, wx, wz)
                     if (notch) break
                     ;(_excl ??= new Set()).add(nr.runKey ?? '')
                     if (_excl.size > 3) { nr = null; break }

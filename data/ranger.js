@@ -635,6 +635,11 @@ export const RANGER_PARAMS = {
   roadJunctionKinkDeg: 9,
 
   tunnelBoreRadius: 8,      // m — half-tube lining radius; also the physics bore-apex clearance
+  // BUG-261 PROTOTYPE (owner pick pending; both false = today's world). The mouth funnel over a bore (road.js _boreNotchCS):
+  // boreFunnelUnion (N1) — it joins the rival earthwork union, so it runs on past an ownership line to its own toe;
+  // boreFunnelPlane (N2) — it rises with straight distance from the portal plane instead of along a bend's arc.
+  boreFunnelUnion: false,
+  boreFunnelPlane: false,
 
   // ── Crossing classifier (FEAT-07/11/13 foundation) ──────────────────────────────────────────────
   // road.js _detectJunctions() finds every inter-run / self-run XZ crossing and CLASSIFIES each by

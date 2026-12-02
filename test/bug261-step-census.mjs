@@ -1,12 +1,16 @@
 // BUG-261 rainy-day script (NOT a gate): the BUG-258 crease census's STEP segments (> 0.5 m within 0.1 m), each located
 // and classed by cause (portalMound = the designed BUG-81 mound face at a portal line, behind the collar; boreNotch;
 // armflip; sweep = a bend's centre of curvature; union; jpad; connector; stream; poiPad; footprint; other).
-//   node test/bug261-step-census.mjs census <seed…>  |  site <seed> <x> <z> [half]  |  summary <file.jsonl…>
+//   [BORE=n1|n2|n1n2] node test/bug261-step-census.mjs census <seed…>  |  site <seed> <x> <z> [half]  |  summary <file.jsonl…>
 import { buildWorld, rig, scanWindow } from './bug258-crease-census.mjs'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { seedFor } from '../src/seed.js'
+import { RANGER_PARAMS } from '../data/ranger.js'
 
 const S = 64, EW_N = +(process.env.EW_N ?? 40)
+// BORE=n1 / n2 / n1n2: the BUG-261 prototype funnel options (road params boreFunnelUnion / boreFunnelPlane).
+const BORE = process.env.BORE ?? ''
+RANGER_PARAMS.boreFunnelUnion = BORE.includes('n1'); RANGER_PARAMS.boreFunnelPlane = BORE.includes('n2')
 
 // The census's jump probe, returning the jump's two sides a, b (0.1 m apart).
 function locate (h, x, z) {
