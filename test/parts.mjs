@@ -21,7 +21,8 @@
 // Pure node: no THREE, no DOM.
 import { stepDrivetrain, engineTorqueAt } from '../src/drivetrain.js'
 import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices, stockPart } from '../data/parts.js'
-import { REWARD_LIST } from '../src/offer-board.js'
+import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
+import { REWARD_CATS } from '../data/offers.js'
 import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
 import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
@@ -283,9 +284,19 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
     const p = PARTS[id]
     check(`${id}: in the ${s.slot} socket, $${s.price}`, p?.slot === s.slot && p.price === s.price && SLOTS[s.slot].mod)
     const w = REWARD_LIST.find(r => r.id === id)
-    check(`${id}: a reward at ${s.gates}, engine category`, w?.gates.join() === s.gates && w.cat === 'engine', JSON.stringify(w))
+    check(`${id}: a reward at ${s.gates}, power-mod category`, w?.gates.join() === s.gates && w.cat === 'powerMod', JSON.stringify(w))
     check(`${id}: on the auto shop's shelf`, STOCK_WEIGHT[id] > 0 && !REWARD_ONLY.has(id))
   }
+  // DEC-595 (owner 2026-12-02): "office should not provide power mods. gas station auto shop residence motorist and larry yes".
+  // Every power mod (a part with a torque gain or an inertia factor) is given by exactly those five, the residence as its garage pull.
+  const mods = Object.keys(PARTS).filter(id => (PARTS[id].torque || PARTS[id].inertiaX) && REWARD_LIST.some(w => w.id === id))
+  const giversOf = (id) => Object.entries(REWARD_CATS).filter(([, c]) => rewardsIn([...c.cats, ...(c.rare ?? [])], 24 * 30).some(w => w.id === id)).map(([k]) => k).sort().join()
+  const WANT = 'autoShop,gasStation,larrysHouse,residence,strandedMotorist'
+  const wrong = mods.filter(id => giversOf(id) !== WANT)
+  check(`DEC-595: all ${mods.length} power mods are given by ${WANT} and nobody else (not the office)`, mods.length === 10 && !wrong.length,
+    wrong.map(id => id + ': ' + giversOf(id)).join('; '))
+  check('DEC-595: the office still gives its other engine-bay rewards (stop-leak, air filter, radiator, headlight)',
+    ['stopLeak', 'airFilterStock', 'radiatorStock', 'headlightStock'].every(id => giversOf(id).split(',').includes('office')))
   // One exhaust, one ECU: a fit swaps out what the socket held.
   parts.fit('exhaustMod'); const offE = parts.fit('exhaustHeaders'); const offE2 = parts.fit('exhaustRace')
   parts.fit('chipTune'); const offC = parts.fit('chipRace')

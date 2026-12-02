@@ -400,9 +400,9 @@ export const REWARDS = [
     // The spare air filter (items.md, ratified).
     { id: 'airFilterStock', name: 'Air filter', kind: 'part',   gates: ['B', 'A'], cat: 'engine' },
     // FEAT-189 (owner, 2026-11-08): the power mods' own rank gates, which their rarity's (RARITY_GATES) would not give.
-    { id: 'exhaustHeaders', name: 'Open headers', kind: 'part', gates: ['C', 'B'], cat: 'engine' },
-    { id: 'exhaustRace',    name: 'Race exhaust', kind: 'part', gates: ['A', 'S'], cat: 'engine' },
-    { id: 'chipRace',       name: 'Race ECU',     kind: 'part', gates: ['A', 'S'], cat: 'engine' },
+    { id: 'exhaustHeaders', name: 'Open headers', kind: 'part', gates: ['C', 'B'], cat: 'powerMod' },
+    { id: 'exhaustRace',    name: 'Race exhaust', kind: 'part', gates: ['A', 'S'], cat: 'powerMod' },
+    { id: 'chipRace',       name: 'Race ECU',     kind: 'part', gates: ['A', 'S'], cat: 'powerMod' },
     // Items setup page rulings (owner, 2026-10-20/21).
     { id: 'energyDrink', name: 'Energy drink', kind: 'consumable', gates: ['C', 'B'], cat: 'drink' },
     { id: 'stopLeak',   name: 'Stop-leak',   kind: 'consumable', gates: ['B', 'A'], cat: 'engine' },
@@ -450,8 +450,9 @@ export const PART_REWARD_CAT = {
     // FEAT-204 bolt-ons [DEFAULT] (DEC-342 draft): with the bed upgrades (FEAT-115 files the rack and light bar there; DEC-028
     // the bull bar beside them), so the haul givers — the work site and the firewood yard — hand them out
     roofRack: 'bed', bullBar: 'bed', lightBar: 'bed',
-    // FEAT-325 power mods: the engine category's givers (the auto shop, the gas station, the stranded motorist)
-    intake: 'engine', exhaust: 'engine', flywheel: 'engine', cams: 'engine', chip: 'engine', induction: 'engine',
+    // FEAT-325 power mods, their own category since DEC-595 (owner 2026-12-02: "office should not provide power mods. gas station
+    // auto shop residence motorist and larry yes"): the engine category's givers less the office
+    intake: 'powerMod', exhaust: 'powerMod', flywheel: 'powerMod', cams: 'powerMod', chip: 'powerMod', induction: 'powerMod',
 }
 /** FEAT-325 (arc trial, owner 2026-11-23: tires stay as mission rewards, "slightly reduce the frequency"): a tire's
  *  reward weight × this (src/offer-board.js pickReward); the shelf's weights are untouched. [DEFAULT] */
@@ -468,20 +469,20 @@ export const RARITY_GATES = { common: ['B', 'A'], uncommon: ['A', 'S'], rare: ['
  *          and the office's are [DEFAULT]; the school's is its lunch.
  * Larry's paper route rolls from every category (owner, 2026-10-31: "give him every item").
  */
-const ALL_CATS = ['protPad', 'tires', 'brakes', 'suspension', 'springs', 'engine', 'drivetrain', 'recovery', 'fuel', 'camp', 'food', 'drink', 'bed', 'lunch', 'produce', 'groceries', 'snack', 'gasSnack', 'grill', 'homemade', 'cooler', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack']
+const ALL_CATS = ['protPad', 'tires', 'brakes', 'suspension', 'springs', 'engine', 'powerMod', 'drivetrain', 'recovery', 'fuel', 'camp', 'food', 'drink', 'bed', 'lunch', 'produce', 'groceries', 'snack', 'gasSnack', 'grill', 'homemade', 'cooler', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack']
 export const REWARD_CATS = {
-    autoShop:         { cats: ['tires', 'brakes', 'suspension', 'springs', 'engine', 'drivetrain', 'recovery'] },
-    gasStation:       { cats: ['fuel', 'drink', 'food', 'engine', 'tires', 'snack', 'gasSnack', 'springs'] },   // springs: FEAT-321 (DEC-476)
-    strandedMotorist: { cats: ['tires', 'recovery', 'fuel', 'engine', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
+    autoShop:         { cats: ['tires', 'brakes', 'suspension', 'springs', 'engine', 'powerMod', 'drivetrain', 'recovery'] },
+    gasStation:       { cats: ['fuel', 'drink', 'food', 'engine', 'powerMod', 'tires', 'snack', 'gasSnack', 'springs'] },   // springs: FEAT-321 (DEC-476)
+    strandedMotorist: { cats: ['tires', 'recovery', 'fuel', 'engine', 'powerMod', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
     farm:             { cats: ['tires', 'suspension', 'springs', 'drivetrain', 'recovery', 'food', 'camp', 'produce', 'groceries', 'homemade', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
     workSite:         { cats: ['protPad', 'tires', 'suspension', 'springs', 'recovery', 'bed', 'packDuffel', 'packRucksack'] },
     firewoodYard:     { cats: ['bed', 'recovery', 'camp', 'packDuffel'] },
-    residence:        { cats: ['protPad', 'food', 'homemade', 'camp', 'brakes', 'drivetrain', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'], rare: ['tires', 'suspension', 'springs', 'engine'] },
+    residence:        { cats: ['protPad', 'food', 'homemade', 'camp', 'brakes', 'drivetrain', 'iceKing', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'], rare: ['tires', 'suspension', 'springs', 'engine', 'powerMod'] },
     foodVendor:       { cats: ['food', 'drink', 'grill', 'homemade'] },
     generalStore:     { cats: ['protPad', 'food', 'drink', 'snack', 'groceries', 'camp', 'recovery', 'fuel', 'packDaypack', 'packDuffel', 'packRucksack', 'packFramePack'] },
     doctor:           { cats: ['drink', 'food'] },
     tackleShop:       { cats: ['camp', 'food', 'cooler', 'iceKing'], rare: ['recovery', 'fuel'] },
-    office:           { cats: ['drink', 'food', 'engine'], rare: ['camp'] },
+    office:           { cats: ['drink', 'food', 'engine'], rare: ['camp'] },   // 'engine' without the power mods (DEC-595)
     school:           { cats: ['food', 'drink'], rare: ['lunch'] },
     larrysHouse:      { cats: ALL_CATS },
 }
