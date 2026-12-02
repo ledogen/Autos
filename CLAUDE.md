@@ -204,7 +204,7 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
   sudo). Compare GPU load by active cycles (busy % × MHz), never by GPU ms or raw watts; compare main-thread cost by its
   retired instructions (`mainMi`, physics `physMi*`, from `test/lib/threadcounts.py`, no sudo), never by ms/s alone, which
   on this Mac follows the core clock macOS picks (2–5× on the same work). A drive that did not stream
-  (≥ 3 km, new chunks) is INVALID, never a number. `--b` alternates A-B-A-B to cancel heat drift; `--record` appends to
+  (≥ 2.5 km at the default 300 s, new chunks) is INVALID, never a number. `--b` alternates A-B-A-B to cancel heat drift; `--record` appends to
   `.planning/perf/history.jsonl` (the health check). About 7 min a session; wants a quiet machine. Not in `npm test`.
   The driver is `src/autopilot.js` (FEAT-293, also the debug panel's Driving AI): pure, state in → controls out, meant to grow into in-game AI cars.
 - **Run logger (FEAT-242, DEC-481 — the one diagnostic that ships in `src/`, ON by default):** a story run logs from its go-live
