@@ -441,6 +441,8 @@ html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-card { width: calc(718px
 html[data-ui-scale=big] #dmg-screen.diag-a .ds-body { grid-template-columns: 170px minmax(0, 1fr); grid-template-areas: "side fig" "pane pane"; }
 html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-side { contain: size; }
+html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { align-items: stretch; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-list { min-height: 0; overflow-y: auto; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { min-height: 0; }
 html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(27vh / var(--ui-zoom)); }
