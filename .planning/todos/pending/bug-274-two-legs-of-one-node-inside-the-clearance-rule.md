@@ -108,4 +108,7 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   1329132406's leg 1,-4,2|0,-3,0 re-routed (41.4 → 22.2 m radius, up to 188 m; its 18 m T stub collapses into the node; no pair before or
   after), nothing else moves; junctions and components unchanged in all 13 windows; fingerprint-world ALL IDENTICAL on too.
   Build cost, ABBA×3, 13 windows: −0.3 % sum of medians (range 0.977–1.039; seed 6 +3.9 %, its leg longer).
+  run-all --changed=data/road-v2.js,src/corridor-router.js --serial: off "RUN-ALL: 152/153 gates green — FAILED: road-battery-gates.mjs"
+  (only road-clearance, seed 6); on (15, temp branch) "RUN-ALL: all 153 gates green ✓". Pictures read: seed 6's leg trades a straight
+  climb for an S-bend round a spur; 1329132406's leg is 224 m shorter with a small kink. Census/perf/sheet tools in wip/bug-274/.
 
