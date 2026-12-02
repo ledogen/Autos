@@ -536,6 +536,37 @@ const STEPS = [
     const c = await car()
     check(c.y > await js(`window.terrain(${c.x}, ${c.z})`) - 1, `truck under the world after leaving the lab: y ${c.y.toFixed(1)}`)
   }],
+  ['menuModes', async () => {
+    // BUG-295: free roam's pause menu has no "story mode" row (the lab and scenarios keep it), and no hole in what is left.
+    // BUG-296: the new-game page's mode row (button[data-key=gameMode]) sits at the same rect in every mode, at 1600x900 and
+    // 1280x720, Small and Big. MENU_SHOTS=<dir> writes the two pictures. Runs after boot (free roam): SMOKE_STEPS=boot,menuModes.
+    for (let i = 0; i < 4 && await js('document.getElementById("pause-menu").style.display !== "flex"'); i++) { await tap('Escape'); await sleep(300) }
+    check(await js('document.getElementById("pause-menu").style.display === "flex"'), 'Esc did not pause')
+    const rows = await js('[...document.querySelectorAll("#pause-menu button")].filter(b => b.checkVisibility()).map(b => b.id).join(" ")')
+    check(rows === 'pm-resume pm-lab pm-settings pm-menu', `free roam's pause menu shows "${rows}", want "pm-resume pm-lab pm-settings pm-menu" (BUG-295: no pm-story)`)
+    await js('document.getElementById("pm-menu").click()')
+    await js('document.getElementById("mm-new").click()')
+    const rect = () => js('(() => { const r = document.querySelector("button[data-key=gameMode]").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => +n.toFixed(2)).join(",") })()')
+    const modeName = () => js('document.querySelector("[data-key=gameMode] .sel-val").textContent.replace(/[◂▸]/g, "").trim()')
+    const shotsDir = process.env.MENU_SHOTS
+    if (shotsDir) mkdirSync(shotsDir, { recursive: true })
+    for (const [w, h] of [[1600, 900], [1280, 720]]) {
+      await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+      for (const sc of ['small', 'big']) {
+        await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(400)
+        const seen = []
+        for (let i = 0; i < 4; i++) {
+          seen.push([await modeName(), await rect()])
+          if (shotsDir && w === 1600 && sc === 'small' && i < 2) writeFileSync(`${shotsDir}/mainmenu-${seen[i][0].replace(/ /g, '-')}-1600.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
+          await js('document.querySelector("[data-key=gameMode] .sel-next").click()'); await sleep(150)
+        }
+        check(seen.length === 4 && seen.every(([, r]) => r === seen[0][1]), `mode row moves with the mode at ${w}x${h} ${sc}: ${JSON.stringify(seen)}`)
+        console.log(`  menuModes ${w}x${h} ${sc}: ${seen.map(x => x[0]).join(' / ')} all at ${seen[0][1]}`)
+      }
+    }
+    await client.cmd('Emulation.clearDeviceMetricsOverride')
+    await js('document.documentElement.dataset.uiScale = "small"')
+  }],
   ['story', async () => {
     // FEAT-41: pm-story opens the run setup page (the seed modal is left with the refusal only).
     await js('document.getElementById("pm-story").click()')
@@ -2148,7 +2179,7 @@ const STEPS = [
     await js('document.getElementById("pm-save").click()')
     check(await until(() => js('document.getElementById("mm-continue").offsetParent !== null'), 5000), 'no continue button after save & exit')
     // The warning lives on the new-game page beside story's start (02c92535), so it is shown/hidden by style, not visibility here.
-    check(await js('(n => n.style.display !== "none" && n.previousElementSibling.id === "su-start")(document.getElementById("mm-save-note"))'), 'with a run saved, no save warning beside story\'s start')
+    check(await js('(n => n.style.visibility !== "hidden" && n.previousElementSibling.id === "su-start")(document.getElementById("mm-save-note"))'), 'with a run saved, no save warning beside story\'s start')
     const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
     const paused = 'document.getElementById("resume-card").style.display === "flex"'
     const resume = async (what) => {
@@ -2339,7 +2370,7 @@ const STEPS = [
       check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), `${t}: the run log did not download exactly one file at the card's button (DEC-481): ${await js('window.__rlSaved.length - ' + dl0)}`)
       check(await until(() => js('document.getElementById("main-menu").style.display === "flex"'), 3000), `${t}: no main menu after the card`)
       check(await js('document.getElementById("mm-continue").offsetParent === null'), `${t}: "continue" offers an ended run`)
-      check(await js('document.getElementById("mm-save-note").style.display === "none"'), `${t}: the save warning outlived the save`)
+      check(await js('document.getElementById("mm-save-note").style.visibility === "hidden"'), `${t}: the save warning outlived the save`)
       check(await js('!document.querySelector("canvas").style.filter'), `${t}: the world stayed black and white`)
       check(await js('window.__stage._dragYaw === 0 && window.__stage._dragPitch === 0'), `${t}: the menu truck kept the last orbit (BUG-109: back to the resting shot)`)
       console.log(`  endings: "${t}" — ${body.replace(/\s+/g, ' ').slice(0, 100)}`)
@@ -2355,7 +2386,7 @@ const STEPS = [
         check(rootItems === 'new game · settings', `main menu root reads "${rootItems}", want "new game · settings"`)
       }
       await js('document.getElementById("mm-new").click()')
-      const modeView = () => js(`(() => { const v = id => document.getElementById(id).offsetParent !== null
+      const modeView = () => js(`(() => { const v = id => document.getElementById(id).offsetParent !== null && document.getElementById(id).checkVisibility({ visibilityProperty: true })
         return { mode: document.querySelector('[data-key=gameMode] .sel-val').textContent.replace(/[◂▸]/g, '').trim(),
                  start: v('su-start'), world: v('su-seed'), list: v('mm-scenario-list') && document.querySelectorAll('#mm-scenario-list button').length } })()`)
       const steps = []

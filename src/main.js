@@ -1808,10 +1808,10 @@ document.getElementById('mm-new')?.addEventListener('click', () => _openSetup())
  *  new-game page's start (story mode only). Wired here, ahead of the boot awaits (the free-roam seat is ~2.5 s of cold routing), like the
  *  buttons above: it shows with the menu, and an early click waits in _startStory's `await _worldReady`. */
 function _syncContinue () {
-  for (const id of ['mm-continue', 'mm-save-note']) {
-    const el = document.getElementById(id)
-    if (el) el.style.display = hasRun() ? '' : 'none'
-  }
+  const cont = document.getElementById('mm-continue')
+  if (cont) cont.style.display = hasRun() ? '' : 'none'
+  const note = document.getElementById('mm-save-note')   // BUG-296: hidden, not removed — its line stays so the mode row never moves
+  if (note) note.style.visibility = hasRun() ? '' : 'hidden'
 }
 _syncContinue()
 document.getElementById('mm-continue')?.addEventListener('click', () => {
@@ -9267,6 +9267,11 @@ function _syncPauseSave (live = storySystem.isActive() && !storySystem.isEnterin
     const b = document.getElementById(id)
     if (b) b.style.display = storySystem.isActive() && !dev ? 'none' : ''
   }
+  // BUG-295 (owner, 2026-12-02): free roam's pause menu has no "story mode" row — story starts from new game. The lab and a scenario keep it
+  // (it is their way to the setup page).
+  const freeRoam = !storySystem.isActive() && !_labActive && !scenarioSystem.isActive() && !_paperScenario
+  const storyRow = document.getElementById('pm-story')
+  if (storyRow && freeRoam) storyRow.style.display = 'none'
 }
 
 function _hidePauseMenu () {
