@@ -11392,10 +11392,11 @@ function loop (t) {
       vehicleState.ignition?.state === 'off')
     setKnockAudio(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)
     updateKnockAudio(damageModel.get('engine'), dtrain.engineRPM, vehicleState.throttle, vehicleState.ignition?.state === IGN_RUNNING)
-    setReverseWhine(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)   // FEAT-345: the manual's reverse idler
-    updateReverseWhine(RANGER_PARAMS.transmissionType === 'manual', dtrain.mGear ?? 0,
+    setReverseWhine(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)   // FEAT-345: the reverse gear's whine
+    const _man = RANGER_PARAMS.transmissionType === 'manual'   // DEC-584: the automatic whines too; S is its reverse throttle
+    updateReverseWhine(_man ? (dtrain.mGear ?? 0) < 0 : dtrain.activeGear === 0,
       (vehicleState.wheelOmega[2] + vehicleState.wheelOmega[3]) / 2, RANGER_PARAMS.reverseRatio, RANGER_PARAMS.finalDrive,
-      vehicleState.throttle, vehicleState.clutch ?? 1)
+      _man ? vehicleState.throttle : vehicleState.brake, _man ? (vehicleState.clutch ?? 1) : 1)
   }
 
   // FEAT-33 ignition audio, in two halves.
