@@ -379,6 +379,8 @@ export const GATES = [
     desc: 'FEAT-47: day clock obeys the SM-INV-12 flag gate and advances runState as pinned' },
   { file: 'rank-timer.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js', 'index.html'],
     desc: 'FEAT-87: the live rank timer band line-up is contiguous S/A/B/C/D at the frozen thresholds' },
+  { file: 'abs-rumble.mjs', subsystem: 'input', cost: 'fast', extraDeps: [],
+    desc: 'BUG-92: a full-pedal ABS stop commands a non-zero pad rumble (and none with vibration off)' },
   { file: 'pad-rumble.mjs', subsystem: 'input', cost: 'fast', extraDeps: [],
     desc: 'FEAT-247: controller vibration mixer is silent at rest, clamped to 0..1, monotone in impact' },
   { file: 'rumble-cruise.mjs', subsystem: 'input', cost: 'heavy', extraDeps: [],
