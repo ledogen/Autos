@@ -1,0 +1,140 @@
+// test/camera-orbit.mjs — FEAT-353 (DEC-583): the chase camera is an orbit about the truck that always looks AT it.
+//
+//   a. the view axis passes through the truck at every frame of a look-back and its release (the re-centre swing), at
+//      5, 15 and 30 m/s. Main before FEAT-353, same script: worst 52.7° at 30 m/s (default settings), 125.8° with
+//      FEAT-337's ease — the camera swung round a point ~v/5 m behind the truck.
+//   b. the steady trail matches main's curve: 6 + v/5 m horizontally (8.00 / 10.00 / 12.00 m at 10 / 20 / 30 m/s).
+//   c. re-centre time "never": a look's yaw offset from behind the truck does not decay over 30 s, through a turn.
+//   d. the swing's peak yaw rate is the re-centre speed (two settings), and it never overshoots.
+//   e. reverse flip off: backing up never flips the camera to the front (on: it does).
+//   f. over a bumpy profile, at every look yaw and pitch, through a re-centre and the reverse flip, the camera never
+//      goes below ground + the boom's clearance (the real boomFreeFraction as the probe).
+//
+// Pure node: three + a one-line `document` stub (camera.js registers its input listeners at load).
+globalThis.document ??= { addEventListener () {}, querySelector: () => null, exitPointerLock () {} }
+const THREE = await import('three')
+const { updateCamera, snapCamera, setCameraBoomProbe } = await import('../src/camera.js')
+const { createOrbit, orbitLook, stepOrbit } = await import('../src/camera-orbit.js')
+const { boomFreeFraction, BOOM_CLEARANCE } = await import('../src/camera-boom.js')
+const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
+const { ORBIT_HOLD_NEVER } = await import('../src/settings.js')
+
+let fails = 0
+const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const STEP = 1 / 60, DEG = 180 / Math.PI
+const DEFAULTS = { ...PAD_PARAMS }
+
+/** A truck at the origin heading −Z at v m/s (yaw 0 = −Z; positive yaw turns left, three's convention). */
+function truck (v = 0) {
+  return { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(0, 0, -v),
+    angularVelocity: new THREE.Vector3(), throttle: 0.5, brake: 0, yaw: 0, v }
+}
+const _f = new THREE.Vector3()
+/** One frame: the truck moves along its heading at its speed, then the camera updates. */
+function frame (cam, vs, ground = null) {
+  vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), vs.yaw)
+  _f.set(0, 0, -1).applyQuaternion(vs.quaternion)
+  vs.velocity.copy(_f).multiplyScalar(vs.v)
+  vs.position.addScaledVector(vs.velocity, STEP)
+  if (ground) vs.position.y = ground(vs.position.x, vs.position.z) + 0.9
+  updateCamera(cam, vs, STEP, STEP)
+}
+/** Degrees between the camera's view axis and the line from the camera to the truck. */
+const lookErr = (cam, vs) => {
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion)
+  return Math.acos(Math.min(1, f.dot(vs.position.clone().sub(cam.position).normalize()))) * DEG
+}
+/** The camera's bearing round the truck relative to directly behind it, degrees (−180…180). */
+const offBehind = (cam, vs) => {
+  _f.set(0, 0, -1).applyQuaternion(vs.quaternion)
+  const b = Math.atan2(cam.position.x - vs.position.x, cam.position.z - vs.position.z), behind = Math.atan2(-_f.x, -_f.z)
+  return Math.atan2(Math.sin(b - behind), Math.cos(b - behind)) * DEG
+}
+const reset = () => { Object.assign(PAD_PARAMS, DEFAULTS); pad.lookX = pad.lookY = 0 }
+
+// a. look back (full stick ≈ 1.6 s at 2 rad/s), release with no wait, 6 s of re-centre.
+for (const v of [5, 15, 30]) {
+  reset(); PAD_PARAMS.orbitHold = 0
+  const cam = new THREE.PerspectiveCamera(), vs = truck(v)
+  snapCamera(); frame(cam, vs); for (let i = 0; i < 180; i++) frame(cam, vs)
+  let worst = 0, far = 0
+  pad.lookX = 1; for (let i = 0; i < 95; i++) { frame(cam, vs); worst = Math.max(worst, lookErr(cam, vs)); far = Math.max(far, Math.abs(offBehind(cam, vs))) }
+  pad.lookX = 0; for (let i = 0; i < 360; i++) { frame(cam, vs); worst = Math.max(worst, lookErr(cam, vs)) }
+  ok(worst < 0.1 && far > 170 && Math.abs(offBehind(cam, vs)) < 0.5,
+    `${v} m/s: looked ${far.toFixed(0)}° round, back behind after release (${offBehind(cam, vs).toFixed(2)}°); view axis ≤ ${worst.toFixed(3)}° off the truck throughout (main: 52.7° at 30 m/s)`)
+}
+
+// b. steady trail vs speed (main: exactly 6 + v/5 m behind, 2.5 m up).
+for (const v of [10, 20, 30]) {
+  reset()
+  const cam = new THREE.PerspectiveCamera(), vs = truck(v)
+  snapCamera(); for (let i = 0; i < 600; i++) frame(cam, vs)
+  const d = cam.position.clone().sub(vs.position), h = Math.hypot(d.x, d.z), want = 6 + v / 5
+  ok(Math.abs(h / want - 1) < 0.01 && Math.abs(d.y - 2.5) < 0.01, `${v} m/s trails ${h.toFixed(2)} m behind, ${d.y.toFixed(2)} m up (main: ${want.toFixed(2)} m, 2.50 m)`)
+}
+
+// c. re-centre time "never": look 90° to the side, release, drive 30 s with a 90° turn in the middle.
+{
+  reset(); PAD_PARAMS.orbitHold = ORBIT_HOLD_NEVER
+  const cam = new THREE.PerspectiveCamera(), vs = truck(15)
+  snapCamera(); frame(cam, vs)
+  pad.lookX = 1; for (let i = 0; i < 47; i++) frame(cam, vs); pad.lookX = 0
+  for (let i = 0; i < 60; i++) frame(cam, vs)   // let the follow settle behind the stick's last frame
+  const o0 = offBehind(cam, vs)
+  let drift = 0
+  for (let i = 0; i < 60 * 30; i++) { if (i > 600 && i < 900) vs.yaw += 0.3 * STEP; frame(cam, vs); drift = Math.max(drift, Math.abs(offBehind(cam, vs) - o0)) }
+  ok(Math.abs(o0) > 80 && drift < 3, `never: looked ${o0.toFixed(0)}° off behind, still within ${drift.toFixed(2)}° after 30 s and a 90° turn`)
+}
+
+// d. the swing (pure camera-orbit.js): peak yaw rate = the set speed, no overshoot, eased at both ends.
+for (const speedDeg of [60, 300]) {
+  const s = createOrbit(), w = speedDeg / DEG
+  const inp = { pos: { x: 0, y: 0, z: 0 }, fwd: { x: 0, y: 0, z: -1 }, vel: { x: 0, y: 0, z: 0 }, spinY: 0, upY: 1, looking: true, snap: true, speed: w, flip: true }
+  stepOrbit(s, inp, STEP); inp.snap = false
+  orbitLook(s, Math.PI * 0.9, 0); stepOrbit(s, inp, STEP)   // 162° round, the stick still held
+  inp.looking = false
+  let peak = 0, prev = s.yawOff, over = false, firstRate = null, lastRate = 0, t = 0
+  while (s.yawOff !== 0 && t < 30) {
+    stepOrbit(s, inp, STEP); t += STEP
+    const rate = (prev - s.yawOff) / STEP
+    if (firstRate === null) firstRate = rate
+    if (s.yawOff !== 0) lastRate = rate
+    peak = Math.max(peak, rate); if (s.yawOff < 0) over = true; prev = s.yawOff
+  }
+  // Eased: the first frame runs at acc·dt (acc = speed / 0.2 s), and the braking curve v = √(2·acc·angle left) ends
+  // within ~3·acc·dt of zero on the last frame (a discrete √ curve cannot land at exactly zero speed).
+  ok(Math.abs(peak / w - 1) < 0.01 && !over && firstRate < w * 0.1 && lastRate < w / 4,
+    `${speedDeg} °/s: peak ${(peak * DEG).toFixed(1)} °/s, 162° in ${t.toFixed(2)} s, no overshoot, starts at ${(firstRate * DEG).toFixed(1)} and stops from ${(lastRate * DEG).toFixed(1)} °/s`)
+}
+
+// e. reverse flip: backing up at 4 m/s for 4 s — off stays behind, on swings to the front.
+for (const flip of [false, true]) {
+  reset(); PAD_PARAMS.reverseFlip = flip
+  const cam = new THREE.PerspectiveCamera(), vs = truck(-4)
+  snapCamera(); let worst = 0
+  for (let i = 0; i < 240; i++) { frame(cam, vs); worst = Math.max(worst, Math.abs(offBehind(cam, vs))) }
+  const end = Math.abs(offBehind(cam, vs))
+  ok(flip ? end > 179 : worst < 0.5, flip ? `flip on: the camera swings to the front (${end.toFixed(1)}° off behind)` : `flip off: the camera stays behind the body while reversing (≤ ${worst.toFixed(2)}°)`)
+}
+
+// f. terrain: rolling bumps (2 m, 25 m wavelength) and a ridge; full look round, pitch hard down, re-centre, reverse.
+{
+  reset(); PAD_PARAMS.orbitHold = 0
+  const ground = (x, z) => 2 * Math.sin(x / 4) * Math.cos(z / 4) + 3 * Math.max(0, 1 - Math.abs(z + 60) / 8)
+  setCameraBoomProbe((pivot, want) => boomFreeFraction(pivot, want, ground))
+  const cam = new THREE.PerspectiveCamera(), vs = truck(12)
+  snapCamera(); let worst = Infinity, n = 0
+  const check = () => { worst = Math.min(worst, cam.position.y - ground(cam.position.x, cam.position.z) - BOOM_CLEARANCE); n++ }
+  const run = (frames, fn = () => {}) => { for (let i = 0; i < frames; i++) { fn(i); frame(cam, vs, ground); check() } }
+  run(120)
+  pad.lookX = 1; pad.lookY = 1; run(200); pad.lookY = -1; run(60); pad.lookX = -1; run(150)   // round, down, up, back
+  pad.lookX = pad.lookY = 0; run(300, (i) => { vs.yaw += 0.2 * STEP })                       // the re-centre swing in a turn
+  vs.v = -4; run(300)                                                                         // the reverse flip
+  vs.v = 12; run(300)                                                                         // and back
+  setCameraBoomProbe(null)
+  ok(worst > -0.05, `bumpy profile: ${n} frames, the camera stays ≥ ground + ${BOOM_CLEARANCE} m clearance (worst margin ${worst.toFixed(3)} m)`)
+}
+
+reset()
+console.log(fails ? `\n${fails} FAILED` : '\ncamera-orbit: ALL OK')
+process.exit(fails ? 1 : 0)
