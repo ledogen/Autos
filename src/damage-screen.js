@@ -443,8 +443,8 @@ html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { grid-template-columns: min
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-side { contain: size; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-list { min-height: 0; overflow-y: auto; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { min-height: 0; }
-html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(34vh / var(--ui-zoom)); }
-html[data-ui-scale=big] #dmg-screen.diag-b .ds-svg { height: calc(34vh / var(--ui-zoom)); }
+html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(27vh / var(--ui-zoom)); }
+html[data-ui-scale=big] #dmg-screen.diag-b .ds-svg { height: calc(27vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen.diag-b .ds-row { padding: 3px 8px; }
 html[data-ui-scale=big] #dmg-screen.diag-b .dr-top { font-size: 12px; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .dr-sym { line-height: 1.2; margin-top: 0; }
