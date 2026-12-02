@@ -435,6 +435,7 @@ export function overDropZone (q, x, z, slack = 0, box = q?.drop) {
  * eleven of them. Placed by PoiSystem._residenceMailbox from the road geometry, cold from the seed, never saved.
  */
 export const MAILBOX_POOL = 'mailbox'
+const MAILBOX_BASE_TOL = 0.045   // m — the shoulder under a mailbox's base may fall at most this within 15 cm of its post
 /** FEAT-295: the data/prop-models.js tag a paper-route stop draws its house from (each names its `porch` box). */
 export const ROUTE_HOUSE_POOL = 'routeHouse'
 
@@ -1245,6 +1246,9 @@ export class PoiSystem {
             if (water && (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel)) continue
             const y = road.sampleRoadTopY(x, z)
             if (y == null || !isFinite(y)) continue
+            // BUG-277: the base is flat on the ground only where the shoulder is: on a steep grade under a bank the
+            // ground 15 cm from the post can sit 6–7 cm off its base (test/mailbox-census.mjs's 5 cm rule), so slide on.
+            if ([[0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]].some(([ox, oz]) => !(Math.abs(road.sampleRoadTopY(x + ox, z + oz) - y) <= MAILBOX_BASE_TOL))) continue
             return { key: mailboxKey(seed, site.id), x, y, z, lift: 0, yaw: Math.atan2(nx, nz), onRoad: true,
                      variant: hash32(`poi-mailbox-paint:${seed}:${site.id}`) & 0x7fffffff }
         }
