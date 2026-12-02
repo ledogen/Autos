@@ -98,9 +98,9 @@ Census, same 24 seeds and sampled chunks (per world, jump median / p90 / worst):
 
 | cause | main | N1 | N2 | N1 + N2 |
 |---|---|---|---|---|
-| all steps | 78 | 67 | 78 | 67 |
+| all steps | 78 | 67 | 78 | 69 |
 | portal mound face (designed) | 43.1 · 7.4/8.5/9.1 | 43.1 · same | 43.1 · 7.4/8.5/9.1 | 43.1 · 7.4/8.5/9.1 |
-| bore funnel | 11.0 · 2.3/2.9/8.2 | **2.2** · 0.5 | 11.0 · same | **2.2** · 0.9 |
+| bore funnel | 11.0 · 2.3/2.9/8.2 | **2.2** · 0.5 | 11.0 · same | **4.3** · 0.9/0.9/1.5 |
 | hairpin union ramp | 10.5 · 1.8/1.8/2.9 | 8.3 · 1.3/1.8/2.9 | 10.5 | 8.3 |
 | hairpin arm flip | 6.5 · 4.8/4.8/7.3 | 6.5 | 6.5 | 6.5 |
 | sweep / stream | 4.3 / 2.2 | same | same | same |
@@ -113,15 +113,18 @@ either (option H).
 
 Costs, earthwork within 60 m of every portal (685 portals, 24 worlds): N1 cut +0.12 % (+40 m³ per portal), area cut deeper
 than 0.5 m +0.04 %; N2 cut +3.7 % (+1194 m³ per portal, worst world +11.8 %), deep area +0.6 %; N1 + N2 +3.8 %. Worse
-anywhere: N1 none (after 80a924d7, which fixed a 2.5 m step at 484467394 (325, −1953) where a self-pass rival dropped out at
-the funnel's toe). N2: two designed portal mound faces get smaller and move (8.4 → 4.4 m, 7.0 → 3.4 m); the new 1.2 m step
+anywhere: N1 none in the census (8cceef0a: past the funnel's own toe the rivals still count — a self-pass rival dropped out there,
+a 2.5 m step at 484467394 (325, −1953) — and a run end at an underground junction counts as bored, which kept tunnel-x-junction
+green). Known N1 residual: where a funnel RETIRES into the hill it still falls through as today, so a self-pass rival can
+still step there; N1 + N2 shows one such, 1.3 m at 484467394 (323, −1948) (N2 keeps funnels alive further). N2: two designed portal mound faces get smaller and move (8.4 → 4.4 m, 7.0 → 3.4 m); the new 1.2 m step
 above; and visibly, on s1, the spur over a 27 m bent bore is cut down to a notch behind the portal. No DEC-538..544 limit is
 an earthwork-volume limit; their gates are in the gate runs below.
 
 ## Tracker
 - [x] Each cause measured apart (count per world, worst height) — 2026-12-01, 24 random worlds
 - [ ] The 7.5 m step at seed 465737683 (689, 186) gone
-- [ ] Steps per world down, road deck unmoved (0.000 m), MESH == PHYSICS held
+- [ ] Steps per world down, road deck unmoved (0.000 m), MESH == PHYSICS held — N1 prototype: 78 → 67 per world; one function
+  (`_boreSkinCS`) serves physics and the mesh carve table
 - [x] Before/after sheet on random seeds — 2026-12-01, `wip/bug-261-sheets/` (main checkout), three bore sites × 4 variants
 - [ ] Owner pick: none / N1 / N2 / N1 + N2
 
@@ -136,11 +139,15 @@ Orchestrator, 2026-12-01: prototype both N1 and N2 behind params (off = today), 
 BUG-258 (the census and its sheet) · BUG-130
 
 ## Files
-`src/road.js` (`_sampleCarve` bore loop, `_boreNotchCS`, `_carveCrossSectionBlended` rival loop, `_resolveRoadSurface` rival
-weights) · `test/bug261-step-census.mjs` (rainy-day census by cause)
+`src/road.js` (`_sampleCarve` bore loop, `_boreSkinCS`, `_boreNotchCS`, `_carveCrossSectionBlended` rival loop,
+`_resolveRoadSurface` rival weights) · `src/terrain.js` (carve table calls `_boreSkinCS`) · `data/ranger.js` (`boreFunnelUnion`,
+`boreFunnelPlane`) · `src/main.js` (URL override) · `test/bug261-step-census.mjs` (rainy-day census by cause, `BORE=n1|n2|n1n2`)
 
 ## Log
 - 2026-11-24: minted from the BUG-258 study's report.
 - 2026-12-01: re-measured on main eb9d0b68 (24 random worlds): 78 steps/world, 43 of them the designed portal mound face; no
   junction handover found; the ticket's site is a bore funnel inside a bend. Stopped before building (several designs, each
   changes the look). Census tool 48ca3692. Unverified: no pictures; sample is 15 non-portal steps.
+- 2026-12-01: prototypes N1 + N2 behind params (7ffc70ee..8cceef0a); off = fingerprint-world ALL IDENTICAL. Census/costs above;
+  sheets `wip/bug-261-sheets/` (main checkout; data + scripts in its `data/`). Gates: see the report. Unverified: no drive; N1
+  retired-funnel residual; the census samples 40 chunks per world (31 non-portal steps).
