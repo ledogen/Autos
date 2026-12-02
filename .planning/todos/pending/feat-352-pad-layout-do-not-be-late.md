@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-352: Third pad layout "do not be late": shifting on the shoulders
 
 ## Next steps
-Build after FEAT-351 (same files).
+Built on `land/feat-352-third-layout` (not merged). Owner: confirm or change the [DEFAULT] cells (A handbrake, X clutch, B menu), then hands-on with a real pad.
 
 ## Summary
 DEC-582: a third named layout beside Professor and Ventura Highway. RB upshifts, LB downshifts.
@@ -27,9 +27,9 @@ plays), so this is `{ 4: 2, 5: 0, 0: 5, 2: 4 }` plus the cells DEC-465 special-c
 result card, the paper throw tap while aiming), which must be re-checked for a layout where RB is the upshift.
 
 ## Tracker
-- [ ] Layout in the table, selectable on the settings page, saved
-- [ ] Every prompt and the binding chart read right in it (cards, pump, result card, map, aiming)
-- [ ] pad-e2e covers it
+- [x] Layout in the table, selectable on the settings page, saved
+- [x] Every prompt and the binding chart read right in it (cards, pump, result card, map, aiming)
+- [x] pad-e2e covers it
 - [ ] Owner hands-on
 
 ## Decisions
@@ -42,7 +42,8 @@ result card, the paper throw tap while aiming), which must be re-checked for a l
 - FEAT-349
 
 ## Files
-- `src/gamepad.js` · `test/pad-e2e.mjs`
+- `src/gamepad.js` (PAD_LAYOUTS, BINDINGS roles, LAYOUT_KEYS, RB drive key, padBByMotion) · `src/main.js` (selector option, pump prompt) · `src/settings.js` (comment) · `test/pad-e2e.mjs`
 
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's chat ruling.
+- 2026-12-02 — built on land/feat-352-third-layout. RB/LB shift, A handbrake, X clutch, B menu/back; pump and camp prompts now key off 'B by motion' (VH only) rather than 'RB brakes'. Unverified: a real controller.
