@@ -593,3 +593,23 @@ Lessons tonight: smokes fail at random steps when the load average is above abou
 judge a branch from a loaded run. Background shell tasks of this session were killed once with exit 144: long jobs run detached
 (nohup). An agent's port can be taken: check what a port SERVES, not only that it answers. A lane agent must not write decision
 records (duplicate ids); the scribe does.
+
+## State at 2026-12-02 05:05 (owner asleep; nothing pushed)
+
+On main tonight: BUG-219 map at a giver · reverse whine in the automatic · FEAT-350 inventory while driving · FEAT-353 orbit camera
+(1 s / 90 deg/s) · BUG-295/296 menus · answers-1202 (tent, HD tire, BUG-267 test, BUG-290 docs, FEAT-347 route) · BUG-294 start/stop
+levels · tools: save-from-log, job-census, chrome-slot fairness fix. Combined check of main PASSED at b7132109 (gates, smoke 45 steps,
+pad); a second combined check for the three later merges is running (`wip/smoke/main-check.sh`, result in `wip/smoke/night-1202.txt`).
+REBUILD THE PLAY BUILD only after it passes (and copy `wip/save-restore/restore-save.html` back).
+
+Waiting: `land/feat-338-steering-assist` conflicts with main; its agent is merging main in, then it needs a fresh smoke ·
+`land/feat-351-step1` (CarGame-feat351-before) smoke passed, pad running: land when green · `land/bug-277-bank-rounding`
+(CarGame-bug277c, tip 497397ee) smoke still queued · `land/feat-342-diag` final Style B agent still running ·
+`land/feat-189-power-mods-2` built, waits on four cards · `land/feat-351-side-menu` step 2 waits on card feat351-menu-above-job-card ·
+`land/bug-261-carve-handover` waits on card bug261-bore-funnel-fix.
+Next for free lanes: BUG-243 option C (after BUG-277 lands) · FEAT-352 third pad layout (after FEAT-351 step 1 lands) · QUAL-39 spellings
+(after the UI branches land) · FEAT-354 waits on its card.
+
+Why the Chrome queue starved: `tools/chrome-slot.sh` polls every 5 s and a chain's next job re-took the slot at once. Fixed on main
+(9ac929a4: a newcomer sleeps 6 s first). Existing worktrees still carry the old script. A command that killed my own queued checks was
+denied by the permission system: do not retry it.
