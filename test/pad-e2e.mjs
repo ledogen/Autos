@@ -64,12 +64,13 @@ check(Math.abs(s.steer + dz * 0.52 / (1 + s.v / 15)) < 0.03, `half right stick -
 
 // Keyboard takeover: a real W press while the pad is resting.
 await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
-// Rolling, unparked, nothing else up (free roam: no camp, no recovery): the park zone's icons are off
-// the B menu (owner, 2026-10-21), so there is no menu — the PARK stencil pulses instead.
+// Rolling, unparked, nothing else up (free roam: no camp, no recovery): FEAT-350 (DEC-578) the inventory opens moving, so the
+// B menu is up on it (the damage screen's row stays parked-only); release opens it, B closes it, the pad still drives.
 await js('__fp.b[1] = 1'); await sleep(200)
-check(!await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#park-zone .pz-badge").classList.contains("hint")'),
-      'unparked, B held opens no menu (park-gated icons are not on it) and pulses PARK')
-await js('__fp.b[1] = 0'); await sleep(200)
+check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
+      'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
+await js('__fp.b[1] = 0'); await sleep(400)
+await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)   // B closes the window the release opened
 await keyEvent(c, 'w', true); await sleep(1500)
 s = await vs(); check(s.thr > 0.95, `keyboard W takes over from a resting pad -> throttle ${s.thr.toFixed(2)}`)
 await keyEvent(c, 'w', false); await sleep(300)
@@ -583,7 +584,31 @@ const rolls = async (what) => {
   await js('__fp.b[7] = 0.6'); await sleep(1200); s = await vs(); await js('__fp.b[7] = 0'); await sleep(200)
   check(!s.parked && s.v > 0.5, `VH ${what}: after B the gas lets the parking brake go and rolls the truck (parked ${s.parked}, v ${s.v.toFixed(2)})`)
 }
-await rolls('inventory'); await repark(); await keysSeen()
+await rolls('inventory')
+// FEAT-350 (DEC-578): rolling, the inventory opens (RB menu), eating works and takes no game time, a tool stays refused, the
+// truck keeps driving under the window, and B closes it.
+{ await js(`window.__inv.grant('chiliDog'); window.__inv.grant('tirePlugKit')`)
+  await js('__fp.b[7] = 0.6'); await sleep(900)   // the gas stays on for the whole step
+  const mv = async () => (await vs()).v
+  await js('{ const d = __day(); d._fedUntilH = d.clockH() + 2 }')   // free roam is never hungry (Infinity): start a hold to eat into
+  const day0 = await js('__day().clockH()'), fed0 = await js('__day().fedLeftH()')
+  await js('__fp.b[5] = 1'); await sleep(250); const rp = await pick(); await js('__fp.b[5] = 0'); await sleep(500)
+  check(rp === 'inv-icon' && await inv() && !(await vs()).parked, `moving: RB menu opens the inventory (${rp}, open ${await inv()}, parked ${(await vs()).parked})`)
+  const rowOf = (id) => js(`[...document.querySelectorAll('#inv-screen .inv-slot[data-slot]')].findIndex(e => e.dataset.id === '${id}')`)
+  const clickSlot = (id) => js(`document.querySelector('#inv-screen .inv-slot[data-id="${id}"]').click()`)
+  await clickSlot('tirePlugKit')
+  check(await js(`[...document.querySelectorAll('#inv-screen .is-strip .is-btn')].filter(b => b.dataset.act !== 'close').every(b => b.disabled)`), 'moving: a tool\'s buttons read disabled')
+  await clickSlot('chiliDog')
+  const eat = await js(`(b => b && !b.disabled)(document.querySelector('#inv-screen .is-btn[data-act="use"]'))`)
+  await js(`document.querySelector('#inv-screen .is-btn[data-act="use"]').click()`); await sleep(300)
+  const fed1 = await js('__day().fedLeftH()'), day1 = await js('__day().clockH()'), v1 = await mv()
+  check(eat && fed1 > fed0 + 1, `moving: eating is live and fed the player (${fed0.toFixed(2)} -> ${fed1.toFixed(2)} h)`)
+  check(Math.abs((day1 - day0) - 0.0) < 0.05, `moving: eating advanced no game time (clock ${day0.toFixed(3)} -> ${day1.toFixed(3)} h, a few real seconds)`)
+  check(!(await vs()).parked && v1 > 0.5 && await inv(), `moving: the truck kept driving under the open window (v ${v1.toFixed(2)})`)
+  await js('__fp.b[1] = 1'); await sleep(300); await js('__fp.b[1] = 0'); await sleep(300)
+  check(!await inv(), 'moving: B closes the inventory')
+  await js('__fp.b[7] = 0'); await js(`window.__inv.consume('tirePlugKit')`) }
+await repark(); await keysSeen()
 // An A press that CLOSES a screen is the screen's: the inventory's back button, held past the close, never pulls the handbrake.
 await js('__fp.b[5] = 1'); await sleep(250); const zH = await zone(); await js('__fp.b[5] = 0'); await sleep(500)
 for (let i = 0; i < 14 && !await js('!!document.querySelector("#inv-screen .nav-focus[data-act=close]")'); i++) await press(DOWN)

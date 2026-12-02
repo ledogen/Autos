@@ -1045,16 +1045,22 @@ const STEPS = [
     check(await js('window.__inv.slotCap()') === 8 && await js('window.__openMenus().length') === 0, 'the step left the slot cap raised or a menu open')
   }],
   ['inventory', async () => {
-    // FEAT-122: parked only (like V) — Tab driving pulses the park sign and opens nothing; parked,
-    // Tab toggles the screen and Esc closes it. The grid draws every slot, and the run starts with
+    // FEAT-122 / FEAT-350: Tab opens it driving too (DEC-578; only eating works moving); Tab toggles the screen and Esc closes it. The grid draws every slot, and the run starts with
     // the Pack holding the bedroll.
     const open = () => js('document.getElementById("inv-screen").classList.contains("open")')
     check(await js('!!document.querySelector("#park-zone #inv-icon") && !!document.querySelector("#park-zone #dmg-icon")'),
       'inventory + damage icons are not both inside the park zone')
     if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
     await tap('Tab'); await sleep(300)
-    check(!await open(), 'Tab opened the inventory while not parked')
-    check(await js('document.getElementById("park-zone").classList.contains("locked")'), 'park zone not locked while unparked')
+    check(await open(), 'FEAT-350 (DEC-578): Tab did not open the inventory while not parked')
+    check(await js('document.getElementById("park-zone").classList.contains("locked")'), 'park zone (the damage screen) not locked while unparked')
+    check(await js('document.getElementById("inv-icon").classList.contains("ready")'), 'the inventory icon is not inked while unparked')
+    // The window's own keys leave the drive keys alone: W still throttles with it open, a tool stays refused.
+    await key('w', true); await sleep(400)
+    check(await js('window.__vs.throttle') > 0.5, `W did not throttle with the inventory open: ${await js('window.__vs.throttle')}`)
+    await key('w', false)
+    await tap('Escape'); await sleep(200)
+    check(!await open(), 'Esc left the inventory open (unparked)')
     await tap(' ')
     check(await until(() => js('window.__vs.parked'), 1000), 'Space did not park')
     await tap('Tab')
