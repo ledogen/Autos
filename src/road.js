@@ -12544,9 +12544,17 @@ export class RoadSystem {
     _boreSkinCS(nr, aArc, aLat, rawAmp, queryY, wx, wz) {
         const notch = this._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawAmp, wx, wz)
         if (!this._params?.boreFunnelUnion || !nr.rivals?.length) return notch
-        // Past the funnel's own toe (or where it has retired into the hill) the winner adds nothing but its rivals still
-        // count: the fall-through below excludes the whole run, so a self-pass rival would drop out there (a 2.5 m step).
-        const u = this._carveCrossSectionBlended(nr, aLat, aArc, rawAmp, queryY, wx, wz, notch ?? { blendW: 0, gradeY: rawAmp })
+        // Past the funnel's own TOE (the winner's cross-section has ended, so never inside the mound) the winner adds nothing
+        // but its rivals still count: the fall-through excludes the whole run, so a self-pass rival dropped out there (a
+        // 2.5 m step, 484467394 (325, −1953)). Where the funnel has retired into the hill, or the span ends at an underground
+        // junction, it still falls through as today (the chamber and the tube's cover keep their own rules: tunnel-x-junction).
+        let w = notch
+        if (!w) {
+            const rk = nr.runKey ?? '', sp = this.tunnelSpanAt(rk, aArc)
+            if (!sp || this._boreDepthIn(rk, sp, aArc) === Infinity || this._carveCrossSection(aLat, aArc, rk, nr.camberSign ?? 1, rawAmp)) return null
+            w = { blendW: 0, gradeY: rawAmp }
+        }
+        const u = this._carveCrossSectionBlended(nr, aLat, aArc, rawAmp, queryY, wx, wz, w)
         return u && u.blendW > 1e-4 ? u : notch
     }
 
@@ -12629,8 +12637,11 @@ export class RoadSystem {
                 if (r > Math.abs(lat)) lat = (lat < 0 ? -1 : 1) * r
             }
             // Bore-ownership rule: a pass inside a bore span is raw unless the probe is below its apex.
-            // BUG-261 N1 (`boreFunnelUnion`): its mouth funnel instead (raw where the funnel has retired).
-            const bored = this.boreSpanAt(rv.runKey, arcS) &&
+            // BUG-261 N1 (`boreFunnelUnion`): its mouth funnel instead (raw where the funnel has retired). A run END at an
+            // underground junction counts as bored too: its arc is clamped AT the end, where the span's end can fall a hair
+            // short of it and boreSpanAt says open; that open cut dug the chamber (tunnel-x-junction, DEC-494).
+            const ugEnd = p.boreFunnelUnion && rv.end && this._undergroundNodes().has(rv.runKey + (arcS < 1 ? '|A' : '|B'))
+            const bored = (ugEnd || this.boreSpanAt(rv.runKey, arcS)) &&
                 !(queryY !== undefined && queryY < this.runProfile(arcS, rv.runKey, _CD_RP).gradeY + boreR)
             if (bored && !p.boreFunnelUnion) continue
             const csR = bored ? this._boreNotchCS(rv.runKey, 1, arcS, lat, rawAmp, wx, wz)
