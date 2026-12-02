@@ -6,7 +6,12 @@
 //             test/bank-reversal-census.mjs uses. Across a vertex its normal swings by φ inside 0.5 m of arc, so on the
 //             inside of the bend the point runs BACKWARDS 2·l·tan(φ/2) along the road and forwards on the outside.
 //   analytic  the run's analytic centre line (the curve the physics refines onto and the ribbon is swept on) at the
-//             same arc + l × its own normal: the path a wheel traces holding its lane.
+//             same arc + l × its own normal: the path a wheel traces holding its lane. In a BUG-53 departure band
+//             (offCurveSpans) the run has left that curve: there the ribbon is drawn on, and physics projects onto, the
+//             band's own continuous frame (_bandFrameAt, BUG-154), so this frame takes it too. BUG-298: on the centre line
+//             a band's wheel at 3.2 m sat up to ~1.8 m further out, past the drawn edge, and read the 15 cm asphalt→dirt
+//             drop (28 false "steps"). SELF-CHECK: every analytic-frame point must resolve at its own lateral (±2 cm),
+//             or the census measures its frame, not the road (BUG-292, BUG-298); a miss exits 1.
 // The deck height is the tire deck the struts ride (terrain analyticHeight, potholes off), at the point itself.
 // STEP at a vertex = the jump left after removing the local slope:
 //   J = [y(sv+δ) − y(sv−δ)] − ½·([y(sv+3δ) − y(sv+δ)] + [y(sv−δ) − y(sv−3δ)]),  δ = 0.3 m (straddles the chord swing)
@@ -55,6 +60,7 @@ function pointAt (road, k, e, c, l, frame) {
     const tl = Math.hypot(q.x - o.x, q.z - o.z) || 1, tx = (q.x - o.x) / tl, tz = (q.z - o.z) / tl
     x = p.x + tz * l; z = p.z - tx * l
   } else {
+    if (road._inBand(e, c)) { const f = road._bandFrameAt(e, c, {}); return { x: f.x + f.tz * l, z: f.z - f.tx * l } }
     const s = toCl(e, c), p = e.centerline.pointAt(s), t = e.centerline.tangentAt(s)
     x = p.x + t.z * l; z = p.z - t.x * l
   }
@@ -67,7 +73,7 @@ const bumps = { chord: [], analytic: [] }                               // in-la
 const worstB = []   // the analytic frame's 8 m bumps ≥ 15 cm: where and what
 const big = [], bigA = []   // chord-frame steps ≥ 5 cm at the in-lane wheel: φ, grade, closed form, analytic step
 const closed = []   // chord step / closed form at |φ| ≥ 3°, l = 3.215
-let km = 0, nV = 0
+let km = 0, nV = 0, frameMiss = 0, worstMiss = 0
 console.log(`seeds ${SEEDS.join(',')} · region ${RAD} m · δ ${DL} m`)
 for (const S of SEEDS) {
   const t0 = Date.now(), { road, T, cx, cz } = build(S)
@@ -78,7 +84,9 @@ for (const S of SEEDS) {
     const gy = (c) => road.runProfile(a0 + c, k).gradeY
     const deck = (c, l, frame) => { const p = pointAt(road, k, e, c, l, frame)
       if (Math.hypot(p.x - cx, p.z - cz) > RAD) return NaN
-      if (road.debugSampleAt(p.x, p.z).runKey !== k) return NaN
+      const r = road.debugSampleAt(p.x, p.z)
+      if (r.runKey !== k) return NaN
+      if (frame === 'analytic' && Math.abs(r.lat - l) > 0.02) { frameMiss++; worstMiss = Math.max(worstMiss, Math.abs(r.lat - l)) }
       return T.analyticHeight(p.x, p.z, undefined, gy(c) + 1) }
     const plainC = (c) => c >= END && c <= L - END && !road.tunnelSpanAt(k, a0 + c)
     // vertex steps
@@ -133,3 +141,5 @@ for (const w of worstB.slice(0, 6)) console.log(`seed ${w.S} ${w.k} @${w.c.toFix
 bigA.sort((a, b) => b.analytic - a.analytic)
 console.log(`\nanalytic-frame steps ≥ 5 cm at l 3.215: ${bigA.length}. Worst 8:`)
 for (const b of bigA.slice(0, 8)) console.log(`seed ${b.S} ${b.k} v${b.i} @${b.c.toFixed(1)} m: φ ${b.phi.toFixed(1)}° grade ${(b.grade * 100).toFixed(1)} % · analytic ${cm(b.analytic)} cm · chord ${cm(b.chord)} cm`)
+console.log(`\nframe self-check: ${frameMiss} analytic-frame points resolve > 2 cm off their own lateral (worst ${cm(worstMiss)} cm)`)
+if (frameMiss) process.exit(1)
