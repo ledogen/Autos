@@ -188,4 +188,7 @@ second driver.
   0.5, each edge clamped so the front never passes α*. 30 m/s hands-off slide (β 20°, 0.8 rad/s): G 1 swings
   25 → −24 → 21 → −17 → 11° (half-cycle ratios 0.95/0.88/0.78/0.67); G 0.5 46 → −2° (0.05); G 0.25 66°, no overshoot,
   slower. Lag: θ_f filter off at G 1 gives ratios ~0.5; slew limit irrelevant. Steering assist: stick → slip
-  α = g⁻¹(x), g = turning force / peak (tire.js `turnForceStick`), `steerSlipFrac` 0.9 → 1. Gate 39/39; unverified: feel.
+  α = g⁻¹(x), g = turning force / peak (tire.js `turnForceStick`), `steerSlipFrac` 0.9 → 1. Centre softening already
+  gated at the root (gamepad.js) and hidden with the assist on: pinned, no code change. pad-e2e fixed (ad83ae62: the force
+  map; the walk now steps past the oversteer row) ALL OK; run-all --changed 50/50 green; fingerprint-physics identical.
+  Unverified: feel.
