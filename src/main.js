@@ -1688,9 +1688,9 @@ const SELECTORS = {
   stickDeadzone: { name: 'stick deadzone', opts: Array.from({ length: 11 }, (_, i) => [i * 2 / 100, `${i * 2} %`]) },   // DEC-490: 0–20 % in 2 % steps
   // DEC-583: the chase re-centre — wait (0–5 s in 0.25 s notches, then never: settings.js ORBIT_HOLD_NEVER), then turn back
   // behind the truck at a speed (deg/s). i / 4 and i · 30 round-trip exactly. The reverse flip is a plain on/off.
-  orbitHold:    { name: 'orbit re-centre time', slider: true, max: ORBIT_HOLD_NEVER,
+  orbitHold:    { name: 'orbit re-center time', slider: true, max: ORBIT_HOLD_NEVER,
                   opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
-  orbitReturnSpeed: { name: 'orbit re-centre speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
+  orbitReturnSpeed: { name: 'orbit re-center speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
