@@ -413,27 +413,39 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen[class*="diag-"] .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); }
 #dmg-screen[class*="diag-"] .ds-row:last-child { border-bottom-color: transparent; }
 body.roamer #dmg-screen[class*="diag-"] .ds-row:hover, body.roamer #dmg-screen[class*="diag-"] .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
+/* Round two (DEC-586): the colour legend sits UNDER the truck (.ds-fig = drawing + legend, the legend as wide as the drawing), and a short list
+   fills its column: the rows share the column's height instead of leaving a hole under them. */
+#dmg-screen .ds-fig { display: flex; flex-direction: column; justify-self: center; }
+#dmg-screen .ds-fig .ds-legend { margin-top: 6px; }
+#dmg-screen[class*="diag-"] .ds-side { display: flex; flex-direction: column; }
+#dmg-screen[class*="diag-"] .ds-list { flex: 1; display: flex; flex-direction: column; }
+#dmg-screen[class*="diag-"] .ds-row { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
 /* A: narrow list on the left, the truck large, the strip under it */
-#dmg-screen.diag-a .ds-body { grid-template-columns: 200px 460px; grid-template-areas: "side svg" "side pane"; }
+#dmg-screen.diag-a .ds-body { grid-template-columns: 200px 460px; grid-template-areas: "side fig" "side pane"; }
 #dmg-screen.diag-a .ds-side { grid-area: side; width: auto; }
-#dmg-screen.diag-a .ds-svg { grid-area: svg; justify-self: center; height: calc(min(62vh, 470px) / var(--ui-zoom, 1)); }
+#dmg-screen.diag-a .ds-fig { grid-area: fig; }
+#dmg-screen.diag-a .ds-svg { height: calc(min(62vh, 470px) / var(--ui-zoom, 1)); }
 #dmg-screen.diag-a .ds-pane { grid-area: pane; }
 /* B: wide list on the right, the truck smaller, the detail directly under the list */
-#dmg-screen.diag-b .ds-body { grid-template-columns: 300px 360px; grid-template-areas: "svg side" "svg pane"; align-items: start; }
-#dmg-screen.diag-b .ds-svg { grid-area: svg; justify-self: center; align-self: center; height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
+#dmg-screen.diag-b .ds-body { grid-template-columns: 300px 360px; grid-template-areas: "fig side" "fig pane"; align-items: start; }
+#dmg-screen.diag-b .ds-fig { grid-area: fig; align-self: center; }
+#dmg-screen.diag-b .ds-svg { height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
 #dmg-screen.diag-b .ds-side { grid-area: side; width: auto; }
 #dmg-screen.diag-b .ds-pane { grid-area: pane; }
 #dmg-screen.diag-b .ds-row { padding: 8px 10px; }
 #dmg-screen.diag-b .dr-top { font-size: 14px; }
-#dmg-screen.diag-b .ds-legend { margin-top: 10px; }
 /* Big UI (1.4x zoom, 514 css px of a 720 screen): shorter drawing, a detail pane that scrolls instead of growing, tighter rows */
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { max-height: 96px; overflow-y: auto; min-height: 0; }
+/* Round two (DEC-586): the window keeps the on-screen width it has at normal size (718 px, so 513 css px here); the columns give way, the text grows. */
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
+html[data-ui-scale=big] #dmg-screen.diag-a .ds-body { grid-template-columns: 170px minmax(0, 1fr); }
+html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { grid-template-columns: minmax(0, 1fr) 230px; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { min-height: 0; }
 html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(40vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen.diag-b .ds-svg { height: calc(34vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen.diag-b .ds-row { padding: 3px 8px; }
 html[data-ui-scale=big] #dmg-screen.diag-b .dr-top { font-size: 12px; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .dr-sym { line-height: 1.2; margin-top: 0; }
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-legend { margin-top: 6px; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-fig .ds-legend { margin-top: 4px; }
 `
 
 export class DamageScreen {
@@ -485,11 +497,11 @@ export class DamageScreen {
     this.screen.innerHTML =
       `<div class="ds-card">`
       + `<div class="ds-head"><span class="ds-title"></span></div>`
-      + `<div class="ds-body">${buildPictogram()}`
+      + `<div class="ds-body">${diag ? `<div class="ds-fig">${buildPictogram()}<div class="ds-legend">${buildLegend()}</div></div>` : buildPictogram()}`
       + `<div class="ds-pane"></div>`
       + `<div class="ds-side"><div class="ds-sub">Worst parts</div><div class="ds-list"></div><div class="ds-pick"></div>`
       + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
-      + `<div class="ds-legend">${buildLegend()}</div></div></div>`
+      + `${diag ? '' : `<div class="ds-legend">${buildLegend()}</div>`}</div></div>`
       + BACK_BUTTON
       + `</div>`
     document.body.appendChild(this.screen)
