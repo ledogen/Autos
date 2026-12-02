@@ -30,8 +30,8 @@ So the gate's claim 1 ("a fully-drained job matches planTour exactly") is only t
 `multi-drop-tour` on the same branch fails with a stop that has no point, so the brute-force length is NaN (`stops.every(Boolean) ? bruteM(...) : NaN`). Not reproduced and not investigated: this lane did not run `multi-drop-tour` on main. It may be the same seed-6 world, or a stop dropped by the BUG-134 loop, or a separate defect. Check it before assuming it is the same family. `story-poi` (a missing fetch offer) was also named as possibly related; unchecked.
 
 ## Tracker
-- [ ] Owner: which is the contract for a round over the cap (offer preview drops a house; GPS re-plan does not)
-- [ ] `paper-reroute` claim 1 and 2 compare like with like (same cap on both sides)
+- [x] Owner: which is the contract for a round over the cap (offer preview drops a house; GPS re-plan does not)
+- [x] `paper-reroute` claim 1 and 2 compare like with like (same cap on both sides)
 - [ ] `multi-drop-tour` NaN stop explained on main, or confirmed to need the BUG-258 terrain
 - [ ] `story-poi` missing offer checked
 - [ ] Gates green on land/bug-258b-ridge-round
@@ -44,3 +44,4 @@ BUG-258 (ticket Log 2026-11-26) · BUG-134 (the cap and the n - 1 loop) · FEAT-
 
 ## Log
 - 2026-11-26: minted from lane a's findings. Lane u census on main: 2 of 40 seeds differ, both over the 15 500 m cap, gaps 3.90 and 5.50 km; cause is `planRoundJob`'s n - 1 loop, not the sliced job. The census drained the job twice (not one `next()` at a time), so it does not re-test the gate's slicing claim 2. Not fixed.
+- 2026-12-02: owner: keep today's behaviour, a promised round never loses a house; only the test is corrected. `test/paper-reroute.mjs` now plans the job at the stop count planTour settled on. No src/ change. multi-drop-tour NaN and story-poi still unchecked.
