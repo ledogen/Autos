@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-342: Unify the Roamer storyline's UI on the map's style
 
 ## Next steps
-The discussion lives on a design canvas (Links). Orchestrator: add real screenshots and the remaining boards when lane s hands back its materials. Owner: pick on the canvas or in chat. No game screen changes before that.
+Diagnostics: round two (DEC-586) is built on `land/feat-342-diag`; orchestrator republishes the canvas tiles from `wip/feat-342/diag/round2/`; the A-or-B pick is still the owner's, then the loser and `?diag=` are deleted. The discussion lives on a design canvas (Links). Orchestrator: add real screenshots and the remaining boards when lane s hands back its materials. Owner: pick on the canvas or in chat. No game screen changes before that.
 
 ## Summary
 Every menu, card and HUD piece is reworked to one style, guided by the in-game map. The owner supplies the references.
