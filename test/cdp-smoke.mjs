@@ -1983,6 +1983,73 @@ const STEPS = [
     await tap(' ')   // brake off: the next step parks fresh
     await sleep(300)
   }],
+  // BUG-219 (DEC-587): parked at a giver with its offer card up over the map, the Missions / Shopping column is gone and the
+  // legend sits in the sheet's top-right corner; Q / E still flip the offers (the keyboard twins of LB / RB), pad X does
+  // nothing, no tab moves; leaving the state brings the column and the legend's place back. Runs after story: SMOKE_STEPS=boot,story,mapGiver.
+  // Pictures with MAPGIVER_SHOTS=<dir>: giver-1600.png, giver-big-1280.png, lists-1600.png.
+  ['mapGiver', async () => {
+    const p = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
+      const q = window.__map2d()._getPois().find(q => q.jobs && !q.hidden && !q.drop && !(q.park && !q.park.strip) && q.type !== 'expeditionCamp'
+        && b.status(q.id)?.family === 'delivery' && b.view(q.id, 0)?.count > 0)
+      return q ? { h: Math.atan2(-q.tx, -q.tz), type: q.type, ...${PAD_SEAT}(q) } : null })()`)
+    if (!p) { console.log('  mapGiver: no plain delivery giver with a live offer — step skipped'); return }
+    const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
+    const shot = async (f) => { if (!process.env.MAPGIVER_SHOTS) return; mkdirSync(process.env.MAPGIVER_SHOTS, { recursive: true }); await frames(10, 400)
+      writeFileSync(`${process.env.MAPGIVER_SHOTS}/${f}`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+    await seat(p.x, p.z, p.h)
+    await park(true)
+    if (SHOP_TYPES.has(p.type)) { check(await until(() => vis('svc-screen'), 2000), `parking at the ${p.type} opened no shop screen`); await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()') }
+    check(await until(() => vis('mp-accept'), 2000), `parking at the ${p.type} pad opened no offer`)
+    if (!await js('window.__map2d().isOpen()')) await js('document.getElementById("mp-map").click()')   // DEC-573: the card's go to map
+    check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the card\'s go to map did not open the map')
+    const geo = () => js(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } }
+      return { open: window.__map2d().isOpen(), side: getComputedStyle(document.getElementById('map-side')).display, sideW: r('map-side').w,
+        legendIn: document.getElementById('map-legend').parentElement.id, legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
+        tab: window.__map2d().tab, idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+    const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1
+    const state = async (what, clear = true) => {
+      const g = await geo()
+      check(g.open, `${what}: the map is not open behind the offer card`)
+      check(g.side === 'none' && g.sideW === 0, `${what}: the lists column is still there (display ${g.side}, ${g.sideW} px)`)
+      check(g.legendIn === 'map-window', `${what}: the legend is not in the map window (in #${g.legendIn})`)
+      check(inside(g.legend, g.sheet), `${what}: the legend leaves the sheet ${JSON.stringify([g.legend, g.sheet])}`)
+      check(!clear || !hit(g.legend, g.card), `${what}: the legend overlaps the offer card ${JSON.stringify([g.legend, g.card])}`)
+      return g
+    }
+    const g0 = await state('1600x900')
+    await shot('giver-1600.png')
+    // Q / E flip the offers (two offers needed to see it); no key or button moves a tab.
+    if (g0.n > 1) {
+      await tap('e'); check(await until(async () => (await geo()).idx !== g0.idx, 1500), 'E did not flip the giver\'s offer')
+      await tap('q'); check(await until(async () => (await geo()).idx === g0.idx, 1500), 'Q did not flip the offer back')
+    } else console.log('  mapGiver: the giver has one offer; Q / E flipping unchecked this run')
+    await padOn(); await btn(2)
+    const g1 = await geo()
+    check(g1.tab === g0.tab && g1.idx === g0.idx && g1.side === 'none', `pad X changed something at the giver: ${JSON.stringify([g0.tab, g1.tab, g0.idx, g1.idx, g1.side])}`)
+    // The legend's controls rows list only what answers here.
+    check(await js('window.__map2d()._controlRows().every(([l]) => l !== "waypoint" && l !== "tab")'), 'the legend lists a control the card state does not answer')
+    // A window resize inside the state: the layout holds, at Small and at Big.
+    await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+    await js(`document.documentElement.dataset.uiScale = 'big'`); await sleep(600)
+    await state('1280x720 Big', false)   // the card is 870 px wide there and covers the sheet: the legend sits under it, in the map
+    await shot('giver-big-1280.png')
+    await js(`document.documentElement.dataset.uiScale = 'small'`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
+    await state('back at 1600x900')
+    // Leave: back out of the card; the column and the legend's own place return when the map shows again.
+    await js('document.getElementById("mp-decline").click()')
+    check(await until(async () => !(await vis('mp-accept')), 2000), 'the card did not close')
+    if (!await js('window.__map2d().isOpen()')) await tap('m')
+    check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the map would not open after leaving the giver')
+    await sleep(400)
+    const g2 = await geo()
+    check(g2.side !== 'none' && g2.sideW > 100 && g2.legendIn === 'map-side', `after leaving the giver the lists column / legend did not return: ${JSON.stringify(g2)}`)
+    check(g2.legend.w > 0 && inside(g2.legend, { l: g2.sheet.r, t: g2.sheet.t - 1, r: g2.sheet.r + g2.sideW + 1, b: g2.sheet.b + 1 }), `the legend is not back in its column ${JSON.stringify([g2.legend, g2.sheet])}`)
+    check(await js('window.__map2d()._controlRows().some(([l]) => l === "tab" || l === "waypoint")'), 'the normal controls rows did not come back')
+    await shot('lists-1600.png')
+    await js('window.__map2d().hide()')
+    await tap('Shift')   // the pad had the last say: a trusted key hands the controls back
+  }],
   ['offer', async () => {
     // A plain delivery giver (no bed-over-drop or park-box rule) with a live offer: seat the truck on
     // its pad (q.x/z — the solid model stands off it at modelX/Z), pull the brake, accept, drive.
