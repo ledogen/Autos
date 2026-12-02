@@ -12,9 +12,11 @@ lane: unplaced
 # FEAT-338: Steering assist: cap turn-in at the peak-grip slip angle, full lock when catching a slide
 
 ## Next steps
-Built on `land/feat-338-steering-assist` (DEC-537): *steering assist* (the existing toggle, default on) is now option 1,
-and a new *oversteer assist* row (default off) is option 2. Headless gate `test/steer-assist.mjs` green. Next: the
-owner drives both (pad and keyboard), then land. pad-e2e (Chrome) was updated but not run on the branch.
+Second round built (DEC-585) on `land/feat-338-steering-assist`. The owner drives it on m4air:3892 and feels for:
+(1) oversteer assist: a slide caught in one swing, no tank slapper, but the slide now grows deeper before it is caught
+(30 m/s: 46° of body slip instead of 25°); (2) steering assist: the stick is now even steps of turning force, so the
+first half of the stick is gentle (half stick = 3.8° of front slip, ≈ 0.42 g at 15 m/s) and the last tenth swings the
+front from 9.7° to the peak 17.3°; (3) centre softening only shows, and only acts, with the steering assist off. Then land.
 
 ## Summary
 Owner: "We should revise the steering assist so that on turn in it chooses the optimal angle before understeer starts
@@ -155,6 +157,7 @@ second driver.
 - [x] Research note on the reference implementation
 - [x] Proposal card answered by the owner (DEC-537: option 1 = steering assist, option 2 = oversteer assist, both)
 - [x] Build + headless gate (§ 6)
+- [x] DEC-585 round two: oversteer assist at half strength, stick = turning-force map, centre softening assist-off only
 - [ ] Owner feel
 
 ## Decisions
@@ -164,6 +167,8 @@ second driver.
 - 2026-11-28, owner: the reference is BeamNG.drive (card feat338-steering-assist-reference).
 
 ## Open questions
+- DEC-585: the tank slapper is half phase lag: the 0.05 s low-pass on the front axle's travel angle. Shortening it
+  (instead of, or as well as, the halved strength) is the owner's call; measured below.
 - Which option (card `feat338-steering-assist-plan`). Defaults unless he says otherwise: the keyboard gets it, the AI
   does not, `steerSlipFrac` 0.9.
 
@@ -179,3 +184,8 @@ second driver.
   `oversteering` shared). Gate steer-assist.mjs green; both-off pad/keys/AI traces bit-identical, fingerprint-physics
   identical. Finding: this truck oversteers at the limit (40 m/s step spins with or without the assist, |β| 48–58°).
   Unverified: no drive, pad-e2e not run (Chrome).
+- 2026-12-01 — DEC-585 round (3f505ece, af87dc37, 9d0e642c). Oversteer assist δ = G·θ_f + stick·α*, G = `oversteerGain`
+  0.5, each edge clamped so the front never passes α*. 30 m/s hands-off slide (β 20°, 0.8 rad/s): G 1 swings
+  25 → −24 → 21 → −17 → 11° (half-cycle ratios 0.95/0.88/0.78/0.67); G 0.5 46 → −2° (0.05); G 0.25 66°, no overshoot,
+  slower. Lag: θ_f filter off at G 1 gives ratios ~0.5; slew limit irrelevant. Steering assist: stick → slip
+  α = g⁻¹(x), g = turning force / peak (tire.js `turnForceStick`), `steerSlipFrac` 0.9 → 1. Gate 39/39; unverified: feel.

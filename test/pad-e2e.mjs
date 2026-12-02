@@ -17,6 +17,8 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CHROME, launchChrome, connect, sleep, keyEvent } from './lib/cdp.mjs'
+import { optimalSlipAngle, turnForceStick } from '../src/tire.js'
+import { RANGER_PARAMS } from '../data/ranger.js'
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const given = process.argv.find(a => a.startsWith('--port='))?.slice(7)
@@ -51,12 +53,12 @@ check(!s.parked, `trigger released the park latch (parked=${s.parked})`)
 await js('__fp.b[7] = 1'); await sleep(3000)
 await js('__fp.axes[0] = -1'); await sleep(600)
 s = await vs()
-// FEAT-338 (DEC-537): the steering assist caps the FRONT SLIP ANGLE at 0.9 × tire.js optimalSlipAngle = 0.272 rad (15.6°) on
-// the shipped tire: full stick is θ_f + 0.272 in full lock, θ_f the front axle's (filtered) travel angle, blended from full
-// lock at 4 m/s to the cap at 8 m/s (PAD_PARAMS.steerSlipVLo / VHi; the CG speed stands in for the front axle's).
-const CAP = 0.272, blend = (v, c) => 0.52 + (c - 0.52) * Math.max(0, Math.min(1, (v - 4) / 4))
+// FEAT-338 (DEC-537, DEC-585): the steering assist caps the FRONT SLIP ANGLE at tire.js optimalSlipAngle = 0.302 rad (17.3°)
+// on the shipped tire: full stick is θ_f + 0.302 in full lock, θ_f the front axle's (filtered) travel angle, blended from
+// full lock at 4 m/s to the cap at 8 m/s (PAD_PARAMS.steerSlipVLo / VHi; the CG speed stands in for the front axle's).
+const CAP = optimalSlipAngle(RANGER_PARAMS), blend = (v, c) => 0.52 + (c - 0.52) * Math.max(0, Math.min(1, (v - 4) / 4))
 const capL = blend(s.v, Math.min(0.52, Math.max(0, s.th + CAP)))
-check(Math.abs(s.steer - capL) < 0.03, `assist ON, full left stick at ${s.v.toFixed(1)} m/s -> steer ${s.steer.toFixed(3)} (want the slip cap θ_f + 0.272 = ${capL.toFixed(3)})`)
+check(Math.abs(s.steer - capL) < 0.03, `assist ON, full left stick at ${s.v.toFixed(1)} m/s -> steer ${s.steer.toFixed(3)} (want the slip cap θ_f + 0.302 = ${capL.toFixed(3)})`)
 await js('(async () => { const m = await import(performance.getEntriesByType("resource").map(r => r.name).find(n => n.includes("/src/gamepad.js"))); m.PAD_PARAMS.steerAssist = false })()'); await sleep(400)
 s = await vs()
 check(Math.abs(s.steer - 0.52) < 0.03, `assist OFF -> steer ${s.steer.toFixed(3)} (want full lock 0.52)`)
@@ -64,10 +66,12 @@ await js('(async () => { const m = await import(performance.getEntriesByType("re
 await js('__fp.axes[0] = 0.5'); await sleep(600)
 s = await vs()
 const dz = (0.5 - 0.08) / 0.92
-// Half stick is half the right edge: the slip cap −θ_f + 0.272, or full lock while the truck still yaws left against the
-// countersteer (the assist's oversteer unlock), whichever state the swing leaves it in.
-const capR = blend(s.v, Math.min(0.52, Math.max(0, -s.th + CAP)))
-check(Math.abs(s.steer + dz * capR) < 0.03 || Math.abs(s.steer + dz * 0.52) < 0.03, `half right stick -> steer ${s.steer.toFixed(3)} (want ${(-dz * capR).toFixed(3)}, or ${(-dz * 0.52).toFixed(3)} unlocked)`)
+// Half stick runs the turning-force map (DEC-585: tire.js turnForceStick, blended in by the same 4 → 8 m/s weight) to the
+// right edge, the slip cap −θ_f + 0.302 — or, linear, to full lock while the truck still yaws left against the countersteer
+// (the assist's oversteer unlock), whichever state the swing leaves it in.
+const capR = blend(s.v, Math.min(0.52, Math.max(0, -s.th + CAP))), wR = Math.max(0, Math.min(1, (s.v - 4) / 4))
+const xs = dz + (turnForceStick(RANGER_PARAMS, dz, CAP) - dz) * wR
+check(Math.abs(s.steer + xs * capR) < 0.03 || Math.abs(s.steer + dz * 0.52) < 0.03, `half right stick -> steer ${s.steer.toFixed(3)} (want ${(-xs * capR).toFixed(3)} on the force map, or ${(-dz * 0.52).toFixed(3)} unlocked)`)
 
 // Keyboard takeover: a real W press while the pad is resting.
 await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
@@ -484,7 +488,7 @@ await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.
 await sleep(200)
 const pp = await js('window.__o')
 check(pp === false && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).steerAssist === false, `steering assist → off, live and saved (${pp})`)
-await press(DOWN); await press(RIGHT, 2)   // assist off revealed center softening at its 100 % default (DEC-489): → 120 %
+await press(DOWN, 2); await press(RIGHT, 2)   // past the oversteer assist; assist off revealed center softening at its 100 % default (DEC-489): → 120 %
 await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.steerShape })()`)
 await sleep(200)
 const shape = await js('window.__o')
