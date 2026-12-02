@@ -1839,6 +1839,7 @@ const STEPS = [
         .concat([...document.querySelectorAll('#park-zone .hud-row, #hud-icons .hud-row')].filter(vis)).filter(e => !e.contains(rc) && !rc.contains(e))
       return others.map(e => { const o = R(e); return { id: e.id || e.className, w: Math.min(c[2], o[2]) - Math.max(c[0], o[0]), h: Math.min(c[3], o[3]) - Math.max(c[1], o[1]) } })
         .filter(o => o.w > 0.5 && o.h > 0.5) })()`)
+    const over = []
     for (const hasJob of [false, true]) {
       if (hasJob) {
         await js('window.__mission().enter()')
@@ -1846,8 +1847,8 @@ const STEPS = [
         await js('document.getElementById("mp-accept").click()')
         check(await until(held, 10000), 'accepting the quick job held nothing')
       }
-      if (!await js('window.__vs.parked')) await tap(' ')
-      check(await until(() => js('window.__vs.parked'), 3000), 'Space did not park')
+      await park()
+      check(await js('window.__vs.parked'), 'the truck did not park')
       for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
         await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
         await js(`document.documentElement.dataset.uiScale = '${sc}'`)
@@ -1861,7 +1862,7 @@ const STEPS = [
             writeFileSync(`${process.env.TOW_SHOTS}/${tag}.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
           const bad = await rects()
           console.log(`  towCard ${tag}: overlaps ${JSON.stringify(bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`))}`)
-          check(bad.length === 0, `BUG-293 ${tag}: the Recovery card overlaps ${bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`).join(', ')}`)
+          if (bad.length) over.push(`${tag}: ${bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`).join(', ')}`)
           await js('document.getElementById("recovery-icon").click()')
           await js(`document.body.classList.remove('${list}')`)
         }
@@ -1869,6 +1870,7 @@ const STEPS = [
     }
     await client.cmd('Emulation.clearDeviceMetricsOverride', {})
     await js('document.documentElement.dataset.uiScale = "small"')
+    check(over.length === 0, `BUG-293: the Recovery card overlaps: ${over.join(' | ')}`)
     await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')
     await js('window.__mission().exit()')
   }],
