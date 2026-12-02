@@ -1828,6 +1828,57 @@ const STEPS = [
     await seat(camp.x, camp.z, camp.h)
     check(await until(() => js('window.__edgeArmed()'), 2000), 'seated at the camp (on the way out), the edge return stayed disarmed')
   }],
+  ['towCard', async () => {
+    // BUG-293: the Recovery card opened from the side menu must not overlap the menu column or the job card, with and without a job
+    // held, at 1600x900 and Big 1280x720. TOW_SHOTS=<dir> writes the pictures. Runs after story: SMOKE_STEPS=boot,story,towCard.
+    const held = () => js('["countdown", "loading", "staging", "running"].includes(window.__mission().state)')
+    const rects = () => js(`(() => { const R = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }
+      const vis = e => e && e.checkVisibility() && e.getBoundingClientRect().width > 0
+      const rc = document.getElementById('recovery-card'); const c = R(rc)
+      const others = ['hud-icons', 'jb-panel', 'job-cancel', 'camp-prompt'].map(id => document.getElementById(id)).filter(vis)
+        .concat([...document.querySelectorAll('#park-zone .hud-row, #hud-icons .hud-row')].filter(vis)).filter(e => !e.contains(rc) && !rc.contains(e))
+      return others.map(e => { const o = R(e); return { id: e.id || e.className, w: Math.min(c[2], o[2]) - Math.max(c[0], o[0]), h: Math.min(c[3], o[3]) - Math.max(c[1], o[1]) } })
+        .filter(o => o.w > 0.5 && o.h > 0.5) })()`)
+    const over = []
+    // The tow row hides on any POI's ground (_atPoi), and the full run arrives here parked at the expedition camp: stand 150 m off first.
+    if (await js('document.getElementById("recovery-row").style.display !== "flex"')) {
+      const p = await js('({ x: window.__vs.position.x + 150, z: window.__vs.position.z, h: 0 })')
+      await seat(p.x, p.z, p.h)
+    }
+    for (const hasJob of [false, true]) {
+      if (hasJob) {
+        await js('window.__mission().enter()')
+        check(await until(() => js('window.__mission().state === "offer"'), 10000), 'the quick job never reached its offer')
+        await js('document.getElementById("mp-accept").click()')
+        check(await until(held, 10000), 'accepting the quick job held nothing')
+      }
+      await park()
+      check(await js('window.__vs.parked'), 'the truck did not park')
+      for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
+        await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+        await js(`document.documentElement.dataset.uiScale = '${sc}'`)
+        for (const list of ['hud-list', 'hud-menu-on']) {
+          await js(`document.body.classList.add('${list}')`)
+          await js('document.getElementById("recovery-icon").click()')
+          check(await until(() => js('document.getElementById("recovery-card").checkVisibility()'), 3000), 'the Recovery card did not open')
+          await sleep(400)
+          const tag = `${hasJob ? 'job' : 'nojob'}-${w}-${list}`
+          if (process.env.TOW_SHOTS) { mkdirSync(process.env.TOW_SHOTS, { recursive: true })
+            writeFileSync(`${process.env.TOW_SHOTS}/${tag}.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+          const bad = await rects()
+          console.log(`  towCard ${tag}: overlaps ${JSON.stringify(bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`))}`)
+          if (bad.length) over.push(`${tag}: ${bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`).join(', ')}`)
+          await js('document.getElementById("recovery-icon").click()')
+          await js(`document.body.classList.remove('${list}')`)
+        }
+      }
+    }
+    await client.cmd('Emulation.clearDeviceMetricsOverride', {})
+    await js('document.documentElement.dataset.uiScale = "small"')
+    check(over.length === 0, `BUG-293: the Recovery card overlaps: ${over.join(' | ')}`)
+    await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')
+    await js('window.__mission().exit()')
+  }],
   ['campJob', async () => {
     // BUG-291 (DEC-051: a job is player state): with a job in hand the expedition camp still shows its prompt and its card
     // (bed, shelf, fire). The card must not offer the boss run on top of the held job, and the job stays held throughout.
