@@ -213,6 +213,7 @@ overrun (coasting off-throttle with the engine braking).
 - **Not redone yet (2026-11-02):** the redo is defined by the reference clip, and its download was refused (HTTP 403). Owed: the clip (1:50–1:53) dropped on this card, then the whine is matched to its spectrum.
 - **Skipped 2026-11-16 (Lane B):** the owner's note says this waits on a recording or reference clip; no synthesized redo was attempted.
 - **Owner's ear, 2026-11-30:** "reverse whine needs more square or sawtooth". Reference dropped on this card: `reference-honda-prelude-reverse-whine-never-ships.mp3` (ear and spectrum only). Its spectrum is a full harmonic series: evenly spaced lines that rise and fall together up to ~4.8 kHz. A sawtooth has every harmonic, so it matches. A square has only the odd ones. Redo: FEAT-345.
+- **Built 2026-12-01 (FEAT-345, branch `land/feat-345-reverse-whine`, not landed, no human has listened):** `src/gearbox-audio.js` `updateReverseWhine`: a sawtooth at 17 mesh events per input-shaft rev (25 teeth x 0.68), 2nd-order lowpass 2.3 kHz Q 0.7 fitted to the reference's harmonic levels (worst third-octave error 5.5 dB under 4.8 kHz), a 12 % wobble at mesh/25, louder under throttle with the clutch in. The shaft speed is read off the wheels (x final drive 3.73 x reverse ratio 3.40), so it is silent parked or in an automatic. Take: `wip/audio/reverse-gear-and-diff-whine/synth-reverse-saw-matched.wav` (creep at idle, rev to 2800, back).
 
 ### Brake squeal
 status: cut · group: truck
