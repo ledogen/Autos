@@ -1,123 +1,65 @@
 /**
- * Camera module for AUTOS. Spring-follow chase mode, fixed-offset hood cam,
- * and free-fly dev mode. C key toggles chase/hood; Shift+C enters/exits freecam.
- * Does NOT parent camera to car mesh — parenting propagates jitter.
- * Uses lerp-to-goal per RESEARCH.md §Pattern 6. See GLOSSARY.md §Named Vectors
+ * Camera module for AUTOS. Chase mode (an orbit about the truck that always looks at it — src/camera-orbit.js,
+ * FEAT-353), fixed-offset hood cam, and free-fly dev mode. C key toggles chase/hood; Shift+C enters/exits freecam.
+ * Does NOT parent camera to car mesh — parenting propagates jitter. See GLOSSARY.md §Named Vectors
  * for quaternion-derived forward direction.
  */
 
 import * as THREE from 'three'
 import { pad, PAD_PARAMS } from './gamepad.js'
+import { createOrbit, orbitLook, stepOrbit, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
+import { ORBIT_HOLD_NEVER } from './settings.js'
 
 // ── Module-level camera state ──────────────────────────────────────────────────
 let cameraMode = 'chase'  // 'chase' | 'hood' | 'freecam'
 
-// Chase mode constants (Claude's discretion for tuning — see CONTEXT.md)
-const CHASE_OFFSET_LOCAL = new THREE.Vector3(0, 2.5, 6.0)  // body-space: behind (+Z) and above (+Y)
-const CHASE_STIFFNESS = 5  // exp-decay rate (s⁻¹); ~equiv to old LERP_FACTOR=0.08 at 60fps
-
-// Pitch-follow: the chase cam tilts to track the car's pitch (nose up climbing / down braking)
-// so the view leans into hills instead of staying rigidly level. CHASE_PITCH_FOLLOW scales how
-// much of the car's pitch the camera adopts (0 = none, 1 = 1:1). The smoothing is deliberately
-// slow (CHASE_PITCH_STIFFNESS ≈ 0.67 s time constant) so transient suspension bumps are filtered
-// out and only sustained grade changes move the camera — the "inertia" the feature calls for.
-const CHASE_PITCH_FOLLOW    = 0.6   // fraction of car pitch the camera tilts toward
-const CHASE_PITCH_STIFFNESS = 1.5   // exp-decay rate (s⁻¹) for the smoothed pitch — low = heavy inertia
-let smoothedPitch = 0               // module-level low-passed car pitch (radians)
-const CHASE_PITCH_CLAMP     = 0.6   // rad — no road is steeper; a tumbling truck's ±90° never reaches the tilt
-
-// FEAT-95 crash-calm chase heading. The camera no longer reads the body's yaw directly; it carries
-// its OWN heading (camYaw) that follows the body's but can only turn so fast. Three faults this
-// removes:
-//  1. Yaw is the ground-plane projection of the body's long axis. When the nose points near-vertical
-//     (an end-over-end, a nose-first drop) that projection shrinks to nothing and its angle is noise —
-//     and once it passes vertical it is 180° away. The heading cap is scaled by the projection's
-//     length², so a near-vertical truck barely steers the camera at all.
-//  2. The camera USED to lerp its position straight at a goal that could jump half a lap — a chord
-//     through the truck. Now the goal is placed FROM camYaw, so a heading change is an arc around it,
-//     at no more than CHASE_YAW_MAX_RATE.
-//  3. The aim was a hard lookAt on the truck: every tumble whipped the view 1:1 from 6.5 m away. The
-//     look direction now turns toward the lookAt no faster than CHASE_AIM_MAX_RATE.
-// PURE RATE LIMITERS, no springs — on purpose. The pre-FEAT-95 camera (instant heading, rigid aim,
-// world-space position lerp) is the feel the owner tuned to; heading/aim springs, and a stiff
-// sideways position spring, were both tried 2026-10-01 and read as off ("too much chassis lock").
-// Normal driving tops out around 0.4 rad/s of yaw at speed and ~0.8 rad/s in a slow hairpin, so both
-// caps sit above anything a car does on its wheels: on the road the camera is the old one exactly
-// (headless diff vs HEAD, 5–30 m/s × 0–40° slip: ≤ 0.3°), and only a spin or a crash meets a cap.
-const CHASE_YAW_MAX_RATE  = 2.0   // rad/s — the camera can never orbit the truck faster than this
-const CHASE_AIM_MAX_RATE  = 2.5   // rad/s — cap on how fast the view itself may turn
-// The reverse/forward swing is a deliberate move, not a crash — it runs every limit above (both
-// rate caps and the position lerp) CHASE_SWING_BOOST× faster until camYaw has landed.
-const CHASE_SWING_BOOST   = 4
-const CHASE_SWING_DONE    = 0.05  // rad — camYaw within this of its target ends the swing
-const CHASE_SWING_UPRIGHT  = 0.8  // body-up · world-up above this (tilt < ~37°) …
-const CHASE_SWING_MAX_SPIN = 1.5  // … and yaw rate below this (rad/s), else the swing is NOT boosted
-// Reverse: travelling backward faster than REV_ENTER swings the camera round to the front (heading
-// + π); it swings back once the truck is moving forward again. The gap between the two thresholds is
-// hysteresis — stopping mid three-point-turn leaves the view where it is instead of flickering.
-const CHASE_REV_ENTER = -1.8      // m/s along body forward
-const CHASE_REV_EXIT  =  0.5      // m/s along body forward
-let camYaw      = Math.PI         // camera heading (rad, world Y) — same convention as orbitTheta
-let reverseView = false
-let swinging    = false           // a reverse/forward swing is under way (boosted limits)
+// FEAT-353 (DEC-583): the chase camera is an orbit about the truck (src/camera-orbit.js: yaw, elevation, distance,
+// the speed trail, the reverse flip, the re-centre swing) and always looks AT the truck. It runs every frame whatever
+// is drawn (hood, freecam, a focus), so the chase resumes already settled behind the truck's current heading.
+const _orbit = createOrbit()
 const _fwd     = new THREE.Vector3()
-const _aimFrom = new THREE.Quaternion()
 // Per-frame scratch for updateCamera (one set per role, so no two live values ever alias).
 const _right   = new THREE.Vector3()
 const _goalPos = new THREE.Vector3()
 const _offset  = new THREE.Vector3()
-const _delta   = new THREE.Vector3()
-const _yawQ    = new THREE.Quaternion()
-const _tiltQ   = new THREE.Quaternion()
+const _lookAt  = new THREE.Vector3()
 const _lookQ   = new THREE.Quaternion()
 const _euler   = new THREE.Euler()
-const _AXIS_X  = new THREE.Vector3(1, 0, 0)
-const _AXIS_Y  = new THREE.Vector3(0, 1, 0)
 // Hood cam mount, body space — see the hood branch of updateCamera.
 const HOOD_OFFSET_LOCAL = new THREE.Vector3(0, 0.75, -1.0)
+// Hand-off into the chase from another view (hood, freecam, camp / service / firing focus): the camera starts where
+// that view left it, looking where it looked, and both offsets die away at ORBIT_LAG_K (the old spring's glide,
+// ~0.6 s), while the camera still looks at (truck + _handLook). A snapCamera() cuts instead.
+const _handPos = new THREE.Vector3(), _handLook = new THREE.Vector3()
+let _viewWas = null        // last frame's view: 'chase' | 'hood' | 'freecam' | 'focus' (null before the first)
 
-// ── Drag-orbit state ───────────────────────────────────────────────────────────
-// Spherical coordinates for orbit mode. orbitTheta = yaw (radians around Y axis),
-// orbitPhi = pitch (radians above XZ plane). orbitRadius = actual camera-to-car distance.
-// All three are synced each chase-follow frame so that when drag begins the camera does
-// not jump. orbitRadius in particular MUST track the real (lerp-lagged) distance rather
-// than the nominal CHASE_OFFSET_LOCAL length: the follow-mode lerp trails the car under
-// acceleration, so the true gap is often much larger than the design offset. Re-projecting
-// the orbit at a fixed nominal radius on drag-start snapped the camera toward the car
-// (BUG: freecam-drag-snap) — using the synced actual radius keeps the transition seamless.
-const _trail = new THREE.Vector3(), _prevTruck = new THREE.Vector3()   // DEC-256: the follow lerp's lag behind the goal, and last frame's truck
-// BUG-282: the follow is the first-order lag x' = k(g − x), solved EXACTLY over each frame for a goal moving at a steady
-// rate from last frame's goal to this one's. With a = e^(−k·dt) the lag behind the goal is e₁ = a·e₀ + b·Δg, where
-// b = (1 − a)/(k·dt) is this helper. A steady speed v then trails by exactly v/k at ANY frame length. The old step lerped
-// toward the END-of-frame goal (e₁ = a·(e₀ + Δg)), whose trail shrank with frame length — 25 m/s: 4.79 m of lag at
-// 60 fps, 4.40 m at 20 fps, 3.12 m right after a 250 ms frame — so under heavy load the camera pumped in and out.
-const _rampShare = (a, kdt) => (kdt > 1e-6 ? (1 - a) / kdt : 1)
-const _prevGoal = new THREE.Vector3()   // BUG-282: last follow frame's goal (the start of this frame's goal ramp)
-let _followWas = false                  // …valid only when the previous updateCamera ran the follow branch
-const ORBIT_RADIUS_DEFAULT = Math.hypot(0, 2.5, 6.0)  // ≈ 6.5 m, matches CHASE_OFFSET_LOCAL length
-const DRAG_SENSITIVITY      = 0.005                     // rad/px
-
+// ── Look state ─────────────────────────────────────────────────────────────────
+// The mouse drag, FEAT-61 aim mode (hold F: the orbit goes live with NO mouse button held, so the view can be steered
+// onto a porch) and the right stick all turn the SAME orbit: one set of angles, one clamp, one place the camera can
+// be. In the chase that is the orbit's look offset (camera-orbit.js orbitLook); at a focus, orbitTheta/orbitPhi below.
+const DRAG_SENSITIVITY = 0.005   // rad/px
 let isDragging   = false
-// FEAT-61 aim mode: hold F and the chase orbit goes live with NO mouse button held, so the view can
-// be steered onto a porch. Deliberately the SAME orbit state the drag uses — one set of angles, one
-// clamp, one place the camera can be. A second look system would need its own handoff, and the
-// handoff is the part that goes wrong.
 let aimMode      = false
 let dragLastX    = 0
 let dragLastY    = 0
-let orbitTheta   = Math.PI              // start directly behind car (+Z world = behind -Z-facing car)
-let orbitPhi     = 0.38                 // ≈ 22° elevation, matches rough chase offset angle
-let orbitRadius  = ORBIT_RADIUS_DEFAULT // actual camera-to-car distance, synced each follow frame
-// FEAT-125 right-stick look: the stick drives the SAME orbit angles as the drag (chase, camp focus)
-// and the same hood look offset, as a RATE. While padLookT > 0 the view counts as dragged; it is
-// re-armed to PAD_PARAMS.orbitHold by any deflection and runs down once the stick is centred, so
-// the chase swing-back (or hood recentre) starts orbitHold seconds after the last touch (DEC-575: a settings slider, 2 s by default).
+// The focus orbit (FEAT-45 camp, the service screen, the firing): spherical angles about the focus point.
+// orbitTheta = yaw (rad about Y, 0 = camera on +Z), orbitPhi = elevation above the XZ plane.
+let orbitTheta   = Math.PI
+let orbitPhi     = 0.38
+/** Turn whichever orbit is live — the focus's, or the chase's look offset. Same signs for the mouse and the stick. */
+function _orbitBy (dYaw, dPitch) {
+  if (focusTarget) { orbitTheta += dYaw; orbitPhi = Math.max(-1.2, Math.min(1.2, orbitPhi + dPitch)) }
+  else orbitLook(_orbit, dYaw, dPitch)
+}
+// FEAT-125 right-stick look: the stick drives the same orbit (chase, camp focus) and the same hood look offset, as a
+// RATE. While padLookT > 0 the view counts as looked-at; it is re-armed to the re-centre time by any deflection and
+// runs down once the stick is centred, so the chase re-centre (or hood recentre) starts that long after the last touch.
+// DEC-583: the settings slider "orbit re-centre time" (PAD_PARAMS.orbitHold), 0–5 s, or never (ORBIT_HOLD_NEVER).
 let padLookT     = 0
 let _stickLook   = false   // the right stick is deflected this frame
-let padReturnT   = 0   // FEAT-337: seconds left of the eased return onto the vehicle heading, armed when the look ends
 // Owner, 2026-10-20: with the truck STOPPED the look lingers — the countdown holds for as long as the
 // truck sits still with no pedal down — and the first press of throttle or brake/reverse from a stop
-// hands the view straight back to the chase cam (which swings round the right way, reverseView).
+// hands the view straight back to the chase cam (which swings round the right way, the reverse view).
 // Moving, orbitHold applies as before. A pedal press that STARTS while moving never recentres, so
 // aiming a paper throw while driving is untouched.
 const LOOK_LINGER_SPEED = 0.5   // m/s — "stopped", for the linger and the pedal recentre
@@ -152,34 +94,33 @@ const freecamKeys   = { w: false, a: false, s: false, d: false, space: false, ct
 let _lastVehicleState = null
 
 // One-shot: place the camera exactly at its goal on the NEXT updateCamera instead of easing in.
-// The chase camera is a spring, which is right while driving and wrong the instant the world is
-// handed to the player — it starts wherever it was left and visibly slides onto the truck. main.js
-// fires this when a mode goes live (FEAT-41).
+// The chase camera trails, swings and glides in from the last view, which is right while driving and wrong
+// the instant the world is handed to the player — it would visibly slide onto the truck. main.js fires this
+// when a mode goes live (FEAT-41): a fresh seat behind the truck, facing forward, no trail, no look, no swing.
 let _snapNext = false
 export function snapCamera () { _snapNext = true }
 
 // FEAT-246: the chase boom's blocker. main.js hands a (pivot, desired) → free fraction function (terrain height
-// + one wall ray, see camera-boom.js). The spring's own state stays unclamped (_free); only the DRAWN position is
-// pulled in, instantly (never see through a wall) and eased back out with BOOM_EASE_TAU (critically damped
-// first-order: 95 % back in 3·tau = 0.36 s).
+// + one wall ray, see camera-boom.js). The orbit's own pose stays unclamped (FEAT-353: it is derived every frame);
+// only the DRAWN position is pulled in along the boom toward the truck — so it still looks at the truck — instantly
+// (never see through a wall) and eased back out with BOOM_EASE_TAU (critically damped first-order: 95 % back in
+// 3·tau = 0.36 s).
 const BOOM_EASE_TAU = 0.12
-let _boomProbe = null, _boomS = 1, _boomShown = false
-const _free = new THREE.Vector3()
+let _boomProbe = null, _boomS = 1
 export function setCameraBoomProbe (fn) { _boomProbe = fn }
 function _applyBoom (camera, pivot, dt, snap) {
   if (!_boomProbe) return
-  _free.copy(camera.position)
   const s = _boomProbe(pivot, camera.position)
   _boomS = snap || s < _boomS ? s : s - (s - _boomS) * Math.exp(-dt / BOOM_EASE_TAU)
-  if (_boomS < 1) { camera.position.lerpVectors(pivot, _free, _boomS); _boomShown = true }
+  if (_boomS < 1) camera.position.sub(pivot).multiplyScalar(_boomS).add(pivot)
 }
 
 // ── Focus override (FEAT-45: camp) ─────────────────────────────────────────────
 // A world point the camera orbits instead of the truck. Set while camp is established so the view
 // is ON the pad — you made camp, you should be looking at it, not at the back of your own tailgate.
-// Deliberately the SMALLEST possible seam: it reuses the drag-orbit angles the chase cam already
-// maintains, so mouse-drag still steers the view at camp, and clearing it hands straight back to
-// the chase follow lerp (which re-syncs orbit theta/phi/radius every frame anyway — no snap).
+// Deliberately the SMALLEST possible seam: the mouse drag and the right stick steer its own orbit angles
+// (orbitTheta/orbitPhi), and clearing it hands straight back to the chase, which glides in from where the view
+// was (FEAT-353 _handPos / _handLook — no snap).
 // Freecam still wins outright: it is the dev tool and must never be trapped by a game state.
 let focusTarget    = null              // THREE.Vector3 or null
 const FOCUS_RADIUS = 5                 // m — the fire fills the frame (owner, 2026-10-01: 10 → 7 → 5)
@@ -249,8 +190,7 @@ document.addEventListener('mousemove', e => {
     // the path that still runs while the lock request is in flight or was refused.
     const dx = isPointerLocked ? e.movementX : e.clientX - dragLastX
     const dy = isPointerLocked ? e.movementY : e.clientY - dragLastY
-    orbitTheta -= dx * DRAG_SENSITIVITY
-    orbitPhi    = Math.max(-1.2, Math.min(1.2, orbitPhi + dy * DRAG_SENSITIVITY))
+    _orbitBy(-dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY)
     dragLastX   = e.clientX
     dragLastY   = e.clientY
   }
@@ -364,11 +304,11 @@ function _enterFreecam () {
   if (!_lastVehicleState) return  // guard against call before first updateCamera frame
   _resetFreecamKeys()
   // Spawn behind + above the truck, mirroring the chase-cam offset (D-04), so the truck
-  // is immediately in view on entry. CHASE_OFFSET_LOCAL is body-space (behind +Z, above +Y);
+  // is immediately in view on entry. The chase's resting offset is body-space (behind +Z, above +Y);
   // rotate by yaw only so the spawn tracks heading without inheriting car pitch/roll.
   const euler  = new THREE.Euler().setFromQuaternion(_lastVehicleState.quaternion, 'YXZ')
   const yawQ   = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), euler.y)
-  const offset = CHASE_OFFSET_LOCAL.clone().applyQuaternion(yawQ)
+  const offset = new THREE.Vector3(0, ORBIT_DIST * Math.sin(ORBIT_PHI0), ORBIT_DIST * Math.cos(ORBIT_PHI0)).applyQuaternion(yawQ)
   freecamPos.copy(_lastVehicleState.position).add(offset)
   // Orient to look AT the truck so it's framed on entry (fixes prior reversed-facing spawn).
   // Solve yaw/pitch for the YXZ forward convention used in updateCamera:
@@ -385,9 +325,9 @@ function _exitFreecam () {
   _resetFreecamKeys()  // clear boost/move keys so the next entry starts at base speed (WR-03)
   cameraMode = 'chase'
   document.exitPointerLock()
-  // No position snap needed: chase follow-mode lerp (CHASE_STIFFNESS=5, ~200ms) smoothly
-  // absorbs the position discontinuity from freecam → chase (CAM-03 no-snap). The heading needs
-  // no glide: the freecam branch keeps camYaw on the body, so chase resumes already behind it.
+  // No position snap needed: the chase's hand-off glide (FEAT-353 _handPos, ORBIT_LAG_K) absorbs the jump from
+  // freecam → chase (CAM-03 no-snap). The heading needs no glide: the orbit kept running under freecam, so the
+  // chase resumes already behind the truck.
 }
 
 /**
@@ -398,7 +338,7 @@ function _exitFreecam () {
  * @param {object} vehicleState — {position: THREE.Vector3, quaternion: THREE.Quaternion, velocity: THREE.Vector3}
  * @param {number} dt — frame delta time in seconds (wall clock: input, freecam, the look timers)
  * @param {number} [followDt] — BUG-102: how far the DRAWN truck advanced in sim time this frame. The chase
- *   follow (its lerp, pitch low-pass and rate caps) runs on it, so the trail is the same in metres at any load.
+ *   orbit (its trail, pitch low-pass, rate caps and swing) runs on it, so the trail is the same in metres at any load.
  *   It equals `dt` at a healthy frame rate; it falls behind only when the sim does (PERF-32's catch-up budget
  *   runs it in slow motion, a hold stops it). On the wall clock the spring then pulled in tight around a
  *   slow-motion truck and dropped back behind it the moment the frame rate recovered.
@@ -407,12 +347,8 @@ function _exitFreecam () {
 export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   // Store latest vehicleState reference so the C-key listener can read truck position.
   _lastVehicleState = vehicleState
-  if (_boomShown) { camera.position.copy(_free); _boomShown = false }   // FEAT-246: the spring runs on the unclamped position
   const snap = _snapNext   // consumed here, whichever branch below runs
-  const followWas = _followWas   // BUG-282: set again only by the follow branch below
-  _followWas = false
   _snapNext = false
-  if (snap) reverseView = swinging = false   // a fresh seat starts facing forward, no swing in flight
 
   if (snap) padLookT = 0
   const still = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) < LOOK_LINGER_SPEED
@@ -422,19 +358,27 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   // FEAT-133: not while the map is open — there the right stick pans the map.
   _stickLook = cameraMode !== 'freecam' && !focusViews && !pad.mapActive() && !!(pad.lookX || pad.lookY)
   if (_stickLook) {
-    padLookT = PAD_PARAMS.orbitHold
+    padLookT = PAD_PARAMS.orbitHold >= ORBIT_HOLD_NEVER ? Infinity : PAD_PARAMS.orbitHold   // DEC-583: "never" = no re-centre
     const r = PAD_PARAMS.orbitRate * dt
     if (cameraMode === 'hood') {   // stick right / up = look right / up
       hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - pad.lookX * r))
       hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch - pad.lookY * r))
-    } else {                        // same signs as a mouse drag in the stick's direction
-      orbitTheta -= pad.lookX * r
-      orbitPhi    = Math.max(-1.2, Math.min(1.2, orbitPhi + pad.lookY * r))
-    }
+    } else _orbitBy(-pad.lookX * r, pad.lookY * r)   // same signs as a mouse drag in the stick's direction
   } else if (!(still && !pedal)) padLookT = Math.max(0, padLookT - dt)
-  const padLook = padLookT > 0 || _stickLook   // FEAT-337: orbitHold is 0 by default, so a deflected stick counts on its own
-  if (padLook) padReturnT = PAD_PARAMS.orbitReturn
-  else padReturnT = Math.max(0, padReturnT - dt)
+  const padLook = padLookT > 0 || _stickLook   // FEAT-337: with a 0 s re-centre time a deflected stick counts on its own
+
+  // FEAT-353: the orbit steps every frame, on the drawn truck's sim clock (BUG-102), whatever is drawn below.
+  const q = vehicleState.quaternion
+  _fwd.set(0, 0, -1).applyQuaternion(q)
+  const view = cameraMode === 'freecam' ? 'freecam' : focusTarget ? 'focus' : cameraMode
+  const pose = stepOrbit(_orbit, {
+    pos: vehicleState.position, fwd: _fwd, vel: vehicleState.velocity,
+    spinY: vehicleState.angularVelocity?.y ?? 0, upY: 1 - 2 * (q.x * q.x + q.z * q.z),   // world-Y of body up
+    looking: view === 'chase' && (isDragging || aimMode || padLook), snap,
+    speed: PAD_PARAMS.orbitReturnSpeed * Math.PI / 180, flip: PAD_PARAMS.reverseFlip,
+  }, followDt)
+  const viewWas = _viewWas
+  _viewWas = view
 
   if (cameraMode === 'freecam') {
     // ── Freecam branch: WASD fly along look direction, Space/Ctrl vertical, Shift boost ──
@@ -453,156 +397,37 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     // 'YXZ' Euler order: yaw applied first in world space, then pitch in local space.
     // This is the FPS-camera convention that prevents roll at zenith (RESEARCH §Pitfall 8).
     camera.rotation.set(freecamPitch, freecamYaw, 0, 'YXZ')
-    // Track the body heading while freecam owns the view (as hood does below): WASD still drives
-    // the truck, so leaving freecam must land behind it rather than orbit round at the FEAT-95
-    // rate cap — and a snapCamera() consumed above still leaves the heading on the truck.
-    _fwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion)
-    camYaw = Math.atan2(-_fwd.x, -_fwd.z)
-    reverseView = swinging = false
     return  // Do not fall through to chase/hood branches
   }
 
   if (focusTarget) {
     // ── Camp focus: orbit a fixed world point ────────────────────────────────
-    // Same spherical parameterisation as the drag-orbit branch below, so dragging at camp steers
-    // the same theta/phi and the handoff in either direction is continuous.
     const cosP   = Math.cos(orbitPhi)
     const goalPos = _goalPos.set(
       focusTarget.x + focusRadius * cosP * Math.sin(orbitTheta),
       focusTarget.y + focusRadius * Math.sin(orbitPhi),
       focusTarget.z + focusRadius * cosP * Math.cos(orbitTheta)
     )
-    camera.position.lerp(goalPos, snap ? 1 : 1 - Math.exp(-CHASE_STIFFNESS * dt))
+    camera.position.lerp(goalPos, snap ? 1 : 1 - Math.exp(-ORBIT_LAG_K * dt))
     camera.lookAt(focusTarget)
-    // Keep the chase heading on the camera's bearing from the TRUCK, so leaving camp swings
-    // round from where the view actually is.
-    camYaw = Math.atan2(camera.position.x - vehicleState.position.x, camera.position.z - vehicleState.position.z)
     return
   }
 
   if (cameraMode === 'chase') {
-    if (isDragging || aimMode || padLook) {
-      // ── Orbit mode: place camera at fixed spherical offset in world space ──────
-      // Car continues moving; camera tracks car position but holds the dragged angle
-      // AND the actual radius captured at drag-start (see orbitRadius comment above) —
-      // using the nominal design radius here would snap the camera on entry whenever the
-      // follow-mode lerp was lagging (e.g. under acceleration).
-      // DEC-256: the speed-based trail keeps updating while orbiting (_trail runs the follow lerp's lag in the
-      // background, ignoring the goal's own rotation), so the radius breathes with speed and recentring does not jump.
-      const moved = _delta.copy(vehicleState.position).sub(_prevTruck)
-      if (snap || moved.lengthSq() > 25) _trail.set(0, 0, 0)
-      else {   // BUG-282: the follow's exact lag step (see _rampShare), with the truck's move as the goal's
-        const a = Math.exp(-CHASE_STIFFNESS * followDt)
-        _trail.multiplyScalar(a).addScaledVector(moved, -_rampShare(a, CHASE_STIFFNESS * followDt))
-      }
-      _prevTruck.copy(vehicleState.position)
-      const cosP   = Math.cos(orbitPhi)
-      orbitRadius = Math.max(0.01, ORBIT_RADIUS_DEFAULT + _trail.x * cosP * Math.sin(orbitTheta) + _trail.y * Math.sin(orbitPhi) + _trail.z * cosP * Math.cos(orbitTheta))
-      const offset = _offset.set(
-        orbitRadius * cosP * Math.sin(orbitTheta),
-        orbitRadius * Math.sin(orbitPhi),
-        orbitRadius * cosP * Math.cos(orbitTheta)
-      )
-      camera.position.copy(vehicleState.position).add(offset)
-      camera.lookAt(vehicleState.position)
-      // Hand the dragged angle to the follow heading, so releasing swings back BEHIND along an arc
-      // at the yaw rate cap instead of lerping a chord across the truck.
-      camYaw = orbitTheta
-      _applyBoom(camera, vehicleState.position, dt, snap)
+    // ── Chase: the orbit's pose, looking AT the truck (FEAT-353) ─────────────────
+    // Arriving from another view, start where it left the camera and where it looked; both offsets die away.
+    if (snap || !viewWas) { _handPos.set(0, 0, 0); _handLook.set(0, 0, 0) }
+    else if (viewWas !== 'chase') {
+      _handPos.set(camera.position.x - pose.x, camera.position.y - pose.y, camera.position.z - pose.z)
+      _handLook.set(0, 0, -1).applyQuaternion(camera.quaternion)
+        .multiplyScalar(camera.position.distanceTo(vehicleState.position)).add(camera.position).sub(vehicleState.position)
     } else {
-      // ── Follow mode: crash-calm chase (FEAT-95 — see the CHASE_YAW_* block) ──────
-      // Goal position: offset rotated by the camera's OWN heading (camYaw), never the body's
-      // pitch/roll — inheriting the full body quaternion displaces the goal when the car tilts.
-      _fwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion)
-      const horiz = Math.hypot(_fwd.x, _fwd.z)   // 1 level, → 0 nose-vertical (heading undefined)
-
-      // Reverse view, with hysteresis. vFwd is velocity along the body's ground-plane heading.
-      if (horiz > 1e-3) {
-        const v    = vehicleState.velocity
-        const vFwd = (v.x * _fwd.x + v.z * _fwd.z) / horiz
-        if (!reverseView && vFwd < CHASE_REV_ENTER) reverseView = swinging = true
-        else if (reverseView && vFwd > CHASE_REV_EXIT) { reverseView = false; swinging = true }
-      }
-
-      // Step camYaw toward the body heading (+π when reversing) along the shortest arc, no faster
-      // than CHASE_YAW_MAX_RATE × horiz² — a near-vertical body, whose projected heading is noise,
-      // barely steers.
-      const bodyYaw = Math.atan2(-_fwd.x, -_fwd.z) + (reverseView ? Math.PI : 0)
-      const yawErr  = Math.atan2(Math.sin(bodyYaw - camYaw), Math.cos(bodyYaw - camYaw))
-      if (Math.abs(yawErr) < CHASE_SWING_DONE) swinging = false
-      // Boost only a swing on a truck that is upright and not spinning — a crash that happens to
-      // slide backward flips reverseView too, and must stay on the crash-calm caps.
-      const q       = vehicleState.quaternion
-      const upY     = 1 - 2 * (q.x * q.x + q.z * q.z)            // world-Y component of body up
-      const calm    = upY > CHASE_SWING_UPRIGHT && Math.abs(vehicleState.angularVelocity?.y ?? 0) < CHASE_SWING_MAX_SPIN
-      if (!calm) swinging = false   // cancelled for good, or it would resume boosted once the wreck settles
-      const boost   = swinging ? CHASE_SWING_BOOST : 1
-      if (snap) camYaw = bodyYaw
-      else {
-        // FEAT-337 / DEC-575: just after the stick lets go, the yaw closes the error in orbitReturn seconds (≈98 % by then) with no
-        // rate cap, weighted by orbitReturnGain: 0 = the old capped swing-back exactly, 1 = the full ease, between = the blend.
-        const cap = CHASE_YAW_MAX_RATE * boost * horiz * horiz * followDt
-        let step  = Math.max(-cap, Math.min(cap, yawErr))
-        if (padReturnT > 0 && calm) step += PAD_PARAMS.orbitReturnGain * (yawErr * (1 - Math.exp(-4 * followDt / PAD_PARAMS.orbitReturn)) - step)
-        camYaw += step
-      }
-      const yawQ = _yawQ.setFromAxisAngle(_AXIS_Y, camYaw)
-
-      // Low-pass the car's raw pitch so the camera tilt has inertia and shrugs off transient
-      // bumps (only sustained grade changes survive the slow exp-decay). The smoothed pitch then
-      // tilts the goal offset about the yawed local-right (X) axis: nose-up drops the camera lower
-      // behind the car, and the lookAt below re-aims at the body, so the view leans up the hill.
-      // Negated in reverse view (the camera is in front, so the grade it looks along is mirrored),
-      // and clamped so a tumbling truck's ±90° pitch cannot swing the camera under the ground.
-      // The pitch low-pass has to snap too, or the camera arrives at the right PLACE with the wrong
-      // TILT and then rolls into position over the next second — the same slide, just rotational.
-      const pitch = Math.max(-CHASE_PITCH_CLAMP, Math.min(CHASE_PITCH_CLAMP,
-        Math.asin(Math.max(-1, Math.min(1, _fwd.y))) * (reverseView ? -1 : 1)))
-      if (snap) smoothedPitch = pitch
-      else smoothedPitch += (pitch - smoothedPitch) * (1 - Math.exp(-CHASE_PITCH_STIFFNESS * followDt))
-      const tiltQ      = _tiltQ.setFromAxisAngle(_AXIS_X, smoothedPitch * CHASE_PITCH_FOLLOW)
-      const goalRot    = yawQ.multiply(tiltQ)  // yaw (world Y) first, then pitch about resulting local X
-      const goalOffset = _offset.copy(CHASE_OFFSET_LOCAL).applyQuaternion(goalRot)
-      const goalPos    = _goalPos.copy(vehicleState.position).add(goalOffset)
-      // WORLD-space lerp, deliberately. The camera trails along the path the truck actually took,
-      // by ~v/CHASE_STIFFNESS metres — which is what leans the view toward the VELOCITY vector at
-      // speed and in a slide. That emergent chassis/velocity blend is the feel the owner tuned to;
-      // a stiff sideways spring (tried 2026-10-01) killed it and read as "too much chassis lock".
-      // BUG-282: stepped exactly for the goal's ramp from last frame's goal (see _rampShare) — camera = a·cam +
-      // (b − a)·g₀ + (1 − b)·g₁ — so the trail is v/k whatever the frame length. No previous follow goal (snap, or
-      // the first frame back from orbit/hood/freecam/camp) takes g₀ = g₁, the plain lerp.
-      if (snap) camera.position.copy(goalPos)
-      else {
-        const kdt = CHASE_STIFFNESS * boost * followDt, a = Math.exp(-kdt), b = _rampShare(a, kdt)
-        const g0  = followWas ? _prevGoal : goalPos
-        camera.position.multiplyScalar(a).addScaledVector(g0, b - a).addScaledVector(goalPos, 1 - b)
-      }
-      _prevGoal.copy(goalPos)
-      _followWas = true
-      _trail.copy(camera.position).sub(goalPos)   // DEC-256: seeds the orbit's continuing trail
-      _prevTruck.copy(vehicleState.position)
-
-      // Aim: lookAt gives the target orientation; the camera slerps toward it (the rotational
-      // equivalent of a lerp) by at most the rate cap. Both ends are roll-free, so it stays level.
-      _aimFrom.copy(camera.quaternion)
-      camera.lookAt(vehicleState.position)
-      if (!snap) {
-        const ang = _aimFrom.angleTo(camera.quaternion)
-        if (ang > 1e-5) {
-          const t = Math.min(1, CHASE_AIM_MAX_RATE * boost * followDt / ang)
-          camera.quaternion.copy(_aimFrom.slerp(camera.quaternion, t))
-        }
-      }
-
-      // Sync orbit angles + radius from current camera position so drag handoff is seamless
-      // (no jump). radius uses the ACTUAL distance (not ORBIT_RADIUS_DEFAULT) since the
-      // follow lerp can lag well past the nominal offset length under acceleration.
-      const delta = _delta.copy(camera.position).sub(vehicleState.position)
-      orbitRadius = Math.max(0.01, delta.length())
-      orbitTheta  = Math.atan2(delta.x, delta.z)
-      orbitPhi    = Math.asin(Math.max(-1, Math.min(1, delta.y / orbitRadius)))
-      _applyBoom(camera, vehicleState.position, dt, snap)
+      const a = Math.exp(-ORBIT_LAG_K * dt)
+      _handPos.multiplyScalar(a); _handLook.multiplyScalar(a)
     }
+    camera.position.set(pose.x, pose.y, pose.z).add(_handPos)
+    _applyBoom(camera, vehicleState.position, dt, snap)
+    camera.lookAt(_lookAt.copy(vehicleState.position).add(_handLook))
   } else {
     // Hood cam: fixed offset at the rear edge of the hood, just outside the windshield
     // (body space → world space). Body -Z is forward; the hood spans z∈[-2.2,-0.95] with its
@@ -629,11 +454,6 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     // introducing roll, relative to the body frame.
     const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch, hoodLookYaw, 0, 'YXZ'))
     camera.quaternion.copy(vehicleState.quaternion).multiply(lookOffset)
-    // Track the body heading while hood owns the view, so toggling back to chase lands behind the
-    // truck instead of swinging round from wherever chase was left.
-    _fwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion)
-    camYaw = Math.atan2(-_fwd.x, -_fwd.z)
-    reverseView = swinging = false
   }
 }
 
