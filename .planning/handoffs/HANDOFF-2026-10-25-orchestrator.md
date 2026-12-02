@@ -636,3 +636,14 @@ New cards: qual39-handbrake-gearbox-words, qual39-how-far. Still card-held: BUG-
 Next candidates (scribe's list): FEAT-91 splitting yard (check against the arc trial FEAT-325 first), FEAT-281 last box, FEAT-336
 pad-e2e check, FEAT-304 (needs an owner number). FEAT-337 can close (FEAT-353 landed).
 Lesson: a worktree an agent makes without the node_modules symlink fails gates in bulk within a minute; say the symlink in every brief.
+
+## State at 2026-12-02 14:05 (owner asleep; nothing pushed)
+
+Landed since 11:25 (all test-only, play build still f77b277e): abs-rumble gate (BUG-92 chain proven, real pad unverified) · pad checks
+for the diagnostics cursor and swap picker (FEAT-336) · FEAT-281 last measurement.
+Built, default off, card-held: `land/bug-274-seed6-pair` (CarGame-bug274b, 42373635; `refitRadiusFloorM`; card
+bug274-allow-tighter-reroute; loosens a bar DEC-576 names, so a new record on his answer).
+New cards: bug274-allow-tighter-reroute, feat336-dpad-down-from-drawing. 26 cards open.
+No lane running: every remaining candidate needs the owner first (FEAT-91 vs the arc trial, FEAT-304 number, T-node clearance pairs
+touch junction promotion). On his answers, land in this order: BUG-243, BUG-297 (then prove toasts vs the story dock), BUG-274,
+FEAT-351 step 2 (hand-merge with BUG-293's two rules in index.html), FEAT-189, BUG-261.
