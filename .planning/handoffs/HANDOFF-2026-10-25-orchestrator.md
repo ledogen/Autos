@@ -564,3 +564,32 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - **12-01 ~20:45 PST.** BUG-261 re-measured on main (merged, no src change; script test/bug261-step-census.mjs; logs in CarGame-bug261/wip/bug-261/): 78 steps/world, 43 are the designed portal mound face, 11 bore funnel, 17 hairpin centre, 0 leg-to-junction handovers. Next: prototype funnel fixes N1 and N2 on the branch behind parameters and shoot before/after pictures of the five sites for an owner card (not landed without his pick).
 
 - **12-01 ~22:40 PST.** Owner in chat on the B menu: DEC-578 (inventory + eating while driving; FEAT-350 building on `land/feat-350-inventory-moving`, worktree CarGame-feat350), DEC-579 (two-direction list, Close in the middle), DEC-581 (cursor stops on greyed rows), DEC-582 (third layout "do not be late", shoulder shifts; there is no DEC-580). Queue, serial, same files: FEAT-350 → FEAT-351 → FEAT-352. FEAT-349 = the study + card `feat349-b-menu-scheme` (largely overtaken by these rulings: reword after the builds). BUG-293 tow overlap still open. Reverse whine landed (a89fa8a0), play build rebuilt. BUG-261 prototypes + pictures agent still running. Next ids: FEAT-353, BUG-294, DEC-583.
+
+## State at 2026-12-02 01:05 (owner asleep; hourly ticks until about 16:40; nothing pushed)
+
+Records since the last section: DEC-583..601 (orbit camera, whine in the automatic, assists round two, diagnostics, map at a giver,
+Camp and Tow rows always present, and the 12-02 card answers). Tool on main: `tools/save-from-log.mjs`.
+
+Finished branches waiting for ONE clean cdp-smoke + pad-e2e each (the detached chain `wip/smoke/night-chain.sh` writes a line per
+result to `wip/smoke/night-1202.txt`; land in this order, merge --no-ff, verify the src diff is empty, rebuild the play build and
+copy `wip/save-restore/restore-save.html` back into `wip/play-build/`):
+- `land/feat-345-whine-auto` (CarGame-whine2) · `land/feat-350-inventory-moving` (CarGame-feat350) ·
+  `land/feat-353-orbit-camera` (CarGame-feat353, owner said land it, defaults 1 s / 90 deg/s, served :3894) ·
+  `land/feat-338-steering-assist` (CarGame-feat338, owner approved both, served :3892) ·
+  `land/bug-219-map-offers-no-lists` (CarGame-bug219) · `land/answers-1202` (CarGame-answers1202: BUG-267, BUG-290 docs,
+  tent shelf, HD tire, FEAT-347 route; two cards open on it).
+- `land/bug-277-bank-rounding` (CarGame-bug277c, tip 120ed8b1): its 153 gates run as two halves, logs in the scratchpad `b277/`;
+  read both final RUN-ALL lines, then smoke, then land. Owner drive: an S-bend in the outer lane.
+- `land/bug-261-carve-handover` (prototype N1/N2 behind params, default off): waits for card `bug261-bore-funnel-fix`.
+
+Agents running: FEAT-351 two-direction list + placement proposal (step-1 branch `land/feat-351-step1` can land alone; DEC-588 in it) ·
+FEAT-342 final Style B (`land/feat-342-diag`) · FEAT-189 power mods round two (`land/feat-189-power-mods-2`) ·
+BUG-295/296 menus (`land/menus-1202`).
+Next for free lanes: BUG-243 option C (Opus; start once BUG-277 is landed, same terrain code) · FEAT-352 third pad layout (after
+FEAT-351 lands, same files) · BUG-294 sound levels · QUAL-39 American spellings (after the UI branches land) · INFRA-22 job census ·
+BUG-261 option H hairpin centres (after the funnel card).
+
+Lessons tonight: smokes fail at random steps when the load average is above about 6 (five failures, five different steps): never
+judge a branch from a loaded run. Background shell tasks of this session were killed once with exit 144: long jobs run detached
+(nohup). An agent's port can be taken: check what a port SERVES, not only that it answers. A lane agent must not write decision
+records (duplicate ids); the scribe does.
