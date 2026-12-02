@@ -28,7 +28,11 @@ let sel = null   // the highlighted icon
 const abandon = () => { const b = document.getElementById('job-cancel'); return b && b.style.display !== 'none' ? b : null }   // hidden by CSS but for the open list, so not offsetParent
 
 /** DEC-581: a row that cannot act now (the park zone is locked, or the abandon button is unparked). The cursor STOPS on it; a release there only shows the park hint. */
-const greyed = el => el.id === 'job-cancel' ? el.classList.contains('unparked') : !!el.closest('#park-zone.locked') && !el.matches('#inv-icon.ready')   // FEAT-350: Inventory opens moving
+const greyed = el => el.id === 'job-cancel' ? el.classList.contains('unparked')
+  : !!el.closest('#camp-row[style*="none"], #recovery-row[style*="none"]') ||   // DEC-588: main.js hides these where they do not apply; the CSS keeps the row, greyed
+    (!!el.closest('#park-zone.locked') && !el.matches('#inv-icon.ready'))
+/** The park hint is truthful only when PARKING is what is missing (body.rolling) for a row that needs it; a camp with no site, or a tow where none is offered, shows nothing. */
+const needsPark = el => document.body.classList.contains('rolling') && (el.id === 'job-cancel' || !!el.closest('#park-zone')) && !el.closest('#camp-row')   // FEAT-350: Inventory opens moving
 
 /** Every row of the list, top to bottom as drawn (DEC-579: Job details, Truck, Inventory, Close menu, Camp, Tow; index.html `order`),
  *  then the abandon button. Greyed rows are walked too (DEC-581), so a row is always the same number of presses away. */
@@ -71,7 +75,7 @@ pad.hudMenu = {
   select () {
     const el = sel
     close()
-    if (el && greyed(el)) hintPark()   // DEC-581: a release on a greyed row does nothing but show the park hint
+    if (el && greyed(el)) { if (needsPark(el)) hintPark() }   // DEC-581/588: a release on a greyed row does nothing, but shows the park hint when parking is what is missing
     else if (el && items().includes(el)) el.click()
   },
   cancel: close,

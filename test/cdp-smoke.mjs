@@ -3713,11 +3713,11 @@ const STEPS = [
     check(await padCap() === '' && !await js('!!document.querySelector("#hud-b-hint .bh-abandon, #hud-menu-label")'), `a B + ↑ abandon is still printed (keycap "${await padCap()}")`)
     const a1 = await pick()
     check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu is the start (DEC-570, DEC-579), abandon last and the end holds: ${JSON.stringify(a1)}`)
-    // DEC-579: the list's drawn order, top to bottom (rows that are shown): Job details, Truck, Inventory, Close menu, Camp, Tow, abandon. The walk is this order.
+    // DEC-579 + DEC-588: the list's drawn order, top to bottom, and EVERY row is always there (Camp and Tow greyed, not hidden), so with a job in
+    // hand Down from Close is always Camp, Tow, abandon and Up is Inventory, Truck, Job details, wherever the truck stands.
     { const ord = await js(`[...document.querySelectorAll('#hud-icons .hud-icon, #hud-icons #job-cancel')].filter(e => e.offsetParent !== null || e.id === 'job-cancel')
         .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.id).join(' ')`)
-      const want = 'jobdet-icon dmg-icon inv-icon close-icon camp-icon recovery-icon job-cancel'.split(' ')
-      check(ord === want.filter(id => ord.split(' ').includes(id)).join(' ') && ord.startsWith('jobdet-icon dmg-icon inv-icon close-icon'), `the side menu's order is not DEC-579's: ${ord}`) }
+      check(ord === 'jobdet-icon dmg-icon inv-icon close-icon camp-icon recovery-icon job-cancel', `the side menu's order is not DEC-579/588's: ${ord}`) }
     // DEC-574: armed, the row names its controls (A confirms, B backs out); B never confirms.
     check(/abandon/.test(await js('document.getElementById("job-cancel").textContent')) && await js(`document.getElementById("job-cancel").classList.contains("armed")`), `picking "abandon job" did not arm it: "${await js('document.getElementById("job-cancel").textContent')}" class "${await js('document.getElementById("job-cancel").className')}"`)
     check(/A/.test(await padCap()) && /B/.test(await padCap()), `armed, the abandon does not print its A confirm and B back glyphs (keycaps "${await padCap()}")`)
