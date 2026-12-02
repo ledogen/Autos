@@ -12,7 +12,14 @@ lane: engine & world
 # BUG-261: The ground jumps at carve handovers and switchback arm flips
 
 ## Next steps
-Re-measured on main eb9d0b68 (2026-12-01, branch `land/bug-261-carve-handover`, no src change). Stopped before building: each real cause has more than one reasonable fix, and each fix changes the ground over portals or inside hairpins. **Owner/orchestrator pick:** which option to prototype first (see Decisions-to-make in Description). Recommended: N1 (a bored pass's funnel joins the rival union), then the hairpin-centre study (H). Tool: `node test/bug261-step-census.mjs census <seeds>` then `summary`.
+**Owner pick (prototype built, nothing lands without it):** which bore-funnel option ships — none / N1 / N2 / N1 + N2.
+Sheets (main checkout, git-invisible): `wip/bug-261-sheets/s1-seed465737683.png` (bend over a portal),
+`s2-seed170475908.png` (bored road meets an open road), `s3-seed308883464.png` (portal line), `before-only.png`
+(the two hairpins and a portal mound face, for the record). Branch `land/bug-261-carve-handover`; both options sit behind
+road params that default off (`boreFunnelUnion` = N1, `boreFunnelPlane` = N2; URL `?boreFunnelUnion=1&boreFunnelPlane=1`).
+Recommended: **N1 alone** — it removes the bore-funnel steps the census finds (11 → 2.2 per world) for +0.1 % cut near
+portals and no new step; N2 fixes nothing the census samples, cuts +3.7 % more near portals and opens short bent bores
+into notches. After the pick: flip the default (or delete the losing branch of code), then option H (hairpin centre).
 
 ## Summary
 The BUG-258 census found places where the ground itself jumps (a step: more than 0.5 m within 0.1 m), about 76 per world, that none of BUG-258's three fixes touch.
@@ -81,14 +88,45 @@ floor lifted 15 m) to arc 469 (outside). Today the lateral is 21.8 m < 22.6 m: n
   separation of the two passes); not a one-line fix.
 - Sweep: lowest priority (continuous, 4 per world).
 
+### Prototype N1 / N2 (2026-12-01, branch `land/bug-261-carve-handover`)
+N1: `_boreSkinCS` (shared by physics `_sampleCarve` and the mesh carve table) unions a bored winner's funnel with its rivals
+outside the mound radius (rivals fade in from the mound's edge, 9.5 m), and keeps the rivals past the funnel's own toe; in
+`_carveCrossSectionBlended` a bored rival contributes its funnel instead of raw. N2: `_boreNotchCS` lifts by the probe's
+straight distance in from the nearer of the two portal planes. With both off: `fingerprint-world` ALL IDENTICAL to main.
+
+Census, same 24 seeds and sampled chunks (per world, jump median / p90 / worst):
+
+| cause | main | N1 | N2 | N1 + N2 |
+|---|---|---|---|---|
+| all steps | 78 | 67 | 78 | 67 |
+| portal mound face (designed) | 43.1 · 7.4/8.5/9.1 | 43.1 · same | 43.1 · 7.4/8.5/9.1 | 43.1 · 7.4/8.5/9.1 |
+| bore funnel | 11.0 · 2.3/2.9/8.2 | **2.2** · 0.5 | 11.0 · same | **2.2** · 0.9 |
+| hairpin union ramp | 10.5 · 1.8/1.8/2.9 | 8.3 · 1.3/1.8/2.9 | 10.5 | 8.3 |
+| hairpin arm flip | 6.5 · 4.8/4.8/7.3 | 6.5 | 6.5 | 6.5 |
+| sweep / stream | 4.3 / 2.2 | same | same | same |
+
+The five named sites: 170475908 (1343, 1891) 8.2 m → gone with N1 (N2 alone: unchanged). 308883464 (−7, −833) 2.2 m → gone
+with N1 (N2: unchanged). 465737683 (687, 186): today a 1.4 m-per-0.1 m ramp, not a jump; N1 unchanged; N2 alone moves it to a
+NEW 1.2 m true step at (692, 186) (the foot flips across the bend's centre between a bored and an open arc); N1 + N2 leaves
+ramps only (1.3 m per 0.1 m). The hairpins 170475908 (1308, 1874) 7.3 m and 438589918 (−1263, 1570) 2.9 m: unchanged by
+either (option H).
+
+Costs, earthwork within 60 m of every portal (685 portals, 24 worlds): N1 cut +0.12 % (+40 m³ per portal), area cut deeper
+than 0.5 m +0.04 %; N2 cut +3.7 % (+1194 m³ per portal, worst world +11.8 %), deep area +0.6 %; N1 + N2 +3.8 %. Worse
+anywhere: N1 none (after 80a924d7, which fixed a 2.5 m step at 484467394 (325, −1953) where a self-pass rival dropped out at
+the funnel's toe). N2: two designed portal mound faces get smaller and move (8.4 → 4.4 m, 7.0 → 3.4 m); the new 1.2 m step
+above; and visibly, on s1, the spur over a 27 m bent bore is cut down to a notch behind the portal. No DEC-538..544 limit is
+an earthwork-volume limit; their gates are in the gate runs below.
+
 ## Tracker
 - [x] Each cause measured apart (count per world, worst height) — 2026-12-01, 24 random worlds
 - [ ] The 7.5 m step at seed 465737683 (689, 186) gone
 - [ ] Steps per world down, road deck unmoved (0.000 m), MESH == PHYSICS held
-- [ ] Before/after sheet on random seeds
+- [x] Before/after sheet on random seeds — 2026-12-01, `wip/bug-261-sheets/` (main checkout), three bore sites × 4 variants
+- [ ] Owner pick: none / N1 / N2 / N1 + N2
 
 ## Decisions
-None yet. Waiting: which option (N1 / N2 / H) to prototype first.
+Orchestrator, 2026-12-01: prototype both N1 and N2 behind params (off = today), sheets for the owner. The pick is the owner's.
 
 ## Open questions
 - Is the portal mound face (43 per world, 7–9 m, at the portal line behind the collar) accepted as designed (BUG-81 item 5)? The
