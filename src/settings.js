@@ -7,6 +7,10 @@
 
 const KEY = 'autos-settings/1'
 
+// DEC-583: the re-centre time's last notch, past 5 s: never re-centre. A number because JSON cannot hold Infinity
+// (it saves as null); camera.js reads any value at or above it as "never".
+export const ORBIT_HOLD_NEVER = 6
+
 export const SETTINGS_DEFAULTS = Object.freeze({
   // The world knobs (src/world-presets.js KNOBS), Classic's by default. Off-grid values from an old or
   // edited save fall back to Classic when applied.
@@ -30,8 +34,9 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   stickDeadzone: 0.10,      // PAD_PARAMS.stickDeadzone — keep equal to gamepad.js's default
   steerShape: 1,            // PAD_PARAMS.steerShape — likewise, 100 % when first toggled on (DEC-489) (0 linear … 1 parabolic … 1.5)
   padLayout: 'Professor',   // PAD_PARAMS.padLayout — DEC-431: 'Professor' · 'Ventura Highway' (gamepad.js PAD_LAYOUTS)
-  orbitHold: 2,             // PAD_PARAMS.orbitHold — DEC-575: orbit re-centre time, s (2 = the old wait … 0 = FEAT-337's instant)
-  orbitReturnGain: 0,       // PAD_PARAMS.orbitReturnGain — DEC-575: orbit re-centre strength (0 = the old capped swing-back … 1 = FEAT-337's 0.25 s ease)
+  orbitHold: 2,             // PAD_PARAMS.orbitHold — DEC-583: orbit re-centre time, s: 0–5 in 0.25 s notches, ORBIT_HOLD_NEVER = never
+  orbitReturnSpeed: 120,    // PAD_PARAMS.orbitReturnSpeed — DEC-583: orbit re-centre speed, deg/s (30–600; 120 ≈ the old 2 rad/s swing)
+  reverseFlip: true,        // PAD_PARAMS.reverseFlip — DEC-583: the chase camera swings to the front while reversing
   vibration: 1,             // RUMBLE_PARAMS.vibration — controller vibration master: 0 off · 0.5 low · 1 normal · 1.5 high (FEAT-247)
   uiScale: 'small',         // FEAT-248: the 2D layer's size — 'small' (today's, the default) · 'big' (a TV): index.html `html[data-ui-scale=big]` zooms it
   frameCap: 60,             // PERF-48 (DEC-185): render frames per second — 60 · 30 · 90 · 120 · 0 = the display's own rate (BUG-169, DEC-224). Physics is not capped
@@ -50,6 +55,9 @@ export function loadSettings (storage = globalThis.localStorage) {
     const saved = JSON.parse(storage.getItem(KEY))
     for (const k of Object.keys(out)) if (typeof saved?.[k] === typeof out[k]) out[k] = saved[k]
   } catch { /* missing, blocked or corrupt → defaults */ }
+  // DEC-583: DEC-575 saved 0–2 s in 0.1 s notches — land it on the new 0.25 s notch (or never). The old
+  // orbitReturnGain is an unknown key now and is dropped above.
+  out.orbitHold = out.orbitHold >= ORBIT_HOLD_NEVER ? ORBIT_HOLD_NEVER : Math.max(0, Math.min(5, Math.round(out.orbitHold * 4) / 4))
   return out
 }
 

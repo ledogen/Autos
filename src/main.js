@@ -72,7 +72,7 @@ import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
-import { loadSettings, saveSettings } from './settings.js'   // FEAT-41: the player's saved choices
+import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
 import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
@@ -1635,7 +1635,7 @@ document.getElementById('ss-start')?.addEventListener('click', () => _startStory
 // Both pages draw their ◂ value ▸ rows from this one table, keyed by the settings key.
 const _settings = loadSettings()
 const _LIVE = { steerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
-  throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnGain: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
+  throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
@@ -1685,9 +1685,12 @@ const SELECTORS = {
   throttleAssist:  { name: 'throttle assist',  opts: [[true, 'on'], [false, 'off']] },   // FEAT-159 (src/traction.js)
   tractionControl: { name: 'traction control', opts: [[true, 'on'], [false, 'off']] },
   stickDeadzone: { name: 'stick deadzone', opts: Array.from({ length: 11 }, (_, i) => [i * 2 / 100, `${i * 2} %`]) },   // DEC-490: 0–20 % in 2 % steps
-  // DEC-575: the right-stick re-centre, two sliders. Notches are i / 20 · max so the saved value round-trips (2 s old … 0 s FEAT-337; 0 old … 100 % FEAT-337).
-  orbitHold:    { name: 'orbit re-centre time', slider: true, max: 2, opts: Array.from({ length: 21 }, (_, i) => [i / 10, `${(i / 10).toFixed(1)} s`]) },
-  orbitReturnGain: { name: 'orbit re-centre strength', slider: true, max: 1, opts: Array.from({ length: 21 }, (_, i) => [i / 20, `${i * 5} %`]) },
+  // DEC-583: the chase re-centre — wait (0–5 s in 0.25 s notches, then never: settings.js ORBIT_HOLD_NEVER), then turn back
+  // behind the truck at a speed (deg/s). i / 4 and i · 30 round-trip exactly. The reverse flip is a plain on/off.
+  orbitHold:    { name: 'orbit re-centre time', slider: true, max: ORBIT_HOLD_NEVER,
+                  opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
+  orbitReturnSpeed: { name: 'orbit re-centre speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
+  reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', opts: [['small', 'small'], ['big', 'big']] },   // FEAT-248: index.html `html[data-ui-scale=big]`

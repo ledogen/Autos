@@ -80,27 +80,5 @@ for (const [name, sched] of Object.entries(SCHED)) {
   ok(orbiting > slow + 1 && Math.abs(jump) < 0.5, `orbit tracks speed: ${slow.toFixed(2)} m at 10 m/s → ${orbiting.toFixed(2)} m at 25 m/s while orbiting, recentre step off by ${jump.toFixed(2)} m`)
 }
 
-// FEAT-337: the right stick swung the view 120° round; on release the chase cam is back behind the truck within ~0.5 s (the position lerp, 5 s⁻¹, trails the yaw)
-// (orbitReturn 0.25 s) — the old capped swing-back (2 rad/s, orbitHold 2 s) needs > 3 s. orbitReturn 0 restores that.
-{
-  const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
-  const trial = (gain) => {
-    PAD_PARAMS.orbitHold = 0; PAD_PARAMS.orbitReturnGain = gain   // DEC-575: gain 1 + no wait = FEAT-337; gain 0 = the capped swing-back
-    const cam = new THREE.PerspectiveCamera()
-    const vs = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(0, 0, -10),
-      angularVelocity: new THREE.Vector3(), throttle: 0.5, brake: 0 }
-    const step = () => { vs.position.z -= 10 * STEP; updateCamera(cam, vs, STEP, STEP) }
-    snapCamera(); step()
-    pad.lookX = 1; for (let i = 0; i < 60 * 1.05; i++) step()   // orbitRate 2 rad/s ≈ 120°
-    const swung = Math.abs(cam.position.x - vs.position.x)
-    pad.lookX = 0; for (let i = 0; i < 30; i++) step()           // 0.5 s after release
-    return { swung, off: Math.abs(cam.position.x - vs.position.x) }
-  }
-  const eased = trial(1), capped = trial(0)
-  ok(eased.swung > 3 && eased.off < 1, `stick release: ${eased.swung.toFixed(1)} m round → ${eased.off.toFixed(2)} m off the heading 0.5 s later`)
-  ok(capped.off > 1.5, `orbitReturnGain 0 keeps the capped swing-back (${capped.off.toFixed(2)} m off after 0.5 s)`)
-  PAD_PARAMS.orbitHold = 2; PAD_PARAMS.orbitReturnGain = 0   // back to the defaults
-}
-
 console.log(fails ? `\n${fails} FAILED` : '\ncamera-follow-clock: ALL OK')
 process.exit(fails ? 1 : 0)

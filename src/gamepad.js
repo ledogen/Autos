@@ -40,11 +40,11 @@ export const PAD_PARAMS = {
   // Right stick = camera orbit RATE (not a 1:1 map of the mouse drag): full deflection turns the
   // view at orbitRate; orbitHold seconds after the stick is let go the chase cam takes back over.
   orbitRate: 2.0,         // rad/s at full deflection (FEAT-133: one rate, aiming a paper too)
-  // DEC-575 (owner, 2026-12-01): the two settings sliders blend the OLD re-centre (orbitHold 2 s, then the capped swing-back,
-  // orbitReturnGain 0) into the FEAT-337 one (orbitHold 0, the 0.25 s ease at gain 1). Defaults are the old feel.
-  orbitHold: 2.0,         // s  (settings "Orbit re-centre time": 2 s old … 0 s FEAT-337)
-  orbitReturnGain: 0,     // 0..1  (settings "Orbit re-centre strength": 0 = the yaw-rate-capped swing-back … 1 = the eased return)
-  orbitReturn: 0.25,      // s: the eased return's time constant (FEAT-337); orbitReturnGain scales how much of it applies
+  // DEC-583 (owner, 2026-12-01): the chase re-centre is a wait, then a turn back behind the truck at a set speed
+  // (src/camera-orbit.js). Settings sliders; the defaults are the old feel.
+  orbitHold: 2.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
+  orbitReturnSpeed: 120,  // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; 120 ≈ the old 2 rad/s)
+  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed centre cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   mapPanRate:    600,     // CSS px/s of sheet slide at full deflection
