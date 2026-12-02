@@ -334,9 +334,11 @@
     #su-run { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
     #mm-setup-panel:not([data-mode="story"]):not([data-mode="freeroam"]) #su-run,
     #mm-setup-panel:not([data-mode="scenarios"]) #mm-scenario-list,
-    #mm-setup-panel[data-mode="scenarios"] #su-start,
-    #mm-setup-panel:not([data-mode="story"]) #mm-save-note,
     #mm-setup-panel:not([data-mode="story"]) #su-rules { display: none; }
+    /* BUG-296: the rows above the mode row keep their lines in every mode, so the mode row never moves (scenarios have no start;
+       the save warning shows in story only). Hidden, not display:none; menu-nav skips what checkVisibility() calls hidden. */
+    #mm-setup-panel[data-mode="scenarios"] #su-start,
+    #mm-setup-panel:not([data-mode="story"]) #mm-save-note { visibility: hidden !important; }
     .mm-group { color: var(--text-faint); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin: 14px 0 4px 18px; }
     #pause-menu .mm-group { margin: 8px 0 0 0; }
     #su-seed {
@@ -1807,7 +1809,7 @@
       <button id="su-start">start</button>
       <!-- Beside the button that deletes the save, and only in story mode: free roam and scenarios never touch it
            (owner, 2026-11-07). main.js _syncContinue shows it while a run is saved; the CSS hides it off story. -->
-      <div id="mm-save-note" style="display:none">warning: starting a new story game will delete your existing save</div>
+      <div id="mm-save-note" style="visibility:hidden">warning: starting a new story game will delete your existing save</div>
       <button id="su-back">back</button>
       <button class="mm-sel" data-key="gameMode"></button>
       <div id="mm-scenario-list"></div>
