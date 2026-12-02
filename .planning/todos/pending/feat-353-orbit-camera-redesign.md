@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-353: Redesign the orbit (chase) camera as simply as possible
 
 ## Next steps
-A camera lane (Opus) builds it (2026-12-01).
+Owner approved 2026-12-02 (DEC-600): land it, defaults re-centre time 1 s and re-centre speed 90 degrees per second. The branch `land/feat-353-orbit-camera` (commit 75ecc91b sets the defaults) is not on main yet. Land it; the ticket closes then.
 
 ## Summary
 DEC-583. The camera always faces the truck. It still trails further behind at speed. Two settings: re-centre time
@@ -37,6 +37,7 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
 
 ## Decisions
 - DEC-583 (supersedes DEC-575).
+- 2026-12-02, owner (card feat353-orbit-camera-drive, DEC-600): "land it. default is 1s 90deg/s".
 
 ## Open questions
 
@@ -48,3 +49,4 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
 
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's answer on card feat337-orbit-sliders.
+- 2026-12-02: owner drove it: land it, defaults 1 s and 90 degrees per second (DEC-600; branch commit 75ecc91b). Not on main yet, so the ticket stays open.

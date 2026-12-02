@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-349: Rework how the side menu (the B menu) is opened and where its screens appear
 
 ## Next steps
-Owner picks on the card `feat349-b-menu-scheme`. Nothing is built. Scheme 1's placement rule also fixes BUG-293.
+Owner: "We talked this out in chat." The scheme is settled by DEC-579, DEC-581, DEC-582 and DEC-588 (no new record). Remaining build is FEAT-351 and BUG-293.
 
 ## Summary
 The owner's problem, in his words: several menus are needed while driving, and face buttons should stay free for
@@ -58,14 +58,15 @@ three directions; scheme 2 spends the one unspent direction. Kept by all: DEC-55
 
 ## Tracker
 - [x] Study (what exists, other games, three schemes)
-- [ ] Owner pick
+- [x] Owner pick (chat; DEC-579/581/582/588)
 - [ ] Build + pad-e2e + smoke
 - [ ] Owner hands-on
 
 ## Decisions
+- 2026-12-02, owner (card feat349-b-menu-scheme): "We talked this out in chat." No new decision record: DEC-579, DEC-581, DEC-582 and DEC-588 cover it.
 
 ## Open questions
-- Which scheme. Whether tow and camp float. Where the cursor starts and the row order.
+- None open on the scheme. Row order and start row are in FEAT-351.
 
 ## Links
 - BUG-293 (tow card overlaps the side menu)
@@ -75,3 +76,4 @@ three directions; scheme 2 spends the one unspent direction. Kept by all: DEC-55
 
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's chat message and the design study. Nothing run, no pictures.
+- 2026-12-02: owner answered the scheme card "We talked this out in chat."; filed with no record.

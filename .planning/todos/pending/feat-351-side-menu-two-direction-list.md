@@ -31,6 +31,7 @@ Keyboard direct keys are unchanged.
 
 ## Decisions
 - DEC-579, DEC-581. DEC-557's outcome (abandon lowest) stands.
+- 2026-12-02, owner (chat, DEC-588): the Camp and Tow rows are always present, greyed when unusable.
 
 ## Open questions
 - The owner's placement idea (BUG-293 Log, 2026-12-01): the side menu ABOVE the job card with a left margin on the card, so nothing is pushed or covered. Build it on this branch as a second commit and shoot every state for his look. Not a ruling yet.

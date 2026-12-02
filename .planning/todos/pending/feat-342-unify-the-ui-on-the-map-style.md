@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-342: Unify the Roamer storyline's UI on the map's style
 
 ## Next steps
-Rounds two to four are on main since 2026-12-01 (DEC-570..574, DEC-577); cdp-smoke 43 steps and pad-e2e green there after the stale test expectations were rewritten. Open: the vehicle diagnostics style, A or B, on `land/feat-342-diag` (owed card `feat342-diagnostics-style`; shots in `wip/feat-342/diag/` and the canvas's top board). Queued: reshoot the canvas's lower boards (ask before captures if the owner may be playing). The Tracker boxes below predate the landing.
+Owner picked Style B for the vehicle diagnostics on 2026-12-02 (DEC-598), with the colour legend under the diagram on the left. Land `land/feat-342-diag` with that legend placement. Other open items stay as they were.
 
 ## Summary
 Every menu, card and HUD piece is reworked to one style, guided by the in-game map. The owner supplies the references.
@@ -48,6 +48,7 @@ Every menu, card and HUD piece is reworked to one style, guided by the in-game m
 - 2026-11-29, owner: scroller colour ramp accepted, more vertical separation between scrollers (DEC-558). Every item on the canvas is now decided.
 - 2026-11-29, owner: rank scroller coloured, S blue then A-D olive to red; scrollers share one geometry; "go for it" on writing the build plan (DEC-559).
 - 2026-11-29, owner, signing off the canvas ("happy with it"): "i also wanna match the map sidebar to the stule and maybe take a pass over the map itself too." Map sidebar is in scope; the map itself is a maybe, to be mocked first.
+- 2026-12-02, owner (card feat342-diagnostics-style, DEC-598): "Style B: list on the right, wide; detail under the list (agent's pick)". Note: "this. its cleanest. move color legend to under the diagram (left side)".
 
 ## Build plan (2026-11-29, planning agent; APPROVED by the owner 11-29, DEC-560; calls 1b 2a 3a 4b 5a). Mock-up copies: `CarGame-feat342/wip/feat-342/mocks/`
 Mock-ups are the spec: session scratchpad `roamer-ui/project/*.dc.html` (also on the canvas). Mock px x 1.23 = real px at Small.
@@ -97,3 +98,4 @@ Reference images: `wip/ui-refs/` in the main checkout (git-invisible).
 - 2026-11-30 — round three (DEC-570) built, branch @ a231c02a, then a049fd5f (orchestrator: the damage screen's cursor ring is ink in Roamer; it was the one System-green stroke, the owner asked why). 14 affected gates green, build ok. Blind test edits: cdp-smoke (B list's first pick is `close-icon`; ranch objective regex distance-first), pad-e2e (`#hud-b-hint .kc-pad`). Shots `wip/feat-342/current3/`. Open for the owner on card `feat342-round3-drive`: Job details grey in motion, 36 px row pitch, tutorial objective wording, the B quick tap now doing nothing.
 - 2026-11-30 — lane s, round three (DEC-570) built on `land/feat-342-roamer-ui`. Side column: every row one 36 px box (hold row 40), column 44 px, list rows grow right to 280 px over the panel, nothing moves (measured identical shut/open, Small and Big, kb and pad). Close menu is the default cursor; kb B held walks with arrow Up/Down (swallowed in capture so they do not steer), release picks. `body.rolling` greys all symbols but the tent. N = Job details. Tutorial strings in main.js `_renderMissionUI` (agent wording, owner edits). 14 affected gates green (--serial), `vite build` ok. Blind test edits: cdp-smoke B-list first row = close-icon, ranch objective regex; pad-e2e `#hud-b-hint .kc-pad`. Haul offer card still unreachable (firewood yard is a drop POI; the prompt never turns to shop).
 - 2026-12-01 — orchestrator: rounds two to four landed on main; smoke and pad test green; diagnostics A/B built on land/feat-342-diag, awaiting the owner's pick.
+- 2026-12-02: owner picked diagnostics Style B (DEC-598); legend moves under the diagram, left side. Branch land/feat-342-diag not on main yet.

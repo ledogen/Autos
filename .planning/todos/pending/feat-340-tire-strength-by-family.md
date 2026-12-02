@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-340: Tire strength by family (DEC-531)
 
 ## Next steps
-On main since 2026-12-01 (e2930851) and in the play build. Owner: the load-range E tire pick (owed card `feat340-hd-tire-strength`), then a drive on old and all-terrain tires over rocks.
+Owner picked 2026-12-02 (DEC-597): load-range E tire rock x1, shock x1.5. Change the `hd` family row in `data/parts.js`, extend gate `damage-hazard-puncture` section 3, then a drive on old and all-terrain tires over rocks.
 
 ## Summary
 Rock impacts: old 0.7 x today, standard and sport as today, all-terrain 1.5 x. Shock loading: old as today, standard and sport 1.2 x, all-terrain 1.5 x. Note: the starting jalopy runs old tires, so it gets weaker against rocks.
@@ -35,16 +35,17 @@ Shock: flat drops, peak front bump-stop force → drop that pops a worn tire, to
 
 ## Tracker
 - [x] Factors in data, read by the damage model
+- [ ] Load-range E row rock x1 / shock x1.5 built and gated
 - [x] Gate (`damage-hazard-puncture` §3: every family's rock and shock edge, and the fitted tire publishing its row)
-- [ ] Owner picks (the load-range E tire; the rubble rim pinch as rock)
+- [x] Owner picks (the load-range E tire: DEC-597; the rim pinch stays as built)
 - [ ] Owner feel
 
 ## Decisions
 - DEC-531 — the table, as ruled. Owner 2026-11-30 (card feat340-tire-strength-after-fix): "Keep the table as ruled."
+- 2026-12-02, owner (card feat340-hd-tire-strength, DEC-597): "Rock x1, shock x1.5 for the load-range E tire (Recommended)". The rim pinch built as a rock impact on rocks and shock on plain ground got no objection.
 
 ## Open questions
-- The load-range E tire (family hd) is not in DEC-531, so it stays at today's 1 × both, which leaves it below the standard tire on shock (1.2). Pick: (a) leave it, (b) rock 1, shock 1.5 (stiff sidewalls carry shock, the tread is ordinary), (c) as the all-terrain, 1.5 × both. Recommendation: (b).
-- A rim pinch while a rock squashes the carcass is built as a rock impact (that is what popped the owner's two all-terrain tires). Pick: (a) keep, (b) count every rim pinch as shock loading. Recommendation: (a).
+- (answered, DEC-597) Load-range E: rock x1, shock x1.5. The rim pinch rule stands as built.
 
 ## Links
 DEC-531 · BUG-281 · test/damage-hazard-puncture.mjs · test/census-rock-strike.mjs · test/bug281-rubble-pop-lab.mjs
@@ -57,3 +58,4 @@ data/parts.js (TIRE_STRENGTH), src/parts.js (_corner), src/damage.js (strength, 
 - 2026-11-30 — owner (card feat340-tire-strength-after-fix): 'Keep the table as ruled'. The ruling stands after the BUG-281 fix; tune its numbers against the fixed physics.
 - 2026-12-01 — lane agent, `land/feat-340-tire-tables`: DEC-531 table built in data and read by the damage model; gate §3 green; `fingerprint-physics` identical (the damage model is not in it, and no physics changed). Numbers above. Unverified: owner feel.
 - 2026-12-01 — orchestrator: landed on main e2930851; affected gates 55/55, smoke and pad test green.
+- 2026-12-02: owner picked the load-range E row on the owed card (DEC-597). Not built.

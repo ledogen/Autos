@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-290: The road router's tightest turn is a hard-coded 12 m, not roadMinTurnRadius (15 m)
 
 ## Next steps
-Owner: pick the hairpin radius (keep 12 m and fix the docs, or make the router read `roadMinTurnRadius` = 15 m). Then a lane makes the one-line change; either fix that touches the router changes the world.
+Owner ruled 2026-12-02 (DEC-591): keep 12 m hairpins as built, no world change. Make the setting honest: `roadMinTurnRadius` reads 12 m in `data/ranger.js`, its doc comment says what it is, and the debug label in `src/debug.js` matches. Name the router's 12 in `src/corridor-router.js`. Road gates and fingerprint-world must not move.
 
 ## Summary
 `corridorCenterline` (src/corridor-router.js) fits every road centreline with `const rMin = 12`, a literal. It never reads
@@ -52,14 +52,18 @@ fold floor (halfWidth + clearance = 5.15 m), so they pass either way.
   few tight fits will need more Chaikin passes. Needs fingerprint-world to move, the road gates, and a look.
 
 ## Tracker
-- [ ] Owner picks 12 m (docs only) or 15 m from the parameter
-- [ ] Change made; road gates green; fingerprint-world moves only in road geometry (15 m case)
+- [x] Owner picks 12 m (DEC-591)
+- [ ] Setting reads 12 m, doc and label corrected; road gates green; fingerprint-world identical
+
+## Decisions
+- 2026-12-02, owner (card bug290-router-ignores-min-radius, DEC-591): "Keep 12 m hairpins as built; correct the docs and the setting's label". Note: "fix the setting too and make it read 12m. I'm hesitant to reduce this because I think it will make connectivity go down". The four road gates taking 1.7 to 2.6 times as long was accepted (the owner gave no objection).
 
 ## Open questions
-- Should switchback apexes be 12 m (what ships) or follow `roadMinTurnRadius` (15 m)? Recommendation: follow the parameter, since the 15 m is a recorded owner pick and the slider would then do what its data comment says.
+- (answered, DEC-591) Switchback apexes stay 12 m.
 
 ## Files
 `src/corridor-router.js` (corridorCenterline, lineArcFit) · `data/ranger.js` (roadMinTurnRadius doc) · `src/debug.js` (slider label)
 
 ## Log
 - 2026-12-01: found by the q37 lane (QUAL-37 part 2). Probe: `wip/q37b/radii.mjs` in the CarGame-q37b worktree (git-invisible). Nothing changed in src/.
+- 2026-12-02: owner ruled on the owed card (DEC-591). Not built.
