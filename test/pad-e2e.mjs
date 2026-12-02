@@ -726,5 +726,52 @@ await js('__R.clutchAssist = true')
 // BUG-265: the brake tap (RB's Space on the Professor layout) on an open result card never closes it or takes its cash.
 await js(`(() => { const m = __mission(); m.state = 'done'; m.result = { award: { stowed: 'dinner', cost: 5 } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); window.__r265 = m.state; m.state = 'idle'; m.result = null })()`)
 check(await js('__r265') === 'done', `BUG-265: Space on an open result card leaves it open (state ${await js('__r265')})`)
+// ── FEAT-352 (DEC-582): the third layout, "do not be late": shifting on the shoulders. Chosen on the settings page (a click on the
+// selector's ▸ is what the D-pad's → does), then RB upshifts, LB downshifts, A is the handbrake, X the clutch, B the side menu.
+const cycleLayout = async () => {
+  await press(START); check(await shown('pause-menu'), 'DBL: Start pauses')
+  for (let d = 0; d < 6 && await navText() !== 'settings'; d++) await press(DOWN)
+  await press(A); check(await shown('mm-settings-panel'), 'DBL: settings open')
+  await js(`document.querySelector('#mm-settings-panel [data-key="padLayout"] .sel-next').click()`); await sleep(300)
+  await press(B); await press(START); check(!await shown('pause-menu'), 'DBL: Start resumes')
+}
+await cycleLayout()
+check(await js('__padMod.PAD_PARAMS.padLayout') === 'do not be late' && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'do not be late', 'DBL: pad layout → "do not be late", live and saved')
+ch = await chart()
+check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'RB' && ch['downshift (manual)'] === 'LB' && ch['clutch (manual)'] === 'X'
+  && ch.inventory === 'B (hold, ↑/↓, release)' && ch['back (menus, cards, map)'] === 'B' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
+  `DBL: the binding chart shows its buttons: ${JSON.stringify(ch)}`)
+check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'B', 'DBL: the side menu\'s "hold" line reads B')
+await js(`__vs.drivetrain.mGear = 0; __vs.drivetrain.shiftT = 0; __vs.drivetrain.locked = false; __R.clutchAssist = true`); await sleep(300)
+if ((await vs()).parked) await press(A)   // A is the park tap here too
+await keysSeen()
+await press(5); await sleep(400)
+check(await gear() === 1, `DBL manual, assist ON: RB shifts N → 1 (gear ${await gear()}, keys "${await keysSeen()}")`)
+await press(4); await sleep(400)
+check(await gear() === 0, `DBL manual: LB shifts 1 → N (gear ${await gear()})`)
+await js('__R.clutchAssist = false')
+await press(5); await sleep(400)
+check(await gear() === 0, `DBL manual, assist OFF: RB without the clutch is rejected (gear ${await gear()})`)
+await js('__fp.b[2] = 1'); await sleep(200); await press(5); await sleep(400); await js('__fp.b[2] = 0')
+check(await gear() === 1, `DBL manual, assist OFF: X (clutch) + RB shifts N → 1 (gear ${await gear()})`)
+await js('__R.clutchAssist = true'); await keysSeen()
+await js('__fp.b[0] = 1'); await sleep(300); const dh = await vs(); await js('__fp.b[0] = 0'); await sleep(200)
+check(dh.hb, `DBL: A held is the handbrake (hb=${dh.hb})`)
+await js('__fp.b[1] = 1'); await sleep(250); const dOn = await menuOn(), dPick = await pick(); await js('__fp.b[1] = 0'); await sleep(500)
+check(dOn && !!dPick, `DBL: B held opens the side menu (${dPick})`)
+if (await inv()) { await press(B); await sleep(300) }
+// Reload: the choice persists; the selector wraps back to Professor, whose chart returns.
+await c.cmd('Page.navigate', { url: `http://localhost:${PORT}/index.html?nomenu=1&seed=6` })
+for (let t = 0; t < 160 && !(await js('window.__rsReady === true')); t++) await sleep(250)
+await sleep(500)
+await js(fakePad)
+await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
+await sleep(300)
+ch = await chart()
+check(await js('window.__o') === 'do not be late' && ch['upshift (manual)'] === 'RB', `DBL: after a reload the layout is still "do not be late", chart too (${await js('window.__o')})`)
+await cycleLayout()
+ch = await chart()
+check(JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'Professor' && ch['handbrake / park (tap)'] === 'RB' && ch['upshift (manual)'] === 'A' && ch['clutch (manual)'] === 'LB',
+  `DBL: the selector wraps back to Professor, saved, chart restored: ${JSON.stringify(ch)}`)
 console.log(fails ? `${fails} FAILED` : 'ALL OK', '| console errors:', errs.length ? errs : 'none')
 c.close(); cleanup(); process.exit(fails ? 1 : 0)
