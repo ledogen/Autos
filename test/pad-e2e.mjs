@@ -69,7 +69,13 @@ await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
 await js('__fp.b[1] = 1'); await sleep(200)
 check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
       'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
+// FEAT-351 (DEC-581): the cursor STOPS on the greyed damage row (parked-only), and a release there opens nothing.
+await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150)
+const onGrey = await js('document.querySelector("#hud-icons .menu-sel")?.id')
 await js('__fp.b[1] = 0'); await sleep(400)
+check(onGrey === 'dmg-icon' && !await js('document.querySelector("#dmg-screen.open, #inv-screen.open")') && !await js('document.body.classList.contains("hud-menu-on")'),
+      `moving: D-pad down stops on the greyed damage row (${onGrey}); releasing there opens nothing (DEC-581)`)
+await js('__fp.b[1] = 1'); await sleep(200); await js('__fp.b[1] = 0'); await sleep(400)   // the tap opens the pre-selected inventory
 await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)   // B closes the window the release opened
 await keyEvent(c, 'w', true); await sleep(1500)
 s = await vs(); check(s.thr > 0.95, `keyboard W takes over from a resting pad -> throttle ${s.thr.toFixed(2)}`)

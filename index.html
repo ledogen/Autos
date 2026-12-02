@@ -1553,6 +1553,16 @@
       background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; width: 44px; pointer-events: auto; }   /* 44 = 5 + 32 + 5 + the border: the width, open or shut */
     body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-right: 2px solid var(--r-ink); }
     body.roamer #park-zone { flex-direction: column; align-items: stretch; gap: 0; }
+    /* FEAT-351 (DEC-579): the column reads Job details, Truck, Inventory, Close menu, Camp, Tow, abandon. The park zone's rows join the
+       column as flex items (display: contents) so one `order` runs across it; the zone's own box draws nothing in the Roamer HUD. */
+    body.roamer #park-zone { display: contents; }
+    body.roamer #jobdet-row { order: 1; }
+    body.roamer #dmg-dock { order: 2; }
+    body.roamer #inv-dock { order: 3; }
+    body.roamer #hud-icons > #hud-b-hint { order: 4; }
+    body.roamer #camp-row { order: 5; }
+    body.roamer #recovery-row { order: 6; }
+    body.roamer #hud-icons > #job-cancel { order: 7; }
     body.roamer :is(#hud-icons, #park-zone) .hud-row, body.roamer #job-cancel { position: relative; z-index: 1; display: flex; flex-direction: row; justify-content: flex-start; align-items: center;
       gap: 0; width: auto; height: 36px; margin: 0; padding: 0 5px; box-sizing: border-box; box-shadow: inset 0 -1px 0 var(--r-rule); cursor: pointer; }
     body.roamer #park-zone .pz-badge { display: none; }
