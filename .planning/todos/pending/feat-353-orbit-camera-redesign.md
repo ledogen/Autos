@@ -35,7 +35,7 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
 - [x] Re-centre speed slider (replaces the strength blend), default = the old feel (d)
 - [x] Checkbox: flip the camera when reversing (e)
 - [x] Terrain collision kept (camera never under ground or through a cut) (f) + boom gates
-- [ ] Gates + smoke + pad-e2e
+- [x] Gates + pad-e2e green; smoke red only at skipMenus ("clean: service left open"), the same failure feat-350's non-camera branch shows
 - [ ] Owner feel
 
 ## Decisions
@@ -52,3 +52,7 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
 
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's answer on card feat337-orbit-sliders.
+- 2026-12-02 — camera lane: built on land/feat-353-orbit-camera. New pure src/camera-orbit.js; camera.js derives the pose and lookAt(truck)
+  every frame. Gate test/camera-orbit.mjs (a–f) green; look-at error during the swing at 30 m/s 52.7° → ≤ 0.001°; trail 6 + v/5 m kept.
+  RUN-ALL: all 19 gates green. pad-e2e ALL OK. cdp-smoke: camera steps green, then FAIL at skipMenus (not camera, also on feat-350);
+  its newRun/pad steps did not run. Shots in main's wip/feat-353/. Unverified: the feel (owner).
