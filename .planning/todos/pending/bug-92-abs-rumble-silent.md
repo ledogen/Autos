@@ -10,6 +10,9 @@ relates: FEAT-135 (ABS — the pulse that should rumble), FEAT-125 (pad)
 
 # BUG-92: ABS kick-back never rumbles the pad
 
+## Next steps
+Owner feel-check only (card `bug-drives-1201`, item 14): cycle ABS on the pad. The command chain is proven headless (`test/abs-rumble.mjs`); nothing is left for an agent.
+
 ## Report
 Owner play-test 2026-10-21, after FEAT-135 merged: ABS "feels great", but the controller does not
 vibrate while it cycles.
@@ -55,3 +58,4 @@ guessing at `padKick`'s length or strength (suspect 2) can't be checked without 
 
 ## Log
 - 2026-12-01 — orchestrator: both suspects are out of date. Rumble reaches the owner's pad (he felt the shoulder rumble, FEAT-247). ABS no longer plays a 40 ms `padKick`: `src/vehicle.js` calls `padHit('abs')` into the mixer in `src/pad-rumble.js` (gain 0.40/0.70, decay 0.06 s, left trigger too). Left: the owner feels it (card `bug-drives-1201`, item 14). Not felt by an agent.
+- 2026-12-02 — lane: traced headless. Real `stepPhysics` full-pedal stop from 25 m/s sets `abs.pulse` 25 times in 4 s; the `vehicle.js:214` hook (`padHit('abs')`) into the mixer yields `playEffect` peak magnitude 0.53 (strong 0.4, weak 0.7 decayed over the 50 ms send); vibration off sends 0; low (0.5) sends 0.27. Not broken in code. New gate `test/abs-rumble.mjs` pins it. Unverified: the `main.js` flush gate `pad.active` on a real pad (felt by the owner only).
