@@ -171,6 +171,11 @@ startShelves(3)
 take('foodVendor:a', 0)
 check('buying from a store leaves the line', shelf('foodVendor:a', 50, 'foodVendor')[0]?.id === STOREFRONT.foodVendor.always[0]
   && runShelves.shops['foodVendor:a'].slots.length === 0)
+// FEAT-348: the ratified rows the FEAT-121 table listed as buildable were already built; pin them
+{ const R = id => rewardsIn(Object.values(REWARD_CATS).flatMap(c => c.cats), 24 * 30).find(r => r.id === id)
+  check('FEAT-348: the packed lunch is a B-A reward row, the peanuts a C-B one, the peanuts stack 3',
+    R('packedLunch')?.gates.join() === 'B,A' && R('bagOfPeanuts')?.gates.join() === 'C,B' && ITEMS.bagOfPeanuts.stack === 3) }
+check('FEAT-348: the deluxe sleeping pad is a 0.25-weight roll on the general store', STOREFRONT.generalStore.weights.deluxeSleepingPad === 0.25)
 // FEAT-121: the general store rolls the deluxe pad and the Rucksack, and has the four bed rungs below the top always
 const gsw = STOREFRONT.generalStore
 check('the general store always has the blanket, air mattress, sleeping pad and sleeping bag',

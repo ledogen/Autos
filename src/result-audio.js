@@ -1,19 +1,14 @@
 /**
- * src/result-audio.js — FEAT-120 coin + grade stingers, FEAT-131 phase 1: the result card's reveal
+ * src/result-audio.js — FEAT-120 grade stingers, FEAT-131 phase 1: the result card's reveal
  * gets its sound. Synthesized, on the one shared AudioContext, on the master bus dry (UI, not the
  * world bus: the cab's glass and a tunnel's echo never colour the card). The owner kept both takes on 2026-11-02
- * ("i like coin and stingers"); prototypes in tools/audio-proto/proto.js.
+ * ("i like coin and stingers"); prototypes in tools/audio-proto/proto.js. The synth coin, tick train and miss thud are gone
+ * (DEC-569/571): the coins are recorded takes now (sample-audio.js, money/).
  *
- *   coin    — two quick high pings a fifth apart (2.6 → 3.9 kHz), each with a coin's inharmonic ring
- *             (×2.76) on top so it reads as metal, not a beep. One per money row as it lands.
  *   stinger — a mallet (sine + its 3.9× overtone, the marimba recipe) playing a short figure that
  *             rises in pitch and length with the grade, D one low note up to S a run into a held
  *             chord. Sound only: the card prints no letter (owner, 2026-10-22), the grade is heard.
- *   ticks   — the speed tip counting up: a counter wheel's tick at ~12 a second for the count-up's
- *             length, loud to soft as the ease-out settles (FEAT-131 P1).
  *   clack   — the deed tally flipping: a wood block, two inharmonic partials (~1 / 2.65 kHz) on a click.
- *   thud    — a miss ("no deed", an item missed, a load that never arrived): a dull low knock falling
- *             110 → 50 Hz under a lowpassed scuff. Not owner-heard yet.
  *   paper   — FEAT-64: the thrown roll. playPaperThrow = a bandpassed-noise whoosh sweeping 2.2 kHz → 700 Hz
  *             over 0.3 s, on the world bus (it leaves the cab); playPaperSlap = a soft thump under a
  *             highpassed paper-on-ground slap. Not owner-heard yet.
@@ -59,16 +54,6 @@ function hit (ctx, dest, t, type, f, g, dur) {
   s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.02)
 }
 
-/** The payout coin. */
-export function playCoin () {
-  const ctx = live(); if (!ctx) return
-  const t = ctx.currentTime, o = out(ctx, 0.30 * volume * jit(0.15)), p = jit(0.03)
-  for (const [dt, f, d] of [[0, 2600, 0.10], [0.07, 3900, 0.32]]) {
-    tone(ctx, o, t + dt, f * p, 0.5, d)
-    tone(ctx, o, t + dt, f * p * 2.76, 0.12, d * 0.4)
-  }
-}
-
 const MIDI = n => 440 * 2 ** ((n - 69) / 12)
 const FIGURES = [                                              // [delay s, MIDI note, decay s]
   [[0, 57, 0.35]],                                             // D: one low note (A3)
@@ -92,13 +77,6 @@ export function playStinger (letter) {
   }
 }
 
-/** The tip counting up over `dur` s: ~12 ticks a second, each quieter, as the ease-out settles. */
-export function playTickTrain (dur = 0.7) {
-  const ctx = live(); if (!ctx) return
-  const t = ctx.currentTime, o = out(ctx, 0.5 * volume)
-  for (let k = 0; k < 1; k += 1 / (12 * dur)) hit(ctx, o, t + k * dur, 'bandpass', 3200 * jit(0.05), 0.04 + 0.4 * (1 - k) ** 2, 0.006)
-}
-
 /** The deed tally flipping. */
 export function playClack () {
   const ctx = live(); if (!ctx) return
@@ -106,14 +84,6 @@ export function playClack () {
   tone(ctx, o, t, 980 * p, 0.5, 0.06)
   tone(ctx, o, t, 2650 * p, 0.2, 0.03)
   hit(ctx, o, t, 'bandpass', 1800, 0.25, 0.004)
-}
-
-/** A miss on the card. */
-export function playThud () {
-  const ctx = live(); if (!ctx) return
-  const t = ctx.currentTime, o = out(ctx, 0.45 * volume)
-  tone(ctx, o, t, 110, 0.6, 0.22, 50)
-  hit(ctx, o, t, 'lowpass', 320, 0.3, 0.05)
 }
 
 /** A dialogue card's voice, one per speaker [DEFAULT] — FEAT-120's "pitch per speaker". */

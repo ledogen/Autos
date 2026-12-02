@@ -12,6 +12,9 @@
 // Registered as `browser: true` in gates.mjs: run-all only runs it with --browser or CDP_SMOKE=1.
 //
 // USAGE: node test/cdp-smoke.mjs [--headed]
+// INFRA-21: a FAILED step (a throw or a console error) leaves wip/smoke/fail-<step>-<time>/ (git-invisible) with
+// screenshot.png + state.json (mode, mission, visible HUD text, last 30 console lines, URL), taken before Chrome is torn down.
+// SMOKE_FORCE_FAIL=<step> makes that step throw after it ran: the way to test the snapshot (SMOKE_STEPS=boot,story).
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
@@ -71,8 +74,9 @@ if (THROTTLE > 1) await client.cmd('Emulation.setCPUThrottlingRate', { rate: THR
 
 // Every console error / uncaught exception, tagged with the step that was running.
 let step = 'boot'
-const errors = []
+const errors = [], recent = []   // recent: the last 30 console lines of any type (INFRA-21 snapshot)
 client.on('Runtime.consoleAPICalled', p => {
+  recent.push(`${p.type}: ${p.args.map(a => a.value ?? a.description ?? a.type).join(' ')}`.slice(0, 300)); if (recent.length > 30) recent.shift()
   if (p.type === 'error') errors.push({ step, msg: p.args.map(a => a.value ?? a.description ?? a.type).join(' ') })
 })
 client.on('Runtime.exceptionThrown', p => {
@@ -1786,6 +1790,35 @@ const STEPS = [
     // camp that goes past the boss road's barrier untaken is always returned (the owner's 11-28 drive went 1.2 km up it).
     await seat(camp.x, camp.z, camp.h)
     check(await until(() => js('window.__edgeArmed()'), 2000), 'seated at the camp (on the way out), the edge return stayed disarmed')
+  }],
+  ['campJob', async () => {
+    // BUG-291 (DEC-051: a job is player state): with a job in hand the expedition camp still shows its prompt and its card
+    // (bed, shelf, fire). The card must not offer the boss run on top of the held job, and the job stays held throughout.
+    // Needs the deeds from the 'expedition' step above (halfPoints at the camp threshold).
+    const camp = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'expeditionCamp')
+      return q ? { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } : null })()`)
+    check(camp, 'no expedition camp in the region')
+    const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
+    const held = () => js('["countdown", "loading", "staging", "running"].includes(window.__mission().state)')
+    await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
+    await js('window.__mission().enter()')   // the Quick Job: a mission of its own, no board
+    check(await until(() => js('window.__mission().state === "offer"'), 10000), 'the quick job never reached its offer')
+    await js('document.getElementById("mp-accept").click()')
+    check(await until(held, 10000), `accepting the quick job left the mission in "${await js('window.__mission().state')}"`)
+    await seat(camp.x, camp.z, camp.h)
+    check(await held(), 'the teleport to the camp dropped the held job')
+    const pr = await until(() => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent'), 2000) || ''
+    check(/shop or rest/.test(pr) && !/take the run/.test(pr), `the camp's prompt with a job held: "${pr}"`)
+    if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
+    await tap(' ')
+    check(await until(() => vis('cp-shop'), 3000), 'parking at the camp with a job held opened no camp card')
+    check(!await vis('cp-boss') && !await vis('mp-accept'), 'the camp card offered a run or a second job while one was held')
+    check(await held(), 'opening the camp card dropped the held job')
+    await js('document.getElementById("cp-break").click()')   // leave
+    await sleep(500)
+    await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')   // abandon: two clicks (the confirm)
+    check(await until(async () => !await js('window.__mission().isOnJob()'), 3000), 'abandoning the quick job did not end it')
+    await js('window.__mission().exit()')
   }],
   // FEAT-65: the camp's own demolition line (the requisition is open from the step above). Taken at the
   // camp it starts there (no approach); its targets stand as models along the route's last km; near
@@ -3795,12 +3828,29 @@ for (const [name, fn] of STEPS) {
   step = name
   const t0 = performance.now()
   // A step on a random world (the pad step's blank seed box) names it, so a miss can be replayed (Lane A, 2026-11-06).
-  try { await fn() } catch (e) {
+  try { await fn(); if (process.env.SMOKE_FORCE_FAIL === name) throw new Error('forced failure (SMOKE_FORCE_FAIL)') } catch (e) {
     failed = { step: name, msg: `${e.message} · ${await js('window.__worldCode?.()').catch(() => 'world code unreadable')}` }
     if (/CDP timeout/.test(e.message)) console.log(await freezeProbe(client))
   }
   times.push(`${name} ${((performance.now() - t0) / 1000).toFixed(1)}s`)
   if (failed || errors.length) break
+}
+// INFRA-21: best effort, short deadlines: a dead page (CDP timeout, a slept Mac) must not become a second failure or a hang.
+if (failed || errors.length) {
+  const name = failed?.step ?? errors[0].step, dir = join(ROOT, 'wip/smoke', `fail-${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
+  const snap = async (expr) => (await client.cmd('Runtime.evaluate', { expression: expr, returnByValue: true }, { timeoutMs: 4000 })).result?.result?.value
+  try {
+    mkdirSync(dir, { recursive: true })
+    const state = await snap(`(() => { const t = f => { try { return f() } catch (e) { return 'unreadable: ' + e.message } }
+      return { url: location.href, world: t(() => window.__worldCode?.()), parked: t(() => window.__vs.parked), mission: t(() => window.__mission().state),
+        tutorial: t(() => window.__tutorial().phase), clockH: t(() => window.__day().clockH()),
+        visible: t(() => Object.fromEntries(['main-menu', 'run-hud', 'poi-prompt', 'dialogue-panel', 'svc-screen', 'pump-display'].map(id => [id, document.getElementById(id)])
+          .filter(([, e]) => e?.checkVisibility()).map(([id, e]) => [id, e.innerText.slice(0, 400)]))) } })()`).catch(e => ({ unreadable: e.message }))
+    writeFileSync(join(dir, 'state.json'), JSON.stringify({ step: name, failure: failed?.msg ?? errors[0].msg, ...state, console: recent }, null, 2))
+    const shot = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 8000 }).catch(() => null)
+    if (shot?.result?.data) writeFileSync(join(dir, 'screenshot.png'), Buffer.from(shot.result.data, 'base64'))
+    console.log(`  failure snapshot: ${dir}`)
+  } catch (e) { console.log(`  failure snapshot not taken: ${e.message}`) }
 }
 client.close(); cleanup(); shutdown()
 

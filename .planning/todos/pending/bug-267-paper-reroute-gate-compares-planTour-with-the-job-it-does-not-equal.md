@@ -12,7 +12,7 @@ lane: free lane
 # BUG-267: planTour and a drained planTourJob return different tours when the full tour is over the length cap
 
 ## Next steps
-Unassigned. Owner call first: which of the two is the contract. Then either the gate compares against `planRoundJob` (or drains `planTourJob` with the same cap), or the cap moves into one place. Then look at the `multi-drop-tour` NaN stop separately.
+Owner ruled 2026-12-02 (DEC-592): keep today's behaviour, a promised round never loses a house. Only the test changes: `paper-reroute` claims 1 and 2 compare like with like (against `planRoundJob`, or drain `planTourJob` with the same cap). Then look at the `multi-drop-tour` NaN stop separately.
 
 ## Summary
 On the BUG-258 rounded terrain, `paper-reroute` seed 6 gave a drained `planTourJob` tour of 16.06 km and a `planTour` tour of 12.96 km for the same input. The gate states "one algorithm, two drivers, same route". It is one algorithm, but `planTour` is not a bare drain of it.
@@ -30,11 +30,14 @@ So the gate's claim 1 ("a fully-drained job matches planTour exactly") is only t
 `multi-drop-tour` on the same branch fails with a stop that has no point, so the brute-force length is NaN (`stops.every(Boolean) ? bruteM(...) : NaN`). Not reproduced and not investigated: this lane did not run `multi-drop-tour` on main. It may be the same seed-6 world, or a stop dropped by the BUG-134 loop, or a separate defect. Check it before assuming it is the same family. `story-poi` (a missing fetch offer) was also named as possibly related; unchecked.
 
 ## Tracker
-- [ ] Owner: which is the contract for a round over the cap (offer preview drops a house; GPS re-plan does not)
+- [x] Owner: which is the contract (DEC-592: the re-plan keeps every house; the cap is the offer preview's only) for a round over the cap (offer preview drops a house; GPS re-plan does not)
 - [ ] `paper-reroute` claim 1 and 2 compare like with like (same cap on both sides)
 - [ ] `multi-drop-tour` NaN stop explained on main, or confirmed to need the BUG-258 terrain
 - [ ] `story-poi` missing offer checked
 - [ ] Gates green on land/bug-258b-ridge-round
+
+## Decisions
+- 2026-12-02, owner (card bug267-paper-round-cap, DEC-592): "Keep today's behaviour: a promised round never loses a house. Only the test is corrected (recommended)". The 15.5 km cap stays on the offer preview only.
 
 ## Links
 BUG-258 (ticket Log 2026-11-26) · BUG-134 (the cap and the n - 1 loop) · FEAT-63 (the gate's intent) · gates `paper-reroute`, `multi-drop-tour`
@@ -44,3 +47,4 @@ BUG-258 (ticket Log 2026-11-26) · BUG-134 (the cap and the n - 1 loop) · FEAT-
 
 ## Log
 - 2026-11-26: minted from lane a's findings. Lane u census on main: 2 of 40 seeds differ, both over the 15 500 m cap, gaps 3.90 and 5.50 km; cause is `planRoundJob`'s n - 1 loop, not the sliced job. The census drained the job twice (not one `next()` at a time), so it does not re-test the gate's slicing claim 2. Not fixed.
+- 2026-12-02: owner ruled on the owed card (DEC-592). No game code changes; the test is corrected.

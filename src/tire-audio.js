@@ -630,7 +630,7 @@ export function setTireAudioEnabled (on) {
 }
 
 export function setTireAudioVolumes (screech, dirt, road) {
-  screechVol = Math.min(1, Math.max(0, screech ?? 0.5))
+  screechVol = Math.min(1, Math.max(0, screech))
   dirtVol = Math.min(1, Math.max(0, dirt ?? 0.3))
   roadVol = Math.min(1, Math.max(0, road ?? 0.4))
 }

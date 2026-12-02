@@ -12,7 +12,7 @@ lane: B
 # BUG-196: The manual refuses reverse while rolling backwards
 
 ## Next steps
-Fixed on `land/machine-1117` (machine lane p), awaiting landing. Owner: try it on the drive card machine-1117-look.
+On main since 2026-11-17 (742cc263). Left: the owner drive: roll backwards slowly in 1st and press R, expect R to engage. At 18 mph forward R must still refuse.
 
 ## Summary
 The manual gearbox refused R at any speed above 2 km/h in EITHER direction, so a truck rolling back on a hill in 1st
@@ -36,3 +36,4 @@ rest in either direction. That is the owner's call.
 
 ## Log
 - 2026-11-17: fixed 60cfe72b (land/machine-1117). manual-gearbox green; fingerprint-physics identical.
+- 2026-12-01 — reconciled against main: 742cc263 merged land/machine-1117 on 2026-11-17.

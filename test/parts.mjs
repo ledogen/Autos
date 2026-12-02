@@ -20,7 +20,9 @@
 //
 // Pure node: no THREE, no DOM.
 import { stepDrivetrain, engineTorqueAt } from '../src/drivetrain.js'
-import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices } from '../data/parts.js'
+import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices, stockPart } from '../data/parts.js'
+import { REWARD_LIST } from '../src/offer-board.js'
+import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
 import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
@@ -236,6 +238,62 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   parts.start()
   check('engine: back to stock puts the V6 curve back exactly', JSON.stringify(params.engineTorqueCurve.filter(([r]) => ENGINES.vulcan30.engineTorqueCurve.some(([q]) => q === r)))
     === JSON.stringify(ENGINES.vulcan30.engineTorqueCurve))
+}
+
+// ── 9. FEAT-189: the exhaust ladder's last two rungs and the race ECU — shelf, gates, one per socket, peak power ─────
+{
+  const SPEC = {   // owner, 2026-11-08 (FEAT-189's table): gain at the peak, price, rank gates
+    exhaustHeaders: { slot: 'exhaust', gain: 0.08, price: 15, gates: 'C,B' },
+    exhaustRace:    { slot: 'exhaust', gain: 0.12, price: 35, gates: 'A,S' },
+    chipRace:       { slot: 'chip',    gain: 0.08, price: 35, gates: 'A,S' },
+  }
+  const RPM_STEP = 10
+  // Peak power of the fitted curve, idle to redline (the limiter cuts above): { kW, hp, rpm }.
+  const peakPower = () => {
+    let best = { kW: 0, rpm: 0 }
+    for (let r = params.engineIdleRPM; r <= params.engineRedlineRPM; r += RPM_STEP) {
+      const kW = engineTorqueAt(r, params.engineTorqueCurve) * r * Math.PI / 30 / 1000
+      if (kW > best.kW) best = { kW, rpm: r }
+    }
+    return { ...best, hp: best.kW / 0.7457 }
+  }
+  const row = (label, p, base) => console.log(`       ${label.padEnd(34)} ${p.hp.toFixed(1).padStart(6)} hp @ ${p.rpm} rpm  ×${(p.kW / base.kW).toFixed(4)}`)
+  for (const [engine, part] of [['V6', 'engineStock'], ['I4', 'engineI4']]) {
+    parts.start(); parts.fit(part, null, 'engine')
+    const base = peakPower()
+    console.log(`       ── ${engine} peak power (measured, ${RPM_STEP} rpm grid) ──`)
+    row('stock', base, base)
+    for (const [id, s] of Object.entries(SPEC)) {
+      parts.fit(id)
+      const p = peakPower()
+      row(PARTS[id].name, p, base)
+      if (engine === 'V6') check(`${id}: peak power ×${1 + s.gain} on the stock V6`, Math.abs(p.kW / base.kW - (1 + s.gain)) < 1e-9, `${p.kW / base.kW}`)
+      parts.fit(stockPart(s.slot))
+    }
+    // The best stack the sockets allow: race exhaust, intake, cams, race ECU, turbo (the light flywheel adds no power).
+    const stack = ['exhaustRace', 'intakeMod', 'camsMod', 'chipRace', 'turbo']
+    for (const id of stack) parts.fit(id)
+    const p = peakPower()
+    row('best stack (' + stack.length + ' mods)', p, base)
+    if (engine === 'V6') check('best stack: the gains multiply at the peak (1.12 × 1.04 × 1.08 × 1.08 × 1.30)',
+      Math.abs(p.kW / base.kW - 1.12 * 1.04 * 1.08 * 1.08 * 1.30) < 1e-9, `${p.kW / base.kW}`)
+  }
+  parts.start()
+  for (const [id, s] of Object.entries(SPEC)) {
+    const p = PARTS[id]
+    check(`${id}: in the ${s.slot} socket, $${s.price}`, p?.slot === s.slot && p.price === s.price && SLOTS[s.slot].mod)
+    const w = REWARD_LIST.find(r => r.id === id)
+    check(`${id}: a reward at ${s.gates}, engine category`, w?.gates.join() === s.gates && w.cat === 'engine', JSON.stringify(w))
+    check(`${id}: on the auto shop's shelf`, STOCK_WEIGHT[id] > 0 && !REWARD_ONLY.has(id))
+  }
+  // One exhaust, one ECU: a fit swaps out what the socket held.
+  parts.fit('exhaustMod'); const offE = parts.fit('exhaustHeaders'); const offE2 = parts.fit('exhaustRace')
+  parts.fit('chipTune'); const offC = parts.fit('chipRace')
+  check('one exhaust at a time: sport → headers → race each swap the last out', offE.id === 'exhaustMod' && offE2.id === 'exhaustHeaders'
+    && runParts.fitted.exhaust === 'exhaustRace')
+  check('one ECU at a time: the race ECU swaps the chip tune out', offC.id === 'chipTune' && runParts.fitted.chip === 'chipRace')
+  check('one ECU at a time: only its gain is in the curve', Math.abs(engineTorqueAt(3750, params.engineTorqueCurve) - 250 * 1.08 * (1 + engineTorqueAt(3750, PARTS.exhaustRace.torque))) < 1e-9)
+  parts.start()
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')

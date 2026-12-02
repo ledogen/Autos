@@ -12,8 +12,7 @@ lane: engine & world
 # INFRA-19: Gate suite savings from the 11-30 audit
 
 ## Next steps
-Built on `land/infra-19-gate-savings` (worktree CarGame-infra19). Orchestrator: land it BEFORE `land/feat-342-roamer-ui` (the
-moved colour tables are listed in the lane report). Owner/orchestrator call: whether to cut `paper-route.js → economy.js` (below).
+On main since 2026-12-01 (night train, then the seed-set savings 5549ae63): the suite is 204 gates, full verdict 203/204 with `road-clearance` the one expected red. `story-poi` stays on seed 6 (reason in the Log and atop the gate); the boxes below.
 
 ## Summary
 The audit measured the suite at about 7,190 gate-s / 1,113 s wall (the 11-29 log's 32,154 / 4,233 was a sleeping Mac).
@@ -54,6 +53,8 @@ built once, every gate reads it) works for any gates that build the SAME world. 
 - [ ] UI colour tables (`STAGE_COLOR`, `HUNGER_COLOR`, `RANK_COLOR`) out of the simulation modules; the four import links cut (poi.js→offer-board.js, paper-route.js→economy.js, damage.js→day.js, mission.js→day.js) — all but paper-route.js→economy.js (Description); also offer-board→day.js and offer-board→demolition.js (orchestrator, audit part 2)
 - [x] The 9 road-battery windows built once and shared, results unchanged; then a proposal for a shared seed set across similar gates
 - [x] Every `desc` one line (DEC-564)
+- [x] Seed-set A (owner 11-30 yes): camp-reach + poi-headroom + poi-driveway in `test/story-region-gates.mjs` on `STORY_SEEDS` (3 pinned, `test/lib/story-region.mjs`); story-poi NOT joined (Log 12-01)
+- [x] Seed-set B (owner 11-30 yes): vertical-curvature, road-pad-fill, connector-deck joined `road-battery-gates.mjs`
 - [ ] shop-stock smaller samples: NOT ruled by the owner, leave
 
 ## Decisions
@@ -66,3 +67,10 @@ built once, every gate reads it) works for any gates that build the SAME world. 
   road-battery-gates, output identical to before: BUG-274). Fingerprints world + physics identical across the src moves.
   Unverified: cdp-smoke / pad-e2e (main after the merge). paper-route.js → economy.js not cut (Description).
 - 2026-11-30 — owner: seed-set proposal A and B yes, C no, D leave.
+- 2026-12-01 — parts A and B built on infra/19-seed-set. B as written. A differs from the proposal: (1) story-poi is NOT a random-seed
+  gate: it builds ONE world, seed 6 (`SEED = 6`, r 2200, no validateArea), and 2987375593 is only a comment; left alone. (2) poi-headroom's
+  two seeds are the census's thinnest margins and its header demands fixed seeds (orchestrator 11-07), DEC-059 forbids a standing set
+  but gates here are pinned, so the shared set is PINNED not re-drawn: 2468999461, 2669965563 (thin) + 4194356868 (camp-reach's);
+  lost: driveway's 3 drawn seeds, camp-reach's seeds 1 and 6.
+- 2026-12-01 — orchestrator: seed-set savings landed on main 5549ae63; suite 204 gates.
+- 2026-12-01: story-poi re-checked and kept on seed 6, on purpose: it builds one world its own way (RoadSystem + terrain + water at r 2200, no validateArea), not through `test/lib/story-region.mjs`, and runs five checks off that one build; moving it means a rewrite onto the shared builder and 3x its 154 s. Reason added as a comment atop `test/story-poi.mjs`.

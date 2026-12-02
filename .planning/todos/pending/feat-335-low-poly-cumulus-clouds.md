@@ -12,8 +12,7 @@ lane: unplaced
 # FEAT-335: Low-poly cumulus clouds
 
 ## Next steps
-Owner look 3 at the cloud undersides on :3891 (branch `land/feat-335-clouds`, on top of main): before/after shots in
-`wip/feat-335/bottoms/`. Then the orchestrator lands the follow-up (cdp-smoke on main after the merge).
+On main since 2026-12-01 (night train, DEC-577), undersides included. Left: owner look 3 at the undersides, now in the play build.
 
 ## Summary
 Owner: "id like to add clouds. they should be cumulus style, opaque, low poly almost cartoonish. The look I desire has them as an actual model in the world and is repeated forever until the horizon, but there should be a trick we can use to get them in the game with very little performance overhead. Ideally, there is no obvious pattern. They should occur in a relatively narrow altitude band"
@@ -73,3 +72,4 @@ and prop shaders: one extra fetch per ground fragment. The far shadow cascade ca
   depth first, flattened by a quad. wip/feat-335/flicker.mjs, A→B→A pixels per 1000 cloud px per frame: 24–34 → 0.05–0.07.
   Haze `fadeEnd` per preset + slider (Normal 9000 → 6000). 17/17 affected gates green. GPU at a road pitch in the noise
   (on−off −2.3 → −1.0 ms, another lane on the GPU). Unverified: night/moon behind clouds, the map-open frame, a real laptop.
+- 2026-12-01 — orchestrator: landed on main with the 12-01 night train.

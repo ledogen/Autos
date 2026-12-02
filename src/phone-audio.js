@@ -49,7 +49,7 @@ export function playRing () {
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200
   const gain = ctx.createGain(); gain.gain.value = 0
   osc.connect(lp); lp.connect(gain); gain.connect(getMasterBus())
-  const LEVEL = 0.1 * volume, CYCLES = 6, CYCLE_S = 3
+  const LEVEL = 0.1 * volume, CYCLES = 1, CYCLE_S = 3
   for (let c = 0; c < CYCLES; c++) {
     for (const b of [0, 0.6]) {                       // two bursts, 0.4 s on + 0.2 s off
       const t = t0 + c * CYCLE_S + b

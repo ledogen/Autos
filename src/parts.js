@@ -14,7 +14,7 @@
 // Run-layer state is a plain module object (the runEconomy / runInventory pattern). Imports only the
 // catalog, so the headless gate runs it in pure node; damage arrives as a constructor dependency.
 
-import { PARTS, SLOTS, FAMILY_DURABILITY, stockPart, takes, socketsFor } from '../data/parts.js'
+import { PARTS, SLOTS, FAMILY_DURABILITY, TIRE_STRENGTH, stockPart, takes, socketsFor } from '../data/parts.js'
 import { TIRE_IDS, WHEEL_IDS } from './damage.js'
 import { ENGINES } from '../data/engines.js'
 import { engineTorqueAt } from './drivetrain.js'
@@ -198,7 +198,7 @@ export class PartsSystem {
     }
 
     /** FEAT-330/333: publish one corner's tire radius, unsprung mass and spin inertia (null = stock) off its fitted tire
-     *  and wheel. A socket not fitted yet (start() fits the tires before the wheels) reads as its stock part. */
+     *  and wheel, and (FEAT-340) the tire family's DEC-531 strength. A socket not fitted yet (start() fits the tires before the wheels) reads as its stock part. */
     _corner (i) {
         const p = this._params, part = (s) => PARTS[runParts.fitted[s] ?? stockPart(s)]
         const tire = part(TIRE_IDS[i])
@@ -206,6 +206,7 @@ export class PartsSystem {
         ;(p._wheelRadius ??= [null, null, null, null])[i] = tire.radius ?? null
         ;(p._wheelMass ??= [null, null, null, null])[i] = mi?.mass ?? null
         ;(p._wheelInertia ??= [null, null, null, null])[i] = mi?.inertia ?? null
+        ;(p._tireStrength ??= [null, null, null, null])[i] = TIRE_STRENGTH[tire.family] ?? null   // DEC-531: read by damage.js
     }
 
     /** The lift owns the strut's length and bump travel; a lowering spring (`drop`) takes its drop off
@@ -272,10 +273,15 @@ export class PartsSystem {
         t.add(PARTS.engineStock, 'torqueX', 0.5, 1.2, 0.01).name('V6 torque ×').onChange(re)
         t.add(PARTS.intakeMod.torque[1], 1, 0, 0.3, 0.005).name('Intake gain at 4500+ rpm').onChange(re)
         t.add(PARTS.exhaustMod.torque[0], 1, 0, 0.3, 0.005).name('Exhaust gain').onChange(re)
+        t.add(PARTS.exhaustHeaders.torque[2], 1, 0, 0.3, 0.005).name('Open headers gain at 4750+ rpm').onChange(re)
+        t.add(PARTS.exhaustHeaders.torque[1], 1, -0.2, 0, 0.005).name('Open headers dip at 3500 rpm').onChange(re)
+        t.add(PARTS.exhaustRace.torque[2], 1, 0, 0.3, 0.005).name('Race exhaust gain at 4750+ rpm').onChange(re)
+        t.add(PARTS.exhaustRace.torque[1], 1, 0, 0.3, 0.005).name('Race exhaust gain at 3000 rpm').onChange(re)
         t.add(PARTS.flywheelLight, 'inertiaX', 0.2, 1, 0.05).name('Light flywheel inertia ×').onChange(re)
         t.add(PARTS.camsMod.torque[1], 1, 0, 0.3, 0.005).name('Cams gain at 4000+ rpm').onChange(re)
         t.add(PARTS.camsMod.torque[0], 1, -0.2, 0, 0.005).name('Cams gain under 2500 rpm').onChange(re)
         t.add(PARTS.chipTune.torque[0], 1, 0, 0.3, 0.005).name('Chip tune gain').onChange(re)
+        t.add(PARTS.chipRace.torque[0], 1, 0, 0.3, 0.005).name('Race ECU gain').onChange(re)
         t.add(PARTS.turbo.torque[1], 1, 0, 0.6, 0.01).name('Turbo gain at 3000+ rpm').onChange(re)
         t.add(PARTS.supercharger.torque[0], 1, 0, 0.6, 0.01).name('Supercharger gain').onChange(re)
         t.close()

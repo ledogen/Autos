@@ -22,3 +22,13 @@ pack, original file name.
 - `shop/change-tyre-1.flac`: GDC 2016 Part 1of6, Chupapsound - Megane RS Sport car, "change tyre 2"
 - `shop/socket-wrench-1.flac`: GDC 2019 Part 2of8, Cfry - Hand Tools, "socket wrench 5"
 - `shop/air-blow-gun-1.flac`: GDC 2017 Part 4of9, Fascinated Sound - Scene Shop Tool Box, "Compressed Air 06 Hiss and Spurt"
+
+FEAT-345 (DEC-571), first second and trims noted:
+- `money/paid.flac`: GDC 2019 Part 5of8, Shapeforms - The Mint, "Coins_Drop_Carpet_06"
+- `money/paying.flac`: GDC 2018 Part 3of8, Effectsworks - COINAGE, "Coin_Wood_Table_Singles_Drop_Spin_Takes_5" (trim)
+- `money/rank-missed.flac`: GDC 2017 Part 4of9, Griffin Sound Design - Mugs, "MUG_Tile_Floor_Drop_and_Break" (first second)
+- `ambience/birds-1.flac`, `birds-2.flac`: GDC 2016 Part 2of6, Mindful Audio - Woodland Atmosphere, "MAFX001 dew drops wind birds woodpecker", "MAFX001 soft wind chaffinch wren bees" (loops)
+- `ambience/camp-zip.flac`: GDC 2016 Part 2of6, Mindful Audio - Elements - Zippers, "MAFX002 Wool Coat metal zipper - fast zips" (trim)
+- `ambience/campfire.flac`: GDC 2018 Part 6of8, The Sound Keeper - Small Fire, "sm-fire-firewood-small-03-DPAmono" (loop)
+- `ambience/jobsite.flac`: GDC 2020 Part14of14, Wav Junction Sound Effects - Tools, "0005_Hammer_on_Wood"
+- `ambience/stream-far.flac`, `stream-near.flac`: GDC Game Audio Bundle 4of5, Sound Ex Machina - Water Flow, "Rapid small river flow (close perspective) 02", "Calm small river flow (close perspective) 01" (loops)

@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-181: The tutorial's tow card landed after the tow
 
 ## Next steps
-Orchestrator: land `land/clock-1116`; owner: replay the worst day's tow.
+On main since 2026-11-15 (e9f04b96). Left: the owner drive: replay the worst day's tow and expect the tow card first, then the recovery menu when the card ends.
 
 ## Summary
 In the tutorial's flat-tire leg, mom's "The tow takes you to the nearest auto shop" card (`tut-tow`) is meant to be read
@@ -36,3 +36,4 @@ so it never shows again. `_towTo` / `_updateParkTriggers` untouched.
 
 ## Log
 - 2026-11-15: f26b0d77 on land/clock-1116. SMOKE_STEPS=boot,opening PASS (opening 127 s).
+- 2026-12-01 — reconciled against main: e9f04b96 merged land/clock-1116 on 2026-11-15; the branch name no longer exists.

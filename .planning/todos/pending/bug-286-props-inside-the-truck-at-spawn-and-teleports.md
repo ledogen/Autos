@@ -12,10 +12,7 @@ lane: unplaced
 # BUG-286: A prop can sit inside the truck at spawn, a tow reset or a teleport
 
 ## Next steps
-Built on `fix/bug-286-clear-landing` (worktree `../CarGame-bug286`), gated headless. Owner drive: skip the opening on
-seed 3434494790 (mom's start seat had a grade sign inside the truck); the truck should sit ~3 m along the road from it.
-Follow-up worth a ticket: `src/road-signs.js` keeps signs out of POI pads but not out of FEAT-318's shoulder parking
-strips, which is how that sign got into mom's spot.
+On main since 2026-12-01 (night train, DEC-577). The sign follow-up is done: BUG-287 keeps signs out of parking spots (e247d910). Left: the owner drive (skip the opening on seed 3434494790; the truck should sit clear of props).
 
 ## Summary
 The owner spawned into story mode with a road sign clipping through the bed. The sign clung to the truck. It did not
@@ -61,3 +58,4 @@ behalf. The logger's initial-conditions load (`src/logger.js`, a debug replay) i
 - 2026-11-30 — 451e1285 fix, ab8f5f92 gate. landing-clear on 6 + 3434494790 + 2 random: raw (main's seat) 1237/15161
   seats blocked, incl. mom's start seat on 3434494790 (signGrade); cleared 0. Unverified: main.js gathering (needs the
   running game), live debris and free-cam seats (not headless), the owner drive.
+- 2026-12-01 — orchestrator: landed on main with the 12-01 night train; BUG-287 closed the sign follow-up.

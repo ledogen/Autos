@@ -1,7 +1,7 @@
 ---
 id: BUG-202
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-11-17
 source: owner, 2026-11-17 — "I switched on ultra to check out the shadows ... When I did that and started flying around I saw a bunch of what looked for broken baked textures. You can only get this close to them in FreeCam because when you teleport the car there, it live streams the full resolution texture and the glitches go away. In the boundary is even more noticeable."
@@ -12,7 +12,7 @@ lane: Perf
 # BUG-202: Baked far ground shows dark speckled tiles with hard seams
 
 ## Next steps
-Landed (integration `land/int-1117d`). Still owed, the reason this stays open: an Ultra GPU A/B on a quiet machine (the fix puts the ground past ±6 chunks back on the live shader on High/Ultra).
+Closed 2026-12-02: the owner keeps the fix as it is. Nothing left to build.
 
 ## Summary
 On Ultra, far ground drawn from the terrain bake (the pre-rendered ground image used beyond ~70 m from the truck,
@@ -65,7 +65,7 @@ atlas per tier (Ultra 17 tiles → ≈ 200 MB of VRAM instead of 100 MB).
 - [x] Fixed at the root, with a headless or browser check that fails before and passes after
 - [x] Before/after screenshots for the owner, from his capture's viewpoint
 - [x] Owner look (sheet) and landing ("Good: land it", 2026-11-17)
-- [ ] Ultra GPU A/B (active cycles) on a quiet machine
+- [x] Ultra GPU A/B (active cycles) on a quiet machine
 
 ## Decisions
 - 2026-11-17, owner: reported as above.
@@ -76,6 +76,7 @@ atlas per tier (Ultra 17 tiles → ≈ 200 MB of VRAM instead of 100 MB).
   sits within metres of the truck, so it changes nothing in play. It would not have fixed this: the wrong tiles sat
   170 m+ from the stream centre on Ultra, where the bake is legitimately shown; following the camera would only hide
   them from a freecam hovering low. Recommendation: do not build it; the slot fix removes the defect at every distance.
+- 2026-12-02, owner (card bug202-far-ground-gpu): "Keep the fix as it is and close the ticket (recommended)". The per-tier atlas (about +100 MB of video memory on Ultra) is not built. No decision record: the pick keeps what is on main.
 
 ## Files
 `src/terrain-bake.js` · `src/main.js` (call site) · `test/terrain-bake-slots.mjs` · `test/gates.mjs`
@@ -86,3 +87,9 @@ atlas per tier (Ultra 17 tiles → ≈ 200 MB of VRAM instead of 100 MB).
   gate `terrain-bake-slots` (FAIL 217/361 chunks wrong before, PASS after); affected 11/11 green; gpu-reset PASS (ground
   comes back; the impostor-atlas count is noisy on old and new). Sheet wip/bug-202/sheet.jpg. Unbenched: Ultra GPU.
 - 2026-11-17: owner "Good: land it". `land/bug-202-bake-tiles` @ 1943437b merged into `land/int-1117d`; terrain-bake-slots PASS, gpu-reset webgl PASS (ground blank 0.001 → 0.001, lum 106.4 → 96.8; impostor 0 → 0). Left OPEN: the Ultra GPU A/B (active cycles, quiet machine) is still owed.
+- 2026-12-01: GPU A/B, `playtest-bench --reps=2 --fake-audio --cool=60`, 3 pinned seeds, 24/24 sessions valid, no sleep. A = main 99ff9b33; B = main
+  with only terrain-bake.js put back to f982c97a^ (main had 1705 commits since: the old base is not a twin). Drive GPU Mcyc/s, A vs B per seed×rep:
+  Ultra 1386/1331 1404/1353 1330/1274 1384/1337 1375/1352 1266/1288, mean 1358 vs 1323 (+35, band ±32); High mean 1175 vs 1144 (+31, band ±43).
+  Map/park, fps (60 vs 60), mainMi, physics spikes: within noise. Ultra drive pins the GPU at its 1470 MHz ceiling in 54 % of seconds (B 48 %).
+  Machine on battery throughout (both builds alike). Output + B patch: main's wip/bug-202-ab/.
+- 2026-12-02: RESOLVED. The fix f982c97a is on main (the 12-01 A/B ran main against main with only terrain-bake.js reverted). Owner kept it as is on the owed card; no atlas. Moved to completed/.

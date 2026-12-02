@@ -12,10 +12,7 @@ lane: unplaced
 # FEAT-347: Scenario: from the auto shop south to the owner's capture mark
 
 ## Next steps
-Extract the route headless from the real routed road on seed `3536081374` (the FEAT-62 method: centreline points with
-the road's forward tangent as heading, never eyeballed). Start at the auto shop just north of the mark, heading south.
-Finish at the capture mark. Add one entry to `data/scenarios.js` (`kind` trial), then extend `test/scenario-route.mjs`
-to cover it. Offer the owner the gate count, name and blurb on an owed card with the route drawn on a map shot.
+Owner answered 2026-12-02 (DEC-599): extend the route to start at the farm, end at the tackle shop, driven clockwise as in the proposal. Find the farm and the tackle shop on seed 3536081374 headless, re-extract the route, redo the gates, then land `land/feat-347-scenario`. Name and blurb to follow the new route.
 
 ## Summary
 The owner drove a road he liked on a random seed and captured the place. He wants it as a scenario (main menu →
@@ -37,10 +34,10 @@ scenarios): start at the auto shop to the north, drive south, end at the capture
 ## Decisions
 - Owner 2026-12-01: "build a scenarios mission that goes from the auto shop to this capture. Should be headed south
   from the auto shop just to the north."
+- 2026-12-02, owner (card feat347-scenario-pick, DEC-599): "Close let's extend it a bit started at the farm ended at the tackles shop and drive it clockwise as you did".
 
 ## Open questions
-- Name, blurb and gate count: the builder proposes, the owner picks (owed card).
-- If two auto shops lie north of the mark, ask which.
+- Which farm and which tackle shop on seed 3536081374 (name them to the owner once found); the new name, blurb and gate count follow the route.
 
 ## Links
 - FEAT-62 (the scenario frame).
@@ -50,3 +47,4 @@ scenarios): start at the auto shop to the north, drive south, end at the capture
 
 ## Log
 - 2026-12-01: minted by the orchestrator from the owner's chat request. Build waits for the quiet hold to lift.
+- 2026-12-02: owner asked for the route to be extended (DEC-599). Not built.

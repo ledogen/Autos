@@ -52,3 +52,6 @@ guessing at `padKick`'s length or strength (suspect 2) can't be checked without 
 - If it is null or silent there too, close this as a platform limit: macOS Chrome + this pad has no rumble path.
 
 - 2026-11-20: owner on the USB card: "is this necessary anymore? rumble confirmed works on windows". Card dropped; ticket stays open only for the ABS kick itself.
+
+## Log
+- 2026-12-01 — orchestrator: both suspects are out of date. Rumble reaches the owner's pad (he felt the shoulder rumble, FEAT-247). ABS no longer plays a 40 ms `padKick`: `src/vehicle.js` calls `padHit('abs')` into the mixer in `src/pad-rumble.js` (gain 0.40/0.70, decay 0.06 s, left trigger too). Left: the owner feels it (card `bug-drives-1201`, item 14). Not felt by an agent.

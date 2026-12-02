@@ -23,7 +23,18 @@ const kindOf = (slot) => (slot.model && PROP_MODELS[slot.model]?.pad) || 'std'
 const multi = new Set(POI_ROSTER.filter((a, i) => POI_ROSTER.findIndex((b) => b.type === a.type) !== i).map((a) => a.type))
 const label = (slot) => multi.has(slot.type) ? `${slot.type}/${slot.model ?? slot.modelPool}` : slot.type
 
-export function buildStoryRegion (s) {
+// INFRA-19: the pinned seeds the story-region gates (poi-headroom, poi-driveway, camp-reach) share. The first two are the
+// census's thinnest pad margins (farm 3 left, lay-by 15 left), the third camp-reach's drawn seed. Test seed 6 is not one.
+export const STORY_SEEDS = ['2468999461', '2669965563', '4194356868']
+
+// test/story-region-gates.mjs calls shareRegions(): after it, every gate gets the SAME region per seed, built once.
+// Off by default: a gate run alone builds its own regions as before.
+let _shared = null
+export function shareRegions () { _shared ??= new Map() }
+
+// The road half: spawn, warm stream, validateArea (what camp-reach reads). Shared when shareRegions() was called.
+export function buildRoadRegion (s) {
+    if (_shared?.has(s)) return _shared.get(s)
     const seed = parseWorldSeed(s)
     const sp = spawnDecision(seed, P)
     const C = { x: sp.x, z: sp.z }
@@ -32,6 +43,16 @@ export function buildStoryRegion (s) {
     road.setRadius(REGION_WARM_RADIUS_M)
     road.update(new THREE.Vector3(C.x, 0, C.z))
     const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const out = { seed, C, road, rep }
+    _shared?.set(s, out)
+    return out
+}
+
+// The POI half builds on the road half; its result is memoised too (the POI build does not touch the network).
+const _poi = new Map()
+export function buildStoryRegion (s) {
+    if (_shared && _poi.has(s)) return _poi.get(s)
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))
     const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terrain,
@@ -42,7 +63,9 @@ export function buildStoryRegion (s) {
     const assign = poi._assignRoster
     poi._assignRoster = function (...a) { offWall = a[5]; return assign.apply(this, a) }
     const out = poi.build(C, REGION_RADIUS_M, rep.mainNodes)
-    return { seed: s, C, rep, poi, out, ...padHeadroom(poi, out, offWall) }
+    const r = { seed: s, C, road, rep, poi, out, ...padHeadroom(poi, out, offWall) }
+    if (_shared) _poi.set(s, r)
+    return r
 }
 
 function padHeadroom (poi, out, offWall) {

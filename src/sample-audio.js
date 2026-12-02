@@ -7,6 +7,7 @@
  *   playSample(pick, opts)  — one-shot. `pick` is a name or an array of names: an array picks a random one,
  *                             never the same as last time. Pitch ±7.5 %, gain ±3 dB unless `jitter: false`.
  *   loopSample(name, opts)  — a looping voice; returns { src, gain } so the caller owns rate and fade.
+ *   setBed(name, level)     — an ambient loop that follows a level per frame (birds, fire, streams, job site).
  *
  * Names are 'dir/file' under assets/audio/ without the extension. Everything returns null (and plays
  * nothing) until the context is running and the take has decoded, and in the headless gates, which have
@@ -27,6 +28,8 @@ const NAMES = [
   ...['small', 'med', 'big'].flatMap(s => sets(`hits/${s}`, 2)), ...sets('hits/debris', 2),
   'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
   'engine/keyoff', 'engine/starter-1-crank-head', 'engine/starter-2-chugs', 'engine/starter-3-catch',
+  'money/paid', 'money/paying', 'money/rank-missed', 'ambience/camp-zip',
+  'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
   ...SHOP_TOOLS.flat(),
 ]
 
@@ -89,6 +92,23 @@ export function loopSample (name, { gain = 1, at = 0 } = {}) {
   src.connect(g); g.connect(getWorldBus())
   src.start(ctx.currentTime + at)
   return { src, gain: g }
+}
+
+const beds = new Map()   // name → { src, gain }: the loops setBed keeps alive
+
+/**
+ * An ambient loop held at `level` (linear), approached with time constant `tau` s. Starts when the level is
+ * first above zero, stops once it has faded to silence. Call every frame (or every few) with the level you want.
+ */
+export function setBed (name, level, tau = 0.6) {
+  const ctx = live(); if (!ctx) return
+  let b = beds.get(name)
+  if (!b) {
+    if (!(level > 0.001) || !(b = loopSample(name, { gain: 0 }))) return
+    beds.set(name, b)
+  }
+  b.gain.gain.setTargetAtTime(level, ctx.currentTime, tau)
+  if (level <= 0.001 && b.gain.gain.value < 0.001) { b.src.stop(); beds.delete(name) }
 }
 
 /** Fade a voice out over `s` seconds and stop it. */

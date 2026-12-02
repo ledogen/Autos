@@ -187,6 +187,8 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
 - **The main.js smoke (INFRA-07):** `node test/cdp-smoke.mjs [--headed]`, or `npm run test:all -- --browser`
   — boots the real app in Chrome (its own Vite, this checkout), drives every mode transition, and fails on
   any console error. The only gate that covers `main.js`; held back unless `--browser` / `CDP_SMOKE=1`; `test/pad-e2e.mjs` (the FEAT-125 pad contract, own Vite) rides the same flag.
+  A failed step (INFRA-21) leaves `wip/smoke/fail-<step>-<time>/` (screenshot.png + state.json: mode, mission, visible HUD text, last 30
+  console lines); `SMOKE_FORCE_FAIL=<step>` forces a failure to test it.
 - **Road resolution / fold debugging:** `node test/replay.mjs <place-capture.json>` — reports
   gradeY / hit / runKey / arcS / minR at the marked location and checks surface window-invariance.
   (Captures are produced in-game; press the capture key. `RoadSystem.debugSampleAt()` is the read-only
@@ -202,7 +204,7 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
   sudo). Compare GPU load by active cycles (busy % × MHz), never by GPU ms or raw watts; compare main-thread cost by its
   retired instructions (`mainMi`, physics `physMi*`, from `test/lib/threadcounts.py`, no sudo), never by ms/s alone, which
   on this Mac follows the core clock macOS picks (2–5× on the same work). A drive that did not stream
-  (≥ 3 km, new chunks) is INVALID, never a number. `--b` alternates A-B-A-B to cancel heat drift; `--record` appends to
+  (≥ 2.5 km at the default 300 s, new chunks) is INVALID, never a number. `--b` alternates A-B-A-B to cancel heat drift; `--record` appends to
   `.planning/perf/history.jsonl` (the health check). About 7 min a session; wants a quiet machine. Not in `npm test`.
   The driver is `src/autopilot.js` (FEAT-293, also the debug panel's Driving AI): pure, state in → controls out, meant to grow into in-game AI cars.
 - **Run logger (FEAT-242, DEC-481 — the one diagnostic that ships in `src/`, ON by default):** a story run logs from its go-live
@@ -215,6 +217,7 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
   clears the store, so a run saved twice and won leaves three self-contained files. Read it with
   `node tools/run-log-summary.mjs <file…>` (several files of one run are stitched by first timestamp; a log that does not start at the
   run's start gets a WARNING); for one event, `grep`/`jq` it.
+- **Save from a run log:** `node tools/save-from-log.mjs <log.jsonl> --base=<save.json> --out=<file>` rebuilds the one save slot at the log's end (EXACT/DERIVED/BASE table on stdout); header explains the base.
 - **Physics identity proof:** `node test/fingerprint-physics.mjs --out=a.json [--compare=b.json]` — running full-state hash over 900 steps on bumpy ground, round and out-of-round tires.
 - **Regression gates (registered in `test/gates.mjs`):** `npm test` runs **only the AFFECTED gates** — those
   whose transitive import closure (computed live by `run-all.mjs`, + each gate's `extraDeps`) intersects

@@ -150,7 +150,7 @@ rate (engine rpm/60 × 8, sagging 20 %) over the pulse train itself. ~0.4 s.
 - **Owner's ear, 2026-11-30:** "i like the gear grind".
 
 ### Rod knock (a dying engine)
-status: shipped · group: truck
+status: shipped · group: truck · play: knock-sweep
 FEAT-162 P3: below 20 % the engine knocks — a wavetable impulse train at crank rate (rpm/60) ringing a
 1.8 kHz bandpass (Q 6), louder toward 0 % and with throttle. Preview: 10 % engine, full throttle, 800 →
 4000 rpm. `src/knock-audio.js`.
@@ -213,6 +213,7 @@ overrun (coasting off-throttle with the engine braking).
 - **Not redone yet (2026-11-02):** the redo is defined by the reference clip, and its download was refused (HTTP 403). Owed: the clip (1:50–1:53) dropped on this card, then the whine is matched to its spectrum.
 - **Skipped 2026-11-16 (Lane B):** the owner's note says this waits on a recording or reference clip; no synthesized redo was attempted.
 - **Owner's ear, 2026-11-30:** "reverse whine needs more square or sawtooth". Reference dropped on this card: `reference-honda-prelude-reverse-whine-never-ships.mp3` (ear and spectrum only). Its spectrum is a full harmonic series: evenly spaced lines that rise and fall together up to ~4.8 kHz. A sawtooth has every harmonic, so it matches. A square has only the odd ones. Redo: FEAT-345.
+- **Built 2026-12-01 (FEAT-345, branch `land/feat-345-reverse-whine`, not landed, no human has listened):** `src/gearbox-audio.js` `updateReverseWhine`: a sawtooth at 17 mesh events per input-shaft rev (25 teeth x 0.68), 2nd-order lowpass 2.3 kHz Q 0.7 fitted to the reference's harmonic levels (worst third-octave error 5.5 dB under 4.8 kHz), a 12 % wobble at mesh/25, louder under throttle with the clutch in. The shaft speed is read off the wheels (x final drive 3.73 x reverse ratio 3.40), so it is silent parked or in an automatic. Take: `wip/audio/reverse-gear-and-diff-whine/synth-reverse-saw-matched.wav` (creep at idle, rev to 2800, back).
 
 ### Brake squeal
 status: cut · group: truck
@@ -248,8 +249,9 @@ Needs a flora-density read at the bumper.
 - **Owner, 2026-11-30 (third note):** "nevermind what i said its good on all grass". The grass stays as it is: on all green ground, no 5 mph gate. Crashing through a bush is its own row below.
 
 ### Bush crash
-status: todo · group: world
+status: shipped · group: world
 Driving through a bush (owner, 2026-11-30: "we should add a row for crashing through a bush. similar white noise base is fine. speed dependent"). A white-noise base like the grass hits, louder and brighter with speed, with a burst on entry. Trigger: main.js's bush soft drag (FEAT-06b, `propSystem.bushDragForce` is non-zero while the chassis overlaps a bush); speed from the body velocity. Code: FEAT-345.
+- **In game 2026-12-01 (FEAT-345, 0e5e4b38):** `ambient-audio.js playBushCrash(speed)`, once per bush entry: bandpassed white noise, 600 → 3200 Hz centre, 0.2 → 0.5 s and louder as speed rises to 15 m/s (silent under 1.5 m/s). Take: `in-game-7-18-34-mph-2026-12-01` (rendered offline; entries at 3, 8 and 15 m/s). Waiting for the owner's ear.
 
 ### Tunnel reverb
 status: cut · group: world

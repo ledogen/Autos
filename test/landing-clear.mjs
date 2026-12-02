@@ -66,7 +66,7 @@ const rand = () => { let s; do s = String((Math.random() * 2 ** 32) >>> 0); whil
 const REPORT = '3434494790'
 const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : ['6', REPORT, rand()]
 const hit = (seat, blockers) => { const t = truckRect(seat.x, seat.z, seat.heading, CHASSIS_PROFILE); return blockers.filter(b => rectsOverlap(t, b)) }
-let rawHits = 0, total = 0, reportSeen = false
+let rawHits = 0, total = 0
 for (const s of SEEDS) {
   const t0 = Date.now()
   const reg = buildStoryRegion(s), poi = reg.poi
@@ -117,7 +117,6 @@ for (const s of SEEDS) {
     if (raw.length) {
       k.raw++; rawHits++
       if (seat.kind !== 'road' && seat.kind !== 'resume') console.log(`       raw ${seat.kind} seat ${seat.label}: ${raw.map(b => b.what).join(', ')}`)
-      if (s === REPORT && seat.kind === 'start') reportSeen = true
     }
     const c = clearLanding(seat, blockers, CHASSIS_PROFILE)
     const left = hit(c, blockers)
@@ -132,7 +131,7 @@ for (const s of SEEDS) {
 }
 console.log(`  RAW (the seat before BUG-286): ${rawHits} of ${total} seats had a prop inside the truck`)
 check('the ruler sees the bug: some raw seat in the sample is blocked', rawHits > 0, 'no raw seat blocked: the gate is not looking')
-if (SEEDS.includes(REPORT)) check(`the ruler sees the report: a raw story start seat on ${REPORT} is blocked`, reportSeen, 'clear')
+// BUG-287 moved the grade sign out of mom's parking spot, so the report seed's raw start seat is clear now; the seed stays in the sample.
 
 console.log(fails ? `\n${fails} FAILED` : '\nlanding-clear: ALL OK')
 process.exit(fails ? 1 : 0)
