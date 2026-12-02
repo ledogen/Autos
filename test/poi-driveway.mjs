@@ -1,4 +1,5 @@
 // GATE (FEAT-302, DEC-440 / DEC-498 / DEC-517): every set-back POI pad is reachable from its road by its gravel driveway.
+//   BUG-243 (DEC-589): so is every auto shop, a lay-by one too (its pad levelled with the road at the bay).
 //   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--json=<file>]   (no --seed: the pinned random seeds below)
 //
 // On each seed's story region (test/lib/story-region.mjs, built as main.js builds it), for every POI whose pad is set back:
@@ -33,10 +34,10 @@ for (const s of seeds) {
     const road = r.poi._d.getRoad(), terrain = r.poi._d.getTerrain(), water = r.poi._d.getWater()
     let setBack = 0
     for (const q of r.poi.list()) {
-        if (!((q.setback ?? 0) > 0)) continue
+        if (!((q.setback ?? 0) > 0) && q.type !== 'autoShop') continue
         setBack++
         const d = q.drive
-        if (!d) { fail(s, q, 'set back with no driveway'); continue }
+        if (!d) { fail(s, q, 'set back (or an auto shop) with no driveway'); continue }
         const at = (u, v) => [q.x + q.tx * u + q.nx * v, q.z + q.tz * u + q.nz * v]
         const H = (u, v) => terrain.analyticHeight(...at(u, v)), R = (u, v) => road.sampleRoadTopY(...at(u, v))
         const edgeV = (u) => {   // the ribbon edge's v at u, linear between samples (as driveAt reads it)
@@ -114,7 +115,7 @@ for (const s of seeds) {
         rows.push(row)
         console.log(`seed ${s} ${(q.modelKey ?? q.type).padEnd(16)} ${d.fit.padEnd(8)} grade ${(100 * grade).toFixed(1).padStart(5)}% tilt ${(100 * tilt).toFixed(1).padStart(5)}% road ${(100 * roadGrade).toFixed(1).padStart(5)}% steps ${stepRoad.toFixed(3)} ${stepPad.toFixed(3)} ${stepLot.toFixed(3)} spaces ${spaces} wet ${wet} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}`)
     }
-    console.log(`seed ${s}: ${setBack} set-back pads of ${r.poi.list().length} POIs`)
+    console.log(`seed ${s}: ${setBack} set-back pads and auto shops of ${r.poi.list().length} POIs`)
 }
 
 const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b.length ? 100 * b[Math.min(b.length - 1, Math.floor(p * (b.length - 1) + 0.5))] : NaN }

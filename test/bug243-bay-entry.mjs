@@ -16,7 +16,8 @@
 //   padVsRoad pad height (q.y) minus the road top at the shoulder edge level with the bay (m): how far the flat pad,
 //             set at the road's height at the PAD's middle (poi.js _evaluate step 3), misses the road where the bay is
 //   roadG     the road's grade along the pad (%), setback (0 = lay-by, >0 = set back with a gravel driveway)
-// --opt= prototypes a fix on the LAY-BY auto shops only (monkeypatched here, src/ untouched), to price the owner's options:
+// --opt= prototypes a fix on the LAY-BY auto shops only (monkeypatched here, src/ untouched), to price the owner's options.
+// Since DEC-589 src/poi.js builds option C (_levelBay + the driveway), so run it WITHOUT --opt to measure what ships:
 //   repin  the pad's height is the road's top at the shoulder edge level with the BAY, not the pad's middle
 //   drive  the FEAT-302 gravel driveway mouth across the bay, from the asphalt edge to the pad (as a set-back pad has)
 //   both   repin, then the driveway
