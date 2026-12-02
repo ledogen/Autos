@@ -12543,8 +12543,11 @@ export class RoadSystem {
     // union like any pass, so it runs on past an ownership line to its own toe instead of stopping there.
     _boreSkinCS(nr, aArc, aLat, rawAmp, queryY, wx, wz) {
         const notch = this._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawAmp, wx, wz)
-        if (!notch || !this._params?.boreFunnelUnion || !nr.rivals?.length) return notch
-        return this._carveCrossSectionBlended(nr, aLat, aArc, rawAmp, queryY, wx, wz, notch) ?? notch
+        if (!this._params?.boreFunnelUnion || !nr.rivals?.length) return notch
+        // Past the funnel's own toe (or where it has retired into the hill) the winner adds nothing but its rivals still
+        // count: the fall-through below excludes the whole run, so a self-pass rival would drop out there (a 2.5 m step).
+        const u = this._carveCrossSectionBlended(nr, aLat, aArc, rawAmp, queryY, wx, wz, notch ?? { blendW: 0, gradeY: rawAmp })
+        return u && u.blendW > 1e-4 ? u : notch
     }
 
     // ── FEAT-40: cross-section with self-overlap rival blend ─────────────────────────────────
