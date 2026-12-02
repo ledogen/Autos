@@ -12,7 +12,7 @@ lane: unplaced
 # INFRA-22: Census of how often each job type and each giver's jobs come up
 
 ## Next steps
-A free lane writes a headless census script (rainy-day, in `test/`, not a gate) and reports a table to the owner. Nothing is built in `src/`.
+On main since 2026-12-02 (01a3ea27). Census script `tools/job-census.mjs` and the 300-seed table are on main. Left: the owner reads the table and decides whether any weights change (a separate ticket).
 
 ## Summary
 MEASURED (300 random worlds, 5 game days each, region 1, nothing taken; tool `tools/job-census.mjs`, full table `.planning/research/job-census-2026-12-02.txt`). Two views: by distinct offers posted, and by time an offer sits on a board. By time on the board the commonest jobs are takeout (15 %), firewood and Larry's papers (6 % each), the empty propane pallet (4.4 %), job box (4.0 %), tyres (3.5 %), eggs (3.4 %), scrap drums (3.3 %), windshield (3.0 %), private note (2.8 %). Of 106 job things, 85 sit under 1 % by time on the board, 50 under 0.3 %: all the general-store sundries (axe, shovel, chainsaw, screws, rope, ...) at 0.03 to 0.05 %. Nothing is impossible: all 106 things and all POI types that can post do appear; the only dead end is the gas pump (posts nothing, receives nothing, by design). The school and office each hold about 43 offer-hours per world against 93 for one residence, but equal the gas station and tackle shop; they are not rarer than the other single-instance POIs, just single. Nothing was rebalanced.
@@ -46,3 +46,4 @@ Tables (all of them, with per-seed min..max, sd, worlds absent): `.planning/rese
 ## Log
 - 2026-12-02: minted by the intake scribe from the owner's inbox note. Nothing measured yet.
 - 2026-12-02: census built and run by a lane agent (branch tools/job-census). No weights touched.
+- 2026-12-02: on main: landed on main (01a3ea27).

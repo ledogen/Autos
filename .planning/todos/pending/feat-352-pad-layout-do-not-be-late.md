@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-352: Third pad layout "do not be late": shifting on the shoulders
 
 ## Next steps
-Built on `land/feat-352-third-layout` (not merged). Owner: confirm or change the [DEFAULT] cells (A handbrake, X clutch, B menu), then hands-on with a real pad.
+On main since 2026-12-02 (83ce8063). Left: the owner confirms or changes the [DEFAULT] cells (card `feat352-layout-buttons`: A handbrake, X clutch, B menu), then hands-on with a real pad.
 
 ## Summary
 DEC-582: a third named layout beside Professor and Ventura Highway. RB upshifts, LB downshifts.
@@ -47,3 +47,4 @@ result card, the paper throw tap while aiming), which must be re-checked for a l
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's chat ruling.
 - 2026-12-02 — built on land/feat-352-third-layout. RB/LB shift, A handbrake, X clutch, B menu/back; pump and camp prompts now key off 'B by motion' (VH only) rather than 'RB brakes'. Unverified: a real controller.
+- 2026-12-02: on main: landed on main (83ce8063, DEC-582).
