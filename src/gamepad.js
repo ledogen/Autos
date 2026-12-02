@@ -42,8 +42,8 @@ export const PAD_PARAMS = {
   orbitRate: 2.0,         // rad/s at full deflection (FEAT-133: one rate, aiming a paper too)
   // DEC-583 (owner, 2026-12-01): the chase re-centre is a wait, then a turn back behind the truck at a set speed
   // (src/camera-orbit.js). Settings sliders; the defaults are the old feel.
-  orbitHold: 2.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
-  orbitReturnSpeed: 120,  // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; 120 ≈ the old 2 rad/s)
+  orbitHold: 1.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
+  orbitReturnSpeed: 90,   // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; owner default 2026-12-02)
   reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed centre cursor (map2d.js), and
   // the right stick's vertical zooms about it.

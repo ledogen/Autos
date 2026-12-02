@@ -34,8 +34,8 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   stickDeadzone: 0.10,      // PAD_PARAMS.stickDeadzone — keep equal to gamepad.js's default
   steerShape: 1,            // PAD_PARAMS.steerShape — likewise, 100 % when first toggled on (DEC-489) (0 linear … 1 parabolic … 1.5)
   padLayout: 'Professor',   // PAD_PARAMS.padLayout — DEC-431: 'Professor' · 'Ventura Highway' (gamepad.js PAD_LAYOUTS)
-  orbitHold: 2,             // PAD_PARAMS.orbitHold — DEC-583: orbit re-centre time, s: 0–5 in 0.25 s notches, ORBIT_HOLD_NEVER = never
-  orbitReturnSpeed: 120,    // PAD_PARAMS.orbitReturnSpeed — DEC-583: orbit re-centre speed, deg/s (30–600; 120 ≈ the old 2 rad/s swing)
+  orbitHold: 1,             // PAD_PARAMS.orbitHold — DEC-583: orbit re-centre time, s: 0–5 in 0.25 s notches, ORBIT_HOLD_NEVER = never
+  orbitReturnSpeed: 90,     // PAD_PARAMS.orbitReturnSpeed — DEC-583: orbit re-centre speed, deg/s (30–600); owner default 1 s and 90 deg/s, 2026-12-02
   reverseFlip: true,        // PAD_PARAMS.reverseFlip — DEC-583: the chase camera swings to the front while reversing
   vibration: 1,             // RUMBLE_PARAMS.vibration — controller vibration master: 0 off · 0.5 low · 1 normal · 1.5 high (FEAT-247)
   uiScale: 'small',         // FEAT-248: the 2D layer's size — 'small' (today's, the default) · 'big' (a TV): index.html `html[data-ui-scale=big]` zooms it
