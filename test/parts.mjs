@@ -19,7 +19,7 @@
 //      with the lift kit instead of overwriting it (owner, 2026-10-22).
 //
 // Pure node: no THREE, no DOM.
-import { stepDrivetrain, engineTorqueAt } from '../src/drivetrain.js'
+import { stepDrivetrain, engineTorqueAt, revLimiterCut } from '../src/drivetrain.js'
 import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices, stockPart } from '../data/parts.js'
 import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
 import { REWARD_CATS } from '../data/offers.js'
@@ -230,12 +230,13 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   parts.fit('turbo')
   check('turbo: nothing at 1500 rpm, +30 % from 3000', Math.abs(at(1500) / engineTorqueAt(1500, ENGINES.vulcan30.engineTorqueCurve) - 1.05 * 1.05) < 1e-9
     && Math.abs(at(3750) - 250 * 1.05 * 1.05 * 1.30) < 1e-9)
-  const want = JSON.stringify([params.engine, params.engineTorqueCurve, params.engineInertia])
+  const want = JSON.stringify([params.engine, params.engineTorqueCurve, params.engineInertia, params.engineRedlineRPM])
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }
   putTruck({ parts: parts.snapshot(), gearbox: 'auto' }, st)
   const p2 = { ...RANGER_PARAMS }, ps2 = new PartsSystem({ params: p2, damage: new DamageModel({ params: p2 }) })
   ps2.start(); ps2.restore(loadTruck(0, st).parts)
-  check('save: a saved truck restores its engine and its mods', JSON.stringify([p2.engine, p2.engineTorqueCurve, p2.engineInertia]) === want)
+  check('save: a saved truck restores its engine and its mods (the chip tune\'s limiter too, 5850)', p2.engineRedlineRPM === 5850
+    && JSON.stringify([p2.engine, p2.engineTorqueCurve, p2.engineInertia, p2.engineRedlineRPM]) === want)
   parts.start()
   check('engine: back to stock puts the V6 curve back exactly', JSON.stringify(params.engineTorqueCurve.filter(([r]) => ENGINES.vulcan30.engineTorqueCurve.some(([q]) => q === r)))
     === JSON.stringify(ENGINES.vulcan30.engineTorqueCurve))
@@ -305,6 +306,29 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   check('one ECU at a time: the race ECU swaps the chip tune out', offC.id === 'chipTune' && runParts.fitted.chip === 'chipRace')
   check('one ECU at a time: only its gain is in the curve', Math.abs(engineTorqueAt(3750, params.engineTorqueCurve) - 250 * 1.08 * (1 + engineTorqueAt(3750, PARTS.exhaustRace.torque))) < 1e-9)
   parts.start()
+}
+
+// ── 10. FEAT-189 (DEC-595): the per-mod redline — chip tune +350, cams +250, race ECU +750 on the engine's limiter ─────────
+{
+  const SPEC = { chipTune: 350, camsMod: 250, chipRace: 750 }   // owner, 2026-11-08 (FEAT-189's table)
+  for (const [id, up] of Object.entries(SPEC)) check(`${id}: redline +${up} rpm`, PARTS[id].redlineRpm === up)
+  parts.start()
+  check('stock V6: the limiter at 5500, untouched', params.engineRedlineRPM === 5500 && params.engineRedlineRPM === ENGINES.vulcan30.engineRedlineRPM)
+  parts.fit('chipTune')
+  check('chip tune: V6 limiter 5850', params.engineRedlineRPM === 5850)
+  parts.fit('chipRace'); parts.fit('camsMod')
+  check('race ECU + cams: V6 limiter 6500 (one ECU: the chip tune\'s +350 went with it)', params.engineRedlineRPM === 6500, `${params.engineRedlineRPM}`)
+  // The drivetrain's limiter reads it: full torque at the new redline, half 100 rpm past it, none 200 past.
+  const T = (r) => engineTorqueAt(r, params.engineTorqueCurve) * revLimiterCut(r, params.engineRedlineRPM)
+  check('limiter: the extended curve is read to 6500, cut to half at 6600 and to nothing at 6700',
+    T(6500) > 0 && Math.abs(T(6600) / engineTorqueAt(6600, params.engineTorqueCurve) - 0.5) < 1e-12 && T(6700) === 0)
+  check('extended curve: the V6 past 5800 is the carried-on fall (× the mods), not flat',
+    Math.abs(engineTorqueAt(6250, params.engineTorqueCurve) / engineTorqueAt(6250, ENGINES.vulcan30.engineTorqueCurve) - 1.08 * 1.08) < 1e-9
+    && engineTorqueAt(6250, ENGINES.vulcan30.engineTorqueCurve) < 150)
+  parts.fit('engineI4', null, 'engine')
+  check('I4 with race ECU + cams: limiter 7250', params.engineRedlineRPM === 7250)
+  parts.start()
+  check('back to stock: the limiter back to 5500', params.engineRedlineRPM === 5500)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')

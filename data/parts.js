@@ -372,6 +372,8 @@ export const PARTS = {
     // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
     // headers' −3 % midrange dip, the race exhaust's +4 % midrange, the masses and the shelf weights are [DEFAULT]. The
     // headers' heat is NOT built: no mod has a heat field.
+    // `redlineRpm` (FEAT-189, DEC-595): rpm the part adds to the engine's rev limiter (src/parts.js engineFor), so the
+    // drivetrain's limiter, the tach's red zone and the revs the engine sound follows all move with it. Owner 11-08.
     // `ir` (FEAT-189, DEC-595: "each exhaust should get its own IR"): the exhaust's sound, built in code by src/exhaust-ir.js
     // from the pipe — pipeM its length from the valves to the tail [m], boreMm its bore, open how little muffling is left
     // (0 = factory-grade, 1 = none), modeGain how hard its modes ring, louderDb its level over stock (0 = the stock level).
@@ -392,13 +394,13 @@ export const PARTS = {
     camsStock:     { name: 'Stock cams',           slot: 'cams', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory camshafts.' },
     camsMod:       { name: 'Cams',                 slot: 'cams', family: 'sport', rarity: 'uncommon', price: 15, massKg: 5,
-                     icon: 'engine', torque: [[2500, -0.03], [4000, 0.08]], patch: {}, desc: 'Longer valve timing. Pulls harder up high, softer down low.' },
+                     icon: 'engine', torque: [[2500, -0.03], [4000, 0.08]], redlineRpm: 250, patch: {}, desc: 'Longer valve timing. Pulls harder up high, softer down low.' },
     chipStock:     { name: 'Stock tune',           slot: 'chip', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory engine computer.' },
     chipTune:      { name: 'Chip tune',            slot: 'chip', family: 'sport', rarity: 'uncommon', price: 10, massKg: 0.2,
-                     icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.05]], redlineRpm: 350, patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
     chipRace:      { name: 'Race ECU',             slot: 'chip', family: 'sport', rarity: 'rare', price: 35, massKg: 1,
-                     icon: 'engine', torque: [[0, 0.08]], patch: {}, desc: 'A race engine computer in place of the factory one. More pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.08]], redlineRpm: 750, patch: {}, desc: 'A race engine computer in place of the factory one. More pull everywhere.' },
     inductionNone: { name: 'No forced induction',  slot: 'induction', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The engine breathes on its own.' },
     turbo:         { name: 'Turbo',                slot: 'induction', family: 'sport', rarity: 'legendary', price: 60, massKg: 15,

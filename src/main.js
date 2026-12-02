@@ -11650,7 +11650,7 @@ function loop (t) {
   gaugeCluster.setCheckEngine(damageModel.get('engine') <= DAMAGE_PARAMS.engineKnee)   // FEAT-34 round 2
   gaugeCluster.setOverheat(damageModel.tempGaugeFrac() > 1)                           // past H = tempHotC
   _renderPumpDisplay(frameTime)
-  gaugeCluster.setRedline(RANGER_PARAMS.engineRedlineRPM)   // repaints the tach face only on an engine swap
+  gaugeCluster.setRedline(RANGER_PARAMS.engineRedlineRPM)   // repaints the tach face only on a change (an engine swap, a FEAT-189 redline mod)
   {
     // FEAT-126 gear readout: the manual's own gate (N while a shift is in the synchro), the automatic's
     // D + gear or R (activeGear 0 = reversing).

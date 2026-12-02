@@ -67,13 +67,14 @@ const CURVE_STEP_RPM = 250
 /**
  * FEAT-325: the engine params a fitted set makes — the engine part's data/engines.js entry, its curve scaled by its
  * `torqueX` (the I4's detune) and by (1 + gain) of every fitted power mod's `torque` curve at each rpm, its inertia
- * by every mod's `inertiaX`. Pure; null when the engine socket holds no engine entry.
+ * by every mod's `inertiaX`, its rev limiter raised by every mod's `redlineRpm` (FEAT-189). Pure; null when the engine
+ * socket holds no engine entry.
  */
 export function engineFor (fitted) {
     const e = PARTS[fitted.engine]
     const base = e && ENGINES[e.engine]
     if (!base) return null
-    const mods = Object.values(fitted).map(id => PARTS[id]).filter(p => p?.torque || p?.inertiaX)
+    const mods = Object.values(fitted).map(id => PARTS[id]).filter(p => p?.torque || p?.inertiaX || p?.redlineRpm)
     const c = base.engineTorqueCurve, lo = c[0][0], hi = c.at(-1)[0]
     const rpms = new Set(c.map(([r]) => r))
     for (let r = Math.ceil(lo / CURVE_STEP_RPM) * CURVE_STEP_RPM; r < hi; r += CURVE_STEP_RPM) rpms.add(r)
@@ -84,6 +85,7 @@ export function engineFor (fitted) {
         // An unmodded, untuned engine keeps its own curve object (free roam's stock V6 is bit-identical to main).
         engineTorqueCurve: !mods.length && (e.torqueX ?? 1) === 1 ? c : [...rpms].sort((a, b) => a - b).map(r => [r, engineTorqueAt(r, c) * gain(r)]),
         engineInertia: mods.reduce((J, m) => J * (m.inertiaX ?? 1), base.engineInertia),
+        engineRedlineRPM: mods.reduce((r, m) => r + (m.redlineRpm ?? 0), base.engineRedlineRPM),
         exhaustIr: PARTS[fitted.exhaust]?.ir ?? null,   // FEAT-189: the exhaust's sound (src/engine-audio.js setExhaustIr)
     }
 }
