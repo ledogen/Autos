@@ -902,7 +902,7 @@
     /* The pad's B-hold icon menu (src/hud-menu.js) wears the same lit look on its pick, and wakes the
        column's usable icons while it is held — the locked park zone's stay down, as they are off it. */
     body.hud-menu-on .hud-icon { opacity: 0.85; }
-    body.hud-menu-on #park-zone.locked .hud-icon { opacity: 0.35; }
+    body.hud-menu-on #park-zone.locked .hud-row:not(#inv-dock) .hud-icon { opacity: 0.35; }
     body:has(#inv-screen.open) #inv-icon, body:has(#dmg-screen.open) #dmg-icon, #hud-icons .hud-icon.menu-sel,
     #job-cancel.menu-sel {   /* FEAT-125: the job's abandon button is the B menu's last entry (hud-menu.js) */
       opacity: 1; border-color: var(--accent-story);
@@ -1548,7 +1548,7 @@
        the list (body.hud-menu-on = held B on the pad or the keyboard; body.hud-list = the mouse over the column, or the abandon armed)
        moves NOTHING: the column keeps its 44 px, the rows grow to the right over the panel (width 280) and a frame (#hud-icons::after) is
        drawn behind the words. The whole row (symbol, key, words) is one target: highlight and click. States: plain = cannot act (dim),
-       .ready = can act, .on = in use (an olive ring); body.rolling (truck moving) greys every symbol but the tent and Job details. */
+       .ready = can act, .on = in use (an olive ring); body.rolling (truck moving) greys every symbol but the tent, Job details and Inventory (DEC-578). */
     body.roamer #hud-icons { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 0;
       background: var(--r-paper); border: 2px solid var(--r-ink); border-right: 0; box-sizing: border-box; width: 44px; pointer-events: auto; }   /* 44 = 5 + 32 + 5 + the border: the width, open or shut */
     body.roamer #job-block:not(.has-job, .objective) #hud-icons { border-right: 2px solid var(--r-ink); }
@@ -1596,7 +1596,7 @@
     body.roamer #hud-icons .hud-icon.menu-sel, body.roamer #job-cancel.menu-sel { box-shadow: none; }
     /* DEC-570: the truck is moving: every symbol goes grey but the tent (the brake latch makes camp). Job details works moving too
        (DEC-573 reversed the grey). */
-    body.roamer.rolling .hud-icon:not(#camp-icon, #close-icon, #jobdet-icon) { opacity: 0.38; }   /* DEC-573: Job details works moving too */
+    body.roamer.rolling .hud-icon:not(#camp-icon, #close-icon, #jobdet-icon, #inv-icon.ready) { opacity: 0.38; }   /* DEC-573: Job details works moving too */
     body.roamer.rolling #camp-icon { opacity: 1; }
     body.roamer.rolling #job-cancel { color: var(--r-dim); }
     /* The list: the rows grow right over the panel; the frame is the words' paper. */
@@ -1606,9 +1606,9 @@
       background: var(--r-paper); border: 2px solid var(--r-ink); border-left: 0; box-sizing: border-box; }
     body.roamer:is(.hud-menu-on, .hud-list) :is(#hud-icons, #park-zone) .hud-row, body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { width: 280px; font-size: 13px; }
     body.roamer:is(.hud-menu-on, .hud-list) .hud-row::after { content: attr(data-name); order: 1; flex: 1; padding-left: 8px; font-weight: 700; white-space: nowrap; }
-    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::before { content: 'park first'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
-    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row::after { color: var(--r-dim); }
-    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-icon { opacity: 0.35; }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row:not(#inv-dock)::before { content: 'park first'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row:not(#inv-dock)::after { color: var(--r-dim); }
+    body.roamer:is(.hud-menu-on, .hud-list) #park-zone.locked .hud-row:not(#inv-dock) .hud-icon { opacity: 0.35; }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.unparked { color: var(--r-dim); }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel.armed { background: var(--r-red); color: var(--r-white); }
     body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { margin-right: 8px; }

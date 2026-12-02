@@ -29,7 +29,8 @@ const abandon = () => { const b = document.getElementById('job-cancel'); return 
 
 /** The column's usable icons, top to bottom as drawn (CSS `order` puts inventory first), then the abandon button. */
 const usable = () => [...document.querySelectorAll('#hud-icons .hud-icon')]
-  .filter(el => el.offsetParent !== null && !el.closest('#park-zone.locked') && (el.id !== 'close-icon' || document.body.classList.contains('roamer')))
+  .filter(el => el.offsetParent !== null && (!el.closest('#park-zone.locked') || el.matches('#inv-icon.ready')) &&   // FEAT-350: Inventory opens moving
+     (el.id !== 'close-icon' || document.body.classList.contains('roamer')))
   .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
   .concat(abandon() ?? [])
 /** DEC-443 (FEAT-305): the menu walks every usable icon, in the tutorial too; one its lesson locks is refused when picked

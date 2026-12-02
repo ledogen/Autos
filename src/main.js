@@ -4210,7 +4210,7 @@ const inventorySystem = new InventorySystem({
 const _MEAL_NOTE = { all: 'You are too full. Eating this now would waste it.',
   some: 'You are nearly full. Some of this would go to waste.' }
 const _mealNote = (holdH) => _MEAL_NOTE[daySystem.mealWaste(holdH)] ?? null
-// Parked only, like V; a POI that owns the brake here blocks it the same way (_updateParkTriggers).
+// DEC-578: opens moving too; a POI that owns the brake here (or a cart) shuts it. Only eating works moving.
 const inventoryScreen = new InventoryScreen(inventorySystem, vehicleState, {
   isSuppressed: () => menuStage.isActive(),
   isBlocked: () => damageScreen.blocked || serviceCenter.cart.length > 0,   // FEAT-212: nothing used or dropped behind a cart a discard puts back
