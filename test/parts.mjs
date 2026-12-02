@@ -27,7 +27,9 @@ import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
 import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
-import { PartsSystem, runParts } from '../src/parts.js'
+import { PartsSystem, runParts, engineFor } from '../src/parts.js'
+import { dynoHtml, dynoCurve, dynoScale, isPowerMod, DYNO_BOX, DYNO_STEP_RPM } from '../src/dyno.js'
+import { NM_TO_LBFT, KW_TO_HP } from '../src/units.js'
 import { DamageModel } from '../src/damage.js'
 import { truckConfig, massLimits } from '../src/load-verdict.js'
 import { ENGINES } from '../data/engines.js'
@@ -329,6 +331,40 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   check('I4 with race ECU + cams: limiter 7250', params.engineRedlineRPM === 7250)
   parts.start()
   check('back to stock: the limiter back to 5500', params.engineRedlineRPM === 5500)
+}
+
+// ── 11. FEAT-189 (DEC-595): the shop's dyno sheet plots the drivetrain's own torque — read the plotted points back ─────────
+{
+  const { W, H, L, R, T, B } = DYNO_BOX
+  check('dyno: drawn for the torque and redline mods, not the light flywheel or the stock parts',
+    isPowerMod('chipRace') && isPowerMod('exhaustHeaders') && isPowerMod('turbo') && !isPowerMod('flywheelLight') && !isPowerMod('exhaustStock'))
+  for (const [id, engine] of [['chipRace', 'engineStock'], ['exhaustHeaders', 'engineI4'], ['turbo', 'engineStock']]) {
+    const sets = { stock: { engine }, mod: { engine, [PARTS[id].slot]: id } }
+    const { xMax, yMax } = dynoScale([dynoCurve(sets.stock), dynoCurve(sets.mod)])
+    const html = dynoHtml(id, engine)
+    const lines = [...html.matchAll(/<polyline class="(tq|hp)( stock)?" points="([^"]+)"\/>/g)]
+    let worst = 0, n = 0, span = true
+    for (const [, q, st, pts] of lines) {
+      const e = engineFor(st ? sets.stock : sets.mod)
+      const xy = pts.split(' ').map(s => s.split(',').map(Number))
+      const rpmAt = (px) => Math.round((px - L) / (W - L - R) * xMax / DYNO_STEP_RPM) * DYNO_STEP_RPM
+      span &&= rpmAt(xy[0][0]) === e.engineIdleRPM && rpmAt(xy.at(-1)[0]) === e.engineRedlineRPM + 200 && xy.length === (e.engineRedlineRPM + 200 - e.engineIdleRPM) / DYNO_STEP_RPM + 1
+      for (const [px, py] of xy) {
+        const rpm = rpmAt(px)
+        const nm = engineTorqueAt(rpm, e.engineTorqueCurve) * revLimiterCut(rpm, e.engineRedlineRPM)   // the drivetrain's own
+        const want = q === 'tq' ? nm * NM_TO_LBFT : nm * rpm * Math.PI / 30 / 1000 * KW_TO_HP
+        worst = Math.max(worst, Math.abs((1 - (py - T) / (H - T - B)) * yMax - want)); n++
+      }
+    }
+    // The SVG rounds to 0.1 unit: 0.05 of a ~90-unit-tall box is under 0.25 lb·ft or hp at these scales.
+    check(`dyno ${id} on ${engine}: four lines, ${n} plotted points within ${worst.toFixed(3)} of the drivetrain's torque/power, idle to the limiter's cut`,
+      lines.length === 4 && span && worst < 0.25, `${lines.length} lines, worst ${worst}`)
+    const red = [...html.matchAll(/<line class="red( stock)?" x1="([\d.]+)"/g)].map(m => Math.round((+m[2] - L) / (W - L - R) * xMax / 10) * 10)
+    check(`dyno ${id}: the limiter marked at ${engineFor(sets.mod).engineRedlineRPM}`, red.at(-1) === engineFor(sets.mod).engineRedlineRPM, red.join())
+  }
+  check('dyno race ECU on the V6: the peaks labelled 157 → 170 hp @ 5200, 184 → 199 lb·ft, redline 5500 → 6250',
+    /power 157 → 170 hp @ 5200/.test(dynoHtml('chipRace', 'engineStock')) && /torque 184 → 199 lb·ft/.test(dynoHtml('chipRace', 'engineStock'))
+    && /redline 5500 → 6250/.test(dynoHtml('chipRace', 'engineStock')))
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')

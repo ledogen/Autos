@@ -42,7 +42,7 @@
  * reads it and the DOM only (the inventory-screen.js layout).
  */
 
-import { PARTS, SLOTS, REPAIRS, REPAIR_CAP, socketsFor } from '../data/parts.js'
+import { PARTS, SLOTS, REPAIRS, REPAIR_CAP, socketsFor, stockPart } from '../data/parts.js'
 import { RARITY_COLOR } from './ui-colors.js'
 import { ITEMS } from '../data/items.js'
 import { TRACKS, DAMAGE_PARAMS } from './damage.js'
@@ -52,6 +52,8 @@ import { bandColor } from './damage-screen.js'
 import { formatGameDuration, formatDue } from './offer-board.js'
 import { shelfName } from './shop-stock.js'
 import { BACK_BUTTON } from './park-badge.js'
+import { runParts } from './parts.js'
+import { isPowerMod, dynoHtml } from './dyno.js'
 
 // UI-STYLE.md: a Story card (the shop talking) — tokens only, square panel, story buttons. The screen
 // itself lets the pointer through, so a drag on the world still orbits the camera round the truck.
@@ -153,6 +155,22 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-kids { margin-left: 6px; padding-left: 6px; border-left: 2px solid var(--accent-story); }   /* FEAT-212: one level in */
 #svc-screen .sv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 4px 0; font-size: 14px; }
 #svc-screen .sv-empty { font-size: 14px; color: var(--text-faint); padding: 4px 0; }
+/* FEAT-189 (DEC-595): a power mod's dyno sheet (src/dyno.js) — power bright, torque story-blue, stock thin, the limiter dashed red */
+#svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 0; }
+#svc-screen .sv-dyno text { fill: var(--text-dim); font: 12px var(--font); }
+#svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
+#svc-screen .sv-dyno .axis { stroke: var(--line-control); stroke-width: 1; }
+#svc-screen .sv-dyno polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+#svc-screen .sv-dyno .stock { stroke-width: 1; }
+#svc-screen .sv-dyno .hp { stroke: var(--text-bright); }
+#svc-screen .sv-dyno .tq { stroke: var(--accent-story); }
+#svc-screen .sv-dyno .red { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 4 3; }
+#svc-screen .sv-dyno .red.stock { stroke-width: 1; opacity: 0.6; }
+#svc-screen .sv-dyleg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 12px; color: var(--text-dim); }
+#svc-screen .sv-dyleg i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; }
+#svc-screen .sv-dyleg i.hp { background: var(--text-bright); }
+#svc-screen .sv-dyleg i.tq { background: var(--accent-story); }
+#svc-screen .sv-dyleg i.red { background: var(--bad); }
 `
 
 /** Condition, coloured by the damage screen's bands (the palette's one owner, UI-STYLE.md §3). */
@@ -607,6 +625,7 @@ export class ServiceScreen {
     const fitQ = sockets.length && s.buyQuote(i, sockets[0]), carry = s.buyQuote(i)
     const why = s.locked?.(e) ?? null, ok = !why   // DEC-356: a row the shop will not sell now (main.js says why), its buttons off
     return `<div data-slot="${i}" data-item="${e.id}"><div class="sv-row"><span class="sv-name sv-desc sv-clamp">${PARTS[e.id]?.desc ?? ITEMS[e.id].desc}</span></div>`   // the row's padding: as My items' first line
+      + (isPowerMod(e.id) ? dynoHtml(e.id, runParts.fitted.engine ?? stockPart('engine')) : '')   // FEAT-189: the dyno sheet
       + (why ? `<div class="sv-row"><span class="sv-name sv-desc">${why}</span></div>` : '')
       + (sockets.length ? this._act('Fit on the truck', fitQ, sockets.length > 1   // a tire or wheel names its corner
         ? sockets.map(sk => btn('buy', where(sk), ok, `data-slot="${i}" data-socket="${sk}"`)).join(' ')
