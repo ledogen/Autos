@@ -434,13 +434,16 @@ body.roamer #dmg-screen[class*="diag-"] .ds-row:hover, body.roamer #dmg-screen[c
 #dmg-screen.diag-b .ds-pane { grid-area: pane; }
 #dmg-screen.diag-b .ds-row { padding: 8px 10px; }
 #dmg-screen.diag-b .dr-top { font-size: 14px; }
-/* Big UI (1.4x zoom, 514 css px of a 720 screen): shorter drawing, a detail pane that scrolls instead of growing, tighter rows */
-/* Round two (DEC-586): the window keeps the on-screen width it has at normal size (718 px, so 513 css px here); the columns give way, the text grows. */
+/* Big UI (1.4x zoom, 514 css px of a 720 screen): shorter drawing, tighter rows */
+/* Round two (DEC-586): the window keeps the on-screen width it has at normal size (718 px, so 513 css px here); the columns give way, the text grows.
+   The description takes the whole width under both columns; the list is only as tall as the drawing and scrolls (contain: size = it asks the row for no height). */
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
-html[data-ui-scale=big] #dmg-screen.diag-a .ds-body { grid-template-columns: 170px minmax(0, 1fr); }
-html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { grid-template-columns: minmax(0, 1fr) 230px; }
+html[data-ui-scale=big] #dmg-screen.diag-a .ds-body { grid-template-columns: 170px minmax(0, 1fr); grid-template-areas: "side fig" "pane pane"; }
+html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-side { contain: size; }
+html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-list { min-height: 0; overflow-y: auto; }
 html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { min-height: 0; }
-html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(40vh / var(--ui-zoom)); }
+html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(34vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen.diag-b .ds-svg { height: calc(34vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen.diag-b .ds-row { padding: 3px 8px; }
 html[data-ui-scale=big] #dmg-screen.diag-b .dr-top { font-size: 12px; }
