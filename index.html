@@ -1600,6 +1600,8 @@
     body.roamer .hud-row > :is(#camp-prompt, #recovery-card) { position: absolute; left: calc(100% + 2px); bottom: -2px; width: 320px; box-sizing: border-box; background: var(--r-paper); }
     body.roamer #job-block:is(.has-job, .objective) .hud-row > :is(#camp-prompt, #recovery-card) { left: 100%; }
     body.roamer #job-block:has(:is(#camp-prompt, #recovery-card)[style*="block"]) #jb-panel { margin-left: 320px; }
+    /* The open list's rows are 280 wide over a 44 px column (they overflow, the layout keeps 44), so the pop-out starts 236 px further right and the panel yields by that much more. */
+    body.roamer:is(.hud-menu-on, .hud-list) #job-block:has(:is(#camp-prompt, #recovery-card)[style*="block"]) #jb-panel { margin-left: 556px; }
     /* Abandon job: a red cross like the other symbols, its key under it; the words show only in the list. */
     body.roamer #job-cancel { width: 100%; border: 0; border-radius: 0; background: none; color: var(--r-red); font: 700 0/1 var(--font); text-align: left; white-space: nowrap; pointer-events: auto; }
     body.roamer #job-cancel::before { content: '\2715'; flex: none; width: 32px; height: 32px; padding-bottom: 12px; box-sizing: border-box; text-align: center; font-size: 20px; line-height: 20px; font-weight: 700; }
