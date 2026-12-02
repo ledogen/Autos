@@ -12,7 +12,10 @@ lane: unplaced
 # FEAT-353: Redesign the orbit (chase) camera as simply as possible
 
 ## Next steps
-A camera lane (Opus) builds it (2026-12-01).
+Owner: drive the branch `land/feat-353-orbit-camera` and judge the feel. Settings (main menu or pause → settings →
+controller): **orbit re-centre time** (0–5 s in 0.25 s steps, then **never**), **orbit re-centre speed** (30–600 °/s,
+default 120 ≈ the old swing), **camera flip when reversing** (on/off, default on). Try a look-back at speed and let go,
+with 0 s and 120 °/s, then 600 °/s; drift a corner; back up with the flip off.
 
 ## Summary
 DEC-583. The camera always faces the truck. It still trails further behind at speed. Two settings: re-centre time
@@ -26,12 +29,12 @@ centre trails the truck by roughly speed / 5 metres and the view cuts across the
 strength" slider (DEC-575, now superseded) blends two swing shapes and has no felt effect.
 
 ## Tracker
-- [ ] Camera always looks at the truck (no trailing orbit centre), at every speed and during a re-centre
-- [ ] Distance lag at speed kept
-- [ ] Re-centre time 0 to 5 s, last stop "never"
-- [ ] Re-centre speed slider (replaces the strength blend), default = the old feel
-- [ ] Checkbox: flip the camera when reversing
-- [ ] Terrain collision kept (camera never under ground or through a cut)
+- [x] Camera always looks at the truck (no trailing orbit centre), at every speed and during a re-centre — test/camera-orbit.mjs (a): ≤ 0.001° (main 52.7° at 30 m/s)
+- [x] Distance lag at speed kept — 6 + v/5 m, main's curve exactly (b)
+- [x] Re-centre time 0 to 5 s, last stop "never" (c)
+- [x] Re-centre speed slider (replaces the strength blend), default = the old feel (d)
+- [x] Checkbox: flip the camera when reversing (e)
+- [x] Terrain collision kept (camera never under ground or through a cut) (f) + boom gates
 - [ ] Gates + smoke + pad-e2e
 - [ ] Owner feel
 
@@ -44,7 +47,8 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
 - FEAT-337
 
 ## Files
-- `src/camera.js` · `src/camera-boom.js` · `src/settings.js` · `src/gamepad.js` · `src/main.js` · `src/debug.js`
+- `src/camera-orbit.js` (new: the orbit, pure) · `src/camera.js` · `src/settings.js` · `src/gamepad.js` · `src/main.js` (rows) ·
+  `src/debug.js` · `index.html` (settings rows) · `test/camera-orbit.mjs` (new gate) · `test/camera-follow-clock.mjs` · `test/pad-e2e.mjs`
 
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's answer on card feat337-orbit-sliders.
