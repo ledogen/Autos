@@ -12,7 +12,7 @@ lane: engine & world
 # BUG-277: A road's bank reversing through an S-bend leaves a bump on plain road
 
 ## Next steps
-**Built (owner picked C, DEC-589): the bank's slew corners are rounded over 16 m at the root, `_computeCamberArrays`.**
+**Built (owner picked C, DEC-590): the bank's slew corners are rounded over 16 m at the root, `_computeCamberArrays`.**
 Branch `land/bug-277-bank-rounding` (worktree `CarGame-bug277c`), awaiting the orchestrator's smoke + landing.
 - Last box: an owner drive through an S-bend in the outer lane (the in-lane wheel is where the old 8.4 % slope step was).
 - Then close. The whole-track worst (29 cm) is not bank: it is the off-centre vertex step in the Description's last
@@ -91,12 +91,12 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
 
 ## Tracker
 - [x] Census: bank-reversal bumps on plain road over random seeds (one terrain now: the rounded ridges landed, BUG-258)
-- [x] Root fix: option C (owner, DEC-589), built in `_computeCamberArrays`; MESH == PHYSICS by construction (one routine)
+- [x] Root fix: option C (owner, DEC-590), built in `_computeCamberArrays`; MESH == PHYSICS by construction (one routine)
 - [x] A gate: `test/bank-slew-rounding.mjs` pins the rounding on a synthetic S-bend (fast; pure maths, no world build)
 - [ ] Owner drive: an S-bend in the outer lane
 
 ## Open questions
-- A C1 core bank at connectors needs DEC-461's "runs evenly" re-ruled: owner's (not part of DEC-589).
+- A C1 core bank at connectors needs DEC-461's "runs evenly" re-ruled: owner's (not part of DEC-590).
 
 ## Files
 `src/road.js` (`_computeCamberArrays`) · `data/ranger.js` (`camberRoundM`) · `test/bank-slew-rounding.mjs` · `test/gates.mjs` ·
@@ -108,7 +108,7 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
   12 random seeds, 477 km: 2.4 slew corners and 2.6 reversals per km; in-lane bank bump median 7.8 cm at reversals.
   Closed form l·r·L/4 holds (0.94×); θ'' ∝ 1/step at a corner (C0). Unverified: cures are script patches on the 0.5 m
   grid; the game stores bank per 4 m point, so a built rounding must be checked on the real profile. No src change.
-- 2026-12-02: built C (DEC-589): every stored bank = the exact mean of the marched bank over a centred 16 m window
+- 2026-12-02: built C (DEC-590): every stored bank = the exact mean of the marched bank over a centred 16 m window
   (`camberRoundM`, window shrinks symmetrically at run ends so start/end and the BUG-19 seed chain are unchanged).
   Census, 12 seeds, in lane: bank part at reversals 7.8/13.9/25.3 → 2.9/4.2/7.5 cm (med/p90/worst); slope step at slew
   corners 6.1/8.2/13.2 → 1.9/2.1/3.8 % (residual = l·r·4/16 from the 4 m point spacing). Steady-corner bank ≤ 0.03°.

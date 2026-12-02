@@ -759,7 +759,7 @@ export const RANGER_PARAMS = {
   // camberArcWindow: the arc length (m) over which a run's curvature is measured for its camber —
   // a fixed distance, not a point count, so banking does not depend on point spacing (BUG-12).
   camberArcWindow: 20,     // m
-  // camberRoundM: the length (m) over which each corner of the bank's slew is rounded (BUG-277, DEC-589): every stored
+  // camberRoundM: the length (m) over which each corner of the bank's slew is rounded (BUG-277, DEC-590): every stored
   // bank is the mean of the slew-limited bank over this centred window, so the bank's slope is continuous (no l·r grade
   // break on a wheel track). Peak rate and a held bank ≥ this long are unchanged. 0 = off (the census's before).
   camberRoundM: 16,        // m

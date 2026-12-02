@@ -1,4 +1,4 @@
-// GATE (BUG-277, DEC-589) — the bank's slew corners are rounded over camberRoundM (16 m), at the root.
+// GATE (BUG-277, DEC-590) — the bank's slew corners are rounded over camberRoundM (16 m), at the root.
 // _computeCamberArrays is the one bank routine the ribbon, the carve, physics and gradeY/surface read. On a synthetic
 // S-bend (4 m points, like the network's) this pins:
 //   1. the in-lane wheel track's bank bump (l·sin θ under an 8 m straightedge, l = 3.215 m) at the slew corners is
@@ -36,7 +36,7 @@ const th = (p) => Float64Array.from({ length: n + 1 }, (_, i) => lerp(p, i * H))
 const tb = th(built), tr = th(raw)
 const worstBump = (t) => { let w = 0; for (let i = 8; i <= n - 8; i++) w = Math.max(w, Math.abs(LANE * (Math.sin(t[i]) - (Math.sin(t[i - 8]) + Math.sin(t[i + 8])) / 2))); return w }
 
-check(RANGER_PARAMS.camberRoundM === 16, `camberRoundM is 16 m (DEC-589): ${RANGER_PARAMS.camberRoundM}`)
+check(RANGER_PARAMS.camberRoundM === 16, `camberRoundM is 16 m (DEC-590): ${RANGER_PARAMS.camberRoundM}`)
 const bB = worstBump(tb), bR = worstBump(tr)
 check(bR > 0.12, `unrounded march: in-lane bank bump ${(bR * 100).toFixed(1)} cm > 12 cm (the check bites)`)
 check(bB < 0.06, `rounded: in-lane bank bump ${(bB * 100).toFixed(1)} cm < 6 cm`)

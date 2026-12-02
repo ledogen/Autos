@@ -12842,7 +12842,7 @@ export class RoadSystem {
             camberRad[i] = prev
         }
 
-        // BUG-277 (DEC-589): round the corners of the bank's slew. The march above is a rate clamp, so the
+        // BUG-277 (DEC-590): round the corners of the bank's slew. The march above is a rate clamp, so the
         // bank's slope jumps where the 1.5 °/m limit starts or stops binding: a grade break of l·r on a wheel
         // track l m off the centre line (16.8 cm under an 8 m straightedge for the in-lane outer wheel).
         // Rule: each stored bank becomes the mean of the marched bank (piecewise-linear between points,

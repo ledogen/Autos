@@ -136,7 +136,7 @@ export const GATES = [
   { file: 'junction-edge-lip.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-122/123/137: no lip or step at the edge of ringed junctions on random seeds' },
   { file: 'bank-slew-rounding.mjs', subsystem: 'road', cost: 'fast', extraDeps: [],
-    desc: 'BUG-277/DEC-589: the bank\'s slew corners are rounded over 16 m; rate, steady-corner bank and run ends unchanged' },
+    desc: 'BUG-277/DEC-590: the bank\'s slew corners are rounded over 16 m; rate, steady-corner bank and run ends unchanged' },
   { file: 'bank-steps.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-129/130: carved ground beside roads has no cliffs the earthwork does not have' },
   { file: 'story-region-gates.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
