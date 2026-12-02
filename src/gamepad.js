@@ -32,6 +32,9 @@ export const PAD_PARAMS = {
   // Oversteer assist: ON = the stick commands the front slip angle, δ = θ_f + stick·steerSlipFrac·α_opt — centre stick
   // lets the wheels follow the front axle's travel, so a slide countersteers itself hands-off.
   oversteerAssist: false,
+  // Its strength G: δ = G·θ_f + stick·α*. 1 = the wheels follow the front axle's travel in full (the first build: a tank
+  // slapper on the correction, owner 2026-12-01); DEC-585 halved it.
+  oversteerGain: 0.5,
   steerSlipFrac: 0.9,     // k: fraction of α_opt at full stick (0.9 → 15.6° on the shipped tire)
   steerSlipVLo:  4,       // m/s — below this both assists give the plain full-lock stick…
   steerSlipVHi:  8,       // m/s — …blended linearly to the slip law by here (and in reverse: full lock)

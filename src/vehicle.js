@@ -114,11 +114,13 @@ export function frontAxleTravel (vs, params) {
  * θ_f (low-passed, steerSlipTau) and α* = steerSlipFrac·optimalSlipAngle; w blends 0 → 1 over steerSlipVLo…VHi of
  * front-axle speed (0 in reverse), and at w = 0 the window is plain full lock either side of straight.
  *   Steering assist alone: centre 0, each side capped at clamp(±θ_f + α*, 0, full lock) — full stick puts the front at α*
- *     on turn-in, and steering INTO a spin past α* gets nothing. Oversteer assist: centre θ_f, the edges θ_f ± α* (in full
- *     lock): the stick commands the front slip angle, and hands off the wheels follow the front axle's travel.
+ *     on turn-in, and steering INTO a spin past α* gets nothing. Oversteer assist: centre G·θ_f (G = oversteerGain), each
+ *     edge the nearer of G·θ_f ± α* and θ_f ± α* (in full lock): at G = 1 the stick commands the front slip angle and hands
+ *     off the wheels follow the front axle's travel; DEC-585 runs G = 0.5, half that self-countersteer, and the edges
+ *     still never put the front past α*.
  *   With the steering assist on (alone or with the other), while the truck oversteers (traction.js's ESC test) the
  *     countersteer side opens to full lock, so a slide can be caught at once. Both on = the oversteer assist's window
- *     plus that unlock; its turn-in edge already IS the steering assist's cap.
+ *     plus that unlock; its turn-in edge is never past the steering assist's cap.
  */
 function slipSteerWindow (vs, params, dt) {
   const P = PAD_PARAMS, full = params.maxSteerAngle
@@ -131,9 +133,11 @@ function slipSteerWindow (vs, params, dt) {
   const clampF = (v) => Math.max(-full, Math.min(full, v))
   let lo, hi, centre
   if (P.oversteerAssist) {
-    centre = clampF(th * w)
-    const span = full + (aStar - full) * w
-    hi = Math.min(full, centre + span); lo = Math.max(-full, centre - span)
+    // DEC-585: centre G·θ_f, half the self-countersteer. Each edge is the nearer of G·θ_f ± α* and θ_f ± α*, so the stick
+    // never asks the front for more slip than α*: past it there is no more turning force, only scrub.
+    const c1 = th * w, span = full + (aStar - full) * w
+    centre = clampF(P.oversteerGain * c1)
+    hi = Math.min(full, Math.min(centre, c1) + span); lo = Math.max(-full, Math.max(centre, c1) - span)
   } else {
     centre = 0
     hi = full + (Math.max(0, Math.min(full, th + aStar)) - full) * w

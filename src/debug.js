@@ -180,6 +180,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   const padFolder = vehicleFolder.addFolder('Controller (FEAT-125)')
   padFolder.add(PAD_PARAMS, 'steerAssist').name('Steering assist (slip cap, opens in a slide)')   // FEAT-338 (DEC-537)
   padFolder.add(PAD_PARAMS, 'oversteerAssist').name('Oversteer assist (stick = front slip)')
+  padFolder.add(PAD_PARAMS, 'oversteerGain', 0, 1, 0.05).name('Oversteer assist strength (× front travel)')   // DEC-585
   padFolder.add(PAD_PARAMS, 'steerSlipFrac', 0.5, 1.2, 0.05).name('Assist slip at full stick (× best angle)')
   padFolder.add(PAD_PARAMS, 'stickDeadzone', 0, 0.2, 0.02).name('Stick deadzone')
   padFolder.add(PAD_PARAMS, 'triggerDeadzone', 0, 0.2, 0.01).name('Trigger deadzone')
