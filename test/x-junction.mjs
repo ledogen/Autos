@@ -77,7 +77,9 @@ function steepestNear(road, key, x, z) {
     }
     return max
 }
-// promoted nodes whose leg count is not 3 (a T) or 4 (an X), or whose legs' decks at the node part by >= 1 cm
+// promoted nodes whose leg count is not 2 (BUG-179's trunkEnds bend: the winner ends at its fork and runs on into the
+// side road, so _v2CommitPromotion builds no piece back to the shared node), 3 (a T) or 4 (an X), or whose legs' decks at
+// the node part by >= 1 cm
 function badNodes(road) {
     const bad = []
     let xs = 0
@@ -85,7 +87,7 @@ function badNodes(road) {
         const pr = road._promoted.get(nk)
         if (!pr) continue
         if (inc.length === 4) xs++
-        if (inc.length !== 3 && inc.length !== 4) { bad.push(`${nk}: ${inc.length} legs`); continue }
+        if (inc.length < 2 || inc.length > 4) { bad.push(`${nk}: ${inc.length} legs`); continue }
         for (const k of inc) {
             const e = road._network.get(k), atA = road._proto.graph.key(e.cellA) === nk
             const dy = Math.abs(road.runProfile(atA ? 0 : e.polyCum.at(-1), k).gradeY - pr.pos.y)
@@ -117,7 +119,7 @@ for (const [s, x, z, cls, ceil = 0, cap = CAP] of SITES) {
     const msg = `seed ${s} site (${x}, ${z}): ${near} runs within ${NEAR} m, steepest 10 m ${worst.toFixed(1)} % (${worstKey}; cap ${cap} %)`
     if (ceil) console.log(`[REPORT] ${msg}`); else ok(worst <= cap, msg)
     const { bad, xs } = badNodes(road)
-    ok(bad.length === 0, `seed ${s}: ${road._promoted.size} promoted nodes (${xs} X), every one 3 or 4 legs on the node's deck${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''}`)
+    ok(bad.length === 0, `seed ${s}: ${road._promoted.size} promoted nodes (${xs} X), every one 2 (a trunk-ends bend), 3 or 4 legs on the node's deck${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''}`)
 }
 {
     const { s, mark: [mx, mz], C, R, P } = OWNER, road = build(s, P, C, R)

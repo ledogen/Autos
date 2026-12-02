@@ -193,6 +193,10 @@ console.log('\n§5 FEAT-324 blocks and stitching')
   ok(/WARNING: this log does not start at the run's start/.test(mid), 'a log that starts mid-run says so plainly')
   const old = report(summarize([at('route', 1, 8, { pos: [0, 0, 0], wallet: 5 })]))
   ok(/start: not recorded/.test(old) && /TIRES per wheel[^\n]*\n  not recorded/.test(old), 'an old log without the new fields still summarises, with "not recorded"')
+  // FEAT-326: the boss's lines read back as one attempt per take
+  const boss = report(summarize([at('bossTake', 2, 8.5, { skipMin: 90, charges: 18, startH: 8.5, endH: 21.3, parS: 640, allowS: [15, 15, 15, 15, 15], km: 9.7 }),
+    at('bossSlide', 2, 9, { k: 1, built: true }), at('bossCharge', 2, 9.1, { left: 17 }), at('bossFail', 2, 21.3, { why: 'out of time', leftS: 0, charges: 17 })]))
+  ok(/BOSS \(1 attempt\)/.test(boss) && /starts 08:30, ends 21:18 · par 640 s \+ slides 75 s/.test(boss) && /slides 1@09:00 · 1 charges thrown/.test(boss) && /FAIL \(out of time\) day 2 21:18/.test(boss), 'the boss: take, slides, charges, fail with its cause')
 }
 
 console.log('\n§6 BUG-257: a log describes the session it was recorded in')

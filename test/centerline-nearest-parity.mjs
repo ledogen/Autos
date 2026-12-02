@@ -47,8 +47,12 @@ function refNearest(cl, x, z, ds, sMin, sMax) {
     }
 }
 
-const road = buildNetwork({ x: 0, z: 0 })
+// QUAL-37: one 640 m window of the game's network holds ~24 centerlines (the old 256 m test network
+// ~160), so the window is streamed at 2400 m (~150 centerlines). The shapes are what is under test, so
+// each centerline takes 600 random queries (was 3000 over a sixth as many curves), keeping the run time.
+const road = buildNetwork({ x: 0, z: 0 }, { radius: 2400 })
 const cls = [...road._network.values()].map(ce => ce.centerline).filter(cl => cl && cl.length > 1e-6)
+const QUERIES_PER_CURVE = 600
 
 // ── (1) the premise: arc-length parameterization ⇒ d(s) is 1-Lipschitz ────────────────────────────
 {
@@ -80,7 +84,7 @@ const cls = [...road._network.values()].map(ce => ce.centerline).filter(cl => cl
     for (const cl of cls) {
         const q = { x: 0, z: 0, theta: 0, kappa: 0 }
         const poseInto = cl._poseInto.bind(cl)
-        for (let t = 0; t < 3000; t++) {
+        for (let t = 0; t < QUERIES_PER_CURVE; t++) {
             cl._poseInto(rnd() * cl.length, q)
             const off = OFFS[Math.floor(rnd() * OFFS.length)]
             const a = rnd() * Math.PI * 2

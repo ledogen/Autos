@@ -108,6 +108,7 @@ function _makeStore () {
 
 export const runLog = {
   enabled: _loadPref(),   // the player's choice (DEC-481: default on)
+  hold: null,            // an array while a service cart line runs: event() parks (type, data) pairs in it (BUG-288)
   on: false,              // recording right now: a live run (start) with the choice on, or switched on by hand
   _inRun: false,          // a story run is live (start .. stop)
   count: 0,          // events recorded since logging went on (the debug line)
@@ -234,6 +235,7 @@ export const runLog = {
   /** Record one event. `data`'s keys sit beside the stamp's; keep them off e/real/play/day/hr/pos/spd/hdg. */
   event (type, data) {
     if (!this.on) return
+    if (this.hold) { this.hold.push([type, data]); return }   // BUG-288: a cart line's events wait for its checkout
     if (type !== 'header') this._sync()
     const c = this._ctx
     const line = { e: type, real: Date.now() }

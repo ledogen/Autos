@@ -33,6 +33,7 @@ for (const seed of [20, 11]) {
     coarseFreq:      RANGER_PARAMS.coarseFreq,
     coarseOctaves:   RANGER_PARAMS.coarseOctaves,
     ridgeSharpness:  RANGER_PARAMS.ridgeSharpness,
+    ridgeRoundM:     RANGER_PARAMS.ridgeRoundM,
   })
   const trunc = road._v2Trunc()
   let worstT = 0, worstC = 0

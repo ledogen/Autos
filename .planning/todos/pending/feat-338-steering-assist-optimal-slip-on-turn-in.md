@@ -12,7 +12,8 @@ lane: unplaced
 # FEAT-338: Steering assist: cap turn-in at the peak-grip slip angle, full lock when catching a slide
 
 ## Next steps
-Second round built (DEC-585) on `land/feat-338-steering-assist`. The owner drives it on m4air:3892 and feels for:
+Owner approved both on 2026-12-02 (DEC-596): the oversteer assist at half strength and the stick-to-turning-force map. Land `land/feat-338-steering-assist` (branch, not on main yet); then the ticket can close.
+What the owner drove (round two, DEC-585) on m4air:3892:
 (1) oversteer assist: a slide caught in one swing, no tank slapper, but the slide now grows deeper before it is caught
 (30 m/s: 46° of body slip instead of 25°); (2) steering assist: the stick is now even steps of turning force, so the
 first half of the stick is gentle (half stick = 3.8° of front slip, ≈ 0.42 g at 15 m/s) and the last tenth swings the
@@ -158,9 +159,10 @@ second driver.
 - [x] Proposal card answered by the owner (DEC-537: option 1 = steering assist, option 2 = oversteer assist, both)
 - [x] Build + headless gate (§ 6)
 - [x] DEC-585 round two: oversteer assist at half strength, stick = turning-force map, centre softening assist-off only
-- [ ] Owner feel
+- [x] Owner feel (DEC-596, 2026-12-02)
 
 ## Decisions
+- 2026-12-02, owner (cards feat338-oversteer-half and feat338-stick-force-map, DEC-596): "Good at half strength: keep it" and "Good: land it".
 - 2026-11-29, owner (DEC-537): "Steering assist is 1. And oversteer assist is 2. Build both as separate options".
 - 2026-11-29, lane b defaults (owner may overturn): both on = the oversteer assist's window plus the steering assist's
   slide unlock; the keyboard gets the same laws (assist off it keeps the old speed-scaled envelope); the AI ignores both.
@@ -192,3 +194,4 @@ second driver.
   gated at the root (gamepad.js) and hidden with the assist on: pinned, no code change. pad-e2e fixed (ad83ae62: the force
   map; the walk now steps past the oversteer row) ALL OK; run-all --changed 50/50 green; fingerprint-physics identical.
   Unverified: feel.
+- 2026-12-02: owner drove the branch and approved both (DEC-596). Not on main yet, so the ticket stays open until it lands.

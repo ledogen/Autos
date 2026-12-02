@@ -30,15 +30,16 @@ export const PLACE_REGION_HALF = 100
  * Order-independent — replay reads by key.
  *
  * THE RULE, and it has now cost three bugs: replay.mjs does `new RoadSystem(seed, params)` with NO
- * merge over RANGER_PARAMS, so anything this function drops falls back to road.js's inline
- * `?? default` — and a fallback that disagrees with the shipped value replays a DIFFERENT road than
- * the game built. So every plain value type must survive, not just the ones a past bug happened to
- * name. The three:
+ * merge over RANGER_PARAMS, so anything this function drops used to fall back to road.js's inline
+ * `?? default` — and a fallback that disagreed with the shipped value replayed a DIFFERENT road than
+ * the game built (QUAL-37 deleted the disagreeing road fallbacks: a dropped key is now undefined and
+ * breaks the replay instead). So every plain value type must survive, not just the ones a past bug
+ * happened to name. The three:
  *   - BOOLEANS — roadSiteValleySnap (game false / fallback true) picked a different node field.
  *   - NUMBER ARRAYS — the v1 roadArcRadii palette; without it the router used its own fallback pair.
  *   - QUAL-27, NESTED OBJECTS — roadV2, the ENTIRE v2 price list, was invisible to this function, so
  *     every capture replayed against V2_COSTS defaults. The keys that live only in data/ranger.js
- *     diverge outright: `roadV2.vSmoothM` ships 15 m of vertical corner rounding while road.js reads
+ *     diverge outright: `roadV2.vSmoothM` ships 15 m of vertical corner rounding while road.js read
  *     `?? 0`, so a replay's collision surface had none of it. (map2d._paramSig hit the identical
  *     "[object Object]" blind spot and fixed it there — same lesson, other side of the codebase.)
  */

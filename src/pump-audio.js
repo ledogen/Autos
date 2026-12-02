@@ -4,8 +4,6 @@
  * (getWorldBus) — the glass-audio.js pattern. The visit is the stop the player makes over and over,
  * so it is meant to feel like a machine (owner, 2026-10-16: "polish and some juice").
  *
- *   NOZZLE   — playNozzle(): the nozzle seating in the filler neck. A sine thunk 170 → 55 Hz in
- *              70 ms under a short lowpassed noise scuff. On open.
  *   FLOW     — setPumpFlow(on): held while F pumps. Three layers built once and only gain-ramped:
  *              the pump motor (a sawtooth at 62 Hz with a slow 5 Hz wobble, lowpassed to a hum),
  *              a sine on its fundamental for weight (the bass, owner 2026-10-20), and the gas
@@ -22,11 +20,16 @@
  *              struck partials at 2.4 and 3.2 kHz ringing 0.4 s, each a detuned pair so it
  *              shimmers — and under the bell the drawer rolls open and hits its stop.
  *
+ *   MOTOR    — setPumpMotor(open): FEAT-344, the recorded motor bed while the pump interface is open:
+ *              spin-up, handed to a loop, then a wind-down crossfaded off the loop. Under the flow voice.
+ *   GLUG     — playGlug(): the jerry can / emergency gas pour (a recorded take).
+ *
  * Every voice is silent unless the context is already running (it starts on the first user
  * gesture, engine-audio.js), and nothing here ever throws on a missing WebAudio.
  */
 
 import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise } from './engine-audio.js'
+import { playSample, loopSample, fadeOut } from './sample-audio.js'
 
 const LEVEL = 0.45   // overall peak gain for the one-shots
 let _noise = null
@@ -64,13 +67,6 @@ function _burst (ctx, out, t, dur, type, freq, q, g) {
     src.connect(f); f.connect(e); e.connect(out)
     src.start(t, Math.random() * 0.8)
     src.stop(t + dur + 0.01)
-}
-
-export function playNozzle () {
-    const ctx = _live(); if (!ctx) return
-    const t = ctx.currentTime, out = _out(ctx)
-    _thunk(ctx, out, t, 170, 55, 0.07, 0.6)
-    _burst(ctx, out, t, 0.06, 'lowpass', 900, 0.7, 0.35)
 }
 
 export function playGallonClick () {
@@ -180,3 +176,25 @@ export function setPumpFlow (on) {
     const { master } = _ensureFlow(ctx)
     master.gain.setTargetAtTime(on ? LEVEL * 0.35 : 0, ctx.currentTime, on ? 0.08 : 0.05)
 }
+
+// ── FEAT-344: the recorded motor bed (owner takes, wip/audio/pump-motor-interface-ambience) ──
+const MOTOR_LEVEL = 0.6
+const MOTOR_XFADE_S = 0.03   // the wind-down crossfades about 30 ms off the loop
+let _motor = null            // { up, loop } while the interface is open
+/** Per frame, edge-driven: true while the pump interface is open. */
+export function setPumpMotor (open) {
+    if (open === !!_motor) return
+    if (open) {
+        const up = playSample('pump/spin-up', { gain: MOTOR_LEVEL, jitter: false })
+        if (!up) return
+        _motor = { up, loop: loopSample('pump/loop', { gain: MOTOR_LEVEL, at: up.dur }) }
+        return
+    }
+    fadeOut(_motor.up, MOTOR_XFADE_S)
+    if (_motor.loop) fadeOut(_motor.loop, MOTOR_XFADE_S)
+    playSample('pump/wind-down', { gain: MOTOR_LEVEL, jitter: false, fadeIn: MOTOR_XFADE_S })
+    _motor = null
+}
+
+/** The glug of a can emptying into the tank. */
+export function playGlug () { playSample('glug/glug', { gain: 0.8 }) }

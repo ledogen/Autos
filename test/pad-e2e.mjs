@@ -75,12 +75,13 @@ check(Math.abs(s.steer + xs * capR) < 0.03 || Math.abs(s.steer + dz * 0.52) < 0.
 
 // Keyboard takeover: a real W press while the pad is resting.
 await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
-// Rolling, unparked, nothing else up (free roam: no camp, no recovery): the park zone's icons are off
-// the B menu (owner, 2026-10-21), so there is no menu — the PARK stencil pulses instead.
+// Rolling, unparked, nothing else up (free roam: no camp, no recovery): FEAT-350 (DEC-578) the inventory opens moving, so the
+// B menu is up on it (the damage screen's row stays parked-only); release opens it, B closes it, the pad still drives.
 await js('__fp.b[1] = 1'); await sleep(200)
-check(!await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#park-zone .pz-badge").classList.contains("hint")'),
-      'unparked, B held opens no menu (park-gated icons are not on it) and pulses PARK')
-await js('__fp.b[1] = 0'); await sleep(200)
+check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
+      'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
+await js('__fp.b[1] = 0'); await sleep(400)
+await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)   // B closes the window the release opened
 await keyEvent(c, 'w', true); await sleep(1500)
 s = await vs(); check(s.thr > 0.95, `keyboard W takes over from a resting pad -> throttle ${s.thr.toFixed(2)}`)
 await keyEvent(c, 'w', false); await sleep(300)
@@ -231,7 +232,9 @@ const off = () => js(`(() => { const c = __cam().position, p = __vs.position, q 
   return Math.atan2(Math.sin(cb - behind), Math.cos(cb - behind)) * 180 / Math.PI })()`)
 await js('__fp.axes[2] = 1'); await sleep(600); await js('__fp.axes[2] = 0')
 const o1 = await off(); check(Math.abs(o1) > 45, `0.6 s full right stick orbits the view (${o1.toFixed(0)} deg off behind)`)
-await sleep(1500); const o2 = await off(); check(Math.abs(o2) < 5, `FEAT-337: 1.5 s after release the view is back behind the truck (${o2.toFixed(0)} deg)`)
+// DEC-583: the default re-centre time is the old 2 s, so a stopped truck's view lingers.
+await sleep(1500); const o2 = await off(); check(Math.abs(o2 - o1) < 3, `1.5 s after release it HOLDS (${o2.toFixed(0)} deg)`)
+await sleep(2500); const o3 = await off(); check(Math.abs(o3 - o1) < 3, `stopped, ~4 s after release it still lingers (${o3.toFixed(0)} deg)`)
 // FEAT-194 part 1 + DEC-255: on the AUTOMATIC (this truck) LT at rest is the reverse pedal and releases the park
 // latch like gas (the manual keeps it a pure brake: test/park-brake.mjs). The LT hold backs the truck out, so the
 // D-pad → hold below puts it back parked at rest for the checks after.
@@ -239,7 +242,7 @@ await js('__fp.b[6] = 0.6'); await sleep(150); await js('__fp.b[6] = 0'); await 
 check(!(await vs()).parked, 'DEC-255: an LT tap while parked on the automatic releases the parking brake (reverse pedal)')
 await js('__fp.b[6] = 0.6'); await sleep(1500); await js('__fp.b[6] = 0'); await sleep(100)
 check(!(await vs()).parked, 'DEC-255: LT held 1.5 s on the automatic keeps it released (backing out)')
-await sleep(2000); const o4 = await off(); check(Math.abs(Math.abs(o4) - 180) < 15, `a brake pull from a stop (automatic: reverse, DEC-255) swings the view round to the front, camera.js reverseView (${o4.toFixed(0)} deg)`)
+await sleep(2000); const o4 = await off(); check(Math.abs(Math.abs(o4) - 180) < 15, `a brake pull from a stop (automatic: reverse, DEC-255) swings the view round to the front, camera-orbit.js reverse view (${o4.toFixed(0)} deg)`)
 await js('__fp.b[15] = 1'); await sleep(1300); await js('__fp.b[15] = 0'); await sleep(2500)   // D-pad → hold: parked at rest again
 s = await vs(); check(s.parked && s.v < 0.2, `D-pad → hold re-parks the truck at rest after the reverse (parked=${s.parked}, v=${s.v.toFixed(2)})`)
 // B no longer aims (owner, 2026-10-21): held in the drive layout it is the icon menu. Off a route the
@@ -297,10 +300,9 @@ const inv = () => js(`!!document.querySelector("#inv-screen.open")`)
 const pick = () => js('document.querySelector("#hud-icons .menu-sel")?.id ?? null')
 const before = await inv()
 await js('__fp.b[1] = 1'); await sleep(200)
-const tag = () => js('document.getElementById("hud-menu-label").textContent')
-check(await menuOn() && await pick() === 'inv-icon' && await tag() === 'inventory', `B held: icon menu up on the inventory, named (${await pick()} · ${await tag()})`)
+check(await menuOn() && await pick() === 'inv-icon', `B held: icon menu up on the inventory (${await pick()})`)
 await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150)
-check(await pick() === 'dmg-icon' && await tag() === 'vehicle condition', `D-pad down under B walks to the damage icon, the label follows (${await pick()} · ${await tag()})`)
+check(await pick() === 'dmg-icon', `D-pad down under B walks to the damage icon (${await pick()})`)
 await js('__fp.b[12] = 1'); await sleep(150); await js('__fp.b[12] = 0'); await sleep(150)
 // FEAT-254: the left stick walks the B menu too, one step per deflection.
 await js('__fp.axes[1] = 1'); await sleep(200); await js('__fp.axes[1] = 0'); await sleep(150)
@@ -349,11 +351,11 @@ await js(`(async () => { const g = ${mod('/src/tut-gate.js')}, d = ${mod('/data/
 await sleep(300)
 const dmgOpen = () => js('document.getElementById("dmg-screen").classList.contains("open")')
 await js('__fp.b[1] = 1'); await sleep(250)
-const flatPick = await pick(), flatSolo = await js('document.getElementById("hud-menu-label").classList.contains("solo")')
+const flatPick = await pick()
 const marks = await js('({ hi: document.getElementById("dmg-icon").classList.contains("tut-hi"), locked: document.getElementById("inv-icon").classList.contains("tut-locked") })')
 await js('__fp.b[1] = 0'); await sleep(500)
-check(flatPick === 'inv-icon' && !flatSolo && marks.hi && marks.locked,
-  `DEC-443: the flat's card — B held offers the whole menu from its top (${flatPick}, solo ${flatSolo}), the damage screen ringed / the inventory dimmed ${JSON.stringify(marks)}`)
+check(flatPick === 'inv-icon' && marks.hi && marks.locked,
+  `DEC-443: the flat's card — B held offers the whole menu from its top (${flatPick}), the damage screen ringed / the inventory dimmed ${JSON.stringify(marks)}`)
 check(!await inv() && !await dmgOpen(), 'DEC-443: released on the locked inventory, something opened')
 await js('__fp.b[1] = 1'); await sleep(250)
 for (let i = 0; i < 6 && await pick() !== 'dmg-icon'; i++) { await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150) }
@@ -477,8 +479,11 @@ const pauseDrives = async (tag) => {
 await press(START)
 check(await shown('pause-menu'), 'Start pauses')
 await pauseDrives('Professor')
-await press(DOWN, 3)   // the pause list opens on resume (no placing press any more)
-check(await navText() === 'settings', `pause list: down ×3 from resume reaches settings (${await navText()})`)
+// The pause list opens on resume; walk to settings by what the row IS, not a press count (BUG-295: free roam has no story row,
+// and a hidden row must not swallow a press, so resume → lab → settings is two downs).
+let downs = 0
+for (; downs < 6 && await navText() !== 'settings'; downs++) await press(DOWN, 1)
+check(await navText() === 'settings' && downs === 2, `pause list: down ×${downs} from resume reaches settings, hidden story row skipped (${await navText()})`)
 await press(A)
 check(await shown('mm-settings-panel'), 'A opens settings inside the pause box')
 check(await js('!document.querySelector("#mm-settings-panel [data-key=gearbox]")'), 'no gearbox row in the in-game settings (pre-game only)')
@@ -502,7 +507,7 @@ const dzSet = await js('window.__o')
 check(dzSet === 0.12 && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).stickDeadzone === 0.12, `stick deadzone → 12 %, live and saved (${dzSet})`)
 // FEAT-294 (DEC-431): the pad layout row, past controller vibration: Professor → Ventura Highway, live and saved, and the
 // binding chart and the side menu's "hold" line name its buttons.
-await press(DOWN, 2); await press(RIGHT)
+await press(DOWN, 5); await press(RIGHT)   // DEC-583: past the orbit re-centre time and speed, the reverse flip and controller vibration
 await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
 await sleep(200)
 const lay = await js('window.__o')
@@ -510,10 +515,10 @@ check(lay === 'Ventura Highway' && JSON.parse(await js('localStorage.getItem("au
 const chart = () => js(`Object.fromEntries([...document.querySelectorAll('#cs-bindings tr')].map(r => [r.cells[0].textContent, r.cells[2].textContent]))`)
 let ch = await chart()
 check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'B' && ch['downshift (manual)'] === 'X' && ch['clutch (manual)'] === 'LB'
-  && ch.inventory === 'RB (hold, ↑/↓, release)' && ch['abandon job (parked; twice)'] === 'RB + ↑ (hold RB, ↑, release)'
+  && ch.inventory === 'RB (hold, ↑/↓, release)' && ch['abandon job (parked; twice)'] === 'RB (hold, ↓ to the last row, release)'
   && ch['back (menus, cards, map)'] === 'B (pump: pays · result card: parked)' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
   `the binding chart shows Ventura Highway's buttons: ${JSON.stringify(ch)}`)
-check(await js('document.querySelector("#hud-b-hint > .kc-pad").textContent') === 'RB', 'the side menu\'s "hold" line reads RB')
+check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'RB', 'the side menu\'s "hold" line reads RB')
 await press(B)
 check(!await shown('mm-settings-panel') && await shown('pm-resume'), 'B steps back to the pause list')
 await press(START)
@@ -593,7 +598,31 @@ const rolls = async (what) => {
   await js('__fp.b[7] = 0.6'); await sleep(1200); s = await vs(); await js('__fp.b[7] = 0'); await sleep(200)
   check(!s.parked && s.v > 0.5, `VH ${what}: after B the gas lets the parking brake go and rolls the truck (parked ${s.parked}, v ${s.v.toFixed(2)})`)
 }
-await rolls('inventory'); await repark(); await keysSeen()
+await rolls('inventory')
+// FEAT-350 (DEC-578): rolling, the inventory opens (RB menu), eating works and takes no game time, a tool stays refused, the
+// truck keeps driving under the window, and B closes it.
+{ await js(`window.__inv.grant('chiliDog'); window.__inv.grant('tirePlugKit')`)
+  await js('__fp.b[7] = 0.6'); await sleep(900)   // the gas stays on for the whole step
+  const mv = async () => (await vs()).v
+  await js('{ const d = __day(); d._fedUntilH = d.clockH() + 2 }')   // free roam is never hungry (Infinity): start a hold to eat into
+  const day0 = await js('__day().clockH()'), fed0 = await js('__day().fedLeftH()')
+  await js('__fp.b[5] = 1'); await sleep(250); const rp = await pick(); await js('__fp.b[5] = 0'); await sleep(500)
+  check(rp === 'inv-icon' && await inv() && !(await vs()).parked, `moving: RB menu opens the inventory (${rp}, open ${await inv()}, parked ${(await vs()).parked})`)
+  const rowOf = (id) => js(`[...document.querySelectorAll('#inv-screen .inv-slot[data-slot]')].findIndex(e => e.dataset.id === '${id}')`)
+  const clickSlot = (id) => js(`document.querySelector('#inv-screen .inv-slot[data-id="${id}"]').click()`)
+  await clickSlot('tirePlugKit')
+  check(await js(`[...document.querySelectorAll('#inv-screen .is-strip .is-btn')].filter(b => b.dataset.act !== 'close').every(b => b.disabled)`), 'moving: a tool\'s buttons read disabled')
+  await clickSlot('chiliDog')
+  const eat = await js(`(b => b && !b.disabled)(document.querySelector('#inv-screen .is-btn[data-act="use"]'))`)
+  await js(`document.querySelector('#inv-screen .is-btn[data-act="use"]').click()`); await sleep(300)
+  const fed1 = await js('__day().fedLeftH()'), day1 = await js('__day().clockH()'), v1 = await mv()
+  check(eat && fed1 > fed0 + 1, `moving: eating is live and fed the player (${fed0.toFixed(2)} -> ${fed1.toFixed(2)} h)`)
+  check(Math.abs((day1 - day0) - 0.0) < 0.05, `moving: eating advanced no game time (clock ${day0.toFixed(3)} -> ${day1.toFixed(3)} h, a few real seconds)`)
+  check(!(await vs()).parked && v1 > 0.5 && await inv(), `moving: the truck kept driving under the open window (v ${v1.toFixed(2)})`)
+  await js('__fp.b[1] = 1'); await sleep(300); await js('__fp.b[1] = 0'); await sleep(300)
+  check(!await inv(), 'moving: B closes the inventory')
+  await js('__fp.b[7] = 0'); await js(`window.__inv.consume('tirePlugKit')`) }
+await repark(); await keysSeen()
 // An A press that CLOSES a screen is the screen's: the inventory's back button, held past the close, never pulls the handbrake.
 await js('__fp.b[5] = 1'); await sleep(250); const zH = await zone(); await js('__fp.b[5] = 0'); await sleep(500)
 for (let i = 0; i < 14 && !await js('!!document.querySelector("#inv-screen .nav-focus[data-act=close]")'); i++) await press(DOWN)

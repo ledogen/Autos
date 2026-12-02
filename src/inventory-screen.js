@@ -2,12 +2,11 @@
  * FEAT-122 — the player's inventory screen, its icon in the park zone, and quick keys 1–4.
  *
  * Owner rulings (2026-10-16) that shape it:
- *   - PARKED ONLY, like the damage screen (V). Tab or a click on the icon opens it while the
- *     parking brake is latched; otherwise the press pulses the park zone's PARK badge. Releasing the
- *     brake closes it. `isBlocked` (a POI owns the brake here) keeps it shut, the same as V.
- *     I is the ignition, hence Tab.
+ *   - FEAT-350 (DEC-578, supersedes the parked-only ruling): Tab or a click on the icon opens it moving too, and eating
+ *     works moving (no game time). Every other action (tools, drop, pack, equip, pick up) still needs the parking brake and
+ *     is greyed moving. `isBlocked` (a POI owns the brake here) keeps it shut. I is the ignition, hence Tab.
  *   - THE PARK ZONE (index.html #park-zone) boxes this icon with the damage icon under the PARK badge.
- *     update() owns its .locked flag. Camp stays outside the zone.
+ *     update() owns its .locked flag (the damage screen's; this icon opts out in index.html and hud-menu.js). Camp stays outside the zone.
  *   - Keys 1–4 use the item bound to that quick slot ANY time, driving included (items.md §1c).
  *   - The truck's slots are drawn as a grid — every slot, empty ones too — each item as its
  *     rendered thumbnail (assets/items/<id>.png; the name stands in until the art exists).
@@ -24,10 +23,11 @@
  * InventorySystem, vehicleState.parked and the DOM.
  */
 
-import { keycap, hintPark, BACK_BUTTON, placeTip } from './park-badge.js'
+import { keycap, BACK_BUTTON, placeTip } from './park-badge.js'
 import { ITEMS } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
-import { PARTS, RARITY_COLOR } from '../data/parts.js'
+import { PARTS } from '../data/parts.js'
+import { RARITY_COLOR } from './ui-colors.js'
 
 const THUMB = (id) => `assets/items/${ITEMS[id]?.thumb ?? id}.png`
 
@@ -115,7 +115,7 @@ export function condLine (r, { air: withAir = true } = {}) {
 /** One slot square. `it` is a catalog row (+ n/key/equipped for truck entries), or null for empty. */
 function slotHtml (it, attrs = '', cls = '') {
   if (!it) return `<div class="inv-slot ${cls}" ${attrs}></div>`
-  // A part's rarity tints the slot behind its shared per-slot icon (data/parts.js RARITY_COLOR).
+  // A part's rarity tints the slot behind its shared per-slot icon (src/ui-colors.js RARITY_COLOR).
   const tint = it.rarity ? ` style="background:${RARITY_COLOR[it.rarity]}40"` : ''
   return `<div class="inv-slot full${it.equipped ? ' worn' : ''} ${cls}" data-id="${it.id}" ${attrs}${tint}>`   // data-id: FEAT-288 P2's lesson selectors
     + `<img src="${THUMB(it.id)}" alt="" onerror="this.parentNode.classList.add('noimg'); this.remove()">`
@@ -172,7 +172,8 @@ export class InventoryScreen {
     this.dock = document.createElement('div')
     this.dock.id = 'inv-dock'
     this.dock.className = 'hud-row'
-    this.dock.innerHTML = `<div id="inv-icon" class="hud-icon" title="inventory (Tab, parked)">${ICON}${keycap('Tab')}</div>`
+    this.dock.dataset.name = 'Inventory'   // FEAT-342: the Roamer hold-B list's row name
+    this.dock.innerHTML = `<div id="inv-icon" class="hud-icon" title="inventory (Tab)">${ICON}${keycap('Tab')}</div>`
     ;(this.zone || document.getElementById('hud-icons') || document.body).appendChild(this.dock)
     this.iconEl = this.dock.querySelector('#inv-icon')
     // mousedown preventDefault keeps focus off: Space is the parking brake (damage-screen.js).
@@ -231,13 +232,17 @@ export class InventoryScreen {
     })
   }
 
-  _locked () { return this.isBlocked() || !this.vehicleState.parked }
+  /** FEAT-350 (DEC-578): the screen opens moving; only a POI / cart that owns the brake shuts it. */
+  _locked () { return this.isBlocked() }
 
-  /** Tab, the icon, or the camp button: open while parked, close if open, else hint at the PARK badge. */
+  /** FEAT-350 (DEC-578): every action but eating needs the truck parked (the ONE moving gate: _strip greys the
+   *  buttons, _onClick refuses them). Eating costs no game time (day.js eat() only moves the satiety counter). */
+  _canAct (row) { return !!this.vehicleState.parked || row?.use === 'eat' }
+
+  /** Tab, the icon, or the camp button: open, or close if open. */
   request () {
     if (this.isOpen) { this.close(); return }
     if (this.isSuppressed() || this.isBlocked()) return
-    if (!this.vehicleState.parked) { hintPark(); return }
     this.open()
   }
 
@@ -263,7 +268,8 @@ export class InventoryScreen {
   /** Per frame: the park zone's lock, the icon state, and closing when the truck drives off. */
   update () {
     const locked = this._locked()
-    this.zone?.classList.toggle('locked', locked)
+    // The park zone's lock is still the DAMAGE screen's (parked only); the inventory row opts out of it (index.html).
+    this.zone?.classList.toggle('locked', locked || !this.vehicleState.parked)
     this.iconEl.classList.toggle('ready', !locked)
     if (this.isOpen && (locked || this.isSuppressed())) this.close()
     // FEAT-138 (owner, 11-07): a selected item's choices can change with the clock (the hi-lift's
@@ -280,6 +286,7 @@ export class InventoryScreen {
     if (e.target === this.screen) { this.close(); return }
     const inv = this.inventory
     const b = e.target.closest('button[data-act]')
+    if (b && !['close', 'take', 'leave'].includes(b.dataset.act) && !this._canAct(this.sel != null ? inv.list()[this.sel] : null)) return   // FEAT-350: moving
     const s = e.target.closest('.inv-slot.full')
     if (b) {
       switch (b.dataset.act) {
@@ -362,7 +369,7 @@ export class InventoryScreen {
     return `<div class="st-name">${r.name}</div>`
       + (condLine(r) ? `<div class="st-cond">${condLine(r)}</div>` : '')
       + `<div class="st-desc">${r.desc}</div>`
-      + btn('pick', 'pick up', this.inventory.fits(r.id, r.n))
+      + btn('pick', 'pick up', this.inventory.fits(r.id, r.n) && !!this.vehicleState.parked)
       + (this.inventory.fits(r.id, r.n) ? '' : `<div class="st-hint">No room. Drop something to make room.</div>`)
   }
 
@@ -374,6 +381,7 @@ export class InventoryScreen {
     const head = `<div class="st-name">${r.name}${r.equipped ? '<span class="st-tag">equipped</span>' : ''}${r.applied ? '<span class="st-tag">applied</span>' : ''}</div>`
       + (condLine(r) ? `<div class="st-cond">${condLine(r)}</div>` : '')
       + `<div class="st-desc">${r.desc}</div>`
+    const still = !!this.vehicleState.parked   // FEAT-350: moving, only eating is live
     const acts = this.actions(r)
     this._actsKey = actsKey(acts)   // update() redraws when these change
     this._note = r.note
@@ -382,18 +390,18 @@ export class InventoryScreen {
       const canUnpack = packed && !(r.equipped && packed.bed === 'bedding') && inv.slotsUsed() < inv.slotCap()
       return head
         + `<div class="st-pack">${packSlotsHtml(r, (i) => r.contents[i] ? `data-packslot="${i}"` : '', this.packSel)}</div>`
-        + (packed ? btn('unpack', `unpack ${packed.name.toLowerCase()}`, canUnpack) : '')
-        + (r.equipped ? '' : btn('equip', 'equip') + btn('drop', 'drop', !r.contents.length))
+        + (packed ? btn('unpack', `unpack ${packed.name.toLowerCase()}`, canUnpack && still) : '')
+        + (r.equipped ? '' : btn('equip', 'equip', still) + btn('drop', 'drop', !r.contents.length && still))
     }
     const eq = rows.find(x => x.equipped)
     const swap = r.bed && eq?.contents.some(c => c.bed === r.bed)   // FEAT-171: one item per bed layer
     const canPack = inv.canPack(this.sel)
     return head
       + (acts.length ? `<div class="st-acts">${acts.map((a, i) => btn('action',
-        (a.icon ? `<img src="${THUMB(a.icon)}" alt="">` : '') + a.label, a.enabled ?? true, `data-i="${i}"`)).join('')}</div>` : '')
-      + (r.usable && !acts.length ? btn('use', r.kind === 'food' ? 'eat' : 'use') : '')
+        (a.icon ? `<img src="${THUMB(a.icon)}" alt="">` : '') + a.label, (a.enabled ?? true) && still, `data-i="${i}"`)).join('')}</div>` : '')
+      + (r.usable && !acts.length ? btn('use', r.kind === 'food' ? 'eat' : 'use', this._canAct(r)) : '')
       + (r.usable && r.note ? `<div class="st-hint">${r.note}</div>` : '')   // BUG-211: what eating now would waste
-      + (r.kind === 'camp' ? btn('pack', swap ? 'swap into pack' : 'pack', canPack) : '')
-      + btn('drop', 'drop')
+      + (r.kind === 'camp' ? btn('pack', swap ? 'swap into pack' : 'pack', canPack && still) : '')
+      + btn('drop', 'drop', still)
   }
 }

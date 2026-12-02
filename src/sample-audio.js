@@ -1,0 +1,146 @@
+/**
+ * src/sample-audio.js — FEAT-344: the one shared sample player for the owner's recorded takes (the
+ * 2026-11-29 field session and the Sonniss picks, FEAT-120 cards). Files are FLAC under assets/audio/,
+ * fetched and decoded once after the first user gesture (ensureSamples, from main.js _unlockAudio),
+ * then played through the world bus, so the camera-aware mix (cab lowpass, tunnel reverb) applies.
+ *
+ *   playSample(pick, opts)  — one-shot. `pick` is a name or an array of names: an array picks a random one,
+ *                             never the same as last time. Pitch ±7.5 %, gain ±3 dB unless `jitter: false`.
+ *   loopSample(name, opts)  — a looping voice; returns { src, gain } so the caller owns rate and fade.
+ *   setBed(name, level)     — an ambient loop that follows a level per frame (birds, fire, streams, job site).
+ *
+ * Names are 'dir/file' under assets/audio/ without the extension. Everything returns null (and plays
+ * nothing) until the context is running and the take has decoded, and in the headless gates, which have
+ * no Web Audio. The small world events with no module of their own (strap, handbrake, shop) live here.
+ */
+
+import { getAudioContext, getWorldBus } from './engine-audio.js'
+
+const DIR = 'assets/audio/'
+const SET = {
+  'shop/impact-driver': 11, 'shop/air-ratchet': 8, 'shop/impact-rattle': 8,
+  'shop/miter-saw': 1, 'shop/change-tyre': 1, 'shop/socket-wrench': 1, 'shop/air-blow-gun': 1,
+}
+const sets = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}-${i + 1}`)
+export const SHOP_TOOLS = Object.entries(SET).map(([p, n]) => sets(p, n))
+const NAMES = [
+  'pump/spin-up', 'pump/loop', 'pump/wind-down', 'strap/tighten', 'strap/break', 'glug/glug',
+  ...['small', 'med', 'big'].flatMap(s => sets(`hits/${s}`, 2)), ...sets('hits/debris', 2),
+  'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
+  'engine/keyoff', 'engine/starter-1-crank-head', 'engine/starter-2-chugs', 'engine/starter-3-catch',
+  'money/paid', 'money/paying', 'money/rank-missed', 'ambience/camp-zip',
+  'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
+  ...SHOP_TOOLS.flat(),
+]
+
+const bufs = new Map()
+let loading = false
+const last = new Map()   // array key → the name played last
+
+/** Fetch and decode every take once. Idempotent; a take that fails to load stays silent. */
+export async function ensureSamples () {
+  const ctx = getAudioContext()
+  if (!ctx || loading) return
+  loading = true
+  await Promise.all(NAMES.map(async n => {
+    try { bufs.set(n, await ctx.decodeAudioData(await (await fetch(`${DIR}${n}.flac`)).arrayBuffer())) }
+    catch (e) { console.warn(`[sample-audio] ${n} failed to load`, e) }
+  }))
+}
+
+const live = () => { const c = getAudioContext(false); return c && c.state === 'running' ? c : null }
+const jit = (pct) => 1 + (Math.random() * 2 - 1) * pct
+const db = (d) => Math.pow(10, (Math.random() * 2 - 1) * d / 20)
+
+function pickName (pick) {
+  if (!Array.isArray(pick)) return pick
+  const key = pick[0], prev = last.get(key)
+  const pool = pick.length > 1 ? pick.filter(n => n !== prev) : pick
+  const n = pool[Math.floor(Math.random() * pool.length)]
+  last.set(key, n)
+  return n
+}
+
+/**
+ * @param {string|string[]} pick
+ * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number}} [o] gain is linear; `at` s from now
+ * @returns {{src:AudioBufferSourceNode, gain:GainNode, dur:number}|null}
+ */
+export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0 } = {}) {
+  const ctx = live(), buf = ctx && bufs.get(pickName(pick))
+  if (!buf) return null
+  const t = ctx.currentTime + at
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  if (jitter) src.playbackRate.value = jit(0.075)
+  const g = ctx.createGain()
+  const level = gain * (jitter ? db(3) : 1)
+  if (fadeIn) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + fadeIn) } else g.gain.value = level
+  src.connect(g); g.connect(getWorldBus())
+  src.start(t)
+  return { src, gain: g, dur: buf.duration / src.playbackRate.value }
+}
+
+/** A looping take starting `at` s from now (no jitter: the caller drives the rate). */
+export function loopSample (name, { gain = 1, at = 0 } = {}) {
+  const ctx = live(), buf = ctx && bufs.get(name)
+  if (!buf) return null
+  const src = ctx.createBufferSource()
+  src.buffer = buf; src.loop = true
+  const g = ctx.createGain()
+  g.gain.value = gain
+  src.connect(g); g.connect(getWorldBus())
+  src.start(ctx.currentTime + at)
+  return { src, gain: g }
+}
+
+const beds = new Map()   // name → { src, gain }: the loops setBed keeps alive
+
+/**
+ * An ambient loop held at `level` (linear), approached with time constant `tau` s. Starts when the level is
+ * first above zero, stops once it has faded to silence. Call every frame (or every few) with the level you want.
+ */
+export function setBed (name, level, tau = 0.6) {
+  const ctx = live(); if (!ctx) return
+  let b = beds.get(name)
+  if (!b) {
+    if (!(level > 0.001) || !(b = loopSample(name, { gain: 0 }))) return
+    beds.set(name, b)
+  }
+  b.gain.gain.setTargetAtTime(level, ctx.currentTime, tau)
+  if (level <= 0.001 && b.gain.gain.value < 0.001) { b.src.stop(); beds.delete(name) }
+}
+
+/** Fade a voice out over `s` seconds and stop it. */
+export function fadeOut ({ src, gain }, s) {
+  const t = getAudioContext(false).currentTime
+  gain.gain.cancelScheduledValues(t)
+  gain.gain.setValueAtTime(gain.gain.value, t)
+  gain.gain.linearRampToValueAtTime(0, t + s)
+  src.stop(t + s + 0.01)
+}
+
+// ── Small world events ───────────────────────────────────────────────────────────────────────────
+const LEVEL = 0.8
+
+/** Accepting a freight or fragile job: the tote slides, then the ratchet strap tightens. */
+export const playStrapTighten = () => playSample('strap/tighten', { gain: LEVEL })
+/** The strap comes off on delivery. */
+export const playStrapBreak = () => playSample('strap/break', { gain: LEVEL })
+/** The handbrake lever (Land Cruiser takes). */
+export const playHandbrake = (down) => playSample(down ? 'handbrake/pull' : 'handbrake/release', { gain: LEVEL })
+
+/**
+ * Service shop ambience: while `on`, a tool every 1.5–5 s. The TOOL is picked first, never the same
+ * twice running, then one of its takes. Per frame; `dt` in seconds.
+ */
+let shopWait = 0
+let shopTool = -1
+export function stepShopAmbience (on, dt) {
+  if (!on) { shopWait = 0; return }
+  if ((shopWait -= dt) > 0) return
+  let i
+  do i = Math.floor(Math.random() * SHOP_TOOLS.length); while (i === shopTool)
+  shopTool = i
+  if (playSample(SHOP_TOOLS[i], { gain: 0.5 })) shopWait = 1.5 + Math.random() * 3.5
+}

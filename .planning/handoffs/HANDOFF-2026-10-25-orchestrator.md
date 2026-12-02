@@ -43,6 +43,10 @@ just spawn a new subagent for task").
   bench window) or days of its own context.
 
 ## On wake
+0. **Arm the inbox ping** (the dashboard's *Ping orchestrator* button writes `ping.json` in the tracker's data folder).
+   Run this with Bash `run_in_background` (detached; it re-invokes you when it exits, with no time limit):
+   `f=/Users/ledogen/CodeShit/ledorepo/projects/cargame/ping.json; t=$(stat -f %m "$f" 2>/dev/null || echo 0); until [ "$(stat -f %m "$f" 2>/dev/null || echo 0)" != "$t" ]; do sleep 5; done; echo "owner pinged: read the inbox"`
+   When it exits, do step 2 now, then arm it again. Keep one armed at a time.
 1. `bash tools/lanes.sh` — every worktree's branch, ahead/behind, uncommitted files (a lane's WIP: never discard).
    A `lanes/<id>.now` line that says `running:` for an agent you are not running is stale: overwrite it with
    `stopped (blocked): <one line> · <HH:MM>`.
@@ -148,31 +152,76 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ## Current state (2026-11-24 23:00; rewrite, don't append)
 
-### 11-29 02:00 — newest block, wins
+### 11-29 04:00 — newest block, wins
 
-- **Main = 59c6046d + this commit, NOT pushed (origin/main = 281e71a1; "dont push" stands).** :8002 rebuilt at
-  59c6046d. Landed 11-29: PERF-56 map occluder (the cause of the heat: the world was drawn under the open map; 680 →
-  302 Mcyc/s) + bench fixes, BUG-279 cargo riders, BUG-281 (physics.js dropped the n.y < -0.1 rock-contact skip; gate
-  bug281-rubble-pop-lab with BOSS sizes inlined until boss-slide.js lands), batch-1128 (BUG-278, BUG-280, BUG-283,
-  FEAT-337), FEAT-205 row button. Gates green, cdp-smoke 43 steps, pad-e2e ALL OK (its orbit check now pins the
-  FEAT-337 snap-back). All those tickets stay open until card `landed-1129-look` is answered.
-- **Boss prototype** CarGame-rockcost `proto/feat-326-boss` :3889, main merged in (8ff181e5): slice 15 + FEAT-341 charge
-  juice (sounds, poof, dust; scorch stamp NOT built, owner to say) + straight site decks (`siteDeck`, gate
-  boss-deck-smooth). The deck change's affected gates were started 01:50 (log `wip/feat-326/wobble/gates.log` there);
-  fingerprint-world a507bdef vs HEAD and `boss-slide-proof --boss` on seeds 563656175 / 1872706826 still to run. Owner
-  call on the card: deck cut up to 3.9 m vs DEC-507 "dig up to 3 m". Standing card: `feat326-boss-slice15-drive`
-  (items 1-10). Left for the boss: the load (ASSET-94 + 300 kg, DEC-532).
-- **AGENT RUNNING (1):** s = BUG-284 multi-stop re-plan (Sonnet, CarGame-bug284 `land/bug-284-multistop-replan`).
-- **Cards open:** `landed-1129-look` · `feat326-boss-slice15-drive` · `feat340-tire-strength-after-fix` (does DEC-531
-  stand now the pops were a bug; FEAT-340 waits on it) · `feat338-steering-assist-plan` · `tutorial-test-drives` ·
-  `feat287-bent-wheel-feel` · `feat120-clips` · `feat120-straps` · `feat167-descs` · `feat247-vibration-feel` ·
-  `givers-lines`. CHECK `owed/*.answer.json` EVERY pass.
-- **Queue:** boss load · BUG-285 (major, night stall; needs a quiet Mac for the bench's freeze probe) · BUG-282 ·
-  FEAT-336 · FEAT-339 · FEAT-338 build after the pick · BUG-258 rulings on `land/bug-258b-ridge-round` (:3890; records
-  from DEC-537) · FEAT-335 clouds (CarGame-clouds).
-- Next ids: DEC-537 · BUG-277 (reserved) · BUG-286 · FEAT-342 · PERF-57 · ASSET-95 · INFRA-18.
-- Worktrees safe to remove once their cards close: CarGame-perf56, CarGame-perf56-ref, CarGame-bug279,
-  CarGame-batch1128, CarGame-bug281, CarGame-bug281-land.
+- **UPDATE 11-29 22:05.** FEAT-342 stages 0-6 BUILT on `land/feat-342-roamer-ui` @ ea5e773f (12 selected gates green; trouble cards and pump forced through the DOM, not played). NO AGENT RUNNING. `npm run test:all` running detached in CarGame-feat342 (log `wip/feat-342/testall-1129.log`, pid in `testall.pid`). Owner drive card `feat342-roamer-ui-drive` (:3893) lists the six behaviour changes and two agent choices (tape starts at cell edge; tent 'ready' = parked). On 'good': merge, smoke main (cdp-smoke + pad-e2e were edited BLIND: expect a fixing pass), then stage 7 on canvas picks 11-13. Leftover: `#job-block` is an empty div outside Roamer.
+- **UPDATE 11-29 21:45.** FEAT-342 stage 3 DONE @ adf68f28 (job block, scrollers via `tapeX`, hold-B list, details sheet; 65/65 fast affected gates; heavy world/physics gates SKIPPED; cdp-smoke + pad-e2e edited BLIND). Seen by me in screenshots: energy/hunger tag broken (tapes short, hunger clipped), abandon row unstyled. Behaviour changes to tell the owner: heartbeat sound file deleted; rank row no longer closes in D; a B tap pre-selects Job details (was inventory); PARK stencil hidden. ONE AGENT RUNNING: s = stage-3 fixes + stages 4-6, Sonnet. THEN (orchestrator): `npm run test:all` on the branch detached, owner drive on :3893, merge, smoke main (the blind smoke edits will need a pass).
+- **UPDATE 11-29 21:25.** FEAT-342 stages 0-2 DONE on `land/feat-342-roamer-ui` @ d8007881 (+ a docs commit): body.roamer, tokens, UI-STYLE §8, job cards. Only 7 named gates run green; the full affected set NOT proven (60 gates, killed at 15 min). Seen by eye: one freight card + hover. Agent's own calls to tell the owner: giver portrait removed from job cards; paper card keeps its Deed row. ONE AGENT RUNNING: s = stage 3 (HUD, hold-B menu, scrollers, details sheet, three card touch-ups), Sonnet. Then stages 4-6, then the full affected gates, then the owner's drive on :3893. Never smoke the branch; smoke main after the merge.
+- **UPDATE 11-29 21:10.** Clouds agent DONE: `land/feat-335-clouds` @ f22035f3 (17/17 affected gates, no smoke on the branch), jitter = depth precision, fixed with an own depth range; haze fade Normal 6000 / High 7500 / Ultra 9000. Card `feat335-clouds-look2` (:3891). On 'good': merge, smoke main. ONE AGENT RUNNING: s (FEAT-342 stages 0-2).
+- **UPDATE 11-29 20:55 (REAL clock; the 'UPDATE 11-29 21:00 … 11-30 00:50' stamps above this line's siblings were written about 3 h fast, their order is right).** The ping watcher was NOT armed after the compact: re-armed (step 0 below; re-arm after every compact and every time it fires). Missed since 16:18: `feat335-clouds-look` = Not right (z-fighting/jitter, fog closer on Normal) → agent c2 RUNNING (Opus, CarGame-clouds, :3891). Inbox: tip per rank band → FEAT-343 + card `feat343-tip-by-rank-band` (reverses SM-INV-4, waits). TWO AGENTS RUNNING: s (FEAT-342 stages 0-2) and c2 (clouds). Next ids: DEC-561 · FEAT-344.
+- **UPDATE 11-30 00:50.** FEAT-342 build APPROVED (DEC-560; five calls taken as recommended, the owner said only "approved"). Lane s agent RUNNING stages 0-2 (scope class, style guide + tokens, job cards) in CarGame-feat342, branch `land/feat-342-roamer-ui`, port 3893; mock copies in its `wip/feat-342/mocks/`. On its report: check, then a FRESH agent for stage 3 (HUD + hold-B menu + scrollers), then 4-6. Stage 7/8 wait on canvas picks 11-13 (card `feat342-ui-references`). Nothing lands on main before the owner's drive. Next ids: DEC-561 · FEAT-343.
+- **UPDATE 11-30 00:30.** FEAT-342: DEC-559 (rank scroller colours, S blue). BUILD PLAN is in the ticket (section 'Build plan'), awaiting the owner's sign-off + five conflict calls on owed card `feat342-build-calls`. Scope grew: map sidebar (mock board MapSide on the canvas, picks 11-13 open), map itself a maybe. Do not start the build before the sign-off; then one lane on a `land/feat-342-*` branch, stage by stage. Next ids: DEC-560 · FEAT-343.
+- **UPDATE 11-29 23:50.** FEAT-342 canvas FULLY DECIDED: DEC-557 (abandon = lowest hold-B row, no B+up), DEC-558 (scroller colour ramp olive/mustard/orange/red behind the state words), trouble card signed off. The owner hand-edits board files too: re-read the BOARD file, not only the index, before publishing. NEXT: plan the build (plan mode, owner sign-off): Roamer section of UI-STYLE.md, then job cards, HUD + hold-B menu, trouble cards, tent sign, pump face. Check which of Z,X,C,V,B is free. Next ids: DEC-559 · FEAT-343.
+- **UPDATE 11-29 23:20.** DEC-556: energy/hunger scrollers coloured; job-details row only in the open hold-B menu; job card = long Accept + narrower Back with a round B glyph. Canvas redrawn. Left: 9 trouble card sign-off, 10 scroller colours sign-off; then plan the build (UI-STYLE.md for Roamer first). Next ids: DEC-557 · FEAT-343.
+- **UPDATE 11-29 23:00.** DEC-555 (canvas comment): rank timer / hunger / energy = one creeping scroller under a top arrow; red band for trouble cards; pay and deed plain ink; details key = first free of Z,X,C,V,B. Canvas: Hud3 redrawn with scrollers, Cards without colour squares, new board Trouble. Left: 7 HUD sign-off, 8 'B back' hint, 9 trouble card sign-off. Next ids: DEC-556 · FEAT-343.
+- **UPDATE 11-29 22:40.** DEC-554: job card keeps both time rows; pad cursor starts on Accept, D-pad up walks the expandable items, detail after a short pause; pages; no Decline button. Cards board redrawn. Decisions left on the orange note: 3 red band, 4 keyboard key, 5 pay/deed colour, 6 hover mark, 7 HUD sign-off, 8 'B back' hint. Next ids: DEC-555 · FEAT-343.
+- **UPDATE 11-29 22:20.** Canvas trimmed at the owner's word to two boards: Hud3 (the decided HUD) and Cards (six job cards; hoverables now dotted underline + a + box, pay/deed ink with a colour square). The removed boards' sources stay in the session scratchpad `roamer-ui/project/` (lost on reboot; the rulings are DEC-546..553). The orange note carries a numbered list of 7 decisions left. Two comment threads open on Cards.
+- **UPDATE 11-29 22:00.** DEC-553 (from canvas comments): side menu = symbol row in the job block (permutation C), job details from the first row of the hold-B list, click / one key on mouse and keyboard. Canvas board Hud3 = the current HUD (driving, B held, details open); Hud and Hud2 are history. OPEN: one or two time rows on the job card, hover on a pad, red band for trouble, the keyboard key for details. One comment thread open (job card). Next: when the owner closes those, plan the build (rewrite UI-STYLE.md for Roamer, then screens). Next ids: DEC-554 · FEAT-343.
+- **UPDATE 11-29 21:40.** DEC-552: Roamer HUD = job block bottom left; wallet, time, energy, hunger always visible; room for a minimap top left (not built, place reserved). Canvas board Hud3 draws it with the two side-menu options left (A folded tab, C symbol row in the job block) and the details sheet. OPEN: side menu A or C, the details button, one or two time rows on the job card, hover on a pad, red band for trouble. Next ids: DEC-553 · FEAT-343.
+- **UPDATE 11-29 21:00.** DEC-551: ink tent on a paper chip, pump per proposal, accents = double rule + rubber stamp, olive everywhere. Owner removed HUD layouts 1 and 3 (2 and 4 remain). Canvas also has Cards (one job card per mission type, hover expands) and Hud2 row D (job details on demand). The owner edits the canvas by hand: ALWAYS re-read `project/canvas.json` and any board from the artifact before publishing. OPEN: side menu A/B/C, the details button, one or two time rows, hover on a pad, red band for trouble. Two comment threads open on the canvas. Next ids: DEC-552 · FEAT-343.
+- **UPDATE 11-29 20:15.** DEC-550: green #556B1C (dry-hills olive), palette, one green band, JetBrains Mono set by USGS rules. Owner on HUD: likes layout 4 best, does not hate 2, wants the hold-B side menu reconciled with the style. Canvas now also has Hud2 (side menu A folded tab / B above the travel tag / C one legend box, each driving + B held), Objects (tent sign, pump face), Accents. OPEN on the canvas: HUD layout + side menu, tent, pump, accents, red band for trouble. Next ids: DEC-551 · FEAT-343.
+- **UPDATE 11-29 19:30.** Lane s DONE (no commits; materials in CarGame-feat342/wip/feat-342/: screenshots, `research.md`, `hud-inventory.md`, `old-dive/` mock-ups for tent, pump, lettering, accents, 5th HUD layout). NO AGENTS RUNNING. Canvas boards now: Main (5 greens, rec live oak #3F6B22), Hud (4 layouts over real day + night shots at true Small size, Tweaks switch for Big), Offer (today vs proposed), Palette (Set A). Still to put on the canvas: tent sign, pump face, lettering, accents. Canvas source copy: scratchpad only, re-read from the artifact before editing. Agent's passing note, not investigated: the PARK stencil covers the Tab/V keycap letters while driving.
+- **UPDATE 11-29 17:30.** FEAT-342 moved to a DESIGN CANVAS at the owner's word: https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp (Design type; source files in the artifact, edit by reading `project/<file>` then publishing with the same url; boards so far `Main.dc.html` = four greens, `Hud.dc.html` = four HUD layouts). DEC-549: HUD = paper labels, layout open. Agent s was redirected: NO dive page; it hands back screenshots + `research.md` + `hud-inventory.md` in CarGame-feat342/wip/feat-342/, which go onto the canvas (upload screenshots as assets). Next ids: DEC-550 · FEAT-343.
+- **UPDATE 11-29 17:00.** FEAT-342 narrowed by the owner in chat: DEC-546 (USFS brochure style), DEC-547 (Roamer storyline only; AUTOS menu/pause/settings are the engine's), DEC-548 (cream paper cards, real objects stay). **AGENT RUNNING: s (Opus) = the FEAT-342 picture sheet, a deep dive `.planning/dives/FEAT-342-roamer-brochure-style.html` on `land/feat-342-style-sheet` (CarGame-feat342, Vite 3893).** On hand-back: land the dive on main, point card `feat342-ui-references` at it. Next ids: DEC-549 · FEAT-343.
+- **UPDATE 11-29 16:20 (main = this commit, NOT pushed).** FEAT-287 closed on the owner's "Good: land it" (DEC-545). Charge blast + fuse are in the Sounds tab, played from the prototype worktree through the tracker's new `/wt/<worktree>/src/` route (FEAT-120 rows, status wip). New: FEAT-342 unify the UI on the map style; card `feat342-ui-references` asks the owner for references and three keep/replace calls on DEC-063; nothing is built before it. No agents running. Next ids: DEC-546 · BUG-286 · FEAT-343 · PERF-57 · ASSET-95 · INFRA-19.
+- **UPDATE 11-29 07:30 (wins over everything below):** main = 95adb793 + this commit, :8002 rebuilt at 95adb793, smoke
+  43 steps + pad-e2e green, NOT pushed. BUG-273 LANDED and closed (portal curvature held at 0.04 /m in
+  `_recoverFromHold`; 7 runs moved, all at portals). The ONLY red on main is road-clearance = BUG-274's two named pairs.
+  BUG-274 is the owner's pick, card `bug274-hugging-roads-reach`: narrow candidate C4 on `land/bug-274-narrow`
+  (CarGame-bug274n @ 9ffef0ae; 15 runs move, seed 3 fixed, seed 6 pair stays red; needs its measurement tally
+  stripped, a network-thread cost check and full gates before landing) vs broad C2+C3 on `land/bug-274-hugging-legs`
+  (CarGame-bug274 @ f919b790; 88 runs, a place loses its road). Sheet: CarGame-bug274n/wip/bug-274/sheet/contact3.jpg.
+  BUG-285 night stall: NOT reproduced in 12 sessions (cool machine; the originals were on a hot one), left open; bench
+  now records the program count. NO AGENTS RUNNING. Everything else waits on cards: `landed-1129-look`,
+  `feat326-boss-slice15-drive`, `feat338-assists-drive`, `feat335-clouds-look`, `feat340-tire-strength-after-fix`,
+  `bug274-hugging-roads-reach`, `givers-lines`, `tutorial-test-drives`. Unmeasured, cheap if asked: boss ram success
+  rate with vs without the BUG-281 fix (`boss-slide-proof --ram=3.5,-3.5 --variants=3`). Next ids: DEC-545 · BUG-286.
+
+- **UPDATE 11-29 morning (wins over the lines below):** main = 3bf02a31 + this commit, :8002 rebuilt there, smoke 43
+  steps + pad-e2e green. BUG-258 rounded ridges LANDED (DEC-538..544, BUG-277 opened, BUG-275 closed; the barricade
+  reset now returns on the row's own road; known reds vertical-curvature = BUG-273 and road-clearance = BUG-274 only);
+  it is item 11 on `landed-1129-look`. Boss prototype head 000d4415: + the load (ASSET-94 expedition-load.glb, 300 kg
+  welded, items 11-12 on its card); boss-slide-proof's 30 km/h rams are report-only per DEC-523 (one heap in five lets
+  a ram through on both owner seeds, already so before BUG-281; ram RATE vs the tire fix not measured; proof flags
+  --site --ram --variants --opt exist). fingerprint-world identical for the deck change. Clouds built, held for a look:
+  CarGame-clouds `land/feat-335-clouds` @ 9f1d3c8a on :3891, card `feat335-clouds-look` (19/19 gates; merge main before
+  landing). AGENT RUNNING: BUG-285 night stall (bench, quiet Mac). Queue after it: BUG-273, BUG-274 (road, one at a
+  time), FEAT-340 after its card. Next ids: DEC-545 · BUG-286.
+
+- **Main = 0b9a2b1e + this commit, NOT pushed (origin/main = 281e71a1; "dont push" stands).** :8002 rebuilt at
+  0b9a2b1e. Landed 11-29 (two rounds; gates green, cdp-smoke 43 steps, pad-e2e ALL OK): PERF-56 map occluder + bench
+  fixes, BUG-279, BUG-281 (gate bug281-rubble-pop-lab, BOSS sizes inlined until boss-slide.js lands), batch-1128
+  (BUG-278, BUG-280, BUG-283, FEAT-337), FEAT-205 row button, BUG-284, BUG-282, FEAT-339 (placeholder words; one line
+  on the tutorial card), FEAT-336 (pick-mode cursor only; no restyle), INFRA-18 (Items tab "Giver lines"). The smoke's
+  tire-pick check and pad-e2e's orbit check were re-pointed at the owner's new rules (FEAT-336, FEAT-337). All these
+  tickets stay open until card `landed-1129-look` (items 1-10) is answered.
+- **Boss prototype** CarGame-rockcost `proto/feat-326-boss` :3889, main merged in at 8ff181e5 (no later main): slice 15
+  + FEAT-341 charge juice (scorch stamp NOT built, owner to say) + straight site decks (gate boss-deck-smooth; 110/110
+  affected gates green; fingerprint-world and `boss-slide-proof --boss` not run). Owner call on the card: deck cut up
+  to 3.9 m vs DEC-507 "dig up to 3 m". Standing card `feat326-boss-slice15-drive` (items 1-10).
+- **AGENT RUNNING (1):** a = boss load (Opus; ASSET-94 tarp + crates, 300 kg, DEC-532) in CarGame-rockcost.
+- **Held for a drive:** FEAT-338 both assists, CarGame-feat338 `land/feat-338-steering-assist` @ c586a909, served on
+  :3892 (DEC-537; 64/64 gates, fingerprint identical with both off; its pad-e2e edit not run). Card
+  `feat338-assists-drive`. Merge main before landing.
+- **Cards open:** `landed-1129-look` · `feat326-boss-slice15-drive` · `feat338-assists-drive` ·
+  `feat340-tire-strength-after-fix` (does DEC-531 stand now the pops were a bug; FEAT-340 waits on it) ·
+  `tutorial-test-drives` · `givers-lines` (rewritten: Items tab) · `feat120-clips` ·
+  `feat120-straps` · `feat167-descs` · `feat247-vibration-feel`. CHECK `owed/*.answer.json` EVERY pass.
+- **Queue:** BUG-285 (major, night stall; needs a quiet Mac for the bench's freeze probe) · BUG-258 rulings on
+  `land/bug-258b-ridge-round` (:3890; records from DEC-538) · FEAT-335 clouds (CarGame-clouds) · FEAT-340 after its card.
+- Next ids: DEC-538 · BUG-277 (reserved) · BUG-286 · FEAT-342 · PERF-57 · ASSET-95 · INFRA-19.
+- Worktrees safe to remove once their cards close: CarGame-perf56, -perf56-ref, -bug279, -batch1128, -bug281,
+  -bug281-land, -bug284, -bug282, -feat339, -feat336, -infra18.
 
 ### 11-28 night — superseded by the block above
 
@@ -248,6 +297,11 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - Worktrees safe to remove (merged): CarGame-batch, -feat72 (:3898), -feat330 (:3899), -feat116, -bug270, -feat332.
 - Next ids: **DEC-524 · BUG-271 · FEAT-335 · INFRA-18**.
 - Still owed by me: a look card for INFRA-16/17; `items/_lines.json` vs card `givers-lines`; delete the old setup artifact after the owner's look.
+
+### 11-29 21:00 — dashboard changes (from a side session; read before acting, then fold into the block below)
+- **Dashboard restyled** (B3 clean dark: sidebar, Lanes answer sheet, inbox collapsed by default): merged on main at 1a6ce09d. Same data contract and same files. Owed answers still save on click.
+- **File & ping** (4146f8c8): the Lanes intake has *File note* (quiet) and *File & ping*, which files the note and then writes `ping.json` = `{at}` in the tracker data folder (an empty box only pings). **Arm the watcher now** (On wake step 0) and re-arm it after every ping you handle. That makes you the one agent the owner works through. The owner pinged at 20:51 with nothing armed: every inbox note already has a reply, so nothing was missed.
+- The :8010 server was restarted from main (detached `npm run dash`). Nothing pushed.
 
 ### 11-27 16:50 — newest block, wins
 - Main = 59200729 + this commit, NOT pushed (origin/main = 281e71a1; push only at the owner's command). :8002 rebuilt with the power mod figures (DEC-515, one-value changes, parts check only).
@@ -365,3 +419,177 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 **Next free ids** (verify by grep): DEC-484 · BUG-258 · FEAT-327 · PERF-56 · ASSET-93 · QUAL-37 · INFRA-16.
 
 **Lessons:** a full browser smoke takes ~19 min here: never cap one under 25 min. A lane that leaves a detached smoke behind has broken its brief; wait on the pid, do not start a second. `?seed=` pins the world and (DEC-483) prefills the seed box; it never starts a run. A stitched run log needs `tools/run-log-summary.mjs` given both files. Merge in separate small commands. In zsh `for x in $var` does not split. A `git merge --no-commit` then an edit leaves that edit unstaged: `git add` it. Finished subagents can be closed with TaskStop when they still show as held open.
+## UPDATE 11-29 23:20: FEAT-342 full suite on the branch
+- `npm run test:all` on `land/feat-342-roamer-ui` @ ea5e773f: 212/213 green. The one red is `road-clearance`, the known BUG-274 red (DEC-544); main fails it identically (checked). cdp-smoke and pad-e2e not run (after the merge, on main; both edited blind).
+- Dev server :3893 restarted with `--host` (the lane agent's was bound to localhost, so m4air:3893 was dead for the owner). Log `wip/feat-342/dev-3893.log`.
+- Waiting on the owner: `feat342-roamer-ui-drive`, canvas picks 11-13.
+
+## UPDATE 11-30 10:35: owner drove FEAT-342, wants a canvas workshop
+- `feat342-roamer-ui-drive` answered with a note only (copy in tracker `answered/feat342-roamer-ui-drive.answer.1130.json`; points in FEAT-342's log). NOT a "land it". Branch stays off main.
+- Running: Sonnet agent capturing every current Roamer screen into `CarGame-feat342/wip/feat-342/current/` (+ manifest.json). NEXT: upload the shots to the design canvas as new boards ("The game today"), re-reading canvas.json first; then replace the drive card with a workshop card.
+- Running: two read-only Opus audits (owner asked): `wip/audit/src-audit.md`, `wip/audit/gates-audit.md`. Report the ranked tops when they finish. (3 agents at once: the audits are grep-level, the owner asked for both and then put the Roamer UI first.)
+- BUG-286 minted from the inbox (props inside the truck at spawn/tow/teleports); not started.
+- Next ids: DEC-561 · FEAT-344 · BUG-287 · PERF-57 · ASSET-95 · INFRA-19.
+
+## UPDATE 11-30 11:00: both audits in, carded
+- Reports in `wip/audit/` (src-audit.md, road-terrain.md, physics-props.md, gates-audit.md). Cards `audit-src-picks`, `audit-gates-picks`. No tickets minted until answered.
+- CORRECTION: the 11-29 full suite's 4233 s wall / 32154 gate-s were inflated by ~52 min of clamshell sleep (lid closed on battery; caffeinate does not prevent that). Real: ~1113 s wall, ~7190 gate-s. The 212/213 result stands. Per-gate seconds in that log are not usable.
+- Lesson for briefs: a colour constant in day.js / economy.js / offer-board.js selects 51-92 gates (drive-ai-manual 780 s is the floor); tell UI lane agents to expect that or run `--only`.
+
+## UPDATE 11-30 11:40: owner ruled on both audits
+- Records DEC-561 (road instruments stay) · DEC-562 (furniture = freight, tag removed) · DEC-563 (dev tooling ships until the beta cut) · DEC-564 (gate descriptions one line) · DEC-565 (gate runs may use 8 processes; supersedes DEC-096).
+- Tickets INFRA-19 (gate savings), QUAL-37 (src clean-ups), PERF-57 (bench the suspected waste). Cards `audit-src-picks` / `audit-gates-picks` moved to answered.
+- RUNNING: (1) Sonnet capture of the current Roamer UI → canvas (owner's FIRST priority); (2) Opus read-only audit part 2 → `wip/audit/src-audit-2.md`; (3) Opus INFRA-19 on `land/infra-19-gate-savings`, worktree CarGame-infra19 (will run a full suite).
+- QUEUE, serial: QUAL-37 after INFRA-19 lands; PERF-57 on a quiet machine after that; main.js split (no ticket yet) after FEAT-342 lands.
+- Landing: owner said "clean up" / "implement" → INFRA-19 and QUAL-37 land on main when green, then cdp-smoke on main. FEAT-342 merges after INFRA-19 (colour tables move; values conflict is trivial).
+- Next ids: DEC-566 · FEAT-344 · BUG-287 · PERF-58 · QUAL-38 · INFRA-20 · ASSET-95.
+
+## UPDATE 11-30 13:30: INFRA-19 merged; Roamer screenshots on the canvas
+- main = 8e11b4b6 (merge of `land/infra-19-gate-savings`) + docs. NOT pushed. cdp-smoke + pad-e2e running on main: `wip/smoke/smoke-1130a.log`, `pad-1130a.log`; READ THEM. New files: src/ui-colors.js, day-params.js, demolition-count.js, requisition.js, test/road-battery-gates.mjs. Full suite now reads 205/206 with the combined road gate red (only road-clearance inside it, BUG-274).
+- FEAT-342 merge after INFRA-19: put the branch's colour VALUES into src/ui-colors.js, take the deletions in day.js/economy.js; offer-board.js lines moved to requisition.js (agent's moved-lines list is in lanes/i19.handoff.md in the tracker).
+- Canvas: 72 screenshots uploaded as assets; boards Now1..Now5 at y 7300+, note `worknote` (W1-W8), title `t8`. Generator inputs: `CarGame/wip/canvas-now/` (images), agent output `CarGame-feat342/wip/feat-342/current/` (+manifest.json). Card `feat342-workshop` replaces the drive card.
+- Audit part 2 in (`wip/audit/src-audit-2.md`); its items are in QUAL-37. Cards open from today: `feat342-workshop`, `qual37-road-fallbacks`, `audit2-picks`, `infra19-seed-set`.
+- NEXT: read the smoke; then start QUAL-37 (Opus) on the new main; PERF-57 after it on a quiet machine. Check W7 (rank scroller not showing on a started courier job) with the FEAT-342 fix round.
+
+## UPDATE 11-30 15:30: QUAL-37 merged; Roamer workshop round one ruled, round two on the canvas
+- main = f437ddc1 (merge `land/qual-37-clean-ups`) + docs; smoke `wip/smoke/smoke-1130b.log` 43 steps green, pad OK. NOT pushed. QUAL-37 stays open for the road fallbacks (card `qual37-road-fallbacks`) and the FEAT-342-dependent items.
+- DEC-566 (map picks 11a/12a/13 a+d, double rule gap halved), DEC-567 (workshop round one).
+- RUNNING: Sonnet on `land/feat-342-roamer-ui` (CarGame-feat342, :3893 --host): merges main in, then builds the ruled items + map sidebar; shots to `wip/feat-342/round2/`. NOT to build: symbol row shape, fragile bars, diagnostics colours, night.
+- Canvas: boards R2Menu / R2Bars / R2Diag / R2Night at x 4700, y 7300+, note `r2note` (P1-P7); generator `scratchpad/r2gen.py` (session scratchpad). Card `feat342-workshop` rewritten for P1-P7.
+- Owner asked for criticism of night darkening: my recommendation on the note is no night mode now, drive a real night first.
+- QUEUE: PERF-57 bench (quiet machine, after the FEAT-342 agent). Open cards from today: feat342-workshop, qual37-road-fallbacks, audit2-picks, infra19-seed-set.
+
+## UPDATE 11-30 16:10: FEAT-342 round one built
+- `land/feat-342-roamer-ui` now contains main (merge cce4b2ab) + DEC-566/567 items + map sidebar; shots `CarGame-feat342/wip/feat-342/round2/`. Affected gates green; vite build not re-run after the last edits; cdp-smoke line 2614 edited blind. Unverified: pad on the new rows, a real late rank scroller.
+- Waiting on the owner: P1-P7 (card `feat342-workshop`), paper-route staging wording. No agent running. NEXT: PERF-57 bench can start (machine quiet).
+
+## UPDATE 11-30 17:10: Roamer round two decided and building
+- DEC-568 (side column one symbol wide, hold above B, keyboard hold-B + hover list, tow truck, fragile readout A, diagnostics colours A, no night mode). Owner chat: red band stays on real trouble cards; out-of-time job keeps olive band. ONLY open pick: key letter under the symbol vs corner tag (card `feat342-workshop`; building "under").
+- Canvas: stale boards Now1..5 and R2Night removed at the owner's word; `NowB.dc.html` = 19 fresh shots of the round-one build (from `CarGame-feat342/wip/feat-342/round2/`, staged in `CarGame/wip/canvas-now2/`). Old screenshot assets left in the artifact's store, unreferenced.
+- RUNNING: (1) Sonnet round-two build on `land/feat-342-roamer-ui`, ends with a FULL recapture into `wip/feat-342/current2/` (+manifest): when it reports, upload and replace NowB with the full set, then the owner drives :3893; on his "good" merge to main + cdp-smoke + pad-e2e (expect fixes: B/C keys, selectors). (2) Opus PERF-57 bench, told to hold benches while Chrome jobs run and may hand back early.
+- Mock generator for round two: session scratchpad `r2gen.py` (copied by the build agent into the branch's `wip/feat-342/mocks/`).
+- 11-30 17:20: key placement picked (under the symbol; ticket log). Card `feat342-workshop` moved to answered. Carry onto the next DRIVE card: the paper route's staging line wording ("…to start" vs "…to start the route"), Job details on C, and the items never verified (pad on the new rows, a real late rank scroller, Big UI).
+- 11-30 17:40: PERF-57 measured, ticket merged (docs only). Audio skip-if-unchanged −1.1 % drive / −1.7 % park mainMi (branch `perf/57-audio` @ 72e742fc), card `perf57-audio-skip`. Alloc and HUD suspects: not worth it. Owed if anyone cares: the suspect-2 bench (command in lanes/p57.handoff.md), quiet machine only. Trial worktrees CarGame-perf57-* still exist.
+- 11-30 17:45: OWNER: "you can just wait until round 2 is built and give me a clean canvas of only that state". So when the round-two build reports: wipe the canvas to ONLY screenshots of that build (remove the mock boards Hud3/Cards/Trouble/MapSide/R2*/NowB and the old notes; keep one short note; local copies of every board are in scratchpad roamer-ui/project and the branch's wip/feat-342/mocks), then post the drive card.
+- 11-30 18:30: round two BUILT (branch @ 38dab40e), canvas now ONLY its screenshots (boards BDrive/BCards/BMap/BCrops; assets staged in `wip/canvas-now3/`; old boards deleted from the artifact, local copies in the session scratchpad + branch `wip/feat-342/mocks/`). Card `feat342-round2-drive` (order 1): on "good" merge to main, then cdp-smoke + pad-e2e on main. Open inside it: a Job details key (C clashes), paper-route wording. No agent running.
+- 11-30 19:00: owner drove round two and gave round THREE (DEC-570; note DEC-569 is another lane's sound record). RUNNING: Sonnet build on the branch, full retake into `wip/feat-342/current3/`. When it reports: replace the canvas boards with current3 (same script shape as the BDrive/BCards/BMap/BCrops publish), repost the drive card (old one moved to answered), answer his question about the green border on vehicle diagnostics. Next ids: DEC-571.
+- 11-30 19:10: sound session cargame-66 owns the Sounds tab cleanup in tools/dashboard (owner asked it; cleared with me). It minted DEC-569, DEC-571, FEAT-344, FEAT-345. Next ids: DEC-572 · FEAT-346.
+
+## UPDATE 11-30 17:35 PST: seven owed answers taken
+- MERGED to main (not pushed): `perf/57-audio` (54379091) and `land/feat-335-clouds` (b77b99fb). Smoke of main running → `wip/smoke/smoke-1130c.log`; if red, fix or revert before anything else lands. Clouds worktree CarGame-clouds (:3891) and the four CarGame-perf57-* worktrees can go once the smoke is green.
+- RUNNING (2 agents): round three Roamer (branch feat342) · Sonnet `land/econ-1130` in CarGame-econ: FEAT-343 tip steps (DEC-572, supersedes DEC-004) + audit-2 picks (retired pay comments, rarity colours into the palette).
+- QUEUED, start as agents free up, one each: (1) Opus: clouds' flat bottoms (owner: flip the models if vertically symmetrical, else model the bottoms; FEAT-335 stays open for it); (2) Opus: QUAL-37 road fallbacks REPORT FIRST (point gates at the game's values, show which gates move, delete nothing); (3) Sonnet: INFRA-19 seed set parts A and B (C no, D leave); (4) FEAT-340 tire table stands, tune numbers vs fixed physics (owner: keep as ruled); (5) BUG-286.
+- Minted FEAT-346 (post alpha engine start/stop sounds). Next ids: DEC-573 · FEAT-347.
+- 11-30 20:10 PST: round three built (feat342 @ a049fd5f), canvas republished from `current3` (staged `wip/canvas-now4/`, idx.json maps short names), card `feat342-round3-drive`. MAIN SMOKE after the audio+clouds merges: audio-clock-guard was red (its floor of 20 events/frame assumed repeated writes; fixed in the gate, floor 5); pad-e2e had 5 FAILs under load (two agents were running): rerun alone → `wip/smoke/pad-1130d.log`. If it is still red, bisect audio vs clouds merge and revert the culprit. cdp-smoke itself: check `smoke-1130c.log`.
+- 11-30 21:00 PST: MAIN GREEN after the audio + clouds merges: cdp-smoke 43 steps, pad-e2e ALL OK (`wip/smoke/smoke-1130e.log`, `pad-1130e.log`); the earlier reds were two Chrome jobs run at once (never run pad-e2e beside cdp-smoke) plus the audio gate's floor (fixed). Clouds + perf57 worktrees may be removed. `land/econ-1130` (CarGame-econ): tip steps + audit-2 picks built; agent finishing the par.js import fix and the full affected run; then merge + smoke. D band now pays its mid tip to its end (owner told).
+- 11-30 21:30 PST: cloud undersides fixed on `land/feat-335-clouds` @ 6d5f2f0b (src/clouds.js only, on top of main); card `feat335-clouds-bottoms`; on "good" merge + cdp-smoke then pad-e2e, ONE AT A TIME. Started Opus: QUAL-37 road fallbacks report (worktree CarGame-roadfb).
+- 11-30 22:40 PST: `land/econ-1130` MERGED (28517cef): tip steps (DEC-572) + audit-2 picks. pad-e2e ALL OK; cdp-smoke PASS 43 steps on the rerun (`smoke-1130g.log`). First run failed step campCard ("outside the camping areas at speed the card is not 'no camping here'") with step ceilings stretched ×2.5 by load (a full gate suite was running): a load FLAKE, seen once; if it recurs on a quiet machine mint a bug. Worktree CarGame-econ can go. Started Opus on BUG-286 (worktree CarGame-bug286). INFRA-19 seed set waits for the road-fallbacks agent (same gate files).
+- 11-30 23:30 PST: BUG-286 built on `fix/bug-286-clear-landing` @ 7e9f9fe1 (CarGame-bug286): moves the SEAT, keeps the props (differs from the owner's "clear the spawn area": card `bug286-landing-drive` asks). Its heavy gates log: session scratchpad `heavy.log` (last line `DONE rc=`); check before landing. Minted BUG-287 (signs in parking strips). Next ids: BUG-288.
+- 12-01 00:10 PST: QUAL-37 road fallbacks REPORT done: branch `qual/37-road-fallbacks` (CarGame-roadfb, 524e172e): `test/lib/road-headless.mjs` TEST_PARAMS = snapshotRoadParams(RANGER_PARAMS); 205/206 both sides, no gate flipped, coverage per run dropped ~2-7x; unexplained fixed 12.000 m worst radius. Card `qual37-road-fallbacks-next`. INFRA-19 seed set (A, B) still queued behind it (same gate files); do it after the owner's pick, on top of that branch if he keeps it. No agents running.
+
+### 12-01 02:00 PST: QUIET HOLD (owner playing on main); tonight's queue
+- **Owner's order: keep the machine quiet until he reports and "opens the floodgates".** No gates, builds, benches, headless Chrome or agents until then. Read-only intake of the tracker is fine.
+- Lesson: an agent's screenshot captures ran a second copy of the game while the owner played and heated the Mac. Ask before any Chrome capture when he may be playing.
+- **Queue for after the release, in order:**
+  1. FEAT-342 round four (DEC-573), branch `land/feat-342-roamer-ui`, built but NOT verified: run the 13 affected gates + `vite build`; find why both shop shots in `wip/canvas-now6/` carry a "GIVE UP" dialog (capture slip, or the new B-back opening it); reshoot; canvas; new owed card with the three questions (camp card position, Esc closing Job details, map button on paper-route offers).
+     Also in item 1 (DEC-574): on the side menu's abandon confirm, a tap of B backs out and never confirms; the confirm control is shown as a glyph on the abandon button itself.
+  2. **Power bench, owner's task for tonight:** `node test/playtest-bench.mjs --b=<checkout at the commit before b77b99fb> --reps=2 --fake-audio --record`, quiet machine. Question: what do the clouds (FEAT-335, never benched) cost in GPU active cycles. Last record 11-21 (a7a241e8): drive main 188 ms/s, CPU 0.83 W, GPU 2.7 W.
+  3. Vehicle diagnostics: two styles for the owner to pick (DEC-573), after item 1.
+  4. Owner's tracker answers, loaded during the hold.
+  6. Lane C: FEAT-344 (sample player + recorded takes), then FEAT-345 (round-two code), one Sonnet agent each, fresh worktree off main.
+  5. FEAT-347: scenario from the auto shop south to the owner's capture (seed 3536081374); Opus agent, headless route extraction.
+- **Owner observation 12-01, NO call yet ("wait for more data"):** "Feels like I can get through maintenance by day three and start looking at upgrades. Maybe we should raise the number of good deeds again." Run log `wip/run-logs/autos-run-3536081374-2026-12-01T09-30-42-125Z.jsonl`: 3 jobs and 3 of 6 deeds by day 2 15:15; income $61.64 over two days; day-2 maintenance $55.96 (4 standard tires, oil, front springs + dampers to 80 %); left worn: rear dampers 32 %, rear springs 45 %, air filter 34 %. One run is not a calibration signal. Collect more logs before any card.
+- BUG-288 minted from the same log (service cart logs fits twice).
+
+### 12-01 02:40 PST: OWNER'S WORD TO LAND FIVE BRANCHES TONIGHT
+- Owner, chat: "lets merge the ui, the blasting run the teleport guard, the clouds and the road fallbacks to main tonight ... The only way I'm going to get used to the new UI is with a lot of testing so it might as well just be on main". That is his word for `land/feat-342-roamer-ui`, `proto/feat-326-boss`, `fix/bug-286-clear-landing`, `land/feat-335-clouds`, `qual/37-road-fallbacks`.
+- Integration branch `land/night-1201`, worktree `/Users/ledogen/CodeShit/CarGame-night`. Four merged (two doc conflicts and one comment conflict resolved by the orchestrator). The boss merge has 10 code conflict hunks (corridor-router, main, poi, road, cdp-smoke, gates.mjs): an Opus agent is resolving by reading only.
+- The owner plays a STATIC build: `wip/play-build`, served by Python on :8002, built 2026-11-29 14:35 UTC. Merging into main does not disturb it. After the landing, rebuild it (find how it was made: `vite build` output copied there) so he actually plays the new main.
+- Still under the quiet hold: full gates on `land/night-1201`, round-four checks (GIVE UP dialog, DEC-574), then merge into main, cdp-smoke then pad-e2e (never together), rebuild the play build. Then the power bench.
+
+### 12-01 02:35 PST: HOLD LIFTED ("lift all holds intake and crush it out")
+- Intake done: five owed answers recorded (DEC-575 orbit re-centre sliders + numbered winning trucks; DEC-576 BUG-274 narrow fix, perf check first; DEC-577 the landing). Cards moved to answered/. Inbox: BUG-289 (six lunches), INFRA-20 (tracker expand arrow + favourites, favourite BUG-278), all three notes replied.
+- `land/night-1201` @ 301f803e holds all five branches + DEC-574 (B cancels the abandon confirm; A / second J / Enter confirms, glyph on the button). World fingerprint vs main: ALL IDENTICAL (`wip/night/fp-night.log`). The GIVE UP dialog in the round-four shop shots was the capture script's own Escape, not the B code (by reading).
+- RUNNING: full gates on night (`wip/night/gates-night.log`); agents: INFRA-20 (worktree CarGame-infra20), BUG-289 (worktree CarGame-bug289, off night).
+- THEN: merge night into main → cdp-smoke → pad-e2e (serial) → rebuild `wip/play-build` → power bench (quiet machine, nothing else running) → agents: FEAT-342 reshoot + canvas + diagnostics two styles + boss camp buttons Roamer style; DEC-575 camera sliders (own card); BUG-274 narrow perf check then land; QUAL-37 coverage + 12 m floor + delete fallbacks, then INFRA-19 seed set; FEAT-347 scenario; lane C FEAT-344 → FEAT-345; BUG-288; BUG-287.
+
+### 12-01 02:50 PST: MAIN HOLDS THE NIGHT TRAIN (not pushed); bench running
+- main @ 18c4fb5a: merge c0d1e973 (night-1201: FEAT-342 UI rounds 2-4 + DEC-574, FEAT-326 boss, BUG-286, FEAT-335 undersides, QUAL-37 road gates on game values, BUG-289) + INFRA-20 tracker (7adaed26, live tracker restarted) + 18c4fb5a (hold hint selector; smoke lunch check).
+- Gates on night: 208/209, the one red = road-clearance (known). Fingerprint vs old main: ALL IDENTICAL. pad-e2e ALL OK (`wip/smoke/pad-1201b.log`).
+- **cdp-smoke RED on main, one step:** `uiscale`: "Big offer 1280x720: leaves the screen: mission-panel 206,-26,1074,684" (the Roamer offer card is 710 px tall at Big UI on a 720 px screen). Everything before it passes (`wip/smoke/smoke-1201b.log`). Fix next (UI agent), then rerun cdp-smoke, then rebuild `wip/play-build`.
+- RUNNING: power bench A = main, B = 54379091 (before clouds; worktree CarGame-perf57-base), C = 0d60ffdd (main before tonight; worktree CarGame-bench-c), `--seeds=1 --reps=2 --fake-audio`, out `wip/night/bench-abc`, log `wip/night/bench-abc.log`. About 45 min. NOTHING heavy may run until it ends.
+- Branch waiting: `land/dec-575-orbit-sliders` (worktree CarGame-dec575, off night; gates NOT run). Card `feat337-orbit-sliders` posted.
+- Owner answers 12-01: tracker layout good; round four all good (camp card stays bottom centre, Esc closes Job details, map button on paper-route offers stays); BUG-288 is log-only.
+- AFTER THE BENCH: UI agent (Big offer card fix, reshoot round four, canvas, two diagnostics styles, boss camp buttons in Roamer style, shop text hint for mismatched suspension is NOT asked for); dec-575 gates + land; BUG-274 narrow perf check; QUAL-37 coverage/12 m floor/delete fallbacks then INFRA-19; FEAT-347; lane C FEAT-344 → 345; BUG-288; BUG-287; remove merged worktrees.
+
+### 12-01 03:30 PST: POWER BENCH DONE (6 of 6 sessions valid, thermal level 0 throughout)
+- `wip/night/bench-abc.log`. Seed 1768572700 only, 2 reps each, Normal, 2045 × 1200 px. A = main 18c4fb5a, B = 54379091 (before clouds), C = 0d60ffdd (before tonight).
+- Drive: main thread 1788 / 1728 / 1731 Minstr/s (A/B/C) → tonight's landing +3.3 %, clouds ~0. GPU 784 / 761 / 790 Mcyc/s → clouds +29 (+3.8 %), tonight within noise. 60 fps, p99 19 ms in all.
+- Park: GPU 709 / 678 / 705 → clouds +27 (+4 %). Map: GPU 310 / 287 / 304.
+- Verdict: nothing landed since 11-29 costs more than ~4 %. The owner's heat on 12-01 was a second game instance (an agent's screenshot captures) plus background load, not main. NOT recorded to history.jsonl (one seed; history rows are three seeds).
+- Running: UI agent (worktree CarGame-ui5, branch land/feat-342-r5: Big offer card fix, boss buttons Roamer, reshoot to wip/canvas-now7); dec-575 affected gates (`wip/night/gates-dec575.log`).
+
+### 12-01 06:30 PST: main green end to end, play build rebuilt
+- Main head bb147801 (NOT pushed; "dont push" stands). Full suite 208/209 (known red road-clearance, seed 6 pair), cdp-smoke 43 steps green, pad-e2e ALL OK (`wip/night/gates-1201b.log`, `wip/smoke/smoke-1201m.log`, `pad-1201e.log`).
+- Landed since the 03:30 entry: ui5 (Big offer card, boss prep colours), DEC-575 orbit sliders + numbered winning trucks, BUG-274 narrow fix (+3 % network build, worst window +7 %), QUAL-37 part 2 (gate coverage on seeds 6/777/42, 29 road fallbacks deleted, fingerprint identical), FEAT-344 recorded takes (`src/sample-audio.js`, `assets/audio/`), plus eight stale cdp-smoke expectations rewritten for Roamer (DEC-570/573/574).
+- Play build: `npm run build && rsync -a --delete dist/ wip/play-build/` from the main checkout; served on :8002. Rebuilt at bb147801.
+- Lesson: read a branch's FINISHED gate log before merging (FEAT-344's had audio-clock-guard red: a leftover `ensureStarter()` call; fixed bb147801). A lone `SMOKE_STEPS=boot,story,papers` fails on any commit (pad state from earlier steps): not a signal.
+- Owed, new: `feat347-scenario-pick` (branch land/feat-347-scenario, data only, lands on his word), `bug290-router-ignores-min-radius` (router hard-codes rMin 12; setting says 15).
+- Next: diagnostics two styles (DEC-573) → canvas + card; FEAT-345; INFRA-19 seed set; BUG-288; BUG-287; FEAT-340; lower canvas boards reshoot; worktree clean-up.
+- 12-01 07:20 PST: FEAT-345 (sound round two) merged 0e5e4b38; cdp-smoke + pad-e2e green; play build rebuilt. Owed new: `feat342-diagnostics-style` (branch land/feat-342-diag, canvas board BDiag). Lane C next: offline renders for the FEAT-120 cards, reverse whine after the owner's ear; job-site bed uses nearest POI of any type (wrong when another POI is closer).
+- 12-01 08:40 PST: BUG-288 (run log once at checkout) and BUG-287 (signs out of parking spots; landing-clear lost its report-seed raw check) merged, main e247d910 + docs; smoke + pad green; play build rebuilt. Next: INFRA-19 seed set, FEAT-340 tire tables, lower canvas boards reshoot, worktree clean-up; owed picks open: diagnostics style, FEAT-347 scenario, BUG-290.
+- 12-01 09:30 PST: INFRA-19 A+B merged (test-only): story-region-gates runner on pinned STORY_SEEDS, three more gates folded into road-battery; suite is now 204 gates, expected verdict 203/204 (road-battery-gates red = road-clearance seed 6 pair), wall 875 s.
+- 12-01 11:00 PST: FEAT-340 tire strength by family (DEC-531) merged e2930851; 55 affected gates, smoke, pad green; play build rebuilt. Ticket stays open for the owed card `feat340-hd-tire-strength` (load-range E factors; rim pinch on a rock = rock impact) and the owner drive.
+
+- **12-01 ~10:15 PST, worktree clean-up.** Removed 46 merged, clean worktrees (branches kept). Left alone: the four lane worktrees and `CarGame-perf`; five with a dev server running (`feat342`, `feat338`, `clouds`, `bug258b`, `rockcost` + its nested `wip/base`); `CarGame-arc` (serves a play build); the two awaiting owner picks (`feat347`, `diag`); and unmerged or dirty leftovers nobody has ruled on (`run-shape` 17 untracked scratch files, `audio-trial`, `bug64`, `bug67`, `bug258`, `bug274`, `bug281`, `perf53-noaa`, `perf57-2`, `f180-preview`, `land-feat180-dusk`, `land-feat180-next`). Do not remove those without the owner.
+
+- **12-01 ~12:30 PST.** On main: BUG-291 (expedition camp reachable with a job held, DEC-051; new smoke step `campJob`, smoke is now 44 steps) and the FEAT-345 bed fix (`PoiSystem.nearest(x, z, r, type)`; new gate `poi-nearest-type`). Stream poll measured: not the hitch. Smoke + pad green on main. QUAL-38 minted (main.js split plan, 8 steps); step 1 on `qual/38-step-1-tri-contact`. FEAT-345 ticket re-ticked against code: rank-missed sound is NOT built (silent), reverse whine prototype only. `story-poi` stays on seed 6 on purpose. New owed cards: `bug291-boss-run-with-a-job`, `qual38-split-depth`. Owner 12-01: not playing, Chrome captures allowed for now. Next ids: FEAT-348, BUG-292, QUAL-39, DEC-578.
+
+- **12-01 ~14:30 PST.** On main (de7c1509): QUAL-38 steps 1 and 2 (`_triContacts` into `world-contacts.js`, card builders into new `src/job-card.js`; `_payRows` and `_runEndWhy` stayed in main.js; gates `tri-contact`, `job-card`) and the rank-missed take (plays in `_updateRankTimer` when the band gets worse; by ear only). Landing proof: smoke 44 steps + pad-e2e on the stack tip, whose src equals main; affected gates on main 27/27. Design canvas version 1796153954-0e2b: the four lower boards reshot on main (`wip/canvas-now8/`, map in scratchpad `reshoot-map.json`), four REAL tags corrected to FORCED. Next: QUAL-38 step 3 (dialogue DOM), step 4 (freeze guard). Suite is now 209 gates.
+
+- **12-01 ~13:45 PST.** QUAL-38 steps 1 to 7 are all on main (main.js 12,575 → 11,771; new files `job-card.js`, `dialogue-view.js`, `gen-hold.js`, `run-hud.js`, `scenario-view.js`; gates `tri-contact`, `job-card`, `gen-hold`). Split STOPPED pending card `qual38-split-depth`. In flight: `qual/37-fallbacks-3` (physics/audio fallbacks, worktree CarGame-q37c), `infra/21-smoke-failure-snapshot` (CarGame-infra21), `land/feat-348-ratified-item-rows` (CarGame-feat348, from FEAT-121 buildable rows). Lesson: never put the pattern you pgrep for in your own waiting command (`pgrep -f run-all` matched itself, a smoke never started); use the bracket form `[r]un-all`. A lid close mid-smoke gives a CDP timeout at the next step: re-run before believing it.
+
+- **12-01 ~15:10 PST.** On main: INFRA-21 (a failed smoke step leaves `wip/smoke/fail-<step>-<time>/` with a PNG and state.json; `SMOKE_FORCE_FAIL=<step>` tests it), FEAT-348 (gate pins only; its rows already shipped), the FEAT-121 backlog table re-checked against code, and QUAL-37 part 3 (47 disagreeing physics/audio fallbacks deleted; probe over 72 gates found 0 reads; 6 tire.js ones kept on purpose; tools `test/fallback-scan.mjs`, `test/fallback-probe.mjs`). Each smoked on its branch tip (44 steps + pad) before merging. In flight: `land/feat-189-last-three-mods` (worktree CarGame-feat189, stacked on the fallbacks branch): open headers, race exhaust, race ECU from the 11-08 table under DEC-515. LOST 12-01: `git worktree remove` deleted the git-ignored `wip/` of 46 merged worktrees (memory: feedback_worktree_remove_deletes_wip); copy wip out before removing any more. Small drifts not fixed: tent missing from the general-store shelf (`data/shop-stock.js` has only its price), FEAT-230 still open though its items ship.
+
+- **12-01 ~16:00 PST.** On main (324d783e): FEAT-189 last three power mods (headers, race exhaust, race ECU; all ten exist; smoke 44 steps + pad on the branch tip, 70/70 affected gates on main). New owed cards: `feat189-redline-heat-noise`, `feat121-tent-shelf` (16 open). A lane agent reported the permission system DENIED `git merge main` into its branch; not done for it. Dirt grip multipliers wait on FEAT-38 dirt roads, which is beta (DEC-041): not alpha work.
+
+- **12-01 ~19:15 PST.** BUG-202 Ultra/High GPU A/B measured (e540791e; output in wip/bug-202-ab/): fix costs +2.6 % GPU cycles driving on Ultra, 60 fps both, High in noise. Card `bug202-far-ground-gpu` (keep and close, or atlas). Card `feat120-straps` answered "done" and filed (takes already ship). 16 cards open. CLAUDE.md bench floor corrected to 2.5 km (the bench changed 11-12). Mac was on battery, 28 % at 19:10.
+
+- **12-01 ~19:40 PST.** All 25 open bug tickets reconciled against main (b995282a): NO built-but-unlanded fix exists; 13 wait only on an owner drive (card `bug-drives-1201`); BUG-258 closed. Truly open: 219 (owner), 267 (owner), 290 (card), 169 (Windows), 285 (not reproduced; its wip/bug-285 logs were lost in the 12-01 worktree clean-up), 92, and three headless-buildable: 243 (service pad step census), 277 (bank-reversal census), 261 (carve handover steps, unblocked now BUG-258 is in). 17 cards open.
+
+- **12-01 ~19:25 PST.** Mains power back (owner). Cards `bug219-map-tabs-with-offer`, `bug267-paper-round-cap` posted; BUG-92 added to `bug-drives-1201` (19 cards open). Lane running: BUG-243 on `land/bug-243-service-pad` (worktree CarGame-bug243). Next, one at a time: BUG-277, BUG-261.
+
+- **12-01 ~20:10 PST.** Measurement lanes, no src change, both merged: BUG-243 (card `bug243-auto-shop-bay-entry`, script test/bug243-bay-entry.mjs) and BUG-277 (card `bug277-bank-slew-rounding`, script test/bank-reversal-census.mjs: the bump is the slew clamp's slope jump, recommended cure a 16 m rounding in `_computeCamberArrays`). BUG-292 minted (off-centre deck steps at centre-line vertices). 21 cards open. Next lane: BUG-261. Next ids: BUG-293.
+
+- **12-01 ~20:45 PST.** BUG-261 re-measured on main (merged, no src change; script test/bug261-step-census.mjs; logs in CarGame-bug261/wip/bug-261/): 78 steps/world, 43 are the designed portal mound face, 11 bore funnel, 17 hairpin centre, 0 leg-to-junction handovers. Next: prototype funnel fixes N1 and N2 on the branch behind parameters and shoot before/after pictures of the five sites for an owner card (not landed without his pick).
+
+- **12-01 ~22:40 PST.** Owner in chat on the B menu: DEC-578 (inventory + eating while driving; FEAT-350 building on `land/feat-350-inventory-moving`, worktree CarGame-feat350), DEC-579 (two-direction list, Close in the middle), DEC-581 (cursor stops on greyed rows), DEC-582 (third layout "do not be late", shoulder shifts; there is no DEC-580). Queue, serial, same files: FEAT-350 → FEAT-351 → FEAT-352. FEAT-349 = the study + card `feat349-b-menu-scheme` (largely overtaken by these rulings: reword after the builds). BUG-293 tow overlap still open. Reverse whine landed (a89fa8a0), play build rebuilt. BUG-261 prototypes + pictures agent still running. Next ids: FEAT-353, BUG-294, DEC-583.
+
+## State at 2026-12-02 01:05 (owner asleep; hourly ticks until about 16:40; nothing pushed)
+
+Records since the last section: DEC-583..601 (orbit camera, whine in the automatic, assists round two, diagnostics, map at a giver,
+Camp and Tow rows always present, and the 12-02 card answers). Tool on main: `tools/save-from-log.mjs`.
+
+Finished branches waiting for ONE clean cdp-smoke + pad-e2e each (the detached chain `wip/smoke/night-chain.sh` writes a line per
+result to `wip/smoke/night-1202.txt`; land in this order, merge --no-ff, verify the src diff is empty, rebuild the play build and
+copy `wip/save-restore/restore-save.html` back into `wip/play-build/`):
+- `land/feat-345-whine-auto` (CarGame-whine2) · `land/feat-350-inventory-moving` (CarGame-feat350) ·
+  `land/feat-353-orbit-camera` (CarGame-feat353, owner said land it, defaults 1 s / 90 deg/s, served :3894) ·
+  `land/feat-338-steering-assist` (CarGame-feat338, owner approved both, served :3892) ·
+  `land/bug-219-map-offers-no-lists` (CarGame-bug219) · `land/answers-1202` (CarGame-answers1202: BUG-267, BUG-290 docs,
+  tent shelf, HD tire, FEAT-347 route; two cards open on it).
+- `land/bug-277-bank-rounding` (CarGame-bug277c, tip 120ed8b1): its 153 gates run as two halves, logs in the scratchpad `b277/`;
+  read both final RUN-ALL lines, then smoke, then land. Owner drive: an S-bend in the outer lane.
+- `land/bug-261-carve-handover` (prototype N1/N2 behind params, default off): waits for card `bug261-bore-funnel-fix`.
+
+Agents running: FEAT-351 two-direction list + placement proposal (step-1 branch `land/feat-351-step1` can land alone; DEC-588 in it) ·
+FEAT-342 final Style B (`land/feat-342-diag`) · FEAT-189 power mods round two (`land/feat-189-power-mods-2`) ·
+BUG-295/296 menus (`land/menus-1202`).
+Next for free lanes: BUG-243 option C (Opus; start once BUG-277 is landed, same terrain code) · FEAT-352 third pad layout (after
+FEAT-351 lands, same files) · BUG-294 sound levels · QUAL-39 American spellings (after the UI branches land) · INFRA-22 job census ·
+BUG-261 option H hairpin centres (after the funnel card).
+
+Lessons tonight: smokes fail at random steps when the load average is above about 6 (five failures, five different steps): never
+judge a branch from a loaded run. Background shell tasks of this session were killed once with exit 144: long jobs run detached
+(nohup). An agent's port can be taken: check what a port SERVES, not only that it answers. A lane agent must not write decision
+records (duplicate ids); the scribe does.

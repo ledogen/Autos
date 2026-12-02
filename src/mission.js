@@ -41,7 +41,7 @@
 
 import { computePar, routeDistance, gradeRun, PAR_REF, PAR_SLACK } from './par.js'
 import { roadQuality } from './road-quality.js'
-import { DAY_PARAMS } from './day.js'
+import { DAY_PARAMS } from './day-params.js'
 import { runLog, scalars } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
 // FEAT-291: a multi-drop is ordered and guided by the paper round's tour planner. A cycle (paper-route.js imports this
 // file) that is safe: neither module touches the other's bindings at load time, only inside functions.
@@ -126,6 +126,9 @@ export const traceRow = (c, t) => [
 ]
 const TOPO_DS = 2.0                 // m — topology export spacing (matches par's own sampling)
 
+/** Seconds on the page clock (the guide's re-plan cadence; never game state). */
+const _nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000
+
 /**
  * Heading that makes the truck FACE the direction (tx, tz).
  *
@@ -138,9 +141,6 @@ const TOPO_DS = 2.0                 // m — topology export spacing (matches pa
  * hid well: the map showed the route correctly, the truck sat on the road, and the only symptom
  * was a U-turn that also quietly inflated every calibration time it was measured against.
  */
-/** Seconds on the page clock (the guide's re-plan cadence; never game state). */
-const _nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000
-
 export function headingToFace(tx, tz) { return Math.atan2(-tx, -tz) }
 
 /** Inverse of headingToFace: the unit direction a truck seated at `heading` will point. */
@@ -655,7 +655,9 @@ export class MissionSystem {
         if (g && !this._dropped.has(g.customers?.[0]?.id)) return g
         if (!m._legRoutes) {
             const cut = [0, ...m.legs.slice(0, -1).map(l => l.segIdx), m.segments.length]
-            m._legRoutes = m.legs.map((l, i) => ({ segments: m.segments.slice(cut[i], cut[i + 1]), objective: l.objective }))
+            // BUG-284: each leg carries its own poly (the stretch of the job's polyline it covers): the stray test measures against it.
+            m._legRoutes = m.legs.map((l, i) => ({ segments: m.segments.slice(cut[i], cut[i + 1]), objective: l.objective,
+                poly: m.poly?.slice(i ? m.legs[i - 1].polyIdx : 0, l.polyIdx + 1) }))
         }
         return m._legRoutes[this.curLeg()]
     }
@@ -1437,10 +1439,11 @@ export function polyCumOf (poly) {
  *  vertex, floored at the crow distance to its end (routeRemaining's rule). For a line with no job behind it (the
  *  tutorial's GPS). ponytail: a full scan with no window, so a line that doubles back past itself can match the far arm;
  *  routeRemaining's window is the upgrade if a tutorial line ever does. `end` (FEAT-311): measure to that vertex instead of the
- *  line's last, matching only the vertices up to it (the leg to a paper route's next porch). */
-export function routeLeftM ({ poly, polyCum: cum }, x, z, end = poly.length - 1) {
-    let bi = 0, bd = Infinity
-    for (let i = 0; i <= end; i++) {
+ *  line's last, matching only the vertices up to it (the leg to a paper route's next porch). `from` (BUG-258): match only
+ *  from that vertex on (the porch last delivered), so a leg before it that doubled back cannot take the match. */
+export function routeLeftM ({ poly, polyCum: cum }, x, z, end = poly.length - 1, from = 0) {
+    let bi = from, bd = Infinity
+    for (let i = from; i <= end; i++) {
         const d = (poly[i].x - x) ** 2 + (poly[i].z - z) ** 2
         if (d < bd) { bd = d; bi = i }
     }

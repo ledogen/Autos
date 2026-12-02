@@ -3,8 +3,11 @@
  * AudioContext and the world bus (engine-audio.js). The owner kept each take on 2026-11-02 ("cheap but
  * acceptable for now"). The prototypes are tools/audio-proto/proto.js.
  *
- *   bump-stop clunk — a strut bottoming on its rubber stop: a low thump 90 → 50 Hz in 40 ms and a
- *                     10 ms metallic click near 2 kHz. One per contact, at its peak force.
+ *   bump-stop clunk — a strut bottoming on its rubber stop: one recorded take (FEAT-344; low / med / high by
+ *                     the peak force, each already carrying the synth thump under the recording).
+ *                     One per contact.
+ *   collision hit   — FEAT-344: a landed impact (the damage model's feedContact) as one of two recorded
+ *                     metal hits per size (small / med / big by its Δv); big hits add a debris take.
  *   landing thud    — after air, once per landing (not per wheel): a kick body 120 → 38 Hz, level
  *                     from the vertical speed at touchdown, then a few suspension-rattle ticks.
  * The brake squeal is gone (owner, 2026-11-07: "seems to trigger at random times and is way too loud.
@@ -17,6 +20,7 @@
 
 import { padHit } from './pad-rumble.js'   // FEAT-247: the same two events, felt
 import { getAudioContext, getWorldBus, whiteNoiseBuffer } from './engine-audio.js'
+import { playSample } from './sample-audio.js'
 
 let enabled = true
 let volume = 0.6          // 0..1, the bump stop and the landing
@@ -70,10 +74,23 @@ function noiseHit (ctx, dest, t, dur, type, freq, q, g) {
 
 /** Bump-stop clunk; `s` 0..1 = how hard the strut hit its stop. */
 export function playBumpStop (s = 0.6) {
-  const ctx = live(); if (!ctx) return
-  const t = ctx.currentTime, p = jit(0.06), o = out(ctx, volume * (0.15 + 0.6 * s) * jit(0.15))
-  tone(ctx, o, t, 90 * p, 0.8, 0.12, 50 * p, 0.04)
-  noiseHit(ctx, o, t, 0.010, 'bandpass', 2000 * p, 2.5, 0.5 * s + 0.1)
+  if (!live()) return
+  playSample(s < 0.33 ? 'bump/low' : s < 0.66 ? 'bump/med' : 'bump/high', { gain: volume * (0.5 + 0.5 * s) })
+}
+
+const HIT_MED_MS = 2.5    // Δv [m/s] of a landed impact: small below this …
+const HIT_BIG_MS = 7      // … med below this, big from here (45 mph full scale = 20 m/s, main.js padHit)
+const HIT_NAMES = {
+  small: ['hits/small-1', 'hits/small-2'], med: ['hits/med-1', 'hits/med-2'], big: ['hits/big-1', 'hits/big-2'],
+}
+const HIT_DEBRIS = ['hits/debris-1', 'hits/debris-2']
+
+/** A landed collision; `v` = its Δv [m/s] (damage.js feedContact's `landed.v`). */
+export function playImpact (v) {
+  if (!live()) return
+  const gain = volume * (0.6 + 0.4 * clamp01(v / 20))
+  playSample(v < HIT_MED_MS ? HIT_NAMES.small : v < HIT_BIG_MS ? HIT_NAMES.med : HIT_NAMES.big, { gain })
+  if (v >= HIT_BIG_MS) playSample(HIT_DEBRIS, { gain: gain * 0.7, at: 0.15 })
 }
 
 /** Landing thud; `s` 0..1 = vertical speed at touchdown, normalised. */
@@ -82,6 +99,7 @@ export function playLanding (s = 0.6) {
   const t = ctx.currentTime, p = jit(0.05), o = out(ctx, volume * (0.2 + 0.7 * s) * jit(0.15))
   tone(ctx, o, t, 120 * p, 0.9, 0.35, 38 * p, 0.08)
   noiseHit(ctx, o, t, 0.03, 'lowpass', 1200, 0.7, 0.35)
+  noiseHit(ctx, o, t, 0.045, 'highpass', 400, 0.7, 0.3 + 0.5 * s)   // FEAT-345: the rubber slap, broadband, fast decay
   const n = 2 + Math.round(4 * s)
   for (let i = 0; i < n; i++) {
     const dt = 0.05 + i * (0.035 + Math.random() * 0.03)

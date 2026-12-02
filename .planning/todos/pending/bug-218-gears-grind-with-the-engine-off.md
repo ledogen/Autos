@@ -11,7 +11,7 @@ lane: engine & world
 # BUG-218: A missed shift grinds the gears with the engine not running
 
 ## Next steps
-Built on `land/bug-218-grind-engine-off`; the owner tries it (a parked truck with the engine off shifts silently through every gear).
+On main since 2026-11-18 (7db95f61). Left: the owner drive: park with the engine off and shift through every gear, expect no grind sound and no axle shake.
 
 ## Summary
 A missed shift grinds the gears with the engine not running.
@@ -48,3 +48,4 @@ src/damage.js, src/physics.js
 ## Log
 - 2026-11-18 minted by the orchestrator from the owner's inbox.
 - 2026-11-18 built (d3282677): shaft-mismatch rule + dead-engine drag cap. manual-gearbox §16 holds it; fingerprint-physics identical to main. 41/41 affected gates green; pad-e2e ALL OK (load ~10-15); cdp-smoke green (load 12-15).
+- 2026-12-01 — reconciled against main: 7db95f61 merged land/bug-218-grind-engine-off on 2026-11-18.

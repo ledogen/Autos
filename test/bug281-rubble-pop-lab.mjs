@@ -11,7 +11,7 @@
 // contact the suspension saw before a pop (depth, normal in the body frame, force) and the raw engine hits.
 //
 // Run: node test/bug281-rubble-pop-lab.mjs            (gate, ~10 s)
-//      node test/bug281-rubble-pop-lab.mjs --seeds=40 --v=5 [--trace]
+//      node test/bug281-rubble-pop-lab.mjs --seeds=40 --v=5 [--trace] [--family=offroad]
 
 const TRACE = process.argv.includes('--trace')
 if (TRACE) {
@@ -52,6 +52,8 @@ const { mulberry32 } = await import('../src/seed.js')
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
 const SEEDS = +arg('seeds', 0), V = +arg('v', 2), ROCKS = +arg('rocks', 80)
+const FAMILY = arg('family', null)   // FEAT-340: a DEC-531 tire family (data/parts.js TIRE_STRENGTH) on all four corners
+const { TIRE_STRENGTH } = await import('../data/parts.js')
 const DT = 1 / 60
 
 // The boss rock kinds exactly as BossSlide builds them (same rng seed, so the same seven shapes).
@@ -66,6 +68,7 @@ async function run (seed, { rocks = 80, v: V = 2 } = {}) {
   const P = structuredClone(RANGER_PARAMS)
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]
   P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
+  if (FAMILY) P._tireStrength = [0, 1, 2, 3].map(() => TIRE_STRENGTH[FAMILY])
   const engine = await createPhysicsEngine()
   const ground = engine.createBody({ type: 'static', position: { x: 0, y: -5, z: 0 } })
   engine.addBox(ground, { x: 3000, y: 5, z: 3000 }, { friction: 0.9, group: GROUP_TERRAIN })

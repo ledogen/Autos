@@ -18,62 +18,10 @@
 
 import { Centerline, makePrimitive, primitivePose } from './centerline.js'
 import { PAR_REF } from './par.js'   // FEAT-81: the crest rule is keyed to par's corner-speed model
+import { coarseHeight } from './terrain-height.js'
 
-// ── Physical knobs (FEAT-68 item 8 — engineer-priced, money units per metre of plain road) ──────
-// cRoadM is the numéraire: 1.0 = one metre of flat on-grade road. Everything else is priced
-// relative to it, so the knobs read as "a metre of bore costs the same as N metres of road".
-export const V2_COSTS = {
-    cRoadM: 1.0,      // on-grade road, per m
-    // Grade discomfort is the switchback dial: climbing H metres at grade g costs ≈ H·(1/g + wGrade·g)
-    // per the length-vs-grade trade, minimized at g* = 1/√wGrade. 40 put g* at 16% — the solver just
-    // took steep straights (owner 2026-08-18: "no switchbacks"). 120 puts g* ≈ 9%, forest-road grade,
-    // so length (and the corridor's zigzags) win against sustained steepness.
-    wGrade: 180,      // quadratic grade discomfort: cost/m factor = 1 + wGrade·g²
-    cCutM: 0.15,      // cut, per m of length PER m of depth (linear haul term)
-    // Quadratic cut term (owner 2026-08-18: "no visual difference in the mountaintop above a tunnel —
-    // just carve a clean hole"): real cuttings go superlinear past ~8 m (rock walls, stabilization),
-    // and without this the solver trenched to the 20 m class boundary before conceding a portal
-    // (measured: ~60 m × 19 m exit trench on the canonical bore). Cut ≈ bore at ~9 m — the solver
-    // can't act on that (a bore only exists past cutMax), so extendBorePortals moves each existing
-    // bore's portals out to where it holds.
-    cCut2: 0.12,      // cut, per m of length per m² of depth
-    cFillM: 0.12,     // fill, per m of length per m of height
-    cBoreM: 12.0,     // bore, per m (owner 2026-08-18: "too happy to tunnel" — raised 8 → 12)
-    cPortal: 250,     // fixed, per bore portal (also raised — kills pop-through mini-bores)
-    // Direction-change cost, per radian (the corridor is heading-free, so without this a ladder
-    // of twenty micro-zigzags prices identically to two long traverses — the search has no reason
-    // to prefer the buildable shape). This is v1's roadWTurn lesson as a PHYSICAL knob: curvature
-    // costs money. Evaluated greedily against the parent step's direction (not part of the state
-    // — exact turn accounting would 8× the state space for a tie-shaping term).
-    cTurn: 45,
-    portalCover: 6,   // m of rock over the tube crown at a portal (extendBorePortals) — BUG-81 item 4: 2 → 6
-    cutMax: 25,       // m below ground where a cut becomes a bore (owner 2026-09-07: 20 -> 25) — a 12–25 m trench is an open
-                      // rock CUTTING (road grade cap, priced linearly per m of depth), not a
-                      // tunnel; at 12 the bore's 18% grade cap rate-limited legitimate cliff
-                      // descents through incidental deep-cut pockets (seed 67, 31.7%-mean drop)
-    // QUAL-27: the fill CEILING. Above it there is no state to buy — bridges were de-scoped by the
-    // owner 2026-08-18 (real forest bridges are short, same-elevation water crossings, not grade
-    // machines) and their machinery is now deleted, so the price is simply Infinity and the corridor
-    // must find another way. A way back is a post-router conversion of stream/water crossings only.
-    fillMax: 8,       // m above ground beyond which a deck is unbuildable
-    onTol: 0.75,      // m — |deck − ground| within this counts as on-grade
-    gMaxRoad: 0.24,   // hard vocabulary cap for surface states (sustained ceiling is 0.40)
-    gMaxBore: 0.18,   // bores are gentler by construction (FEAT-40 lineage)
-    // BUG-56 workstream C, owner ruling 2026-08-27: the profile ladder's CEILING rung is the strict
-    // limit, and it is expressed RELATIVE to the cap — gMaxRoad + gradeTol — so it tracks the knob
-    // instead of being a second free-floating number. 0.14 keeps the historical 38 % exactly. It is
-    // deliberately lenient: a road solved at the ceiling is legal by fiat, because a grade failure
-    // is cheaper than a connectivity violation. wGrade keeps its job as the routing preference that
-    // holds AVERAGE grade pleasant; the ceiling is only the backstop that decides condemnation.
-    gradeTol: 0.14,
-    // FEAT-81 (owner 2026-09-08): CREST RATE keyed to the speed the road allows. A crest's vertical
-    // radius must keep at least crestHold·g of load on the wheels at the par corner speed there
-    // (R ≥ v²/(g·crestHold), v = the par envelope capped at PAR_REF.vMax); a sag may add at most
-    // sagLoad·g. Applied by roundCrests as a re-priced post-pass — see it for why not a DP term.
-    // 0 = off (the pre-FEAT-81 "crest airtime is a feature" behaviour).
-    crestHold: 0.5,
-    sagLoad: 1.0,
-}
+// The price list (`costs` below) is data/road-v2.js, handed in by RoadSystem._v2Costs() on every
+// route spec — never a module default here, so a Worker prices exactly what the main thread prices.
 
 // The corridor stage's octave depth. 4 == the full coarse field at default params: the 2.5D plan
 // must see the wrinkles the profile will pay for. ONE constant shared by RoadSystem._v2Trunc and
@@ -83,28 +31,18 @@ export const V2_TRUNC_K = 4
 
 // ── Octave-truncated coarse field (scope-fenced ADDITIVE read API — world byte-identical) ──────
 /**
- * Same ridged-fBm loop as coarseHeight() (terrain-height.js) but stopped after K octaves.
+ * coarseHeight() (terrain-height.js) stopped after K octaves (the same function, so ridgeRoundM rounds it too).
  * Fewer octaves keep only the long-wavelength skeleton — the scale where the real passes and
  * valleys live (K=2 is the 2000 m / 1000 m pair, 225 of ~281 m total amplitude; the shipped
  * V2_TRUNC_K is 4). NOT a new field: octave 0..K-1 of the shipping one, low-passed.
  * @param {Function} noiseCoarse createNoise2D closure (the road/terrain one)
- * @param {object} params RANGER_PARAMS (coarseAmplitude/coarseFreq/ridgeSharpness/coarseOctaves)
+ * @param {object} params RANGER_PARAMS (coarseAmplitude/coarseFreq/ridgeSharpness/ridgeRoundM/coarseOctaves)
  * @param {number} K octaves to keep (1..coarseOctaves)
  * @returns {(x:number,z:number)=>number} height closure, raw metres (pre-amplitude)
  */
 export function truncatedHeightField(noiseCoarse, params, K) {
-    const { coarseAmplitude, coarseFreq, ridgeSharpness, coarseOctaves } = params
-    const n = Math.max(1, Math.min(K, coarseOctaves))
-    return (wx, wz) => {
-        let h = 0, freq = coarseFreq, amp = coarseAmplitude
-        for (let o = 0; o < n; o++) {
-            const v = noiseCoarse(wx * freq, wz * freq)
-            h += Math.pow(1.0 - Math.abs(v), ridgeSharpness) * amp
-            freq *= 2.0
-            amp *= 0.5
-        }
-        return h
-    }
+    const p = { ...params, coarseOctaves: Math.max(1, Math.min(K, params.coarseOctaves)) }
+    return (wx, wz) => coarseHeight(wx, wz, noiseCoarse, p)
 }
 
 // ── Minimal binary min-heap (local to the corridor search) ─────────────────────────────────────
@@ -246,7 +184,7 @@ export function nearestOnFlat(px, pz, a) {
  * @param {number} ax,az anchor A world XZ · @param {number} yA deck height pinned at A
  * @param {number} bx,bz anchor B world XZ · @param {number} yB deck height pinned at B
  * @param {(x:number,z:number)=>number} hTrunc octave-truncated field
- * @param {object} [opts] { margin=max(800,chord), costs=V2_COSTS, hCoarse (the profile's field,
+ * @param {object} [opts] { margin=max(800,chord), costs (data/road-v2.js), hCoarse (the profile's field,
  *                          default hTrunc), blockedDiscs (ponds, flat [x,z,r,...]), occupied,
  *                          structureCap, startDir, goalDir, sibStart, sibGoal }
  * @returns {{path:{x:number,z:number,y:number}[], cost:number}|null}
@@ -254,7 +192,7 @@ export function nearestOnFlat(px, pz, a) {
 export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     const _unit = (d) => { if (!d) return null; const l = Math.hypot(d.x, d.z); return l > 1e-9 ? { x: d.x / l, z: d.z / l } : null }
     const sDir = _unit(opts.startDir), gDir = _unit(opts.goalDir)
-    const C = opts.costs ?? V2_COSTS
+    const C = opts.costs
     // R5 (owner, 2026-08-31): the SIBLING-DEPARTURE COST — a narrow cost at the node, and nothing
     // wider. On the demoted (unpinned) rung a leg is free to depart on a sibling's bearing, which
     // BUG-53 names as the measured generator of the node-sharing overlap class. Steps near a node
@@ -327,8 +265,10 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
         occGa[i] = hCoarse(px + ux * occ.prm.HW, pz + uz * occ.prm.HW)
         return best.d
     }
-    const occReq = (i, y1) => reqOf(occ.prm, y1 - occGa[i], occHb[i], Math.abs(y1 - occY[i]), y1 >= occY[i])
-    const C_wClear = C.wClear ?? 12
+    // BUG-274: `occMargin` widens the priced band on routeEdgeV2's retry (the fitted line broke the rule; see there)
+    const occM = opts.occMargin ?? 0
+    const occReq = (i, y1) => reqOf(occ.prm, y1 - occGa[i], occHb[i], Math.abs(y1 - occY[i]), y1 >= occY[i]) + occM
+    const C_wClear = C.wClear
     // Hard no-go cells (pond+skirt discs): 0 unknown, 1 open, 2 blocked — resolved lazily.
     const discs = opts.blockedDiscs
     const blockedArr = discs && discs.length ? new Uint8Array(W * Hn) : null
@@ -414,12 +354,12 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     open.push(startS, EPS_W * hEu(sx, sz, bOf(yA)))
     // PERF: the hot loop read these off `C` on every one of ~114 M iterations. Hoisted to locals.
     const C_cRoadM = C.cRoadM, C_wGrade = C.wGrade, C_gMaxBore = C.gMaxBore, C_gMaxRoad = C.gMaxRoad
-    const C_cPortal = C.cPortal, C_cTurn = C.cTurn ?? 0
+    const C_cPortal = C.cPortal, C_cTurn = C.cTurn
     // …and the class thresholds + station rates: classOf / stationRateCls are written out in the
     // bin loop below (same comparisons, same arithmetic) because as calls they were ~9 % of a
     // region build's self time on their own.
     const C_onTol = C.onTol, C_cutMax = C.cutMax, C_fillMax = C.fillMax
-    const C_cCutM = C.cCutM, C_cCut2 = C.cCut2 ?? 0, C_cFillM = C.cFillM, C_cBoreM = C.cBoreM
+    const C_cCutM = C.cCutM, C_cCut2 = C.cCut2, C_cFillM = C.cFillM, C_cBoreM = C.cBoreM
     const BORE = CLS.BORE
     const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
     // PERF: the per-direction quantities are LOOP-INVARIANT. dx/dz are 0/+/-1, so the step diagonal
@@ -588,7 +528,7 @@ function stationRate(d, C) { return stationRateCls(classOf(d, C), d, C) }
 function stationRateCls(cls, d, C) {
     switch (cls) {
         case CLS.ON: return C.cRoadM
-        case CLS.CUT: return C.cRoadM + C.cCutM * (-d) + (C.cCut2 ?? 0) * d * d
+        case CLS.CUT: return C.cRoadM + C.cCutM * (-d) + C.cCut2 * d * d
         // QUAL-27: above fillMax there is no buildable state. This used to classify BRIDGE and price
         // at Infinity via bridgesOn:false — the same Infinity, one class and three knobs lighter.
         case CLS.FILL: return d > C.fillMax ? Infinity : C.cRoadM + C.cFillM * d
@@ -670,14 +610,16 @@ function makeStepCost(C, yStep) {
  * @param {{s:number[],ground:number[]}} st stations (built by RoadSystem._v2GradePts)
  * @param {number} yA deck height pinned at station 0
  * @param {number} yB deck height pinned at the last station
- * @param {object} [opts] { yStep=0.5, costs=V2_COSTS, noBoreAt } — noBoreAt (BUG-58): a per-station
+ * @param {object} [opts] { yStep=0.5, costs (data/road-v2.js), noBoreAt, gA, gB, pinM } — gA / gB: the start / end grade, pinned
+ *        (FEAT-326 story roads): station 1 / n-2, and every station within pinM of that end, within one grid step of the
+ *        end's grade line. noBoreAt (BUG-58): a per-station
  *        Uint8Array; a marked interior station may not be a BORE, so its deck stays within cutMax of
  *        the ground there (see RoadSystem._v2GradePts, which marks the stations of a stub bore).
  * @returns {{y:number[], cls:number[], cost:number, segs:{cls:number,s0:number,s1:number,len:number}[]}|null}
  *          null = infeasible under the caps (mark-and-ship is the CALLER's job)
  */
 export function profileSolve(st, yA, yB, opts = {}) {
-    const C = opts.costs ?? V2_COSTS
+    const C = opts.costs
     const yStep = opts.yStep ?? 0.5
     const n = st.s.length
     if (n < 2) return null
@@ -696,6 +638,15 @@ export function profileSolve(st, yA, yB, opts = {}) {
     const tab = makeStationTables(C, yArr)
 
     const stepCost = makeStepCost(C, yStep)
+    // FEAT-326 PROTOTYPE: the grade pins (a story road leaving a trimmed world road on that road's own grade; a piece meeting
+    // a boss site's straight on the site's grade, so the join has no grade break to blend into the site's deck).
+    const gA = opts.gA == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gA))
+    const gB = opts.gB == null ? null : Math.max(-C.gMaxRoad, Math.min(C.gMaxRoad, opts.gB))
+    // With pinM the band is half a grid step (the nearest grid height to the line, never further): one step's band let the
+    // first 10 m station leave at the line's grade ± 5 %.
+    const pinM = opts.pinM ?? 0, pins = gA != null || gB != null, tol = pinM > 0 ? yStep / 2 + 1e-9 : yStep
+    const offPin = (i, y) => (gA != null && (i === 1 || st.s[i] - st.s[0] <= pinM) && Math.abs(y - yA - gA * (st.s[i] - st.s[0])) > tol)
+        || (gB != null && (i === n - 2 || st.s[n - 1] - st.s[i] <= pinM) && Math.abs(y - yB + gB * (st.s[n - 1] - st.s[i])) > tol)
 
     // ENDPOINTS ARE EXACT, not grid states: station 0 sits at yA and station n-1 at yB precisely
     // (junction node heights are a boundary CONDITION — a grid snap there would let two edges
@@ -725,6 +676,7 @@ export function profileSolve(st, yA, yB, opts = {}) {
         const c1 = new Float64Array(ny).fill(Infinity)
         const jNear = Math.round((yA - lo) / yStep)
         for (let j = Math.max(0, jNear - kMax); j <= Math.min(ny - 1, jNear + kMax); j++) {
+            if (pins && offPin(1, yOf(j))) continue
             if (noBore && noBore[1] && classOf(yOf(j) - st.ground[1], C) === CLS.BORE) continue
             c1[j] = stepCost(yA, st.ground[0], yOf(j), st.ground[1], ds)
         }
@@ -748,6 +700,7 @@ export function profileSolve(st, yA, yB, opts = {}) {
             const y1 = yArr[j]
             const clsJ = clsTo[j], rateJ = rateTo[j], jBore = clsJ === CLS.BORE
             if (jBore && noBore && noBore[i]) { ci[j] = Infinity; continue }
+            if (pins && offPin(i, y1)) { ci[j] = Infinity; continue }
             let best = Infinity, bestK = -1
             for (let k = Math.max(0, j - kMax); k <= Math.min(ny - 1, j + kMax); k++) {
                 const p = prev[k]
@@ -875,9 +828,9 @@ export function priceProfile(st, y, C) {
 // A portal's stopping depth: the deeper of the buildability floor (bore radius + portal cover) and the cut = bore
 // price crossover (cRoadM + cCutM·d + cCut2·d² = cBoreM; ≈ 9.0 m at the defaults). Also road.js BUG-147.
 export function boreStopDepth(C, boreRadius) {
-    const a2 = C.cCut2 ?? 0, a1 = C.cCutM, a0 = C.cRoadM - C.cBoreM
+    const a2 = C.cCut2, a1 = C.cCutM, a0 = C.cRoadM - C.cBoreM
     const dCross = a2 > 0 ? (-a1 + Math.sqrt(a1 * a1 - 4 * a2 * a0)) / (2 * a2) : -a0 / a1
-    return Math.max(boreRadius + (C.portalCover ?? 2), dCross)
+    return Math.max(boreRadius + C.portalCover, dCross)
 }
 
 export function extendBorePortals(st, prof, C, boreRadius, endGuard, minLen) {
@@ -1060,15 +1013,15 @@ export function projectProfile(s, y, o) {
  * @param {Float64Array|number[]} v design speed per station (stationSpeeds)
  * @returns {object} a profile of the same shape — the input untouched when the rule is off
  */
-export function roundCrests(st, prof, C, v) {
+export function roundCrests(st, prof, C, v, fixed = null) {
     const n = st.s.length
-    const hold = C.crestHold ?? 0
-    const sag = C.sagLoad ?? 0
+    const hold = C.crestHold
+    const sag = C.sagLoad
     if (n < 4 || !(hold > 0)) return prof
     const g = PAR_REF.g
     const y0 = prof.y
     const y = y0.slice()
-    const free = (i) => i > 0 && i < n - 1
+    const free = (i) => i > 0 && i < n - 1 && !fixed?.(i)
     // Per-station limits on the second difference (m), from the local design speed.
     const cCrest = new Float64Array(n), cSag = new Float64Array(n)
     for (let i = 1; i < n - 1; i++) {
@@ -1132,7 +1085,7 @@ export function roundCrests(st, prof, C, v) {
  * @param {object} C the price list (class thresholds + caps; the smoothing itself is fixed, see below)
  * @returns {object} a profile of the same shape — the input untouched when nothing legal smooths
  */
-export function dequantizeProfile(st, prof, C) {
+export function dequantizeProfile(st, prof, C, fixed = null) {
     const n = st.s.length
     if (n < 5) return prof
     // FIXED, and deliberately NOT the user's smoothing knob. This pass removes a SOLVER ARTIFACT —
@@ -1146,7 +1099,7 @@ export function dequantizeProfile(st, prof, C) {
     let y = y0.slice()
     const next = y0.slice()
     for (let p = 0; p < passes; p++) {
-        for (let i = 1; i < n - 1; i++) next[i] = 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1]
+        for (let i = 1; i < n - 1; i++) next[i] = fixed?.(i) ? y[i] : 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1]
         for (let i = 1; i < n - 1; i++) y[i] = next[i]
     }
     // Guarantee 2: clamp each interior station back inside its own bore status, and under the fill
@@ -1223,17 +1176,19 @@ export function profileFeasible(cl, yA, yB, hCoarse, opts = {}) {
  * @returns {{cl:Centerline}}
  */
 export function routeEdgeV2(spec, hTrunc, hCoarse) {
-    // `costs` rides the spec so a Worker (a SEPARATE module instance with its own V2_COSTS) prices
+    // `costs` rides the spec so a Worker (a SEPARATE module instance) prices
     // exactly what the main thread does — without it, live knob edits would apply only to
     // synchronously-routed edges and the network would be priced two different ways.
     const { ax, az, yA, bx, bz, yB, margin, blockedDiscs, dirs, costs } = spec
     const occupied = dirs && dirs.occupied ? dirs.occupied : undefined   // FEAT-77 second pass
+    let lastCost = Infinity   // BUG-274: the last search's own cost, for the re-search's cost bar
     const attempt = (pin, extra) => {
         const c = corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, {
             margin, blockedDiscs, costs, occupied, hCoarse,
             ...(pin ? { startDir: pin.startDir, goalDir: pin.goalDir } : {}),
             ...extra,
         })
+        lastCost = c ? c.cost : Infinity
         return c ? corridorCenterline(c.path,
             pin ? { keepStart: !!pin.startDir, keepEnd: !!pin.goalDir } : {}) : null
     }
@@ -1308,6 +1263,26 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
         }
         return null
     }
+    // BUG-274: the fitted line's worst shortfall against the winners' lines (m), outside the exempt node
+    // throats. The deck is taken at the ground (no profile yet), which is what the rule then reads.
+    const OCC_RETRY = [16, 32], OCC_COST_X = 1.25
+    const occShort = (cl2) => {
+        const L = cl2.length, ex = occupied.exempt || [], hG = (x, z) => hCoarse(x, z)
+        let worst = 0
+        for (let s = 0; s <= L; s += DISC_STEP) {
+            const p2 = cl2.pointAt(Math.min(s, L))
+            let inEx = false
+            for (let k = 0; k + 2 < ex.length; k += 3) if (Math.hypot(p2.x - ex[k], p2.z - ex[k + 1]) < Math.max(ex[k + 2] || 0, occupied.exemptM)) { inEx = true; break }
+            if (inEx) continue
+            const pa = { x: p2.x, y: hG(p2.x, p2.z), z: p2.z }
+            for (const ln of occupied.lines) {
+                const h = nearestOnFlat(p2.x, p2.z, ln)
+                if (h.d > 60) continue
+                worst = Math.max(worst, clearReq(pa, h, hG, occupied.prm) - h.d)
+            }
+        }
+        return worst
+    }
     let cl = null, first = null, wet = null, loop = null
     const tryRung = (p, extra) => {
         let c = attempt(p, extra)
@@ -1318,6 +1293,32 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
             loop ??= c
             c = attempt(p, { ...extra, blockedDiscs: [...(blockedDiscs ?? []), x.x, x.z, 32] })
             if (!c || !(c.length > 1e-6) || !clearsDiscs(c) || selfCrossing(c)) return 'loop'
+        }
+        // BUG-274: the berth is priced at LATTICE cell centres (32 m pitch), but the line that ships is the
+        // fitted one, which RDP (32–44 m tolerance) and the fillet fitter may move by most of a cell — so a
+        // loser whose cells clear the rule can still ship inside it (seed 6 (6325, −1003): 26.6 m where the
+        // rule wants 28.5; seed 3 (630, −721): 17–24 m). Only a loser the PLANNER found still short on its
+        // fitted pass-2 line, after the Ts' ceded stretches, bores and the geometric throats are taken out
+        // (`occupied.refit`, RoadSystem._v2StillShort), is re-searched: same rung, priced band widened by half a
+        // cell, then a cell. A re-search is taken only if it is less short AND (1) its own search cost is at
+        // most OCC_COST_X × the original's (its cost carries the wider band, so this bars the detour from
+        // above), (2) its minimum radius is no tighter than the original's, (3) it does not lose the
+        // original's profile feasibility (an infeasible leg can drop, and a place with it). Else the original
+        // line ships and the pair stays reported. (A fourth bar, a new crossing, is the planner's: _v2ClearanceFor.)
+        if (occupied?.refit) {
+            let short = occShort(c)
+            const cost0 = lastCost, r0 = c.minRadius(), f0 = short > 0 && profileFeasible(c, yA, yB, hCoarse, { costs })
+            for (const m of short > 0 ? OCC_RETRY : []) {
+                const c2 = attempt(p, { ...extra, occMargin: m }), cost2 = lastCost
+                if (!c2 || !(c2.length > 1e-6) || !clearsDiscs(c2) || selfCrossing(c2)) continue
+                const s2 = occShort(c2)
+                if (!(s2 < short)) continue
+                if (cost2 > OCC_COST_X * cost0) continue
+                if (c2.minRadius() < r0 - 1e-6) continue
+                if (f0 && !profileFeasible(c2, yA, yB, hCoarse, { costs })) continue
+                c = c2; short = s2
+                if (short <= 0) break
+            }
         }
         if (!first) first = c
         if (profileFeasible(c, yA, yB, hCoarse, { costs })) { cl = c; return true }
@@ -1520,6 +1521,7 @@ export function corridorCenterline(path, opts = {}) {
     // one-cell dither as if it were switchbacks, and dither smoothed into "a little wiggle", never
     // a cut across the face — a rule protecting a symptom. Real switchbacks come from the search
     // itself (see the ticket's 2.5D corridor discussion); smoothing goes back to being plain.
+    // BUG-290 (owner 2026-12-02): the hairpin radius is 12 m, fixed on purpose; roadMinTurnRadius does not reach here.
     const rMin = 12, rMax = 400
     // FEAT-68 heading pins: when the corridor search ran with a start/goal direction cone, stage 3
     // must not re-aim the constrained first/last step — RDP force-keeps it and the radius repair

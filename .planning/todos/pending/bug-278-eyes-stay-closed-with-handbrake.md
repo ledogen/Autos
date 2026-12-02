@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-278: Eyes stay closed when the handbrake is pulled while sleepy
 
 ## Next steps
-Find why the handbrake holds the sleepy eyelids shut; fix; one check.
+On main since 2026-11-28 (4544f9e9). Left: the owner look: get sleepy with the handbrake up and expect the eyelids to open again as normal.
 
 ## Summary
 Owner: "When you pull the handbrake up, when your eyes are closed due to being sleepy, it keeps your eyes closed."
@@ -23,3 +23,4 @@ Owner: "When you pull the handbrake up, when your eyes are closed due to being s
 ## Log
 - 2026-11-28 — minted from the inbox note.
 - 2026-11-28 — lane u: cause = the handbrake latch holds the day clock, main.js skipped DaySystem.update(), the only thing that advanced a blink envelope, so a lid caught mid-blink froze. Fix: DaySystem.finishBlink(dt), called on every held step. Gate day-clock green; other gates NOT RUN (bench).
+- 2026-12-01 — reconciled against main: 4544f9e9 is on main.

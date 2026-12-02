@@ -82,3 +82,6 @@ tools/dashboard/cargo.json
 tools/dashboard/sounds.json
 tools/dashboard/items.json
 test/.scratch/
+
+# INFRA-19: run-all.mjs records each gate's last seconds here to run the longest first (per checkout)
+test/.gate-times.json

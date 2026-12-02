@@ -114,9 +114,14 @@ export function demoGravel () {
 //  · DIFF: 41:11 ring and pinion (= the Ranger's 3.73 final drive) ⇒ 41 mesh events per AXLE rev
 //    (= 11 per driveshaft rev). 30 m/s on 0.368 m tyres ≈ 530 Hz. Quiet, mostly on OVERRUN —
 //    coasting off-throttle, the pinion's coast face loaded.
-function _whine (ctx, out, h2) {
-    const g = _gain(ctx, 0, out), wob = _gain(ctx, 1, g)
-    const o = ctx.createOscillator(); o.connect(wob)
+// `saw`: a sawtooth carries every harmonic (the owner's reference whine runs a full series to ~4.8 kHz, FEAT-345),
+// lowpassed at 4.8 kHz; the default sine + 2nd-harmonic pair stays for the diff.
+function _whine (ctx, out, h2, saw = false) {
+    const g = _gain(ctx, 0, out)
+    let sink = g
+    if (saw) { sink = ctx.createBiquadFilter(); sink.type = 'lowpass'; sink.frequency.value = 4800; sink.connect(g) }
+    const wob = _gain(ctx, 1, sink)
+    const o = ctx.createOscillator(); if (saw) o.type = 'sawtooth'; o.connect(wob)
     const o2 = ctx.createOscillator(); const g2 = _gain(ctx, h2, wob); o2.connect(g2)
     const lfo = ctx.createOscillator(), lfoG = _gain(ctx, 0.25); lfo.connect(lfoG); lfoG.connect(wob.gain)
     o.start(); o2.start(); lfo.start()
@@ -124,7 +129,7 @@ function _whine (ctx, out, h2) {
 }
 const REV_MESH_PER_REV = 17, REV_CS = 0.68
 export function makeReverseWhine () {
-    const ctx = _ctx(), w = _whine(ctx, _gain(ctx, 0.07, ctx.destination), 0.22)
+    const ctx = _ctx(), w = _whine(ctx, _gain(ctx, 0.05, ctx.destination), 0, true)
     return {
         set (rpm, throttle, inReverse) {
             const f = rpm / 60 * REV_MESH_PER_REV

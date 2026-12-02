@@ -1,6 +1,6 @@
 // src/difficulty.js — a run's rules (FEAT-296, DEC-433): the difficulty rows of data/difficulty.js, applied.
 //
-// A run's rules are one level name per row, `{ damage, hunger, cost, endless }`: RUN state, saved with the run and never
+// A run's rules are one level name per row, `{ damage, hunger, cost, fuel, tows, death }`: RUN state, saved with the run and never
 // part of a world (DEC-012: worldgen never sees them, the world code does not carry them). Applying writes the resolved
 // numbers ABSOLUTELY, from the defaults captured when this module loads, into the params the systems already read (the
 // src/world-presets.js pattern), so no system branches on a difficulty:
@@ -9,7 +9,6 @@
 //   hunger   graceH → DAY_PARAMS.hungerGraceH · energy → hungryRate − 1 and starvingRate − 1
 //   cost     growth → ECONOMY_PARAMS.dayTierTable (economy.js dayTierCurve), which parts, repairs, fuel, food and the
 //            tow all ride (FEAT-168)
-//   endless  on → main.js _endRun: the expedition camp shows its card and the run goes on
 //   hunger   off → DAY_PARAMS.hungerOn false (DEC-475)
 //   fuel     burn → RANGER_PARAMS.fuelBurnScale (DEC-475)
 //   tows, death  are read by main.js where they act (_towQuote, _endRun → _loseLife); nothing to write
@@ -56,7 +55,7 @@ export function legalRules (r) {
   return out
 }
 
-/** The resolved numbers of rules `r`: { damage: {...}, hunger: {...}, cost: {...}, endless: {...} }. */
+/** The resolved numbers of rules `r`: { damage: {...}, hunger: {...}, cost: {...}, ... }. */
 export const resolveRules = (r) => {
   const l = legalRules(r)
   return Object.fromEntries(Object.keys(l).map(row => [row, DIFFICULTY_ROWS[row][l[row]]]))
@@ -76,7 +75,7 @@ export function applyRules (r) {
   RANGER_PARAMS.fuelBurnScale = BASE.fuelBurnScale * f.burn
 }
 
-/** Rules `r` as the run shows them: 'damage low · hunger normal · cost low · endless on'. */
+/** Rules `r` as the run shows them: 'damage low · hunger normal · cost low · ...'. */
 export const rulesLine = (r) => Object.entries(legalRules(r)).map(([row, lv]) => `${row} ${lv}`).join(' · ')
 
 /** The debug panel's "Difficulty (FEAT-296)" folder: every [DEFAULT] number of a non-Classic level, live. A change calls

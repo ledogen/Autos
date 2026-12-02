@@ -35,7 +35,7 @@
 // This is FEAT-26's flag-gated-nondeterminism pattern applied to damage. (seed.js is pure maths, so
 // the "imports nothing from the physics stack" seam below still holds.)
 import { mulberry32 } from './seed.js'
-import { DAY_PARAMS } from './day.js'
+import { DAY_PARAMS } from './day-params.js'
 // FEAT-242 (DEC-358): the opt-in run logger. Every hook below is behind `runLog.on`, so with logging off the
 // model does exactly what it did before and allocates nothing for it.
 import { runLog } from './run-log.js'
@@ -814,6 +814,9 @@ const clampAbs = (x, m) => (x >  m ? m : x < -m ? -m : x)
 
 /** Brake friction POWER on one wheel [W]: torque × wheel speed (see the brake-wear note in step). */
 const r2 = (v) => Math.round(v * 100) / 100
+// DEC-531 (FEAT-340): the fitted tire's strength against `rock` impacts or `shock` loading, a factor on today's puncture
+// thresholds (data/parts.js TIRE_STRENGTH, published per corner on params by src/parts.js; 1 = today's).
+const strength = (params, i, kind) => params?._tireStrength?.[i]?.[kind] ?? 1
 
 function brakePower (brakeT, omega, i) { return Math.abs(brakeT[i] || 0) * Math.abs(omega?.[i] || 0) }
 
@@ -873,6 +876,9 @@ export class DamageModel {
     this._strikePeak = [0, 0, 0, 0]
     // Whether that peak came off the analytic ground (road residual) rather than a debris body.
     this._strikeRoad = [false, false, false, false]
+    // Whether a hazard rock was squashing the carcass onto the rim in the step of that peak (DEC-531: a road-path pinch
+    // on a rock is a rock impact, on the ground a shock load).
+    this._strikeRock = [false, false, false, false]
     // Leaky-integrated hazard pinch work [J] per corner (hazardPinchTauS).
     this._pinchE = [0, 0, 0, 0]
 
@@ -892,6 +898,7 @@ export class DamageModel {
     this._bumpPeak.fill(0)
     this._strikePeak.fill(0)
     this._strikeRoad.fill(false)
+    this._strikeRock.fill(false)
     this._pinchE.fill(0)
   }
 
@@ -1117,7 +1124,7 @@ export class DamageModel {
     const heatW = vehicleState.drivetrain?.fuelPowerW ?? 0
     let T = this.engineTempC
     if (heatW > 0) {
-      const M = T < P.tempThermostatC ? (params.engineWarmMass ?? 70000) / clock : (params.engineThermalMass ?? 500000)
+      const M = T < P.tempThermostatC ? params.engineWarmMass / clock : params.engineThermalMass
       T += (heatW - this.coolingW(T, params)) * dt / M
     } else {
       T -= (T - P.tempAmbientC) * dt * clock / P.tempOffTau
@@ -1329,15 +1336,16 @@ export class DamageModel {
   /**
    * Land one completed RIM STRIKE on one corner: the tire bottomed out hard enough that the rim
    * flange took load. `forceN` is the strike's PEAK rim force; `road` picks which source's yield
-   * and overload scale price it (the road residual or a debris pinch on the wheel core).
+   * and overload scale price it (the road residual or a debris pinch on the wheel core). `tireStrength` is the
+   * fitted tire's DEC-531 factor on the pinch-flat force (rock or shock, by what pinched it).
    */
-  _landRimStrike (corner, forceN, staticLoad, road) {
+  _landRimStrike (corner, forceN, staticLoad, road, tireStrength = 1) {
     const P = DAMAGE_PARAMS
     // BUG-160: an inflated tire takes the strike first — a hard enough road strike pinch-flats it — and
     // holds the wheel's yield rimInflatedMult higher. `inflated` is read BEFORE the pinch, so the strike
     // that pops the tire is still priced as the inflated strike it was.
     const inflated = !this.flat[corner]
-    if (road && inflated && forceN >= P.rimPinchRoadMult * staticLoad) {
+    if (road && inflated && forceN >= P.rimPinchRoadMult * staticLoad * tireStrength) {
       this.flat[corner] = true
       this.popped.push(corner)         // drained by the game layer for the bang
     }
@@ -1353,7 +1361,7 @@ export class DamageModel {
   }
 
   /** Static wheel load [N] — one corner's share of the vehicle's weight. The yield scale. */
-  static staticWheelLoad (params) { return (params.mass || 0) * 9.81 / 4 }
+  static staticWheelLoad (params) { return params.mass * 9.81 / 4 }
 
   /**
    * Land one completed bump-stop event on one corner: the suspension bottomed out, and this is how
@@ -1392,7 +1400,7 @@ export class DamageModel {
     // bed caps the condition the curve reads (tireCondCap, set by the game from the load's mass) — a
     // worn tire stays as worn as it is, the load only matters when it is worse than the wear.
     const tireId = TIRE_IDS[corner]
-    if (!this.flat[corner] && peakN >= this.punctureThreshold(Math.min(this.get(tireId), this.tireCondCap))) {
+    if (!this.flat[corner] && peakN >= this.punctureThreshold(Math.min(this.get(tireId), this.tireCondCap)) * strength(params, corner, 'shock')) {
       this.flat[corner] = true
       this.popped.push(corner)         // drained by the game layer for the bang
     }
@@ -1583,7 +1591,7 @@ export class DamageModel {
         const nRoad   = road ? (road[i] || 0) / yieldRoad : 0
         const isRoad  = nRoad > nDebris
         const f = isRoad ? (road[i] || 0) : (rimF[i] || 0)
-        if (f > this._strikePeak[i]) this._strikeRoad[i] = isRoad
+        if (f > this._strikePeak[i]) { this._strikeRoad[i] = isRoad; this._strikeRock[i] = (vehicleState.rimHazardSoft?.[i] || 0) > 0 }
         const peak = this._strikePeak[i]
         if (f > peak) { this._strikePeak[i] = f; if (runLog.on) this._peakAt(1, i, vehicleState, params); continue }
         // Release is judged in the PEAK's own measurement. When a road strike lets go, the road
@@ -1595,18 +1603,19 @@ export class DamageModel {
         // BUG-160: through an inflated tire a strike counts from the lower of the pinch and the raised
         // yield, so one that only pops the tire is still banked (_landRimStrike).
         const k        = this.flat[i] ? 1 : P.rimInflatedMult
+        const tireS    = strength(params, i, this._strikeRock[i] ? 'rock' : 'shock')
         const tripPeak = peakRoad
-          ? (this.flat[i] ? yieldRoad : Math.min(P.rimPinchRoadMult * staticW, k * yieldRoad))
+          ? (this.flat[i] ? yieldRoad : Math.min(P.rimPinchRoadMult * staticW * tireS, k * yieldRoad))
           : k * yieldN
         if (peak > tripPeak && (fPeak <= tripPeak || fPeak < peak * P.eventDecayFrac)) {
           if (runLog.on) this._evOpen()
-          this._landRimStrike(i, peak, staticW, peakRoad)
+          this._landRimStrike(i, peak, staticW, peakRoad, tireS)
           if (this._evt) {
             const inflated = !this._evt.flat[i]
             this._evClose('rimStrike', { corner: i, source: peakRoad ? 'road' : 'debris', forceN: Math.round(peak), staticN: Math.round(staticW), inflated,
               yieldN: Math.round((peakRoad ? P.rimYieldRoadMult : P.rimYieldMult) * staticW * (inflated ? P.rimInflatedMult : 1)),
               fullN: Math.round((peakRoad ? P.rimFullRoadMult : P.rimFullMult) * staticW),
-              pinchN: peakRoad && inflated ? Math.round(P.rimPinchRoadMult * staticW) : null, ...this._peakLog?.[1][i] })
+              pinchN: peakRoad && inflated ? Math.round(P.rimPinchRoadMult * staticW * tireS) : null, onRock: this._strikeRock[i], ...this._peakLog?.[1][i] })
           }
           this._strikePeak[i] = 0
         } else if (fPeak <= tripPeak) {
@@ -1628,10 +1637,11 @@ export class DamageModel {
       for (let i = 0; i < 4; i++) {
         this._pinchE[i] = this._pinchE[i] * keep + (work?.[i] || 0)
         if (this.flat[i]) continue
-        if ((hz?.[i] || 0) >= popN || this._pinchE[i] >= P.hazardPinchEnergyJ) {
+        const s = strength(params, i, 'rock'), popNi = popN * s, popJ = P.hazardPinchEnergyJ * s
+        if ((hz?.[i] || 0) >= popNi || this._pinchE[i] >= popJ) {
           this.flat[i] = true; this.popped.push(i)
-          runLog.on && runLog.event('puncture', { corner: i, cause: 'hazard', hit: 'rock', tripped: (hz?.[i] || 0) >= popN ? 'force' : 'pinch',
-            hazardN: Math.round(hz?.[i] || 0), popN: Math.round(popN), pinchJ: r2(this._pinchE[i]), pinchPopJ: P.hazardPinchEnergyJ,
+          runLog.on && runLog.event('puncture', { corner: i, cause: 'hazard', hit: 'rock', tripped: (hz?.[i] || 0) >= popNi ? 'force' : 'pinch',
+            hazardN: Math.round(hz?.[i] || 0), popN: Math.round(popNi), pinchJ: r2(this._pinchE[i]), pinchPopJ: Math.round(popJ),
             softN: Math.round(vehicleState.rimHazardSoft?.[i] || 0), ...this._cornerLog(i, vehicleState, params) })
         }
       }
@@ -1656,9 +1666,9 @@ export class DamageModel {
           if (runLog.on) this._evOpen()
           this._landBumpStop(i, peak, params)
           if (this._evt) {
-            const tc = Math.min(this.get(TIRE_IDS[i]), this.tireCondCap)
+            const popN = this.punctureThreshold(Math.min(this.get(TIRE_IDS[i]), this.tireCondCap)) * strength(params, i, 'shock')
             this._evClose('bumpStop', { corner: i, peakN: Math.round(peak), floorN, refN: i < 2 ? P.springBumpRefNFront : P.springBumpRefNRear,
-              tireCondCap: r2(this.tireCondCap), punctureN: Number.isFinite(this.punctureThreshold(tc)) ? Math.round(this.punctureThreshold(tc)) : null,
+              tireCondCap: r2(this.tireCondCap), punctureN: Number.isFinite(popN) ? Math.round(popN) : null,
               punctureFromCond: P.punctureCond, wasFlat: this._evt.flat[i],
               wheelOnsetN: params?.bumpStopStiffness ? Math.round(wheelBumpOnsetN(floorN, params.bumpStopStiffness, params.bumpStopProgressiveM || 0.05, P.wheelBumpEnergyMult)) : null,
               alignFloorN: P.alignBumpFloorN, ...this._peakLog?.[0][i] })

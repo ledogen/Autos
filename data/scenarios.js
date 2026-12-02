@@ -40,9 +40,9 @@ export const SCENARIOS = [
       { x:   38.89, z:  614.88, heading:  2.6488 },
       { x: -101.39, z:  804.29, heading:  2.2143 },
       { x:   25.58, z:  932.05, heading: -2.3562 },
-      { x:  -36.57, z: 1033.83, heading:  1.1071 },
+      { x:  -41.64, z: 1044.55, heading:  1.1499 },   // BUG-258 B2 re-extract (was -36.57, 1033.83: the road moved 11.9 m)
     ],
-    finish: { x: -251.24, z:  926.53, heading:  1.1146 },
+    finish: { x: -251.99, z:  927.96, heading:  1.0685 },   // BUG-258 B2 re-extract (was -251.24, 926.53)
   },
   {
     // Owner's second scenario (2026-10-25, captures autos-capture-1792861006788.json → …118377.json:
@@ -58,12 +58,38 @@ export const SCENARIOS = [
     start:  { x:  -529.43, z:   604.33, heading:  1.5859 },
     gates: [
       { x:  -703.76, z:   746.44, heading:  1.3136 },
-      { x:  -879.95, z:   565.84, heading:  0.5156 },
-      { x:  -952.83, z:   319.95, heading:  0.2714 },
+      { x:  -884.82, z:   569.00, heading:  0.5712 },   // BUG-258 B2 re-extract (was -879.95, 565.84: 5.8 m)
+      { x:  -956.58, z:   320.65, heading:  0.1983 },   // BUG-258 B2 re-extract (was -952.83, 319.95: 3.8 m)
       { x: -1144.93, z:   234.01, heading:  1.1177 },
       { x: -1371.94, z:   139.46, heading:  0.8483 },
     ],
     finish: { x: -1609.35, z:    63.98, heading:  2.0154 },
+  },
+  {
+    // FEAT-347 (owner 2026-12-01, capture autos-capture-1796118172100.json: "from the auto shop to this capture, headed
+    // south"; extended 2026-12-02: "started at the farm ended at the tackle shop and drive it clockwise"). Story mode's
+    // west farm (-180.5, -252.7) -> the north auto shop (78.5, -639.1) -> the capture mark (457.6, 50.8) -> the tackle
+    // shop (224.1, 130.9): clockwise on the map, north up. A trial runs in free roam, which has no POIs, so only the
+    // road is there. 1722 m: 544 farm to shop, 916 shop to mark (a -20 % pitch, a 3-way junction at 869 m on the route),
+    // 262 mark to tackle shop. Poses extracted headless from the routed road.
+    id: 'farm-to-tackle-run',
+    name: 'the farm to tackle run',
+    blurb: '1.1 mi from the farm past the auto shop to the tackle shop, 8 gates',
+    seed: '3536081374',
+    gateHalfWidth: 7,
+    spawn:  { x: -194.10, z: -254.43, heading: -0.1244 },
+    start:  { x: -192.87, z: -264.33, heading: -0.1244 },
+    gates: [
+      { x: -140.18, z: -514.82, heading: -0.4825 },   // on the climb from the farm
+      { x:  246.37, z: -454.23, heading: -2.3562 },   // foot of the -20 % pitch
+      { x:  325.68, z: -391.88, heading: -2.3104 },   // just past the junction
+      { x:  464.32, z: -294.29, heading: -2.1588 },   // into the long right-hander
+      { x:  530.97, z: -147.18, heading:  3.1397 },   // out of the dip
+      { x:  483.39, z:  -18.49, heading:  2.5536 },   // before the closing flick
+      { x:  460.78, z:   55.20, heading:  2.1899 },   // the capture mark, on the centreline
+      { x:  347.83, z:  136.59, heading:  1.7805 },   // the run in to the tackle shop
+    ],
+    finish: { x:  229.92, z:  120.28, heading:  1.0549 },   // the tackle shop's frontage
   },
   {
     // FEAT-62's drafted first scenario, the paper route (FEAT-61) on the owner's seed-90 world. Owner 2026-11-06:

@@ -28,10 +28,13 @@ export function ensureKnockAudio () {
   const ctx = getAudioContext()
   if (!ctx) return
   const n = 2048                                   // harmonics: 2048 × the ~10 Hz idle rate still reaches the ring
-  const re = new Float32Array(n).fill(1), im = new Float32Array(n)
+  // FEAT-345: un-normalised. The default normalisation scales the wave to a peak of 1, which left each of
+  // the 2048 harmonics at ~1/2048 and the knock at -53 dBFS. At 0.03 each the bandpass output peaks near
+  // 2.0 at 800 rpm and 0.4 at 4000 rpm (offline, same biquad), and KNOCK_LEVEL scales it from there.
+  const re = new Float32Array(n).fill(0.03), im = new Float32Array(n)
   re[0] = 0
   osc = ctx.createOscillator()
-  osc.setPeriodicWave(ctx.createPeriodicWave(re, im))
+  osc.setPeriodicWave(ctx.createPeriodicWave(re, im, { disableNormalization: true }))
   const bp = ctx.createBiquadFilter()
   bp.type = 'bandpass'; bp.frequency.value = KNOCK_HZ; bp.Q.value = 6
   gain = ctx.createGain()
@@ -63,11 +66,19 @@ export function playSeizeBang () {
   const hit = ctx.createBufferSource()
   hit.buffer = (_noise ??= whiteNoiseBuffer(ctx, 0.5))
   const hf = ctx.createBiquadFilter()
-  hf.type = 'lowpass'; hf.frequency.value = 4000
+  hf.type = 'highpass'; hf.frequency.value = 1500   // FEAT-345: "sharper crack": open top, shorter body
   const hg = ctx.createGain()
   hg.gain.setValueAtTime(1, t)
-  hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.25)
+  hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12)
   hit.connect(hf); hf.connect(hg); hg.connect(out)
+
+  const crack = ctx.createBufferSource()             // ~5 ms broadband click at the front
+  crack.buffer = _noise
+  const cg = ctx.createGain()
+  cg.gain.setValueAtTime(2, t)
+  cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012)
+  crack.connect(cg); cg.connect(out)
+  crack.start(t, Math.random() * 0.2); crack.stop(t + 0.02)
 
   const thump = ctx.createOscillator()
   thump.frequency.setValueAtTime(80, t)
@@ -78,5 +89,5 @@ export function playSeizeBang () {
   thump.connect(tg); tg.connect(out)
 
   hit.start(t, Math.random() * 0.2); thump.start(t)
-  hit.stop(t + 0.3); thump.stop(t + 0.52)
+  hit.stop(t + 0.15); thump.stop(t + 0.52)
 }

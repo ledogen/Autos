@@ -149,11 +149,15 @@ take('autoShop:a', at)
 check('buying one leaves it on the shelf', shelf('autoShop:a', 50)[at]?.id === ALWAYS.at(-1) && runShelves.shops['autoShop:a'].slots.length === SHELF_SLOTS)
 
 // ── 8. The storefronts (FEAT-104) ────────────────────────────────────────────────────────────────
-const lines = Object.values(STOREFRONT).flatMap(s => [...s.always, ...Object.keys(s.weights ?? {})])
+const linesOf = s => [...s.always, ...Object.keys(s.weights ?? {})]
+const lines = Object.entries(STOREFRONT).filter(([k]) => k !== 'expeditionCamp').flatMap(([, s]) => linesOf(s))
 const unpriced = lines.filter(id => !ITEMS[id] || PARTS[id] || !(ITEM_PRICE[id] > 0))
 check('every storefront line is an item with a price, never a part', unpriced.length === 0, unpriced.join())
-check('the storefronts are the general store, farm, gas station, food vendor and tackle shop (FEAT-230: the coolers)',
-  Object.keys(STOREFRONT).join() === 'generalStore,farm,gasStation,foodVendor,tackleShop')
+// FEAT-326 PROTOTYPE (DEC-511): the expedition camp's shelf "mainly ... performance upgrades": parts, or priced items.
+const campBad = linesOf(STOREFRONT.expeditionCamp).filter(id => !PARTS[id] && !(ITEMS[id] && ITEM_PRICE[id] > 0))
+check('the expedition camp sells parts and priced items (DEC-511)', campBad.length === 0, campBad.join())
+check('the storefronts are the general store, farm, gas station, food vendor and tackle shop (FEAT-230: the coolers), and the expedition camp (DEC-511)',
+  Object.keys(STOREFRONT).join() === 'generalStore,farm,gasStation,foodVendor,tackleShop,expeditionCamp')
 let stores = true
 for (const seed of [1, 2, 3]) {
   startShelves(seed)
@@ -167,6 +171,11 @@ startShelves(3)
 take('foodVendor:a', 0)
 check('buying from a store leaves the line', shelf('foodVendor:a', 50, 'foodVendor')[0]?.id === STOREFRONT.foodVendor.always[0]
   && runShelves.shops['foodVendor:a'].slots.length === 0)
+// FEAT-348: the ratified rows the FEAT-121 table listed as buildable were already built; pin them
+{ const R = id => rewardsIn(Object.values(REWARD_CATS).flatMap(c => c.cats), 24 * 30).find(r => r.id === id)
+  check('FEAT-348: the packed lunch is a B-A reward row, the peanuts a C-B one, the peanuts stack 3',
+    R('packedLunch')?.gates.join() === 'B,A' && R('bagOfPeanuts')?.gates.join() === 'C,B' && ITEMS.bagOfPeanuts.stack === 3) }
+check('FEAT-348: the deluxe sleeping pad is a 0.25-weight roll on the general store', STOREFRONT.generalStore.weights.deluxeSleepingPad === 0.25)
 // FEAT-121: the general store rolls the deluxe pad and the Rucksack, and has the four bed rungs below the top always
 const gsw = STOREFRONT.generalStore
 check('the general store always has the blanket, air mattress, sleeping pad and sleeping bag',
@@ -211,6 +220,10 @@ check('FEAT-116: general store sells bubble wrap ($4) and the furniture pad ($10
   ['bubbleWrap', 'furniturePad'].every(i => STOREFRONT.generalStore.always.includes(i)) && ITEM_PRICE.bubbleWrap < 5 && ITEM_PRICE.furniturePad === 10
   && !ITEM_PRICE.heavyDutyPad && !Object.values(STOREFRONT).some(s => [...s.always, ...Object.keys(s.weights ?? {})].includes('heavyDutyPad')) && REWARD_ONLY.has('heavyDutyPad'))
 check('FEAT-116: the heavy-duty pad reads $20 on a reward card (the middle of $10-30)', rewardValue('heavyDutyPad') === 20)
+
+// FEAT-121 (owner, 2026-12-02): the tent is always on the general store's shelf, $15.
+check('FEAT-121: the tent is a general-store always-line at $15',
+  STOREFRONT.generalStore.always.includes('tent') && ITEM_PRICE.tent === 15)
 
 console.log(fails ? `\n${fails} FAILED` : '\nshop-stock gate: ALL OK')
 process.exit(fails ? 1 : 0)

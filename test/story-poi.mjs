@@ -1,5 +1,9 @@
 // GATE (FEAT-46): story-mode POIs on lay-by pads.
 //
+// SEED 6 ON PURPOSE (INFRA-19, 2026-12-01): this gate builds ONE hand-sized world (SEED = 6, r 2200, no validateArea)
+// and shares one build across five checks; it is not the shared region builder of test/lib/story-region.mjs, so it
+// cannot join STORY_SEEDS/shareRegions() without a rewrite, and 3 seeds would triple its 154 s. Seed 6 is a test seed.
+//
 // Five properties, in priority order. The first is the ratified one and the reason this gate is
 // heavy rather than a unit test:
 //

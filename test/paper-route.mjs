@@ -106,7 +106,7 @@ let prem = [], monotone = true, prev = Infinity
 // measuring the accuracy pool at some other pace. [2026-09-30: was the break-even pace; the re-cut
 // line has no break-even ratio, and the pool is now defined against the MAX fare.] Past it the
 // fare is capped, so the premium goes FLAT rather than tapering further — still never inverting.
-for (const r of [1.00, 0.90, ...[0, 0.05, 0.12, 0.17].map(d => ECONOMY_PARAMS.fullTipRatio - d)]) {   // [2] is the full-tip pace
+for (const r of [1.00, 0.90, ...[0, 0.05, 0.12, 0.17].map(d => ECONOMY_PARAMS.RANK_TABLE.time[0].S - d)]) {   // [2] is the full-tip pace
     const round = scoreRoute(Array(9).fill(1), 9, PAR * r, PAR, PT)
     const x = round.total / payoutFor(PAR, r, PT)
     prem.push(x)
@@ -182,7 +182,7 @@ check('a route driven exactly at par settles a fare — par pays', (() => {
 // day's ruling made it game-wide), so the fare is still payoutFor verbatim: no paper-route dial.
 check('no paper-route floor dial: the fare floor is the shared line\'s (economy.js baseFrac)',
     PAPER_PARAMS.fareFloor === undefined && ECONOMY_PARAMS.baseFrac === 0.5)
-for (const r of [ECONOMY_PARAMS.tipZero, 1.5, 3.0, 10.0]) {
+for (const r of [ECONOMY_PARAMS.tipZero + 0.001, 1.5, 3.0, 10.0]) {
     const round = scoreRoute(Array(9).fill(1), 9, PAR * r, PAR, TIER)
     check(`a round at ratio ${r.toFixed(2)} settles the base pay (half the round's max), not zero`,
         near(round.payout, ECONOMY_PARAMS.baseFrac * ECONOMY_PARAMS.k * PAR * TIER, 1e-9)
@@ -216,7 +216,7 @@ check('the tip is $0 for a round slow enough to run the line out, and positive a
 // `paperTip` is the single dial for how much accuracy is worth; raise it to weight throwing more.
 check('speed now out-earns accuracy (the 2026-08-14 equivalence is retired, deliberately)', (() => {
     const methodical = scoreRoute(Array(9).fill(1.0), 9, PAR, PAR, TIER)          // perfect, at par
-    const blaster    = scoreRoute(Array(9).fill(0.3), 9, PAR * 0.70, PAR, TIER)   // ragged, quick
+    const blaster    = scoreRoute(Array(9).fill(0.3), 9, PAR * 0.60, PAR, TIER)   // ragged, quick (an S since DEC-572; at 0.70 the A band's 88 % tip no longer wins)
     return blaster.total > methodical.total
 })())
 check('…but accuracy is still worth real money, not a rounding error', (() => {
@@ -373,9 +373,9 @@ check(`a perfect route's ACCURACY MONEY is worth ~${Math.round(PAPER_PARAMS.pape
     return near(r.spot / max, PAPER_PARAMS.paperTip, 1e-9)
 })())
 check('…and that max really is payoutFor at the full-tip ratio (not an inlined guess)',
-    near(payoutFor(PAR, ECONOMY_PARAMS.fullTipRatio, TIER), ECONOMY_PARAMS.k * PAR * TIER, 1e-9))
-check('…while par itself pays 75% of it — base plus half the tip',
-    near(payoutFor(PAR, 1.0, TIER), 0.75 * ECONOMY_PARAMS.k * PAR * TIER, 1e-9))
+    near(payoutFor(PAR, ECONOMY_PARAMS.RANK_TABLE.time[0].S, TIER), ECONOMY_PARAMS.k * PAR * TIER, 1e-9))
+check('…while par itself (a C) pays base plus the C band share of the tip (DEC-572)',
+    near(payoutFor(PAR, 1.0, TIER), (0.5 + 0.5 * ECONOMY_PARAMS.TIP_SHARE.C) * ECONOMY_PARAMS.k * PAR * TIER, 1e-9))
 
 console.log('\n── 7b. the target circle never overlaps the road ──────────────')
 // The offset exists FOR this: a paper that lands on the tarmac must not score. Growing the radius

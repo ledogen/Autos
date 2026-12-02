@@ -52,10 +52,11 @@ export const PAD_PARAMS = {
   // Right stick = camera orbit RATE (not a 1:1 map of the mouse drag): full deflection turns the
   // view at orbitRate; orbitHold seconds after the stick is let go the chase cam takes back over.
   orbitRate: 2.0,         // rad/s at full deflection (FEAT-133: one rate, aiming a paper too)
-  orbitHold: 0,           // s (FEAT-337: was 2.0)
-  // FEAT-337 (owner, 2026-11-28): on release the chase cam eases back onto the vehicle heading in this time, whatever the yaw
-  // rate cap says ([DEFAULT] 0.25 s; 0 = the old capped swing-back). orbitHold, the wait before it starts, is 0 for the same ask.
-  orbitReturn: 0.25,      // s
+  // DEC-583 (owner, 2026-12-01): the chase re-centre is a wait, then a turn back behind the truck at a set speed
+  // (src/camera-orbit.js). Settings sliders; the defaults are the old feel.
+  orbitHold: 1.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
+  orbitReturnSpeed: 90,   // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; owner default 2026-12-02)
+  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed centre cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   mapPanRate:    600,     // CSS px/s of sheet slide at full deflection
@@ -108,7 +109,7 @@ export const padRoleName = (role) => NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 export const pad = { active: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
-  pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
+  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
   // DEC-465 (Ventura Highway): atRest — the truck is parked or under PARK_SPEED (the result card's B is back, else the
   // upshift); pumpClose — B closes the pump and pays (set by main.js; a no-op under mom's forced fill-up)..
   atRest: () => true, pumpClose: null }
@@ -158,10 +159,12 @@ export const BINDINGS = [
   { action: 'damage screen',         key: 'v',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   { action: 'camp',                  key: 'z',         pad: 'B (hold, ↑/↓, release)', role: 1 },
   { action: 'recovery',              key: 'x',         pad: 'B (hold, ↑/↓, release)', role: 1 },
-  // FEAT-125 pad audit [DEFAULT]: the job's two-press abandon button, mouse-only until now — the B menu's
-  // last entry (never pre-selected, hud-menu.js) and J on the keyboard. FEAT-195 (owner, 2026-11-11): its pad
-  // binding is B held + ↑ — ↑ from the pre-selection (the top) wraps straight to it — and the keycap says so.
-  { action: 'abandon job (parked; twice)', key: 'j',  pad: 'B + ↑ (hold B, ↑, release)', role: 1 },
+  // FEAT-342 (DEC-553, DEC-570): the job details sheet is the side list's second row (the first is Close menu). N is the first free of
+  // Z X C V B N (B is the hold; N on the open map drops a waypoint, map-only, so the two never both fire).
+  { action: 'job details',           key: 'n',         pad: 'B (hold, ↑/↓, release)', role: 1 },
+  // FEAT-125 pad audit [DEFAULT]: the job's two-press abandon button, mouse-only until now. FEAT-342 (DEC-557): the hold-B menu's LAST
+  // row, reached with ↓ (no B + ↑ shortcut); J on the keyboard. The row names the action for src/tut-gate.js.
+  { action: 'abandon job (parked; twice)', key: 'j',  pad: 'B (hold, ↓ to the last row, release)', role: 1 },
 ]
 const BUTTON_KEYS = Object.fromEntries(BINDINGS.filter(b => b.button != null).map(b => [b.button, b.key]))
 // While a menu owns the screen (pad.menuActive, from src/menu-nav.js) the pad speaks the menu's keys
@@ -367,6 +370,7 @@ function poll () {
       if (keys === L.result) k = pad.atRest() ? 'Escape' : BUTTON_KEYS[0]
       else if (keys === L.pump) { pad.pumpClose?.(); pad.active = true }
     }
+    if (drive && i === 0 && pad.abandonArmed()) { pad.abandonConfirm(); pad.active = true; k = null }   // DEC-574: A confirms an armed abandon, silent as a drive key
     if (k == null || (drive && bDown && i === DOWN)) k = null
     held.set(i, k)
     if (k != null) { sendKey('keydown', k); pad.active = true; pad.mouseLive = false }

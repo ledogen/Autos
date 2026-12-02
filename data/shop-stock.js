@@ -94,7 +94,7 @@ export const STOREFRONT = {
     // FEAT-260 (owner, 2026-11-17: "This store needs to carry more than just groceries"): the salad, the deli sandwich,
     // the cookies and the bread.
     generalStore: { always: ['coffee', 'energyDrink', 'zipTies', 'ductTape', 'potato', 'cannedBeans', 'groceries', 'apple', 'beefJerky', 'salad', 'deliSandwich', 'cookies', 'bread', 'blanket', 'airMattress', 'sleepingPad', 'sleepingBag',
-                             'ice', 'cooler', 'rucksack', 'bubbleWrap', 'furniturePad'],   // DEC-503: the Rucksack is always on the shelf
+                             'ice', 'cooler', 'rucksack', 'bubbleWrap', 'furniturePad', 'tent'],   // DEC-503: the Rucksack is always on the shelf; FEAT-121 (owner 2026-12-02): the tent, always, $15 (ITEM_PRICE)
                     weights: { deluxeSleepingPad: 0.25, iceKing: 0.25,
                                // FEAT-182 (owner, DEC-503): the Daypack, the Duffel and the Frame pack are rare rolls (Rarely = 1)
                                daypack: 1, duffel: 1, framePack: 1 } },
@@ -102,4 +102,24 @@ export const STOREFRONT = {
     gasStation:   { always: ['coffee', 'energyDrink', 'stopLeak', 'emergencyGas', 'bagOfPeanuts', 'gummyWorms', 'spicyChips', 'candyBar', 'beefJerky', 'breakfastBurrito', 'ice'], weights: { jerryCan: 1 } },   // Rarely; peanuts: items.md §1d, sold at the gas station
     foodVendor:   { always: ['coffee', 'chiliDog', 'burger', 'dinnerMeal', 'friedChicken'] },
     tackleShop:   { always: ['cooler'], weights: { iceKing: 0.25 } },   // FEAT-230 (items.md §2)
+
+    // FEAT-326 PROTOTYPE (DEC-511, owner 2026-11-27): the expedition camp's shelf, open before the six deeds. "mainly they
+    // should sell performance upgrades. off road tires and a lift always present. can of beans, coffee and potatoes always
+    // present. more frequent hi lift, compressor, power mods, backpacks, roof rack, lightbar, etc." The always rows are his;
+    // EVERY weight is a [DEFAULT] on the owner's tiers (Often 10 · Sometimes 4 · Rarely 1), the owner works the table.
+    // `own`: the camp rolls on its own scale — every fill lands on one of these lines (the auto shop's way), where the other
+    // storefronts' few lines sit on the auto shop's scale and mostly roll nothing.
+    expeditionCamp: { own: true,
+        always: ['tireOffroad', 'liftKit', 'cannedBeans', 'coffee', 'potato', 'emergencyGas'],   // DEC-530: "always sell emergency gas"
+        weights: {
+            // Often: the owner's "more frequent" list
+            hiLiftJack: 10, compressor: 10, roofRack: 10, lightBar: 10,
+            intakeMod: 10, exhaustMod: 10, flywheelLight: 10, camsMod: 10, chipTune: 10,   // the power mods (turbo/supercharger stay S-rank rewards)
+            exhaustHeaders: 10, exhaustRace: 10, chipRace: 10,                             // FEAT-189's three, the same tier [DEFAULT]
+            daypack: 10, duffel: 10, rucksack: 10, framePack: 10,                         // DEC-530: all four packs, Often ([DEFAULT]; the general store rolls three at Rarely = 1)
+            // Sometimes: the rest of the off-road kit ("etc.")
+            bullBar: 4, springsHD: 4, dampersHD: 4, tireLT: 4, spareTire: 4, quickJack: 4, diffClutchLSD: 4, diffWelded: 4, axle410: 4,
+            // Rarely
+            diffLSD: 1, springsSport: 1, dampersSport: 1, arbFrontSport: 1, arbRearSport: 1,
+        } },
 }

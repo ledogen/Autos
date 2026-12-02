@@ -8,7 +8,7 @@
 // below; test/road-worker-parity.mjs pins it against RoadSystem's own closures.
 //
 // Protocol (envelope unchanged from QUAL-08, payload is the v2 spec):
-//   {type:'init', worldSeed, params:{coarseAmplitude, coarseFreq, coarseOctaves, ridgeSharpness}}
+//   {type:'init', worldSeed, params:{coarseAmplitude, coarseFreq, coarseOctaves, ridgeSharpness, ridgeRoundM}}
 //     → rebuild the seeded coarse noise + both height closures. NEVER the whole RANGER_PARAMS
 //       (functions/typed arrays throw DataCloneError — project_terrain_worker_constraints).
 //   {type:'route', client, jobs, epoch}

@@ -21,7 +21,7 @@ import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { THINGS, SOURCES } from '../data/offers.js'
 import { FREIGHT } from '../data/freight.js'
-import { BUILT_FAMILIES, jobBadge } from '../src/offer-board.js'
+import { jobBadge } from '../src/offer-board.js'
 import { createPhysicsEngine, GROUP_TERRAIN, GROUP_DEBRIS } from '../src/physics-engine.js'
 import { stepPhysics, createVehicleChassis } from '../src/physics.js'
 import { makeVehicleState } from '../src/vehicle-state.js'
@@ -40,7 +40,6 @@ const ok = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); if 
 // ── 1. the data ──────────────────────────────────────────────────────────────────────────────
 console.log('data:')
 const freight = THINGS.filter(t => t.family === 'freight')
-ok(BUILT_FAMILIES.has('freight'), 'freight is a built family')
 ok(freight.length > 0 && freight.every(t => FREIGHT[t.load]), `every freight thing (${freight.length}) names a load in data/freight.js`)
 ok(Object.values(FREIGHT).every(r => PROP_MODELS[r.model]), 'every load is a registered model')
 ok(freight.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.families.includes('freight'))),
@@ -55,7 +54,7 @@ ok(new Set(badges).size === badges.length && jobBadge({ family: 'papers' }) === 
 console.log('pay:')
 const lineSame = [0.5, 0.77, 1, 1.2, 2].every(r => JSON.stringify(splitPayout(180, r, 1)) === JSON.stringify(splitPayout(180, r, 1, 1, 1)))
 ok(lineSame, 'tipMult 1 is the ordinary line, to the cent')
-const fS = splitPayout(230, ECONOMY_PARAMS.fullTipRatio, 1, 1, FREIGHT_TIP_MULT), cS = splitPayout(230, ECONOMY_PARAMS.fullTipRatio, 1)
+const fS = splitPayout(230, ECONOMY_PARAMS.RANK_TABLE.time[0].S, 1, 1, FREIGHT_TIP_MULT), cS = splitPayout(230, ECONOMY_PARAMS.RANK_TABLE.time[0].S, 1)
 ok(fS.base === cS.base && Math.abs(fS.total - fS.base * (1 + FREIGHT_TIP_MULT)) < 0.011,
   `freight at S pace pays base × ${1 + FREIGHT_TIP_MULT} ($${fS.total}), courier/haul base × 2 ($${cS.total}) on the same par`)
 // The letter is the kg DELIVERED (economy.js RANK_TABLE.freight, PROVISIONAL) — the clock never ranks it.

@@ -254,6 +254,8 @@ export const TUT = {
         + `really quickly, and then you get tired.` }],
     'tut-moms': [
         { speaker: 'Mom', text: `You can always rest here. It's better than sleeping in the truck.` },
+        // FEAT-339 (DEC-024; owner 2026-11-17): the parked clock. PLACEHOLDER words (the owner writes them).
+        { speaker: 'Mom', text: `And here's a secret, honey: while you're parked with the handbrake up, time doesn't pass.` },
         { speaker: 'Mom', text: `When you're out late, find flat ground off the road and make camp. A nice spot rests you better than a bad one.` },
         { speaker: 'Mom', text: `And first thing tomorrow, go get your last paycheck from work.` },   // DEC-422: mom's, not Katie's
         // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (greyed

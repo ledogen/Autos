@@ -41,16 +41,15 @@
 //   shockFloorG, onePctG, breakG, sound  (fragile, FEAT-97) the felt g below which the load takes no
 //            harm, the g where one hit costs 1 %, the g one hit needs to destroy it, and its hit
 //            sound — spread from a tier below (fragile.js shockCost).
-//   furniture (optional, FEAT-116) true for the pieces the furniture pad protects.
 //   to       (optional, FEAT-100) the POI tags it may be delivered to — a class (`farm`) or a
 //            fixture tag. Absent = generic: any POI or a roadside spot (cargo.md "From → to").
 //            Tagged things only ever end at a matching POI, never roadside — unless the list
 //            names 'roadside' too (BUG-88): then a matching POI or a roadside spot.
 //   deadlineSlack (optional, FEAT-113) the deadline as par × (1 + slack), counted from accept.
+//            Absent = the family default in DEADLINE_SLACK below.
 //   targets  (demolition, FEAT-65) what stands on the shoulder along the job's last km: groups of
 //            { kinds, n: [lo, hi], cluster: [lo, hi], side?, face? } (src/demolition.js siteTargets;
 //            kinds are its TARGET_TYPES). massKg is unused — nothing is carried.
-//            Absent = the family default in DEADLINE_SLACK below.
 //   multi    (optional, FEAT-89) the phrase for several of it — "Deb needs {multi} delivered to
 //            Nadia, the Halvorsens and the pump house." Present = the thing may roll a MULTI-DROP
 //            (MULTI_DROP below). PLACEHOLDER picks and words — the owner authors which things.
@@ -295,7 +294,7 @@ export const THINGS = [
     { id: 'ornateVase',  phrase: 'an ornate vase',          family: 'fragile', massKg: [9, 9],
       pools: HOUSEWARES, to: ['residence'], load: 'ornateVase', ...VERY_FRAGILE },
     { id: 'mirror',      phrase: 'a full-length mirror',    family: 'fragile', massKg: [16, 16],
-      pools: HOUSEWARES, to: ['residence'], load: 'fullLengthMirror', ...VERY_FRAGILE, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'fullLengthMirror', ...VERY_FRAGILE },
     { id: 'scienceFair', phrase: 'the science-fair project', family: 'fragile', massKg: [6, 6],
       pools: ['school'], to: ['residence'], load: 'largeCrate', ...FRAGILE },   // FEAT-153, PLACEHOLDER; crated until it has a model
     { id: 'windshield',  phrase: 'a windshield',            family: 'fragile', massKg: [14, 14],
@@ -303,13 +302,13 @@ export const THINGS = [
     { id: 'glassPanes',  phrase: 'ten panes of glass',      family: 'fragile', massKg: [240, 240],
       pools: ['generalStore'], load: 'glassPanes', ...VERY_FRAGILE },
     { id: 'diningChairs', phrase: 'four dining chairs',     family: 'fragile', massKg: [24, 24],
-      pools: HOUSEWARES, to: ['residence'], load: 'diningChairs', ...FRAGILE, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'diningChairs', ...FRAGILE },
     { id: 'framedArtwork', phrase: 'a framed painting, crated', family: 'fragile', massKg: [16, 16],
       pools: HOUSEWARES, to: ['residence'], load: 'framedArtwork', ...FRAGILE },
     { id: 'diningTable', phrase: 'a dining table',          family: 'fragile', massKg: [45, 45],
-      pools: HOUSEWARES, to: ['residence'], load: 'diningTable', ...STURDY, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'diningTable', ...STURDY },
     { id: 'wardrobe',    phrase: 'a wardrobe',              family: 'fragile', massKg: [120, 120],
-      pools: HOUSEWARES, to: ['residence'], load: 'wardrobe', ...STURDY, furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'wardrobe', ...STURDY },
     { id: 'gardenFountain', phrase: 'a garden fountain',    family: 'fragile', massKg: [200, 200],
       pools: ['generalStore'], load: 'gardenFountain', ...STURDY },
     { id: 'sculptureBronze', phrase: 'a bronze sculpture',  family: 'fragile', massKg: [120, 120],
@@ -317,7 +316,7 @@ export const THINGS = [
     { id: 'sculptureMarble', phrase: 'a marble sculpture',  family: 'fragile', massKg: [220, 220],
       pools: HOUSEWARES, to: ['residence'], load: 'sculptureB', ...STURDY },
     { id: 'uprightPiano', phrase: 'an upright piano',       family: 'fragile', massKg: [230, 230],
-      pools: HOUSEWARES, to: ['residence'], load: 'uprightPiano', ...STURDY, sound: 'piano', furniture: true },
+      pools: HOUSEWARES, to: ['residence'], load: 'uprightPiano', ...STURDY, sound: 'piano' },
 
     // ── Demolition (FEAT-65, owner 2026-11-01): smash what stands on the shoulder along the job's last km
     // of road; a hurried job on the clock, settled when the last one falls (DEC-399). Always a roadside job. The deed is the removal — each
@@ -400,6 +399,10 @@ export const REWARDS = [
     { id: 'hiLiftJack', name: 'Hi-lift jack', kind: 'tool',     gates: ['A', 'S'], cat: 'recovery' },
     // The spare air filter (items.md, ratified).
     { id: 'airFilterStock', name: 'Air filter', kind: 'part',   gates: ['B', 'A'], cat: 'engine' },
+    // FEAT-189 (owner, 2026-11-08): the power mods' own rank gates, which their rarity's (RARITY_GATES) would not give.
+    { id: 'exhaustHeaders', name: 'Open headers', kind: 'part', gates: ['C', 'B'], cat: 'engine' },
+    { id: 'exhaustRace',    name: 'Race exhaust', kind: 'part', gates: ['A', 'S'], cat: 'engine' },
+    { id: 'chipRace',       name: 'Race ECU',     kind: 'part', gates: ['A', 'S'], cat: 'engine' },
     // Items setup page rulings (owner, 2026-10-20/21).
     { id: 'energyDrink', name: 'Energy drink', kind: 'consumable', gates: ['C', 'B'], cat: 'drink' },
     { id: 'stopLeak',   name: 'Stop-leak',   kind: 'consumable', gates: ['B', 'A'], cat: 'engine' },
@@ -679,8 +682,8 @@ export const FREIGHT_TIP_MULT = 0.5
 // the job, so a long run is never short-changed and a short one never sits in hand for days. A
 // thing's own `deadlineSlack` overrides its family's. Owner-set: takeout +50 % (still generous for a
 // new player), other courier +100 %, freight +300 % (2026-10-15, second pass); haul and fragile
-// +200 % (third pass). papers is this side's pick, not a ruling yet. demolition has no things (and
-// no code) yet — give it a slack the day it ships.
+// +200 % (third pass). papers is this side's pick, not a ruling yet. demolition's is
+// FEAT-267's (DEC-399), at its row.
 // A different clock from board expiry (EXPIRY_NOISE, SOURCES.expiryH): when an offer LEAVES the board.
 // FEAT-142 (owner, 2026-10-21): GIVER TRAITS — 0–2 per offer, each a data row that nudges terms the
 // job already has; no new systems. Every trait is a trade except Generous and Stingy. Rolled on their

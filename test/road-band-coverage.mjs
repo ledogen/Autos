@@ -19,7 +19,7 @@
 //
 // Run: node test/road-band-coverage.mjs   (exit 0 = covered/invariant; exit 1 = a section drops out)
 
-import { buildNetwork, sampleRegion } from './lib/road-headless.mjs'
+import { buildNetwork, sampleRegion, GATE_SEEDS } from './lib/road-headless.mjs'
 
 const EPS = 1e-3   // m — gradeY tolerance
 // Region inside both stream discs (R=640) for every center pair below. Sampled fine enough to land
@@ -36,9 +36,11 @@ const log = (ok, name, msg) => {
     ok ? pass++ : fail++
 }
 
-for (const { a, b } of SHIFTS) {
-    const A = sampleRegion(buildNetwork(a), REGION)
-    const B = sampleRegion(buildNetwork(b), REGION)
+// QUAL-37: at the game's 640 m site spacing one seed's region holds under half the road the old 256 m
+// test network did, so every shift runs on the first two pinned seeds.
+for (const seed of GATE_SEEDS.slice(0, 2)) for (const { a, b } of SHIFTS) {
+    const A = sampleRegion(buildNetwork(a, { seed }), REGION)
+    const B = sampleRegion(buildNetwork(b, { seed }), REGION)
     const bMap = new Map(B.worldSamples.map(s => [`${s.x},${s.z}`, s]))
     let both = 0, hitMis = 0, gradeMis = 0, worstGrade = 0
     for (const s of A.worldSamples) {
@@ -50,9 +52,9 @@ for (const { a, b } of SHIFTS) {
         if (dG > EPS) { gradeMis++; worstGrade = Math.max(worstGrade, dG) }
     }
     const shift = b.x - a.x
-    log(hitMis === 0, `HIT-INVARIANT (Δcenter ${shift} m)`,
+    log(hitMis === 0, `HIT-INVARIANT (Δcenter ${shift} m, seed ${seed})`,
         `${both} on-road pts in both builds; hit (road present?) mismatch = ${hitMis} — a section dropping out`)
-    log(gradeMis === 0, `GRADEY-INVARIANT (Δcenter ${shift} m)`,
+    log(gradeMis === 0, `GRADEY-INVARIANT (Δcenter ${shift} m, seed ${seed})`,
         `gradeY mismatch = ${gradeMis} (worst Δ ${worstGrade.toFixed(3)} m) — drivable surface height`)
 }
 

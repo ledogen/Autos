@@ -12,15 +12,17 @@ lane: unplaced
 # BUG-284: Jobs with several stops never re-plan their GPS line or map line
 
 ## Next steps
-BUG-260 and BUG-271 made a one-stop job re-plan from the truck when it strays, on the GPS and on the map. Fetch-type jobs keep their route as `_legRoutes` with no `poly`, and are never re-planned. Give every job type the same re-plan (one shared path, not a second copy), with a gate that strays on a fetch job and a multi-drop job.
+On main since 2026-11-29 (35e57e70). Left: the owner drive: stray off a fetch job's leg and expect the GPS line to re-plan. Multi-drop (any-order) and demolition jobs already re-plan through TourGuide.
 
 ## Summary
 Owner, card bug271-job-legs-pick: "i dont recall but fix it for all jobs." Card bug260-reroute-drive: "works. make sure it also works for multi destination missions".
 
 ## Tracker
-- [ ] List of job types and how each stores its route
-- [ ] Every type re-plans GPS and map line when the truck strays
-- [ ] Gate
+- [x] List of job types and how each stores its route (point-to-point: `mission.poly`; fetch / ordered multi-stop: `_legRoutes`, now with poly; any-order multi-drop + demolition: TourGuide's tour)
+- [x] Every type re-plans GPS and map line when the truck strays (headless; not driven in game)
+- [x] Gate (test/gps-job-reroute.mjs, fetch case)
 
 ## Log
 - 2026-11-28 — minted by the orchestrator at intake.
+- 2026-11-29 — cause: `_legRoutes` had no poly, so StrayGuide.tick returned at its poly check. Fix: slice m.poly per leg in guideRoute (mission.js); gate fetch case added. Affected gates run (see report). Not driven in game.
+- 2026-12-01 — reconciled against main: 35e57e70 merged land/bug-284-multistop-replan on 2026-11-29.

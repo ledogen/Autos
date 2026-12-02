@@ -118,12 +118,22 @@ export const socketsFor = (id) => PARTS[id]?.mounted ? [] : Object.keys(SLOTS).f
  *  front and rear halves share one. */
 export const partIcon = (id) => PARTS[id].icon ?? PARTS[id].slot.replace(/(Front|Rear)$/, '')
 
-/** The tint behind a part's icon, per rarity (owner, 2026-10-20: gray, green, blue, orange). */
-export const RARITY_COLOR = { common: '#8a929b', uncommon: '#4fa35a', rare: '#3f7fd6', legendary: '#e0892c' }
-
 // FEAT-168 (owner, 2026-11-05: "put standard tires to .9 durability. sport to .8 old to .7"): old 0.6 → 0.7.
 // The standard tire's 0.9 is its own (the oem family also covers springs and brakes); sport's 0.8 too.
 export const FAMILY_DURABILITY = { old: 0.7, oem: 1, sport: 0.7, offroad: 1.2, hd: 2 }
+
+// DEC-531 (FEAT-340, owner 2026-11-28): a tire family's strength, a factor on today's puncture thresholds (damage.js).
+//   rock  — a rock hit: the hazard pops (core force, pinch work) and a rim pinch while a rock squashes the carcass.
+//   shock — the suspension slamming through: the bump-stop puncture curve and a rim pinch on the ground (a landing).
+// "The current level of resilience is well suited to standard tires." The load-range E tire (hd) is owner-ruled
+// separately (2026-12-02): rock 1, shock 1.5.
+export const TIRE_STRENGTH = {
+    old:     { rock: 0.7, shock: 1 },
+    oem:     { rock: 1,   shock: 1.2 },
+    sport:   { rock: 1,   shock: 1.2 },
+    offroad: { rock: 1.5, shock: 1.5 },
+    hd:      { rock: 1,   shock: 1.5 },   // the load-range E tire (owner 2026-12-02): stiff sidewalls carry shock, the tread is ordinary
+}
 
 const LT_LOAD = { tires: { softKg: 800, hardKg: 1100, popKg: 850 } }
 const HD_SPRINGS = { springs: { softKg: 800, hardKg: 1100 } }
@@ -358,6 +368,17 @@ export const PARTS = {
                      icon: 'engine', patch: {}, desc: 'The factory pipes and muffler.' },
     exhaustMod:    { name: 'Exhaust',              slot: 'exhaust', family: 'sport', rarity: 'uncommon', price: 15, massKg: 12,
                      icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'Wider pipes and a straight-through muffler. More pull everywhere.' },
+    // FEAT-189: the rest of the exhaust ladder, one exhaust at a time (stock → sport → open headers → race, owner 2026-11-08),
+    // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
+    // headers' −3 % midrange dip, the race exhaust's +4 % midrange, the masses and the shelf weights are [DEFAULT]. The
+    // headers' heat and noise and the race ECU's +750 rpm limiter are NOT built: no mod has a heat, sound or redline field.
+    // Rarity: 'epic' is not a tier until FEAT-192, so the race rungs read 'rare' [DEFAULT].
+    exhaustHeaders:{ name: 'Open headers',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 15, massKg: 8,
+                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {},
+                     desc: 'Tube headers dumped open, no muffler. A little softer in the middle, more pull near the top.' },
+    exhaustRace:   { name: 'Race exhaust',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 35, massKg: 10,
+                     icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {},
+                     desc: 'Big straight pipes, tuned. A little more pull in the middle, a lot more up high.' },
     flywheelStock: { name: 'Stock flywheel',       slot: 'flywheel', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory flywheel.' },
     flywheelLight: { name: 'Light flywheel',       slot: 'flywheel', family: 'sport', rarity: 'uncommon', price: 10, massKg: 6,
@@ -370,6 +391,8 @@ export const PARTS = {
                      icon: 'engine', patch: {}, desc: 'The factory engine computer.' },
     chipTune:      { name: 'Chip tune',            slot: 'chip', family: 'sport', rarity: 'uncommon', price: 10, massKg: 0.2,
                      icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
+    chipRace:      { name: 'Race ECU',             slot: 'chip', family: 'sport', rarity: 'rare', price: 35, massKg: 1,
+                     icon: 'engine', torque: [[0, 0.08]], patch: {}, desc: 'A race engine computer in place of the factory one. More pull everywhere.' },
     inductionNone: { name: 'No forced induction',  slot: 'induction', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The engine breathes on its own.' },
     turbo:         { name: 'Turbo',                slot: 'induction', family: 'sport', rarity: 'legendary', price: 60, massKg: 15,

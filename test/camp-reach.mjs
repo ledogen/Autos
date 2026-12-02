@@ -29,11 +29,11 @@ import { CampSystem, CAMP_PARAMS } from '../src/camp.js'
 import { validateArea, discArea } from '../src/world-validate.js'
 import { REGION_MARGIN } from '../src/mission.js'
 import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
-import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion, STORY_SEEDS } from './lib/story-region.mjs'
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1]
-const SEEDS = (arg('seeds') ?? '4194356868,1,6').split(',').filter(Boolean)
+const SEEDS = (arg('seeds') ?? STORY_SEEDS.join(',')).split(',').filter(Boolean)
 const REPORT = process.argv.includes('--report')
 const CAPS = (arg('caps') ?? String(CAMP_PARAMS.campReachM)).split(',').filter(Boolean).map(Number)
 
@@ -44,14 +44,17 @@ const check = (label, ok, detail = '') => {
 }
 
 for (const arg of SEEDS) {
-    const [s, at] = arg.split('@'), seed = parseWorldSeed(s), t0 = Date.now()
-    const sp = at ? null : spawnDecision(seed, P)
-    const C = at ? { x: +at.split(':')[0], z: +at.split(':')[1] } : { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)   // BUG-111: the game's pond no-go, before the first stream
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const [s, at] = arg.split('@'), t0 = Date.now()
+    let seed, C, road, rep
+    if (!at) ({ seed, C, road, rep } = buildRoadRegion(s))   // INFRA-19: shared with the other story-region gates
+    else {   // `seed@x:z` pins the region centre: its own build
+        seed = parseWorldSeed(s); C = { x: +at.split(':')[0], z: +at.split(':')[1] }
+        road = new RoadSystem(seed, P)
+        wirePondNoGo(road, seed, P)   // BUG-111: the game's pond no-go, before the first stream
+        road.setRadius(REGION_WARM_RADIUS_M)
+        road.update(new THREE.Vector3(C.x, 0, C.z))
+        rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    }
     const wall = REGION_RADIUS_M - REGION_MARGIN
     const inWall = (p) => Math.hypot(p.x - C.x, p.z - C.z) <= wall
     const camp = (cap) => {

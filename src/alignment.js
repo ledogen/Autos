@@ -42,7 +42,7 @@ const isFront = (corner) => corner < 2
  * @returns {number} radians, signed for this corner.
  */
 export function toeOffset (corner, params) {
-  const toeDeg = (isFront(corner) ? (params.toeFront || 0) : (params.toeRear || 0))
+  const toeDeg = (isFront(corner) ? params.toeFront : (params.toeRear || 0))
                + (params._toeOffsetDeg?.[corner] ?? 0)
   if (toeDeg === 0) return 0
   return (isLeft(corner) ? -toeDeg : toeDeg) * DEG
@@ -60,7 +60,7 @@ export function toeOffset (corner, params) {
  * @returns {number} radians, signed for this corner about its forward axis.
  */
 export function camberLean (corner, params) {
-  const camDeg = (isFront(corner) ? (params.camberFront || 0) : (params.camberRear || 0))
+  const camDeg = (isFront(corner) ? params.camberFront : params.camberRear)
                + (params._camberOffsetDeg?.[corner] ?? 0)
   if (camDeg === 0) return 0
   return (isLeft(corner) ? -camDeg : camDeg) * DEG

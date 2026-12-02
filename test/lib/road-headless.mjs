@@ -8,7 +8,7 @@
 //
 // What it exposes:
 //   COARSE_HEIGHT          — the synthetic terrain function (smooth, curving, real grade)
-//   TEST_PARAMS            — RANGER_PARAMS subset the router + surface queries read
+//   TEST_PARAMS            — the game's road params (QUAL-37: snapshotRoadParams(RANGER_PARAMS))
 //   buildNetwork(center)   — a RoadSystem streamed + sliced around `center` (a fresh instance each
 //                            call → independent streaming history, i.e. "freecam" vs "drive-in")
 //   sampleRegion(road, region) → { runKeys, regionPoints, worldSamples, sliceBoundaries }
@@ -18,6 +18,8 @@
 
 import * as THREE from 'three'
 import { RoadSystem } from '../../src/road.js'
+import { snapshotRoadParams } from '../../src/road-network-worker.js'
+import { RANGER_PARAMS } from '../../data/ranger.js'
 
 // ── Synthetic coarse terrain ────────────────────────────────────────────────────
 // Smooth, low-frequency, multi-axis — produces gently curving valley-snapped anchors and roads with
@@ -33,26 +35,14 @@ export function COARSE_HEIGHT(x, z) {
 }
 
 // ── Params ───────────────────────────────────────────────────────────────────────
-// Coarse + D-09 routing values (Phase 7/8 locked), plus the Phase 9 surface/query + arc-router
-// fields the streaming + queryNearest paths read.
-export const TEST_PARAMS = {
-    // Coarse terrain layer (router ignores these when an override is supplied, but ctor still reads
-    // them to build the simplex closure; harmless).
-    coarseAmplitude: 150, coarseFreq: 0.0005, coarseOctaves: 4, ridgeSharpness: 1.6,
-
-    // QUAL-28: the v1 arc-lattice weight family (maxRoadGrade, roadWDist/WAlt/WGrade/WOver/WTurn,
-    // roadArcHardRadius/GentleRadius/HeurWeight) is GONE — FEAT-68 deleted the router that priced
-    // with them and QUAL-27 deleted its last consumers. They lingered here as fixture keys nothing
-    // read. Do not re-add a key here without a live reader in src/; the v2 price list is
-    // RANGER_PARAMS.roadV2 and it is physical, not a weight set.
-
-    // Geometry the surface + clearance paths genuinely read.
-    roadClearanceMargin: 0.5,
-    roadMinTurnRadius: 45,
-
-    // Phase 9 surface / query geometry (the queryNearest footprint).
-    roadHalfWidth: 5, roadShoulderWidth: 2.5,
-}
+// QUAL-37: the GAME's road params, built exactly as the network worker gets them in play
+// (snapshotRoadParams(RANGER_PARAMS): a deep copy, so a gate can never mutate the live object).
+// It used to be a 7-key subset, so every other key fell through to its `?? N` fallback in src/,
+// and ~10 of those disagreed with the data (site spacing 256 vs 640, min turn radius 45 vs 15, …):
+// the gates judged a different road from the one players drive. Those fallbacks are gone now, so a
+// missing key no longer builds a quietly different road. A gate that wants a variant spreads this
+// and overrides, it never re-lists keys.
+export const TEST_PARAMS = snapshotRoadParams(RANGER_PARAMS)
 
 // ── Fold floor ─────────────────────────────────────────────────────────────────
 /**
@@ -63,22 +53,33 @@ export const TEST_PARAMS = {
  * existed since FEAT-68, so every reader silently took the 8 and named a dead parameter while doing
  * it. 8 m is kept because the road deck is ~10 m wide: at any radius near that the ribbon
  * self-intersects long before the geometric radius floor is reached, so self-intersection is the
- * real failure and 8 m is all this bar has to cover. It is NOT roadMinTurnRadius (15 m) — that is
+ * real failure and 8 m is all this bar has to cover. It is NOT roadMinTurnRadius (15 m, the carve cap) nor the router's 12 m hairpin radius (BUG-290) — that is
  * the design/carve-footprint knob and is a quality target, whereas this is the breach line.
  */
 export const HARD_RADIUS_FLOOR_M = 8
 
 const WORLD_SEED = 6   // matches the seed used in the BUG-14 instrumented logs (memory)
 
+/**
+ * GATE_SEEDS — the pinned seeds the coverage-hungry gates loop over (QUAL-37). Seed 6 first (the test
+ * seed every older log and capture names), then two arbitrary pinned seeds. At the game's site spacing
+ * (640 m) one seed's window holds 2–7× less road than the old 7-key subset did, so the gates sample
+ * several worlds instead of going back to a denser, non-game network. There is no standard seed set:
+ * these are test fixtures, nothing more.
+ */
+export const GATE_SEEDS = [6, 777, 42]
+
 // ── buildNetwork ───────────────────────────────────────────────────────────────
 /**
  * Fresh RoadSystem streamed + sliced around `center`. A new instance per call gives each center an
  * independent streaming history — the faithful headless analogue of freecam-jumping vs driving-in.
  * @param {{x:number,z:number}} center — stream center (world XZ)
+ * @param {{seed?:number, radius?:number}} [opts] — world seed (default 6) and streamed radius (m)
  * @returns {RoadSystem}
  */
-export function buildNetwork(center) {
-    const road = new RoadSystem(WORLD_SEED, TEST_PARAMS, COARSE_HEIGHT)
+export function buildNetwork(center, { seed = WORLD_SEED, radius = 0 } = {}) {
+    const road = new RoadSystem(seed, TEST_PARAMS, COARSE_HEIGHT)
+    if (radius) road.setRadius(radius)   // streamed road radius (default 640 m, the game's)
     road.update(new THREE.Vector3(center.x, 0, center.z))   // _streamNetwork + _sliceNetwork (no scene → no viz)
     return road
 }
@@ -91,8 +92,8 @@ export function buildNetwork(center) {
  * @param {Array<{x:number,z:number}>} centers — visited in order; the LAST is the final state
  * @returns {RoadSystem}
  */
-export function buildNetworkPath(centers, { probe = false } = {}) {
-    const road = new RoadSystem(WORLD_SEED, TEST_PARAMS, COARSE_HEIGHT)
+export function buildNetworkPath(centers, { probe = false, seed = WORLD_SEED } = {}) {
+    const road = new RoadSystem(seed, TEST_PARAMS, COARSE_HEIGHT)
     for (const c of centers) {
         road.update(new THREE.Vector3(c.x, 0, c.z))
         // probe=true mirrors the real game: queries run EVERY frame, so runProfile/camberProfile

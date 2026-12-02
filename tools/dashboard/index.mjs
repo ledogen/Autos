@@ -1031,6 +1031,8 @@ const MIME = {
  * code, not a copy) and plays takes; uploads drop a take into wip/audio/<slug>/.
  * Upload is loopback-only and never overwrites. */
 const SRC_RE = /^\/src\/[\w-]+\.js$/;
+// A prototype's sounds before it lands: /wt/<sibling worktree>/src/<module>.js, so the tab plays the branch's own code.
+const WT_SRC_RE = /^\/wt\/(CarGame-[\w-]+)(\/src\/[\w-]+\.js)$/;
 const UPLOAD_MAX = 200 * 1048576;
 let soundSlugs = new Set();
 
@@ -1078,6 +1080,8 @@ async function upload(req, res, url) {
  *   dives/<slug>.taken         orchestrator    empty; "acted on": the dive page goes read-only
  *   items/<docId>.json        owner (page)   {answers:{<q>:…}, at}  (INFRA-16: the Items tab's questions; docId = <itemId> | _global | _stock | _rarity | _lines | thumb_<id>_r<N>)
  *   items/<docId>.taken.json   orchestrator   {at}; "folded": a card is unread while answers.at != taken.at
+ *   favourites/<TICKET-ID>.json owner (page)  {at}; a starred ticket (INFRA-20). Present = favourite; un-starring DELETEs the file
+ *   ping.json                  owner (page)   {at}; "look at the inbox now": the orchestrator's background watcher wakes on its change
  * A deep dive's DOCUMENT is .planning/dives/<slug>.html in this repo (INFRA-12), served at /dives/.
  * GET /file?p=<absolute path> (INFRA-17) serves a path written on a card; see fileRoute.
  * Agents use plain file tools. An owed pair that has been acted on is MOVED to
@@ -1086,10 +1090,10 @@ async function upload(req, res, url) {
  * are deliberately NOT loopback-only (unlike /upload): the owner's phone
  * reaches them over Tailscale. */
 const DATA = process.env.LEDOREPO_DATA || join(homedir(), 'CodeShit', 'ledorepo', 'projects', 'cargame');
-const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives', 'items'];
+const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives', 'items', 'favourites'];
 const DIVE_RE = /^\/dives\/[\w-]+\.(html|png|jpg|svg)$/;
-const PAGE_PUT = /^(inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json)$/;
-const PAGE_DEL = /^inbox\/\d{14}-[a-z0-9]{4}\.json$/;
+const PAGE_PUT = /^(ping\.json|inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json|favourites\/[\w.-]+\.json)$/;
+const PAGE_DEL = /^(inbox\/\d{14}-[a-z0-9]{4}|favourites\/[\w.-]+)\.json$/;
 const DATA_MAX = 65536;
 
 function readData() {
@@ -1176,6 +1180,8 @@ function serve(port) {
     const p = decodeURIComponent(url.pathname);
     if (DIVE_RE.test(p) && existsSync(join(ROOT, '.planning', p))) { serveFile(res, join(ROOT, '.planning', p), MIME[extname(p)]); return; }
     if (SRC_RE.test(p) && existsSync(join(ROOT, p))) { serveFile(res, join(ROOT, p), MIME['.mjs']); return; }
+    const wt = WT_SRC_RE.exec(p);
+    if (wt && existsSync(join(ROOT, '..', wt[1], wt[2]))) { serveFile(res, join(ROOT, '..', wt[1], wt[2]), MIME['.mjs']); return; }
     for (const base of TAKE_DIRS) {
       if (!p.startsWith(`/${base}/`)) continue;
       const file = join(ROOT, p);

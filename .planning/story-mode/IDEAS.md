@@ -443,3 +443,23 @@ sees the weather before accepting, so a forecast changes no decision. "Unnecessa
 is parked with no load-bearing reason left: CB hazard reports and music remain as candidates.
 **2026-10-15 (b)** — the CB hazard report is the radio's surviving reason, ticketed as FEAT-119.
 Tapes lost their energy effect (story-only if they survive).
+
+## Found items: ways to get an item without buying or winning it (owner, 2026-12-01) — parked
+
+Owner: "Right now, the only way to get an item is to buy it or to win it from a mission. I think it'd be more exciting
+if there were more opportunities to get items." Stunt jumps ruled out by him ("really hard to implement that in a way
+that isn't catastrophically dangerous"). He leaned against building any of it "to avoid scope creep", and after
+seeing the list: "keep in scratchpad. not pursuing now". Six candidates, cheapest first:
+
+1. **Lost cargo on the shoulder.** A crate or firewood pieces beside the road; stop and pick up with the existing
+   pick-up (FEAT-143/144 world items and debris). Cost: a stop and bed space. The object is its own indicator.
+2. **A detour sign.** A hand-painted sign at a junction ("FREE: firewood", an arrow); the item is a kilometre or two
+   off route. Cost: time on a timed job, fuel. Needs a sign model and a placement rule.
+3. **Givers who tip in goods.** An S rank sometimes adds a small item the giver would plausibly own. Nearly data only.
+4. **Left at a campsite.** A small chance of a find when camping at a well-scored site.
+5. **Finds tied to a hazard.** Something in the rubble after a rock slide, a wrecked crate at a stream crossing.
+6. **A stranded driver.** Give up a jerry can, a spare or a meal for an item or a deed. Most work: model, card, a new
+   encounter type.
+
+Avoid: floating pickups with a glow or a beam; nothing else in the world is marked that way. If found items are ever
+tried, number 1 is small enough to build and delete.

@@ -11,6 +11,7 @@
 //   thresholding), to tell an IMPACT flip from a FLAT-TIRE flip.
 // `--big` the dense grid (≈3000 hits, ~45 s). `--damp=<N·s/m>` overrides params.tireDampingDebris,
 //   `--stopzeta=<ζ>` params.tireStopDampingRatio (BUG-140's on-stop tire damping; 0 = off).
+// `--family=<old|oem|sport|offroad>` scales the pop thresholds by that DEC-531 family's strength (FEAT-340).
 // `--rear` puts the rock just ahead of the rear-left tire — a DRIVEN wheel (the Ranger is RWD), so
 //   climbing is tested where there is torque to climb with (FEAT-158).
 // `on stop` counts the hits that ran a strut onto its bump stop (BUG-140). `--json=<path>` dumps every run. `--rows` prints them. `--trace=<mph>,<lat>,<scale>,<yaw>` prints
@@ -28,6 +29,7 @@ import { computeStaticEquilibrium, getWheelPosition } from '../src/suspension.js
 import { RUNNING } from '../src/ignition.js'
 import { DEBRIS_TYPES } from '../src/debris.js'
 import { DamageModel, DAMAGE_PARAMS as D, WHEEL_IDS } from '../src/damage.js'
+import { TIRE_STRENGTH } from '../data/parts.js'
 
 const DT = 1 / 60
 const args = process.argv.slice(2)
@@ -40,6 +42,7 @@ const BIG = args.includes('--big')                                         // th
 const SPEEDS_ARG = args.find(a => a.startsWith('--speeds='))?.slice(9).split(',').map(Number)   // override the speed list
 const REAR = args.includes('--rear')   // FEAT-158: the rock lies 0.6 m ahead of the rear-left (DRIVEN) tire instead of 12 m ahead of the front-left
 const W = REAR ? 2 : 0                  // the struck wheel
+const FAMILY = args.find(a => a.startsWith('--family='))?.slice(9)   // FEAT-340: a DEC-531 tire family (data/parts.js TIRE_STRENGTH) on all four corners
 const SCALES_ARG = args.find(a => a.startsWith('--scales='))?.slice(9).split(',').map(Number)   // override the rock scales
 
 function glbPoints (rel) {
@@ -78,6 +81,7 @@ async function drive (mph, lat, scale, yaw, trace = false) {
   if (STOPZ !== undefined) P.tireStopDampingRatio = +STOPZ
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]
   P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
+  if (FAMILY) P._tireStrength = [0, 1, 2, 3].map(() => TIRE_STRENGTH[FAMILY])
   const engine = await createPhysicsEngine()
   const ground = engine.createBody({ type: 'static', position: { x: 0, y: -5, z: 0 } })
   engine.addBox(ground, { x: 3000, y: 5, z: 3000 }, { friction: 0.9, group: GROUP_TERRAIN })

@@ -77,7 +77,11 @@ export const STOCK_WEIGHT = {
     flywheelLight:    1,
     camsMod:          1,
     chipTune:         1,
-    turbo:            0.25,
+    // FEAT-189 [DEFAULT]: the open headers (rare) Rarely, the race rungs (epic, 11-08) Hardly ever; all three on the shelf.
+    exhaustHeaders:   1,
+    exhaustRace:      0.25,
+    chipRace:         0.25,
+    turbo:           0.25,
     supercharger:     0.25,
 
     // Field repairs (owner, 2026-10-23): zip ties and stop-leak are sold at the auto shop too

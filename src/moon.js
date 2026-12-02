@@ -58,7 +58,8 @@ const VERT = /* glsl */`
   varying vec2 vUv;
   void main () {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    // Pinned to the far plane like the sky box (FEAT-335): behind every cloud, whatever its depth remap.
+    gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww;
   }
 `
 

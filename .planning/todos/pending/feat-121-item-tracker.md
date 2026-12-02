@@ -441,7 +441,7 @@ unrolled, which is why their thumbnails are unrolled inflatables.
 
 ### Tent
 status: todo · design: idea · build: effect · needs: camp render · where: generalStore
-Audit 2026-11-16: item, rest bonus, model, $15 auto-shop shelf and A–S reward ship. Missing: the general-store shelf; design still `idea`.
+Audit 2026-11-16: item, rest bonus, model, $15 auto-shop shelf and A–S reward ship. General-store shelf: always, $15 (owner, 2026-12-02); design still `idea`.
 A multiplier on the night (open: flat like the bag and blanket?). Model done (ASSET-23); placement is FEAT-66.
 
 ### Cot
@@ -532,9 +532,15 @@ Audit 2026-11-16: `diffClutchLSD` and `diffLSD` ship on the shelf and as rewards
 shop; an S-only reward from the auto shop, stranded motorists and residences, very rare.
 
 ### Power mods
-status: todo · design: ratified · build: effect · where: autoShop, reward, found
+status: partial · design: ratified · build: effect · where: autoShop, reward, found
 **Scope: alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: none of the ten exist; no modifier layer in data/engines.js. Ticket: FEAT-189 (open).
+**2026-12-01: all ten exist as parts.** Seven shipped as FEAT-325 (DEC-515's figures); open headers ($15, C–B, +8 % at the
+top with a −3 % midrange dip), race exhaust ($35, A–S, +12 % top, +4 % mid) and race ECU ($35, A–S, +8 % flat) are on
+the same `src/parts.js` `engineFor()` layer (FEAT-189, `land/feat-189-last-three-mods`). One socket per kind is the slot
+rule: the exhaust ladder is four parts in the `exhaust` socket, the ECU two in `chip`. Not built: every redline change
+(chip +350, cams +250, race ECU +750), the headers' heat and loudness, the intake's wear and the sport exhaust's sound;
+epic reads rare until FEAT-192. Open in FEAT-189.
 A worse car without the literacy — the cursed item nobody had to author. Ten pieces, each its own item,
 with the owner's figures from the setup page (2026-11-08). **FEAT-189 builds them** (lane B): the first
 modifier layer on `data/engines.js`.
@@ -783,43 +789,32 @@ Shovel row says `campGateUnevenM` 1.2 m but the code value is 1.5 m.
 
 ### Ratified and not fully shipped
 
-| Row | What is missing | Depends on | Buildable now? |
+Re-checked against main on 2026-12-01 (lane `docs/feat-121-table-truth`): most rows below had shipped since the audit. Evidence is `file:line`
+on main; "owner scope" is DEC-504 (2026-11-25).
+
+| Row | State and evidence | Blocker | Buildable now? |
 |---|---|---|---|
-| Chili dog | — (16 h built, FEAT-230 slice 2) | none | done |
-| Dinner meal | the food vendor's eat-in menu item ($5–10; invitation reward ships) | a menu UI at the vendor; price number | no: price is a range |
-| Burger | — (16 h spoil built, FEAT-230 slice 2) | none | done |
-| Packed lunch | B–A reward row (residence, farm, vendor) (24 h fresh built) | none | yes, reward row |
-| Bag of peanuts | C–B reward row; stack cap 3; find | stack caps; find | yes |
-| Gummy worms, Spicy chips, Candy bar | whole item, gas-station shelf, C–B reward, stack caps; thumbnails exist | none | needs price + mass numbers |
-| Rubber bed mat | visual built in code (black slab between the wheelhouses, DEC-352, FEAT-231) | none | built at $8 [DEFAULT] |
-| Bedliner | thumbnail (visual built in code: a charcoal shell over floor, walls and arches, DEC-352; item, μ 0.60, shelf, A–S reward built, FEAT-231) | none | built at $20 [DEFAULT], Hardly ever |
-| Air mattress, Sleeping pad, Deluxe sleeping pad, Blanket, Sleeping bag | general-store shelf (all else ships) | none | yes; price = REWARD_VALUE [DEFAULT] unless owner rules |
-| Rucksack (+ Daypack, Duffel, Frame pack, not ratified) | every source: shelf and reward | none | needs slots, reach, mass, price, gates |
-| GPS unit | whole item; minimap (new UI); story gate that boots the overlay off | none | needs price ($10–30 is a range) |
-| Bubble wrap, Furniture pad, Heavy-duty pad | whole items, spent at job take | cargo protection (FEAT-116, open) | no |
-| Ice, Cooler, Ice King | built (FEAT-230 slice 2); left: the cooler find, models | find system | — |
-| Chain | the log-drag constraint item | owner question: carried or mission-supplied | no |
-| Shortcut GPS | whole item | cuts, spirits | no |
-| Power mods (10) | modifier layer on `engines.js`, all ten | FEAT-189 (open) | ticket exists |
-| Extended bed, Flatbed, Stake bed, Roof rack | whole parts | bed parts (FEAT-115, open) | ticket exists |
-| Potato, Groceries, Cooking kit | effects | FEAT-230 | in progress elsewhere |
+| Chili dog, Burger | built: `data/items.js:30,55` (16 h spoil), shelf `data/shop-stock.js:70,103`, reward rows `data/offers.js:354,362` | none | built |
+| Dinner meal | built: `data/items.js:59` (`eatIn`, 0.5 h), vendor shelf $4 `data/shop-stock.js:70,103`, `eatIn` purchase `src/service.js:453`, invitation reward `data/offers.js:409`. The price is $4, not the $5–10 range the old row waited on (DEC-377 re-priced it by meal) | none | built |
+| Packed lunch; Bag of peanuts; Gummy worms, Spicy chips, Candy bar; Air mattress, Sleeping pad, Deluxe sleeping pad, Blanket, Sleeping bag | built (corrected 2026-12-01, FEAT-232 / FEAT-348). Peanuts' find channel is post alpha | find (post alpha) | built |
+| Rubber bed mat, Bedliner | built (`data/items.js:109,112`, shelf `data/shop-stock.js:58`, rewards `data/offers.js:374,375`, DEC-352). Bedliner thumbnail reuses the mat's (`thumb: 'rubberBedMat'`) | none | built |
+| Rucksack, Daypack, Duffel, Frame pack | built: `data/items.js:177-183` (slots 2/6/4/6, reach 100/30/80/120 m, mass 0.8/3/2/3.5 kg), prices `data/shop-stock.js:76-77` ($20/15/20/35), shelf `:97-100,118`, rewards `data/offers.js:434-437`; FEAT-182 closed (`completed/feat-182-bigger-backpacks.md`), DEC-503 / DEC-487 / DEC-530 | none | built |
+| Bubble wrap, Furniture pad, Heavy-duty pad | built: `data/items.js:126-130` (`protect`), shelf `data/shop-stock.js:47-48,97` (heavy-duty never sold), rewards `data/offers.js:430-432`; FEAT-116 closed (`completed/feat-116-cargo-protection.md`), DEC-514 / DEC-522. Owner scope: "build it" (DEC-504) | none | built |
+| Ice, Cooler, Ice King | built (FEAT-230 slice 2): `data/items.js:163,167`, shelf `data/shop-stock.js:72-73,97,104`. Left: the cooler find (post alpha, DEC-504) and models | find (post alpha) | built |
+| Potato, Groceries, Cooking kit | built: `data/items.js:64` (stack 5), `:222`, shop `data/shop-stock.js:52`, reward `data/offers.js:424`. FEAT-230 still reads `open` in `pending/`; the ticket's own bookkeeping, not this table's | none | built |
+| Power mods (10) | all ten built (the last three, open headers / race exhaust / race ECU, as FEAT-189 on 2026-12-01, `data/parts.js`). Not built on any mod: the limiter raise (chip +350, cams +250, race ECU +750), headers' heat and loudness, the epic tier | owner card `feat189-redline-heat-noise` | built; the three effects wait on the owner |
+| Extended bed, Flatbed, Stake bed | not built (no `parts.js` entry). Roof rack and Light bar are built (`data/parts.js:340,350`) | system: bed parts (FEAT-115, open). Owner scope: post alpha (DEC-504) | no (post alpha) |
+| GPS unit | not built: no `gps` item in `data/items.js`; `src/gps.js` overlay always on, no minimap | ruling: post alpha (DEC-504, "1&2 are post alpha"); also a missing number (price $10-30 is a range) and a missing system (the minimap UI). No open ticket for the minimap | no (post alpha) |
+| Shortcut GPS | not built | system: cuts and spirits. Spirits are beta (DEC-037); FEAT-26/27/52 are not in `pending/` or `completed/` under those ids, so the cuts system has no open ticket to point at. DEC-504: everything not named is post alpha | no (post alpha / beta) |
+| Chain | not built, and cut | DEC-504 ("kill since we killed the log drag mission") | cut; the row's open question is moot |
+| Stock engine mass | built: V6 180 kg `data/parts.js:311` (the part carries mass; `data/engines.js` entries hold none by design). The I4's mass is also set, 150 kg `parts.js:313` (a draft, not a recorded owner figure) | an owner glance at 150 kg only | built |
+| Sport tires (-10 % dirt), Off-road tires (+15 % dirt, taller radius, gearing) | partly built. Off-road radius 0.394 m built (`data/parts.js:163`, DEC-506 / DEC-521). Sport and off-road dirt multipliers not built: `grip` is one number per tire (`parts.js:160,163`) and the file's own comment says dirt waits on FEAT-38. Off-road gearing not built and no ruling found | system: per-surface mu (FEAT-38, open: `pending/feat-dirt-roads.md`; the hook is `src/physics.js:1263`, `_tireMuScale`). Numbers are in hand (-10 %, +15 %); a gearing figure is not | no: waits on FEAT-38 |
 
-Partly-built rows that are not `ratified` (still in the list as wip): Stock engine (180 kg and "the factory six"; the I4's mass is
-not in `data/engines.js`: a number to confirm), Sport tires (−10 % dirt half), Off-road tires (+15 % dirt, taller radius and gearing).
-These two need a per-tire-family dirt multiplier; `physics.js` has a per-wheel `_tireMuScale`, but I found no FEAT-38 ticket
-to say a surface-μ table ships, so check before building.
+### Open ruled rows, what would unblock them
 
-### Proposed tickets from the BUILDABLE NOW rows (not created)
-
-1. **Gas-station snacks** — Gummy worms, Spicy chips, Candy bar, Peanuts' reward row, stack caps (3/5/4/5 and the others ruled).
-   Files: `data/items.js`, `data/shop-stock.js` (ITEM_PRICE, STOREFRONT.gasStation), `data/offers.js` (REWARDS, REWARD_VALUE),
-   `data/stock-weights.js`, `src/inventory.js` (stack cap), inventory gates. Sonnet. Missing numbers: price of each (only "under $5"), mass of each. Overlaps FEAT-123.
-2. **Food vendor: burger, packed-lunch reward, dinner-meal menu** — Burger item + $5 shelf + B–A reward; Packed lunch REWARDS row; the vendor's eat-in dinner meal. Files: `data/items.js`, `data/shop-stock.js`, `data/offers.js`, `src/main.js` (eat-in action). Sonnet. Missing number: dinner meal price ($5–10). Spoilage clauses deferred.
-3. **Camp gear and packs at the general store** — five bed items + Tent on `STOREFRONT.generalStore`; the four packs' sources. Files: `data/shop-stock.js`, `data/offers.js`. Sonnet. Missing numbers: pack slots, reach, mass, price, gates (all [DEFAULT] now); shelf prices for the bed items (REWARD_VALUE as default).
-4. **Bed friction: rubber mat and bedliner** — the cargo-to-floor μ 0.30 / 0.60, the bedliner part, shelf and rewards, an in-game visual, `bedliner.png`. Files: `src/physics.js` (BED_SHAPE_MU), `data/parts.js` or `data/items.js`, `data/shop-stock.js`, `data/stock-weights.js`, `data/offers.js`, `assets/`. Opus (physics). Missing numbers: mat price, bedliner price, bedliner shelf weight.
-5. **GPS unit** — item, minimap, story-mode gate on the route overlay. Files: `data/items.js`, `src/gps.js`, a new minimap in `src/main.js`/`src/map2d.js`, `data/shop-stock.js`, `data/offers.js`. Sonnet (UI) with the UI-STYLE read first. Missing number: price.
-6. **Tire dirt grip** (not ratified, partly built) — Sport −10 %, Off-road +15 % on dirt, off-road radius/gearing. Files: `data/parts.js`, `src/physics.js`/`src/tire.js`. Opus. Missing numbers: off-road radius or gearing change; confirm the surface-μ source.
-7. **Stock engine mass** — data only: `data/parts.js`, `data/engines.js`. Sonnet. Missing number: the I4's mass (real-world ~130 kg, owner to confirm).
+Nothing else in the table needs owner input to start. The power mods' three missing rungs can be built from the owner's own 11-08 figures. The
+rest wait on a system the owner has put after alpha (DEC-504) or on FEAT-38. Only open number: the off-road tire's gearing change (no figure, no
+ruling found). Only open ruling: whether the arc trial's cheaper power-mod prices or the 11-08 prices stand for the three new rungs.
 
 ### Missing systems, by rows blocked
 
@@ -831,7 +826,13 @@ to say a surface-μ table ships, so check before building.
 6. **Fishing** (FEAT-37) — 4 fish, Fishing gear, Confluence lure.
 7. **Stack caps** (small, no ticket) — every ruled stack size; fold into proposal 1.
 
+## Decisions
+- 2026-12-02, owner (card feat121-tent-shelf, DEC-594): "Sell it at the general store, always on the shelf, $15".
+
 ## Log
 
 - 2026-11-16 — item audit (lane B, `land/items-audit`): every row's status set from the game; per-row "Audit" lines added; the Audit section above lists what is ratified and unbuilt, the buildable groups and the blocking systems. Docs only.
 2026-11-16 (bookkeeping sweep): landed since the audit: camp gear + Rucksack on the general-store shelf (9b81847c, merge d4189fbb, prices [DEFAULT]; Rucksack $25 invented), bedliner/mat (c7231fb2, FEAT-231), groceries (56a949e8), fresh clock rows (e22a2d35). Look card `groceries-campgear-look`.
+- 2026-12-01 - table re-check (`docs/feat-121-table-truth`): every row of "Ratified and not fully shipped" re-read against main; 12 rows were already built (packs, protection pads, coolers, camp food, mat/bedliner, dinner meal, stock engine); power mods are 7 of 10 (FEAT-325); the "Proposed tickets" section was deleted as stale. Docs only.
+- 2026-12-02: owner ruled the tent: general store, always on the shelf, $15 (DEC-594). Not built: add the shelf row to the general store data, update the tent row in this table.
+- 2026-12-02: owner: tent sold at the general store, always on the shelf, $15. `data/shop-stock.js` generalStore.always gains 'tent' (ITEM_PRICE.tent was already 15); `test/shop-stock.mjs` pins it.

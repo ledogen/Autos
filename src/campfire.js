@@ -251,6 +251,9 @@ export class CampfireFx {
     if (dead) { this._embAlive = 0; this._embers.count = 0 }
   }
 
+  /** Burning: a camp is up and the fire is not out (the fire's sound follows it). */
+  get lit () { return this.root.visible && !this._dead }
+
   /**
    * ASSET-90 / DEC-397: where the dead fire smokes from (the FireFlameAnchor on the ash heap, world space), or null
    * while it burns or no camp is up. main.js hands it to TireSmokeSystem.setFireSmoke each frame: the wisps ride that

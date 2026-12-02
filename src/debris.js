@@ -544,12 +544,29 @@ export class DebrisSystem {
     }
   }
 
+  /** BUG-286: every live body but a load in the truck's bed (cargo, as the last beforeStep found it) as a plan square
+   *  ({ x, z, hx, hz, yaw }) of its hull's longest half-extent, so it covers the body at any attitude. */
+  planRects (out = []) {
+    for (const rec of this._live) {
+      const h = !rec.cargo && this.halfExtents(rec.kind)
+      if (!h) continue
+      const r = Math.max(h.x, h.y, h.z)
+      this._eng.getTransform(rec.body, _p, _q)
+      out.push({ x: _p.x, z: _p.z, hx: r, hz: r, yaw: 0 })
+    }
+    return out
+  }
+
   /** FEAT-277: a live body's linear and angular velocity into `lin` / `ang` ({x,y,z}); false if not debris. */
   velocity (body, lin, ang) {
     if (!this._live.some(r => r.body === body)) return false
     this._eng.getVelocity(body, lin, ang)
     return true
   }
+
+  /** FEAT-326: a body this caller spawned — its pose into `p` / `q` (Vector3 / Quaternion), and a linear impulse [N·s] at a world point. */
+  pose (body, p, q) { this._eng.getTransform(body, p, q) }
+  impulse (body, J, at) { this._eng.applyImpulse(body, J, at) }
 
   /** FEAT-277: did `body` touch anything on the last step (any contact point with a normal impulse)? */
   touching (body) { return this._eng.maxContactImpulse(body).impulse > 0 }
