@@ -31,6 +31,7 @@ const RAD = +(arg('radius') ?? REGION_RADIUS_M)
 const P = { ...RANGER_PARAMS, potholeEnabled: false }
 const LS = [0.7, 1.8, 3.215], DL = 0.3, END = 30, H = 0.5, D = 180 / Math.PI
 const pct = (a, q) => { if (!a.length) return NaN; const s = Float64Array.from(a).sort(); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
+const amax = (a) => { let m = -Infinity; for (const v of a) if (v > m) m = v; return m }
 const cm = (v) => (v * 100).toFixed(1)
 
 function build (S) {
@@ -64,7 +65,7 @@ const FR = ['chord', 'analytic']
 const steps = { chord: LS.map(() => []), analytic: LS.map(() => []) }   // per lateral: worst side's |J|
 const bumps = { chord: [], analytic: [] }                               // in-lane 8 m bump, worst wheel of the pair
 const worstB = []   // the analytic frame's 8 m bumps ≥ 15 cm: where and what
-const big = []   // chord-frame steps ≥ 5 cm at the in-lane wheel: φ, grade, closed form, analytic step
+const big = [], bigA = []   // chord-frame steps ≥ 5 cm at the in-lane wheel: φ, grade, closed form, analytic step
 const closed = []   // chord step / closed form at |φ| ≥ 3°, l = 3.215
 let km = 0, nV = 0
 console.log(`seeds ${SEEDS.join(',')} · region ${RAD} m · δ ${DL} m`)
@@ -95,6 +96,7 @@ for (const S of SEEDS) {
       for (const fr of FR) LS.forEach((_, j) => steps[fr][j].push(J[fr][j]))
       const cf = 2 * 3.215 * Math.tan(Math.abs(phi) / 2) * Math.abs(grade)
       if (Math.abs(phi) >= 3 / D && Math.abs(grade) >= 0.03) closed.push(J.chord[2] / cf)
+      if (J.analytic[2] >= 0.05) bigA.push({ S, k, i, c, phi: phi * D, grade, analytic: J.analytic[2], chord: J.chord[2] })
       if (J.chord[2] >= 0.05) big.push({ S, k, i, phi: phi * D, grade, cf, chord: J.chord[2], analytic: J.analytic[2] })
     }
     // whole-track 8 m bump at the in-lane wheel pair, every H m, both frames
@@ -116,10 +118,10 @@ for (const S of SEEDS) {
 console.log(`\n${nV} vertices on ${km.toFixed(1)} km of plain road (vertex steps: worst of ±l; per km over the same km)`)
 console.log('frame     l (m)  median  p90    p99    worst (cm)   per km > 2 / 5 / 10 cm')
 for (const fr of FR) LS.forEach((l, j) => { const a = steps[fr][j], over = (t) => (a.filter(v => v > t).length / km).toFixed(2)
-  console.log(`${fr.padEnd(9)} ${l.toFixed(3)}  ${cm(pct(a, .5)).padStart(5)}  ${cm(pct(a, .9)).padStart(5)}  ${cm(pct(a, .99)).padStart(5)}  ${cm(Math.max(...a)).padStart(5)}        ${over(.02)} / ${over(.05)} / ${over(.10)}`) })
+  console.log(`${fr.padEnd(9)} ${l.toFixed(3)}  ${cm(pct(a, .5)).padStart(5)}  ${cm(pct(a, .9)).padStart(5)}  ${cm(pct(a, .99)).padStart(5)}  ${cm(amax(a)).padStart(5)}        ${over(.02)} / ${over(.05)} / ${over(.10)}`) })
 console.log(`closed form 2·l·tan(φ/2)·grade vs the chord-frame step at l 3.215 (|φ| ≥ 3°, |grade| ≥ 3 %, n ${closed.length}): ratio median ${pct(closed, .5).toFixed(3)}, p10–p90 ${pct(closed, .1).toFixed(2)}–${pct(closed, .9).toFixed(2)}`)
 console.log('\nin-lane 8 m straightedge bump, worst wheel (cm): frame median / p90 / p99 / worst')
-for (const fr of FR) { const a = bumps[fr]; console.log(`${fr.padEnd(9)} ${cm(pct(a, .5))} / ${cm(pct(a, .9))} / ${cm(pct(a, .99))} / ${cm(Math.max(...a))}  (n ${a.length})`) }
+for (const fr of FR) { const a = bumps[fr]; console.log(`${fr.padEnd(9)} ${cm(pct(a, .5))} / ${cm(pct(a, .9))} / ${cm(pct(a, .99))} / ${cm(amax(a))}  (n ${a.length})`) }
 big.sort((a, b) => b.chord - a.chord)
 console.log(`\nchord-frame steps ≥ 5 cm at l 3.215: ${big.length} (${(big.length / km).toFixed(2)} per km). Worst 8:`)
 for (const b of big.slice(0, 8)) console.log(`seed ${b.S} ${b.k} v${b.i}: φ ${b.phi.toFixed(1)}° grade ${(b.grade * 100).toFixed(1)} % · chord ${cm(b.chord)} cm (closed form ${cm(b.cf)}) · analytic ${cm(b.analytic)} cm`)
@@ -128,3 +130,6 @@ if (big.length) { const ph = big.map(b => Math.abs(b.phi)), gr = big.map(b => Ma
 worstB.sort((a, b) => b.b - a.b)
 console.log(`\nanalytic-frame in-lane 8 m bumps ≥ 15 cm: ${worstB.length} samples (${(worstB.length * H / 1000 / km * 1000).toFixed(1)} m per km). Worst 6 (grade % and radius m at −4 / 0 / +4 m):`)
 for (const w of worstB.slice(0, 6)) console.log(`seed ${w.S} ${w.k} @${w.c.toFixed(1)} m: ${(w.b * 100).toFixed(1)} cm (chord ${(w.chord * 100).toFixed(1)}) · grade ${w.g.map(v => v.toFixed(1)).join(' / ')} · R ${w.R.map(v => v.toFixed(0)).join(' / ')}`)
+bigA.sort((a, b) => b.analytic - a.analytic)
+console.log(`\nanalytic-frame steps ≥ 5 cm at l 3.215: ${bigA.length}. Worst 8:`)
+for (const b of bigA.slice(0, 8)) console.log(`seed ${b.S} ${b.k} v${b.i} @${b.c.toFixed(1)} m: φ ${b.phi.toFixed(1)}° grade ${(b.grade * 100).toFixed(1)} % · analytic ${cm(b.analytic)} cm · chord ${cm(b.chord)} cm`)
