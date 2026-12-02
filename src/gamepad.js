@@ -77,18 +77,24 @@ export const PAD_PARAMS = {
 // DEC-465 (owner, 2026-11-20) replaced three guessed cells, Ventura Highway only: RB is silent on a plain card (it
 // used to send Space: decline an offer, back a camp face); the result card's B is back at rest and the upshift moving;
 // the pump is LT (A the handbrake there, B closes it and pays); DEC-467: LT pumps in Professor too, A no longer does. LAYOUT_KEYS below builds them.
-export const PAD_LAYOUTS = { 'Professor': {}, 'Ventura Highway': { 0: 5, 1: 0, 5: 1 } }
+// DEC-582 (owner, 2026-12-01): a third layout, 'do not be late', shifts on the shoulders: RB upshifts (Professor's A role),
+// LB downshifts (X's), A is the handbrake / park tap (RB's), X the clutch (LB's) [DEFAULT: the owner named only the shifts].
+// B stays the side menu and the back. RB's tap still throws while aiming; held past throwTapMs it is the upshift (e), as a
+// Professor RB hold is the handbrake. Menus, cards and the map read the physical buttons, as in every layout.
+export const PAD_LAYOUTS = { 'Professor': {}, 'Ventura Highway': { 0: 5, 1: 0, 5: 1 }, 'do not be late': { 4: 2, 5: 0, 0: 5, 2: 4 } }
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB']
 const swap = () => PAD_LAYOUTS[PAD_PARAMS.padLayout] ?? {}
 /** The physical button that plays Professor button `r`'s driving role in the chosen layout. */
 function roleBtn (r) { const s = swap(); for (const i in s) if (s[i] === r) return +i; return r }
 /** The pad label of a BINDINGS row in the chosen layout: a row with a `role` names the button that now plays it. */
 export const padOf = (b) => {
-  const p = b.padVentura && !padRbBrakes() ? b.padVentura : b.pad   // DEC-465: a row whose pad half differs in Ventura Highway
+  const p = b.padVentura && padBByMotion() ? b.padVentura : b.pad   // DEC-465: a row whose pad half differs where B is by motion (Ventura Highway)
   return b.role == null ? p : p.replace(new RegExp(`\\b${NAMES[b.role]}\\b`, 'g'), NAMES[roleBtn(b.role)])
 }
-/** DEC-465: RB is still the handbrake (Professor). False in Ventura Highway: RB is silent on a card and the pump closes on B. */
+/** DEC-465: RB is still the handbrake (Professor). False elsewhere: RB is silent on a plain card. */
 export const padRbBrakes = () => roleBtn(5) === 5
+/** DEC-465: B is not the back / menu button (Ventura Highway: B upshifts, so it is back by motion and closes the pump). */
+export const padBByMotion = () => roleBtn(1) !== 1
 /** The button name of a driving role in the chosen layout — 'menu' (the side menu) or 'brake' (handbrake / park tap). */
 export const padRoleName = (role) => NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 
@@ -133,9 +139,9 @@ export const BINDINGS = [
   { action: 'map: pan',              key: 'WASD / mouse drag', pad: 'left stick (map open)' },
   { action: 'handbrake / park (tap)', key: ' ',        pad: 'RB', button: 5, role: 5 },
   { action: 'throw paper (aiming)',  key: 'F (hold, release)', pad: 'right stick aims, RB tap' },
-  { action: 'clutch (manual)',       key: 'Shift',     pad: 'LB', button: 4 },
+  { action: 'clutch (manual)',       key: 'Shift',     pad: 'LB', button: 4, role: 4 },
   { action: 'upshift (manual)',      key: 'e',         pad: 'A',  button: 0, role: 0 },
-  { action: 'downshift (manual)',    key: 'q',         pad: 'X',  button: 2 },
+  { action: 'downshift (manual)',    key: 'q',         pad: 'X',  button: 2, role: 2 },
   { action: 'ignition (hold)',       key: 'i',         pad: 'Y',  button: 3 },
   { action: 'pump (hold)',           key: 'f',         pad: 'LT (pump open)' },
   { action: 'camera mode (service: next viewpoint)', key: 'c',         pad: 'right stick click', button: 11 },
@@ -208,12 +214,12 @@ const LAYOUT_KEYS = Object.fromEntries(Object.entries(PAD_LAYOUTS).map(([name, s
   // DEC-465: where RB no longer plays the handbrake (Ventura Highway) it is silent on a plain card, the result card's B is
   // back or the upshift by motion (poll: pad.atRest), the pump's B closes it (pad.pumpClose, null here) and its A stays the
   // handbrake (DEC-466: LT pumps, read in poll); the drive table's A is already Space.
-  const rbBrakes = (s[5] ?? 5) === 5
-  const result = rbBrakes ? { ...drive, 1: 'Escape', 5: ' ' } : { ...drive, 1: null }
+  const rbBrakes = (s[5] ?? 5) === 5, bBack = (s[1] ?? 1) === 1   // DEC-582: RB's drive role differs from B's (do not be late: RB upshifts, B is still back)
+  const result = { ...drive, 1: bBack ? 'Escape' : null }
   for (const i of [12, 13, 14, 15]) delete result[i]
   const card = { ...CARD_KEYS }
   if (!rbBrakes) delete card[5]
-  return [name, { drive, pump: { ...drive, ...(rbBrakes ? {} : { 1: null }) }, result, card, byB: !rbBrakes }]
+  return [name, { drive, pump: { ...drive, ...(bBack ? {} : { 1: null }) }, result, card, byB: !bBack }]
 }))
 const NAV = [['ArrowUp', 12], ['ArrowDown', 13], ['ArrowLeft', 14], ['ArrowRight', 15]]
 const NAV_DELAY_MS = 400, NAV_REPEAT_MS = 120, NAV_STICK = 0.5
@@ -286,6 +292,7 @@ function poll () {
   const menuHolds = menu && !pad.menuDrives()
   const L = LAYOUT_KEYS[PAD_PARAMS.padLayout] ?? LAYOUT_KEYS.Professor
   const menuBtn = roleBtn(1), rbMenu = menuBtn === RB   // DEC-431: the side menu's button; RB's drive role is the menu
+  const rbKey = L.drive[RB]   // RB's drive key: Space (Professor), E (do not be late), none (Ventura Highway: the menu)
   let keys = menu ? MENU_KEYS
     : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_TAB_KEYS : map ? CARD_MAP_KEYS : L.card)
     : map ? MAP_KEYS : L.drive
@@ -297,7 +304,7 @@ function poll () {
   // went down with and is read afresh as the drive's. Not the other buttons: A / Y / L3 held through a close would fire
   // a shift, the ignition or the lights nobody asked for — and never A or B (DEC-431: Ventura Highway's handbrake is A),
   // which select and back on every screen, so their presses are always the screen's.
-  if (drive) for (const i of [4, roleBtn(5)]) if (i > 1 && held.has(i) && held.get(i) !== keys[i]) { if (held.get(i) != null) sendKey('keyup', held.get(i)); held.delete(i) }
+  if (drive) for (const i of [roleBtn(4), roleBtn(5)]) if (i > 1 && held.has(i) && held.get(i) !== keys[i]) { if (held.get(i) != null) sendKey('keyup', held.get(i)); held.delete(i) }
   const down = new Set(), nav = new Set()
   let bDown = false, dpad = 0, rightDown = false   // bDown: the layout's menu button is physically down
   // A press keeps the meaning it went down with until it is let go (as `held` does for every other button).
@@ -352,13 +359,13 @@ function poll () {
     if (!rbOwned) {
       pad.active = true
       if (pad.throwReady()) rbAt = now
-      else { rbHeld = true; if (!rbMenu) sendKey('keydown', ' ') }
-    } else if (rbAt >= 0 && (!drive || now - rbAt >= PAD_PARAMS.throwTapMs)) { rbAt = -1; rbHeld = true; if (!rbMenu) sendKey('keydown', ' ') }
+      else { rbHeld = true; if (rbKey) sendKey('keydown', rbKey) }
+    } else if (rbAt >= 0 && (!drive || now - rbAt >= PAD_PARAMS.throwTapMs)) { rbAt = -1; rbHeld = true; if (rbKey) sendKey('keydown', rbKey) }
     // ↑ a held-back press that can no longer throw (a card came up under it) is the role it would have been
   } else if (!rbDown) {
     if (drive && rbAt >= 0 && any) { sendKey('keydown', 'f'); sendKey('keyup', 'f') }   // a tap: throw
-    else if (rbAt >= 0 && any && !rbMenu) { sendKey('keydown', ' '); sendKey('keyup', ' ') }      // …or, off the drive layout, a brake tap
-    if (rbHeld && !rbMenu) sendKey('keyup', ' ')
+    else if (rbAt >= 0 && any && rbKey) { sendKey('keydown', rbKey); sendKey('keyup', rbKey) }      // …or, off the drive layout, a brake tap
+    if (rbHeld && rbKey) sendKey('keyup', rbKey)
     rbAt = -1; rbHeld = false
   }
   if (rbMenu) bDown = rbHeld   // Ventura Highway: the menu is RB's role once the press is past any throw hold-back
