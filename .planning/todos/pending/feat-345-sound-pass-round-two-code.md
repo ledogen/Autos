@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-345: Sound pass round two (the code changes)
 
 ## Next steps
-On main since 2026-12-01 (0e5e4b38); Tracker re-ticked against the code 2026-12-01; rank missed landed the same day (de7c1509). Still owed: the reverse whine in `src/` (a prototype only, not matched to the owner's reference) and the offline renders for the FEAT-120 cards. For the owner's ear: the rank-missed level (0.8, a guess) and that it shares its take with fragile-cargo hits; all bed levels; strap-break on cancel; pump register and coin overlap.
+On main since 2026-12-01 (0e5e4b38); Tracker re-ticked against the code 2026-12-01; rank missed landed the same day (de7c1509). Still owed: the reverse whine in `src/` (a prototype only; the owner's reference is on its FEAT-120 card). For the owner's ear: the rank-missed level (0.8, a guess) and that it shares its take with fragile-cargo hits; all bed levels; strap-break on cancel; pump register and coin overlap.
 
 ## Summary
 On 2026-11-30 the owner listened to every card on the Sounds tab. The takes were recut the same day (FEAT-120 log). This ticket covers the parts that need code: synth tweaks, a silent rod knock, removals, gating and level changes. Sample playback for the recorded takes is FEAT-344, not this ticket.
@@ -96,7 +96,7 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - [x] Crickets −20 % (`src/ambient-audio.js:33` 0.024)
 - [x] Phone: one ring (`src/phone-audio.js:52` `CYCLES = 1`)
 - [x] Day birds, campfire, camp zip, stream and job-site ambience (with FEAT-344) (`src/main.js:6602-6613` beds, `:7822` zip)
-- [ ] An offline render of each changed voice on its FEAT-120 card (not verified; only the knock's ▶ was re-added)
+- [x] An offline render of each changed voice on its FEAT-120 card: the seize, landing, phone and knock cards play the changed src code on ▶ (no take, one ▶ per row, DEC-571); the bush crash has no ▶ hook, so its take is the render (2026-12-01)
 
 ## Links
 - FEAT-120: the cards, with each "Owner's ear, 2026-11-30" bullet.
@@ -111,3 +111,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - 2026-12-01: MEASURED the 4 Hz stream poll headless (3 random seeds, 600 polls each at 24 m/s through fresh cells). Cold, nothing prebuilt: median 0.04 ms, p99 2.6-3.6 ms, worst 4-8 ms on a new cell, 45-51 ms on the very first poll (first water-cell build + JIT). Warm: worst 0.14-0.22 ms. The cold cost is the water-cell build (streamMaxLength 1400 m margin = 9x9 cells), which terrain chunk carving (terrain.js:1365 `streamsNear`) already pays ahead of the car; with an 800 m terrain-like query run first the poll is worst 0.17-0.25 ms. So the poll itself is not the hitch. No change. Unverified in-browser (no Chrome allowed): whether a hitch exists comes from the shared cell build, not this poll.
 - 2026-12-01: Tracker re-ticked against main's code. Not built: rank missed (no hook plays the take), reverse whine in src/ (prototype only). Offline renders unchecked.
 - 2026-12-01: rank missed wired in main.js `_updateRankTimer`: `money/rank-missed` (gain 0.8, a guess) plays once each time the band under the arrow gets worse. That is the old `_rtBreakLetter` event (FEAT-87 4273b443; hook deleted with the letter tile in FEAT-342/DEC-560). By ear only: no gate observes played samples.
+- 2026-12-01: renders box closed. The ▶ cards already play the new code; bush crash take rendered (`tools/audio-proto/scenarios/bush-crash.js`).

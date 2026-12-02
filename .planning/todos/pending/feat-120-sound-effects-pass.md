@@ -248,8 +248,9 @@ Needs a flora-density read at the bumper.
 - **Owner, 2026-11-30 (third note):** "nevermind what i said its good on all grass". The grass stays as it is: on all green ground, no 5 mph gate. Crashing through a bush is its own row below.
 
 ### Bush crash
-status: todo · group: world
+status: shipped · group: world
 Driving through a bush (owner, 2026-11-30: "we should add a row for crashing through a bush. similar white noise base is fine. speed dependent"). A white-noise base like the grass hits, louder and brighter with speed, with a burst on entry. Trigger: main.js's bush soft drag (FEAT-06b, `propSystem.bushDragForce` is non-zero while the chassis overlaps a bush); speed from the body velocity. Code: FEAT-345.
+- **In game 2026-12-01 (FEAT-345, 0e5e4b38):** `ambient-audio.js playBushCrash(speed)`, once per bush entry: bandpassed white noise, 600 → 3200 Hz centre, 0.2 → 0.5 s and louder as speed rises to 15 m/s (silent under 1.5 m/s). Take: `in-game-7-18-34-mph-2026-12-01` (rendered offline; entries at 3, 8 and 15 m/s). Waiting for the owner's ear.
 
 ### Tunnel reverb
 status: cut · group: world
