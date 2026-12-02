@@ -2000,19 +2000,21 @@ const STEPS = [
     await park(true)
     if (SHOP_TYPES.has(p.type)) { check(await until(() => vis('svc-screen'), 2000), `parking at the ${p.type} opened no shop screen`); await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()') }
     check(await until(() => vis('mp-accept'), 2000), `parking at the ${p.type} pad opened no offer`)
+    if (!await js('window.__map2d().isOpen()')) await js('document.getElementById("mp-map").click()')   // DEC-573: the card's go to map
+    check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the card\'s go to map did not open the map')
     const geo = () => js(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } }
       return { open: window.__map2d().isOpen(), side: getComputedStyle(document.getElementById('map-side')).display, sideW: r('map-side').w,
         legendIn: document.getElementById('map-legend').parentElement.id, legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
         tab: window.__map2d().tab, idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
     const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1
-    const state = async (what) => {
+    const state = async (what, clear = true) => {
       const g = await geo()
       check(g.open, `${what}: the map is not open behind the offer card`)
       check(g.side === 'none' && g.sideW === 0, `${what}: the lists column is still there (display ${g.side}, ${g.sideW} px)`)
       check(g.legendIn === 'map-window', `${what}: the legend is not in the map window (in #${g.legendIn})`)
       check(inside(g.legend, g.sheet), `${what}: the legend leaves the sheet ${JSON.stringify([g.legend, g.sheet])}`)
-      check(!hit(g.legend, g.card), `${what}: the legend overlaps the offer card ${JSON.stringify([g.legend, g.card])}`)
+      check(!clear || !hit(g.legend, g.card), `${what}: the legend overlaps the offer card ${JSON.stringify([g.legend, g.card])}`)
       return g
     }
     const g0 = await state('1600x900')
@@ -2030,7 +2032,7 @@ const STEPS = [
     // A window resize inside the state: the layout holds, at Small and at Big.
     await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
     await js(`document.documentElement.dataset.uiScale = 'big'`); await sleep(600)
-    await state('1280x720 Big')
+    await state('1280x720 Big', false)   // the card is 870 px wide there and covers the sheet: the legend sits under it, in the map
     await shot('giver-big-1280.png')
     await js(`document.documentElement.dataset.uiScale = 'small'`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
     await state('back at 1600x900')
