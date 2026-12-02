@@ -1,0 +1,797 @@
+job census: 300 seeds [241237,272429,767826,794529,746704,694618,460471,193584,622646,816128,40911,52956,378707,285740,305958,337384,83455,651909,657333,4647,227555,709039,28800,884289,64917,774901,281080,182014,813884,53920,302361,222369,114659,450790,646258,908505,5271,381975,304192,952558,746537,865088,190949,727733,728946,106252,787878,771613,980865,574598,499469,689481,886805,366674,572879,787804,632099,538686,341038,945384,109692,144970,586586,799889,394863,605441,365646,905431,234521,531132,495756,664306,635581,108750,156980,882764,713232,662466,54131,306701,367982,919394,452978,250196,375800,32776,141496,448331,439638,801540,129552,550194,903691,556370,159309,647909,499900,401594,25654,841759,897191,900550,870443,248688,843938,156943,127609,987429,731064,537981,591758,849327,272144,98825,381952,653470,285788,201778,844814,676826,422224,214813,650297,828467,809815,829563,108963,442062,306984,612770,797954,695105,269855,881460,554454,666292,787380,395410,769916,775599,720305,849367,655539,338544,30537,238703,786538,800580,637987,498215,946311,209044,182782,701846,541580,562886,124005,908685,85756,9872,171526,940013,865609,796107,58988,882835,806567,978561,653770,297709,139884,414473,345177,984644,587443,258548,406481,867514,162340,269111,115764,990216,395836,228299,439405,738772,647093,735726,899551,564308,783615,718804,484178,54590,93374,435087,933886,378006,775027,168743,778962,461061,905391,277756,582950,114132,118602,472092,766653,330204,824290,129691,129239,173492,986019,978717,597497,43941,637230,604023,531138,625472,800716,698296,572212,131227,352684,884616,368112,228851,295610,994566,505479,574673,351718,395520,901571,32473,928351,47610,228142,996774,198103,608612,797826,314409,366447,835040,140554,838814,314333,690533,397165,919568,957960,743293,41344,82123,225655,418177,568828,972201,125299,4477,181079,626080,841210,769408,668848,807166,682539,298484,180081,318414,956553,289301,498264,58124,243769,614660,745439,92158,907804,519367,733323,688190,506465,754316,251226,66400,637987,519850,750441,3818,604914,379221,219135,119739,419644,749443], 5 days from hour 6, step 0.25 h, 211.2 distinct offers per world; "live" tables weigh by hours on the board (per-world column = offer-hours)
+
+== by family  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  delivery                                        84.68 %   178.8/world  75.96..90.52  sd 2.87  absent 0/300
+  freight                                          5.41 %    11.4/world   2.07..11.48  sd 1.65  absent 0/300
+  fragile                                          5.00 %    10.6/world   1.27..10.86  sd 1.63  absent 0/300
+  haul                                             2.88 %     6.1/world   2.04.. 4.12  sd 0.50  absent 0/300
+  demolition                                       1.56 %     3.3/world   0.00.. 4.52  sd 0.80  absent 9/300
+  papers                                           0.47 %     1.0/world   0.40.. 0.61  sd 0.07  absent 0/300
+
+== by live family  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  delivery                                        48.76 %   970.3/world  33.59..66.07  sd 5.78  absent 0/300
+  freight                                         17.44 %   347.1/world   6.71..34.54  sd 4.96  absent 0/300
+  fragile                                         16.23 %   323.0/world   2.78..33.76  sd 5.13  absent 0/300
+  haul                                             6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  papers                                           6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  demolition                                       5.49 %   109.2/world   0.00..17.52  sd 3.28  absent 9/300
+
+== by giver  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  foodVendor                                      73.71 %   155.7/world  65.76..78.97  sd 4.11  absent 0/300
+  residence                                        6.59 %    13.9/world   3.73..12.78  sd 1.65  absent 0/300
+  farm                                             3.92 %     8.3/world   1.13.. 7.34  sd 1.21  absent 0/300
+  firewoodYard                                     2.88 %     6.1/world   2.04.. 4.12  sd 0.50  absent 0/300
+  autoShop                                         2.59 %     5.5/world   0.42.. 7.43  sd 0.94  absent 0/300
+  generalStore                                     1.49 %     3.2/world   0.00.. 4.47  sd 0.75  absent 14/300
+  gasStation                                       1.41 %     3.0/world   0.00.. 3.95  sd 0.82  absent 13/300
+  tackleShop                                       1.40 %     3.0/world   0.00.. 4.28  sd 0.81  absent 16/300
+  workSite                                         1.32 %     2.8/world   0.00.. 3.30  sd 0.64  absent 6/300
+  doctor                                           1.30 %     2.7/world   0.00.. 3.39  sd 0.65  absent 10/300
+  office                                           1.05 %     2.2/world   0.00.. 2.33  sd 0.51  absent 12/300
+  school                                           1.02 %     2.1/world   0.00.. 2.76  sd 0.50  absent 12/300
+  strandedMotorist                                 0.86 %     1.8/world   0.00.. 2.15  sd 0.40  absent 10/300
+  larrysHouse                                      0.47 %     1.0/world   0.40.. 0.61  sd 0.07  absent 0/300
+
+== by live giver  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  residence                                       23.46 %   466.9/world  11.08..35.90  sd 4.60  absent 0/300
+  foodVendor                                      15.41 %   306.6/world  12.50..17.65  sd 2.56  absent 0/300
+  farm                                            14.01 %   278.7/world   4.15..25.49  sd 4.07  absent 0/300
+  autoShop                                         9.60 %   191.1/world   1.69..20.83  sd 3.21  absent 0/300
+  firewoodYard                                     6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  larrysHouse                                      6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  workSite                                         4.64 %    92.4/world   0.00..10.86  sd 2.33  absent 6/300
+  doctor                                           4.60 %    91.6/world   0.00..10.95  sd 2.38  absent 10/300
+  strandedMotorist                                 3.07 %    61.0/world   0.00.. 6.25  sd 1.40  absent 10/300
+  generalStore                                     3.05 %    60.6/world   0.00.. 8.16  sd 1.54  absent 14/300
+  tackleShop                                       2.90 %    57.6/world   0.00..10.03  sd 1.73  absent 16/300
+  gasStation                                       2.87 %    57.1/world   0.00.. 7.56  sd 1.69  absent 13/300
+  school                                           2.16 %    43.0/world   0.00.. 5.13  sd 1.08  absent 12/300
+  office                                           2.15 %    42.8/world   0.00.. 5.09  sd 1.09  absent 12/300
+
+== by family x giver  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  delivery @ foodVendor                           73.71 %   155.7/world  65.76..78.97  sd 4.11  absent 0/300
+  haul @ firewoodYard                              2.88 %     6.1/world   2.04.. 4.12  sd 0.50  absent 0/300
+  freight @ residence                              2.25 %     4.8/world   0.00.. 6.11  sd 1.01  absent 2/300
+  fragile @ residence                              2.17 %     4.6/world   0.00.. 6.90  sd 1.13  absent 1/300
+  delivery @ residence                             2.17 %     4.6/world   0.00.. 6.04  sd 0.97  absent 4/300
+  delivery @ tackleShop                            1.40 %     3.0/world   0.00.. 4.28  sd 0.81  absent 16/300
+  delivery @ doctor                                1.30 %     2.7/world   0.00.. 3.39  sd 0.65  absent 10/300
+  delivery @ office                                1.05 %     2.2/world   0.00.. 2.33  sd 0.51  absent 12/300
+  delivery @ farm                                  1.04 %     2.2/world   0.00.. 3.41  sd 0.67  absent 32/300
+  freight @ farm                                   1.00 %     2.1/world   0.00.. 3.36  sd 0.70  absent 35/300
+  fragile @ farm                                   0.95 %     2.0/world   0.00.. 3.41  sd 0.67  absent 37/300
+  demolition @ farm                                0.94 %     2.0/world   0.00.. 3.75  sd 0.64  absent 33/300
+  freight @ autoShop                               0.93 %     2.0/world   0.00.. 3.76  sd 0.65  absent 32/300
+  delivery @ strandedMotorist                      0.86 %     1.8/world   0.00.. 2.15  sd 0.40  absent 10/300
+  fragile @ autoShop                               0.83 %     1.8/world   0.00.. 2.82  sd 0.59  absent 45/300
+  delivery @ autoShop                              0.82 %     1.7/world   0.00.. 2.89  sd 0.58  absent 44/300
+  freight @ gasStation                             0.72 %     1.5/world   0.00.. 3.35  sd 0.58  absent 67/300
+  delivery @ workSite                              0.70 %     1.5/world   0.00.. 2.26  sd 0.53  absent 59/300
+  delivery @ gasStation                            0.69 %     1.5/world   0.00.. 2.86  sd 0.60  absent 65/300
+  demolition @ workSite                            0.62 %     1.3/world   0.00.. 2.29  sd 0.52  absent 73/300
+  fragile @ school                                 0.54 %     1.1/world   0.00.. 1.71  sd 0.43  absent 76/300
+  freight @ generalStore                           0.51 %     1.1/world   0.00.. 2.29  sd 0.47  absent 85/300
+  fragile @ generalStore                           0.51 %     1.1/world   0.00.. 2.29  sd 0.51  absent 102/300
+  delivery @ school                                0.48 %     1.0/world   0.00.. 2.21  sd 0.41  absent 88/300
+  papers @ larrysHouse                             0.47 %     1.0/world   0.40.. 0.61  sd 0.07  absent 0/300
+  delivery @ generalStore                          0.47 %     1.0/world   0.00.. 2.27  sd 0.50  absent 118/300
+
+== by live family x giver  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  delivery @ foodVendor                           15.41 %   306.6/world  12.50..17.65  sd 2.56  absent 0/300
+  freight @ residence                              8.05 %   160.1/world   0.00..20.85  sd 3.78  absent 2/300
+  delivery @ residence                             7.78 %   154.9/world   0.00..18.85  sd 3.67  absent 4/300
+  fragile @ residence                              7.64 %   151.9/world   0.00..23.32  sd 3.75  absent 1/300
+  haul @ firewoodYard                              6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  papers @ larrysHouse                             6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  delivery @ doctor                                4.60 %    91.6/world   0.00..10.95  sd 2.38  absent 10/300
+  delivery @ farm                                  3.84 %    76.3/world   0.00..13.23  sd 2.72  absent 32/300
+  freight @ farm                                   3.48 %    69.2/world   0.00..14.31  sd 2.66  absent 35/300
+  freight @ autoShop                               3.45 %    68.6/world   0.00..11.07  sd 2.39  absent 32/300
+  fragile @ farm                                   3.40 %    67.6/world   0.00..13.62  sd 2.62  absent 37/300
+  demolition @ farm                                3.30 %    65.6/world   0.00..13.87  sd 2.56  absent 33/300
+  delivery @ autoShop                              3.13 %    62.3/world   0.00..10.87  sd 2.42  absent 44/300
+  delivery @ strandedMotorist                      3.07 %    61.0/world   0.00.. 6.25  sd 1.40  absent 10/300
+  fragile @ autoShop                               3.02 %    60.2/world   0.00.. 9.81  sd 2.23  absent 45/300
+  delivery @ tackleShop                            2.90 %    57.6/world   0.00..10.03  sd 1.73  absent 16/300
+  delivery @ workSite                              2.45 %    48.8/world   0.00.. 9.73  sd 2.04  absent 59/300
+  demolition @ workSite                            2.19 %    43.6/world   0.00.. 8.25  sd 1.94  absent 73/300
+  delivery @ office                                2.15 %    42.8/world   0.00.. 5.09  sd 1.09  absent 12/300
+  delivery @ gasStation                            1.47 %    29.2/world   0.00.. 5.65  sd 1.26  absent 65/300
+  freight @ gasStation                             1.40 %    27.9/world   0.00.. 5.94  sd 1.20  absent 67/300
+  fragile @ school                                 1.14 %    22.6/world   0.00.. 3.85  sd 0.96  absent 76/300
+  freight @ generalStore                           1.07 %    21.3/world   0.00.. 4.65  sd 1.02  absent 85/300
+  fragile @ generalStore                           1.04 %    20.6/world   0.00.. 5.61  sd 1.06  absent 102/300
+  delivery @ school                                1.02 %    20.4/world   0.00.. 3.78  sd 0.89  absent 88/300
+  delivery @ generalStore                          0.94 %    18.7/world   0.00.. 4.26  sd 1.03  absent 118/300
+
+== by thing  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  takeout                                         73.71 %   155.7/world  65.76..78.97  sd 4.11  absent 0/300
+  firewood                                         2.88 %     6.1/world   2.04.. 4.12  sd 0.50  absent 0/300
+  propanePackEmpty                                 1.32 %     2.8/world   0.00.. 3.87  sd 0.78  absent 12/300
+  jobBox                                           1.08 %     2.3/world   0.00.. 3.43  sd 0.70  absent 34/300
+  eggs                                             0.95 %     2.0/world   0.00.. 3.41  sd 0.67  absent 37/300
+  scrapDrums                                       0.94 %     2.0/world   0.00.. 3.75  sd 0.64  absent 33/300
+  tyres                                            0.93 %     2.0/world   0.00.. 3.76  sd 0.65  absent 32/300
+  windshield                                       0.83 %     1.8/world   0.00.. 2.82  sd 0.59  absent 45/300
+  propaneEmpty                                     0.78 %     1.6/world   0.00.. 3.30  sd 0.62  absent 49/300
+  note                                             0.78 %     1.6/world   0.00.. 3.31  sd 0.65  absent 52/300
+  tractorKeys                                      0.77 %     1.6/world   0.00.. 3.30  sd 0.61  absent 55/300
+  deck                                             0.73 %     1.5/world   0.00.. 2.87  sd 0.59  absent 58/300
+  oldSignLine                                      0.62 %     1.3/world   0.00.. 2.29  sd 0.52  absent 73/300
+  scienceFair                                      0.54 %     1.1/world   0.00.. 1.71  sd 0.43  absent 76/300
+  payroll                                          0.53 %     1.1/world   0.00.. 2.23  sd 0.44  absent 76/300
+  contracts                                        0.52 %     1.1/world   0.00.. 2.12  sd 0.46  absent 94/300
+  permissionSlips                                  0.48 %     1.0/world   0.00.. 2.21  sd 0.41  absent 88/300
+  papers                                           0.47 %     1.0/world   0.40.. 0.61  sd 0.07  absent 0/300
+  jerryCan                                         0.36 %     0.8/world   0.00.. 2.86  sd 0.47  absent 143/300
+  propaneFull                                      0.36 %     0.8/world   0.00.. 2.21  sd 0.41  absent 135/300
+  jerryCan (fetch)                                 0.30 %     0.6/world   0.00.. 1.61  sd 0.34  absent 146/300
+  motoristRide                                     0.30 %     0.6/world   0.00.. 1.71  sd 0.35  absent 148/300
+  largeCrate                                       0.28 %     0.6/world   0.00.. 2.09  sd 0.37  absent 165/300
+  waterBarrel                                      0.28 %     0.6/world   0.00.. 2.17  sd 0.40  absent 174/300
+  oilDrum                                          0.27 %     0.6/world   0.00.. 2.23  sd 0.37  absent 170/300
+  smallCrate                                       0.27 %     0.6/world   0.00.. 1.71  sd 0.36  absent 169/300
+  spareTire (fetch)                                0.26 %     0.6/world   0.00.. 1.73  sd 0.31  absent 156/300
+  sculptureBronze                                  0.26 %     0.6/world   0.00.. 1.69  sd 0.37  absent 174/300
+  diningChairs                                     0.26 %     0.5/world   0.00.. 1.67  sd 0.35  absent 174/300
+  railwayTies                                      0.26 %     0.5/world   0.00.. 1.74  sd 0.35  absent 175/300
+  mirror                                           0.25 %     0.5/world   0.00.. 1.71  sd 0.36  absent 179/300
+  uprightPiano                                     0.24 %     0.5/world   0.00.. 1.28  sd 0.32  absent 175/300
+  framedArtwork                                    0.24 %     0.5/world   0.00.. 1.74  sd 0.35  absent 181/300
+  diningTable                                      0.23 %     0.5/world   0.00.. 2.29  sd 0.37  absent 186/300
+  sculptureMarble                                  0.23 %     0.5/world   0.00.. 1.72  sd 0.33  absent 180/300
+  reel                                             0.23 %     0.5/world   0.00.. 1.63  sd 0.32  absent 176/300
+  casserole                                        0.23 %     0.5/world   0.00.. 1.67  sd 0.35  absent 189/300
+  woodcraft                                        0.23 %     0.5/world   0.00.. 1.71  sd 0.34  absent 186/300
+  homebrew                                         0.22 %     0.5/world   0.00.. 1.71  sd 0.34  absent 188/300
+  wardrobe                                         0.22 %     0.5/world   0.00.. 1.24  sd 0.33  absent 191/300
+  campChair                                        0.22 %     0.5/world   0.00.. 1.69  sd 0.33  absent 188/300
+  fineChina                                        0.21 %     0.5/world   0.00.. 1.72  sd 0.32  absent 188/300
+  luckyBoots                                       0.21 %     0.4/world   0.00.. 1.26  sd 0.31  absent 191/300
+  ornateVase                                       0.21 %     0.4/world   0.00.. 1.72  sd 0.33  absent 197/300
+  glasses                                          0.20 %     0.4/world   0.00.. 1.63  sd 0.32  absent 195/300
+  fruitCake                                        0.20 %     0.4/world   0.00.. 1.65  sd 0.31  absent 196/300
+  classNotes                                       0.20 %     0.4/world   0.00.. 1.69  sd 0.32  absent 198/300
+  lunch                                            0.19 %     0.4/world   0.00.. 1.71  sd 0.32  absent 199/300
+  golfClubs                                        0.19 %     0.4/world   0.00.. 1.67  sd 0.32  absent 204/300
+  vase                                             0.18 %     0.4/world   0.00.. 1.69  sd 0.33  absent 207/300
+  memo                                             0.15 %     0.3/world   0.00.. 1.16  sd 0.27  absent 215/300
+  peppers                                          0.14 %     0.3/world   0.00.. 1.14  sd 0.25  absent 222/300
+  propanePackFull                                  0.14 %     0.3/world   0.00.. 1.13  sd 0.26  absent 220/300
+  paperTowels (fetch)                              0.13 %     0.3/world   0.00.. 1.14  sd 0.24  absent 227/300
+  tomatoes                                         0.13 %     0.3/world   0.00.. 1.16  sd 0.25  absent 229/300
+  squash                                           0.12 %     0.2/world   0.00.. 1.16  sd 0.25  absent 234/300
+  toiletPaper (fetch)                              0.10 %     0.2/world   0.00.. 1.10  sd 0.21  absent 240/300
+  monoLine                                         0.10 %     0.2/world   0.00.. 1.27  sd 0.23  absent 247/300
+  tackleBox                                        0.09 %     0.2/world   0.00.. 1.12  sd 0.21  absent 247/300
+  nightcrawlers                                    0.09 %     0.2/world   0.00.. 1.13  sd 0.21  absent 245/300
+  string (fetch)                                   0.09 %     0.2/world   0.00.. 1.16  sd 0.21  absent 249/300
+  spinners                                         0.09 %     0.2/world   0.00.. 1.12  sd 0.21  absent 247/300
+  paper (fetch)                                    0.09 %     0.2/world   0.00.. 1.12  sd 0.21  absent 248/300
+  screws (fetch)                                   0.09 %     0.2/world   0.00.. 1.14  sd 0.22  absent 251/300
+  dryFlies                                         0.09 %     0.2/world   0.00.. 1.14  sd 0.20  absent 248/300
+  nails (fetch)                                    0.08 %     0.2/world   0.00.. 1.10  sd 0.20  absent 250/300
+  driveShaft                                       0.08 %     0.2/world   0.00.. 1.14  sd 0.19  absent 251/300
+  rope (fetch)                                     0.08 %     0.2/world   0.00.. 1.14  sd 0.21  absent 256/300
+  hubcap                                           0.08 %     0.2/world   0.00.. 1.15  sd 0.20  absent 256/300
+  lightbulbs (fetch)                               0.08 %     0.2/world   0.00.. 0.83  sd 0.18  absent 253/300
+  taillight                                        0.08 %     0.2/world   0.00.. 1.11  sd 0.19  absent 255/300
+  landingNet                                       0.07 %     0.2/world   0.00.. 1.12  sd 0.19  absent 255/300
+  wheelBearings                                    0.07 %     0.1/world   0.00.. 1.15  sd 0.19  absent 257/300
+  ductTape (fetch)                                 0.07 %     0.1/world   0.00.. 0.85  sd 0.18  absent 257/300
+  muffler                                          0.07 %     0.1/world   0.00.. 1.16  sd 0.19  absent 259/300
+  bodyPanel                                        0.06 %     0.1/world   0.00.. 1.11  sd 0.18  absent 263/300
+  tailgate                                         0.06 %     0.1/world   0.00.. 1.15  sd 0.18  absent 261/300
+  sinkers                                          0.06 %     0.1/world   0.00.. 1.69  sd 0.20  absent 264/300
+  headlight                                        0.06 %     0.1/world   0.00.. 1.14  sd 0.18  absent 266/300
+  canningJars                                      0.05 %     0.1/world   0.00.. 0.59  sd 0.15  absent 269/300
+  pottingSoil                                      0.05 %     0.1/world   0.00.. 1.10  sd 0.16  absent 272/300
+  softDrinks                                       0.04 %     0.1/world   0.00.. 0.58  sd 0.14  absent 273/300
+  cinderBlocks                                     0.04 %     0.1/world   0.00.. 0.58  sd 0.14  absent 275/300
+  plywood                                          0.04 %     0.1/world   0.00.. 0.58  sd 0.13  absent 275/300
+  gardenFountain                                   0.04 %     0.1/world   0.00.. 0.82  sd 0.13  absent 278/300
+  milkBottles                                      0.03 %     0.1/world   0.00.. 0.58  sd 0.13  absent 278/300
+  kitchenShears                                    0.03 %     0.1/world   0.00.. 0.59  sd 0.12  absent 279/300
+  concrete                                         0.03 %     0.1/world   0.00.. 0.57  sd 0.12  absent 280/300
+  glassPanes                                       0.03 %     0.1/world   0.00.. 0.57  sd 0.12  absent 280/300
+  ductTape                                         0.03 %     0.1/world   0.00.. 0.58  sd 0.12  absent 280/300
+  groceries                                        0.03 %     0.1/world   0.00.. 0.58  sd 0.11  absent 282/300
+  medication                                       0.02 %     0.1/world   0.00.. 0.82  sd 0.11  absent 286/300
+  paperTowels                                      0.02 %     0.1/world   0.00.. 1.08  sd 0.11  absent 287/300
+  axe                                              0.02 %     0.1/world   0.00.. 0.59  sd 0.10  absent 286/300
+  screws                                           0.02 %     0.1/world   0.00.. 0.85  sd 0.11  absent 287/300
+  string                                           0.02 %     0.0/world   0.00.. 0.57  sd 0.10  absent 287/300
+  paperClips                                       0.02 %     0.0/world   0.00.. 0.58  sd 0.09  absent 287/300
+  shovel                                           0.02 %     0.0/world   0.00.. 1.08  sd 0.11  absent 288/300
+  paper                                            0.02 %     0.0/world   0.00.. 0.57  sd 0.10  absent 288/300
+  chainsaw                                         0.02 %     0.0/world   0.00.. 0.57  sd 0.10  absent 288/300
+  rope                                             0.02 %     0.0/world   0.00.. 0.58  sd 0.09  absent 288/300
+  turkeyBaster                                     0.02 %     0.0/world   0.00.. 0.57  sd 0.10  absent 288/300
+  toiletPaper                                      0.02 %     0.0/world   0.00.. 0.56  sd 0.09  absent 289/300
+  nails                                            0.02 %     0.0/world   0.00.. 0.56  sd 0.08  absent 290/300
+  lightbulbs                                       0.02 %     0.0/world   0.00.. 0.85  sd 0.09  absent 291/300
+
+== by live thing  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  takeout                                         15.41 %   306.6/world  12.50..17.65  sd 2.56  absent 0/300
+  firewood                                         6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  papers                                           6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  propanePackEmpty                                 4.37 %    86.9/world   0.00..15.07  sd 2.85  absent 12/300
+  jobBox                                           3.97 %    79.1/world   0.00..13.53  sd 2.90  absent 34/300
+  tyres                                            3.45 %    68.6/world   0.00..11.07  sd 2.39  absent 32/300
+  eggs                                             3.40 %    67.6/world   0.00..13.62  sd 2.62  absent 37/300
+  scrapDrums                                       3.30 %    65.6/world   0.00..13.87  sd 2.56  absent 33/300
+  windshield                                       3.02 %    60.2/world   0.00.. 9.81  sd 2.23  absent 45/300
+  note                                             2.82 %    56.0/world   0.00..14.83  sd 2.49  absent 52/300
+  propaneEmpty                                     2.81 %    56.0/world   0.00..12.29  sd 2.47  absent 49/300
+  tractorKeys                                      2.73 %    54.4/world   0.00..10.95  sd 2.31  absent 55/300
+  deck                                             2.47 %    49.3/world   0.00..10.89  sd 2.11  absent 58/300
+  oldSignLine                                      2.19 %    43.6/world   0.00.. 8.25  sd 1.94  absent 73/300
+  scienceFair                                      1.14 %    22.6/world   0.00.. 3.85  sd 0.96  absent 76/300
+  payroll                                          1.11 %    22.2/world   0.00.. 4.78  sd 0.94  absent 76/300
+  jerryCan (fetch)                                 1.08 %    21.5/world   0.00.. 5.33  sd 1.35  absent 146/300
+  motoristRide                                     1.05 %    20.8/world   0.00.. 5.95  sd 1.35  absent 148/300
+  contracts                                        1.04 %    20.7/world   0.00.. 4.81  sd 0.98  absent 94/300
+  permissionSlips                                  1.02 %    20.4/world   0.00.. 3.78  sd 0.89  absent 88/300
+  reel                                             0.94 %    18.7/world   0.00.. 6.51  sd 1.36  absent 176/300
+  spareTire (fetch)                                0.94 %    18.7/world   0.00.. 5.57  sd 1.22  absent 156/300
+  diningChairs                                     0.87 %    17.2/world   0.00.. 6.96  sd 1.27  absent 174/300
+  sculptureBronze                                  0.86 %    17.1/world   0.00.. 6.68  sd 1.28  absent 174/300
+  casserole                                        0.83 %    16.4/world   0.00.. 8.08  sd 1.37  absent 189/300
+  woodcraft                                        0.82 %    16.2/world   0.00.. 6.94  sd 1.34  absent 186/300
+  propaneFull                                      0.80 %    16.0/world   0.00.. 5.05  sd 0.97  absent 135/300
+  framedArtwork                                    0.79 %    15.7/world   0.00.. 5.41  sd 1.22  absent 181/300
+  luckyBoots                                       0.78 %    15.5/world   0.00.. 6.57  sd 1.30  absent 191/300
+  uprightPiano                                     0.77 %    15.4/world   0.00.. 4.96  sd 1.16  absent 175/300
+  mirror                                           0.77 %    15.4/world   0.00.. 6.30  sd 1.27  absent 179/300
+  campChair                                        0.76 %    15.2/world   0.00.. 6.40  sd 1.26  absent 188/300
+  fineChina                                        0.76 %    15.2/world   0.00.. 7.37  sd 1.25  absent 188/300
+  sculptureMarble                                  0.76 %    15.1/world   0.00.. 6.15  sd 1.18  absent 180/300
+  oilDrum                                          0.76 %    15.1/world   0.00.. 6.21  sd 1.16  absent 170/300
+  homebrew                                         0.76 %    15.1/world   0.00.. 7.68  sd 1.26  absent 188/300
+  largeCrate                                       0.75 %    15.0/world   0.00.. 6.07  sd 1.12  absent 165/300
+  fruitCake                                        0.75 %    14.9/world   0.00.. 7.17  sd 1.30  absent 196/300
+  diningTable                                      0.74 %    14.8/world   0.00.. 6.41  sd 1.23  absent 186/300
+  glasses                                          0.73 %    14.6/world   0.00.. 5.44  sd 1.23  absent 195/300
+  waterBarrel                                      0.73 %    14.6/world   0.00.. 6.87  sd 1.20  absent 174/300
+  jerryCan                                         0.72 %    14.4/world   0.00.. 4.95  sd 0.94  absent 143/300
+  wardrobe                                         0.72 %    14.4/world   0.00.. 5.48  sd 1.20  absent 191/300
+  classNotes                                       0.72 %    14.3/world   0.00.. 5.47  sd 1.27  absent 198/300
+  railwayTies                                      0.71 %    14.2/world   0.00.. 6.96  sd 1.11  absent 175/300
+  smallCrate                                       0.69 %    13.7/world   0.00.. 6.26  sd 1.09  absent 169/300
+  vase                                             0.67 %    13.4/world   0.00.. 7.90  sd 1.26  absent 207/300
+  golfClubs                                        0.66 %    13.1/world   0.00.. 5.27  sd 1.15  absent 204/300
+  lunch                                            0.65 %    13.0/world   0.00.. 6.46  sd 1.13  absent 199/300
+  ornateVase                                       0.64 %    12.8/world   0.00.. 7.00  sd 1.21  absent 197/300
+  memo                                             0.59 %    11.7/world   0.00.. 6.78  sd 1.12  absent 215/300
+  peppers                                          0.50 %     9.9/world   0.00.. 5.69  sd 0.99  absent 222/300
+  tomatoes                                         0.46 %     9.1/world   0.00.. 5.32  sd 1.02  absent 229/300
+  squash                                           0.36 %     7.1/world   0.00.. 5.00  sd 0.85  absent 234/300
+  driveShaft                                       0.31 %     6.1/world   0.00.. 4.01  sd 0.79  absent 251/300
+  propanePackFull                                  0.28 %     5.6/world   0.00.. 2.22  sd 0.54  absent 220/300
+  taillight                                        0.28 %     5.6/world   0.00.. 5.25  sd 0.76  absent 255/300
+  hubcap                                           0.28 %     5.5/world   0.00.. 3.72  sd 0.75  absent 256/300
+  muffler                                          0.27 %     5.5/world   0.00.. 5.09  sd 0.78  absent 259/300
+  bodyPanel                                        0.26 %     5.3/world   0.00.. 4.56  sd 0.77  absent 263/300
+  tailgate                                         0.26 %     5.2/world   0.00.. 3.50  sd 0.75  absent 261/300
+  wheelBearings                                    0.26 %     5.1/world   0.00.. 5.07  sd 0.74  absent 257/300
+  paperTowels (fetch)                              0.25 %     5.0/world   0.00.. 2.75  sd 0.52  absent 227/300
+  headlight                                        0.21 %     4.2/world   0.00.. 4.63  sd 0.69  absent 266/300
+  toiletPaper (fetch)                              0.20 %     4.0/world   0.00.. 2.46  sd 0.45  absent 240/300
+  nightcrawlers                                    0.20 %     4.0/world   0.00.. 2.55  sd 0.48  absent 245/300
+  paper (fetch)                                    0.20 %     4.0/world   0.00.. 2.51  sd 0.48  absent 248/300
+  string (fetch)                                   0.20 %     3.9/world   0.00.. 2.73  sd 0.48  absent 249/300
+  tackleBox                                        0.19 %     3.8/world   0.00.. 2.16  sd 0.45  absent 247/300
+  spinners                                         0.19 %     3.8/world   0.00.. 1.85  sd 0.44  absent 247/300
+  dryFlies                                         0.18 %     3.6/world   0.00.. 2.61  sd 0.44  absent 248/300
+  monoLine                                         0.18 %     3.6/world   0.00.. 2.31  sd 0.45  absent 247/300
+  screws (fetch)                                   0.17 %     3.5/world   0.00.. 2.30  sd 0.44  absent 251/300
+  nails (fetch)                                    0.17 %     3.3/world   0.00.. 2.42  sd 0.41  absent 250/300
+  lightbulbs (fetch)                               0.16 %     3.3/world   0.00.. 2.70  sd 0.42  absent 253/300
+  ductTape (fetch)                                 0.16 %     3.3/world   0.00.. 2.91  sd 0.44  absent 257/300
+  landingNet                                       0.15 %     3.0/world   0.00.. 2.39  sd 0.40  absent 255/300
+  rope (fetch)                                     0.15 %     2.9/world   0.00.. 2.67  sd 0.42  absent 256/300
+  sinkers                                          0.13 %     2.7/world   0.00.. 3.64  sd 0.42  absent 264/300
+  canningJars                                      0.10 %     2.0/world   0.00.. 1.60  sd 0.32  absent 269/300
+  pottingSoil                                      0.10 %     1.9/world   0.00.. 1.98  sd 0.33  absent 272/300
+  softDrinks                                       0.10 %     1.9/world   0.00.. 1.60  sd 0.32  absent 273/300
+  cinderBlocks                                     0.09 %     1.8/world   0.00.. 1.53  sd 0.31  absent 275/300
+  milkBottles                                      0.08 %     1.6/world   0.00.. 1.57  sd 0.30  absent 278/300
+  plywood                                          0.08 %     1.6/world   0.00.. 1.48  sd 0.28  absent 275/300
+  gardenFountain                                   0.07 %     1.4/world   0.00.. 2.47  sd 0.29  absent 278/300
+  groceries                                        0.07 %     1.4/world   0.00.. 1.50  sd 0.28  absent 282/300
+  kitchenShears                                    0.06 %     1.3/world   0.00.. 1.52  sd 0.26  absent 279/300
+  concrete                                         0.06 %     1.2/world   0.00.. 1.47  sd 0.25  absent 280/300
+  glassPanes                                       0.06 %     1.2/world   0.00.. 1.53  sd 0.25  absent 280/300
+  ductTape                                         0.05 %     1.1/world   0.00.. 1.41  sd 0.23  absent 280/300
+  axe                                              0.05 %     1.0/world   0.00.. 1.57  sd 0.24  absent 286/300
+  medication                                       0.05 %     0.9/world   0.00.. 1.88  sd 0.24  absent 286/300
+  paperClips                                       0.04 %     0.9/world   0.00.. 1.47  sd 0.22  absent 287/300
+  paperTowels                                      0.04 %     0.9/world   0.00.. 2.81  sd 0.25  absent 287/300
+  screws                                           0.04 %     0.9/world   0.00.. 1.70  sd 0.22  absent 287/300
+  rope                                             0.04 %     0.8/world   0.00.. 1.51  sd 0.21  absent 288/300
+  paper                                            0.04 %     0.8/world   0.00.. 1.47  sd 0.21  absent 288/300
+  shovel                                           0.04 %     0.7/world   0.00.. 1.47  sd 0.20  absent 288/300
+  turkeyBaster                                     0.04 %     0.7/world   0.00.. 1.33  sd 0.19  absent 288/300
+  nails                                            0.04 %     0.7/world   0.00.. 1.49  sd 0.20  absent 290/300
+  string                                           0.03 %     0.7/world   0.00.. 1.23  sd 0.18  absent 287/300
+  toiletPaper                                      0.03 %     0.6/world   0.00.. 1.44  sd 0.18  absent 289/300
+  lightbulbs                                       0.03 %     0.6/world   0.00.. 1.96  sd 0.20  absent 291/300
+  chainsaw                                         0.03 %     0.5/world   0.00.. 1.35  sd 0.16  absent 288/300
+
+== by destination  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  residence                                       28.73 %    60.7/world  22.83..33.64  sd 1.81  absent 0/300
+  (roadside)                                      21.63 %    45.7/world  12.86..29.06  sd 2.86  absent 0/300
+  farm                                            19.26 %    40.7/world  15.23..22.67  sd 1.26  absent 0/300
+  autoShop                                        10.66 %    22.5/world   8.22..12.98  sd 0.83  absent 0/300
+  generalStore                                     6.76 %    14.3/world   4.82.. 9.17  sd 0.77  absent 0/300
+  gasStation                                       6.28 %    13.3/world   4.85.. 8.12  sd 0.60  absent 0/300
+  workSite                                         6.24 %    13.2/world   4.46.. 9.10  sd 0.79  absent 0/300
+  momsHouse                                        5.84 %    12.3/world   4.66.. 6.89  sd 0.37  absent 0/300
+  larrysHouse                                      5.84 %    12.3/world   4.66.. 6.89  sd 0.37  absent 0/300
+  office                                           5.74 %    12.1/world   3.88.. 8.67  sd 0.68  absent 0/300
+  tackleShop                                       5.24 %    11.1/world   3.88.. 6.89  sd 0.51  absent 0/300
+  school                                           5.20 %    11.0/world   3.88.. 6.87  sd 0.46  absent 0/300
+  strandedMotorist                                 5.00 %    10.6/world   3.88.. 6.17  sd 0.38  absent 0/300
+  doctor                                           4.99 %    10.6/world   3.88.. 6.17  sd 0.38  absent 0/300
+  firewoodYard                                     4.93 %    10.4/world   3.79.. 6.20  sd 0.38  absent 0/300
+  (paper route)                                    0.47 %     1.0/world   0.40.. 0.61  sd 0.07  absent 0/300
+  foodVendor                                       0.29 %     0.6/world   0.10.. 0.76  sd 0.11  absent 0/300
+
+== by live destination  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  residence                                       20.52 %   408.4/world  12.97..27.73  sd 2.82  absent 0/300
+  farm                                            18.14 %   361.0/world  12.06..26.96  sd 2.88  absent 0/300
+  (roadside)                                      17.79 %   354.1/world   7.56..29.52  sd 4.70  absent 0/300
+  generalStore                                     6.29 %   125.2/world   1.94..12.79  sd 1.86  absent 0/300
+  workSite                                         6.04 %   120.3/world   1.19..16.39  sd 2.94  absent 0/300
+  (paper route)                                    6.04 %   120.3/world   5.88.. 6.25  sd 0.18  absent 0/300
+  gasStation                                       5.86 %   116.7/world   2.02..11.86  sd 1.91  absent 0/300
+  autoShop                                         5.60 %   111.4/world   2.56.. 9.80  sd 1.57  absent 0/300
+  momsHouse                                        4.44 %    88.4/world   2.70.. 6.05  sd 0.64  absent 0/300
+  larrysHouse                                      4.44 %    88.4/world   2.70.. 6.05  sd 0.64  absent 0/300
+  office                                           4.25 %    84.5/world   1.18..12.76  sd 2.11  absent 0/300
+  tackleShop                                       2.71 %    54.0/world   1.08.. 8.62  sd 1.39  absent 0/300
+  school                                           2.49 %    49.5/world   1.08.. 7.47  sd 1.28  absent 0/300
+  strandedMotorist                                 1.77 %    35.3/world   1.08.. 2.51  sd 0.26  absent 0/300
+  doctor                                           1.74 %    34.6/world   1.08.. 2.39  sd 0.26  absent 0/300
+  firewoodYard                                     1.62 %    32.2/world   0.89.. 2.46  sd 0.27  absent 0/300
+  foodVendor                                       0.83 %    16.5/world   0.27.. 1.82  sd 0.28  absent 0/300
+
+== by reward item  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  (no bonus)                                      47.72 %   100.8/world  35.59..57.53  sd 3.41  absent 0/300
+  coffee                                           9.18 %    19.4/world   4.07..14.89  sd 2.05  absent 0/300
+  energyDrink                                      8.98 %    19.0/world   2.78..17.09  sd 2.05  absent 0/300
+  chiliDog                                         8.90 %    18.8/world   4.42..13.87  sd 1.89  absent 0/300
+  packedLunch                                      8.46 %    17.9/world   2.89..14.37  sd 2.05  absent 0/300
+  dinnerMeal                                       4.48 %     9.5/world   0.56.. 9.60  sd 1.31  absent 0/300
+  burger                                           3.43 %     7.2/world   0.42.. 7.95  sd 1.27  absent 0/300
+  tireOld                                          0.92 %     1.9/world   0.00.. 4.00  sd 0.69  absent 38/300
+  tireStandard                                     0.61 %     1.3/world   0.00.. 2.51  sd 0.56  absent 86/300
+  sleepingPad                                      0.46 %     1.0/world   0.00.. 2.22  sd 0.45  absent 107/300
+  blanket                                          0.40 %     0.8/world   0.00.. 2.25  sd 0.42  absent 124/300
+  airMattress                                      0.39 %     0.8/world   0.00.. 2.21  sd 0.44  absent 131/300
+  zipTies                                          0.32 %     0.7/world   0.00.. 2.33  sd 0.38  absent 144/300
+  ductTape                                         0.25 %     0.5/world   0.00.. 1.69  sd 0.33  absent 170/300
+  wheelSteel                                       0.22 %     0.5/world   0.00.. 1.28  sd 0.31  absent 180/300
+  brakesRearStd                                    0.21 %     0.4/world   0.00.. 1.68  sd 0.32  absent 193/300
+  rubberBedMat                                     0.20 %     0.4/world   0.00.. 1.68  sd 0.30  absent 190/300
+  brakesFrontStd                                   0.20 %     0.4/world   0.00.. 2.26  sd 0.33  absent 196/300
+  diffWelded                                       0.19 %     0.4/world   0.00.. 1.68  sd 0.30  absent 195/300
+  springsOEM                                       0.19 %     0.4/world   0.00.. 1.29  sd 0.31  absent 205/300
+  spareTire                                        0.16 %     0.3/world   0.00.. 1.67  sd 0.30  absent 215/300
+  dampersOEM                                       0.15 %     0.3/world   0.00.. 1.74  sd 0.31  absent 222/300
+  airFilterStock                                   0.15 %     0.3/world   0.00.. 1.62  sd 0.30  absent 223/300
+  headlightStock                                   0.15 %     0.3/world   0.00.. 1.26  sd 0.26  absent 214/300
+  tireSport                                        0.13 %     0.3/world   0.00.. 1.66  sd 0.28  absent 230/300
+  diffOpen                                         0.13 %     0.3/world   0.00.. 1.27  sd 0.26  absent 229/300
+  brakesFrontSport                                 0.13 %     0.3/world   0.00.. 1.16  sd 0.25  absent 227/300
+  brakesRearSport                                  0.13 %     0.3/world   0.00.. 1.71  sd 0.26  absent 227/300
+  awning                                           0.12 %     0.3/world   0.00.. 1.21  sd 0.24  absent 232/300
+  sleepingBag                                      0.11 %     0.2/world   0.00.. 1.26  sd 0.24  absent 236/300
+  cookingKit                                       0.11 %     0.2/world   0.00.. 1.68  sd 0.26  absent 242/300
+  tireIron                                         0.11 %     0.2/world   0.00.. 1.14  sd 0.23  absent 241/300
+  hiLiftJack                                       0.10 %     0.2/world   0.00.. 1.13  sd 0.22  absent 240/300
+  shadeTarp                                        0.10 %     0.2/world   0.00.. 1.12  sd 0.22  absent 241/300
+  duffel                                           0.10 %     0.2/world   0.00.. 1.67  sd 0.23  absent 243/300
+  tent                                             0.10 %     0.2/world   0.00.. 1.16  sd 0.24  absent 245/300
+  axle373                                          0.10 %     0.2/world   0.00.. 0.83  sd 0.20  absent 238/300
+  quilt                                            0.10 %     0.2/world   0.00.. 1.15  sd 0.23  absent 244/300
+  tirePlugKit                                      0.10 %     0.2/world   0.00.. 0.84  sd 0.21  absent 241/300
+  quickJack                                        0.09 %     0.2/world   0.00.. 0.84  sd 0.19  absent 245/300
+  springsSport                                     0.09 %     0.2/world   0.00.. 0.84  sd 0.20  absent 250/300
+  dampersSport                                     0.08 %     0.2/world   0.00.. 1.14  sd 0.20  absent 253/300
+  potato                                           0.07 %     0.1/world   0.00.. 1.12  sd 0.18  absent 258/300
+  exhaustMod                                       0.07 %     0.1/world   0.00.. 1.10  sd 0.18  absent 259/300
+  rucksack                                         0.07 %     0.1/world   0.00.. 1.11  sd 0.18  absent 260/300
+  emergencyGas                                     0.06 %     0.1/world   0.00.. 0.85  sd 0.17  absent 261/300
+  camsMod                                          0.06 %     0.1/world   0.00.. 0.86  sd 0.17  absent 262/300
+  groceries                                        0.06 %     0.1/world   0.00.. 1.16  sd 0.17  absent 263/300
+  axle345                                          0.06 %     0.1/world   0.00.. 1.11  sd 0.17  absent 264/300
+  stopLeak                                         0.06 %     0.1/world   0.00.. 1.16  sd 0.19  absent 267/300
+  framePack                                        0.06 %     0.1/world   0.00.. 1.16  sd 0.17  absent 267/300
+  bullBar                                          0.06 %     0.1/world   0.00.. 1.13  sd 0.17  absent 266/300
+  schoolLunch                                      0.06 %     0.1/world   0.00.. 1.16  sd 0.16  absent 266/300
+  flywheelLight                                    0.05 %     0.1/world   0.00.. 0.58  sd 0.15  absent 267/300
+  axle355                                          0.05 %     0.1/world   0.00.. 0.83  sd 0.15  absent 269/300
+  chipTune                                         0.05 %     0.1/world   0.00.. 1.12  sd 0.16  absent 270/300
+  bagOfPeanuts                                     0.05 %     0.1/world   0.00.. 0.85  sd 0.15  absent 270/300
+  lightBar                                         0.05 %     0.1/world   0.00.. 0.87  sd 0.16  absent 272/300
+  intakeMod                                        0.05 %     0.1/world   0.00.. 0.83  sd 0.15  absent 272/300
+  roofRack                                         0.05 %     0.1/world   0.00.. 1.17  sd 0.16  absent 272/300
+  gummyWorms                                       0.04 %     0.1/world   0.00.. 1.14  sd 0.16  absent 274/300
+  bubbleWrap                                       0.04 %     0.1/world   0.00.. 0.58  sd 0.15  absent 273/300
+  diffClutchLSD                                    0.04 %     0.1/world   0.00.. 1.14  sd 0.15  absent 274/300
+  heavyDutyPad                                     0.04 %     0.1/world   0.00.. 0.58  sd 0.14  absent 273/300
+  tireLT                                           0.04 %     0.1/world   0.00.. 0.60  sd 0.14  absent 275/300
+  compressor                                       0.04 %     0.1/world   0.00.. 0.58  sd 0.13  absent 277/300
+  iceKing                                          0.03 %     0.1/world   0.00.. 0.84  sd 0.13  absent 280/300
+  tireOffroad                                      0.03 %     0.1/world   0.00.. 0.57  sd 0.11  absent 280/300
+  jerryCan                                         0.03 %     0.1/world   0.00.. 0.58  sd 0.11  absent 283/300
+  axle410                                          0.03 %     0.1/world   0.00.. 0.58  sd 0.10  absent 283/300
+  brakesFrontRace                                  0.03 %     0.1/world   0.00.. 0.57  sd 0.11  absent 284/300
+  brakesRearRace                                   0.02 %     0.1/world   0.00.. 0.59  sd 0.11  absent 285/300
+  deluxeSleepingPad                                0.02 %     0.1/world   0.00.. 1.10  sd 0.12  absent 286/300
+  furniturePad                                     0.02 %     0.1/world   0.00.. 0.57  sd 0.10  absent 286/300
+  daypack                                          0.02 %     0.0/world   0.00.. 0.57  sd 0.10  absent 287/300
+  liftKit                                          0.02 %     0.0/world   0.00.. 0.58  sd 0.10  absent 288/300
+  bedliner                                         0.02 %     0.0/world   0.00.. 1.14  sd 0.11  absent 289/300
+  springsOffroad                                   0.02 %     0.0/world   0.00.. 0.56  sd 0.09  absent 288/300
+  arbFrontStock                                    0.02 %     0.0/world   0.00.. 0.57  sd 0.10  absent 288/300
+  dampersHD                                        0.02 %     0.0/world   0.00.. 0.56  sd 0.09  absent 289/300
+  cooler                                           0.02 %     0.0/world   0.00.. 0.55  sd 0.08  absent 290/300
+  exhaustHeaders                                   0.02 %     0.0/world   0.00.. 1.10  sd 0.10  absent 291/300
+  arbRearSport                                     0.02 %     0.0/world   0.00.. 0.57  sd 0.09  absent 290/300
+  springsHD                                        0.02 %     0.0/world   0.00.. 0.58  sd 0.09  absent 290/300
+  spicyChips                                       0.02 %     0.0/world   0.00.. 0.56  sd 0.08  absent 290/300
+  exhaustRace                                      0.02 %     0.0/world   0.00.. 0.58  sd 0.09  absent 290/300
+  radiatorStock                                    0.01 %     0.0/world   0.00.. 0.83  sd 0.08  absent 294/300
+  turbo                                            0.01 %     0.0/world   0.00.. 1.13  sd 0.09  absent 294/300
+  arbFrontSport                                    0.01 %     0.0/world   0.00.. 0.56  sd 0.07  absent 294/300
+  candyBar                                         0.01 %     0.0/world   0.00.. 0.56  sd 0.07  absent 294/300
+  chipRace                                         0.01 %     0.0/world   0.00.. 0.83  sd 0.07  absent 295/300
+  dampersOffroad                                   0.01 %     0.0/world   0.00.. 0.58  sd 0.06  absent 295/300
+  supercharger                                     0.01 %     0.0/world   0.00.. 0.57  sd 0.06  absent 295/300
+  diffLSD                                          0.01 %     0.0/world   0.00.. 0.57  sd 0.06  absent 296/300
+
+== by live reward item  (share of all offers; per-seed min..max, sd; worlds where it never appears)
+  (no bonus)                                      53.83 %  1071.3/world  33.94..75.06  sd 6.85  absent 0/300
+  dinnerMeal                                       3.98 %    79.3/world   0.09..12.41  sd 2.41  absent 0/300
+  chiliDog                                         3.87 %    77.1/world   0.83..10.22  sd 1.92  absent 0/300
+  tireOld                                          3.51 %    69.8/world   0.00..13.71  sd 2.91  absent 38/300
+  coffee                                           3.25 %    64.6/world   0.75..11.60  sd 1.82  absent 0/300
+  energyDrink                                      3.13 %    62.3/world   0.57.. 9.62  sd 1.63  absent 0/300
+  tireStandard                                     2.28 %    45.5/world   0.00..14.33  sd 2.32  absent 86/300
+  packedLunch                                      2.15 %    42.7/world   0.53.. 8.92  sd 1.16  absent 0/300
+  sleepingPad                                      1.18 %    23.6/world   0.00.. 8.50  sd 1.36  absent 107/300
+  blanket                                          1.02 %    20.4/world   0.00.. 7.43  sd 1.20  absent 124/300
+  airMattress                                      0.99 %    19.7/world   0.00.. 6.25  sd 1.31  absent 131/300
+  zipTies                                          0.90 %    17.9/world   0.00.. 6.69  sd 1.30  absent 144/300
+  wheelSteel                                       0.87 %    17.3/world   0.00.. 9.38  sd 1.40  absent 180/300
+  brakesRearStd                                    0.85 %    17.0/world   0.00.. 6.92  sd 1.43  absent 193/300
+  burger                                           0.82 %    16.3/world   0.08.. 6.83  sd 0.81  absent 0/300
+  diffWelded                                       0.77 %    15.4/world   0.00.. 6.25  sd 1.37  absent 195/300
+  brakesFrontStd                                   0.68 %    13.6/world   0.00..10.11  sd 1.31  absent 196/300
+  springsOEM                                       0.67 %    13.3/world   0.00.. 7.52  sd 1.21  absent 205/300
+  brakesRearSport                                  0.60 %    11.9/world   0.00.. 6.78  sd 1.38  absent 227/300
+  ductTape                                         0.59 %    11.7/world   0.00.. 6.25  sd 0.92  absent 170/300
+  spareTire                                        0.59 %    11.7/world   0.00.. 8.38  sd 1.20  absent 215/300
+  dampersOEM                                       0.57 %    11.3/world   0.00.. 7.80  sd 1.19  absent 222/300
+  diffOpen                                         0.54 %    10.7/world   0.00.. 7.01  sd 1.20  absent 229/300
+  brakesFrontSport                                 0.53 %    10.6/world   0.00.. 6.25  sd 1.17  absent 227/300
+  rubberBedMat                                     0.49 %     9.7/world   0.00.. 4.98  sd 0.78  absent 190/300
+  airFilterStock                                   0.45 %     8.9/world   0.00.. 6.13  sd 1.01  absent 223/300
+  tirePlugKit                                      0.43 %     8.6/world   0.00.. 6.25  sd 1.10  absent 241/300
+  headlightStock                                   0.43 %     8.6/world   0.00.. 5.88  sd 0.97  absent 214/300
+  axle373                                          0.42 %     8.5/world   0.00.. 6.25  sd 1.08  absent 238/300
+  tireSport                                        0.42 %     8.4/world   0.00.. 6.25  sd 0.95  absent 230/300
+  awning                                           0.32 %     6.4/world   0.00.. 6.25  sd 0.82  absent 232/300
+  dampersSport                                     0.32 %     6.3/world   0.00.. 5.88  sd 0.92  absent 253/300
+  potato                                           0.31 %     6.2/world   0.00.. 6.25  sd 0.96  absent 258/300
+  springsSport                                     0.31 %     6.1/world   0.00.. 5.88  sd 0.86  absent 250/300
+  cookingKit                                       0.31 %     6.1/world   0.00.. 9.76  sd 0.87  absent 242/300
+  tireIron                                         0.30 %     6.0/world   0.00.. 4.50  sd 0.75  absent 241/300
+  sleepingBag                                      0.30 %     5.9/world   0.00.. 4.03  sd 0.69  absent 236/300
+  duffel                                           0.29 %     5.9/world   0.00.. 6.25  sd 0.77  absent 243/300
+  hiLiftJack                                       0.27 %     5.4/world   0.00.. 5.88  sd 0.69  absent 240/300
+  tent                                             0.27 %     5.3/world   0.00.. 4.20  sd 0.68  absent 245/300
+  quilt                                            0.25 %     5.1/world   0.00.. 5.88  sd 0.70  absent 244/300
+  framePack                                        0.25 %     5.0/world   0.00.. 6.25  sd 0.87  absent 267/300
+  shadeTarp                                        0.25 %     4.9/world   0.00.. 3.57  sd 0.56  absent 241/300
+  quickJack                                        0.24 %     4.8/world   0.00.. 3.69  sd 0.60  absent 245/300
+  axle345                                          0.23 %     4.5/world   0.00.. 3.82  sd 0.69  absent 264/300
+  rucksack                                         0.22 %     4.4/world   0.00.. 3.43  sd 0.63  absent 260/300
+  exhaustMod                                       0.20 %     4.0/world   0.00.. 5.88  sd 0.69  absent 259/300
+  emergencyGas                                     0.20 %     3.9/world   0.00.. 6.25  sd 0.68  absent 261/300
+  camsMod                                          0.19 %     3.8/world   0.00.. 6.30  sd 0.73  absent 262/300
+  axle355                                          0.18 %     3.6/world   0.00.. 3.29  sd 0.61  absent 269/300
+  bubbleWrap                                       0.18 %     3.5/world   0.00.. 6.25  sd 0.77  absent 273/300
+  stopLeak                                         0.18 %     3.5/world   0.00.. 5.88  sd 0.63  absent 267/300
+  diffClutchLSD                                    0.16 %     3.3/world   0.00.. 3.05  sd 0.60  absent 274/300
+  groceries                                        0.16 %     3.2/world   0.00.. 2.78  sd 0.52  absent 263/300
+  bullBar                                          0.16 %     3.2/world   0.00.. 6.25  sd 0.57  absent 266/300
+  chipTune                                         0.15 %     3.0/world   0.00.. 6.25  sd 0.61  absent 270/300
+  flywheelLight                                    0.15 %     3.0/world   0.00.. 6.25  sd 0.63  absent 267/300
+  compressor                                       0.14 %     2.8/world   0.00.. 6.25  sd 0.59  absent 277/300
+  heavyDutyPad                                     0.14 %     2.8/world   0.00.. 3.07  sd 0.51  absent 273/300
+  lightBar                                         0.14 %     2.8/world   0.00.. 6.25  sd 0.54  absent 272/300
+  tireOffroad                                      0.14 %     2.7/world   0.00.. 5.88  sd 0.60  absent 280/300
+  gummyWorms                                       0.13 %     2.6/world   0.00.. 6.25  sd 0.60  absent 274/300
+  spicyChips                                       0.13 %     2.6/world   0.00.. 6.25  sd 0.84  absent 290/300
+  tireLT                                           0.13 %     2.6/world   0.00.. 5.88  sd 0.55  absent 275/300
+  bagOfPeanuts                                     0.13 %     2.5/world   0.00.. 6.92  sd 0.52  absent 270/300
+  schoolLunch                                      0.13 %     2.5/world   0.00.. 1.91  sd 0.37  absent 266/300
+  roofRack                                         0.10 %     2.1/world   0.00.. 2.83  sd 0.37  absent 272/300
+  iceKing                                          0.10 %     2.0/world   0.00.. 7.24  sd 0.52  absent 280/300
+  intakeMod                                        0.10 %     1.9/world   0.00.. 3.25  sd 0.38  absent 272/300
+  brakesRearRace                                   0.09 %     1.9/world   0.00.. 3.14  sd 0.44  absent 285/300
+  axle410                                          0.09 %     1.7/world   0.00.. 4.57  sd 0.44  absent 283/300
+  jerryCan                                         0.09 %     1.7/world   0.00.. 5.88  sd 0.52  absent 283/300
+  brakesFrontRace                                  0.09 %     1.7/world   0.00.. 2.65  sd 0.38  absent 284/300
+  furniturePad                                     0.08 %     1.6/world   0.00.. 5.88  sd 0.46  absent 286/300
+  deluxeSleepingPad                                0.07 %     1.5/world   0.00.. 3.94  sd 0.38  absent 286/300
+  candyBar                                         0.07 %     1.4/world   0.00.. 5.88  sd 0.59  absent 294/300
+  arbFrontStock                                    0.06 %     1.1/world   0.00.. 2.85  sd 0.32  absent 288/300
+  liftKit                                          0.06 %     1.1/world   0.00.. 3.02  sd 0.36  absent 288/300
+  daypack                                          0.06 %     1.1/world   0.00.. 2.46  sd 0.30  absent 287/300
+  radiatorStock                                    0.05 %     1.1/world   0.00.. 6.25  sd 0.45  absent 294/300
+  arbRearSport                                     0.05 %     1.0/world   0.00.. 3.14  sd 0.31  absent 290/300
+  springsOffroad                                   0.05 %     1.0/world   0.00.. 2.74  sd 0.27  absent 288/300
+  exhaustHeaders                                   0.05 %     0.9/world   0.00.. 3.38  sd 0.32  absent 291/300
+  bedliner                                         0.05 %     0.9/world   0.00.. 3.00  sd 0.29  absent 289/300
+  springsHD                                        0.05 %     0.9/world   0.00.. 2.64  sd 0.29  absent 290/300
+  dampersHD                                        0.04 %     0.9/world   0.00.. 2.98  sd 0.29  absent 289/300
+  exhaustRace                                      0.04 %     0.8/world   0.00.. 1.71  sd 0.23  absent 290/300
+  supercharger                                     0.04 %     0.7/world   0.00.. 5.88  sd 0.37  absent 295/300
+  dampersOffroad                                   0.04 %     0.7/world   0.00.. 3.16  sd 0.30  absent 295/300
+  arbFrontSport                                    0.04 %     0.7/world   0.00.. 2.98  sd 0.28  absent 294/300
+  cooler                                           0.03 %     0.6/world   0.00.. 1.48  sd 0.18  absent 290/300
+  turbo                                            0.02 %     0.5/world   0.00.. 3.05  sd 0.21  absent 294/300
+  chipRace                                         0.02 %     0.4/world   0.00.. 1.82  sd 0.17  absent 295/300
+  diffLSD                                          0.02 %     0.4/world   0.00.. 1.72  sd 0.17  absent 296/300
+
+(thing x giver rows are in the JSON; the 40 commonest, time on the board, follow)
+  takeout @ foodVendor                            15.41 %
+  firewood @ firewoodYard                          6.04 %
+  papers @ larrysHouse                             6.04 %
+  propanePackEmpty @ residence                     4.07 %
+  jobBox @ residence                               3.97 %
+  tyres @ autoShop                                 3.45 %
+  eggs @ farm                                      3.40 %
+  scrapDrums @ farm                                3.30 %
+  windshield @ autoShop                            3.02 %
+  oldSignLine @ workSite                           2.19 %
+  tractorKeys @ doctor                             1.19 %
+  note @ doctor                                    1.19 %
+  propaneEmpty @ doctor                            1.14 %
+  scienceFair @ school                             1.14 %
+  payroll @ office                                 1.11 %
+  deck @ doctor                                    1.08 %
+  jerryCan (fetch) @ strandedMotorist              1.08 %
+  motoristRide @ strandedMotorist                  1.05 %
+  contracts @ office                               1.04 %
+  permissionSlips @ school                         1.02 %
+  spareTire (fetch) @ strandedMotorist             0.94 %
+  diningChairs @ residence                         0.79 %
+  sculptureBronze @ residence                      0.74 %
+  propaneFull @ gasStation                         0.74 %
+  jerryCan @ gasStation                            0.72 %
+  sculptureMarble @ residence                      0.71 %
+  mirror @ residence                               0.71 %
+  uprightPiano @ residence                         0.70 %
+  fineChina @ residence                            0.70 %
+  framedArtwork @ residence                        0.70 %
+  diningTable @ residence                          0.68 %
+  vase @ residence                                 0.67 %
+  wardrobe @ residence                             0.65 %
+  propaneEmpty @ residence                         0.60 %
+  reel @ residence                                 0.60 %
+  memo @ workSite                                  0.59 %
+  ornateVase @ residence                           0.58 %
+  casserole @ residence                            0.57 %
+  woodcraft @ residence                            0.56 %
+  fruitCake @ residence                            0.55 %
+
+== per POI type: count per world, share of offers posted, destination weight per world, never-post / never-receive
+  momsHouse          x1  posts   never (no SOURCES row)         receives  88.4/world
+  larrysHouse        x1  posts   6.0 % (120.3/world)  receives  88.4/world
+  gasPump            x4  posts   never (no SOURCES row)         receives never (NOT_A_DESTINATION)
+  gasStation         x1  posts   2.9 % ( 57.1/world)  receives 116.7/world
+  autoShop           x2  posts   9.6 % (191.1/world)  receives 111.4/world
+  foodVendor         x1  posts  15.4 % (306.6/world)  receives  16.5/world
+  generalStore       x1  posts   3.0 % ( 60.6/world)  receives 125.2/world
+  tackleShop         x1  posts   2.9 % ( 57.6/world)  receives  54.0/world
+  firewoodYard       x1  posts   6.0 % (120.3/world)  receives  32.2/world
+  workSite           x1  posts   4.6 % ( 92.4/world)  receives 120.3/world
+  residence          x5  posts  23.5 % (466.9/world)  receives 408.4/world
+  farm               x3  posts  14.0 % (278.7/world)  receives 361.0/world
+  office             x1  posts   2.2 % ( 42.8/world)  receives  84.5/world
+  school             x1  posts   2.2 % ( 43.0/world)  receives  49.5/world
+  doctor             x1  posts   4.6 % ( 91.6/world)  receives  34.6/world
+  strandedMotorist   x1  posts   3.1 % ( 61.0/world)  receives  35.3/world
+  dead ends (post nothing AND receive nothing): gasPump
+
+== the rule behind each thing: its chance WITHIN each giver that can post it (1 / families / things in family)
+  groceries          delivery   generalStore 1.6%
+  medication         delivery   generalStore 1.6%
+  paperClips         delivery   generalStore 1.6%
+  kitchenShears      delivery   generalStore 1.6%
+  turkeyBaster       delivery   generalStore 1.6%
+  chainsaw           delivery   generalStore 1.6%
+  axe                delivery   generalStore 1.6%
+  shovel             delivery   generalStore 1.6%
+  lunch              delivery   residence 2.2%, farm 1.7%
+  glasses            delivery   residence 2.2%, farm 1.7%
+  luckyBoots         delivery   residence 2.2%, farm 1.7%
+  campChair          delivery   residence 2.2%, farm 1.7%
+  golfClubs          delivery   residence 2.2%, farm 1.7%
+  fruitCake          delivery   residence 2.2%, farm 1.7%
+  casserole          delivery   residence 2.2%, farm 1.7%
+  homebrew           delivery   residence 2.2%, farm 1.7%
+  woodcraft          delivery   residence 2.2%, farm 1.7%
+  classNotes         delivery   residence 2.2%, farm 1.7%
+  reel               delivery   residence 2.2%, farm 1.7%
+  milkBottles        fragile    generalStore 2.4%
+  canningJars        fragile    generalStore 2.4%
+  glassPanes         fragile    generalStore 2.4%
+  gardenFountain     fragile    generalStore 2.4%
+  muffler            delivery   autoShop 2.8%
+  wheelBearings      delivery   autoShop 2.8%
+  driveShaft         delivery   autoShop 2.8%
+  bodyPanel          delivery   autoShop 2.8%
+  hubcap             delivery   autoShop 2.8%
+  tailgate           delivery   autoShop 2.8%
+  headlight          delivery   autoShop 2.8%
+  taillight          delivery   autoShop 2.8%
+  pottingSoil        freight    generalStore 2.8%
+  plywood            freight    generalStore 2.8%
+  softDrinks         freight    generalStore 2.8%
+  cinderBlocks       freight    generalStore 2.8%
+  concrete           freight    generalStore 2.8%
+  fineChina          fragile    generalStore 2.4%, residence 3.0%
+  vase               fragile    residence 3.0%
+  ornateVase         fragile    generalStore 2.4%, residence 3.0%
+  mirror             fragile    generalStore 2.4%, residence 3.0%
+  diningChairs       fragile    generalStore 2.4%, residence 3.0%
+  framedArtwork      fragile    generalStore 2.4%, residence 3.0%
+  diningTable        fragile    generalStore 2.4%, residence 3.0%
+  wardrobe           fragile    generalStore 2.4%, residence 3.0%
+  sculptureBronze    fragile    generalStore 2.4%, residence 3.0%
+  sculptureMarble    fragile    generalStore 2.4%, residence 3.0%
+  uprightPiano       fragile    generalStore 2.4%, residence 3.0%
+  tomatoes           freight    farm 3.1%
+  squash             freight    farm 3.1%
+  peppers            freight    farm 3.1%
+  lightbulbs         delivery   generalStore 1.6%, tackleShop 6.3%
+  screws             delivery   generalStore 1.6%, tackleShop 6.3%
+  nails              delivery   generalStore 1.6%, tackleShop 6.3%
+  ductTape           delivery   generalStore 1.6%, tackleShop 6.3%
+  paperTowels        delivery   generalStore 1.6%, tackleShop 6.3%
+  toiletPaper        delivery   generalStore 1.6%, tackleShop 6.3%
+  rope               delivery   generalStore 1.6%, tackleShop 6.3%
+  string             delivery   generalStore 1.6%, tackleShop 6.3%
+  paper              delivery   generalStore 1.6%, tackleShop 6.3%
+  dryFlies           delivery   tackleShop 6.3%
+  spinners           delivery   tackleShop 6.3%
+  sinkers            delivery   tackleShop 6.3%
+  monoLine           delivery   tackleShop 6.3%
+  nightcrawlers      delivery   tackleShop 6.3%
+  landingNet         delivery   tackleShop 6.3%
+  tackleBox          delivery   tackleShop 6.3%
+  propanePackFull    freight    gasStation 7.1%, generalStore 2.8%
+  railwayTies        freight    gasStation 7.1%, generalStore 2.8%, farm 3.1%
+  oilDrum            freight    gasStation 7.1%, generalStore 2.8%, farm 3.1%
+  waterBarrel        freight    gasStation 7.1%, generalStore 2.8%, farm 3.1%
+  smallCrate         freight    gasStation 7.1%, generalStore 2.8%, farm 3.1%
+  largeCrate         freight    gasStation 7.1%, generalStore 2.8%, farm 3.1%
+  memo               delivery   workSite 10.0%
+  propanePackEmpty   freight    gasStation 7.1%, generalStore 2.8%, residence 16.7%
+  jobBox             freight    residence 16.7%
+  note               delivery   autoShop 2.8%, generalStore 1.6%, workSite 10.0%, residence 2.2%, farm 1.7%, doctor 25.0%
+  tractorKeys        delivery   autoShop 2.8%, generalStore 1.6%, workSite 10.0%, residence 2.2%, farm 1.7%, doctor 25.0%
+  deck               delivery   autoShop 2.8%, generalStore 1.6%, workSite 10.0%, residence 2.2%, farm 1.7%, doctor 25.0%
+  propaneFull        delivery   gasStation 25.0%, generalStore 1.6%
+  propaneEmpty       delivery   autoShop 2.8%, workSite 10.0%, residence 2.2%, farm 1.7%, doctor 25.0%
+  eggs               fragile    farm 25.0%
+  scrapDrums         demolition farm 25.0%
+  jerryCan           delivery   gasStation 25.0%, strandedMotorist 33.3%
+  spareTire          delivery   strandedMotorist 33.3%
+  motoristRide       delivery   strandedMotorist 33.3%
+  tyres              freight    autoShop 33.3%
+  windshield         fragile    autoShop 33.3%
+  permissionSlips    delivery   school 50.0%
+  contracts          delivery   office 50.0%
+  payroll            delivery   office 50.0%
+  scienceFair        fragile    school 50.0%
+  oldSignLine        demolition workSite 50.0%
+  firewood           haul       firewoodYard 100.0%
+  takeout            delivery   foodVendor 100.0%
+  papers             papers     larrysHouse 100.0%
+  things that can never appear by the tables: none; never rolled in this sample: none
+
+== reward items: which givers can hand each out (an item no roster giver lists can never appear)
+  bagOfPeanuts       snack        gates C,B      share  0.05 %  givers: gasStation, generalStore, larrysHouse
+  gummyWorms         snack        gates C,B      share  0.04 %  givers: gasStation, generalStore, larrysHouse
+  spicyChips         gasSnack     gates C,B      share  0.02 %  givers: gasStation, larrysHouse
+  candyBar           gasSnack     gates C,B      share  0.01 %  givers: gasStation, larrysHouse
+  groceries          groceries    gates B,A      share  0.06 %  givers: farm, generalStore, larrysHouse
+  potato             produce      gates C,B      share  0.07 %  givers: farm, larrysHouse
+  spareTire          tires        gates A,S      share  0.16 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  emergencyGas       fuel         gates B,A      share  0.06 %  givers: gasStation, strandedMotorist, generalStore, tackleShop(rare pull), larrysHouse
+  jerryCan           fuel         gates A,S      share  0.03 %  givers: gasStation, strandedMotorist, generalStore, tackleShop(rare pull), larrysHouse
+  tirePlugKit        tires        gates B,A      share  0.10 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  rubberBedMat       bed          gates B,A      share  0.20 %  givers: workSite, firewoodYard, larrysHouse
+  bedliner           bed          gates A,S      share  0.02 %  givers: workSite, firewoodYard, larrysHouse
+  tireSport          tires        gates A,S      share  0.13 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  tireOffroad        tires        gates A,S      share  0.03 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  wheelSteel         tires        gates B,A      share  0.22 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  liftKit            suspension   gates B,A      share  0.02 %  givers: autoShop, farm, workSite, residence(rare pull), larrysHouse
+  springsOffroad     springs      gates B,A      share  0.02 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  dampersOffroad     springs      gates B,A      share  0.01 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  diffClutchLSD      drivetrain   gates A,S      share  0.04 %  givers: autoShop, farm, residence, larrysHouse
+  diffLSD            drivetrain   gates S        minDay 3 share  0.01 %  givers: autoShop, farm, residence, larrysHouse
+  compressor         tires        gates A,S      share  0.04 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  tireIron           recovery     gates A,S      share  0.11 %  givers: autoShop, strandedMotorist, farm, workSite, firewoodYard, generalStore, tackleShop(rare pull), larrysHouse
+  quickJack          recovery     gates A,S      share  0.09 %  givers: autoShop, strandedMotorist, farm, workSite, firewoodYard, generalStore, tackleShop(rare pull), larrysHouse
+  hiLiftJack         recovery     gates A,S      share  0.10 %  givers: autoShop, strandedMotorist, farm, workSite, firewoodYard, generalStore, tackleShop(rare pull), larrysHouse
+  airFilterStock     engine       gates B,A      share  0.15 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  exhaustHeaders     engine       gates C,B      share  0.02 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  exhaustRace        engine       gates A,S      share  0.02 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  chipRace           engine       gates A,S      share  0.01 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  stopLeak           engine       gates B,A      share  0.06 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  zipTies            recovery     gates B,A      share  0.32 %  givers: autoShop, strandedMotorist, farm, workSite, firewoodYard, generalStore, tackleShop(rare pull), larrysHouse
+  ductTape           recovery     gates B,A      share  0.25 %  givers: autoShop, strandedMotorist, farm, workSite, firewoodYard, generalStore, tackleShop(rare pull), larrysHouse
+  schoolLunch        lunch        gates B,A      share  0.06 %  givers: school(rare pull), larrysHouse
+  blanket            camp         gates B,A      share  0.40 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  airMattress        camp         gates B,A      share  0.39 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  shadeTarp          camp         gates B,A      share  0.10 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  sleepingPad        camp         gates A,S      share  0.46 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  quilt              camp         gates A,S      share  0.10 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  sleepingBag        camp         gates A,S      share  0.11 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  tent               camp         gates A,S      share  0.10 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  awning             camp         gates A,S      share  0.12 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  cookingKit         camp         gates A,S      share  0.11 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  deluxeSleepingPad  camp         gates S        share  0.02 %  givers: farm, firewoodYard, residence, generalStore, tackleShop, office(rare pull), larrysHouse
+  cooler             cooler       gates A,S      share  0.02 %  givers: tackleShop, larrysHouse
+  iceKing            iceKing      gates S        share  0.03 %  givers: residence, tackleShop, larrysHouse
+  bubbleWrap         protPad      gates A,S      share  0.04 %  givers: workSite, residence, generalStore, larrysHouse
+  furniturePad       protPad      gates B,A      share  0.02 %  givers: workSite, residence, generalStore, larrysHouse
+  heavyDutyPad       protPad      gates A,S      share  0.04 %  givers: workSite, residence, generalStore, larrysHouse
+  daypack            packDaypack  gates B,A      share  0.02 %  givers: strandedMotorist, farm, residence, generalStore, larrysHouse
+  duffel             packDuffel   gates A,S      share  0.10 %  givers: strandedMotorist, farm, workSite, firewoodYard, residence, generalStore, larrysHouse
+  rucksack           packRucksack gates A,S      share  0.07 %  givers: strandedMotorist, farm, workSite, residence, generalStore, larrysHouse
+  framePack          packFramePack gates S        share  0.06 %  givers: strandedMotorist, farm, residence, generalStore, larrysHouse
+  tireLT             tires        gates A,S      share  0.04 %  givers: autoShop, gasStation, strandedMotorist, farm, workSite, residence(rare pull), larrysHouse
+  springsOEM         springs      gates B,A      share  0.19 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  springsHD          springs      gates A,S      share  0.02 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  springsSport       springs      gates A,S      share  0.09 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  dampersOEM         springs      gates B,A      share  0.15 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  dampersHD          springs      gates A,S      share  0.02 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  dampersSport       springs      gates A,S      share  0.08 %  givers: autoShop, gasStation, farm, workSite, residence(rare pull), larrysHouse
+  brakesFrontStd     brakes       gates B,A      share  0.20 %  givers: autoShop, residence, larrysHouse
+  brakesFrontSport   brakes       gates A,S      share  0.13 %  givers: autoShop, residence, larrysHouse
+  brakesFrontRace    brakes       gates S        share  0.03 %  givers: autoShop, residence, larrysHouse
+  brakesRearStd      brakes       gates B,A      share  0.21 %  givers: autoShop, residence, larrysHouse
+  brakesRearSport    brakes       gates A,S      share  0.13 %  givers: autoShop, residence, larrysHouse
+  brakesRearRace     brakes       gates S        share  0.02 %  givers: autoShop, residence, larrysHouse
+  arbFrontStock      suspension   gates B,A      share  0.02 %  givers: autoShop, farm, workSite, residence(rare pull), larrysHouse
+  arbFrontSport      suspension   gates A,S      share  0.01 %  givers: autoShop, farm, workSite, residence(rare pull), larrysHouse
+  arbRearSport       suspension   gates A,S      share  0.02 %  givers: autoShop, farm, workSite, residence(rare pull), larrysHouse
+  axle345            drivetrain   gates B,A      share  0.06 %  givers: autoShop, farm, residence, larrysHouse
+  axle355            drivetrain   gates B,A      share  0.05 %  givers: autoShop, farm, residence, larrysHouse
+  axle373            drivetrain   gates B,A      share  0.10 %  givers: autoShop, farm, residence, larrysHouse
+  axle410            drivetrain   gates A,S      share  0.03 %  givers: autoShop, farm, residence, larrysHouse
+  diffOpen           drivetrain   gates B,A      share  0.13 %  givers: autoShop, farm, residence, larrysHouse
+  diffWelded         drivetrain   gates A,S      share  0.19 %  givers: autoShop, farm, residence, larrysHouse
+  radiatorStock      engine       gates B,A      share  0.01 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  headlightStock     engine       gates B,A      share  0.15 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  roofRack           bed          gates A,S      share  0.05 %  givers: workSite, firewoodYard, larrysHouse
+  bullBar            bed          gates A,S      share  0.06 %  givers: workSite, firewoodYard, larrysHouse
+  lightBar           bed          gates A,S      share  0.05 %  givers: workSite, firewoodYard, larrysHouse
+  intakeMod          engine       gates A,S      share  0.05 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  exhaustMod         engine       gates A,S      share  0.07 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  flywheelLight      engine       gates A,S      share  0.05 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  camsMod            engine       gates A,S      share  0.06 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  chipTune           engine       gates A,S      share  0.05 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  turbo              engine       gates S        share  0.01 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+  supercharger       engine       gates S        share  0.01 %  givers: autoShop, gasStation, strandedMotorist, residence(rare pull), office, larrysHouse
+
+wrote /private/tmp/claude-501/c300.json
