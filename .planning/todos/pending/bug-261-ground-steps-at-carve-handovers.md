@@ -118,7 +118,14 @@ a 2.5 m step at 484467394 (325, −1953) — and a run end at an underground jun
 green). Known N1 residual: where a funnel RETIRES into the hill it still falls through as today, so a self-pass rival can
 still step there; N1 + N2 shows one such, 1.3 m at 484467394 (323, −1948) (N2 keeps funnels alive further). N2: two designed portal mound faces get smaller and move (8.4 → 4.4 m, 7.0 → 3.4 m); the new 1.2 m step
 above; and visibly, on s1, the spur over a 27 m bent bore is cut down to a notch behind the portal. No DEC-538..544 limit is
-an earthwork-volume limit; their gates are in the gate runs below.
+an earthwork-volume limit; their gates ran green in every config below.
+
+Gates (`--serial`, options on through a NODE_OPTIONS preload, `wip/bug-261/preload.mjs`): off, 158 affected —
+`RUN-ALL: 155/156 gates green — FAILED: road-battery-gates.mjs` (road-clearance only, BUG-274; vertical-curvature PASS).
+N1, 104 road/terrain gates — `RUN-ALL: 101/102 gates green — FAILED: road-battery-gates.mjs` (road-clearance only).
+N2 — road-battery-gates (road-clearance only) and **tunnel-x-junction**: seed 663486240 (−2121, 1996) skin 0.27 m under the
+gate's funnel floor 15 m from an underground junction 36 m in (the gate models today's arc-measured funnel; N2 rises slower on
+a bend, so it reaches lower over the chamber — DEC-494 territory); the rest green (run split in three after an outside kill).
 
 ## Tracker
 - [x] Each cause measured apart (count per world, worst height) — 2026-12-01, 24 random worlds
