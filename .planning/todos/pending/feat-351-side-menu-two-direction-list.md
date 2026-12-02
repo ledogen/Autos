@@ -33,6 +33,7 @@ Keyboard direct keys are unchanged.
 - DEC-579, DEC-581. DEC-557's outcome (abandon lowest) stands.
 
 ## Open questions
+- The owner's placement idea (BUG-293 Log, 2026-12-01): the side menu ABOVE the job card with a left margin on the card, so nothing is pushed or covered. Build it on this branch as a second commit and shoot every state for his look. Not a ruling yet.
 
 ## Links
 - FEAT-349 (the study) · FEAT-352 (third layout)
