@@ -4,7 +4,7 @@ type: feature
 status: open
 severity: minor
 opened: 2026-12-01
-source: owner chat 2026-12-01 (DEC-580)
+source: owner chat 2026-12-01 (DEC-582)
 relates: FEAT-125, FEAT-349, DEC-431, DEC-465, DEC-467, src/gamepad.js, test/pad-e2e.mjs
 ---
 lane: unplaced
@@ -15,7 +15,7 @@ lane: unplaced
 Build after FEAT-351 (same files).
 
 ## Summary
-DEC-580: a third named layout beside Professor and Ventura Highway. RB upshifts, LB downshifts.
+DEC-582: a third named layout beside Professor and Ventura Highway. RB upshifts, LB downshifts.
 
 ## Description
 The owner fixed the name and the shoulder shifts. The rest is the build's [DEFAULT], his to change:
@@ -33,7 +33,7 @@ result card, the paper throw tap while aiming), which must be re-checked for a l
 - [ ] Owner hands-on
 
 ## Decisions
-- DEC-580.
+- DEC-582.
 
 ## Open questions
 - Clutch on X, handbrake on A, menu on B: the owner's to confirm or change.
