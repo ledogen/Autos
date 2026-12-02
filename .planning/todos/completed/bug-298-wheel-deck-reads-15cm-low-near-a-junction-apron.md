@@ -1,7 +1,7 @@
 ---
 id: BUG-298
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-02
 source: BUG-292 census (lane agent, 2026-12-02)
