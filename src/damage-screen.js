@@ -44,7 +44,7 @@
 
 import { TRACKS, DAMAGE_PARAMS, fatalMph } from './damage.js'
 import { CLASS_INFO, infoHtml } from '../data/component-info.js'
-import { keycap, hintPark, BACK_BUTTON, placeTip } from './park-badge.js'
+import { keycap, hintPark, BACK_BUTTON } from './park-badge.js'
 
 const REFRESH_S = 0.1      // 10 Hz — condition moves on the scale of minutes
 const DROP_ALERT = 0.03    // a part losing more than 3 points in one sample is a damage event
@@ -86,7 +86,7 @@ export const bandColor = (c) => BANDS.find(b => c >= b.min).color
 /** Condition as the eye should read it: a flat tire is failing however much tread it has left. */
 const shownCond = (m, id) => (TRACKS[id].cls === 'tire' && m.flat[TRACKS[id].wheel] ? 0 : m.get(id))
 const LIST_ROWS = 5
-const PANE_EMPTY = '<div class="dp-empty">Point at a part, or move the cursor to it, for its condition.</div>'   // FEAT-342 candidate layouts
+const PANE_EMPTY = '<div class="dp-empty">Point at a part, or move the cursor to it, for its condition.</div>'   // FEAT-342
 
 /** FEAT-126: a manualOnly track (the transmission) exists only on a truck with a manual fitted; FEAT-166:
  *  a clutchOnly track (the diff's packs) only with a clutch-type LSD. */
@@ -362,7 +362,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen .ds-ticks { position: relative; height: 12px; margin-top: 5px; color: var(--text-faint); }
 #dmg-screen .ds-ticks span { position: absolute; transform: translateX(-50%); }
 /* Pick mode: only what the job can pick stays live (.pickable); the side column becomes the picker. */
-#dmg-screen.picking .ds-side > .ds-sub, #dmg-screen.picking .ds-list, #dmg-screen.picking .ds-legend { display: none; }
+#dmg-screen.picking .ds-side > .ds-sub, #dmg-screen.picking .ds-list { display: none; }
 #dmg-screen .ds-pick { display: none; flex-direction: column; gap: 4px; }
 #dmg-screen.picking .ds-pick { display: flex; }
 #dmg-screen.picking .ds-part:not(.pickable), #dmg-screen.picking .ds-hit:not(.pickable),
@@ -385,72 +385,44 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen .ds-scroll { max-height: 160px; padding: 4px; margin: -4px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 #dmg-screen .dp-about { font-size: 12px; line-height: 1.4; color: var(--text-body); margin-top: 6px; }
 #dmg-screen .dp-hint { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
-#dmg-tip { display: none; position: fixed; z-index: 96; pointer-events: none; max-width: 260px;
-  background: rgba(10,12,14,0.95); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px;
-  font: 12px/1.45 var(--font); color: var(--text); }
-#dmg-tip .dt-name { color: var(--text-body); }
-#dmg-tip .dt-pct { font-size: 16px; font-weight: bold; }
 .info-part { color: var(--accent-story); }   /* FEAT-213: also used by the shop's (i) text */
 .info-item { color: var(--poi-text); }
-#dmg-tip .dt-extra { color: var(--bad-text); }
-#dmg-tip .dt-why { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); color: var(--text-dim);
-  white-space: normal; }
-/* FEAT-342 (DEC-573): TWO candidate layouts, picked by ?diag=a|b (read once, in the constructor). TEMPORARY: the owner picks one, the other
-   and the parameter and the unused .ds-pane rules are deleted. No parameter = today's layout, untouched. Layout only: the same rows,
-   the same cursor, the same parts. The pane is the part's detail pinned on the card (the hover card hides while a layout is on).
-   A: list LEFT, narrow (200 px), big diagram, detail strip UNDER the diagram.  B: list RIGHT, wide (360 px), smaller diagram, detail UNDER the list. */
-#dmg-screen .ds-pane { display: none; }
-#dmg-screen[class*="diag-"] ~ #dmg-tip { display: none !important; }
-#dmg-screen[class*="diag-"] .ds-body { display: grid; gap: 4px 18px; }
-#dmg-screen[class*="diag-"] .ds-pane { display: block; font: 12px/1.45 var(--font); color: var(--text); padding: 8px 10px 8px 12px;
+/* FEAT-342 (DEC-573, owner 2026-12-02: "Style B"): the wide list on the RIGHT, the truck on the left with the colour legend UNDER it (.ds-fig),
+   the part's detail (.ds-pane) directly under the list. One layout; the pane replaced the old hover card. */
+#dmg-screen .ds-body { display: grid; grid-template-columns: 300px 360px; grid-template-areas: "fig side" "fig pane"; gap: 4px 18px; align-items: start; }
+#dmg-screen .ds-pane { grid-area: pane; font: 12px/1.45 var(--font); color: var(--text); padding: 8px 10px 8px 12px;
   border: 1px solid var(--line); border-left: 6px solid var(--r-ink, var(--line)); min-height: 4.4em; box-sizing: border-box; }
 #dmg-screen .ds-pane .dt-pct { font-size: 16px; font-weight: bold; margin-right: 8px; }
 #dmg-screen .ds-pane .dt-name { font-weight: 700; }
 #dmg-screen .ds-pane .dt-extra { color: var(--bad-text); }
 #dmg-screen .ds-pane .dt-why { margin-top: 4px; color: var(--text-dim); }
 #dmg-screen .ds-pane .dp-empty { color: var(--text-dim); }
-#dmg-screen[class*="diag-"] .ds-list { padding: 4px 4px 2px; margin: -4px -4px 0; }   /* 4 px of air: the focus ring is never clipped on the last row */
-#dmg-screen[class*="diag-"] .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); }
-#dmg-screen[class*="diag-"] .ds-row:last-child { border-bottom-color: transparent; }
-body.roamer #dmg-screen[class*="diag-"] .ds-row:hover, body.roamer #dmg-screen[class*="diag-"] .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
-/* Round two (DEC-586): the colour legend sits UNDER the truck (.ds-fig = drawing + legend, the legend as wide as the drawing), and a short list
-   fills its column: the rows share the column's height instead of leaving a hole under them. */
-#dmg-screen .ds-fig { display: flex; flex-direction: column; justify-self: center; }
+#dmg-screen .ds-list { padding: 4px 0 2px; margin: -4px 0 0; flex: 1; display: flex; flex-direction: column; }   /* 4 px of air above: the focus ring is never clipped */
+#dmg-screen .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); padding: 8px 10px;
+  flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
+#dmg-screen .ds-row:last-child { border-bottom-color: transparent; }
+body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
+#dmg-screen .dr-top { font-size: 14px; }
+/* The legend sits UNDER the truck, as wide as the drawing; a short list fills its column: the rows share the height. */
+#dmg-screen .ds-fig { grid-area: fig; align-self: center; display: flex; flex-direction: column; justify-self: center; }
 #dmg-screen .ds-fig .ds-legend { margin-top: 6px; }
-#dmg-screen[class*="diag-"] .ds-side { display: flex; flex-direction: column; }
-#dmg-screen[class*="diag-"] .ds-list { flex: 1; display: flex; flex-direction: column; }
-#dmg-screen[class*="diag-"] .ds-row { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
-/* A: narrow list on the left, the truck large, the strip under it */
-#dmg-screen.diag-a .ds-body { grid-template-columns: 200px 460px; grid-template-areas: "side fig" "side pane"; }
-#dmg-screen.diag-a .ds-side { grid-area: side; width: auto; }
-#dmg-screen.diag-a .ds-fig { grid-area: fig; }
-#dmg-screen.diag-a .ds-svg { height: calc(min(62vh, 470px) / var(--ui-zoom, 1)); }
-#dmg-screen.diag-a .ds-pane { grid-area: pane; }
-/* B: wide list on the right, the truck smaller, the detail directly under the list */
-#dmg-screen.diag-b .ds-body { grid-template-columns: 300px 360px; grid-template-areas: "fig side" "fig pane"; align-items: start; }
-#dmg-screen.diag-b .ds-fig { grid-area: fig; align-self: center; }
-#dmg-screen.diag-b .ds-svg { height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
-#dmg-screen.diag-b .ds-side { grid-area: side; width: auto; }
-#dmg-screen.diag-b .ds-pane { grid-area: pane; }
-#dmg-screen.diag-b .ds-row { padding: 8px 10px; }
-#dmg-screen.diag-b .dr-top { font-size: 14px; }
-/* Big UI (1.4x zoom, 514 css px of a 720 screen): shorter drawing, tighter rows */
-/* Round two (DEC-586): the window keeps the on-screen width it has at normal size (718 px, so 513 css px here); the columns give way, the text grows.
-   The description takes the whole width under both columns; the list is only as tall as the drawing and scrolls (contain: size = it asks the row for no height). */
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
-html[data-ui-scale=big] #dmg-screen.diag-a .ds-body { grid-template-columns: 170px minmax(0, 1fr); grid-template-areas: "side fig" "pane pane"; }
-html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; }
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-side { contain: size; }
-html[data-ui-scale=big] #dmg-screen.diag-b .ds-body { align-items: stretch; }
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-list { min-height: 0; overflow-y: auto; }
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-pane { min-height: 0; }
-html[data-ui-scale=big] #dmg-screen.diag-a .ds-svg { height: calc(27vh / var(--ui-zoom)); }
-html[data-ui-scale=big] #dmg-screen.diag-b .ds-svg { height: calc(27vh / var(--ui-zoom)); }
-html[data-ui-scale=big] #dmg-screen.diag-b .ds-row { padding: 3px 8px; }
-html[data-ui-scale=big] #dmg-screen.diag-b .dr-top { font-size: 12px; }
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .dr-sym { line-height: 1.2; margin-top: 0; }
-html[data-ui-scale=big] #dmg-screen[class*="diag-"] .ds-fig .ds-legend { margin-top: 4px; }
+#dmg-screen .ds-svg { height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
+#dmg-screen .ds-side { grid-area: side; width: auto; display: flex; flex-direction: column; }
+/* Big UI (1.4x zoom, 514 css px of a 720 screen): the window keeps the on-screen width it has at normal size (718 px, so 513 css px here); the
+   columns give way, the text grows. The description takes the whole width under both columns; the list is only as tall as the drawing and
+   scrolls (contain: size = it asks the row for no height); .more fades its bottom edge while rows are hidden below. */
+html[data-ui-scale=big] #dmg-screen .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
+html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; align-items: stretch; }
+html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
+html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
+html[data-ui-scale=big] #dmg-screen .ds-list { min-height: 0; overflow-y: auto; }
+#dmg-screen .ds-list.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+html[data-ui-scale=big] #dmg-screen .ds-pane { min-height: 0; }
+html[data-ui-scale=big] #dmg-screen .ds-svg { height: calc(27vh / var(--ui-zoom)); }
+html[data-ui-scale=big] #dmg-screen .ds-row { padding: 3px 8px; }
+html[data-ui-scale=big] #dmg-screen .dr-top { font-size: 12px; }
+html[data-ui-scale=big] #dmg-screen .dr-sym { line-height: 1.2; margin-top: 0; }
+html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
 `
 
 export class DamageScreen {
@@ -464,7 +436,7 @@ export class DamageScreen {
     this.vehicleState = vehicleState
     this.isSuppressed = isSuppressed
     // FEAT-165 (owner 2026-11-04: "we should be able to tell if a tire is standard or old"): main.js sets
-    // this to the fitted part's name for a track; a tire's row and tip then say which tire is on.
+    // this to the fitted part's name for a track; a tire's row and pane then say which tire is on.
     this.partName = null
     this.isOpen = false
     this.alerting = false
@@ -497,16 +469,14 @@ export class DamageScreen {
     // The screen.
     this.screen = document.createElement('div')
     this.screen.id = 'dmg-screen'
-    const diag = new URLSearchParams(location.search).get('diag')   // FEAT-342: temporary layout switch, see the CSS note
-    if (diag === 'a' || diag === 'b') this.screen.classList.add(`diag-${diag}`)
     this.screen.innerHTML =
       `<div class="ds-card">`
       + `<div class="ds-head"><span class="ds-title"></span></div>`
-      + `<div class="ds-body">${diag ? `<div class="ds-fig">${buildPictogram()}<div class="ds-legend">${buildLegend()}</div></div>` : buildPictogram()}`
+      + `<div class="ds-body"><div class="ds-fig">${buildPictogram()}<div class="ds-legend">${buildLegend()}</div></div>`
       + `<div class="ds-pane"></div>`
       + `<div class="ds-side"><div class="ds-sub">Worst parts</div><div class="ds-list"></div><div class="ds-pick"></div>`
       + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
-      + `${diag ? '' : `<div class="ds-legend">${buildLegend()}</div>`}</div></div>`
+      + `</div></div>`
       + BACK_BUTTON
       + `</div>`
     document.body.appendChild(this.screen)
@@ -529,6 +499,7 @@ export class DamageScreen {
       return live[live.indexOf(el) + dx] ?? null
     }
     this.listEl = this.screen.querySelector('.ds-list')
+    this.listEl.addEventListener('scroll', () => this._cue())
     this.pickEl = this.screen.querySelector('.ds-pick')
     this.titleEl = this.screen.querySelector('.ds-title')
     this.paneEl = this.screen.querySelector('.ds-pane')
@@ -546,15 +517,11 @@ export class DamageScreen {
       else if (e.target.closest('[data-act="swap"]')) this.onSwap?.()
     })
 
-    // Hover card.
-    this.tip = document.createElement('div')
-    this.tip.id = 'dmg-tip'
-    document.body.appendChild(this.tip)
+    // The detail pane follows the hovered part.
     this.screen.addEventListener('mousemove', (e) => {
       // closest(): a list row and an SVG part both carry data-track, so hovering either lights both.
       const id = e.target?.closest?.('[data-track]')?.dataset.track || null
       if (id !== this._hover) this._setHover(id)
-      if (id) placeTip(this.tip, e)   // FEAT-327: Big-zoom safe
     })
     this.screen.addEventListener('mouseleave', () => this._setHover(null))
 
@@ -735,7 +702,7 @@ export class DamageScreen {
 
     if (this.isOpen && !this.vehicleState.parked) this.close()   // driving away
     this._paintIcon()
-    if (this.isOpen) { this._paintScreen(); if (this._hover) this._renderTip(this._hover) }
+    if (this.isOpen) { this._paintScreen(); if (this._hover) this._fillPane(this._hover) }
   }
 
   // ── rendering ────────────────────────────────────────────────────────────────────────────────
@@ -772,6 +739,13 @@ export class DamageScreen {
       else if (t.cls === 'alignment') el.innerHTML = alignText(m, t.wheel, el.getAttribute('x'))
     }
     this._renderList()
+    this._cue()
+  }
+
+  /** Big UI scrolls the list: .more fades its bottom edge while rows are hidden below (a scroll cue, no new colour). */
+  _cue () {
+    const l = this.listEl
+    l.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 2)
   }
 
   /** The five worst parts, a flat tire counting as zero. Rebuilt only when what it shows changes. */
@@ -799,28 +773,25 @@ export class DamageScreen {
     const all = () => [...this.parts, ...this.listEl.children]
     if (this._hover) for (const el of all()) if (el.dataset.track === this._hover) el.classList.remove('hot')
     this._hover = id
-    if (!id) { this.tip.style.display = 'none'; this.paneEl.innerHTML = PANE_EMPTY; return }
+    if (!id) { this.paneEl.innerHTML = PANE_EMPTY; return }
     for (const el of all()) if (el.dataset.track === id) el.classList.add('hot')
-    this._renderTip(id)
-    this.tip.style.display = 'block'
+    this._fillPane(id)
   }
 
-  _renderTip (id) { this._fillTip(id); this.paneEl.innerHTML = this.tip.innerHTML }
-
-  _fillTip (id) {
+  _fillPane (id) {
     const m = this.model
     const t = TRACKS[id]
     const c = m.get(id)
     if (this._job && !this._job.tracks && (t.cls === 'tire' || t.cls === 'wheel')) {
       // Pick mode: the corner as a whole — what you are choosing between.
       const C = CORNERS[t.wheel], tc = shownCond(m, `tire${C}`)
-      this.tip.innerHTML = `<div class="dt-name">${CORNER_NAME[t.wheel]}</div>`
+      this.paneEl.innerHTML = `<div class="dt-name">${CORNER_NAME[t.wheel]}</div>`
         + `<div>${this._job.note?.(t.wheel) ?? 'Tire'} <b style="color:${bandColor(tc)}">${pct(m.get(`tire${C}`))}</b>`
         + `${m.flat[t.wheel] ? ' <span class="dt-extra">flat</span>' : ''}</div>`
         + `<div>Wheel <b style="color:${bandColor(m.get(`wheel${C}`))}">${pct(m.get(`wheel${C}`))}</b></div>`
       return
     }
-    this.tip.innerHTML =
+    this.paneEl.innerHTML =
       `<div class="dt-name">${this._label(id)}</div>`
       + `<div class="dt-pct" style="color:${bandColor(shownCond(m, id))}">${Math.round(c * 100)}%</div>`
       + symptoms(m, id).map(l => `<div class="dt-extra">${l}</div>`).join('')
