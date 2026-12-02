@@ -217,6 +217,7 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
   clears the store, so a run saved twice and won leaves three self-contained files. Read it with
   `node tools/run-log-summary.mjs <file…>` (several files of one run are stitched by first timestamp; a log that does not start at the
   run's start gets a WARNING); for one event, `grep`/`jq` it.
+- **Save from a run log:** `node tools/save-from-log.mjs <log.jsonl> --base=<save.json> --out=<file>` rebuilds the one save slot at the log's end (EXACT/DERIVED/BASE table on stdout); header explains the base.
 - **Physics identity proof:** `node test/fingerprint-physics.mjs --out=a.json [--compare=b.json]` — running full-state hash over 900 steps on bumpy ground, round and out-of-round tires.
 - **Regression gates (registered in `test/gates.mjs`):** `npm test` runs **only the AFFECTED gates** — those
   whose transitive import closure (computed live by `run-all.mjs`, + each gate's `extraDeps`) intersects
