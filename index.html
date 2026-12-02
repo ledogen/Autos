@@ -1672,6 +1672,8 @@
     body.roamer #map-list .ml-desc, body.roamer #map-list .ml-none { color: var(--r-dim); }
     body.roamer #map-list .ml-price { color: var(--r-money); }
     body.roamer #map-list .ml-bar { border-color: var(--r-ink); }
+    /* BUG-219 (DEC-587): at a giver the list column is gone and the legend sits in the sheet's top-right corner (the offer card is bottom-centre, the scale bar and contour note bottom). */
+    #map-window > #map-legend.corner { position: absolute; top: 12px; right: 12px; width: 300px; margin: 0; }
     #map-legend { flex: 0 0 auto; display: block; width: calc(100% - 24px); margin: auto 12px 12px; }   /* FEAT-327: auto top margin pins it to the column's bottom */
     /* FEAT-67: the offer card docks in the map's corners — nothing may sit on top of it. */
     body.map-open #quickjob-btn { visibility: hidden; }
