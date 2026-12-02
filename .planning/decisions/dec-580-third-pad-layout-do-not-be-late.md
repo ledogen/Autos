@@ -2,7 +2,7 @@
 id: DEC-580
 status: standing
 decided: 2026-12-01
-area: controls
+area: ui
 governs: FEAT-352, FEAT-125, src/gamepad.js, pad layout, controller, PAD_LAYOUTS, shoulder shifting
 supersedes:
 ---
