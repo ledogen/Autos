@@ -13,7 +13,7 @@ import { NM_TO_LBFT, KW_TO_HP } from './units.js'
 
 export const DYNO_STEP_RPM = 50
 /** The plot box, in SVG units (the card's body is ~490 CSS px wide, so 1 unit ≈ 1 px and the 12-unit labels read 12 px). */
-export const DYNO_BOX = { W: 480, H: 112, L: 30, R: 4, T: 6, B: 16 }
+export const DYNO_BOX = { W: 480, H: 88, L: 30, R: 4, T: 6, B: 16 }   // H: the open row (text, sheet, two buttons) fits Big UI's 1280×720 card
 
 /** A part the dyno is drawn for: it changes the torque curve or the limiter (the light flywheel changes neither). */
 export const isPowerMod = (id) => !!(PARTS[id]?.torque || PARTS[id]?.redlineRpm)
@@ -60,5 +60,5 @@ export function dynoHtml (id, engine) {
   }
   const redTxt = stock.redline === mod.redline ? `redline ${mod.redline}` : `redline ${stock.redline} → ${mod.redline}`
   return svg + `<div class="sv-dyleg"><span><i class="hp"></i>power ${peak(hp, 'hp')}</span><span><i class="tq"></i>torque ${peak(lbft, 'lb·ft')}</span></div>`
-    + `<div class="sv-dyleg"><span>thin = stock · bold = with this · rpm × 1000</span><span><i class="red"></i>${redTxt}</span></div>`
+    + `<div class="sv-dyleg"><span>thin = stock · rpm × 1000</span><span><i class="red"></i>${redTxt}</span></div>`
 }
