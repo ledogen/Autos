@@ -22,7 +22,7 @@ Sheet: `/Users/ledogen/CodeShit/CarGame/wip/bug-292-sheets/bug292-wheel-trace.pn
 ## Summary
 The claimed step (2·l·tan(φ/2)·grade at each centre-line vertex) does not exist in the deck the wheels ride, nor in the
 ribbon mesh or the collider. Every surface reader resolves a point onto the run's ANALYTIC centre line (`_refineFrame`,
-`src/road.js:8957`; the ribbon frames its sections on the same tangent, `runFrameAt` `src/road.js:13930`, BUG-153), and that
+`src/road.js:8954`; the ribbon frames its sections on the same tangent, `runFrameAt` `src/road.js:13930`, BUG-153), and that
 curve has no vertices. The step lives in `test/bank-reversal-census.mjs:78-79` (before this branch): it placed each wheel
 point on the POLYLINE with the normal of a ±0.25 m chord, which swings by φ across a vertex, so the off-centre point jumped
 2·l·tan(φ/2) along the road (backwards on the inside of the bend). The closed form describes that frame exactly (ratio
