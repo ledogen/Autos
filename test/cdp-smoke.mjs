@@ -1840,6 +1840,11 @@ const STEPS = [
       return others.map(e => { const o = R(e); return { id: e.id || e.className, w: Math.min(c[2], o[2]) - Math.max(c[0], o[0]), h: Math.min(c[3], o[3]) - Math.max(c[1], o[1]) } })
         .filter(o => o.w > 0.5 && o.h > 0.5) })()`)
     const over = []
+    // The tow row hides on any POI's ground (_atPoi), and the full run arrives here parked at the expedition camp: stand 150 m off first.
+    if (await js('document.getElementById("recovery-row").style.display !== "flex"')) {
+      const p = await js('({ x: window.__vs.position.x + 150, z: window.__vs.position.z, h: 0 })')
+      await seat(p.x, p.z, p.h)
+    }
     for (const hasJob of [false, true]) {
       if (hasJob) {
         await js('window.__mission().enter()')
