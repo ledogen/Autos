@@ -16,6 +16,7 @@
  */
 
 import { playSample, loopSample, fadeOut } from './sample-audio.js'   // FEAT-344 (a cycle: only used at call time)
+import { exhaustIr } from './exhaust-ir.js'
 
 let ctx = null
 let master = null        // GainNode — overall volume
@@ -330,6 +331,7 @@ export function setAudioPageActive (on) {
 //   loops → muffler (ConvolverNode — WebAudio's convolution node, loaded with engine-sim's own stock
 //   IR, proven to reproduce the sim's stock sound exactly) ─┬─ cabin ───────────────────────┬─ trim → out
 //                                                          └─ exterior (shelves + ground) ─┘
+// FEAT-189: a fitted mod exhaust swaps the muffler's IR for its own (setExhaustIr, src/exhaust-ir.js).
 // No air-noise stage. engine-sim's V knob only noise-modulates the 0.99·f half of its signal, and the
 // dry signal is dominated by the OTHER half, 0.01·f′ (f′ = df/dt, so it is ×441 per sample-step).
 // The 2026-10-18 first build multiplied the WHOLE loop by noise and turned the engine into hiss.
@@ -374,6 +376,9 @@ const GROUND_GAIN = 0.7             // ~−3 dB: asphalt reflects most of it, th
 const bakes = {}          // engine → null (none / loading) | { loudest, rows: [{ rpm, voices: [voice × 3] }], motor: [voice] }
 let activeEngine = null
 let muffler = null        // ConvolverNode — every engine's voices connect here
+let stockIr = null        // AudioBuffer — engine-sim's stock muffler IR (the stock exhaust)
+let exhaustSpec = null    // the fitted exhaust part's `ir` (data/parts.js), null = stock (setExhaustIr)
+const exhaustIrs = new Map()   // `ir` spec → its AudioBuffer, built once per exhaust (src/exhaust-ir.js, ~30 ms)
 let bakeTrim = null       // GainNode — per-engine trim (ENGINE_TRIM_DB), ahead of the compressor
 let comp = null           // DynamicsCompressorNode — the mild engine compressor (COMPRESSOR below)
 let compRatio = 2
@@ -421,7 +426,8 @@ async function ensureExhaust () {
   limiter.connect(getWorldBus())
   muffler = ctx.createConvolver()
   muffler.normalize = false         // engine-sim applies the IR raw; normalising would re-level it
-  muffler.buffer = ir
+  stockIr = ir
+  muffler.buffer = exhaustBuffer(exhaustSpec)
   cabin = ctx.createGain()
   muffler.connect(cabin)
   cabin.connect(bakeTrim)
@@ -443,6 +449,30 @@ async function ensureExhaust () {
   ground.connect(groundGain)
   groundGain.connect(outside)
   outside.connect(bakeTrim)
+}
+
+/** The muffler's IR for an exhaust's `ir` spec: the stock IR, or the stock IR coloured by the part (src/exhaust-ir.js). */
+function exhaustBuffer (spec) {
+  if (!spec) return stockIr
+  let b = exhaustIrs.get(spec)
+  if (!b) {
+    const x = exhaustIr(stockIr.getChannelData(0), spec, stockIr.sampleRate)
+    b = ctx.createBuffer(1, x.length, stockIr.sampleRate)
+    b.copyToChannel(x, 0)
+    exhaustIrs.set(spec, b)
+  }
+  return b
+}
+
+/**
+ * FEAT-189 (DEC-595: "each exhaust should get its own IR"): the fitted exhaust's sound. `spec` is its part's `ir`
+ * (params.exhaustIr, set by src/parts.js engineFor), null = the stock exhaust. Called every frame; acts on a change only.
+ * The swap is one buffer on the ONE muffler convolver (no second node): the mod IRs run 0.29 s against the stock 0.23 s.
+ */
+export function setExhaustIr (spec = null) {
+  if (spec === exhaustSpec) return
+  exhaustSpec = spec
+  if (muffler) muffler.buffer = exhaustBuffer(spec)
 }
 
 /**

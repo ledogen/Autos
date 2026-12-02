@@ -84,6 +84,7 @@ export function engineFor (fitted) {
         // An unmodded, untuned engine keeps its own curve object (free roam's stock V6 is bit-identical to main).
         engineTorqueCurve: !mods.length && (e.torqueX ?? 1) === 1 ? c : [...rpms].sort((a, b) => a - b).map(r => [r, engineTorqueAt(r, c) * gain(r)]),
         engineInertia: mods.reduce((J, m) => J * (m.inertiaX ?? 1), base.engineInertia),
+        exhaustIr: PARTS[fitted.exhaust]?.ir ?? null,   // FEAT-189: the exhaust's sound (src/engine-audio.js setExhaustIr)
     }
 }
 
