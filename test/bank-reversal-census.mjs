@@ -232,11 +232,12 @@ for (const S of SEEDS) {
   console.log(`seed ${S}: ${km.toFixed(1)} km plain road, ${nRev} reversals, ${nCorner} slew corners  (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
 }
 
-const d4 = (a) => `${cm(pct(a, 0.5))} / ${cm(pct(a, 0.9))} / ${cm(pct(a, 0.99))} / ${cm(Math.max(...a))}`
+const mx = (a) => a.reduce((m, v) => (v > m ? v : m), -Infinity)
+const d4 = (a) => `${cm(pct(a, 0.5))} / ${cm(pct(a, 0.9))} / ${cm(pct(a, 0.99))} / ${cm(mx(a))}`
 const share = (a, t) => `${(100 * a.filter(v => v > t).length / (a.length || 1)).toFixed(1)} %`
 console.log(`\n${SEEDS.length} seeds, ${RUNS} runs, ${KM.toFixed(1)} km of plain road (r ≤ ${RAD} m of the spawn probe base)`)
 const sl = revs.filter(e => e.slewLimited)
-console.log(`reversals (bank ≤ −${B}° → ≥ +${B}° in one run): ${revs.length} = ${(revs.length / KM).toFixed(2)} per km; at the slew limit ${sl.length}; swing median ${pct(revs.map(e => e.swing), 0.5).toFixed(1)}°, p90 ${pct(revs.map(e => e.swing), 0.9).toFixed(1)}°, worst ${Math.max(...revs.map(e => e.swing)).toFixed(1)}°`)
+console.log(`reversals (bank ≤ −${B}° → ≥ +${B}° in one run): ${revs.length} = ${(revs.length / KM).toFixed(2)} per km; at the slew limit ${sl.length}; swing median ${pct(revs.map(e => e.swing), 0.5).toFixed(1)}°, p90 ${pct(revs.map(e => e.swing), 0.9).toFixed(1)}°, worst ${mx(revs.map(e => e.swing)).toFixed(1)}°`)
 console.log(`slew corners (rate limit starts/stops binding): ${corners.length} = ${(corners.length / KM).toFixed(2)} per km; rate change at the corner median ${pct(corners.map(c => c.dRate), 0.5).toFixed(2)} °/m`)
 console.log(`bumps are median / p90 / p99 / worst, cm, 8 m straightedge unless said; worst wheel of the pair; 0.3 g at ${V} m/s = ${cm(T8)} cm`)
 LANES.forEach((l, j) => {
@@ -260,6 +261,6 @@ for (const e of revs.slice().sort((a, b) => b.m[1].track - a.m[1].track).slice(0
 console.log(`\ncures at every reversal (worst over its window ±16 m; median / p90 / worst cm) · cost over all plain road (bank support short of target)`)
 console.log(`variant | bank part centred | bank part in lane | track in lane | in lane > 0.3 g | short > 0.02 g | short p99 / worst (g)`)
 for (const [name, VV] of Object.entries(VARS)) {
-  const f = (a) => `${cm(pct(a, 0.5))} / ${cm(pct(a, 0.9))} / ${cm(Math.max(...a))}`
-  console.log(`${name} | ${f(VV.bank[0])} | ${f(VV.bank[1])} | ${f(VV.track[1])} | ${share(VV.track[1], T8)} | ${share(VV.cost, 0.02)} | ${pct(VV.cost, 0.99).toFixed(3)} / ${Math.max(...VV.cost).toFixed(3)}`)
+  const f = (a) => `${cm(pct(a, 0.5))} / ${cm(pct(a, 0.9))} / ${cm(mx(a))}`
+  console.log(`${name} | ${f(VV.bank[0])} | ${f(VV.bank[1])} | ${f(VV.track[1])} | ${share(VV.track[1], T8)} | ${share(VV.cost, 0.02)} | ${pct(VV.cost, 0.99).toFixed(3)} / ${mx(VV.cost).toFixed(3)}`)
 }
