@@ -12519,11 +12519,16 @@ export class RoadSystem {
         if (!cs) return null
         // BUG-261 N2 (prototype, `boreFunnelPlane`): the rise is the probe's straight distance in from the nearer portal's
         // PLANE, not the projected foot's arc — inside a bend that arc runs at R/(R − lat) per metre walked and jumps past
-        // the centre of curvature. 0 on the portal line either way, so C0 with the approach cut.
+        // the centre of curvature. 0 on the portal line either way, so C0 with the approach cut. The nearer of the two
+        // planes (min), so a short bent bore does not step where its nearer portal changes.
         if (this._params?.boreFunnelPlane && wx !== undefined) {
-            const e = this._network.get(runKey), atA = dIn === aArc - sp.s0, sP = atA ? sp.s0 : sp.s1
-            const P = _polyAtCum(e.points, e.polyCum, sP), t = _polyTangentAtCum(e.points, e.polyCum, sP, atA)
-            dIn = Math.max(0, (wx - P.x) * t.x + (wz - P.z) * t.z)
+            const e = this._network.get(runKey), ug = this._undergroundNodes(), L = e.polyCum.at(-1)
+            const plane = (sP, fwd) => {
+                const P = _polyAtCum(e.points, e.polyCum, sP), t = _polyTangentAtCum(e.points, e.polyCum, sP, fwd)
+                return Math.max(0, (wx - P.x) * t.x + (wz - P.z) * t.z)
+            }
+            dIn = Math.min(sp.s0 <= 1 && ug.has(runKey + '|A') ? Infinity : plane(sp.s0, true),
+                sp.s1 >= L - 1 && ug.has(runKey + '|B') ? Infinity : plane(sp.s1, false))
         }
         let liftedY = cs.gradeY + dIn * BORE_NOTCH_SLOPE
         const rm = (this._params?.tunnelBoreRadius ?? 8) + BORE_MOUND_M
