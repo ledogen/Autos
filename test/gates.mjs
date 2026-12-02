@@ -453,6 +453,8 @@ export const GATES = [
     desc: 'FEAT-345: reverse whine mesh rate from shaft speed and tooth count; silent unless a manual is in reverse' },
   { file: 'audio-clock-guard.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
     desc: 'PERF-47: every per-frame audio update is guarded against a bad clock' },
+  { file: 'crank-sounds.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
+    desc: 'BUG-294: while the starter cranks only the recorded crank sounds; the engine-sim motoring rows are key-off only' },
   { file: 'page-scripts.mjs', subsystem: 'docs', cost: 'fast', extraDeps: ['.planning/pages'],
     desc: 'Every inline script in the tracker pages (.planning/pages/*.html) parses' },
   { file: 'cdp-smoke.mjs', subsystem: 'app', cost: 'heavy', browser: true, extraDeps: ['src', 'data', 'index.html', 'vite.config.js'],
