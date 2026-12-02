@@ -19,6 +19,8 @@ import { pad, PAD_PARAMS } from './gamepad.js'
 import { padHit } from './pad-rumble.js'   // FEAT-247
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { REV_THRESHOLD } from './drivetrain.js'
+import { optimalSlipAngle, turnForceStick } from './tire.js'          // FEAT-338: pure functions only — no engine, no Three.js
+import { oversteering } from './traction.js'
 import { stepParkBrake } from './park-brake.js'
 
 // ── Keyboard input state (module-private) ────────────────────────────────────
@@ -90,6 +92,61 @@ export function setSteerRateScale (f) { _steerRateScale = Math.max(0, Math.min(1
 // takes it away the moment the player touches a driving control). Free-cam does not gate it: you can fly round and watch.
 let _auto = null
 export function setAutoDriver (c) { _auto = c }
+
+/**
+ * FEAT-338: the front axle's travel in the body frame. v_f = v + ω × (a·forward), a = wheelbase·weightRear (CG to the
+ * front axle, as suspension.js places it). theta = atan2(v_f·left, v_f·forward) [rad, + left]: the front slip angle is
+ * then α_f = δ − theta. vLong = v_f·forward, speed = its ground-plane magnitude [m/s], yaw = ω·up [rad/s, + left].
+ */
+export function frontAxleTravel (vs, params) {
+  const { x, y, z, w } = vs.quaternion, v = vs.velocity, o = vs.angularVelocity
+  const fx = -2 * (x * z + w * y), fy = -2 * (y * z - w * x), fz = -(1 - 2 * (x * x + y * y))   // forward = −Z
+  const lx = -(1 - 2 * (y * y + z * z)), ly = -2 * (x * y + w * z), lz = -2 * (x * z - w * y)   // left = −X
+  const a = params.wheelbase * params.weightRear
+  const vx = v.x + a * (o.y * fz - o.z * fy), vy = v.y + a * (o.z * fx - o.x * fz), vz = v.z + a * (o.x * fy - o.y * fx)
+  const vLong = vx * fx + vy * fy + vz * fz, vLat = vx * lx + vy * ly + vz * lz
+  return { theta: Math.atan2(vLat, vLong), vLong, speed: Math.hypot(vLat, vLong),
+    yaw: o.x * 2 * (x * y - w * z) + o.y * (1 - 2 * (x * x + z * z)) + o.z * 2 * (y * z + w * x) }
+}
+
+/**
+ * FEAT-338 (DEC-537): the slip window a human's steering lives in while either assist is on — { lo, hi, centre } [rad].
+ * θ_f (low-passed, steerSlipTau) and α* = steerSlipFrac·optimalSlipAngle; w blends 0 → 1 over steerSlipVLo…VHi of
+ * front-axle speed (0 in reverse), and at w = 0 the window is plain full lock either side of straight.
+ *   Steering assist alone: centre 0, each side capped at clamp(±θ_f + α*, 0, full lock) — full stick puts the front at α*
+ *     on turn-in, and steering INTO a spin past α* gets nothing. Oversteer assist: centre G·θ_f (G = oversteerGain), each
+ *     edge the nearer of G·θ_f ± α* and θ_f ± α* (in full lock): at G = 1 the stick commands the front slip angle and hands
+ *     off the wheels follow the front axle's travel; DEC-585 runs G = 0.5, half that self-countersteer, and the edges
+ *     still never put the front past α*.
+ *   With the steering assist on (alone or with the other), while the truck oversteers (traction.js's ESC test) the
+ *     countersteer side opens to full lock, so a slide can be caught at once. Both on = the oversteer assist's window
+ *     plus that unlock; its turn-in edge is never past the steering assist's cap.
+ */
+function slipSteerWindow (vs, params, dt) {
+  const P = PAD_PARAMS, full = params.maxSteerAngle
+  const { theta, vLong, speed, yaw } = frontAxleTravel(vs, params)
+  vs.steerSlipTheta = vs.steerSlipTheta == null ? theta : vs.steerSlipTheta + (theta - vs.steerSlipTheta) * Math.min(1, dt / P.steerSlipTau)
+  const th = vs.steerSlipTheta
+  // The blend reads the front axle's SPEED, not its forward part: deep in a spin v_long falls while the truck is still fast.
+  const w = vLong <= 0 ? 0 : Math.max(0, Math.min(1, (speed - P.steerSlipVLo) / (P.steerSlipVHi - P.steerSlipVLo)))
+  const aStar = P.steerSlipFrac * optimalSlipAngle(params)
+  const clampF = (v) => Math.max(-full, Math.min(full, v))
+  let lo, hi, centre
+  if (P.oversteerAssist) {
+    // DEC-585: centre G·θ_f, half the self-countersteer. Each edge is the nearer of G·θ_f ± α* and θ_f ± α*, so the stick
+    // never asks the front for more slip than α*: past it there is no more turning force, only scrub.
+    const c1 = th * w, span = full + (aStar - full) * w
+    centre = clampF(P.oversteerGain * c1)
+    hi = Math.min(full, Math.min(centre, c1) + span); lo = Math.max(-full, Math.max(centre, c1) - span)
+  } else {
+    centre = 0
+    hi = full + (Math.max(0, Math.min(full, th + aStar)) - full) * w
+    lo = -(full + (Math.max(0, Math.min(full, -th + aStar)) - full) * w)
+  }
+  let open = 0   // the side the unlock opened (+1 left / hi, −1 right / lo)
+  if (P.steerAssist && w > 0 && oversteering(vLong, vs.steerAngle, yaw, params)) { if (yaw > 0) { lo = -full; open = -1 } else { hi = full; open = 1 } }
+  return { lo, hi, centre, aStar, w, open }
+}
 
 /**
  * Update vehicle input state for one fixed physics step.
@@ -213,20 +270,29 @@ export function updateVehicle (vehicleState, params, dt) {
   // M1-08: at speed=speedSteerRef (15 m/s ≈ 54 km/h) max steer is halved.
   // Denominator grows linearly with speed.
   const dynamicMaxSteer = params.maxSteerAngle / (1 + speed / params.speedSteerRef)
-  // FEAT-125 steering assist: ON, the pad gets the same speed-scaled envelope as the keyboard; OFF,
-  // the full stick is full lock at any speed (the stick IS the wheel). The keyboard always gets the assist.
-  const steerLimit = (padDrives && !PAD_PARAMS.steerAssist) ? params.maxSteerAngle : dynamicMaxSteer   // the AI gets the assist's envelope
+  // Both FEAT-338 assists off: the pad's full stick is full lock at any speed (the stick IS the wheel); the keyboard and the
+  // AI keep the speed-scaled envelope. The AI always does, whatever the settings (the PERF-40 bench drive stays comparable).
+  const steerLimit = padDrives ? params.maxSteerAngle : dynamicMaxSteer
+  // FEAT-338 (DEC-537): either assist on, a human driver steers inside the slip window [lo, hi] about `centre`.
+  const win = !ai && (PAD_PARAMS.steerAssist || PAD_PARAMS.oversteerAssist) ? slipSteerWindow(vehicleState, params, dt) : null
 
   // ── 3. Steer accumulation (M1-07) ──────────────────────────────────────────
   // Attenuated the same way as throttle/brake: during a doze the steer keys stop feeding the
   // integration, but the decay branch below is deliberately left alone so the wheels drift back to
   // centre on their own rather than freezing at whatever lock they were at.
+  const slew = PAD_PARAMS.steerSlewRate * _steerRateScale * dt
   if (padDrives || ai) {
     // POSITION steering: the stick deflection is the wheel angle as a fraction of the limit (stick
     // left = −x = positive steerAngle), slewed at steerSlewRate. A doze (attenuation 0) aims at
-    // centre, so the wheels return through the same slew rather than snapping.
-    const target = (ai ? ai.steer : -pad.steer * steerLimit) * _controlAtten
-    const slew = PAD_PARAMS.steerSlewRate * _steerRateScale * dt
+    // centre, so the wheels return through the same slew rather than snapping. In the slip window the stick runs from
+    // the centre to the side's edge. DEC-585: with the steering assist on, that run is the turning-force map (tire.js
+    // turnForceStick: equal stick travel, equal steps of force, full stick = the force peak), blended in with the window's
+    // speed weight w (a crawl stays linear to full lock); the side the slide unlock opened stays linear (a fraction of lock).
+    const stick = -pad.steer * _controlAtten, x = Math.abs(stick), side = stick >= 0 ? 1 : -1
+    const xs = win && PAD_PARAMS.steerAssist && side !== win.open ? x + (turnForceStick(params, x, win.aStar) - x) * win.w : x
+    const target = ai ? ai.steer * _controlAtten
+      : win ? win.centre + xs * ((side > 0 ? win.hi : win.lo) - win.centre)
+      : (-pad.steer * steerLimit) * _controlAtten
     vehicleState.steerAngle += Math.max(-slew, Math.min(slew, target - vehicleState.steerAngle))
   } else {
     if (!freecamActive && keys.a) vehicleState.steerAngle += params.steerRate * _steerRateScale * dt * _controlAtten
@@ -234,18 +300,24 @@ export function updateVehicle (vehicleState, params, dt) {
   }
 
   if (!padDrives && !ai && (freecamActive || (!keys.a && !keys.d))) {
-    // Decay toward zero at steerDecayRate (rad/s)
+    // Decay toward the centre at steerDecayRate (rad/s): straight ahead, or the front axle's travel (oversteer assist).
+    const centre = win ? win.centre : 0
     const decay = params.steerDecayRate * dt
-    if (Math.abs(vehicleState.steerAngle) <= decay) {
-      vehicleState.steerAngle = 0
+    if (Math.abs(vehicleState.steerAngle - centre) <= decay) {
+      vehicleState.steerAngle = centre
     } else {
-      vehicleState.steerAngle -= Math.sign(vehicleState.steerAngle) * decay
+      vehicleState.steerAngle -= Math.sign(vehicleState.steerAngle - centre) * decay
     }
   }
 
   // T-03-01: clamp to dynamic max — prevents unbounded accumulation even if
-  // steerRate is increased via debug slider.
-  vehicleState.steerAngle = Math.max(-steerLimit, Math.min(steerLimit, vehicleState.steerAngle))
+  // steerRate is increased via debug slider. FEAT-338: the slip window moves, so the keys are pulled back into it at the
+  // stick's slew rate, never stepped (the pad's target is always inside it, and its slew does the same).
+  if (!win) vehicleState.steerAngle = Math.max(-steerLimit, Math.min(steerLimit, vehicleState.steerAngle))
+  else if (!padDrives) {
+    const into = Math.max(win.lo, Math.min(win.hi, vehicleState.steerAngle)) - vehicleState.steerAngle
+    vehicleState.steerAngle += Math.max(-slew, Math.min(slew, into))
+  }
 
   // ── 4. Ackermann per-wheel steer angles (M1-06) ────────────────────────────
   // RESEARCH §Pattern 5 formula (cited: raw.org/book/kinematics/ackerman-steering/).

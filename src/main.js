@@ -1634,7 +1634,7 @@ document.getElementById('ss-start')?.addEventListener('click', () => _startStory
 //     they change, never part of a world. Each is the same-named field of the object in _LIVE.
 // Both pages draw their ◂ value ▸ rows from this one table, keyed by the settings key.
 const _settings = loadSettings()
-const _LIVE = { steerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
+const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
   throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
@@ -1675,6 +1675,7 @@ const SELECTORS = {
                   get: () => _setupTruck, set: (t) => { _setupTruck = t } },
   gearbox:      { name: 'gearbox',         opts: [['auto', 'automatic'], ['manual', 'manual']] },
   steerAssist:  { name: 'steering assist', opts: [[true, 'on'], [false, 'off']] },
+  oversteerAssist: { name: 'oversteer assist', opts: [[true, 'on'], [false, 'off']] },   // FEAT-338 (DEC-537)
   // A slider: 0 % linear … 100 % parabolic … 150 % (gamepad.js steerCurve), with a tiny plot of the map.
   // i / 10 so the saved value round-trips to exactly the same notch. Shown only with the assist off —
   // the only time it acts.

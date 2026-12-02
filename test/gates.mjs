@@ -276,6 +276,8 @@ export const GATES = [
     desc: 'FEAT-124: automatic shifts follow one schedule on a time-weighted throttle average' },
   { file: 'shift-hunt.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
     desc: 'BUG-244: the automatic transmission does not hunt on a constant-throttle drive' },
+  { file: 'steer-assist.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-338 (DEC-537, DEC-585): both assists off, steering traces bit-identical to pre-FEAT-338; the steering assist caps the front slip at the force peak and opens in a slide; the stick is the turning-force map, centre softening only with the assist off; the oversteer assist at half strength catches a 30 m/s slide without the tank slapper' },
   { file: 'park-brake.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-194: park brake behaviour through the real updateVehicle (keyboard and pad)' },
   { file: 'manual-gearbox.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],

@@ -26,7 +26,8 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   ruleTows: '0',            // free tows a run: 0 · 1 · 3 · 5 · 10 · infinite (DEC-475)
   ruleDeath: 'on',          // on · off (DEC-475)
   gearbox: 'auto',          // 'auto' = the truck's own automatic · 'manual' = the M5OD-R1 (FEAT-126)
-  steerAssist: true,        // PAD_PARAMS.steerAssist (FEAT-125)
+  steerAssist: true,        // PAD_PARAMS.steerAssist (FEAT-125; FEAT-338 made it the slip cap, DEC-537)
+  oversteerAssist: false,   // PAD_PARAMS.oversteerAssist — FEAT-338 (DEC-537): the stick commands the front slip angle
   clutchAssist: true,       // RANGER_PARAMS.clutchAssist (FEAT-126)
   abs: true,                // RANGER_PARAMS.abs — anti-lock brakes (src/abs.js)
   throttleAssist: true,     // RANGER_PARAMS.throttleAssist — the skilled foot (src/traction.js, FEAT-159; owner 2026-11-02: on)
