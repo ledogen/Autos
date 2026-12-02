@@ -12,13 +12,11 @@ lane: engine & world
 # BUG-277: A road's bank reversing through an S-bend leaves a bump on plain road
 
 ## Next steps
-Owner's choice (census below, 12 random seeds, 477 km of plain road). The bump is every corner of the bank's slew, not
-only reversals: the bank's slope jumps (C0) where the 1.5 °/m rate limit starts or stops binding.
-- **A. Leave it.** Bank part at a reversal, truck in its lane (outer wheel 3.2 m out): median 7.8 cm, p90 13.9, worst 25 cm on an 8 m straightedge (0.40 g median at 20 m/s).
-- **B. Round the bank's corners over 8 m, rate stays 1.5 °/m.** 5.0 / 7.3 / 13.0 cm. Bank short of its target by > 0.02 g on 0.4 % of road (today 0.3 %).
-- **C. Round over 16 m (recommended).** 3.0 / 4.1 / 7.4 cm (0.15 g median). Short > 0.02 g on 1.4 % of road, p99 0.023 g.
-- **D. Lower the rate to 1.0 or 0.75 °/m.** 6.9 / 10.2 / 21.1 and 6.1 / 7.9 / 14.8 cm. Short on 1.1 % / 2.1 %, p99 0.024 / 0.066 g. Less cure for more cost than C.
-Then: build the pick in `_computeCamberArrays` (so the cross-run seed stays the same routine, BUG-19), and a gate pinning one site.
+**Built (owner picked C, DEC-589): the bank's slew corners are rounded over 16 m at the root, `_computeCamberArrays`.**
+Branch `land/bug-277-bank-rounding` (worktree `CarGame-bug277c`), awaiting the orchestrator's smoke + landing.
+- Last box: an owner drive through an S-bend in the outer lane (the in-lane wheel is where the old 8.4 % slope step was).
+- Then close. The whole-track worst (29 cm) is not bank: it is the off-centre vertex step in the Description's last
+  section, its own ticket (not yet opened).
 
 ## Summary
 Where a leg is an S-bend, its bank swings from one side to the other at the camber slew limit (roadCamberRate 1.5 °/m).
@@ -93,15 +91,16 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
 
 ## Tracker
 - [x] Census: bank-reversal bumps on plain road over random seeds (one terrain now: the rounded ridges landed, BUG-258)
-- [ ] Root fix proposed (a reversal rate or a bank that eases through zero), MESH == PHYSICS holds — options A–D priced, awaiting the owner's pick
-- [ ] A gate that pins one reversal site
+- [x] Root fix: option C (owner, DEC-589), built in `_computeCamberArrays`; MESH == PHYSICS by construction (one routine)
+- [x] A gate: `test/bank-slew-rounding.mjs` pins the rounding on a synthetic S-bend (fast; pure maths, no world build)
+- [ ] Owner drive: an S-bend in the outer lane
 
 ## Open questions
-- Which option (A–D in Next steps)? Recommended C, round the bank's corners over 16 m.
-- A C1 core bank at connectors needs DEC-461's "runs evenly" re-ruled: owner's.
+- A C1 core bank at connectors needs DEC-461's "runs evenly" re-ruled: owner's (not part of DEC-589).
 
 ## Files
-`src/road.js` (`_computeCamberArrays`) · `test/connector-bend-bumps.mjs` · `test/bank-reversal-census.mjs`
+`src/road.js` (`_computeCamberArrays`) · `data/ranger.js` (`camberRoundM`) · `test/bank-slew-rounding.mjs` · `test/gates.mjs` ·
+`test/bank-reversal-census.mjs` · `test/connector-bend-bumps.mjs` · `.planning/decisions/dec-589-round-the-bank-slew-corners-over-16-m.md`
 
 ## Log
 - 2026-11-29: opened from BUG-275 per the owner's 2026-11-28 approval (DEC-541).
@@ -109,3 +108,8 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
   12 random seeds, 477 km: 2.4 slew corners and 2.6 reversals per km; in-lane bank bump median 7.8 cm at reversals.
   Closed form l·r·L/4 holds (0.94×); θ'' ∝ 1/step at a corner (C0). Unverified: cures are script patches on the 0.5 m
   grid; the game stores bank per 4 m point, so a built rounding must be checked on the real profile. No src change.
+- 2026-12-02: built C (DEC-589): every stored bank = the exact mean of the marched bank over a centred 16 m window
+  (`camberRoundM`, window shrinks symmetrically at run ends so start/end and the BUG-19 seed chain are unchanged).
+  Census, 12 seeds, in lane: bank part at reversals 7.8/13.9/25.3 → 2.9/4.2/7.5 cm (med/p90/worst); slope step at slew
+  corners 6.1/8.2/13.2 → 1.9/2.1/3.8 % (residual = l·r·4/16 from the 4 m point spacing). Steady-corner bank ≤ 0.03°.
+  Fingerprint-world: network + junctions identical; surface/carve/tiles + profiles/poi/water/props move. Physics fp identical.
