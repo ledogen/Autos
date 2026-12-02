@@ -2,15 +2,20 @@
 //
 //   Steering assist (PAD_PARAMS.steerAssist): full stick on turn-in holds the front slip angle at k·α_opt (the tire's
 //     path-normal optimum, tire.js optimalSlipAngle); in a slide the countersteer side opens to full lock.
-//   Oversteer assist (PAD_PARAMS.oversteerAssist): the stick commands the front slip angle, δ = θ_f + stick·k·α_opt.
+//   Oversteer assist (PAD_PARAMS.oversteerAssist): δ = G·θ_f + stick·k·α_opt, G = oversteerGain (DEC-585: 0.5, half the
+//     first build's self-countersteer, which made a tank slapper — § 6 pins both).
+//   DEC-585: with the steering assist on the stick runs through the turning-force map (tire.js turnForceStick, § 5) and
+//     centre softening is off; off, softening applies (gamepad.js, the root of pad.steer).
 //   Both off: the steering trace (pad, keyboard, AI) is bit-identical to before FEAT-338 (hashes pinned below).
 //
 // Pure node: DOM stubs only. `--trace` prints the per-run numbers.
 const listeners = {}
 globalThis.document = { addEventListener: (t, f) => { (listeners[t] ??= []).push(f) }, body: { classList: { toggle () {} } } }
 globalThis.window = globalThis
-globalThis.requestAnimationFrame = () => 0
-Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [] }, configurable: true })
+let raf = null   // gamepad.js's poll loop, run by hand in § 5
+globalThis.requestAnimationFrame = (f) => { raf = f; return 0 }
+let pads = []
+Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => pads }, configurable: true })
 
 const { createHash } = await import('node:crypto')
 const { updateVehicle, setAutoDriver } = await import('../src/vehicle.js')
@@ -158,6 +163,55 @@ for (const [name, set, drive] of [['steer', 'steer', () => ({ stick: -1 })], ['b
   ['old envelope', 'off', () => ({ ai: FULL })]]) {
   const s = await run({ set, V0: 40, T: 3, drive })
   console.log(`   4. 40 m/s full stick, ${name}: |β| max ${fmt(max(s.map(x => Math.abs(x.beta))) * D)}°, peak lat ${fmt(max(s.filter(x => x.t <= 1).map(x => x.latG)), 2)} g`)
+}
+
+// ── 5. DEC-585: the stick → force map, and centre softening only with the steering assist off ─────────────────────────
+{
+  const { computeTireForces, turnForceStick } = await import('../src/tire.js')
+  const force = (p) => { const L = p.tireRelaxationLength, sB = p.tireBreakawaySlip * p.tireSlipVelRef
+    return (a) => computeTireForces(0, Math.min(L * Math.tan(a), sB), 3400, p).Flat * Math.cos(a) }
+  for (const [name, p] of [['shipped tire', P], ['B × 0.8 (a softer tire)', { ...P, pacejkaB: P.pacejkaB * 0.8 }], ['grip × 1.1 (sport tire μ)', { ...P, frictionCoeff: 0.88 }]]) {
+    const aOpt = optimalSlipAngle(p), f = force(p), fPk = f(aOpt)
+    let prev = -1, mono = true, err = 0
+    for (let i = 0; i <= 40; i++) {
+      const x = i / 40, a = turnForceStick(p, x, aOpt) * aOpt
+      if (a <= prev) mono = false
+      prev = a; err = Math.max(err, Math.abs(f(a) / fPk - x))
+    }
+    check(`5. force map, ${name}: monotonic, full stick at the force peak (${fmt(turnForceStick(p, 1, aOpt) * aOpt * D, 2)}° = α_opt ${fmt(aOpt * D, 2)}°), equal force steps (worst |F/F_pk − x| ${err.toFixed(4)} ≤ 0.005)`,
+      mono && Math.abs(turnForceStick(p, 1, aOpt) - 1) < 1e-9 && err <= 0.005)
+  }
+  const gp = { mapping: 'standard', index: 0, axes: [0.55, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
+  pads = [gp]
+  const read = (assist) => { PAD_PARAMS.steerAssist = assist; raf(); return pad.steer }
+  const lin = (0.55 - PAD_PARAMS.stickDeadzone) / (1 - PAD_PARAMS.stickDeadzone), on = read(true), off = read(false)
+  check(`5. centre softening: steering assist on, the stick is linear (${fmt(on, 3)} = ${fmt(lin, 3)}); off, softened (${fmt(off, 3)} = ${fmt(lin ** (1 + PAD_PARAMS.steerShape), 3)})`,
+    Math.abs(on - lin) < 1e-9 && Math.abs(off - lin ** (1 + PAD_PARAMS.steerShape)) < 1e-9)
+  pads = []; raf(); pad.active = false; pad.steer = 0
+}
+
+// ── 6. DEC-585: the oversteer assist at half strength. A 30 m/s slide (20° body slip, yawing 0.8 rad/s), hands off: at the
+// first build's full strength (G = 1) it is a tank slapper (body slip 25 → −24 → 21 → −17 → 11°, each half cycle 0.67–0.95 of
+// the last, still swinging at 5 s); at G = 0.5 one reversal, the overshoot under 0.2 of the slide.
+{
+  check(`6. oversteer assist strength default ${PAD_PARAMS.oversteerGain} (DEC-585: half)`, PAD_PARAMS.oversteerGain === 0.5)
+  const slap = async (G) => {
+    PAD_PARAMS.oversteerGain = G
+    const s = await run({ V0: 30, beta: 20 / D, r0: 0.8, T: 5, set: 'over', drive: () => ({ stick: 0 }) })
+    const ext = []
+    for (let i = 1; i < s.length - 1; i++) {
+      const [a, b, c] = [s[i - 1].beta, s[i].beta, s[i + 1].beta]
+      if ((b - a) * (c - b) <= 0 && Math.abs(b) > 1 / D) {
+        if (ext.length && Math.sign(ext.at(-1)) === Math.sign(b)) { if (Math.abs(b) > Math.abs(ext.at(-1))) ext[ext.length - 1] = b } else ext.push(b)
+      }
+    }
+    return { rev: ext.length - 1, ratio: max(ext.slice(1).map((e, i) => Math.abs(e / ext[i])).concat(0)), ext }
+  }
+  const full = await slap(1), half = await slap(0.5)
+  PAD_PARAMS.oversteerGain = 0.5
+  const show = (r) => r.ext.map(e => fmt(e * D)).join(' → ') + '°'
+  check(`6. G = 1 reproduces the tank slapper (${show(full)}: ${full.rev} reversals, worst ratio ${fmt(full.ratio, 2)})`, full.rev >= 3 && full.ratio > 0.6)
+  check(`6. G = 0.5 catches it in one (${show(half)}: ${half.rev} reversal, overshoot ratio ${fmt(half.ratio, 2)} ≤ 0.2)`, half.rev <= 1 && half.ratio <= 0.2)
 }
 
 process.exit(fails ? 1 : 0)
