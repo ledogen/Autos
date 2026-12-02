@@ -53,7 +53,7 @@ export const TEST_PARAMS = snapshotRoadParams(RANGER_PARAMS)
  * existed since FEAT-68, so every reader silently took the 8 and named a dead parameter while doing
  * it. 8 m is kept because the road deck is ~10 m wide: at any radius near that the ribbon
  * self-intersects long before the geometric radius floor is reached, so self-intersection is the
- * real failure and 8 m is all this bar has to cover. It is NOT roadMinTurnRadius (15 m) — that is
+ * real failure and 8 m is all this bar has to cover. It is NOT roadMinTurnRadius (15 m, the carve cap) nor the router's 12 m hairpin radius (BUG-290) — that is
  * the design/carve-footprint knob and is a quality target, whereas this is the breach line.
  */
 export const HARD_RADIUS_FLOOR_M = 8

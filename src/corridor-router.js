@@ -1521,6 +1521,7 @@ export function corridorCenterline(path, opts = {}) {
     // one-cell dither as if it were switchbacks, and dither smoothed into "a little wiggle", never
     // a cut across the face — a rule protecting a symptom. Real switchbacks come from the search
     // itself (see the ticket's 2.5D corridor discussion); smoothing goes back to being plain.
+    // BUG-290 (owner 2026-12-02): the hairpin radius is 12 m, fixed on purpose; roadMinTurnRadius does not reach here.
     const rMin = 12, rMax = 400
     // FEAT-68 heading pins: when the corridor search ran with a start/goal direction cone, stage 3
     // must not re-aim the constrained first/last step — RDP force-keeps it and the radius repair
