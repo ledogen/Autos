@@ -414,6 +414,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 html[data-ui-scale=big] #dmg-screen .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
 html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; align-items: stretch; }
 html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
+html[data-ui-scale=big] #dmg-screen.picking .ds-side { contain: none; }   /* the picker's buttons are the content: the card grows to them, nothing is clipped */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
 html[data-ui-scale=big] #dmg-screen .ds-list { min-height: 0; overflow-y: auto; }
 #dmg-screen .ds-list.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
