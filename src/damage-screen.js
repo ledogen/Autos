@@ -414,10 +414,10 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 html[data-ui-scale=big] #dmg-screen .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
 html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; align-items: stretch; }
 html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
-html[data-ui-scale=big] #dmg-screen.picking .ds-side { contain: none; }   /* the picker's buttons are the content: the card grows to them, nothing is clipped */
+html[data-ui-scale=big] #dmg-screen.picking .ds-pick { flex: 1; min-height: 0; overflow-y: auto; }   /* the picker scrolls inside the drawing's height, with the same fade */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
 html[data-ui-scale=big] #dmg-screen .ds-list { min-height: 0; overflow-y: auto; }
-#dmg-screen .ds-list.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+#dmg-screen .ds-list.more, #dmg-screen .ds-pick.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
 html[data-ui-scale=big] #dmg-screen .ds-pane { min-height: 0; }
 html[data-ui-scale=big] #dmg-screen .ds-svg { height: calc(27vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen .ds-row { padding: 3px 8px; }
@@ -502,6 +502,7 @@ export class DamageScreen {
     this.listEl = this.screen.querySelector('.ds-list')
     this.listEl.addEventListener('scroll', () => this._cue())
     this.pickEl = this.screen.querySelector('.ds-pick')
+    this.pickEl.addEventListener('scroll', () => this._cue())
     this.titleEl = this.screen.querySelector('.ds-title')
     this.paneEl = this.screen.querySelector('.ds-pane')
     this.paneEl.innerHTML = PANE_EMPTY
@@ -643,6 +644,7 @@ export class DamageScreen {
       : `<div class="dp-hint">Pick a ${j.tracks ? 'part' : 'tire'}.</div>`
     this.pickEl.innerHTML = h
     this._markPicked()
+    this._cue()
   }
 
   /** Light the picked part, or the picked corner's tire and wheel, on the pictogram. */
@@ -745,8 +747,7 @@ export class DamageScreen {
 
   /** Big UI scrolls the list: .more fades its bottom edge while rows are hidden below (a scroll cue, no new colour). */
   _cue () {
-    const l = this.listEl
-    l.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 2)
+    for (const l of [this.listEl, this.pickEl]) l.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 2)
   }
 
   /** The five worst parts, a flat tire counting as zero. Rebuilt only when what it shows changes. */
