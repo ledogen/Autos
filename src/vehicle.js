@@ -19,7 +19,7 @@ import { pad, PAD_PARAMS } from './gamepad.js'
 import { padHit } from './pad-rumble.js'   // FEAT-247
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { REV_THRESHOLD } from './drivetrain.js'
-import { optimalSlipAngle } from './tire.js'          // FEAT-338: pure functions only — no engine, no Three.js
+import { optimalSlipAngle, turnForceStick } from './tire.js'          // FEAT-338: pure functions only — no engine, no Three.js
 import { oversteering } from './traction.js'
 import { stepParkBrake } from './park-brake.js'
 
@@ -143,8 +143,9 @@ function slipSteerWindow (vs, params, dt) {
     hi = full + (Math.max(0, Math.min(full, th + aStar)) - full) * w
     lo = -(full + (Math.max(0, Math.min(full, -th + aStar)) - full) * w)
   }
-  if (P.steerAssist && w > 0 && oversteering(vLong, vs.steerAngle, yaw, params)) { if (yaw > 0) lo = -full; else hi = full }
-  return { lo, hi, centre }
+  let open = 0   // the side the unlock opened (+1 left / hi, −1 right / lo)
+  if (P.steerAssist && w > 0 && oversteering(vLong, vs.steerAngle, yaw, params)) { if (yaw > 0) { lo = -full; open = -1 } else { hi = full; open = 1 } }
+  return { lo, hi, centre, aStar, w, open }
 }
 
 /**
@@ -284,10 +285,13 @@ export function updateVehicle (vehicleState, params, dt) {
     // POSITION steering: the stick deflection is the wheel angle as a fraction of the limit (stick
     // left = −x = positive steerAngle), slewed at steerSlewRate. A doze (attenuation 0) aims at
     // centre, so the wheels return through the same slew rather than snapping. In the slip window the stick runs from
-    // the centre to the side's edge, so its fraction is a fraction of the front slip angle.
-    const stick = -pad.steer * _controlAtten
+    // the centre to the side's edge. DEC-585: with the steering assist on, that run is the turning-force map (tire.js
+    // turnForceStick: equal stick travel, equal steps of force, full stick = the force peak), blended in with the window's
+    // speed weight w (a crawl stays linear to full lock); the side the slide unlock opened stays linear (a fraction of lock).
+    const stick = -pad.steer * _controlAtten, x = Math.abs(stick), side = stick >= 0 ? 1 : -1
+    const xs = win && PAD_PARAMS.steerAssist && side !== win.open ? x + (turnForceStick(params, x, win.aStar) - x) * win.w : x
     const target = ai ? ai.steer * _controlAtten
-      : win ? win.centre + Math.abs(stick) * ((stick >= 0 ? win.hi : win.lo) - win.centre)
+      : win ? win.centre + xs * ((side > 0 ? win.hi : win.lo) - win.centre)
       : (-pad.steer * steerLimit) * _controlAtten
     vehicleState.steerAngle += Math.max(-slew, Math.min(slew, target - vehicleState.steerAngle))
   } else {

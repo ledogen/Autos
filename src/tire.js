@@ -101,9 +101,7 @@ export function gripLoad (Fn, params) {
  * @returns {number} α_opt [rad]
  */
 export function optimalSlipAngle (params, Fn = params.tireNominalLoad || 3400) {
-  const L = params.tireRelaxationLength ?? 0.135
-  const sBreak = (params.tireBreakawaySlip || 0.18) * (params.tireSlipVelRef || 1.0)
-  const f = (a) => computeTireForces(0, Math.min(L * Math.tan(a), sBreak), Fn, params).Flat * Math.cos(a)
+  const f = turnForce(params, Fn)
   let lo = 0, hi = 1.0, g = (Math.sqrt(5) - 1) / 2
   let x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo), f1 = f(x1), f2 = f(x2)
   for (let i = 0; i < 30; i++) {
@@ -111,6 +109,39 @@ export function optimalSlipAngle (params, Fn = params.tireNominalLoad || 3400) {
     else { hi = x2; x2 = x1; f2 = f1; x1 = hi - g * (hi - lo); f1 = f(x1) }
   }
   return (lo + hi) / 2
+}
+
+/** Steady-state path-normal force at slip angle α [rad]: Flat(s = min(L·tan α, sBreak))·cos α — optimalSlipAngle's curve. */
+function turnForce (params, Fn = params.tireNominalLoad || 3400) {
+  const L = params.tireRelaxationLength ?? 0.135
+  const sBreak = (params.tireBreakawaySlip || 0.18) * (params.tireSlipVelRef || 1.0)
+  return (a) => computeTireForces(0, Math.min(L * Math.tan(a), sBreak), Fn, params).Flat * Math.cos(a)
+}
+
+/**
+ * FEAT-338 (DEC-585): the steering assist's stick → front slip map: equal stick travel, equal steps of turning force.
+ * g(α) = turnForce(α) / turnForce(α_opt) rises 0 → 1 over [0, α_opt]; the stick fraction x ∈ [0, 1] commands the slip
+ * α = g⁻¹(x · g(α*)), so x = 1 is α* (α_opt at steerSlipFrac 1: the force peak) and no stick travel is spent past it.
+ * Returns that slip as a fraction of α* (what vehicle.js scales its window edge by). Load, μ and the tire part's grip
+ * scale the curve's height only (computeTireForces), so g is one 65-point table per tire SHAPE (B, C, E, vRef, lateral
+ * stiffness, L, break-away), built on first use and again only when a debug slider changes one of those.
+ */
+const _turnMaps = new Map()
+export function turnForceStick (params, x, aStar) {
+  const k = [params.pacejkaB, params.pacejkaC, params.pacejkaE, params.tireSlipVelRef, params.tireStiffnessLat,
+    params.tireRelaxationLength, params.tireBreakawaySlip].join()
+  let m = _turnMaps.get(k)
+  if (!m) {
+    const aOpt = optimalSlipAngle(params), f = turnForce(params), fPk = f(aOpt), g = new Float64Array(65)
+    for (let i = 0; i <= 64; i++) g[i] = f(aOpt * i / 64) / fPk
+    _turnMaps.set(k, m = { aOpt, g })
+  }
+  const { aOpt, g } = m, N = g.length - 1
+  const u0 = Math.min(1, aStar / aOpt) * N, i0 = Math.min(N - 1, Math.floor(u0))
+  const target = Math.max(0, Math.min(1, x)) * (g[i0] + (g[i0 + 1] - g[i0]) * (u0 - i0))
+  let i = 0
+  while (i < N - 1 && g[i + 1] < target) i++
+  return Math.min(1, aOpt * (i + (target - g[i]) / (g[i + 1] - g[i])) / N / aStar)
 }
 
 /**
