@@ -44,3 +44,4 @@ When a run is won, the truck's configuration is written to the save file. Free r
 - 2026-11-15 (lane u, land/shopui-1115): button in debug.js Part selector folder, calls main.js saveTruck -> putTruck({ parts: snapshot(), gearbox }). Not clicked in a live game.
 2026-11-16 (bookkeeping sweep): all Tracker boxes ticked; no open owner card. Ready to close (one live click of the debug button is the only unverified piece).
 - 2026-11-28: owner beat the boss on :3889, no truck row. Cause: no `button.mm-sel[data-key="truck"]` in index.html, ever. Added it + a check in test/run-save.mjs (ff7dae53). Free roam has no rule rows (endless is story-only): as designed.
+- 2026-12-01 — owner, on card feat337-orbit-sliders: "Winning trucks are properly saved". That confirms the save and numbering. The Next steps' other items were not re-checked.
