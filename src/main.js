@@ -1424,6 +1424,12 @@ function _paintAlerts (dt) {
   }).observe(stack)
 }
 
+// BUG-297: the strip's rows also sit under the top-right dock (energy / hunger / wallet), which they would otherwise cover at Big UI widths.
+{
+  const dock = document.getElementById('hud-dock')
+  if (dock) new ResizeObserver(() => document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom + 8}px`)).observe(dock)
+}
+
 // ── FEAT-33 "hold I to start the truck" hint ──────────────────────────────────────────────
 // Raised by vehicle.js whenever the driver asks for throttle with the key off. Re-raised every
 // frame W is held, so the toast holds at full opacity while they keep trying and fades 1.5 s after

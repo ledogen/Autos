@@ -567,6 +567,49 @@ const STEPS = [
     await client.cmd('Emulation.clearDeviceMetricsOverride')
     await js('document.documentElement.dataset.uiScale = "small"')
   }],
+  ['toasts', async () => {
+    // BUG-297: an alert toast never shows over an open window (it is UNDER them: index.html z-index) and never meets the HUD dock
+    // (it sits below it, --dock-b). Forces every strip toast on, then at 1600x900 Small and 1280x720 Big with nothing open / the
+    // diagnostics / the map open, samples each toast with elementFromPoint: the toast must not be the TOPMOST thing at any point
+    // inside an open window's box, and its rectangle must not meet #hud-dock. SMOKE_STEPS=boot,toasts (free roam). TOAST_LOG=1 prints the table.
+    const IDS = ['spawn-toast', 'ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint']
+    const measure = () => js(`(() => { const WIN = ['dmg-screen', 'inv-screen', 'svc-screen', 'map-window', 'mission-panel', 'dialogue-panel', 'pause-menu']
+        .map(i => document.getElementById(i)).filter(e => e && e.checkVisibility())
+      const dock = document.getElementById('hud-dock').getBoundingClientRect(), out = []
+      for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'x'; e.style.opacity = '1'; e.style.pointerEvents = 'auto'
+        const r = e.getBoundingClientRect(); let over = 0
+        for (let x = r.left + 2; x < r.right; x += 8) for (let y = r.top + 2; y < r.bottom; y += 6) {
+          const top = document.elementFromPoint(x, y)
+          if ((top === e || e.contains(top)) && WIN.some(w => { const b = w.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom })) over++ }
+        out.push({ id, over, dock: !(r.right < dock.left || r.left > dock.right || r.bottom < dock.top || r.top > dock.bottom), wins: WIN.map(w => w.id).join('+') || 'none' })
+        e.style.opacity = ''; e.style.pointerEvents = '' }
+      return out })()`)
+    const rows = []
+    for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
+      await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+      await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+      for (const open of ['none', 'diag', 'map']) {
+        if (open === 'diag') await tap('v')
+        if (open === 'map') await tap('m')
+        await sleep(400)
+        if (open !== 'none') check(await js(open === 'diag' ? 'document.getElementById("dmg-screen").classList.contains("open")' : 'window.__map2d().isOpen()'), `${open} did not open at ${w}x${h}`)
+        if (process.env.TOAST_SHOTS && w === 1280 && open !== 'none') {   // TOAST_SHOTS=<dir>: the before/after pictures, toasts forced on
+          await js(`for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'the rear shocks are badly worn'; e.style.opacity = '1' }`); await sleep(1200)
+          const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, `${open}-${w}.png`), Buffer.from(sh.result.data, 'base64'))
+        }
+        for (const m of await measure()) {
+          rows.push(`${w}x${h} ${sc} ${open}: ${m.id} over-window=${m.over} dock=${m.dock}`)
+          check(m.over === 0 && !m.dock, `BUG-297 ${w}x${h} ${sc} ${open}: toast ${m.id} shows over ${m.wins} or meets the dock (over=${m.over} dock=${m.dock})`)
+        }
+        if (open === 'diag') await tap('Escape')
+        if (open === 'map') await tap('m')
+        await sleep(300)
+      }
+    }
+    if (process.env.TOAST_LOG) console.log(rows.join('\n'))
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"')
+    console.log(`  toasts: ${rows.length} samples, none over a window or the dock`)
+  }],
   ['story', async () => {
     // FEAT-41: pm-story opens the run setup page (the seed modal is left with the refusal only).
     await js('document.getElementById("pm-story").click()')
