@@ -12,9 +12,7 @@ lane: engine & world
 # BUG-258: Jagged terrain edges where two earthworks meet
 
 ## Next steps
-Landing request ready (lane b, 2026-11-29): main merged, owner's limits applied (DEC-538..544). The expedition-camp red is
-fixed (0336d160: the fade returns on the row's own road, DEC-540). Remaining reds: vertical-curvature (BUG-273) and
-road-clearance (BUG-274), known per DEC-544. Orchestrator: land.
+On main: part (A) since 2026-11-24 (0476fa73, land/bug-258-bank-cliff) and part (B) since 2026-11-29 (3bf02a31, land/bug-258b-ridge-round). The two unticked landing boxes are now true. Remaining red gates belong to BUG-273 and BUG-274. The branch `proto/bug-258-jagged-edges` (15 commits ahead of main) is the earlier exploration, not the landed code.
 
 ## Summary
 A jagged edge is a CREASE (the slope jumps across a line) or a STEP (the ground jumps) that the 1 m terrain mesh
@@ -189,3 +187,4 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
 - 2026-11-29 (lane b): 0336d160 returnPoint returns on the row's own road (road of the nearest barricade within 60 m), falling
   back to the nearest spot of any road (DEC-540). expedition-camp green on all 8 seeds. Affected run (41 gates, --serial)
   started detached, log wip/bug-258/ec-gates.log; not finished at hand-off.
+- 2026-12-01 — reconciled against main: both land branches are merged into main (ridgeRoundM and test/junction-bank-cliff.mjs are present). proto/bug-258-jagged-edges is 15 commits ahead of main and was not merged as such.

@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-283: Particles keep playing while the game is frozen for the end of a run
 
 ## Next steps
-Freeze every particle system while the run-end card holds the game: stop their updates (keeping what is on screen still) or hide them; pick the one that reads as a freeze.
+On main since 2026-11-28 (34b363b6). Left: the owner look: reach the run-end card and expect dust, tire smoke and dirt spray to stand still behind it.
 
 ## Summary
 Owner: "Whenever the game pauses for the end of a run, the particle effects keep playing, which looks weird. We should just turn them off During the freeze."
@@ -23,3 +23,4 @@ Owner: "Whenever the game pauses for the end of a run, the particle effects keep
 ## Log
 - 2026-11-28 — minted by the orchestrator at intake.
 - 2026-11-28 — lane u: the card's hold (_heldPause) stops physics, but the render-side particle pools (dust, tire smoke, dirt spray; the three particle systems in src/) were stepped every frame by main.js. They are now skipped while _runEndOpen, so the frame holds still; ends when keep-playing / the menu clears the flag. The campfire flame (campfire.update) is left running — not a particle pool; say if it should freeze too.
+- 2026-12-01 — reconciled against main: 34b363b6 is on main.

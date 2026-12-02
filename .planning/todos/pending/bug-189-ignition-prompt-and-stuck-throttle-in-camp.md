@@ -12,8 +12,7 @@ lane: unplaced
 # BUG-189: In camp: the start-the-truck prompt shows, and starting pins the throttle
 
 ## Next steps
-Built on `land/tut-round2`. Owner: drive with the pad; if no phantom throttle comes back, close it (the root cause below
-is the best reading, not reproduced on his hardware).
+On main since 2026-11-16 (88e7953b). Left: the owner drive: use the pad in camp and expect no ignition prompt and no phantom throttle. If none comes back, close it (the root cause below is the best reading, not reproduced on his hardware).
 
 ## Summary
 Two faults. The ignition prompt shows while the camp is open. And starting the engine from camp latches full throttle until the accelerator is tapped.
@@ -35,3 +34,4 @@ Find why the throttle input latches (a held key or pad axis read while the camp 
   at rest since its pad connected (`gamepad.js trigger()`). Keyboard: no blur handler, so W let go out of focus stayed
   held; fix: blur clears the driving keys. Hint hidden while a menu owns the truck. Smoke checks all three (W in camp,
   blur with W down, a fake pad's trigger at 0.5 then rest then press).
+- 2026-12-01 — reconciled against main: 88e7953b merged land/tut-round2 on 2026-11-16.

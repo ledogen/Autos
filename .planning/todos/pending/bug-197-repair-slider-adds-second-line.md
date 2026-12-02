@@ -12,7 +12,7 @@ lane: B
 # BUG-197: Re-selecting a repair adds a second cart line instead of correcting the first
 
 ## Next steps
-Fixed on `land/machine-1117` (machine lane p), awaiting landing. Owner: try it at a service center (card machine-1117-look).
+On main since 2026-11-17 (742cc263). Left: the owner look: at a service center move the repair slider to a new target and expect one cart line at the new price.
 
 ## Summary
 One cart line per part repair: re-selecting a repair that is already on the cart replaces its line at the new target.
@@ -35,3 +35,4 @@ bar, its targets and its price start from the line's `from` (`targets`/`ownedTar
 
 ## Log
 - 2026-11-17: fixed db1209de (land/machine-1117). service gate green. The screen path is not driven by a gate (the smoke covers main).
+- 2026-12-01 — reconciled against main: 742cc263 merged land/machine-1117 on 2026-11-17.
