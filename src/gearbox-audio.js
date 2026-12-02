@@ -89,15 +89,15 @@ export function playGearGrind (rpm = 2000) {
 // reverse gears actually turn with), so a rolling truck with the clutch in still whines and a parked
 // one is silent; with the clutch out it equals the engine speed.
 // The timbre was fitted to the owner's reference (FEAT-120, ear and spectrum only; nothing of it ships):
-// a full harmonic series, i.e. a SAWTOOTH, flat against 1/k up to ~1.1 kHz, then falling ~6 dB/oct
-// (-4 dB at 1.6 kHz, -9 at 3.2, -16 at 4.5): a 2nd-order lowpass at 1.6 kHz, Q 0.707.
+// a full harmonic series, i.e. a SAWTOOTH (1/k), flat against 1/k up to ~1.1 kHz, then falling away
+// (-4 dB at 1.6 kHz, -9 at 3.2, -16 at 4.5): a 2nd-order lowpass, grid-fitted at 2.3 kHz, Q 0.7.
 // ponytail: the 25 teeth and 0.68 are the FEAT-120 card's figures; data/ holds only the box's overall
 // reverseRatio (3.40), which drives the shaft speed. Tooth counts become data if a second manual box arrives.
 
 const REV_TEETH = 25                 // teeth on the reverse gear (mesh events per countershaft revolution)
 const REV_CS_RATIO = 0.68            // countershaft speed / input shaft speed
 const REV_LEVEL = 0.1                // master peak gain, before the engine-volume scale
-const REV_LP_HZ = 1600               // lowpass corner (fitted to the reference)
+const REV_LP_HZ = 2300               // lowpass corner, Q 0.7 (least-squares fit to the reference's harmonic levels)
 const REV_WOBBLE = 0.12              // depth of the once-per-countershaft-rev amplitude wobble (reference: ~1 dB)
 const REV_FADE_RPM = 600             // input-shaft rpm over which the whine fades in from standstill
 const REV_UNLOADED = 0.35            // level at zero throttle (coasting in reverse) vs 1 under full load
@@ -131,7 +131,7 @@ export function ensureReverseWhine () {
   wOsc = ctx.createOscillator()
   wOsc.type = 'sawtooth'
   const lp = ctx.createBiquadFilter()
-  lp.type = 'lowpass'; lp.frequency.value = REV_LP_HZ; lp.Q.value = Math.SQRT1_2
+  lp.type = 'lowpass'; lp.frequency.value = REV_LP_HZ; lp.Q.value = 0.7
   const wob = ctx.createGain()
   wob.gain.value = 1
   wLfo = ctx.createOscillator()
