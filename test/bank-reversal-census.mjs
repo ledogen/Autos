@@ -18,7 +18,7 @@
 // BUG-277 src rounds the bank's corners over 16 m (row 'built'), and slew corners are located on the unrounded march. Cost: the shortfall of the bank's lateral support
 // against its own target, g·(tan θtarget − tan θ) on the target's side (speed-independent: a bank carries g·tan θ).
 //
-// Run: node test/bank-reversal-census.mjs [--seeds=a,b,…] [--radius=2500] [--site]   (--site: the ticket's site only)
+// Run: node test/bank-reversal-census.mjs [--seeds=a,b,…] [--radius=2500] [--round=0] [--site]   (--site: the ticket's site only)
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
@@ -32,7 +32,7 @@ const arg = (n) => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1
 // 12 random seeds drawn 2026-12-01 (crypto.randomInt); seed 6 is a test seed and is not among them.
 const SEEDS = (arg('seeds') ?? '1125229830,3171546449,2464351733,4271510899,992939583,2124104682,2736698254,3154372469,3901925821,2567370235,1603405461,3167574237').split(',')
 const RAD = +(arg('radius') ?? REGION_RADIUS_M)
-const P = { ...RANGER_PARAMS, potholeEnabled: false }
+const P = { ...RANGER_PARAMS, potholeEnabled: false, ...(arg('round') != null ? { camberRoundM: +arg('round') } : {}) }   // --round=0: src as before BUG-277
 const HT = P.trackRear / 2, LANES = [HT, 2.5 + HT], V = 20, G = 9.81, D = 180 / Math.PI
 const H = 0.5, END = 30, B = 5, R = (P.roadCamberRate ?? 1.5) / D
 const CHORDS = [8, 3]
@@ -199,7 +199,10 @@ for (const S of SEEDS) {
       const s1 = (r.thRaw[i] - r.thRaw[i - 8]) / 4, s2 = (r.thRaw[i + 8] - r.thRaw[i]) / 4
       const closedF = HT * R * 8 / 4 * Math.cos(r.thRaw[i]), pred = HT * Math.abs(bumpAt(sb, r.plain, i, 8))
       const meas = Math.abs(bumpAt(Float64Array.from(r.yl[0][0], (v, q) => (v - r.yl[0][1][q]) / 2), r.plain, i, 8))
-      if (meas === meas) corners.push({ i, dRate: Math.abs(s2 - s1) * D, straight, closedF, pred, meas, m8: LANES.map((_, j) => at(i, j, 8)) })
+      // slope step: the in-lane track's bank part, slope over 0.5 m 1 m after vs 1 m before, worst within ±8 m (l·r = 8.4 % at a C0 corner)
+      let sstep = 0; for (let q = Math.max(2, i - 16); q <= Math.min(r.n - 3, i + 16); q++) if (r.plain[q - 2] && r.plain[q + 2])
+        sstep = Math.max(sstep, LANES[1] * Math.abs((sb[q + 2] - sb[q + 1]) - (sb[q - 1] - sb[q - 2])) / H)
+      if (meas === meas) corners.push({ i, dRate: Math.abs(s2 - s1) * D, straight, closedF, pred, meas, sstep, m8: LANES.map((_, j) => at(i, j, 8)) })
     }
     // reversals: the bank from ≤ −B° to ≥ +B° (or back) inside one plain stretch
     const V0 = variants(road, r)
@@ -265,6 +268,7 @@ LANES.forEach((l, j) => {
     console.log(`  ${nm}: track ${d4(tr)} (> 0.3 g ${share(tr, T8)}, > 10 cm ${share(tr, 0.10)}, > 15 cm ${share(tr, 0.15)}) · bank part ${d4(bk)} (> 0.3 g ${share(bk, T8)}) · rest ${d4(rs)}`)
   }
 })
+{ const a = corners.map(c => c.sstep); console.log(`\nslew corner, in-lane bank part slope step (0.5 m slopes, 1.5 m apart): median ${(100 * pct(a, 0.5)).toFixed(2)} %, p90 ${(100 * pct(a, 0.9)).toFixed(2)} %, worst ${(100 * mx(a)).toFixed(2)} % (C0 corner l·r = ${(100 * LANES[1] * R).toFixed(1)} %)`) }
 const st = corners.filter(c => c.straight)
 const rat = (f) => { const a = st.map(f).filter(v => v === v && isFinite(v)); return `median ${pct(a, 0.5).toFixed(3)}, p10 ${pct(a, 0.1).toFixed(3)}, p90 ${pct(a, 0.9).toFixed(3)}` }
 console.log(`\nclosed form, l·r·L/4·cos θ at l = ${HT} (a held bank (|θ'| < 0.15 °/m) meeting 4 m of full-rate slew, n ${st.length} of ${corners.length}):`)
