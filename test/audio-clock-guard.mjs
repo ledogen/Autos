@@ -34,7 +34,8 @@ const T = await import('../src/tire-audio.js')
 const W = await import('../src/wind-audio.js')
 const A = await import('../src/ambient-audio.js')
 const K = await import('../src/knock-audio.js')
-E.ensureEngineAudio(); K.ensureKnockAudio(); T.ensureTireAudio(); W.ensureWindAudio(); A.ensureAmbientAudio()
+const G = await import('../src/gearbox-audio.js')
+E.ensureEngineAudio(); K.ensureKnockAudio(); G.ensureReverseWhine(); T.ensureTireAudio(); W.ensureWindAudio(); A.ensureAmbientAudio()
 A.setAmbientAudio(true, 0.5, 0.5); K.setKnockAudio(true, 0.5)
 
 const vs = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 12, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } }
@@ -48,6 +49,7 @@ function frame (clockRuns) {
   const before = events
   E.updateEngineAudio(1500, 0.3, true, 6, null)
   K.updateKnockAudio(0.1, 1500, 0.3, true)
+  G.updateReverseWhine(true, -1, 40, 3.4, 3.73, 0.5, 1)
   E.startCrankAudio(200)
   T.updateTireAudio(vs, params, () => 1)
   W.updateWindAudio(vs)

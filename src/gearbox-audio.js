@@ -11,9 +11,12 @@
  *            pushed back out.
  *   BUZZ   — the pulse train itself, bandpassed, under the rasp: the tone of the grind.
  * About 0.4 s in all. Shares the one AudioContext (engine-audio.js); fire-and-forget voices.
+ *
+ * FEAT-345: the REVERSE WHINE lives here too (second half of the file) — the manual box's straight-cut
+ * reverse idler, a sustained voice.
  */
 
-import { getAudioContext, getWorldBus, whiteNoiseBuffer } from './engine-audio.js'
+import { getAudioContext, getWorldBus, whiteNoiseBuffer, audioClockLive } from './engine-audio.js'
 
 const LEVEL = 0.09     // overall peak gain — 20 % of the first cut (owner, 2026-10-19)
 const DUR_S = 0.42     // s — the whole grind
@@ -73,4 +76,82 @@ export function playGearGrind (rpm = 2000) {
 
   pulse.start(t); noise.start(t, Math.random() * 0.4); clash.start(t, Math.random() * 0.4)
   for (const s of [pulse, noise, clash]) s.stop(t + DUR_S + 0.02)
+}
+
+// ── FEAT-345: the reverse whine ──────────────────────────────────────────────────────────────────────
+// What it is physically: the M5OD's reverse is straight-cut (not helical) gearing, so every tooth meets
+// its mate as a square-on impact and the box sings at the tooth-mesh rate. The 25-tooth reverse gear
+// sits on the countershaft, which turns at REV_CS_RATIO x the input shaft, so the mesh rate is
+// 25 x 0.68 = 17 events per input-shaft revolution (800 rpm = 227 Hz, 2800 rpm = 793 Hz). Slight
+// eccentricity of that gear loads the mesh once per countershaft revolution: a shallow wobble at
+// mesh / 25. Only a manual box whines: an automatic's reverse is helical planetary gearing.
+// The input-shaft speed is read off the WHEELS (axle x final drive x reverse ratio, the shaft the
+// reverse gears actually turn with), so a rolling truck with the clutch in still whines and a parked
+// one is silent; with the clutch out it equals the engine speed.
+// The timbre was fitted to the owner's reference (FEAT-120, ear and spectrum only; nothing of it ships):
+// a full harmonic series, i.e. a SAWTOOTH, flat against 1/k up to ~1.1 kHz, then falling ~6 dB/oct
+// (-4 dB at 1.6 kHz, -9 at 3.2, -16 at 4.5): a 2nd-order lowpass at 1.6 kHz, Q 0.707.
+// ponytail: the 25 teeth and 0.68 are the FEAT-120 card's figures; data/ holds only the box's overall
+// reverseRatio (3.40), which drives the shaft speed. Tooth counts become data if a second manual box arrives.
+
+const REV_TEETH = 25                 // teeth on the reverse gear (mesh events per countershaft revolution)
+const REV_CS_RATIO = 0.68            // countershaft speed / input shaft speed
+const REV_LEVEL = 0.1                // master peak gain, before the engine-volume scale
+const REV_LP_HZ = 1600               // lowpass corner (fitted to the reference)
+const REV_WOBBLE = 0.12              // depth of the once-per-countershaft-rev amplitude wobble (reference: ~1 dB)
+const REV_FADE_RPM = 600             // input-shaft rpm over which the whine fades in from standstill
+const REV_UNLOADED = 0.35            // level at zero throttle (coasting in reverse) vs 1 under full load
+const RPM_PER_RAD = 60 / (2 * Math.PI)
+
+/** Tooth-mesh frequency [Hz] of the reverse gear at an input-shaft speed [rpm]. */
+export const reverseMeshHz = (inputRpm) => inputRpm / 60 * REV_TEETH * REV_CS_RATIO
+
+/**
+ * What the whine should do this frame: { hz, level 0..1 }. `axleOmega` the mean rear wheel speed [rad/s],
+ * `throttle` and `clutch` 0..1 (clutch 1 = engaged). Level 0 unless a MANUAL box is in reverse (mGear < 0).
+ * `out` is reused each call (no per-frame allocation).
+ */
+export function reverseWhineDrive (out, manual, mGear, axleOmega, reverseRatio, finalDrive, throttle, clutch) {
+  const rpm = Math.abs(axleOmega) * finalDrive * reverseRatio * RPM_PER_RAD
+  out.hz = reverseMeshHz(rpm)
+  out.level = manual && mGear < 0
+    ? Math.min(1, rpm / REV_FADE_RPM) * (REV_UNLOADED + (1 - REV_UNLOADED) * Math.max(0, Math.min(1, throttle)) * Math.max(0, Math.min(1, clutch)))
+    : 0
+  return out
+}
+
+let wOsc = null, wLfo = null, wGain = null, wEnabled = true, wVolume = 0.5
+const _drive = { hz: 0, level: 0 }
+
+/** Build the whine voice (first user gesture, with the other ensure*Audio). Idempotent. */
+export function ensureReverseWhine () {
+  if (wOsc) return
+  const ctx = getAudioContext()
+  if (!ctx) return
+  wOsc = ctx.createOscillator()
+  wOsc.type = 'sawtooth'
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = REV_LP_HZ; lp.Q.value = Math.SQRT1_2
+  const wob = ctx.createGain()
+  wob.gain.value = 1
+  wLfo = ctx.createOscillator()
+  const depth = ctx.createGain()
+  depth.gain.value = REV_WOBBLE
+  wLfo.connect(depth); depth.connect(wob.gain)
+  wGain = ctx.createGain()
+  wGain.gain.value = 0
+  wOsc.connect(lp); lp.connect(wob); wob.connect(wGain); wGain.connect(getWorldBus())
+  wOsc.start(); wLfo.start()
+}
+
+export function setReverseWhine (on, vol) { wEnabled = !!on; wVolume = vol }
+
+/** Per render frame. Fades with a 40 ms time constant, so engaging/leaving reverse never clicks. */
+export function updateReverseWhine (manual, mGear, axleOmega, reverseRatio, finalDrive, throttle, clutch) {
+  if (!wOsc || !audioClockLive()) return
+  const d = reverseWhineDrive(_drive, manual, mGear, axleOmega, reverseRatio, finalDrive, throttle, clutch)
+  const t = wOsc.context.currentTime
+  wOsc.frequency.setTargetAtTime(Math.max(1, d.hz), t, 0.03)
+  wLfo.frequency.setTargetAtTime(Math.max(0.1, d.hz / REV_TEETH), t, 0.03)
+  wGain.gain.setTargetAtTime(wEnabled ? REV_LEVEL * wVolume * d.level : 0, t, 0.04)
 }

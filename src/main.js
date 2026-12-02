@@ -136,7 +136,7 @@ import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-6
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
 import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
-import { playGearGrind } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
+import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
@@ -10712,7 +10712,7 @@ document.addEventListener('visibilitychange', () => setAudioPageActive(!document
 // FEAT-23: WebAudio may only start inside a user gesture (browser autoplay policy). ANY gesture
 // counts — a click too: a resumed run is reached by mouse alone (continue → resume) with the engine
 // already idling, and a keydown-only unlock left it silent until the first key. Idempotent.
-function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio(); ensureSamples() }
+function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureReverseWhine(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio(); ensureSamples() }
 // BUG-239: window + capture, so no menu / card handler (menu-nav.js and the dialogue card stopPropagation on the
 // keys a keyboard-only player uses) can swallow it. It stays armed until the context reports `running`: a key the
 // browser does not count as a gesture (Escape) leaves it suspended, and the next key resumes it.
@@ -11392,6 +11392,10 @@ function loop (t) {
       vehicleState.ignition?.state === 'off')
     setKnockAudio(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)
     updateKnockAudio(damageModel.get('engine'), dtrain.engineRPM, vehicleState.throttle, vehicleState.ignition?.state === IGN_RUNNING)
+    setReverseWhine(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)   // FEAT-345: the manual's reverse idler
+    updateReverseWhine(RANGER_PARAMS.transmissionType === 'manual', dtrain.mGear ?? 0,
+      (vehicleState.wheelOmega[2] + vehicleState.wheelOmega[3]) / 2, RANGER_PARAMS.reverseRatio, RANGER_PARAMS.finalDrive,
+      vehicleState.throttle, vehicleState.clutch ?? 1)
   }
 
   // FEAT-33 ignition audio, in two halves.
