@@ -256,7 +256,7 @@ export function updateEngineAudio (rpm, throttle, firing = true, cylinders = 6, 
   if (activeEngine !== engine && bakes[activeEngine]) silence(bakes[activeEngine], now)
   activeEngine = engine
   const bake = bakes[engine]
-  if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && (crankOn || keyOff), now)
+  if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && keyOff, now)   // BUG-294: NOT while cranking — the Tacoma take is the whole crank
   if (!enabled || bake) { setT(master.gain, 0, now, tc); return }
 
   // FEAT-33: `firing` is false whenever the ignition is not RUNNING. This drone models COMBUSTION,
@@ -450,8 +450,9 @@ async function ensureExhaust () {
  * - `idle`: the free (or balanced) idle replaces the off voice of the row nearest its rpm. The dyno
  *   holding 750 at closed throttle is motoring a little, not idling; the idle take is the real thing.
  * - `crank` (and `motor`, if a bake adds them): the engine turned UNFIRED — no combustion — at a held
- *   rpm. Sorted by rpm they are the MOTORING rows: what plays while the starter cranks a dead engine,
- *   while it coasts down after the key is cut, and while the driveline drags it round key-off.
+ *   rpm. Sorted by rpm they are the MOTORING rows: what plays while it coasts down after the key is
+ *   cut, and while the driveline drags it round key-off. NOT while the starter cranks (BUG-294): the
+ *   sim's 3-per-rev compression pulses ticked behind the recorded Tacoma crank at the same 10-13 Hz.
  */
 async function loadBake (engine) {
   bakes[engine] = null
@@ -503,7 +504,7 @@ function silence (bake, now) {
 
 /**
  * `on`: combustion (RUNNING and not stumbling). `unfired`: the engine is turning with no combustion —
- * cranking, or key-off (coasting down, or dragged round by the driveline) — and the MOTORING rows play
+ * key-off (coasting down, or dragged round by the driveline) — and the MOTORING rows play
  * instead of the grid, crossfaded by log-rpm the same way. That coast-down IS the engine-kill sound.
  * They fade out between MOTOR_FADE_RPM and CRANK_SOUND_FLOOR_RPM: a crank's 0-rpm spin-up fades in
  * there, and a dying engine's last turns fade out there.
@@ -591,7 +592,7 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // (playKeyOffAudio); the coast-down rows in updateBake carry on underneath it.
 
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
-const STARTER_LEVEL = 0.35    // default starter-motor level slider; the recording plays at 0.8 here
+const STARTER_LEVEL = 0.35    // default starter-motor level slider (STARTER_GAIN_DB below is its level)
 // Both crank layers play no slower than this. The crank spins up from 0 in the first ~100 ms, and
 // following it down there slows the recordings to a growl (owner, 2026-10-19). A settled crank
 // rides 124–251 rpm cold / 155–268 warm, so the floor only shaves the deepest cold troughs.
@@ -603,7 +604,13 @@ let starterLoop = null   // { src, gain } — the chug loop while the key is hel
 let starterLevel = STARTER_LEVEL
 let crankOn = false      // level state, so the per-frame calls from main.js are idempotent
 
-const starterGain = () => volume * starterLevel / STARTER_LEVEL * 0.8
+// BUG-294 (owner 2026-12-02: starter and shutdown "too loud"). Measured at the world bus, default volume
+// 0.5: the chug loop sat at -34 dBFS rms and the key-off at -28, against an idle of -47. Set from the
+// idle: the crank about idle + 3 dB, the shutdown no louder than the idle it ends. A first setting for the ear.
+export const STARTER_GAIN_DB = -12   // head, chugs and catch at the default slider (was -1.9 dB, the old 0.8)
+export const KEYOFF_GAIN_DB = -21.5  // the key-off take (was -1.9 dB)
+const dbLin = d => Math.pow(10, d / 20)
+const starterGain = () => volume * starterLevel / STARTER_LEVEL * dbLin(STARTER_GAIN_DB)
 
 /**
  * Starter engaged — LEVEL, not an edge: main.js calls this every frame the key is held at START,
@@ -655,7 +662,7 @@ export function playCatchAudio () {
 
 /** The key turned off (not a stall: that has no take yet). The recorded Tacoma cut, before its evap-pump screech. */
 export function playKeyOffAudio () {
-  if (enabled) playSample('engine/keyoff', { gain: volume * 0.8 })
+  if (enabled) playSample('engine/keyoff', { gain: volume * dbLin(KEYOFF_GAIN_DB) })
 }
 
 /**
