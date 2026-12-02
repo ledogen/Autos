@@ -1,7 +1,7 @@
 ---
 id: BUG-258
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-11-24
 source: owner, 2026-11-24 — "Make a new ticket for smoothing out jagged edges and terrain and use these locations as an example of where there are jagged edges. another example is here: 3435846510 -2835 670. I've been noticing these for a while and it bothers me. It seems like they appear sometimes just at really sharp crests that generate naturally, but mostly from the intersection of two different earthworks"
@@ -102,7 +102,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] Census over random seeds: how often, how tall (200 worlds, 2026-11-24)
 - [x] Fix proposed to the owner with screenshot sheets (MESH == PHYSICS holds) — card `bug258-jagged-pick`
 - [x] (A) bank-cliff fix built as code, gate `junction-bank-cliff` (2026-11-24)
-- [ ] (A) affected gates green + fingerprint-world vs main, landed
+- [x] (A) affected gates green + fingerprint-world vs main, landed
 - [x] (B) decided: 4 m, offset knob declined (DEC-502, 2026-11-25)
 - [x] (B) built on `land/bug-258b-ridge-round`; ridgeRoundM 0 reproduces main's fingerprint bit for bit (2026-11-26)
 - [x] (B) owner: work toward B2, re-pick the tutorial seed (DEC-513, 2026-11-27); branch at B2
@@ -114,7 +114,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - [x] (B) owner rules the three limits and three defects (card bug258-three-limits, DEC-538..544, 2026-11-28); applied 2026-11-29
 - [x] (B) landing run after main merge: 171/174, tutorial seed re-verified (2026-11-29)
 - [x] (B) expedition-camp seed 2611481022 sibling-leg return: fixed, own road first per DEC-540 (0336d160)
-- [ ] (B) landed
+- [x] (B) landed
 
 ## Decisions
 - 2026-11-28, owner (card bug258-three-limits): "3. sure but with a buffer maybe '10m inside the wall' / all else approved" (DEC-538..544).
@@ -188,3 +188,4 @@ summary: `node test/bug258-crease-census.mjs census|site|summary`.
   back to the nearest spot of any road (DEC-540). expedition-camp green on all 8 seeds. Affected run (41 gates, --serial)
   started detached, log wip/bug-258/ec-gates.log; not finished at hand-off.
 - 2026-12-01 — reconciled against main: both land branches are merged into main (ridgeRoundM and test/junction-bank-cliff.mjs are present). proto/bug-258-jagged-edges is 15 commits ahead of main and was not merged as such.
+- 2026-12-01 — orchestrator: closed. (A) on main 0476fa73 (11-24), (B) on main 3bf02a31 (11-29). The two remaining red gates are BUG-273 and BUG-274 (DEC-544).
