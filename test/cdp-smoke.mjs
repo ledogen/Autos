@@ -584,7 +584,7 @@ const STEPS = [
         out.push({ id, over, dock: !(r.right < dock.left || r.left > dock.right || r.bottom < dock.top || r.top > dock.bottom), wins: WIN.map(w => w.id).join('+') || 'none' })
         e.style.opacity = ''; e.style.pointerEvents = '' }
       return out })()`)
-    const rows = []
+    const rows = [], bad = []
     for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
       await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
       await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
@@ -599,7 +599,7 @@ const STEPS = [
         }
         for (const m of await measure()) {
           rows.push(`${w}x${h} ${sc} ${open}: ${m.id} over-window=${m.over} dock=${m.dock}`)
-          check(m.over === 0 && !m.dock, `BUG-297 ${w}x${h} ${sc} ${open}: toast ${m.id} shows over ${m.wins} or meets the dock (over=${m.over} dock=${m.dock})`)
+          if (m.over !== 0 || m.dock) bad.push(`BUG-297 ${w}x${h} ${sc} ${open}: toast ${m.id} shows over ${m.wins} or meets the dock (over=${m.over} dock=${m.dock})`)
         }
         if (open === 'diag') await tap('Escape')
         if (open === 'map') await tap('m')
@@ -607,6 +607,7 @@ const STEPS = [
       }
     }
     if (process.env.TOAST_LOG) console.log(rows.join('\n'))
+    check(!bad.length, `${bad.length} of ${rows.length}: ${bad[0]}`)
     await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"')
     console.log(`  toasts: ${rows.length} samples, none over a window or the dock`)
   }],
