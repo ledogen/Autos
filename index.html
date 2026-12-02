@@ -1558,7 +1558,7 @@
     body.roamer #park-zone { display: contents; }
     body.roamer #jobdet-row { order: 1; }
     body.roamer #dmg-dock { order: 2; }
-    body.roamer #inv-dock { order: 3; }
+    body.roamer #park-zone #inv-dock { order: 3; }   /* beats `#park-zone #inv-dock { order: -1 }` */
     body.roamer #hud-icons > #hud-b-hint { order: 4; }
     body.roamer #camp-row { order: 5; }
     body.roamer #recovery-row { order: 6; }
