@@ -64,12 +64,13 @@ check(Math.abs(s.steer + dz * 0.52 / (1 + s.v / 15)) < 0.03, `half right stick -
 
 // Keyboard takeover: a real W press while the pad is resting.
 await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
-// Rolling, unparked, nothing else up (free roam: no camp, no recovery): the park zone's icons are off
-// the B menu (owner, 2026-10-21), so there is no menu — the PARK stencil pulses instead.
+// Rolling, unparked, nothing else up (free roam: no camp, no recovery): FEAT-350 (DEC-578) the inventory opens moving, so the
+// B menu is up on it (the damage screen's row stays parked-only); release opens it, B closes it, the pad still drives.
 await js('__fp.b[1] = 1'); await sleep(200)
-check(!await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#park-zone .pz-badge").classList.contains("hint")'),
-      'unparked, B held opens no menu (park-gated icons are not on it) and pulses PARK')
-await js('__fp.b[1] = 0'); await sleep(200)
+check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
+      'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
+await js('__fp.b[1] = 0'); await sleep(400)
+await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)   // B closes the window the release opened
 await keyEvent(c, 'w', true); await sleep(1500)
 s = await vs(); check(s.thr > 0.95, `keyboard W takes over from a resting pad -> throttle ${s.thr.toFixed(2)}`)
 await keyEvent(c, 'w', false); await sleep(300)
@@ -589,6 +590,7 @@ await rolls('inventory')
 { await js(`window.__inv.grant('chiliDog'); window.__inv.grant('tirePlugKit')`)
   await js('__fp.b[7] = 0.6'); await sleep(900)   // the gas stays on for the whole step
   const mv = async () => (await vs()).v
+  await js('{ const d = __day(); d._fedUntilH = d.clockH() + 2 }')   // free roam is never hungry (Infinity): start a hold to eat into
   const day0 = await js('__day().clockH()'), fed0 = await js('__day().fedLeftH()')
   await js('__fp.b[5] = 1'); await sleep(250); const rp = await pick(); await js('__fp.b[5] = 0'); await sleep(500)
   check(rp === 'inv-icon' && await inv() && !(await vs()).parked, `moving: RB menu opens the inventory (${rp}, open ${await inv()}, parked ${(await vs()).parked})`)
