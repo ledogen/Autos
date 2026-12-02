@@ -613,3 +613,14 @@ Next for free lanes: BUG-243 option C (after BUG-277 lands) · FEAT-352 third pa
 Why the Chrome queue starved: `tools/chrome-slot.sh` polls every 5 s and a chain's next job re-took the slot at once. Fixed on main
 (9ac929a4: a newcomer sleeps 6 s first). Existing worktrees still carry the old script. A command that killed my own queued checks was
 denied by the permission system: do not retry it.
+
+## State at 2026-12-02 08:35 (owner asleep; nothing pushed)
+
+Landed since 05:05: FEAT-338 assists · BUG-277 bank rounding · FEAT-351 step 1 · FEAT-342 diagnostics Style B · FEAT-352 third pad
+layout · BUG-292 census branch (test only; BUG-292 CLOSED as a measurement fault, the census sampled chords, not the real centre
+line). Main combined check PASSED at 83ce8063 (gates 19 green, smoke 46 steps on the second try, pad ALL OK). Play build = 83ce8063.
+Waiting on cards: `land/bug-243-bay-entry` (CarGame-bug243c, 81b836d5, smoke + pad passed; card bug243-pad-earthwork-limit) ·
+`land/bug-297-toasts-over-windows` (435e0be5, not smoked; card bug297-toasts-behind-windows) · FEAT-189, FEAT-351 step 2, BUG-261 as
+before. New cards: feat352-layout-buttons, feat352-rb-while-aiming, road-grade-breaks-look-or-leave.
+Running: BUG-298 (15 cm deck drop near a junction apron). Held: QUAL-39 spellings (collides with the card-held UI branches).
+Next free ids: DEC-602, FEAT-355, BUG-299, INFRA-23, QUAL-40.
