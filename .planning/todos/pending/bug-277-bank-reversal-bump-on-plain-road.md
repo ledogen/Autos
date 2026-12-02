@@ -13,6 +13,11 @@ lane: engine & world
 
 ## Next steps
 Owner picked C (DEC-590, 2026-12-02): round the corners of the bank profile over 16 m, rate stays 1.5 degrees per metre. Build it in `_computeCamberArrays` (the cross-run seed stays the same routine, BUG-19), re-measure on the real 4 m profile (the census script used a 0.5 m grid), and add a gate pinning one site.
+**Built (owner picked C, DEC-590): the bank's slew corners are rounded over 16 m at the root, `_computeCamberArrays`.**
+Branch `land/bug-277-bank-rounding` (worktree `CarGame-bug277c`), awaiting the orchestrator's smoke + landing.
+- Last box: an owner drive through an S-bend in the outer lane (the in-lane wheel is where the old 8.4 % slope step was).
+- Then close. The whole-track worst (29 cm) is not bank: it is the off-centre vertex step in the Description's last
+  section, its own ticket (not yet opened).
 
 ## Summary
 Where a leg is an S-bend, its bank swings from one side to the other at the camber slew limit (roadCamberRate 1.5 °/m).
@@ -89,6 +94,9 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
 - [x] Census: bank-reversal bumps on plain road over random seeds (one terrain now: the rounded ridges landed, BUG-258)
 - [x] Root fix proposed (a reversal rate or a bank that eases through zero), MESH == PHYSICS holds — options A–D priced, awaiting the owner's pick
 - [ ] A gate that pins one reversal site
+- [x] Root fix: option C (owner, DEC-590), built in `_computeCamberArrays`; MESH == PHYSICS by construction (one routine)
+- [x] A gate: `test/bank-slew-rounding.mjs` pins the rounding on a synthetic S-bend (fast; pure maths, no world build)
+- [ ] Owner drive: an S-bend in the outer lane
 
 ## Decisions
 - 2026-12-02, owner (card bug277-bank-slew-rounding, DEC-590): "C: round the corners of the bank profile over 16 m (recommended)".
@@ -96,9 +104,11 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
 ## Open questions
 - (answered, DEC-590) Option C.
 - A C1 core bank at connectors needs DEC-461's "runs evenly" re-ruled: owner's.
+- A C1 core bank at connectors needs DEC-461's "runs evenly" re-ruled: owner's (not part of DEC-590).
 
 ## Files
-`src/road.js` (`_computeCamberArrays`) · `test/connector-bend-bumps.mjs` · `test/bank-reversal-census.mjs`
+`src/road.js` (`_computeCamberArrays`) · `data/ranger.js` (`camberRoundM`) · `test/bank-slew-rounding.mjs` · `test/gates.mjs` ·
+`test/bank-reversal-census.mjs` · `test/connector-bend-bumps.mjs` · `.planning/decisions/dec-589-round-the-bank-slew-corners-over-16-m.md`
 
 ## Log
 - 2026-11-29: opened from BUG-275 per the owner's 2026-11-28 approval (DEC-541).
@@ -107,3 +117,8 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
   Closed form l·r·L/4 holds (0.94×); θ'' ∝ 1/step at a corner (C0). Unverified: cures are script patches on the 0.5 m
   grid; the game stores bank per 4 m point, so a built rounding must be checked on the real profile. No src change.
 - 2026-12-02: owner picked C on the owed card (DEC-590). Not built on main; the census branch is land/bug-277-bank-reversal and a rounding branch land/bug-277-bank-rounding exists.
+- 2026-12-02: built C (DEC-590): every stored bank = the exact mean of the marched bank over a centred 16 m window
+  (`camberRoundM`, window shrinks symmetrically at run ends so start/end and the BUG-19 seed chain are unchanged).
+  Census, 12 seeds, in lane: bank part at reversals 7.8/13.9/25.3 → 2.9/4.2/7.5 cm (med/p90/worst); slope step at slew
+  corners 6.1/8.2/13.2 → 1.9/2.1/3.8 % (residual = l·r·4/16 from the 4 m point spacing). Steady-corner bank ≤ 0.03°.
+  Fingerprint-world: network + junctions identical; surface/carve/tiles + profiles/poi/water/props move. Physics fp identical.

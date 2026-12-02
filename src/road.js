@@ -12841,6 +12841,35 @@ export class RoadSystem {
             else                        prev = raw
             camberRad[i] = prev
         }
+
+        // BUG-277 (DEC-590): round the corners of the bank's slew. The march above is a rate clamp, so the
+        // bank's slope jumps where the 1.5 °/m limit starts or stops binding: a grade break of l·r on a wheel
+        // track l m off the centre line (16.8 cm under an 8 m straightedge for the in-lane outer wheel).
+        // Rule: each stored bank becomes the mean of the marched bank (piecewise-linear between points,
+        // integrated exactly) over a centred camberRoundM (16 m) window. Each corner becomes a parabola 16 m
+        // long; the peak rate stays ≤ roadCamberRate and a held bank ≥ 16 m long keeps its value. The window
+        // shrinks symmetrically within camberRoundM/2 of a run's ends, so camberRad[0] stays the seed and the
+        // end stays the march's end: _runEndCamber's seed chain (BUG-19) is unchanged. This rounds the
+        // CROSS-SLOPE's along-road profile only; it is NOT a longitudinal grade smoother (DEC-065 stands).
+        // Junction / crossing / story-cut eases apply after this, in _buildCamberProfile.
+        const halfRound = (p.camberRoundM ?? 0) / 2
+        if (halfRound > 0 && N > 2) {
+            const cum = new Float64Array(N)   // ∫ bank ds from arc0 to arcPos[i]
+            for (let i = 1; i < N; i++) cum[i] = cum[i - 1] + 0.5 * (camberRad[i - 1] + camberRad[i]) * (arcPos[i] - arcPos[i - 1])
+            const intTo = (s) => {
+                let lo = 0, hi = N - 1
+                while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (arcPos[mid] <= s) lo = mid; else hi = mid }
+                const len = arcPos[hi] - arcPos[lo], u = s - arcPos[lo]
+                if (len < 1e-9) return cum[lo]
+                return cum[lo] + u * (camberRad[lo] + 0.5 * (camberRad[hi] - camberRad[lo]) * u / len)
+            }
+            const rounded = camberRad.slice()
+            for (let i = 1; i < N - 1; i++) {
+                const s = arcPos[i], w = Math.min(halfRound, s - arc0, totalArc - s)
+                if (w > 1e-6) rounded[i] = (intTo(s + w) - intTo(s - w)) / (2 * w)
+            }
+            return { arcPos, camberRad: rounded }
+        }
         return { arcPos, camberRad }
     }
 
