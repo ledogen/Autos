@@ -125,13 +125,14 @@ export const FAMILY_DURABILITY = { old: 0.7, oem: 1, sport: 0.7, offroad: 1.2, h
 // DEC-531 (FEAT-340, owner 2026-11-28): a tire family's strength, a factor on today's puncture thresholds (damage.js).
 //   rock  — a rock hit: the hazard pops (core force, pinch work) and a rim pinch while a rock squashes the carcass.
 //   shock — the suspension slamming through: the bump-stop puncture curve and a rim pinch on the ground (a landing).
-// "The current level of resilience is well suited to standard tires." A family not listed (hd, the load-range E tire)
-// stays at today's 1 × both until the owner rules it.
+// "The current level of resilience is well suited to standard tires." The load-range E tire (hd) is owner-ruled
+// separately (2026-12-02): rock 1, shock 1.5.
 export const TIRE_STRENGTH = {
     old:     { rock: 0.7, shock: 1 },
     oem:     { rock: 1,   shock: 1.2 },
     sport:   { rock: 1,   shock: 1.2 },
     offroad: { rock: 1.5, shock: 1.5 },
+    hd:      { rock: 1,   shock: 1.5 },   // the load-range E tire (owner 2026-12-02): stiff sidewalls carry shock, the tread is ordinary
 }
 
 const LT_LOAD = { tires: { softKg: 800, hardKg: 1100, popKg: 850 } }

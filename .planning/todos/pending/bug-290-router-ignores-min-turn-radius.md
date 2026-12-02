@@ -57,6 +57,8 @@ fold floor (halfWidth + clearance = 5.15 m), so they pass either way.
 
 ## Decisions
 - 2026-12-02, owner (card bug290-router-ignores-min-radius, DEC-591): "Keep 12 m hairpins as built; correct the docs and the setting's label". Note: "fix the setting too and make it read 12m. I'm hesitant to reduce this because I think it will make connectivity go down". The four road gates taking 1.7 to 2.6 times as long was accepted (the owner gave no objection).
+- [x] Owner picks 12 m (docs only) or 15 m from the parameter
+- [ ] Change made; road gates green; fingerprint-world moves only in road geometry (15 m case)
 
 ## Open questions
 - (answered, DEC-591) Switchback apexes stay 12 m.
@@ -67,3 +69,4 @@ fold floor (halfWidth + clearance = 5.15 m), so they pass either way.
 ## Log
 - 2026-12-01: found by the q37 lane (QUAL-37 part 2). Probe: `wip/q37b/radii.mjs` in the CarGame-q37b worktree (git-invisible). Nothing changed in src/.
 - 2026-12-02: owner ruled on the owed card (DEC-591). Not built.
+- 2026-12-02: owner: keep 12 m hairpins as built; docs and label fixed. data/ranger.js comment and the param's note now say the 12 m is the router's fixed `rMin` and roadMinTurnRadius is the carve-footprint cap; corridor-router.js names the 12. Setting VALUE left at 15: setting it to 12 FAILS fingerprint-world (network/profiles/junctions/... all differ on seeds 6 and 11) because road.js uses it for the carve cap and band/junction radii. With the value at 15 and the comment edits, fingerprint-world is ALL IDENTICAL. Slider label stays "Carve Footprint Cap (m)" (already truthful).

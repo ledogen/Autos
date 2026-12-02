@@ -295,7 +295,7 @@ const STEPS = [
     await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
     const click = () => js(`(() => { const mm = document.getElementById('main-menu'); if (!mm) return false
       if (!mm.classList.contains('setup')) { document.getElementById('mm-new')?.click(); if (!mm.classList.contains('setup')) return false }
-      const p = document.querySelector('#mm-scenario-list button:nth-child(3)')   // list: descent, descent 2, the paper route
+      const p = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))   // by name: the list's order moves when a scenario is added
       if (!p) { for (let i = 0; i < 4 && document.getElementById('mm-setup-panel').dataset.mode !== 'scenarios'; i++) document.querySelector('button[data-key=gameMode]').click(); return false }
       p.click(); return /paper/.test(p.textContent) })()`).catch(() => false)
     check(await until(click, 30000, 2), 'the paper route button never came up on the menu')

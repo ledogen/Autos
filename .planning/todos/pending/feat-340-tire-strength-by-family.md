@@ -38,6 +38,7 @@ Shock: flat drops, peak front bump-stop force → drop that pops a worn tire, to
 - [ ] Load-range E row rock x1 / shock x1.5 built and gated
 - [x] Gate (`damage-hazard-puncture` §3: every family's rock and shock edge, and the fitted tire publishing its row)
 - [x] Owner picks (the load-range E tire: DEC-597; the rim pinch stays as built)
+- [ ] Owner picks (the load-range E tire: DONE, option (b) 2026-12-02; the rubble rim pinch as rock: open)
 - [ ] Owner feel
 
 ## Decisions
@@ -59,3 +60,4 @@ data/parts.js (TIRE_STRENGTH), src/parts.js (_corner), src/damage.js (strength, 
 - 2026-12-01 — lane agent, `land/feat-340-tire-tables`: DEC-531 table built in data and read by the damage model; gate §3 green; `fingerprint-physics` identical (the damage model is not in it, and no physics changed). Numbers above. Unverified: owner feel.
 - 2026-12-01 — orchestrator: landed on main e2930851; affected gates 55/55, smoke and pad test green.
 - 2026-12-02: owner picked the load-range E row on the owed card (DEC-597). Not built.
+- 2026-12-02: owner: load-range E tire rock x1, shock x1.5 (option (b)). `TIRE_STRENGTH.hd` added in data/parts.js; `damage-hazard-puncture` §3 iterates the table so it covers hd with no edit. The tire's desc states no numbers. Rubble-pinch pick still open.

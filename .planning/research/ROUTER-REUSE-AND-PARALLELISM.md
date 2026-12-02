@@ -152,7 +152,7 @@ Two consequences:
 that gets deleted, so its corner radius is the acceptance metric. Band vertices are `offCurveSpans`
 minus `cededSpans` (ceded vertices are the winner's own road, not a retrofit); radius is Menger
 curvature over the registered 4 m polyline, i.e. shipped geometry rather than planner intent. Seeds
-6/20/11/7/3 @1400, `roadMinTurnRadius` = 15 m:
+6/20/11/7/3 @1400, `roadMinTurnRadius` = 15 m (a carve-footprint cap, not the 12 m hairpin radius, BUG-290):
 
 | | min | 1% | 5% | median | mean |
 |---|---|---|---|---|---|
