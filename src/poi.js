@@ -1051,24 +1051,15 @@ export class PoiSystem {
     /**
      * BUG-243 (DEC-589, "level the pad with the road at the bay"): _evaluate set the lay-by pad at the road's top at the
      * shoulder edge level with the pad's MIDDLE; the service bay stands 3.45 m along, so on a 14.6 % road the pad missed
-     * the road there by 0.5 m. Re-pin q.y to the road's top level with the bay's centre, held inside the earthwork cap
-     * (poiMaxCutFill over the same lattice _evaluate billed, which the old height met, so the clamp always has room).
+     * the road there by 0.5 m. Re-pin q.y to the road's top level with the bay's centre. NOT held to poiMaxCutFill: that
+     * cap chose the site, at the old height; clamped to it, 5 of 38 lay-by shops kept a 0.1-0.4 m miss and the lip the
+     * owner ruled out (2026-12-02 measurement), so the bench may run up to road grade x 3.45 m past it.
      * Runs after the type is drawn and before setPoiPads, on the same window-free inputs as _evaluate.
      */
     _levelBay (road, q, P) {
         const b = dropZoneWorld(q, q.park), u = (b.x - q.x) * q.tx + (b.z - q.z) * q.tz, e = P.roadHalfWidth + P.roadShoulderWidth
-        let y = road.sampleRoadTopY(q.roadX + q.tx * u + q.nx * e, q.roadZ + q.tz * u + q.nz * e)
+        const y = road.sampleRoadTopY(q.roadX + q.tx * u + q.nx * e, q.roadZ + q.tz * u + q.nz * e)
         if (y == null || !isFinite(y)) return
-        const terrain = this._d.getTerrain?.()
-        if (terrain?.analyticHeight) {
-            const K = { poiPadHalfLen: q.halfLen, poiPadHalfWid: q.halfWid }
-            let lo = -Infinity, hi = Infinity
-            for (const [px, pz] of this._footprint(q.x, q.z, q.tx, q.tz, q.nx, q.nz, K, CUTFILL_NU, CUTFILL_NV)) {
-                const gy = terrain.analyticHeight(px, pz)
-                lo = Math.max(lo, gy - P.poiMaxCutFill); hi = Math.min(hi, gy + P.poiMaxCutFill)
-            }
-            if (lo <= hi) y = Math.min(hi, Math.max(lo, y))
-        }
         q.baseY += y - q.y
         q.y = y
     }
