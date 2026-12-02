@@ -467,8 +467,11 @@ const pauseDrives = async (tag) => {
 await press(START)
 check(await shown('pause-menu'), 'Start pauses')
 await pauseDrives('Professor')
-await press(DOWN, 3)   // the pause list opens on resume (no placing press any more)
-check(await navText() === 'settings', `pause list: down ×3 from resume reaches settings (${await navText()})`)
+// The pause list opens on resume; walk to settings by what the row IS, not a press count (BUG-295: free roam has no story row,
+// and a hidden row must not swallow a press, so resume → lab → settings is two downs).
+let downs = 0
+for (; downs < 6 && await navText() !== 'settings'; downs++) await press(DOWN, 1)
+check(await navText() === 'settings' && downs === 2, `pause list: down ×${downs} from resume reaches settings, hidden story row skipped (${await navText()})`)
 await press(A)
 check(await shown('mm-settings-panel'), 'A opens settings inside the pause box')
 check(await js('!document.querySelector("#mm-settings-panel [data-key=gearbox]")'), 'no gearbox row in the in-game settings (pre-game only)')
