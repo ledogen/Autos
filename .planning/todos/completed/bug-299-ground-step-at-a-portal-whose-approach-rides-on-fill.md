@@ -1,7 +1,7 @@
 ---
 id: BUG-299
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-03
 source: BUG-261 lane report (2026-12-03)
@@ -58,3 +58,4 @@ None.
 - 2026-12-03 — fixed on `land/bug-299-portal-fill-step` (38382ae0, a07cba85; census cause `portalFill` d01467d5). Portal census
   (`wip/bug-299/portal-census.mjs`) portalFill 11 → 0, every other cause unchanged; step census 25 → 21/world (portalFill
   4.1 → 0). fingerprint-world: surface + carve differ on 2 windows, rest identical; physics identical. Unverified: no drive.
+- 2026-12-03 — landed on main 47aef38c; combined check green (102 gates, smoke 48 steps, pad ALL OK). Closed. Not driven by anyone.
