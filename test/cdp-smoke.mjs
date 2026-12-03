@@ -1874,13 +1874,16 @@ const STEPS = [
     // BUG-297 (DEC-607): a toast fired with a window open is QUEUED (not visible), and shows, in the order fired, when the last window closes.
     const T = id => js(`(() => { const e = document.getElementById('${id}'); return e.style.opacity === '1' && getComputedStyle(e).visibility === 'visible' })()`)
     await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"'); await sleep(300)
-    for (const open of ['diag', 'map']) {
+    const shot = async n => { if (!process.env.TOAST_SHOTS) return; const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, n + '.png'), Buffer.from(sh.result.data, 'base64')) }
+        for (const open of ['diag', 'map']) {
       await tap(open === 'diag' ? 'v' : 'm'); await sleep(400)
       await js('window.__toasts.spawn(); window.__toasts.ignition()'); await sleep(300)
       check(!await T('spawn-toast') && !await T('ignition-hint'), `BUG-297: a toast is visible with ${open} open`)
+      await shot(`queued-under-${open}`)
       check(JSON.stringify(await js('window.__toasts.queued()')) === '["spawn-toast","ignition-hint"]', `BUG-297: the queue under ${open} is not [spawn, ignition] in order`)
       await closeWin(open); await sleep(500)
       await until(async () => await T('spawn-toast') && await T('ignition-hint'), 2500)   // the flush rides a frame: a loaded box can be slow to draw one
+      await shot(`queued-after-${open}`)
       check(await T('spawn-toast') && await T('ignition-hint') && !(await js('window.__toasts.queued()')).length, `BUG-297: the queued toasts did not show after ${open} closed: ${JSON.stringify(await js(`({ menus: window.__openMenus(), q: window.__toasts.queued(), pause: getComputedStyle(document.getElementById('pause-menu')).display, winOpen: document.body.classList.contains('win-open'), op: ['spawn-toast','ignition-hint'].map(i => document.getElementById(i).style.opacity) })`))}`)
       await sleep(3400)   // let them run their hold out
     }
