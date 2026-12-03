@@ -1302,11 +1302,13 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
         // (`occupied.refit`, RoadSystem._v2StillShort), is re-searched: same rung, priced band widened by half a
         // cell, then a cell. A re-search is taken only if it is less short AND (1) its own search cost is at
         // most OCC_COST_X × the original's (its cost carries the wider band, so this bars the detour from
-        // above), (2) its minimum radius is no tighter than the original's, (3) it does not lose the
+        // above), (2) its minimum radius is no tighter than the original's — or, when `refitRadiusFloorM` is set
+        // (data/road-v2.js, off by default), no tighter than that floor — (3) it does not lose the
         // original's profile feasibility (an infeasible leg can drop, and a place with it). Else the original
         // line ships and the pair stays reported. (A fourth bar, a new crossing, is the planner's: _v2ClearanceFor.)
         if (occupied?.refit) {
             let short = occShort(c)
+            const rFloor = costs?.refitRadiusFloorM ?? Infinity   // BUG-274 seed 6: off (null) = DEC-576's strict bar
             const cost0 = lastCost, r0 = c.minRadius(), f0 = short > 0 && profileFeasible(c, yA, yB, hCoarse, { costs })
             for (const m of short > 0 ? OCC_RETRY : []) {
                 const c2 = attempt(p, { ...extra, occMargin: m }), cost2 = lastCost
@@ -1314,7 +1316,7 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
                 const s2 = occShort(c2)
                 if (!(s2 < short)) continue
                 if (cost2 > OCC_COST_X * cost0) continue
-                if (c2.minRadius() < r0 - 1e-6) continue
+                if (c2.minRadius() < Math.min(r0, rFloor) - 1e-6) continue
                 if (f0 && !profileFeasible(c2, yA, yB, hCoarse, { costs })) continue
                 c = c2; short = s2
                 if (short <= 0) break
@@ -1521,6 +1523,7 @@ export function corridorCenterline(path, opts = {}) {
     // one-cell dither as if it were switchbacks, and dither smoothed into "a little wiggle", never
     // a cut across the face — a rule protecting a symptom. Real switchbacks come from the search
     // itself (see the ticket's 2.5D corridor discussion); smoothing goes back to being plain.
+    // BUG-290 (owner 2026-12-02): the hairpin radius is 12 m, fixed on purpose; roadMinTurnRadius does not reach here.
     const rMin = 12, rMax = 400
     // FEAT-68 heading pins: when the corridor search ran with a start/goal direction cone, stage 3
     // must not re-aim the constrained first/last step — RDP force-keeps it and the radius repair

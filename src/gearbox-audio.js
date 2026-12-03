@@ -12,7 +12,7 @@
  *   BUZZ   — the pulse train itself, bandpassed, under the rasp: the tone of the grind.
  * About 0.4 s in all. Shares the one AudioContext (engine-audio.js); fire-and-forget voices.
  *
- * FEAT-345: the REVERSE WHINE lives here too (second half of the file) — the manual box's straight-cut
+ * FEAT-345: the REVERSE WHINE lives here too (second half of the file) — the reverse gear's straight-cut
  * reverse idler, a sustained voice.
  */
 
@@ -84,7 +84,8 @@ export function playGearGrind (rpm = 2000) {
 // sits on the countershaft, which turns at REV_CS_RATIO x the input shaft, so the mesh rate is
 // 25 x 0.68 = 17 events per input-shaft revolution (800 rpm = 227 Hz, 2800 rpm = 793 Hz). Slight
 // eccentricity of that gear loads the mesh once per countershaft revolution: a shallow wobble at
-// mesh / 25. Only a manual box whines: an automatic's reverse is helical planetary gearing.
+// mesh / 25. Both boxes whine (owner, 2026-12-01, DEC-584: "should be in the auto box too"); a real automatic's helical
+// planetary reverse barely does, so this is a chosen sound, driven by the automatic's own reverse ratio.
 // The input-shaft speed is read off the WHEELS (axle x final drive x reverse ratio, the shaft the
 // reverse gears actually turn with), so a rolling truck with the clutch in still whines and a parked
 // one is silent; with the clutch out it equals the engine speed.
@@ -108,14 +109,14 @@ export const reverseMeshHz = (inputRpm) => inputRpm / 60 * REV_TEETH * REV_CS_RA
 
 /**
  * What the whine should do this frame: { hz, level 0..1 }. `axleOmega` the mean rear wheel speed [rad/s],
- * `throttle` and `clutch` 0..1 (clutch 1 = engaged). Level 0 unless a MANUAL box is in reverse (mGear < 0).
+ * `load` (the pedal driving the truck backward) and `clutch` 0..1 (clutch 1 = engaged). Level 0 unless `inReverse`.
  * `out` is reused each call (no per-frame allocation).
  */
-export function reverseWhineDrive (out, manual, mGear, axleOmega, reverseRatio, finalDrive, throttle, clutch) {
+export function reverseWhineDrive (out, inReverse, axleOmega, reverseRatio, finalDrive, load, clutch) {
   const rpm = Math.abs(axleOmega) * finalDrive * reverseRatio * RPM_PER_RAD
   out.hz = reverseMeshHz(rpm)
-  out.level = manual && mGear < 0
-    ? Math.min(1, rpm / REV_FADE_RPM) * (REV_UNLOADED + (1 - REV_UNLOADED) * Math.max(0, Math.min(1, throttle)) * Math.max(0, Math.min(1, clutch)))
+  out.level = inReverse
+    ? Math.min(1, rpm / REV_FADE_RPM) * (REV_UNLOADED + (1 - REV_UNLOADED) * Math.max(0, Math.min(1, load)) * Math.max(0, Math.min(1, clutch)))
     : 0
   return out
 }
@@ -147,9 +148,9 @@ export function ensureReverseWhine () {
 export function setReverseWhine (on, vol) { wEnabled = !!on; wVolume = vol }
 
 /** Per render frame. Fades with a 40 ms time constant, so engaging/leaving reverse never clicks. */
-export function updateReverseWhine (manual, mGear, axleOmega, reverseRatio, finalDrive, throttle, clutch) {
+export function updateReverseWhine (inReverse, axleOmega, reverseRatio, finalDrive, load, clutch) {
   if (!wOsc || !audioClockLive()) return
-  const d = reverseWhineDrive(_drive, manual, mGear, axleOmega, reverseRatio, finalDrive, throttle, clutch)
+  const d = reverseWhineDrive(_drive, inReverse, axleOmega, reverseRatio, finalDrive, load, clutch)
   const t = wOsc.context.currentTime
   wOsc.frequency.setTargetAtTime(Math.max(1, d.hz), t, 0.03)
   wLfo.frequency.setTargetAtTime(Math.max(0.1, d.hz / REV_TEETH), t, 0.03)

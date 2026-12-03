@@ -678,20 +678,13 @@ export const RANGER_PARAMS = {
   // blue-noise spacing; raise only if the invariance gate reports center-dependent interior edges.
   roadGraphMargin: 3,
 
-  // roadMinTurnRadius: D0 — minimum turn radius (m) for road centerlines. _filletMinRadius inserts a
-  // circular arc of this radius wherever the implied corner radius is tighter, rounding (not excising)
-  // hairpin corners. Higher = wider hairpins (arms further apart); lower = tighter corners.
-  // FLOOR CONSTRAINT (D0): minRadius must be ≥ roadHalfWidth + roadClearanceMargin so the ribbon's
-  // inner edge (at ±roadHalfWidth from centerline) cannot fold onto itself. With roadHalfWidth=5 and
-  // roadClearanceMargin=0.5, the floor is ~5.5 m. The DEFAULT 12 m is "a little wider than the road"
-  // (user intent): comfortably above the fold floor (so hairpins never self-overlap) while keeping
-  // switchbacks looking like switchbacks. filletMinRadius (src/road-carve.js) rounds any turn tighter
-  // than this to radius ≈ minRadius via curvature-clamp relaxation, so 12 m means a radius-12 U-turn
-  // at hairpins (arms separate by ~2×12 = 24 m). Much larger values flatten tight switchbacks toward
-  // straight caps; the fold floor is the hard lower bound, 12 m is the smooth-but-tight default.
-  // Floor enforced in src/road.js _refreshParams (Math.max clamp) and slider lower bound in debug.js.
-  // Live-tunable via the "Min Turn Radius (m)" debug slider (src/debug.js Roads folder).
-  roadMinTurnRadius: 15,   // m — arc-fillet min turn radius (D0); safety floor ≥ roadHalfWidth + clearance (~5.5 m). 15 m = user's "15–20 m" feel pick (2026-06-16); live-tunable via "Min Turn Radius (m)" slider.
+  // roadMinTurnRadius (BUG-290, owner 2026-12-02): NOT the router's hairpin radius. The road centreline's tightest
+  // arc is a fixed 12 m, the literal `rMin` in corridorCenterline (src/corridor-router.js), so switchback arms sit
+  // ~24 m apart whatever this says. Kept at 12 m on purpose (a wider hairpin would cost connectivity).
+  // This value is the carve-footprint cap, min(roadHalfWidth + roadCarveExtraWidth, roadMinTurnRadius), plus the
+  // junction / departure-band radius floor in src/road.js. Changing it moves roads there, never the centreline fit.
+  // Floor: >= roadHalfWidth + roadClearanceMargin (~5.5 m). Slider: "Carve Footprint Cap (m)" (src/debug.js, Roads).
+  roadMinTurnRadius: 15,   // m — carve-footprint cap and band/junction radius floor, NOT the 12 m hairpin radius (BUG-290); live-tunable via the "Carve Footprint Cap (m)" slider.
 
 
   // ── Phase 9 Road Surface — D-04/D-05/D-07/D-08 carve params ──────────────
@@ -759,6 +752,10 @@ export const RANGER_PARAMS = {
   // camberArcWindow: the arc length (m) over which a run's curvature is measured for its camber —
   // a fixed distance, not a point count, so banking does not depend on point spacing (BUG-12).
   camberArcWindow: 20,     // m
+  // camberRoundM: the length (m) over which each corner of the bank's slew is rounded (BUG-277, DEC-590): every stored
+  // bank is the mean of the slew-limited bank over this centred window, so the bank's slope is continuous (no l·r grade
+  // break on a wheel track). Peak rate and a held bank ≥ this long are unchanged. 0 = off (the census's before).
+  camberRoundM: 16,        // m
 
   // ── Phase 9 Road Surface — Plan 04 junction params (SURF-07 / D-12–D-15) ────
   // roadJunctionBlendLength: how far before a junction node each road's design grade

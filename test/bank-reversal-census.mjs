@@ -14,10 +14,11 @@
 //   bank bump = l·r·L/4·cos(bank)   (a grade break of l·r on the track; r = 1.5 °/m → 0.0262 rad/m)
 // CURES are patched inside this script only (the measured deck ± l·(sin θcure − sin θ)): roadCamberRate 1.0 / 0.75, a
 // centred moving average of the current bank over Lb (rounds every corner with a parabola: C1, same rate), and a
-// smoothstep over each rate-limited stretch (C1, same length). Cost: the shortfall of the bank's lateral support
+// smoothstep over each rate-limited stretch (C1, same length), all applied to the UNROUNDED march (camberRoundM 0); since
+// BUG-277 src rounds the bank's corners over 16 m (row 'built'), and slew corners are located on the unrounded march. Cost: the shortfall of the bank's lateral support
 // against its own target, g·(tan θtarget − tan θ) on the target's side (speed-independent: a bank carries g·tan θ).
 //
-// Run: node test/bank-reversal-census.mjs [--seeds=a,b,…] [--radius=2500] [--site]   (--site: the ticket's site only)
+// Run: node test/bank-reversal-census.mjs [--seeds=a,b,…] [--radius=2500] [--round=0] [--site]   (--site: the ticket's site only)
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
@@ -31,7 +32,7 @@ const arg = (n) => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1
 // 12 random seeds drawn 2026-12-01 (crypto.randomInt); seed 6 is a test seed and is not among them.
 const SEEDS = (arg('seeds') ?? '1125229830,3171546449,2464351733,4271510899,992939583,2124104682,2736698254,3154372469,3901925821,2567370235,1603405461,3167574237').split(',')
 const RAD = +(arg('radius') ?? REGION_RADIUS_M)
-const P = { ...RANGER_PARAMS, potholeEnabled: false }
+const P = { ...RANGER_PARAMS, potholeEnabled: false, ...(arg('round') != null ? { camberRoundM: +arg('round') } : {}) }   // --round=0: src as before BUG-277
 const HT = P.trackRear / 2, LANES = [HT, 2.5 + HT], V = 20, G = 9.81, D = 180 / Math.PI
 const H = 0.5, END = 30, B = 5, R = (P.roadCamberRate ?? 1.5) / D
 const CHORDS = [8, 3]
@@ -53,9 +54,11 @@ const lerpAt = (arcPos, vals, a) => {
   while (lo + 1 < hi) { const m = (lo + hi) >> 1; if (arcPos[m] <= a) lo = m; else hi = m }
   return vals[lo] + (vals[hi] - vals[lo]) * (a - arcPos[lo]) / ((arcPos[hi] - arcPos[lo]) || 1)
 }
-const marchAt = (road, e, seed, rate) => {   // the run's own slew march with roadCamberRate patched (script-only)
-  const keep = road._params.roadCamberRate; road._params.roadCamberRate = rate
-  const r = road._computeCamberArrays(e.points, e.arcOrigin, seed); road._params.roadCamberRate = keep
+// the run's own slew march with roadCamberRate patched and the BUG-277 corner rounding OFF (script-only): the raw march
+const marchAt = (road, e, seed, rate) => {
+  const keep = road._params.roadCamberRate, keepR = road._params.camberRoundM
+  road._params.roadCamberRate = rate; road._params.camberRoundM = 0
+  const r = road._computeCamberArrays(e.points, e.arcOrigin, seed); road._params.roadCamberRate = keep; road._params.camberRoundM = keepR
   return r
 }
 
@@ -65,16 +68,23 @@ function sampleRun (road, T, k, e, opts = {}) {
   const seed = road._runStartCamber(k)
   const own = road._computeCamberArrays(e.points, e.arcOrigin, seed)
   const tgt = marchAt(road, e, seed, 1e6)   // rate unlimited = the target bank (windowed curvature → saturating bank)
-  const s = new Float64Array(n), th = new Float64Array(n), thOwn = new Float64Array(n), thT = new Float64Array(n)
+  const raw = marchAt(road, e, seed, P.roadCamberRate ?? 1.5)   // the unrounded march: slew corners are found on it
+  const s = new Float64Array(n), th = new Float64Array(n), thOwn = new Float64Array(n), thT = new Float64Array(n), thRaw = new Float64Array(n)
   const yc = new Float64Array(n), gy = new Float64Array(n), x = new Float64Array(n), z = new Float64Array(n)
   const yl = LANES.map(() => [new Float64Array(n), new Float64Array(n)])
   const plain = new Uint8Array(n), rp = {}
   for (let i = 0; i < n; i++) {
     s[i] = i * H
-    const c = road.runPointAt(k, s[i]), q = road.runPointAt(k, Math.min(L, s[i] + 0.25)), p = road.runPointAt(k, Math.max(0, s[i] - 0.25))
-    const tl = Math.hypot(q.x - p.x, q.z - p.z) || 1, tx = (q.x - p.x) / tl, tz = (q.z - p.z) / tl
+    // BUG-292: the wheel point rides the analytic centre line (the curve physics and the ribbon use). The old frame (the
+    // polyline + the ±0.25 m chord's normal) swung by φ at each vertex, so its off-centre point jumped 2·l·tan(φ/2) along
+    // the road: a fake step of that × grade (up to 58 cm in lane at 19° / 38 %), never in the deck.
+    let c, tx, tz
+    if (e.centerline && e.clArc) { const sc = lerpAt(e.polyCum, e.clArc, s[i]), t = e.centerline.tangentAt(sc); c = e.centerline.pointAt(sc); tx = t.x; tz = t.z }
+    else { c = road.runPointAt(k, s[i]); const q = road.runPointAt(k, Math.min(L, s[i] + 0.25)), p = road.runPointAt(k, Math.max(0, s[i] - 0.25))
+      const tl = Math.hypot(q.x - p.x, q.z - p.z) || 1; tx = (q.x - p.x) / tl; tz = (q.z - p.z) / tl }
     x[i] = c.x; z[i] = c.z
     th[i] = road.camberProfile(a0 + s[i], k); thOwn[i] = lerpAt(own.arcPos, own.camberRad, a0 + s[i]); thT[i] = lerpAt(tgt.arcPos, tgt.camberRad, a0 + s[i])
+    thRaw[i] = lerpAt(raw.arcPos, raw.camberRad, a0 + s[i])
     gy[i] = road.runProfile(a0 + s[i], k, rp).gradeY
     yc[i] = T.analyticHeight(c.x, c.z, undefined, gy[i] + 1)
     LANES.forEach((l, j) => { for (const sd of [0, 1]) { const g = sd ? -l : l
@@ -82,7 +92,7 @@ function sampleRun (road, T, k, e, opts = {}) {
     plain[i] = (opts.all || (s[i] >= END && s[i] <= L - END)) && Math.abs(th[i] - thOwn[i]) < 1e-6 && !road.tunnelSpanAt(k, a0 + s[i])
       && (opts.all || Math.hypot(c.x - opts.cx, c.z - opts.cz) <= RAD) ? 1 : 0
   }
-  return { k, L, n, s, th, thOwn, thT, yc, gy, x, z, yl, plain, a0, e, seed }
+  return { k, L, n, s, th, thOwn, thT, thRaw, yc, gy, x, z, yl, plain, a0, e, seed }
 }
 // mid-ordinate of y over chord L at i (NaN unless all three samples are plain)
 const bumpAt = (y, plain, i, L) => { const m = Math.round(L / 2 / H); if (i < m || i + m >= y.length || !plain[i - m] || !plain[i] || !plain[i + m]) return NaN
@@ -91,21 +101,22 @@ const bumpAt = (y, plain, i, L) => { const m = Math.round(L / 2 / H); if (i < m 
 // Bank variants (cures) on a sampled run, all in the run's frame (radians per sample).
 function variants (road, r) {
   const at = (arr) => Float64Array.from(r.s, (si) => lerpAt(arr.arcPos, arr.camberRad, r.a0 + si))
-  const box = (Lb) => { const m = Math.round(Lb / 2 / H), o = Float64Array.from(r.thOwn)
-    for (let i = 0; i < r.n; i++) { let a = 0, c = 0; for (let j = Math.max(0, i - m); j <= Math.min(r.n - 1, i + m); j++) { a += r.thOwn[j]; c++ } o[i] = a / c }
+  const box = (Lb) => { const m = Math.round(Lb / 2 / H), o = Float64Array.from(r.thRaw)
+    for (let i = 0; i < r.n; i++) { let a = 0, c = 0; for (let j = Math.max(0, i - m); j <= Math.min(r.n - 1, i + m); j++) { a += r.thRaw[j]; c++ } o[i] = a / c }
     return o }
-  const smooth = () => { const o = Float64Array.from(r.thOwn)   // each maximal rate-limited stretch → smoothstep between its ends
+  const smooth = () => { const o = Float64Array.from(r.thRaw)   // each maximal rate-limited stretch → smoothstep between its ends
     let i = 1
     while (i < r.n) {
-      if (Math.abs(r.thOwn[i] - r.thOwn[i - 1]) / H < 0.98 * R) { i++; continue }
-      let j = i; while (j < r.n && Math.abs(r.thOwn[j] - r.thOwn[j - 1]) / H >= 0.98 * R && Math.sign(r.thOwn[j] - r.thOwn[j - 1]) === Math.sign(r.thOwn[i] - r.thOwn[i - 1])) j++
-      const a = i - 1, b = j - 1, A = r.thOwn[a], Bv = r.thOwn[b]
+      if (Math.abs(r.thRaw[i] - r.thRaw[i - 1]) / H < 0.98 * R) { i++; continue }
+      let j = i; while (j < r.n && Math.abs(r.thRaw[j] - r.thRaw[j - 1]) / H >= 0.98 * R && Math.sign(r.thRaw[j] - r.thRaw[j - 1]) === Math.sign(r.thRaw[i] - r.thRaw[i - 1])) j++
+      const a = i - 1, b = j - 1, A = r.thRaw[a], Bv = r.thRaw[b]
       for (let q = a; q <= b; q++) { const t = (q - a) / ((b - a) || 1); o[q] = A + (Bv - A) * t * t * (3 - 2 * t) }
       i = j
     }
     return o }
   return {
-    'today 1.5 °/m': r.thOwn,
+    'built (src, rounded 16 m since BUG-277)': r.thOwn,
+    'march 1.5 °/m, unrounded (before BUG-277)': r.thRaw,
     'rate 1.0 °/m': at(marchAt(road, r.e, r.seed, 1.0)),
     'rate 0.75 °/m': at(marchAt(road, r.e, r.seed, 0.75)),
     'round 8 m (C1)': box(8),
@@ -157,6 +168,7 @@ const T8 = 0.3 * G * 64 / 8 / V / V     // 0.3 g at V over an 8 m chord: 5.9 cm
 const stat = () => ({ track: [], bank: [], rest: [] })
 const base = LANES.map(() => ({ c8: stat(), c3: stat() })), revs = [], corners = [], VARS = {}
 let KM = 0, RUNS = 0
+const CHK = { steady: 0, nSteady: 0, rate: 0, peakDrop: [] }   // BUG-277: the rounding's own guarantees
 for (const S of SEEDS) {
   const t0 = Date.now(), { road, T, cx, cz } = build(S, RAD)
   let km = 0, nRev = 0, nCorner = 0
@@ -180,19 +192,22 @@ for (const S of SEEDS) {
     for (let i = 0; i < r.n; i += 2) LANES.forEach((_, j) => { for (const [c, L] of [['c8', 8], ['c3', 3]]) {
       const m = at(i, j, L); if (m.track === m.track) for (const f of ['track', 'bank', 'rest']) base[j][c][f].push(m[f]) } })
     // slew corners: the rate limit starts or stops binding between segment i and i+1
-    const lim = (i) => i > 0 && Math.abs(r.thOwn[i] - r.thOwn[i - 1]) / H >= 0.98 * R
+    const lim = (i) => i > 0 && Math.abs(r.thRaw[i] - r.thRaw[i - 1]) / H >= 0.98 * R   // on the unrounded march
     for (let i = 9; i < r.n - 9; i++) {
       if (!r.plain[i] || lim(i) === lim(i + 1)) continue
       nCorner++
       // the ticket's closed form: a held bank meeting a full-rate slew (4 m of each) is a grade break of l·r on the track,
       // so its 8 m mid-ordinate is l·r·L/4·cos θ (3.74 cm at 0.715 m, 16.8 cm at 3.215 m)
       let full = true; for (let q = 1; q <= 8; q++) if (!(lim(i + 1) ? lim(i + q) : lim(i + 1 - q))) full = false
-      const other = Math.abs(lim(i + 1) ? r.thOwn[i] - r.thOwn[i - 8] : r.thOwn[i + 8] - r.thOwn[i]) / 4
+      const other = Math.abs(lim(i + 1) ? r.thRaw[i] - r.thRaw[i - 8] : r.thRaw[i + 8] - r.thRaw[i]) / 4
       const straight = full && other < 0.15 / D
-      const s1 = (r.thOwn[i] - r.thOwn[i - 8]) / 4, s2 = (r.thOwn[i + 8] - r.thOwn[i]) / 4
-      const closedF = HT * R * 8 / 4 * Math.cos(r.thOwn[i]), pred = HT * Math.abs(bumpAt(sb, r.plain, i, 8))
+      const s1 = (r.thRaw[i] - r.thRaw[i - 8]) / 4, s2 = (r.thRaw[i + 8] - r.thRaw[i]) / 4
+      const closedF = HT * R * 8 / 4 * Math.cos(r.thRaw[i]), pred = HT * Math.abs(bumpAt(sb, r.plain, i, 8))
       const meas = Math.abs(bumpAt(Float64Array.from(r.yl[0][0], (v, q) => (v - r.yl[0][1][q]) / 2), r.plain, i, 8))
-      if (meas === meas) corners.push({ i, dRate: Math.abs(s2 - s1) * D, straight, closedF, pred, meas, m8: LANES.map((_, j) => at(i, j, 8)) })
+      // slope step: the in-lane track's bank part, slope over 0.5 m 1 m after vs 1 m before, worst within ±8 m (l·r = 8.4 % at a C0 corner)
+      let sstep = 0; for (let q = Math.max(2, i - 16); q <= Math.min(r.n - 3, i + 16); q++) if (r.plain[q - 2] && r.plain[q + 2])
+        sstep = Math.max(sstep, LANES[1] * Math.abs((sb[q + 2] - sb[q + 1]) - (sb[q - 1] - sb[q - 2])) / H)
+      if (meas === meas) corners.push({ i, dRate: Math.abs(s2 - s1) * D, straight, closedF, pred, meas, sstep, m8: LANES.map((_, j) => at(i, j, 8)) })
     }
     // reversals: the bank from ≤ −B° to ≥ +B° (or back) inside one plain stretch
     const V0 = variants(road, r)
@@ -205,7 +220,7 @@ for (const S of SEEDS) {
         if (side) {
           let j = i; while (j + 1 < r.n && r.plain[j + 1] && Math.abs(r.thOwn[j + 1]) >= Math.abs(r.thOwn[j]) && Math.sign(r.thOwn[j + 1]) === Math.sign(t)) j++
           const a = Math.max(0, peakI - 8), b = Math.min(r.n - 1, j + 8)
-          let rt = 0; for (let q = leave + 1; q <= i; q++) rt += Math.abs(r.thOwn[q] - r.thOwn[q - 1]); rt /= ((i - leave) * H || 1)
+          let rt = 0; for (let q = leave + 1; q <= i; q++) rt += Math.abs(r.thRaw[q] - r.thRaw[q - 1]); rt /= ((i - leave) * H || 1)
           const ev = { S, k, x: r.x[i], z: r.z[i], swing: Math.abs(peak) + Math.abs(r.thOwn[j] * D), slewLimited: rt >= 0.95 * R, m: LANES.map(() => ({ track: 0, bank: 0, rest: 0 })) }
           for (let q = a; q <= b; q++) LANES.forEach((_, ln) => { const m = at(q, ln, 8); for (const f of ['track', 'bank', 'rest']) if (m[f] > ev.m[ln][f]) ev.m[ln][f] = m[f] })
           revs.push(ev); nRev++
@@ -223,6 +238,14 @@ for (const S of SEEDS) {
         side = Math.sign(t); peak = t; peakI = i; leave = i
       }
     }
+    // BUG-277 checks: a steady corner (the raw march within ±0.1° over the 16 m window) keeps its bank; the rate stays ≤ R
+    let pkR = 0, pkB = 0
+    for (let i = 16; i < r.n - 16; i++) { if (!r.plain[i]) continue
+      let lo = Infinity, hi = -Infinity; for (let q = -16; q <= 16; q++) { const v = r.thRaw[i + q]; if (v < lo) lo = v; if (v > hi) hi = v }
+      if (hi - lo < 0.1 / D && Math.abs(r.thRaw[i]) > 2 / D) { CHK.nSteady++; CHK.steady = Math.max(CHK.steady, Math.abs(r.thOwn[i] - r.thRaw[i])) }
+      if (r.plain[i - 1]) CHK.rate = Math.max(CHK.rate, Math.abs(r.thOwn[i] - r.thOwn[i - 1]) / H)
+      pkR = Math.max(pkR, Math.abs(r.thRaw[i])); pkB = Math.max(pkB, Math.abs(r.thOwn[i])) }
+    if (pkR > 2 / D) CHK.peakDrop.push((pkR - pkB) * D)
     for (const [name, th] of Object.entries(V0)) {   // cost: the bank's support short of its target, every 1 m of plain road
       const VV = VARS[name] ??= { track: LANES.map(() => []), bank: LANES.map(() => []), cost: [] }
       for (let i = 0; i < r.n; i += 2) if (r.plain[i]) { const tg = r.thT[i]; VV.cost.push(Math.max(0, Math.sign(tg) * (Math.tan(tg) - Math.tan(th[i])))) }
@@ -250,6 +273,7 @@ LANES.forEach((l, j) => {
     console.log(`  ${nm}: track ${d4(tr)} (> 0.3 g ${share(tr, T8)}, > 10 cm ${share(tr, 0.10)}, > 15 cm ${share(tr, 0.15)}) · bank part ${d4(bk)} (> 0.3 g ${share(bk, T8)}) · rest ${d4(rs)}`)
   }
 })
+{ const a = corners.map(c => c.sstep); console.log(`\nslew corner, in-lane bank part slope step (0.5 m slopes, 1.5 m apart): median ${(100 * pct(a, 0.5)).toFixed(2)} %, p90 ${(100 * pct(a, 0.9)).toFixed(2)} %, worst ${(100 * mx(a)).toFixed(2)} % (C0 corner l·r = ${(100 * LANES[1] * R).toFixed(1)} %)`) }
 const st = corners.filter(c => c.straight)
 const rat = (f) => { const a = st.map(f).filter(v => v === v && isFinite(v)); return `median ${pct(a, 0.5).toFixed(3)}, p10 ${pct(a, 0.1).toFixed(3)}, p90 ${pct(a, 0.9).toFixed(3)}` }
 console.log(`\nclosed form, l·r·L/4·cos θ at l = ${HT} (a held bank (|θ'| < 0.15 °/m) meeting 4 m of full-rate slew, n ${st.length} of ${corners.length}):`)
@@ -258,6 +282,7 @@ console.log(`  measured deck's antisymmetric bump / closed form: ${rat(c => c.me
 { const q = corners.map(c => c.meas / c.pred).filter(v => isFinite(v)); console.log(`  every slew corner: measured deck's antisymmetric bump / the profile's l·sin θ bump: median ${pct(q, 0.5).toFixed(3)}, p10 ${pct(q, 0.1).toFixed(3)}, p90 ${pct(q, 0.9).toFixed(3)} (n ${q.length})`) }
 for (const e of revs.slice().sort((a, b) => b.m[1].track - a.m[1].track).slice(0, 3))
   console.log(`  worst reversal: seed ${e.S} (${e.x.toFixed(1)}, ${e.z.toFixed(1)}) ${e.k}, swing ${e.swing.toFixed(1)}°: track ${cm(e.m[0].track)} / ${cm(e.m[1].track)} cm, bank part ${cm(e.m[0].bank)} / ${cm(e.m[1].bank)} cm`)
+console.log(`\nBUG-277 rounding: steady-corner bank (raw within ±0.1° over 16 m, |bank| > 2°) built − raw: worst ${(CHK.steady * D).toFixed(4)}° (n ${CHK.nSteady}); built bank rate worst ${(CHK.rate * D).toFixed(3)} °/m (limit ${(R * D).toFixed(2)}); run peak |bank| drop median ${pct(CHK.peakDrop, 0.5).toFixed(3)}°, p90 ${pct(CHK.peakDrop, 0.9).toFixed(3)}°, worst ${mx(CHK.peakDrop).toFixed(3)}° (n ${CHK.peakDrop.length} runs)`)
 console.log(`\ncures at every reversal (worst over its window ±16 m; median / p90 / worst cm) · cost over all plain road (bank support short of target)`)
 console.log(`variant | bank part centred | bank part in lane | track in lane | in lane > 0.3 g | short > 0.02 g | short p99 / worst (g)`)
 for (const [name, VV] of Object.entries(VARS)) {

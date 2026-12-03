@@ -78,16 +78,19 @@ if (!base) { console.log('\nNO BASE ROUTE — the rest cannot run'); process.exi
 console.log(`       base: ${base.customers.length} stops · ${(base.distance / 1000).toFixed(2)} km`
     + ` · par ${base.par.toFixed(0)} s`)
 
+// BUG-267 (owner 2026-12-02): a round over the cap is offered with one house fewer (planTour -> planRoundJob), and the
+// re-plan from the truck (planTourJob) never drops a house. So the job is compared at the stop count the offer settled on.
+const N = base.customers.length
 {
-    const { route } = drain(planTourJob(road, larry, customers, TOP.want, region, 100))
-    check('a fully-drained job matches planTour exactly', sig(route) === sig(base),
+    const { route } = drain(planTourJob(road, larry, customers, N, region, 100))
+    check('a fully-drained job at the offered stop count matches planTour exactly', sig(route) === sig(base),
         `\n        drained ${sig(route)}\n        planTour ${sig(base)}`)
 }
 
 // ── 2. slicing is invisible ─────────────────────────────────────────────────────────────────────
 {
     const { route, calls } = drain(
-        planTourJob(road, larry, customers, TOP.want, region, 100), 1)
+        planTourJob(road, larry, customers, N, region, 100), 1)
     check('…and so does one driven a single next() at a time', sig(route) === sig(base),
         `\n        sliced ${sig(route)}\n        whole  ${sig(base)}`)
     // Not an assertion about a number, a statement that the job IS sliceable: a generator that
@@ -100,7 +103,7 @@ console.log(`       base: ${base.customers.length} stops · ${(base.distance / 1
 
 // ── 3. an abandoned job hands its tables back ───────────────────────────────────────────────────
 {
-    const doomed = planTourJob(road, larry, customers, TOP.want, region, 100)
+    const doomed = planTourJob(road, larry, customers, N, region, 100)
     for (let i = 0; i < 40; i++) doomed.next()          // into the DP, then walk away
     doomed.return()
     const after = plan(larry, customers, TOP.want)

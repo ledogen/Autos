@@ -87,7 +87,7 @@ export function addPropGui(gui, { params, rebuild, getPropSystem, onShadowModeCh
   size.add(params.rock.blob.radius, '1', 0.2, 5, 0.05).name('rock r max').onFinishChange(done)
   size.add(params.bush.blob.radius, '1', 0.3, 3, 0.05).name('bush r max').onFinishChange(done)
 
-  const col = f.addFolder('Colours'); col.close()
+  const col = f.addFolder('Colors'); col.close()
   col.addColor(params.aspen, 'canopyColor').name('aspen canopy').onFinishChange(done)
   col.addColor(params.aspen, 'barkColor').name('aspen bark').onFinishChange(done)
   col.addColor(params.pine, 'canopyColor').name('pine canopy').onFinishChange(done)

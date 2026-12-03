@@ -380,6 +380,9 @@ const SEAT_STRIP_M = 2.8   // m — a plain pad's start seat off its centre towa
 const SPOT_LEN = Math.ceil(2.5 * RANGER_PARAMS.bodyLength * 2) / 2   // 12.0 m along the road
 const SPOT_DEPTH = Math.ceil(2 * RANGER_PARAMS.bodyWidth * 2) / 2   // 3.5 m across
 const SAT_SPOT_CLEAR = 0.3   // m — a yard piece or mailbox keeps this far outside a strip, past its own half-footprint
+// BUG-243 (DEC-589): an auto shop on a lay-by pad (FEAT-302's fallback tier, no set-back). Auto shops only: the owner's
+// ruling names the bay; every other lay-by POI keeps its pad at the road's height at its middle and no driveway.
+const layByBay = q => q.type === 'autoShop' && !(q.setback > 0) && !!q.park
 const SOLID_SPOT_CLEAR = 0.3   // m — and the marker's own boxes (a building, Larry's van)
 const SPOT_CLEAR = 0.1   // m from the paved edge (the lane's edge line) to the strip: it never overlaps the travel lane
 
@@ -435,6 +438,7 @@ export function overDropZone (q, x, z, slack = 0, box = q?.drop) {
  * eleven of them. Placed by PoiSystem._residenceMailbox from the road geometry, cold from the seed, never saved.
  */
 export const MAILBOX_POOL = 'mailbox'
+const MAILBOX_BASE_TOL = 0.045   // m — the shoulder under a mailbox's base may fall at most this within 15 cm of its post
 /** FEAT-295: the data/prop-models.js tag a paper-route stop draws its house from (each names its `porch` box). */
 export const ROUTE_HOUSE_POOL = 'routeHouse'
 
@@ -1016,6 +1020,8 @@ export class PoiSystem {
         // height is the road's and no pad reaches inside the shoulder edge (road.js POI_ROAD_FEATHER).
         const junctions = road.padReachNodes()
         for (const q of out) {
+            // BUG-243 (DEC-589): a lay-by auto shop's pad is levelled with the road at its bay, then gets a driveway too.
+            if (layByBay(q)) this._levelBay(road, q, P)
             // FEAT-302 (DEC-440): the driveway from the shoulder to the set-back pad. Nothing of the yard stands on it.
             q.drive = this._driveway(road, q, P, junctions)
             if (q.drive) q.satellites = q.satellites.filter(sat => {   // a trailer's level run only has to stay clear, not spaced
@@ -1043,7 +1049,23 @@ export class PoiSystem {
     }
 
     /**
-     * FEAT-302 (DEC-440, DEC-498): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back, or the
+     * BUG-243 (DEC-589, "level the pad with the road at the bay"): _evaluate set the lay-by pad at the road's top at the
+     * shoulder edge level with the pad's MIDDLE; the service bay stands 3.45 m along, so on a 14.6 % road the pad missed
+     * the road there by 0.5 m. Re-pin q.y to the road's top level with the bay's centre. NOT held to poiMaxCutFill: that
+     * cap chose the site, at the old height; clamped to it, 5 of 38 lay-by shops kept a 0.1-0.4 m miss and the lip the
+     * owner ruled out (2026-12-02 measurement), so the bench may run up to road grade x 3.45 m past it.
+     * Runs after the type is drawn and before setPoiPads, on the same window-free inputs as _evaluate.
+     */
+    _levelBay (road, q, P) {
+        const b = dropZoneWorld(q, q.park), u = (b.x - q.x) * q.tx + (b.z - q.z) * q.tz, e = P.roadHalfWidth + P.roadShoulderWidth
+        const y = road.sampleRoadTopY(q.roadX + q.tx * u + q.nx * e, q.roadZ + q.tz * u + q.nz * e)
+        if (y == null || !isFinite(y)) return
+        q.baseY += y - q.y
+        q.y = y
+    }
+
+    /**
+     * FEAT-302 (DEC-440, DEC-498): lay-by POI `q`'s driveway record for road-carve.js driveAt, or null (no set-back and not a lay-by auto shop, or the
      * camp, whose pad keeps the road's height). Three shapes, each a sentence of the owner's:
      *   RESIDENCE ("for a lone trailer home it should just be a parallel driveway thats level with the home but the ends
      *     should slope to meet the road"): a RUN poiDriveRunW deep along the pad's straight front edge, level with the
@@ -1061,7 +1083,7 @@ export class PoiSystem {
      */
     _driveway (road, q, P, junctions = []) {
         const setback = q.setback ?? 0
-        if (!(setback > 0)) return null
+        if (!(setback > 0) && !layByBay(q)) return null   // BUG-243 (DEC-589): a lay-by auto shop's mouth spans its bay
         const spec = PROP_MODELS[q.modelKey]
         const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
         const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2   // the model's X runs along the road
@@ -1245,6 +1267,9 @@ export class PoiSystem {
             if (water && (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel)) continue
             const y = road.sampleRoadTopY(x, z)
             if (y == null || !isFinite(y)) continue
+            // BUG-277: the base is flat on the ground only where the shoulder is: on a steep grade under a bank the
+            // ground 15 cm from the post can sit 6–7 cm off its base (test/mailbox-census.mjs's 5 cm rule), so slide on.
+            if ([[0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]].some(([ox, oz]) => !(Math.abs(road.sampleRoadTopY(x + ox, z + oz) - y) <= MAILBOX_BASE_TOL))) continue
             return { key: mailboxKey(seed, site.id), x, y, z, lift: 0, yaw: Math.atan2(nx, nz), onRoad: true,
                      variant: hash32(`poi-mailbox-paint:${seed}:${site.id}`) & 0x7fffffff }
         }

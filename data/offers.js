@@ -245,7 +245,7 @@ export const THINGS = [
       pools: ['farm'], to: ['generalStore', 'residence'], load: 'producePalletPeppers' },
     { id: 'pottingSoil',  phrase: 'a pallet of potting soil', family: 'freight', massKg: [344, 344],
       pools: ['generalStore'], load: 'pottingSoilPallet' },
-    { id: 'tyres',        phrase: 'eight tyres',              family: 'freight', massKg: [105, 105],
+    { id: 'tyres',        phrase: 'eight tires',              family: 'freight', massKg: [105, 105],
       pools: ['autoShop'], load: 'tireStack' },
     { id: 'propanePackFull',  phrase: 'a pallet of full propane tanks',  family: 'freight', massKg: [80, 80],
       pools: ['generalStore', 'gasStation'], load: 'propanePallet' },

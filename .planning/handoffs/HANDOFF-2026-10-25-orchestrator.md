@@ -564,3 +564,92 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 - **12-01 ~20:45 PST.** BUG-261 re-measured on main (merged, no src change; script test/bug261-step-census.mjs; logs in CarGame-bug261/wip/bug-261/): 78 steps/world, 43 are the designed portal mound face, 11 bore funnel, 17 hairpin centre, 0 leg-to-junction handovers. Next: prototype funnel fixes N1 and N2 on the branch behind parameters and shoot before/after pictures of the five sites for an owner card (not landed without his pick).
 
 - **12-01 ~22:40 PST.** Owner in chat on the B menu: DEC-578 (inventory + eating while driving; FEAT-350 building on `land/feat-350-inventory-moving`, worktree CarGame-feat350), DEC-579 (two-direction list, Close in the middle), DEC-581 (cursor stops on greyed rows), DEC-582 (third layout "do not be late", shoulder shifts; there is no DEC-580). Queue, serial, same files: FEAT-350 → FEAT-351 → FEAT-352. FEAT-349 = the study + card `feat349-b-menu-scheme` (largely overtaken by these rulings: reword after the builds). BUG-293 tow overlap still open. Reverse whine landed (a89fa8a0), play build rebuilt. BUG-261 prototypes + pictures agent still running. Next ids: FEAT-353, BUG-294, DEC-583.
+
+## State at 2026-12-02 01:05 (owner asleep; hourly ticks until about 16:40; nothing pushed)
+
+Records since the last section: DEC-583..601 (orbit camera, whine in the automatic, assists round two, diagnostics, map at a giver,
+Camp and Tow rows always present, and the 12-02 card answers). Tool on main: `tools/save-from-log.mjs`.
+
+Finished branches waiting for ONE clean cdp-smoke + pad-e2e each (the detached chain `wip/smoke/night-chain.sh` writes a line per
+result to `wip/smoke/night-1202.txt`; land in this order, merge --no-ff, verify the src diff is empty, rebuild the play build and
+copy `wip/save-restore/restore-save.html` back into `wip/play-build/`):
+- `land/feat-345-whine-auto` (CarGame-whine2) · `land/feat-350-inventory-moving` (CarGame-feat350) ·
+  `land/feat-353-orbit-camera` (CarGame-feat353, owner said land it, defaults 1 s / 90 deg/s, served :3894) ·
+  `land/feat-338-steering-assist` (CarGame-feat338, owner approved both, served :3892) ·
+  `land/bug-219-map-offers-no-lists` (CarGame-bug219) · `land/answers-1202` (CarGame-answers1202: BUG-267, BUG-290 docs,
+  tent shelf, HD tire, FEAT-347 route; two cards open on it).
+- `land/bug-277-bank-rounding` (CarGame-bug277c, tip 120ed8b1): its 153 gates run as two halves, logs in the scratchpad `b277/`;
+  read both final RUN-ALL lines, then smoke, then land. Owner drive: an S-bend in the outer lane.
+- `land/bug-261-carve-handover` (prototype N1/N2 behind params, default off): waits for card `bug261-bore-funnel-fix`.
+
+Agents running: FEAT-351 two-direction list + placement proposal (step-1 branch `land/feat-351-step1` can land alone; DEC-588 in it) ·
+FEAT-342 final Style B (`land/feat-342-diag`) · FEAT-189 power mods round two (`land/feat-189-power-mods-2`) ·
+BUG-295/296 menus (`land/menus-1202`).
+Next for free lanes: BUG-243 option C (Opus; start once BUG-277 is landed, same terrain code) · FEAT-352 third pad layout (after
+FEAT-351 lands, same files) · BUG-294 sound levels · QUAL-39 American spellings (after the UI branches land) · INFRA-22 job census ·
+BUG-261 option H hairpin centres (after the funnel card).
+
+Lessons tonight: smokes fail at random steps when the load average is above about 6 (five failures, five different steps): never
+judge a branch from a loaded run. Background shell tasks of this session were killed once with exit 144: long jobs run detached
+(nohup). An agent's port can be taken: check what a port SERVES, not only that it answers. A lane agent must not write decision
+records (duplicate ids); the scribe does.
+
+## State at 2026-12-02 05:05 (owner asleep; nothing pushed)
+
+On main tonight: BUG-219 map at a giver · reverse whine in the automatic · FEAT-350 inventory while driving · FEAT-353 orbit camera
+(1 s / 90 deg/s) · BUG-295/296 menus · answers-1202 (tent, HD tire, BUG-267 test, BUG-290 docs, FEAT-347 route) · BUG-294 start/stop
+levels · tools: save-from-log, job-census, chrome-slot fairness fix. Combined check of main PASSED at b7132109 (gates, smoke 45 steps,
+pad); a second combined check for the three later merges is running (`wip/smoke/main-check.sh`, result in `wip/smoke/night-1202.txt`).
+REBUILD THE PLAY BUILD only after it passes (and copy `wip/save-restore/restore-save.html` back).
+
+Waiting: `land/feat-338-steering-assist` conflicts with main; its agent is merging main in, then it needs a fresh smoke ·
+`land/feat-351-step1` (CarGame-feat351-before) smoke passed, pad running: land when green · `land/bug-277-bank-rounding`
+(CarGame-bug277c, tip 497397ee) smoke still queued · `land/feat-342-diag` final Style B agent still running ·
+`land/feat-189-power-mods-2` built, waits on four cards · `land/feat-351-side-menu` step 2 waits on card feat351-menu-above-job-card ·
+`land/bug-261-carve-handover` waits on card bug261-bore-funnel-fix.
+Next for free lanes: BUG-243 option C (after BUG-277 lands) · FEAT-352 third pad layout (after FEAT-351 step 1 lands) · QUAL-39 spellings
+(after the UI branches land) · FEAT-354 waits on its card.
+
+Why the Chrome queue starved: `tools/chrome-slot.sh` polls every 5 s and a chain's next job re-took the slot at once. Fixed on main
+(9ac929a4: a newcomer sleeps 6 s first). Existing worktrees still carry the old script. A command that killed my own queued checks was
+denied by the permission system: do not retry it.
+
+## State at 2026-12-02 08:35 (owner asleep; nothing pushed)
+
+Landed since 05:05: FEAT-338 assists · BUG-277 bank rounding · FEAT-351 step 1 · FEAT-342 diagnostics Style B · FEAT-352 third pad
+layout · BUG-292 census branch (test only; BUG-292 CLOSED as a measurement fault, the census sampled chords, not the real centre
+line). Main combined check PASSED at 83ce8063 (gates 19 green, smoke 46 steps on the second try, pad ALL OK). Play build = 83ce8063.
+Waiting on cards: `land/bug-243-bay-entry` (CarGame-bug243c, 81b836d5, smoke + pad passed; card bug243-pad-earthwork-limit) ·
+`land/bug-297-toasts-over-windows` (435e0be5, not smoked; card bug297-toasts-behind-windows) · FEAT-189, FEAT-351 step 2, BUG-261 as
+before. New cards: feat352-layout-buttons, feat352-rb-while-aiming, road-grade-breaks-look-or-leave.
+Running: BUG-298 (15 cm deck drop near a junction apron). Held: QUAL-39 spellings (collides with the card-held UI branches).
+Next free ids: DEC-602, FEAT-355, BUG-299, INFRA-23, QUAL-40.
+
+## State at 2026-12-02 11:25 (owner asleep; nothing pushed)
+
+Landed since 08:35: BUG-298 census fix (test only, CLOSED as a census artifact) · QUAL-39 player-visible + debug panel spellings ·
+BUG-293 tow card beside its row. Main combined check PASSED at f77b277e (smoke 47 steps, pad ALL OK); play build = f77b277e.
+Scribe brought the night's tickets up to date; closed BUG-295, FEAT-338, FEAT-353.
+Running: BUG-274 seed-6 clearance pair (Opus, CarGame-bug274b, param default off, owner picks if worlds change) · BUG-92 ABS rumble +
+BUG-267 remainder (Sonnet, CarGame-bug92).
+New cards: qual39-handbrake-gearbox-words, qual39-how-far. Still card-held: BUG-243, BUG-297, FEAT-189, FEAT-351 step 2, BUG-261.
+Next candidates (scribe's list): FEAT-91 splitting yard (check against the arc trial FEAT-325 first), FEAT-281 last box, FEAT-336
+pad-e2e check, FEAT-304 (needs an owner number). FEAT-337 can close (FEAT-353 landed).
+Lesson: a worktree an agent makes without the node_modules symlink fails gates in bulk within a minute; say the symlink in every brief.
+
+## State at 2026-12-02 14:05 (owner asleep; nothing pushed)
+
+Landed since 11:25 (all test-only, play build still f77b277e): abs-rumble gate (BUG-92 chain proven, real pad unverified) · pad checks
+for the diagnostics cursor and swap picker (FEAT-336) · FEAT-281 last measurement.
+Built, default off, card-held: `land/bug-274-seed6-pair` (CarGame-bug274b, 42373635; `refitRadiusFloorM`; card
+bug274-allow-tighter-reroute; loosens a bar DEC-576 names, so a new record on his answer).
+New cards: bug274-allow-tighter-reroute, feat336-dpad-down-from-drawing. 26 cards open.
+No lane running: every remaining candidate needs the owner first (FEAT-91 vs the arc trial, FEAT-304 number, T-node clearance pairs
+touch junction promotion). On his answers, land in this order: BUG-243, BUG-297 (then prove toasts vs the story dock), BUG-274,
+FEAT-351 step 2 (hand-merge with BUG-293's two rules in index.html), FEAT-189, BUG-261.
+
+## State at 2026-12-02 16:40 (last tick of the overnight timer; nothing pushed)
+
+No change since 14:05: no card answers, no new notes, no lane running, main and the play build (f77b277e game code) unchanged.
+The hourly cron dc2902ff has fired its last slot; the orchestrator now acts only when the owner speaks or pings.
+Owner asked 15:10 for a reusable brief of the lane tracker: `wip/lane-tracker-design.md`, published privately as an artifact.

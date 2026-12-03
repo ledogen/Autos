@@ -1,0 +1,77 @@
+// test/crank-sounds.mjs — BUG-294: while the starter cranks, nothing sounds but the recorded Tacoma crank
+// (starter-1-crank-head + starter-2-chugs). The engine-sim's unfired "motoring" rows ticked behind it at
+// 10-13 Hz and are now key-off only. Drives engine-audio.js against a recording fake AudioContext, then
+// walks the node graph from every started source to the destination, multiplying the gains' targets:
+// a source counts as AUDIBLE when its path is open. Also proves the check can fail (key-off opens the rows).
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+const AUDIO = join(dirname(fileURLToPath(import.meta.url)), '../assets/audio/engine/')
+let wall = 1000, clock = 0
+Object.defineProperty(globalThis, 'performance', { value: { now: () => wall }, configurable: true, writable: true })
+globalThis.fetch = async url => ({
+  ok: true,
+  json: async () => JSON.parse(readFileSync(AUDIO + String(url).split('/').pop(), 'utf8')),
+  arrayBuffer: async () => new TextEncoder().encode(String(url)).buffer,
+})
+const all = []
+class Param { constructor (v = 0) { this.value = v } setTargetAtTime (v) { this.target = v } setValueAtTime (v) { this.target = v }
+  linearRampToValueAtTime (v) { this.target = v } exponentialRampToValueAtTime () {} cancelScheduledValues () {}
+  get eff () { return this.target ?? this.value } }
+const PARAMS = new Set(['gain', 'frequency', 'Q', 'detune', 'playbackRate', 'delayTime', 'threshold', 'knee', 'ratio', 'attack', 'release'])
+function node (kind) {
+  const params = {}, outs = []
+  const n = new Proxy({ kind, outs, connect (o) { outs.push(o); return o }, disconnect () {}, start () { n.started = true }, stop () {}, setPeriodicWave () {} }, {
+    get: (t, k) => k in t || !PARAMS.has(k) ? t[k] : (params[k] ??= new Param(k === 'gain' ? 1 : 0)),
+    set: (t, k, v) => { t[k] = v; return true },
+  })
+  all.push(n)
+  return n
+}
+class FakeCtx {
+  constructor () { this.state = 'running'; this.sampleRate = 44100; this.destination = node('destination') }
+  get currentTime () { return clock }
+  resume () { return Promise.resolve() }
+  suspend () { return Promise.resolve() }
+  decodeAudioData (ab) { return Promise.resolve({ duration: 0.5, tag: new TextDecoder().decode(ab).split('/').pop(), length: 100, numberOfChannels: 1, getChannelData: () => new Float32Array(100) }) }
+  createGain () { return node('gain') }
+  createBuffer () { const n = node('Buffer'); n.getChannelData = () => new Float32Array(2048); return n }
+}
+for (const m of ['Oscillator', 'BiquadFilter', 'BufferSource', 'Convolver', 'Delay', 'DynamicsCompressor', 'PeriodicWave'])
+  FakeCtx.prototype['create' + m] = function () { return node(m) }
+globalThis.window = globalThis
+globalThis.AudioContext = FakeCtx
+
+const E = await import('../src/engine-audio.js')
+const S = await import('../src/sample-audio.js')
+E.ensureEngineAudio()
+await S.ensureSamples()
+const tick = (rpm, firing, keyOff) => { wall += 17; clock += 1 / 60; E.updateEngineAudio(rpm, 0, firing, 6, 'vulcan30', keyOff) }
+tick(0, false, false)
+await new Promise(r => setTimeout(r, 200))   // the bake's async load
+for (let i = 0; i < 30; i++) tick(0, false, false)
+
+// Every started source whose path to the destination is open, by label.
+const open = (n, g = 1, seen = new Set()) => {
+  if (n.kind === 'destination') return g > 1e-6
+  if (seen.has(n)) return false
+  seen.add(n)
+  const k = n.kind === 'gain' ? g * n.gain.eff : g
+  return k > 1e-6 && n.outs.some(o => open(o, k, seen))
+}
+const audible = () => all.filter(n => n.started && (n.kind === 'BufferSource' || n.kind === 'Oscillator') && n.outs.some(o => open(o)))
+  .map(n => n.kind === 'Oscillator' ? 'drone osc' : n.buffer.tag ?? 'noise')
+
+let fail = 0
+const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fail++ }
+
+check(audible().length === 0, `silent before the key turns (audible: ${audible().join(', ') || 'none'})`)
+for (let i = 0; i < 60; i++) { E.startCrankAudio(230); tick(230, false, false) }
+const cranking = [...new Set(audible())].sort()
+check(cranking.join() === 'starter-1-crank-head.flac,starter-2-chugs.flac', `cranking: only the recorded crank sounds (audible: ${cranking.join(', ') || 'none'})`)
+E.stopCrankAudio()
+for (let i = 0; i < 60; i++) tick(300, false, true)
+const off = audible().filter(t => /vulcan30_(crank|\d+_motor)/.test(t))
+check(off.length > 0, `key-off: the motoring rows play the coast-down (${off.length} rows open; the check can fail)`)
+console.log(fail ? `\n${fail} FAILED` : '\nALL PASS')
+process.exit(fail ? 1 : 0)
