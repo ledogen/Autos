@@ -567,50 +567,6 @@ const STEPS = [
     await client.cmd('Emulation.clearDeviceMetricsOverride')
     await js('document.documentElement.dataset.uiScale = "small"')
   }],
-  ['toasts', async () => {
-    // BUG-297: an alert toast never shows over an open window (it is UNDER them: index.html z-index) and never meets the HUD dock
-    // (it sits below it, --dock-b). Forces every strip toast on, then at 1600x900 Small and 1280x720 Big with nothing open / the
-    // diagnostics / the map open, samples each toast with elementFromPoint: the toast must not be the TOPMOST thing at any point
-    // inside an open window's box, and its rectangle must not meet #hud-dock. SMOKE_STEPS=boot,toasts (free roam). TOAST_LOG=1 prints the table.
-    const IDS = ['spawn-toast', 'ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint']
-    const measure = () => js(`(() => { const WIN = ['dmg-screen', 'inv-screen', 'svc-screen', 'map-window', 'mission-panel', 'dialogue-panel', 'pause-menu']
-        .map(i => document.getElementById(i)).filter(e => e && e.checkVisibility())
-      const dock = document.getElementById('hud-dock').getBoundingClientRect(), out = []
-      for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'x'; e.style.opacity = '1'; e.style.pointerEvents = 'auto'
-        const r = e.getBoundingClientRect(); let over = 0
-        for (let x = r.left + 2; x < r.right; x += 8) for (let y = r.top + 2; y < r.bottom; y += 6) {
-          const top = document.elementFromPoint(x, y)
-          if ((top === e || e.contains(top)) && WIN.some(w => { const b = w.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom })) over++ }
-        out.push({ id, over, dock: !(r.right < dock.left || r.left > dock.right || r.bottom < dock.top || r.top > dock.bottom), wins: WIN.map(w => w.id).join('+') || 'none' })
-        e.style.opacity = ''; e.style.pointerEvents = '' }
-      return out })()`)
-    const rows = [], bad = []
-    for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
-      await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
-      await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
-      for (const open of ['none', 'diag', 'map']) {
-        if (open === 'diag') await tap('v')
-        if (open === 'map') await tap('m')
-        await sleep(400)
-        if (open !== 'none') check(await js(open === 'diag' ? 'document.getElementById("dmg-screen").classList.contains("open")' : 'window.__map2d().isOpen()'), `${open} did not open at ${w}x${h}`)
-        if (process.env.TOAST_SHOTS && w === 1280 && open !== 'none') {   // TOAST_SHOTS=<dir>: the before/after pictures, toasts forced on
-          await js(`for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'the rear shocks are badly worn'; e.style.opacity = '1' }`); await sleep(1200)
-          const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, `${open}-${w}.png`), Buffer.from(sh.result.data, 'base64'))
-        }
-        for (const m of await measure()) {
-          rows.push(`${w}x${h} ${sc} ${open}: ${m.id} over-window=${m.over} dock=${m.dock}`)
-          if (m.over !== 0 || m.dock) bad.push(`BUG-297 ${w}x${h} ${sc} ${open}: toast ${m.id} shows over ${m.wins} or meets the dock (over=${m.over} dock=${m.dock})`)
-        }
-        if (open === 'diag') await tap('Escape')
-        if (open === 'map') await tap('m')
-        await sleep(300)
-      }
-    }
-    if (process.env.TOAST_LOG) console.log(rows.join('\n'))
-    check(!bad.length, `${bad.length} of ${rows.length}: ${bad[0]}`)
-    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"')
-    console.log(`  toasts: ${rows.length} samples, none over a window or the dock`)
-  }],
   ['story', async () => {
     // FEAT-41: pm-story opens the run setup page (the seed modal is left with the refusal only).
     await js('document.getElementById("pm-story").click()')
@@ -1871,6 +1827,63 @@ const STEPS = [
     // camp that goes past the boss road's barrier untaken is always returned (the owner's 11-28 drive went 1.2 km up it).
     await seat(camp.x, camp.z, camp.h)
     check(await until(() => js('window.__edgeArmed()'), 2000), 'seated at the camp (on the way out), the edge return stayed disarmed')
+  }],
+  ['toasts', async () => {
+    // BUG-297: an alert toast never shows over an open window (it is UNDER them: index.html z-index) and never meets the HUD dock
+    // (it sits below it, --dock-b). Forces every strip toast on, then at 1600x900 Small and 1280x720 Big with nothing open / the
+    // diagnostics / the map open, samples each toast with elementFromPoint: the toast must not be the TOPMOST thing at any point
+    // inside an open window's box, and its rectangle must not meet #hud-dock. SMOKE_STEPS=boot,story,toasts (a STORY run: its dock holds the energy / hunger / money blocks). TOAST_LOG=1 prints the table.
+    const IDS = ['spawn-toast', 'ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint']
+    const measure = () => js(`(() => { const WIN = ['dmg-screen', 'inv-screen', 'svc-screen', 'map-window', 'mission-panel', 'dialogue-panel', 'pause-menu']
+        .map(i => document.getElementById(i)).filter(e => e && e.checkVisibility())
+      const dock = document.getElementById('hud-dock').getBoundingClientRect(), out = []
+      for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'x'; e.style.opacity = '1'; e.style.pointerEvents = 'auto'
+        const r = e.getBoundingClientRect(); let over = 0
+        for (let x = r.left + 2; x < r.right; x += 8) for (let y = r.top + 2; y < r.bottom; y += 6) {
+          const top = document.elementFromPoint(x, y)
+          if ((top === e || e.contains(top)) && WIN.some(w => { const b = w.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom })) over++ }
+        out.push({ id, over, dock: !(r.right < dock.left || r.left > dock.right || r.bottom < dock.top || r.top > dock.bottom), wins: WIN.map(w => w.id).join('+') || 'none' })
+        e.style.opacity = ''; e.style.pointerEvents = '' }
+      return out })()`)
+    await park()   // the diagnostics (V) open only with the truck parked
+    const rows = [], bad = []
+    for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
+      await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+      await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+      for (const open of ['none', 'diag', 'map']) {
+        if (open === 'diag') await tap('v')
+        if (open === 'map') await tap('m')
+        await sleep(400)
+        if (open !== 'none') check(await js(open === 'diag' ? 'document.getElementById("dmg-screen").classList.contains("open")' : 'window.__map2d().isOpen()'), `${open} did not open at ${w}x${h}`)
+        if (process.env.TOAST_SHOTS && w === 1280 && open !== 'none') {   // TOAST_SHOTS=<dir>: the before/after pictures, toasts forced on
+          await js(`for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'the rear shocks are badly worn'; e.style.opacity = '1' }`); await sleep(1200)
+          const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, `${open}-${w}.png`), Buffer.from(sh.result.data, 'base64'))
+        }
+        for (const m of await measure()) {
+          rows.push(`${w}x${h} ${sc} ${open}: ${m.id} over-window=${m.over} dock=${m.dock}`)
+          if (m.over !== 0 || m.dock) bad.push(`BUG-297 ${w}x${h} ${sc} ${open}: toast ${m.id} shows over ${m.wins} or meets the dock (over=${m.over} dock=${m.dock})`)
+        }
+        if (open === 'diag') await tap('Escape')
+        if (open === 'map') await tap('m')
+        await sleep(300)
+      }
+    }
+    // BUG-297 (DEC-607): a toast fired with a window open is QUEUED (not visible), and shows, in the order fired, when the last window closes.
+    const T = id => js(`(() => { const e = document.getElementById('${id}'); return e.style.opacity === '1' && getComputedStyle(e).visibility === 'visible' })()`)
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"'); await sleep(300)
+    for (const open of ['diag', 'map']) {
+      await tap(open === 'diag' ? 'v' : 'm'); await sleep(400)
+      await js('window.__toasts.spawn(); window.__toasts.ignition()'); await sleep(300)
+      check(!await T('spawn-toast') && !await T('ignition-hint'), `BUG-297: a toast is visible with ${open} open`)
+      check(JSON.stringify(await js('window.__toasts.queued()')) === '["spawn-toast","ignition-hint"]', `BUG-297: the queue under ${open} is not [spawn, ignition] in order`)
+      await tap(open === 'diag' ? 'Escape' : 'm'); await sleep(500)
+      check(await T('spawn-toast') && await T('ignition-hint') && !(await js('window.__toasts.queued()')).length, `BUG-297: the queued toasts did not show after ${open} closed`)
+      await sleep(3400)   // let them run their hold out
+    }
+    if (process.env.TOAST_LOG) console.log(rows.join('\n'))
+    check(!bad.length, `${bad.length} of ${rows.length}: ${bad[0]}`)
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"')
+    console.log(`  toasts: ${rows.length} samples, none over a window or the dock`)
   }],
   ['towCard', async () => {
     // BUG-293: the Recovery card opened from the side menu must not overlap the menu column or the job card, with and without a job

@@ -1339,18 +1339,46 @@ window.__openMenus = () => _menus.filter(m => m.isOpen()).map(m => m.name)   // 
 // ── "spawn point set" toast (feature/teleport) ────────────────────────────────────────────
 // Full-opacity immediately, then fades out starting 3 s later (CSS 1 s opacity transition).
 // Shown on ANY spawn-point change (teleport or Shift+R).
-let _spawnToastTimer = null
-function showSpawnToast () {
-  const el = document.getElementById('spawn-toast')
+// BUG-297 (DEC-607): a toast is never drawn while a window is open. ONE predicate for "a window is up": every registered menu
+// (_menus: diagnostics, inventory, shop, pump, map, offer cards, camp, recovery) plus the pause menu, the run-end card, the
+// intro and resume cards, and a dialogue card that holds the sim. The strip's rows are CSS-hidden meanwhile (body.win-open).
+const _winOpen = () => _pauseOpen || _runEndOpen || _tutCardOpen || _resumeHold || dialogueSystem.holding || _menus.some(m => m.isOpen())
+// One-shot toasts (spawn point, ignition hint) go through _flash. Fired with a window open, it is QUEUED (one entry per toast,
+// the latest hold wins, so the queue is at most 2 long and never holds a duplicate); a toast already up when a window opens
+// is pulled back into the queue with its REMAINING hold. On the last close the queue is drawn in order, each for its hold,
+// unless it is older than TOAST_STALE_MS (wall clock) — a stale toast is dropped, not shown late.
+const TOAST_STALE_MS = 30000
+const _toastQ = []   // { el, holdMs, at }
+function _flash (el, holdMs) {
   if (!el) return
-  clearTimeout(_spawnToastTimer)
+  if (_winOpen()) {
+    const q = _toastQ.find(e => e.el === el)
+    if (q) { q.holdMs = holdMs; return }
+    _toastQ.push({ el, holdMs, at: performance.now() }); return
+  }
+  clearTimeout(el._tmr)
   el.style.transition = 'none'     // snap back to full opacity even if a previous fade is mid-flight
   el.style.opacity = '1'
-  // Force a reflow so the opacity:1 lands before we re-enable the transition (else no fade).
-  void el.offsetWidth
+  void el.offsetWidth              // reflow so the opacity:1 lands before the transition is re-enabled (else no fade)
   el.style.transition = 'opacity 1s ease'
-  _spawnToastTimer = setTimeout(() => { el.style.opacity = '0' }, 3000)
+  el._end = performance.now() + holdMs
+  el._tmr = setTimeout(() => { el.style.opacity = '0'; el._tmr = null }, holdMs)
 }
+/** Per frame (from _paintAlerts): hide + queue what is up when a window opens; draw the queue when the last one closes. */
+function _pumpToasts () {
+  const open = _winOpen(), now = performance.now()
+  document.body.classList.toggle('win-open', open)
+  if (open) {
+    for (const id of ['spawn-toast', 'ignition-hint']) {
+      const el = document.getElementById(id)
+      if (el?._tmr) { clearTimeout(el._tmr); el._tmr = null; el.style.transition = 'none'; el.style.opacity = '0'
+        _toastQ.push({ el, holdMs: Math.max(0, el._end - now), at: now }) }
+    }
+    return
+  }
+  for (const e of _toastQ.splice(0)) if (now - e.at <= TOAST_STALE_MS) _flash(e.el, e.holdMs)
+}
+function showSpawnToast () { _flash(document.getElementById('spawn-toast'), 3000) }   // any spawn-point change (teleport, Shift+R)
 
 // ── FEAT-162 P3: the dying truck, in words at the edge only (SM-INV-10: described, never scored) ──
 // The engine and each wheel speak twice: on dropping below KNOCK_FROM (the knock starts — the wheel
@@ -1402,6 +1430,11 @@ function _machineWords () {
 }
 /** Per frame: expire old words, mirror the GPS wrong-way flag, and paint the alert the cycle shows. */
 function _paintAlerts (dt) {
+  _pumpToasts()
+  // BUG-297 (DEC-607): a window open freezes the alerts: the cycle does not advance and a word's expiry is pushed out by the
+  // time the window was up, so a word fired meanwhile starts its ALERT_WORD_S when the window closes. Critical alerts (DEC-327)
+  // have no expiry and simply show again. #machine-word itself is CSS-hidden (body.win-open) so nothing draws over the window.
+  if (document.body.classList.contains('win-open')) { for (const [id, at] of _wordExpiry) _wordExpiry.set(id, at + dt * 1000); return }
   const t = performance.now()
   for (const [id, at] of _wordExpiry) if (t >= at) { _alerts.close(id); _wordExpiry.delete(id) }
   if (gpsSystem?.wrongWay && !map2d.isOpen()) _alerts.open('wrongWay', 'Wrong way. Turn around')   // BUG-280: never over the map
@@ -1434,17 +1467,8 @@ function _paintAlerts (dt) {
 // Raised by vehicle.js whenever the driver asks for throttle with the key off. Re-raised every
 // frame W is held, so the toast holds at full opacity while they keep trying and fades 1.5 s after
 // they stop (or the moment the starter engages — the hint has done its job by then).
-let _ignHintTimer = null
-function showIgnitionHint () {
-  const el = document.getElementById('ignition-hint')
-  if (!el) return
-  clearTimeout(_ignHintTimer)
-  el.style.transition = 'none'
-  el.style.opacity = '1'
-  void el.offsetWidth      // reflow so the fade re-arms (same trick as showSpawnToast)
-  el.style.transition = 'opacity 1s ease'
-  _ignHintTimer = setTimeout(() => { el.style.opacity = '0' }, 1500)
-}
+function showIgnitionHint () { _flash(document.getElementById('ignition-hint'), 1500) }
+window.__toasts = { spawn: showSpawnToast, ignition: showIgnitionHint, queued: () => _toastQ.map(e => e.el.id) }   // dev handle — test/cdp-smoke.mjs step toasts
 
 // ── Teleport / set-spawn primitives (feature/teleport) ────────────────────────────────────
 // Two flavours of spawn override (see _reseatTruckAtSpawnInner):

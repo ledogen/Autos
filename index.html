@@ -1182,6 +1182,8 @@
     :is(#spawn-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
+    /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
+    body.win-open :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
     /* FEAT-342 (DEC-573): the strip's toasts in the Roamer card family: paper, 2 px ink border, bold ink words, no glow. A warning (--r-mustard) and
        a failure (--r-red) change the border and a 6 px side bar only; the words stay ink. The key is an ink chip, like the hold-B row's. */
     body.roamer :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { padding: 6px 14px; background: var(--r-paper); border: 2px solid var(--r-ink);
