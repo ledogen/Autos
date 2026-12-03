@@ -146,7 +146,7 @@ export const ROAD_V2 = {
   // original's 29.8 m and is refused only by that bar; the median route's minimum radius is ~30 m and a quarter of
   // routes ship a 12 m hairpin. null = off (the strict bar; worlds identical to DEC-576). Candidate: 15, the
   // roadMinTurnRadius floor the carve and junction band already use. Turning it on is an owner call.
-  refitRadiusFloorM: null,
+  refitRadiusFloorM: 15,
   shoveClearM: 12,
   // BUG-55 pair census: an edge is a CANDIDATE conflict partner of a registering edge when its
   // node-to-node CHORD comes within this of the registering edge's ROUTE polyline. Chord-to-
