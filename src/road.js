@@ -12642,8 +12642,9 @@ export class RoadSystem {
             // underground junction counts as bored too: its arc is clamped AT the end, where the span's end can fall a hair
             // short of it and boreSpanAt says open; that open cut dug the chamber (tunnel-x-junction, DEC-494).
             const ugEnd = rv.end && this._undergroundNodes().has(rv.runKey + (arcS < 1 ? '|A' : '|B'))
-            const bored = (ugEnd || this.boreSpanAt(rv.runKey, arcS)) &&
-                !(queryY !== undefined && queryY < this.runProfile(arcS, rv.runKey, _CD_RP).gradeY + boreR)
+            // BUG-299: below the apex only within its tube + mound, as the winner's ownership in _sampleCarve.
+            const bored = (ugEnd || this.boreSpanAt(rv.runKey, arcS)) && !(queryY !== undefined && Math.abs(lat) < boreR + BORE_MOUND_M &&
+                queryY < this.runProfile(arcS, rv.runKey, _CD_RP).gradeY + boreR)
             const csR = bored ? this._boreNotchCS(rv.runKey, 1, arcS, lat, rawAmp)
                 : this._carveCrossSection(lat, arcS, rv.runKey, 1, rawAmp, wx, wz)
             if (!csR) continue
