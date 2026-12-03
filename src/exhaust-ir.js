@@ -1,6 +1,6 @@
 // ── FEAT-189 (DEC-595: "each exhaust should get its own IR"): an exhaust part's impulse response ─────────────────────
 //
-// An impulse response (IR) is the short filter a ConvolverNode (WebAudio's convolution node) colours a sound with: the
+// An impulse response (IR) is the short filter a ConvolverNode (WebAudio's convolution node) colors a sound with: the
 // engine's dry loops run through it in src/engine-audio.js (the muffler). Built here in code from the part's pipe, never
 // from an audio file. Pure, no imports: engine-audio.js swaps it in, test/exhaust-ir.mjs measures it.
 //

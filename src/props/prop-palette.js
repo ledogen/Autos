@@ -5,8 +5,8 @@
  * variety comes from transform + tint (prop-system.js), NOT from unique geometry. This module
  * just produces the variant geometries + their three materials (main, cover, ground).
  *
- * Each tree variant is a single merged geometry (trunk bark + canopy colour baked as vertex
- * colours); rocks/bushes are single blobs. The shared MeshLambertMaterial uses vertexColors +
+ * Each tree variant is a single merged geometry (trunk bark + canopy color baked as vertex
+ * colors); rocks/bushes are single blobs. The shared MeshLambertMaterial uses vertexColors +
  * per-instance instanceColor (cheap on the iGPU floor — no alpha blend; see FEAT-06 / PERF-05).
  *
  * Pure aside from THREE allocation; deterministic given worldSeed.
@@ -47,9 +47,9 @@ function bakeAspen(P, rng) {
       axisScale: [c.axisScale[0], rr(rng, [c.axisScale[1] * 0.85, c.axisScale[1]]), c.axisScale[2]],
       irregularity: c.irregularity, noiseFreq: c.noiseFreq, subdiv: c.subdiv,
     }, rng)
-    // white bark with black flecks (pre-colour the trunk, then assemble with barkHex=null)
+    // white bark with black flecks (pre-color the trunk, then assemble with barkHex=null)
     fleckColor(trunk.geo, P.barkColor, P.barkFleck, P.fleckChance, rng)
-    // canopy blob centre sits a little above the trunk top
+    // canopy blob center sits a little above the trunk top
     const geo = assembleTree(trunk, canopy, null, P.canopyColor, -rr(rng, c.radius) * 0.4)
     out.push({ geo, collision: { kind: 'capsule', radius: baseRadius, height: trunk.topY } })
   }
@@ -72,7 +72,7 @@ function bakePine(P, rng) {
       coneCount: Math.round(rr(rng, c.coneCount)), baseRadius: rr(rng, c.baseRadius),
       coneHeight, overlap: c.overlap, bend: c.bend, sides: c.sides,
     }, rng)
-    // Sit the canopy base c.dropFrac of a cone below the trunk tip, and recentre it over the
+    // Sit the canopy base c.dropFrac of a cone below the trunk tip, and recenter it over the
     // trunk's kinked top node (topX/topZ) so leaning trunks don't look "glued on" off-axis.
     const geo = assembleTree(trunk, canopy, P.barkColor, P.canopyColor,
       coneHeight * c.dropFrac, trunk.topX, trunk.topZ)
@@ -99,7 +99,7 @@ function bakeLogs(P, rng) {
     fleckColor(trunk.geo, P.barkColor, P.barkFleck, P.fleckChance, rng)
     const geo = trunk.geo
     geo.rotateZ(-Math.PI / 2)                  // stand → lie: +Y (up the trunk) → +X
-    geo.translate(-trunk.topY / 2, baseRadius, 0)   // centre the length; rest the tube on y=0
+    geo.translate(-trunk.topY / 2, baseRadius, 0)   // center the length; rest the tube on y=0
     out.push({ geo, collision: {
       kind: 'logCapsule',
       radius: baseRadius,          // tube radius (trunkRadiusScale applies live at query time)
@@ -128,7 +128,7 @@ function bakeBlobs(P, rng, kind) {
       // BUG-22c (boulders) / BUG-54 (rocks): collide against the ACTUAL visible mesh. A sphere proxy
       // cannot fit a squashed, lumpy blob: the rock's sphere stood up to 1.12 m taller than the rock,
       // and 3 % of placements were a rock buried out of sight with its sphere still 0.34 m proud — an
-      // invisible kerb. queryProps tests the vehicle probe vs these triangles directly, so collision
+      // invisible curb. queryProps tests the vehicle probe vs these triangles directly, so collision
       // lands exactly on the surface the player sees. `radius` is the full boundingSphere = broad-phase
       // cull only (never miss an outer lump); the triangle soup is the narrow phase.
       geo.computeBoundingSphere()
@@ -195,7 +195,7 @@ export function buildPalette(worldSeed, params = FLORA_PARAMS) {
  *     distance from the instance origin), so the cover thins into the fog with no pop and past
  *     uFadeEnd costs zero fragments. Instances stay resident (the chunk owns them either way).
  *   • WIND: a slow sway of the tips (`aSway` 0 root → 1 tip), phase keyed by world position and
- *     modulated by a gust term, so neighbouring clumps move together but not in lockstep.
+ *     modulated by a gust term, so neighboring clumps move together but not in lockstep.
  * Uniforms are shared with PropSystem, which advances uTime per frame and writes the fade/wind
  * dials from the params (tier + GUI).
  */

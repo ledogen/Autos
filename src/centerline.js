@@ -158,7 +158,7 @@ export function centerlineFromDescriptors(descs) {
 
 /**
  * Centerline — an ordered list of primitives forming one continuous (G1+) road run, arc-length
- * parameterised. Closed-form sampling; nothing is re-interpolated. XZ only.
+ * parameterized. Closed-form sampling; nothing is re-interpolated. XZ only.
  */
 export class Centerline {
     constructor(primitives) {
@@ -296,7 +296,7 @@ export class Centerline {
     //
     // PERF-32 (LIPSCHITZ SKIP — same grid, same argmin, fewer evaluations):
     // The scan is a linear walk over a fixed grid, and callers hand it wide windows: _runGradeAt asks
-    // for +/-20 m at ds 0.25 (162 poses) because the polyline foot it centres on can be ~2 m off. Nearly
+    // for +/-20 m at ds 0.25 (162 poses) because the polyline foot it centers on can be ~2 m off. Nearly
     // all of that window is far from the foot and cannot possibly win, but the plain walk still poses
     // every point of it — and the wheel contact path calls this ~1600 times per physics step on a
     // connector (8.5 ms of a 16.7 ms frame; the PERF-32 lag).
@@ -324,8 +324,8 @@ export class Centerline {
         const n = Math.max(1, Math.ceil((hi - lo) / ds))
         const q = this._scratchPose || (this._scratchPose = { x: 0, z: 0, theta: 0, kappa: 0 })
         const step = (hi - lo) / n
-        // Warm probe at the window centre — callers centre the window on their best estimate of the
-        // foot, so this is usually within a metre of the winner and arms the skip immediately. Prune
+        // Warm probe at the window center — callers center the window on their best estimate of the
+        // foot, so this is usually within a meter of the winner and arms the skip immediately. Prune
         // bound only: it must not touch bestS (see the tie-break note above).
         let dBound = Infinity
         if (n > 3) {

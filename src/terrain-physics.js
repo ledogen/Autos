@@ -22,7 +22,7 @@
  */
 
 // Terrain surface friction for engine contacts (chassis scrape, debris resting).
-// The BUG-27b "slippery body" behaviour is reproduced on the CHASSIS shape's
+// The BUG-27b "slippery body" behavior is reproduced on the CHASSIS shape's
 // friction (see physics.js), not here — debris needs honest ground grip.
 const TERRAIN_FRICTION = 0.8
 // BUG-81 item 4: the bore lid stands only where the drawn hill clears the tube's crown by this much
@@ -237,7 +237,7 @@ export class RoadPhysics {
       // triangles steeper than ~70° (|ny| < 0.35 of the normal) are dropped — those are the edge
       // skirts, 0.4 m wall strips along the asphalt that the chassis slab could catch at speed
       // (one-frame Δv 7 m/s + 8.6 rad/s yaw kick, capture 1786773473453). Debris can't tell:
-      // anything rolling off the edge lands on the carved-dirt heightfield centimetres below.
+      // anything rolling off the edge lands on the carved-dirt heightfield centimeters below.
       const surfaceOnly = !!geo.userData?.colliderSurfaceOnly
       if (surfaceOnly) indices = this._surfaceTris(positions, indices)
       if (indices.length >= 3 && this._eng.addRoadMesh(body, positions, indices, { friction: ROAD_FRICTION })) shapes++

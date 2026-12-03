@@ -3,7 +3,7 @@
  *
  * The Gamepad API's `playEffect('dual-rumble', { strongMagnitude, weakMagnitude, duration })` drives two motors: a
  * heavy low-frequency one (the left grip: thumps, hits, a body shock) and a light high-frequency one (the right
- * grip: buzz, texture, a tyre slide). A new effect REPLACES the one playing — they do not mix — so every source
+ * grip: buzz, texture, a tire slide). A new effect REPLACES the one playing — they do not mix — so every source
  * here adds into ONE mixer (`rumbleMix`) and the frame sends ONE effect.
  *
  * Sources read signals the sim already computes; nothing here adds physics. Two kinds:
@@ -18,13 +18,13 @@
  * (p50 0.10 m/s at 60 km/h over its 0.08 floor: 58 % of the drive buzzing). Two sources replace it, each on its real cause:
  *   jolt   the strut velocity's high band (first-order high-pass at JOLT_HP_HZ, above the ~1–2 Hz body modes) divided by
  *          the speed: that is the change of ground slope under the wheel, a geometric quantity, so its floor holds at any
- *          speed. Asphalt reads ≤ 0.014 (deck facets), off-road ground up to ~0.07, a kerb lip or a pothole edge far more.
- *   rough  loose ground under the truck (main.js _looseSurfaceFactorAt, the same surface the tyre audio's rolling gravel
+ *          speed. Asphalt reads ≤ 0.014 (deck facets), off-road ground up to ~0.07, a curb lip or a pothole edge far more.
+ *   rough  loose ground under the truck (main.js _looseSurfaceFactorAt, the same surface the tire audio's rolling gravel
  *          and the dust read), scaled by speed: gravel and dirt buzz, asphalt is silent.
  *
  * MAPPING (a real truck sends a shock through the frame and a texture through the wheel): impacts, bump stops,
  * landings, a blowout, a missed shift, engine start/seize and a flat's thump go mostly to the STRONG motor; surface
- * texture, tyre slip, a bent wheel's wobble and ABS go to the WEAK motor; a jolt goes to both.
+ * texture, tire slip, a bent wheel's wobble and ABS go to the WEAK motor; a jolt goes to both.
  *
  * RUMBLE_GAINS is the one table of per-source strength, [strong, weak] at a source level of 1; RUMBLE_PARAMS.vibration
  * is the player's master (settings page: off / low / normal / high). Pure apart from `performance.now()` in the driver.
@@ -37,15 +37,15 @@ export const RUMBLE_GAINS = {
   impact:      [1.00, 0.60],   // a landed collision (applyImpact), level from its Δv
   bump:        [0.70, 0.30],   // a strut bottoming on its stop, level from the peak force
   land:        [0.90, 0.40],   // first wheel down after air, level from the touchdown speed
-  blowout:     [1.00, 0.80],   // a tyre pops
+  blowout:     [1.00, 0.80],   // a tire pops
   missShift:   [0.50, 0.20],   // a gear forced against the clutch (grind)
   engineStart: [0.35, 0.15],   // the engine catches
   engineSeize: [0.70, 0.10],   // the running engine seizes
   abs:         [0.40, 0.70],   // ABS dumped a cylinder (the pedal kick-back); also the left trigger where the pad has one
-  slip:        [0.00, 0.35],   // tyre slip / wheelspin
-  jolt:        [1.00, 1.00],   // a sharp change of ground slope under a wheel: a kerb lip, a pothole edge, a rock (BUG-206; 0.40 -> 1.00 with JOLT_SLOPE_FULL 0.3 -> 0.10, FEAT-247 owner 11-20: the kerb strike was lost under the shoulder's rumble)
-  rough:       [0.00, 0.15],   // loose-surface texture (gravel, dirt), scaled by speed; asphalt is silent (BUG-206; 0.40 -> 0.15, FEAT-247 owner 11-20: a persistent rumble, but the kerb strike must stand over it)
-  flat:        [0.45, 0.15],   // running on a flat tyre
+  slip:        [0.00, 0.35],   // tire slip / wheelspin
+  jolt:        [1.00, 1.00],   // a sharp change of ground slope under a wheel: a curb lip, a pothole edge, a rock (BUG-206; 0.40 -> 1.00 with JOLT_SLOPE_FULL 0.3 -> 0.10, FEAT-247 owner 11-20: the curb strike was lost under the shoulder's rumble)
+  rough:       [0.00, 0.15],   // loose-surface texture (gravel, dirt), scaled by speed; asphalt is silent (BUG-206; 0.40 -> 0.15, FEAT-247 owner 11-20: a persistent rumble, but the curb strike must stand over it)
+  flat:        [0.45, 0.15],   // running on a flat tire
   bent:        [0.25, 0.10],   // a bent (out-of-round) wheel
 }
 const KICK_TAU = { impact: 0.35, bump: 0.18, land: 0.30, blowout: 0.50, missShift: 0.20, engineStart: 0.25, engineSeize: 0.40, abs: 0.06 }
@@ -89,7 +89,7 @@ export function continuousSignals (vs, params, flat, loose = 0, strutHp = 0, pha
   }
 }
 
-/** The flat tyre's "ka-thunk": one sharp thump per turn of the wheel (phase 0 = the flat spot's slap), 0 between. */
+/** The flat tire's "ka-thunk": one sharp thump per turn of the wheel (phase 0 = the flat spot's slap), 0 between. */
 const flatPulse = (ph) => (0.5 + 0.5 * Math.cos(ph)) ** 3
 
 // FEAT-287 / DEC-420: a bent wheel is felt only when it is really bad. Condition >= 60 %: never. 25..60 %: only in a
@@ -130,7 +130,7 @@ export function bentPhaseStep (phase, vs, params, dt) {
 // 90 km/h): high-passed strut velocity ÷ speed on asphalt p99 0.011, max 0.014 (deck facets); off-road max 0.068.
 const JOLT_HP_HZ = 6             // Hz — above the body's heave/pitch modes, below the wheel hop
 const JOLT_SLOPE_FLOOR = 0.03    // ground-slope change: silent below (2× the asphalt maximum) …
-const JOLT_SLOPE_FULL = 0.1      // … full at a kerb lip's (a measured kerb crossing reads 0.06..0.14, the sim's kerb is a blended edge)
+const JOLT_SLOPE_FULL = 0.1      // … full at a curb lip's (a measured curb crossing reads 0.06..0.14, the sim's curb is a blended edge)
 
 /** First-order high-pass of each corner's strut velocity at JOLT_HP_HZ; returns the largest |output|. `st` holds the
  *  filter's memory ({ x: [4], y: [4] }), so a gate can run its own. */

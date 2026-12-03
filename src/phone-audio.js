@@ -1,6 +1,6 @@
 /**
- * src/phone-audio.js — FEAT-288 P7: the phone. Synthesized (no samples, no licence), on the one shared
- * AudioContext, on the master bus dry like result-audio.js (UI, not the world: the cab never colours it).
+ * src/phone-audio.js — FEAT-288 P7: the phone. Synthesized (no samples, no license), on the one shared
+ * AudioContext, on the master bus dry like result-audio.js (UI, not the world: the cab never colors it).
  * Owner, 2026-11-18: "a ringer can play over the ringer ring card and then a click or flipping a flip
  * phone shut can play over the ending". main.js _renderDialogue plays them from the frame cards
  * DialogueSystem._frame marks (`call: 'ring'` / `call: 'click'`), so every phone call in the game gets them.

@@ -158,7 +158,7 @@ export function toggleRecording () {
 /**
  * Start a fixed-duration recording. On expiry, auto-stops and downloads — same path
  * as toggleRecording's stop branch. If a recording is already in progress, it is
- * cancelled and dropped (no download) so the new timed run starts clean.
+ * canceled and dropped (no download) so the new timed run starts clean.
  *
  * Used by scenario JSONs that carry a `recordDuration` field: openInitialCondition
  * calls this so a scenario load → drive → log download cycle is repeatable without

@@ -1,17 +1,17 @@
 /**
- * src/dirt-spray.js — AUTOS dirt spray off a slipping tyre (FEAT — visual polish)
+ * src/dirt-spray.js — AUTOS dirt spray off a slipping tire (FEAT — visual polish)
  *
  * The loose-surface counterpart to src/smoke.js. Smoke is friction heat off the rubber and reads
- * strongest on tarmac; THIS system is the material the tyre digs out of dirt and throws — so it is
+ * strongest on tarmac; THIS system is the material the tire digs out of dirt and throws — so it is
  * gated by the same looseSurfaceFactor the dust/tire-audio path uses and effectively vanishes on
  * the paved ribbon.
  *
  * TWO COUPLED LAYERS, ONE POOL, ONE DRAW CALL (same instanced-billboard architecture as dust.js /
  * smoke.js — see dust.js's header for the rendering rationale). A per-particle `kind` flag selects
- * the integrator, colour and fade:
+ * the integrator, color and fade:
  *
  *  1. STREAM (kind 0) — dense, small, dark clods ejected backwards from the contact patch along the
- *     tyre's rearward throw direction (world −forward, i.e. body +Z), with an upward arc, a cone of
+ *     tire's rearward throw direction (world −forward, i.e. body +Z), with an upward arc, a cone of
  *     yaw/pitch jitter, and the wheel's lateral slip mixed in. Purely ballistic: gravity, no drag,
  *     short life, killed the moment they fall back below the ground height sampled at spawn.
  *
@@ -63,7 +63,7 @@ const CLOD_LIFE_MAX = 0.90  // s
 const CLOD_SCALE_MIN = 0.025 // m — small grit, not chunks (user-tuned)
 const CLOD_SCALE_MAX = 0.06  // m
 const CLOD_OPACITY  = 0.95
-const CLOD_TINT     = 0.70  // multiplier on the spray colour — clods are wet/dark earth
+const CLOD_TINT     = 0.70  // multiplier on the spray color — clods are wet/dark earth
 
 // ── Layer 2: draggy floaters ─────────────────────────────────────────────────
 const SHED_RATE     = 2.2   // floaters/sec shed by each live clod
@@ -86,7 +86,7 @@ const SPARK_V_FLOOR  = 6.7     // m/s (15 mph) — nothing below
 const SPARK_V_FULL   = 22.4    // m/s (50 mph) — rate and brightness saturate
 const SPARK_RATE     = 45      // sparks/sec per lip at full
 const SPARK_RATE_EXP = 2       // rate ∝ u^this — sparse near the floor, a shower at the top
-const SPARK_LIP      = 0.35    // × wheelWidth either side of the centreline — the rim's two edges
+const SPARK_LIP      = 0.35    // × wheelWidth either side of the centerline — the rim's two edges
 const SPARK_BACK_MIN = 2.0     // m/s — thrown backward off the contact
 const SPARK_BACK_MAX = 7.0
 const SPARK_UP_MIN   = 0.6     // m/s
@@ -99,7 +99,7 @@ const SPARK_SIZE_MAX = 0.030
 const SPARK_TRAIL    = 0.045   // s of travel the streak reaches back over
 const SPARK_HOT  = [1.0, 0.62, 0.22]   // yellow-orange at birth...
 const SPARK_COOL = [1.0, 0.25, 0.02]   // ...deep orange as it dies
-const SPARK_GLOW = 2.8                 // colour gain above 1: an emitter, so it must survive ACES tone
+const SPARK_GLOW = 2.8                 // color gain above 1: an emitter, so it must survive ACES tone
                                        // mapping as hot orange-white instead of flattening to beige
 const KIND_CLOD = 0
 const KIND_FLOAT = 1
@@ -265,7 +265,7 @@ export class DirtSpraySystem {
     const dz = bx * sy + bz * cy
     const up = EJECT_UP + (Math.random() - 0.5) * 2 * CONE_PITCH
 
-    // Lateral slip flavour: a sliding tyre also flings material out to the side it's sliding toward.
+    // Lateral slip flavor: a sliding tire also flings material out to the side it's sliding toward.
     const lateral = vLat * LAT_MIX
     part.vx = dx * speed + lx * lateral
     part.vy = speed * up
@@ -459,7 +459,7 @@ export class DirtSpraySystem {
 
     // World-space body axes. Rotating body +Z by q gives (2(xz+wy), ·, 1−2(x²+y²)) — and body +Z
     // IS rearward (forward = −Z), so that rotated axis is the throw direction directly, no negation.
-    // `right` = body +X, used to aim the lateral-slip flavour.
+    // `right` = body +X, used to aim the lateral-slip flavor.
     const q = vehicleState.quaternion
     const bx = 2 * (q.x * q.z + q.y * q.w)
     const bz = 1 - 2 * (q.x * q.x + q.y * q.y)

@@ -5,7 +5,7 @@
  * mechanic with a debug projectile selector) that tumble, get driven over, shove back, and
  * settle. Built ENTIRELY against the adapter seam (physics-engine.js): no engine types here.
  *
- * Collider = convex hull of the visual GLB's own vertices, re-centred on the mesh bbox centre
+ * Collider = convex hull of the visual GLB's own vertices, re-centered on the mesh bbox center
  * (MESH == PHYSICS for props, by construction — the props are 328 and 20 tris, well inside
  * hull-building comfort). Mass/inertia are density-derived from that hull, so a rock tumbles
  * with the inertia of its actual shape; densities are picked per type to land honest masses.
@@ -132,10 +132,10 @@ export function bedDropPoints (n, bed, key) {
 }
 
 /**
- * Where a STRAPPED load sits (FEAT-96) — the body-local centre of its collider. PURE and
+ * Where a STRAPPED load sits (FEAT-96) — the body-local center of its collider. PURE and
  * DETERMINISTIC (SM-INV-12): the same load in the same bed always lands in the same place.
  *
- * Centred, 2 cm off the front wall, flush on the rib crests (floorY) — the weld holds it there and
+ * Centered, 2 cm off the front wall, flush on the rib crests (floorY) — the weld holds it there and
  * joined bodies never collide, so a settling gap would float it for the whole drive. A load wider
  * than the gap between the wheelhouses rests on their tops instead, as in a real Ranger. That width
  * is the STRAP-FREE one (the registry's collision size): every strapped model's straps run out to
@@ -184,7 +184,7 @@ export const STACK_QUAT = { x: 0, y: 0, z: 0, w: 1 }
  * settled pile is reproducible, and it can only do that if the SETUP is reproducible first.
  *
  * Layers of three in a triangle, each drum resting squarely on the one below. Three mutually
- * touching circles of radius R have their centres 2R apart, which puts each on a circumradius of
+ * touching circles of radius R have their centers 2R apart, which puts each on a circumradius of
  * 2R/√3 from the stack axis. Layers are one barrel height apart plus `gap`, which starts them a
  * hair clear so the stack SETTLES into contact under gravity rather than spawning interpenetrated
  * — an overlapping spawn kicks the solver on step one and is not what a pile at rest looks like.
@@ -196,7 +196,7 @@ export const STACK_QUAT = { x: 0, y: 0, z: 0, w: 1 }
  * @param {number} radius - barrel radius [m].
  * @param {number} height - barrel length [m].
  * @param {number} gap - initial clearance between layers [m].
- * @returns {Array<{x:number,y:number,z:number}>} centres, relative to the stack's ground origin.
+ * @returns {Array<{x:number,y:number,z:number}>} centers, relative to the stack's ground origin.
  */
 export function stackLayout (count = 6, radius = STACK_RADIUS, height = STACK_HEIGHT, gap = 0.01) {
   const out = []
@@ -230,10 +230,10 @@ export const BARREL_CUBE_LAYERS = 5
 
 /**
  * A barrel CUBE — `side` × `side` drums per layer on a square grid, layer on layer, upright, filled
- * bottom-first (a count short of side³ leaves the top layer partial). Ground-relative centres, the
- * grid centred on the origin in XZ. PURE and DETERMINISTIC like stackLayout.
+ * bottom-first (a count short of side³ leaves the top layer partial). Ground-relative centers, the
+ * grid centered on the origin in XZ. PURE and DETERMINISTIC like stackLayout.
  *
- * Every column stands alone: a `pitchGap` of clear air between neighbours, so no drum leans on the
+ * Every column stands alone: a `pitchGap` of clear air between neighbors, so no drum leans on the
  * next and a settled cube is `side²` freestanding towers, each its own sleep island. Touching
  * columns would make the whole cube one island (one barrel nudged wakes them all) and hand the
  * solver side-contacts between drums that are only resting face-on-face anyway. Upright drums on
@@ -247,7 +247,7 @@ export const BARREL_CUBE_LAYERS = 5
  *
  * @param {number} count - drums.
  * @param {number} side - drums per row.
- * @param {number} [pitchGap=0.02] - clear air between neighbouring columns [m].
+ * @param {number} [pitchGap=0.02] - clear air between neighboring columns [m].
  * @param {number} [gap=0.002] - initial clearance between layers [m].
  * @returns {Array<{x:number,y:number,z:number}>}
  */
@@ -325,7 +325,7 @@ export class DebrisSystem {
    * Build a type's collider prototype, once. DEBRIS_TYPES load eagerly at construction; other
    * callers (the freight list, data/freight.js) hand their own `spec` and load on first use, so a
    * cargo list does not cost the cold boot a GLB fetch per row. `spec.box` = collide as the model's
-   * bounding box (welded freight: the shape never touches the bed, and a 2600-tri tyre stack is
+   * bounding box (welded freight: the shape never touches the bed, and a 2600-tri tire stack is
    * past the engine's hull limit anyway).
    * @returns {Promise<void>} resolves once spawn(kind) can succeed.
    */
@@ -334,7 +334,7 @@ export class DebrisSystem {
     this._types[kind] = spec
     const p = this._template(spec).then(rec => {
       const proto = this._extractHull(rec.template)
-      if (proto && spec.hull) proto.hull = Float32Array.from(spec.hull)   // an authored collider, centred on the model's bbox
+      if (proto && spec.hull) proto.hull = Float32Array.from(spec.hull)   // an authored collider, centered on the model's bbox
       if (proto && spec.scale) { proto.hull = proto.hull.map(v => v * spec.scale); proto.center.multiplyScalar(spec.scale) }
       if (proto && !spec.box && !(this._hullVolume(proto.hull) > 0)) {
         // The engine could not build this hull (Box3D caps a hull at 255 half-edges, and a
@@ -362,7 +362,7 @@ export class DebrisSystem {
   /** The type's model record: its GLB (model-service), or `spec.template` — an Object3D built in code (FEAT-26 slide rocks). */
   _template (spec) { return spec.template ? Promise.resolve({ template: spec.template }) : getModel(spec.model) }
 
-  /** Half extents of a loaded type's collider [m] (the hull is bbox-centred), or null while loading. */
+  /** Half extents of a loaded type's collider [m] (the hull is bbox-centered), or null while loading. */
   halfExtents (kind) {
     const h = this._proto.get(kind)?.hull
     if (!h) return null
@@ -373,7 +373,7 @@ export class DebrisSystem {
     return e
   }
 
-  /** Where a loaded type's body origin sits in its model's own frame (the mesh bbox centre), or null. */
+  /** Where a loaded type's body origin sits in its model's own frame (the mesh bbox center), or null. */
   centerOf (kind) { return this._proto.get(kind)?.center ?? null }
 
   /**
@@ -391,7 +391,7 @@ export class DebrisSystem {
   }
 
   /**
-   * Hull positions (bbox-centred, model-local) + the centre used, from EVERY mesh in the GLB.
+   * Hull positions (bbox-centered, model-local) + the center used, from EVERY mesh in the GLB.
    *
    * All of them, not the first. GLTFLoader splits a multi-material mesh into one Mesh child per
    * primitive, so `drum-closed.glb` (DrumPaint + DrumSteel) arrives as two — and the first-mesh
@@ -509,7 +509,7 @@ export class DebrisSystem {
    *
    * @param {string} kind - DEBRIS_TYPES key.
    * @param {{x:number,y:number,z:number}} origin - ground point under the pyramid's apex.
-   * @param {Array<{x,y,z}>} [layout] - ground-relative centres (stackLayout / cubeLayout).
+   * @param {Array<{x,y,z}>} [layout] - ground-relative centers (stackLayout / cubeLayout).
    * @param {boolean} [pinned=false] - outside DEBRIS_CAP; the caller removes them (the barrel cube).
    * @returns {Array<*>} the spawned body handles (empty if the model is still loading).
    */

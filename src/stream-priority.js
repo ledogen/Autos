@@ -8,7 +8,7 @@
  *   score = dist − NEAR_FIRST                      if dist ≤ NEAR_RADIUS   (always ahead of the rest)
  *   score = dist · (1 − AHEAD_WEIGHT · w · cos θ)  otherwise
  *
- * where dist is in chunk units from the stream centre, θ is the angle between the chunk offset and the
+ * where dist is in chunk units from the stream center, θ is the angle between the chunk offset and the
  * direction of travel, and w ∈ [0, 1] ramps with speed (0 parked — pure nearest-first, the old rule).
  * AHEAD_WEIGHT 0.25 means: at equal distance ahead beats behind (1.5 vs 2.5 at dist 2), and an ahead
  * chunk at 3 (2.25) still loses to a side chunk at 2 (2.0) — a lean, not a forward cone.
@@ -37,7 +37,7 @@ export function streamScore(dx, dz, motion) {
 
 /**
  * Smoothed velocity of the stream centre (truck or free-cam), plus teleport detection. Derived from the
- * centre's own motion rather than the vehicle so free-cam gets the same treatment as driving.
+ * center's own motion rather than the vehicle so free-cam gets the same treatment as driving.
  */
 export class StreamMotion {
   constructor() {
@@ -49,9 +49,9 @@ export class StreamMotion {
   }
 
   /**
-   * Feed this frame's centre. Returns true on a JUMP (teleport, spawn, free-cam placement): a move
+   * Feed this frame's center. Returns true on a JUMP (teleport, spawn, free-cam placement): a move
    * no vehicle makes in one frame. A jump resets the velocity — it is not travel.
-   * @param {number} jumpM metres in one frame that count as a jump
+   * @param {number} jumpM meters in one frame that count as a jump
    */
   update(x, z, dt, jumpM) {
     if (Number.isNaN(this.x)) { this.x = x; this.z = z; return false }   // first sample: nothing to jump from

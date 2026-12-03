@@ -1,4 +1,4 @@
-// src/model-service.js — hand-modelled asset import service (FEAT-59).
+// src/model-service.js — hand-modeled asset import service (FEAT-59).
 //
 // The gap this closes: only vehicles could load GLBs (src/vehicle-model.js); everything else in
 // the world is procedural. This service turns a registry key (data/prop-models.js) into a
@@ -27,16 +27,16 @@ const _records = new Map()   // key → Promise<record>; the promise IS the dedu
 const _loaded = new Map()    // key → record, once its load resolved (FEAT-278: spawnModel clones those synchronously)
 
 /**
- * Build the curated recolour pool declared by spec.palette (data/prop-models.js).
+ * Build the curated recolor pool declared by spec.palette (data/prop-models.js).
  *
  * *** THE TRAP THIS EXISTS TO AVOID ***  Object3D.clone() copies the scene graph but SHARES
  * geometry and materials by reference, which is exactly why spawning is cheap. So calling
- * `.color.set()` on a spawned model's material recolours EVERY instance of that model in the
- * world, including ones already standing in the scene. Per-spawn recolour has to swap the
+ * `.color.set()` on a spawned model's material recolors EVERY instance of that model in the
+ * world, including ones already standing in the scene. Per-spawn recolor has to swap the
  * material OBJECT, never mutate the shared one.
  *
  * Cloning a material per spawn would work and is wrong: with a curated pool there are only ever a
- * handful of distinct colours, so we build each ONCE here, at load, and every spawn of variant n
+ * handful of distinct colors, so we build each ONCE here, at load, and every spawn of variant n
  * points at the same shared material. A hundred gnomes cost three coat materials, not a hundred.
  * (Draw calls are unaffected either way — these models are cloned, not instanced, so each spawn
  * already submits one draw per material.)
@@ -166,7 +166,7 @@ export function instantiate (rec, variant = 0) {
  *   prop may want both). `variant` selects from the model's curated palette if it declares one —
  *   ANY integer, taken modulo the palette length, so callers pass a raw hash and never track the
  *   count. THE CALLER OWNS DETERMINISM: derive it from the seed the way poi.js derives modelKey
- *   (hash32(`...:${seed}:${id}`)), never Math.random(). Default 0 = the authored colour.
+ *   (hash32(`...:${seed}:${id}`)), never Math.random(). Default 0 = the authored color.
  * @returns {THREE.Group} — origin at the model's base (y=0), forward = -Z.
  *   userData.collision / userData.failed are set when the load resolves.
  */

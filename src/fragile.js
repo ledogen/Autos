@@ -42,7 +42,7 @@ export function feltG (v0, v1, dt) {
 /** Where one hit costs 1 % of health, in g. */
 export const onePctG = (row) => row.onePctG ?? row.shockFloorG + 0.1 * (row.breakG - row.shockFloorG)
 
-/** Where one hit costs 10 % of health, in g (the inverse of shockCost's curve; FEAT-237's grey tick). */
+/** Where one hit costs 10 % of health, in g (the inverse of shockCost's curve; FEAT-237's gray tick). */
 export const tenPctG = (row) => {
   const floor = row.shockFloorG, span = row.breakG - floor
   return floor + span * 0.1 ** (Math.log((onePctG(row) - floor) / span) / Math.log(0.01))

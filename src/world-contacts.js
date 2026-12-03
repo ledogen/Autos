@@ -5,8 +5,8 @@
 // surfaces the game does, with no copy of this function to drift (physics-replay.mjs's terrain-only query predates it).
 //
 // The ground is resolved PER SAMPLE (the caller's groundH / groundN take each sample's own x, z), never once at the
-// wheel centre: a centre still off the road would resolve every sample against bare terrain and the tire could not
-// feel a road edge until its centre crossed it (owner, 2026-08-22). The query's own height rides along (`y`), so a
+// wheel centre: a center still off the road would resolve every sample against bare terrain and the tire could not
+// feel a road edge until its center crossed it (owner, 2026-08-22). The query's own height rides along (`y`), so a
 // bore span or a bridge answers for the level the wheel is on (FEAT-40).
 
 import * as THREE from 'three'
@@ -36,8 +36,8 @@ export function makeQueryContacts (w) {
     qy = cy
 
     // FEAT-70: a wheel is solved as the tire CYLINDER it is (src/tire-contact.js) — the surface point closest to the
-    // axle across three lines of the tread, depth along the radial line, the ground's own normal at the pressure centre
-    // (PERF-39: never radial at an edge, that popped tires) — so a kerb ahead lifts the wheel continuously and ground
+    // axle across three lines of the tread, depth along the radial line, the ground's own normal at the pressure center
+    // (PERF-39: never radial at an edge, that popped tires) — so a curb ahead lifts the wheel continuously and ground
     // BESIDE the tire lifts nothing.
     if (footprint && axle && r > 0 && w.params.wheelFootprint !== false) {
       // PERF-43: ONE surface patch for the whole tire, at its hub — the road context every tread and normal sample
@@ -65,7 +65,7 @@ export function makeQueryContacts (w) {
     // FEAT-46: the POI marker cube is SOLID — a marker you drive through reads as scenery.
     const poiHit = w.pois?.()?.queryContact(cx, cy, cz, r)
     if (poiHit) {
-      const t = r - poiHit.depth   // query centre back along −normal to the solid's surface
+      const t = r - poiHit.depth   // query center back along −normal to the solid's surface
       hits.push({
         normal: new THREE.Vector3(poiHit.nx, poiHit.ny, poiHit.nz),
         depth: poiHit.depth,

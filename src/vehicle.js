@@ -74,7 +74,7 @@ export function setThrottleCut (on) { _throttleCut = on }
 // Scales the DRIVER'S inputs — throttle, brake, and the steer-key integration — by a factor in
 // [0, 1]. main.js drives it from DaySystem.attenuation(): 1 normally, 0 for the length of a doze.
 // INPUTS DROP, THEY NEVER INVERT (SM-INV-1): a doze is the driver's hands going slack, so throttle
-// and brake release along their own ramps and the steer angle decays toward centre through the
+// and brake release along their own ramps and the steer angle decays toward center through the
 // UNTOUCHED decay path below. The physics decides what happens next; nothing here forces a crash.
 // Same module-flag shape as _launchHold above. Default 1 ⇒ provably inert: every use below is a
 // multiply by 1, so headless gates (which never construct DaySystem) see identical vehicle input.
@@ -110,11 +110,11 @@ export function frontAxleTravel (vs, params) {
 }
 
 /**
- * FEAT-338 (DEC-537): the slip window a human's steering lives in while either assist is on — { lo, hi, centre } [rad].
+ * FEAT-338 (DEC-537): the slip window a human's steering lives in while either assist is on — { lo, hi, center } [rad].
  * θ_f (low-passed, steerSlipTau) and α* = steerSlipFrac·optimalSlipAngle; w blends 0 → 1 over steerSlipVLo…VHi of
  * front-axle speed (0 in reverse), and at w = 0 the window is plain full lock either side of straight.
- *   Steering assist alone: centre 0, each side capped at clamp(±θ_f + α*, 0, full lock) — full stick puts the front at α*
- *     on turn-in, and steering INTO a spin past α* gets nothing. Oversteer assist: centre G·θ_f (G = oversteerGain), each
+ *   Steering assist alone: center 0, each side capped at clamp(±θ_f + α*, 0, full lock) — full stick puts the front at α*
+ *     on turn-in, and steering INTO a spin past α* gets nothing. Oversteer assist: center G·θ_f (G = oversteerGain), each
  *     edge the nearer of G·θ_f ± α* and θ_f ± α* (in full lock): at G = 1 the stick commands the front slip angle and hands
  *     off the wheels follow the front axle's travel; DEC-585 runs G = 0.5, half that self-countersteer, and the edges
  *     still never put the front past α*.
@@ -133,7 +133,7 @@ function slipSteerWindow (vs, params, dt) {
   const clampF = (v) => Math.max(-full, Math.min(full, v))
   let lo, hi, centre
   if (P.oversteerAssist) {
-    // DEC-585: centre G·θ_f, half the self-countersteer. Each edge is the nearer of G·θ_f ± α* and θ_f ± α*, so the stick
+    // DEC-585: center G·θ_f, half the self-countersteer. Each edge is the nearer of G·θ_f ± α* and θ_f ± α*, so the stick
     // never asks the front for more slip than α*: past it there is no more turning force, only scrub.
     const c1 = th * w, span = full + (aStar - full) * w
     centre = clampF(P.oversteerGain * c1)
@@ -279,13 +279,13 @@ export function updateVehicle (vehicleState, params, dt) {
   // ── 3. Steer accumulation (M1-07) ──────────────────────────────────────────
   // Attenuated the same way as throttle/brake: during a doze the steer keys stop feeding the
   // integration, but the decay branch below is deliberately left alone so the wheels drift back to
-  // centre on their own rather than freezing at whatever lock they were at.
+  // center on their own rather than freezing at whatever lock they were at.
   const slew = PAD_PARAMS.steerSlewRate * _steerRateScale * dt
   if (padDrives || ai) {
     // POSITION steering: the stick deflection is the wheel angle as a fraction of the limit (stick
     // left = −x = positive steerAngle), slewed at steerSlewRate. A doze (attenuation 0) aims at
-    // centre, so the wheels return through the same slew rather than snapping. In the slip window the stick runs from
-    // the centre to the side's edge. DEC-585: with the steering assist on, that run is the turning-force map (tire.js
+    // center, so the wheels return through the same slew rather than snapping. In the slip window the stick runs from
+    // the center to the side's edge. DEC-585: with the steering assist on, that run is the turning-force map (tire.js
     // turnForceStick: equal stick travel, equal steps of force, full stick = the force peak), blended in with the window's
     // speed weight w (a crawl stays linear to full lock); the side the slide unlock opened stays linear (a fraction of lock).
     const stick = -pad.steer * _controlAtten, x = Math.abs(stick), side = stick >= 0 ? 1 : -1
@@ -300,7 +300,7 @@ export function updateVehicle (vehicleState, params, dt) {
   }
 
   if (!padDrives && !ai && (freecamActive || (!keys.a && !keys.d))) {
-    // Decay toward the centre at steerDecayRate (rad/s): straight ahead, or the front axle's travel (oversteer assist).
+    // Decay toward the center at steerDecayRate (rad/s): straight ahead, or the front axle's travel (oversteer assist).
     const centre = win ? win.centre : 0
     const decay = params.steerDecayRate * dt
     if (Math.abs(vehicleState.steerAngle - centre) <= decay) {

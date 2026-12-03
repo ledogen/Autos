@@ -10,16 +10,16 @@
  *   makeGrassClump / makeRyeClump / makeSageClump — FEAT-85 roadside cover, and their far-ring
  *   stand-ins makeGrassLo / makeRyeLo / makeSageLo.
  *
- * Plus helpers: fillColor() (bake a uniform vertex colour), fleckColor() (per-face bark flecks),
+ * Plus helpers: fillColor() (bake a uniform vertex color), fleckColor() (per-face bark flecks),
  * mergeGeometries() (dependency-free concat that tolerates mismatched attribute sets — uv dropped,
- * missing colour filled white — where three's own version rejects them), translateGeo(), and assembleTree() (trunk + canopy → one geometry
+ * missing color filled white — where three's own version rejects them), translateGeo(), and assembleTree() (trunk + canopy → one geometry
  * for single-draw instancing).
  *
  * AESTHETIC: low-poly + FLAT shading is the whole look (see FEAT-06 concept art). Geometry is
  * built NON-INDEXED and normals are baked per-face (computeVertexNormals on non-indexed geometry
  * = flat). Do not smooth or over-tessellate.
  *
- * INVARIANT: blob vertices are displaced by a function of DIRECTION (normalised position), so the
+ * INVARIANT: blob vertices are displaced by a function of DIRECTION (normalized position), so the
  * duplicated corner vertices that PolyhedronGeometry emits at shared edges receive identical
  * displacement and stay welded (no cracks).
  */
@@ -57,7 +57,7 @@ const _range = (rng, lo, hi) => lo + (hi - lo) * rng()
 // ── makeBlob ───────────────────────────────────────────────────────────────────────
 /**
  * Low-poly amorphous blob. Base icosphere, vertices displaced radially by value noise, then
- * non-uniform axis-scaled. Flat-shaded. Centred at origin; bottom near y = -radius*axisY.
+ * non-uniform axis-scaled. Flat-shaded. Centered at origin; bottom near y = -radius*axisY.
  *
  * @param {{radius:number, axisScale:[number,number,number], irregularity:number,
  *          noiseFreq:number, subdiv:number}} o
@@ -72,7 +72,7 @@ export function makeBlob(o, rng) {
   const v = new THREE.Vector3()
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i)
-    // dir = normalised position (welds duplicate corners — identical dir → identical disp)
+    // dir = normalized position (welds duplicate corners — identical dir → identical disp)
     const len = v.length() || 1
     const nx = v.x / len, ny = v.y / len, nz = v.z / len
     const n = _valueNoise3(nx * f + 8.3, ny * f + 2.1, nz * f + 5.7, seed) * 2 - 1  // [-1,1]
@@ -98,7 +98,7 @@ export function makeBlob(o, rng) {
 export function makeKinkedTube(o, rng) {
   const N = Math.max(2, o.segCount | 0)
   const sides = Math.max(3, o.sides | 0)
-  // Centreline nodes (random-walk tilt = the kink). Trunks are ~vertical so use a non-vertical
+  // Centerline nodes (random-walk tilt = the kink). Trunks are ~vertical so use a non-vertical
   // reference axis for the frame to avoid degeneracy.
   const nodes = [new THREE.Vector3(0, 0, 0)]
   let dir = new THREE.Vector3(0, 1, 0)
@@ -192,8 +192,8 @@ export function makeConeStack(o, rng) {
   return geo
 }
 
-// ── colour + merge helpers ────────────────────────────────────────────────────────────
-/** Bake a uniform RGB vertex colour onto a geometry (adds a `color` attribute). */
+// ── color + merge helpers ────────────────────────────────────────────────────────────
+/** Bake a uniform RGB vertex color onto a geometry (adds a `color` attribute). */
 export function fillColor(geo, hex) {
   const c = new THREE.Color(hex)
   const n = geo.attributes.position.count
@@ -222,7 +222,7 @@ export function fleckColor(geo, baseHex, fleckHex, chance, rng) {
 /**
  * Dependency-free merge of NON-INDEXED geometries into position/normal/color. Kept over three's
  * BufferGeometryUtils.mergeGeometries because it tolerates mismatched attribute sets (uv dropped,
- * missing colour filled white), which three's rejects. All inputs must be non-indexed.
+ * missing color filled white), which three's rejects. All inputs must be non-indexed.
  */
 export function mergeGeometries(geos) {
   let total = 0
@@ -257,15 +257,15 @@ export function translateGeo(geo, dx, dy, dz) {
 }
 
 /**
- * Assemble a trunk + canopy into ONE coloured, flat-shaded geometry (single draw per instance).
+ * Assemble a trunk + canopy into ONE colored, flat-shaded geometry (single draw per instance).
  * @param {{geo:THREE.BufferGeometry, topY:number}} trunk  (from makeKinkedTube)
  * @param {THREE.BufferGeometry} canopy
  * @param {number} barkHex
  * @param {number} canopyHex
- * @param {number} canopyDrop  how far the canopy base sits BELOW the trunk top (overlap), metres
- * @param {number} offsetX  lateral X recentre of the canopy (e.g. onto the trunk's kinked tip)
- * @param {number} offsetZ  lateral Z recentre of the canopy
- * @param {?number} barkHex  pass null if the trunk geometry is already coloured (e.g. aspen flecks)
+ * @param {number} canopyDrop  how far the canopy base sits BELOW the trunk top (overlap), meters
+ * @param {number} offsetX  lateral X recenter of the canopy (e.g. onto the trunk's kinked tip)
+ * @param {number} offsetZ  lateral Z recenter of the canopy
+ * @param {?number} barkHex  pass null if the trunk geometry is already colored (e.g. aspen flecks)
  */
 export function assembleTree(trunk, canopy, barkHex, canopyHex, canopyDrop = 0, offsetX = 0, offsetZ = 0) {
   if (barkHex != null) fillColor(trunk.geo, barkHex)
@@ -308,7 +308,7 @@ function _blade(B, rng, o, base, tip, hMax, swayK = 1) {
   const az = rng() * Math.PI * 2
   const ox = Math.cos(az), oz = Math.sin(az)              // outward direction of this blade
   const lx = -oz, lz = ox                                 // across the blade (its face looks outward)
-  const r0 = rng() * o.spread[0] * 0.5                    // root offset from the clump centre
+  const r0 = rng() * o.spread[0] * 0.5                    // root offset from the clump center
   const h = _range(rng, o.height[0], o.height[1])
   const lean = _range(rng, 0.25, 1.0) * o.spread[1]       // tip reach outward, fraction of height
   const w0 = o.width * _range(rng, 0.8, 1.2), w1 = w0 * 0.55
@@ -326,7 +326,7 @@ function _blade(B, rng, o, base, tip, hMax, swayK = 1) {
 }
 
 // One seed stalk: a thin near-vertical strip with a diamond head (an airy ricegrass panicle or a
-// wild-rye spike, by `headW`/`headL`). Straw-coloured.
+// wild-rye spike, by `headW`/`headL`). Straw-colored.
 function _stalk(B, rng, h, headW, headL, colour, hMax, swayK = 1) {
   const az = rng() * Math.PI * 2
   const ox = Math.cos(az), oz = Math.sin(az)
@@ -386,7 +386,7 @@ export function makeRyeClump(o, rng) {
 
 /**
  * Big sagebrush: gnarled stems arching out from a common base, each carrying two crowns of
- * three small grey-green leaf cards (tilted up from horizontal at random yaw). 14 tris a stem.
+ * three small gray-green leaf cards (tilted up from horizontal at random yaw). 14 tris a stem.
  * Woody — sways at 0.35×.
  * @param {{stems:[number,number], height:[number,number], spread:[number,number], leaf:number,
  *          stemColor:number, leafColor:number}} o
@@ -437,10 +437,10 @@ export function makeSageClump(o, rng) {
 
 /**
  * FEAT-85 far-ring LOD: the cheap stand-ins the 'far' prop ring draws in place of the clumps
- * above (prop-system _placeChunk swaps the pool by key). Same silhouette and baked colours, a
+ * above (prop-system _placeChunk swaps the pool by key). Same silhouette and baked colors, a
  * fraction of the triangles — a tuft of `blades` tall triangles fanning from the root (3 tris for
  * ricegrass, 4 for rye) and a squat tent of leaf cards for sage (4 tris). At 60 m+ a clump is a
- * few pixels of colour and sway, which is all these carry. Opaque geometry like everything else.
+ * few pixels of color and sway, which is all these carry. Opaque geometry like everything else.
  */
 function _loTuft(o, rng, blades, colour, tipColour, hScale, swayK) {
   const B = new _TriBuilder()

@@ -5,10 +5,10 @@
  * gets there. Three parts, all pure but the last:
  *   • ROCKS — the game's own rock blobs (prop-geometry makeBlob with the scatter's medium-rock shape,
  *     data/flora.js medRock), sized up to slide rocks. No model file: the world's rocks are these blobs.
- *   • CANDIDACY — walk a run's centreline, sample the ground across it, and keep a station whose side
+ *   • CANDIDACY — walk a run's centerline, sample the ground across it, and keep a station whose side
  *     slope rises steeply from the road (SLIDE.minDeg over at least SLIDE.minDropM) with a clear sight
  *     line from the approach. Computed from road + height queries near the truck; nothing is saved.
- *   • DIRECTOR — free roam: a memoryless (Poisson) draw per metre driven arms a slide (DEC-400). Story mode
+ *   • DIRECTOR — free roam: a memoryless (Poisson) draw per meter driven arms a slide (DEC-400). Story mode
  *     (DEC-425): only a flagged requisition line arms it, once (storySlideLines). Armed, the next candidate ahead
  *     is picked, and the rocks are released when the truck is `arrival time × speed` from the impact point.
  *
@@ -39,7 +39,7 @@ export const SLIDE = {
   // shrinks (p10–p90 3.8–5.8 s → 2.2–4.2 s). DEC-400's "optional slope aligned velocity": it adds consistency, so it is on.
   v0: 6,
   // Rounder than the scatter's medRock (1.25 × 0.7 × 1.0): a flat blob slides and stops in the ditch (33 % reach the
-  // lane at 4 m/s against 46 % round). Same blob generator, same colour, same faceting.
+  // lane at 4 m/s against 46 % round). Same blob generator, same color, same faceting.
   axisScale: [1.1, 0.9, 1.0],
   // Candidacy
   stepM: 5,               // station spacing along a run
@@ -93,8 +93,8 @@ export function storySlideGate (lines, fired, line, distance, remaining, P = STO
 }
 
 /**
- * The slide rocks: `n` variants of the scatter's medium-rock blob at slide size. Flat-shaded, vertex-coloured
- * (the scatter's medRock colour), deterministic (a fixed seed: the rocks are not world placement).
+ * The slide rocks: `n` variants of the scatter's medium-rock blob at slide size. Flat-shaded, vertex-colored
+ * (the scatter's medRock color), deterministic (a fixed seed: the rocks are not world placement).
  * @returns {THREE.BufferGeometry[]}
  */
 export function slideRockGeos (n = 6, seed = 0x51ade, axisScale = SLIDE.axisScale) {
@@ -102,7 +102,7 @@ export function slideRockGeos (n = 6, seed = 0x51ade, axisScale = SLIDE.axisScal
   return Array.from({ length: n }, (_, i) => rockGeo(SLIDE.rockR[0] + (SLIDE.rockR[1] - SLIDE.rockR[0]) * (n > 1 ? i / (n - 1) : 0.5), rng, axisScale))
 }
 
-/** One slide rock of blob radius `radius` [m]: the medRock blob shape at subdiv 1 (80 faces), centred on its bbox. */
+/** One slide rock of blob radius `radius` [m]: the medRock blob shape at subdiv 1 (80 faces), centered on its bbox. */
 export function rockGeo (radius, rng, axisScale = FLORA_PARAMS.medRock.blob.axisScale) {
   const B = FLORA_PARAMS.medRock.blob
   const geo = makeBlob({ radius, axisScale, irregularity: B.irregularity, noiseFreq: B.noiseFreq, subdiv: 1 }, rng)
@@ -156,10 +156,10 @@ export function runNear (road, t) {
 /**
  * The slide face on one side of a road station, or null. Walks the ground outward from the deck edge in 1 m steps:
  * the face starts (its TOE) within toeMaxM of the deck edge and toeMaxDy of deck height, and every step from there
- * up rises at ≥ minDeg; at least minDropM of it. The release patch sits on the face (its centre a patch half-length
+ * up rises at ≥ minDeg; at least minDropM of it. The release patch sits on the face (its center a patch half-length
  * below the top, never above maxDropM), and the fall line there must point across the road, not along it.
  * @param {(x:number, z:number) => number} heightAt - the ground the rocks will roll on (terrain + road carve).
- * @param {{x,y,z,tx,tz}} c - centreline station (runAt). `side` +1 = left of the tangent, −1 = right.
+ * @param {{x,y,z,tx,tz}} c - centerline station (runAt). `side` +1 = left of the tangent, −1 = right.
  * @returns {null | { side, toeD, dropM, deg, relD, rel: {x,y,z}, fall: {x,z,deg} }}
  */
 export function faceAt (heightAt, c, side, halfW = 5, P = SLIDE) {
@@ -220,7 +220,7 @@ const _randQuat = (rng) => {
 }
 
 /**
- * The bodies of one slide: n rocks (variant indices into `radii`) laid in a patchM square on the face, centred on
+ * The bodies of one slide: n rocks (variant indices into `radii`) laid in a patchM square on the face, centered on
  * `face.rel` and aligned to its fall line, each resting just clear of the ground (a second layer above when the
  * patch is full), released at v0 down the fall line with the rolling spin that matches it.
  * @param {(x,z)=>number} heightAt
@@ -264,7 +264,7 @@ export const arrivalS = (face, latM, A = ARRIVAL) => A.a + A.b * Math.sqrt(face.
 
 /**
  * Is arc `s` of run `e` (approached in direction `dir`, +1 = increasing arc, at speed v) a slide candidate?
- * Returns the face + the impact point on the lane `laneOff` m from the centreline toward the face, or null.
+ * Returns the face + the impact point on the lane `laneOff` m from the centerline toward the face, or null.
  * `road` gives the pads (poiPadBlocked / junctionPadBlocked), `e` the run (points, polyCum, tunnelSpans).
  */
 export function candidateAt (road, heightAt, e, s, dir, v, { halfW = 5, laneOff = 2.5, P = SLIDE } = {}) {
@@ -275,7 +275,7 @@ export function candidateAt (road, heightAt, e, s, dir, v, { halfW = 5, laneOff 
     const face = faceAt(heightAt, c, side, halfW, P)
     if (!face) continue
     const nx = -c.tz * side, nz = c.tx * side
-    const lat = halfW + face.toeD - laneOff   // toe → the lane centre on the face side [m]
+    const lat = halfW + face.toeD - laneOff   // toe → the lane center on the face side [m]
     const T = arrivalS(face, lat)
     const D = Math.max(sightNeedM(v, P), v * T) + 10
     const s0 = s - dir * D
@@ -301,7 +301,7 @@ export function candidateAt (road, heightAt, e, s, dir, v, { halfW = 5, laneOff 
 const SCAN_AHEAD_M = 400      // how far ahead of the truck an armed director looks for a candidate
 const SCAN_PER_FRAME = 4      // stations evaluated per frame while scanning (a station is ~50–300 height samples)
 
-/** Distance to the next arming, memoryless: Exp(mean 1/perKm km) in metres. */
+/** Distance to the next arming, memoryless: Exp(mean 1/perKm km) in meters. */
 export const nextArmM = (rng, perKm = SLIDE.perKm) => -Math.log(1 - rng()) * 1000 / perKm
 
 /**
@@ -429,7 +429,7 @@ export class RockslideDirector {
   }
 
   /**
-   * A slide's own material: the rocks' flat vertex colour with alphaHash on (a per-pixel dithered discard against
+   * A slide's own material: the rocks' flat vertex color with alphaHash on (a per-pixel dithered discard against
    * `opacity`, so a half-faded rock is half its pixels — no transparency sorting, depth stays right). Opacity 0 → 1
    * over fadeS. Slide rocks cast no shadow (debris never does), so there is no shadow to pop.
    */

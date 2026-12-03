@@ -93,7 +93,7 @@ export function playImpact (v) {
   if (v >= HIT_BIG_MS) playSample(HIT_DEBRIS, { gain: gain * 0.7, at: 0.15 })
 }
 
-/** Landing thud; `s` 0..1 = vertical speed at touchdown, normalised. */
+/** Landing thud; `s` 0..1 = vertical speed at touchdown, normalized. */
 export function playLanding (s = 0.6) {
   const ctx = live(); if (!ctx) return
   const t = ctx.currentTime, p = jit(0.05), o = out(ctx, volume * (0.2 + 0.7 * s) * jit(0.15))

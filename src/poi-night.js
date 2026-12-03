@@ -21,7 +21,7 @@ export const NIGHT_PARAMS = {
   warm: 0xffd27a,   // window / lens glow where the file carries no glow of its own
 }
 
-// material-name substring → glow colour (null = the material's own colour, for signs and faces).
+// material-name substring → glow colour (null = the material's own color, for signs and faces).
 // ponytail: free-roam / non-story clocks use the same table; a new model's hooks are one line here.
 const SHOP_LAMPS = [['ShopLight', null], ['ShopSign', null], ['StationLamp', null], ['StationSign', null],
   ['BurgerLight', null], ['StoreSign', null], ['TackleSign', null], ['PumpGraphic', null]]
@@ -66,7 +66,7 @@ export function shopLamps (root, into) {
       const hit = _lampOf(SHOP_LAMPS, m)
       if (!hit || into.has(m)) continue
       if (hit[1] != null) m.emissive.setHex(hit[1])
-      else if (m.map) { m.emissive.setHex(0xffffff); m.emissiveMap = m.map; m.needsUpdate = true }   // BUG-177: a textured face glows AS its picture; copying the (white) base colour made a flat white panel
+      else if (m.map) { m.emissive.setHex(0xffffff); m.emissiveMap = m.map; m.needsUpdate = true }   // BUG-177: a textured face glows AS its picture; copying the (white) base color made a flat white panel
       else if (m.emissive.getHex() === 0) m.emissive.copy(m.color)
       into.add(m)
     }

@@ -1,11 +1,11 @@
 /**
  * src/terrain-texture.js — FEAT-84: procedural GRASS / DIRT / ROCK surface textures for the terrain.
  *
- * The terrain colours its vertices per biome (terrain.js _writeChunkVertexColors) and the three
+ * The terrain colors its vertices per biome (terrain.js _writeChunkVertexColors) and the three
  * biome weights ride along as the `aSurf` attribute. This module bakes the per-zone DETAIL those
  * weights blend between in the fragment shader: for each zone a tileable
- *   • albedo MODULATION map (rgb, 0.5 = ×1.0 — it multiplies the vertex palette colour, so the
- *     debug-menu colour pickers keep working and the flat palette stays the palette) with the
+ *   • albedo MODULATION map (rgb, 0.5 = ×1.0 — it multiplies the vertex palette color, so the
+ *     debug-menu color pickers keep working and the flat palette stays the palette) with the
  *     surface HEIGHT in alpha (the height-weighted blend reads it — the taller feature wins at an
  *     interface, so rock pokes through thinning grass instead of dissolving into it), and
  *   • a tangent-space NORMAL map (x→R, y→G, central difference of the wrapped heightfield).
@@ -13,13 +13,13 @@
  * No image assets ship (ART-STYLE.md rule 1 / D-01): every map is a pure function of a seed,
  * generated at boot in ~40 ms, in the spirit of stone-texture.js's riverbed cobbles. Unlike that
  * module this one writes THREE.DataTexture from typed arrays instead of a 2D canvas — a canvas
- * PREMULTIPLIES colour by alpha on putImageData, which would corrupt the albedo wherever the
+ * PREMULTIPLIES color by alpha on putImageData, which would corrupt the albedo wherever the
  * height channel is low — and that also makes it runnable headless (test/terrain-texture.mjs).
  *
  * Every field is TOROIDAL (distances wrap modulo the tile) so the maps tile seamlessly under
- * RepeatWrapping in world-XZ metres (the shader samples vWorldPos.xz × uSurfScale, no UVs).
+ * RepeatWrapping in world-XZ meters (the shader samples vWorldPos.xz × uSurfScale, no UVs).
  *
- * Recipes (all max-composited heightfields, then colour, then normal):
+ * Recipes (all max-composited heightfields, then color, then normal):
  *   GRASS — thousands of short tapered strokes = blade tufts over a soft fbm undulation.
  *   DIRT  — fbm clods under a patchy field of angular pebbles (~50 % cover) and a few stones.
  *   ROCK  — a packed field of angular fragments (~80 % cover) over a low plate/fissure filler.
@@ -65,7 +65,7 @@ const _wrapDelta = (a, b, size) => { let d = a - b; if (d > size / 2) d -= size;
 // Rank (quantile) of every texel's height: 0 = the lowest texel of the tile, 1 = the tallest,
 // uniformly distributed BY CONSTRUCTION. The shader's coverage rules ("rock on s^γ of the tile,
 // tallest fragments first"; "this share of the pebbles, tallest first") need a quantile, and the
-// min–max normalised height is not one — measured 2026-09-28: only 1.8 % of the rock tile is
+// min–max normalized height is not one — measured 2026-09-28: only 1.8 % of the rock tile is
 // above 0.5 and 0.3 % above 0.73, so "cov 0.27" admitted ~0.3 % of texels and the floor / pebble
 // dials were dead below share ~0.7 (the whole rock front lived between s 0.7 and 0.8). The rank
 // rides in the normal map's blue channel (the shader reads only .xy of it); relief, joints and the
@@ -111,9 +111,9 @@ function _tex(bytes, size) {
   return t
 }
 
-// Pack an albedo modulation (rgb factors, 1.0 = the palette colour) + height into RGBA bytes.
+// Pack an albedo modulation (rgb factors, 1.0 = the palette color) + height into RGBA bytes.
 // Factor f → f·63.75, so 1.0 lands on 0.25 and the shader multiplies the sample by 4.0 to recover
-// it (max factor 4.0 — a grey pebble on the dark dirt base needs a ×3+ blue factor).
+// it (max factor 4.0 — a gray pebble on the dark dirt base needs a ×3+ blue factor).
 export const ALBEDO_PACK = 4.0
 function _packAlbedo(mod, H, size) {
   const out = new Uint8Array(size * size * 4)
@@ -126,7 +126,7 @@ function _packAlbedo(mod, H, size) {
   }
   return out
 }
-// Factor that turns the zone's palette colour (linear rgb) into an absolute target colour.
+// Factor that turns the zone's palette colour (linear rgb) into an absolute target color.
 const _toward = (target, base) => [
   Math.min(ALBEDO_PACK - 0.01, target[0] / Math.max(base[0], 0.02)),
   Math.min(ALBEDO_PACK - 0.01, target[1] / Math.max(base[1], 0.02)),
@@ -208,16 +208,16 @@ export function grassFields(seed, size) {
 // ── DIRT: fbm clods + pebbles + a few stones ──────────────────────────────────────────────────
 export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
   const rng = mulberry32(seed >>> 0)
-  // Pebble palette — sun-washed browns + greys (owner, 2026-09-22), as absolute linear colours the
-  // modulation steers the dirt base toward. A neutral grey on a brown base needs a large blue
+  // Pebble palette — sun-washed browns + grays (owner, 2026-09-22), as absolute linear colors the
+  // modulation steers the dirt base toward. A neutral gray on a brown base needs a large blue
   // factor, which is what the ×4 packing exists for.
   // Kept only a little above the soil's own value: under full sun + ACES anything much brighter
   // than the brown base reads as white salt, not stone (seen at 5 m, 2026-09-23).
   const PEBBLES = [
     [0.42, 0.34, 0.24],   // sun-washed brown
     [0.40, 0.35, 0.26],   // pale tan
-    [0.30, 0.29, 0.27],   // light grey
-    [0.25, 0.24, 0.22],   // mid grey
+    [0.30, 0.29, 0.27],   // light gray
+    [0.25, 0.24, 0.22],   // mid gray
     [0.22, 0.17, 0.11],   // dark brown (shadowed / wet)
   ]
   const N = size * size
@@ -250,7 +250,7 @@ export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
   }
   const pebbleCover = covered()
   // The soil between the pebbles: relief shading only (low clods darker, crowns lighter). The
-  // "green under the rocks" is the shader's colour key (terrain.js uRockGapGreen), never baked
+  // "green under the rocks" is the shader's color key (terrain.js uRockGapGreen), never baked
   // here — a baked tint on the fill skirt read as "green with rocks poking through" (owner
   // 2026-09-25).
   for (let i = 0; i < N; i++) {
@@ -265,7 +265,7 @@ export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
     }
   }
   // Per-PEBBLE rank (owner pass 16, 2026-09-28): the shader's "this share of the pebbles goes
-  // grey, tallest first" flips WHOLE pebbles, ranked by their peak height and weighted by their
+  // gray, tallest first" flips WHOLE pebbles, ranked by their peak height and weighted by their
   // texel count (so the share is a share of pebble AREA). Soil = 0; a pebble's texels all carry
   // (0.05, 1]. Ranking texels by height instead left every pebble's lower half — and every small
   // pebble — classed as a clod: brown, relief kept, no slider could reach it ("still brown").
@@ -282,14 +282,14 @@ export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
 }
 
 // ── ROCK: fractured plates + fissures + angular rubble ────────────────────────────────────────
-// Owner, 2026-09-22: the first pass (bevelled Voronoi) read as a cracked mud flat. What reads as
+// Owner, 2026-09-22: the first pass (beveled Voronoi) read as a cracked mud flat. What reads as
 // rock is BOTH scales at once — large plates with hard-edged fissures running through them, each
 // plate a slightly tilted facet, and very small jagged fragments lying on top (crumble). So:
 //   1. plates: domain-warped Voronoi cells, each a tilted plane (per-cell gradient) — no bevel,
 //      the joint is a near-vertical step over ~2 px;
 //   2. fissures: a few long random-walk cracks cutting across the plates, deep and narrow;
 //   3. rubble: hundreds of small convex polygons (3–7 px) with flat tops, max-composited.
-// Small rock shapes rasterise as polygons, not domes — a dome is the "cheese ball" the owner saw.
+// Small rock shapes rasterize as polygons, not domes — a dome is the "cheese ball" the owner saw.
 function _rasterPoly(H, size, verts, h, tilt, owner, id) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const [x, z] of verts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) }
@@ -319,7 +319,7 @@ function _convexPoly(rng, cx, cz, r) {
 }
 
 // The gaps between the fragments are NEUTRAL here (relief shading only): the "foliage under the
-// rocks" green is a shader colour key (terrain.js uRockGapGreen / uUnderRockGreen) applied to
+// rocks" green is a shader color key (terrain.js uRockGapGreen / uUnderRockGreen) applied to
 // every biome's ground-between-rocks alike, so it never lives in this map (owner 2026-09-25).
 export function rockFields(seed, size) {
   const rng = mulberry32(seed >>> 0)
@@ -442,7 +442,7 @@ export function rockFields(seed, size) {
  * Bake the three surface texture pairs.
  * @param {number} seed  deterministic (world-independent — one shared look, like the riverbed)
  * @param {number} size  texture edge in px (power of two)
- * @param {{dirt?:number}} bases  palette hex colour the dirt palette is relative to (rock is coloured in the shader)
+ * @param {{dirt?:number}} bases  palette hex color the dirt palette is relative to (rock is colored in the shader)
  * @returns {{ grass: {map, normalMap}, dirt: {map, normalMap}, rock: {map, normalMap} }}
  */
 export function makeSurfaceTextures(seed = 8401, size = 256, bases = {}) {
@@ -455,7 +455,7 @@ export function makeSurfaceTextures(seed = 8401, size = 256, bases = {}) {
   return {
     grass: build(grassFields(seed, size)),
     dirt:  build(dirtFields(seed + 1, size, bases.dirt ? _hexLin(bases.dirt) : undefined)),
-    rock:  build(rockFields(seed + 2, size)),   // granite colour is the SHADER's (uColRock) — not baked
+    rock:  build(rockFields(seed + 2, size)),   // granite color is the SHADER's (uColRock) — not baked
   }
 }
 

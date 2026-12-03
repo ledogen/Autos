@@ -39,7 +39,7 @@ export const DEMOLITION_PARAMS = {
  * not a DEBRIS_TYPES kind: main.js hands it to debris.js load(kind, spec) on first use, so a cold boot
  * never fetches a sign it may not need. barrel and roadBarrier are DEBRIS_TYPES already.
  * Masses: the drums are ASSET-30's 18 kg empty; a work sign is a road sign's 4x4 timber post (~10 kg) and its
- * aluminium blank (~3 kg); a turn-back board (ASSET-77) is 12 mm ply (~3.9 kg) on two 2x2 stakes (~1.9 kg).
+ * aluminum blank (~3 kg); a turn-back board (ASSET-77) is 12 mm ply (~3.9 kg) on two 2x2 stakes (~1.9 kg).
  */
 const SIGN = { massKg: 13, friction: 0.6, restitution: 0.1 }
 const BOARD = { massKg: 6, friction: 0.6, restitution: 0.1 }
@@ -66,9 +66,9 @@ function footR (kind) {
 }
 
 /**
- * The route walked BACKWARDS from its end: at(u) is the centreline point u metres before the end and
+ * The route walked BACKWARDS from its end: at(u) is the centerline point u meters before the end and
  * the travel direction there; `junctions` are the u of every node of degree ≥ 3 the route passes.
- * `route.segments` carry the road's own centreline over [s0, s1] (mission.js), exact on a curve —
+ * `route.segments` carry the road's own centerline over [s0, s1] (mission.js), exact on a curve —
  * the 25 m map polyline is not.
  */
 function walkBack (route) {
@@ -96,7 +96,7 @@ function walkBack (route) {
 /**
  * The site's targets: [{ kind, x, y, z, yaw, u, g }], y the ground under the target's lowest footprint point
  * (it stands upright — a post is planted plumb), yaw in the model convention (−Z → (−sin, −cos)), u the
- * metres of route before its end (siteGuide reads it), g its cluster ('group.cluster' — FEAT-187: one halo a cluster).
+ * meters of route before its end (siteGuide reads it), g its cluster ('group.cluster' — FEAT-187: one halo a cluster).
  *
  * `dressing` is a THINGS / REQUISITION row's `targets`: groups of
  *   { kinds, n: [lo, hi], cluster: [lo, hi], side?: 'right', face?: 'traffic' | 'road' }
@@ -165,9 +165,9 @@ export function siteTargets (route, dressing, key, { road, height, isWater, half
 
 /**
  * FEAT-267 (DEC-399): the planner's STOPS — one a CLUSTER (FEAT-187's halo: its members stand a footprint and a
- * metre apart, so the cluster is one place to drive to and one turn arrow) while any member of it stands.
+ * meter apart, so the cluster is one place to drive to and one turn arrow) while any member of it stands.
  * `standing` lists the target indices not yet smashed. Each stop is splitRoadGraph's point shape: the route's
- * edge (cellA/cellB, QUAL-24's window-stable ids) and arc at the members' mean `u`, and x/z at their centre —
+ * edge (cellA/cellB, QUAL-24's window-stable ids) and arc at the members' mean `u`, and x/z at their center —
  * off the deck, so gps.js gives it the turn arrow (FEAT-218).
  */
 export function siteStops (route, standing) {

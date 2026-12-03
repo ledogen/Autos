@@ -28,7 +28,7 @@ export function ensureKnockAudio () {
   const ctx = getAudioContext()
   if (!ctx) return
   const n = 2048                                   // harmonics: 2048 × the ~10 Hz idle rate still reaches the ring
-  // FEAT-345: un-normalised. The default normalisation scales the wave to a peak of 1, which left each of
+  // FEAT-345: un-normalized. The default normalization scales the wave to a peak of 1, which left each of
   // the 2048 harmonics at ~1/2048 and the knock at -53 dBFS. At 0.03 each the bandpass output peaks near
   // 2.0 at 800 rpm and 0.4 at 4000 rpm (offline, same biquad), and KNOCK_LEVEL scales it from there.
   const re = new Float32Array(n).fill(0.03), im = new Float32Array(n)

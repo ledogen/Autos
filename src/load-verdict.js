@@ -45,7 +45,7 @@ export const SOFT_WEIGHT_TEXT = 'this load exceeds the recommended weight limit'
 /**
  * @param {object} config - truckConfig()
  * @param {{massKg: number, size: number[], form: 'boxed'|'loose'|'long'}} cargo - size is the model's
- *        [W, H, L] in metres, L down the bed (PROP_MODELS collision.size)
+ *        [W, H, L] in meters, L down the bed (PROP_MODELS collision.size)
  * @returns {{verdict: 'fits'|'warning'|'overload', reasons: Array<{level: string, text: string}>}}
  */
 export function loadVerdict (config, cargo) {

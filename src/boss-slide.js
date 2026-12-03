@@ -58,7 +58,7 @@ export const BOSS = {
   cooldownS: 3,                     // DEC-496: "a painfully slow delay between throws ... 3 seconds"
   // DEC-496 static shoulder rocks: long semi-axis ×1.25 the largest loose rock's (sizeR[6] = 1.2 m), the same blob and
   // axisScale, so 3.0 × 1.5 × 1.95 m before the blob's noise. Long axis across the road, laid side by side outward
-  // from just inside the asphalt edge; their tapered ends overlap deep (centres 0.7 of the two half-spans apart), or the
+  // from just inside the asphalt edge; their tapered ends overlap deep (centers 0.7 of the two half-spans apart), or the
   // junctions left 1.8 m gaps under 0.35 m (the proof's map).
   shoulderR: 1.5,
   // [DEFAULT] per shoulder: asphalt edge → ~22 m out. Not "until the hillside closes it": the proof drove the truck past
@@ -77,13 +77,13 @@ export const BOSS = {
  *
  * A SITE (DEC-507, the owner's rule): no hillside needed, "a barrier to skipping": on BOTH sides, at every station
  * across the heap and marginM past it each way, the ground outward from the asphalt edge meets a slope of 1 or more
- * (45°), up (a WALL) or down (a DROP), wallLen m measured up the slope, starting within bandM of the centre line, the
+ * (45°), up (a WALL) or down (a DROP), wallLen m measured up the slope, starting within bandM of the center line, the
  * stretch the static shoulder rocks close. Where the ground has none, the boss road digs itself in, up to digMax m
  * ("we can dig the road down to create the slopes that contain the rock slide"), and its cut bank is a plane face at
  * ROUTE.bankSlope (road.js storyCut). Every [DEFAULT] is the prototype's pick, listed in the ticket.
  */
 export const SITE = {
-  bandM: 24,          // the shoulder rock line's reach from the centre line (8 rocks a side)
+  bandM: 24,          // the shoulder rock line's reach from the center line (8 rocks a side)
   wallDeg: 45,        // DEC-507: "slope of 1"
   wallLen: 3,         // DEC-507: "3m up the slope" — measured along the slope (at exactly 45°, 2.1 m of height)
   marginM: 15,        // [DEFAULT] the barrier holds this far before and past the heap
@@ -120,7 +120,7 @@ export const heapLenM = (P = BOSS) => {
 /**
  * The wall or drop on one side of station `c` ({x, z, tx, tz}), or null: walking out from `halfW` in stepM steps, the
  * first run of same-sign stepM steps each ≥ wallDeg whose length along the slope adds up to wallLen, starting within bandM.
- * @returns {null | { d: number, len: number, kind: 'wall'|'drop' }} d = the centre line to its foot (wall) or lip (drop) [m]
+ * @returns {null | { d: number, len: number, kind: 'wall'|'drop' }} d = the center line to its foot (wall) or lip (drop) [m]
  */
 export function wallAt (heightAt, c, side, halfW = 5, S = SITE) {
   const nx = -c.tz * side, nz = c.tx * side, st = S.stepM, tan = Math.tan(S.wallDeg * Math.PI / 180) * st - 1e-6
@@ -166,7 +166,7 @@ export function siteHolds (heightAt, e, s, S = SITE, P = BOSS) {
  * A boss site's undug deck along its straight (site `q` {x, z, dx, dz}, window ±W m): ONE straight grade, the
  * least-squares line through the raw ground ~every 2 m, never the ground's short wobble. Owner's drive 2026-11-28: "the road
  * is really wobbly right where the first rock slide appears" — the deck had been the raw ground less the dig sample by
- * sample, its grade swinging up to 13 % between neighbouring 4 m samples (563656175's first site). Not a parabola: its end
+ * sample, its grade swinging up to 13 % between neighboring 4 m samples (563656175's first site). Not a parabola: its end
  * grades, which the reaches carry on, ran to the 24 % cap on noisy ground.
  * digNeed measures the dig against the raw ground; digPad covers the ground's wobble about the line.
  * @returns {(k: number) => number} the line's height k m along the heading from q
@@ -282,7 +282,7 @@ const _dirTo = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; retu
  * beyond it: the camp ROUTE.legM out along its outward axis (the exit's own heading, bent outward), then a corridor of
  * ROUTE.bossM on the same axis with five search windows (coarse lattice only, for the score); an exit's score is the
  * sites it finds, then their total dig. The winner's sites are then searched again on the fine lattice.
- * Pure: `exits` from road.js storyTrim (sorted), the region's centre, the trim radius, raw ground, a water test.
+ * Pure: `exits` from road.js storyTrim (sorted), the region's center, the trim radius, raw ground, a water test.
  * @returns {{ exit, ux, uz, camp, win: Array<{x, z}>, sites: Array<{x, z, dx, dz, dig}>, end, scores } | null}
  */
 export function planBossWorld (exits, center, trimR, rawH, isWet = () => false, R = ROUTE) {
@@ -592,7 +592,7 @@ export const CLOCK = {
   failH: 22,          // DEC-511: "if you fail it puts you back at camp at 10pm the same night"
   guardM: 25,         // the bypass guard (FEAT-326, 2026-11-23): "more than 25 m from the road's edge for 5 s"
   guardS: 5,
-  edgeM: 5,           // the deck's half width: the guard's 25 m are from the road's edge, so 30 m from the centre line
+  edgeM: 5,           // the deck's half width: the guard's 25 m are from the road's edge, so 30 m from the center line
   spareLiveM: 250,    // ponytail: the wall and the edge fade spare this far from the leg and the boss road while an attempt
                       // is live (30 m + 5 s at 44 m/s), so no teleport lands inside the guard's warning
 }
@@ -678,7 +678,7 @@ export const LEG = {
   headM: 60,        // [DEFAULT] nor within this of where the drive starts
   turnV: 3,         // [DEFAULT] m/s: heading the other way along the leg faster than this is a new drive (a turn round)
   signAtM: 40,      // [DEFAULT] the ROCK SLIDE sign this far in from each end of the leg
-  signOffM: 7,      // FEAT-72's clearance rule: travel-right, 7 m from the centre line (on the shoulder)
+  signOffM: 7,      // FEAT-72's clearance rule: travel-right, 7 m from the center line (on the shoulder)
 }
 
 /** The leg's runs: { key, e, fwd (its arc runs exit → camp), legS(s) } — each run placed on the leg's whole path by its ends. */
@@ -737,7 +737,7 @@ export class LegSlides {
 
 /**
  * DEC-507 / DEC-512: the "ROCK SLIDE" sign at the start of the leg each way — the slides are named to the player by it and
- * nothing else. Travel-right, signOffM from the centre line (FEAT-72's rule), signAtM in from the end, slid on 10 m at a
+ * nothing else. Travel-right, signOffM from the center line (FEAT-72's rule), signAtM in from the end, slid on 10 m at a
  * time off any pad. [{ x, z, yaw }], the face (model −Z) toward the oncoming truck.
  */
 export function legSignSpots (road, leg, P = LEG) {
@@ -777,13 +777,13 @@ const _ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
 
 /**
  * FEAT-341: the cartoon blast (owner 2026-11-28: "cute cartoony explosion. fun playful video game vibes"). ART-STYLE.md:
- * flat colours, faceted, no textures. Balls, not sprites: an unlit fireball cluster (a yellow core, orange and red balls
+ * flat colors, faceted, no textures. Balls, not sprites: an unlit fireball cluster (a yellow core, orange and red balls
  * flung out) under lit faceted dust puffs that billow out and up. Every ball pops up to size fast and then SHRINKS to
  * nothing (the cartoon "poof") rather than fading, so nothing is transparent. Two instanced meshes = two draw calls
  * for every blast at once; a blast that finds its pool full overwrites the oldest balls.
  */
 const FIRE_COLS = [0xffe14d, 0xff9a2e, 0xf2552c]           // [DEFAULT] core, orange, red-orange
-const PUFF_COLS = [0xe8dcc8, 0xcfc4b2, 0xb9ad9a]           // [DEFAULT] warm dust greys
+const PUFF_COLS = [0xe8dcc8, 0xcfc4b2, 0xb9ad9a]           // [DEFAULT] warm dust grays
 const FIRE_N = 7, PUFF_N = 9, FX_POOL = 3                   // balls a blast; blasts the pool holds at once
 class CartoonBlast {
   constructor (scene) {
@@ -937,7 +937,7 @@ export class BossSlide {
   /**
    * Build the slide on the road ahead of `truck` ({x, z, fx, fz}: position and forward on the ground plane) and issue the
    * charges. Any earlier slide is cleared first. Rocks drop from a sphere-stacked heap and settle under gravity.
-   * @returns {{x:number,z:number,tx:number,tz:number,s0:number,len:number,n:number,e:object,dir:number}|null} the slide's centre and road
+   * @returns {{x:number,z:number,tx:number,tz:number,s0:number,len:number,n:number,e:object,dir:number}|null} the slide's center and road
    *   tangent, its run `e` and travel sense `dir` along it (s0 and len are on that run's arc), or null off-road.
    */
   build (truck, seed = 1) {
@@ -1009,7 +1009,7 @@ export class BossSlide {
   }
 
   /**
-   * A charge goes off at `c`. Distances are to a rock's SURFACE (centre distance − its long semi-axis).
+   * A charge goes off at `c`. Distances are to a rock's SURFACE (center distance − its long semi-axis).
    * Within directR: a small rock is deleted, a large one splits into two of the next size down along its long axis.
    * Then every rock within blastR (the new pieces too) takes an impulse K · πr² · (1 − d/blastR) away from `c`:
    * pressure on its cross-section, so a big rock moves less than a small one.

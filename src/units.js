@@ -8,7 +8,7 @@ export const NM_TO_LBFT = 0.737562   // FEAT-189: the shop's dyno sheet reads to
 export const KW_TO_HP = 1 / 0.745700  // …and power in hp (mechanical horsepower, 745.7 W)
 
 /**
- * Metres → "0.4 mi", or feet below 0.1 mi ("340 ft"). [DEFAULT] the 0.1 mi switch and the 10 ft rounding step are the
+ * Meters → "0.4 mi", or feet below 0.1 mi ("340 ft"). [DEFAULT] the 0.1 mi switch and the 10 ft rounding step are the
  * agent's proposal, not the owner's ruling. `ftStep` is the feet rounding (10 for a HUD that updates every frame, 1 for a
  * short measured throw).
  */

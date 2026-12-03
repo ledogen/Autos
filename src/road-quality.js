@@ -21,13 +21,13 @@
 import { seedFor, mulberry32, djb2 } from './seed.js'
 
 // ── Road quality constants (D-02/D-03) ───────────────────────────────────────
-// ROAD_QUALITY_STRETCH: arc-length span per quality tier (metres). D-02.
+// ROAD_QUALITY_STRETCH: arc-length span per quality tier (meters). D-02.
 export const ROAD_QUALITY_STRETCH = 500
 
-// ROAD_QUALITY_BLEND: blend zone at stretch boundaries (metres). D-02.
+// ROAD_QUALITY_BLEND: blend zone at stretch boundaries (meters). D-02.
 export const ROAD_QUALITY_BLEND = 10
 
-// runKey → djb2(runKey), the stretch seed's coordinate. A pure function of the string, memoised
+// runKey → djb2(runKey), the stretch seed's coordinate. A pure function of the string, memoized
 // because roadQuality runs per ribbon section, carve vertex and wheel sample.
 // ponytail: cleared wholesale at 4096 keys — a session's distinct runs, not a working set.
 const _runKeyHash = new Map()
@@ -47,7 +47,7 @@ function runKeyHash(runKey) {
  * Algorithm (D-02):
  *   stretchIdx = floor(arcS / ROAD_QUALITY_STRETCH)
  *   Each stretch: quality = mulberry32(seedFor(worldSeed, 'roadquality', djb2(runKey), stretchIdx))()
- *   The LAST ROAD_QUALITY_BLEND metres of a stretch smoothstep-blend into the next stretch's value,
+ *   The LAST ROAD_QUALITY_BLEND meters of a stretch smoothstep-blend into the next stretch's value,
  *   so the value is continuous across the boundary. (It used to blend on both sides of the
  *   boundary, which snapped back to the old value right after crossing it.)
  *
@@ -56,7 +56,7 @@ function runKeyHash(runKey) {
  * D-03: This function IS the labeled `roadQuality` hook. Call it from any surface consumer
  * (markings in road-mesh.js, pothole severity in road.js).
  *
- * @param {number} arcS      — arc-length along the run (metres)
+ * @param {number} arcS      — arc-length along the run (meters)
  * @param {string} runKey    — per-run identifier
  * @param {number} worldSeed — unsigned 32-bit world seed
  * @returns {number} road quality in [0, 1); higher = better condition
@@ -74,7 +74,7 @@ export function roadQuality(arcS, runKey, worldSeed) {
     const mod = arcS % ROAD_QUALITY_STRETCH
     const fracInStretch = (mod < 0 ? mod + ROAD_QUALITY_STRETCH : mod) / ROAD_QUALITY_STRETCH
 
-    // Blend at the END boundary (last ROAD_QUALITY_BLEND metres of this stretch)
+    // Blend at the END boundary (last ROAD_QUALITY_BLEND meters of this stretch)
     const blendStart = 1.0 - ROAD_QUALITY_BLEND / ROAD_QUALITY_STRETCH
     if (fracInStretch >= blendStart) {
         const q1 = mulberry32(seedFor(worldSeed, 'roadquality', rk, stretchIdx + 1))()

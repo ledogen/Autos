@@ -11,7 +11,7 @@
  * setSun() commits a new generation (it writes the shear uniform); the caller then re-queues the
  * live chunks and the existing MAX_BAKES_PER_CALL slicer rolls them out over several frames rather
  * than restamping the whole atlas in one. Tiles baked between generations use the committed shear,
- * so neighbouring tiles always agree — the atlas is never a mix of two sun angles. main.js owns the
+ * so neighboring tiles always agree — the atlas is never a mix of two sun angles. main.js owns the
  * trigger policy (drift threshold + minimum interval + nearest-first ordering); see the
  * sun-generation block in its frame loop.
  *
@@ -28,8 +28,8 @@
  *     silhouette, flattened and stretched along the sun azimuth onto the ground. Union alpha (no
  *     blend, no depth) so overlaps stay solid. Props outside the 64 m frustum whose sheared shadow
  *     enters it still rasterize (meshes are frustumCulled=false), so shadows cross chunk seams
- *     continuously — that's why a committed chunk also marks its DRAWN live neighbours dirty
- *     (prop-system _markShadowTiles; billboard-only neighbours mark themselves on promotion).
+ *     continuously — that's why a committed chunk also marks its DRAWN live neighbors dirty
+ *     (prop-system _markShadowTiles; billboard-only neighbors mark themselves on promotion).
  *   • The terrain shader multiplies ground albedo by (1 − atlas.r · strength), softened by a small
  *     in-tile blur. No per-frame prop shadow cost; only the moving truck keeps a realtime shadow.
  *   • PERF-21: each tile bake renders a per-tile SCRATCH scene (built by prop-system's tile source,
@@ -51,7 +51,7 @@ export const ATLAS_N    = 12         // tiles per side (toroidal). Ring diameter
 export const TILE_PX    = 256        // DEFAULT px per chunk tile → 0.25 m/texel at CHUNK_SIZE 64 (atlas 3072²).
                                      // Live value is per-instance (setTilePx; quality tier + GUI slider
                                      // drive it via FLORA_PARAMS.shadows.tilePx). 0 = baked shadows off.
-const CHUNK             = 64         // world metres per chunk side (matches terrain CHUNK_SIZE)
+const CHUNK             = 64         // world meters per chunk side (matches terrain CHUNK_SIZE)
 const MAX_BAKES_PER_CALL = 8         // tiles baked per update() — sliced to avoid a stream hitch
 
 // Reference caster height for shadowDriftFor(): a mid-size tree. Only sets the units of the
@@ -68,7 +68,7 @@ const pmod = (a, n) => ((a % n) + n) % n
  * to EXACTLY the tile UV the terrain shader samples for that point — this is the axis-mirror trap
  * that shipped twice (see below), now pinned numerically instead of by eyeball.
  *
- * Derivation (don't trust intuition here — compute it): camera at chunk centre looking straight
+ * Derivation (don't trust intuition here — compute it): camera at chunk center looking straight
  * down with up=+Z gives the view basis X_cam = world −X, Y_cam = world +Z. The terrain sampler maps
  * world +X → tile U and world +Z → tile V, so NDC must satisfy ndc_x = +dx·2/C and ndc_y = +dz·2/C.
  *   ndc_x = 2·x_view/(r−l) with x_view = −dx  ⇒  r−l must be negative  ⇒  left=+C/2, right=−C/2.
@@ -77,7 +77,7 @@ const pmod = (a, n) => ((a % n) + n) % n
  * X-flipped; the "fix" 9615b6e/5555890 mirrored BOTH pairs, which moved the mirror onto Z — shadows
  * detached from their props by up to a chunk. Both slipped because alignment was judged from
  * screenshots; the gate makes it arithmetic.)
- * @param {number} chunk — chunk side in metres
+ * @param {number} chunk — chunk side in meters
  */
 export function makeBakeCamera(chunk = CHUNK) {
   const cam = new THREE.OrthographicCamera(chunk / 2, -chunk / 2, chunk / 2, -chunk / 2, 1, 4000)
@@ -86,7 +86,7 @@ export function makeBakeCamera(chunk = CHUNK) {
 }
 
 /**
- * Sun direction → ground shear (metres of XZ shadow offset per metre of caster height). `sunDir`
+ * Sun direction → ground shear (meters of XZ shadow offset per meter of caster height). `sunDir`
  * points from ground toward the sun (sky.js sunDirection); the shadow falls opposite, so the offset
  * is -dir.xz/|dir.y| — magnitude cot(elevation), matching the realtime shadow map's geometry. The
  * near-horizon clamp bounds shadow length. One formula, three consumers (setSun, the per-instance
@@ -101,18 +101,18 @@ export function shearFromSun(sunDir, out) {
 /**
  * Per-instance ground fit for the bake's shear projection. The projection shader flattens a prop
  * onto the HORIZONTAL plane through its base — but the realtime shadow map intersects the sun ray
- * with the actual TERRAIN, and on a grade those differ by up to |shear|·slope per metre of height
+ * with the actual TERRAIN, and on a grade those differ by up to |shear|·slope per meter of height
  * (with a low sun on a steep hillside the true landing point is 2–3× the flat offset — shadows
  * visibly detach downhill / bunch uphill; found live at seed 6 (334,-108)).
  *
  * This returns the scalar k such that offsetting by h·shear·k lands the point h0 above (bx,by,bz)
- * exactly on the terrain: walking the sun ray down from that point, after descending Δ metres its
+ * exactly on the terrain: walking the sun ray down from that point, after descending Δ meters its
  * ground track is at base.xz + Δ·shear and its height is by + h0 − Δ; find the terrain crossing by
  * expansion + bisection and return k = Δhit/h0 (flat ground → Δhit = h0 → k = 1). Applied per INSTANCE
- * at the canopy centre h0, so each prop's shadow lands where the realtime one does; the residual
+ * at the canopy center h0, so each prop's shadow lands where the realtime one does; the residual
  * within one silhouette is second-order. Pure — gate-tested against analytic slopes.
  * @param {number} bx @param {number} by @param {number} bz — prop base (on the ground)
- * @param {number} h0 — representative caster height above the base (canopy centre), > 0
+ * @param {number} h0 — representative caster height above the base (canopy center), > 0
  * @param {number} sx @param {number} sz — shear vector (shearFromSun)
  * @param {(x:number,z:number)=>number} heightAt — terrain height sampler
  */
@@ -183,11 +183,11 @@ export class ShadowBakeSystem {
     // slot showed the PREVIOUS owner's shadows (a chunk ~768 m away) until its own props baked over
     // them — shadows on bare ground, then a blink as the scatter's bake replaced them.
     this._owner    = new Array(ATLAS_N * ATLAS_N).fill(null)
-    this._ccx = null; this._ccz = null   // window centre chunk (syncCenter)
+    this._ccx = null; this._ccz = null   // window center chunk (syncCenter)
     this._tileSource = null       // PERF-21: (cx,cz) => THREE.Scene with only that tile's casters
     this._shear    = new THREE.Vector2(0, 0)
     this._haveSun  = false
-    this._prevClear = new THREE.Color()     // scratch for save/restore of the renderer clear colour
+    this._prevClear = new THREE.Color()     // scratch for save/restore of the renderer clear color
 
     this.setTilePx(tilePx)        // allocates + clears the atlas (no-op when tilePx = 0)
     // BUG-182: a GPU reset (webglcontextrestored) comes back with the atlas zeroed (= no shadow): re-queue every
@@ -227,17 +227,17 @@ export class ShadowBakeSystem {
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
       wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping,
       // Single-channel: the shadow mask is 1-bit-ish coverage; RGBA8 wasted 4× the VRAM (a 512
-      // Ultra atlas was 151 MB — R8 is 38 MB). WebGL2 R8 is colour-renderable, so an RT is fine.
+      // Ultra atlas was 151 MB — R8 is 38 MB). WebGL2 R8 is color-renderable, so an RT is fine.
       format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false,
     })
-    this._rt.texture.colorSpace = THREE.NoColorSpace   // mask is data, not colour
+    this._rt.texture.colorSpace = THREE.NoColorSpace   // mask is data, not color
     this.clear()                                       // alpha 0 everywhere = "no shadow"
     return true
   }
 
   /**
    * Set the sun (key-light) direction — horizontal projection ratio for the shear. `sunDir` points
-   * from ground toward the sun (sky.js sunDirection); the shadow falls opposite, offset per metre of
+   * from ground toward the sun (sky.js sunDirection); the shadow falls opposite, offset per meter of
    * height by -dir.xz / dir.y. This COMMITS a new sun generation: every tile baked from now on uses
    * this shear, so the caller must re-mark the live chunks itself (this system does not track them
    * — see markAll, and shadowDriftFor for deciding when it is worth doing). Returns true if the
@@ -254,7 +254,7 @@ export class ShadowBakeSystem {
   }
 
   /** Queue chunk (cx, cz)'s own tile at the FRONT of the queue — the one that was just committed
-   *  or promoted is the one the player is about to look at. Neighbours go through markAll. */
+   *  or promoted is the one the player is about to look at. Neighbors go through markAll. */
   markFront(cx, cz) { this._mark(cx, cz, true) }
 
   _mark(cx, cz, front) {
@@ -266,7 +266,7 @@ export class ShadowBakeSystem {
 
   hasWork() { return this._dirty.length > 0 }
 
-  /** PERF-33: the chunk tile t maps to inside the window centred on (ccx, ccz) — the ONE location
+  /** PERF-33: the chunk tile t maps to inside the window centered on (ccx, ccz) — the ONE location
    *  per tile the terrain near the player samples it for. Window = [c − N/2, c + N/2 − 1]. */
   _nearOf(t, c) {
     const lo = c - (ATLAS_N >> 1)
@@ -281,7 +281,7 @@ export class ShadowBakeSystem {
   }
 
   /**
-   * PERF-33: follow the stream centre. When the centre chunk changes, every tile whose pixels belong to
+   * PERF-33: follow the stream center. When the center chunk changes, every tile whose pixels belong to
    * a chunk that is no longer the one the tile maps to near the player is CLEARED on the spot — a
    * scissored clear, far cheaper than a bake — so ground that just streamed in reads "no shadow" until
    * its own props bake, never another chunk's shadows. Call every frame (early-outs when unchanged).
@@ -313,9 +313,9 @@ export class ShadowBakeSystem {
 
   /**
    * How far the shadow TIP of a SHEAR_REF_HEIGHT caster would move if the committed shear were
-   * advanced to `sunDir`, in metres. This is the honest units for a re-bake threshold: the shear
+   * advanced to `sunDir`, in meters. This is the honest units for a re-bake threshold: the shear
    * itself is -dir.xz/|dir.y|, which explodes near the horizon, so thresholding it directly would
-   * mean "never re-bake at noon, re-bake constantly at dusk" for no visual reason. Metres of
+   * mean "never re-bake at noon, re-bake constantly at dusk" for no visual reason. Meters of
    * ground movement is what a player actually sees.
    */
   shadowDriftFor(sunDir) {
@@ -324,8 +324,8 @@ export class ShadowBakeSystem {
   }
 
   /**
-   * Queue many tiles at once, in the ORDER GIVEN (no neighbour fan-out — a full re-queue already
-   * includes every neighbour). Used for a sun-generation roll, where the caller sorts nearest-first
+   * Queue many tiles at once, in the ORDER GIVEN (no neighbor fan-out — a full re-queue already
+   * includes every neighbor). Used for a sun-generation roll, where the caller sorts nearest-first
    * so the tiles the player is looking at re-project before the ring edge does.
    * @param {string[]} keys — "cx,cz" chunk keys
    */
@@ -341,7 +341,7 @@ export class ShadowBakeSystem {
 
   /**
    * PERF-21: wire a per-tile caster source — fn(cx, cz) returns a THREE.Scene containing ONLY the
-   * instances whose shadows can reach that tile (the 3×3 chunk neighbourhood; sheared shadow length
+   * instances whose shadows can reach that tile (the 3×3 chunk neighborhood; sheared shadow length
    * is bounded well under one 64 m chunk). prop-system.setShadowBake wires this automatically.
    */
   setTileSource(fn) { this._tileSource = fn }

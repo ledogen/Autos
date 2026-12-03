@@ -36,7 +36,7 @@
  * the Shop tab and the Jobs button, nothing else. It is buy only (owner, 2026-10-07): no My Vehicle, no My
  * Items, no selling, and the camera stays where it was, since there is nothing on the truck to look at.
  *
- * Described, never scored (SM-INV-10): parts are names, prices are money, conditions are colour bars
+ * Described, never scored (SM-INV-10): parts are names, prices are money, conditions are color bars
  * with their percentage (wear is a state, not a score: owner, 2026-10-22),
  * rarity is the tint behind the icon (src/ui-colors.js RARITY_COLOR). Rules live in src/service.js; this
  * reads it and the DOM only (the inventory-screen.js layout).
@@ -173,7 +173,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-dyleg i.red { background: var(--bad); }
 `
 
-/** Condition, coloured by the damage screen's bands (the palette's one owner, UI-STYLE.md §3). */
+/** Condition, colored by the damage screen's bands (the palette's one owner, UI-STYLE.md §3). */
 const bar = (c, flat = false) => `<span class="sv-bar"><i style="width:${Math.round(c * 100)}%;background:${bandColor(flat ? 0 : c)}"></i></span>`
   + `<span class="sv-pct">${Math.round(c * 100)}%</span>`
 /** The repair bar: where the part is now, what the repair adds, the target marker, the bench's cap. */

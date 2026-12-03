@@ -98,7 +98,7 @@ export function propRects (cols, trunkScale = 1, out = []) {
 /**
  * The nearest clear landing to `seat` ({ x, z, heading }): the seat itself when nothing in `blockers` overlaps the
  * truck's plan box grown by LANDING_MARGIN_M, else the closest offset on a grid along the heading (±LANDING_REACH_M)
- * and across it (±LANDING_SIDE_M), sliding along the road first (a sideways metre costs as much as two along). The
+ * and across it (±LANDING_SIDE_M), sliding along the road first (a sideways meter costs as much as two along). The
  * heading never changes. Nothing clear in reach → the seat unchanged (`moved` false): never a worse spot.
  * @returns {{ x, z, heading, moved: boolean }}
  */

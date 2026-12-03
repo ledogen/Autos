@@ -2,7 +2,7 @@
  * src/terrain-height.js — THE terrain height function, and the seeded noise it reads.
  *
  * One definition, imported by everything that needs raw terrain height:
- *   - src/terrain.js          (main thread: analyticHeight, the carve table, chunk colours)
+ *   - src/terrain.js          (main thread: analyticHeight, the carve table, chunk colors)
  *   - src/terrain-worker.js   (the chunk heightmap Worker)
  *   - src/road.js             (coarseHeight only — road grade math is amplitude-independent)
  *   - src/road-route-worker.js (coarseHeight + makeCoarseNoise — the route Worker's two fields)
@@ -21,7 +21,7 @@ import { seedFor, mulberry32 } from './seed.js'
 
 // Chunk grid — the ONE definition. terrain.js re-exports it, the Worker, road.js tiles and
 // FLORA_PARAMS.chunkSize import it, so terrain chunks, road tiles and prop chunks stay aligned.
-export const CHUNK_SIZE   = 64   // world units (metres) per chunk side
+export const CHUNK_SIZE   = 64   // world units (meters) per chunk side
 export const GRID_SAMPLES = 65   // vertices per side (64 cells), avoids seams
 
 /**
@@ -60,7 +60,7 @@ export function coarseHeight(wx, wz, noiseCoarse, params) {
     for (let o = 0; o < coarseOctaves; o++) {
         const n = noiseCoarse(wx * freq, wz * freq)
         // BUG-258 (B), DEC-502: |n| -> sqrt(n² + e²), e = ridgeRoundM·freq·3 per octave (3 ≈ the noise's lattice
-        // gradient), so each octave's knife ridge is rounded over ~ridgeRoundM metres instead of meeting in a crease
+        // gradient), so each octave's knife ridge is rounded over ~ridgeRoundM meters instead of meeting in a crease
         // the 1 m mesh draws as a sawtooth. The grain (shared peaks, grid-aligned ridges) stays (BUG-266 declined).
         const e = ridgeRoundM * freq * 3
         const ridged = Math.max(0, 1.0 - Math.sqrt(n * n + e * e))
@@ -87,7 +87,7 @@ export function regionalModulator(wx, wz, noiseRegional, params) {
     return (1.0 - regionalStrength) + regionalStrength * t
 }
 
-/** Raw terrain height (metres, pre-amplitude) at world (wx, wz). */
+/** Raw terrain height (meters, pre-amplitude) at world (wx, wz). */
 export function height(wx, wz, noiseCoarse, noiseFine, noiseRegional, params) {
     const coarse = coarseHeight(wx, wz, noiseCoarse, params)
     const reg    = regionalModulator(wx, wz, noiseRegional, params)

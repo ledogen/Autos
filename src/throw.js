@@ -39,7 +39,7 @@ export const THROW_PARAMS = {
     rollingResistance: 1, // the engine's rolling-resistance coefficient (Box3D, per contact): a soft roll flattens
                           // under its weight and its layers slip, so it stops rather than rolls. Measured: at 0 a
                           // paper set down on a 20° bank rolled 2.9 m in 8 s (30°: 8 m); at 1 it stays (1–3 cm).
-    restV:       0.1,     // m/s  — "at rest": centre speed below this …
+    restV:       0.1,     // m/s  — "at rest": center speed below this …
     restW:       1.0,     // rad/s — … and spin below this (a 74 mm half-section rolling at 1 rad/s creeps 7 cm/s) …
     restS:       0.25,    // s    — … for longer than this (owner: "more than a quarter second")
     maxFlightS:  8,       // s — hard timeout: a paper still moving 8 s after it left the truck (down a long hill,
@@ -66,7 +66,7 @@ export function paperHull (n = THROW_PARAMS.hullSides, a = 0.045, b = 0.033, hz 
  * FEAT-277: the thrown papers, simulated by the engine through the debris path and settled where they REST.
  *
  * Owner 2026-11-17: "detect when the paper has come to rest for more than a quarter second, and then count the
- * shot scored where it lies" — on a lawn, against a wall, or on top of a POI. At rest = centre speed < restV and
+ * shot scored where it lies" — on a lawn, against a wall, or on top of a POI. At rest = center speed < restV and
  * spin < restW, held for > restS; a paper still moving maxFlightS after the throw is settled where it is then.
  * Settling ends the simulation (debris.js detach): the body goes, the mesh stays on the lawn where it scored and
  * is the caller's. So the live count is the papers between the throw and their rest, at most liveCap.
@@ -88,7 +88,7 @@ export class PaperThrows {
         // BROADSIDE, NO SPIN. Model −Z is the long axis; yaw θ puts it at (−sinθ, 0, −cosθ), across the heading.
         // Measured on a wall: broadside, the plastic hit stops the whole roll at once and it drops 0.1–0.6 m off
         // the wall; flown end-on (a javelin) the end sticks, the roll pivots on it and lands up to 2.4 m out.
-        // No spin: the drag acts at the centre, so the roll lands exactly as it left, which is what makes the
+        // No spin: the drag acts at the center, so the roll lands exactly as it left, which is what makes the
         // landing predictable (a spin about the vertical turns it through a flight-time-dependent angle; a
         // backspin about the long axis measured no shorter slide). The flight is a pure function of p0 and v0.
         const th = Math.atan2(v0.z, -v0.x) / 2
@@ -103,7 +103,7 @@ export class PaperThrows {
     /**
      * Advance the rest clocks by one physics step of dt seconds. Returns this step's events, oldest flight
      * first: { type: 'contact', f } the first time a paper touches anything (the slap), and
-     * { type: 'rest', f, x, y, z, mesh, timedOut } when one settles — x/z/y is its centre, where it scores.
+     * { type: 'rest', f, x, y, z, mesh, timedOut } when one settles — x/z/y is its center, where it scores.
      */
     step (dt) {
         const P = this._P, out = this._forced.splice(0)

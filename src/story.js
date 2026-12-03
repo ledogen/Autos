@@ -53,7 +53,7 @@ const DEBUG_LOCKOUT = false
 
 // The reseat/reseed is async: deps.reseat()/applySeed() return promises we await, and this is the
 // belt-and-braces ceiling around them. PERF-27 (2026-11-07) removed the 400 ms floor that sat after
-// the settle: the centre is captured in _beginWarm before the floor ran, and the floor only let the
+// the settle: the center is captured in _beginWarm before the floor ran, and the floor only let the
 // post-reseat frame paint before the main-thread region build froze it — off-thread since PERF-30.
 const SETTLE_MAX_MS = 20000    // a settle slower than this starts the warm anyway, on the seed's spawn (update)
 const WARM_PUMP_MS  = 250      // warmBandComplete() rebuilds a band graph — pump it, don't spin it (the Worker path pumps on its build's promise: pumpWarmNow)
@@ -67,7 +67,7 @@ export class StorySystem {
    *   isWorldLoaded(seedStr)     — is this seed, under the active world preset, the world standing?
    *   applySeed(seedStr)         — reseed + regenerate the world; resolves when the rebuild settles
    *   clearSpawnOverride()       — drop any free-roam teleport spawn point, so the SEED decides
-   *                                where the truck seats and therefore where the region centres
+   *                                where the truck seats and therefore where the region centers
    *   reseat()                   — re-seat the truck at the canonical seed spawn; resolves when seated
    *   setDebugLockout(locked)    — hide + disable the debug GUI while true
    *   hidePauseMenu()            — close the pause menu
@@ -76,8 +76,8 @@ export class StorySystem {
    *   isGroundReady()            — true once the visible terrain ring is built + carved (go-live
    *                                holds the loading screen until then; optional ⇒ no hold)
    *   spawnCentre()              — BUG-152: promise of {x,z}, the SEED's spawn point (main.js
-   *                                resolveSpawn, memoised) — the region-center source
-   *   getVehiclePosition()       — {x,z} of the truck (only checked against the centre, post-reseat)
+   *                                resolveSpawn, memoized) — the region-center source
+   *   getVehiclePosition()       — {x,z} of the truck (only checked against the center, post-reseat)
    *   isMissionActive()          — true while a Quick Job is accepted/counting/running
    *   pumpRegionWarm(c, r)       — widen the play RoadSystem to r around c and pump one warm step;
    *                                returns true once every connection is routed AND the network has
@@ -97,7 +97,7 @@ export class StorySystem {
     this._active = false
     // 'idle' | 'settling' | 'warming' | 'rejected' | 'live'. `rejected` is a TERMINAL entry state:
     // the region is built and frozen behind the disclaimer, so "start anyway" costs nothing to
-    // honour and typing a new seed just re-enters (the token invalidates this attempt).
+    // honor and typing a new seed just re-enters (the token invalidates this attempt).
     this._handoff = false     // go-live done, loading screen held until the terrain ring settles
     this._phase = 'idle'
     this._seed = null
@@ -169,11 +169,11 @@ export class StorySystem {
     this._settleLate = false   // the SETTLE_MAX_MS fallback has fired (update)
     // THE SEED DECIDES WHERE THE WORLD IS BUILT, AND NOTHING ELSE (owner, 2026-08-11).
     //
-    // A free-roam teleport leaves a spawn override behind, and main.js's reseat honours it ahead of
-    // the seed's own resolveSpawn. The region centre is then captured from wherever the truck landed
+    // A free-roam teleport leaves a spawn override behind, and main.js's reseat honors it ahead of
+    // the seed's own resolveSpawn. The region center is then captured from wherever the truck landed
     // (`_beginWarm` below), so the whole region — every POI, every newspaper customer, the wall —
     // follows the PLAYER rather than the seed. Reproduced: teleport to Larry's, exit to free roam,
-    // re-enter the same seed, and Larry's house is gone because the region re-centred on the spot he
+    // re-enter the same seed, and Larry's house is gone because the region re-centered on the spot he
     // used to occupy. Dropping the override here is what makes a seed an absolute determinism
     // machine in the live path, which test/world-determinism.mjs asserts headlessly.
     this._d.clearSpawnOverride?.()
@@ -185,10 +185,10 @@ export class StorySystem {
     this._seed = seed          // the disclaimer names the seed that was refused
     const reseed = this._d.applySeed && !this._d.isWorldLoaded(seed)
     // BUG-152: a settle that FAILED used to fall through to the warm with the truck still at the menu
-    // world's spawn, and the region was centred there: the right seed's roads with every POI re-sited,
+    // world's spawn, and the region was centered there: the right seed's roads with every POI re-sited,
     // so a resumed run's board events (keyed on POI ids) no longer applied and mom's casserole came
     // back. Now applySeed resolves false on a failed rebuild, a failure is retried once and then
-    // refused (_settleFailed), and the centre is the SEED's spawn, never the truck's pose.
+    // refused (_settleFailed), and the center is the SEED's spawn, never the truck's pose.
     const settle = () => Promise.resolve(reseed ? this._d.applySeed(seed) : this._d.reseat())
       .then(ok => { if (ok === false) throw new Error('the world rebuild failed'); return this._d.spawnCentre() })
     const current = () => this._token === token && this._phase === 'settling'   // false once superseded
@@ -274,7 +274,7 @@ export class StorySystem {
 
   /**
    * BUG-152: the world reported a failed settle twice, so the truck may not be at this
-   * seed's spawn and there is no region to centre. Refuse the entry the way an unplayable seed is
+   * seed's spawn and there is no region to center. Refuse the entry the way an unplayable seed is
    * refused: a fresh run re-rolls, a resume gets the seed card (main.js onSeedRejected), and no
    * "start anyway" (that button needs a report).
    */

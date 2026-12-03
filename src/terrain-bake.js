@@ -20,12 +20,12 @@
  * and runs the live blocks only where the weight is below 1.
  *
  * Atlas layout — toroidal, like the prop-shadow atlas (prop-shadow-bake.js), but addressed as ONE continuous
- * image: uv = (−x, z) / (CHUNK_SIZE · BAKE_N) with repeat wrapping, so neighbouring chunks are neighbouring
- * tiles and mip filtering blends the real world neighbour, no per-tile clamp. The −x is because the camera is
+ * image: uv = (−x, z) / (CHUNK_SIZE · BAKE_N) with repeat wrapping, so neighboring chunks are neighboring
+ * tiles and mip filtering blends the real world neighbor, no per-tile clamp. The −x is because the camera is
  * NOT mirrored (a mirrored camera flips the winding and with it gl_FrontFacing, which flips the baked normal).
  * BUG-202: a slot is shared by every chunk BAKE_N apart, and the High/Ultra chunk rings (ring + warm + keep: 15 / 19
  * chunks across) are wider than BAKE_N, so two live chunks could both claim one slot and the one baked last showed
- * on the other: another place's ground (grey scree on grass, the sand line jumping at the tile edge) under hard
+ * on the other: another place's ground (gray scree on grass, the sand line jumping at the tile edge) under hard
  * straight seams. Only chunks inside the BAKE_N window around the stream centre ([c − N/2, c + N/2 − 1], the
  * prop-shadow atlas's window) are baked; chunks outside it keep the live shader. The bake state is kept per SLOT
  * (which chunk's pixels the tile holds), so a chunk returning to the window never trusts a tile someone else
@@ -149,8 +149,8 @@ if (bkW < 1.0) {\n`)
      * @param {THREE.Material} liveMat  terrainSystem's shared material (a new TerrainSystem → new clones)
      * @param {Map} chunkMap  terrainSystem's chunk records ({ cx, cz, mesh })
      * @param {THREE.Vector3} truck  the vehicle position
-     * @param {number} ccx  stream-centre chunk x (Math.floor(x / CHUNK_SIZE)): centre of the baked window
-     * @param {number} ccz  stream-centre chunk z
+     * @param {number} ccx  stream-center chunk x (Math.floor(x / CHUNK_SIZE)): center of the baked window
+     * @param {number} ccz  stream-center chunk z
      */
     update(liveMat, chunkMap, truck, ccx, ccz) {
         if (!this.enabled) { for (const c of chunkMap.values()) c.mesh.material = liveMat; return }

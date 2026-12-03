@@ -17,7 +17,7 @@ export const BOSS_LOAD = 'expeditionLoad'
 
 /** [DEFAULT] thresholds. */
 export const PREP = {
-  condMin: 0.6,       // a tire, the engine, the body (mean of the four armour panels): at or above this is "met" (DEC-529: "feels good")
+  condMin: 0.6,       // a tire, the engine, the body (mean of the four armor panels): at or above this is "met" (DEC-529: "feels good")
   fuelFrac: 0.75,     // DEC-529: "three-quarter tank or more" (the km/gal estimate it replaces was 6x off: 7.2 gal one way)
   fedMinH: 4,         // hours of food left that read "full" (DAY_PARAMS.hungerWords) (DEC-529: "feels good")
 }

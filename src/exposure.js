@@ -22,7 +22,7 @@
 import * as THREE from 'three'
 
 const METER_W = 64, METER_H = 36, EVERY = 2   // meter cells; meter every EVERY-th frame
-// log2 offset between the centre-weighted key and openGrey in an open daylight view: the mean of 8 views (noon,
+// log2 offset between the center-weighted key and openGrey in an open daylight view: the mean of 8 views (noon,
 // 15:30, 20:00, tunnel approach and exit; seeds 3583777560 and 1172941705, chase and road-level cameras), spread
 // ±0.4 stop. What k = 1 means.
 const CAL = -1.35
@@ -66,7 +66,7 @@ export class LiveExposure {
     this._scene = new THREE.Scene(); this._scene.add(this._quad)
     this._cam = new THREE.Camera()
     this._size = new THREE.Vector2()
-    this._w = new Float32Array(METER_W * METER_H)   // centre weights (row 0 of the read-back is the BOTTOM)
+    this._w = new Float32Array(METER_W * METER_H)   // center weights (row 0 of the read-back is the BOTTOM)
     this._wSum = 0
     for (let y = 0; y < METER_H; y++) for (let x = 0; x < METER_W; x++) {
       const u = (x + 0.5) / METER_W - 0.5, dy = ((y + 0.5) / METER_H - 0.5) * METER_H / METER_W

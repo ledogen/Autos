@@ -9,7 +9,7 @@
 //   • The clock starts at GO, not at the white start line. The truck is seated just behind it and
 //     held through the count, so the line is where you are, not a trigger.
 //   • Gates are crossed in ANY order, forwards only (a line crossed backwards does nothing), within
-//     gateHalfWidth + GATE_SLACK_M of the centreline — so clipping the shoulder outside a column
+//     gateHalfWidth + GATE_SLACK_M of the centerline — so clipping the shoulder outside a column
 //     still counts, but going round the gate through the trees does not.
 //   • The finish always ends the run. A run that missed a gate gets a time but no board entry: a
 //     soft lock (finish refuses until you drive back up the hill) would be worse than an honest
@@ -31,7 +31,7 @@ function line (pose, halfW) {
   return { x: pose.x, z: pose.z, fx: f.x, fz: f.z, halfW }
 }
 
-/** Signed distance ahead of the line, and absolute distance along it from the centre. */
+/** Signed distance ahead of the line, and absolute distance along it from the center. */
 function measure (l, px, pz) {
   const dx = px - l.x, dz = pz - l.z
   return { along: dx * l.fx + dz * l.fz, lat: Math.abs(dx * -l.fz + dz * l.fx) }
@@ -42,7 +42,7 @@ export function crossedLine (l, ax, az, bx, bz) {
   const a = measure(l, ax, az), b = measure(l, bx, bz)
   if (!(a.along < 0 && b.along >= 0)) return false
   // Lateral offset AT the crossing point, not at either end — a fast diagonal crossing would
-  // otherwise be judged by a sample up to a metre away from where it actually crossed.
+  // otherwise be judged by a sample up to a meter away from where it actually crossed.
   const t = a.along / (a.along - b.along)
   const lx = ax + (bx - ax) * t, lz = az + (bz - az) * t
   return measure(l, lx, lz).lat <= l.halfW

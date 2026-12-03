@@ -16,7 +16,7 @@ export const lineSource = (pois, camp, type) => {
 export const lineDest = (campOnly) => ({ kind: 'poi', pick: 0, pois: campOnly, strict: true, anyLeg: true, nearerEnd: true })
 
 /**
- * FEAT-292 (DEC-424): the requisition's LOADED TOTAL in road metres with `camp` as the camp — every line planned
+ * FEAT-292 (DEC-424): the requisition's LOADED TOTAL in road meters with `camp` as the camp — every line planned
  * exactly as the board plans it (the same source, route stream and destination wish; `plan` is
  * MissionSystem.planOffer): the four fetch lines source → camp plus the signs line out from the camp. Null when a
  * line has no source or does not plan. poi.js reads it to choose the camp's crossing.

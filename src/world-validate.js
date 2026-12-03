@@ -66,11 +66,11 @@ export const STORY_GRID   = 3       // 3x3 tiles => 12 km x 12 km, 144 km2
 //
 // A run is IN the area if ANY of its points is — which is right for the grade histogram, and was
 // wrong for the component count. A run that only grazes the boundary has all of its connecting
-// neighbours OUTSIDE the clip, so union-find makes it an island of its own: a "second component"
+// neighbors OUTSIDE the clip, so union-find makes it an island of its own: a "second component"
 // that is not a hole in the world, only a hole in the measurement. Story mode then showed the
 // player "the road network breaks into N separate pieces" for a world that is perfectly whole.
 //
-// MEASURED, 50-seed sweep 2026-08-27 (seeds 1-50, each region centred on that seed's own spawn):
+// MEASURED, 50-seed sweep 2026-08-27 (seeds 1-50, each region centered on that seed's own spawn):
 //
 //   9 / 50 seeds reported 2-3 components; 8 of those stopped at the entry disclaimer in the live
 //   game. EVERY orphan was a rim fragment 2010-2497 m out, 0.6-3.3 km long. Re-counted over the
@@ -100,7 +100,7 @@ export const COMPONENT_REACH_MARGIN_M = 500   // m — a component must reach th
 // planners saw 3 (a 0.5 km piece hanging off the 100 m band), BUG-80's seed 2 where they saw 1. The
 // piece the planners are handed has to be the piece the planners would find.
 
-/** The play-area grid's half-extent in metres — the radius a caller must stream to cover it. */
+/** The play-area grid's half-extent in meters — the radius a caller must stream to cover it. */
 export const playAreaHalfExtent = () => STORY_TILE_M * STORY_GRID / 2
 
 /** The disc radius that contains the whole square (its circumradius). */
@@ -156,11 +156,11 @@ export function regionPieces(runs, inPiece, inCore, anchor) {
 }
 
 /**
- * Validate a streamed RoadSystem over `area` centred on `centre`.
+ * Validate a streamed RoadSystem over `area` centered on `centre`.
  * Pure read: touches no world state, mutates nothing, allocates its own report.
  *
  * @param {object} road   a streamed RoadSystem (the caller has already covered the area)
- * @param {{x:number,z:number}} centre  the area's centre in world XZ
+ * @param {{x:number,z:number}} center  the area's center in world XZ
  * @param {object} area   gridArea() for the gate, discArea(r) for the game
  * @param {object} [params] RANGER_PARAMS, for the node-pin radius
  * @returns {{playable:boolean, ok:boolean, components:number, rimIslands:number,
@@ -179,7 +179,7 @@ export function validateArea(road, centre, area, params = {}) {
         : (p) => Math.abs(p.x - centre.x) <= half && Math.abs(p.z - centre.z) <= half
     // The CORE: the same area inset by COMPONENT_REACH_MARGIN_M. Only components that reach into it
     // are counted (see the rim-island rule above). Clamped at 0 so a tiny area degenerates to the
-    // centre point rather than inverting.
+    // center point rather than inverting.
     const coreR = Math.max(0, (isDisc ? area.radius : 0) - COMPONENT_REACH_MARGIN_M)
     const coreHalf = Math.max(0, half - COMPONENT_REACH_MARGIN_M)
     const coreR2 = coreR * coreR

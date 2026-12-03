@@ -31,7 +31,7 @@
  * Par integrates CURVATURE and GRADE only, against a fixed reference mu. Adding camber would look
  * like an accuracy win and would quietly break the game, because camber is NOT a static property of
  * the road: the story layer drives the superelevation params (`camberKneeRadiusM`) as a run-layer
- * parameter state — the Highway's favour banks your sweepers harder the longer you stay on the
+ * parameter state — the Highway's favor banks your sweepers harder the longer you stay on the
  * network, and flattens them when you take a shortcut (see
  * .planning/story-mode/spirits-and-pacts.md #05). A par that read camber would therefore scale with
  * run state, and SM-INV-2 is explicit that par scales with NOTHING — not the car, not run age.
@@ -107,7 +107,7 @@ export const PAR_REF = {
     // Note from pass (1): mu is the DOMINANT dial. vMax is nearly free (these roads are
     // curvature-limited essentially everywhere — 42.6 vs 30.0 m/s moved par by under a second),
     // and accel/brake are secondary. Tune HERE, never by touching the vehicle (SM-INV-2) — and
-    // re-run test/calibrate-par.mjs when new labelled runs land. NOTE THE DIRECTORY: v2 drives go
+    // re-run test/calibrate-par.mjs when new labeled runs land. NOTE THE DIRECTORY: v2 drives go
     // to `runs-v2/` (`node test/calibrate-par.mjs runs-v2`); `runs/` is the frozen v1 corpus and
     // must never be fitted together with it — see (5) and runs-v2/README.md.
     // (6) 2026-09-08, FEAT-80 (owner: "weaken par to match this new default friction coef").
@@ -127,7 +127,7 @@ export const PAR_REF = {
     //     move. Seven runs with partly inverted felt labels (a "very fast" 0.805 above a "par"
     //     0.785) cannot tell 0.72 from 0.85, and 0.85 would put par ABOVE the pre-FEAT-80 0.80 on
     //     11 % less grip, which is physically backwards. 0.72 stands on the grip ratio; re-fit when
-    //     the new-grip corpus reaches ~15 labelled point-to-point drives.
+    //     the new-grip corpus reaches ~15 labeled point-to-point drives.
     mu: 0.72,          // EFFECTIVE centerline friction — see (3)/(4)/(6)/(7): line-cutting, not tire grip
     accel: 3.0,        // powertrain-limited longitudinal accel on the flat (m/s²) — measured
     brake: 7.0,        // braking decel cap (m/s²) — measured; friction-circle limited below
@@ -196,7 +196,7 @@ const EPS = 1e-9
 /**
  * Sample a route into a flat profile in travel order. Exported so the run-export can report the
  * same curvature/grade profile par actually priced, rather than a re-derivation that could drift.
- * Returns parallel arrays: `d` (3D distance travelled to sample i), `kappa` (|1/m|),
+ * Returns parallel arrays: `d` (3D distance traveled to sample i), `kappa` (|1/m|),
  * `sinT`/`cosT` (grade), plus `capIdx`/`capV` for junction speed caps at segment joins.
  */
 export function sampleRoute(segments) {
@@ -265,7 +265,7 @@ function clamp(s, len) { return s < 0 ? 0 : (s > len ? len : s) }
 /**
  * FEAT-292: a route's 3D distance alone — sampleRoute's `dist` without the profile or par's passes, summed segment by
  * segment (each segment's samples are its own, so the sum is the same to the last few ulp). `memo` (a Map) keeps each
- * segment's metres by (run, s0, s1): the camp's crossing choice plans ~85 routes over the same few roads. The
+ * segment's meters by (run, s0, s1): the camp's crossing choice plans ~85 routes over the same few roads. The
  * expedition-camp gate holds it equal to computePar's distance.
  */
 export function routeDistance(segments, memo = null) {
@@ -314,7 +314,7 @@ export function computePar(segments, ref = PAR_REF) {
     const v = new Float64Array(n)
 
     // Drag coefficient implied by the flat terminal speed: at v = vMax on the flat, powertrain
-    // accel is exactly cancelled by drag. Everything downhill/uphill then falls out of the physics.
+    // accel is exactly canceled by drag. Everything downhill/uphill then falls out of the physics.
     const kDrag = ref.accel / (ref.vMax * ref.vMax)
     const vCeil = ref.vCeil ?? ref.vMax
 
@@ -424,7 +424,7 @@ export function formatTime(sec) {
  * make it mean. (Gated: test/economy.mjs pins C === 1.0 in every region — the replacement for the
  * old B > 1.0 pin. The day ramp that squeezed S/A/B retired 2026-10-21, FEAT-138.)
  *
- * Fitted 2026-08-16 against four v1-road drives the owner labelled with the letter each SHOULD
+ * Fitted 2026-08-16 against four v1-road drives the owner labeled with the letter each SHOULD
  * have earned — ratio 0.687 "solid S" · 0.712 "barely S" · 0.809 "mid C" · 0.910 "middle C" — which
  * forced S 0.72 / A 0.76 / B 0.80 with two 0.04-wide middle bands.
  *
@@ -465,7 +465,7 @@ export function formatTime(sec) {
  * nothing fails. That is a SPREAD problem: par prices two routes ~10% apart for the same felt pace,
  * so no threshold set and no PAR_SLACK value can fix both ends at once (slack is a pure rescale —
  * it slides every ratio together and thresholds absorb it exactly). Only par discriminating better
- * between routes can widen the range. Needs more labelled runs before chasing.
+ * between routes can widen the range. Needs more labeled runs before chasing.
  *
  * ⚠ [MERGE NOTE 2026-09-09] The re-cut above was measured at PAR_REF.mu 0.80. The same day's
  * sibling branch (FEAT-80, note (6) above) moved mu to 0.72 — for TIRE GRIP, not for the letters —

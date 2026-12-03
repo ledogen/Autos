@@ -425,7 +425,7 @@ async function ensureExhaust () {
   bakeOut.connect(limiter)
   limiter.connect(getWorldBus())
   muffler = ctx.createConvolver()
-  muffler.normalize = false         // engine-sim applies the IR raw; normalising would re-level it
+  muffler.normalize = false         // engine-sim applies the IR raw; normalizing would re-level it
   stockIr = ir
   muffler.buffer = exhaustBuffer(exhaustSpec)
   cabin = ctx.createGain()
@@ -451,7 +451,7 @@ async function ensureExhaust () {
   outside.connect(bakeTrim)
 }
 
-/** The muffler's IR for an exhaust's `ir` spec: the stock IR, or the stock IR coloured by the part (src/exhaust-ir.js). */
+/** The muffler's IR for an exhaust's `ir` spec: the stock IR, or the stock IR colored by the part (src/exhaust-ir.js). */
 function exhaustBuffer (spec) {
   if (!spec) return stockIr
   let b = exhaustIrs.get(spec)

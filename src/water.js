@@ -126,7 +126,7 @@ const q = (v) => Math.round(v * 1e3) / 1e3   // 1 mm quantize for stable dedup k
 // streamCarveSample's nothing-near answer — shared and frozen (callers read it, never keep or mutate it).
 const NO_CARVE = Object.freeze({ blendW: 0, bedY: 0 })
 
-// Lazy cached centreline bbox of a stream record (window-invariant: a pure fn of the cached record).
+// Lazy cached centerline bbox of a stream record (window-invariant: a pure fn of the cached record).
 // streamChannelAt and streamCarveSample reject a whole stream on it before the segment walk.
 function _streamBB(st) {
     let bb = st._bb
@@ -366,7 +366,7 @@ export class WaterSystem {
     /**
      * PERF-34: is ANY water within reach of a bbox? One call per chunk lets the prop scatter swap
      * its per-candidate pond/stream samplers for constant "no" — streamChannelAt walks a whole
-     * centreline per call and the bed-rock boost passes ask hundreds of times per chunk, which was
+     * centerline per call and the bed-rock boost passes ask hundreds of times per chunk, which was
      * two-thirds of a chunk's scatter at 200 mph (sampler.streamAt 45 ms + waterAt 13 ms per 3
      * chunks) on ground with no stream in sight. Same padding as the InBBox queries, so "no" here
      * means every per-point query inside the bbox would have said no too.
@@ -547,7 +547,7 @@ export class WaterSystem {
             // NEAR-REVERSALS pass unclamped: the drift field flips ~180° when the trace
             // overshoots a basin floor — clamping that flip makes the trace ORBIT the
             // attractor (mouth curls). Unclamped, the flip triggers step-halving and the
-            // trace settles on the floor exactly like the pre-clamp behaviour.
+            // trace settles on the floor exactly like the pre-clamp behavior.
             if (pdx !== 0 || pdz !== 0) {
                 const maxA = maxTurnPerMeter * streamStep
                 const ang = Math.atan2(pdx * dz - pdz * dx, pdx * dx + pdz * dz)
@@ -672,7 +672,7 @@ export class WaterSystem {
         // non-increasing (running min) so water never runs uphill; the channel INCISES
         // hummocks (streamDepth ≫ ripple amplitude).
         // BUG-269: y is RE-READ at each point's smoothed (x, z) first. The smoothing moves a
-        // point up to several metres sideways; keeping the traced y left the bed too high
+        // point up to several meters sideways; keeping the traced y left the bed too high
         // wherever the moved point sat on LOWER ground (0.6 % of points under the
         // streamDepth − 1 m floor over 20 random seeds). With y = ground at the FINAL
         // position, the running min gives y ≤ ground, so the bed is ≥ streamDepth below the
@@ -753,7 +753,7 @@ export class WaterSystem {
         return this._cellCache.size + this._pondCache.size + this._streamCache.size
     }
 
-    // ── S-35: point queries — pondsInBBox(x,z,x,z) / streamsInBBox(x,z,x,z), memoised per cell ──
+    // ── S-35: point queries — pondsInBBox(x,z,x,z) / streamsInBBox(x,z,x,z), memoized per cell ──
     // Every point of a WATER_CELL walks the SAME cells in the same order, so the walk is done once
     // per cell (kept to the features reaching the cell's closed extent) and a point query only
     // re-applies the per-point reach test. Same list, same order (pondSkirtAt's first match is
@@ -965,7 +965,7 @@ export class WaterSystem {
     // `raw` and the DEEPEST result (minimum height) wins — a min of continuous surfaces is
     // continuous, so channel unions are seam-free. This must hold WITHIN one stream too
     // (FEAT-24 rework 2026-07-08): with real meanders, "nearest centerline segment wins"
-    // stepped the bed at MEANDER NECKS — the two lobes of an S sit metres apart in bed height
+    // stepped the bed at MEANDER NECKS — the two lobes of an S sit meters apart in bed height
     // (descending profile), and the nearest-segment switch across the neck was a 4.5 m lip
     // cliff (stream-carve BANK-C0). So the min runs over every in-range SEGMENT, not just the
     // nearest: where two passes of the same channel overlap, the deeper cut wins — honestly

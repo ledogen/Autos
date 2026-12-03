@@ -26,7 +26,7 @@ export const PLACE_REGION_HALF = 100
 /**
  * Copy the JSON-safe fields of a params object into a plain record. RANGER_PARAMS holds the
  * road-routing + terrain-noise values the reproduction reads; functions / THREE objects are dropped
- * so the capture serialises cleanly (and never trips the worker DataCloneError class of issue).
+ * so the capture serializes cleanly (and never trips the worker DataCloneError class of issue).
  * Order-independent — replay reads by key.
  *
  * THE RULE, and it has now cost three bugs: replay.mjs does `new RoadSystem(seed, params)` with NO
@@ -50,7 +50,7 @@ function serializableValue(v) {
         const out = v.map(serializableValue)
         return out.some(x => x === undefined) ? undefined : out
     }
-    // Plain objects only — a THREE.Vector3 / Color would serialise into something replay can't use.
+    // Plain objects only — a THREE.Vector3 / Color would serialize into something replay can't use.
     if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
         const out = {}
         for (const k of Object.keys(v)) {
@@ -87,7 +87,7 @@ export function regionAround(x, z, half = PLACE_REGION_HALF) {
  * @param {RoadSystem} a.roadSystem
  * @param {number} a.worldSeed                 — uint32 (RoadSystem rebuilds the real coarse height from this)
  * @param {string} [a.seedString]              — human seed (e.g. "lone-pine"), reference only
- * @param {object} a.params                    — RANGER_PARAMS (serialised via serializableParams)
+ * @param {object} a.params                    — RANGER_PARAMS (serialized via serializableParams)
  * @param {{x:number,z:number}} a.mark         — the marked world position
  * @param {string} [a.complaint]               — free-text "what's wrong" (human/LLM signal)
  * @param {Array<{t:number,x:number,z:number}>} [a.streamCenterHistory] — recent stream centers (tear repro;

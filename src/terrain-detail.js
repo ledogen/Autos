@@ -8,7 +8,7 @@
  *
  * Both consumers (terrain mottle+bump in terrain.js; road-shoulder gravel bump in road-mesh.js)
  * share NOISE_GLSL + the world-space varyings via addWorldVaryings(), then write their own small
- * colour/normal hook. Keep this lightweight: it runs per-fragment on the exact weak-GPU box PERF-05
+ * color/normal hook. Keep this lightweight: it runs per-fragment on the exact weak-GPU box PERF-05
  * targets — 2 octaves, XZ projection only (mild vertical stretch on cliffs is accepted), and every
  * consumer gates its work behind `uDetailScale > 0.0` so the master scale = 0 is a true kill-switch.
  */

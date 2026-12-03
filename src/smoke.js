@@ -4,10 +4,10 @@
  * Hood steam rides the same pool as a fifth emitter (see STEAM_* below), and the dead campfire's wisps
  * (ASSET-90, DEC-397) as a sixth (FIRE_* below): a second system would be a second draw call for each.
  *
- * Grey burnout/wheelspin smoke, structurally identical to src/dust.js's instanced-billboard
+ * Gray burnout/wheelspin smoke, structurally identical to src/dust.js's instanced-billboard
  * puff pool, and built by its makeBillboardMesh (see that file's header for the rendering
  * rationale — one InstancedMesh, one draw call, no per-frame allocation). Kept as a SEPARATE system rather than folded into dust.js:
- * dust is dirt kicked up by a rolling/slipping tyre and fades on pavement; smoke is friction
+ * dust is dirt kicked up by a rolling/slipping tire and fades on pavement; smoke is friction
  * heat off the rubber itself and needs its own emission model.
  *
  * BUG-38 (owner, 2026-09-21): smoke used to emit identically on ANY surface, on the argument that
@@ -20,7 +20,7 @@
  * normal force TOGETHER (product, not sum) — vehicleState.wheelDebug[i].sa (slip, m/s) times
  * wheelDebug[i].fn (Pacejka normal force, N) normalized against static per-wheel weight. A
  * wheel slipping hard but unloaded/airborne (fn≈0) does not smoke; a heavily loaded wheel
- * rolling without slip does not smoke either. Only a loaded, slipping tyre does.
+ * rolling without slip does not smoke either. Only a loaded, slipping tire does.
  *
  * Conventions: wheel index 0=FL 1=FR 2=RL 3=RR (GLOSSARY.md §Wheel Index).
  * Car forward = -Z, left = -X (GLOSSARY.md §Coordinate System).
@@ -66,7 +66,7 @@ const HOOD_Y            = 1.0  // m above ground — the Ranger's hood line
 const HOOD_BACK         = 0.35 // m behind the front axle — over the engine, not the grille
 const HOOD_HALF_W       = 0.55 // m — steam leaks along the whole hood seam, not one point
 
-// ASSET-90 / DEC-397 — the dead campfire's smoke: thin grey wisps off the ash heap, rising almost straight
+// ASSET-90 / DEC-397 — the dead campfire's smoke: thin gray wisps off the ash heap, rising almost straight
 // up, each one swelling as it climbs and fading out. Fed by setFireSmoke (main.js, from CampfireFx).
 // ~FIRE_RATE × mean life ≈ 22 puffs alive: well under the live fire's 32-ember pool, in a draw this
 // mesh already makes. Unlit like every puff here: setLight dims it at night, so it is never self-lit.
@@ -82,7 +82,7 @@ export const FIRE_SMOKE = {
   spread:   0.10,     // m — birth scatter across the heap
   drift:    0.06,     // m/s — lateral wander, killed by DRAG, so the column stays mostly vertical
   opacity:  0.70,     // peak alpha before the puff texture's own soft edge
-  color:    0xdcdad4, // pale ash grey (r3: was 0xa8a6a0, too dark against ground and night)
+  color:    0xdcdad4, // pale ash gray (r3: was 0xa8a6a0, too dark against ground and night)
 }
 
 export class TireSmokeSystem {
@@ -286,7 +286,7 @@ export class TireSmokeSystem {
     const enabled = params.smokeEnabled !== false
     const amount = params.smokeAmount ?? 1.0
     // BUG-38: map the shared loose-surface factor to a pavedness multiplier. loose runs
-    // [dustPavedFactor .. 1] (0.1 on the ribbon, 1 off it), so normalising against that same knob
+    // [dustPavedFactor .. 1] (0.1 on the ribbon, 1 off it), so normalizing against that same knob
     // puts the ribbon at exactly 1 and raw terrain at exactly the floor — no second edge feather,
     // and no drift if dustPavedFactor is retuned.
     const floor = params.smokeOffRoadFloor ?? SMOKE_OFFROAD_FLOOR
@@ -351,7 +351,7 @@ export class TireSmokeSystem {
         slipV = Math.abs(vehicleState.wheelDebug?.[i]?.vLong || 0)
         const fn = (vehicleState.wheelDebug?.[i]?.fn) || 0
 
-        // Simultaneity is the point: smoke needs BOTH a slipping tyre AND a loaded one — a
+        // Simultaneity is the point: smoke needs BOTH a slipping tire AND a loaded one — a
         // product of the two normalized factors, not a sum. Either at zero kills the smoke.
         const slipFactor = Math.min(1, slipV / SLIP_REF)
         const loadFactor = Math.min(1.5, fn / fzRef)

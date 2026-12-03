@@ -120,7 +120,7 @@ function getBrakeTorque (wheelIndex, vehicleState, params, longVel) {
   // matters, and the `|v| === 0 ? full` guard almost never fires in floating point, so a car creeping
   // on a slope sat in the weak zone and the rear wheels ROLLED instead of locking → it slid downhill on
   // grades far below the friction angle. Full torque locks the rears; the tire then holds (static) or
-  // skids (kinetic) per the slope vs friction angle, which is the correct behaviour.
+  // skids (kinetic) per the slope vs friction angle, which is the correct behavior.
   // The handbrake is mechanical — it bypasses the ABS valves — so it holds even while ABS vents the
   // rear cylinders under the pedal: the stronger of the two clamps wins.
   if (vehicleState.handbrake && isRear) {
@@ -296,8 +296,8 @@ const _coreHazard  = new Float64Array(1)   // the same, hazard debris only (FEAT
  *
  * The z test is taken about the mid-point between the bumpers rather than the CG, because the CG
  * sits well forward of body center on a pickup and would push the front/rear split into the cab.
- * Both axes are normalised by their own half-extent so "closest face" is measured in body
- * proportions, not metres — otherwise the long axis would win almost every time.
+ * Both axes are normalized by their own half-extent so "closest face" is measured in body
+ * proportions, not meters — otherwise the long axis would win almost every time.
  *
  * @param {{x,y,z}} localPoint - contact point in body frame.
  * @param {{x,y,z}} localNormal - contact normal in body frame (sign-agnostic).
@@ -335,7 +335,7 @@ export function classifyImpactRegion (localPoint, localNormal) {
  *   the given body-local dimensions, replacing the solid tonneau deck of shape 4. Null by default
  *   (the solid deck). The world truck and FEAT-41's menu stage both pass the model's
  *   VEHICLE_MODELS `bed` spec, so rocks dropped INTO the bed stay there — against the closed deck
- *   they land on the lid at rail height and roll straight off. Fields (all metres, body frame, forward = -Z):
+ *   they land on the lid at rail height and roll straight off. Fields (all meters, body frame, forward = -Z):
  *   floorY, railY, wheelhouseY, innerHalfW, outerHalfW, wheelhouseHalfW, frontZ, tailZ, gateZ,
  *   archZ0, archZ1. The caller owns the numbers because they belong to a specific .glb.
  */
@@ -348,7 +348,7 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
     position: vehicleState.position,
     quaternion: vehicleState.quaternion,
     canSleep: false,               // the player's body — never let the engine idle it out
-    bullet: true,                  // continuous collision: no tunnelling through thin debris at speed
+    bullet: true,                  // continuous collision: no tunneling through thin debris at speed
     userData: { kind: 'vehicle' },
   })
   const mat = {
@@ -525,7 +525,7 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
  * copy, so a live edit of those params (the Mass slider, a vehicle preset) reaches the dynamics
  * only through this call — without it the truck kept the mass it was created with.
  * FEAT-122: `params.stowedKg` (the inventory's kit, absent = 0) adds its mass at the CG. Inertia and
- * the centre stay put — light kit barely moves them, and every force here acts about the origin as CG.
+ * the center stay put — light kit barely moves them, and every force here acts about the origin as CG.
  * FEAT-204: `params.fittedKg` (the fitted bolt-ons, src/parts.js boltOnKg) adds the same way. APPROXIMATION: the 16 kg
  * bull bar sits ~0.6 m ahead of the front axle (~1.9 m ahead of the CG): really it puts ~19 kg on the front axle and
  * takes ~3 kg off the rear, moves the CG ~2 cm forward and adds ~58 kg·m² of yaw/pitch inertia (2 % of yaw). Here it
@@ -649,7 +649,7 @@ const RIM_MATERIAL = { friction: 0.5, restitution: 0, group: GROUP_CHASSIS, coll
  * well outboard and inboard of the tread, and it met the ground at a POINT where a wheel meets it
  * along a line. Neither error is small at rock scale.
  *
- * @param {number} cx,cy,cz - core centre in body-local space (the hub).
+ * @param {number} cx,cy,cz - core center in body-local space (the hub).
  * @param {number} tireR - the corner's tire radius (wheelRadiusOf).
  * @returns {Array<number>} flat [x,y,z,…] hull points.
  */
@@ -705,9 +705,9 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // and a damper fed strut velocity instead of the contact's closing rate. Owner called it,
   // correctly: fix the measurement, not the physics.)
 
-  // ONE analytic ground query per wheel per step. Step 1 (the tunnelling failsafe) asks it at each
+  // ONE analytic ground query per wheel per step. Step 1 (the tunneling failsafe) asks it at each
   // wheel's start-of-step hub; the four suspension substeps and Step 3 then ask at hubs that have
-  // moved by one step of strut travel — millimetres — and on an out-of-round tire with a radius a
+  // moved by one step of strut travel — millimeters — and on an out-of-round tire with a radius a
   // few mm different. Those five re-asks each cost ~33 ground samples and came back with the same
   // surfaces, so they now re-read Step 1's contacts with each depth shifted for the hub move along
   // the contact normal and for the radius change: a plane, honest at this scale (a wheel that lifts
@@ -913,7 +913,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     return _gripF.set(-jx / dts, -jy / dts, -jz / dts)
   }
   // ── Step 1: Catastrophic penetration failsafe ──────────────────────────────
-  // Fires ONLY for genuine tunnelling. Uses queryContacts to detect terrain-aware severe penetration
+  // Fires ONLY for genuine tunneling. Uses queryContacts to detect terrain-aware severe penetration
   // instead of a flat y=0 half-space check (Phase 6 fix: TERR-FIX-01).
   // Old code: embed = wheelRadius - hub.y assumed flat ground at y=0 — always fired on terrain.
   //
@@ -1033,12 +1033,12 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       const hub_i  = hubPost[i] = getWheelPosition(i, vehicleState, params)
       // BUG-89: a tire whose load is not along its strut is touching with its SIDEWALL — the truck on its side or roof.
       // Pacejka reads only the strut share, so that load used to be frictionless: on its side the truck skated
-      // (15 m/s → 245 m). Rubber scrubs: Coulomb μN against the contact's sliding, μ the tire's own, regularised below
+      // (15 m/s → 245 m). Rubber scrubs: Coulomb μN against the contact's sliding, μ the tire's own, regularized below
       // SIDEWALL_V_REG so it holds at rest instead of chattering.
       // BUG-116: the gate is the tire's TILT, not an unloaded strut. Since bb585d65 a tire lying at 87° puts cos 87° of
       // its load on the strut, a few newtons — that read as "Pacejka owns it" and its 3 kN of sidewall load slid
       // frictionless. The sidewall's load is the share along the spin axle (an upright tread's normal is the ground's,
-      // close to the wheel plane, so a kerb's push is not in it), faded in from TILT_HI — where tire-contact.js has handed the tire from its
+      // close to the wheel plane, so a curb's push is not in it), faded in from TILT_HI — where tire-contact.js has handed the tire from its
       // tread solve to the plane solve — to lying flat. An upright tire on rough ground leans up to ~19° against a bump's
       // flank (the physics fingerprint), still on its tread: it never reaches TILT_HI, so driving is untouched.
       // ponytail: the support is taken as static; a sidewall on a moving rock scrubs against the world.
@@ -1602,7 +1602,7 @@ const SLIP_EPSILON = 0.05
  * c ≈ 5 kN·s/m at 0.3). Faded out linearly by tireCarcassDampV: at speed the relaxation term already damps the
  * carcass, so driving is unchanged. Without it, the floorless carcass at rest rocks the body (up to 0.4 mm/step).
  * APPROXIMATIONS: rubber hysteresis is frequency-dependent and a real carcass damps at speed too; this is a single
- * viscous term, active only near rest (Pacejka MF-Tyre's "low-speed damping" does the same). Its time constant c/k
+ * viscous term, active only near rest (Pacejka MF-Tire's "low-speed damping" does the same). Its time constant c/k
  * (≈ 33 ms) is about two 60 Hz steps, so it is under-resolved: in the implicit wheel solve it also acts as extra
  * stiffness (c/dt). The wheel solve reads the fade at the step's END patch speed and the force is capped at the
  * break-away force (breakawayScale), so a wheel breaking loose from rest never feels it: driving is main's to < 1 %.
@@ -1640,7 +1640,7 @@ const _rockSpin = [0, 0, 0, 0]             // rad/s — rock-face grip's change 
 const _rockLoad = [0, 0, 0, 0]             // N — strut-axis load rocks carried this step (FEAT-158)
 const _gripAx = new THREE.Vector3(), _gripF = new THREE.Vector3(), _gripV = { x: 0, y: 0, z: 0 }   // rockGrip scratch
 
-/** BUG-99 rock proxy: an impulse j at offset r from the centre of mass changes velocity by j/m and
+/** BUG-99 rock proxy: an impulse j at offset r from the center of mass changes velocity by j/m and
  *  spin by I⁻¹(r × j). */
 function proxyImpulse (p, jx, jy, jz, rx, ry, rz) {
   p.dv.x += jx / p.m; p.dv.y += jy / p.m; p.dv.z += jz / p.m

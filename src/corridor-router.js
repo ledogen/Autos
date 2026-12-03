@@ -38,7 +38,7 @@ export const V2_TRUNC_K = 4
  * @param {Function} noiseCoarse createNoise2D closure (the road/terrain one)
  * @param {object} params RANGER_PARAMS (coarseAmplitude/coarseFreq/ridgeSharpness/ridgeRoundM/coarseOctaves)
  * @param {number} K octaves to keep (1..coarseOctaves)
- * @returns {(x:number,z:number)=>number} height closure, raw metres (pre-amplitude)
+ * @returns {(x:number,z:number)=>number} height closure, raw meters (pre-amplitude)
  */
 export function truncatedHeightField(noiseCoarse, params, K) {
     const p = { ...params, coarseOctaves: Math.max(1, Math.min(K, params.coarseOctaves)) }
@@ -111,7 +111,7 @@ const TERM_R = 2.5   // cells — reach of a heading pin's no-backtracking termi
 // A violation is (i) the UPPER road's fill embankment still above the lower road's deck at the
 // lower's shoulder edge, or (ii) the LOWER road's cut face still below the upper's deck under the
 // upper's shoulder — each needs 2·edge + slope·Δy of separation, but an apron reaches only `cap`
-// from its own centre, so past cap + edge the case cannot arise. Two fills merging, two cuts
+// from its own center, so past cap + edge the case cannot arise. Two fills merging, two cuts
 // meeting, and aprons that end short are benign (that is what makes this the physical case and
 // not "any overlap"). Result: max(floor, min(2·edge + fill·Δy, cap + edge) if upper on fill,
 // min(2·edge + cut·Δy, cap + edge) if lower in cut).
@@ -125,7 +125,7 @@ export function clearReq(pa, hit, ground, prm) {
     return reqOf(prm, hA, hB, Math.abs(pa.y - hit.y), pa.y >= hit.y)
 }
 // The rule's tail on sampled heights (hA/hB = each road's deck above the ground at its facing edge),
-// shared by clearReq and corridorSearch's memoised occReq.
+// shared by clearReq and corridorSearch's memoized occReq.
 function reqOf(prm, hA, hB, dy, upperIsA) {
     const upperFill = upperIsA ? hA : hB, lowerCut = upperIsA ? hB : hA
     let req = prm.floor
@@ -160,7 +160,7 @@ export function nearestOnFlat(px, pz, a) {
  *    crossing the same hillside repeatedly at different benches) are expressible — the plain XZ
  *    lattice forbade them outright (each cell visitable once).
  *  - Terrain enters as deck-vs-ground offset priced through the SAME classOf/stationRate
- *    vocabulary the profile uses (on-grade/cut/bore… per metre, portal charges on class change).
+ *    vocabulary the profile uses (on-grade/cut/bore… per meter, portal charges on class change).
  *    The old structure-cap ("everything steeper than 30% costs the bore rate") and its
  *    cover-proxy patch both dissolve: the state knows whether the deck is under or over ground.
  *
@@ -197,7 +197,7 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     // wider. On the demoted (unpinned) rung a leg is free to depart on a sibling's bearing, which
     // BUG-53 names as the measured generator of the node-sharing overlap class. Steps near a node
     // that align with a sibling's chord bearing (within sibConeDeg) pay wSibDepart extra per
-    // metre, so the search buys a different exit when the terrain affords one. A COST, never a
+    // meter, so the search buys a different exit when the terrain affords one. A COST, never a
     // heading gate — QUAL-19's Architecture A (the gate) is disproven; a gated search returns
     // null and costs the connection, a costed one degrades gracefully.
     const sibS = (opts.sibStart ?? []).map(_unit).filter(Boolean)
@@ -275,8 +275,8 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     const exempt2 = (2 * cell) * (2 * cell)
     // THE ANCHOR EXEMPTION IS PER-DISC (FEAT-17, 2026-09-06). It exists so a node that sits IN the
     // water is still reachable — without it that edge has no route at all. It used to exempt a cell
-    // near either anchor from EVERY disc, which is a different and much larger licence: on seed 1
-    // @(0,0) a node 74 m from a pond centre — 14 m clear of a 60 m disc, so a legitimately DRY node
+    // near either anchor from EVERY disc, which is a different and much larger license: on seed 1
+    // @(0,0) a node 74 m from a pond center — 14 m clear of a 60 m disc, so a legitimately DRY node
     // — departed straight through the water for 40 m, because the whole disc lay inside the 2-cell
     // exemption around it. A dry node has no excuse. So a cell is exempt only from the disc its own
     // anchor is standing in.
@@ -284,14 +284,14 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
         const dx = px - discs[d], dz = pz - discs[d + 1], r = discs[d + 2]
         return dx * dx + dz * dz <= r * r
     }
-    // A CELL is blocked when ANY PART of it lies in the disc, not when its centre does (2026-09-07).
-    // The centre-only test made the exclusion accurate only to ±cell/2 — with cell 32 m that is ±16 m,
+    // A CELL is blocked when ANY PART of it lies in the disc, not when its center does (2026-09-07).
+    // The center-only test made the exclusion accurate only to ±cell/2 — with cell 32 m that is ±16 m,
     // and 22.6 m at a corner, while the pond skirt is 10 m. The skirt was finer than the lattice
-    // quantum enforcing it, so a corridor whose every cell centre tested clear could still pass well
+    // quantum enforcing it, so a corridor whose every cell center tested clear could still pass well
     // inside the disc: measured on seed 6, edge g:1,-1,1:2,0,0 came to 51.2 m of a 60 m disc — 8.8 m
     // in, comfortably under a half-cell. Every rung's fit then failed clearsDiscs and the last-resort
     // `wet` branch shipped it. Testing the cell SQUARE makes the lattice sound: an open cell lies
-    // wholly outside the disc, so the polyline through open cell centres does too.
+    // wholly outside the disc, so the polyline through open cell centers does too.
     const cellTouchesDisc = (px, pz, d) => {
         const r = discs[d + 2], h = cell / 2
         const dx = Math.max(Math.abs(px - discs[d]) - h, 0)
@@ -332,7 +332,7 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
     const from = new Int32Array(SN).fill(-1)
     const open = new Heap()
     // Admissible heuristic: the continuous relaxation of "cover horizontal distance D while
-    // buying |ΔY| = V of elevation" over the cost 1 + wGrade·g² per metre (every station rate is
+    // buying |ΔY| = V of elevation" over the cost 1 + wGrade·g² per meter (every station rate is
     // ≥ cRoadM and turn/portal charges are ≥ 0, so this lower-bounds the true remainder).
     // Minimizing ∫(1+wG·g²)ds with path length L ≥ D and ∫|g|ds ≥ V gives
     //   L = D:        D + wG·V²/D      (gentle case — the climb fits in the crow-flight run)
@@ -405,7 +405,7 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
             const D = DIR[di], dx = D.dx, dz = D.dz
             const nx = cx2 + dx, nz = cz2 + dz
             if (nx < 0 || nz < 0 || nx >= W || nz >= Hn) continue
-            const nCell = idx(nx, nz)                  // hoisted: it was computed up to 3x per neighbour
+            const nCell = idx(nx, nz)                  // hoisted: it was computed up to 3x per neighbor
             if (nCell === parentCell) continue          // no A→B→A retrace: an "elevator" stack has
                                                        // zero lateral advance — unbuildable, and XZ
                                                        // simplification would annihilate its length
@@ -449,7 +449,7 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
             }
             const nbHi = Math.min(bTop, curB + kMax)      // was re-evaluated every iteration
             const slack = D.slack
-            // The heuristic's horizontal term is the neighbour CELL's distance to the goal — the same
+            // The heuristic's horizontal term is the neighbor CELL's distance to the goal — the same
             // for every elevation bin — so it is taken once, on the first bin that actually pushes.
             let Dn = -1
             for (let nb = Math.max(0, curB - kMax); nb <= nbHi; nb++) {
@@ -470,7 +470,7 @@ export function corridorSearch(ax, az, yA, bx, bz, yB, hTrunc, opts = {}) {
                 let c = gc + ds * rate + ds * C_cRoadM * C_wGrade * g * g
                 c += turnC
                 if (bore0 !== bore1) c += C_cPortal
-                // FEAT-77: inside another road's clearance the metre costs wClear more, graded so
+                // FEAT-77: inside another road's clearance the meter costs wClear more, graded so
                 // further is cheaper. Non-negative, so the heuristic stays admissible. A COST,
                 // never a gate — a gated search returns null and costs the connection.
                 if (occLines && !bore1) {
@@ -521,7 +521,7 @@ function classOf(d, C) {
     return CLS.FILL
 }
 
-/** Per-metre station cost for a deck at offset d from ground (no grade/fixed terms). */
+/** Per-meter station cost for a deck at offset d from ground (no grade/fixed terms). */
 function stationRate(d, C) { return stationRateCls(classOf(d, C), d, C) }
 /** …with the class already known. The corridor search computes it one line earlier, and calling
  *  stationRate there made it classify twice for every one of ~114 M inner iterations. */
@@ -541,7 +541,7 @@ function stationRateCls(cls, d, C) {
  * PERF-31 W3: the DP inner loop's form of makeStepCost, as per-station TABLES.
  *
  * The profile DP (profileSolve) walks transitions (station i−1, elevation k) → (station i,
- * elevation j) and called makeStepCost for every (j, k) pair. But the arrival terms — the class at the new station and its per-metre
+ * elevation j) and called makeStepCost for every (j, k) pair. But the arrival terms — the class at the new station and its per-meter
  * station rate — depend ONLY on j, and the departure class ONLY on k, so each was recomputed
  * kMax× / ny× per station respectively. Profiled 2026-09-05 on the network-worker thread, classOf
  * + stationRateCls + the stepCost closure were ~29% of sampled time.
@@ -756,7 +756,7 @@ export function profileSolve(st, yA, yB, opts = {}) {
 
 /**
  * Price a FINISHED profile — the independent re-price that makes "priced == built" checkable, and
- * the shared cost model the dequantiser below re-prices with. Returns the same shape profileSolve
+ * the shared cost model the dequantizer below re-prices with. Returns the same shape profileSolve
  * does, so a smoothed profile is indistinguishable from a solved one downstream.
  * @returns {{y:number[], cls:number[], cost:number, segs:object[]}|null} null = the array violates
  *          a grade cap (i.e. it is not a legal profile at all)
@@ -863,7 +863,7 @@ export function extendBorePortals(st, prof, C, boreRadius, endGuard, minLen) {
         else segs.push({ cls: cls[i], s0: st.s[i], s1: st.s[i], i0: i, i1: i })
         segs[segs.length - 1].i1 = i
     }
-    // Sub-station portal: between the outermost bore station b and its surface neighbour o, the
+    // Sub-station portal: between the outermost bore station b and its surface neighbor o, the
     // portal sits where the depth falls to dStop (linear in s), if the step b→o is within the cap.
     const portalS = (b, o) => {
         const db = depth(b), dO = depth(o)
@@ -920,7 +920,7 @@ export function stationSpeeds(st, kappa, ref = PAR_REF) {
 /**
  * FEAT-81/82 — the PROJECTION ENGINE under roundCrests and the junction blend's recovery. Cyclic
  * projection of a sampled profile y(s) onto, per sweep: box limits (boxLo/boxHi), the grade cap
- * between neighbours (|Δy| ≤ cap(i)·ds), and the second-difference limits (−cCrest[i] ≤ Δ²y ≤
+ * between neighbors (|Δy| ≤ cap(i)·ds), and the second-difference limits (−cCrest[i] ≤ Δ²y ≤
  * cSag[i]) — each a convex set, so the sweeps converge to a point in their intersection when one
  * exists. Pinned samples (free(i) false) never move; a constraint with no free sample is skipped.
  * Mutates y in place. Returns the worst residual step of the last sweep (0 when everything held).
@@ -1008,7 +1008,7 @@ export function projectProfile(s, y, o) {
  * Δg 0.48 — which is why this cannot live inside the ±0.25 m corner-rounding bound downstream.
  *
  * @param {{s:number[],ground:number[]}} st stations
- * @param {object} prof the solved (and dequantised) profile
+ * @param {object} prof the solved (and dequantized) profile
  * @param {object} C the price list (reads crestHold, sagLoad; 0/absent = off)
  * @param {Float64Array|number[]} v design speed per station (stationSpeeds)
  * @returns {object} a profile of the same shape — the input untouched when the rule is off
@@ -1065,8 +1065,8 @@ export function roundCrests(st, prof, C, v, fixed = null) {
  *
  * The cure is a LOW-PASS on the interior stations, not a curvature term inside the DP. That is the
  * ticket's own instruction — crest airtime is a FEATURE, so vertical curvature is never priced away
- * — and it is why this is a window in METRES: a real crest spans many stations and a ~30 m window
- * leaves it untouched, while the quantisation ripple lives at exactly one station and dies.
+ * — and it is why this is a window in METERS: a real crest spans many stations and a ~30 m window
+ * leaves it untouched, while the quantization ripple lives at exactly one station and dies.
  *
  * Three guarantees the callers depend on, in order of who would notice:
  *   1. ENDPOINTS NEVER MOVE. Junction node heights are a boundary condition, not a preference —
@@ -1203,7 +1203,7 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
         : [[null, {}], [null, { structureCap: false }]]
     // FEAT-17 — A POND OUTRANKS A HEADING PIN, and the test is on the FITTED line.
     //
-    // The no-go discs are enforced inside the search, at cell centres, and that does not settle
+    // The no-go discs are enforced inside the search, at cell centers, and that does not settle
     // where the road ends up: stage 3 runs the corridor path through simplifyRDP at 32-44 m and
     // then repairs it to the 8.5 m fold floor, and `enforceMinRadius` removes the vertices it
     // cannot round. When the pinned rung's only way past a pond is a hairpin — which is what a
@@ -1294,7 +1294,7 @@ export function routeEdgeV2(spec, hTrunc, hCoarse) {
             c = attempt(p, { ...extra, blockedDiscs: [...(blockedDiscs ?? []), x.x, x.z, 32] })
             if (!c || !(c.length > 1e-6) || !clearsDiscs(c) || selfCrossing(c)) return 'loop'
         }
-        // BUG-274: the berth is priced at LATTICE cell centres (32 m pitch), but the line that ships is the
+        // BUG-274: the berth is priced at LATTICE cell centers (32 m pitch), but the line that ships is the
         // fitted one, which RDP (32–44 m tolerance) and the fillet fitter may move by most of a cell — so a
         // loser whose cells clear the rule can still ship inside it (seed 6 (6325, −1003): 26.6 m where the
         // rule wants 28.5; seed 3 (630, −721): 17–24 m). Only a loser the PLANNER found still short on its
@@ -1482,7 +1482,7 @@ export function lineArcFit(path, rMin = 10, rMax = 400) {
         const tanHalf = Math.tan(Math.abs(turn) / 2)
         const tAvail = Math.min(inL - usedT - 0.05, 0.5 * outL)
         if (tAvail < 0.05) { usedT = 0; continue }   // no room left: straight through (repair pass prevents sharp cases)
-        // Radius by LENGTH-LOSS BUDGET: a fillet shortcuts 2t − arc = R·(2·tan(φ/2) − φ) metres of
+        // Radius by LENGTH-LOSS BUDGET: a fillet shortcuts 2t − arc = R·(2·tan(φ/2) − φ) meters of
         // the polygon. The 2.5D plan PAID for that length (its grade budget lives on it), so a
         // corner may cut at most LOSS_MAX of it: sharp apexes get tight hairpin radii (R→rMin,
         // like a real switchback turn), gentle corners still sweep wide (their loss rate is ~0 —

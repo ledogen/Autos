@@ -31,7 +31,7 @@
 // Math.random. The streams per offer are keyed `offer:<seed>:<poiId>:<slot>:<k>:<stream>`, where
 // slot is an index (always-on) or `b<i>` (budget), and k counts the offers that slot has held: `life` (how long it lasts), `spec` (what it is), `route`
 // (the mission planner's rolls — handed out by routeRng). Per-POI streams (names, people, the
-// generic giver's expiry centre) are keyed `poi:<seed>:<poiId>:<what>`. Where a budget slot refills
+// generic giver's expiry center) are keyed `poi:<seed>:<poiId>:<what>`. Where a budget slot refills
 // is keyed `budget:<seed>:<slot>:<k>:place`. The budget couples places' timing to one another — the
 // accepted cost (pois.md) — so its events replay in GLOBAL time order (advance()).
 //
@@ -279,7 +279,7 @@ export class OfferBoard {
         this._slots = []              // every slot on the board: always-on first, then the budget
         this._rollNames()
 
-        // Deterministic source order: the roster list's order is an assignment artefact, so sort by
+        // Deterministic source order: the roster list's order is an assignment artifact, so sort by
         // id — the same discipline poi.js follows for placement.
         const ids = [...this._pois.keys()].sort()
         this._givers = ids.filter(id => this._postsAnything(this._pois.get(id).type))
@@ -459,7 +459,7 @@ export class OfferBoard {
     }
 
     /**
-     * Forget every memoised route. Routes hold live centerline references, so this is MANDATORY
+     * Forget every memoized route. Routes hold live centerline references, so this is MANDATORY
      * when the play network is swapped under the board (a seed change, a water-exclusion change) —
      * otherwise the board would pin a dead RoadSystem and quote routes that no longer exist.
      */
@@ -510,7 +510,7 @@ export class OfferBoard {
         return best
     }
 
-    /** Slot states at a POI, for the map's grey-when-empty diamond: [{state, family}]. */
+    /** Slot states at a POI, for the map's gray-when-empty diamond: [{state, family}]. */
     slotStates (poiId, nowH) {
         this.advance(nowH)
         return this._at(poiId).map(s => ({
@@ -547,7 +547,7 @@ export class OfferBoard {
     complete (offerId, nowH, grade = null) { return this._lock(offerId, nowH, 'done', grade) }
 
     /**
-     * A taken offer was CANCELLED — the player phoned the customer (the cancel button is the only
+     * A taken offer was CANCELED — the player phoned the customer (the cancel button is the only
      * caller). The slot locks exactly as for a completion: never free, even when the original timer
      * has already run out.
      */
@@ -772,7 +772,7 @@ export class OfferBoard {
      * sibling's THING (unless its source posts only one — the food vendor's takeout, the yard's
      * firewood), nor its DESTINATION: a POI (a fetch's is its pickup) or a roadside place name.
      *
-     * Resolved oldest-first: each older sibling is planned first (memoised), so older offers never
+     * Resolved oldest-first: each older sibling is planned first (memoized), so older offers never
      * change under the player; only the newcomer yields. A destination is avoided by handing the
      * planner the used POI ids, and a roadside name re-rolls until it differs. A repeated thing, or
      * a newcomer left with no route (a strict wish with every candidate used, or none in reach),
@@ -780,7 +780,7 @@ export class OfferBoard {
      *
      * @param {object} offer
      * @param {(offer:object, excludePoiIds:Set<string>) => object|null} planOne — the mission
-     *        planner for one offer (main.js wraps MissionSystem.planOffer); memoised here on
+     *        planner for one offer (main.js wraps MissionSystem.planOffer); memoized here on
      *        `offer.route`, and `route.placeName` is set on a roadside drop.
      */
     planDistinct (offer, planOne) {

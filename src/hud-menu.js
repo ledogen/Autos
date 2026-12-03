@@ -9,7 +9,7 @@
  * It owns no actions. Every row is a .hud-icon whose click handler already does its job, so selecting is a click().
  * FEAT-351 (DEC-579, DEC-581): the Roamer list is two-direction, top to bottom Job details (while a job is in hand), Truck, Inventory,
  * Close menu, Camp, Tow, and the job's "abandon job" button LAST (DEC-557's outcome). The cursor STARTS on Close menu: up is "look at
- * something", down is "do something". Greyed rows (the park zone locked, or abandon unparked) stay on the list, dimmed with "park first",
+ * something", down is "do something". Grayed rows (the park zone locked, or abandon unparked) stay on the list, dimmed with "park first",
  * and the cursor STOPS on them so a row is always the same number of presses away; a release on one only pulses the PARK stencil.
  * The list STOPS at its ends (DEC-560: no wrap). Nothing but Close menu can act → the stencil pulses on open.
  *
@@ -29,13 +29,13 @@ const abandon = () => { const b = document.getElementById('job-cancel'); return 
 
 /** DEC-581: a row that cannot act now (the park zone is locked, or the abandon button is unparked). The cursor STOPS on it; a release there only shows the park hint. */
 const greyed = el => el.id === 'job-cancel' ? el.classList.contains('unparked')
-  : !!el.closest('#camp-row[style*="none"], #recovery-row[style*="none"]') ||   // DEC-588: main.js hides these where they do not apply; the CSS keeps the row, greyed
+  : !!el.closest('#camp-row[style*="none"], #recovery-row[style*="none"]') ||   // DEC-588: main.js hides these where they do not apply; the CSS keeps the row, grayed
     (!!el.closest('#park-zone.locked') && !el.matches('#inv-icon.ready'))
 /** The park hint is truthful only when PARKING is what is missing (body.rolling) for a row that needs it; a camp with no site, or a tow where none is offered, shows nothing. */
 const needsPark = el => document.body.classList.contains('rolling') && (el.id === 'job-cancel' || !!el.closest('#park-zone')) && !el.closest('#camp-row')   // FEAT-350: Inventory opens moving
 
 /** Every row of the list, top to bottom as drawn (DEC-579: Job details, Truck, Inventory, Close menu, Camp, Tow; index.html `order`),
- *  then the abandon button. Greyed rows are walked too (DEC-581), so a row is always the same number of presses away. */
+ *  then the abandon button. Grayed rows are walked too (DEC-581), so a row is always the same number of presses away. */
 const usable = () => [...document.querySelectorAll('#hud-icons .hud-icon')]
   .filter(el => el.offsetParent !== null && (el.id !== 'close-icon' || document.body.classList.contains('roamer')))
   .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
@@ -75,7 +75,7 @@ pad.hudMenu = {
   select () {
     const el = sel
     close()
-    if (el && greyed(el)) { if (needsPark(el)) hintPark() }   // DEC-581/588: a release on a greyed row does nothing, but shows the park hint when parking is what is missing
+    if (el && greyed(el)) { if (needsPark(el)) hintPark() }   // DEC-581/588: a release on a grayed row does nothing, but shows the park hint when parking is what is missing
     else if (el && items().includes(el)) el.click()
   },
   cancel: close,

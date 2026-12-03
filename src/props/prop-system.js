@@ -140,7 +140,7 @@ export class PropSystem {
         // free list (use high indices first so low slots fill contiguously)
         const free = []
         for (let i = perVariant - 1; i >= 0; i--) free.push(i)
-        // geoMaxY caches the unscaled prop height for the PERF-07 bake's canopy-centre h0. The
+        // geoMaxY caches the unscaled prop height for the PERF-07 bake's canopy-center h0. The
         // per-instance ground-fit factor (aShadowK) lives only on the bake scratch meshes.
         if (!entry.geo.boundingBox) entry.geo.computeBoundingBox()
         const key = cat + '#' + v
@@ -189,7 +189,7 @@ export class PropSystem {
 
     // ── PERF-07 baked prop shadows ──────────────────────────────────────────────────────
     // The shadow-bake system (world atlas) is owned by main.js (it needs the WebGL renderer, absent
-    // headless). setShadowBake wires it; _commitChunk marks a chunk's tile (+ neighbours) dirty so
+    // headless). setShadowBake wires it; _commitChunk marks a chunk's tile (+ neighbors) dirty so
     // its silhouettes bake once (from the scratch scene — _buildBakeScene). castShadow follows the
     // mode (realtime OR baked, never both).
     this._shadowBake = null
@@ -588,22 +588,22 @@ export class PropSystem {
     if (chunk.mode !== 'bbonly') this._registerCollidables(ck, chunk)
     perfAdd('props.commit.collide', performance.now() - _c2)
 
-    // PERF-07: this chunk's props changed → (re)bake its shadow tile and its neighbours' (silhouettes
+    // PERF-07: this chunk's props changed → (re)bake its shadow tile and its neighbors' (silhouettes
     // cross chunk seams). The bake system slices the work; a no-op when realtime casting / headless.
     // Billboard-only ring chunks take NO tile of their own (see _chunkMode) — they mark on promotion
-    // instead — but their trees still shade the DRAWN neighbour beside them. Measured after a spawn
-    // (2026-10-02): a ring-edge tile baked before its outer neighbour had scattered was short ~4,000
-    // texels (≈250 m² of shadow) until that neighbour was promoted. So a bbonly commit re-queues the
-    // drawn neighbours it touches.
+    // instead — but their trees still shade the DRAWN neighbor beside them. Measured after a spawn
+    // (2026-10-02): a ring-edge tile baked before its outer neighbor had scattered was short ~4,000
+    // texels (≈250 m² of shadow) until that neighbor was promoted. So a bbonly commit re-queues the
+    // drawn neighbors it touches.
     this._markShadowTiles(cx, cz, chunk.mode !== 'bbonly')
   }
 
   /**
    * PERF-07: queue chunk (cx,cz)'s own shadow tile (at the FRONT, when `own`) plus its DRAWN live
-   * neighbours' tiles. Every prop-change mark routes through here instead of the bake system's
-   * old mark-all-8-neighbours path, which also queued bbonly ring-edge neighbours — tiles nothing looks at up
+   * neighbors' tiles. Every prop-change mark routes through here instead of the bake system's
+   * old mark-all-8-neighbors path, which also queued bbonly ring-edge neighbors — tiles nothing looks at up
    * close (measured 2026-10-04, seed 3219501713: 24 of 59 spawn bakes, ~40 % of a 20 s drive's bake
-   * CPU ms). Skipped neighbours are never lost: a bbonly one is marked on promotion (_syncChunkLod),
+   * CPU ms). Skipped neighbors are never lost: a bbonly one is marked on promotion (_syncChunkLod),
    * and an ABSENT one marks itself when it commits drawn (_commitChunk) — baking it earlier would
    * stamp a tile that is re-baked on arrival anyway (or, if it arrives bbonly, never wanted).
    */
@@ -807,15 +807,15 @@ export class PropSystem {
     const wasBBOnly = chunk.mode === 'bbonly'
     this._chunks.delete(ck)
     this._unregisterCollidables(ck)
-    // PERF-07: this chunk's props are gone → re-bake still-live neighbours so their tiles drop the
-    // departed silhouettes (a neighbour still in-ring re-bakes without them; its own tile is reused
+    // PERF-07: this chunk's props are gone → re-bake still-live neighbors so their tiles drop the
+    // departed silhouettes (a neighbor still in-ring re-bakes without them; its own tile is reused
     // by whichever chunk lands on the toroidal slot next). Billboard-only chunks never baked.
     if (!wasBBOnly) this._markShadowTiles(cx, cz, true)
   }
 
   /**
    * BUG-132: the ground of terrain chunk (cx, cz) changed (terrain setRecarveHook). Release every live
-   * chunk with a prop standing on it — its own, and a neighbour whose tree cluster spills over the
+   * chunk with a prop standing on it — its own, and a neighbor whose tree cluster spills over the
    * border (seed 1791962762: an aspen 2.65 m deep in the next chunk's new fill) — and restart a
    * scatter in flight there, which was sampling the old ground. They re-scatter on the new ground.
    */
@@ -848,7 +848,7 @@ export class PropSystem {
    * permanent and the play window is a rolling 320 m band, so a tree placed on honestly-empty
    * ground can have a road appear through it later, and nothing ever re-checked it. Measured
    * 2026-09-05 on story→free-roam→reseed: 21 trees/bushes/rocks inside the 9 m exclusion, worst a
-   * bush 1.35 m off the centreline — placed by a scatter whose 990 road queries all ran against a
+   * bush 1.35 m off the centerline — placed by a scatter whose 990 road queries all ran against a
    * present, covering network. That is why no "regenerate at time T" fix works (all three attempts
    * produced byte-identical violations): at any single instant the registered set is incomplete
    * relative to what it becomes. Re-testing when the ROADS change is the only thing that closes it.
@@ -863,8 +863,8 @@ export class PropSystem {
    * which is exactly where PERF-26/28 spent their effort. The naive full sweep measured 14.15 ms
    * for 4016 live placements (≈0.29 ms/chunk), which is a visible stutter on its own and ~4× that
    * on the slow-device proxy. Two bounds, both cheap:
-   *   • a chunk-level pre-filter — ONE query at the chunk centre out to (half-diagonal + exclusion)
-   *     rules out every prop in it at once, since a prop can be at most half a diagonal from centre;
+   *   • a chunk-level pre-filter — ONE query at the chunk center out to (half-diagonal + exclusion)
+   *     rules out every prop in it at once, since a prop can be at most half a diagonal from center;
    *   • a per-call chunk budget with a round-robin cursor, so a sweep costs a bounded few ms and
    *     the rest of the ring is covered by the next adopts.
    * Budgeting is safe because the guarantee is EVENTUAL: a road that appears under a tree is a
@@ -875,9 +875,9 @@ export class PropSystem {
    * PERF-33 moved that guarantee off the adopt: an adopt now OWES a whole-ring pass and the frame
    * loop pays it a couple of chunks per frame (owePropSweep in main.js), so a parked truck completes
    * it too. Story mode's go-live passes Infinity — one pass behind the loading screen, since its
-   * region freeze means no adopt ever fires. The caller decides; this method honours the number.
+   * region freeze means no adopt ever fires. The caller decides; this method honors the number.
    *
-   * @param {(x, z, keepOut) => boolean} roadClear - true when NO road centreline is within keepOut.
+   * @param {(x, z, keepOut) => boolean} roadClear - true when NO road centerline is within keepOut.
    * @param {number} exclusion - FLORA_PARAMS.scatter.roadExclusion.
    * @param {number} budget - chunks to examine this call; Infinity = the whole live ring.
    * @returns {number} chunks dropped (0 on the overwhelmingly common no-change adopt).
@@ -886,7 +886,7 @@ export class PropSystem {
     if (!roadClear || !(exclusion > 0) || this._chunks.size === 0) return 0
     const keys = [...this._chunks.keys()]
     const n = keys.length
-    // Half the chunk's diagonal: the furthest a placement can sit from its centre.
+    // Half the chunk's diagonal: the furthest a placement can sit from its center.
     const CH = this._chunkSize
     const reach = CH * Math.SQRT1_2 + exclusion
     const start = this._roadScanCursor % n
@@ -910,7 +910,7 @@ export class PropSystem {
     // cursor back by the doomed keys that sat BEFORE it, or the next call starts one chunk late per
     // drop and those chunks are never examined — the owed pass is exactly one ring of visits, so a
     // skipped chunk kept its props on the road for good (measured: free-roam reseed 6 → 3015284719,
-    // 152 props left inside the exclusion; every drop skipped its neighbour).
+    // 152 props left inside the exclusion; every drop skipped its neighbor).
     let next = (start + take) % n
     next -= doomed.filter(d => d[2] < next).length
     this._roadScanCursor = next
@@ -928,7 +928,7 @@ export class PropSystem {
   update(worldX, worldZ, ringChunks, hardX = null, hardZ = null, bbRingChunks = null, motion = null, budget = null) {
     const cs = this._chunkSize
     const ccx = Math.floor(worldX / cs), ccz = Math.floor(worldZ / cs)
-    this._ccx = ccx; this._ccz = ccz               // PERF-21: LOD ring centre
+    this._ccx = ccx; this._ccz = ccz               // PERF-21: LOD ring center
     this._impostors?.updateHeads()                  // BUG-133: the head spots' pose + output for the billboard shader
     this._fullRing = ringChunks                    // beyond this (to bbRing) = billboard-only trees
     // The billboard-only outer ring streams ONLY when impostors are active — headless (gates) and
@@ -945,7 +945,7 @@ export class PropSystem {
           this._scatterSet.add(ck)
         }
       }
-    // PERF-33: re-score EVERY frame against the current centre + travel direction. The score used to
+    // PERF-33: re-score EVERY frame against the current center + travel direction. The score used to
     // be frozen at enqueue time and re-sorted only when something new arrived, so after moving, the
     // queue served chunks by where the player USED to be. ≤ a few dozen entries — trivial.
     // PERF-34: a litter-only job (cover + zone rocks of a chunk that already has its base props)
@@ -1042,7 +1042,7 @@ export class PropSystem {
   }
 
   /**
-   * PERF-33: the stream centre JUMPED (teleport, spawn, free-cam placement). update() already drops
+   * PERF-33: the stream center JUMPED (teleport, spawn, free-cam placement). update() already drops
    * queued and active work that left the ring and re-scores the rest near-then-ahead every frame, so
    * the stale backlog clears itself; what a jump adds is the fill burst, so the ground around the
    * arrival point fills at load speed instead of the 3 ms play drip.
@@ -1231,7 +1231,7 @@ export class PropSystem {
    * Returns [{ normal:THREE.Vector3, depth, contactPoint:THREE.Vector3 }] — the SAME shape main.js
    * queryContacts emits (normal out of solid, depth > 0, contactPoint on the solid surface), so the
    * splice is just `hits.push(...propSystem.queryProps(cx,cy,cz,r))`. The surface point is the query
-   * centre walked back along -normal by (r - depth) (the sphere penetrates the solid by `depth`).
+   * center walked back along -normal by (r - depth) (the sphere penetrates the solid by `depth`).
    * Pass `out` (main.js: the wheel's hits array) to append in place — no per-query array (S-49).
    */
   queryProps(cx, cy, cz, r, out = []) {
@@ -1258,7 +1258,7 @@ export class PropSystem {
         }
       }
       if (hit) {
-        const t = r - hit.depth   // distance from query centre to the solid surface along -normal
+        const t = r - hit.depth   // distance from query center to the solid surface along -normal
         out.push({
           normal: new THREE.Vector3(hit.nx, hit.ny, hit.nz),
           depth: hit.depth,

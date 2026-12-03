@@ -1,25 +1,25 @@
 /**
  * src/tire-contact.js — FEAT-70: the tire's contact with the ground, solved for the CYLINDER it is
  * (owner ruling 2026-11-03: option A, three lines across the width; the surface normal at the pressure
- * centre, owner 2026-11-12, PERF-39 — the 11-03 radial edge normal popped tires on grazed kerbs).
+ * center, owner 2026-11-12, PERF-39 — the 11-03 radial edge normal popped tires on grazed curbs).
  *
  * It replaces the tire-envelope stencil (main.js queryContacts, 4 rings × 8 directions around the
- * hub). That stencil sampled all around the hub, so it was a SPHERE: a kerb beside the tire lifted
+ * hub). That stencil sampled all around the hub, so it was a SPHERE: a curb beside the tire lifted
  * the hub 76 mm (real tire: 0), a 15 cm step lifted it 74 mm in one 2 mm step at a ring seam (exact
  * 3 mm), and on real roads it read 9 mm off at p50 / 66 mm at p99 (Spare's measurement, ticket).
  *
  * The tire is a solid cylinder: radius r, width w, axis along the wheel's spin axle A. For three
- * lines across the tread (both edges and the centre) the surface is followed along the rolling
+ * lines across the tread (both edges and the center) the surface is followed along the rolling
  * direction under the hub, and the point CLOSEST to the axle line wins:
  *   depth  = r − its distance to the axle (exact solid-cylinder penetration at those lines)
- *   point  = the lines' closest points weighted by their depth: the tread's pressure centre, where
- *            physics.js applies the tire's forces. On level ground that is the centre line, at a kerb
+ *   point  = the lines' closest points weighted by their depth: the tread's pressure center, where
+ *            physics.js applies the tire's forces. On level ground that is the center line, at a curb
  *            under one edge it is that edge. (The deepest point alone sat at an edge on level ground —
  *            the first line wins a tie, a hair of roll picks one — and both drive wheels' push half a
  *            tread off the same side turned the truck 5° in 3 s of straight full throttle, 2026-11-05.)
- *   normal = the ground's own surface normal at that pressure centre. PERF-39 (owner, 2026-11-12) —
- *            from 11-03 the edge normal was RADIAL (edge → axle), so a kerb pushed the wheel back.
- *            Grazing a kerb, the corner sits ahead of the hub on the edge line, deep, its force
+ *   normal = the ground's own surface normal at that pressure center. PERF-39 (owner, 2026-11-12) —
+ *            from 11-03 the edge normal was RADIAL (edge → axle), so a curb pushed the wheel back.
+ *            Grazing a curb, the corner sits ahead of the hub on the edge line, deep, its force
  *            tilted backwards: one wheel braked hard and the truck yawed (a 3° climb at 45 mph: 125 kN
  *            on the rim, 28° of yaw). test/kerb-graze.mjs, 72 runs at 45 / 25 / 10 % tire: radial
  *            popped 12 / 14 / 23, legacy 4 / 4 / 4, this 3 / 4 / 8. Do not put the radial normal back.
@@ -28,8 +28,8 @@
  * minimum on smooth ground: 3 × (9 + 10) = 57 height samples per wheel, vs the stencil's 33 — measured
  * 1.9× its cost parked on a junction pad (397 vs 208 µs a frame for four wheels, wip/feat-70/perf.mjs);
  * 13 + 12 was no more accurate on real roads (p99 2.0 mm against a dense exact cylinder).
- * A hub centre BELOW the ground is a buried wheel, not a contact: the depth there is the half-space
- * measure h + r − cy, unbounded, which is what physics.js's tunnelling failsafe keys on.
+ * A hub center BELOW the ground is a buried wheel, not a contact: the depth there is the half-space
+ * measure h + r − cy, unbounded, which is what physics.js's tunneling failsafe keys on.
  *
  * A TILTED tire (truck on its side, mid-roll) is solved differently. The lines measure distance to the
  * axle LINE, unbounded along the axle, so with the axle near the ground normal every line sees the
@@ -39,7 +39,7 @@
  * width included: depth = (w/2)·|n·A| + r·√(1 − (n·A)²) − the hub's height over the plane — and is
  * that alone past TILT_HI. On smooth ground the two agree to a few mm at TILT_LO, so the blend is
  * gentle. An upright tire (any slope; the axle lies along the ground) never reaches TILT_LO.
- * ponytail: a tilted tire reads the ground as the plane under its hub — a kerb under a tire mid-roll is
+ * ponytail: a tilted tire reads the ground as the plane under its hub — a curb under a tire mid-roll is
  * not seen; a cap-face line solve if that ever matters.
  *
  * Approximations, flagged (ticket): one contact per surface, the deepest; a feature narrower than the
@@ -56,9 +56,9 @@
 // the 3 samples it would save are not worth sitting on the gate's edge.
 // smooth (m), PERF-49 lever C (owner, 2026-11-14, DEC-208): when every second difference of a line's coarse heights is
 // within it and the row has ONE interior minimum, the golden-section refine is replaced by one sample at the vertex of the
-// parabola through the minimum and its two neighbours. The squared distance to the axle is exactly quadratic along the
+// parabola through the minimum and its two neighbors. The squared distance to the axle is exactly quadratic along the
 // line on any PLANE, so flat and evenly sloped ground stays exact; on gently curved ground the vertex sample is a true
-// surface point a hair off the closest one (depth can only read low, never high). An edge, a kerb lip or a pothole breaks
+// surface point a hair off the closest one (depth can only read low, never high). An edge, a curb lip or a pothole breaks
 // the bound and keeps the full refine at any speed. APPROXIMATION, flagged: the error is in the ticket. 0 = always refine.
 export const TIRE_CONTACT = { coarse: 9, refine: 10, smooth: 0.001 }
 const GOLD = (3 - Math.sqrt(5)) / 2       // 0.382 — the golden section of the larger side
@@ -70,7 +70,7 @@ const _line = {}
 /**
  * @param {(x: number, z: number) => number} heightAt      ground height
  * @param {(x: number, z: number) => {x,y,z}} normalAt     ground unit normal
- * @param {number} cx,cy,cz   hub centre
+ * @param {number} cx,cy,cz   hub center
  * @param {number} r          tire radius (the caller's effective radius — out-of-round included)
  * @param {number} w          tire width
  * @param {{x,y,z}} A         the spin axle, unit
@@ -98,7 +98,7 @@ export function tireContact (heightAt, normalAt, cx, cy, cz, r, w, A, out) {
   const px = qx + dp * n.x, py = qy + dp * n.y, pz = qz + dp * n.z
   out.depth = depth
   out.px = L ? (1 - k) * L.px + k * px : px; out.py = L ? (1 - k) * L.py + k * py : py; out.pz = L ? (1 - k) * L.pz + k * pz : pz
-  // The ground's normal at the blended contact point, as the tread's is (PERF-39). Over a kerb face the hub's own
+  // The ground's normal at the blended contact point, as the tread's is (PERF-39). Over a curb face the hub's own
   // normal is near horizontal, so the blend runs there too: blending normals instead kept a backward push.
   const nc = normalAt(out.px, out.pz)
   out.nx = nc.x; out.ny = nc.y; out.nz = nc.z
@@ -138,7 +138,7 @@ function treadContact (heightAt, normalAt, h0, cx, cy, cz, r, w, A, out) {
     if (den > 0) rho2(-r + hs * km + hs * Math.max(-1, Math.min(1, (_v[km - 1] - _v[km + 1]) / (2 * den))))
     // Otherwise refine EVERY coarse local minimum, not just the best: an edge's basin can be narrower than the
     // 6 cm spacing, so its one sample can lose to the ground under the hub while the edge itself is
-    // closer (a kerb 28 cm ahead read 20 mm low that way).
+    // closer (a curb 28 cm ahead read 20 mm low that way).
     else for (let k = 0; k < COARSE; k++) {
       if ((k > 0 && _v[k - 1] < _v[k]) || (k < COARSE - 1 && _v[k + 1] < _v[k])) continue
       // Golden-section search on a BRACKETING TRIPLE a ≤ b ≤ c, f(b) ≤ f(a), f(c): b is the best point

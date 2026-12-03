@@ -4,7 +4,7 @@
  * Dirt-cheap, self-contained dust/dirt kick-up behind the wheels. Stylized soft
  * billboard puffs drawn from a fixed pool — no per-frame allocation, one shared
  * procedural texture (no image assets — matches the project's D-01 "procedural
- * vertex colour only" discipline in road-mesh.js / terrain.js).
+ * vertex color only" discipline in road-mesh.js / terrain.js).
  *
  * RENDERING (PERF-21): ONE InstancedMesh of camera-facing quads — a custom shader
  * billboards each instance in view space. The previous implementation used one
@@ -34,7 +34,7 @@
  *
  * TWO KINDS, ONE POOL, ONE DRAW CALL: a per-particle `kind` flag selects the integrator and fade.
  * Puffs (kind 0) are the soft drifting haze described above. Grit (kind 1) is a slice of the same
- * emission budget spawned as small opaque ballistic grains — material a ROLLING tyre lifts and
+ * emission budget spawned as small opaque ballistic grains — material a ROLLING tire lifts and
  * drops, which is what keeps the no-slip trail from being pure haze. That slice scales with the
  * surface (GRIT_FRACTION_PAVED → _LOOSE): least on tarmac, more on dirt, and always well short of
  * the wheelspin case, which is dirt-spray.js's job. Grit is deliberately NOT a dirt-spray clod:
@@ -66,22 +66,22 @@ const CONTACT_BAND   = 0.28    // m — wheel-bottom within this of the ground c
 const SPEED_FLOOR    = 1.6     // m/s — below this a rolling wheel makes no dust
 const SLIP_KICK       = 0.5    // fraction of contact-patch slip velocity the puff is kicked out backward
 
-// ── Grit: opaque specks lifted by a ROLLING tyre ─────────────────────────────
+// ── Grit: opaque specks lifted by a ROLLING tire ─────────────────────────────
 // A slice of the emission budget spawns solid little grains instead of haze, so the no-slip
 // on-road trail has something crisp in it. These are NOT dirt-spray clods (dirt-spray.js) —
-// nothing is being flung by a spinning tyre here, the tread is just picking loose surface
+// nothing is being flung by a spinning tire here, the tread is just picking loose surface
 // material up and dropping it, so the throw is a fraction of a clod's and mostly straight up.
 // Share of dust spawns that come out as grit instead of a puff, lerped by surface: tarmac has only
-// the loose scatter lying on it, dirt is loose material all the way down, so a rolling tyre lifts
-// far more of it. The loose end stays well under dirt-spray.js's 90 clods/s/wheel — grit is a tyre
-// picking material up, wheelspin is a tyre digging it out, and they must not read as the same event.
+// the loose scatter lying on it, dirt is loose material all the way down, so a rolling tire lifts
+// far more of it. The loose end stays well under dirt-spray.js's 90 clods/s/wheel — grit is a tire
+// picking material up, wheelspin is a tire digging it out, and they must not read as the same event.
 const GRIT_FRACTION_PAVED = 0.15
 const GRIT_FRACTION_LOOSE = 0.35
 const GRIT_SCALE_MIN = 0.020   // m — grains, smaller than dirt-spray clods
 const GRIT_SCALE_MAX = 0.045   // m
 const GRIT_LIFE_MIN  = 0.35    // s — short: they arc up and land
 const GRIT_LIFE_MAX  = 0.80    // s
-const GRIT_RISE_MIN  = 0.55    // m/s — the whole lift a rolling tyre gives
+const GRIT_RISE_MIN  = 0.55    // m/s — the whole lift a rolling tire gives
 const GRIT_RISE_MAX  = 1.40    // m/s
 const GRIT_BACK_MIN  = 0.40    // m/s — trailing off the back of the contact patch
 const GRIT_BACK_MAX  = 1.30    // m/s
@@ -90,7 +90,7 @@ const GRIT_LAT       = 0.85    // m/s — random sideways kick along the wheel's
 const GRIT_JITTER    = 0.20    // m/s — small isotropic noise on top so the lateral spread isn't
                                // a clean two-sided fan
 const GRIT_SPAWN_R   = 0.22    // m — grains spawn anywhere in this disc around the contact patch
-                               // (uniform by area), not at the wheel centreline — a point source
+                               // (uniform by area), not at the wheel centerline — a point source
                                // reads as a fountain, and a real contact patch is a footprint
 const GRIT_GRAVITY   = 9.8     // m/s² — ballistic, no drag
 const GRIT_OPACITY   = 0.92    // near-solid: the point of these is that they read as material
@@ -104,7 +104,7 @@ const KIND_GRIT = 1
 /**
  * The soft round puff texture, built once on a small canvas (procedural — no asset file) and shared
  * by all three billboard systems (dust, smoke.js, dirt-spray.js). White radial gradient, fully
- * transparent at the rim, so the per-instance tint colours it and per-instance opacity fades it out.
+ * transparent at the rim, so the per-instance tint colors it and per-instance opacity fades it out.
  * Never mutated after build. Lazy: headless gates import this module without a `document`.
  */
 let _puffTex = null
@@ -140,9 +140,9 @@ function puffTexture () {
  * the billboard — and changes shade as it drifts across a shadow edge. three r184 builds that depth texture with a
  * compare function for PCFShadowMap (WebGLShadowMap:263, LessEqual — this renderer has no reversed depth), so it MUST
  * be a `sampler2DShadow`; texture() then returns 1 = lit, 0 = shadowed (bilinear PCF between).
- * SUN_SHADE_LIFT: the centre is moved 2 m toward the sun before the compare. Along the light's ray that changes only
- * depth, so it is a depth bias in metres: a puff sitting on the ground never reads as shaded by the ground under it
- * (at a grazing sun one 0.25 m texel spans metres of depth), while a hill's shadow, cast from tens of metres away,
+ * SUN_SHADE_LIFT: the center is moved 2 m toward the sun before the compare. Along the light's ray that changes only
+ * depth, so it is a depth bias in meters: a puff sitting on the ground never reads as shaded by the ground under it
+ * (at a grazing sun one 0.25 m texel spans meters of depth), while a hill's shadow, cast from tens of meters away,
  * still lands. Outside the map's 0..1 box reads as lit.
  */
 export const SUN_SHADE_UNIFORMS = {
@@ -329,7 +329,7 @@ export class DustSystem {
   }
 
   /**
-   * Spawn one opaque grain lifted (not flung) by the rolling tyre. Ballistic and short-lived:
+   * Spawn one opaque grain lifted (not flung) by the rolling tire. Ballistic and short-lived:
    * a small hop up and a small drift out the back, then it lands and is gone.
    * @param {number} rgtX,rgtZ  world-space unit vector along the wheel's lateral (body +X) axis
    */
@@ -354,7 +354,7 @@ export class DustSystem {
     part.gy = groundY
 
     // Spawn anywhere in a disc around the contact patch. sqrt() on the radius makes it uniform by
-    // AREA — without it grains bunch at the centre and the point-source look survives the change.
+    // AREA — without it grains bunch at the center and the point-source look survives the change.
     const sr = GRIT_SPAWN_R * Math.sqrt(Math.random())
     const sa = Math.random() * Math.PI * 2
     part.x = x + Math.cos(sa) * sr
@@ -376,7 +376,7 @@ export class DustSystem {
 
     part.kind = KIND_PUFF
 
-    // Colour: dirt we're driving on, lifted toward white so airborne dust catches light.
+    // Color: dirt we're driving on, lifted toward white so airborne dust catches light.
     // Per-puff brightness jitter keeps a stylized cloud from reading as a flat decal.
     this._dustColor.set(p.dustColor ?? 0xc9b79a)
     const jitter = 0.85 + Math.random() * 0.3
@@ -388,7 +388,7 @@ export class DustSystem {
     part.age = 0
     part.life = LIFE_MIN + (LIFE_MAX - LIFE_MIN) * (0.4 + 0.6 * intensity) * (0.8 + Math.random() * 0.4)
     part.scale0 = SCALE_MIN + (SCALE_MAX - SCALE_MIN) * Math.random()
-    // Opacity scales with how hard the tyre works AND the road factor (faint on tarmac) — density
+    // Opacity scales with how hard the tire works AND the road factor (faint on tarmac) — density
     // is left untouched so on-road dust stays a full-coverage thin haze rather than sparse pops.
     part.peak = PEAK_OPACITY * Math.min(1, 0.35 + intensity) * (opacityScale ?? 1)
 
@@ -565,7 +565,7 @@ export class DustSystem {
       const wx = px + r.x, wy = py + r.y, wz = pz + r.z
 
       const groundY = groundYAt ? groundYAt(wx, wz) : 0
-      // In contact if the tyre bottom is within CONTACT_BAND of the ground.
+      // In contact if the tire bottom is within CONTACT_BAND of the ground.
       const wheelBottom = wy - (params._wheelRadius?.[i] ?? params.wheelRadius)   // FEAT-330: this corner's tire
       if (wheelBottom - groundY > CONTACT_BAND) { this._emitAccum[i] = 0; continue }
 

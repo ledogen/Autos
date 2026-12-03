@@ -105,7 +105,7 @@ export function recoveryCard (s) {
  * FEAT-162 amendment 5 (owner, 2026-11-05): the mobile tire service — a call-out that fixes, on the spot,
  * every corner with a flat, a ruined tire (at 0) or a collapsed wheel, no spare needed. A dead tire or
  * wheel is replaced with the stock part, new; a sound tire with no air is patched. Dearer than the shop
- * [DEFAULT]: (the shop's price for the same parts + its labour) × roadsideMarkup, plus the tow's
+ * [DEFAULT]: (the shop's price for the same parts + its labor) × roadsideMarkup, plus the tow's
  * call-out, all × the day tier. The time [DEFAULT]: the tow's wait from the nearest shop (`shopTow`),
  * then the fitting. The dead parts go with the service — each sells for half its price × 0.
  * Returns { price, km, hours, jobs: [{ corner, tire, wheel }] }, or null (nothing to fix, no shop).
@@ -179,7 +179,7 @@ export const swapCornerHours = (inventory) => 2 * spareFitHours(inventory)
 /**
  * Fit a part the player can swap by hand (`roadside: true` in data/parts.js — the spare air filter,
  * items.md, ratified): the part at inventory entry `index` goes on its socket with its wear, and the one
- * that comes off takes the room it left, with its own. Returns the labour hours (the socket's), or -1
+ * that comes off takes the room it left, with its own. Returns the labor hours (the socket's), or -1
  * with nothing changed.
  */
 export function fitRoadside (parts, inventory, index) {

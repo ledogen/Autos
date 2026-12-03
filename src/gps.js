@@ -50,7 +50,7 @@ const UT_OFF       = -0.2
 const STAND_BEHIND = 10     // m back along the road, opposite the route, from where the truck stood at accept
 export const START_GONE_M = 20   // m the truck travels (either way) from where it accepted before the start board goes
 // FEAT-218: an objective further than this from the route's last road point is OFF the road: it gets the turn arrow, not the ring.
-const OFFROAD_M    = 3      // a demolition target stands ~5 m off the centreline; a courier's end is on it
+const OFFROAD_M    = 3      // a demolition target stands ~5 m off the centerline; a courier's end is on it
 // FEAT-297 (DEC-434): the marker over an off-road objective: points straight down, spins about the vertical, bobs.
 const OBJ_ARROW_H   = 3.0   // m: its height, tip to tail
 const OBJ_MARGIN    = 1.5   // m: the tip hovers this far above the objective's roof; real geometry at a fixed world spot (FEAT-316, owner 11-20: no scaling, no keeping it on screen)
@@ -66,16 +66,16 @@ const REACQUIRE_M  = 40     // lateral error that forces a full-route re-scan
 // second visit to the same place.
 const REVISIT_M     = 10    // m
 const REVISIT_ARC_M = 150   // m
-// Progress search window, in baked vertices (× BAKE_DS for metres). The forward reach used to be
+// Progress search window, in baked vertices (× BAKE_DS for meters). The forward reach used to be
 // 40 vertices — 240 m — which is far more than a frame of travel and long enough to see the RETURN
-// leg of a hairpin. On a tight switchback the outbound and inbound legs pass within a few metres,
+// leg of a hairpin. On a tight switchback the outbound and inbound legs pass within a few meters,
 // so the far leg wins the nearest test and `s` snaps ~55 m up the route: the chevron lattice
 // teleports past the bend and the driver watches them vanish. 15 vertices (90 m) still swallows any
 // plausible per-frame advance (~4 m at 145 km/h on a 100 ms frame) with 20× margin, while staying
 // well inside the ~50 m at which this network's hairpins fold back on themselves.
 const FWD_V        = 15
 const BACK_V       = 8
-// The overlay's one colour — chevrons, junction arrow and destination ring share the material.
+// The overlay's one color — chevrons, junction arrow and destination ring share the material.
 export const GPS_COLOR = 0x66e0ff
 // FEAT-238 / DEC-329: at night the overlay's OWN glow drops to this fraction of its day value (a faint
 // trace so the far chevrons stay findable) and the headlights light the glyphs instead.
@@ -93,7 +93,7 @@ const GPS_LIT_GAIN = 2.5     // night diffuse gain: the grazing headlight on a f
  * and the physics all read `RoadSystem.runProfile(s, runKey).gradeY`, a later pipeline stage, and
  * the two disagree by a per-run offset of up to 27 m. Measured over 12 k baked vertices (seed 6):
  * gradeAt lands 5.6 % of chevrons BELOW the road (depth-tested away → "they disappear") and 7.2 %
- * more than a metre ABOVE it ("floating in the sky"), which is exactly the reported symptom set.
+ * more than a meter ABOVE it ("floating in the sky"), which is exactly the reported symptom set.
  * runProfile tracks the real surface to 0.09 m at p90 — including at run ends, where the junction
  * arrow stands. So GPS bakes from runProfile and keeps gradeAt only as the unstreamed fallback.
  *
@@ -210,7 +210,7 @@ export function markCoverage (route) {
  *
  * SELF-OVERLAP IS ALREADY SAFE HERE, and it is worth writing down because it looks like it should
  * not be: on a route that drives the same road twice both passes are the same tarmac to the
- * millimetre, but `_scanNearest` keeps a candidate only on a STRICT improvement, so an exact tie
+ * millimeter, but `_scanNearest` keeps a candidate only on a STRICT improvement, so an exact tie
  * goes to the earlier index — the outbound pass — and the full-scan fallback cannot throw progress
  * onto the way back. The FEAT-61 turnaround defect was in the chevron LATTICE, not in here.
  *
@@ -232,7 +232,7 @@ function _scanNearest (route, x, z, i0, i1) {
     const d = (px[i] - x) ** 2 + (pz[i] - z) ** 2
     if (d < bd) { bd = d; bi = i }
   }
-  // Refine against the two adjacent spans so `s` is continuous rather than quantised to BAKE_DS.
+  // Refine against the two adjacent spans so `s` is continuous rather than quantized to BAKE_DS.
   let bs = cum[bi], blat = Math.sqrt(bd)
   for (const j of [bi - 1, bi]) {
     if (j < 0 || j + 1 >= route.n) continue
@@ -247,7 +247,7 @@ function _scanNearest (route, x, z, i0, i1) {
   return { idx: bi, s: bs, lat: blat }
 }
 
-/** Unit XZ direction leaving vertex `i`, averaged forward over `span` metres. */
+/** Unit XZ direction leaving vertex `i`, averaged forward over `span` meters. */
 function _dirFwd (route, i, span) {
   let j = i
   while (j < route.n - 1 && route.cum[j] - route.cum[i] < span) j++
@@ -261,7 +261,7 @@ function _unit (x, z) {
 
 /**
  * Interpolated world point + travel direction at arc `s` along the route.
- * `hint` is a starting vertex index (the caller marches forward, so this is O(1) amortised).
+ * `hint` is a starting vertex index (the caller marches forward, so this is O(1) amortized).
  *
  * `grade` is the signed rise-over-run of the span (dy / horizontal length) — the road's pitch at
  * this point, which the chevrons lie back into so they are not met edge-on on a climb.
@@ -335,7 +335,7 @@ function _arrowGeometry () {
   s.lineTo(0, shaft / 2)
   s.closePath()
   const g = new THREE.ShapeGeometry(s)
-  // Centre it on the node along its length, and lift so the board sits ON the mesh origin.
+  // Center it on the node along its length, and lift so the board sits ON the mesh origin.
   g.translate(-L / 2, hw / 2, 0)
   return g
 }
@@ -395,7 +395,7 @@ export class GpsSystem {
     scene.add(this.group)
 
     // Additive so the distance fade is honest (a brightness ramp on an opaque glyph just reads as
-    // a different colour) and so the overlay never hides the road under it.
+    // a different color) and so the overlay never hides the road under it.
     // FEAT-238: Lambert, not Basic, so the headlight spots can reach it. By day the diffuse term is 0 and
     // the emissive term is the whole look (identical to the old Basic); setNight() trades them.
     this._mats = []
@@ -443,7 +443,7 @@ export class GpsSystem {
     this.group.add(this._objArrow)
 
     this._startMat = mat()
-    // DEC-287/DEC-303: the same arrow, fixed at the mission's start, laid FLAT (a copy of the geometry: xy -> xz, centred)
+    // DEC-287/DEC-303: the same arrow, fixed at the mission's start, laid FLAT (a copy of the geometry: xy -> xz, centered)
     this._startArrow = new THREE.Mesh(this._arrowGeo.clone().translate(0, -1.6, 0).rotateX(-Math.PI / 2), this._startMat)
     this._startArrow.rotation.order = 'YZX'   // yaw, then pitch with the grade, then roll with the bank
     this._startArrow.frustumCulled = false
@@ -490,12 +490,12 @@ export class GpsSystem {
    * can fall back and flag the bake `partial`; `update` then re-bakes as the network grows.
    *
    * runProfile is keyed on the run's own DRIVEN arc, and so is the `s` that reaches here: BUG-41
-   * re-parameterised edgeParData's sampler onto that same domain, so the two indices name the same
+   * re-parameterized edgeParData's sampler onto that same domain, so the two indices name the same
    * physical point by construction. They did NOT before — on a merged run the sampler still carried
    * the pre-merge centerline arc, and one `s` named points up to 17.3 m apart along the road.
    * Measured over 5 k route samples on seed 6 the resulting elevation matches the carved surface to
    * 0.09 m at p90 (0.26 m worst within 10 m of a run end, where the junction arrow stands) — pinned
-   * by test/gps-route.mjs so a re-parameterisation of either arc cannot drift this silently.
+   * by test/gps-route.mjs so a re-parameterization of either arc cannot drift this silently.
    */
   _profileY (seg, s) {
     const road = this._getRoad?.()
@@ -515,12 +515,12 @@ export class GpsSystem {
     }
     // Re-bake on a new mission, and also whenever the road network has grown under a PARTIAL bake:
     // a route baked at offer time reaches past the streamed band, and those far segments fell back
-    // to the (wrong-by-metres) par sampler. One cheap revision compare per frame; the bake itself
+    // to the (wrong-by-meters) par sampler. One cheap revision compare per frame; the bake itself
     // only re-runs while something is still missing.
     //
     // FEAT-63 rides this identity check and needs nothing else: a re-planned paper route arrives as
     // a NEW object, so it re-bakes here and `_idx = 0` re-acquires progress against the new line.
-    // Do not "optimise" the compare into a deep or id-based one — the cheap identity test is the
+    // Do not "optimize" the compare into a deep or id-based one — the cheap identity test is the
     // whole seam a re-plan hangs on.
     const rev = this._getRoad?.()?._networkRev ?? -1
     if (mission !== this._src || (this._route?.partial && rev !== this._bakeRev)) {
@@ -561,7 +561,7 @@ export class GpsSystem {
     let any = false
     for (let i = 0; i < CHEV_COUNT; i++) {
       const sc = (k0 + i) * CHEV_SPACING
-      // Fade in at the far end, and fade OUT over the last CHEV_NEAR metres — the one you are
+      // Fade in at the far end, and fade OUT over the last CHEV_NEAR meters — the one you are
       // about to reach dissolves instead of vanishing under the bumper.
       const far  = Math.min(1, (CHEV_COUNT - 1 - i) / CHEV_FADE)
       const near = Math.min(1, Math.max(0, (sc - s) / CHEV_NEAR))
@@ -655,7 +655,7 @@ export class GpsSystem {
 
   /**
    * DEC-297: the point STAND_BEHIND m back along the road from route arc `s`, with the route's direction there.
-   * Inside the route it is just arc s - 10. Before the route's start it walks the first edge's own centreline the
+   * Inside the route it is just arc s - 10. Before the route's start it walks the first edge's own centerline the
    * other way (clamped at the edge's end, a junction or road end); with under 1 m of road there it extrapolates
    * straight back along the first tangent at the route's start height.
    */

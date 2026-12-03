@@ -88,7 +88,7 @@ function highlight (el, focus = true, scroll = focus) {
   if (focus && el.tagName === 'INPUT') el.focus()
   if (scroll) el.scrollIntoView?.({ block: 'nearest' })
   // BUG-109: a screen that answers HOVER (the damage screen's part info card) gets the hover the
-  // mouse would give it, at the item's centre — one code path, so the pad needs no screen of its own.
+  // mouse would give it, at the item's center — one code path, so the pad needs no screen of its own.
   if (focus) {
     const r = el.getBoundingClientRect()
     el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }))
@@ -109,8 +109,8 @@ function sync () {
 /** The nearest item from `from` in direction (dx, dy), off-axis distance weighted ×2; null if none.
  *  FEAT-327 (owner 2026-11-23: camp's two button rows, ← / → "jumps down sometimes"): a sideways step stays IN THE ROW.
  *  The ×2 off-axis weight alone let a next-row button just right of the highlight (a short row's one button) beat the
- *  same-row neighbour further along, and a step off the row's end fell onto the next row. A row is the items whose
- *  vertical span holds the highlight's centre line or the other way round. An item with row-mates never leaves its
+ *  same-row neighbor further along, and a step off the row's end fell onto the next row. A row is the items whose
+ *  vertical span holds the highlight's center line or the other way round. An item with row-mates never leaves its
  *  row sideways; one ALONE in its row takes the nearest item as before. A drawing's shapes (SVG: the
  *  damage screen's pictogram) are laid out freely, not in rows, so the rule never applies to or from them. */
 function hasRow (items, from, r, fy) {

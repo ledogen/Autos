@@ -77,7 +77,7 @@ const ROCK_DROP_H = 2.6     // m above the bed floor → ~7 m/s at contact: a fi
 const PARALLAX    = 5 * Math.PI / 180   // rad — cursor-follow orbit limit, both axes
 const CAM_RISE_M = 0.35   // m — FEAT-281 (owner: "slide the main menu camera up a little bit"): the look-at point rises, the rig with it, so the truck sits lower in frame [DEFAULT]
 const LENS_SHIFT_MM = -4.5   // mm of 35 mm film: −4.5 ≈ 10 % of a 16:9 frame to the right (more on a narrower window)
-const LENS_EASE_S   = 0.25   // s — time constant of the slide back to centre once the menu is gone (and out again)
+const LENS_EASE_S   = 0.25   // s — time constant of the slide back to center once the menu is gone (and out again)
 // Click-drag orbit, layered UNDER the parallax so the resting shot is unchanged until someone drags.
 const DRAG_RAD_PER_PX = 0.006             // rad of orbit per pixel dragged
 const STICK_RAD_PER_S = 1.6               // rad of orbit per second at full right stick (BUG-109) [DEFAULT]
@@ -98,9 +98,9 @@ const RANGER_BED = DEFAULT_VEHICLE_MODEL.bed
 // slow motion, which looks like a heavy truck and not like a stutter.
 const MAX_STEPS_PER_FRAME = 4
 
-// ── Palette (ART-STYLE.md: flat colours, no textures, faceted, desaturated nature) ───────────────
+// ── Palette (ART-STYLE.md: flat colors, no textures, faceted, desaturated nature) ───────────────
 const COL_VOID   = 0x0a0d11   // the empty stage around the plane
-const COL_ROCK   = 0x6b6b6e   // cool grey stone — the one thing on the plane, so it carries the shot
+const COL_ROCK   = 0x6b6b6e   // cool gray stone — the one thing on the plane, so it carries the shot
 const COL_GROUND = 0x000000   // black (owner, 2026-09-06) — the truck reads as lit object in a void,
                               // and its shadow simply stops existing, which is the point
 
@@ -195,7 +195,7 @@ export class MenuStage {
     this.scene.fog = new THREE.FogExp2(COL_VOID, 0.030)
     this.camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 400)
     // A lens shift, not a camera move: the menu type owns the left of the frame, so the picture slides
-    // right to sit centred in what is left (owner, 2026-10-25). The pivot and every orbit are untouched.
+    // right to sit centered in what is left (owner, 2026-10-25). The pivot and every orbit are untouched.
     this.camera.filmOffset = LENS_SHIFT_MM
     this.camera.updateProjectionMatrix()
     this._lensTarget = LENS_SHIFT_MM
@@ -266,7 +266,7 @@ export class MenuStage {
     const c = key.shadow.camera
     // ±14 m, not ±6: QUAL-18's shadow-edge fade dissolves the map radially near the frustum edge,
     // and at ±6 that dissolve boundary lands ~6 m out — right across the foreground, where it reads
-    // as a soft grey arc on the ground. At 1024² over 28 m a texel is 27 mm, which is still finer
+    // as a soft gray arc on the ground. At 1024² over 28 m a texel is 27 mm, which is still finer
     // than anything a truck at 6 m shows.
     c.left = -14; c.right = 14; c.top = 14; c.bottom = -14; c.near = 0.5; c.far = 45
     c.updateProjectionMatrix()
@@ -364,7 +364,7 @@ export class MenuStage {
     // keyBindings off: a second model would otherwise also answer the 'L' headlight key.
     this._model = createVehicleModel(this.scene, STAGE_PARAMS, undefined, { keyBindings: false })
     // A truck that has been sitting has its lamps off. Left on low (the default), the headlight
-    // spots throw a large soft pool across the foreground — which is what that grey arc in front of
+    // spots throw a large soft pool across the foreground — which is what that gray arc in front of
     // the truck was — and the tail running lights put a red patch under the rear wheel.
     this._model.setHeadlightMode(0)
     this._model.setNightFactor(0)   // the stage is a lit void, not a time of day — never night
@@ -399,7 +399,7 @@ export class MenuStage {
 
   _placeCameraRig () {
     // In front of the truck looking back at the front-left corner — the wheel on the mound is the
-    // star of the shot, so the rig is anchored on it and not on the truck's centre. The body then
+    // star of the shot, so the rig is anchored on it and not on the truck's center. The body then
     // runs away to the right and back, which leaves the frame's left third for the menu type.
     const p = STAGE_PARAMS
     const q = new THREE.Quaternion().setFromAxisAngle(this._axisY, TRUCK_YAW)
@@ -432,7 +432,7 @@ export class MenuStage {
     if (on) { this.reset(); this._dragYaw = 0; this._dragPitch = 0 }   // BUG-109: back to the resting shot on every return
   }
 
-  /** Menu up: the picture sits right of the menu type. Menu gone (a load): it eases back to centre
+  /** Menu up: the picture sits right of the menu type. Menu gone (a load): it eases back to center
    *  (owner, 2026-11-03). */
   setMenuShift (on) { this._lensTarget = on ? LENS_SHIFT_MM : 0 }
 
@@ -508,7 +508,7 @@ export class MenuStage {
     // Bed floor, in the truck's CURRENT pose (it has settled by now, possibly tilted on the mound).
     // Spread across the well: a three-column zigzag inside the wheelhouse walls (±0.545), walking
     // evenly down the floor from 0.3 m behind the front wall to 0.3 m short of the tail. Same-column
-    // neighbours land ~0.4 m apart — about one rock — so the pile spreads rather than towers.
+    // neighbors land ~0.4 m apart — about one rock — so the pile spreads rather than towers.
     const i = this._rocksDone
     const span = RANGER_BED.tailZ - RANGER_BED.frontZ - 0.6
     this._bedWorld.set([-0.3, 0.3, 0][i % 3], RANGER_BED.floorY,

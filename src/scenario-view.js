@@ -52,7 +52,7 @@ export function _buildScenarioColumns (def) {
 /**
  * Stand each pair on the road. A gate 1.5 km away is not streamed yet, so its first height is the
  * bare terrain; the 10 Hz poll keeps re-sampling until the road surface is under it, then stops.
- * One height per pair (the centreline), so the pair stays level across a cambered road.
+ * One height per pair (the centerline), so the pair stays level across a cambered road.
  */
 export function _seatScenarioColumns () {
   for (const p of _scnPairs) {

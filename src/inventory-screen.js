@@ -4,7 +4,7 @@
  * Owner rulings (2026-10-16) that shape it:
  *   - FEAT-350 (DEC-578, supersedes the parked-only ruling): Tab or a click on the icon opens it moving too, and eating
  *     works moving (no game time). Every other action (tools, drop, pack, equip, pick up) still needs the parking brake and
- *     is greyed moving. `isBlocked` (a POI owns the brake here) keeps it shut. I is the ignition, hence Tab.
+ *     is grayed moving. `isBlocked` (a POI owns the brake here) keeps it shut. I is the ignition, hence Tab.
  *   - THE PARK ZONE (index.html #park-zone) boxes this icon with the damage icon under the PARK badge.
  *     update() owns its .locked flag (the damage screen's; this icon opts out in index.html and hud-menu.js). Camp stays outside the zone.
  *   - Keys 1–4 use the item bound to that quick slot ANY time, driving included (items.md §1c).
@@ -235,7 +235,7 @@ export class InventoryScreen {
   /** FEAT-350 (DEC-578): the screen opens moving; only a POI / cart that owns the brake shuts it. */
   _locked () { return this.isBlocked() }
 
-  /** FEAT-350 (DEC-578): every action but eating needs the truck parked (the ONE moving gate: _strip greys the
+  /** FEAT-350 (DEC-578): every action but eating needs the truck parked (the ONE moving gate: _strip grays the
    *  buttons, _onClick refuses them). Eating costs no game time (day.js eat() only moves the satiety counter). */
   _canAct (row) { return !!this.vehicleState.parked || row?.use === 'eat' }
 
