@@ -148,3 +148,7 @@ office should not provide power mods. gas station auto shop residence motorist a
   loops (`node test/exhaust-ir.mjs`, mean of 6 loops): sport −0.2 dB (±2.3 by rpm), headers +1.7 (target +3), race −1.3; the
   1–4 kHz band +2.4 / +8.7 / +3.8 dB. fingerprint-physics ALL IDENTICAL. `run-all --changed --serial`: 164/165, the one red is
   road-clearance (seed-6 gate window), red on main 01a3ea27 too. Unverified: every sound (no listening on a lane).
+- 2026-12-03: DEC-608/610/611 built (216c5056; main merged, no conflicts). `test/parts.mjs` § 12: floored automatic upshifts
+  ~5420 stock → ~6170 with the race ECU; wear at 5000 rpm WOT equal (it was 25 % lower before the fix); headers differ from
+  stock in the torque curve and IR only. fingerprint-physics ALL IDENTICAL vs main. `run-all --changed --serial`: all 172
+  green; pad-e2e ALL OK; full smoke PASS 47 steps. Dyno picture: main's `wip/feat-189/final/`. Unverified: every sound, a drive.
