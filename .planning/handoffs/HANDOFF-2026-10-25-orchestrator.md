@@ -647,3 +647,9 @@ New cards: bug274-allow-tighter-reroute, feat336-dpad-down-from-drawing. 26 card
 No lane running: every remaining candidate needs the owner first (FEAT-91 vs the arc trial, FEAT-304 number, T-node clearance pairs
 touch junction promotion). On his answers, land in this order: BUG-243, BUG-297 (then prove toasts vs the story dock), BUG-274,
 FEAT-351 step 2 (hand-merge with BUG-293's two rules in index.html), FEAT-189, BUG-261.
+
+## State at 2026-12-02 16:40 (last tick of the overnight timer; nothing pushed)
+
+No change since 14:05: no card answers, no new notes, no lane running, main and the play build (f77b277e game code) unchanged.
+The hourly cron dc2902ff has fired its last slot; the orchestrator now acts only when the owner speaks or pings.
+Owner asked 15:10 for a reusable brief of the lane tracker: `wip/lane-tracker-design.md`, published privately as an artifact.
