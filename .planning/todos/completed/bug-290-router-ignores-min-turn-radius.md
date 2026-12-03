@@ -1,7 +1,9 @@
 ---
 id: BUG-290
 type: bug
-status: open
+status: closed
+closed: 2026-12-03
+resolution: "Owner 2026-12-03 (DEC-606): value stays 15; label and docs corrected on main (6baf6e5b)."
 severity: minor
 opened: 2026-12-01
 source: QUAL-37 lane (q37), 2026-12-01 — the road gates' worst radius sat at exactly 12.000 m under both roadMinTurnRadius 45 and 15
@@ -12,7 +14,7 @@ lane: engine & world
 # BUG-290: The road router's tightest turn is a hard-coded 12 m, not roadMinTurnRadius (15 m)
 
 ## Next steps
-On main since 2026-12-02 (6baf6e5b). Docs and label are honest on main; the setting VALUE stays 15 because 12 fails fingerprint-world (road.js uses it as the carve cap). Left: reconcile the Tracker line 'Setting reads 12 m' with that (the ruling's intent is met by the docs).
+Closed. Value stays 15, label and docs are corrected (DEC-606).
 
 ## Summary
 `corridorCenterline` (src/corridor-router.js) fits every road centreline with `const rMin = 12`, a literal. It never reads
@@ -53,7 +55,7 @@ fold floor (halfWidth + clearance = 5.15 m), so they pass either way.
 
 ## Tracker
 - [x] Owner picks 12 m (DEC-591)
-- [ ] Setting reads 12 m, doc and label corrected; road gates green; fingerprint-world identical
+- [x] Value stays 15 (owner, DEC-606); doc and label corrected; road gates green; fingerprint-world identical
 
 ## Decisions
 - 2026-12-02, owner (card bug290-router-ignores-min-radius, DEC-591): "Keep 12 m hairpins as built; correct the docs and the setting's label". Note: "fix the setting too and make it read 12m. I'm hesitant to reduce this because I think it will make connectivity go down". The four road gates taking 1.7 to 2.6 times as long was accepted (the owner gave no objection).
@@ -71,3 +73,4 @@ fold floor (halfWidth + clearance = 5.15 m), so they pass either way.
 - 2026-12-02: owner ruled on the owed card (DEC-591). Not built.
 - 2026-12-02: owner: keep 12 m hairpins as built; docs and label fixed. data/ranger.js comment and the param's note now say the 12 m is the router's fixed `rMin` and roadMinTurnRadius is the carve-footprint cap; corridor-router.js names the 12. Setting VALUE left at 15: setting it to 12 FAILS fingerprint-world (network/profiles/junctions/... all differ on seeds 6 and 11) because road.js uses it for the carve cap and band/junction radii. With the value at 15 and the comment edits, fingerprint-world is ALL IDENTICAL. Slider label stays "Carve Footprint Cap (m)" (already truthful).
 - 2026-12-02: on main: docs, label and router constant landed on main (6baf6e5b); value left at 15 (see the earlier line).
+- 2026-12-03 — owner ruled: leave the value at 15, keep the corrected label and docs (DEC-606). Closed.

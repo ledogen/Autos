@@ -12,7 +12,7 @@ lane: free lane
 # QUAL-39: Standardize on American English spellings
 
 ## Next steps
-On main since 2026-12-02 (11ba10b3). Player-visible and debug-panel text is American on main (18 lines). Left: comments, data and identifiers wait on card `qual39-how-far`.
+Words stay: 'handbrake' and 'gearbox' are kept (DEC-618). The comment sweep (about 2,100 lines) is ordered (DEC-619), file by file, each right after its colliding branch lands, so it runs after the open branches land. Identifiers are not renamed.
 
 ## Summary
 The owner wants American English throughout. He names colour and centre as British. The ticket system itself is also British in places (tyre, colour); player-visible text comes first.
@@ -111,3 +111,4 @@ land/bug-293-tow-card-overlap exists but has no src/data/index.html diff yet.
 ## Log (append)
 - 2026-12-02: step 1 done by a lane agent: the list is above. No game text and no code changed.
 - 2026-12-02: on main: player-visible and debug text landed on main (11ba10b3).
+- 2026-12-03 — owner: keep handbrake and gearbox (DEC-618); also sweep the comments (DEC-619), after the open branches land.

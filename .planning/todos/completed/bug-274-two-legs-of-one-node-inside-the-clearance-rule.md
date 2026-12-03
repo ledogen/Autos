@@ -1,7 +1,9 @@
 ---
 id: BUG-274
 type: bug
-status: open
+status: closed
+closed: 2026-12-03
+resolution: "Owner 2026-12-03 (DEC-605): refitRadiusFloorM on at 15 m; merged to main 66ce2189. Two T-node pairs seen on random seeds are a different mechanism, not ticketed."
 severity: minor
 opened: 2026-11-28
 source: BUG-258 red-gate triage, 2026-11-28 (class exists on main's terrain; rounded ridges moved an instance onto a pinned site)
@@ -12,10 +14,7 @@ lane: engine & world
 # BUG-274: Two legs of one node run closer than the clearance rule
 
 ## Next steps
-OWNER CALL: turn on `refitRadiusFloorM: 15` (data/road-v2.js, on `land/bug-274-seed6-pair`, default OFF) or keep the
-seed 6 pair a known red (DEC-576). Pictures: `wip/bug-274/seed6-pair-before-after.png`, `wip/bug-274/rand1329132406-before-after.png`
-(main checkout). On: road-clearance green, 2 legs move in 13 windows, junctions/components unchanged, cost −0.3 % (noise).
-Off: worlds identical to main (fingerprint-world ALL IDENTICAL). Flipping it changes a DEC-576 bar, so it needs a new record.
+Nothing left once main's check is green. `refitRadiusFloorM: 15` is on and merged to main (66ce2189, DEC-605).
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -29,7 +28,7 @@ Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m 
 - [x] Seed 6 pair diagnosed: the C4 re-search clears it but is refused by the radius bar alone (Log 2026-12-02)
 - [x] Census of that class on 12 random seeds: 0 pairs (Log 2026-12-02)
 - [x] Cure behind a default-off knob, `refitRadiusFloorM` (fingerprint off: ALL IDENTICAL to main)
-- [ ] Owner: turn it on (15) or keep the known red
+- [x] Owner: turn it on (15) (DEC-605); merged to main 2026-12-03 (66ce2189)
 
 ## Description
 Where legs are separated: `_v2ClearPartners` (road.js ~3794), pass 2. A shared-node pair is judged past the FIXED 30 m
@@ -111,4 +110,4 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   run-all --changed=data/road-v2.js,src/corridor-router.js --serial: off "RUN-ALL: 152/153 gates green — FAILED: road-battery-gates.mjs"
   (only road-clearance, seed 6); on (15, temp branch) "RUN-ALL: all 153 gates green ✓". Pictures read: seed 6's leg trades a straight
   climb for an S-bend round a spur; 1329132406's leg is 224 m shorter with a small kink. Census/perf/sheet tools in wip/bug-274/.
-
+- 2026-12-03 — owner turned it on at 15 m (DEC-605; amends DEC-576's radius bar); orchestrator merged it to main (66ce2189). Closed. The two T-node pairs found on random seeds are a different mechanism and are not ticketed.

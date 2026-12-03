@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-354: Better camp gear only from missions, base versions stay in the general store
 
 ## Next steps
-Audit first: list every camping item in the general store that has a better version, with its shelf and its reward rows. Report the list to the owner as one card. Nothing is changed before that.
+Owner ruled (DEC-617): the base tent stays on the shelf at $15; only BETTER versions of camp gear become mission-only. Audit next: list every camping item with a better version, its shelf and reward rows, as one card. Nothing is changed before that.
 
 ## Summary
 The general store is crowded. The owner wants the better version of any camping item to be a mission reward only, and the base version to stay on the shelf, so rewards are the rare and exciting items.
@@ -27,3 +27,4 @@ This is a go-through, not a rule yet: "maybe take it out". Related ruling: DEC-5
 
 ## Log
 - 2026-12-02: minted by the intake scribe from the owner's inbox note. No code touched.
+- 2026-12-03 — owner ruled the tent is base gear and stays on the shelf at $15 (DEC-617). Audit still to run.

@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # BUG-243: The service station is hard to drive into: scoot it or match its pad height to the road
 
 ## Next steps
-Built on `land/bug-243-bay-entry` (option C). The owner drives into a lay-by auto shop's bay (seed 2633181234, the shop at -821, 354, was the worst: pad 0.67 m under the road at the bay, 52 % ramp) and says whether it is right. Pictures in `wip/bug-243/` (before/after, driver and above).
+Merged to main 2026-12-03 (4ec49e35, DEC-602: lay-by auto shop pads are exempt from the 3 m earthwork limit; the global limit is unchanged). Left: the owner drives into a lay-by bay (seed 2633181234, the shop at -821, 354) and says whether it is right.
 
 ## Summary
 Owner's words:
@@ -76,3 +76,4 @@ FEAT-302 (pad rework); BUG-214; FEAT-71 (POI satellite placement).
 - 2026-12-02: owner picked C on the owed card (DEC-589). Not built yet.
 - 2026-12-02: built C on `land/bug-243-bay-entry`. `_levelBay` re-pins a lay-by auto shop's pad to the road's top level with its bay (not clamped to the 3 m siting cap: clamped, 5/38 kept the lip; unclamped the bench runs to 3.41 m), then the FEAT-302 gravel driveway across the bay; `_poiPadCarve` gives that lay-by pad its mouth's authority (a 0.1-0.2 m step at the pad edge otherwise). 30 seeds, 38 lay-by shops: lip 0.154 → 0.030 m median (worst 0.192 → 0.079), 0.5 m grade 32 → 10 % (worst 52 → 26, one shop on a banked road); set-back shops unchanged. World fingerprint: poi/surface/carve in the story windows only; physics identical.
   Gates (affected, two --only --serial halves): `RUN-ALL: all 52 gates green ✓` and `RUN-ALL: 51/52 gates green — FAILED: road-battery-gates.mjs` (road-clearance only, BUG-274, red on main). Pictures: wip/bug-243/{before,after}-{driver,above}.png (seed 2633181234, shop -821,354; the tutorial card covers the centre). Unverified: a real drive into a bay.
+- 2026-12-03 — owner ruled on the earthwork limit (DEC-602): lay-by auto shop pads exceed the 3 m limit, global limit unchanged. Merged to main (4ec49e35). Owner look still open.

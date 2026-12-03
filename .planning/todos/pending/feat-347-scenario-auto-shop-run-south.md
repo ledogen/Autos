@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-347: Scenario: from the auto shop south to the owner's capture mark
 
 ## Next steps
-On main since 2026-12-02 (6baf6e5b). Route extended farm -> auto shop -> tackle shop, entry `farm-to-tackle-run`, 8 gates (DEC-599). Left: owner confirms the farm, name and blurb, then drives it.
+Owner confirmed the west farm (DEC-613). Left: the owner drives `farm-to-tackle-run`; close after that.
 
 ## Summary
 The owner drove a road he liked on a random seed and captured the place. He wants it as a scenario (main menu →
@@ -54,3 +54,4 @@ scenarios): start at the auto shop to the north, drive south, end at the capture
   mean −8.1 %, max −19.9 % (10 m) at 239 m, tightest R 16 m at 898 m. 5 gates. scenario-route + paper-scenario green.
 - 2026-12-02: owner (route card, note box): "extend it a bit started at the farm ended at the tackles shop and drive it clockwise". Extended on `land/answers-1202` (the two 347 commits cherry-picked): west farm (-180.5, -252.7) -> auto shop -> capture mark -> tackle shop (224.1, 130.9); 916 m -> 1722 m (544 farm to shop + 916 + 262 to the tackle shop), 8 gates, entry renamed `farm-to-tackle-run` (not shipped, so the rename is free). Seed 3536081374 has TWO farms (the other, (1065.7, -582.5), is east of the shop and runs counter-clockwise), ONE tackle shop; clockwise on the map picked the west farm. Verified by `test/scenario-route.mjs` (every pose on the road, centred, aligned); no U-turn along the route (heading never jumps). Owner to confirm the farm, name, blurb.
 - 2026-12-02: on main: extended route landed on main (6baf6e5b).
+- 2026-12-03 — owner: west farm, as built (DEC-613). Drive still to do.
