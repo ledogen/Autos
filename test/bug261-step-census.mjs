@@ -1,7 +1,8 @@
 // BUG-261 rainy-day script (NOT a gate): the BUG-258 crease census's STEP segments (> 0.5 m within 0.1 m), each located
 // and classed by cause (boreNotch; armflip; sweep = a bend's center of curvature; union; jpad; connector; stream; poiPad;
 // footprint; other). portalMound = the designed BUG-81 mound face at a portal line, behind the collar: NOT a step (DEC-604),
-// so the summary reports it apart and leaves it out of the step count.
+// so the summary reports it apart and leaves it out of the step count. portalFill (BUG-299) = a step on a portal line beyond
+// the mound where the approach rides on fill: the fill bank outside the span against the funnel's ground inside it.
 //   node test/bug261-step-census.mjs census <seed…>  |  site <seed> <x> <z> [half]  |  summary <file.jsonl…>
 import { buildWorld, rig, scanWindow } from './bug258-crease-census.mjs'
 import { REGION_RADIUS_M } from '../src/story.js'
@@ -59,7 +60,10 @@ export function classify (ctx, x, z) {
   const latMin = Math.min(fact.lat[0] ?? 99, fact.lat[1] ?? 99), rm = (road._params.tunnelBoreRadius ?? 8) + 1.5
   // Cause.
   let cause
-  if ((fact.bore[0] == null) !== (fact.bore[1] == null) && latMin <= rm + 0.5) cause = 'portalMound'
+  const portalLine = (fact.bore[0] == null) !== (fact.bore[1] == null)
+  const outSide = fact.bore[0] == null ? a : b                  // BUG-299: the side outside the span, on its approach
+  if (portalLine && latMin <= rm + 0.5) cause = 'portalMound'
+  else if (portalLine && H(...outSide) > terr.rawHeightWorld(...outSide) + 0.25) cause = 'portalFill'
   else if (fact.bore[0] != null || fact.bore[1] != null) cause = 'boreNotch'
   else if (fact.lat[0] >= 34 || fact.lat[1] >= 34) cause = 'footprint'
   else if (ra && rb && ra.runKey === rb.runKey && Math.abs(ra.arcS - rb.arcS) > 15) cause = 'armflip'
