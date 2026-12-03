@@ -803,7 +803,7 @@ const threwAfter = async (act) => {
   return r
 }
 const kbF = async () => { await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))`); await sleep(100); await js(`document.dispatchEvent(new KeyboardEvent('keyup', { key: 'f', bubbles: true }))`) }
-const tap = async (i) => { await js(`__fp.b[${i}] = 1`); await sleep(100); await js(`__fp.b[${i}] = 0`); await sleep(150) }
+const tapB = async (i) => { await js(`__fp.b[${i}] = 1`); await sleep(100); await js(`__fp.b[${i}] = 0`); await sleep(150) }
 // fresh = true after a reload (the F / Space counters of the FEAT-133 block are gone with the page); the first block's own spy stays.
 const armThrowSpies = async (fresh) => js(`window.__padMod.pad.throwReady = () => true
   ${fresh ? `window.__fk = 0; window.__sk = 0; window.addEventListener('keydown', e => { if (e.key === 'f') __fk++; if (e.key === ' ') __sk++ }, true)` : ''}
@@ -811,7 +811,7 @@ const armThrowSpies = async (fresh) => js(`window.__padMod.pad.throwReady = () =
 // With the side menu held and with the map open: the pad button, then the keyboard key, throw nothing.
 const noThrowInMenus = async (tag, btn) => {
   await js('__fp.b[1] = 1'); await sleep(300)
-  let r = await threwAfter(() => tap(btn))
+  let r = await threwAfter(() => tapB(btn))
   check(!r.aim, `${tag}: side menu held, pad button ${btn} throws nothing (aim ${r.aim}, F ${r.f}x)`)
   r = await threwAfter(kbF)
   check(!r.aim, `${tag}: side menu held, the F key throws nothing (aim ${r.aim})`)
@@ -819,7 +819,7 @@ const noThrowInMenus = async (tag, btn) => {
   if (await inv()) { await press(B); await sleep(300) }
   await press(8); await sleep(500)
   check(await mapShown(), `${tag}: map opens`)
-  r = await threwAfter(() => tap(btn))
+  r = await threwAfter(() => tapB(btn))
   const r2 = await threwAfter(kbF)
   check(!r.aim && !r2.aim, `${tag}: map open, pad button ${btn} and the F key throw nothing (aim ${r.aim}/${r2.aim})`)
   await press(B); await sleep(400)
@@ -864,11 +864,11 @@ if (await inv()) { await press(B); await sleep(300) }
 check(await js('__padMod.padRoleName("throw")') === 'A', 'DBL: the throw prompt glyph reads A')
 await armThrowSpies(false)
 const parked0 = (await vs()).parked
-let r = await threwAfter(() => tap(0))
+let r = await threwAfter(() => tapB(0))
 check(r.aim && r.f === 1 && r.sp === 0 && (await vs()).parked === parked0, `DBL aiming: A throws once (F ${r.f}x, aim ${r.aim}), no handbrake blip (Space ${r.sp}x), park state unchanged (${parked0} -> ${(await vs()).parked})`)
 r = await threwAfter(async () => { await js('__fp.b[0] = 1'); await sleep(450); const hb = (await vs()).hb; await js('__fp.b[0] = 0'); window.__hbHeld = hb })
 check(r.f === 1 && r.sp === 0, `DBL aiming: A held is still one throw and never the handbrake (F ${r.f}x, Space ${r.sp}x)`)
-r = await threwAfter(() => tap(5))
+r = await threwAfter(() => tapB(5))
 check(!r.aim && r.f === 0 && r.e === 1, `DBL aiming: RB upshifts (E ${r.e}x) and does not throw (F ${r.f}x, aim ${r.aim})`)
 await noThrowInMenus('DBL', A)
 // Reload: the choice persists; the selector wraps back to Professor, whose chart returns.
@@ -889,9 +889,9 @@ check(JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout
 await js(`(async () => { window.__padMod = ${appMod('/src/gamepad.js')} })()`); await sleep(200)
 check(await js('__padMod.padRoleName("throw")') === 'RB', 'Professor: the throw prompt glyph reads RB')
 await armThrowSpies(true)
-r = await threwAfter(() => tap(5))
+r = await threwAfter(() => tapB(5))
 check(r.aim && r.f === 1 && r.sp === 0, `Professor aiming: RB tap still throws (F ${r.f}x, aim ${r.aim}, Space ${r.sp}x)`)
-r = await threwAfter(() => tap(0))
+r = await threwAfter(() => tapB(0))
 check(!r.aim && r.f === 0, `Professor aiming: A does not throw (F ${r.f}x)`)
 await noThrowInMenus('Professor', 5)
 console.log(fails ? `${fails} FAILED` : 'ALL OK', '| console errors:', errs.length ? errs : 'none')
