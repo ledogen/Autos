@@ -804,10 +804,10 @@ const threwAfter = async (act) => {
 }
 const kbF = async () => { await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))`); await sleep(100); await js(`document.dispatchEvent(new KeyboardEvent('keyup', { key: 'f', bubbles: true }))`) }
 const tapB = async (i) => { await js(`__fp.b[${i}] = 1`); await sleep(100); await js(`__fp.b[${i}] = 0`); await sleep(150) }
-// fresh = true after a reload (the F / Space counters of the FEAT-133 block are gone with the page); the first block's own spy stays.
-const armThrowSpies = async (fresh) => js(`window.__padMod.pad.throwReady = () => true
-  ${fresh ? `window.__fk = 0; window.__sk = 0; window.addEventListener('keydown', e => { if (e.key === 'f') __fk++; if (e.key === ' ') __sk++ }, true)` : ''}
-  window.__ek = 0; window.addEventListener('keydown', e => { if (e.key === 'e') __ek++ }, true)`)
+// One spy per page (a reload drops it); counters are reset by threwAfter.
+const armThrowSpies = async () => js(`window.__padMod.pad.throwReady = () => true
+  if (!window.__thrSpy) { window.__thrSpy = true; window.__fk = window.__sk = window.__ek = 0
+    window.addEventListener('keydown', e => { if (e.key === 'f') __fk++; if (e.key === ' ') __sk++; if (e.key === 'e') __ek++ }, true) }`)
 // With the side menu held and with the map open: the pad button, then the keyboard key, throw nothing.
 const noThrowInMenus = async (tag, btn) => {
   await js('__fp.b[1] = 1'); await sleep(300)
@@ -862,7 +862,7 @@ if (await inv()) { await press(B); await sleep(300) }
 
 // DEC-616: in "do not be late" A throws while aiming and RB only shifts; menus and the map block every throw.
 check(await js('__padMod.padRoleName("throw")') === 'A', 'DBL: the throw prompt glyph reads A')
-await armThrowSpies(false)
+await armThrowSpies()
 const parked0 = (await vs()).parked
 let r = await threwAfter(() => tapB(0))
 check(r.aim && r.f === 1 && r.sp === 0 && (await vs()).parked === parked0, `DBL aiming: A throws once (F ${r.f}x, aim ${r.aim}), no handbrake blip (Space ${r.sp}x), park state unchanged (${parked0} -> ${(await vs()).parked})`)
@@ -888,7 +888,7 @@ check(JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout
 // DEC-616: Professor still throws with RB (A is the upshift there) while aiming, and menus block it too.
 await js(`(async () => { window.__padMod = ${appMod('/src/gamepad.js')} })()`); await sleep(200)
 check(await js('__padMod.padRoleName("throw")') === 'RB', 'Professor: the throw prompt glyph reads RB')
-await armThrowSpies(true)
+await armThrowSpies()
 r = await threwAfter(() => tapB(5))
 check(r.aim && r.f === 1 && r.sp === 0, `Professor aiming: RB tap still throws (F ${r.f}x, aim ${r.aim}, Space ${r.sp}x)`)
 r = await threwAfter(() => tapB(0))
