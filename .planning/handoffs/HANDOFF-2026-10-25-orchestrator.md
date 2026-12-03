@@ -690,3 +690,10 @@ Running: BUG-299 portal step on fill (Opus, CarGame-bug299; diagnose, fix only i
 Owner looks open (servers on 100.111.133.99): barrel :3912 (branch fully checked, land on OK) · side menu :3913 (full smoke owed on
 OK) · diagnostics nav :3914 (pick 1/2/3, then build the pick for real and delete the `?diagnav` switch) · card
 feat352-throw-a-which-layouts (then record which RB-throw records DEC-616 amends).
+
+## State at 2026-12-03 10:00 (cron b02c1402 until ~13:00; nothing pushed)
+
+BUG-299 merged (47aef38c); main's combined check running (gates 102 green at 09:45, smoke + pad pending in
+wip/smoke/night-1202.txt). REBUILD THE PLAY BUILD when it shows MAIN CHECK DONE with both green (play build is still 9fc88e19).
+Then close BUG-299 (move to completed/). No lane is building: nothing ratified is left that does not need the owner.
+Not ticketed yet: small teeth along the crest of a portal mound (seen in wip/bug-299/ pictures, seed 170475908; present before the fix).
