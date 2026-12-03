@@ -4566,14 +4566,22 @@ function _clearThrownRolls () {
 // distance-and-percentage read-out — so a finished round left the player still throwing and still
 // being told how accurate they were. Free roam keeps the practice throw (it is how the target
 // circles and the ballistics were proved to agree); debris throws are a physics test and stay.
+// DEC-616 (owner, 2026-12-03: "Disable throwing while in a menu"): no throw while a menu or window is up, on any device.
+// ONE place: _canThrow gates the aim (F down) and the throw (F up); pad.canThrow reads it too, so the pad's reticle and RB
+// hold-back drop with it.
+function _menuUp () {
+  return map2d.isOpen() || pad.menuActive() || pad.cardActive() || document.body.classList.contains('hud-menu-on') || !!_topWindowClose()
+    || fuelStop.isOpen || _pauseOpen || dialogueSystem.holding
+}
 function _canThrow () {
+  if (_menuUp()) return false
   const throwingPaper = (RANGER_PARAMS.throwProjectile ?? 'paper') === 'paper'
   return bossSlide.active || !throwingPaper || !storySystem.isActive() || paperRouteSystem.isRunning()   // FEAT-326 PROTOTYPE: charges
 }
 
 // FEAT-133: the PAD's throw (owner, 2026-10-19). On a running paper route, rolling above 5 mph or
 // beside a house still owed a paper, the right stick aims — the reticle rises while it is steering
-// the view — and an RB TAP throws (gamepad.js holds the press back to tell it from a handbrake hold).
+// the view — and an RB TAP throws (gamepad.js holds the press back to tell it from a handbrake hold; DEC-616: in 'do not be late' it is A).
 // A route only, never free roam: there the stick is just looking around (B hold still practises).
 // The speed / owed-house gate keeps a tap at rest a PARK, except right at a customer's door.
 const PAD_THROW_MIN_SPEED = 2.235   // m/s = 5 mph
@@ -4581,7 +4589,7 @@ const PAD_THROW_NEAR_M    = 30      // m to a customer still owed a paper
 // FEAT-326 PROTOTYPE (DEC-496, "rb should throw the charges"): while a boss slide stands an RB tap throws a charge at any
 // speed and with no stick aim needed (the reticle stays up); a hold past throwTapMs is still RB's drive role.
 pad.canThrow = () => {
-  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase') return false
+  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase' || _menuUp()) return false
   if (bossSlide.active) return true
   if (!paperRouteSystem.isRunning()) return false
   const v = vehicleState.velocity, p = vehicleState.position

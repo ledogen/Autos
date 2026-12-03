@@ -7,7 +7,7 @@
 // put player input or a formatted number through this field — the renderer sets innerHTML.
 // A line that differs by input says it once per input: <span class="kc-kb">…</span><span class="kc-pad">…</span>,
 // and CSS shows the half for the device driving now (body.pad-on), switching live (FEAT-174). Never both in words.
-// A pad half's driving button that a pad layout moves carries data-pad="menu" (the side menu) or "brake" (the
+// A pad half's driving button that a pad layout moves carries data-pad="menu" (the side menu), "throw" (the paper throw) or "brake" (the
 // handbrake): main.js writes the chosen layout's button over it (DEC-431; Professor's B / RB as authored).
 
 /** The uncle's one-time briefing, played the first time a paper route is accepted in a run. */
@@ -23,7 +23,7 @@ export const PAPER_ROUTE_INTRO = [
             + `<span class="kc-kb">hold <span class="dlg-key">F</span> to aim your throw</span>`
             + `<span class="kc-pad">aim your throw with the <span class="dlg-key">right stick</span></span>. `
             + `When you're happy with your aim, `
-            + `<span class="kc-kb"><span class="dlg-key">release F</span></span><span class="kc-pad">tap <span class="dlg-key">RB</span></span> `
+            + `<span class="kc-kb"><span class="dlg-key">release F</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="throw">RB</span></span> `
             + `to yeet that newspaper roll right onto their porch.`,
     },
 ]
