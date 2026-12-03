@@ -9495,7 +9495,9 @@ export class RoadSystem {
             const aArc = (nr.arcS ?? 0) + ao.a, aLat = ao.l
             if (!this.boreSpanAt(nr.runKey ?? '', aArc)) break
             const topY = this.runProfile(aArc, nr.runKey, _CD_RP).gradeY + (p.tunnelBoreRadius ?? 8)
-            if (queryY < topY) break                     // in the bore: this run owns the probe
+            // In the bore: this run owns the probe. BUG-299: only within the tube + its mound (rm); beside it a probe is on
+            // the hill and reads the skin the mesh draws (the floor's cross-section there was an invisible bank, 8 m off).
+            if (queryY < topY && Math.abs(aLat) < (p.tunnelBoreRadius ?? 8) + BORE_MOUND_M) break
             // FEAT-40: skin probe over a bore — mouth-funnel notch (no decal/pothole overlay:
             // this is the cutting face over the tube, not a drivable deck).
             const notch = this._boreSkinCS(nr, aArc, aLat, rawAmp, queryY, wx, wz)
@@ -12522,6 +12524,13 @@ export class RoadSystem {
         if (dIn === Infinity) return null
         const cs = this._carveCrossSection(signedLat, aArc, runKey, camberSign, rawAmp)
         if (!cs) return null
+        // BUG-299: where the approach rides on FILL (design above the raw hill) a lifted floor only climbs further above
+        // raw, so the funnel returned raw AT the portal line and the bank dropped by its fill height (7.7 m, seed
+        // 170475908 (−920, −1954)). The embankment instead runs on into the span and ends at its own fill slope.
+        if (cs.gradeY > rawAmp) {
+            const fillY = cs.gradeY - dIn / (this._params?.roadFillSlope ?? 3.0)
+            return fillY > rawAmp ? { blendW: cs.blendW, gradeY: fillY } : null
+        }
         let liftedY = cs.gradeY + dIn * BORE_NOTCH_SLOPE
         const rm = (this._params?.tunnelBoreRadius ?? 8) + BORE_MOUND_M
         if (Math.abs(signedLat) < rm)
