@@ -680,3 +680,13 @@ start look servers with `--host 100.111.133.99` and verify with curl): barrel :3
 Next: QUAL-39 comment sweep (DEC-619) once the combined check is green and no branch is open except the three owner looks
 (tell the sweep to skip src/damage-screen.js, index.html's HUD column and data/prop-models.js, or do those files after they land).
 To ticket: BUG-261 follow-up, a 7.7 m step on a portal line where the approach rides on fill (seed 170475908 at -920,-1954).
+
+## State at 2026-12-03 08:00 (owner asleep; cron b02c1402 until ~13:00; nothing pushed)
+
+Main checked green at 9fc88e19 (FEAT-189, BUG-261, BUG-297 together: 174 gates, smoke 48 steps, pad ALL OK); play build = 9fc88e19.
+Merged after it: QUAL-39 comment sweep (4c1bd7aa; built bundle byte-identical before/after, so no rebuild needed). Left of QUAL-39:
+`node tools/spelling-sweep.mjs --apply --no-skip` for the seven skipped files once the three look branches land, and index.html by hand.
+Running: BUG-299 portal step on fill (Opus, CarGame-bug299; diagnose, fix only if small).
+Owner looks open (servers on 100.111.133.99): barrel :3912 (branch fully checked, land on OK) · side menu :3913 (full smoke owed on
+OK) · diagnostics nav :3914 (pick 1/2/3, then build the pick for real and delete the `?diagnav` switch) · card
+feat352-throw-a-which-layouts (then record which RB-throw records DEC-616 amends).
