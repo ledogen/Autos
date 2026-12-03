@@ -12,12 +12,16 @@ lane: B (build) · C (fold into items.md / FEAT-121 + the page)
 # FEAT-189: power mods — ten engine mods, multiplicative, with slots
 
 ## Next steps
-Owner answered 2026-12-02 (DEC-595). Build: (1) the per-mod `redlineRpm` field (chip +350, cams +250, race ECU +750) with the V6 torque curve extended past 5800 rpm; (2) each exhaust mod gets its own "IR" (read as impulse response for the exhaust sound; confirm the term before building); (3) the office stops giving power mods, gas station, auto shop, residence, motorist and Larry's house keep giving them; (4) a dyno curve graph for the power mods in the shop interface, if it can be rendered.
+All four 12-03 answers built on `land/feat-189-power-mods-2` (DEC-608..611); the round is ready to land. Owner, on main:
+LISTEN to the three exhausts (sport, open headers, race; DEC-609) and DRIVE a modded truck (race ECU on an automatic:
+it now shifts at 6150). Left after that: items.md §3b (Tracker).
 
 ## Summary
 Ten engine mods with the owner's figures. Seven shipped as FEAT-325 (arc trial, DEC-515's figures) on the
 `src/parts.js` `engineFor()` modifier layer. The last three (open headers, race exhaust, race ECU) are built on the
-same layer (2026-12-01). What is still missing is every effect that is not a torque gain: heat, sound, redline.
+same layer (2026-12-01). Since 2026-12-02 (DEC-595) each exhaust has its own sound (an impulse response built in code), the chip tune, cams and
+race ECU raise the limiter, and the shop draws a dyno sheet. Since 2026-12-03 the automatic's WOT upshift rises with the
+limiter (DEC-608), engine wear reads the stock limiter (DEC-611), and the headers have no heat term (DEC-610).
 
 ## Description
 
@@ -91,7 +95,16 @@ The peak rpm does not move: every gain is at its full value from 4750 rpm up, be
 
 - [ ] A modifier layer: the fitted mods patch the engine entry (torque curve shape, redline, inertia, heat per
       fuel), multiplicatively, and the fuel table rebuilds from the patched entry (FEAT-50 contract). Built: torque
-      curve shape and inertia (FEAT-325, `src/parts.js` `engineFor`). Not built: redline, heat per fuel.
+      curve shape and inertia (FEAT-325, `src/parts.js` `engineFor`), redline (2026-12-02). Heat per fuel: not built, by ruling (DEC-610).
+- [x] DEC-595: each exhaust its own impulse response (`src/exhaust-ir.js`, swapped in by `src/engine-audio.js` setExhaustIr).
+- [x] DEC-595: the office gives no power mods; gas station, auto shop, residence, motorist, Larry do (`powerMod` category; `test/parts.mjs` § 9).
+- [x] DEC-595: the per-mod `redlineRpm` (chip +350, cams +250, race ECU +750), the curves carried on past their end (`test/parts.mjs` § 10).
+- [x] DEC-595: the shop's dyno sheet for a power mod (`src/dyno.js`; its plotted points read back against the drivetrain, `test/parts.mjs` § 11).
+- [x] DEC-608: the automatic's WOT upshift (`shiftUpRPM`) rises by the fitted `redlineRpm` (`src/parts.js` engineFor; `test/parts.mjs` § 12).
+- [x] DEC-611: engine wear reads rpm against the STOCK limiter (`engineStockRedlineRPM`, `src/damage.js`; § 12, equal wear at 5000 rpm).
+- [x] DEC-610: the open headers change only the torque curve and the exhaust IR, no heat term (§ 12).
+- [x] DEC-609: the per-exhaust IRs land as built.
+- [ ] The owner listens to the exhausts and drives a modded truck on main.
 - [x] Slots enforced: one exhaust, one ECU, one forced induction (one socket each; `test/parts.mjs` § 9).
 - [x] ITEMS + REWARDS + shop rows for all ten (the three new ones 2026-12-01; turbo and supercharger stay reward-only, FEAT-325).
 - [x] A headless gate: each new mod's peak-power change matches its card; the best stack multiplies (`test/parts.mjs` § 9).
@@ -104,13 +117,16 @@ The peak rpm does not move: every gain is at its full value from 4750 rpm up, be
 - 2026-12-02, owner (card feat189-redline-heat-noise, DEC-595): "each exhaust should get its own IR
 office should not provide power mods. gas station auto shop residence motorist and larry yes. also build the per-mode redline field. can we render a dyno curve graph for the power mods in the shop interface? if so do it too".
 
+- 2026-12-03, owner: DEC-608 "Raise the automatic's shift point with the redline"; DEC-609 "Yes, that is what I meant by IR;
+  land it and I will listen on main"; DEC-610 "Headers stay a torque shape and a sound only"; DEC-611 "Pin wear to the stock
+  redline: a raised limiter gives no wear discount".
+
 ## Open questions
 
-- **Race ECU's limiter +750 rpm, the chip tune's +350, the cams' +250: not built.** No mod has a redline field. The
-  V6's curve also ends at 5800 rpm and reads flat past its last point, so a higher limiter needs the curve extended
-  too. Build a `redlineRpm` field on the mods (and extend the curves), or keep them as pure torque gains?
-- **Open headers: "hotter" and "the loudest" are not built.** No mod has a heat or sound field. Build them (a heat-per-fuel
-  factor in the cooling model, a louder exhaust chain in `src/engine-audio.js`), or ship the headers as a torque shape only?
+- **DEC-608 read as an offset:** the WOT upshift keeps its stock gap under the limiter (V6 5400 → 6150 with the race ECU;
+  I4 6000 → 6750). The light-foot upshift (shiftUpLightRPM) does not move; part-throttle points between the two do. [DEFAULT]
+- **The [DEFAULT]s of 12-02:** the curve extensions ([6750, 47] V6, [7500, 30] I4: the last fall carried on); every exhaust's
+  `ir` numbers (data/parts.js); the headers +3 dB; the dyno's "stock" is the fitted engine with no mods.
 - **Epic.** The race rungs are epic on the 11-08 cards, but there is no epic tier until FEAT-192; they read rare. [DEFAULT]
 - **The [DEFAULT]s of the build:** the headers' −3 % dip at 3500 rpm and its 2500/4750 corners; the race exhaust's +4 % at
   3000 rpm and its 1500/4750 corners; masses 8 / 10 / 1 kg; shelf weights 1 / 0.25 / 0.25; the expedition camp's 10 each.
@@ -118,7 +134,8 @@ office should not provide power mods. gas station auto shop residence motorist a
 - Engine labour $15 is also "where engine repair should start": that's the FEAT-69 repair re-price.
 
 ## Files
-`data/parts.js` · `data/offers.js` · `data/stock-weights.js` · `data/shop-stock.js` · `src/parts.js` · `test/parts.mjs`
+`data/parts.js` · `data/offers.js` · `data/engines.js` · `data/stock-weights.js` · `data/shop-stock.js` · `src/parts.js` · `src/drivetrain.js` (revLimiterCut) ·
+`src/exhaust-ir.js` · `src/engine-audio.js` · `src/dyno.js` · `src/service-screen.js` · `src/units.js` · `test/parts.mjs` · `test/exhaust-ir.mjs` (rainy-day)
 
 ## Log
 
@@ -127,3 +144,11 @@ office should not provide power mods. gas station auto shop residence motorist a
   stacked on `qual/37-fallbacks-3`. `test/parts.mjs` § 9 pins price, gates, shelf, one-per-socket and peak power (table
   above). Not built: limiter, heat, sound (Open questions). Unverified in the browser (no Chrome on a lane).
 - 2026-12-02: owner answered the redline/heat/noise card (DEC-595). Open: what "IR" means for the exhaust (impulse response assumed), and the heat question was not answered. Not built.
+- 2026-12-02: DEC-595 built on `land/feat-189-power-mods-2` (one commit per item). Exhaust IRs, RMS vs stock through the real
+  loops (`node test/exhaust-ir.mjs`, mean of 6 loops): sport −0.2 dB (±2.3 by rpm), headers +1.7 (target +3), race −1.3; the
+  1–4 kHz band +2.4 / +8.7 / +3.8 dB. fingerprint-physics ALL IDENTICAL. `run-all --changed --serial`: 164/165, the one red is
+  road-clearance (seed-6 gate window), red on main 01a3ea27 too. Unverified: every sound (no listening on a lane).
+- 2026-12-03: DEC-608/610/611 built (216c5056; main merged, no conflicts). `test/parts.mjs` § 12: floored automatic upshifts
+  ~5420 stock → ~6170 with the race ECU; wear at 5000 rpm WOT equal (it was 25 % lower before the fix); headers differ from
+  stock in the torque curve and IR only. fingerprint-physics ALL IDENTICAL vs main. `run-all --changed --serial`: all 172
+  green; pad-e2e ALL OK; full smoke PASS 47 steps. Dyno picture: main's `wip/feat-189/final/`. Unverified: every sound, a drive.

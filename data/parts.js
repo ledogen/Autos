@@ -367,17 +367,26 @@ export const PARTS = {
     exhaustStock:  { name: 'Stock exhaust',        slot: 'exhaust', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory pipes and muffler.' },
     exhaustMod:    { name: 'Exhaust',              slot: 'exhaust', family: 'sport', rarity: 'uncommon', price: 15, massKg: 12,
-                     icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'Wider pipes and a straight-through muffler. More pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.05]], patch: {}, ir: { pipeM: 2.6, boreMm: 57, open: 0.25, modeGain: 0.005, louderDb: 0 },
+                     desc: 'Wider pipes and a straight-through muffler. More pull everywhere.' },
     // FEAT-189: the rest of the exhaust ladder, one exhaust at a time (stock → sport → open headers → race, owner 2026-11-08),
     // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
     // headers' −3 % midrange dip, the race exhaust's +4 % midrange, the masses and the shelf weights are [DEFAULT]. The
-    // headers' heat and noise and the race ECU's +750 rpm limiter are NOT built: no mod has a heat, sound or redline field.
+    // headers are a torque shape and a sound only: no heat term (owner 2026-12-03, DEC-610).
+    // `redlineRpm` (FEAT-189, DEC-595): rpm the part adds to the engine's rev limiter (src/parts.js engineFor), so the
+    // drivetrain's limiter, the tach's red zone and the revs the engine sound follows all move with it. Owner 11-08.
+    // `ir` (FEAT-189, DEC-595: "each exhaust should get its own IR"): the exhaust's sound, built in code by src/exhaust-ir.js
+    // from the pipe — pipeM its length from the valves to the tail [m], boreMm its bore, open how little muffling is left
+    // (0 = factory-grade, 1 = none), modeGain how hard its modes ring, louderDb its level over stock (0 = the stock level).
+    // Sport: a cat-back 2.25 in system, a straight-through muffler, modes from 48 Hz ("a little deeper than stock"). Open
+    // headers: 0.9 m of tube to the collector and nothing after it, modes from 137 Hz, the brightest tail, +3 dB ("the
+    // loudest"). Race: 3 in straight pipes, 2 m, modes from 62 Hz ringing longest (the widest bore). All [DEFAULT].
     // Rarity: 'epic' is not a tier until FEAT-192, so the race rungs read 'rare' [DEFAULT].
     exhaustHeaders:{ name: 'Open headers',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 15, massKg: 8,
-                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {},
+                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {}, ir: { pipeM: 0.9, boreMm: 51, open: 1, modeGain: 0.01, louderDb: 3 },
                      desc: 'Tube headers dumped open, no muffler. A little softer in the middle, more pull near the top.' },
     exhaustRace:   { name: 'Race exhaust',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 35, massKg: 10,
-                     icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {},
+                     icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {}, ir: { pipeM: 2.0, boreMm: 76, open: 0.6, modeGain: 0.008, louderDb: 0 },
                      desc: 'Big straight pipes, tuned. A little more pull in the middle, a lot more up high.' },
     flywheelStock: { name: 'Stock flywheel',       slot: 'flywheel', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory flywheel.' },
@@ -386,13 +395,13 @@ export const PARTS = {
     camsStock:     { name: 'Stock cams',           slot: 'cams', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory camshafts.' },
     camsMod:       { name: 'Cams',                 slot: 'cams', family: 'sport', rarity: 'uncommon', price: 15, massKg: 5,
-                     icon: 'engine', torque: [[2500, -0.03], [4000, 0.08]], patch: {}, desc: 'Longer valve timing. Pulls harder up high, softer down low.' },
+                     icon: 'engine', torque: [[2500, -0.03], [4000, 0.08]], redlineRpm: 250, patch: {}, desc: 'Longer valve timing. Pulls harder up high, softer down low.' },
     chipStock:     { name: 'Stock tune',           slot: 'chip', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory engine computer.' },
     chipTune:      { name: 'Chip tune',            slot: 'chip', family: 'sport', rarity: 'uncommon', price: 10, massKg: 0.2,
-                     icon: 'engine', torque: [[0, 0.05]], patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.05]], redlineRpm: 350, patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
     chipRace:      { name: 'Race ECU',             slot: 'chip', family: 'sport', rarity: 'rare', price: 35, massKg: 1,
-                     icon: 'engine', torque: [[0, 0.08]], patch: {}, desc: 'A race engine computer in place of the factory one. More pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.08]], redlineRpm: 750, patch: {}, desc: 'A race engine computer in place of the factory one. More pull everywhere.' },
     inductionNone: { name: 'No forced induction',  slot: 'induction', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The engine breathes on its own.' },
     turbo:         { name: 'Turbo',                slot: 'induction', family: 'sport', rarity: 'legendary', price: 60, massKg: 15,

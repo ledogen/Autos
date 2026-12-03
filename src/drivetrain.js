@@ -79,6 +79,10 @@ export const REV_THRESHOLD = 2 / 3.6     // +0.556 m/s — S drives reverse belo
 export const autoReverse = (vehicleState, vForward) =>
   (vehicleState.throttle || 0) <= 0 && (vehicleState.brake || 0) > 0 && vForward <= REV_THRESHOLD
 
+/** The rev limiter: the share of torque left at `rpm`, cut linearly to nothing over the 200 rpm above `redline`. Every
+ *  reader of the limiter goes through this one (both gearboxes here, the shop's dyno curve: FEAT-189). */
+export const revLimiterCut = (rpm, redline) => rpm > redline ? Math.max(0, 1 - (rpm - redline) / 200) : 1
+
 /**
  * Interpolate the engine torque curve (piecewise-linear lookup) at a given RPM.
  * curve is an ascending array of [rpm, torqueNm] control points; clamps outside the table range.
@@ -347,7 +351,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // stepSputter publishes it; absent fuel state → 1, which every headless gate relies on).
   const engineOut = (rpm, p = pedalEff) => {
     const t = p * engineTorqueAt(rpm, curve) * (tune * (params._engineDamageScale ?? 1.0)) * (vehicleState.fuel?.torqueScale ?? 1)
-    return rpm > redline ? t * Math.max(0, 1 - (rpm - redline) / 200) : t
+    return t * revLimiterCut(rpm, redline)
   }
   const Teng = engineOut(engineRPM)
 
@@ -634,7 +638,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
   const tune = params.engineTorqueScale ?? 1.0
   const Twot = engineTorqueAt(rpm, curve) * tune
   let Tdrive = pedalEff * Twot * (params._engineDamageScale ?? 1.0) * (vehicleState.fuel?.torqueScale ?? 1)
-  if (rpm > redline) Tdrive *= Math.max(0, 1 - (rpm - redline) / 200)               // rev limiter
+  Tdrive *= revLimiterCut(rpm, redline)                                               // rev limiter
   // pedal × WOT is already NET brake torque (the fuel model's convention: its losses are paid out of
   // indicated torque). The losses show up on their own only as the throttle closes — engine braking —
   // faded in over the first engineBrakeFade of pedal so the torque has no step at zero.

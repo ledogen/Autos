@@ -40,6 +40,7 @@ export const ENGINES = {
         engineTorqueCurve: [
             [ 800, 160], [1200, 195], [2000, 225], [2800, 242], [3750, 250],
             [4500, 240], [5200, 215], [5800, 150],
+            [6750, 47],   // FEAT-189 [DEFAULT]: the 5200 → 5800 fall carried on, for a raised limiter (the race ECU and cams: 6500 + the 200 rpm cut)
         ],
         engineIdleRPM:    750,   // rpm — governed idle floor; engine never drops below this
         engineRedlineRPM: 5500,  // rpm — rev limiter cuts torque above this (over 200 rpm band)
@@ -73,6 +74,7 @@ export const ENGINES = {
         engineTorqueCurve: [
             [ 800, 140], [1500, 170], [2500, 192], [3750, 209],
             [4500, 204], [5250, 195], [6000, 165], [6500, 120],
+            [7500, 30],   // FEAT-189 [DEFAULT]: the 6000 → 6500 fall carried on, for a raised limiter (7250 + the 200 rpm cut)
         ],
         engineIdleRPM:    750,
         engineRedlineRPM: 6250,  // the PCM's rev limiter on the Duratec Ranger

@@ -19,18 +19,22 @@
 //      with the lift kit instead of overwriting it (owner, 2026-10-22).
 //
 // Pure node: no THREE, no DOM.
-import { stepDrivetrain, engineTorqueAt } from '../src/drivetrain.js'
+import { stepDrivetrain, engineTorqueAt, revLimiterCut } from '../src/drivetrain.js'
 import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices, stockPart } from '../data/parts.js'
-import { REWARD_LIST } from '../src/offer-board.js'
+import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
+import { REWARD_CATS } from '../data/offers.js'
 import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
 import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
-import { PartsSystem, runParts } from '../src/parts.js'
+import { PartsSystem, runParts, engineFor } from '../src/parts.js'
+import { dynoHtml, dynoCurve, dynoScale, isPowerMod, DYNO_BOX, DYNO_STEP_RPM } from '../src/dyno.js'
+import { NM_TO_LBFT, KW_TO_HP } from '../src/units.js'
 import { DamageModel } from '../src/damage.js'
 import { truckConfig, massLimits } from '../src/load-verdict.js'
 import { ENGINES } from '../data/engines.js'
 import { putTruck, loadTruck } from '../src/save.js'
+import { makeIgnitionState, RUNNING } from '../src/ignition.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -229,12 +233,13 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   parts.fit('turbo')
   check('turbo: nothing at 1500 rpm, +30 % from 3000', Math.abs(at(1500) / engineTorqueAt(1500, ENGINES.vulcan30.engineTorqueCurve) - 1.05 * 1.05) < 1e-9
     && Math.abs(at(3750) - 250 * 1.05 * 1.05 * 1.30) < 1e-9)
-  const want = JSON.stringify([params.engine, params.engineTorqueCurve, params.engineInertia])
+  const want = JSON.stringify([params.engine, params.engineTorqueCurve, params.engineInertia, params.engineRedlineRPM])
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }
   putTruck({ parts: parts.snapshot(), gearbox: 'auto' }, st)
   const p2 = { ...RANGER_PARAMS }, ps2 = new PartsSystem({ params: p2, damage: new DamageModel({ params: p2 }) })
   ps2.start(); ps2.restore(loadTruck(0, st).parts)
-  check('save: a saved truck restores its engine and its mods', JSON.stringify([p2.engine, p2.engineTorqueCurve, p2.engineInertia]) === want)
+  check('save: a saved truck restores its engine and its mods (the chip tune\'s limiter too, 5850)', p2.engineRedlineRPM === 5850
+    && JSON.stringify([p2.engine, p2.engineTorqueCurve, p2.engineInertia, p2.engineRedlineRPM]) === want)
   parts.start()
   check('engine: back to stock puts the V6 curve back exactly', JSON.stringify(params.engineTorqueCurve.filter(([r]) => ENGINES.vulcan30.engineTorqueCurve.some(([q]) => q === r)))
     === JSON.stringify(ENGINES.vulcan30.engineTorqueCurve))
@@ -283,9 +288,19 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
     const p = PARTS[id]
     check(`${id}: in the ${s.slot} socket, $${s.price}`, p?.slot === s.slot && p.price === s.price && SLOTS[s.slot].mod)
     const w = REWARD_LIST.find(r => r.id === id)
-    check(`${id}: a reward at ${s.gates}, engine category`, w?.gates.join() === s.gates && w.cat === 'engine', JSON.stringify(w))
+    check(`${id}: a reward at ${s.gates}, power-mod category`, w?.gates.join() === s.gates && w.cat === 'powerMod', JSON.stringify(w))
     check(`${id}: on the auto shop's shelf`, STOCK_WEIGHT[id] > 0 && !REWARD_ONLY.has(id))
   }
+  // DEC-595 (owner 2026-12-02): "office should not provide power mods. gas station auto shop residence motorist and larry yes".
+  // Every power mod (a part with a torque gain or an inertia factor) is given by exactly those five, the residence as its garage pull.
+  const mods = Object.keys(PARTS).filter(id => (PARTS[id].torque || PARTS[id].inertiaX) && REWARD_LIST.some(w => w.id === id))
+  const giversOf = (id) => Object.entries(REWARD_CATS).filter(([, c]) => rewardsIn([...c.cats, ...(c.rare ?? [])], 24 * 30).some(w => w.id === id)).map(([k]) => k).sort().join()
+  const WANT = 'autoShop,gasStation,larrysHouse,residence,strandedMotorist'
+  const wrong = mods.filter(id => giversOf(id) !== WANT)
+  check(`DEC-595: all ${mods.length} power mods are given by ${WANT} and nobody else (not the office)`, mods.length === 10 && !wrong.length,
+    wrong.map(id => id + ': ' + giversOf(id)).join('; '))
+  check('DEC-595: the office still gives its other engine-bay rewards (stop-leak, air filter, radiator, headlight)',
+    ['stopLeak', 'airFilterStock', 'radiatorStock', 'headlightStock'].every(id => giversOf(id).split(',').includes('office')))
   // One exhaust, one ECU: a fit swaps out what the socket held.
   parts.fit('exhaustMod'); const offE = parts.fit('exhaustHeaders'); const offE2 = parts.fit('exhaustRace')
   parts.fit('chipTune'); const offC = parts.fit('chipRace')
@@ -293,6 +308,115 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
     && runParts.fitted.exhaust === 'exhaustRace')
   check('one ECU at a time: the race ECU swaps the chip tune out', offC.id === 'chipTune' && runParts.fitted.chip === 'chipRace')
   check('one ECU at a time: only its gain is in the curve', Math.abs(engineTorqueAt(3750, params.engineTorqueCurve) - 250 * 1.08 * (1 + engineTorqueAt(3750, PARTS.exhaustRace.torque))) < 1e-9)
+  parts.start()
+}
+
+// ── 10. FEAT-189 (DEC-595): the per-mod redline — chip tune +350, cams +250, race ECU +750 on the engine's limiter ─────────
+{
+  const SPEC = { chipTune: 350, camsMod: 250, chipRace: 750 }   // owner, 2026-11-08 (FEAT-189's table)
+  for (const [id, up] of Object.entries(SPEC)) check(`${id}: redline +${up} rpm`, PARTS[id].redlineRpm === up)
+  parts.start()
+  check('stock V6: the limiter at 5500, untouched', params.engineRedlineRPM === 5500 && params.engineRedlineRPM === ENGINES.vulcan30.engineRedlineRPM)
+  parts.fit('chipTune')
+  check('chip tune: V6 limiter 5850', params.engineRedlineRPM === 5850)
+  parts.fit('chipRace'); parts.fit('camsMod')
+  check('race ECU + cams: V6 limiter 6500 (one ECU: the chip tune\'s +350 went with it)', params.engineRedlineRPM === 6500, `${params.engineRedlineRPM}`)
+  // The drivetrain's limiter reads it: full torque at the new redline, half 100 rpm past it, none 200 past.
+  const T = (r) => engineTorqueAt(r, params.engineTorqueCurve) * revLimiterCut(r, params.engineRedlineRPM)
+  check('limiter: the extended curve is read to 6500, cut to half at 6600 and to nothing at 6700',
+    T(6500) > 0 && Math.abs(T(6600) / engineTorqueAt(6600, params.engineTorqueCurve) - 0.5) < 1e-12 && T(6700) === 0)
+  check('extended curve: the V6 past 5800 is the carried-on fall (× the mods), not flat',
+    Math.abs(engineTorqueAt(6250, params.engineTorqueCurve) / engineTorqueAt(6250, ENGINES.vulcan30.engineTorqueCurve) - 1.08 * 1.08) < 1e-9
+    && engineTorqueAt(6250, ENGINES.vulcan30.engineTorqueCurve) < 150)
+  parts.fit('engineI4', null, 'engine')
+  check('I4 with race ECU + cams: limiter 7250', params.engineRedlineRPM === 7250)
+  parts.start()
+  check('back to stock: the limiter back to 5500', params.engineRedlineRPM === 5500)
+}
+
+// ── 11. FEAT-189 (DEC-595): the shop's dyno sheet plots the drivetrain's own torque — read the plotted points back ─────────
+{
+  const { W, H, L, R, T, B } = DYNO_BOX
+  check('dyno: drawn for the torque and redline mods, not the light flywheel or the stock parts',
+    isPowerMod('chipRace') && isPowerMod('exhaustHeaders') && isPowerMod('turbo') && !isPowerMod('flywheelLight') && !isPowerMod('exhaustStock'))
+  for (const [id, engine] of [['chipRace', 'engineStock'], ['exhaustHeaders', 'engineI4'], ['turbo', 'engineStock']]) {
+    const sets = { stock: { engine }, mod: { engine, [PARTS[id].slot]: id } }
+    const { xMax, yMax } = dynoScale([dynoCurve(sets.stock), dynoCurve(sets.mod)])
+    const html = dynoHtml(id, engine)
+    const lines = [...html.matchAll(/<polyline class="(tq|hp)( stock)?" points="([^"]+)"\/>/g)]
+    let worst = 0, n = 0, span = true
+    for (const [, q, st, pts] of lines) {
+      const e = engineFor(st ? sets.stock : sets.mod)
+      const xy = pts.split(' ').map(s => s.split(',').map(Number))
+      const rpmAt = (px) => Math.round((px - L) / (W - L - R) * xMax / DYNO_STEP_RPM) * DYNO_STEP_RPM
+      span &&= rpmAt(xy[0][0]) === e.engineIdleRPM && rpmAt(xy.at(-1)[0]) === e.engineRedlineRPM + 200 && xy.length === (e.engineRedlineRPM + 200 - e.engineIdleRPM) / DYNO_STEP_RPM + 1
+      for (const [px, py] of xy) {
+        const rpm = rpmAt(px)
+        const nm = engineTorqueAt(rpm, e.engineTorqueCurve) * revLimiterCut(rpm, e.engineRedlineRPM)   // the drivetrain's own
+        const want = q === 'tq' ? nm * NM_TO_LBFT : nm * rpm * Math.PI / 30 / 1000 * KW_TO_HP
+        worst = Math.max(worst, Math.abs((1 - (py - T) / (H - T - B)) * yMax - want)); n++
+      }
+    }
+    // The SVG rounds to 0.1 unit: 0.05 of a ~90-unit-tall box is under 0.25 lb·ft or hp at these scales.
+    check(`dyno ${id} on ${engine}: four lines, ${n} plotted points within ${worst.toFixed(3)} of the drivetrain's torque/power, idle to the limiter's cut`,
+      lines.length === 4 && span && worst < 0.25, `${lines.length} lines, worst ${worst}`)
+    const red = [...html.matchAll(/<line class="red( stock)?" x1="([\d.]+)"/g)].map(m => Math.round((+m[2] - L) / (W - L - R) * xMax / 10) * 10)
+    check(`dyno ${id}: the limiter marked at ${engineFor(sets.mod).engineRedlineRPM}`, red.at(-1) === engineFor(sets.mod).engineRedlineRPM, red.join())
+  }
+  check('dyno race ECU on the V6: the peaks labelled 157 → 170 hp @ 5200, 184 → 199 lb·ft, redline 5500 → 6250',
+    /power 157 → 170 hp @ 5200/.test(dynoHtml('chipRace', 'engineStock')) && /torque 184 → 199 lb·ft/.test(dynoHtml('chipRace', 'engineStock'))
+    && /redline 5500 → 6250/.test(dynoHtml('chipRace', 'engineStock')))
+}
+
+// ── 12. FEAT-189 (owner 2026-12-03): the automatic's upshift follows the limiter (DEC-608), wear reads the STOCK limiter
+//        (DEC-611), the open headers are a torque shape and a sound only (DEC-610) ──────────────────────────────────────────
+{
+  // DEC-608: floor it in an automatic from rest; every WOT upshift lands at the fitted shiftUpRPM — 5400 stock, 6150 with the race ECU.
+  const DT = 1 / 60
+  const upshifts = (P) => {
+    const vs = { throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], ignition: makeIgnitionState(RUNNING) }, rpms = []
+    let g = 1
+    for (let i = 0; i * DT < 130; i++) {   // test/shift-schedule.mjs's ramp: 1 mph per second to 130 mph
+      const v = i * DT * 0.44704
+      vs.wheelOmega.fill(v / P.wheelRadius)
+      const before = vs.drivetrain?.coupledRPM ?? 0
+      stepDrivetrain(vs, P, DT, v)
+      if (vs.drivetrain.gear !== g) { rpms.push(before); g = vs.drivetrain.gear }
+    }
+    return rpms
+  }
+  parts.start()
+  check('DEC-608: stock V6 upshifts at 5400, 100 under its 5500 limiter', params.shiftUpRPM === 5400 && params.shiftUpRPM === ENGINES.vulcan30.shiftUpRPM)
+  const stockUp = upshifts({ ...params, transmissionType: 'automatic' })
+  parts.fit('chipRace')
+  check('DEC-608: race ECU (+750) moves the upshift to 6150, still 100 under its 6250 limiter', params.shiftUpRPM === 6150 && params.engineRedlineRPM === 6250)
+  const raceUp = upshifts({ ...params, transmissionType: 'automatic' })
+  check(`DEC-608: floored automatic, stock: every upshift at ~5400 (${stockUp.map(Math.round).join(', ')})`,
+    stockUp.length >= 3 && stockUp.every(r => Math.abs(r - 5400) < 60))
+  check(`DEC-608: floored automatic, race ECU: every upshift at ~6150 (${raceUp.map(Math.round).join(', ')})`,
+    raceUp.length === stockUp.length && raceUp.every(r => Math.abs(r - 6150) < 60))
+  parts.fit('engineI4', null, 'engine')
+  check('DEC-608: I4 + race ECU upshifts at 6750 (its own 6000 + 750)', params.shiftUpRPM === ENGINES.duratec23.shiftUpRPM + 750)
+
+  // DEC-611: the engine-wear insult at the same rpm and load is the same with the race ECU as stock (the STOCK limiter).
+  const wearAt = (rpm) => {
+    const d = new DamageModel({ params }), got = []
+    d.wear = (id, amt) => { if (id === 'engine') got.push(amt) }
+    d.step({ throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], drivetrain: { engineRPM: rpm } }, params, 1 / 60)
+    return got.reduce((a, b) => a + b, 0)
+  }
+  parts.start()
+  const stockW = wearAt(5000)
+  parts.fit('chipRace')
+  const raceW = wearAt(5000)
+  check(`DEC-611: engine wear at 5000 rpm WOT equal with the race ECU (${raceW.toExponential(4)}) and stock (${stockW.toExponential(4)})`,
+    stockW > 0 && raceW === stockW && params.engineStockRedlineRPM === 5500 && params.engineRedlineRPM === 6250)
+
+  // DEC-610: the open headers change exactly two things on the engine — the torque curve and the exhaust's sound.
+  const st = engineFor({ engine: 'engineStock' }), hd = engineFor({ engine: 'engineStock', exhaust: 'exhaustHeaders' })
+  const diff = Object.keys({ ...st, ...hd }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(hd[k])).sort()
+  check(`DEC-610: headers change only the torque curve and the exhaust IR, no heat term (${diff.join(', ')})`,
+    diff.join() === 'engineTorqueCurve,exhaustIr' && !Object.keys(PARTS.exhaustHeaders).some(k => /heat|cool|therm/i.test(k)))
   parts.start()
 }
 
