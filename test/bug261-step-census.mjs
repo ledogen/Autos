@@ -1,6 +1,7 @@
 // BUG-261 rainy-day script (NOT a gate): the BUG-258 crease census's STEP segments (> 0.5 m within 0.1 m), each located
-// and classed by cause (portalMound = the designed BUG-81 mound face at a portal line, behind the collar; boreNotch;
-// armflip; sweep = a bend's centre of curvature; union; jpad; connector; stream; poiPad; footprint; other).
+// and classed by cause (boreNotch; armflip; sweep = a bend's centre of curvature; union; jpad; connector; stream; poiPad;
+// footprint; other). portalMound = the designed BUG-81 mound face at a portal line, behind the collar: NOT a step (DEC-604),
+// so the summary reports it apart and leaves it out of the step count.
 //   node test/bug261-step-census.mjs census <seed…>  |  site <seed> <x> <z> [half]  |  summary <file.jsonl…>
 import { buildWorld, rig, scanWindow } from './bug258-crease-census.mjs'
 import { REGION_RADIUS_M } from '../src/story.js'
@@ -118,15 +119,18 @@ if (mode === 'census') {
   const rows = args.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)))
   const q = (v, f) => v.length ? v.slice().sort((x, y) => x - y)[Math.floor(f * (v.length - 1))] : 0
   const by = {}, all = []
+  let designed = 0
   for (const w of rows) {
     const sc = w.ewChunks / w.ewSampled
     for (const st of w.steps) {
+      if (st.cause === 'portalMound') { designed += sc; continue }   // DEC-604: designed, not a step
       const c = st.cause ?? 'unlocated', b = by[c] ??= { n: 0, js: [], sites: [] }
       b.n += sc; b.js.push(st.j ?? 0); b.sites.push({ seed: w.seed, x: st.x, z: st.z, j: st.j }); all.push(st.j ?? 0)
     }
   }
   const N = rows.length
   console.log(`${N} worlds, ${all.length} sampled steps; per world (scaled) ${(Object.values(by).reduce((a, b) => a + b.n, 0) / N).toFixed(0)}; jump med/p90/max ${q(all, .5).toFixed(2)}/${q(all, .9).toFixed(2)}/${q(all, 1).toFixed(2)} m`)
+  console.log(`(not counted: ${(designed / N).toFixed(1)} portal mound faces per world, designed — DEC-604)`)
   for (const [c, b] of Object.entries(by).sort((x, y) => y[1].n - x[1].n)) {
     console.log(`${c.padEnd(13)} ${(b.n / N).toFixed(1).padStart(6)}/world  sampled ${String(b.js.length).padStart(4)}  jump med/p90/max ${q(b.js, .5).toFixed(2)}/${q(b.js, .9).toFixed(2)}/${q(b.js, 1).toFixed(2)} m`)
     if (process.env.SITES) for (const t of b.sites.sort((x, y) => y.j - x.j).slice(0, +process.env.SITES)) console.log('   ', JSON.stringify(t))

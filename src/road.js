@@ -9498,7 +9498,7 @@ export class RoadSystem {
             if (queryY < topY) break                     // in the bore: this run owns the probe
             // FEAT-40: skin probe over a bore — mouth-funnel notch (no decal/pothole overlay:
             // this is the cutting face over the tube, not a drivable deck).
-            const notch = this._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawAmp)
+            const notch = this._boreSkinCS(nr, aArc, aLat, rawAmp, queryY, wx, wz)
             if (notch) return notch
             ;(_excl ??= new Set()).add(nr.runKey ?? '')
             if (_excl.size > 3) { nr = null; break }     // stacked-bore backstop
@@ -12530,6 +12530,26 @@ export class RoadSystem {
         return { blendW: cs.blendW, gradeY: liftedY }
     }
 
+    // The terrain skin over a bored winner `nr` (physics _sampleCarve and the mesh carve table both call this: mesh ==
+    // collision). BUG-261 (DEC-603): outside the mound the funnel joins the rival earthwork union like any pass, so it
+    // runs on past an ownership line to its own toe instead of stopping there (a bore-funnel step, 11 → 2.2 per world).
+    _boreSkinCS(nr, aArc, aLat, rawAmp, queryY, wx, wz) {
+        const notch = this._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawAmp)
+        if (!nr.rivals?.length) return notch
+        // Past the funnel's own TOE (the winner's cross-section has ended, so never inside the mound) the winner adds nothing
+        // but its rivals still count: the fall-through excludes the whole run, so a self-pass rival dropped out there (a
+        // 2.5 m step, 484467394 (325, −1953)). Where the funnel has retired into the hill, or the span ends at an underground
+        // junction, it still falls through as today (the chamber and the tube's cover keep their own rules: tunnel-x-junction).
+        let w = notch
+        if (!w) {
+            const rk = nr.runKey ?? '', sp = this.tunnelSpanAt(rk, aArc)
+            if (!sp || this._boreDepthIn(rk, sp, aArc) === Infinity || this._carveCrossSection(aLat, aArc, rk, nr.camberSign ?? 1, rawAmp)) return null
+            w = { blendW: 0, gradeY: rawAmp }
+        }
+        const u = this._carveCrossSectionBlended(nr, aLat, aArc, rawAmp, queryY, wx, wz, w)
+        return u && u.blendW > 1e-4 ? u : notch
+    }
+
     // ── FEAT-40: cross-section with self-overlap rival blend ─────────────────────────────────
     /**
      * _carveCrossSection composed with every competing pass (nr.rivals, set by _resolveRoadSurface)
@@ -12547,7 +12567,7 @@ export class RoadSystem {
      *
      * @returns {{ blendW:number, gradeY:number } | null}
      */
-    _carveCrossSectionBlended(nr, signedLat, arcSEff, rawAmp, queryY, wx, wz) {
+    _carveCrossSectionBlended(nr, signedLat, arcSEff, rawAmp, queryY, wx, wz, boreCS) {
         // BUG-57: polar-cap continuation on an apex-sliver fallback hit — the junction wedge is
         // priced at the run's cross-section for lat' = max(|perpendicular lat|, radius from the
         // terminus), rotating the bank around the run end. Continuous with the interior footprint
@@ -12559,22 +12579,23 @@ export class RoadSystem {
         // ~6°, and the wheels climbed the cut like a ladder (wall-climb capture 2026-10-12).
         // Identical to nr.endRadial at the resolved point itself (mesh and rd_gh unchanged).
         let latEff = signedLat
-        if (nr.endRadial !== undefined) {
+        if (nr.endRadial !== undefined && !boreCS) {
             const r = Math.hypot(wx - nr.point.x, wz - nr.point.z)
             if (r > Math.abs(signedLat)) latEff = (signedLat < 0 ? -1 : 1) * r
         }
-        const cs = this._carveCrossSection(latEff, arcSEff, nr.runKey ?? '', nr.camberSign ?? 1, rawAmp, wx, wz)
+        const cs = boreCS ?? this._carveCrossSection(latEff, arcSEff, nr.runKey ?? '', nr.camberSign ?? 1, rawAmp, wx, wz)
         const rivals = nr.rivals
         if (!rivals || !rivals.length) return cs
         const p = this._params
-        const halfWidth = p.roadHalfWidth ?? 5
+        // BUG-261: a bored winner (`boreCS`, its funnel) keeps its mound unblended — rivals fade in from the mound's edge.
+        const halfWidth = p.roadHalfWidth ?? 5, deckHW = boreCS ? (p.tunnelBoreRadius ?? 8) + BORE_MOUND_M : halfWidth
         // The winner's deck is never blended — a wheel on the ribbon rides exactly its run's surface.
         // BUG-158: measured on the lateral the winner's cross-section is priced at (latEff). A run-END winner's deck is
         // the disc round its terminus, not the strip straight off its end: the perpendicular lat dropped every rival
         // out to footHW along that axis, so where an end and an interior leg tie the surface jumped from the cap's
         // toe to the leg's full bank (1.08 m at 13 m from seed 1074499174's node (−35, 200), 7.16 m on 3561904408).
         const latDist = Math.abs(latEff)
-        if (latDist <= halfWidth) return cs
+        if (latDist <= deckHW) return cs
         // BUG-64: the passes compose as EARTHWORK, not as a nearness cross-fade. Each pass's offset
         // from raw (its blendW folded in) is unioned: the fills by max (the higher bank stands), the
         // cuts by min (the deeper cut is dug), and fill meeting cut sums. The old 50/50 mix with ONE
@@ -12590,7 +12611,7 @@ export class RoadSystem {
         // 3.5 m above the shoulder — road-fill-support). Both fades are 1 at any ownership flip
         // between roads that keep their own shoulders, so the union stays symmetric there.
         const fadeW = Math.min(halfWidth + (p.roadCarveExtraWidth ?? 3.0), p.roadMinTurnRadius) + (p.roadShoulderWidth ?? 2.5) - halfWidth
-        const fadeU = Math.min(1, (latDist - halfWidth) / fadeW)
+        const fadeU = Math.min(1, (latDist - deckHW) / fadeW)
         const fade = fadeU * fadeU * (3 - 2 * fadeU)
         const wB = cs ? cs.blendW : 0
         const dB = cs ? wB * (cs.gradeY - rawAmp) : 0
@@ -12608,9 +12629,14 @@ export class RoadSystem {
                 if (r > Math.abs(lat)) lat = (lat < 0 ? -1 : 1) * r
             }
             // Bore-ownership rule: a pass inside a bore span is raw unless the probe is below its apex.
-            if (this.boreSpanAt(rv.runKey, arcS) &&
-                !(queryY !== undefined && queryY < this.runProfile(arcS, rv.runKey, _CD_RP).gradeY + boreR)) continue
-            const csR = this._carveCrossSection(lat, arcS, rv.runKey, 1, rawAmp, wx, wz)
+            // BUG-261 (DEC-603): its mouth funnel instead (raw where the funnel has retired). A run END at an
+            // underground junction counts as bored too: its arc is clamped AT the end, where the span's end can fall a hair
+            // short of it and boreSpanAt says open; that open cut dug the chamber (tunnel-x-junction, DEC-494).
+            const ugEnd = rv.end && this._undergroundNodes().has(rv.runKey + (arcS < 1 ? '|A' : '|B'))
+            const bored = (ugEnd || this.boreSpanAt(rv.runKey, arcS)) &&
+                !(queryY !== undefined && queryY < this.runProfile(arcS, rv.runKey, _CD_RP).gradeY + boreR)
+            const csR = bored ? this._boreNotchCS(rv.runKey, 1, arcS, lat, rawAmp)
+                : this._carveCrossSection(lat, arcS, rv.runKey, 1, rawAmp, wx, wz)
             if (!csR) continue
             const m = rv.m ?? 1                                      // BUG-130: faded in where it is gained/lost
             const wR = csR.blendW * m

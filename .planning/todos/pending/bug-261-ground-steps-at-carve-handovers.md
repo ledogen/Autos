@@ -12,7 +12,11 @@ lane: engine & world
 # BUG-261: The ground jumps at carve handovers and switchback arm flips
 
 ## Next steps
-Re-measured on main eb9d0b68 (2026-12-01, branch `land/bug-261-carve-handover`, no src change). Stopped before building: each real cause has more than one reasonable fix, and each fix changes the ground over portals or inside hairpins. **Owner/orchestrator pick:** which option to prototype first (see Decisions-to-make in Description). Recommended: N1 (a bored pass's funnel joins the rival union), then the hairpin-centre study (H). Tool: `node test/bug261-step-census.mjs census <seeds>` then `summary`.
+**Owner drive:** take a tunnel mouth that sits beside another road (seed 484467394, the portal near (325, −1953) is one)
+and say whether the ground beside the mouth now reads as one earthwork. N1 is the built behaviour (DEC-603); the census no
+longer counts a portal's mound face (DEC-604). After the drive: option H (hairpin centre), and the residual below.
+Residual found 2026-12-03 (not N1's, before = after): at seed 170475908 (−920, −1954) a 7.7 m step on the portal line,
+16 m off the road, where the approach rides FILL: inside the span the funnel returns raw because its floor is above the hill.
 
 ## Summary
 The BUG-258 census found places where the ground itself jumps (a step: more than 0.5 m within 0.1 m), about 76 per world, that none of BUG-258's three fixes touch.
@@ -81,28 +85,80 @@ floor lifted 15 m) to arc 469 (outside). Today the lateral is 21.8 m < 22.6 m: n
   separation of the two passes); not a one-line fix.
 - Sweep: lowest priority (continuous, 4 per world).
 
+### Prototype N1 / N2 (2026-12-01, branch `land/bug-261-carve-handover`)
+N1: `_boreSkinCS` (shared by physics `_sampleCarve` and the mesh carve table) unions a bored winner's funnel with its rivals
+outside the mound radius (rivals fade in from the mound's edge, 9.5 m), and keeps the rivals past the funnel's own toe; in
+`_carveCrossSectionBlended` a bored rival contributes its funnel instead of raw. N2: `_boreNotchCS` lifts by the probe's
+straight distance in from the nearer of the two portal planes. With both off: `fingerprint-world` ALL IDENTICAL to main.
+
+Census, same 24 seeds and sampled chunks (per world, jump median / p90 / worst):
+
+| cause | main | N1 | N2 | N1 + N2 |
+|---|---|---|---|---|
+| all steps | 78 | 67 | 78 | 69 |
+| portal mound face (designed) | 43.1 · 7.4/8.5/9.1 | 43.1 · same | 43.1 · 7.4/8.5/9.1 | 43.1 · 7.4/8.5/9.1 |
+| bore funnel | 11.0 · 2.3/2.9/8.2 | **2.2** · 0.5 | 11.0 · same | **4.3** · 0.9/0.9/1.5 |
+| hairpin union ramp | 10.5 · 1.8/1.8/2.9 | 8.3 · 1.3/1.8/2.9 | 10.5 | 8.3 |
+| hairpin arm flip | 6.5 · 4.8/4.8/7.3 | 6.5 | 6.5 | 6.5 |
+| sweep / stream | 4.3 / 2.2 | same | same | same |
+
+The five named sites: 170475908 (1343, 1891) 8.2 m → gone with N1 (N2 alone: unchanged). 308883464 (−7, −833) 2.2 m → gone
+with N1 (N2: unchanged). 465737683 (687, 186): today a 1.4 m-per-0.1 m ramp, not a jump; N1 unchanged; N2 alone moves it to a
+NEW 1.2 m true step at (692, 186) (the foot flips across the bend's centre between a bored and an open arc); N1 + N2 leaves
+ramps only (1.3 m per 0.1 m). The hairpins 170475908 (1308, 1874) 7.3 m and 438589918 (−1263, 1570) 2.9 m: unchanged by
+either (option H).
+
+Costs, earthwork within 60 m of every portal (685 portals, 24 worlds): N1 cut +0.12 % (+40 m³ per portal), area cut deeper
+than 0.5 m +0.04 %; N2 cut +3.7 % (+1194 m³ per portal, worst world +11.8 %), deep area +0.6 %; N1 + N2 +3.8 %. Worse
+anywhere: N1 none in the census (8cceef0a: past the funnel's own toe the rivals still count — a self-pass rival dropped out there,
+a 2.5 m step at 484467394 (325, −1953) — and a run end at an underground junction counts as bored, which kept tunnel-x-junction
+green). Known N1 residual: where a funnel RETIRES into the hill it still falls through as today, so a self-pass rival can
+still step there; N1 + N2 shows one such, 1.3 m at 484467394 (323, −1948) (N2 keeps funnels alive further). N2: two designed portal mound faces get smaller and move (8.4 → 4.4 m, 7.0 → 3.4 m); the new 1.2 m step
+above; and visibly, on s1, the spur over a 27 m bent bore is cut down to a notch behind the portal. No DEC-538..544 limit is
+an earthwork-volume limit; their gates ran green in every config below.
+
+Gates (`--serial`, options on through a NODE_OPTIONS preload, `wip/bug-261/preload.mjs`): off, 158 affected —
+`RUN-ALL: 155/156 gates green — FAILED: road-battery-gates.mjs` (road-clearance only, BUG-274; vertical-curvature PASS).
+N1, 104 road/terrain gates — `RUN-ALL: 101/102 gates green — FAILED: road-battery-gates.mjs` (road-clearance only).
+N2 — road-battery-gates (road-clearance only) and **tunnel-x-junction**: seed 663486240 (−2121, 1996) skin 0.27 m under the
+gate's funnel floor 15 m from an underground junction 36 m in (the gate models today's arc-measured funnel; N2 rises slower on
+a bend, so it reaches lower over the chamber — DEC-494 territory); the rest green (run split in three after an outside kill).
+
 ## Tracker
 - [x] Each cause measured apart (count per world, worst height) — 2026-12-01, 24 random worlds
-- [ ] The 7.5 m step at seed 465737683 (689, 186) gone
-- [ ] Steps per world down, road deck unmoved (0.000 m), MESH == PHYSICS held
-- [ ] Before/after sheet on random seeds
+- [ ] The 7.5 m step at seed 465737683 (689, 186) gone — 2026-12-03: worst jump within 3 m 8.05 → 4.44 m; a 1.43 m
+  bend-sweep funnel step stays there (the N2 case, not built)
+- [x] Funnel steps per world down, road deck unmoved, MESH == PHYSICS held — 2026-12-03, 32 worlds: 9.9 → 5.0 bore-funnel
+  steps per world, no new step anywhere; mesh vs height query ≤ 1.4e-5 m at every handover; window delta 0
+- [x] Before/after sheet on random seeds — 2026-12-01, `wip/bug-261-sheets/` (main checkout)
+- [x] Owner pick — N1 alone (DEC-603); N2 deleted
+- [x] Census stops counting the portal mound face (DEC-604)
+- [ ] Owner drive past a tunnel mouth beside another road
 
 ## Decisions
-None yet. Waiting: which option (N1 / N2 / H) to prototype first.
+Orchestrator, 2026-12-01: prototype both N1 and N2 behind params (off = today), sheets for the owner. The pick is the owner's.
+DEC-603 (owner, 2026-12-03): N1 alone ships. DEC-604 (owner, 2026-12-03): a portal's mound face is designed, not a step.
 
 ## Open questions
-- Is the portal mound face (43 per world, 7–9 m, at the portal line behind the collar) accepted as designed (BUG-81 item 5)? The
-  census counts it apart and does not call it a defect.
+- The fill-at-portal step (seed 170475908 (−920, −1954), 7.7 m): a new cause, not yet a design question.
 
 ## Links
 BUG-258 (the census and its sheet) · BUG-130
 
 ## Files
-`src/road.js` (`_sampleCarve` bore loop, `_boreNotchCS`, `_carveCrossSectionBlended` rival loop, `_resolveRoadSurface` rival
-weights) · `test/bug261-step-census.mjs` (rainy-day census by cause)
+`src/road.js` (`_boreNotchCS`, `_boreSkinCS`, `_carveCrossSectionBlended` rival loop) · `src/terrain.js` (carve table calls
+`_boreSkinCS`) · `test/bug261-step-census.mjs` (rainy-day census by cause; the summary leaves portalMound out, DEC-604)
 
 ## Log
 - 2026-11-24: minted from the BUG-258 study's report.
 - 2026-12-01: re-measured on main eb9d0b68 (24 random worlds): 78 steps/world, 43 of them the designed portal mound face; no
   junction handover found; the ticket's site is a bore funnel inside a bend. Stopped before building (several designs, each
   changes the look). Census tool 48ca3692. Unverified: no pictures; sample is 15 non-portal steps.
+- 2026-12-01: prototypes N1 + N2 behind params (7ffc70ee..8cceef0a); off = fingerprint-world ALL IDENTICAL. Census/costs above;
+  sheets `wip/bug-261-sheets/` (main checkout; data + scripts in its `data/`). Gates: see the report. Unverified: no drive; N1
+  retired-funnel residual; the census samples 40 chunks per world (31 non-portal steps).
+- 2026-12-03: N1 built in, N2 + both switches deleted, census excludes portal mound faces (b2b82166). 32 worlds (24 + 8 random):
+  funnel steps 9.9 → 5.0/world (24 old seeds 8.8 → 4.4; the census samples moved with main's network), all steps 42 → 36.
+  fingerprint-world: surface + carve differ on 3 windows, rest identical; physics identical. Cut near portals +0.09 % (8 new
+  seeds). `run-all --changed` 103/103 green (tunnel-x-junction included). Pictures `wip/bug-261/n1/s484467394-{before,after}.png`
+  (main checkout): the toothed wall left of the portal is a smooth slope. Unverified: no drive.
