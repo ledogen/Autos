@@ -1842,29 +1842,32 @@ const STEPS = [
         for (let x = r.left + 2; x < r.right; x += 8) for (let y = r.top + 2; y < r.bottom; y += 6) {
           const top = document.elementFromPoint(x, y)
           if ((top === e || e.contains(top)) && WIN.some(w => { const b = w.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom })) over++ }
-        out.push({ id, over, dock: !(r.right < dock.left || r.left > dock.right || r.bottom < dock.top || r.top > dock.bottom), wins: WIN.map(w => w.id).join('+') || 'none' })
+        out.push({ id, over, dock: !(r.right < dock.left || r.left > dock.right || r.bottom < dock.top || r.top > dock.bottom), dockPx: Math.max(0, Math.min(r.bottom, dock.bottom) - Math.max(r.top, dock.top)), dockBottom: Math.round(dock.bottom), wins: WIN.map(w => w.id).join('+') || 'none' })
         e.style.opacity = ''; e.style.pointerEvents = '' }
       return out })()`)
+    // The Esc handler returns early while the pointer is locked (it is the browser's lock-release, main.js ~10628), so a tap can
+    // miss in the headless browser: retry up to 3 times while a menu is still open (the feature closes fine; the key was eaten).
+    const closeWin = async open => { for (let i = 0; i < 3; i++) { await tap(open === 'diag' ? 'Escape' : 'm'); await sleep(300); if (!(await js('window.__openMenus().length'))) return } }
     await park()   // the diagnostics (V) open only with the truck parked
     const rows = [], bad = []
     for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
       await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
       await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+      if (process.env.TOAST_NODOCK) await js("document.body.style.removeProperty('--dock-b')")   // the BEFORE: the toasts as they sat without the dock offset
       for (const open of ['none', 'diag', 'map']) {
         if (open === 'diag') await tap('v')
         if (open === 'map') await tap('m')
         await sleep(400)
         if (open !== 'none') check(await js(open === 'diag' ? 'document.getElementById("dmg-screen").classList.contains("open")' : 'window.__map2d().isOpen()'), `${open} did not open at ${w}x${h}`)
-        if (process.env.TOAST_SHOTS && w === 1280 && open !== 'none') {   // TOAST_SHOTS=<dir>: the before/after pictures, toasts forced on
+        if (process.env.TOAST_SHOTS) {   // TOAST_SHOTS=<dir>: the before/after pictures, toasts forced on
           await js(`for (const id of ${JSON.stringify(IDS)}) { const e = document.getElementById(id); e.textContent ||= 'the rear shocks are badly worn'; e.style.opacity = '1' }`); await sleep(1200)
           const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, `${open}-${w}.png`), Buffer.from(sh.result.data, 'base64'))
         }
         for (const m of await measure()) {
-          rows.push(`${w}x${h} ${sc} ${open}: ${m.id} over-window=${m.over} dock=${m.dock}`)
+          rows.push(`${w}x${h} ${sc} ${open}: ${m.id} over-window=${m.over} dock=${m.dock} dockOverlapPx=${m.dockPx} dockBottom=${m.dockBottom}`)
           if (m.over !== 0 || m.dock) bad.push(`BUG-297 ${w}x${h} ${sc} ${open}: toast ${m.id} shows over ${m.wins} or meets the dock (over=${m.over} dock=${m.dock})`)
         }
-        if (open === 'diag') await tap('Escape')
-        if (open === 'map') await tap('m')
+        await closeWin(open)
         await sleep(300)
       }
     }
@@ -1876,8 +1879,9 @@ const STEPS = [
       await js('window.__toasts.spawn(); window.__toasts.ignition()'); await sleep(300)
       check(!await T('spawn-toast') && !await T('ignition-hint'), `BUG-297: a toast is visible with ${open} open`)
       check(JSON.stringify(await js('window.__toasts.queued()')) === '["spawn-toast","ignition-hint"]', `BUG-297: the queue under ${open} is not [spawn, ignition] in order`)
-      await tap(open === 'diag' ? 'Escape' : 'm'); await sleep(500)
-      check(await T('spawn-toast') && await T('ignition-hint') && !(await js('window.__toasts.queued()')).length, `BUG-297: the queued toasts did not show after ${open} closed`)
+      await closeWin(open); await sleep(500)
+      await until(async () => await T('spawn-toast') && await T('ignition-hint'), 2500)   // the flush rides a frame: a loaded box can be slow to draw one
+      check(await T('spawn-toast') && await T('ignition-hint') && !(await js('window.__toasts.queued()')).length, `BUG-297: the queued toasts did not show after ${open} closed: ${JSON.stringify(await js(`({ menus: window.__openMenus(), q: window.__toasts.queued(), pause: getComputedStyle(document.getElementById('pause-menu')).display, winOpen: document.body.classList.contains('win-open'), op: ['spawn-toast','ignition-hint'].map(i => document.getElementById(i).style.opacity) })`))}`)
       await sleep(3400)   // let them run their hold out
     }
     if (process.env.TOAST_LOG) console.log(rows.join('\n'))
