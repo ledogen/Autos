@@ -178,8 +178,6 @@ import { runLog, scalars } from './run-log.js'             // FEAT-242 (DEC-358)
 // Refreshing the same ?seed= URL reproduces the same terrain (SEED-01/03).
 const _urlParams = new URLSearchParams(window.location.search)
 const _urlSeed = _urlParams.get('seed')
-// BUG-261 prototype: ?boreFunnelUnion=1 / ?boreFunnelPlane=1 (the before/after sheets; owner pick pending).
-for (const k of ['boreFunnelUnion', 'boreFunnelPlane']) if (_urlParams.has(k)) RANGER_PARAMS[k] = _urlParams.get(k) === '1'
 // PERF-08 harness flags: ?prof=1 exposes the window.__q/__ri/__perfData/__lever dev handles +
 // mirrors perf buckets into performance.measure (trace user_timing). ?noaa=1 disables MSAA at
 // renderer construction (AA can't toggle live — context creation flag). Zero cost when absent.

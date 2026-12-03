@@ -12515,26 +12515,13 @@ export class RoadSystem {
      *
      * @returns {{ blendW:number, gradeY:number } | null}  null = raw hill / not applicable
      */
-    _boreNotchCS(runKey, camberSign, aArc, signedLat, rawAmp, wx, wz) {
+    _boreNotchCS(runKey, camberSign, aArc, signedLat, rawAmp) {
         const sp = this.tunnelSpanAt(runKey, aArc)
         if (!sp) return null
-        let dIn = this._boreDepthIn(runKey, sp, aArc)   // BUG-259: no funnel climbs out of an underground junction
+        const dIn = this._boreDepthIn(runKey, sp, aArc)   // BUG-259: no funnel climbs out of an underground junction
         if (dIn === Infinity) return null
         const cs = this._carveCrossSection(signedLat, aArc, runKey, camberSign, rawAmp)
         if (!cs) return null
-        // BUG-261 N2 (prototype, `boreFunnelPlane`): the rise is the probe's straight distance in from the nearer portal's
-        // PLANE, not the projected foot's arc — inside a bend that arc runs at R/(R − lat) per metre walked and jumps past
-        // the centre of curvature. 0 on the portal line either way, so C0 with the approach cut. The nearer of the two
-        // planes (min), so a short bent bore does not step where its nearer portal changes.
-        if (this._params?.boreFunnelPlane && wx !== undefined) {
-            const e = this._network.get(runKey), ug = this._undergroundNodes(), L = e.polyCum.at(-1)
-            const plane = (sP, fwd) => {
-                const P = _polyAtCum(e.points, e.polyCum, sP), t = _polyTangentAtCum(e.points, e.polyCum, sP, fwd)
-                return Math.max(0, (wx - P.x) * t.x + (wz - P.z) * t.z)
-            }
-            dIn = Math.min(sp.s0 <= 1 && ug.has(runKey + '|A') ? Infinity : plane(sp.s0, true),
-                sp.s1 >= L - 1 && ug.has(runKey + '|B') ? Infinity : plane(sp.s1, false))
-        }
         let liftedY = cs.gradeY + dIn * BORE_NOTCH_SLOPE
         const rm = (this._params?.tunnelBoreRadius ?? 8) + BORE_MOUND_M
         if (Math.abs(signedLat) < rm)
@@ -12544,11 +12531,11 @@ export class RoadSystem {
     }
 
     // The terrain skin over a bored winner `nr` (physics _sampleCarve and the mesh carve table both call this: mesh ==
-    // collision). BUG-261 N1 (prototype, `boreFunnelUnion`): outside the mound the funnel joins the rival earthwork
-    // union like any pass, so it runs on past an ownership line to its own toe instead of stopping there.
+    // collision). BUG-261 (DEC-603): outside the mound the funnel joins the rival earthwork union like any pass, so it
+    // runs on past an ownership line to its own toe instead of stopping there (a bore-funnel step, 11 → 2.2 per world).
     _boreSkinCS(nr, aArc, aLat, rawAmp, queryY, wx, wz) {
-        const notch = this._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawAmp, wx, wz)
-        if (!this._params?.boreFunnelUnion || !nr.rivals?.length) return notch
+        const notch = this._boreNotchCS(nr.runKey ?? '', nr.camberSign ?? 1, aArc, aLat, rawAmp)
+        if (!nr.rivals?.length) return notch
         // Past the funnel's own TOE (the winner's cross-section has ended, so never inside the mound) the winner adds nothing
         // but its rivals still count: the fall-through excludes the whole run, so a self-pass rival dropped out there (a
         // 2.5 m step, 484467394 (325, −1953)). Where the funnel has retired into the hill, or the span ends at an underground
@@ -12600,7 +12587,7 @@ export class RoadSystem {
         const rivals = nr.rivals
         if (!rivals || !rivals.length) return cs
         const p = this._params
-        // BUG-261 N1: a bored winner (`boreCS`, its funnel) keeps its mound unblended — rivals fade in from the mound's edge.
+        // BUG-261: a bored winner (`boreCS`, its funnel) keeps its mound unblended — rivals fade in from the mound's edge.
         const halfWidth = p.roadHalfWidth ?? 5, deckHW = boreCS ? (p.tunnelBoreRadius ?? 8) + BORE_MOUND_M : halfWidth
         // The winner's deck is never blended — a wheel on the ribbon rides exactly its run's surface.
         // BUG-158: measured on the lateral the winner's cross-section is priced at (latEff). A run-END winner's deck is
@@ -12642,14 +12629,13 @@ export class RoadSystem {
                 if (r > Math.abs(lat)) lat = (lat < 0 ? -1 : 1) * r
             }
             // Bore-ownership rule: a pass inside a bore span is raw unless the probe is below its apex.
-            // BUG-261 N1 (`boreFunnelUnion`): its mouth funnel instead (raw where the funnel has retired). A run END at an
+            // BUG-261 (DEC-603): its mouth funnel instead (raw where the funnel has retired). A run END at an
             // underground junction counts as bored too: its arc is clamped AT the end, where the span's end can fall a hair
             // short of it and boreSpanAt says open; that open cut dug the chamber (tunnel-x-junction, DEC-494).
-            const ugEnd = p.boreFunnelUnion && rv.end && this._undergroundNodes().has(rv.runKey + (arcS < 1 ? '|A' : '|B'))
+            const ugEnd = rv.end && this._undergroundNodes().has(rv.runKey + (arcS < 1 ? '|A' : '|B'))
             const bored = (ugEnd || this.boreSpanAt(rv.runKey, arcS)) &&
                 !(queryY !== undefined && queryY < this.runProfile(arcS, rv.runKey, _CD_RP).gradeY + boreR)
-            if (bored && !p.boreFunnelUnion) continue
-            const csR = bored ? this._boreNotchCS(rv.runKey, 1, arcS, lat, rawAmp, wx, wz)
+            const csR = bored ? this._boreNotchCS(rv.runKey, 1, arcS, lat, rawAmp)
                 : this._carveCrossSection(lat, arcS, rv.runKey, 1, rawAmp, wx, wz)
             if (!csR) continue
             const m = rv.m ?? 1                                      // BUG-130: faded in where it is gained/lost
