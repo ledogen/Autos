@@ -1,13 +1,13 @@
 // test/terrain-texture.mjs — FEAT-84 gate: the procedural grass/dirt/rock surface maps.
 //
-// The terrain shader samples these in world metres under RepeatWrapping, so a seam at the tile
+// The terrain shader samples these in world meters under RepeatWrapping, so a seam at the tile
 // edge would print a grid over the whole world. Asserts, for each of the three zones:
 //   1. deterministic — same seed → byte-identical bytes; different seed → different bytes
 //   2. tileable — the heightfield is continuous across the wrap (edge-to-edge step no larger
 //      than the largest interior step) and the normal map likewise
 //   3. sane ranges — height uses a real span of [0,1]; albedo modulation averages near ×1.0
-//      (so the palette colour survives) and never clips at the packing ceiling
-//   4. normal encoding — z channel always ≥ 0.5 (an upward normal), x/y centred on 0.5
+//      (so the palette color survives) and never clips at the packing ceiling
+//   4. normal encoding — z channel always ≥ 0.5 (an upward normal), x/y centered on 0.5
 //
 // Run: node test/terrain-texture.mjs   (exit 0 = pass)
 

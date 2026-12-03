@@ -69,13 +69,13 @@ const _cpt = [0, 0, 0]
  * Sphere (cx,cy,cz,r) vs a CLOSED triangle-soup mesh `tris` (flat Float32Array, 9 floats = one
  * triangle a,b,c, wound counter-clockwise seen from outside). Returns {nx,ny,nz,depth} — the normal
  * points out of the solid toward the sphere, depth > 0 — or null.
- * The centre may be INSIDE the solid (BUG-54: a 0.37 m wheel probe can sink its centre into a 0.3 m
+ * The center may be INSIDE the solid (BUG-54: a 0.37 m wheel probe can sink its center into a 0.3 m
  * rock, which never happened against 20 m boulders); the push is then out through the nearest surface.
- * BUG-139: which side the centre is on is a ray-parity count, not the nearest face's normal. Where the
+ * BUG-139: which side the center is on is a ray-parity count, not the nearest face's normal. Where the
  * nearest point is an edge or vertex several faces share it, and the one picked can face away from the
  * centre: 2.3 % of points just outside the game's rocks read INSIDE, at depth r + distance (up to 4 m).
  * And inside, the depth r + distance (BUG-54's way out: stepping it along the normal clears the rock) is held
- * under 1.9 r — physics.js's tunnelling failsafe lifts the body by any wheel contact past 2r, and a prop
+ * under 1.9 r — physics.js's tunneling failsafe lifts the body by any wheel contact past 2r, and a prop
  * contact must never reach it (the wheel's hard core, which the engine mirrors the rock against, carries a
  * deeper overlap out over a few steps). Both teleported the truck up off rocks.
  */

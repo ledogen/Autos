@@ -77,7 +77,7 @@ export function buildPondMesh(pond, material, segments = 48) {
 //    the water sits exactly waterDepth above the carved bed, so waterY > h + waterDepth + slack
 //    means SOMETHING was pulled up through the channel.
 //
-// Returns { spans, ground, roadW } or null. `ground` holds the three probe heights h per centreline
+// Returns { spans, ground, roadW } or null. `ground` holds the three probe heights h per centerline
 // point (−w, 0, +w; NaN where a point was not probed) and `roadW` their road-carve blends, so the bed
 // reuses them instead of re-sampling.
 export function computeStreamSpans(stream, surfaceLift, bbox, surfaceAt) {
@@ -133,7 +133,7 @@ export function computeStreamSpans(stream, surfaceLift, bbox, surfaceAt) {
     const cls = new Array(pts.length)
     for (let i = 0; i < pts.length; i++) cls[i] = classify(pts[i], i)
     // Spans of ACTIVE points. A span end extends one point of overhang ONLY into an
-    // OUT_WINDOW neighbour (the cut hides past the window, under fog) — never into an
+    // OUT_WINDOW neighbor (the cut hides past the window, under fog) — never into an
     // OVER_ROAD one (that would put the cut edge back on the visible road surface).
     let start = -1
     for (let i = 0; i <= pts.length; i++) {
@@ -179,7 +179,7 @@ export function buildStreamMesh(stream, material, bbox, surfaceAt, sp = streamSp
         for (let i = i0; i <= i1; i++, row++) {
             const p = pts[i]
             const half = p.w ?? stream.width               // FEAT-24: per-point channel half-width
-            // Tangent from neighbours (central where possible).
+            // Tangent from neighbors (central where possible).
             const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
             let tx = b.x - a.x, tz = b.z - a.z
             const tl = Math.hypot(tx, tz) || 1
@@ -252,7 +252,7 @@ export function buildStreamBedMesh(stream, material, bbox, surfaceAt, sp = strea
             const p = pts[i]
             const w = p.w ?? stream.width
             const half = w + margin
-            // Tangent from neighbours (central where possible).
+            // Tangent from neighbors (central where possible).
             const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
             let tx = b.x - a.x, tz = b.z - a.z
             const tl = Math.hypot(tx, tz) || 1

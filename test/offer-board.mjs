@@ -11,7 +11,7 @@
 //      spread over budget givers within their caps; non-givers (mom) hold nothing.
 //   3. BOARD SIZE (FEAT-101) — with no player, every slot is live at every time: 12 budget jobs +
 //      food 2–3 + yard 2 + Larry 1 = 17–18, and no giver ever exceeds its cap.
-//   4. EXPIRY NOISE — every lifetime is inside centre ± 30 % (range centres rolled per POI); Larry's
+//   4. EXPIRY NOISE — every lifetime is inside center ± 30 % (range centers rolled per POI); Larry's
 //      offer never expires.
 //   5. DESYNC — no two of a POI's own slots share an expiry at world start, and the starting age /
 //      life fraction is uniform over 2000 seeds (the L/2 line-up is the thing to avoid).
@@ -170,7 +170,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             const hi = (Array.isArray(src.expiryH) ? src.expiryH[1] : src.expiryH) * (1 + EXPIRY_NOISE)
             if (!(s.offer.lifeH >= lo - 1e-9 && s.offer.lifeH <= hi + 1e-9)) bad++
         }
-        // A range centre is rolled ONCE per POI: all its offers sit within ±30 % of it.
+        // A range center is rolled ONCE per POI: all its offers sit within ±30 % of it.
         for (const q of POIS.filter(p => p.type === 'residence')) {
             const lifes = []
             for (let k = 0; k < 20; k++) lifes.push(b._lifeH(q.id, q.type, 0, k))
@@ -833,7 +833,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         s.state === 'locked' && Math.abs(s.until - (o.dueH + o.lifeH)) < 1e-9, `state=${s.state} until=${s.until}`)
     check('...and a late completion is a no-op on the board', b.complete(o.id, o.dueH + 1e-6) === false)
 
-    // No par handed over → no deadline (the old behaviour: taken never expires).
+    // No par handed over → no deadline (the old behavior: taken never expires).
     const n = make(63), nf = n.offers(food, T0)[0]
     n.take(nf.id, T0)
     check('a take with no par carries no deadline', nf.dueH === Infinity)

@@ -44,11 +44,11 @@ const lerpKeys = (keys, t) => {
 const _poisson = (lambda, dt) => { let n = 0, p = lambda * dt; while (p > 0) { if (Math.random() < Math.min(1, p)) n++; p -= 1 } return n }
 
 // ── UNDERBODY / BUMPER SCRAPE ───────────────────────────────────────────────────────────────────
-// Hull sliding on the ground. Two layers: RING = noise through a resonant bandpass (Q 8, centre
+// Hull sliding on the ground. Two layers: RING = noise through a resonant bandpass (Q 8, center
 // 800 → 2500 Hz rising with sliding speed) — the struck panel singing; DRAG = noise lowpassed at
 // ~220 Hz — the truck's weight grinding. Grit = the ring's gain re-rolled every frame (stick-slip
 // stutter). Rock/road: ring leads, bright. Dirt: ring muffled to ~700 Hz and quiet, drag leads.
-// set(v, load, rock): v = sliding speed m/s, load 0..1 = contact force normalised, rock 0..1.
+// set(v, load, rock): v = sliding speed m/s, load 0..1 = contact force normalized, rock 0..1.
 export function makeScrape () {
     const ctx = _ctx(), out = _gain(ctx, 0.5, ctx.destination)
     const ringG = _gain(ctx, 0, out), ringLp = _filt(ctx, 'lowpass', 9000, 0.7, ringG)
@@ -112,7 +112,7 @@ export function demoGravel () {
 //    ⇒ ~17 mesh events per engine rev (800 rpm ≈ 230 Hz, 3000 rpm ≈ 850 Hz). Loud, louder under
 //    torque; a once-per-countershaft-rev wobble (gear runout) keeps it from being a test tone.
 //  · DIFF: 41:11 ring and pinion (= the Ranger's 3.73 final drive) ⇒ 41 mesh events per AXLE rev
-//    (= 11 per driveshaft rev). 30 m/s on 0.368 m tyres ≈ 530 Hz. Quiet, mostly on OVERRUN —
+//    (= 11 per driveshaft rev). 30 m/s on 0.368 m tires ≈ 530 Hz. Quiet, mostly on OVERRUN —
 //    coasting off-throttle, the pinion's coast face loaded.
 // `saw`: a sawtooth carries every harmonic (the owner's reference whine runs a full series to ~4.8 kHz, FEAT-345),
 // lowpassed at 4.8 kHz; the default sine + 2nd-harmonic pair stays for the diff.

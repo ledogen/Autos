@@ -1,12 +1,12 @@
-// test/kerb-graze.mjs — PERF-39 rainy-day measurement (NOT a gate): a 15 cm kerb met at a GRAZING angle at speed, under
+// test/kerb-graze.mjs — PERF-39 rainy-day measurement (NOT a gate): a 15 cm curb met at a GRAZING angle at speed, under
 // four tire-ground contact models, on the real stepPhysics + the real damage curves.
 //
-// The owner's report (2026-11-12): crossing the road-shoulder kerb nearly parallel at high speed pops tires far more often
+// The owner's report (2026-11-12): crossing the road-shoulder curb nearly parallel at high speed pops tires far more often
 // than before FEAT-70, and can spin or flip the truck. The question: does the contact model put more force through the
 // bump stop (the puncture signal, damage.js _landBumpStop) or the rim (the rim-strike signal) than a real tire would?
 //
 // Models (each one returns the single {normal, depth, contactPoint} stepPhysics consumes):
-//   legacy    the pre-FEAT-70 sphere stencil (git c9d8fe20^ main.js queryContacts): 4 rings × 8 + centre, the envelope
+//   legacy    the pre-FEAT-70 sphere stencil (git c9d8fe20^ main.js queryContacts): 4 rings × 8 + center, the envelope
 //             max of h + √(r² − d²), depth vertical, the surface normal at the winning sample
 //   cyl a+b   src/tire-contact.js (FEAT-70) with `a` coarse samples and `b` golden-section steps (shipped: 9 + 10)
 //   radial    the reference — a RADIAL-SPRING tire (the textbook enveloping model): the tread is a fan of radial springs,
@@ -29,10 +29,10 @@ import { tireContact, TIRE_CONTACT } from '../src/tire-contact.js'
 import { DamageModel, DAMAGE_PARAMS as D } from '../src/damage.js'
 
 const DT = 1 / 60, MPH = 0.44704, QUICK = process.argv.includes('--quick')
-const H = 0.15   // the road-edge kerb, roadClearanceMargin
+const H = 0.15   // the road-edge curb, roadClearanceMargin
 
 // ── the kerb: a straight step of height H whose line runs at `ang` to the truck's path (−z) ──────────────────────────
-// u = signed distance across the kerb line, positive on the high side. dir +1 climbs onto it, −1 drops off it.
+// u = signed distance across the curb line, positive on the high side. dir +1 climbs onto it, −1 drops off it.
 const kerb = (ang, dir, chamfer) => {
   const mx = -Math.cos(ang) * dir, mz = -Math.sin(ang) * dir
   const h = (x, z) => { const u = x * mx + z * mz; return chamfer > 0 ? H * Math.min(1, Math.max(0, u / chamfer + 0.5)) : (u >= 0 ? H : 0) }
@@ -96,7 +96,7 @@ function radialForce (h, cx, cy, cz, r, w, A) {   // resultant (per unit stiffne
   void dl
   return { fx, fy, fz, sw, px, py, pz }
 }
-// Flat-ground calibration: |F|(d) for the same discretisation, inverted by table.
+// Flat-ground calibration: |F|(d) for the same discretization, inverted by table.
 const R0 = RANGER_PARAMS.wheelRadius, W0 = RANGER_PARAMS.wheelWidth
 const FLAT = []
 for (let i = 0; i <= 400; i++) { const d = i * 0.0005; const f = radialForce(() => 0, 0, R0 - d, 0, R0, W0, { x: 1, y: 0, z: 0 }); FLAT.push([d, Math.hypot(f.fx, f.fy, f.fz)]) }
@@ -117,7 +117,7 @@ const MODELS = {
   radial: { fn: radial },
 }
 
-// ── one run: the truck at `mph`, path along −z, crossing the kerb line at z = 0 ─────────────────────────────────────
+// ── one run: the truck at `mph`, path along −z, crossing the curb line at z = 0 ─────────────────────────────────────
 async function run (model, S, mph, steps) {
   const M = MODELS[model]
   if (M.coarse) Object.assign(TIRE_CONTACT, { coarse: M.coarse, refine: M.refine })

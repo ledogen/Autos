@@ -3,7 +3,7 @@
  *
  * `model` is a PROP_MODELS key (data/prop-models.js), so a load is only listable once its .glb has
  * been promoted to assets/models/ and registered there. Adding a load is then one row here.
- * `massKg` is the load as delivered, AS BUILT: counted off the model (crates, cans, bags, tyres, panes)
+ * `massKg` is the load as delivered, AS BUILT: counted off the model (crates, cans, bags, tires, panes)
  * at real unit weights — the derivation of every number is cargo.md's Mass / Note columns.
  * The full lists with region tiers and mass ranges are .planning/story-mode/cargo.md.
  *
@@ -16,7 +16,7 @@
  */
 export const FREIGHT = {
   // ── Freight (cargo.md § Freight) ──
-  // The singles ride palletised and strapped (owner 2026-10-10). Pallets: the full 1.0 × 1.2 is 20 kg, the small 0.8 × 0.8 is 12.
+  // The singles ride palletized and strapped (owner 2026-10-10). Pallets: the full 1.0 × 1.2 is 20 kg, the small 0.8 × 0.8 is 12.
   smallCrate:        { label: 'Crate, small, on a pallet',   model: 'smallCratePallet',  massKg: 30, form: 'boxed' },
   largeCrate:        { label: 'Crate, large, on a pallet',   model: 'largeCratePallet',  massKg: 65, form: 'boxed' },
   propanePallet:     { label: 'Propane 4-pack, full',        model: 'propanePallet',     massKg: 80, form: 'boxed' },

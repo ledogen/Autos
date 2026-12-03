@@ -1,12 +1,12 @@
 // test/tire-contact.mjs — FEAT-70: the tire's ground contact solved as a cylinder (src/tire-contact.js).
 //
 // Synthetic surfaces (Spare's 2026-11-01 measurement, ticket), a 0.368 m × 0.235 m tire heading +x:
-//   • rolling onto kerbs, the hub's REST height (depth 0) climbs continuously — no jump per 2 mm of
+//   • rolling onto curbs, the hub's REST height (depth 0) climbs continuously — no jump per 2 mm of
 //     travel bigger than the exact cylinder's own, and within 2 mm of a dense exact solve throughout;
-//   • a kerb running beside the tire, outside its width, lifts nothing (the stencil lifted 76 mm);
+//   • a curb running beside the tire, outside its width, lifts nothing (the stencil lifted 76 mm);
 //   • flat ground is exact (depth h + r − cy, normal up); a cross-slope keeps its tilted normal;
-//   • at a kerb edge the normal is the surface's (PERF-39, owner 2026-11-12: the 11-03 radial edge normal popped tires);
-//   • a buried hub reads the unbounded half-space depth (physics.js's tunnelling failsafe keys on it).
+//   • at a curb edge the normal is the surface's (PERF-39, owner 2026-11-12: the 11-03 radial edge normal popped tires);
+//   • a buried hub reads the unbounded half-space depth (physics.js's tunneling failsafe keys on it).
 
 import { tireContact } from '../src/tire-contact.js'
 
@@ -66,7 +66,7 @@ check(Math.abs(flat.pz) < 1e-9, `level ground: the contact point is under the hu
 const r1 = 1 * Math.PI / 180, A1 = { x: 0, y: Math.sin(r1), z: Math.cos(r1) }
 const rolled = tireContact(() => 0.1, upNormal, 0, 0.4, 0, r, w, A1, out)
 check(Math.abs(rolled.pz) < 0.01, `rolled 1°: the contact point stays near the centre (${(rolled.pz * 1000).toFixed(1)} mm across)`)
-const half = tireContact((x, z) => (z >= 0.05 ? 0.15 : 0), upNormal, 0, 0.5, 0, r, w, A, out)   // a kerb under the +z edge only
+const half = tireContact((x, z) => (z >= 0.05 ? 0.15 : 0), upNormal, 0, 0.5, 0, r, w, A, out)   // a curb under the +z edge only
 check(Math.abs(half.pz - w / 2) < 1e-9, `a kerb under one edge: the contact point is that edge (${(half.pz * 1000).toFixed(1)} mm across)`)
 
 const cs = 0.2   // cross-slope along the axle: y = 0.2 z

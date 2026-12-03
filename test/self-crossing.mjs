@@ -4,7 +4,7 @@
 // fitted line (next rung), and retries once with a no-go disc on the crossing when every rung loops.
 // The five traced seeds, each built as the game builds the story region (spawn, warm radius, pond no-go):
 //   1. no run's shipped polyline (e.points) crosses itself >= 30 m of arc apart, anywhere in the region;
-//   2. at each traced site, every run passing within 60 m has its steepest 10 m (centred 10 m baseline on 5 m
+//   2. at each traced site, every run passing within 60 m has its steepest 10 m (centered 10 m baseline on 5 m
 //      samples of runProfile, as junction-recovery-grade) at or under the 38 % ceiling (main: 97-224 %).
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'

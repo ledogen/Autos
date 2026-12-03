@@ -5,7 +5,7 @@
 // FEAT-178: the auto shop is ASSET-82 now, the service station. Its tow seat is its PARK box — bay A's flush lift,
 // nose into the bay — with the station's 14 colliders round it.
 //
-// The shop tow used to seat at the pad centre, which is where an auto shop's placeholder cube stands
+// The shop tow used to seat at the pad center, which is where an auto shop's placeholder cube stands
 // (it has no model). Measured on flat ground: step 1 already spun the truck (|ω| 0.10 rad/s), it
 // climbed onto the 1.6 m cube and came to rest perched on its belly 1.1 m above ride height. poi.js
 // towSeat now seats a keyless pad on its road-side strip, and a pump island in its pump zone.

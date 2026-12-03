@@ -52,7 +52,7 @@ const COLOR_BODY    = 0x2f6da4   // body panels (medium blue)
 const COLOR_TRIM    = 0x1a1a1a   // bumpers, grille, seams (near-black)
 const COLOR_GLASS   = 0x0a1018   // greenhouse / windows (dark)
 const COLOR_TIRE    = 0x111111
-const COLOR_RIM     = 0x8d9297   // steelie wheel disc (plain steel grey, no chrome)
+const COLOR_RIM     = 0x8d9297   // steelie wheel disc (plain steel gray, no chrome)
 
 // Emissive light colors
 const TAIL_DIM  = 0x7a0000   // running-light red — bright enough to read against daylight (was 0x330000)
@@ -78,7 +78,7 @@ export const HEAD_TUNE = {
   // emissiveIntensity of the headlight LENS (the visible glow), low vs high. BUG-180: a lit lamp is the brightest
   // thing in its frame, so its radiance sits high on the ACES shoulder and reads white (warm) at ANY exposure the
   // live meter picks, down to its 2-stop floor at night (k = 0.25: 248,236,213 low, 251,243,228 high). At the old
-  // 1.4 / 2.2 it sat mid-curve, read tan at k = 1 (199,157,103) and medium grey-brown when the meter stopped down
+  // 1.4 / 2.2 it sat mid-curve, read tan at k = 1 (199,157,103) and medium gray-brown when the meter stopped down
   // (98,63,32). The damage dim and flicker still scale it linearly, so a weak lamp reads yellower, a dead one dark.
   lensLow: 30, lensHigh: 45,
   // SM-3 damage flicker, cued by the jolt the front of the body feels (see stepLampFlicker). Jolt
@@ -94,7 +94,7 @@ export const HEAD_TUNE = {
   flickerRate: 30, flickerMinS: 0.02, flickerSpanS: 0.06, flickerDebounceS: 0.10, flickerFadeS: 0.08,
   flickerLow: 0.30,
   // Beam patterns, in degrees off the level aim axis (see drawCookie). Low beam = ECE asymmetric:
-  // flat cutoff at lowCutoffDeg on the oncoming side, a 15° kick-up on the kerb side, hot spot just
+  // flat cutoff at lowCutoffDeg on the oncoming side, a 15° kick-up on the curb side, hot spot just
   // under the elbow. lowSoftDeg is how far the cutoff is smeared (a crisp ECE lamp is ~0.2°; a
   // weathered 2002 reflector with a hazed lens is sloppier). highCoreDeg is the radius of the high
   // beam's main disk (the old full-cone look). spill is the scatter outside the main pattern as a
@@ -103,8 +103,8 @@ export const HEAD_TUNE = {
   // is a few degrees, and the ground 1–3 m ahead sits 12–30° down, so the round disk (and its halo)
   // poured peak candela into the near field at 1/d²: the ground by the bumper read 10–70× the road at
   // 10 m, cut off by the 57° cone edge in 0.2 m of ground (0 → 78 between 0.5 and 0.7 m ahead of the
-  // lamp, 400 per metre; wip/bugs-pcl/beam-profile.mjs). At 11° the near field ramps like the low
-  // beam's (≤ 16 per metre) and the pattern from 5 m out is unchanged.
+  // lamp, 400 per meter; wip/bugs-pcl/beam-profile.mjs). At 11° the near field ramps like the low
+  // beam's (≤ 16 per meter) and the pattern from 5 m out is unchanged.
   lowCutoffDeg: -0.57, lowSoftDeg: 0.6, highCoreDeg: 28, highCoreDownDeg: 11, spill: 0.05, haloDeg: 22,
   // SpotLight shadows are expensive (see addLightGui); keep the map small + frustum tight when used.
   shadowMapSize: 512, shadowFar: 50,
@@ -114,7 +114,7 @@ const REAR_TUNE = {
   tailRunIntensity: 18, tailBrakeIntensity: 120, tailDistance: 16, tailAngle: 0.95, tailPenumbra: 1.0,
   reverseIntensity: 90, reverseDistance: 22, reverseAngle: 1.0, reversePenumbra: 1.0,
   // emissiveIntensity of the rear LENS panels per state. The reverse lens is a white lamp: on the shoulder like the
-  // headlight lens (BUG-180), else it greys when the meter stops down. Tail red is saturated and reads at any k.
+  // headlight lens (BUG-180), else it grays when the meter stops down. Tail red is saturated and reads at any k.
   lensRun: 1.4, lensBrake: 3.0, lensReverse: 20,
   decay: 2, aimY: -2.0, aimZ: 14,
 }
@@ -181,7 +181,7 @@ const ANTENNA_TUNE = {
 // drawCookie below; exported for test/headlamp-near-field.mjs (BUG-210).
 const gauss = (x, sx, y, sy) => Math.exp(-0.5 * ((x / sx) ** 2 + (y / sy) ** 2))
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
-// ECE R112-style asymmetric low beam for right-hand traffic (kerb side = right).
+// ECE R112-style asymmetric low beam for right-hand traffic (curb side = right).
 export function lowBeam (az, el) {
   const T = HEAD_TUNE
   const cut = T.lowCutoffDeg + Math.min(Math.max(0, az) * 0.268, 1.8)   // tan 15° kick-up, flat shoulder
@@ -366,7 +366,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   }
 
   // ── Headlight beam cookies (SpotLight.map) ─────────────────────────────────
-  // A projected greyscale texture multiplies the spot's output, so the cookie IS the beam's intensity
+  // A projected grayscale texture multiplies the spot's output, so the cookie IS the beam's intensity
   // distribution (candela relative to `intensity`, which is the peak). three projects it through the
   // spot's shadow camera — a square perspective frustum of half-angle `angle` — so a texel at uv
   // (−1..1) points along (u·tan(angle), v·tan(angle), 1); canvas row 0 is up, column 0 is left.
@@ -905,7 +905,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
       headlightSpots[i].intensity = headCast * castScale * lampGain(i) * barGain
       headlightSpots[i].distance = reach
     }
-    // The lens glow follows its lamp's flicker (applyHeadlights sets colour; intensity is per frame).
+    // The lens glow follows its lamp's flicker (applyHeadlights sets color; intensity is per frame).
     const lensBase = headlightMode === 0 ? 0 : (headlightMode === 2 ? HEAD_TUNE.lensHigh : HEAD_TUNE.lensLow)
     for (const m of modelActive ? modelHeadMats : headlightMats) m.emissiveIntensity = lensBase * lampGain(m.userData.lamp)
     const tailCast = braking ? REAR_TUNE.tailBrakeIntensity : (lightsRunning ? REAR_TUNE.tailRunIntensity : 0)
@@ -938,7 +938,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
       return
     }
 
-    // Primitive-truck fallback: emissive panels reflect state through BOTH colour and brightness —
+    // Primitive-truck fallback: emissive panels reflect state through BOTH color and brightness —
     // off (near-black, faint) → running (dim red) → brake (bright red). Reverse: off → bright white.
     const tailHex = braking ? TAIL_BRK : (lightsRunning ? TAIL_DIM : TAIL_OFF)
     const tailLensIntensity = braking ? REAR_TUNE.lensBrake : (lightsRunning ? REAR_TUNE.lensRun : 0.25)
@@ -982,7 +982,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     h.add(HEAD_TUNE, 'spill', 0, 0.2, 0.005).name('spill (frac of peak)').onChange(redraw)
     h.add(HEAD_TUNE, 'haloDeg', 5, 50, 1).name('spill halo width (deg)').onChange(redraw)
     // distance = hard range cap. NOTE: 0 (three's "infinite") collapses the spot-map projection frustum
-    // and breaks the cookie mask, so keep it > 0. Sliders centred on 120.
+    // and breaks the cookie mask, so keep it > 0. Sliders centered on 120.
     h.add(HEAD_TUNE, 'lowDistance', 20, 220, 1).name('low distance').onChange(reapply)
     h.add(HEAD_TUNE, 'highDistance', 20, 220, 1).name('high distance').onChange(reapply)
     h.add(HEAD_TUNE, 'lowAngle', 0.1, 1.4, 0.01).name('low envelope (rad)').onChange(() => { reapply(); lowCookie.redraw() })
@@ -1022,7 +1022,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   }
 
   // BUG-112: the truck darkens in a bore like everything else in the tube (RoadSystem.boreShade): its diffuse
-  // colour × one shared uniform, set each frame from main.js (setBoreShade). Emissive — the lamps — is untouched,
+  // color × one shared uniform, set each frame from main.js (setBoreShade). Emissive — the lamps — is untouched,
   // and unlit (Basic) materials are skipped. Patched when the parts are built and when the GLB lands, never on
   // the first tunnel entry: that would compile shaders at the portal.
   //
@@ -1208,8 +1208,8 @@ float rsBakedShade () {
   }
 
   // ── FEAT-231 (DEC-352): the bed mat and the bedliner, as solids built from `spec.bed` (ranger.glb's bed
-  // interior shares RangerPaint with the whole body, so a recolour is not possible; no re-export). Each is ONE merged
-  // box mesh in body-local metres (carGroup is the body frame, as `bed` is). The mat: a black slab between the
+  // interior shares RangerPaint with the whole body, so a recolor is not possible; no re-export). Each is ONE merged
+  // box mesh in body-local meters (carGroup is the body frame, as `bed` is). The mat: a black slab between the
   // wheelhouses, the bed's length. The liner: floor + front wall + side walls + a cover over each wheelhouse, a hair
   // inside the real surfaces. Owning the liner hides the mat (it lies over it). Shown only while owned (setBedLook).
   let bedMat = null, bedLiner = null, bedWant = [false, false]

@@ -1,4 +1,4 @@
-// test/route-character.mjs — rainy-day tool: characterise the ROUTING CHARACTER of the run at a
+// test/route-character.mjs — rainy-day tool: characterize the ROUTING CHARACTER of the run at a
 // captured mark. Answers "why is this stretch wiggly and that one smooth?" with numbers.
 //
 //   node test/route-character.mjs <place-capture.json>

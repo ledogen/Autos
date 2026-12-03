@@ -23,7 +23,7 @@ export const DT = 1 / 60
 export const BED = DEFAULT_VEHICLE_MODEL.bed
 const DROP_Y = 3.3, DROP_GAP = 0.3          // main.js HAUL_DROP_Y (above the pad) / HAUL_DROP_GAP
 
-/** A GLB's vertices centred on their bbox — the hull debris.js builds (same reader as cargo-bed). */
+/** A GLB's vertices centered on their bbox — the hull debris.js builds (same reader as cargo-bed). */
 function glbHull (url) {
   const buf = fs.readFileSync(new URL('../../' + url, import.meta.url))
   const jl = buf.readUInt32LE(12)
@@ -82,7 +82,7 @@ export async function truck () {
 
 /**
  * From here on a load uses what the GAME would build: debris.js falls back to a variant's bounding
- * box when the engine refuses its hull, so the rig tests the shipped behaviour even while an asset's
+ * box when the engine refuses its hull, so the rig tests the shipped behavior even while an asset's
  * hull is red.
  */
 export async function useGameHulls () {
@@ -93,7 +93,7 @@ export async function useGameHulls () {
 
 /**
  * Drop `n` bundles the way _haulStep does, then let them settle. The zone is laid where a squarely
- * parked bed would be (the truck's own frame); `off` slides the zone sideways by that many metres —
+ * parked bed would be (the truck's own frame); `off` slides the zone sideways by that many meters —
  * the same as parking that far off it.
  */
 export function load (t, n, key, { noDamage = true, off = 0 } = {}) {

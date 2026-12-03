@@ -1,5 +1,5 @@
-// INFRA-19: the HUD colour tables, moved verbatim out of the simulation modules (day.js, economy.js) so a colour
-// edit selects only the gates that read colours. Presentation only: no simulation module may import this file.
+// INFRA-19: the HUD color tables, moved verbatim out of the simulation modules (day.js, economy.js) so a color
+// edit selects only the gates that read colors. Presentation only: no simulation module may import this file.
 
 /** Rank colours (DEC-559, replacing DESIGN.md's white A): S blue, then A·B·C·D = olive · mustard · orange · red, the Roamer palette. */
 export const RANK_COLOR = { D: '#C4302A', C: '#B5622A', B: '#A8862A', A: '#556B1C', S: '#2F6FA8' }

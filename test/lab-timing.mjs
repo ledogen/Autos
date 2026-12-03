@@ -94,7 +94,7 @@ for (const pad of PADS) {
 }
 
 // ── 3b. an UNSTAGED (flying) crossing must record nothing ───────────────────────────────────────
-// The old behaviour timed ANY forward crossing, so idling over the line began a "run".
+// The old behavior timed ANY forward crossing, so idling over the line began a "run".
 {
   const { lab, car } = makeLab()
   const v = 20
@@ -246,7 +246,7 @@ const BRAKE_V = 100 / 3.6
       at(crestX, r.z + half - 0.02) < r.amp * 0.25,
       `edge height ${at(crestX, r.z + half - 0.02).toFixed(4)}`)
 
-    // Longitudinal fade so entering the lane is not a kerb strike.
+    // Longitudinal fade so entering the lane is not a curb strike.
     check(`rumble ${r.name}: fades in at the lane start`, at(0.05) < r.amp * 0.15)
     check(`rumble ${r.name}: zero before and after the lane`,
       at(-1) === 0 && at(r.len + 1) === 0)

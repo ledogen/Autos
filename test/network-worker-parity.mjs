@@ -314,7 +314,7 @@ const routeDispatcher = (rs, fields) => (jobs, epoch) => rs.ingestRoutedConnecti
 
 // ── BUG-106: the owner's teleport history, on ONE warm instance (as one long-lived worker epoch) ─────────
 // Capture autos-capture-1793661649555 (seed 163384989): the session's first build at (−7571, 4361), the last stream
-// centre ~50 km away at the mark. The warm instance used to keep the FIRST request's pond discs, so the build at the
+// center ~50 km away at the mark. The warm instance used to keep the FIRST request's pond discs, so the build at the
 // mark routed with no ponds and drew run g:-57,72,1:-57,73,2 through a lake; a cold build has no road there.
 {
     const S6 = 163384989, R6 = 320, A6 = { x: -7571.26, z: 4360.75 }, M6 = { x: -36090.83, z: 46673.01 }

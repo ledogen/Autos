@@ -83,8 +83,8 @@ async function settleStack (steps = 600) {
       quaternion: STACK_QUAT,
       userData: { kind: 'debris' },
     })
-    // yOffset = −height/2 CENTRES the cylinder on the body origin: addCylinder anchors a shape
-    // by its BASE, and the real spawn path's hull is bbox-centred (_extractHull), so without this
+    // yOffset = −height/2 CENTERS the cylinder on the body origin: addCylinder anchors a shape
+    // by its BASE, and the real spawn path's hull is bbox-centered (_extractHull), so without this
     // the gate would settle a differently-placed stack than the game does.
     engine.addCylinder(b, STACK_HEIGHT, STACK_RADIUS,
       { density: DENSITY, friction: 0.5, restitution: 0.3, group: GROUP_DEBRIS }, -STACK_HEIGHT / 2, 12)
@@ -156,7 +156,7 @@ const B = await settleStack()
   console.log(`  max |Δposition| ${maxPosErr.toExponential(2)} m; max |Δquaternion| ${maxQuatErr.toExponential(2)}`)
   // Box3D is single-threaded and deterministic and the setup has no randomness, so the two runs
   // should agree to the bit. The tolerance is a floor against a future backend that reorders
-  // floating-point accumulation, not licence for the pile to land somewhere else.
+  // floating-point accumulation, not license for the pile to land somewhere else.
   ok(maxPosErr < 1e-9, `resting positions reproduce (max Δ ${maxPosErr.toExponential(2)} m < 1e-9)`)
   ok(maxQuatErr < 1e-9, `resting attitudes reproduce (max Δ ${maxQuatErr.toExponential(2)} < 1e-9)`)
 }

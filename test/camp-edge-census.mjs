@@ -5,17 +5,17 @@
 //
 //   cross   roads that leave the planners' wall (r = 2400 m) from a node on the spawn's piece. Cutting
 //           one there makes a dead end at the wall — the "cut existing" scheme. Per crossing:
-//             conn  road metres from the inner node to the cut
-//             run   road metres back from the cut to the last real junction (planner degree ≥ 3)
+//             conn  road meters from the inner node to the cut
+//             run   road meters back from the cut to the last real junction (planner degree ≥ 3)
 //             bear  the cut's compass bearing (0 = north = −Z, the map's up)
-//             rd    road metres from the spawn to the inner node
+//             rd    road meters from the spawn to the inner node
 //             stream  the connector (cut back to the last junction) passes over a stream channel
 //             pads  14 x 8 m lay-bys (the camp model's pad, ASSET-71) that pass the POI reject battery
 //                   on the crossing's last 400 m inside the wall
 //   stubs   dead ends that already exist (network degree 1) on the spawn's piece, ≥ 1800 m out.
-//   reach   the farthest any road of the piece gets from the centre, inside the wall.
+//   reach   the farthest any road of the piece gets from the center, inside the wall.
 //   camp    THE PICK: where the game puts the expedition camp (poi.js _campCrossings, via a real build) —
-//           its bearing, radius, and roadM, the road metres from the spawn to the camp. null = none.
+//           its bearing, radius, and roadM, the road meters from the spawn to the camp. null = none.
 //   rows    FEAT-154: the barricade rows on the roads out, from the same build. `crossings` are found
 //           HERE (every edge off the planners' graph, each change of side of the wall, 5 m samples),
 //           `missing` the crossings with no row within 25 m, `late` the rows standing past the edge
@@ -76,7 +76,7 @@ for (let s = lo; s <= (hi ?? lo); s++) {
     const { dist } = startK ? graphDijkstra(adj, startK) : { dist: new Map() }
     const home = (k) => dist.has(k)
 
-    // Road metres from a node back to the last planner junction (degree ≥ 3), through degree-1/2 nodes,
+    // Road meters from a node back to the last planner junction (degree ≥ 3), through degree-1/2 nodes,
     // and the runs walked on the way.
     const runOf = new Map()
     for (const [, e] of road._network) if (e.cellA && e.cellB) {

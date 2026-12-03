@@ -149,7 +149,7 @@ function overDeck(w, bb, sAt) {
     for (const k of cases) {
         const half = k.half ?? 200
         const w = k.world ?? buildWorld(k.seed, k.c)
-        // A random seed: centre the window on the first stream point under a road core near the origin.
+        // A random seed: center the window on the first stream point under a road core near the origin.
         if (k.tag === 'random') {
             const cross = w.water.streamsInBBox(-500, -500, 500, 500).flatMap(st => st.points)
                 .find(p => Math.abs(p.x) < 500 && Math.abs(p.z) < 500 && w.surfaceAt(p.x, p.z).blendW > 0.5)

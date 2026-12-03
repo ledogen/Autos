@@ -12,8 +12,8 @@
 //               lift >= 1 airborne; sag numbers are the "slam" into the bottom of a dip).
 //   step  (mm)— worst 1 m-baseline |Δ²y|, the seam / lip scale.
 //
-// Path: leg A's centreline in to its cutback, a cubic Hermite across the pad between the two mouths
-// (tangents along the legs — the line a driver steers), leg B's centreline out.
+// Path: leg A's centerline in to its cutback, a cubic Hermite across the pad between the two mouths
+// (tangents along the legs — the line a driver steers), leg B's centerline out.
 //
 // usage: node test/junction-ride.mjs [--window=<substr>] [--top=12] [--v=15]
 
@@ -27,7 +27,7 @@ const opt = (k, d) => { const a = argv.find(x => x.startsWith(`--${k}=`)); retur
 const ONLY = opt('window', null), TOP = Number(opt('top', 12)), V = Number(opt('v', 15)), G = 9.81
 const DUMP = argv.includes('--dump'), DUMP_I = Number(opt('i', 0))
 const AT = opt('at', null)?.split(',').map(Number)
-const OUT = 25          // metres of leg ridden past each mouth
+const OUT = 25          // meters of leg ridden past each mouth
 const DS = 0.25
 
 function legPoint (e, atStart, d) {            // point at distance d from the node along the leg

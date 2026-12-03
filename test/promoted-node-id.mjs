@@ -3,7 +3,7 @@
 // FEAT-76 — A PROMOTED T MUST BE THE SAME NODE FROM EVERY DIRECTION YOU DRIVE UP TO IT.
 //
 // Wye→T promotion introduces the first node in the graph that is NOT a blue-noise site: the point
-// where a side road departs a through road. It has a synthetic id — the millimetre-quantised world
+// where a side road departs a through road. It has a synthetic id — the millimeter-quantized world
 // XZ with k = -1 — and four modules outside the road system (mission.js, map2d.js, paper-route.js,
 // world-validate.js) carry that id as an opaque triple. If the same physical T derived a different
 // id depending on which stream window built it, the symptom would not be a crash: it would be
@@ -19,11 +19,11 @@
 //   4. NO COLLISION with a real site id (structural: real k >= 0), asserted rather than assumed.
 //   5. BUG-63, over the whole road battery: every promoted node that exists has three legs (four at an X).
 //
-// Windows per seed are concentric-ish: the same ground reached from four different centres, which
+// Windows per seed are concentric-ish: the same ground reached from four different centers, which
 // is exactly how the streamer meets a T in play.
 //
 // BUG-61 added a second sweep with DISSIMILAR windows (a far 1400 m band versus 320 m play windows
-// centred on its Ts): the concentric set agreed among itself while the fork ranking still varied
+// centered on its Ts): the concentric set agreed among itself while the fork ranking still varied
 // with the window, because heavily overlapping bands rank the same. See the sweep below.
 
 import * as THREE from 'three'
@@ -33,7 +33,7 @@ import { parseWorldSeed } from '../src/seed.js'
 import { WINDOWS, buildWindow } from './lib/road-battery.mjs'
 
 const SEEDS = ['6', '20', '11']
-// four centres that overlap heavily — a T inside the shared ground must come out identical in all
+// four centers that overlap heavily — a T inside the shared ground must come out identical in all
 const CENTERS = [[0, 0], [400, -300], [-350, 450], [250, 350]]
 const RADIUS = 1400
 // only judge Ts comfortably inside a window's own extent — a frontier run legitimately differs
@@ -66,7 +66,7 @@ for (const seed of SEEDS) {
   }
   seen += anyProm
   // A T in the CORE of one window must be present, and identical, in every window whose core also
-  // covers it. That is the invariance claim; a T only one window can see is a frontier artefact.
+  // covers it. That is the invariance claim; a T only one window can see is a frontier artifact.
   for (const [k, obs] of byKey) {
     const core = obs.filter((o) => o.inCore)
     if (!core.length) continue
@@ -87,20 +87,20 @@ for (const seed of SEEDS) {
 }
 
 // ── BUG-61: DISSIMILAR windows — the seam the game actually crosses ──────────────────────────
-// The four centres above overlap so heavily that they build nearly the same band, and the fork
+// The four centers above overlap so heavily that they build nearly the same band, and the fork
 // ranking agreed between them while disagreeing at scale: the same T came out 4.0 m apart between
-// a 1400 m mission band centred 4.5 km out and the 320 m play window streamed at its drop point.
+// a 1400 m mission band centered 4.5 km out and the 320 m play window streamed at its drop point.
 // A determinism sweep over similar windows found 0 of 24 differing; the mission gate found the
-// bug. So: build a wide band far from the origin, then stream a PLAY-radius window centred on
+// bug. So: build a wide band far from the origin, then stream a PLAY-radius window centered on
 // each core T it contains, and demand the identical id, position and deck height. Different
-// radius, different centre, different set of in-band pairs — nothing but the plan in common.
+// radius, different center, different set of in-band pairs — nothing but the plan in common.
 const FAR = [{ seed: '6', c: [4500, 600] }, { seed: '20', c: [-3800, 2200] }, { seed: '11', c: [2600, -3900] }]
 const PLAY_R = 320
 const PER_SEED = 10
 for (const { seed, c } of FAR) {
   const wide = build(seed, c[0], c[1])
   const core = [...wide._promoted].filter(([, r]) => Math.hypot(r.pos.x - c[0], r.pos.z - c[1]) < CORE)
-  // Deterministic sample: nearest to the centre first, so a re-run judges the same Ts.
+  // Deterministic sample: nearest to the center first, so a re-run judges the same Ts.
   core.sort((a, b) => Math.hypot(a[1].pos.x - c[0], a[1].pos.z - c[1]) - Math.hypot(b[1].pos.x - c[0], b[1].pos.z - c[1]))
   let judged = 0
   for (const [k, rec] of core.slice(0, PER_SEED)) {

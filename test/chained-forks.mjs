@@ -6,7 +6,7 @@
 // Per chain: the node, each link (who forks off whom, the fork's distance from the node, whether the T was built),
 // the worst ground step across any run-to-run seam within the chain's box (winner flip bisected to 1 mm, then a 5 cm
 // move across it, as test/leg-overlap-census.mjs measures), and per leg of the node and of each fork: its minimum
-// centreline radius and its grade (mean and steepest 10 m) over its first 80 m.
+// centerline radius and its grade (mean and steepest 10 m) over its first 80 m.
 import * as THREE from 'three'
 import { writeFileSync } from 'node:fs'
 import { RoadSystem } from '../src/road.js'

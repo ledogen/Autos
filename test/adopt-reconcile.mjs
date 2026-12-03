@@ -2,9 +2,9 @@
 // chunks must name every such chunk.
 //
 // The bug: free roam re-streams the road network around the car, and a mid-span T promotion can exist
-// in one window and not the next (the FEAT-77 clearance re-route sees different neighbours, so the plan
+// in one window and not the next (the FEAT-77 clearance re-route sees different neighbors, so the plan
 // declines the T). A 'move' adopt never bumps roadGeneration, so the chunks carved under the old road
-// kept their mesh + heightfield + road trimesh while the wheels read the new analyticHeight: tyres sank
+// kept their mesh + heightfield + road trimesh while the wheels read the new analyticHeight: tires sank
 // 0.6 m into the ground, the chassis rode the stale collider (owner capture, seed "w", 2026-09-26).
 //
 // The fix: RoadSystem.adoptNetwork() diffs the swap and returns `{x, z, reach}` discs

@@ -8,7 +8,7 @@
  * choice, and connected-by-construction (Urquhart ⊇ Euclidean MST spans every site).
  *
  * Both functions are PURE (no THREE, no DOM, no globals) and operate on a flat point
- * list, so road.js can build them over a bounded band+margin neighbourhood and they
+ * list, so road.js can build them over a bounded band+margin neighborhood and they
  * stay window-invariant: for points in general position the Delaunay triangulation is
  * unique, so the same point SET yields the same triangles regardless of insertion
  * order or which stream center collected it. (Insertion is sorted for a deterministic
@@ -147,7 +147,7 @@ function inCircle(C, a, b, c, px, py) {
     return det > 0
 }
 
-// Accumulate an undirected edge into a flat list, cancelling it if its reverse is
+// Accumulate an undirected edge into a flat list, canceling it if its reverse is
 // already present (shared interior edge of two bad triangles → not on the cavity hull).
 function pushEdge(edges, a, b) {
     for (let e = 0; e < edges.length; e += 2) {

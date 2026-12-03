@@ -32,10 +32,10 @@
  *     the wind moved the cloud the winner flipped frame to frame (wip/feat-335/flicker.mjs measures it).
  *   - Fog: the clouds replace the fog chunk with their own fade, horizontal distance from FADE_START·fadeEnd to
  *     fadeEnd (CLOUD_PARAMS, set by the quality preset), toward the same fog cube the world fades to (sky.js THE
- *     FOG CUBE: the sky's colour in that direction). Fully faded fragments are discarded, so a cloud past the
+ *     FOG CUBE: the sky's color in that direction). Fully faded fragments are discarded, so a cloud past the
  *     edge never hides the sun disc or the stars. Cells enter and leave beyond RANGE, where nothing is drawn.
  * LIGHT: MeshLambertMaterial under the scene's own sun / sunFar / hemisphere lights, which sky.js drives, so the
- * clouds take the sun's colour at dusk and go dark at night like the land. No shadows cast or received.
+ * clouds take the sun's color at dusk and go dark at night like the land. No shadows cast or received.
  *
  * NOT BUILT: cloud shadows on the ground. They would need either the far shadow cascade (sunFar) to cover km and
  * take the clouds as casters (texel size collapses) or a separate top-down cloud-mask texture sampled by the
@@ -61,7 +61,7 @@ export const CLOUD_PARAMS = {
 const SIZE_MAX_LIMIT = 2000   // the sizeMax slider's top: the cell loop's reach is sized for it
 const CELL = 700              // m, grid cell; at most one cloud a cell
 const RANGE = 9000            // m, horizontal: the furthest fadeEnd (the slider's top); the cell loop's reach
-const FADE_START = 0.3        // × fadeEnd: the fade toward the sky colour begins
+const FADE_START = 0.3        // × fadeEnd: the fade toward the sky color begins
 const CLUMP = 0.55            // how far the cover noise swings the per-cell chance
 const CLUMP_SCALE = 7000      // m, wavelength of the cover noise
 const CLOUD_NEAR = 100        // m, the clouds' own depth near plane: a visible cloud is ≥ ~850 m away from the ground
@@ -126,11 +126,11 @@ function buildShape (rnd) {
 }
 
 // Wrapped diffuse (half-Lambert): a face edge-on to the sun still gets half its light. A cloud is not an opaque
-// matte ball, light scatters through it, and plain Lambert left the sun-side flanks of every cloud slate grey.
+// matte ball, light scatters through it, and plain Lambert left the sun-side flanks of every cloud slate gray.
 const LAMBERT_WRAP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
   'saturate( dot( geometryNormal, directLight.direction ) )', 'saturate( dot( geometryNormal, directLight.direction ) * 0.5 + 0.5 )')
-// The hemisphere fill reads the SKY colour on every face: a cloud's underside sees more sky than ground (the ground
-// colour, warm brown bounce, painted the bases mud brown).
+// The hemisphere fill reads the SKY color on every face: a cloud's underside sees more sky than ground (the ground
+// color, warm brown bounce, painted the bases mud brown).
 const SKY_FILL = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', 'getHemisphereLightIrradiance( hemisphereLights[ i ], hemisphereLights[ i ].direction )')
 

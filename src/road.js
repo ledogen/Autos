@@ -1,7 +1,7 @@
 /**
  * src/road.js — RoadSystem: the road network, its surface, and every query against it.
  *
- * THE PIPELINE (a pure function of worldSeed, stream centre and params — caches are memoization):
+ * THE PIPELINE (a pure function of worldSeed, stream center and params — caches are memoization):
  *  1. TOPOLOGY — blue-noise sites (FEAT-13) joined by an Urquhart graph (_buildUrquhart), degree-
  *     capped (_degreeDrops). Node ids are site triples [cmx,cmz,k]; FEAT-76 adds promoted T nodes.
  *  2. ROUTING — one graph edge = one call to routeEdgeV2 (corridor-router.js: corridor A* →
@@ -65,13 +65,13 @@ const BLEND_REACH_MULT = 10.0
 // asphalt edge). That crease is what read as "tearing" on the pad: vertex normals break across it, and since
 // stage 2 the pad's physics rides the same field. soft(g) = ½(g + √(g² + RULE_SOFT²)) is a smooth positive
 // clamp: ≈ g when g ≫ RULE_SOFT, RULE_SOFT/2 at the asphalt edge, and decaying (not frozen) to ~0 on the
-// centreline — so the weight ratio keeps evolving INSIDE the asphalt and the handover spreads over ~5 m
+// centerline — so the weight ratio keeps evolving INSIDE the asphalt and the handover spreads over ~5 m
 // instead of 1.25 m, with no knee anywhere. It is also STRICTLY purer on a clean ribbon than the old floor
 // (a sibling's weight now decays as the query moves onto a leg instead of resting at RULE_EPS), so ribbons
 // sit closer to their own cross-section, not further. Sized ≈ ¼ road width: small enough that a leg still
 // dominates its own asphalt, large enough to span the throat overlap.
 // RULE_LEG_REACH is the in-range cutoff (a leg past it is a separate road); RULE_TAPER eases a leg's weight to
-// 0 over the last metres before that cutoff so it can't POP in (barycentric weight doesn't decay with its own
+// 0 over the last meters before that cutoff so it can't POP in (barycentric weight doesn't decay with its own
 // distance, so the cutoff needs an explicit smooth taper).
 const RULE_SOFT = 1.2
 const RULE_SOFT2 = RULE_SOFT * RULE_SOFT
@@ -102,7 +102,7 @@ const RULE_NODE_WINDOW = 40.0
 // projected grades (a leg looping back, or an unrelated road crossing at a very different height within the
 // window). Generous vs the router's real grade cap so it never rejects a genuine leg.
 const MAX_LEG_SLOPE = 0.30
-// Radial fade (m from node centre) of the junction blend: full inside JN_FADE_IN, gone by JN_FADE_OUT. The
+// Radial fade (m from node center) of the junction blend: full inside JN_FADE_IN, gone by JN_FADE_OUT. The
 // plaza/gore is a local feature; past FADE_OUT the legs have diverged into separate roads and must NOT be
 // blended (that raised gore steps where two unrelated roads cross far from the node). FADE_IN covers the
 // pad + near gore; FADE_OUT is set past the trident's slow-diverging crease (~r24) but short of where legs
@@ -126,7 +126,7 @@ const JN_ANCHOR_KEEP = 15.0   // m of a T's through piece, from P, that no far-e
 const BORE_FLOOR_KMAX = 0.04  // 1/m — a tube floor's vertical-curvature line, across its portals too (DEC-542, BUG-273)
 const JN_FADE_IN = 22.0
 // BUG-112 (FEAT-40's lining ramp, now shared — RoadSystem.boreShade): a bore is lit at its portals and dark
-// inside — this deep, reached over this many metres from the nearer portal.
+// inside — this deep, reached over this many meters from the nearer portal.
 export const BORE_SHADE_DEEP = 0.25
 const BORE_SHADE_RAMP = 25
 const JN_FADE_OUT = 34.0
@@ -174,7 +174,7 @@ const PAD_THROUGH_BLEND = 2.0  // m of distance lead over which a T trunk's near
 // PAD_DIRT_EXTRA: extra dirt depth (m, beyond roadClearanceMargin) under the pad + rim-hold band —
 // keeps the 1 m-grid terrain triangles below the asphalt where the ruled plaza surface bends inside
 // one cell (linear dirt interpolation rides the bend's convex hull and would poke through a bare
-// clearanceMargin=0.15). PERF-25: this used to be paired with a 5-point neighbourhood-MIN of the top
+// clearanceMargin=0.15). PERF-25: this used to be paired with a 5-point neighborhood-MIN of the top
 // field (PAD_TOP_MIN_R) that dynamically ducked the dirt under free-resolve creases; the pad surface
 // is now the resolve-free, position-continuous _nodeSurfaceTop, which has no free-resolve crease
 // class, so the fixed margin is the whole armor. Physics is unaffected: inside the ring the truck
@@ -186,7 +186,7 @@ const PAD_DIRT_EXTRA = 0.15
 const RIBBON_MOUTH_SLACK = 1.0
 // QUAL-16 (junction-flow) DEG2_HERMITE_TENSION: cubic-Hermite tangent magnitude, × the mouth-to-mouth
 // gap, for the deg-2 connector's rung-2 fallback (_buildDeg2ArcGeom). 1.0 (tangents as long as the
-// chord) is the standard chord-length parameterisation: it reproduces a gentle arc to within a few cm
+// chord) is the standard chord-length parameterization: it reproduces a gentle arc to within a few cm
 // over the ~20–25 m gaps a connector spans, and degrades gracefully into an S (laterally offset mouths)
 // or a U (near-antiparallel legs) — the two shapes the single tangent circle cannot express at all.
 // Hardcoded, NOT a road* param (carve-time geometry only, no route-cache-signature effect).
@@ -208,8 +208,8 @@ const DEG2_SHARP_PULLBACK = 8.0
 // blend weight 1/(gap² + XS_SOFT²), gap = the query's distance to that leg's asphalt EDGE
 // (_connectorDesignAt). Over a lead-in gap ≡ 0 across the full road width, so that leg's weight is
 // 1/XS_SOFT² while its sibling — a road-width away at the mouth — is ~100× smaller: the connector's
-// cross-section there IS that ribbon's, to the millimetre. Deliberately sharper than the
-// centreline-distance weight it replaced: a grade may safely average across the throat (both legs are
+// cross-section there IS that ribbon's, to the millimeter. Deliberately sharper than the
+// centerline-distance weight it replaced: a grade may safely average across the throat (both legs are
 // welded to one node Y there), but banking must not — averaging it is exactly the flat strip this stage
 // removes — and the weld to each ribbon has to be exact, not approximate.
 const XS_SOFT2 = 0.5 * 0.5
@@ -241,11 +241,11 @@ const _CD_RP = { gradeY: 0, tx: 1, tz: 0 }   // runProfile `out` wherever only .
 
 // PERF-39: re-project a point onto a run from a REUSED resolve frame. (u, v) are the point's offsets along / across
 // (+ = right) the frame's tangent at its foot; k is the run's signed curvature there (centerline.js: left turn positive,
-// so the centre of the bend lies on the −v side). The centreline is lines + circular arcs, so on the frame's own primitive
+// so the center of the bend lies on the −v side). The centerline is lines + circular arcs, so on the frame's own primitive
 // the arc offset and lateral below are the EXACT polar ones — the straight-tangent `arc += u, lat = v` they replace put a
 // wheel's tread samples 0.37 m ahead 6 mm off sideways on a 12 m bend, and its arc short by the factor 1 + k·v on the
 // shoulder (0.27 m of arc at 5 m out: up to 54 mm of grade). Same answer as before at u = 0 (the resolve point itself).
-// w = 1 + k·v is the point's distance from the bend's centre in radii; _hintHolds keeps it ≥ 0.5.
+// w = 1 + k·v is the point's distance from the bend's center in radii; _hintHolds keeps it ≥ 0.5.
 const _CURV = { a: 0, l: 0 }
 function _curvedOffset(u, v, k) {
     const w = 1 + k * v
@@ -434,7 +434,7 @@ function _nearestOnPolyXZ(px, pz, pts, polyCum, lo = -Infinity, hi = Infinity) {
 // proven, never guessed. For callers whose predicate is false past a fixed distance (the clearance
 // rule past reqMax, a legacy road-width bar), so a point plainly apart skips the full O(n) scan.
 // The proof walks vertices with an arc skip: polyCum is at least the XZ chord (the fact the scan's
-// own prune rests on), so a vertex at distance d clears the next d − bar metres of arc in one
+// own prune rests on), so a vertex at distance d clears the next d − bar meters of arc in one
 // binary-searched step. Whenever it cannot prove "apart" it returns the full scan, so a caller sees
 // bit-identical hits. The 1e-6 m slack only ever costs speed, never an answer.
 function _nearestWithinXZ(px, pz, pts, polyCum, bar) {
@@ -747,9 +747,9 @@ function camberFromCurvature(kappa, maxRad, kHalf) {
  * Module-scope (allocation-free, no `this`) so camberProfile() can call it without
  * creating a closure per query. O(log N) per call.
  *
- * @param {number[]} arcPos    — monotone arc-length positions (metres)
+ * @param {number[]} arcPos    — monotone arc-length positions (meters)
  * @param {number[]} camberRad — corresponding banking angles (radians)
- * @param {number}   s         — query arc-length (metres)
+ * @param {number}   s         — query arc-length (meters)
  * @returns {number} interpolated camber angle (radians)
  */
 function _interpolateCamber(arcPos, camberRad, s) {
@@ -774,12 +774,12 @@ function _interpolateCamber(arcPos, camberRad, s) {
  * Module-scope (allocation-free, no `this`), O(log N) per call.
  * Returns the out-object reference (caller provides or we allocate once).
  *
- * @param {number[]} arcPos    — monotone arc-length positions (metres)
+ * @param {number[]} arcPos    — monotone arc-length positions (meters)
  * @param {number[]} gradeY    — Y-height per sample
  * @param {number[]|null} gradeM — FEAT-81: dY/d(arc) per sample (from _profileTangents); null = linear
  * @param {number[]} tx        — unit XZ tangent X per sample
  * @param {number[]} tz        — unit XZ tangent Z per sample
- * @param {number}   s         — query arc-length (metres)
+ * @param {number}   s         — query arc-length (meters)
  * @param {object}   out       — { gradeY, tx, tz } object to write into
  * @returns {object} out — mutated with interpolated values
  */
@@ -835,7 +835,7 @@ function _interpolateRunProfile(arcPos, gradeY, gradeM, tx, tz, s, out, hint) {
 }
 
 // FEAT-81: per-sample profile tangents dY/d(arc) for the cubic Hermite in _interpolateRunProfile —
-// the non-uniform Catmull-Rom estimate (centred secant over the two neighbouring spans, one-sided at
+// the non-uniform Catmull-Rom estimate (centered secant over the two neighboring spans, one-sided at
 // the ends). Built ONCE per run at cache time on the FINAL gradeY (after the junction blends), never
 // on the raw points, so the curve is the shipped profile's own.
 function _profileTangents(arcPos, gradeY) {
@@ -874,7 +874,7 @@ function _interpArcTable(key, val, k, hint) {
 }
 
 // ── Module constants ───────────────────────────────────────────────────────────
-// Tile side length in metres: the terrain chunk size (terrain-height.js), so road tiles and
+// Tile side length in meters: the terrain chunk size (terrain-height.js), so road tiles and
 // terrain chunks are aligned by construction.
 export { CHUNK_SIZE }
 // For test/nearest-within.mjs only — the gate that pins _nearestWithinXZ to the full scan.
@@ -961,8 +961,8 @@ const ANALYTIC_REFINE_WINDOW = 6   // m
 const ANALYTIC_REFINE_DS     = 1.0 // m
 // PERF-25: spatial-cell candidate cache for _resolveRoadSurface. The resolver's cost is dominated by
 // _projectOntoRun walking the FULL polyline of every run in the 3×3 tile block (hundreds of segments)
-// for every physics sample — on a junction pad that is 6 resolves per wheel query (centre + the pad's
-// 5-point neighbourhood-MIN), and mm suspension jitter defeats any result memo (PERF-24's exact-key
+// for every physics sample — on a junction pad that is 6 resolves per wheel query (center + the pad's
+// 5-point neighborhood-MIN), and mm suspension jitter defeats any result memo (PERF-24's exact-key
 // memo only collapses EXACT repeats). Fix: cache, per RESOLVE_CELL-sized cell, the candidate runs and
 // the SEGMENT-INDEX WINDOWS that can possibly matter for any query in the cell, then evaluate the
 // exact projection at (wx,wz) restricted to those windows. The QUERY is never quantized (the PERF-24
@@ -985,16 +985,16 @@ const RESOLVE_CELL_CAP   = 384  // cells kept before the map is cleared (bounded
 // as earthwork (off-ribbon only; BUG-64 _carveCrossSectionBlended), so the seam is a bank, not a teleport.
 // BUG-130: a rival's carve is faded IN, so it is zero where it is gained or lost: by distance over the last
 // RIVAL_FADE_D before footHW, and (a pass of the winner's own run) by PROMINENCE over RIVAL_PROM_M, the rise of the
-// distance between it and the neighbouring minimum, so a pass born at a fold (two minima splitting) starts at 0.
+// distance between it and the neighboring minimum, so a pass born at a fold (two minima splitting) starts at 0.
 // At a FLIP the two passes are equidistant and must weigh the same (the winner is always whole), so a self pass
 // within RIVAL_TIE_M of the winner's distance is also whole once it stands out (BUG-171: m = max(prominence, tie · gate)).
 const RIVAL_FADE_D     = 3     // m
 // PERF-42: how far from its resolve point a SOLO resolve (_resolveRoadSurface) may be reused off the deck (_hintHolds).
 // A wheel's samples lie within it (world-contacts.js: the tread ≤ 0.39 m from the hub, a normal's ±0.5 m differences
-// round the pressure centre); a point farther out resolves afresh, so the bound is the proof's, not the caller's.
+// round the pressure center); a point farther out resolves afresh, so the bound is the proof's, not the caller's.
 const HINT_REACH_M     = 1     // m
 const _RG_POSE = { x: 0, z: 0, theta: 0, kappa: 0 }   // _runGradeAt's foot pose (scratch)
-// PERF-43: how far (m of centreline arc) a point's polyline foot may sit from a hub foot for _refineFrame to start there.
+// PERF-43: how far (m of centerline arc) a point's polyline foot may sit from a hub foot for _refineFrame to start there.
 // A wheel's samples lie within PATCH_R of the hub, so their feet within ~PATCH_R / (1 + κv) of its; 3 m covers the
 // shoulder of a 12 m bend and stays inside the refine's own ±ANALYTIC_REFINE_WINDOW.
 const PATCH_WARM_M = 3
@@ -1045,7 +1045,7 @@ function _legFrame(pts, i0, iEnd) {
 // RIVAL_PROM_M deep; 1 on a side where nothing nearer lies within the window. A fold elsewhere in the window moves no
 // OTHER limb's saddle or floor, so nothing else steps either. The tie term is BUG-130's (the resolver fades a self pass
 // in by max(prominence, tie)) at a shorter reach: where a leg wraps the query at an almost constant distance (it
-// bends around the gore), every limb is shallow and they trade places within centimetres, and a pure depth weight
+// bends around the gore), every limb is shallow and they trade places within centimeters, and a pure depth weight
 // rebuilt the wrap as steep ramps (up to 1.08 m per 5 cm where main has 0.62, beside 1074499174's steep T). Limbs within
 // RULE_LIMB_TIE of the nearer one stay whole, as they were. Census, 8 random seeds, 0.5 m: 111 of 5563 junction-disc
 // discontinuities gone, none new; 49 of 7254 gore lines better by > 2 cm, none worse (2.5 m: 52 gone; 0: 157 gone, 7 worse).
@@ -1061,21 +1061,21 @@ function _limbWeight(seq, ns, q, d2, dir) {
 }
 // FEAT-40 bore notch: inside a bore span the terrain SKIN (Y-less / above-apex probes) is not
 // simply raw — near each mouth the open cut's cross-section continues with its floor RISING at
-// this V:H slope per metre into the span, capped at raw. The mouth face is therefore a graded
+// this V:H slope per meter into the span, capped at raw. The mouth face is therefore a graded
 // funnel (renders clean on the height grid) instead of a footprint-wide vertical stop face at
 // the portal line, and the surface is C0 straight through the portal. The below-crown part of
 // the funnel sits inside the shader discard capsule; the collar hides the fringe.
-const BORE_NOTCH_SLOPE = 1.2  // V:H — mouth-funnel floor rise per metre into the bore
+const BORE_NOTCH_SLOPE = 1.2  // V:H — mouth-funnel floor rise per meter into the bore
 // BUG-81 item 5 (owner 2026-11-01: "most irl tunnel mouths have earth basically fully framing the
 // portal"): the funnel rises from the DECK, so it only clears the crown R/BORE_NOTCH_SLOPE ≈ 6.7 m in
 // and the tube's top lay bare behind the collar — at every portal, whatever portalCover was. Over the
 // tube the skin is therefore never below a MOUND hugging the arch at R + BORE_MOUND_M about the deck
-// centre, from the portal line on; raw ground still wins wherever it is higher. Inside the collar's
+// center, from the portal line on; raw ground still wins wherever it is higher. Inside the collar's
 // outer radius (R + 2.6, road-mesh.js buildPortalRing), so the step at the portal line hides behind it.
 const BORE_MOUND_M = 1.5
 // QUAL-24 dangling run end: arc-length (m) over which a run's carve footprint EXTRA (the FEAT-40
 // deep-bank toe) feathers away as it approaches a terminus that is a graph LEAF (degree-1 site — a
-// road that genuinely stops, not a junction and not an end whose neighbour merely hasn't streamed).
+// road that genuinely stops, not a junction and not an end whose neighbor merely hasn't streamed).
 // Beyond the terminus the cross-section also folds RADIALLY (see _carveCrossSection), so a dead end
 // reads as a modest gravel turnaround with an ordinary embankment nose instead of the full-width
 // 18 m plateau + vertical stop face the un-folded, lat-only cross-section left there.
@@ -1104,16 +1104,16 @@ const PREWARM_MARGIN    = 2   // extra macro-cols/rows beyond the streamer band 
 // four modules outside the road system (mission.js, map2d.js, paper-route.js, world-validate.js)
 // can carry as an opaque triple.
 //
-// The id is the millimetre-quantised world XZ with k = -1:
+// The id is the millimeter-quantized world XZ with k = -1:
 //   · it CANNOT collide with a real site id, structurally — every real candidate index is >= 0.
-//     This does not depend on the quantisation being lucky.
+//     This does not depend on the quantization being lucky.
 //   · it survives the `${a},${b},${c}` / .split(',').map(Number) round trip those modules use, and
 //     contains no ':' so the four places that split a run key on ':' are unaffected.
 //   · it is window-invariant because the point it names is a VERTEX of the trunk's registered
 //     polyline, which is bit-identical in every window (same route, same profile solve, same
 //     inputs), AND because WHICH vertex is chosen is decided at plan time on the pure samples
 //     (_v2PromotableProbe, BUG-61) — the assembly applies that choice, it never re-ranks. The
-//     quantisation is belt-and-braces, not the guarantee.
+//     quantization is belt-and-braces, not the guarantee.
 const PROMOTED_K = -1
 const _promotedId = (x, z) => [Math.round(x * 1000), Math.round(z * 1000), PROMOTED_K]
 // m — a bore shorter than this reads as noise and is dropped (_v2GradePts); BUG-58 re-solves a
@@ -1280,7 +1280,7 @@ export class RoadSystem {
      *
      * @param {number} wx
      * @param {number} wz
-     * @returns {number} raw metres (pre-amplitude)
+     * @returns {number} raw meters (pre-amplitude)
      */
     _coarseH(wx, wz) {
         if (this._coarseHeightOverride) {
@@ -1311,7 +1311,7 @@ export class RoadSystem {
      * walking from a run's end through two-leg nodes (bends) to the first node that is not one: one leg = dead end.
      * Facing: away from a dead end, else toward the farther end of the run. The seat slides along the run from the
      * nearest point in SEAT_STEP_M steps, nearest first; no level spot keeps the gentlest. Story mode never calls it:
-     * its region centre is the unrefined spawn (BUG-121). Returns { point, tangent (the way the nose points), grade,
+     * its region center is the unrefined spawn (BUG-121). Returns { point, tangent (the way the nose points), grade,
      * deadEnd } or null.
      */
     freeRoamSeat(near) {
@@ -1344,7 +1344,7 @@ export class RoadSystem {
         return { point: new THREE.Vector3(p.x, p.y, p.z), tangent, grade: best.g, deadEnd: Math.min(best.s + dA, L - best.s + dB) }
     }
 
-    // BUG-141: metres from a run's end (A when atStart) to a dead end, walking on through two-leg nodes; Infinity when
+    // BUG-141: meters from a run's end (A when atStart) to a dead end, walking on through two-leg nodes; Infinity when
     // the walk reaches a junction (three or more legs) or loops back.
     _deadEndReach(runKey, atStart) {
         let key = runKey, e = this._network.get(key), cell = atStart ? e.cellA : e.cellB, d = 0
@@ -1635,9 +1635,9 @@ export class RoadSystem {
      * `queryRadius = maxExt + CHUNK_SIZE * 0.71`) so adjacent chunks see the same spline points near
      * their shared boundary — no seam steps.
      *
-     * @param {number} centerX — chunk centre world X
-     * @param {number} centerZ — chunk centre world Z
-     * @param {number} radiusM — search radius in metres
+     * @param {number} centerX — chunk center world X
+     * @param {number} centerZ — chunk center world Z
+     * @param {number} radiusM — search radius in meters
      * @returns {number[]} flat stride-3 positions (collectConnectorSamples appends the same layout)
      */
     collectChunkSplinePoints(centerX, centerZ, radiusM) {
@@ -1665,7 +1665,7 @@ export class RoadSystem {
     }
 
     /**
-     * QUAL-16: connector-arc centreline points near a chunk, as a flat stride-3 array
+     * QUAL-16: connector-arc centerline points near a chunk, as a flat stride-3 array
      * ([x, y=grade, z, …]; terrain.js reads STRIDE = 3). The terrain carve (_buildCarveTable) appends
      * these to its run-sample probe so its per-vertex distance SKIP doesn't drop a connector's OUTER
      * flank (a bend-outside toe vertex is far from every RUN sample, so without this the mesh leaves the
@@ -1762,7 +1762,7 @@ export class RoadSystem {
      * Set the streamed road radius (m) — how far around the view center the valley-trunk network is
      * built. Marks the network dirty so the next `update`/stream rebuilds the window at the new
      * radius. (Replaces the retired setProtoRadius — one viz now.)
-     * @param {number} r — radius in metres
+     * @param {number} r — radius in meters
      */
     setRadius(r) {
         if (r > 0 && r !== this._proto.radius) {
@@ -1771,7 +1771,7 @@ export class RoadSystem {
         }
     }
 
-    /** Remove the centreline viz from the scene and free its GPU buffers (each line owns a material). */
+    /** Remove the centerline viz from the scene and free its GPU buffers (each line owns a material). */
     disposeDebugLines() {
         for (const line of this._debugLines) {
             if (this._scene) this._scene.remove(line)
@@ -1942,7 +1942,7 @@ export class RoadSystem {
         // posts the resulting primitives back; ingestRoutedConnections() drops them into _proto.cls. The
         // synchronous _streamNetwork then finds cache HITS instead of paying the 12–21 ms arc search
         // on a macro-cell crossing — the routing hitch moves off the main thread. If no dispatcher is
-        // set (headless gates, or before wiring) routing stays fully synchronous: identical behaviour,
+        // set (headless gates, or before wiring) routing stays fully synchronous: identical behavior,
         // so the invariance/restream gates are untouched. _routeEpoch tags each dispatch so a reply
         // from before a re-route (cls cleared) is discarded as stale.
         this._routeDispatch  = null        // (jobs, epoch) => post to Worker; set via setRouteDispatcher
@@ -1984,8 +1984,8 @@ export class RoadSystem {
     }
 
     /**
-     * Does the streamed network reach this CHUNK_SIZE tile? Corners + centre, because coverage is a
-     * circle and a tile is square, so a corner can be inside while the centre is not. The terrain
+     * Does the streamed network reach this CHUNK_SIZE tile? Corners + center, because coverage is a
+     * circle and a tile is square, so a corner can be inside while the center is not. The terrain
      * carve (TerrainSystem._roadCoversChunk) and the ribbon (RoadMeshSystem._roadCoversTile) both read
      * THIS, so they agree about when a tile's emptiness is real.
      */
@@ -2018,7 +2018,7 @@ export class RoadSystem {
      * Wire the Worker route dispatcher. `fn(jobs, epoch)` posts _v2EdgeSpec jobs to the route
      * Worker pool (src/road-worker.js), which runs the SAME routeEdgeV2 the synchronous path
      * calls and replies via ingestRoutedConnections().
-     * Until set, routing is fully synchronous (headless gates never set it → unchanged behaviour).
+     * Until set, routing is fully synchronous (headless gates never set it → unchanged behavior).
      */
     setRouteDispatcher(fn) { this._routeDispatch = fn }
 
@@ -2045,7 +2045,7 @@ export class RoadSystem {
      * Worker (src/road-network-client.js) for a full off-thread build; the reply comes back
      * through adoptNetwork(). reason: 'move' = window change (stale-until-replaced), 'params' =
      * deferred invalidateCache (the swap bumps _generation). Until set, streaming is fully
-     * synchronous (headless gates never set it → unchanged behaviour).
+     * synchronous (headless gates never set it → unchanged behavior).
      */
     setNetworkDispatcher(fn) { this._networkDispatch = fn }
 
@@ -2065,7 +2065,7 @@ export class RoadSystem {
      * Both fns must be pure fns of (seed, coords, params) — window-invariance rides on it (the
      * WaterSystem is; see test/water-invariance.mjs). Invalidates the proto caches: the network
      * derives from the anchor set + route specs, so changing the filter changes the network.
-     * Unset (headless gates) → behaviour byte-unchanged.
+     * Unset (headless gates) → behavior byte-unchanged.
      */
     setWaterNoGo(noGoFn, discsFn) {
         this._waterNoGo = noGoFn
@@ -2218,7 +2218,7 @@ export class RoadSystem {
      *
      * Reading `_network` instead means the planner can only ever propose roads that were actually
      * built, and `edgeParData` returns their REGISTERED centerlines (identical to the ones the
-     * ribbon and carve use) rather than re-routing them without their neighbours' context.
+     * ribbon and carve use) rather than re-routing them without their neighbors' context.
      *
      * @returns {{ edges: Array<[id,id,string,number]>, adj: Map<string,Set<string>>, key: (id)=>string,
      *             pos: (id)=>THREE.Vector3, idOf: Map<string,any> }}
@@ -2364,7 +2364,7 @@ export class RoadSystem {
         // OPT-IN (warmPlanDemand): the wave-3 settle derivation is a single ~4.6 s synchronous
         // bite (measured, 1400 m window) — fine inside the network worker's pre-warm where it
         // replaces the build's own settle cost, a freeze anywhere a main-thread caller pumps
-        // this (mission warm, map2d). Main-thread callers keep the wave-1-only behaviour.
+        // this (mission warm, map2d). Main-thread callers keep the wave-1-only behavior.
         if (!this.warmPlanDemand) return true
         const p = this._warmPlanJobs(center)
         if (p.jobs.length > 0) this._routeDispatch(p.jobs, this._routeEpoch)
@@ -2606,7 +2606,7 @@ export class RoadSystem {
         if (opts && opts.regen) this._generation++
         // BUG-76: a POSITIONAL adopt can still change geometry inside chunks that are already carved —
         // a mid-span T promotion exists or not depending on the window (the FEAT-77 clearance re-route
-        // sees different neighbours, so the plan declines the T), and a flip has been measured 114 m
+        // sees different neighbors, so the plan declines the T), and a flip has been measured 114 m
         // from the car. No generation bump reaches those chunks, so capture the OLD network here
         // (entries are never mutated, only the Map is cleared) and diff it after the swap.
         const diffOld = !(opts && opts.regen) && this._network.size > 0
@@ -2796,7 +2796,7 @@ export class RoadSystem {
         const reach = this.junctionCutbackDist() + 0.5 * (this._params.roadHalfWidth ?? 5) + DEG2_SHARP_PULLBACK
         const ext = (nd, sgn) => {
             const x0 = nd.x + sgn * nd.dx * nd.hold, z0 = nd.z + sgn * nd.dz * nd.hold, y0 = nd.holdY(x0, z0)
-            // the window's own end grade (its last metre), so the reach is C1 with the window's deck
+            // the window's own end grade (its last meter), so the reach is C1 with the window's deck
             const g = Math.max(-C2.gMaxRoad, Math.min(C2.gMaxRoad, y0 - nd.holdY(x0 - sgn * nd.dx, z0 - sgn * nd.dz)))
             const yAt = (u) => y0 + g * u
             let L = 0
@@ -3018,11 +3018,11 @@ export class RoadSystem {
      * A run is DIRTY when it was added, removed, or its geometry changed (points incl. Y, arc origin,
      * tunnel / off-curve spans). Discs go down both the OLD and the NEW polyline, since the old carve
      * has to be undone where the road left. The carve follows each run's PROFILE, and profiles couple
-     * at shared nodes (deck hold, junction blend, leaf tapers) — but only NEAR the node: a neighbour
+     * at shared nodes (deck hold, junction blend, leaf tapers) — but only NEAR the node: a neighbor
      * run recovers its own profile within roadJunctionBlendLength. So each dirty run's endpoints get
-     * one wider disc (carve reach + blend + 10 m) instead of walking every neighbour's full length,
+     * one wider disc (carve reach + blend + 10 m) instead of walking every neighbor's full length,
      * which re-carved ~2× the chunks for nothing (almost every adopt adds or drops a frontier run, and
-     * its neighbours reach into the built ring). Pads whose position or reach changed add their own
+     * its neighbors reach into the built ring). Pads whose position or reach changed add their own
      * disc. test/adopt-reconcile.mjs holds the soundness side: it streams a route, adopts every
      * network change, and fails if any built chunk is left carving a road that is no longer there.
      */
@@ -3059,18 +3059,18 @@ export class RoadSystem {
     }
 
     // ── FEAT-13 v2 graph topology — Urquhart graph over a blue-noise anchor set ──────────────────────
-    // The lattice (one grid anchor per cell + spanning-forest neighbour edges) is replaced by:
+    // The lattice (one grid anchor per cell + spanning-forest neighbor edges) is replaced by:
     //   (1) BLUE-NOISE anchor SITES — multiple seeded candidates per macro-cell, Poisson-disk thinned, so
     //       there are no parallel rows (a grid forces parallelism into ANY edge rule — handoff §4/§5A);
     //   (2) URQUHART edges (Delaunay minus each triangle's longest edge, src/road-graph.js) over a bounded
-    //       band+margin neighbourhood — sparse, varied-angle, CONNECTED by construction (Urquhart ⊇ MST),
+    //       band+margin neighborhood — sparse, varied-angle, CONNECTED by construction (Urquhart ⊇ MST),
     //       and window-invariant (the Delaunay of a fixed point set is unique; the margin makes interior
     //       edges independent of the stream center — verified by test/graph-topology.mjs).
     // A node id is a SITE id `[cmx, cmz, k]` (macro-cell + candidate index). _nodePos resolves it to a
     // world position; everything downstream (_v2EdgeSpec, headings, junction blend) reads through it.
 
     // The seeded candidate sites for macro-cell (cmx,cmz): roadSiteCandidates points jittered across the
-    // whole cell, each optionally valley-snapped (a bounded gradient-descent so sites still favour valley
+    // whole cell, each optionally valley-snapped (a bounded gradient-descent so sites still favor valley
     // floors). Pure fn of (seed, cell) → window-invariant. Cached per cell.
     _anchorSites(cmx, cmz) {
         const ckey = `${cmx},${cmz}`
@@ -3113,7 +3113,7 @@ export class RoadSystem {
     // BUG-67 (owner, 2026-11-03): a junction is not seated on a steep face. On one, a leg's portal lands
     // on the junction's apron and the next leg's lane runs through its ring — sibling tunnels colliding
     // (owner capture 1793661400345). "Relief" = max − min ground over the 22 m ring _v2NodeHeight reads
-    // (+ the centre). A site whose relief exceeds RESEAT_TRIGGER_M walks to the NEAREST ring (10 m steps,
+    // (+ the center). A site whose relief exceeds RESEAT_TRIGGER_M walks to the NEAREST ring (10 m steps,
     // 16 bearings, out to RESEAT_REACH_M) holding a point at or under RESEAT_FIT_M, taking the flattest
     // point on that ring; no such point in reach → it stays (a half-flatter seat on the same face is how
     // seed 19's -2,2,0 lost its only solvable leg: condemned in its story region). The trigger is 50 m,
@@ -3174,7 +3174,7 @@ export class RoadSystem {
 
     // The alive sites in macro-cell (cmx,cmz) (post Poisson-disk thinning). Cached per cell.
     // FEAT-17: sites inside a pond+skirt no-go disc are dropped AFTER Poisson acceptance (a drowned
-    // site still suppresses its neighbours — keeps acceptance independent of whether water is wired).
+    // site still suppresses its neighbors — keeps acceptance independent of whether water is wired).
     // setWaterNoGo cleared this cache, so the filter applies from the first post-injection query.
     _aliveSitesIn(cmx, cmz) {
         const ckey = `${cmx},${cmz}`
@@ -3247,7 +3247,7 @@ export class RoadSystem {
         // FEAT-13: the SITE grid is decoupled from the 256 m macro-grid. The band [mx0,mx1] is in
         // macro-cells; convert to the band's WORLD extent, then iterate SITE cells at roadSiteSpacing
         // scale that cover it (+margin). When roadSiteSpacing == PROTO_ANCHOR_SPACING this is the identity
-        // (site cell == macro cell), so existing behaviour is byte-unchanged; raising it makes the anchor
+        // (site cell == macro cell), so existing behavior is byte-unchanged; raising it makes the anchor
         // field genuinely sparser (fewer cells → fewer nodes), which the 256 m grid could not.
         const S = this._params.roadSiteSpacing
         const wx0 = mx0 * PROTO_ANCHOR_SPACING, wx1 = (mx1 + 1) * PROTO_ANCHOR_SPACING
@@ -3257,7 +3257,7 @@ export class RoadSystem {
         const sig = `${S}:${scx0},${scx1},${scz0},${scz1}`
         if (persist && this._proto.graph && this._proto.graph.sig === sig && this._proto.graph.urqDropped) return this._proto.graph   // FEAT-265: an adopted graph carries no urqDropped
         // PERF-26: the persist=false path was the ONLY one without a memo, and it is the hot one —
-        // the warm scans re-derive the graph per call while `sig` is quantised to roadSiteSpacing
+        // the warm scans re-derive the graph per call while `sig` is quantized to roadSiteSpacing
         // (256 m by default), so most calls rebuilt a byte-identical graph: delaunay() +
         // urquhartEdges() over the whole band+margin, 30–91 ms at 4× CPU, and (in the era when the
         // movement pre-warm ran on the main thread) the single largest streaming hitch.
@@ -3446,7 +3446,7 @@ export class RoadSystem {
     //
     // PERF-26: the margin is roadGraphMargin + degreeDetourHops + 1, because _degreeDropSet's
     // Phase-2 BFS reaches at most roadGraphDegreeDetourHops (4) — that box already contains the
-    // detour neighbourhood of every in-window candidate, which is the whole window-invariance
+    // detour neighborhood of every in-window candidate, which is the whole window-invariance
     // argument; a wider box cannot change an in-window decision, only cost more.
     //
     // BUG-55: the entry also carries that same wide graph as `wide` — the pair census scans its
@@ -3519,7 +3519,7 @@ export class RoadSystem {
         if (!canon) {
             // reversed traversal: leave B along −goalDir, arrive at A along −startDir. Sibling
             // bearings SWAP ends unnegated — they are node-local bearings toward the node's other
-            // neighbours, not directions of travel. PERF-31 W1: dropping them here minted a
+            // neighbors, not directions of travel. PERF-31 W1: dropping them here minted a
             // sib-less forward key per reversed request (a guaranteed cache miss beside the warm
             // scan's sib-ful entry — 39 of the 214 demanded keys, a full extra routeEdgeV2 each).
             const neg = (d) => d ? { x: -d.x, z: -d.z } : undefined
@@ -3569,7 +3569,7 @@ export class RoadSystem {
             margin, blockedDiscs, dirs,
             // BUG-56 C — the RE-ROUTE price list. gMaxRoad is UNCHANGED: the owner ruled out
             // tightening the cap, because that trades connectivity for grade and connectivity wins.
-            // What changes is wGrade, the length-vs-grade dial (cost/m = 1 + wGrade·g², minimised at
+            // What changes is wGrade, the length-vs-grade dial (cost/m = 1 + wGrade·g², minimized at
             // g* = 1/sqrt(wGrade)). At 180 the search wants 7.5 %; at 180·HARD_GRADE_MULT it wants
             // ~3 %, so it BUYS LENGTH to go round the pitch it could not solve over. Same search,
             // same field, one number moved — still a pure function of (endpoints, seed, params).
@@ -3599,12 +3599,12 @@ export class RoadSystem {
      *        shoulder, would still be BELOW the upper road's deck under the upper's shoulder edge —
      *        the upper road sits over the lower's excavation: undermined.
      *
-     * Each case needs `edgeU + edgeL + slope·Δy` of centre separation (edge = carveHalfWidth +
+     * Each case needs `edgeU + edgeL + slope·Δy` of center separation (edge = carveHalfWidth +
      * shoulder), but an apron only reaches carveHalfWidth + roadMaxEmbankmentToe from its own
-     * centre — the carve caps it there — so past cap + edge the other road is out of reach and the
+     * center — the carve caps it there — so past cap + edge the other road is out of reach and the
      * case cannot arise. Hence, per case, req = min(edgeU + edgeL + slope·Δy, cap + edge), and
      *
-     *     centre separation >= max(2·halfWidth + clearEdgeM, req_i, req_ii)
+     *     center separation >= max(2·halfWidth + clearEdgeM, req_i, req_ii)
      *
      * 22 m floor, 28.5 m at most (18 + 10.5). The owner's photo site — the upper road on 2.7 m of
      * fill, 27.6 m from the lower one — still fails; two hillside legs both on fill 30 m apart with
@@ -3669,7 +3669,7 @@ export class RoadSystem {
 
     /**
      * The predicate for run (c1→c2, length L) walked from its START against a partner whose graph
-     * nodes are `qKeys`: the throat is the first/last clearThroatM metres wherever the two share
+     * nodes are `qKeys`: the throat is the first/last clearThroatM meters wherever the two share
      * that end's node. A disjoint partner shares neither and gets the rule end to end.
      */
     _v2NearVs(g, c1, c2, L, qKeys) {
@@ -3682,13 +3682,13 @@ export class RoadSystem {
     /**
      * FEAT-77 — THE THROAT IS GEOMETRIC (owner ruling 2026-09-10). Two legs of one node owe each
      * other the clearance rule only once their PAVEMENTS HAVE PARTED: walking P out from the
-     * shared node, the throat ends at the first sample whose centreline is `floor` (2·HW +
+     * shared node, the throat ends at the first sample whose centerline is `floor` (2·HW +
      * clearEdgeM, the daylight separation) from Q — never shorter than clearThroatM (the pad and
      * the deck hold own that much regardless) and never longer than 4× it (legs still inside the
      * floor 120 m out are a hug, and the rule's floor is exactly what they violate; inside the
      * throat the old proximity still decides, so a hug is a conflict either way). Before this,
      * a fixed 30 m throat put 11 of the battery's 16 residue rows 30–80 m past a node, where two
-     * legs leaving at an ordinary angle are 20–28 m apart with a few metres of height between
+     * legs leaving at an ordinary angle are 20–28 m apart with a few meters of height between
      * them — the junction's own geometry, not two roads sharing earthwork. Pure per pair.
      * Applies to the RULE as JUDGED — the road-clearance gate and the re-convergence test
      * (_v2ConflictPairs). T formation (_v2NodeMerges), the crossing invariant and the pass-2
@@ -3735,7 +3735,7 @@ export class RoadSystem {
         if (!dirs) return ''
         const f = (d) => d ? `${d.x.toFixed(5)},${d.z.toFixed(5)}` : 'x'
         const fs = (a) => a ? a.map((d) => `${d.x.toFixed(3)},${d.z.toFixed(3)}`).join('|') : 'x'
-        // FEAT-77: an occupied set is content-keyed (FNV-1a over the lines at centimetres), like R4's
+        // FEAT-77: an occupied set is content-keyed (FNV-1a over the lines at centimeters), like R4's
         // `#b` namespace — the same winners give the same key in every window and on every thread.
         let o = ''
         if (dirs.occupied) {
@@ -3769,7 +3769,7 @@ export class RoadSystem {
         ks.sort()
         const p1 = this._nodePos(ks[0].split(',').map(Number))
         const p2 = this._nodePos(ks[1].split(',').map(Number))
-        // BUG-86: an ACUTE elbow (both neighbours within 75° of each other, seen from the node) is a
+        // BUG-86: an ACUTE elbow (both neighbors within 75° of each other, seen from the node) is a
         // turnaround, not a point on a corridor. The through pin there sits ~90° off BOTH legs' own
         // bearings, so each leg is forced to leave square to where it is going — a teardrop at the
         // node, and the two legs run back side by side (seed 1813164377 node 0,-3,2: 67° elbow,
@@ -3805,7 +3805,7 @@ export class RoadSystem {
      * FEAT-77 SECOND PASS. Every route consumer reaches the router through this one seam, so the
      * pass-2 input rides here: the base dirs (pins + sibling bearings, pure graph data) plus, for
      * an edge the clearance walk names a LOSER, the winners' pass-1 lines as `occupied`. The
-     * router prices metres inside those lines' clearance (corridor-router.js, wClear), so the
+     * router prices meters inside those lines' clearance (corridor-router.js, wClear), so the
      * loser buys length or grade to go round — the owner's "make the secondary edge aware of the
      * primary and give it a berth" (2026-09-08). A pair the T machinery can resolve (inside
      * mergeProxM somewhere) is left to it; the second pass takes the pairs "too distant to
@@ -3870,7 +3870,7 @@ export class RoadSystem {
         if (!startDir && !goalDir) return undefined
         const dirs = { startDir, goalDir }
         // R5: sibling bearings at each end — the chords from the node toward its OTHER settled
-        // neighbours (pure graph data, the same window-invariance class as the pins; A1 proved
+        // neighbors (pure graph data, the same window-invariance class as the pins; A1 proved
         // pricing the sibling's whole corridor by chord proxy does NOT work, so this carries only
         // the departure bearings and routeEdgeV2 prices only the exit). Sorted for determinism.
         const sibsOf = (nk, exclude) => {
@@ -3945,7 +3945,7 @@ export class RoadSystem {
     // solve on its corridor (BUG-56 C: wGrade priced hard, HARD_GRADE_RUNGS) — and until now only
     // registration knew. The merge planner, the T probe and the clearance pass all read the PURE
     // line, so a re-route that bought its length by running down a sibling's valley (seed 11
-    // g:-3,0,1:-3,1,0: 776 m pure, 1342 m re-routed, hugging BOTH neighbours for 80 and 150 m)
+    // g:-3,0,1:-3,1,0: 776 m pure, 1342 m re-routed, hugging BOTH neighbors for 80 and 150 m)
     // was invisible to every rule that exists to stop exactly that, and the T probe declined the
     // pair because every departure it tried was solved on the corridor that cannot solve. Same
     // ladder, same order, same cached corridors as registration, so the sample IS the registered
@@ -4083,7 +4083,7 @@ export class RoadSystem {
             // re-routed here before the crossing rung could judge them).
             let tAx = tA, tBx = tB
             const shK = shA ? kA : kB
-            // …and only for the GRAZE tier (centres inside the pavement floor, 2·HW + clearEdgeM): banks-only
+            // …and only for the GRAZE tier (centers inside the pavement floor, 2·HW + clearEdgeM): banks-only
             // contact is reported, not chased (tier split, 2026-11-06). Seed 11 (1385, −1170): the pair
             // 1,-2,0|2,-1,1 × 0,-2,0|1,-2,0 sat 22.1 m apart (banks only); re-routing it against that one
             // winner swung the loser onto the node's third leg, 1.9 m apart for 88 m.
@@ -4291,7 +4291,7 @@ export class RoadSystem {
     // at one node).
     //
     // BUG-53 phase 2 (owner ruling 2026-08-22): the anchor is PROXIMITY, not a crossing. Two runs
-    // CONFLICT while their centres are within mergeProxM — the shared-earthworks distance — and the
+    // CONFLICT while their centers are within mergeProxM — the shared-earthworks distance — and the
     // merge runs from the node out to the far end of the last conflict. A crossing is automatically
     // a conflict (the polylines meet there, so separation is ~0 at the samples either side), which
     // is why this one predicate replaces the crossing-anchored rule instead of sitting beside it:
@@ -4337,7 +4337,7 @@ export class RoadSystem {
 
     _v2NodeMergesOn(g, drop, nk, legacy, memo, mk, dead, nbrs0, pass1) {
         const C = this._v2Costs()
-        const PROX = C.mergeProxM ?? 18   // m — centre separation that counts as one shared road
+        const PROX = C.mergeProxM ?? 18   // m — center separation that counts as one shared road
         const GAPM = C.mergeGapM ?? 200    // m — longest flare the merge may bridge, along the run
         const FLARE = C.mergeFlareM ?? 60  // m — widest the pair may swing apart inside a merge
         // m — the shortest shared throat worth merging. WAS 30, "pad-dressing territory" — but a pad
@@ -4396,7 +4396,7 @@ export class RoadSystem {
         // The T-forming conflict keeps the FIXED throat on purpose (2026-09-10): the geometric
         // throat (_v2ThroatLen) says where two legs stop OWING each other the rule — the gate and
         // the pass-2 walk read that — but a pair that rides 22–28 m apart with a height split for
-        // the next hundred metres is still a T worth building (owner: main's Ts beat two roads).
+        // the next hundred meters is still a T worth building (owner: main's Ts beat two roads).
         // Measured when this walk used the geometric throat: seed 20's far band lost all 3 Ts.
         const near = legacy ? Object.assign((pa, h) => h.d <= PROX, { bar: PROX }) : this._v2Near((s) => s < THROAT)
         const nearBar = Math.max(near.bar, FLARE)   // PERF-31: as _conflictIntervalsXZ's nearAt
@@ -4650,7 +4650,7 @@ export class RoadSystem {
                 for (const frac of [1, 0.75, 0.5]) tryFrac(frac, frac === 1)
                 // OUTWARD rungs — "skip the points up to past the mess, connect further out".
                 // BUG-57 introduced these for TANGLED pairs, targeted past the farthest crossing.
-                // BUG-56 (owner addition 2026-08-26) generalises the same technique to GRADE: with the
+                // BUG-56 (owner addition 2026-08-26) generalizes the same technique to GRADE: with the
                 // departure hold in force a leg must ride the through deck until it is laterally clear,
                 // and where the fork lands on a steep stretch it can no longer both hold that deck and
                 // make its climb — the strand solve declines. Looking further out gives it a fork where
@@ -5526,7 +5526,7 @@ export class RoadSystem {
      * planned, on the reasoning that the merge is going to resolve the conflict. That reasoning was
      * sound while a merge always assembled SOMETHING — the band ladder had a rung for nearly every
      * shape. A T is stricter: it has no hold and no ceded strand, so a pair whose two roads run a
-     * road width apart at five metres of height difference (seed 67, g:-3,-1,1:-3,0,1, two roads on
+     * road width apart at five meters of height difference (seed 67, g:-3,-1,1:-3,0,1, two roads on
      * one hillside) has nowhere to put a junction. If the plan still claims that pair, the rungs
      * stand down for a resolution that never arrives and the crossing ships — measured, that was
      * road-connectivity's seed-67 red.
@@ -5650,7 +5650,7 @@ export class RoadSystem {
                 // beside the trunk's own tube (owner capture 1793661489778: all three legs bore from the
                 // T). Pass 0 skips such fork vertices, so the fork SLIDES to the best candidate in open
                 // air; pass 1 (nothing cleared or scored) is the plain ranking — a T always beats no T.
-                // Spans are the pure sample's, in centreline arc like T.clArc.
+                // Spans are the pure sample's, in centerline arc like T.clArc.
                 const inBore = (iP) => !spec.midSpan && (T.spans || []).some((sp) => T.clArc[iP] > sp.s0 - T_SLIDE_M && T.clArc[iP] < sp.s1 + T_SLIDE_M)
                 for (let pass = 0; pass < 2 && !chosen && !best; pass++)
                 for (const c of cands) {
@@ -5950,11 +5950,11 @@ export class RoadSystem {
         //
         // The relief is RELATIVE to the live cap and never exceeds the ceiling. It used to be the
         // literal 0.38 (as the ceiling itself was until BUG-56 C), which silently overrode the
-        // setting: with Max Road Grade dialled to 20%, the
+        // setting: with Max Road Grade dialed to 20%, the
         // handful of edges that could not solve at 20% shipped at 38% — nearly double the request —
         // which is exactly why the knob "seemed to have very little influence" (owner 2026-08-20).
         // Measured at cap 0.20 on seed 20: 54 edges solved at the cap, 2 fell here and produced the
-        // 38% maximum. Honouring the cap instead means those 2 edges may MARK, which is the designed
+        // 38% maximum. Honoring the cap instead means those 2 edges may MARK, which is the designed
         // answer — a mark says the terrain cannot meet the request, which is true information.
         const ceiling = C.gMaxRoad + (C.gradeTol ?? 0.14)
         const reliefCap = Math.min(ceiling, C.gMaxRoad + 0.03)
@@ -5980,7 +5980,7 @@ export class RoadSystem {
             }
             return null
         }
-        // Vertical dequantise: the DP's elevation grid makes grade come in 5% quanta, so a gentle
+        // Vertical dequantize: the DP's elevation grid makes grade come in 5% quanta, so a gentle
         // steady grade would ship as a 0%/±5% staircase — micro-crests the suspension feels. This
         // low-passes them out, pins the endpoints, preserves every span, and re-prices.
         // FEAT-326 PROTOTYPE: a story piece's pinned stations (opts.gA / gB within pinM of an end) ride the end's grade line
@@ -6029,7 +6029,7 @@ export class RoadSystem {
         // removed the near-bore remnant. What the bound was kept for there holds by construction:
         //   • spans and portals: the bore/cut/fill CLASS lives on the solved stations (prof.cls, prof.segs,
         //     extendBorePortals below); this pass writes only the 4 m samples, so it cannot move a span.
-        //   • the grade caps: a [¼ ½ ¼] pass makes every new segment grade a convex mix of its neighbours'
+        //   • the grade caps: a [¼ ½ ¼] pass makes every new segment grade a convex mix of its neighbors'
         //     (pinned ends included), so no grade exceeds the steepest station grade within the window
         //     (~2 stations). Near a portal that window reaches the open approach — the portal is a
         //     transition, not a line (road-tunnel.mjs) — but never past the steepest grade there. The
@@ -6535,8 +6535,8 @@ export class RoadSystem {
      * winner's DECK up to the fork (the departure hold), so the two heights agreed there by
      * construction, wherever "there" was. A T has no hold. Its side road leaves P at the through
      * road's deck and is on its own profile immediately, so if P sits where the through road runs
-     * five metres above the line the side road wants, the leg has to claw that back in the first
-     * few tens of metres — which is a 30 % departure, and B6 rightly condemns it.
+     * five meters above the line the side road wants, the leg has to claw that back in the first
+     * few tens of meters — which is a 30 % departure, and B6 rightly condemns it.
      *
      * So: PUT THE JUNCTION WHERE THE TWO ROADS CAN ACTUALLY MEET. Scan the legal fork window (from
      * MINREG out to the furthest arc the merge ladder itself was willing to fork at — the plan
@@ -6652,7 +6652,7 @@ export class RoadSystem {
             // toward the trunk within the band (a fork at a local bulge of a hug) gets translated
             // straight through it: measured as a 7.9 m lip 18 m from the fork at seed 6 node 4,1,1
             // (FEAT-77). So the band's own lateral, own(i) − gap·(1−u)², must keep the fork's side
-            // of the trunk with a metre to spare, all the way along the longest band. Beyond the
+            // of the trunk with a meter to spare, all the way along the longest band. Beyond the
             // band, the rule.
             let clears = true, sideSign = 0
             for (let i = 0; i < side.points.length && clears; i++) {
@@ -6702,7 +6702,7 @@ export class RoadSystem {
      * P by an offset that decays to nothing.
      *
      * This is the taper's one good idea kept and its one bad idea dropped. The good idea: work in
-     * the side road's own frame — the fork is a <= 18 m offset decaying over tens of metres, which
+     * the side road's own frame — the fork is a <= 18 m offset decaying over tens of meters, which
      * is a gentle shift, where a free curve from P to a point downstream is badly conditioned
      * exactly at the fork (its start curvature goes as the angle between start tangent and chord).
      * The bad idea, now gone: forcing the start tangent to the TRUNK's heading.
@@ -6715,7 +6715,7 @@ export class RoadSystem {
      *
      * A smoothstep (w'(0) = 0) was tried first and is exactly the wrong curve: it leaves P PARALLEL
      * to the through road and only bends away later, which is a wye drawn a different way — it hugs
-     * the trunk for tens of metres and every one of seed 6's forks failed the deck-seam test on it.
+     * the trunk for tens of meters and every one of seed 6's forks failed the deck-seam test on it.
      * Putting the angle AT P instead is what makes the corner the junction pad's business, which is
      * where a T's corner belongs, and it leaves the band itself gentle.
      *
@@ -6746,7 +6746,7 @@ export class RoadSystem {
             if (u < 1) { jLo = Math.min(jLo, i - i0); jHi = Math.max(jHi, i - i0) }
         }
         // Land the P end EXACTLY on the trunk vertex — the id, the pad plane and the junction
-        // cluster all name that point, and a millimetre of drift here is a millimetre of gap.
+        // cluster all name that point, and a millimeter of drift here is a millimeter of gap.
         const pIdx = nAtStart ? 0 : n - 1
         pts[pIdx].set(P.x, P.y, P.z)
         const polyCum = new Float64Array(n)
@@ -6760,7 +6760,7 @@ export class RoadSystem {
             s1: Math.min(polyCum[n - 1], polyCum[Math.min(n - 1, jHi)] + 2),
         }]
         // A side road that is ALREADY a departure at its far end (a T at both ends) carries that
-        // band's span too. Dropping it — the old behaviour — sent the resolver back onto the
+        // band's span too. Dropping it — the old behavior — sent the resolver back onto the
         // primitive centerline there, up to 27 m from the points the deck was graded on: the wheel
         // read itself as out on the shoulder and rode the carve ramp toward raw terrain (+2.8 m at
         // seed 7 (838,-326); 4 runs across the battery). Vertices map 1:1, so re-base by index.
@@ -6840,7 +6840,7 @@ export class RoadSystem {
         // The CAP is the road's own grade, not a fixed number, and that is a change from how the
         // wye ran this test. There, a fixed gMaxRoad was right: the hold spent the leg's climbing
         // room riding the through road's deck and the freed solve then clawed the height back, so
-        // any steepness at the fork was an artefact of the merge and gMaxRoad was the standard it
+        // any steepness at the fork was an artifact of the merge and gMaxRoad was the standard it
         // had failed. A T has no hold — its departure grade is simply the grade of the road there.
         // Measured at seed 6 (3455,1758), g:5,1,0:5,2,2 already ships 25 % somewhere along its own
         // length; condemning its T for a 25 % departure condemns the terrain, not the junction, and
@@ -6878,7 +6878,7 @@ export class RoadSystem {
             ? `departure grade ${(100 * worst).toFixed(0)}% > cap ${(100 * depCap).toFixed(0)}% (the run's own worst 12 m is ${(100 * own).toFixed(0)}%)`
             : null
         // ── B3: the seam — two decks may not diverge faster than the ground between them can slope.
-        // Only where the pavements TOUCH; past a couple of metres of daylight the ground between
+        // Only where the pavements TOUCH; past a couple of meters of daylight the ground between
         // them is ordinary embankment and the ordinary carve builds it.
         const TOLW = 0.15, FILLV = 1 / (this._params?.roadFillSlope ?? 3), SEAM_WINDOW = 2
         const HWs = this._params?.roadHalfWidth ?? 5
@@ -6910,7 +6910,7 @@ export class RoadSystem {
         // will measure the shipped pair: not inside the departure band (offCurveSpans ± 2), not
         // inside either run's geometric throat from P (_v2ThroatLen), not beyond 60 m of
         // separation (no apron reaches). A shortfall is a decline like the other two, and it ranks:
-        // a metre of apron inside the other road's shoulder counts as a metre of deck step, so when
+        // a meter of apron inside the other road's shoulder counts as a meter of deck step, so when
         // nothing clears, the fork that leaves the least earthwork conflict ships.
         const NEARC = 60
         const SS = { pts, polyCum, L: polyCum[n - 1] }, TS = { pts: T.points, polyCum: T.polyCum }
@@ -6957,9 +6957,9 @@ export class RoadSystem {
             }
         }
         built._clearOver = clearOver
-        // The SCORE is what ranks candidates when none of them clears. Deck step in metres dominates;
+        // The SCORE is what ranks candidates when none of them clears. Deck step in meters dominates;
         // grade excess is weighted to be comparable (a 1 % overshoot ~ 10 cm of step); a clearance
-        // shortfall counts metre for metre.
+        // shortfall counts meter for meter.
         built._score = seamOver + built._gradeOver * 10 + clearOver
         return gradeWhy || seamWhy || clearWhy
     }
@@ -6990,7 +6990,7 @@ export class RoadSystem {
             condemned: side.condemned, rerouted: side.rerouted,
         })
         // The pad plane at P rides the trunk's own longitudinal grade, so the through road keeps its
-        // slope straight through the junction instead of being levelled onto a plaza. Which leg is
+        // slope straight through the junction instead of being leveled onto a plaza. Which leg is
         // the through road is NOT recorded here — _v2PromotedRole derives it from the built tangents,
         // because a later promotion can split one of these runs again and a stored key would rot.
         this._promoted.set(pKey, {
@@ -7003,7 +7003,7 @@ export class RoadSystem {
         // A mid-span cut takes no leg off any node — both original endpoints survive on the two
         // halves — so only a node-anchored promotion has an edge to subtract.
         // Keyed on the GRAPH edge this side road was planned as — pr.sideKey spells its two graph
-        // nodes — because _graphDegreeOf walks graph neighbours, and the piece's own far cell may
+        // nodes — because _graphDegreeOf walks graph neighbors, and the piece's own far cell may
         // be a promoted vertex when the side road was split as another T's trunk (BUG-61).
         if (nKey) { const ends = pr.sideKey.slice(2).split(':'); this._promotedAway.add(nKey + '|' + (ends[0] === nKey ? ends[1] : ends[0])) }
         // The pieces table: this piece is replaced by its departure; any OTHER piece of the same
@@ -7078,7 +7078,7 @@ export class RoadSystem {
 
     /**
      * BUG-105 OVERLAP JOIN (owner 2026-11-07, bug105-overlap: "(a) join with two Ts"). The after-layout backstop for
-     * two shipped runs that share no node yet lie on each other's pavement: centrelines under 2·HW apart (the decks
+     * two shipped runs that share no node yet lie on each other's pavement: centerlines under 2·HW apart (the decks
      * overlap) for JOIN_MIN_M or more, without crossing in plan (a crossing is _detectJunctions' to own). The shorter
      * run is the side road and is cut exactly as a mid-span promotion cuts one: a T where they first touch, the
      * trunk's pavement for the shared stretch, a T where they part. Both ends are built by _v2BuildDeparture and
@@ -7383,7 +7383,7 @@ export class RoadSystem {
      * same. A leg the plan already uses (side or winner of a T or mid-span spec at the site or either far end, or a
      * disjoint side) is left to that machinery: those pairs resolve and never ship as loops. 140 census windows: 3
      * trims (844938307, 2502655950, 1227226248) + the owner's 3502246374 just outside them.
-     * Returns null, or { id, cut: Map(neighbour key → the arc, on that leg's REGISTERED spelling, of the cut) }.
+     * Returns null, or { id, cut: Map(neighbor key → the arc, on that leg's REGISTERED spelling, of the cut) }.
      */
     _v2LoopTrim(g, drop, wide, nk) {
         const memo = this._v2LoopTrims
@@ -7684,7 +7684,7 @@ export class RoadSystem {
 
     // FEAT-265 clearance (FEAT-77 for a restored side; DEC-427): a restored side is outside the plan layer, so the
     // clearance walk never makes it a loser. Instead a restored side that GRAZES one of the other legs at its two nodes
-    // (centres under the graze floor past the geometric throat, the road-clearance random-seed tier: _v2RestoreGrazes)
+    // (centers under the graze floor past the geometric throat, the road-clearance random-seed tier: _v2RestoreGrazes)
     // stays dropped; it is never re-routed (a berth re-route put seed 1872706826's 1061 m side on a 32 % pitch and moved
     // the tutorial). The legs are their shipped pass-2 lines (_v2RunSample: pure per edge, so window-invariant).
     // ponytail: legs of the two nodes only — a restored side grazing a non-adjacent road or another restored side is
@@ -7945,7 +7945,7 @@ export class RoadSystem {
         // Build the URQUHART network into this._network: each undirected edge is routed once (canonical
         // key), sampled, graded STANDALONE, and registered with cellA/cellB = blue-noise site ids.
         // Window-invariant BY CONSTRUCTION — the Delaunay of a fixed point set is unique and the
-        // band+margin neighbourhood makes interior edges center-independent (no COVER split, no owner-
+        // band+margin neighborhood makes interior edges center-independent (no COVER split, no owner-
         // ratio threshold, no loop/self-crossing removal). Each run carries its edge's EXACT primitive
         // centerline (radius ≥ hardR by construction) so the ribbon/carve sample it directly (the BUG-12
         // fold fix), never a Catmull-Rom re-fit. Consumers read cellA/cellB, never a parsed runKey.
@@ -7964,7 +7964,7 @@ export class RoadSystem {
         // mean largest-component share while preventing no real crossing. The only drop left is
         // the degree cap, applied inside _assembleGraphEdges at spec time, pre-routing.
         // BUG-25 — the window-dependent survivor flip those culls caused — went with them, and was
-        // re-measured closed on main 2026-09-21: at all 8 historical fixture centres (seeds 6, 67,
+        // re-measured closed on main 2026-09-21: at all 8 historical fixture centers (seeds 6, 67,
         // 0, testig) the road surface inside the 300 m play disc is identical at r=320/576/1024/1500.
         // _detectJunctions still runs each stream so _crossingsByRun / the flatten see the network
         // that was actually registered.
@@ -8469,14 +8469,14 @@ export class RoadSystem {
         if (bestD2 === Infinity) return null
         // Terminus overshoot: nearest foot is the run's very first/last vertex AND the query lies
         // longitudinally BEYOND that end (not beside the ribbon). Such a point is off the end of THIS
-        // run — its continuation run (junction neighbour) owns the surface there — so reject it rather
+        // run — its continuation run (junction neighbor) owns the surface there — so reject it rather
         // than carve a bogus endpoint height (the 40 m "topmost" artifact came from accepting these).
         const beforeD = -((wx - pts[0].x) * bestTx + (wz - pts[0].z) * bestTz)
         const afterD  =  ((wx - pts[N - 1].x) * bestTx + (wz - pts[N - 1].z) * bestTz)
         const overBefore = bestI === 0 && bestTclamp === 0 && beforeD > 0
         const overAfter  = bestI === N - 2 && bestTclamp === 1 && afterD > 0
         // overDist (BUG-40): the CONTINUOUS twin of offEnd — how far past this run's own terminus the
-        // query lies, longitudinally, in metres (0 when the foot is a genuine in-extent foot). offEnd is
+        // query lies, longitudinally, in meters (0 when the foot is a genuine in-extent foot). offEnd is
         // a boolean, and any consumer that has to fade a leg out smoothly (the deg-2 connector blend)
         // needs the distance, not the flag: switching on the flag injects exactly the C0 crease this
         // file spends _carveDirtY fighting. Free — both projections are already computed above.
@@ -8505,7 +8505,7 @@ export class RoadSystem {
     /**
      * BUG-130: every DISTINCT pass of one run near (wx,wz): each local minimum of the distance along its polyline (the
      * clamped segment projection _projectOntoRun uses), with its PROMINENCE, how far the distance rises between it and
-     * the neighbouring minimum (Infinity where there is none within the scanned stretch). `cand` (a PERF-25 cell
+     * the neighboring minimum (Infinity where there is none within the scanned stretch). `cand` (a PERF-25 cell
      * candidate) limits the scan to its segment ranges (anything outside them is beyond the cell's gate); null scans
      * the whole run. Minima farther than maxD, or clamped past the run's ends (the ends logic owns those), are
      * dropped. Each comes back shaped like a _projectOntoRun result (fx,fz,tx,tz,arcS,signedLat,d2,offEnd,sCL) plus
@@ -8635,11 +8635,11 @@ export class RoadSystem {
      * cached per (RESOLVE_CELL cell, _networkRev, footHW) and evaluated EXACTLY at each query.
      * For the cell containing (wx,wz), scan the same 3×3 tile block the full resolver scans (same
      * first-seen run order, so tie-breaks are preserved) and record, per run, the contiguous
-     * segment-index ranges within rInc of the cell centre plus the chord-cum at each range start.
+     * segment-index ranges within rInc of the cell center plus the chord-cum at each range start.
      *
      * BIT-IDENTITY PROOF (why windowed == full for every ACCEPTED candidate): let gate =
      * RESOLVE_ACC_SAFETY·footHW + 1 and rInc = gate + cellDiag/2. Every segment NOT in a window is
-     * > rInc from the cell centre, hence > gate from any query in the cell. (1) If the windowed
+     * > rInc from the cell center, hence > gate from any query in the cell. (1) If the windowed
      * best foot has d ≤ gate, the full scan's argmin (d ≤ windowed d ≤ gate) is inside a window, so
      * both scans see it → identical result, including tie order (ascending i over a superset member).
      * (2) If the windowed best has d > gate (or no window exists), the full argmin either equals it
@@ -8707,9 +8707,9 @@ export class RoadSystem {
 
     /**
      * Nearest foot on a run's centerline polyline RESTRICTED to the arc window near a node endpoint
-     * (`nodeArc` = 0 or the run length, in the polyCum domain; `win` metres each side). Used by the ruled
+     * (`nodeArc` = 0 or the run length, in the polyCum domain; `win` meters each side). Used by the ruled
      * inter-leg blend (_carveDirtY): a full-run projection picks the globally nearest foot, which on a leg
-     * that curves or loops back can JUMP a metre (bimodal minimum) or land hundreds of metres along the run
+     * that curves or loops back can JUMP a meter (bimodal minimum) or land hundreds of meters along the run
      * — sampling the leg's grade there tears the blended surface.
      *
      * The window ALONE cannot make the foot continuous: a leg can curve AROUND the gore inside 40 m
@@ -8847,8 +8847,8 @@ export class RoadSystem {
 
     /**
      * QUAL-16: continuous nearest-point projection of (wx,wz) onto a deg-2 kink CONNECTOR arc's
-     * centreline polyline (arc.points / arc.polyCum, built in _buildDeg2ArcGeom). Same math as
-     * _projectOntoRun but on the cached connector centreline (no run arcOrigin — arc.polyCum starts
+     * centerline polyline (arc.points / arc.polyCum, built in _buildDeg2ArcGeom). Same math as
+     * _projectOntoRun but on the cached connector centerline (no run arcOrigin — arc.polyCum starts
      * at 0). Rejects longitudinal overshoot past either anchor (there the continuation run owns the
      * surface, so the arc must not claim it). Returns { fx,fz,tx,tz,arcS,signedLat,d2 } or null.
      */
@@ -8903,7 +8903,7 @@ export class RoadSystem {
      *
      * A height-based "topmost" selection was tried and REJECTED: it teleported the surface onto
      * wrong-height runs that merely pass nearby (a 40 m artifact). Terminus-overshoot candidates
-     * (off the end of a run) are also rejected — the junction-neighbour run owns the surface there.
+     * (off the end of a run) are also rejected — the junction-neighbor run owns the surface there.
      *
      * Candidates come from the 3×3 tile block (footprint ≤ halfWidth+shoulder ≈ 7.5 m ≪ 64 m tile, so
      * any run that can carve here has a slice in-block). Returns null off all road → raw terrain.
@@ -8927,13 +8927,13 @@ export class RoadSystem {
     // of the ±6 m grid search — the same foot wherever it is the window's only one, which is everywhere off a bend's inner
     // half. A foot found by the search is added to the patch for the samples after it.
     // BUG-158: near a run end, decide END (polar cap) or INTERIOR by the frame the carve is priced in, not the polyline.
-    // The interior frame is the analytic centreline (_refineFrame), whose end ray (the normal at s = 0 or s = length) is
+    // The interior frame is the analytic centerline (_refineFrame), whose end ray (the normal at s = 0 or s = length) is
     // not the polyline's: on a run that starts in a 12 m bend the two part by ~3°, and a point between them read the
     // polyline's end cap on one side and the analytic foot 1.4 m in on the other (0.67 m in the gore 25 m off seed
     // 1074499174's node (746, 432)). Decided by the analytic foot, the switch lies on the analytic end ray, where both
     // agree: the foot IS the terminus, arc = the end, |lat| = the radius to the terminus (the cap's lat'). An end's frame
     // takes the analytic end tangent for the same reason (its arc past the end, (p − terminus)·t, is 0 on that ray).
-    // Returns pr itself (with the interior frame cached as pr.rf) or a replacement record; no centreline → pr unchanged.
+    // Returns pr itself (with the interior frame cached as pr.rf) or a replacement record; no centerline → pr unchanged.
     _reframeEnd(e, pr, wx, wz) {
         if (!e?.centerline || !e.polyCum || !e.points) return pr
         const ao = e.arcOrigin ?? 0, L = e.polyCum[e.polyCum.length - 1], cum = pr.arcS + ao
@@ -8946,7 +8946,7 @@ export class RoadSystem {
             if (!pr.offEnd) { pr.rf = f; return pr }
             return { fx: f.fx, fz: f.fz, tx: f.tx, tz: f.tz, arcS: f.arcS, signedLat: lat, d2: (wx - f.fx) ** 2 + (wz - f.fz) ** 2, offEnd: false, sCL: pr.sCL, rf: f }
         }
-        const t = { x: f.fx, z: f.fz }   // the centreline's own end (the polyline's terminus vertex, to rounding)
+        const t = { x: f.fx, z: f.fz }   // the centerline's own end (the polyline's terminus vertex, to rounding)
         return { fx: t.x, fz: t.z, tx: f.tx, tz: f.tz, arcS: (atStart ? 0 : L) - ao, signedLat: (wx - t.x) * f.tz - (wz - t.z) * f.tx,
                  d2: (wx - t.x) ** 2 + (wz - t.z) ** 2, offEnd: true, sCL: pr.sCL }
     }
@@ -8965,7 +8965,7 @@ export class RoadSystem {
         if (s0 === s0) {
             const q = _RF_POSE, s = e.centerline._refineFoot(wx, wz, Math.max(wLo, Math.min(wHi, s0)), wLo, wHi, q)
             const c = Math.cos(q.theta), sn = Math.sin(q.theta)
-            // the inner half of a bend (w = 1 + κv < 0.5, _hintHolds' test): near the centre of curvature the run is
+            // the inner half of a bend (w = 1 + κv < 0.5, _hintHolds' test): near the center of curvature the run is
             // nearly equidistant along the arc and the window's feet are many — the grid search picks the one it picks
             // (a warm foot 0.8 m of arc from it read 154 mm off, seed 759313244 (112.7, 59.0))
             if (1 + q.kappa * ((wx - q.x) * sn - (wz - q.z) * c) >= 0.5) {
@@ -9006,7 +9006,7 @@ export class RoadSystem {
      * section: the arc s whose welded normal line passes through (wx, wz) (a few fixed-point steps; the weld turns
      * slowly). So physics and the mesh share one cross-section by construction. Joins a connector covers keep the
      * analytic frame (the strip is what is drawn there). The reused-hint window closes (lo = hi = 0): the frame is not
-     * the primitive's own, so a neighbour re-solves rather than offsets it.
+     * the primitive's own, so a neighbor re-solves rather than offsets it.
      */
     _bareJoinFrame(e, f, wx, wz) {
         const key = this._entryKeyOf(e)
@@ -9030,7 +9030,7 @@ export class RoadSystem {
         return { fx: q.x, fz: q.z, tx: _BJ_RP.tx, tz: _BJ_RP.tz, k: f.k, lo: 0, hi: 0, arcS: s }
     }
 
-    // BUG-230: network entry → its run key (memoised per network revision).
+    // BUG-230: network entry → its run key (memoized per network revision).
     _entryKeyOf(e) {
         if (this._entryKeyRev !== this._networkRev || !this._entryKeys) {
             this._entryKeys = new Map()
@@ -9275,7 +9275,7 @@ export class RoadSystem {
         const rivals = []
         const rivalOf = (runKey, q, end) => {
             // Same analytic frame the winner gets, or the flip between them is a step (0.45 m at 27 m
-            // out on a seed-7 bend, chord vs centreline).
+            // out on a seed-7 bend, chord vs centerline).
             const f = end ? null : q.rf !== undefined ? q.rf : this._refineFrame(this._network.get(runKey), q, wx, wz)
             return f
                 ? { runKey, arcS: f.arcS, lat: (wx - f.fx) * f.tz - (wz - f.fz) * f.tx, x0: wx, z0: wz, tx: f.tx, tz: f.tz, k: f.k ?? 0, end: null }
@@ -9332,7 +9332,7 @@ export class RoadSystem {
     }
 
     // Carve-radius nearest-run query — the run-match the physics carve path uses. Exposed so a caller
-    // doing several samples in a tiny neighbourhood (terrain.analyticNormal's ±0.5 m finite differences,
+    // doing several samples in a tiny neighborhood (terrain.analyticNormal's ±0.5 m finite differences,
     // queryContacts' height+normal for one wheel) can find the run ONCE and pass it back as a hint to
     // _sampleCarveWorld for every offset, instead of re-running the tile scan ~5× per wheel-contact.
     // (That redundancy is the "lag only when wheels touch the ground" symptom: ~5 full queries/wheel/
@@ -9385,7 +9385,7 @@ export class RoadSystem {
      *
      * @param {number} wx     — world X
      * @param {number} wz     — world Z
-     * @param {number} rawAmp — raw terrain height at (wx,wz), amplitude already applied (metres)
+     * @param {number} rawAmp — raw terrain height at (wx,wz), amplitude already applied (meters)
      * @param {object|null|undefined} [nrHint] — precomputed carveHint(wx,wz) result. When provided
      *   (incl. null), it is used in place of a fresh queryNearest and the point is PROJECTED onto that
      *   run (arcSEff/signedLat) — so the 4 offsets of one normal share one tile scan, accurately
@@ -9399,7 +9399,7 @@ export class RoadSystem {
     //  · OFF the winner's deck, beyond the carveHint memo's own 5 cm. There the rivals' banks blend in with weights
     //    (rv.m) frozen at the resolve point, and rivals that fade in nearby are missing: 0.2 m of tread depth 0.37 m
     //    away on a switchback bank (seed 7). ON the deck rivals are never blended (_carveCrossSectionBlended).
-    //  · in the inner half of a bend: near a hairpin's centre the nearest foot jumps round the arc.
+    //  · in the inner half of a bend: near a hairpin's center the nearest foot jumps round the arc.
     //  · past the end of the winner's primitive: _curvedOffset is exact on one line / arc only (8 mm of tread depth at
     //    an arc→line joint).
     //  PERF-42: except a SOLO resolve (_resolveRoadSurface) within HINT_REACH_M of where it was made, where its run does
@@ -9420,8 +9420,8 @@ export class RoadSystem {
     }
 
     // PERF-42: no other pass of a solo winner's own run within reach of (wx, wz) — the self-pass rivals a resolve here
-    // would find. Checked at the point, not proven at the resolve: near a bend's centre of curvature the run is nearly
-    // equidistant along the bend, so a point a metre off the resolve can see two passes where it saw one (seed
+    // would find. Checked at the point, not proven at the resolve: near a bend's center of curvature the run is nearly
+    // equidistant along the bend, so a point a meter off the resolve can see two passes where it saw one (seed
     // 1768572700 (144, 745): 12 m inside the start of a 12 m bend, a 0.14 m step). One walk of the run's segments.
     _soloPassFree(nr, wx, wz) {
         const e = this._network.get(nr.runKey), cands = e && this._resolveCellCands(wx, wz, nr.solo.footHW)
@@ -9430,7 +9430,7 @@ export class RoadSystem {
 
     // PERF-43: the per-wheel surface patch — the road context worked out ONCE at a wheel's hub for every sample within
     // PATCH_R of it (the tread solve's ~65, world-contacts.js). analyticHeight takes it where it took a carveHint.
-    // THE RULE: every search in the carve stack (so far: a centreline foot) starts from the nearest answer an
+    // THE RULE: every search in the carve stack (so far: a centerline foot) starts from the nearest answer an
     // earlier sample of the same patch found; the first sample in the disc searches and fills it. So the context is
     // worked out once per wheel and each sample pays only its own local maths — and a sample's answer is still the one a
     // fresh evaluation gives (the same foot, refined from nearer), which test/hint-reuse.mjs holds to 2.5 mm everywhere.
@@ -9661,7 +9661,7 @@ export class RoadSystem {
 
     // BUG-112: how dark the bore is at run-arc `arcS` — 1 at a portal (and anywhere outside a bore), easing to
     // BORE_SHADE_DEEP over BORE_SHADE_RAMP m inside. ONE formula for everything in the tube (lining, apron, ribbon,
-    // pads, the truck): each darkens its own colour by it, so they go dark together and no seam shows between them.
+    // pads, the truck): each darkens its own color by it, so they go dark together and no seam shows between them.
     boreShade(runKey, arcS) {
         const sp = this.boreSpanAt(runKey, arcS)
         if (!sp) return 1
@@ -9669,7 +9669,7 @@ export class RoadSystem {
         return 1 - (1 - BORE_SHADE_DEEP) * t * t * (3 - 2 * t)
     }
 
-    // BUG-112: boreShade at a world point — the nearest run's arc (carveHint, memoised per cell), and only below
+    // BUG-112: boreShade at a world point — the nearest run's arc (carveHint, memoized per cell), and only below
     // the tube's apex (a point on the hill over a bore is in daylight). For what has no run arc of its own: the
     // truck, a junction pad's vertices.
     boreShadeAt(x, y, z) {
@@ -9688,9 +9688,9 @@ export class RoadSystem {
      * and each split's portal ring stands inside the other tube. So a lining triangle, a portal ring and
      * a wall contact INSIDE a sibling's tube do not exist — the tubes merge. This returns the test for
      * `runKey`: (x, y, z) → true where the point is inside the bore of another run sharing one of its
-     * nodes (radius tunnelBoreRadius about that run's centreline, from its apron 1.5 m under the deck up,
+     * nodes (radius tunnelBoreRadius about that run's centerline, from its apron 1.5 m under the deck up,
      * within one of its spans), or null when no sibling bores — the common case, so callers skip the work.
-     * Memoised per run and network revision. Meshes and the wall contact read the same test (MESH == PHYSICS).
+     * Memoized per run and network revision. Meshes and the wall contact read the same test (MESH == PHYSICS).
      * A sibling's tube ends flat: at a mouth 1.5 m out, where buildTunnelTube's lip meets the portal ring; at an end
      * inside another tube, at the span end itself. The polyline search alone rounded each end into a cap of radius
      * R about its last vertex, reaching 2.2 m past a mouth where there is no lining to meet the other tube's cut
@@ -9754,7 +9754,7 @@ export class RoadSystem {
                     if (x < x0 || x > x1 || z < z0 || z > z1) continue
                     // BUG-259: near a miter plane the bore is only its own side of it (shrunk by the inset like the rest)
                     if (mps.some((m) => (x - m.x) ** 2 + (z - m.z) ** 2 < 4 * R * R && (x - m.x) * m.nx + (z - m.z) * m.nz < inset)) continue
-                    // nearest point of the span's centreline (the run polyline over [s0, s1])
+                    // nearest point of the span's centerline (the run polyline over [s0, s1])
                     let best = Infinity, bs = 0
                     for (let i = i0; i <= i1; i++) {
                         const ax = pts[i - 1].x, az = pts[i - 1].z, dx = pts[i].x - ax, dz = pts[i].z - az
@@ -9821,7 +9821,7 @@ export class RoadSystem {
      * mouth-funnel notch (_boreNotchCS) still measures from it: dropping that let the junction's other
      * claimants carve the skin to the deck over the T (capture 1793661489778, measured 2026-11-04). Except at an
      * underground junction (_undergroundNodes, BUG-259, DEC-494), where no claimant carves the chamber either.
-     * Memoised per run, arc and network revision.
+     * Memoized per run, arc and network revision.
      */
     isMouth(runKey, s) {
         const test = this.siblingTubeTest(runKey, true)   // also resets the memo on a new network revision
@@ -9842,7 +9842,7 @@ export class RoadSystem {
      * bore, none of those span ends a mouth. Returns a Map 'runKey|A' / 'runKey|B' (the run end at the node) → node, and
      * flags each such node record `underground`. Over one, the mouth-funnel notch does not measure from the node and the
      * pad carve leaves the skin raw: before, both cut the hill down toward the deck (seed 1960791808's X: 61 m deep,
-     * the leg's camber laid on the skin and up through the other road's ribbon). Memoised per network revision.
+     * the leg's camber laid on the skin and up through the other road's ribbon). Memoized per network revision.
      * BUG-259 slice 3: a JOIN inside the hill is one too, flagged `boreJoin` instead (it has no pad): two runs meeting end to
      * end — a kinked deg-2 node (its connector record) or a straight pass-through (no record: a bare {pos, legs, boreJoin}) —
      * both leaving in a bore that is no mouth there. Before, the join read as a portal: the shade was daylight (1.0) there, the
@@ -9913,14 +9913,14 @@ export class RoadSystem {
         // ignores camberRad) — so on the low side of a banked bore the drivable surface, and the wheel
         // riding it, legitimately sits at h<0 right where the wall is. A hard h<0 cutoff killed the
         // wall contact exactly there (BUG-37 follow-up). A wheel never sits deep enough below grade
-        // (h≈-R) for the lower half to false-fire on ordinary ground contact — at lat≈0 (floor centre)
+        // (h≈-R) for the lower half to false-fire on ordinary ground contact — at lat≈0 (floor center)
         // rho≈|h| stays well under R regardless of sign, so only the region near the wall triggers.
         const rho = Math.hypot(lat, h)
-        // BUG-81: the lining is a SHELL seen from inside — only a centre INSIDE the tube can touch it.
+        // BUG-81: the lining is a SHELL seen from inside — only a center INSIDE the tube can touch it.
         // Without this, any probe whose arc fell in the span counted as "inside", so a wheel on the
         // hillside beside a portal (lat 9 m, R 8) read depth 1.4 m (2.9 m at 10.5 m) with the normal
         // yanking it toward the bore axis — past 2·wheelRadius that is physics.js's catastrophic-
-        // penetration teleport (the owner's portal brush that launched and totalled the truck). It
+        // penetration teleport (the owner's portal brush that launched and totaled the truck). It
         // also caps depth < r, the invariant that failsafe relies on, and excludes the hill overhead
         // and a wheel resting on the tube's outer crown (which it used to pull DOWN into the bore).
         if (rho >= R) return null
@@ -10056,7 +10056,7 @@ export class RoadSystem {
             // reduces to that leg's weight ⇒ its grade exactly, so the driving ribbon never moves. It bends
             // toward the shared grade only where a sibling is genuinely close (the plaza approach).
             if (wSum > 0) {
-                // RADIAL fade of the junction influence, centred on the node. The blend is found via the
+                // RADIAL fade of the junction influence, centered on the node. The blend is found via the
                 // winning run's ARC distance (generous, so the gate never switches the blend off mid-carve),
                 // but arc ≠ radial on a curving leg, so without this a leg that has diverged into a SEPARATE
                 // road 40 m out would still be blended (a 0.5 m gore step where two unrelated roads' grades
@@ -10075,7 +10075,7 @@ export class RoadSystem {
                     const lu = Math.min(1, Math.max(0, (halfWidth + 2 - Math.abs(signedLat)) / 2))
                     fade *= 1 - lu * lu * (3 - 2 * lu)
                 }
-                // BUG-129: the blend is ALSO scaled by the strongest in-range leg's taper. gSum/wSum normalises the
+                // BUG-129: the blend is ALSO scaled by the strongest in-range leg's taper. gSum/wSum normalizes the
                 // tapers away, so when every leg in range is a SIBLING easing out at RULE_LEG_REACH (the query's own
                 // leg out of reach: beyond its end, on a far bank) the last one kept 100 % of the blend to the very
                 // edge and then popped: the design jumped from its grade to this run's own (1.15 m inside a full-
@@ -10141,7 +10141,7 @@ export class RoadSystem {
         return { frac, widen: frac * R, node: near.node, through: !!near.through }
     }
 
-    // QUAL-10: how far the swept ribbons are cut back from a junction node (metres) to clear room for the
+    // QUAL-10: how far the swept ribbons are cut back from a junction node (meters) to clear room for the
     // radiused intersection pad. ONE source shared by the ribbon trim (RoadMeshSystem._buildRoadTile) and
     // the pad mouth distance (buildJunctionFootprint) so the pad meets the trimmed ribbon end exactly.
     junctionCutbackDist() {
@@ -10201,7 +10201,7 @@ export class RoadSystem {
         // are fine (they just curve tighter, no hairpin crescent). NO upper kink cap (QUAL-21
         // follow-up, 2026-07-25): a 120° KINK_MAX used to skip the cluster entirely on the theory
         // that the fitted arc pinches there — but skipping built NOTHING (no fillet, no pad, no
-        // camber flatten): a naked >120° elbow with a multi-metre plaza-rim step and a full camber
+        // camber flatten): a naked >120° elbow with a multi-meter plaza-rim step and a full camber
         // flip. Cost-pruned topology (QUAL-22) makes such elbows common (valley confluences whose
         // third leg the crossing cull removed — user captures 1784910746309/1784910841316). Admit
         // every kinked 2-leg cluster; _buildDeg2ArcGeom builds a connector for essentially all of them
@@ -10230,7 +10230,7 @@ export class RoadSystem {
             }
             // QUAL-13: sloped pad — resolve the cluster's graph node id via any leg's netEntry
             // (endpoint arc 0 → cellA, else cellB) and ride its pad PLANE. nodeY/pos.y become the
-            // plane at the cluster centre so the pad-mesh fallback + carve agree with the blended
+            // plane at the cluster center so the pad-mesh fallback + carve agree with the blended
             // approaches instead of the flat endpoint mean. plane = null keeps the flat behavior
             // (deg-2 kink nodes / degenerate strands).
             let plane = null
@@ -10264,7 +10264,7 @@ export class RoadSystem {
                     // the point the connector turns off it and stuck out of the bend's outer edge (up to ~1 m):
                     // the light sliver. Mesh trim, physics overlay (_ribbonDrawnAt) and collider all read this.
                     legs.forEach((a, i) => { a.mouth = arc.mouthD[i]; a.weld = true })
-                    // junction-flow: the connector's own reach from the node centre, for padReachNodes().
+                    // junction-flow: the connector's own reach from the node center, for padReachNodes().
                     // A connector node has no ring (see below) but still OWNS its ground — src/poi.js must
                     // not stack a lay-by on a bend fillet, and the terrain skip guard must not cull its rim.
                     let ar = 0
@@ -10443,7 +10443,7 @@ export class RoadSystem {
 
     /**
      * THE LAST RUNG (BUG-56 B0): the convex hull of every leg's ribbon width at its mouth AND at the
-     * node (the leg's own cross-section chord through the node centre). Crude on purpose — it has no
+     * node (the leg's own cross-section chord through the node center). Crude on purpose — it has no
      * fillets and no throat sweep, so a junction that lands here is paved as one flat convex plaza
      * rather than a shaped intersection. What it buys is that it CANNOT FAIL: a hull is simple by construction, so _ringSelfIntersects
      * has nothing to reject, and the node chords guarantee at least three distinct points and that the
@@ -10471,7 +10471,7 @@ export class RoadSystem {
     }
 
     /**
-     * The node's LEG MOUTHS: each leg's real cross-section centre and outward unit direction at the
+     * The node's LEG MOUTHS: each leg's real cross-section center and outward unit direction at the
      * cut-back, bearing-sorted. ONE definition shared by every rung of the ring ladder, so a
      * fallback pad is anchored to exactly the pavement the exact weld would have welded to. Returns
      * null when any leg's geometry is unusable — the whole ladder then declines together, which is
@@ -10515,7 +10515,7 @@ export class RoadSystem {
     /**
      * QUAL-11 exact-weld pad boundary — each leg's mouth is its own run cross-section chord welded to
      * the trimmed ribbon end; corners between consecutive mouths round the throat; a wide back gap gets
-     * a node-centred bulb (open sector) or a straight chord (through road). Pure fn of node + streamed
+     * a node-centered bulb (open sector) or a straight chord (through road). Pure fn of node + streamed
      * network (window-invariant, D-16). (Formerly RoadMeshSystem._junctionRingWeld.)
      */
     _junctionRingWeld(node) {
@@ -10550,7 +10550,7 @@ export class RoadSystem {
             if (gap > STRAIGHT_GAP && n >= 3) {
                 // Wide back gap: through-road back (anti-parallel legs) keeps a straight chord; an OPEN
                 // sector follows both legs' real outer edges in to the node (openBack), so the pad there
-                // is exactly the two ribbons' own pavement. (A node-centred bulb used to sweep the
+                // is exactly the two ribbons' own pavement. (A node-centered bulb used to sweep the
                 // roadless gap — a round patch up to 29 m across, owner capture 1792452436172.)
                 const ce = this._cornerEdgeFillet(A, B, halfWidth, filletR, T, true)
                 // BUG-146: the through road's straight chord is exact only while both legs run straight to their
@@ -10576,7 +10576,7 @@ export class RoadSystem {
             // in to the node (a straight-chord join would cut the bend's sagitta out of the pavement and
             // leave a hairpin apex unpaved, seed-7 709,-256).
             // Road-side crotch: INTERIOR fillet — tuck the pad boundary concavely into the crotch,
-            // tangent to both ribbon edges (a real curb return). The old node-centred OUTWARD-arc
+            // tangent to both ribbon edges (a real curb return). The old node-centered OUTWARD-arc
             // override made every corner bulge; the "exposed flat throat" it guarded against is covered
             // by the pad fill itself (mouths sit past the parting point, BUG-59). Prefer the TRUE-edge
             // walk (_cornerEdgeFillet): on curved legs the straight edge-LINE intersection _cornerJoin
@@ -10716,8 +10716,8 @@ export class RoadSystem {
         }
         if (!best) {
             if (!openBack) return null
-            // Join the two edges where they come closest — the node end on a clean pair; a metre or so
-            // out where a run bends in its first metres and the node-end points land crossed (seed-6
+            // Join the two edges where they come closest — the node end on a clean pair; a meter or so
+            // out where a run bends in its first meters and the node-end points land crossed (seed-6
             // 5541,-89).
             let bi = 0, bj = 0, bd = Infinity
             for (let i = 0; i < pA.length - 1; i++) for (let j = 0; j < pB.length - 1; j++) {
@@ -10729,7 +10729,7 @@ export class RoadSystem {
         // BUG-259: no fillet (an underground junction): down A's true edge to the apex, back up B's.
         if (!(filletR > 0)) return [...pA.slice(0, -1).filter((p) => p.ext > best.extA).reverse(), { x: best.x, z: best.z }, ...pB.slice(0, -1).filter((p) => p.ext > best.extB)]
         const extMaxA = pA[pA.length - 1].ext, extMaxB = pB[pB.length - 1].ext
-        // Hand the fillet off to the straight-line builder a few metres up each edge from the apex,
+        // Hand the fillet off to the straight-line builder a few meters up each edge from the apex,
         // using the LOCAL sample positions/tangents there (the edges are locally straight over ≤6 m).
         const hand = Math.min(6, (extMaxA - best.extA) * 0.8, (extMaxB - best.extB) * 0.8)
         if (hand < 0.5) return [{ x: best.x, z: best.z }]   // apex at the mouths: sharp corner point
@@ -10854,7 +10854,7 @@ export class RoadSystem {
         // Design surface = the resolve-FREE node surface (_nodeSurfaceTop): the SAME ruled inter-leg
         // blend the leg cross-sections ride (_carveDirtY), but based on the node's OWN nearest leg
         // branch instead of a free _resolveRoadSurface — a pure, position-continuous function of the
-        // node record. PERF-25: this replaced the 5-point neighbourhood-MIN of sampleRoadTopY (5 full
+        // node record. PERF-25: this replaced the 5-point neighborhood-MIN of sampleRoadTopY (5 full
         // resolves + 5 blends per physics sample, unmemoizable under mm suspension jitter). The min's
         // crease duck armored against free-resolve tears (adjacent samples resolving to different,
         // possibly UNRELATED runs); with the base pinned to the node's own legs that tear source is
@@ -10879,12 +10879,12 @@ export class RoadSystem {
         const padTopY = bestSd <= 0 ? topC + (p.roadJunctionApronLift ?? 0) : null
         // BUG-122: PAD_DIRT_EXTRA is armor UNDER the pad's asphalt, so it stops at the ring. Outside it the
         // dirt is exposed beside an asphalt edge (the pad's own rim, or a leg ribbon running on past the mouth)
-        // and stands clearanceMargin below the top, the same designed kerb as every ribbon edge. When the extra
+        // and stands clearanceMargin below the top, the same designed curb as every ribbon edge. When the extra
         // ran on through the hold band and the ramp, every pad rim dropped clearance + PAD_DIRT_EXTRA (0.30 m,
         // twice the ribbon's 0.15) and dragged that doubled lip up to ~20 m along the approach ribbons' edges
         // (36 of 52 leg edges on random seeds; a wheel climbing back on at 15 m/s took a 75 kN strut spike). The
         // dirt steps 0.15 m at the ring edge itself, which is where the asphalt edge is: under the pad on one
-        // side, the kerb's drop on the other.
+        // side, the curb's drop on the other.
         if (bestSd <= PAD_RIM_HOLD) return { blendW: 1.0, gradeY: topC - clearanceMargin - (bestSd <= 0 ? PAD_DIRT_EXTRA : 0), padTopY, sd: bestSd }
 
         // Outside the hold band: ramp designY → raw over shoulder + fill/cut toe, mirroring
@@ -10943,9 +10943,9 @@ export class RoadSystem {
     }
 
     /**
-     * A promoted T's through road, read DIRECTLY on its own centreline: {y, m} with y the nearer
+     * A promoted T's through road, read DIRECTLY on its own centerline: {y, m} with y the nearer
      * through leg's own deck at (wx,wz) — profile + crown + camber, no inter-leg blend — and m its
-     * weight: 1 on the pavement, easing to 0 over the last `ease` metres INSIDE its edge (the solved
+     * weight: 1 on the pavement, easing to 0 over the last `ease` meters INSIDE its edge (the solved
      * surface is sampled on the pavement, so it already agrees there — the ease has nothing to bend).
      * null off the pavement. null when no through leg is in
      * range.
@@ -11016,7 +11016,7 @@ export class RoadSystem {
     // outside of a through road's kink at its T, where both halves' feet sit on the node) kept stepping s
     // outward while the point stood still — and the two halves' runaway decks disagreed by up to 0.8 m,
     // which the nearer-half pick in _throughDeckTop turned into a 0.49 m cliff on the pavement. Past an end
-    // the deck carries on at the end section's own grade, `over` metres along the end tangent (a trunk half
+    // the deck carries on at the end section's own grade, `over` meters along the end tangent (a trunk half
     // read past the node then agrees with the other half, which continues the same road). `out`, if given,
     // gets the point's |lateral| from the section line and that overshoot.
     // PERF-43: one sample asks for the same leg's deck at the same point twice (_padRibbonMask, then _throughDeckTop on a
@@ -11035,7 +11035,7 @@ export class RoadSystem {
         return y
     }
 
-    // runFrameAt(s).tx/tz without the profile sample where the run has the centreline the tangent comes from (the
+    // runFrameAt(s).tx/tz without the profile sample where the run has the centerline the tangent comes from (the
     // chord tangent otherwise IS runProfile's, so that case still takes it).
     _ribbonFrameTangent(s, runKey) {
         const e = this._network?.get(runKey)
@@ -11125,9 +11125,9 @@ export class RoadSystem {
      * that composition dipped 0.2–1.6 m below the smooth join inside the ring (test/junction-ride.mjs:
      * median 0.18 m, p99 0.93 m over 1228 leg-to-leg paths), the "fall into the pad, climb out".
      *
-     * Now: a THIN-PLATE SPLINE — the exact minimiser of bending energy ∫(f_xx² + 2f_xz² + f_zz²)
+     * Now: a THIN-PLATE SPLINE — the exact minimizer of bending energy ∫(f_xx² + 2f_xz² + f_zz²)
      * among all surfaces through the given points — fitted to the decks of the roads OUTSIDE the
-     * pad: three lines (centre and both pavement edges + 1 m) on every leg from its mouth outward,
+     * pad: three lines (center and both pavement edges + 1 m) on every leg from its mouth outward,
      * and on a promoted T's through road along its whole length (it is held, not solved). Nothing
      * inside the ring is prescribed: the pad is whatever bends least while meeting every road in
      * height, grade and cross-slope. All legs equal at a plain node (owner ruling, no "main road").
@@ -11251,7 +11251,7 @@ export class RoadSystem {
         }
         // QUAL-16 deg-2 elbows: compose the kink CONNECTOR overlay exactly as sampleRoadTopY does —
         // the connector's flat graded bench DOMINATES its own core and feathers to the leg field at
-        // its toe. Without this the elbow pad carved to the raw 2-leg ruled blend, metres off the
+        // its toe. Without this the elbow pad carved to the raw 2-leg ruled blend, meters off the
         // bench on steep kinks (measured 4.1 m at seed-6 683,-417). Cheap: no resolve involved.
         return this._withConnectorTop(runTop, wx, wz, clearanceMargin)
     }
@@ -11436,7 +11436,7 @@ export class RoadSystem {
      * the run-arc arcS (for along-road noise fields) and a `bore` flag (inside or within 8 m of a
      * tunnel span — nothing grows in the tube or on the headwall). The 3×3 reach is what keeps a
      * chunk's cover complete at its edges: a clump belongs to the chunk it LANDS in, and a road
-     * running past a chunk boundary contributes from the neighbour's slice.
+     * running past a chunk boundary contributes from the neighbor's slice.
      *
      * @returns {Array<{ runKey: string, samples: Array<{x, z, tx, tz, arcS, bore}> }>}
      */
@@ -11506,7 +11506,7 @@ export class RoadSystem {
      *     is no asphalt mesh over a dirt pullout, so it emits NO padTopY — physics rides the same
      *     carved dirt the mesh draws, and mesh == collision holds with nothing extra to keep in sync.
      *  3. IT IS GATED OUT OF THE ROAD'S OWN CROSS-SECTION by `latDist` (distance to the resolved
-     *     run). Authority is zero at the shoulder edge and ramps to full ROAD_FEATHER metres beyond,
+     *     run). Authority is zero at the shoulder edge and ramps to full ROAD_FEATHER meters beyond,
      *     which is what makes the ratified guarantee — "the same seed drives identically in free roam
      *     and story mode" — true BY CONSTRUCTION rather than by tuning. A pad can never move the
      *     ribbon, its shoulder, or its camber. FEAT-302: a set-back pad's DRIVEWAY owns the shoulder in front of it
@@ -11597,10 +11597,10 @@ export class RoadSystem {
     // ── QUAL-16: deg-2 kink connector fillet arc geometry ──────────────────────────────────────
     /**
      * Join a deg-2 node's two mouth cross-sections with a driveable connector and return the swept
-     * CENTRELINE (densified ≤ 3 m) plus the data the carve/mesh need. Formerly lived inside
+     * CENTERLINE (densified ≤ 3 m) plus the data the carve/mesh need. Formerly lived inside
      * road-mesh.js `_buildDeg2Ribbon`; moved here so it is computed ONCE (cached on the node per
      * _networkRev) and shared by the mesh (sweep) AND _resolveRoadSurface (earthwork/collision), so
-     * mesh == collision through the bend. The centreline rides ON each real ribbon from its anchor
+     * mesh == collision through the bend. The centerline rides ON each real ribbon from its anchor
      * point to its mouth (the lead-ins), so the connector's grade interp is C0 with the ribbons it
      * welds to. Pure fn of node + params + streamed network (window-invariant, D-16).
      *
@@ -11614,7 +11614,7 @@ export class RoadSystem {
         const cutback = this.junctionCutbackDist()
         const T = cutback + halfWidth * 0.5
 
-        // One leg's mouth record, `extra` metres further back along the leg than the nominal
+        // One leg's mouth record, `extra` meters further back along the leg than the nominal
         // cutback + halfWidth/2 (DEG2_SHARP_PULLBACK). Both the mouth and its lead-in anchor move
         // together so the anchor stays outboard of the mouth; len·0.45 caps both on a short leg.
         const mouthAt = (leg, extra) => {
@@ -11713,12 +11713,12 @@ export class RoadSystem {
             polyCum[i] = polyCum[i - 1] + Math.hypot(center[i].x - center[i - 1].x, center[i].z - center[i - 1].z)
         }
 
-        // Per-vertex grade = distance-weighted blend of the TWO legs' run grades sampled at that centreline
+        // Per-vertex grade = distance-weighted blend of the TWO legs' run grades sampled at that centerline
         // vertex (project onto each run → runProfile grade, weight 1/(d²+1)). The connector carve rides this,
         // so at the connector↔ribbon boundary the height matches the runs (both → nodeY at the node, where
-        // the legs are welded). This is the CENTRELINE grade only — the connector's crown and camber ride
+        // the legs are welded). This is the CENTERLINE grade only — the connector's crown and camber ride
         // on top of it laterally (junction-flow stage 5, _connectorDesignAt); `grades` itself feeds only
-        // collectConnectorSamples' centreline probe, where camber is zero and crown is the 5 cm peak.
+        // collectConnectorSamples' centerline probe, where camber is zero and crown is the 5 cm peak.
         const netA = this._network.get(A.runKey), netB = this._network.get(B.runKey)
         const grades = new Float64Array(center.length)
         for (let i = 0; i < center.length; i++) {
@@ -11732,7 +11732,7 @@ export class RoadSystem {
             } else grades[i] = gA != null ? gA : (gB != null ? gB : node.nodeY)
         }
         // junction-flow stage 3 — LANE-MARKING PHASE across the connector. Both lead-ins ride ON their
-        // run's centreline, so the run-global arc there is an exact linear function of the connector's
+        // run's centerline, so the run-global arc there is an exact linear function of the connector's
         // own chord distance: arcS = mouthArc + σ·(c − cMouth), σ = the sign of the arc as travel
         // proceeds along the connector. Handing each half of the connector its OWN leg's function makes
         // the connector's dash phase byte-match the ribbon it overlaps on BOTH lead-ins (coincident,
@@ -11760,14 +11760,14 @@ export class RoadSystem {
     }
 
     /**
-     * QUAL-16: the deg-2 connector CORE — the centreline from mouth A's cross-section point to mouth
+     * QUAL-16: the deg-2 connector CORE — the centerline from mouth A's cross-section point to mouth
      * B's, appended to `center` (cA is already the last point pushed by the caller's lead-in; cB is
      * the last point this pushes). Two rungs:
      *
      *   1. The cheapest tangent CIRCLE: the largest radius that still fits between the two mouths,
      *      i.e. the gentlest, most driveable curve. What QUAL-16 originally shipped.
      *   2. (junction-flow) A cubic HERMITE sweep between the mouths, leg directions as tangents,
-     *      when rung 1 is degenerate. The tangent circle needs the two mouth centrelines to actually
+     *      when rung 1 is degenerate. The tangent circle needs the two mouth centerlines to actually
      *      INTERSECT ahead of both mouths; laterally offset mouths put the intersection BEHIND one of
      *      them (t ≤ 0.5), which the old code treated as "no connector" — so a gentle 23° kink whose
      *      mouths are offset near-S (seed-6 -586.7,560.5, t = −2.1) fell through to the pad ladder and
@@ -11856,9 +11856,9 @@ export class RoadSystem {
      * QUAL-16: smooth run grade at a WORLD point on `runKey` — the same ANALYTIC-centerline refinement
      * _resolveRoadSurface uses. The raw polyline projection (_projectOntoRun) snaps its foot between
      * segments for a point far off a CURVED run, jumping arcS ~2 m (→ a grade step); refining onto the
-     * exact primitive centreline removes that. Writes into the caller's `out` (allocation-free hot path)
+     * exact primitive centerline removes that. Writes into the caller's `out` (allocation-free hot path)
      * and returns it, or null:
-     *   grade — the run's centreline grade here
+     *   grade — the run's centerline grade here
      *   xs    — the run's OWN lateral fold here (crown + camber tilt, junction-flow stage 5)
      *   gap   — distance to that run's asphalt EDGE (the blend weight _connectorDesignAt uses)
      * Pure fn of the streamed network.
@@ -11904,7 +11904,7 @@ export class RoadSystem {
         //
         // BUG-40: the camber lever arm is BOUNDED at the carve footprint edge. Unbounded, this term is a
         // banked plane extrapolated to infinity, and at a saturated bank (camberMaxAngleDeg 20 on a
-        // sub-knee radius) every extra metre of |signedLat| adds ~0.34 m of height — 0.60 m of phantom
+        // sub-knee radius) every extra meter of |signedLat| adds ~0.34 m of height — 0.60 m of phantom
         // lift measured at 5 m off the sibling leg on the seed-6 41,619 elbow. Beyond XS_LAT_CAP the
         // fold is held flat: that is past the shoulder AND past carveHalfWidth, so the ribbon, the
         // shoulder plane and the connector weld are all bit-unchanged (only the far toe, which ramps to
@@ -11933,14 +11933,14 @@ export class RoadSystem {
      * the kink's inside), so the other legs arrive at their mouths fully banked; a laterally FLAT
      * connector met them with a cross-slope STEP — a visible plane break at each mouth and a cross-slope
      * jolt through the wheels (1.20 m of edge-to-edge disagreement measured at the seed-6 -586,562 elbow,
-     * where the leg banks 12.5°). So blend BOTH parts of each leg's cross-section: its centreline grade
+     * where the leg banks 12.5°). So blend BOTH parts of each leg's cross-section: its centerline grade
      * and its own lateral fold (crown + camber, _runGradeAt.xs).
      *
      * ONE weight for both: 1/(gap² + XS_SOFT²) on the distance to that leg's ASPHALT EDGE, not its
-     * centreline. Over a lead-in — which rides ON its run — that leg's gap is 0 for the full road width,
+     * centerline. Over a lead-in — which rides ON its run — that leg's gap is 0 for the full road width,
      * so it wins outright and the connector's cross-section IS that ribbon's (measured residual 5 mm on a
      * straight lead-in). That is what makes the strip and the ribbon it overlaps COINCIDENT rather than
-     * crossing, which also removes the depth-crossover tonal patch at the mouth; the centreline-distance
+     * crossing, which also removes the depth-crossover tonal patch at the mouth; the centerline-distance
      * weight it replaces still bled ~0.19 m of the sibling leg's grade in at the mouth. Through the bend
      * the two cross-sections hand over smoothly, and in the throat (both gaps → 0) it averages toward the
      * shared node surface, as before. Weighting on gap also suppresses a wrong-branch foot harder than
@@ -11948,13 +11948,13 @@ export class RoadSystem {
      * 3.93 m to 1.92 m per 0.1 m.
      *
      * Evaluated in WORLD space (not from the connector's own arc-length) so it is CONTINUOUS across a
-     * tight kink where the fillet centreline curves back within the footprint width: projecting onto the
+     * tight kink where the fillet centerline curves back within the footprint width: projecting onto the
      * connector's arc-length flips to the far limb and jumps (17 m of arcS measured INSIDE the asphalt at
      * the seed-6 -1138,667 elbow). Each leg grade is the ANALYTIC-refined run grade (_runGradeAt), so it
      * doesn't step where the polyline foot snaps far off a curved leg.
      *
      * Note the fold is read per LEG, in that leg's frame — nothing here uses the connector's own
-     * signedLat/tangent, which are per-chord and jump at every centreline vertex and across the fillet's
+     * signedLat/tangent, which are per-chord and jump at every centerline vertex and across the fillet's
      * medial axis (an earlier connector-frame formulation tore by 1.5–2.9 m inside the asphalt at the
      * seed-6 -396,-341 and 1900,833 elbows). Deliberately no extra curvature-driven bank of the
      * connector's own either: the legs' camber is already curvature-driven and they curve toward the
@@ -11964,14 +11964,14 @@ export class RoadSystem {
      */
     _connectorDesignAt(arc, wx, wz, out, prIn) {
         // BUG-236: between the two mouths the connector is ONE road with its own deck (_connectorCore): its height a
-        // cubic in arc length along its own centre line, C1 to each run at its mouth, and the normal crown about that
-        // centre line plus a bank run linearly from one mouth's bank to the other's. The two-leg blend below made a
+        // cubic in arc length along its own center line, C1 to each run at its mouth, and the normal crown about that
+        // center line plus a bank run linearly from one mouth's bank to the other's. The two-leg blend below made a
         // bump the legs do not have where it handed one run's EXTENDED grade and cross-section over to the other's
         // (8–15 m off both legs at a sharp kink, where the crown fold is −15 to −40 cm): census median 8.5 cm on the
         // grade and 10 cm on the cross-section. The lead-ins, which ride ON their legs, keep the blend: its weld to the
         // ribbon is exact there. WHICH part owns the point is the nearest-chord projection's call (as for the whole
         // connector: a point its lead-in is nearest stays the lead-in's — on a hairpin the core curls back within a few
-        // metres of it); WHERE it lies along and across the core is a ruled sweep (continuous in x, z), never the chord.
+        // meters of it); WHERE it lies along and across the core is a ruled sweep (continuous in x, z), never the chord.
         const core = arc.core ?? (arc.core = this._connectorCore(arc))
         const pr = core && (prIn || this._projectOntoDeg2Arc(arc, wx, wz))
         if (pr && pr.arcS > core.c0 && pr.arcS < core.c1) {
@@ -12001,7 +12001,7 @@ export class RoadSystem {
     /**
      * BUG-236: the connector core's deck, read off the two-leg blend (_connectorBlendAt) at its mouths, where the blend
      * IS that leg's ribbon: height y and grade m (per m along the connector, read 1 m back onto the lead-in) and the
-     * cross-slope k (rise per m toward +lat, read ±3 m about the centre line; the crown cancels). Plus the sweep frame:
+     * cross-slope k (rise per m toward +lat, read ±3 m about the center line; the crown cancels). Plus the sweep frame:
      * each core vertex's unit normal, the bisector of its two chords. null for a core shorter than 0.5 m.
      */
     _connectorCore(arc) {
@@ -12029,7 +12029,7 @@ export class RoadSystem {
             const sg = f.tz * nrm[k] - f.tx * nrm[k + 1] < 0 ? -1 : 1
             nrm[k] = sg * f.tz; nrm[k + 1] = -sg * f.tx
         }
-        const at = (s) => {   // the centre line at connector arc length s (lead-ins included)
+        const at = (s) => {   // the center line at connector arc length s (lead-ins included)
             let i = 0; while (i < cum.length - 2 && cum[i + 1] < s) i++
             const t = Math.max(0, Math.min(1, (s - cum[i]) / ((cum[i + 1] - cum[i]) || 1)))
             return { x: P[i].x + (P[i + 1].x - P[i].x) * t, z: P[i].z + (P[i + 1].z - P[i].z) * t }
@@ -12054,7 +12054,7 @@ export class RoadSystem {
     }
 
     /**
-     * BUG-236: (wx, wz) in the connector core's own frame — arc length s along its centre line and lateral offset lat.
+     * BUG-236: (wx, wz) in the connector core's own frame — arc length s along its center line and lateral offset lat.
      * The frame is a ruled sweep: the point lies on the segment between vertex i + λ·n_i and vertex i+1 + λ·n_{i+1}
      * (n = the vertex normals), solved per chord for t; s and λ are then continuous in x, z wherever the rungs do not
      * cross. The nearest-chord projection is not: its arc length jumps 2·lat·tan(turn/2) across each vertex bisector on
@@ -12083,7 +12083,7 @@ export class RoadSystem {
                 if (!inside && !end) continue
                 const nx = nx0 + t * fx, nz = nz0 + t * fz, n2 = nx * nx + nz * nz
                 const f = { s: cum[i] + t * (cum[i + 1] - cum[i]), lat: ((dx - t * ex) * nx + (dz - t * ez) * nz) / (n2 || 1) }
-                // the solution the nearest-chord projection agrees with (along, and in distance off the centre line)
+                // the solution the nearest-chord projection agrees with (along, and in distance off the center line)
                 const sc = Math.abs(f.s - pr.arcS) + Math.abs(Math.abs(f.lat) - dNear)
                 if (inside) { if (sc < bestD) { bestD = sc; best = f } } else if (sc < extD) { extD = sc; ext = f }
             }
@@ -12133,7 +12133,7 @@ export class RoadSystem {
      * QUAL-16: the deg-2 kink CONNECTOR's own carve cross-section at (wx,wz) — used ONLY as a fallback
      * where the run scan leaves the connector footprint uncarved (the void on a sharp bend, off both
      * straight corridors and beyond their toes → the mesh connector floats over raw terrain / terrain
-     * pokes through the asphalt). A full ROAD cross-section — run-following centreline grade plus crown
+     * pokes through the asphalt). A full ROAD cross-section — run-following centerline grade plus crown
      * and the leg-to-leg camber handover (_connectorDesignAt) — with the standard
      * fill/cut toe ramp to raw, so it is C0 with the surrounding terrain (both → raw where the toes meet)
      * and with the ribbons (whole cross-section → that leg's near each mouth). Returns { blendW, gradeY }
@@ -12176,7 +12176,7 @@ export class RoadSystem {
         // half of the test that needs no design is therefore exact, not an approximation.
         //
         // It matters because _connectorDesignAt is the most expensive call in the whole surface path:
-        // two _runGradeAt, each a full run-polyline projection PLUS a 40 m analytic-centreline scan at
+        // two _runGradeAt, each a full run-polyline projection PLUS a 40 m analytic-centerline scan at
         // 0.25 m DS (162 pose evaluations). The arc list is a 3x3 CHUNK block = 192 m, so without this
         // line every ground sample within 192 m of a connector paid ~250 us for a guaranteed-null
         // return — and the wheel contact path takes 33 tire-envelope samples x 24 queries per physics
@@ -12218,7 +12218,7 @@ export class RoadSystem {
         let dom = 1.0
         if (endDist < END_FEATHER) { const u = Math.max(0, endDist) / END_FEATHER; dom = u * u * (3.0 - 2.0 * u) }
         // junction-flow stage 5: fold in the LATERAL cross-section (crown + camber, _connectorDesignAt).
-        // Added to the design surface ONLY — the toe reach above still comes off the centreline grade, so
+        // Added to the design surface ONLY — the toe reach above still comes off the centerline grade, so
         // the connector's earthwork FOOTPRINT is bit-for-bit what it was. Every consumer of gradeY (the
         // physics carve, the terrain mesh, sampleRoadTopY — and through it _buildDeg2Ribbon's vertex Y)
         // folds it identically, so mesh == collision through the bend by construction.
@@ -12313,11 +12313,11 @@ export class RoadSystem {
      * cut back and covered by pads/connectors and are deliberately left alone, so the BUG-21
      * apex-sliver fallback and every pad/connector overlay are untouched by this.
      *
-     * Memoised on the netEntry, stamped with _networkRev (the same signal every other per-run cache
+     * Memoized on the netEntry, stamped with _networkRev (the same signal every other per-run cache
      * in this file uses) — the carve path calls this per vertex/probe.
      */
     /**
-     * BUG-123: the distance (m) from a point on run `runKey` (at arcSEff, latDist off its centreline) to the nearest
+     * BUG-123: the distance (m) from a point on run `runKey` (at arcSEff, latDist off its centerline) to the nearest
      * edge of that run's DRAWN ribbon. Past every padded end's trim it is just the lateral distance past the edge;
      * inside a trim (the ribbon starts at the mouth, road-mesh.js trimOf) it is the distance to where the ribbon
      * begins, so it runs continuously across the mouth. Ringless (deg-2) ends do not count, as in _ribbonDrawnAt.
@@ -12391,7 +12391,7 @@ export class RoadSystem {
      * on-ribbon by adding clearanceMargin back (see _sampleCarveWorld). Off-ribbon both read this dirt.
      *
      * @param {number} [floorY=-Infinity] — QUAL-07/D3 cross-arm max-floor: where this vertex overlaps a
-     *   HIGHER neighbouring arm's footprint, the carve must not cut below that arm's dirt surface (a
+     *   HIGHER neighboring arm's footprint, the carve must not cut below that arm's dirt surface (a
      *   lower arm's cut can't remove an upper arm's support). The mesh passes the exterior arm's
      *   _carveDirtY; physics (single-arm) leaves it at the default.
      * @returns {{ blendW:number, gradeY:number } | null}  null = beyond the fill/cut toe (raw terrain)
@@ -12414,7 +12414,7 @@ export class RoadSystem {
         const latDist = Math.abs(signedLat)
 
         // QUAL-24 (dangling run end): a run that STOPS — its terminus is a graph leaf, so no
-        // neighbour run, pad or connector owns the ground past it — used to be capped by a lat-ONLY
+        // neighbor run, pad or connector owns the ground past it — used to be capped by a lat-ONLY
         // cross-section. Straight off the end signedLat ≈ 0, so blendW stayed 1 and the full road
         // grade was held out to the resolver's radial acceptance (endHW ≈ 18 m) and then stopped
         // dead: an 18 m plateau ringed by a vertical face (6.03 m in ONE 0.25 m sample at the seed-6
@@ -12428,7 +12428,7 @@ export class RoadSystem {
         const dLeaf = this._leafEndDist(runKey, arcSEff)
         const over  = dLeaf < 0 ? -dLeaf : 0
         const radDist = over > 0 ? Math.hypot(latDist, over) : latDist
-        // Longitudinal feather of the footprint EXTRA over the final LEAF_END_TAPER metres: the
+        // Longitudinal feather of the footprint EXTRA over the final LEAF_END_TAPER meters: the
         // FEAT-40 deep-bank toe is what lets a toe reach past the resolver's off-end acceptance
         // radius, which would leave a residual step exactly where the cap ends. Faded to 0 at the
         // terminus the capped toe becomes carveHalfWidth + maxEmbankmentToe == endHW, so blendW
@@ -12606,7 +12606,7 @@ export class RoadSystem {
         // the passes, so neither an ownership flip nor a rival change is a seam.
         // Over the winner's core + shoulder (ribbon edge → carveHalfWidth + shoulder) each rival is
         // eased from the WINNER'S OWN surface to its own. Where earthworks do not overlap no rival has
-        // coverage there, so this changes nothing; where a neighbour's bank does reach this road, the
+        // coverage there, so this changes nothing; where a neighbor's bank does reach this road, the
         // difference ramps in over 5.5 m instead of standing up as a step (seed 7 (-175,938): a fill
         // 3.5 m above the shoulder — road-fill-support). Both fades are 1 at any ownership flip
         // between roads that keep their own shoulders, so the union stays symmetric there.
@@ -12688,7 +12688,7 @@ export class RoadSystem {
      *   { rev: number (_networkRev), map: Map<runKey → predecessorRunKey> }
      *
      * Algorithm: for each network run, record its last-point XZ in a spatial hash
-     * (keyed by rounded metre). A second pass looks up each run's first-point. O(R)
+     * (keyed by rounded meter). A second pass looks up each run's first-point. O(R)
      * where R = number of runs in the current network window — negligible vs profile build.
      *
      * Cycle-safe: we only return the predecessor KEY; the caller decides how to read the
@@ -12704,7 +12704,7 @@ export class RoadSystem {
         // Rebuild adjacency index when the network content changes (rev bump) or not yet built.
         if (!this._runAdjacencyCache || this._runAdjacencyCache.rev !== currentRev) {
             // Spatial hash: "<rx>,<rz>" → runKey  (endpoint → runKey whose END is there)
-            const XZ_EPS = 2.0   // metres — shared boundary nodes are exact duplicates; use generous eps
+            const XZ_EPS = 2.0   // meters — shared boundary nodes are exact duplicates; use generous eps
             const hash = new Map()
             const hashKey = (x, z) => `${Math.round(x / XZ_EPS)},${Math.round(z / XZ_EPS)}`
 
@@ -12875,9 +12875,9 @@ export class RoadSystem {
 
         // BUG-277 (DEC-590): round the corners of the bank's slew. The march above is a rate clamp, so the
         // bank's slope jumps where the 1.5 °/m limit starts or stops binding: a grade break of l·r on a wheel
-        // track l m off the centre line (16.8 cm under an 8 m straightedge for the in-lane outer wheel).
+        // track l m off the center line (16.8 cm under an 8 m straightedge for the in-lane outer wheel).
         // Rule: each stored bank becomes the mean of the marched bank (piecewise-linear between points,
-        // integrated exactly) over a centred camberRoundM (16 m) window. Each corner becomes a parabola 16 m
+        // integrated exactly) over a centered camberRoundM (16 m) window. Each corner becomes a parabola 16 m
         // long; the peak rate stays ≤ roadCamberRate and a held bank ≥ 16 m long keeps its value. The window
         // shrinks symmetrically within camberRoundM/2 of a run's ends, so camberRad[0] stays the seed and the
         // end stays the march's end: _runEndCamber's seed chain (BUG-19) is unchanged. This rounds the
@@ -12913,7 +12913,7 @@ export class RoadSystem {
 
     // Per-run endpoint junction info: the two endpoint node ids come from netEntry.cellA/cellB (FEAT-13 —
     // no runKey parsing). nodeY = the shared junction Y both runs ease toward — the AVERAGE incident road
-    // grade (not terrain). FEAT-19: each endpoint also carries `slopeAway` (dGradeY per metre moving AWAY
+    // grade (not terrain). FEAT-19: each endpoint also carries `slopeAway` (dGradeY per meter moving AWAY
     // from the node along THIS run) so the blend eases toward a grade LINE (nodeY + slopeAway·d), keeping
     // the through road's slope/inclination through the node instead of collapsing it to a level pad.
     _runEndpointJunctions(runKey) {
@@ -13079,7 +13079,7 @@ export class RoadSystem {
      * THE DECK HOLD REACH — how far out from node `id` this run's pavement still overlaps a sibling
      * leg's pavement (owner ruling 2026-09-07). Walk this run's own polyline out from the node and
      * find the LAST sample within `maxReach` at which any other run incident to the node passes
-     * closer than one road width plus JN_HOLD_MARGIN, centre to centre. Up to that arc the two
+     * closer than one road width plus JN_HOLD_MARGIN, center to center. Up to that arc the two
      * ribbons share ground and the junction plane owns both; past it they are two roads.
      *
      * 0 when no sibling comes that close (an open crossroads), which leaves the blend exactly as it
@@ -13110,7 +13110,7 @@ export class RoadSystem {
     /**
      * The parting walk itself: along run `e` from its `atStart` end, the LAST arc within `maxReach`
      * at which any of `sibs` (registered polylines, each with the arc window to search) passes
-     * closer than one road width plus JN_HOLD_MARGIN, centre to centre. 0 if none ever does. Shared
+     * closer than one road width plus JN_HOLD_MARGIN, center to center. 0 if none ever does. Shared
      * by the deck hold (_junctionHoldReach, siblings from the graph incidence) and the pad's per-leg
      * cutback (_detectNodeJunctions, siblings from the endpoint cluster) so the pad ends exactly
      * where the profiles let go of the plane. Pure fn of its inputs.
@@ -13157,7 +13157,7 @@ export class RoadSystem {
      * Derived from the built tangents, never from a stored run key. The commit knows which runs it
      * made, but a later promotion can split one of them again (a trunk that carries two forks, a
      * side road that becomes someone else's trunk) and then a stored key names a run that no longer
-     * exists — at which point the junction blend stops recognising the departing leg and ships a
+     * exists — at which point the junction blend stops recognizing the departing leg and ships a
      * step at the node. The geometry cannot go stale: the two legs whose away-tangents are most
      * nearly anti-parallel ARE the through road, which is the same thing a driver sees.
      *
@@ -13194,7 +13194,7 @@ export class RoadSystem {
         return out
     }
 
-    // FEAT-19: the dominant grade VECTOR at a junction node (world XZ, dGradeY per horizontal metre). The
+    // FEAT-19: the dominant grade VECTOR at a junction node (world XZ, dGradeY per horizontal meter). The
     // node's THROUGH axis = the most anti-collinear pair of incident strands (a T-junction's crossbar
     // arms, or a degree-2 pass-through's two arms); the MEAN of that pair's away-gradient vectors is the
     // surface every strand is reconciled to. Projecting this vector onto each strand's tangent
@@ -13354,7 +13354,7 @@ export class RoadSystem {
         let y0 = this._graphJunctionGradeY(id)
         const biasCap = p.roadJunctionPadTerrainBias
         if (biasCap > 0) {
-            // Median plane-residual of raw coarse terrain over the pad disc: centre + two fixed
+            // Median plane-residual of raw coarse terrain over the pad disc: center + two fixed
             // 8-point rings at R/2 and R (R = the pad's physical extent — cutback + halfWidth).
             const R = (p.roadJunctionCutback ?? 10) + (p.roadHalfWidth ?? 5)
             const res = [this._coarseH(cx, cz)]
@@ -13412,7 +13412,7 @@ export class RoadSystem {
         const N = arcPos.length, aStart = arcPos[0], aEnd = arcPos[N - 1]
         const ss = (t) => t * t * (3 - 2 * t)
         const havePts = !!pts && pts.length === N
-        // The height this run is reconciled TO at sample i, `d` metres out from endpoint j: the pad
+        // The height this run is reconciled TO at sample i, `d` meters out from endpoint j: the pad
         // PLANE at the sample's own XZ when the node has one (a ≥3-way junction, or a promoted T's
         // side road — the plane there IS the trunk's surface), else FEAT-19's grade line.
         const target = (j, i, d) => {
@@ -13449,7 +13449,7 @@ export class RoadSystem {
         const RgS = Math.max(1, Math.min(gradeReach(ej.jStart, hS, true), span - keepE - hS))
         const RgE = Math.max(1, Math.min(gradeReach(ej.jEnd, hE, false), span - keepS - hE))
         const RcS = Math.max(1, Math.min(Rj, span - keepE - hS)), RcE = Math.max(1, Math.min(Rj, span - keepS - hE))
-        // weight at `d` metres out: 1 inside the hold, smoothstep down over `reach` past it
+        // weight at `d` meters out: 1 inside the hold, smoothstep down over `reach` past it
         const w = (d, hold, reach) => d <= hold ? 1 : (d < hold + reach ? ss(1 - (d - hold) / reach) : 0)
         // THE ROLL HALF of normal matching (owner, BUG-56: "camber gives the roll, grade gives the
         // pitch — both, or the car is thrown"). A leg held on a sloping plane with a FLAT
@@ -13552,14 +13552,14 @@ export class RoadSystem {
         // BUG-236: a GENTLE CONNECTOR bend is ONE road through the node. The two runs are solved separately and meet there
         // with a grade break (114 of 203 connector nodes on 60 random seeds were sags with > 10 % change); the deck hold
         // and corner-speed recovery below left that break as a hump or dip in the bend (census median 22.6 cm, worst
-        // 55 cm against an 8 m straightedge). Instead one symmetric parabolic vertical curve centred on the node joins
+        // 55 cm against an 8 m straightedge). Instead one symmetric parabolic vertical curve centered on the node joins
         // the two runs' solved grades: grade change A = the two away-grades summed (> 0 = sag), length 2·half with
         // half = A / κ / 2, κ the open-road rule the solver prices every crest and sag by (roadV2.crestHold /
         // sagLoad · g / vMax², i.e. crest R ≥ 160 m, sag R ≥ 80 m), capped at 45 % of either run, 80 m and either leg's first bore. Offset
         // A/(4·half)·(half − d)² at d m out: C1 with the run's own profile at half, and both legs compute the same
         // A and half, so they meet at the same height and grade at the node (whose height floats onto the curve).
         // Not a grade smoother (DEC-065): it shapes only the joint between two solved runs, which no solve sees,
-        // and leaves every metre past `half` as solved; its grade lies between the two runs' own (DEC-409).
+        // and leaves every meter past `half` as solved; its grade lies between the two runs' own (DEC-409).
         if (gradeY) for (const [j, st] of [[ej.jStart, true], [ej.jEnd, false]]) {
             if (!j.curve) continue
             const o = this._runAwayGrade(runKey, st), t = this._runAwayGrade(j.curve.key, j.curve.isStart)
@@ -13590,7 +13590,7 @@ export class RoadSystem {
         if (gradeY && havePts) {
             const crestHold = this._params.roadV2.crestHold
             if (crestHold > 0) {
-                // the deck's own slope leaving the node along this run (rise per metre into the run) — the recovery's
+                // the deck's own slope leaving the node along this run (rise per meter into the run) — the recovery's
                 // tangent where no held sample lies past the node (BUG-200)
                 const deck = (j, i0, i1) => { const d1 = Math.abs(arcPos[i1] - arcPos[i0]) || 1; return (target(j, i1, d1) - target(j, i0, 0)) / d1 }
                 const part = (j, h, keep) => j.part && h > 0 ? Math.max(h, Math.min(j.part(), span * 0.45, span - keep)) : h
@@ -13642,10 +13642,10 @@ export class RoadSystem {
         const capG = (C.gMaxRoad ?? 0.24) + (C.gradeTol ?? 0.14)   // the ceiling — a leg may be steep, never illegal
         // One solve: the smoothstep start projected onto the crest/sag rule (and the grade cap) over a free window
         // past the hold, widened ×1.5 up to the 45 % run cap until the residual fits. Residual = curvature violation
-        // (m of second difference over the limit) across the window AND its pinned neighbours — the handoff into the
+        // (m of second difference over the limit) across the window AND its pinned neighbors — the handoff into the
         // pinned own profile is where an undersized window shows — judged on the residual, not the projection's last
         // step size (the sweeps creep for a long time at ~1e-3 while the curve is already within 2 mm). A capped solve
-        // (`over`) also counts metres of rise over its cap. `ext` = the sample arrays it works on (see ghost below).
+        // (`over`) also counts meters of rise over its cap. `ext` = the sample arrays it works on (see ghost below).
         const solve = (ext, capAt, over) => {
             const { s, y0, cC, cS, dAt, interior, edge = 0, hold } = ext
             const M = s.length, maxReach = Math.max(0, reachCap - hold)
@@ -13773,7 +13773,7 @@ export class RoadSystem {
             }
             if (f <= 0) continue
             // Endpoint taper: a mid-span crossing's ramp must NOT alter gradeY/camber at the run's own
-            // endpoints — that is the shared-anchor blend's territory, and the continuing neighbour run
+            // endpoints — that is the shared-anchor blend's territory, and the continuing neighbor run
             // keeps its anchor value there. Forcing this run's end toward a crossing nodeY breaks C0
             // (a collision-only step, road-smoothness) and the cross-run camber seed (camber-continuity).
             // Zero the influence within Rj of each end so endpoints stay = the graded anchor value.
@@ -13842,8 +13842,8 @@ export class RoadSystem {
      *
      * @param {string} runKey — canonical run key (a graph edge, "g:<idA>:<idB>")
      * @returns {{ arcPos: number[], gradeY: number[], gradeM: number[], tx: number[], tz: number[] } | null}
-     *   arcPos   — monotone XZ arc-length positions (metres), N entries
-     *   gradeY   — routed centerline Y per sample (metres), continuous along the full run
+     *   arcPos   — monotone XZ arc-length positions (meters), N entries
+     *   gradeY   — routed centerline Y per sample (meters), continuous along the full run
      *   gradeM   — FEAT-81 dY/d(arc) per sample (Hermite tangents)
      *   tx/tz    — unit XZ tangent (forward direction) per sample; last sample replicates previous
      *   Banking is NOT here — it is camberProfile()'s (_buildCamberProfile).
@@ -13999,7 +13999,7 @@ export class RoadSystem {
      * keys off — see its declaration; _generation is the ribbon/carve REBUILD signal, not a cache key).
      * Query: O(log N) binary search — allocation-free in the inner loop (no new arrays).
      *
-     * @param {number} arcS   — continuous arc-length position along the run (metres)
+     * @param {number} arcS   — continuous arc-length position along the run (meters)
      * @param {string} runKey — canonical run key matching the network entry
      * @returns {number} banking angle in radians (positive = bank right on left turn)
      */
@@ -14041,11 +14041,11 @@ export class RoadSystem {
      * Allocation: the returned object { gradeY, tx, tz } is the ONLY allocation
      *   per query. Signature optionally accepts a caller-provided `out` object to avoid it.
      *
-     * @param {number} arcS   — run-global arc-length position (metres)
+     * @param {number} arcS   — run-global arc-length position (meters)
      * @param {string} runKey — canonical run key matching the network entry ("g:<idA>:<idB>")
      * @param {object} [out]  — optional reusable { gradeY, tx, tz } to write into
      * @returns {{ gradeY: number, tx: number, tz: number }}
-     *   gradeY    — routed centerline Y (metres)
+     *   gradeY    — routed centerline Y (meters)
      *   tx / tz   — unit XZ forward tangent components (banking is camberProfile()'s)
      *   Falls back to zeroed sample { gradeY:0, tx:1, tz:0 } for unknown/empty run.
      */

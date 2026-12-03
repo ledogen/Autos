@@ -69,7 +69,7 @@ export function fuelRateGph (map, rpm, pedal) {
     if (pedal <= 0 && rpm > map.dfcoRPM) return 0      // DFCO is a step at exactly zero pedal
     const g = map.gph
     // The table's zero-pedal column holds the cut-off zeros; past the early return above every point
-    // is FUELLED, so the first cell interpolates from the fuelled zero-pedal flow (gph0) instead —
+    // is FUELED, so the first cell interpolates from the fueled zero-pedal flow (gph0) instead —
     // else 1100 rpm at a lifted foot would read half a cut-off cell.
     const c0 = j === 0 ? map.gph0 : null
     const a = c0 ? c0[i] : g[i][j], b = c0 ? c0[i + 1] : g[i + 1][j]

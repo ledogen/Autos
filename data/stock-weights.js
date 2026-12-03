@@ -10,7 +10,7 @@
 //     weights. A reward with no entry here weighs 1 there [DEFAULT].
 //
 // Likelihood is deliberately SEPARATE from `rarity`: rarity is only the icon tint. Stock springs are
-// plain grey, yet seldom on a shade-tree shelf.
+// plain gray, yet seldom on a shade-tree shelf.
 //
 // Relative weights; only the ratios matter. The owner's tiers (2026-10-22): Often 10 · Sometimes 4 ·
 // Rarely 1 · Hardly ever 0.25.

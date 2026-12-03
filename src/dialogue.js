@@ -9,7 +9,7 @@
 // once-per-run bookkeeping, main.js owns the DOM. It imports nothing.
 
 /**
- * Card text may carry <span class="dlg-key">F</span> to colour a control glyph. THE CLASS IS THE
+ * Card text may carry <span class="dlg-key">F</span> to color a control glyph. THE CLASS IS THE
  * WHOLE MECHANISM — there is no markup parser and there must never be one; cards are authored
  * constants in data/dialogue.js, never player input, so the renderer can set innerHTML directly.
  */

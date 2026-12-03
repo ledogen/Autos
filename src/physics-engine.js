@@ -124,7 +124,7 @@ function _specSpan (spec, l) {
 let _b3 = null            // the loaded engine module — module-private, never exported
 
 // How far a welded body may drift off its weld before _projectWelds puts it back [m]. The weld holds 1.6 mm
-// over road dips at speed; only the swept-collision clamp drifts it by centimetres. [DEFAULT]
+// over road dips at speed; only the swept-collision clamp drifts it by centimeters. [DEFAULT]
 const WELD_SLOP = 0.01
 
 // maxContactImpulse's no-contact answer: shared and frozen, so a step with nothing touching allocates nothing.
@@ -238,7 +238,7 @@ export class PhysicsEngine {
    * BUG-279: bodies riding a carrier lose the time the carrier's swept collision takes from it.
    *
    * The engine's swept (continuous) collision parks a fast body at its moment of impact inside the step and keeps
-   * its velocity: the rest of the step is simply not travelled. Every other body travels the whole step. When the
+   * its velocity: the rest of the step is simply not traveled. Every other body travels the whole step. When the
    * chassis is parked (a belly strike on a crest, a bumper on a ditch lip, a landing), the loose load in the bed
    * travels on by the step the bed did not: measured headless at 27 m/s over a 0.5 m hump, 19 parked steps in a
    * row (the truck stood still on screen) while all 12 firewood bundles flew forward out of the bed, and the truck
@@ -524,12 +524,12 @@ export class PhysicsEngine {
   /**
    * Upright cylinder collider (a convex hull under the hood — the engine has no
    * native cylinder shape). height along local Y, BASE at yOffset — the shape
-   * spans yOffset … yOffset + height, it is not centred there.
+   * spans yOffset … yOffset + height, it is not centered there.
    *
    * (Measured 2026-09-22: dropped with yOffset 0, a cylinder rests with its body
    * origin at ground level, not half a height up. The docstring said "centered"
-   * and callers placing a cylinder by its centre were silently half a height out
-   * — pass yOffset = −height/2 to centre it on the body origin.)
+   * and callers placing a cylinder by its center were silently half a height out
+   * — pass yOffset = −height/2 to center it on the body origin.)
    */
   addCylinder (handle, height, radius, material = {}, yOffset = 0, sides = 12) {
     const rec = this._bodies.get(handle)
@@ -577,8 +577,8 @@ export class PhysicsEngine {
   }
 
   /**
-   * Heightfield collider. `heights` is a Float32Array of countX·countZ metres,
-   * row-major over Z then X, sampled on a grid of `cellSize` metres. The field's
+   * Heightfield collider. `heights` is a Float32Array of countX·countZ meters,
+   * row-major over Z then X, sampled on a grid of `cellSize` meters. The field's
    * LOCAL origin is its (x0, z0) corner — position the owning static body there.
    * One heightfield per body (the field data is freed with the body).
    */
@@ -810,7 +810,7 @@ export class PhysicsEngine {
       const bp = rec.xfP, bq = rec.xfQ
       const dx = center.x - bp[0], dy = center.y - bp[1], dz = center.z - bp[2]
       const d2 = dx * dx + dy * dy + dz * dz
-      // The slab's axis in the body's frame, and the query centre's place along it from the body origin.
+      // The slab's axis in the body's frame, and the query center's place along it from the body origin.
       let la = null, s0 = 0
       let fPlus = Infinity, fMinus = Infinity, fx = 0, fy = 0, fz = 0   // this shape's face overlaps + deepest point (body-local)
       for (let si = 0; si < rec.shapes.length; si++) {
@@ -983,7 +983,7 @@ export class PhysicsEngine {
   /**
    * This body's touching contacts with STATIC bodies — the ground it lies on — one entry per
    * manifold point: the normal pointing INTO this body, the point as an offset from this body's
-   * centre of mass (world axes). BUG-99: the tire moves a rock within our step before the engine sees it, and
+   * center of mass (world axes). BUG-99: the tire moves a rock within our step before the engine sees it, and
    * that rock must be held by the ground it is on the way the engine will hold it. Read from the
    * engine's own contact list (last step's manifolds), so a rock lying on the road is held by the
    * road and a rock in the air is free, with no rule about either.
@@ -1021,7 +1021,7 @@ export class PhysicsEngine {
   }
 
   /**
-   * World centre of mass and world-frame INVERSE inertia tensor (row-major 3×3) of a body, for a
+   * World center of mass and world-frame INVERSE inertia tensor (row-major 3×3) of a body, for a
    * caller that predicts how it answers an impulse within a step (BUG-99's rock proxy).
    * @returns {{com:{x,y,z}, invI:Array<number>}}
    */

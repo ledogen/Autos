@@ -5,7 +5,7 @@
 //   Oversteer assist (PAD_PARAMS.oversteerAssist): δ = G·θ_f + stick·k·α_opt, G = oversteerGain (DEC-585: 0.5, half the
 //     first build's self-countersteer, which made a tank slapper — § 6 pins both).
 //   DEC-585: with the steering assist on the stick runs through the turning-force map (tire.js turnForceStick, § 5) and
-//     centre softening is off; off, softening applies (gamepad.js, the root of pad.steer).
+//     center softening is off; off, softening applies (gamepad.js, the root of pad.steer).
 //   Both off: the steering trace (pad, keyboard, AI) is bit-identical to before FEAT-338 (hashes pinned below).
 //
 // Pure node: DOM stubs only. `--trace` prints the per-run numbers.
@@ -71,7 +71,7 @@ const queryContacts = (cx, cy, cz, r) => {
 const SET = { off: [false, false], steer: [true, false], over: [false, true], both: [true, true] }
 
 /**
- * One run: the truck at V0 m/s (body slip `beta` rad, + = travelling to the right of the nose; yaw rate `r0`), the
+ * One run: the truck at V0 m/s (body slip `beta` rad, + = traveling to the right of the nose; yaw rate `r0`), the
  * controls from `drive(t, vs)` → { stick (pad, + right like the hardware), keys ('a' | 'd' | ''), ai (road-wheel rad) }.
  * Coasting: a speed loop on the throttle power-oversteers this RWD truck mid-corner whatever the steering does, which
  * would test the foot, not the hands. Returns one sample per step.
@@ -165,7 +165,7 @@ for (const [name, set, drive] of [['steer', 'steer', () => ({ stick: -1 })], ['b
   console.log(`   4. 40 m/s full stick, ${name}: |β| max ${fmt(max(s.map(x => Math.abs(x.beta))) * D)}°, peak lat ${fmt(max(s.filter(x => x.t <= 1).map(x => x.latG)), 2)} g`)
 }
 
-// ── 5. DEC-585: the stick → force map, and centre softening only with the steering assist off ─────────────────────────
+// ── 5. DEC-585: the stick → force map, and center softening only with the steering assist off ─────────────────────────
 {
   const { computeTireForces, turnForceStick } = await import('../src/tire.js')
   const force = (p) => { const L = p.tireRelaxationLength, sB = p.tireBreakawaySlip * p.tireSlipVelRef

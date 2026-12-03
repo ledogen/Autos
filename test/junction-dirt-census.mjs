@@ -3,7 +3,7 @@
 //   node test/junction-dirt-census.mjs [seed,seed,…] [--r=1000] [--top=8] [--json=out.json]
 //
 // For every ringed junction within R of the origin, each leg's both sides are walked in straight lines at 5 cm: lateral
-// lines (lat 5.2 → 24 m) at every metre of arc 1–30 m out from the node, and arc lines (0 → 30 m) at every metre of lat
+// lines (lat 5.2 → 24 m) at every meter of arc 1–30 m out from the node, and arc lines (0 → 30 m) at every meter of lat
 // 6–19 m. Height = physics (analyticHeight with the road carve, Y-less: the mesh view, no stream carve). A 5 cm move
 // that rises more than STEP_MIN is bisected down to 0.5 mm: if it still jumps there (a slope > 40:1) it is a STEP, and the
 // two sides' resolver state names its CLASS, first difference wins:
@@ -19,7 +19,7 @@
 //   ramp       NOT a discontinuity, but a 5 cm move rising more than RAMP_MIN: a fix that turns a step into a ramp this
 //              steep has not fixed it (the ticket's yardstick is the 5 cm move), so ramps are counted beside the steps
 // A step the mesh DIRT (the composition test/junction-edge-lip.mjs rebuilds) does not share is the designed asphalt
-// edge (a ribbon shoulder or the pad rim kerb), counted as `asphalt` and not classed. Steps within 1 m of each other are
+// edge (a ribbon shoulder or the pad rim curb), counted as `asphalt` and not classed. Steps within 1 m of each other are
 // one SITE; the report gives sites and the worst jump per class, then the worst sites with their coordinates.
 import * as THREE from 'three'
 import { writeFileSync } from 'node:fs'

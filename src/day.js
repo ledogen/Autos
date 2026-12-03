@@ -203,7 +203,7 @@ export class DaySystem {
     /** @returns {'rested'|'sleepy'|'tired'|'exhausted'} */
     stage () { return this.stageFor(this._energyH) }
 
-    /** The stage a given energy value reads as — pure; the sleep preview colours ride on it. */
+    /** The stage a given energy value reads as — pure; the sleep preview colors ride on it. */
     stageFor (e) {
         if (e <= 0)                   return 'exhausted'
         if (e <= DAY_PARAMS.tiredAtH) return 'tired'
@@ -458,7 +458,7 @@ export class DaySystem {
     }
 
     /**
-     * Fire a blink of the CURRENT stage's flavour immediately (debug button; also the path the
+     * Fire a blink of the CURRENT stage's flavor immediately (debug button; also the path the
      * scheduler takes). No-op when the stage doesn't blink.
      */
     forceBlink () {

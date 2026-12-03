@@ -9,7 +9,7 @@
 // Every step the WHOLE vehicle state object is hashed into one running sha256 per run — position,
 // quaternion, velocities, per-wheel load/slip/ω/phase/strut compression, drivetrain, everything
 // stepPhysics keeps on it (JSON numbers round-trip doubles exactly). A checkpoint digest every 100
-// steps localises the first divergence.
+// steps localizes the first divergence.
 //
 //   node test/fingerprint-physics.mjs --out=/path/a.json
 //   node test/fingerprint-physics.mjs --out=/path/b.json --compare=/path/a.json   (exit 1 on mismatch)

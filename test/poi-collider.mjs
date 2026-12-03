@@ -32,7 +32,7 @@ poiPhys.sync(markers, 1.6)
 check(poiPhys.bodyCount === 2, `one static body per marker (got ${poiPhys.bodyCount})`)
 
 // (1) parity. A probe whose two answers differ only because it grazes the surface (depth below a
-// millimetre in either model) is float noise, not a mismatch.
+// millimeter in either model) is float noise, not a mismatch.
 let seed = 12345
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
 let probes = 0, hits = 0, mismatch = 0
@@ -71,7 +71,7 @@ let minLz = Infinity
 for (let i = 0; i < 120; i++) {
   eng2.step(1 / 60, 4)
   eng2.getTransform(blk, p, qq)
-  const lz = sn * (p.x - t.x) + cs * (p.z - t.z)            // block centre, model-local z
+  const lz = sn * (p.x - t.x) + cs * (p.z - t.z)            // block center, model-local z
   minLz = Math.min(minLz, lz)
 }
 eng2.getVelocity(blk, lin, ang)

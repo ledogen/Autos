@@ -9,7 +9,7 @@
 //            (opts.pondDiscs), and the corridor search refuses to enter one. This is the actual
 //            guarantee: two dry anchors on opposite sides of a pond would otherwise be joined
 //            straight through it — and worse than neutral, a pond floor is a valley minimum, which
-//            is exactly the low ground a cost-minimising route is drawn to.
+//            is exactly the low ground a cost-minimizing route is drawn to.
 //
 // Checks (default params, 1600 m band streamed at a pond cluster, over a small SITE CORPUS):
 //   1. NON-VACUOUS  — WITHOUT the injection, streamed centerlines DO cross pond discs (the router

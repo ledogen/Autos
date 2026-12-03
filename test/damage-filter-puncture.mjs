@@ -21,7 +21,7 @@ const DT = 1 / 60
 const P = { engineIdleRPM: 750, engineRedlineRPM: 5500 }
 const fresh = () => new DamageModel({ params: P })
 const d0 = fresh()   // for pure threshold/curve queries
-/** Sustained driving at a normalised insult of `x` (1.0 = redline at full throttle). */
+/** Sustained driving at a normalized insult of `x` (1.0 = redline at full throttle). */
 const drive = (d, x, secs) => {
   const rpmN = Math.sqrt(x)                       // insult = rpmN^2 * load, load = 1
   const vs = { drivetrain: { engineRPM: P.engineIdleRPM + rpmN * (P.engineRedlineRPM - P.engineIdleRPM) }, throttle: 1 }
@@ -31,7 +31,7 @@ const drive = (d, x, secs) => {
 console.log('§1 the air filter lasts 60 minutes of hard driving (owner, 2026-11-14: swapped with the oil)')
 {
   // "Hard driving" is the duty cycle the tire and brake fits use — sustained high rpm under load,
-  // which reads about 0.5 on this normalised insult.
+  // which reads about 0.5 on this normalized insult.
   const d = fresh()
   drive(d, 0.5, 60 * 60)
   ok(d.get('airFilter') <= 0.02, `60 minutes of hard driving finishes the filter (left ${(d.get('airFilter') * 100).toFixed(1)}%)`)

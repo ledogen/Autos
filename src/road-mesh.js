@@ -11,7 +11,7 @@
  * functions the terrain carve and the wheels read, which is what keeps the three in agreement.
  *
  * Decisions that still bind:
- *  - D-01: no asset files. Asphalt and dirt are vertex colours; lane MARKINGS are evaluated
+ *  - D-01: no asset files. Asphalt and dirt are vertex colors; lane MARKINGS are evaluated
  *    per fragment (BUG-28) from an `aMark = vec4(uLat, arcS, q, markEnable)` attribute — a 0.3 m
  *    stripe cannot be painted at ~1.1 m vertex spacing (it smeared into a ~2 m gradient).
  *  - D-02/D-03: roadQuality(arcS, runKey) is one value per arc position, in 500 m stretches. It
@@ -51,13 +51,13 @@ const MAX_ROAD_BUILDS_PER_FRAME = 1
 // (The pad BOUNDARY ring — weld → hull ladder, STRAIGHT_GAP — moved to
 // road.js so the collision carve and this mesh share ONE ring; see RoadSystem._buildJunctionRing.)
 const PAD_FILL_SPACING = 1.5
-// MARK_JUNCTION_FEATHER: metres over which lane markings fade back in past a junction cutback —
+// MARK_JUNCTION_FEATHER: meters over which lane markings fade back in past a junction cutback —
 // real intersections lose the centerline gradually instead of hard-stopping (QUAL-11/QUAL-10).
 const MARK_JUNCTION_FEATHER = 8
 
 // ── Road quality lane-marking thresholds ─────────────────────────────────────
 // Markings are evaluated PER-FRAGMENT in the road shader (BUG-28), not painted as
-// vertex colours — vertex spacing (~1.1 m) is far wider than the stripe (0.3 m), so
+// vertex colors — vertex spacing (~1.1 m) is far wider than the stripe (0.3 m), so
 // Gouraud interpolation smeared white→dark over ~2 m. The lateral half-widths below are
 // passed to the shader (uMarkCenterHalf / uMarkEdgeHalf) and tested against the
 // per-fragment lateral coord `uLat`; the longitudinal dash pattern is tested against the
@@ -65,7 +65,7 @@ const MARK_JUNCTION_FEATHER = 8
 const MARK_CENTER_HALF = 0.15  // m half-width of centerline stripe
 const MARK_EDGE_HALF   = 0.10  // m half-width of edge-line stripe (measured inward from ribbon edge)
 
-// Longitudinal dash geometry (metres of run-arc). BUG-28: real on/off dashes, crisp by
+// Longitudinal dash geometry (meters of run-arc). BUG-28: real on/off dashes, crisp by
 // fragment evaluation. Centerline is a dashed lane-divider for every tier that draws it;
 // the Mid-tier edge line keeps its historical intermittent pattern (8 m on / 12 m period).
 const MARK_CENTER_DASH_PERIOD = 12  // m: centerline dash cycle
@@ -121,7 +121,7 @@ export class RoadMeshSystem {
         })
 
         // FEAT-05: procedural gravel bump on the DIRT SHOULDER only. The shoulder skirt verts
-        // are warm dirt-brown (roadDirtColor) and the paved surface is neutral grey — markings
+        // are warm dirt-brown (roadDirtColor) and the paved surface is neutral gray — markings
         // are now per-fragment (BUG-28), so they never tint vColor — so (vColor.r - vColor.b)
         // cleanly isolates the shoulder, keeping the paved surface flat. Shares the terrain
         // fbm + uDetailScale kill-switch.
@@ -179,8 +179,8 @@ export class RoadMeshSystem {
             )
 
             // ── BUG-28: procedural lane markings, per-fragment over the asphalt base ──
-            // diffuseColor.rgb is the asphalt/dirt vertex colour after <color_fragment>.
-            // We composite crisp, antialiased grey stripes on top. Tier brightness/dash
+            // diffuseColor.rgb is the asphalt/dirt vertex color after <color_fragment>.
+            // We composite crisp, antialiased gray stripes on top. Tier brightness/dash
             // gating mirrors roadQuality() exactly (move only the SPATIAL test to the GPU):
             //   High (q>=0.66): solid edge lines + dashed centerline, full white (0.9)
             //   Mid  (0.33–0.66): dashed edge (8/12) + dashed centerline, faded (0.65)
@@ -215,8 +215,8 @@ export class RoadMeshSystem {
                     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(edgeB),   edgeAlpha);
                 }`
             )
-            // BUG-259: no sun deep in a bore. The shade is read back off the asphalt's colour as the paint does, and only
-            // where the colour IS the asphalt's (0.15, 0.15, 0.17) × shade: a dirt skirt keeps its sun, in the open and in a bore.
+            // BUG-259: no sun deep in a bore. The shade is read back off the asphalt's color as the paint does, and only
+            // where the color IS the asphalt's (0.15, 0.15, 0.17) × shade: a dirt skirt keeps its sun, in the open and in a bore.
             shader.fragmentShader = gateSunInBore(shader.fragmentShader,
                 '( abs( vColor.r - vColor.g ) < 0.002 && abs( vColor.b - vColor.g * 1.1333 ) < 0.002 ? vColor.g / 0.15 : 1.0 )')
         }
@@ -228,7 +228,7 @@ export class RoadMeshSystem {
      * dirt skirt down each edge (SURF-02, D-01..D-03).
      *
      * Every section is framed by the RUN, not by the slice: its run-global arc `arcS` picks the
-     * centreline height, tangent and camber out of road.runProfile / camberProfile, so two slices
+     * centerline height, tangent and camber out of road.runProfile / camberProfile, so two slices
      * that share a seam resolve the same arc and produce the same cross-section — the edges weld by
      * construction (BUG-12). The first and last sections sit at exactly arcS0 and arcS1. Each section's
      * top verts come from _ribbonSection (the vertex-Y formula lives there).
@@ -237,12 +237,12 @@ export class RoadMeshSystem {
      * and the fragment shader draws the stripes from it (BUG-28); the feather fades them out into
      * a junction mouth (QUAL-11).
      *
-     * @param {THREE.Vector3[]} points   — the slice's centreline samples (~2 m apart); only XZ is read
+     * @param {THREE.Vector3[]} points   — the slice's centerline samples (~2 m apart); only XZ is read
      * @param {object}          params   — RANGER_PARAMS
      * @param {string}          [runKey] — the run this slice belongs to
      * @param {number}          [arcS0]  — run-global arc at the first point (BUG-10)
      * @param {number}          [arcS1]  — run-global arc at the last point (< arcS0 on a reversed slice)
-     * @returns {THREE.BufferGeometry} positions, normals, colours and aMark.
+     * @returns {THREE.BufferGeometry} positions, normals, colors and aMark.
      *
      * Pure function of its inputs and the road network — deterministic (D-16).
      */
@@ -266,12 +266,12 @@ export class RoadMeshSystem {
         // shader evaluates the stripe/dash mask from this — crisp at any vertex spacing.
         const marks     = new Float32Array(nVerts * 4)
 
-        // Dark grey asphalt base color (SURF-02 — vertex-color, no texture — D-01).
-        // Linear-space: (0.15, 0.15, 0.17) — dark cool grey.
+        // Dark gray asphalt base color (SURF-02 — vertex-color, no texture — D-01).
+        // Linear-space: (0.15, 0.15, 0.17) — dark cool gray.
         const RC = 0.15, GC = 0.15, BC = 0.17
 
         // 09-32 SEAM FIX: map section index → run-arc by the polyline's CUMULATIVE XZ arc-length,
-        // not uniform u. `points[]` come from spline.getPointAt(u), which is parameterised by 3D
+        // not uniform u. `points[]` come from spline.getPointAt(u), which is parameterized by 3D
         // arc-length — that diverges from the run-arc (XZ) metric wherever the road climbs or the
         // Catmull-Rom bows/overshoots at a tile-boundary cut. Uniform-u then hands an overshot vertex
         // an arcS (hence gradeY) that does NOT match its true XZ position, rendering a sharp step the
@@ -297,7 +297,7 @@ export class RoadMeshSystem {
             let f = 1
             for (const j of jArcs) {
                 // junction-flow stage 3: a deg-2 node that got a CONNECTOR is a road bending through,
-                // not an intersection — the connector strip carries the centreline across the kink with
+                // not an intersection — the connector strip carries the centerline across the kink with
                 // this ribbon's own dash phase (road.js markPhase), so feathering here would punch a
                 // 20 m marking hole into a continuous road. Real (≥3-leg, padded) junctions still feather.
                 if (j.node && j.node.deg2) continue
@@ -312,7 +312,7 @@ export class RoadMeshSystem {
             // arcS: RUN-global arc-length (BUG-10), keyed by cumulative XZ (09-32) so gradeY/camber/
             // quality track the vertex's true XZ position, not the spline's 3D-arc parameter.
             // The last section is pinned to arcS1 itself: the interpolation lands within an ulp of it,
-            // and the neighbouring slice starts at exactly that arc — the seam must be the same number.
+            // and the neighboring slice starts at exactly that arc — the seam must be the same number.
             const arcS = i > 0 && i === N_LONG - 1 ? arcS1 : arcS0 + (arcS1 - arcS0) * (cumXZ[i] / totXZ)
             const q = this._ribbonSection(points[i].x, points[i].z, arcS, runKey, camberSign, params, sec)
             const feather = markFeather(arcS)   // QUAL-11: 1 on open road, →0 at a pad mouth
@@ -329,7 +329,7 @@ export class RoadMeshSystem {
                 // ── Vertex color: asphalt base only (BUG-28) ───────────────────
                 // Markings are no longer painted here — they are evaluated per-fragment
                 // from the aMark attribute below. The asphalt base stays a clean neutral
-                // grey so FEAT-05's shoulder isolation (vColor.r - vColor.b) is unaffected.
+                // gray so FEAT-05's shoulder isolation (vColor.r - vColor.b) is unaffected.
                 colors[idx    ] = RC * shade
                 colors[idx + 1] = GC * shade
                 colors[idx + 2] = BC * shade
@@ -351,7 +351,7 @@ export class RoadMeshSystem {
             // Right-edge bottom (local index CROSS_SEGS+2): same XZ as j=CROSS_SEGS edge, Y dropped.
             // Color: dirt brown (SURF-05 / Plan 09-24) — visually distinguishes the engineered
             // shoulder from the paved asphalt surface. Derived from params.roadDirtColor (hex int).
-            // D-01 discipline: procedural vertex colour — no texture or asset file.
+            // D-01 discipline: procedural vertex color — no texture or asset file.
             const leftSkirtBase  = (i * vertsPerSection + (CROSS_SEGS + 1)) * 3
             positions[leftSkirtBase    ] = leftEdgeVx
             positions[leftSkirtBase + 1] = leftEdgeVy - skirtDepth
@@ -435,7 +435,7 @@ export class RoadMeshSystem {
     }
 
     /**
-     * The ribbon's top cross-section at run arc `arcS`, centred on (posX, posZ): CROSS_SEGS+1 verts,
+     * The ribbon's top cross-section at run arc `arcS`, centered on (posX, posZ): CROSS_SEGS+1 verts,
      * left → right in the sweep frame, written as x,y,z into `out`. Returns the road quality q there.
      * ONE formula: sweepRibbon draws every section with it, and a junction pad copies its mouth section
      * onto its mouth verts (the ribbon-pad weld), so the shared edge is the same numbers on both sides.
@@ -475,11 +475,11 @@ export class RoadMeshSystem {
     }
 
     /**
-     * Skirt-bottom vertex colour, written to out[o..o+2]. Dirt shoulder (SURF-05 / Plan 09-24,
+     * Skirt-bottom vertex color, written to out[o..o+2]. Dirt shoulder (SURF-05 / Plan 09-24,
      * params.roadDirtColor, linear like the asphalt RC/GC/BC). BUG-74: the skirt follows the
      * terrain's cut fade — where the road sits IN the hill the face under the asphalt edge is the
      * same broken rock as the ballast bench beside it (terrainCutoutColor), not a tan dirt line
-     * against it. Same centred depth fade as terrain.js _writeChunkVertexColors: delta = dirt grade
+     * against it. Same centered depth fade as terrain.js _writeChunkVertexColors: delta = dirt grade
      * − raw hill, cutness = smooth(−F, F, −delta). Shared by the ribbon and the junction skirts.
      */
     _skirtColor(edgeX, edgeY, edgeZ, params, out, o) {
@@ -628,7 +628,7 @@ export class RoadMeshSystem {
     /**
      * Process the pending build queue — build up to MAX_ROAD_BUILDS_PER_FRAME tiles.
      * Called once per frame from the streaming loop in main.js.
-     * @param {number|null} ccx stream-centre tile X (PERF-33: with ccz, orders the queue near-then-ahead;
+     * @param {number|null} ccx stream-center tile X (PERF-33: with ccz, orders the queue near-then-ahead;
      *   null keeps enqueue order — headless callers)
      * @param {number|null} ccz
      * @param {import('./stream-priority.js').StreamMotion|null} motion
@@ -759,8 +759,8 @@ export class RoadMeshSystem {
      * `{x, z, reach}` discs RoadSystem._adoptDirtyRegions() returns — the same ones the terrain
      * re-carves — so the ribbon, its road trimesh and the carve under it move together. Neither
      * the generation stamp nor the coverage stamp above can see this case: the generation is not
-     * bumped on a move and the tile stays covered. A disc centred on a changed junction node always
-     * touches the tile that owns its pad (pads belong to the tile holding the node centre).
+     * bumped on a move and the tile stays covered. A disc centered on a changed junction node always
+     * touches the tile that owns its pad (pads belong to the tile holding the node center).
      * Frame-spread like the stale pass: tiles are only re-enqueued, flushPendingQueue drains them.
      * @returns {number} tiles re-enqueued
      */
@@ -851,14 +851,14 @@ export class RoadMeshSystem {
         // NB: do NOT early-return when segs is empty. A junction NODE's tile can legitimately have zero
         // ribbon slices — the ribbons are trimmed back (roadJunctionCutback) from the node, so when the
         // node sits near a tile corner (e.g. seed-6 node 253,-131 is ~3 m from both edges of tile 3,-3),
-        // every trimmed leg stub falls in the NEIGHBOUR tiles and this tile gets no slice. The old
+        // every trimmed leg stub falls in the NEIGHBOR tiles and this tile gets no slice. The old
         // early-return then skipped the junction-pad loop below → the pad was never built (bare-terrain
         // hole where three roads meet). Falling through builds the pad; an empty ribbon loop is a no-op.
         for (const seg of (segs || [])) {
             const { spline } = seg
             if (!spline) continue
 
-            // Centreline samples at ~2 m: only their XZ is used — sweepRibbon takes every height
+            // Centerline samples at ~2 m: only their XZ is used — sweepRibbon takes every height
             // from the run profile, the same one the carve and physics read.
             // Split getLength from the sampling loop: getLength() is what BUILDS the Curve
             // arc-length LUT (getLengths, 200 divisions of getPoint) — getPointAt then only
@@ -1087,11 +1087,11 @@ export class RoadMeshSystem {
      * carve dirt so it never z-fights the carved terrain inside the 4 m portal inset. Vertex
      * colors fake the bore's darkness: full brightness at the portals easing to ~25 % deep
      * inside, so the interior reads dark while headlights (real spotlights) still light it.
-     * Frame per ring = runPointAt centre + runProfile tangent — the exact ribbon frame, so the
+     * Frame per ring = runPointAt center + runProfile tangent — the exact ribbon frame, so the
      * tube tracks the road through curves. Pure fn of the network + params (D-16).
      * BUG-112: the apron is its own geometry, `floor`, drawn with the terrain's material and given what a fully
      * cut bench gets there (terrainCutoutColor, aSurf rock + engineered), so the shoulder's gravel outside the mouth
-     * runs on into the bore; it darkens by the same ramp (vertex colour × boreShade).
+     * runs on into the bore; it darkens by the same ramp (vertex color × boreShade).
      *
      * @returns {{tube: THREE.BufferGeometry|null, floor: THREE.BufferGeometry|null}|null}
      */
@@ -1103,7 +1103,7 @@ export class RoadMeshSystem {
         const halfWidth   = params.roadHalfWidth       ?? 5
         const crownH      = params.crownHeight          ?? 0.05
         const clearance   = params.roadClearanceMargin
-        // BUG-107: the apron floors the WHOLE bore from the centreline out. Tucked only under the ribbon
+        // BUG-107: the apron floors the WHOLE bore from the centerline out. Tucked only under the ribbon
         // edge (halfWidth − 0.8), it left the floor open wherever the asphalt is not the run's ribbon: a
         // bore ending at a node's pad (seed 19), where the pad's edge leaves the run's line and the sky
         // showed through between it and the apron. Under the ribbon it is 0.3 m down and never seen.
@@ -1155,7 +1155,7 @@ export class RoadMeshSystem {
         }
         let fi = 0
         let uv  = new Float32Array(rings * vpr * 2)
-        const CUT = _hexLin(params.terrainCutoutColor ?? 0x757066)   // terrain.js's cut-face colour, same convention
+        const CUT = _hexLin(params.terrainCutoutColor ?? 0x757066)   // terrain.js's cut-face color, same convention
         const prof = { gradeY: 0, tx: 1, tz: 0 }, lipProf = { gradeY: 0, tx: 1, tz: 0 }
         let vi = 0, ui = 0
         for (let r = 0; r < rings; r++) {
@@ -1427,7 +1427,7 @@ export class RoadMeshSystem {
                 color: 0xaaa7a0, roughness: 0.95, metalness: 0,
                 side: THREE.DoubleSide, vertexColors: true,
             })
-            // BUG-259: the arch's vertex colour IS the bore shade (the foot's apron tint reads it 20 % low, so darker)
+            // BUG-259: the arch's vertex color IS the bore shade (the foot's apron tint reads it 20 % low, so darker)
             this._tunnelMaterial.onBeforeCompile = (sh) => { sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'vColor.r') }
             this._tunnelMaterial.customProgramCacheKey = () => 'bug259-bore-lining'
         }
@@ -1465,7 +1465,7 @@ export class RoadMeshSystem {
             // so this clone was silently rendering with the STOCK Phong shader — no aMark plumbing at
             // all. That was invisible while every junction geometry wrote aMark = 0 (pads are
             // deliberately unmarked); it became visible the moment the deg-2 connector started
-            // carrying the centreline across a kink (junction-flow stage 3) and simply never drew.
+            // carrying the centerline across a kink (junction-flow stage 3) and simply never drew.
             // Re-attach the parent's hook; pads keep their all-zero aMark and stay unmarked.
             m.onBeforeCompile = this._material.onBeforeCompile
             this._junctionMaterial = m
@@ -1478,7 +1478,7 @@ export class RoadMeshSystem {
      *
      * The ribbons are cut back `cutback` from the node (RoadMeshSystem._buildRoadTile); this pad
      * fills the cleared area. QUAL-11: the boundary is built from the legs' REAL trimmed-end
-     * cross-sections — each mouth is the run's own frame (runPointAt centre + runProfile tangent,
+     * cross-sections — each mouth is the run's own frame (runPointAt center + runProfile tangent,
      * the SAME frame sweepRibbon sections use) a hair past the ribbon cut, so the pad edge
      * COINCIDES with the swept ribbon's end cross-section (exact weld — no flare hiding a seam).
      * Adjacent legs' facing ribbon-edge lines are joined by a tangent ARC (true fillet — concave
@@ -1584,7 +1584,7 @@ export class RoadMeshSystem {
      *
      * The two legs are one road bending through the node. Each mouth is the run's own cross-section
      * at cutback + halfWidth/2 (the exact-weld point the pad also uses, overlapping the trimmed
-     * ribbon end). road.js (_pushDeg2Core) fits the connector centreline — the cheapest tangent
+     * ribbon end). road.js (_pushDeg2Core) fits the connector centerline — the cheapest tangent
      * circle where one exists, else a cubic Hermite — and we sweep a full-width strip along it.
      * Vertex Y rides `sampleY` (the same asphalt-top field the ribbons + pads use → mesh ==
      * collision), so the connector is continuous with the two ribbons it welds to. Solid asphalt with
@@ -1608,7 +1608,7 @@ export class RoadMeshSystem {
         // projection consumes, is untouched): splits the ~3 m rung chords into SUB pieces so the
         // strip tracks the curved connector-overlay grade field (the 1/(d²+1) leg blend curves
         // sharply where the footprint passes close to a leg) to ~1 cm along-arc. XZ stays on the
-        // chords (sub-decimetre from the true arc); Y is re-sampled from the field per vertex,
+        // chords (sub-decimeter from the true arc); Y is re-sampled from the field per vertex,
         // which is what kills the chord sag that let dirt poke through the ribbon.
         const SUB = 4
         const center = []
@@ -1726,7 +1726,7 @@ export class RoadMeshSystem {
      *
      * @param {Array<{x:number,z:number}>} ring — simple XZ boundary (open)
      * @param {(x:number,z:number)=>number} sampleY
-     * @param {object} params — RANGER_PARAMS (skirt depth/colour)
+     * @param {object} params — RANGER_PARAMS (skirt depth/color)
      * @param {(p:{x:number,z:number})=>number} mouthOf — leg index whose mouth chord p sits on, −1 if none
      * @param {(p:{x:number,z:number})=>({x:number,y:number,z:number}|null)} snap — the ribbon's own vertex
      *        for a mouth vert (the ribbon-pad weld), else null

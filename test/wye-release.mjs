@@ -3,7 +3,7 @@
 // R8 (owner ruling, 2026-09-01) — THE INVARIANT SURVIVES ITS MACHINERY. Two roads may not carry
 // independent decks within one road width of one another:
 //
-//   under 10 m centre-to-centre  ->  ONE surface
+//   under 10 m center-to-center  ->  ONE surface
 //   at 10 m                      ->  the decks share an edge
 //   over 10 m                    ->  two roads, each with its own full deck
 //

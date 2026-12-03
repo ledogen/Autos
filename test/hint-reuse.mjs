@@ -24,8 +24,8 @@ import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 
 const SEEDS = [1768572700, 759313244]
 // m — the tread solve's own budget is 2 mm (test/tire-contact.mjs); the patch re-projects on a line or arc where a fresh
-// evaluation searches the centreline numerically, which agree to < 1 µm almost everywhere and to 1–2 mm on the 0.15 m
-// deck-edge lip of the tightest (12 m) arcs, where a millimetre of lateral is a millimetre of height.
+// evaluation searches the centerline numerically, which agree to < 1 µm almost everywhere and to 1–2 mm on the 0.15 m
+// deck-edge lip of the tightest (12 m) arcs, where a millimeter of lateral is a millimeter of height.
 const TOL = 2.5e-3
 const MIN_VALID = 0.8
 const PATCH_R = 1

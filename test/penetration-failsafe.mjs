@@ -1,6 +1,6 @@
 // test/penetration-failsafe.mjs — BUG-24 gate.
 //
-// The catastrophic-penetration failsafe (physics.js Step 1) must fire ONLY on genuine tunnelling —
+// The catastrophic-penetration failsafe (physics.js Step 1) must fire ONLY on genuine tunneling —
 // now `depth > 2·wheelRadius`, the whole wheel swallowed (hub center a full radius BELOW the surface).
 // Never on a resolvable deep contact: a wheel crossing the intended ~0.25 m road-over-shoulder step has
 // contact depth ~0.31 m (step + loaded tire deflection) but its hub center is still above ground; that

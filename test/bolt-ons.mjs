@@ -3,11 +3,11 @@
 //   1. Slots: the roof rack adds its 4 (DEC-129) to the inventory's cap while fitted, and takes them away again.
 //   2. Models: each fitted bolt-on shows its own .glb; the light bar shows the rack-mount model when the rack is
 //      fitted too, the solo one otherwise (DEC-340); stock shows nothing.
-//   3. Armour: with the bull bar on, the same front hit costs the front panel 1/armor of what it costs bare, through
+//   3. Armor: with the bull bar on, the same front hit costs the front panel 1/armor of what it costs bare, through
 //      damage.js applyImpact (its one collision entry point); taking it off puts the bare rate back.
 //   4. Light: the light bar patches the head spots' gain and reach; stock is 1 / 1 (RANGER_PARAMS).
 //   5. Per run (SM-INV-8, BUG-184): start() — the run-start path main.js onRegionLive calls — clears every bolt-on,
-//      its slots, its model and its armour; a save written before the bolt-ons existed restores to stock ones.
+//      its slots, its model and its armor; a save written before the bolt-ons existed restores to stock ones.
 //   6. Sold: each is an inventory part with a shelf weight; the "none" parts are neither.
 //   7. Mass: boltOnKg sums the fitted bolt-ons' massKg and nothing else; no bed toolbox part exists (DEC-372).
 //
@@ -51,7 +51,7 @@ check('all three', models() === 'mod-bull-bar,mod-light-bar-rack,mod-roof-rack',
 parts.fit('roofRackNone')
 check('rack off: back to the solo bar', models() === 'mod-bull-bar,mod-light-bar-solo', models())
 
-// ── 3. Armour ─────────────────────────────────────────────────────────────────────────────────
+// ── 3. Armor ─────────────────────────────────────────────────────────────────────────────────
 const frontLoss = () => {
   damage.set('armorFront', 1)
   damage.applyImpact('front', 1360 * 6, 1360)   // a 6 m/s (13 mph) knock

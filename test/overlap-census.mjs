@@ -1,7 +1,7 @@
 // test/overlap-census.mjs — BUG-53 Phase A: the OVERLAP class + detour feasibility.
 //
 // crossing-census.mjs counts where runs CROSS. This measures the class it cannot see: two runs
-// meeting at a node whose centres stay within shared-earthworks distance (~18 m: 2×(halfWidth 5 +
+// meeting at a node whose centers stay within shared-earthworks distance (~18 m: 2×(halfWidth 5 +
 // shoulder 2.5) + carve extra 3) for a long way — they never cross, they just carve the same dirt
 // (the seed-6 `-7,2,0` case: 244 m at 0.1 m min separation). And for every CONFLICT of either
 // class it answers the fix's load-bearing question: if we delete one leg (the owner's ranked
@@ -15,7 +15,7 @@ import { RANGER_PARAMS } from '../data/ranger.js'
 
 // BUG-55: read the live param — this census must measure the same proximity the merge planner
 // plans with, or a re-tuned mergeProxM silently splits the two vocabularies.
-const NEAR = RANGER_PARAMS.roadV2?.mergeProxM ?? 18   // m — shared-earthworks centre separation
+const NEAR = RANGER_PARAMS.roadV2?.mergeProxM ?? 18   // m — shared-earthworks center separation
 const PAD = 40       // m — junction vicinity: overlap inside this is expected pad geometry
 
 // BUG-55: min distance between two segments (chord-to-chord), for the census prefilter bound —

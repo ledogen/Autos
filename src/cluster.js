@@ -38,7 +38,7 @@ const DEG = Math.PI / 180
 // FEAT-34 round 3 (owner, 2026-11-08: "the outline and overall cluster shape is a little awkwardly slanted …
 // straighten it out and make it a little more symmetric"): the layout is mirror-symmetric about the dial axis
 // (y = AXIS), and the housing's two ends mirror each other. The temp/fuel pod stands upright (it was staggered 20°
-// off vertical, temp high and inboard), centred on the axis; the key sits on the axis at 3 o'clock from the speedo
+// off vertical, temp high and inboard), centered on the axis; the key sits on the axis at 3 o'clock from the speedo
 // (it hung off the bottom-right corner), inside a right end with the pod end's shape (END). The top and bottom edges
 // are one symmetric arch each (_fillDilated). W grew 378 → 394 for the right end.
 // And "blow up all the gauges like 15% the numbers are getting a little small": SCALE.
@@ -59,10 +59,10 @@ const DEG = Math.PI / 180
 // moves right TACH_SHIFT 5, the speedo right SPEEDO_SHIFT 10 (more than the tach), and the key moves away from the
 // speedo by KEY_AWAY 10: END_X grows by SPEEDO_SHIFT + KEY_AWAY (the right end follows the speedo, then the key's
 // extra), so W grows by the same 20. The speed labels: km/h now stands above MPH, both on the hub's vertical,
-// MPH 34 → 47 and km/h 46 (off to the right) → 38, i.e. the pair's centre down 4.5 with km/h over MPH.
+// MPH 34 → 47 and km/h 46 (off to the right) → 38, i.e. the pair's center down 4.5 with km/h over MPH.
 //
-// FEAT-34 round 7 (owner, 2026-11-15, DEC-284): the key's centre is the centre of the frame's bottom-right corner
-// arc, and the tach+speedo pair is centred between the left pod and the key: GAP of plain housing on each side,
+// FEAT-34 round 7 (owner, 2026-11-15, DEC-284): the key's center is the center of the frame's bottom-right corner
+// arc, and the tach+speedo pair is centered between the left pod and the key: GAP of plain housing on each side,
 // measured indent edge to indent edge (pod capsule right edge → tach indent; speedo indent → key indent). So
 // TACH.cx, SPEEDO.cx and END_X are DERIVED from GAP and TACH_SPEEDO (the hub-to-hub distance: 117 in round 6, +18 so the
 // tach's last numeral clears the speedo's 20 and 40), not typed. The tach's scale now ends at 2 o'clock (TACH.sweep 130 → 170) and its four lamps
@@ -71,7 +71,7 @@ const GAP = 12, TACH_SPEEDO = 135
 const KMH_DY = 38, MPH_DY = 47
 const LAMP_DY = 47, LAMP_PITCH = 24   // the row's drop below the tach hub, and the spacing
 // FEAT-34 round 8 (owner, 2026-11-15, DEC-285): km/h and MPH labels ×1.2 (7 → 8.4, 9 → 10.8 px); the frame's right edge
-// moves halfway to the key (FRAME_IN; the key stays put, so it is 17 right of the corner arcs' centre); the tach's redline
+// moves halfway to the key (FRAME_IN; the key stays put, so it is 17 right of the corner arcs' center); the tach's redline
 // arc sits REDLINE_R beyond the scale (was 2.5) so it clears the tick ends; the lamps are re-scaled so their visual
 // bounding boxes match (LAMP_K, glyph scale per slot: brake, tire, check engine, headlamp); dial numerals and pod letters
 // move NUM_IN inward off the ticks; the fuel and temp symbols drop ICON_DY (13 → 16) clear of the needles' heels.
@@ -94,8 +94,8 @@ const AXIS = H / 2   // the dial axis: tach and speedo hubs
 // GAP, now measured to the nearest pod); speedo, key and the right edge follow as in rounds 7–8.
 const POD_R = 39    // a small gauge's dark backing circle (well 33 + 6)
 const POD_E = 38    // temp above, fuel below the axis
-const POD_DX = 12   // temp right of, fuel left of the pod's centre line
-const POD_DY = 15   // the pod's centre below the axis: the reference's temp sits near the axis, fuel low (round 8: 0)
+const POD_DX = 12   // temp right of, fuel left of the pod's center line
+const POD_DY = 15   // the pod's center below the axis: the reference's temp sits near the axis, fuel low (round 8: 0)
 const FUEL_X = 56
 const FUEL_DROP = 7   // round 3 (DEC-391): the left pod's bottom edge comes down until its bottom margin to the housing equals its left (ROOM)
 const POD_CORNER = 14   // the left pod's bottom-right corner radius
@@ -107,8 +107,8 @@ const FUEL  = { cx: FUEL_X, cy: AXIS + POD_DY + POD_E + FUEL_DROP, well: 33, sca
 const TACH_X = TEMP.cx + Math.sqrt((POD_GAP_R + POD_R) ** 2 - (AXIS - TEMP.cy) ** 2)
 const TACH  = { cx: TACH_X, cy: AXIS, well: 75, scaleR: 65, start: 160, sweep: 170 }    // dial top: _tachMax (setRedline)
 const SPEEDO= { cx: TACH_X + TACH_SPEEDO, cy: AXIS, well: 84, scaleR: 75, start: 135, sweep: 270, max: 120 }  // MPH
-// The left pod's bottom-right corner circle: tangent to the bottom line and to the concave side (centre POD_GAP_R +
-// POD_CORNER from the dropped tach centre).
+// The left pod's bottom-right corner circle: tangent to the bottom line and to the concave side (center POD_GAP_R +
+// POD_CORNER from the dropped tach center).
 const POD_BR = (() => {
   const y = FUEL.cy + POD_R - POD_CORNER, dy = y - (AXIS + TACH_DROP)
   return { x: TACH_X - Math.sqrt((POD_GAP_R + POD_CORNER) ** 2 - dy * dy), y }
@@ -156,7 +156,7 @@ const FACE_M = 8
 const INSET_Y = AXIS + 84 + DIAL_PAD + FACE_M + BEZEL   // the inset's top: FACE_M of light face under the dials' pod
 const INSET_H = 7        // how far the inset stands up from the bottom line
 const INSET_RUN = 9      // its sloped sides' horizontal run
-const INSET_HALF = 120   // half its width at the top, centred on the cluster
+const INSET_HALF = 120   // half its width at the top, centered on the cluster
 const BOTTOM_Y = INSET_Y + INSET_H
 const ROOM = FACE_M + BEZEL   // a pod's circle grown by this is where the outline may come
 const CORNER = 16             // the bottom corners' radius
@@ -175,7 +175,7 @@ const OUTLINE = (() => {
   return [archThrough(temp, speedo, ARCH_PEAK), speedo, br, bl, fuel, temp]
 })()
 // Round 3 (DEC-391): the notch's left top stands ROOM right of the left pod's bottom-right corner, so the pod sits in the
-// crook beside the notch's rise (the notch was INSET_HALF wide each side of centre; its right side is unchanged).
+// crook beside the notch's rise (the notch was INSET_HALF wide each side of center; its right side is unchanged).
 const INSET_L = POD_BR.x + POD_CORNER + ROOM
 const OUT_BR = 2   // OUTLINE's bottom-right corner: the bottom run, with the inset, leaves it
 const INSET_X = (OUTLINE[OUT_BR + 1].x - CORNER + OUTLINE[OUT_BR].x + CORNER) / 2
@@ -188,7 +188,7 @@ const RED    = '#d8402c'
 const NEEDLE = '#f2f0ea'
 
 // The circle internally tangent to both circles l and r ({x, y, r}) whose top is at peakY: bisect its radius, where the
-// centre's x found from l's tangency meets the one found from r's.
+// center's x found from l's tangency meets the one found from r's.
 function archThrough (l, r, peakY) {
   const cx = (R, c, s) => c.x + s * Math.sqrt((R - c.r) ** 2 - (peakY + R - c.y) ** 2)
   let lo = Math.max(l.r + l.y - peakY, r.r + r.y - peakY) / 2, hi = 1e5
@@ -427,7 +427,7 @@ export class GaugeCluster {
     for (const [pos, a] of Object.entries(KEY_ANGLE)) {
       const c = Math.cos(a); const sn = Math.sin(a)
       // START is the momentary position you have to hold against a spring, so it wears the warning
-      // colour the redlines use — the same "don't sit here" language as the rest of the cluster.
+      // color the redlines use — the same "don't sit here" language as the rest of the cluster.
       ctx.strokeStyle = pos === 'start' ? RED : WHITE
       ctx.lineWidth = pos === 'on' ? 1.6 : 1.2
       ctx.beginPath()
@@ -462,7 +462,7 @@ export class GaugeCluster {
   }
 
   // The temp/fuel pod offset by p (FEAT-235): a rounded triangle. Clockwise: over temp's backing circle, down the
-  // concave side (around the tach's indent at POD_GAP_R, its TACH_DROP straight, around the dropped centre), round the
+  // concave side (around the tach's indent at POD_GAP_R, its TACH_DROP straight, around the dropped center), round the
   // bottom-right corner, along the flat bottom, round fuel's backing circle, and up the straight tangent back to temp.
   // Every joint is a tangency, so the outline is smooth.
   _leftPodPath (ctx, p) {
@@ -486,8 +486,8 @@ export class GaugeCluster {
     const RIM  = 'rgba(0,0,0,0.55)'
     this._leftPodPath(ctx, 1.5); ctx.fillStyle = RIM; ctx.fill()
     this._leftPodPath(ctx, 0); ctx.fillStyle = FILL; ctx.fill()
-    // Dial indents, as one merged region. Drawn stroke-UNDER-fill: every shape is stroked 3 px wide in the rim colour
-    // FIRST, then all are filled, so each fill covers the stroke halves that fall inside its neighbours and only the
+    // Dial indents, as one merged region. Drawn stroke-UNDER-fill: every shape is stroked 3 px wide in the rim color
+    // FIRST, then all are filled, so each fill covers the stroke halves that fall inside its neighbors and only the
     // outer 1.5 px of rim survives — a true union outline, cusp included, without computing the outline path.
     const tr = TACH.well + DIAL_PAD, bottom = AXIS + TACH_DROP + tr
     const shapes = [
@@ -647,7 +647,7 @@ export class GaugeCluster {
   }
 
   // A dial numeral, its outer edge 9.5 px inside the scale (the major ticks are 7 long with a round cap, plus a 1.5 px
-  // gap): the centre is pulled in by the text's own half-extent along the radius, so a wide numeral at 3 or 9 o'clock
+  // gap): the center is pulled in by the text's own half-extent along the radius, so a wide numeral at 3 or 9 o'clock
   // ("100", "20") clears its tick as a narrow one at 12 does. capH = the font's digit height (0.72 × its px size).
   _numeralAt (ctx, g, frac, text, capH) {
     const a = gaugeAngle(g, frac), c = Math.cos(a), s = Math.sin(a)
@@ -744,12 +744,12 @@ export class GaugeCluster {
     ctx.restore()
   }
 
-  // FEAT-34: the 2002 Ranger's two state lamps (owner guide's cluster drawing; colours per FMVSS 101 — a brake telltale
+  // FEAT-34: the 2002 Ranger's two state lamps (owner guide's cluster drawing; colors per FMVSS 101 — a brake telltale
   // is red, high beam blue). BRAKE: "((!))" over the word, at the tach's lower left as the 2002 cluster draws it (the
   // lower right is the speedo's since the faces joined). Lit while the parking brake is applied
   // and, as the guide says, "momentarily at start up to ensure the circuit is functional" (the key at START).
   _brakeLit () { return this._keyPos === 'start' || (this._parkBrake && this._keyPos !== 'off') }
-  // Round 7: the row's slot i (0..3, left to right, centred on the tach hub) as the origin, the glyph scaled by k so
+  // Round 7: the row's slot i (0..3, left to right, centered on the tach hub) as the origin, the glyph scaled by k so
   // every lamp's visual bounding box has about the same size (LAMP_K, round 8). Call after ctx.save(); the caller's restore undoes it.
   _lampAt (ctx, i, k) {
     ctx.translate(TACH.cx + (i - 1.5) * LAMP_PITCH, TACH.cy + LAMP_DY)
@@ -782,7 +782,7 @@ export class GaugeCluster {
   // it lights with the key off too.
   _headlampState () { return !this._lights ? 'off' : this._lightsDead ? 'dead' : this._lights === 2 ? 'high' : 'low' }
   _drawHeadlampLamp (ctx) {
-    const x = 1.5, y = 0   // the glyph's centre is 1.5 left of its origin
+    const x = 1.5, y = 0   // the glyph's center is 1.5 left of its origin
     const st = this._headlampState()
     const [col, glow] = { off: ['#10241a', null], low: [LAMP_GREEN, 'rgba(60,210,90,0.9)'],
       high: [LAMP_BLUE, 'rgba(70,130,255,0.9)'], dead: [LAMP_RED, 'rgba(255,50,30,0.9)'] }[st]
@@ -806,7 +806,7 @@ export class GaugeCluster {
   // loss steepens; and at START, the bulb check the 2002 guide describes for this lamp, like BRAKE.
   _checkEngineLit () { return this._keyPos === 'start' || (this._checkEngine && this._keyPos !== 'off') }
   _drawCheckEngineLamp (ctx) {
-    const x = 0.3, y = -0.25   // the glyph's own centre is (−0.3, +0.25) from its drawing origin; this recentres it
+    const x = 0.3, y = -0.25   // the glyph's own center is (−0.3, +0.25) from its drawing origin; this recenters it
     const lit = this._checkEngineLit()
     ctx.save()
     this._lampAt(ctx, 2, LAMP_K.engine)
@@ -828,7 +828,7 @@ export class GaugeCluster {
   }
 
   // The overheat lamp — owner: "mimic low fuel with a light under the high side of coolant gauge". The low-fuel
-  // lens's twin under H, red (FMVSS 101's colour for a coolant-temperature telltale). Lit past H, where engine
+  // lens's twin under H, red (FMVSS 101's color for a coolant-temperature telltale). Lit past H, where engine
   // damage and power loss start (DAMAGE_PARAMS.tempHotC).
   _overheatLit () { return this._overheat && this._keyPos !== 'off' }
   _drawOverheatLamp (ctx) {

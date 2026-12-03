@@ -2,8 +2,8 @@
 // (spawn, warm radius, validateArea's main piece, PoiSystem.build + buildHouses).
 //
 //   · every stop has a house (poi.js _routeHouse) or the stated fallback: its bare target, unmoved, and its mailbox
-//   · the porch floor's centre is ON the stop's target and the halo height (floorY) is that box's top
-//   · the porch faces the road: model −Z points at the nearest centreline within 15°
+//   · the porch floor's center is ON the stop's target and the halo height (floorY) is that box's top
+//   · the porch faces the road: model −Z points at the nearest centerline within 15°
 //   · no house box reaches a road's shoulder (any road), a roster pad, water, a junction apron or another house
 //   · it stands on its pad: the carved ground under every box corner within 5 cm of its base (nothing floats or sinks)
 //   · the house pads leave the road deck bit-identical (FEAT-46: a pad has no authority inside the road)

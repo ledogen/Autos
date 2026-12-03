@@ -3,11 +3,11 @@
 //   node test/bug258-crease-census.mjs site <seed> <x> <z> [half=48]   one window around a mark, every crease listed
 //   node test/bug258-crease-census.mjs census <seed...>                 the player's story region per seed, sampled
 //
-// The terrain mesh is a 1 m grid (CHUNK_SIZE 64, GRID_SAMPLES 65) whose vertices sit on integer world metres and carry
+// The terrain mesh is a 1 m grid (CHUNK_SIZE 64, GRID_SAMPLES 65) whose vertices sit on integer world meters and carry
 // analyticHeight (MESH == PHYSICS: the carve table calls the same _sampleCarveWorld). Each cell is two triangles split
 // along (x, z+1)–(x+1, z) (THREE.PlaneGeometry after rotateX(−π/2)). A CREASE is a mesh edge whose two triangles'
-// normals differ by ≥ T_DEG: a slope jump the 1 m grid draws as a zigzag (and, through the per-vertex slope colours
-// rock 0.3–0.6 / grass 0.16, as a stepped colour boundary). Connected crease edges are one SEGMENT.
+// normals differ by ≥ T_DEG: a slope jump the 1 m grid draws as a zigzag (and, through the per-vertex slope colors
+// rock 0.3–0.6 / grass 0.16, as a stepped color boundary). Connected crease edges are one SEGMENT.
 //
 // Each crease edge is classed by which source it survives the removal of (the composed surface re-sampled with one
 // source switched off on this instance only; nothing in src/ changes):
@@ -34,7 +34,7 @@ import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const T_DEG = +(process.env.T_DEG ?? 12), EW_N = +(process.env.EW_N ?? 40), NAT_N = +(process.env.NAT_N ?? 12)
-const S = 64, REACH = 50   // earthwork reach from a centreline (FEAT-77 foot 18 m + DEEP_BANK_TOE_EXTRA 18 m, plus slack)
+const S = 64, REACH = 50   // earthwork reach from a centerline (FEAT-77 foot 18 m + DEEP_BANK_TOE_EXTRA 18 m, plus slack)
 
 // The player's story region, built as test/lib/story-region.mjs builds it (spawn → region road → POIs on its pads).
 export function buildWorld (s) {
@@ -165,7 +165,7 @@ export function scanWindow (ctx, x0, z0, n) {
   })
 }
 
-// Chunks a road's earthwork can reach (centreline within REACH of the chunk).
+// Chunks a road's earthwork can reach (centerline within REACH of the chunk).
 function earthworkChunks (road) {
   const set = new Set()
   for (const [, e] of road._network) {

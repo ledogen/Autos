@@ -309,7 +309,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
     // the whole sound and look of shutting a truck off.
     st.engineRPM += (target - st.engineRPM) * (1 - Math.exp(-dt / (params.engineOffRpmLag ?? 0.15)))
     // FEAT-162: a seized engine doesn't turn. Its converter still churns: ponytail — the drag above is the
-    // dead engine's curve, standing in for a stalled impeller's fluid brake (stronger at speed, if modelled).
+    // dead engine's curve, standing in for a stalled impeller's fluid brake (stronger at speed, if modeled).
     if (st.engineRPM < 1 || dead) st.engineRPM = 0
     st.activeGear = reverse ? 0 : st.gear
     st.coupledRPM = turbineRPM / couplingSR
@@ -556,12 +556,12 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
       // shift rev-matched within SHIFT_MATCH_W goes through. Rolling with the engine dead it still grinds: in N the
       // stopped input shaft meets a turning output, in gear the wheels are motoring the engine at the old ratio.
       // ponytail: N has no teeth to mesh, but a shift TO N with the clutch in is judged by the same mismatch (it
-      // grinds unless the input shaft is stopped), as it did before; a load-locked pull-out is not modelled.
+      // grinds unless the input shaft is stopped), as it did before; a load-locked pull-out is not modeled.
       st.missShift = true
     }
     // R is refused rolling FORWARDS only (BUG-196): rolling backwards, R is the direction the truck already moves, and
     // the old |v| test made 1st → R impossible on a hill start gone wrong. ponytail: the synchro takes R at any backward
-    // speed; the real M5OD's reverse is unsynchronised and grinds unless near rest either way (owner's call, 2026-11-17).
+    // speed; the real M5OD's reverse is unsynchronized and grinds unless near rest either way (owner's call, 2026-11-17).
     else if (target === -1 && vForward > REV_THRESHOLD) { /* R refused while rolling forwards */ }
     else {
       beginShift(st, target, (params.manualShiftTime ?? 0.25) * (params._transShiftScale ?? 1))
@@ -584,7 +584,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
     if (seized(vehicleState)) {
       // FEAT-162: a seized flywheel can't turn. A clutch biting in gear slips against it at its capacity,
       // so it brakes the rear axle that hard (in the low gears the rears lock — dip the clutch). Coulomb
-      // friction, regularised over SEIZE_SLIP_W so it holds a stopped truck without chattering.
+      // friction, regularized over SEIZE_SLIP_W so it holds a stopped truck without chattering.
       wE = 0
       if (inGear) {
         const s = Math.max(-1, Math.min(1, omegaC / SEIZE_SLIP_W))

@@ -29,7 +29,7 @@
  * NOT placed: signRockslide (DEC-512 "Remove all rock slide area signs": DEC-507 stands them on the expedition-camp leg
  * once its slides are built), signIcy (no ice). Not built: the grade-percent plaque, the hidden side-road sign.
  *
- * CLEARANCE RULE (every sign): on the travel-right, 7 m (else 6 m) from the centreline (2 m or 1 m out on the 2.5 m
+ * CLEARANCE RULE (every sign): on the travel-right, 7 m (else 6 m) from the centerline (2 m or 1 m out on the 2.5 m
  * shoulder, never the asphalt), else the same on the left; no other road's asphalt within asphaltClearM; outside every junction pad, every POI lot and every POI parking spot (BUG-287;
  * keepOut padClearM); not in a tunnel span ± tunnelClearM (3 m: a STOP fits between a portal and the pad it opens onto, BUG-262); not in a pond or a stream channel; the ground under it within
  * maxDeckDy of the deck (so never on a bridge, a causeway fill, in a bore or a cut face); clear of another sign by
@@ -61,10 +61,10 @@ export const SIGN_PARAMS = {
     gradeMin: 0.15, gradeHoldM: 150, gradeGapM: 20,   // DEC-501 + the census's gap bridge
     teeM: [60, 120],      // the dive: T / crossroad sign this far back from the node
     stopMaxM: 45,         // STOP: the first clear spot walking back from the node, at most this far
-    // m from the centreline, tried in order: roadHalfWidth 5 + 2 (or 1) of the 2.5 m shoulder, travel-right; then the
+    // m from the centerline, tried in order: roadHalfWidth 5 + 2 (or 1) of the 2.5 m shoulder, travel-right; then the
     // left shoulder (MUTCD 2A: where the right is obstructed), mostly an oblique mouth whose right side hugs the other road
     sideM: [7, 6, -7, -6],
-    asphaltClearM: 6,     // m: another road's centreline at least this far (its 5 m asphalt + 1)
+    asphaltClearM: 6,     // m: another road's centerline at least this far (its 5 m asphalt + 1)
     padClearM: 1, tunnelClearM: 3, maxDeckDy: 1.0, minGapM: 12, edgeM: 30,
     slideStepSeatM: 2,    // m between tries when a spot fails
     // A grade that starts at its run's start node has its approach on another road: the sign may stand this far INTO
@@ -90,7 +90,7 @@ function resample (e, ds) {
     return out
 }
 
-/** Signed κ (+ = a right turn travelling +arc) from the 3-point circle at ±k samples, and the grade over the same span. */
+/** Signed κ (+ = a right turn traveling +arc) from the 3-point circle at ±k samples, and the grade over the same span. */
 export function runReadings (S, k) {
     const n = S.length, kap = new Float64Array(n), gr = new Float64Array(n)
     for (let i = 0; i < n; i++) {

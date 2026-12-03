@@ -3,19 +3,19 @@
  *
  * A single camera-locked billboard (2 tris) drawn at a fixed distance along the moon's direction.
  * SkySystem owns it: it computes where the moon is for its phase (it rises and sets, and is up by day
- * at the right phases), how bright it reads through the air and the eye, and its colour low down; this
+ * at the right phases), how bright it reads through the air and the eye, and its color low down; this
  * module only places and shades it. When the moon is the night's key light, the disc you see and the
  * light casting your shadows are the same object.
  *
  * WHY A MESH, NOT PART OF THE SKY SHADER: the sky's light is a 64 × 32 look-up texture, which would
  * smear a disc; drawn as its own quad it is pixel-crisp at any angular size for one extra draw call.
  *
- * DEPTH / FOG: the mesh sits at MOON_DIST metres from the camera with depthWrite off but depthTest
+ * DEPTH / FOG: the mesh sits at MOON_DIST meters from the camera with depthWrite off but depthTest
  * ON, so real terrain in front of it occludes it for free (the terrain ring is ~320 m, well inside
  * MOON_DIST). `fog: false` is REQUIRED — at that distance FogExp2 would blend the disc to 100 % fog
- * colour and it would simply not exist.
+ * color and it would simply not exist.
  *
- * TONE MAPPING: ShaderMaterial does not auto-append the tone-mapping/colour-space chunks the way the
+ * TONE MAPPING: ShaderMaterial does not auto-append the tone-mapping/color-space chunks the way the
  * built-in materials do (same gotcha as dust.js), so the fragment shader includes them explicitly.
  * That means `brightness` is a PRE-tone-mapping (linear HDR) luminance — it has to exceed 1 to land
  * near white after ACES at the night exposure (~0.36).
@@ -28,7 +28,7 @@
  */
 import * as THREE from 'three'
 
-// Metres from the camera. Must be < camera.far (1000) and > the terrain ring (~320 m) so the world
+// Meters from the camera. Must be < camera.far (1000) and > the terrain ring (~320 m) so the world
 // occludes the moon but the moon never clips the far plane.
 const MOON_DIST = 800
 const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _toSun = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1)
@@ -158,7 +158,7 @@ export class MoonSystem {
         uSeed:       { value: p.seed },
         uOpacity:    { value: 0 },              // SkySystem: the disc's brightness against the sky
         uTint:       { value: new THREE.Color(p.tint) },
-        uAir:        { value: new THREE.Color(1, 1, 1) },   // the air's colour on the moonlight (SkySystem)
+        uAir:        { value: new THREE.Color(1, 1, 1) },   // the air's color on the moonlight (SkySystem)
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -196,7 +196,7 @@ export class MoonSystem {
    * @param {THREE.Vector3} moonDir — unit, toward the moon
    * @param {THREE.Vector3} sunDir  — unit, toward the sun (the lit limb turns to face it)
    * @param {number} opacity        — how bright the disc reads against the sky (0 below the horizon)
-   * @param {THREE.Color} air       — the air's colour on the moonlight (orange near the horizon)
+   * @param {THREE.Color} air       — the air's color on the moonlight (orange near the horizon)
    */
   update (camera, moonDir, sunDir, opacity, air) {
     const vis = MOON_PARAMS.enabled && opacity > 0.003

@@ -1,7 +1,7 @@
 /**
  * src/physics-debug.js — collider wireframes for the physics engine (debug overlay).
  *
- * Replaces the FEAT-48-era orange probe spheres (which visualised getBodyContactPoints — a
+ * Replaces the FEAT-48-era orange probe spheres (which visualized getBodyContactPoints — a
  * collision path that no longer exists). Draws the ACTUAL engine colliders, built from the
  * adapter's shape-spec registry (physics-engine.js debugBodies()) — honest to what was created,
  * with zero per-frame engine calls for statics and one transform read per dynamic body.
@@ -14,7 +14,7 @@
  * Look (owner, 2026-08-15): two-tone X-ray. Each collider is drawn twice from one shared line
  * geometry — a bright depth-tested pass (edges you can actually see) and a faint depth-ignoring
  * pass (the collider through everything, including its own model). Models are never hidden or
- * modified. Colours by body kind: vehicle cyan, debris orange, props green.
+ * modified. Colors by body kind: vehicle cyan, debris orange, props green.
  *
  * Incremental: bodies are added/removed against the adapter's revision counter, so a debris
  * spawn while enabled builds ONE group, not the world.
@@ -140,7 +140,7 @@ export class PhysicsWireframes {
     this._root.add(group)
     this._built.set(b.handle, {
       handle: b.handle, group, dynamic: b.dynamic, tracked, kind: b.userData.kind,
-      refPos: bounds.getCenter(new THREE.Vector3()),   // statics bake world coords — bbox centre is the cull point
+      refPos: bounds.getCenter(new THREE.Vector3()),   // statics bake world coords — bbox center is the cull point
     })
   }
 

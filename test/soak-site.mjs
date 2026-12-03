@@ -2,7 +2,7 @@
 //   1. Across 3 m of the site: the nearest road (run, lateral, arc, inside a bore?), and the raw terrain, the carved
 //      (analytic) ground and the road top there.
 //   2. Steps in the carved ground within r m: adjacent samples 0.1 m apart that differ by more than 0.15 m — the
-//      designed asphalt lip shows as ≤ 0.19 m at ~5 m from a centreline; anything bigger or farther out is a seam
+//      designed asphalt lip shows as ≤ 0.19 m at ~5 m from a centerline; anything bigger or farther out is a seam
 //      (BUG-129's fill-edge cliff read 1.04 m at ~19 m).
 //
 //   node test/soak-site.mjs <capture.json> [r=4]

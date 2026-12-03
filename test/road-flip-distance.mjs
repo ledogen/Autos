@@ -2,12 +2,12 @@
 // route they took to reach it.
 //
 // Free roam re-streams the road network around the car, and some of it is legitimately
-// window-dependent: a mid-span T promotion exists or not depending on which neighbours the FEAT-77
+// window-dependent: a mid-span T promotion exists or not depending on which neighbors the FEAT-77
 // clearance re-route can see (BUG-63's side note — a T cannot form into a road that is not streamed).
 // adopt-reconcile.mjs makes the built terrain FOLLOW such a flip. This gate bounds WHERE flips may
 // happen: a warm RoadSystem drives long paths exactly as the network worker does, samples the road
 // surface (gradeY / hit) on a 16 m grid out to 300 m after every step, and records how far from the
-// window centre any sample changed. Closest flip > FLIP_FLOOR ⇒ the ground under and just ahead of the
+// window center any sample changed. Closest flip > FLIP_FLOOR ⇒ the ground under and just ahead of the
 // car is a pure function of the seed, whatever the approach.
 //
 // Measured 2026-09-26 at R 320 on seed "w": closest flip 114–140 m on the owner's route (the

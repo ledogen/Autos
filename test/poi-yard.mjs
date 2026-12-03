@@ -223,7 +223,7 @@ check('the produce stall is on the board (FEAT-74: its own farm)', modelsSeen.ha
             nearest = Math.min(nearest, wx * st.nx + wz * st.nz)   // most road-ward reach
         }
         if (Math.abs(nearest + st.halfWid) > 1e-6) roadEdge = false
-        // The trigger: in at the centre, out 1 m beyond the road-side edge (slack 0.3).
+        // The trigger: in at the center, out 1 m beyond the road-side edge (slack 0.3).
         const out = z.halfZ + 1.0
         trigger &&= overDropZone(st, z.x, z.z, 0.3, st.park)
                  && !overDropZone(st, z.x - bx * out, z.z - bz * out, 0.3, st.park)

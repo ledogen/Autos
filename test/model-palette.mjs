@@ -1,18 +1,18 @@
-// test/model-palette.mjs — curated recolour pool gate.
+// test/model-palette.mjs — curated recolor pool gate.
 //
 // A `palette` in data/prop-models.js is bound to the .glb by SUBSTRING MATCH on material name
 // (ASSETS.md, "Untextured assets"). That binding is invisible at author time and fails silently at
 // runtime: rename a material on re-export and the palette matches nothing, the model just always
-// wears its authored colour, and nobody notices until someone asks why every gnome is blue. The
+// wears its authored color, and nobody notices until someone asks why every gnome is blue. The
 // same class of bug already shipped once as pink cubes (see dist-assets.mjs).
 //
 // So, without loading three.js or running a build, assert against the GLB's own JSON chunk:
 //   (a) every palette key matches at least one material name that actually exists
 //   (b) all arrays in one model's palette are the same length — the variant index is ONE number
-//       for the whole model, so ragged arrays would silently desynchronise a coordinated outfit
-//   (c) colours are 3 finite numbers in [0, 1]
+//       for the whole model, so ragged arrays would silently desynchronize a coordinated outfit
+//   (c) colors are 3 finite numbers in [0, 1]
 //   (d) INDEX 0 EQUALS THE AUTHORED baseColorFactor. Variant 0 reuses the .glb's own material
-//       rather than a clone, so if these two drift the default colour changes depending on whether
+//       rather than a clone, so if these two drift the default color changes depending on whether
 //       a spawner passed variant 0 or passed nothing — the worst kind of bug to chase.
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -78,14 +78,14 @@ for (const [key, spec] of Object.entries(PROP_MODELS)) {
            `(${hits.map(m => m.name).join(', ')}) — ambiguous, tighten the name.`)
     }
 
-    // (c) well-formed linear colours
+    // (c) well-formed linear colors
     colours.forEach((c, i) => {
       if (!Array.isArray(c) || c.length !== 3 || c.some(v => !Number.isFinite(v) || v < 0 || v > 1)) {
         fail(`${key}.${matKey}[${i}] is not 3 finite numbers in [0,1]: ${JSON.stringify(c)}`)
       }
     })
 
-    // (d) index 0 IS the authored colour
+    // (d) index 0 IS the authored color
     const authored = hits[0].rgb
     const drift = colours[0].map((v, i) => Math.abs(v - authored[i]))
     if (Math.max(...drift) > EPS) {

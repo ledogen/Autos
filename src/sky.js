@@ -17,10 +17,10 @@
  * texture (the fog through THE FOG CUBE, baked from it): a fogged fragment fades to the sky radiance in the direction you look through it, and below the
  * horizon the sky is its own lowest row (2° up, see HORIZON_Y) continued down — at twilight darkening over the first 10°
  * toward the land's own level (THE LAND BEYOND, in skyHaze). So the fog cannot be brighter than the sky at
- * dawn, and there is no colour step at the horizon, by construction rather than by tuning — there is no
- * second colour to drift. The same holds toward the sun: distant land glows with the sun's glare.
+ * dawn, and there is no color step at the horizon, by construction rather than by tuning — there is no
+ * second color to drift. The same holds toward the sun: distant land glows with the sun's glare.
  *
- * THE WORLD EDGE. Terrain is drawn to a square ring around the stream centre. Fog has two terms: an
+ * THE WORLD EDGE. Terrain is drawn to a square ring around the stream center. Fog has two terms: an
  * exp² haze (density owned by main.js's quality tiers, as before) and an edge term that reaches 100 %
  * at the drawn radius (setWorldRadius). Fully fogged land IS the background, so the edge, and any
  * chunk still streaming in beyond it, is invisible from every vantage. A later far-ridge layer (FEAT-188)
@@ -28,13 +28,13 @@
  *
  * TWO CURVES (round 2, owner 11-08: "the legacy looks like you put the same pic through lightroom"). The sky and
  * the fog keep their own grade (skyGrade, linear to 0.76, then a per-channel shoulder): no toe, so the sky keeps
- * its colour into the dark, and a sunset's rim stays orange while its core goes yellow-white. The land — every lit
+ * its color into the dark, and a sunset's rim stays orange while its core goes yellow-white. The land — every lit
  * surface — goes through three's ACES filmic curve at the legacy exposure, the look every asset was authored
- * under: its toe crushes the shadows and lifts the colour of the lit subjects, and the headlights, the campfire
+ * under: its toe crushes the shadows and lifts the color of the lit subjects, and the headlights, the campfire
  * and every emissive read exactly as they were tuned (they are authored in render units against that curve).
  * Fog is mixed after tone mapping, so a fogged fragment still lands on the graded sky.
  *
- * WHY THESE GLOBAL SHADER PATCHES. three's fog chunks know one flat colour. This module replaces the
+ * WHY THESE GLOBAL SHADER PATCHES. three's fog chunks know one flat color. This module replaces the
  * four fog chunks at import, and
  * adds its uniforms to every built-in material (ShaderLib) and to UniformsLib.fog (which the particle and
  * impostor ShaderMaterials merge). Those uniforms are SHARED objects (see shared()): one live value behind
@@ -113,17 +113,17 @@ export const SKY_PARAMS = {
                       // 0.005 (owner 11-14: "i like the extra definition on props at twilight")
   hazeAfternoon: 0.5, // extra aerosol the afternoon's convection lifts by 17:00 (fraction of `aod`)
   multiScatter: 1.0,  // gain on the orders ≥ 2 (1 = Hillaire's estimate as computed)
-  skyGain: 2.5,       // the sky and its fill against the sun. The world's flat albedos are bright (stylised), so the
+  skyGain: 2.5,       // the sky and its fill against the sun. The world's flat albedos are bright (stylized), so the
                       // sky is lifted to sit with them; 1 is the physical ratio
   ambient: 1.0,       // × the sky's own irradiance on the hemisphere fill
-  saturation: 0.82,   // of the natural light and sky (albedo colour is untouched — man-made stays saturated)
+  saturation: 0.82,   // of the natural light and sky (albedo color is untouched — man-made stays saturated)
   exposure: 1.7,      // the sky's pre-exposure (the land's camera is LAND_EXPOSURE, the legacy's)
   landGain: 1.5,      // the natural light on the land against the sky's, into the land's ACES curve (noon matched to the legacy)
   skyAdapt: 0.45,     // the sky's eye (eyeCurve): the share of every decade of lost light it never adapts back…
   skyDepth: 1.3,      // …plus how far under noon its adaptation runs out, in decades…
   skyTwilight: 0.72,  // …and how fast it runs out (e-folding, decades of light). Smaller = a darker golden hour and dusk
-  skySat: 1.0,        // colour saturation of the sky (and the fog, the same function)
-  skyCast: 0.5,       // how much of the light's colour cast the sky keeps that the white balance takes out (0–1)
+  skySat: 1.0,        // color saturation of the sky (and the fog, the same function)
+  skyCast: 0.5,       // how much of the light's color cast the sky keeps that the white balance takes out (0–1)
   duskSat: 0.5,       // the twilight grade: extra sky saturation from the sun 14° up to the end of twilight… (owner 11-14: 0.5)
   dusk: 0.3,          // …and the strength of its teal split tone on the sky that is not the warm glow (0 = as simulated; owner 11-14: 0.3)
   duskAway: 0.7,      // …and how far the horizon band (and so the fog) facing AWAY from the sun is desaturated (0 = as
@@ -137,9 +137,9 @@ export const SKY_PARAMS = {
   landDepth: 1.62,    // the land's eye (landEye): how far under noon the land reads at the darkest, in decades
   landTwilight: 2.0,  // …and how fast it gets there (e-folding, decades of light). Smaller = darker golden hour and dusk
   warmth: 0.28,       // the land's white balance against the sky's: 0 = the same, 0.2 = sunlit ground warm like the legacy's
-  landCast: 1.0,      // how much of the light's colour cast the land keeps that the sky's white balance takes out (0–1)
+  landCast: 1.0,      // how much of the light's color cast the land keeps that the sky's white balance takes out (0–1)
   nightFog: 0.55,     // at night the fog (and the sky glow) is this × flat ground under it
-  nightBlue: 1.5,     // colour saturation of the land's light under rod vision (the sky's drains to grey)
+  nightBlue: 1.5,     // color saturation of the land's light under rod vision (the sky's drains to gray)
   bounce: 0.35,       // × the ground's bounce light (the hemisphere fill from below). The fill has no occlusion: at 1 the
                       // ground under the truck lit its wheel wells as if nothing shaded it
   glare: 6e-4,        // strength of the sharp forward-scatter lobe round the sun (the glare, not the disc)
@@ -204,7 +204,7 @@ function ozoneCol (h, mu) {
 
 const LUT_W = 64, LUT_H = 32, STEPS = 16   // azimuth × elevation (row j at sin(el) = ((j + .5)/H)²) × ray samples
 // The lowest sky anyone on the ground sees. The geometric 0° row looks through ~300 km of air and is the most
-// extreme colour in the sky (salmon at dawn, beige at dusk); the fog below the horizon is that row, so it
+// extreme color in the sky (salmon at dawn, beige at dusk); the fog below the horizon is that row, so it
 // showed as a slab with a hard line a degree under the real sky. Rows below 2° repeat the 2° sky instead.
 const HORIZON_Y = Math.sin(2 * D2R)
 /** Per sky row: the view ray's samples (they depend on elevation only, so they are built once). */
@@ -283,7 +283,7 @@ function scatterLight (out, dir, E, haze) {
  * Rendering Technique", §5.5): treat the light that has scattered at least once as isotropic. Then a point at
  * height h, with the sun at local zenith cosine mus, sees a second-order radiance L2 from the sunlit air (and
  * lit ground) all round it, and each further order is the previous one × f_ms, the fraction of isotropic light
- * the surrounding air scatters back. Summing the geometric series: Ψ = L2 / (1 − f_ms), per colour channel.
+ * the surrounding air scatters back. Summing the geometric series: Ψ = L2 / (1 − f_ms), per color channel.
  * The table depends on the air only (sun irradiance 1), so it is built once and again when the aerosol knob
  * moves (the afternoon's extra haze is left out of it). A view ray then in-scatters σs·Ψ at every sample.
  * Size: MS_H heights × MS_MU sun angles × MS_DIRS directions × MS_STEPS samples ≈ 0.2 M steps, ~20 ms.
@@ -293,7 +293,7 @@ const MS_DIR = Array.from({ length: MS_DIRS }, (_, k) => {   // a Fibonacci sphe
   const y = 1 - 2 * (k + 0.5) / MS_DIRS, r = Math.sqrt(1 - y * y), phi = k * 2.399963
   return [r * Math.cos(phi), y, r * Math.sin(phi)]
 })
-/** Transmittance from a point at radius r (km from the centre) to the light at local zenith cosine mus, rgb → out;
+/** Transmittance from a point at radius r (km from the center) to the light at local zenith cosine mus, rgb → out;
  *  0 inside the planet's shadow. */
 function sunT (r, mus, haze, out) {
   if (mus < 0 && (1 - mus * mus) * r * r < RP * RP) { out[0] = out[1] = out[2] = 0; return out }
@@ -450,12 +450,12 @@ function sunSeen (el, haze) {
 }
 const newState = () => ({ lut: new Float32Array(LUT_W * LUT_H * 3), lutN: new Float32Array(LUT_W * LUT_H * 3), sunDir: new THREE.Vector3(), moonDir: new THREE.Vector3(),
   eSky: [0, 0, 0], eSky0: [0, 0, 0], eSun: [0, 0, 0], eMoon: [0, 0, 0], tSun: [0, 0, 0], tMoon: [0, 0, 0], eA: 0, eEye: 0, moonE: 0 })
-// Ground albedo — a warm desert-granite grey: the hemisphere fill's ground colour and the sky's ground bounce.
+// Ground albedo — a warm desert-granite gray: the hemisphere fill's ground color and the sky's ground bounce.
 const GROUND_ALBEDO = [0.20, 0.18, 0.15]
 
 // ── The shared shader side ──────────────────────────────────────────────────────────────────────────
 // The SKY's tone curve (the background and the fog it lends the land): Khronos PBR Neutral's shoulder WITHOUT its
-// toe, linear up to 0.76. Round 3: the shoulder is PER CHANNEL, as film's (and the legacy's ACES) is, then greyed by
+// toe, linear up to 0.76. Round 3: the shoulder is PER CHANNEL, as film's (and the legacy's ACES) is, then grayed by
 // how far the brightest channel is over. Hue-true scaling (round 2) kept the sunset glow a saturated orange ball up
 // to its edge, and at noon the horizon's blue, the only channel over, pulled red and green down with it: the
 // murky noon fog (horizon 3° 174,209,245 → 200,234,245; the legacy's is 209,233,247). Now a glow's core goes
@@ -519,7 +519,7 @@ const LUT_TEX = new THREE.DataTexture(LUT_DATA, LUT_W, LUT_H, THREE.RGBAFormat, 
 LUT_TEX.wrapS = THREE.RepeatWrapping                     // azimuth wraps; elevation clamps (row 0 = horizon)
 LUT_TEX.magFilter = LUT_TEX.minFilter = THREE.LinearFilter
 LUT_TEX.generateMipmaps = false
-// THE FOG CUBE (FEAT-180 cost, DEC-286). The fog colour is a function of the view direction alone (skyGrade of skyHaze,
+// THE FOG CUBE (FEAT-180 cost, DEC-286). The fog color is a function of the view direction alone (skyGrade of skyHaze,
 // every other input a uniform), so SkySystem.update bakes it into this small cube whenever an input moves, and every
 // fogged fragment reads it with ONE hardware-mapped fetch instead of running the atan / acos / glare / grade chain
 // itself (that chain was ~9 % of the GPU's work, measured). 128² a face: 0.7° a texel against the glare's ~6° core.
@@ -557,7 +557,7 @@ uniform samplerCube skyFogCube;  // skyGrade(skyHaze(d)) by world direction d (T
 `
 // World scene: haze (exp² on true distance, not view depth, so it does not swing as the camera yaws)
 // joined by the edge term, then mixed toward the graded sky in this fragment's direction (THE FOG CUBE). Other scenes:
-// three's own flat-colour fog, unchanged.
+// three's own flat-color fog, unchanged.
 THREE.ShaderChunk.fog_fragment = /* glsl */`#ifdef USE_FOG
 #ifdef FOG_EXP2
 float fogFactor = 1.0 - exp(-fogDensity * fogDensity * dot(vFogView, vFogView));
@@ -584,7 +584,7 @@ const FOG_BAKE_FRAG = /* glsl */`
 ${HAZE_GLSL}${GRADE_GLSL}
 varying vec3 vDir;
 void main () { gl_FragColor = vec4(skyGrade(skyHaze(normalize(vDir))), 1.0); }`
-// The background: a camera-centred box pinned to the far plane, shading only the pixels nothing else covers.
+// The background: a camera-centered box pinned to the far plane, shading only the pixels nothing else covers.
 const SKY_VERT = /* glsl */`
 varying vec3 vDir;
 void main () {
@@ -665,10 +665,10 @@ export function particleLevel (key, fill, norm) {
 
 export const SKY_CYCLE = { playing: false, hour: 12, dayLengthSec: 120 }
 
-// Rod vision (the Purkinje shift): as light falls through the mesopic range, ~5 cd/m² down to ~0.01, colour
-// drains toward a cool grey. It goes by each colour's OWN brightness, as an illuminance-equivalent π·L in sun
+// Rod vision (the Purkinje shift): as light falls through the mesopic range, ~5 cd/m² down to ~0.01, color
+// drains toward a cool gray. It goes by each color's OWN brightness, as an illuminance-equivalent π·L in sun
 // units (10⁻³·⁵ ≈ 40 lux … 10⁻⁶·⁵ ≈ 0.04 lux): the twilight glow stays orange while the zenith beside it and
-// the moonlit ground turn blue-grey.
+// the moonlit ground turn blue-gray.
 const NIGHT_TINT = [0.80, 0.98, 1.45]
 const rods = (e) => smooth(-3.5, -6.5, Math.log10(Math.max(e, 1e-12)))
 // The sun disc's radiance per unit transmitted sunlight, and the moon's surface radiance per unit
@@ -682,16 +682,16 @@ const STAR_L = 0.167
 // the elevations (sines, 3° → 15°) over which it comes in, so the horizon band keeps its own brown-orange all round.
 const TEAL = [0.56, 1.12, 1.12], WARM_LO = 0.65, WARM_HI = 0.9, TEAL_EL0 = Math.sin(3 * D2R), TEAL_EL1 = Math.sin(15 * D2R)
 const WB_STRENGTH = 0.5
-/** three's ACESFilmicToneMapping on a grey input (its colour matrices are identity on grey), already × exposure / 0.6. */
+/** three's ACESFilmicToneMapping on a gray input (its color matrices are identity on gray), already × exposure / 0.6. */
 const acesGrey = (v) => Math.max(0, (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081))
 // The land's camera exposure (renderer.toneMappingExposure, into ACES): the legacy's day and night values, which
 // the headlights, the campfire and every emissive were tuned against.
 const LAND_EXPOSURE_DAY = 0.5, LAND_EXPOSURE_NIGHT = 0.36
 // Chromatic adaptation: the eye also white-balances to the light it is standing in. This share of the current
-// illuminant's cast (against noon's) is taken out, so a twilight that is honestly lilac reads blue-grey, and a
+// illuminant's cast (against noon's) is taken out, so a twilight that is honestly lilac reads blue-gray, and a
 // golden hour keeps half its gold.
 const WB_ADAPT = 0.5
-/** The light falling on a horizontal surface, rgb, sun units: what the eye adapts its colour to. */
+/** The light falling on a horizontal surface, rgb, sun units: what the eye adapts its color to. */
 const illuminant = (st) => {
   const sh = Math.max(0, st.sunDir.y), mh = Math.max(0, st.moonDir.y), g = SKY_PARAMS.skyGain
   return [0, 1, 2].map(c => st.eSun[c] * sh + st.eMoon[c] * mh + g * st.eSky[c])
@@ -706,8 +706,8 @@ export class SkySystem {
    * @param {{ scene: THREE.Scene, renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight,
    *           sunFar?: THREE.DirectionalLight, farSplit?: number, ambient: THREE.HemisphereLight }} deps
    *   sun (+ the terrain cascade sunFar, which carries `farSplit` of the key) and ambient are the scene's
-   *   lights; this drives their colour, intensity and the key's direction (sunDirection). scene.fog's
-   *   density stays main.js's; its colour is only the fallback for scenes without the sky fog.
+   *   lights; this drives their color, intensity and the key's direction (sunDirection). scene.fog's
+   *   density stays main.js's; its color is only the fallback for scenes without the sky fog.
    */
   constructor ({ scene, renderer, sun, sunFar, farSplit = 0, ambient }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping   // the land's curve (TWO CURVES); the sky grades itself
@@ -747,7 +747,7 @@ export class SkySystem {
     scene.add(this.skyMesh)
     scene.background = null
 
-    // THE FOG CUBE's bake: the same box, shaded with the fog's colour, seen from its centre six ways.
+    // THE FOG CUBE's bake: the same box, shaded with the fog's color, seen from its center six ways.
     this._fogScene = new THREE.Scene()
     this._fogScene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.ShaderMaterial({
       uniforms: U, vertexShader: SKY_VERT, fragmentShader: FOG_BAKE_FRAG,
@@ -789,7 +789,7 @@ export class SkySystem {
 
   /** Noon is the reference (re-run when an atmosphere knob moves): its adapted illuminance anchors the eye,
    *  and its direct sunlight is the white point — a camera's "daylight" white balance, applied partly
-   *  (WB_STRENGTH), so noon sun reads near-white while dawn and dusk keep their colour. */
+   *  (WB_STRENGTH), so noon sun reads near-white while dawn and dusk keep their color. */
   _calibrate () {
     const st = simulate(SOLAR_NOON_H, 0, newState())
     this._noonEA = st.eA
@@ -811,7 +811,7 @@ export class SkySystem {
     this.sunDir.copy(st.sunDir); this.moonDir.copy(st.moonDir)   // first: nightFactor() reads sunDir
     // S: the eye (sun units → render units); X: the sky's pre-exposed scale; SL: the land's light, into ACES.
     const p = SKY_PARAMS, S = this._adaptScale(st.eEye), X = S * p.exposure, SL = this._adaptScale(st.eEye, true) * p.landGain
-    // White balance, rod vision and the saturation trim: one colour treatment for every natural radiance.
+    // White balance, rod vision and the saturation trim: one color treatment for every natural radiance.
     // `night` is rods() of the light's own brightness.
     const ill = illuminant(st), il = lum(...ill)
     // keep = how much of the cast survives: 0 takes WB_ADAPT of it out (the eye's own balance), 1 keeps all of it.
@@ -846,8 +846,8 @@ export class SkySystem {
     const e = sunKey ? st.eSun : st.eMoon, kd = sunKey ? st.sunDir : st.moonDir
     const night = rods(st.eA)   // what a surface lit by this light looks like to the adapted eye
     // The land's own white balance, warmer than the sky's (the legacy's sunlit ground read warm, b/r 0.92 against
-    // the rebuild's 1.15), handed over to the rods' blue-grey as the night comes in.
-    // Rod vision on the land keeps its blue (nightBlue) rather than draining to the sky's grey: the legacy's moonlit
+    // the rebuild's 1.15), handed over to the rods' blue-gray as the night comes in.
+    // Rod vision on the land keeps its blue (nightBlue) rather than draining to the sky's gray: the legacy's moonlit
     // blue night, which the owner wants back.
     const wt = p.warmth * (1 - night), tint = [1, 1 - 0.25 * wt, 1 - wt], ls = p.saturation * (1 - night) + p.nightBlue * night
     const key = treat(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls, wbL)
@@ -901,7 +901,7 @@ export class SkySystem {
     // and the other side is dark with a dramatic transition right in the middle … the brightness of the whole sky comes
     // up/down together"). A grade, not physics: while the sun is below the horizon (fading out by 6° up) each texel of
     // the sun's sky is pulled toward the sky's mean brightness (solid-angle weighted, above the horizon) by `even` in
-    // log: 0 is as simulated, 1 one brightness all round. Colour is kept; the light on the land is not touched.
+    // log: 0 is as simulated, 1 one brightness all round. Color is kept; the light on the land is not touched.
     const L = st.lut, N = st.lutN, t3 = [0, 0, 0], g0 = p.skyGain, gN = p.skyGain * nightScale
     const ev = p.even * (1 - smooth(0, 15 * D2R, st.sun.el))
     let lm = 0, en = 1
@@ -946,7 +946,7 @@ export class SkySystem {
     }
     LUT_TEX.needsUpdate = true
     this._fogK = NaN                                 // every fog input moves here: re-bake the cube
-    // Fallback flat fog colour for any material without the sky uniforms: the mean horizon, crudely mapped.
+    // Fallback flat fog color for any material without the sky uniforms: the mean horizon, crudely mapped.
     if (this.scene.fog) this.scene.fog.color.setRGB(Math.min(1, hr / LUT_W), Math.min(1, hg / LUT_W), Math.min(1, hb / LUT_W), THREE.LinearSRGBColorSpace)
 
     // Sun disc + glare, through the same air and the same eye.

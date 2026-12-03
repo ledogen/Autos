@@ -115,7 +115,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Top-level master perf tier (supersedes the old Terrain-folder "Draw Distance" dropdown). Each tier
   // bundles terrain ring + road route radius + fog + detail shader PLUS dynamic shadows, prop render
   // radius, and internal render resolution (callbacks.applyQuality in main.js). Default 'Normal' == the
-  // current shipped behaviour, so this only changes anything when the user picks another tier. Low strips
+  // current shipped behavior, so this only changes anything when the user picks another tier. Low strips
   // every non-gameplay GPU cost (shadows off, props thinned, fbm off, 720p) for weak machines.
   const _qualityState = { quality: 'Normal' }
   gui.add(_qualityState, 'quality', ['Low', 'Normal', 'High', 'Ultra']).name('Quality').onChange(v => {
@@ -578,7 +578,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // ── Wear speed, per class ────────────────────────────────────────────────────────────────────
   // 1 = the calibrated rate in DAMAGE_PARAMS. Live, because every one of these rates has in
   // practice been set by driving and judging, and a code edit + reload per guess is the slow way
-  // to do that. Watch the %/min column in the Diagnostic Readout while dialling. Anything that settles
+  // to do that. Watch the %/min column in the Diagnostic Readout while dialing. Anything that settles
   // should be folded back into the dur* constant it scales (see the note in damage.js).
   // `wheel` has no continuous wear source — wheels are damaged by impacts only — so that one
   // scales how hard impacts hit the wheels rather than a rate.
@@ -667,7 +667,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   _coarseAmpCtrl = coarseFolder.add(params, 'coarseAmplitude', 50, 500, 10).name('Amplitude (m)').onChange(() => {
     if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
   })
-  // Coarse frequency exposed in cycles per kilometre (friendlier than the raw 1/m param).
+  // Coarse frequency exposed in cycles per kilometer (friendlier than the raw 1/m param).
   // Display value = coarseFreq * 1000; converted back to the 1/m value the height math uses.
   // Default 0.5 /km == 0.0005 /m == 2 km wavelength. Higher = rougher (more, tighter features).
   const _coarseFreqKm = { freq: params.coarseFreq * 1000 }
@@ -702,7 +702,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
 
   // ── Terrain Look (FEAT-05) — alpine biome palette + procedural fbm detail ──────
   // Two kinds of control:
-  //  • Palette + biome thresholds are written per-vertex (CPU) → recolour live via
+  //  • Palette + biome thresholds are written per-vertex (CPU) → recolor live via
   //    callbacks.rebuildTerrain() (Path A — re-runs _writeChunkVertexColors on existing chunks).
   //  • Detail (mottle/bump/scale) are shader uniforms → callbacks.setTerrainUniform(name, value)
   //    updates the shared terrain + road materials live, no rebuild.
@@ -729,7 +729,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   lookFolder.add(params, 'terrainMottleStrength', 0, 0.6, 0.02).name('Mottle strength').onChange(v => _setU('uMottle', v))
   lookFolder.add(params, 'terrainBumpStrength', 0, 2.0, 0.05).name('Rock bump strength').onChange(v => _setU('uBump', v))
   lookFolder.add(params, 'roadShoulderBump', 0, 2.0, 0.05).name('Shoulder bump').onChange(v => _setU('uShoulderBump', v))
-  // FEAT-84: surface texture blend — live uniforms, no rebuild. Tile sizes are metres/repeat and
+  // FEAT-84: surface texture blend — live uniforms, no rebuild. Tile sizes are meters/repeat and
   // land in the uSurfScale vec3 (repeats/m) through the same callback (name → component).
   // QUAL-32: sun shine on the ground — 0 = matte (default), 1 = three's old default sheen.
   const _shine = { v: 0 }
@@ -811,7 +811,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
 
   // ── Router v2 price list (FEAT-68) ────────────────────────────────────────────────────────
   // The corridor router buys elevation with MONEY, never with length, so every knob here is a
-  // price in "metres of flat road" (cRoadM = 1 is the numeraire). These are the tuning dividend:
+  // price in "meters of flat road" (cRoadM = 1 is the numeraire). These are the tuning dividend:
   // ~5 physically-meaningful prices replacing v1's ~15 interacting abstract weights.
   //
   // They live on params.roadV2 (data/ranger.js) — the same object every other road slider binds,
@@ -825,19 +825,19 @@ export function initDebug (params, callbacks = {}, options = {}) {
   //   30 -> 17/21/24, 60 -> 17/15/11, with grade compliance identical at all three.
   v2Folder.add(params.roadV2, 'cTurn', 0, 120, 5).name('Turn Cost (per rad)').onChange(fireRoadParam)
   //   Grade Discomfort: cost/m multiplier is 1 + wGrade·g². Climbing H m at grade g costs about
-  //   H·(1/g + wGrade·g), minimised at g* = 1/sqrt(wGrade) — so this sets the grade the router
+  //   H·(1/g + wGrade·g), minimized at g* = 1/sqrt(wGrade) — so this sets the grade the router
   //   WANTS to climb at. 120 puts g* near 9% (forest-road grade); 40 put it at 16% and the solver
   //   just took steep straights. QUAL-28: upper bound raised 300 -> 600 — the par-reanchor character
   //   sweep found the closest match to v1 sits near 320 (g* = 5.6%), off the top of the old slider.
   v2Folder.add(params.roadV2, 'wGrade', 10, 600, 5).name('Grade Discomfort').onChange(fireRoadParam)
   //   Earthworks: cut is priced per m of length per m of depth, plus a QUADRATIC depth term (real
-  //   cuttings go superlinear past ~8 m: rock walls, stabilisation). The quadratic term is what
+  //   cuttings go superlinear past ~8 m: rock walls, stabilization). The quadratic term is what
   //   makes a portal emerge at bench depth instead of the solver trenching to the class boundary.
   v2Folder.add(params.roadV2, 'cCutM', 0, 1, 0.01).name('Cut (per m·m)').onChange(fireRoadParam)
   v2Folder.add(params.roadV2, 'cCut2', 0, 0.5, 0.01).name('Cut² (per m·m²)').onChange(fireRoadParam)
   v2Folder.add(params.roadV2, 'cFillM', 0, 1, 0.01).name('Fill (per m·m)').onChange(fireRoadParam)
-  //   Bores: per-metre rate + a fixed charge per PORTAL. Raise either to make tunnels rarer —
-  //   they must read as earned. Structures minimise grade cost, so they must never be the default.
+  //   Bores: per-meter rate + a fixed charge per PORTAL. Raise either to make tunnels rarer —
+  //   they must read as earned. Structures minimize grade cost, so they must never be the default.
   v2Folder.add(params.roadV2, 'cBoreM', 2, 40, 0.5).name('Bore (per m)').onChange(fireRoadParam)
   v2Folder.add(params.roadV2, 'cPortal', 0, 800, 25).name('Portal (each)').onChange(fireRoadParam)
   //   Vocabulary caps — HARD limits the search may not exceed (the sustained-24 m ceiling is 40%).
@@ -854,7 +854,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   v2Folder.add(params.roadV2, 'gMaxRoad', 0.15, 0.40, 0.01).name('Max Road Grade').onChange(fireRoadParam)
   v2Folder.add(params.roadV2, 'gMaxBore', 0.05, 0.30, 0.01).name('Max Bore Grade').onChange(fireRoadParam)
   //   Merge Distance (BUG-53): two roads leaving the same junction count as ONE road while their
-  //   centres are this close, and the loser gives up its own line over that stretch — one pavement
+  //   centers are this close, and the loser gives up its own line over that stretch — one pavement
   //   out of the junction, then a tapered fork where they finally part. 18 m is where their
   //   earthworks touch (5 m carriageway + 2.5 m shoulder each side + 3 m carve margin), so below
   //   it the two roads are carving the same dirt. Raise it to merge pairs that merely LOOK
@@ -983,10 +983,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // because camberProfile is cached per run and the cached profile must be rebuilt.
   surfaceFolder.add(params, 'roadCamberRate', 0.1, 4.0, 0.1).name('Camber Rate (°/m)').onChange(fireSurface)
 
-  // Plan 09-24 — Dirt shoulder colour picker (SURF-05 / D-01 / D-08).
+  // Plan 09-24 — Dirt shoulder color picker (SURF-05 / D-01 / D-08).
   // addColor accepts a hex int on `params`; changing it fires fireSurface so the ribbon
-  // rebuilds and the new skirt vertex colours take effect immediately.
-  // No asset files — colour is applied as vertex colour on the skirt apron verts only.
+  // rebuilds and the new skirt vertex colors take effect immediately.
+  // No asset files — color is applied as vertex color on the skirt apron verts only.
   surfaceFolder.addColor(params, 'roadDirtColor').name('Dirt Shoulder Color').onChange(fireSurface)
 
   // Road-knob hover hints. The labels above are kept SHORT so the slider control stays usable, so a
@@ -1098,7 +1098,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   for (const ctrl of fxFolder.controllers) addInfo(ctrl, FX_INFO[ctrl.property])
 
   // ── Paper Route (FEAT-61 Phase F) ─────────────────────────────────────────────────
-  // The feel-tuned constants of the round, dialled. All live-read at their use sites — a throw
+  // The feel-tuned constants of the round, dialed. All live-read at their use sites — a throw
   // reads THROW_PARAMS when it leaves the truck, scoreRoute reads PAPER_PARAMS at settlement, the
   // re-plan poll reads RR_PARAMS four times a second — so no onChange plumbing. Deliberately
   // absent: the tier tables (arrays, and an owner-ratified ladder shape) and poiHouse* (placement
@@ -1234,7 +1234,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Dropdowns (Quality, Vehicle preset, …) never open the NATIVE <select> popup. On macOS that
   // popup is an OS menu that swallows every key event while open — no page listener, capture
   // phase or not, ever sees them — so a steer key released with the popup open never delivered
-  // its keyup and stayed STUCK ON until pressed again. Instead the native open is cancelled
+  // its keyup and stayed STUCK ON until pressed again. Instead the native open is canceled
   // (preventDefault on mousedown also keeps focus off the select) and a plain-div list is shown;
   // picking an entry sets selectedIndex and fires 'change', which is exactly what lil-gui's
   // OptionController listens to, so onChange/onFinishChange run as before.

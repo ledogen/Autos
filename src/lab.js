@@ -51,7 +51,7 @@ const MIN_LAP = 4.0       // s — secondary sanity floor on lap time
 // A lap must actually GO AROUND. Timing purely on line crossings lets a driver idling near the
 // line wobble across it and bank a nonsense "lap" (caught by test/lab-timing.mjs: 4.02 s on the
 // 60 m pad, which would report a mu of ~4). We accumulate the unwrapped angle swept about the pad
-// centre and require very nearly a full turn.
+// center and require very nearly a full turn.
 const LAP_ANGLE = 1.9 * Math.PI   // rad — swept angle required to count a lap
 
 // ── drag strip: runs along +X at z = STRIP_Z ────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ const BRAKE_MARK = 470    // x — painted "brake here" board (visual aid only; 
 
 // ── drag staging (owner-requested UX rework, 2026-07-21) ────────────────────────────────────────
 // A timed run must START from the staging box: park inside it, hold still, and a 3-2-1 count
-// arms the run. Untimed crossings of the start line are inert (the old behaviour timed ANY
+// arms the run. Untimed crossings of the start line are inert (the old behavior timed ANY
 // forward crossing, so idling over the line "started a drag run" you never meant to drive).
 // Staying still through the count is ON THE DRIVER here — creeping forward is a FALSE START
 // (story-mode missions hold the handbrake for the player instead; the lab does not).
@@ -74,7 +74,7 @@ const STAGE_COUNT = 3.0   // s — the count itself
 const STAGE_STILL_V = 0.4 // m/s — "parked" threshold for staging
 const FALSE_START_MOVE = 0.4  // m of forward creep during the count = false start
 const LAUNCH_V = 2 / 3.6  // m/s — reaction time stops at this speed (or LAUNCH_MOVE, whichever first)
-const LAUNCH_MOVE = 0.5   // m — travelled since green
+const LAUNCH_MOVE = 0.5   // m — traveled since green
 const GO_EXPIRE = 20      // s — a green you never launch on quietly expires
 const FT60 = 18.288       // m — the 60-foot split (timing-light bones for later)
 
@@ -92,12 +92,12 @@ const BRAKE_CORRIDOR = 12     // m — |z − STRIP_Z| within which the test may
 // impulse and measure the integrator rather than the suspension.
 const RUMBLE_LEN = 120        // m — nominal length; each lane is snapped to whole crests (below)
 const RUMBLE_W = 6            // m — lane width
-const RUMBLE_FADE = 2.0       // m — longitudinal ramp-in/out so entering a lane is not a kerb
+const RUMBLE_FADE = 2.0       // m — longitudinal ramp-in/out so entering a lane is not a curb
 // Lateral feather at the lane edges. Deliberately NARROW: the crests must be CONSTANT HEIGHT
 // across the working width — a bump that ramps down toward both edges is not the input we want to
 // measure, and at the old 1.0 m it read as the whole lane sloping into the ground. The feather
 // exists only so the surface has no vertical wall at the lane edge: a step discontinuity would
-// give the contact normal an undefined (infinite-gradient) direction exactly where a tyre
+// give the contact normal an undefined (infinite-gradient) direction exactly where a tire
 // straddles the edge. 25 cm out of 6 m ⇒ 5.5 m at full height.
 const RUMBLE_EDGE = 0.25      // m
 const RUMBLE_SAMPLES = 12     // mesh samples per crest
@@ -121,12 +121,12 @@ const RUMBLES = [
     _lane('large', 86, 0.200, 1.000),
 ]
 
-// Skidpad rings: radius + centre, strung along +X just below the strip.
+// Skidpad rings: radius + center, strung along +X just below the strip.
 // 25 m ≈ a tight switchback, 60 m ≈ a typical mountain corner, 150 m ≈ a fast sweeper —
 // bracketing the radii the router actually produces (hard floor 8 m, most corners 20–120 m).
 //
-// Each pad gets its OWN centre-z so that all three NEAR EDGES line up on PAD_NEAR_Z — a common
-// tangent 75 m off the strip. Sharing one centre-z instead would push the near edge of the 25 m
+// Each pad gets its OWN center-z so that all three NEAR EDGES line up on PAD_NEAR_Z — a common
+// tangent 75 m off the strip. Sharing one center-z instead would push the near edge of the 25 m
 // pad 125 m further out than the 150 m pad's, and the whole site would sprawl to fit the biggest
 // ring. This way you turn off the strip and the entry to every pad is the same distance away.
 const PAD_NEAR_Z = -35        // z of every pad's strip-side edge
@@ -166,7 +166,7 @@ export function rumbleSurface(x, z, slope = true) {
         if (dz > half || x < 0 || x > r.len) continue
 
         // Lateral feather and longitudinal fade — both smoothstep, so the lane edge is a ramp,
-        // not a step the tyre would slam into.
+        // not a step the tire would slam into.
         const wz = smoothstep(half, half - RUMBLE_EDGE, dz)
         const wx = smoothstep(0, RUMBLE_FADE, x) * smoothstep(r.len, r.len - RUMBLE_FADE, x)
         const w = wz * wx
@@ -329,7 +329,7 @@ export class LabSystem {
 
         // NON-UNIFORM rows across the lane. A uniform PlaneGeometry cannot do this job: at 4 rows
         // across 6 m the vertices sit at z = ±3, ±1.5, 0, so the mesh linearly interpolated the
-        // edge feather across a metre and a half and every bump visibly ramped down to the ground
+        // edge feather across a meter and a half and every bump visibly ramped down to the ground
         // long before the lane edge — the surface was constant-height, the MESH was not. Put the
         // rows where the surface actually varies (a few across the 25 cm feather) and span the
         // constant-height interior with a single row of quads.
@@ -688,14 +688,14 @@ let getLabSystem
 export function initLabUi (deps) { ({ getLabSystem } = deps) }
 
 // ── FEAT-31: the lab floor (grid + pad) ──────────────────────────────────────
-// A metre grid and a ground plane at y=0, shown only in the testing lab. Both recenter on the view
+// A meter grid and a ground plane at y=0, shown only in the testing lab. Both recenter on the view
 // each frame (the grid snapped to its cell size so its lines appear stationary rather than
 // crawling) so the floor reads as INFINITE while driving — see the loop.
 const LAB_FLOOR_SIZE = 1000       // m span; large enough that the follow never shows an edge
 
 // The pad the tracks are painted on, with the reference grid drawn INTO it by the fragment shader
 // rather than as geometry. THREE.GridHelper draws 1-px LineSegments: at a grazing angle the cell
-// spacing goes sub-pixel, the rasteriser keeps or drops each line arbitrarily, and whole families of
+// spacing goes sub-pixel, the rasterizer keeps or drops each line arbitrarily, and whole families of
 // lines vanish or shimmer (the long-standing grid-world aliasing). A shader grid measures the cell
 // coordinate's screen-space derivative (fwidth) and widens the line to at least one pixel, so a
 // receding grid fades smoothly to a flat tone instead of tearing itself apart. It is also cheaper

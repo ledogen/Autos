@@ -1,7 +1,7 @@
 // GATE (BUG-129/130): the carved ground beside roads has no cliffs the earthwork does not have. A CEILING gate.
 //
 // On random seeds (pond no-go wired), lines across every run every 8 m of arc, both sides, 5.3–28 m out at 0.1 m, on
-// analyticHeight. A STEP is > 0.5 m between neighbours 0.1 m apart, off the asphalt and away from bores (portal faces
+// analyticHeight. A STEP is > 0.5 m between neighbors 0.1 m apart, off the asphalt and away from bores (portal faces
 // are by design). Steps are clustered into sites per run/side within 6 m of arc and classed by the resolve flip
 // across them: a switchback's ARM FLIP (the same run, its arc jumping), a RUN FLIP, or IN-SECTION.
 //

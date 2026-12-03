@@ -310,7 +310,7 @@ export const RANGER_PARAMS = {
   tireScreechVolume:  0.7,   // 0..1 — pavement squeal (0.5 -> 0.7, owner: wanted it louder on tarmac)
   tireDirtVolume:     0.3,   // 0..1 — loose-surface roar
   // Rolling road noise (no slip required, per-wheel surface): blacktop hum+hiss and a quieter
-  // rendering of the dirt roar. Rides the tireAudioEnabled toggle — it is tyre noise.
+  // rendering of the dirt roar. Rides the tireAudioEnabled toggle — it is tire noise.
   tireRoadVolume:     0.4,   // 0..1 — rolling road noise, both surfaces
 
   // Wind noise (src/wind-audio.js): airspeed-driven aero roar + hiss, independent of the ground.
@@ -617,7 +617,7 @@ export const RANGER_PARAMS = {
   // roadJunctionApronLift is an optional hair of Y over the ribbon (0 = coplanar; raise only if a pad
   // z-fights).
   roadJunctionApronLift: 0.0,
-  // roadJunctionCutback: how many metres the swept ribbons are cut back from each junction node so the
+  // roadJunctionCutback: how many meters the swept ribbons are cut back from each junction node so the
   // pad has clean room (the pad mouths overlap the trimmed ribbon ends by halfWidth/2). The single
   // "intersection size" knob. Bigger = more open intersection; too big eats short links node↔node.
   roadJunctionCutback: 10,
@@ -671,18 +671,18 @@ export const RANGER_PARAMS = {
   // cell grid for an even, row-free field. Keep ≈ 0.65× roadSiteSpacing. Lower = denser/closer anchors.
   roadSiteMinDist: 420,
   // roadSiteValleySnap: gradient-descend each site onto the local valley floor (like the rows anchors) so
-  // roads still favour valleys. false = sites stay at their seeded jitter position (more even, less natural).
+  // roads still favor valleys. false = sites stay at their seeded jitter position (more even, less natural).
   roadSiteValleySnap: false,
   // roadGraphMargin: cells of padding around the stream band over which the Urquhart graph is computed, so
   // an interior edge's membership is independent of the stream center (window-invariance). 3 is ample for
   // blue-noise spacing; raise only if the invariance gate reports center-dependent interior edges.
   roadGraphMargin: 3,
 
-  // roadMinTurnRadius (BUG-290, owner 2026-12-02): NOT the router's hairpin radius. The road centreline's tightest
+  // roadMinTurnRadius (BUG-290, owner 2026-12-02): NOT the router's hairpin radius. The road centerline's tightest
   // arc is a fixed 12 m, the literal `rMin` in corridorCenterline (src/corridor-router.js), so switchback arms sit
   // ~24 m apart whatever this says. Kept at 12 m on purpose (a wider hairpin would cost connectivity).
   // This value is the carve-footprint cap, min(roadHalfWidth + roadCarveExtraWidth, roadMinTurnRadius), plus the
-  // junction / departure-band radius floor in src/road.js. Changing it moves roads there, never the centreline fit.
+  // junction / departure-band radius floor in src/road.js. Changing it moves roads there, never the centerline fit.
   // Floor: >= roadHalfWidth + roadClearanceMargin (~5.5 m). Slider: "Carve Footprint Cap (m)" (src/debug.js, Roads).
   roadMinTurnRadius: 15,   // m — carve-footprint cap and band/junction radius floor, NOT the 12 m hairpin radius (BUG-290); live-tunable via the "Carve Footprint Cap (m)" slider.
 
@@ -690,7 +690,7 @@ export const RANGER_PARAMS = {
   // ── Phase 9 Road Surface — D-04/D-05/D-07/D-08 carve params ──────────────
   // These params drive the cut-and-fill terrain carve (SURF-05) and the ribbon geometry (SURF-01).
   // Live-tunable via the Roads folder debug sliders (debug.js onRoadSurfaceChange).
-  // All distances in metres, slopes as H:V ratios.
+  // All distances in meters, slopes as H:V ratios.
 
   // roadWidth: total paved ribbon width. Two driving lanes at 5 m each = 10 m default.
   // D-04 — road width drives halfWidth, crown, and camber geometry.
@@ -716,7 +716,7 @@ export const RANGER_PARAMS = {
 
   // roadMaxEmbankmentToe: FEAT-10 — hard cap on how far the fill/cut embankment apron may extend
   // BEYOND the carve core (carveHalfWidth). Without it, a tall fill on a steep road ramps at its full
-  // slope for tens of metres; at a tight turn the two arms' giant aprons OVERLAP and fight (different
+  // slope for tens of meters; at a tight turn the two arms' giant aprons OVERLAP and fight (different
   // target Ys) → fan-shaped terrain shards radiating from the turn. Capping the apron keeps each arm's
   // embankment within the D3 max-floor guard's reach so overlaps resolve cleanly. Trade-off: a very
   // tall fill gets a slightly steeper (never vertical) bank once its natural toe exceeds this. Live
@@ -724,7 +724,7 @@ export const RANGER_PARAMS = {
   // the fill-support gate green (slope stays < 1.5 for the strongest fills) while killing the shards.
   roadMaxEmbankmentToe: 10, // m — max embankment apron width beyond the carve core (FEAT-10 shard cap)
 
-  // crownHeight: height of the centerline crown above the ribbon edges (metres).
+  // crownHeight: height of the centerline crown above the ribbon edges (meters).
   // The crown is a parabolic cross-section: peak at centerline, tapers to 0 at ribbon edge.
   // Default 0.05 m = 5 cm (1% cross-slope on a 5 m half-width) — subtle water-shedding
   // profile that is physically meaningful without being noticeable at driving speed.
@@ -742,7 +742,7 @@ export const RANGER_PARAMS = {
   camberKneeRadiusM:  60,   // radius (m) that gets HALF of max bank — raise to push strong banking
                             // out to gentler curves, lower to concentrate it on tight ones
 
-  // roadCamberRate: maximum rate of camber change along the road centerline (degrees per metre).
+  // roadCamberRate: maximum rate of camber change along the road centerline (degrees per meter).
   // D2 (plan 09-21): the camberProfile(arcS) slew-rate limiter forward-marches along the
   // CONTINUOUS canonical run, clamping |dCamber/ds| ≤ roadCamberRate (°/m). This is what
   // eases banking across tile-seam boundaries and through curvature zero-crossings — killing
@@ -753,7 +753,7 @@ export const RANGER_PARAMS = {
   // a fixed distance, not a point count, so banking does not depend on point spacing (BUG-12).
   camberArcWindow: 20,     // m
   // camberRoundM: the length (m) over which each corner of the bank's slew is rounded (BUG-277, DEC-590): every stored
-  // bank is the mean of the slew-limited bank over this centred window, so the bank's slope is continuous (no l·r grade
+  // bank is the mean of the slew-limited bank over this centered window, so the bank's slope is continuous (no l·r grade
   // break on a wheel track). Peak rate and a held bank ≥ this long are unchanged. 0 = off (the census's before).
   camberRoundM: 16,        // m
 
@@ -770,14 +770,14 @@ export const RANGER_PARAMS = {
   // are already doing), clamped to roadJunctionPadMaxGrade. 0 = flat pads (pre-QUAL-13).
   roadJunctionPadMaxGrade: 0.07,   // rise/run — max pad plane grade (~7%, drivable intersection)
   // The pad's elevation may shift from the mean approach-Y toward the terrain median over the pad
-  // disc (L1 fit) by at most this many metres — shrinks uphill cut walls without letting the pad
+  // disc (L1 fit) by at most this many meters — shrinks uphill cut walls without letting the pad
   // chase a gully/ridge far from every approach road. 0 = off (elevation = mean approach Y).
   // FEAT-82 (owner 2026-09-08): 3.0 → 0. The owner's diagnosis — "the pad resembles the road
   // surface being painted onto the terrain … you drop 50 cm off the road into the intersection and
   // climb back out" — measured: at 6 of 15 three-leg nodes on seeds 6/7 every leg agreed with its
   // siblings and every one was bent by exactly 3.00 m (this cap) onto a plane the terrain median
   // had pulled off the roads' consensus height. The node height already comes from the terrain
-  // neighbourhood (_v2NodeHeight) when the roads are solved, so the bias double-counted the ground
+  // neighborhood (_v2NodeHeight) when the roads are solved, so the bias double-counted the ground
   // and left the roads to absorb it in a 30 m ramp. 0 = the pad plane passes through the roads'
   // shared node height; the terrain is carved to the roads, not the roads bent to the terrain.
   roadJunctionPadTerrainBias: 0.0, // m — cap on terrain-seeking pad elevation shift (0 = off)
@@ -801,7 +801,7 @@ export const RANGER_PARAMS = {
 
   // ── Phase 9 Plan 05 — Cliff Shading (D-11) ────────────────────────────────
   // roadCliffSlopeLo: slope threshold where cliff color begins to blend in.
-  // slope = 1 - vertexNormal.y. At slope=0.3 (~17° from vertical) cliff grey starts mixing.
+  // slope = 1 - vertexNormal.y. At slope=0.3 (~17° from vertical) cliff gray starts mixing.
   roadCliffSlopeLo: 0.3,       // [-] slope lower threshold for cliff blend onset (D-11 / A10)
 
   // roadCliffSlopeHi: slope threshold where terrain is fully cliff-colored.
@@ -809,10 +809,10 @@ export const RANGER_PARAMS = {
   roadCliffSlopeHi: 0.6,       // [-] slope upper threshold for full cliff color (D-11 / A10)
 
   // BUG-74 (cut): inside a road's carve zone, rock (the ballast bench + cut face) is keyed on
-  // excavation depth through a fade CENTRED on the cut/fill crossover — half rock where the
-  // grade meets the raw hill, full rock this many metres into it, shoulder dirt this many metres
+  // excavation depth through a fade CENTERED on the cut/fill crossover — half rock where the
+  // grade meets the raw hill, full rock this many meters into it, shoulder dirt this many meters
   // up on fill. Replaces the sign test that drew a hard tan-vs-rock line along the flat bench.
-  roadCutRockFade: 2.0,        // m — half-width of the rock↔dirt fade, in metres of cut/fill depth
+  roadCutRockFade: 2.0,        // m — half-width of the rock↔dirt fade, in meters of cut/fill depth
   roadFillRockBury: 2.5,       // m — BUG-74: fill this thick buries the natural rock; thinner, the tallest fragments show
 
   // ── Phase 9 Plan 06 — Pothole / Crack Micro-Noise (SURF-06 / D-03) ──────────
@@ -826,7 +826,7 @@ export const RANGER_PARAMS = {
   // Range: 0–0.1 m. Exposed as a debug slider in the Roads folder.
   potholeAmplitude: 0.04,       // m — peak perturbation depth at lowest quality (D-03 / SURF-06)
 
-  // potholeFrequency: spatial frequency of the noise lattice (bumps per metre).
+  // potholeFrequency: spatial frequency of the noise lattice (bumps per meter).
   // 0.3/m = one lattice cell per ~3.3 m → realistic pothole spacing on rural roads.
   // Range: 0.1–1.0/m. Higher = more frequent, smaller bumps.
   potholeFrequency: 0.3,        // /m — noise lattice frequency (D-03 / SURF-06)
@@ -851,7 +851,7 @@ export const RANGER_PARAMS = {
   roadPolygonOffsetUnits: -1,   // [-] polygon-offset units bias (Plan 09-10)
 
   // ── Phase 9 Plan 11 + Plan 22 — Terrain Carve (SURF-04 / SURF-05 / D3) ────
-  // roadClearanceMargin: the terrain-mesh carve target sits this many metres BELOW the
+  // roadClearanceMargin: the terrain-mesh carve target sits this many meters BELOW the
   // ribbon surface so the terrain can never poke through the decal ribbon + skirt.
   // D3 (plan 09-22): carve trough tilts WITH the ribbon (crown + camber), so clearance
   // is now uniform on banked turns — inside-edge clip and outside-edge gap are eliminated.
@@ -882,14 +882,14 @@ export const RANGER_PARAMS = {
   // for ~1 extra frame-cycle before disposal. Units: tiles. Range: 0–3.
   roadTileKeepMargin: 1,        // tiles — keep-radius = build-radius + this margin (D5 / 09-20)
 
-  // ── Phase 9 Plan 24 — Dirt-colour edge skirts (SURF-05 / D-08) ───────────────
-  // roadDirtColor: hex colour applied to the ribbon's downward edge aprons (skirt verts).
+  // ── Phase 9 Plan 24 — Dirt-color edge skirts (SURF-05 / D-08) ───────────────
+  // roadDirtColor: hex color applied to the ribbon's downward edge aprons (skirt verts).
   // Visually distinguishes the engineered dirt shoulder from the paved asphalt surface.
   // Muted brown (~0x6b5a3e) matches exposed earth/gravel typical of rural road construction.
-  // D-01 discipline: procedural vertex colour only — no texture or image asset.
+  // D-01 discipline: procedural vertex color only — no texture or image asset.
   // SURF-05: cut/fill shoulders read as dirt, not asphalt.
   // D-08: material intent — shoulder face is unpaved earth.
-  // Units: hex RGB int (0xRRGGBB). Exposed as a colour picker in the Road Surface folder.
+  // Units: hex RGB int (0xRRGGBB). Exposed as a color picker in the Road Surface folder.
   roadDirtColor: 0x6b5a3e,     // hex RGB — dirt-brown skirt vertex colour (SURF-05 / D-08 / Plan 09-24)
 
   // ── Wheel dust trails (src/dust.js — visual polish) ──────────────────────────
@@ -902,24 +902,24 @@ export const RANGER_PARAMS = {
   dustColor: 0xc9b79a,         // hex RGB — dust puff tint (dirt we're driving on)
   dustAmount: 1.0,             // [-] emission density multiplier
   // dustPavedFactor: how much dust survives on the paved asphalt ribbon (vs full dirt dust
-  // off-road). Tyres on tarmac barely scuff dust, so this is low; it ramps smoothly up to 1
+  // off-road). Tires on tarmac barely scuff dust, so this is low; it ramps smoothly up to 1
   // across the ribbon edge into the dirt shoulder. 0 = none on asphalt, 1 = same as dirt.
   dustPavedFactor: 0.1,        // [-] on-asphalt dust multiplier
 
   // ── Tire smoke (src/smoke.js — visual polish) ─────────────────────────────────
-  // Grey burnout/wheelspin smoke, structurally reused from dust.js's puff pool but with its
+  // Gray burnout/wheelspin smoke, structurally reused from dust.js's puff pool but with its
   // own emission model: quantity needs slip velocity AND normal force together (a loaded,
-  // slipping tyre), not either alone — see smoke.js header. BUG-38: it also fades OFF the paved
+  // slipping tire), not either alone — see smoke.js header. BUG-38: it also fades OFF the paved
   // ribbon — the inverse of dust — down to smokeOffRoadFloor rather than to zero.
   smokeEnabled: true,
-  smokeColor: 0xcfcfcf,        // hex RGB — light grey smoke tint
+  smokeColor: 0xcfcfcf,        // hex RGB — light gray smoke tint
   smokeAmount: 1.0,            // [-] emission density multiplier
   smokeOffRoadFloor: 0.15,     // BUG-38 — [-] emission multiplier off the paved ribbon (1 = on it).
                                // 0 kills dirt burnouts entirely; 0.15 leaves the thin haze real
                                // rubber gives on dirt while letting dirt-spray.js carry that surface.
 
   // ── Dirt spray (src/dirt-spray.js — visual polish) ────────────────────────────
-  // The loose-surface counterpart to tire smoke: a slipping tyre on dirt throws a dense stream of
+  // The loose-surface counterpart to tire smoke: a slipping tire on dirt throws a dense stream of
   // dark clods backwards out of the contact patch, and those clods shed slow, draggy dust motes
   // that hang in the air. Gated by combined contact-patch slip (vLong/vLat) AND the loose-surface
   // factor, so it is effectively absent on the paved ribbon (where smoke takes over instead).
@@ -929,12 +929,12 @@ export const RANGER_PARAMS = {
   dirtSprayAmount: 1.0,        // [-] emission density multiplier
   dirtSprayColor: 0x8a7350,    // hex RGB — thrown-earth tint (between dustColor and roadDirtColor)
 
-  // ── FEAT-05 — Alpine terrain look (procedural biome colour + fbm detail) ─────
+  // ── FEAT-05 — Alpine terrain look (procedural biome color + fbm detail) ─────
   // Palette (hex RGB; decoded as LINEAR /255 in terrain.js _writeChunkVertexColors — these
-  // ARE the linear vertex-colour values, NOT sRGB, so a colour picker round-trips exactly).
-  // Tuned for high-altitude Eastern Sierra / Lone Pine: granite-grey rock, decomposed-granite
+  // ARE the linear vertex-color values, NOT sRGB, so a color picker round-trips exactly).
+  // Tuned for high-altitude Eastern Sierra / Lone Pine: granite-gray rock, decomposed-granite
   // soil, muted sage-meadow green. Replaces the old desert warm-brown palette.
-  terrainRockColor:  0x58534b, // owner 2026-11-28, was 0x59544f. warm granite grey (owner 2026-09-28; was 0x5a5b5e) — steep faces AND high (above-treeline) terrain. Was 0x72604b, a
+  terrainRockColor:  0x58534b, // owner 2026-11-28, was 0x59544f. warm granite gray (owner 2026-09-28; was 0x5a5b5e) — steep faces AND high (above-treeline) terrain. Was 0x72604b, a
                                // warm BROWN despite this comment: the source of "brown dirt turning into brown
                                // rocks" (owner 2026-09-25) once the shader painted rock by the share it wins.
   terrainDirtColor:  0xc26b24, // owner 2026-11-28, was 0x7c6346. alpine soil/decomposed-granite — moderate slopes (the "general" mid); owner 2026-09-28 (was 0x69481b)
@@ -950,10 +950,10 @@ export const RANGER_PARAMS = {
 
   // Meadow (relative elevation). rel = rawHeight - localMean(radius). Negative = local basin
   // where water collects → lush meadow; rel ≈ 0 (flat bench) → fertile/forest green.
-  terrainRelRadius:    40,     // m — neighbourhood radius for the local-mean low-pass (valley scale)
+  terrainRelRadius:    40,     // m — neighborhood radius for the local-mean low-pass (valley scale)
   terrainMeadowRelLo:  -12,    // m — rel at/below this (deep basin) reads full meadow
   terrainMeadowRelHi:  -2,     // m — rel at/above this (flat bench) reads fertile, not meadow
-  // FEAT-84 knolls: ground standing this far ABOVE its neighbourhood picks up rock share (the
+  // FEAT-84 knolls: ground standing this far ABOVE its neighborhood picks up rock share (the
   // fragment texture pokes through the grass on local maxima). Capped by terrainKnollRock so the
   // vertex stays a mix and the height contest decides texel by texel.
   terrainKnollRelLo:    1.5,   // m — rel where the knoll rock begins
@@ -971,8 +971,8 @@ export const RANGER_PARAMS = {
 
   // FEAT-84: per-zone surface detail maps (terrain-texture.js — procedural grass / dirt / rock,
   // blended by the vertex biome weights, height-weighted at the interfaces). All behind the
-  // terrainDetailScale kill-switch. Tile sizes are metres per texture repeat.
-  // QUAL-32 sun shine. Phong specular colour (grey level) + shininess. Terrain is matte: soil and
+  // terrainDetailScale kill-switch. Tile sizes are meters per texture repeat.
+  // QUAL-32 sun shine. Phong specular colour (gray level) + shininess. Terrain is matte: soil and
   // rock in this style have no sheen, and a low sun over the relief normals painted a broad band
   // across every dirt skirt. The road keeps a faint asphalt sheen. Slider: Terrain Look → Sun shine.
   terrainSpecular:      0x000000,
@@ -981,7 +981,7 @@ export const RANGER_PARAMS = {
   roadShininess:        20,
   terrainTexEnabled:    true,  // A/B lever: false = the FEAT-05 flat look (no taps, no blend, no splotches)
   terrainTexNormal:     0.8,   // [-] strength of the per-zone normal (relief) maps (0 = off)
-  // Albedo (colour) modulation per zone. Owner 2026-09-25: ON for rock (and always on engineered
+  // Albedo (color) modulation per zone. Owner 2026-09-25: ON for rock (and always on engineered
   // cut/fill faces), OFF for grass and dirt — on the soft zones it read as gravel wallpaper
   // against the flat palette; relief alone carries them.
   terrainTexAlbedoGrass: 0,
@@ -997,12 +997,12 @@ export const RANGER_PARAMS = {
   terrainDirtRockFloor: 0.03,  // fraction of the tile the ROCK MAP may cover on pure dirt (a basin's rim); grass gets none.
                                // Owner 2026-09-28: dirt always has a few plates poking through, in patches (the shader
                                // modulates this floor by the biome-dither field, 0–2×); the rock share amplifies from
-                               // there via s^γ. Now an honest 3 %; the grey pebbles below carry most of the baseline.
-  // A pebble is a rock and rocks are grey (owner 2026-09-25): this share of the dirt map's own
-  // pebbles (tallest first) takes the rock colour on pure dirt; all of them by rock share ~1/3.
+                               // there via s^γ. Now an honest 3 %; the gray pebbles below carry most of the baseline.
+  // A pebble is a rock and rocks are gray (owner 2026-09-25): this share of the dirt map's own
+  // pebbles (tallest first) takes the rock color on pure dirt; all of them by rock share ~1/3.
   terrainDirtPebbleGrey: 0.35,
   // THE key for "rock with foliage underneath": wherever rock is present, the ground between
-  // the rocks — on grass, on dirt, and in the rock zone's own joints — pulls toward this colour
+  // the rocks — on grass, on dirt, and in the rock zone's own joints — pulls toward this color
   // (owner 2026-09-25: one base key for every biome, not the albedo). Live uniform, no re-bake.
   terrainRockGapGreen:  0x57602f,  // owner 2026-11-28 (was 0x2d372a)
   terrainUnderRockGreen: 0.8,  // [-] how far the ground between rocks goes to the key (0 = off)
@@ -1012,12 +1012,12 @@ export const RANGER_PARAMS = {
   terrainBiomeDither:     0.5,  // [-] amplitude (0 = the raw ramp) — owner 2026-09-27
   terrainBiomeDitherFreq: 0.3,  // 1/m — coarse octave (~3 m); a fine one rides at 3.7× — owner 2026-09-27
   // …only on low-inclination rock (owner 2026-09-25: steep faces slide, nothing grows in the
-  // joints): the joint green fades to bare grey as slope (1 − normal.y) passes Lo → Hi.
+  // joints): the joint green fades to bare gray as slope (1 − normal.y) passes Lo → Hi.
   // Engineered cut faces keep their stripes.
   terrainRockGreenSlopeLo: 0.25,
   terrainRockGreenSlopeHi: 0.5, // the foliage green between the rock fragments (the dark stripes in the joints) — darker/richer, owner 2026-09-25
   terrainTexBlendDepth: 0.22,  // [-] interface softness: 0 = hard height contest, 1 = plain crossfade
-  terrainTexTileGrass:  2.0,   // m — tuft field repeat (1.6 was unreadable a few metres from the truck)
+  terrainTexTileGrass:  2.0,   // m — tuft field repeat (1.6 was unreadable a few meters from the truck)
   terrainTexTileDirt:   2.4,   // m — clod/pebble field repeat
   terrainTexTileRock:   8.0,   // m — fractured-plate field repeat (~1.5–2 m plates; 5 m read as cobbles)
   // Owner 2026-09-24: the green under the dirt should be more vibrant on FLAT dirt (fine on the

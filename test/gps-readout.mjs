@@ -1,5 +1,5 @@
 // test/gps-readout.mjs — BUG-205 (owner 2026-11-17: "the waypoint distance measure at top of screen is wrong"). The run HUD's
-// "N km to go" reads the metres left along the line the GPS draws to the stop it leads to: on a multi-drop the current leg
+// "N km to go" reads the meters left along the line the GPS draws to the stop it leads to: on a multi-drop the current leg
 // (guideRoute's), never the whole job; on a fetch the outbound leg, never out-and-back; and routeLeftM (the tutorial's and,
 // since BUG-205, the waypoint's readout) the arc along a winding line, never the crow-flies chord. Pure node, synthetic
 // lines: the census against the real planner on random seeds is test/gps-multistop-census.mjs.

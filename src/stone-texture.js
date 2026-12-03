@@ -55,14 +55,14 @@ export function makeCobbleTextures(seed = 1234, size = 256) {
     tintB[d] = BASE[2] + (tgt[2] - BASE[2]) * amt
     const domeH = 0.55 + rng() * 0.45        // crown height of this stone
 
-    // Only pixels within r of the (wrapped) centre can be affected — bound the loop to that box.
+    // Only pixels within r of the (wrapped) center can be affected — bound the loop to that box.
     const ir = Math.ceil(r)
     for (let oz = -ir; oz <= ir; oz++) {
       for (let ox = -ir; ox <= ir; ox++) {
         const d2 = ox * ox + oz * oz
         if (d2 > r * r) continue
         const dist = Math.sqrt(d2)
-        // Smooth radial falloff → rounded dome (1 at centre, 0 at rim). smooth() rounds the crown.
+        // Smooth radial falloff → rounded dome (1 at center, 0 at rim). smooth() rounds the crown.
         const h = domeH * smooth(1 - dist / r)
         // Wrapped pixel index (toroidal → seamless tile).
         const px = ((Math.floor(cx) + ox) % size + size) % size
@@ -176,7 +176,7 @@ export function makeMasonryTextures(seed = 7130, size = 256) {
       const xo = (x + offset) % size
       const block = Math.floor(xo / BLOCK_W)
       const xin = xo % BLOCK_W
-      // Distance to the nearest joint (course edge or block edge), 0 at the joint centre.
+      // Distance to the nearest joint (course edge or block edge), 0 at the joint center.
       const dj = Math.min(zin, COURSE_H - 1 - zin, xin, BLOCK_W - 1 - xin)
       // Beveled plateau: mortar floor → chamfer over ~4 px → block face (per-block height).
       const face = bumps[course % nCourses][block % nBlocks]

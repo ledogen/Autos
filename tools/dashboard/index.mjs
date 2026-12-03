@@ -13,7 +13,7 @@
  *
  * This is a dev tool. It reads the repo and writes only its own JSON files;
  * it never touches a ticket. The one other thing it writes is the lane
- * tracker's data folder, OUTSIDE the repo (INFRA-11, see DATA below). Vocabulary drift in the tracker is normalised here
+ * tracker's data folder, OUTSIDE the repo (INFRA-11, see DATA below). Vocabulary drift in the tracker is normalized here
  * (see CANON_*) and reported back through stats.drift rather than rewritten.
  */
 import { createServer } from 'node:http';
@@ -28,7 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 
-/* ── vocabulary normalisation ─────────────────────────────────────────────
+/* ── vocabulary normalization ─────────────────────────────────────────────
  * The tracker has drifted: 15 distinct `status` values and both `feature` and
  * `feat` under `type`. Map aliases onto canonical buckets so the filters mean
  * something; anything unmapped falls through as-is and shows up in the drift
@@ -195,7 +195,7 @@ function indexDecisions() {
  * The SM-N story milestones live as `## SM-N — Title` sections of one prose
  * file, not as ticket files, so they were invisible here. The owner reads them
  * as tickets ("in my head theyre basically tickets"), so they are indexed into
- * the same list — synthesised, never written back. MILESTONES.md stays the
+ * the same list — synthesized, never written back. MILESTONES.md stays the
  * source of truth and the only place they are edited.
  *
  * They carry no `severity` (null, so the severity chips ignore them) and their
@@ -1080,7 +1080,7 @@ async function upload(req, res, url) {
  *   dives/<slug>.taken         orchestrator    empty; "acted on": the dive page goes read-only
  *   items/<docId>.json        owner (page)   {answers:{<q>:…}, at}  (INFRA-16: the Items tab's questions; docId = <itemId> | _global | _stock | _rarity | _lines | thumb_<id>_r<N>)
  *   items/<docId>.taken.json   orchestrator   {at}; "folded": a card is unread while answers.at != taken.at
- *   favourites/<TICKET-ID>.json owner (page)  {at}; a starred ticket (INFRA-20). Present = favourite; un-starring DELETEs the file
+ *   favorites/<TICKET-ID>.json owner (page)  {at}; a starred ticket (INFRA-20). Present = favorite; un-starring DELETEs the file
  *   ping.json                  owner (page)   {at}; "look at the inbox now": the orchestrator's background watcher wakes on its change
  * A deep dive's DOCUMENT is .planning/dives/<slug>.html in this repo (INFRA-12), served at /dives/.
  * GET /file?p=<absolute path> (INFRA-17) serves a path written on a card; see fileRoute.

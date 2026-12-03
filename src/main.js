@@ -1,7 +1,7 @@
 /**
  * src/main.js — AUTOS entry point: the glue.
  *
- * Owns boot order and wiring, not behaviour — each subsystem lives in its own module:
+ * Owns boot order and wiring, not behavior — each subsystem lives in its own module:
  *  - renderer / scene / lights / shadow cascades, and the menu stage that fronts every load
  *  - constructing and cross-wiring the world systems (terrain, roads, water, props, physics engine)
  *  - world rebuilds: seed change, road/terrain parameter changes, spawn resolve and truck re-seat
@@ -9,7 +9,7 @@
  *  - story-mode UI: POI/camp/mission/paper-route panels, wallet, energy meter, rank timer
  *  - the fixed-timestep accumulator loop (physics at PHYSICS_DT, render interpolated)
  *
- * No gate EXECUTES this file (a few source-scan it via extraDeps) — verify behaviour in the browser.
+ * No gate EXECUTES this file (a few source-scan it via extraDeps) — verify behavior in the browser.
  *
  * Conventions: see docs/GLOSSARY.md
  * Forbidden patterns: Euler angles for body rotation (quaternion only); importing the physics
@@ -91,13 +91,13 @@ import { StorySystem } from './story.js'                 // FEAT-43: sandboxed S
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
 import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGround, satSolid, knockMass, towSeat, startSeat } from './poi.js'         // FEAT-46: story-mode POIs on lay-by pads
 import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
-import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench colour for the gravel driveway
+import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench color for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
 import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
-import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD colour tables
+import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
@@ -107,7 +107,7 @@ import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: wha
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
-import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labour
+import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
@@ -161,7 +161,7 @@ import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
 import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEAT-214: POI night lights
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
-import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modelled asset import service
+import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
@@ -278,7 +278,7 @@ function rebuildWaterSystem () {
   // network the player drives).
   map2d.setWaterNoGo(waterNoGoFn, _pondDiscs)
   // The mission planner needs no injection of its own: it plans on the play instance, which was
-  // handed the same exclusion two lines up. The board's memoised offer routes still hold
+  // handed the same exclusion two lines up. The board's memoized offer routes still hold
   // centerlines from the pre-change network, so they must go (FEAT-67).
   offerBoard?.clearRoutes()
   _dropLarryTour()
@@ -331,12 +331,12 @@ const makePropSamplers = () => Object.fromEntries(Object.entries({
   // tree in the middle of the pullout blocks the only thing a pullout is for.
   roadBlocked: (x, z) => !!roadSystem.queryNearest(x, z, FLORA_PARAMS.scatter.roadExclusion)
     || roadSystem.poiPadBlocked(x, z, FLORA_PARAMS.scatter.roadExclusion),
-  // BUG-23: radius-aware road keep-out — true when NO road centreline is within `keepOut` m. Lets the
+  // BUG-23: radius-aware road keep-out — true when NO road centerline is within `keepOut` m. Lets the
   // scatter inflate the mask by a prop's own bounding radius so big rocks/boulders can't overhang the
   // lane. queryNearest already sizes its tile-block search from the radius, so large keep-outs are safe.
   roadClear:   (x, z, keepOut) => !roadSystem.queryNearest(x, z, keepOut)
     && !roadSystem.poiPadBlocked(x, z, keepOut),
-  // distance to the nearest road centreline (Infinity if none within 25 m) — small-rock road bands
+  // distance to the nearest road centerline (Infinity if none within 25 m) — small-rock road bands
   roadDist:    (x, z) => {
     const nr = roadSystem.queryNearest(x, z, 25)
     return nr ? Math.hypot(x - nr.point.x, z - nr.point.z) : Infinity
@@ -377,7 +377,7 @@ const _sunShearScratch = new THREE.Vector2()
 // 10-chunk round-robin budget, which is right for the driving frontier and wrong everywhere a
 // WORLD arrives at once. Two measured failures (2026-09-21, seeds 11/14 at Normal→49 live chunks):
 //   • Reseed, then stand still: 79–118 props inside the 9 m exclusion, worst 0.01 m off the
-//     centreline. Four adopts fire while the network settles, then stop — a parked truck moves no
+//     centerline. Four adopts fire while the network settles, then stop — a parked truck moves no
 //     band — so the cursor covers 40 of 49 chunks and the last 9 keep their props FOREVER.
 //   • Story mode: the region freeze means the frame loop makes no roadSystem.update() call at all,
 //     so there is no adopt, so the sweep never runs once in a whole run. Measured 26 props in the
@@ -397,7 +397,7 @@ const owePropSweep = () => {
   _propSweepOwed = Math.max(_propSweepOwed, ring, propSystem ? propSystem.liveChunkCount() : 0)
 }
 // ── PERF-33: streaming motion ─────────────────────────────────────────────────────────────────
-// _streamMotion is the stream centre's smoothed velocity (truck, or camera in free-cam). Every
+// _streamMotion is the stream center's smoothed velocity (truck, or camera in free-cam). Every
 // streaming queue orders itself near-then-ahead by it (stream-priority.js), and a JUMP — a move no
 // vehicle makes in a frame (teleport, spawn, free-cam placement) — re-arms the fill budgets.
 // (A road window shifted AHEAD of travel was built and measured, 2026-09-25: it moved the network's
@@ -406,7 +406,7 @@ const owePropSweep = () => {
 // terrain by ~64 m+. Deleted; see PERF-33.)
 const _streamMotion = new StreamMotion()
 const STREAM_JUMP_M = 128          // m in one frame = a jump (two chunks; 60 mph is ~0.45 m/frame)
-/** The centre play streams the road network around — the one the frame loop uses, so the param and
+/** The center play streams the road network around — the one the frame loop uses, so the param and
  *  adopt re-slice paths can never compute a different band and re-dispatch. */
 function roadStreamCenter () {
   return getCameraMode() === 'freecam' ? getFreecamPosition() : vehicleState.position
@@ -514,7 +514,7 @@ let _labSavedSpawn = null    // player's spawn override, saved across a lab visi
  * Shared by the dust system (dust is reduced on asphalt), dirt spray (off below LOOSE_FLOOR), tire
  * audio (screech ↔ dirt blend), and — read inverted — tire smoke (BUG-38: full on the ribbon,
  * SMOKE_OFFROAD_FLOOR off it). This is the ONE place the surface class is decided; every FX
- * consumer reads it, so they can never disagree about what the tyre is standing on.
+ * consumer reads it, so they can never disagree about what the tire is standing on.
  *
  * THREE SURFACES, and the lab is one of them (owner, 2026-09-21). The FEAT-31 testing lab is a
  * bare instrumented plate — not road, not terrain — so it gets its own branch and **shares the
@@ -687,7 +687,7 @@ async function resolveSpawn (wseed, params) {
     // footprint synchronously — ~5–7 s of the load hitch. Probe a TIGHT radius first (~0.85× site spacing ≈
     // 544 m): it resolves the vast majority of seeds ~2× faster, and only widens to the full _spawnR horizon
     // when the tight probe misses a sparse blue-noise gap. The WIDE tier is byte-identical to the single-
-    // stream behaviour, so no seed that spawned on-road can now spawn off-road; the per-connection route
+    // stream behavior, so no seed that spawned on-road can now spawn off-road; the per-connection route
     // cache persists across the two streams, so the widen only routes the new annulus. Headless-verified
     // (0 off-road / 15 seeds; 14 spawn IDENTICAL, the 1 that differs lands on a CLOSER on-road point).
     const _tightR = tightR
@@ -813,7 +813,7 @@ async function resolveSpawn (wseed, params) {
 // Fires on coarse/fine/regional slider changes and seed field changes (~150 ms debounce).
 // Path B: reinitWorker → rebuildAllChunksFromWorker → re-seat truck at spawn.
 // Every terrain-shape slider (amplitude included, since BUG-31 → rebuildTerrainFull) lands here;
-// Path A (rebuildAllChunks) is now only the palette recolour.
+// Path A (rebuildAllChunks) is now only the palette recolor.
 // Free-cam keeps flying through a regenerate — only the truck is re-seated (D-15).
 // FEAT-43: the rebuild is AWAITABLE. Story-mode entry must not capture its region center (or start
 // the routing warm) until the new seed's world exists and the truck has been re-seated at its spawn
@@ -821,7 +821,7 @@ async function resolveSpawn (wseed, params) {
 // returned promise. Coalesced: every call inside one debounce window gets the SAME promise. It
 // RESOLVES true once the body finishes, or false when it throws — never rejects, which would strand
 // the callers that ignore it. BUG-152: story entry reads the false; a failure used to be a bare warn,
-// and the region then centred on a truck that was never re-seated.
+// and the region then centered on a truck that was never re-seated.
 let _rebuildDebounceTimer = null
 let _reseedRequestedAt = null   // PERF-27: applyWorldSeed → rebuild-body start (debounce + scheduling)
 let _rebuildPending = null   // { promise, resolve } for the currently-debounced rebuild
@@ -869,7 +869,7 @@ async function _rebuildFullNow () {
       if (roadSystem._proto?.cls?.size) {
         _sessionRouteCache.set(_builtWorldKey, roadSystem.exportRouteCache())
       }
-      roadSystem.disposeDebugLines()   // the old seed's centreline viz must not outlive its network
+      roadSystem.disposeDebugLines()   // the old seed's centerline viz must not outlive its network
       roadSystem = new RoadSystem(worldSeed, RANGER_PARAMS)
       _builtWorldKey = _worldKey(worldSeed)
       roadSystem.init(scene)
@@ -944,7 +944,7 @@ function applyWorldSeed (v) {
   cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
   _spawnOverride = null
-  offerBoard?.clearRoutes()   // FEAT-67: memoised offer routes pin centerlines from the outgoing network
+  offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
   return debouncedRebuildFull()
@@ -1057,9 +1057,9 @@ function _reseatTruckAtSpawn () {
 //
 // IT IS A FREE-ROAM CONVENIENCE AND STORY MODE MUST NOT INHERIT IT (owner, 2026-08-11). This
 // override is checked BEFORE resolveSpawn in _reseatTruckAtSpawnInner, so while it is set the truck
-// no longer seats at the seed's spawn — and story.js captures the region centre from wherever the
+// no longer seats at the seed's spawn — and story.js captures the region center from wherever the
 // truck ends up (`_beginWarm`). Chained: teleport to Larry's → exit to free roam (you appear where
-// Larry's was) → re-enter the same seed → the region re-centres THERE and every POI moves, which is
+// Larry's was) → re-enter the same seed → the region re-centers THERE and every POI moves, which is
 // exactly the bug the owner reproduced. `clearSpawnOverride` is called on story entry so the seed,
 // and nothing else, decides where the world is built. See test/world-determinism.mjs.
 let _spawnOverride = null
@@ -1129,7 +1129,7 @@ function _seatOnGroundPlane (cx, cz, heading, eq, drop) {
                  (oz[1] + oz[3]) / 2 - (oz[0] + oz[2]) / 2).normalize()
   _seatNormal.crossVectors(_seatRight, _seatFwd).normalize()
   if (_seatNormal.y < 0) _seatNormal.negate()
-  _seatX.crossVectors(_seatFwd, _seatNormal).normalize()   // body +X (orthonormalised)
+  _seatX.crossVectors(_seatFwd, _seatNormal).normalize()   // body +X (orthonormalized)
   _seatZ.copy(_seatFwd).negate()                            // body +Z (backward)
   _seatMat.makeBasis(_seatX, _seatNormal, _seatZ)
   const quat = new THREE.Quaternion().setFromRotationMatrix(_seatMat)
@@ -1188,7 +1188,7 @@ async function _reseatTruckAtSpawnInner () {
   // NOT in story mode: the play network there is the frozen whole-region build, already covering
   // any teleport destination. Building "the band at the destination" meant re-routing a ~2.6 km
   // radius network around the drop point — story entry's multi-second warm, on every map
-  // teleport, with no feedback (owner, 2026-10-05) — and re-centring the frozen region on it.
+  // teleport, with no feedback (owner, 2026-10-05) — and re-centering the frozen region on it.
   // storySystem is tested LAST: it is declared further down, and the boot seat has no override.
   // NOT in the lab either (S-62): the lab never streams roads, so the build is pure waste — and the
   // truck free-falls over the lab slab while it runs.
@@ -1221,7 +1221,7 @@ async function _reseatTruckAtSpawnInner () {
       const { position: spawnPos, heading: h } = await resolveSpawn(worldSeed, RANGER_PARAMS)
       cx = spawnPos.x; cz = spawnPos.z; heading = h; drop = 0
       // BUG-141: free roam seats on level road, away from a spur's dead end, facing the long way. Story keeps the
-      // unrefined spawn: its region centre is captured from it (BUG-121), and its run starts at the burger joint.
+      // unrefined spawn: its region center is captured from it (BUG-121), and its run starts at the burger joint.
       const fr = _gameMode === 'freeroam' ? roadSystem?.freeRoamSeat(roadSystem.queryNearest(cx, cz, 5)) : null
       // The seat's tangent is the way the nose points; _seatOnGroundPlane's heading puts the nose at −(sin h, cos h).
       if (fr) { cx = fr.point.x; cz = fr.point.z; heading = Math.atan2(-fr.tangent.x, -fr.tangent.z) }
@@ -1265,10 +1265,10 @@ async function _reseatTruckAtSpawnInner () {
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
 // behind the loading screen. The road stays where it was in plan, but its vertical profile is a
-// function of the build window, so the region build can move the surface under the truck by metres
+// function of the build window, so the region build can move the surface under the truck by meters
 // (seed 1536014377 dropped 3.2 m here while resolveSpawn still seated on a 228 m window; the
 // 2.6 km region can still disagree with the 320 m band it seats on now).
-// Re-fit the truck to the region's ground in place — same XZ and heading, so the region centre and
+// Re-fit the truck to the region's ground in place — same XZ and heading, so the region center and
 // the seed's determinism are untouched. Every other seat state from the spawn seat still stands.
 function _reseatOnRegionGround () {
   const p = vehicleState.position, h = _currentHeading()
@@ -1471,7 +1471,7 @@ function showIgnitionHint () { _flash(document.getElementById('ignition-hint'), 
 window.__toasts = { spawn: showSpawnToast, ignition: showIgnitionHint, queued: () => _toastQ.map(e => e.el.id) }   // dev handle — test/cdp-smoke.mjs step toasts
 
 // ── Teleport / set-spawn primitives (feature/teleport) ────────────────────────────────────
-// Two flavours of spawn override (see _reseatTruckAtSpawnInner):
+// Two flavors of spawn override (see _reseatTruckAtSpawnInner):
 //   align:true  — snap to the local ground plane at (x,z)+heading (map double-click, seed spawn).
 //   align:false — exact body pose (free-cam "teleport here", Shift+R): floating/off-road preserved.
 // teleport* both move the truck NOW and make R return here; setSpawnHere only records the pose.
@@ -1559,7 +1559,7 @@ window.__parts = partsSystem   // dev handle — test/cdp-smoke.mjs fits the FEA
 // impact are otherwise invisible from behind the wheel.
 const damageHUD = new DamageHUD(damageModel, vehicleState)
 // FEAT-90: the player's damage screen (V or the left-edge icon, parked only). The suppress
-// callback runs per frame, long after menuStage is initialised below.
+// callback runs per frame, long after menuStage is initialized below.
 const damageScreen = new DamageScreen(damageModel, vehicleState, () => menuStage.isActive())
 damageScreen.partName = (track) => PARTS[partsSystem.fitted(track)]?.name   // FEAT-165: which tire is on
 _menu('damage', () => damageScreen.isOpen, () => damageScreen.close())
@@ -1588,9 +1588,9 @@ installNearShadowCoupling()
 // screen-space noise of about one 8-bit level, added just before the 8-bit write (after tone mapping, the sRGB
 // encode and fog), dissolves each step into a grain the eye averages. Triangular noise in ±1 level (the sum of two
 // of three's `rand` hashes), not three's own uniform ±0.5: measured on the dusk sky, the uniform one leaves values
-// near a level's centre unrounded, so flat patches up to 25 px long survive and slide with the exposure just as the
+// near a level's center unrounded, so flat patches up to 25 px long survive and slide with the exposure just as the
 // bands did; the triangular one keeps the grain even at every level. Channels shifted R+, G−, B+ as three does, so
-// the grain is mostly colour, not brightness. Installed here, unconditionally, instead of `material.dithering =
+// the grain is mostly color, not brightness. Installed here, unconditionally, instead of `material.dithering =
 // true` at ~40 creation sites plus every GLB and clone: every built-in lit/basic material includes this chunk; the
 // custom output shaders (sky, moon, dust, impostors, lab floor) include it by hand, last. Self-contained, so a
 // ShaderMaterial without <common> can use it. The bake shaders return before it (terrain-bake.js); depth/shadow
@@ -1948,7 +1948,7 @@ document.getElementById('mm-settings')?.addEventListener('click', () => _openSet
 document.getElementById('mm-settings-back')?.addEventListener('click', _closeSettings)
 document.getElementById('mm-bindings')?.addEventListener('click', () => document.getElementById('mm-settings-panel')?.classList.add('bindings'))
 document.getElementById('mm-bindings-back')?.addEventListener('click', _closeSettings)
-// "start anyway": the region behind the disclaimer is already built and frozen, so honouring this
+// "start anyway": the region behind the disclaimer is already built and frozen, so honoring this
 // costs nothing but a call. Story mode is a sandbox while it is being designed and going to LOOK at
 // what broke is a legitimate thing to want — the warning has been read, so this is informed.
 document.getElementById('ss-anyway')?.addEventListener('click', () => {
@@ -1989,12 +1989,12 @@ scene.add(_mapOccluder)
 // The background is SkySystem's sky box (constructed after the lights, below). Fog stays here: its DENSITY
 // — the exp² haze, aerial perspective only — is owned by the quality presets (PERF-03/06); sky.js shades
 // it as the sky itself (a fogged fragment fades to the sky in its own direction) and adds the world-edge
-// term (_syncFogEdge). The colour is only the fallback for materials without the sky uniforms.
+// term (_syncFogEdge). The color is only the fallback for materials without the sky uniforms.
 scene.fog = new THREE.FogExp2(0x9bb8d4, 0.004)
 // Fog kill-switch (owner request, 2026-08-18 — FEAT-68 checkpoint screenshots): `?nofog=1` boots
 // with fog off, and the debug-panel checkbox flips it live. Quality presets write density THROUGH
 // this state (applyQuality), so a preset change can never silently re-enable fog. FogExp2 with
-// density 0 is a no-op, so toggling needs no scene surgery. Sky looks only recolour fog — unaffected.
+// density 0 is a no-op, so toggling needs no scene surgery. Sky looks only recolor fog — unaffected.
 const _fogState = {
   disabled: _urlParams.has('nofog'),
   presetDensity: 0.004,   // last preset-owned density; restored when the toggle re-enables fog
@@ -2023,7 +2023,7 @@ scene.add(sun)
 scene.add(sun.target)   // FEAT-06: target must be in-scene for the per-frame shadow-follow to apply
 
 // ── Terrain shadow cascade (`sunFar`) ────────────────────────────────────────────────────────────
-// A SECOND directional light sharing `sun`'s direction and colour, differing only in shadow framing:
+// A SECOND directional light sharing `sun`'s direction and color, differing only in shadow framing:
 // `sun` keeps QUAL-18's tight ±40 m box (what makes the truck's shadow crisp), `sunFar` renders a
 // ±SHADOW_FAR_EXTENT box so TERRAIN casts at mountain scale — hills shading valleys at low sun,
 // which the truck-framed frustum structurally could not do.
@@ -2040,12 +2040,12 @@ scene.add(sun.target)   // FEAT-06: target must be in-scene for the per-frame sh
 //    per-frame re-render of ~25 terrain chunks (8 k tris each) while driving would be real money.
 //    So `sunFar` opts OUT of the global on-demand trigger via its own `shadow.autoUpdate = false`
 //    (per-light gate, three r184 WebGLShadowMap:170) and is re-armed only when its COARSE-snapped
-//    centre moves, the sun direction changes, or geometry streams — see the follow in loop().
-//    Driving in a straight line re-renders it roughly once per SHADOW_FAR_SNAP metres, not per frame.
+//    center moves, the sun direction changes, or geometry streams — see the follow in loop().
+//    Driving in a straight line re-renders it roughly once per SHADOW_FAR_SNAP meters, not per frame.
 //
 // BUG-78 — THE TRUCK IS NOT IN THIS MAP. three has no per-light caster set (WebGLShadowMap tests
 // object.layers against the VIEW camera, not the light), so at first the truck cast into both maps.
-// With this one re-rendered only every SHADOW_FAR_SNAP metres, its copy of the truck's shadow stayed
+// With this one re-rendered only every SHADOW_FAR_SNAP meters, its copy of the truck's shadow stayed
 // pinned where the last pass drew it while the truck drove on — a stale blob left on the road at
 // speed (or displaced down a slope) until the next far pass wiped it. So the far pass is now run
 // with the vehicle hidden (the wrapped shadow pass just below the light's setup), and the
@@ -2054,12 +2054,12 @@ scene.add(sun.target)   // FEAT-06: target must be in-scene for the per-frame sh
 const SHADOW_FAR_EXTENT = 256   // half-width in m (the box is 512 m across)
 const SHADOW_FAR_MAP    = 2048  // 512 m / 2048 = EXACTLY 0.25 m per texel — the round number matters,
                                 // because SHADOW_FAR_SNAP below has to be an integer multiple of it
-const SHADOW_FAR_SNAP   = 64    // follow-centre quantisation (m). MUST be an exact multiple of the
+const SHADOW_FAR_SNAP   = 64    // follow-center quantization (m). MUST be an exact multiple of the
                                 // far texel size (64 / 0.25 = 256 texels) or the snap stops being
                                 // texel-aligned and the shadow shimmers — the BUG-29 failure mode.
-                                // Coverage is still ≥ 224 m with the centre a half-cell off.
+                                // Coverage is still ≥ 224 m with the center a half-cell off.
 const SHADOW_FAR_SPLIT  = 0.6   // fraction of the look's key intensity carried by the FAR light
-const sunFar = new THREE.DirectionalLight(0xfff2e0, 0)   // colour + intensity driven by SkySystem
+const sunFar = new THREE.DirectionalLight(0xfff2e0, 0)   // color + intensity driven by SkySystem
 sunFar.castShadow = true
 sunFar.shadow.mapSize.set(SHADOW_FAR_MAP, SHADOW_FAR_MAP)
 sunFar.shadow.camera.left = sunFar.shadow.camera.bottom = -SHADOW_FAR_EXTENT
@@ -2069,7 +2069,7 @@ sunFar.shadow.camera.far  = 2600            // spans the standoff + the world's 
 // Terrain is a huge, gently-sloped, low-poly heightfield lit at grazing angles at exactly the hours
 // this feature is for — the classic shadow-acne case. The depth bias handles it: −0.0005 of the
 // 2600 m depth range is 1.3 m along the sun ray, so a surface never shadows itself, and at a crest
-// the ray's depth below the hill grows by metres within centimetres of the true edge, so the edge
+// the ray's depth below the hill grows by meters within centimeters of the true edge, so the edge
 // does not move.
 // BUG-229: NO normal bias. It used to be 0.5 m, which lifts every lookup 0.5 m off the ground; just past
 // a crest the sun ray grazes the slope (~15°), so the lifted point stays above the hill's shadow for
@@ -2086,10 +2086,10 @@ let _farShadowPending = true   // first frame needs one render
 scene.add(sunFar)
 scene.add(sunFar.target)
 // BUG-78: the far cascade is drawn with the VEHICLE HIDDEN, so nothing that moves is baked into a
-// map that is only refreshed every SHADOW_FAR_SNAP metres. three's shadow pass is one call over
+// map that is only refreshed every SHADOW_FAR_SNAP meters. three's shadow pass is one call over
 // every shadow-casting light, made from inside render() (it must be — per-draw setup reads the
 // render state that only exists there, so it cannot be run from the frame loop). Wrap that call:
-// the near light(s) go through untouched, honouring the global on-demand gate as before; then, if
+// the near light(s) go through untouched, honoring the global on-demand gate as before; then, if
 // the far-follow asked for it, the far light is drawn on its own with carGroup hidden and shown
 // again before the world pass. Geometry matrices are fresh here (render() walks the graph first),
 // and the far map still lands in the same frame as the streaming step that requested it.
@@ -2116,7 +2116,7 @@ const FAR_SHADOW_HIDE = []
     if (!_farShadowPending || !sunFar.castShadow || sceneArg !== scene) return
     _farShadowPending = false
     // Near grass/brush casts into the near map only: at 0.25 m/texel a clump's shadow is mush, and
-    // its wind sway would freeze into a map refreshed every SHADOW_FAR_SNAP metres.
+    // its wind sway would freeze into a map refreshed every SHADOW_FAR_SNAP meters.
     const hide = propSystem ? FAR_SHADOW_HIDE.concat(propSystem.coverCasters) : FAR_SHADOW_HIDE
     const wasVisible = hide.map(o => o.visible)
     for (const o of hide) o.visible = false
@@ -2131,12 +2131,12 @@ let _lastFarSnapR = NaN, _lastFarSnapU = NaN, _lastFarGeomSig = NaN
 const _lastFarSunDir = new THREE.Vector3(NaN, NaN, NaN)
 
 // BUG-29: world-size of one shadow-map texel + scratch vectors for texel-snapping the shadow frustum
-// centre each frame (see the follow in loop()). frustumWidth / mapSize = 80 / 2048 ≈ 0.039 m/texel
+// center each frame (see the follow in loop()). frustumWidth / mapSize = 80 / 2048 ≈ 0.039 m/texel
 // pre-boot; applyQuality sets the tier's.
 // This snap is THE anti-shimmer mechanism: it must stay in step with the live extent/mapSize, which
 // is why every writer goes through applyShadowResolution(). A stale SHADOW_TEXEL is what makes a
 // texel-snapped shadow shimmer anyway — the symptom reads like "snapping doesn't work", but the
-// snap grid is simply quantising to the wrong pitch.
+// snap grid is simply quantizing to the wrong pitch.
 // PERF-12: `let` + recomputed by applyShadowQuality — presets now scale map size and extent.
 let SHADOW_TEXEL  = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.width
 const _shadowFwd    = new THREE.Vector3()
@@ -2176,13 +2176,13 @@ function applyShadowResolution (mapSize, extent) {
 }
 
 // The sky, the sun and moon on their real paths, and every natural light (key, hemisphere fill, the sky fog's
-// colour) from one simulated atmosphere — see sky.js. It owns the moon disc and the background mesh.
+// color) from one simulated atmosphere — see sky.js. It owns the moon disc and the background mesh.
 const skySystem = new SkySystem({ scene, renderer, sun, sunFar, farSplit: SHADOW_FAR_SPLIT, ambient })
 // FEAT-221 (DEC-262): live exposure, the camera metering its own frame (src/exposure.js). `?ae=0` = off (A/B).
 const cloudSystem = new CloudSystem(scene, worldSeed)   // FEAT-335: lit by the sky's lights, faded to its fog cube
 const liveExposure = _urlParams.get('ae') === '0' ? null : new LiveExposure(renderer, skySystem)
 window.sky = skySystem   // debug handle (mirrors window.terrain) — drive presets/time-of-day from console
-// NB `window.terrain` is the ground-height FUNCTION (returns metres), not the streaming system. This is the system
+// NB `window.terrain` is the ground-height FUNCTION (returns meters), not the streaming system. This is the system
 // itself — needed to reach _terrainUniforms (e.g. A/B-ing uShadowStrength from a CDP probe, or zeroing
 // the FEAT-84 surface-texture uniforms to price them). A getter: a reseed swaps the instance.
 window.__terrain = () => terrainSystem
@@ -2219,7 +2219,7 @@ let missionSystem = null
 // FEAT-67: the mission board (src/offer-board.js) — every source POI's live offers, their timers and
 // the completion/cancel log. Built when a story region goes live (onRegionLive), dropped on region
 // exit. Null outside story mode. Declared up here because the water/seed paths above clear its
-// memoised routes.
+// memoized routes.
 let offerBoard = null
 // DEC-289: offer id → parked hours of deadline the board has not been told yet. The job and the round move their own
 // deadlines every parked step; the board hears it once per stop (a logged mutator: per step would bloat the save).
@@ -2264,7 +2264,7 @@ function _startArrow (line) {
   while (i < poly.length - 2 && s < AT) {
     s += Math.hypot(poly[i + 1].x - poly[i].x, poly[i + 1].z - poly[i].z); i++
   }
-  // Heading from a span, not from the neighbouring vertex: at 25 m sampling one step is noisy on a
+  // Heading from a span, not from the neighboring vertex: at 25 m sampling one step is noisy on a
   // bend, and a start marker that points into the ditch is worse than none.
   let j = i, t = 0
   while (j < poly.length - 1 && t < SPAN) {
@@ -2325,7 +2325,7 @@ const map2d = new Map2D({
   // outside story mode (build() only ever runs from the story deps).
   getCampZones: () => campSystem.zones(),
   // FEAT-67: the mission board as a view — hover cards, the drawn offer route, turnover timers,
-  // diamond colours. map2d stays economy-free: the card is offer-board's view-model, and every
+  // diamond colors. map2d stays economy-free: the card is offer-board's view-model, and every
   // number on it is computed here from the live board, clock and terms.
   getBoard: () => (offerBoard && storySystem?.isActive() ? _boardView : null),
   // FEAT-211: the player's waypoint — { x, z, poly } with poly the line the GPS guides along (null while a job has the
@@ -2472,7 +2472,7 @@ const _hudEl = Object.fromEntries(['hud', 'spinVal', 'flFzVal', 'frFzVal', 'rlFz
 const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s }
 // PERF-48: the same for markup, for the prompts the 10 Hz poll rewrites. An innerHTML write replaces the children even
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
-// element's serialisation is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
+// element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
@@ -2520,13 +2520,13 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // ±20 → ±40 m (2026-10-19) once the near FEAT-85 grass started casting here: ±20 cut grass shadows
 //   off at ~16 m. Normal/High doubled the map to HOLD their texel (2.6 / 1.95 cm); Ultra drops to
 //   High's 1.95 cm (holding 1.3 cm needs 6144², ~300 MB). Paired A/B, near map forced every frame:
-//   Normal +0.39 ms, High +0.49, Ultra +0.33. VRAM (colour + depth, 8 B/texel): Normal 18 → 75 MB,
+//   Normal +0.39 ms, High +0.49, Ultra +0.33. VRAM (color + depth, 8 B/texel): Normal 18 → 75 MB,
 //   High 34 → 134, Ultra 75 → 134.
 // What the tight extent costs: a caster further than ~33–40 m from the TRUCK gets no realtime shadow.
 // Today that means only distant POI cubes (their shadow dissolves in via QUAL-18's fade as you drive
 // up) and props in the non-default realtime-cast mode. The world at large is unaffected — its prop
 // shadows come from the baked atlas in the terrain shader, which this frustum never fed.
-// The frustum now follows the TRUCK (not the streaming/camera centre) — see the shadow-follow block.
+// The frustum now follows the TRUCK (not the streaming/camera center) — see the shadow-follow block.
 // Range cost is smaller than the extent numbers suggest: QUAL-18's edge fade already dissolved
 // shadows over the outer band, so the old ±220 was only fully shadowed to ~158 m anyway.
 // shadowTilePx: baked prop-shadow atlas resolution, texels per 64 m chunk (prop-shadow-bake.js).
@@ -2565,7 +2565,7 @@ const QUALITY_PRESETS = {
 }
 
 // PERF-07: set once the bake system exists (browser only — headless never constructs it), so
-// applyQuality can push a tier's shadowTilePx without referencing the not-yet-initialised const.
+// applyQuality can push a tier's shadowTilePx without referencing the not-yet-initialized const.
 let _syncBakedShadows = null
 // PERF-48: the terrain bake (src/terrain-bake.js), built with the renderer below; null with ?terrainBake=0.
 let terrainBake = null
@@ -2589,7 +2589,7 @@ function applyRenderResolution () {
 }
 
 // The sky fog's edge term (sky.js setWorldRadius) reaches 100 % where the drawn terrain ends: the visible ring
-// plus the warm ring, which is built and drawn, less the ≤ 8 m the stream centre sits off the camera. Fully
+// plus the warm ring, which is built and drawn, less the ≤ 8 m the stream center sits off the camera. Fully
 // fogged land IS the sky, so the edge, and any chunk still streaming in past it, cannot be seen from anywhere.
 // The lab is a clean room with no edge.
 function _syncFogEdge () {
@@ -3181,7 +3181,7 @@ function _bedPoint (pose) {
 }
 
 // ── The loose bed load — ONE unwelded body (data/offers.js `loose`: the stranded motorist's tire) ──
-// Dropped at accept where strapPose puts a load (centred, against the front wall, between the
+// Dropped at accept where strapPose puts a load (centered, against the front wall, between the
 // wheelhouses), 1 cm above the ribs so it settles rather than starts in contact. Nothing holds it:
 // it slides, bounces and can fall out. Pinned and noDamage like FEAT-88's bundles. Pay never reads it.
 const LOOSE_SETTLE_GAP = 0.01   // m
@@ -3515,7 +3515,7 @@ function _ringAlphaTex () {
   return tex
 }
 // Unit cylinder + one alpha ramp, shared by BOTH rings — the interaction ring and the start-zone
-// ring are the same object in two colours at two radii, which is what makes the swap below read as
+// ring are the same object in two colors at two radii, which is what makes the swap below read as
 // one ring changing meaning rather than two unrelated overlays.
 const _ringGeo = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true)
 const _ringAlpha = _ringAlphaTex()
@@ -3523,9 +3523,9 @@ const _ringAlpha = _ringAlphaTex()
 // "POI halos should be lit by the headlights, like the props behind them are"): a Lambert surface, so the sun,
 // the sky and the headlight spots light it as they light the props. A thin curtain also glows with the daylight
 // coming through it from the far side; that is its emissive, set each frame from the same daylight measure the
-// unlit particles use (see the particle-light block), so it is the authored signal colour at noon and gone at night.
+// unlit particles use (see the particle-light block), so it is the authored signal color at noon and gone at night.
 const _ringMats = []
-const RING_GLOW = 0.5   // the curtain's through-light at noon, × its colour
+const RING_GLOW = 0.5   // the curtain's through-light at noon, × its color
 const _ringMat = (color, opacity = 0.28) => {
   const m = new THREE.MeshLambertMaterial({
     color, emissive: color, transparent: true, opacity, side: THREE.DoubleSide,
@@ -3543,18 +3543,18 @@ const _pumpZoneMarks = []                  // the pump zones' curtains (two per 
 const _parkBoxGeo = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true, Math.PI / 4)
 const PARK_SLACK = 0.3         // m the park box grows by for the trigger — a truck half a wheel over the line still counts
 // The STAGING ring (owner, 2026-08-02): taking the job swaps the marker's orange spot for the
-// green start threshold. One ring at a time, and its colour is the state — orange means "this is
+// green start threshold. One ring at a time, and its color is the state — orange means "this is
 // where you stop", green means "this is where the clock starts". Same material and style, a 25 m
 // circle (START_ZONE_R), taller in proportion so it still reads as a wall rather than a puddle.
 const _stageRingMat = _ringMat(0x3ddc6b)   // green — cross this and you're running
 const _STAGE_RING_H = 8.0      // m
 const _STAGE_RING_SINK = 3.0   // m
 // FEAT-61 delivery target: the same ring at the customer's radius (POI_PARAMS.poiHouseTargetR, the SCORED
-// circle: scoring reads continuous distance from the centre POINT, owner 2026-08-05), plus a centre mark.
+// circle: scoring reads continuous distance from the center POINT, owner 2026-08-05), plus a center mark.
 //
 // Low, but not a kerb: _POI_RING_H's 4 m curtain at a 10 m radius reads as a wall you park inside,
 // and the same proportions at 3 m would be a chimney you cannot see your own throw land in. The
-// first pass went the other way and made it a 1.2 m kerb, which was too easy to blow straight past
+// first pass went the other way and made it a 1.2 m curb, which was too easy to blow straight past
 // at speed — DOUBLED to 2.4 m (owner, 2026-08-15). At 3 m radius that is still something you look
 // down into, just tall enough to break the horizon line from a moving truck.
 // FEAT-276 (DEC-414, owner 2026-11-17): "change the paper halo to green. leave the center white", and the centre
@@ -3615,11 +3615,11 @@ function _retroSignFace (m) {
 }
 // BUG-164: one Group per POI holding its model (or cube) and its yard, culled as a unit past the drawn terrain
 // (_updateMissionRings). Before this every building in the region drew at any range: past the terrain edge it hung
-// in the sky as a fog-coloured silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
+// in the sky as a fog-colored silhouette, and the far ones cost ~28 draw calls and ~15 ms/s of render() CPU.
 const _poiYards = []
 // FEAT-302 (DEC-498 "the driveway ribbon should be a physics surface"; DEC-517 gravel, as built): a ribbon 2 cm over the
 // carved ground (road.js _poiPadCarve, road-carve.js driveRibbon) in the terrain's OWN gravel, what a fully cut bench and
-// the road's shoulder wear (the terrain shader with the cut colour and aSurf rock + engineered, as the bore floor,
+// the road's shoulder wear (the terrain shader with the cut color and aSurf rock + engineered, as the bore floor,
 // BUG-112), and the SAME vertices are its collider.
 const _driveCut = _hexLin(RANGER_PARAMS.terrainCutoutColor ?? 0x757066)
 const _driveGeos = []
@@ -3629,7 +3629,7 @@ const _driveGeos = []
  *
  * FEAT-60: a POI whose roster slot names a model (or a model POOL — the five residences draw
  * from every 'residence'-tagged asset) gets the model; everything else keeps the orange cube.
- * The cube is not an unfinished job — it is the honest placeholder for a type nobody has modelled
+ * The cube is not an unfinished job — it is the honest placeholder for a type nobody has modeled
  * yet, and the auto shops, the food vendor and the stores are all still cube.
  */
 function _rebuildPoiMarkers () {
@@ -3656,7 +3656,7 @@ function _rebuildPoiMarkers () {
     _poiGroup.add(yard)
     _poiYards.push(yard)
     if (q.modelKey) {
-      // receiveShadow too: a building is big enough to catch its neighbours' shadows and its own,
+      // receiveShadow too: a building is big enough to catch its neighbors' shadows and its own,
       // unlike the small thrown mission items FEAT-59's cast-only default was written for.
       const m = spawnModel(q.modelKey, { castShadow: true, receiveShadow: true, variant: q.modelVariant,
         onReady: (inst) => { _wirePoiLamps(q, inst); pumpFaces.attach(q.modelKey, inst) } })   // lamps first: the face clones a lit material
@@ -3828,7 +3828,7 @@ function _spawnSatellite (sat, parent) {
  *
  * THIS IS WHY PAPERS "COULDN'T BE DELIVERED" (owner-reported 2026-08-09). A region holds 11
  * customers (16 then) and a rung-one route visits four of them — but every customer wore a green circle, so
- * twelve of the sixteen targets on screen were decoys. A paper landed dead centre in one of those
+ * twelve of the sixteen targets on screen were decoys. A paper landed dead center in one of those
  * scored nothing and, because the miss read-out is distance-gated, said nothing either. The circle
  * has to mean "this one, now", or it is not a target.
  *
@@ -3836,7 +3836,7 @@ function _spawnSatellite (sat, parent) {
  * paper lands is the delivery confirmation.
  *
  * OFF A ROUTE, NOTHING LIGHTS UP AT ALL (owner, 2026-08-15). The rings used to stay on as a
- * learn-the-neighbourhood affordance, but a target you cannot score is a target that teaches you to
+ * learn-the-neighborhood affordance, but a target you cannot score is a target that teaches you to
  * ignore targets — and it put white circles on the landscape at every moment of the game, including
  * ones that have nothing to do with papers. The ring now means exactly one thing: a paper is owed
  * here, right now.
@@ -4003,7 +4003,7 @@ function _updateMissionRings () {
 const HAUL_DROP_Y   = 3.3   // m above the pad: ~2.6 m over a Ranger's bed floor — the title screen's rock drop
 const HAUL_DROP_GAP = 0.3   // s between pieces, so the impacts never stack
 const HAUL_SETTLE_S = 1.0   // s after the last piece before the job stages — let it land first
-const DROP_SLACK    = 0.6   // m — how far the bed centre may sit off the zone and still open the offers
+const DROP_SLACK    = 0.6   // m — how far the bed center may sit off the zone and still open the offers
 let _haul = null            // { mission, drops, handles, t0, zone } — the live load, or null
 const _haulV = new THREE.Vector3(), _haulQ = new THREE.Quaternion(), _haulQd = new THREE.Quaternion()
 const _UP = new THREE.Vector3(0, 1, 0)
@@ -4084,8 +4084,8 @@ function _haulClear () {
 // tinted by the material: orange, green while your bed is over the zone.
 const DROP_MARK_PAD = 0.3     // m the outline stands off the bed-sized zone on every side
 const DROP_ARROW_LEN = 1.7    // m of pad the arrow takes, beyond the outline
-const _DROP_PX = 200          // canvas px per metre
-function _dropMarkTexture (lx, lz) {          // lx, lz: outline size in metres (along X, along Z)
+const _DROP_PX = 200          // canvas px per meter
+function _dropMarkTexture (lx, lz) {          // lx, lz: outline size in meters (along X, along Z)
   const W = Math.round((lx + DROP_ARROW_LEN) * _DROP_PX), H = Math.round(lz * _DROP_PX)
   const bw = Math.round(lx * _DROP_PX), line = 0.12 * _DROP_PX
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H
@@ -4124,7 +4124,7 @@ function _addDropMark (q) {
     const tex = _dropMarkTexture(lx, lz)
     _dropMatIdle = _dropMat(0xff7a18, tex); _dropMatOver = _dropMat(0x3ddc6b, tex)
   }
-  // Plane in the marker frame: −lx/2 .. lx/2 + arrow along X, centred on the zone.
+  // Plane in the marker frame: −lx/2 .. lx/2 + arrow along X, centered on the zone.
   const geo = new THREE.PlaneGeometry(lx + DROP_ARROW_LEN, lz).rotateX(-Math.PI / 2).translate(DROP_ARROW_LEN / 2, 0, 0)
   const mesh = new THREE.Mesh(geo, _dropMatIdle)
   mesh.position.set(z.x, z.y + 0.03, z.z)
@@ -4260,7 +4260,7 @@ window.__day = () => daySystem   // dev handle — test/cdp-smoke.mjs reads the 
 document.getElementById('park-zone')?.append(document.getElementById('recovery-row'))
 
 // SM-3: every auto shop is a service center (owner, 2026-10-20). Selling a part is money made, so it
-// goes through addSpot like every other mid-run credit; labour goes on the clock like the tow.
+// goes through addSpot like every other mid-run credit; labor goes on the clock like the tow.
 let _servicePoi = null
 let _jobsShop = null   // FEAT-197: the shop whose "go to jobs" put the offers up — declining them goes back to it
 const serviceCenter = new ServiceCenter({
@@ -4285,20 +4285,20 @@ const serviceCenter = new ServiceCenter({
 // (BUG-175), so the PERF-21 prewarm covers both counts.
 // POI_LIGHT.serviceStation.intensity (cd) is the bay's one knob; `at` is the model frame.
 // DEC-228 (owner, 2026-11-15: "its obvious by the cast on the ceiling that the only source is Directly above the truck"):
-// the light stands in the middle of the bay block (between the two bays, over the centre pier's line) at 2.0 m, not 1.1 m
+// the light stands in the middle of the bay block (between the two bays, over the center pier's line) at 2.0 m, not 1.1 m
 // under the ceiling over lift A. There the ceiling straight above it was lit 25× brighter than 3 m away, a hot spot over
-// the truck; 2 m down that ratio is about 6 and the glow centres on the room, so it reads as the whole shop lit. It also
+// the truck; 2 m down that ratio is about 6 and the glow centers on the room, so it reads as the whole shop lit. It also
 // lights the truck's driver side (the service camera's view) and, with the shorter range, puts about a fifth of the old
 // light on the ground outside the -X wall and less out of the doors. Still ONE point light, so no shader changes (a
 // second light would add work to every lit pixel in the world) and the PERF-21 / BUG-175 prewarm is untouched. A
 // downward spot at the strips was tried and rejected: the ceiling went black.
 // FEAT-227 (DEC-229, owner 2026-11-15: "we should add a point source light or two to the gas station fueling area"): the
-// SAME light also serves the fuelling areas. It goes to whichever lit place is nearest the truck, the service bay, the
+// SAME light also serves the fueling areas. It goes to whichever lit place is nearest the truck, the service bay, the
 // gas station's island or a lone pump island, and takes that place's settings. A second light was built and measured
 // (ec9d5d91): +3.4 % GPU active cycles everywhere in the world, day and night, for a light that matters at one place at a
 // time; sharing costs nothing (same light count, same shaders). The catch: at a pump right beside a service station
 // only the nearer of the two is lit, and the light hops when the truck crosses the halfway line.
-// Fuelling areas: under the canopy it hangs 1.2 m below the 4.6 m soffit, over the island (the DEC-228 lesson: a light
+// Fueling areas: under the canopy it hangs 1.2 m below the 4.6 m soffit, over the island (the DEC-228 lesson: a light
 // just under a ceiling paints a hot spot on it); on a lone island it sits over the pumps just under the sign box (3.5 m).
 // Warm white as the soffit lenses (StationLamp). Keyed by q.modelKey; `at` in the model frame.
 const POI_LIGHT = {
@@ -4419,9 +4419,9 @@ initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold: (
 // ── FEAT-61: the throw ────────────────────────────────────────────────────────
 // Hold F to aim, release to throw. The mission (Phase E) consumes landing points; this section only
 // produces them, which is why the ballistics live in throw.js and can be gated without a renderer.
-// Where the reticle sits, as a fraction of screen height from the top. NOT centred (owner,
+// Where the reticle sits, as a fraction of screen height from the top. NOT centered (owner,
 // 2026-08-05): a throw is an arc, so the point you want to hit is above the point the camera looks
-// at, and a centred reticle made you aim at the ground in front of the truck. Everything that
+// at, and a centered reticle made you aim at the ground in front of the truck. Everything that
 // consumes the aim direction unprojects THROUGH this point, so the reticle cannot lie about where
 // the paper is going.
 const AIM_RETICLE_Y = 0.25
@@ -4562,7 +4562,7 @@ function _scoreLanding (hit) {
       // read-out quotes the money it just earned rather than a percentage the player has to convert
       // in their head. `scored.pay` is banked money — the fare is not in it, because that depends
       // on when you finish and the route can still take it back.
-      // FEAT-282: the word and its colour, then the dollars: "great accuracy - $0.12", "bullseye - $0.12".
+      // FEAT-282: the word and its color, then the dollars: "great accuracy - $0.12", "bullseye - $0.12".
       const t = accuracyTier(scored.q, scored.dist)
       _showThrowReadout(`<span style="color:${t.color}">${t.word}${t.word === 'bullseye' ? '' : ' accuracy'} - $${formatMoney(scored.pay)}</span>`)
     } else if (scored.already) {
@@ -4826,8 +4826,8 @@ missionSystem = new MissionSystem({
   getSeed:  () => worldSeed,
   getCar:   _carTelemetry,
   // FEAT-43: the story region, when one is live. Confines the whole mission inside the wall and
-  // anchors the planner window on the region centre instead of letting it follow the car. Null in
-  // free roam, which leaves Quick Job's original player-centred behaviour exactly as it was.
+  // anchors the planner window on the region center instead of letting it follow the car. Null in
+  // free roam, which leaves Quick Job's original player-centered behavior exactly as it was.
   getRegion: () => storySystem?.region() || null,
   teleport: (x, z, heading) => teleportToGround(x, z, heading, 0.5),
   // FEAT-46: accepting a job moves the spawn to where the run begins — the POI pad you're parked on,
@@ -5083,7 +5083,7 @@ const _snackShop = () => {
 const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump'].includes(_dayStop()) ? null
   : e.id !== TUT_SNACK ? 'Katie asked for the peanuts' : _snackOnBoard() ? 'one bag will do' : null
 /** FEAT-288 P3b: within reach of the snack's station — Katie's waypoint card takes a drop there and nowhere else. */
-const TUT_SNACK_WAYPOINT_M = 150   // m — the station's own road point is well inside; a pad's row-centred drop lands on it
+const TUT_SNACK_WAYPOINT_M = 150   // m — the station's own road point is well inside; a pad's row-centered drop lands on it
 const _nearSnack = (p) => { const q = _snackShop(); return !!q && Math.hypot(p.x - q.x, p.z - q.z) < TUT_SNACK_WAYPOINT_M }
 /** Katie's map beat's ring on the station's list row: its POI id into the card's {snack}. */
 const _fillSnack = (cards) => cards.map(c => c.hi ? { ...c, hi: c.hi.map(q => q.replace('{snack}', _snackShop()?.id ?? '')) } : c)
@@ -5813,11 +5813,11 @@ const _boardView = {
   },
   status (poiId) {
     const now = daySystem.clockH()
-    // FEAT-101: a budget giver with nothing on offer right now is still a giver — a grey diamond.
+    // FEAT-101: a budget giver with nothing on offer right now is still a giver — a gray diamond.
     if (!offerBoard.isGiver(poiId)) return { source: false, family: null, families: [] }
     // Per frame per diamond, so this must not PLAN: it drops only offers already known to have no
-    // route (planDistinct memoises null on the offer). The hover card and the prompt do the full
-    // _takeableOffers check, so a dead offer greys its diamond the first time it is looked at.
+    // route (planDistinct memoizes null on the offer). The hover card and the prompt do the full
+    // _takeableOffers check, so a dead offer grays its diamond the first time it is looked at.
     const live = _jointQuiet(poiId, now) ? [] : offerBoard.offers(poiId, now).filter(o => o.route !== null)
     // FEAT-210: every family on offer, once each, in offer order — the map splits the diamond by them.
     const families = [...new Set(live.map(o => offerBoard.spec(o)?.family).filter(Boolean))]
@@ -6020,7 +6020,7 @@ function _takeableOffers (poiId, now) {
 
 /**
  * FEAT-67: price one board offer — the offer→mission callback the parked panel and the map's hover
- * card share. Memoised ON THE OFFER (offerBoard.clearRoutes drops it with the network), so hovering
+ * card share. Memoized ON THE OFFER (offerBoard.clearRoutes drops it with the network), so hovering
  * back and forth or cycling the panel plans each offer once. Deterministic: the planner draws from
  * the offer's own seeded stream. Papers return null — Larry's tour is the paper route's to plan.
  */
@@ -6028,7 +6028,7 @@ function _planOffer (offer) {
   if (!offerBoard || !offer) return null
   const sp = offerBoard.spec(offer)
   if (sp?.family === 'papers') return null
-  // planDistinct resolves "no two offers at a POI are the same job" oldest-first and memoises on the
+  // planDistinct resolves "no two offers at a POI are the same job" oldest-first and memoizes on the
   // offer; _planOne is the planner for ONE offer, told which destination POIs to avoid.
   return offerBoard.planDistinct(offer, _planOne)
 }
@@ -6120,7 +6120,7 @@ function _openOffers (poi, offers) {
 
 /**
  * Is the truck in POI `q`'s parking spot? FEAT-88: a haul giver's is its drop zone, with your BED
- * over it — that is where the load lands. Anything else (FEAT-318, DEC-474): the truck's centre in its PARK box —
+ * over it — that is where the load lands. Anything else (FEAT-318, DEC-474): the truck's center in its PARK box —
  * the model's (the store's stalls, the lift) or the shoulder strip in front of the pad. A POI with neither has no spot.
  */
 function _inPoiSpot (q) {
@@ -6232,7 +6232,7 @@ function _fetchHomeLabel (m) {
 // THE PROMPT'S SPEED GATE IS 20 kph (owner, 2026-07-30) — deliberately different from the POI
 // prompt's any-speed rule right above. The two prompts are different kinds of thing: a POI is a
 // LANDMARK you can see from the road, so its prompt is an instruction that must read as you go past;
-// a campsite is a JUDGEMENT about the ground you are on, and the vibe bar it carries is only
+// a campsite is a JUDGMENT about the ground you are on, and the vibe bar it carries is only
 // meaningful when you are crawling along looking for a spot. Advertising a live score at 80 kph
 // would be noise, and would put a meter on the driving HUD (SM-INV-3).
 const CAMP_PROMPT_KPH = 20
@@ -6992,7 +6992,7 @@ function _updateParkTriggers (zParked = false) {
   // POI, and a bed beats the cab) but yields to a campable site mid-hunt — the bar is what the
   // player is reading.
   const moms = !site && _atMomsHouse()
-  // The truck is no bed while it stands on the road (owner, 2026-10-20): its centre has to be off the
+  // The truck is no bed while it stands on the road (owner, 2026-10-20): its center has to be off the
   // ribbon — on the shoulder or further out — before the cab will do for a night.
   const onRoad = seeking && !site && !moms && _truckOnRibbon()
 
@@ -7100,7 +7100,7 @@ function _cardBackButton () {
     ?? (_campUi && (_campUi.truck || _campUi.moms) ? up('cp-break') : null)
 }
 
-/** The truck's centre is on a road's paved ribbon (camp.js's own pavement test, nearRoadInfo). */
+/** The truck's center is on a road's paved ribbon (camp.js's own pavement test, nearRoadInfo). */
 function _truckOnRibbon () {
   return campSystem.nearRoadInfo(vehicleState.position.x, vehicleState.position.z).onSurface
 }
@@ -7220,7 +7220,7 @@ function _updateBarricades () {
     // BUG-172: and only once the deck and the ground under every pose are colliders — near the truck
     // is not enough (a resume, a reset or a slow machine reaches a row before its ground streams).
     if (!row.bodies && d < BARRICADE_ON_M && row.poses.every(({ pos }) => terrainPhysics.hasChunkAt(pos.x, pos.z) && roadPhysics.hasTileAt(pos.x, pos.z))) {
-      // The body sits at the model's bbox centre: half its height up the normal, a centimetre clear.
+      // The body sits at the model's bbox centre: half its height up the normal, a centimeter clear.
       row.bodies = row.poses.map(({ pos, up, q }) => debrisSystem.spawn('roadBarrier', pos.clone().addScaledVector(up, half.y + 0.01), still,
         { spin: still, quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true })).filter(Boolean)
       for (const m of row.meshes) m.visible = false
@@ -7258,7 +7258,7 @@ function _updateOrnaments () {
     }
     const d = Math.hypot(p.x - o.mesh.position.x, p.z - o.mesh.position.z)
     // The body sits at the model's bbox centre: half its height above a base-origin model, at the
-    // origin of a centred one (the beach ball, lifted by its radius).
+    // origin of a centered one (the beach ball, lifted by its radius).
     _ornUp.set(0, half.y - o.lift + 0.01, 0).applyQuaternion(o.mesh.quaternion)
     if (o.body == null && d < ORNAMENT_ON_M && terrainPhysics.hasChunkAt(o.mesh.position.x, o.mesh.position.z)) {   // BUG-172
       const q = o.mesh.quaternion
@@ -7328,7 +7328,7 @@ function _updateWorldItems () {
     const h = _groundItems.get(it) ?? _groundHandle(it)
     const half = debrisSystem.halfExtents(h.kind)
     if (!half) return   // its collider is still loading
-    if (!h.mesh) {   // the far model, posed as debris poses its own: the body origin is the mesh bbox centre
+    if (!h.mesh) {   // the far model, posed as debris poses its own: the body origin is the mesh bbox center
       const m = spawnModel(h.model)
       m.position.copy(debrisSystem.centerOf(h.kind)).negate()
       h.mesh = new THREE.Group().add(m)
@@ -7425,7 +7425,7 @@ function _standRow (row) {
 // ("static until the truck collides with them", owner 2026-11-01). Not noDamage: a hit costs what the
 // wear model says. A body moved smashMoveM or tilted smashTiltRad is SMASHED (latched): past offM it is
 // simply gone, where an unsmashed one stands again as its model. Once the job is over (settled,
-// cancelled, expired) the site goes the moment nothing of it is within offM — never in view.
+// canceled, expired) the site goes the moment nothing of it is within offM — never in view.
 const _siteGroup = new THREE.Group()
 scene.add(_siteGroup)
 let _site = null   // { mission, targets: [{ kind, pos, q, mesh, body, p0, smashed }], halos, guide (paper-route.js TourGuide: the GPS leg, the tour in flight), arrived (FEAT-320: the truck has reached the line) } — or null
@@ -7503,7 +7503,7 @@ function _updateSite () {
     } else if (live && !t.smashed && d < D.onM && terrainPhysics.hasChunkAt(t.pos.x, t.pos.z)) {   // BUG-172
       const half = debrisSystem.halfExtents(t.kind)
       if (!half) continue   // its collider is still loading
-      // The body (bbox-centred) half its height above the stand-in's base, a centimetre clear.
+      // The body (bbox-centered) half its height above the stand-in's base, a centimeter clear.
       t.p0 = new THREE.Vector3(t.pos.x, t.pos.y + half.y + 0.01, t.pos.z)
       t.body = debrisSystem.spawn(t.kind, t.p0, still, { spin: still, quaternion: { x: t.q.x, y: t.q.y, z: t.q.z, w: t.q.w }, pinned: true })
       if (t.body != null) { physicsEngine.sleep(t.body); t.mesh.visible = false }
@@ -7646,7 +7646,7 @@ const CAMPFIRE_BURN_H = 2   // a camp fire burns two hours unattended (owner 202
 function _sleepAtCamp () {
   if (!_campUi || _campBusy) return
   let hours = parseInt(document.getElementById('cp-hours')?.value ?? '8', 10) || 8
-  // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is greyed until the slider reads it
+  // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is grayed until the slider reads it
   // (_syncSleepRow) — and runs to the alarm exactly.
   if (_firingDay()) hours = _eveningSleepH()
   const vibe = _campVibe(_campUi)
@@ -7755,7 +7755,7 @@ function _syncSleepRow () {
   }
 }
 
-// Ground flavour for the confirm face's stats line. Both cuts sit well inside camp.js's two
+// Ground flavor for the confirm face's stats line. Both cuts sit well inside camp.js's two
 // spread thresholds — campMaxUnevenM 1.2 m (where the flatness SCORE reaches zero) and
 // campGateUnevenM 1.5 m (where the site stops being campable at all) — so by the time the word
 // reads "hilly" the yellow segment is already nearly gone, and the two agree.
@@ -7850,14 +7850,14 @@ function _renderCampUI () {
       const sp = st.site.spread
       const ground = sp <= CAMP_FLAT_M ? 'dead flat' : sp <= CAMP_TILT_M ? 'inclined' : 'hilly'
       // The view word rides the same rule as "fishable": a poor outlook is simply not mentioned,
-      // because a greyed "no view" would read as a promise the site broke rather than a fact.
+      // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
       body.innerHTML = `<span class="cp-stat">vibe ${(vibe * 100) | 0}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
         + ` &middot; <span class="cp-trees">${st.site.trees} trees</span>`
-        // No water ⇒ the word is simply absent. A greyed "fishable" would read as a broken promise.
+        // No water ⇒ the word is simply absent. A grayed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
     } else if (st.mode === 'prep') {
@@ -7917,7 +7917,7 @@ document.getElementById('cp-cancel')?.addEventListener('click', _closeCampUi)
 document.getElementById('cp-break')?.addEventListener('click', _breakCamp)
 document.getElementById('cp-sleep')?.addEventListener('click', () => {
   if (!_campUi) return
-  // DEC-357 / DEC-426: the tutorial's night is not preset: the player sets mom's alarm (Sleep is greyed until it reads it).
+  // DEC-357 / DEC-426: the tutorial's night is not preset: the player sets mom's alarm (Sleep is grayed until it reads it).
   _campUi = { ..._campUi, mode: 'sleep' }
   _renderCampUI()
 })
@@ -8114,7 +8114,7 @@ function _renderMissionUI () {
         + (j.fromPoi ? '' : `<span class="mp-dim">green pin is the start &mdash; you'll be moved there</span>`))
       // FEAT-46: the offer is exactly three actions — decline · regenerate · accept.
       // FEAT-53: on a PAID (POI) job the regenerate button is hidden outright — a dead button is
-      // worse than no button. The mission.js PAID_JOB_DO_OVERS guard stays behind it as defence
+      // worse than no button. The mission.js PAID_JOB_DO_OVERS guard stays behind it as defense
       // against a devtools click; Quick Job (the unpaid calibration rig) keeps the button.
       btn('mp-accept', true); btn('mp-decline', true); btn('mp-retry', false); btn('mp-map', true)
       btn('mp-regen', !j.fromPoi)
@@ -8378,7 +8378,7 @@ function _renderPaperUI () {
       // the rank bar under it reads time against par.
       // FEAT-311 (owner 11-20): first, the road distance to the next house, the last house's in parentheses — the job
       // HUD's form (BUG-205 follow-up), "to go" once they are the same house. km() keeps two decimals in the pinned
-      // monospace font, so the centred box holds its width as the numbers fall; _hudText writes only a changed line.
+      // monospace font, so the centered box holds its width as the numbers fall; _hudText writes only a changed line.
       const left = p.distancesLeft(vehicleState.position.x, vehicleState.position.z)
       const toGo = !left ? '' : km(left[0]) === km(left[1]) ? `${km(left[0])} to go · ` : `${km(left[0])} (${km(left[1])}) · `
       _hudText(hudText, toGo + `${p.delivered()} / ${p.route.customers.length} delivered   `
@@ -8549,7 +8549,7 @@ function _updateJobBlock () {
   const block = document.getElementById('job-block')
   if (!block || !_roamerHome) return
   _syncBackLabel()
-  document.body.classList.toggle('rolling', !vehicleState.parked)   // DEC-570: moving greys the symbols (CSS) but the tent
+  document.body.classList.toggle('rolling', !vehicleState.parked)   // DEC-570: moving grays the symbols (CSS) but the tent
   const job = missionSystem?.isOnJob() ? missionSystem.mission : paperRouteSystem?.isCarrying() ? paperRouteSystem.run : null
   if (job !== _jbJob) { _jbJob = job; _jbCard = job ? _liveCard() : null; _jbAuto = !!_jbCard }
   const card = _jbCard
@@ -8873,7 +8873,7 @@ if (USE_NETWORK_WORKER && typeof Worker !== 'undefined') {
         // BUG-76: a positional adopt does not bump the generation, yet it can still re-shape road
         // inside chunks already carved (a window-dependent T promotion, measured flipping 114 m from
         // the car). Left alone, the mesh + heightfield + road trimesh keep the OLD road while the
-        // wheels read the new analyticHeight — tyres sink, the chassis rides the stale collider.
+        // wheels read the new analyticHeight — tires sink, the chassis rides the stale collider.
         // adoptNetwork() diffed the swap and has already re-sliced, so both consumers rebuild
         // against the adopted network. Driving budget (burst:false): these land ≥100 m out.
         const dirty = roadSystem.lastAdoptDirty()
@@ -8896,7 +8896,7 @@ if (USE_NETWORK_WORKER && typeof Worker !== 'undefined') {
       // just cleared — a road spline drawn through open air, the truck resting on whatever the
       // uncarved ground left behind. Driving away and back masked it because a chunk streamed in
       // LATER re-carves against a by-then-sliced network. Re-slice first, then rebuild.
-      roadSystem.update(roadStreamCenter())   // adopted window ⇒ short-circuits the rebuild, just re-slices (PERF-33: the SAME centre play streams by, or the band would differ and re-dispatch)
+      roadSystem.update(roadStreamCenter())   // adopted window ⇒ short-circuits the rebuild, just re-slices (PERF-33: the SAME center play streams by, or the band would differ and re-dispatch)
       if (terrainSystem) {
         terrainSystem.reinitWorker(worldSeed, RANGER_PARAMS)
         terrainSystem.rebuildAllChunksFromWorker()
@@ -9043,7 +9043,7 @@ await _reseatTruckAtSpawn()
 perfMark('init: spawn reseated')  // D-arc
 
 // ── Collider wireframe overlay (physics-debug.js) ─────────────────────────────
-// Replaced the 14 orange probe spheres (2026-08-15): those visualised the retired
+// Replaced the 14 orange probe spheres (2026-08-15): those visualized the retired
 // getBodyContactPoints probes; the wireframes draw the ACTUAL engine colliders.
 // Backtick toggles them from debug.js's own backtick listener, under the panel's lockout (R-13).
 document.addEventListener('keydown', e => {
@@ -9222,7 +9222,7 @@ const KICK_UNDERRUN = 0.5               // m of incline buried below it
 const KICK_HALF_W   = 3                 // m — 6 m wide, the lab ramp's width
 const KICK_GAP      = 11.3              // m (~37 ft) — lip to the cube's near face
 
-/** Build the kick ramp with its lip at xLip, centred on z, rising toward −X (the run-up's direction). */
+/** Build the kick ramp with its lip at xLip, centered on z, rising toward −X (the run-up's direction). */
 function _buildKick (xLip, z) {
   const tan = Math.tan(KICK_ANGLE), h = KICK_LEN * tan, y0 = -KICK_UNDERRUN * tan
   const x0 = xLip + KICK_LEN + KICK_UNDERRUN, zL = z - KICK_HALF_W, zR = z + KICK_HALF_W
@@ -9276,7 +9276,7 @@ function _showPauseMenu () {
   const restartBtn = document.getElementById('pm-restart')
   if (restartBtn) restartBtn.style.display = scenarioSystem.isActive() || _paperScenario ? '' : 'none'
   if (storyBtn) storyBtn.style.display = _paperScenario ? 'none' : ''   // FEAT-62: out of a scenario is the main menu
-  // FEAT-42: save & exit is a story-run button, greyed out with its reason while the run can't save.
+  // FEAT-42: save & exit is a story-run button, grayed out with its reason while the run can't save.
   // FEAT-146: an ended run (the crash's beat before its card) has nothing left to save or throw in.
   const live = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !_paperScenario   // FEAT-62: nothing to save or throw in
   const towel = document.getElementById('pm-towel')
@@ -9337,7 +9337,7 @@ const scenarioSystem = new ScenarioSystem({
 
 // The light columns: the POI curtain material (_ringMat — vertical alpha ramp, lit, no
 // depth write) on a thin open cylinder, one each side of the road. Tall enough to read over a crest
-// from a few hundred metres; sunk so a slope can never open a gap under one.
+// from a few hundred meters; sunk so a slope can never open a gap under one.
 const _scnColMat = {
   start:  _ringMat(0xffffff, 0.55),
   gate:   _ringMat(0x2fe6ff, 0.55),
@@ -9473,7 +9473,7 @@ function _paperScenarioOver (kind) {
 // StorySystem owns the whole story-mode lifecycle (src/story.js). main.js only supplies the `deps`
 // adapter so story.js stays free of engine imports; the region radius is story.js's own constant.
 //
-// The mode's defining behaviour is the ROUTING FREEZE: behind the entry loading screen the play
+// The mode's defining behavior is the ROUTING FREEZE: behind the entry loading screen the play
 // RoadSystem is widened to the whole region, every connection in it is warmed on the road Worker,
 // the network is registered once at that wide radius, and thereafter the frame loop makes NO
 // roadSystem.update() calls at all (see isRoutingFrozen() at the call site in
@@ -9486,10 +9486,10 @@ const storySystem = new StorySystem({
   isWorldLoaded: (seedStr) => _isWorldLoaded(seedStr),
   applySeed: (v) => applyWorldSeed(v),     // resolves true when the rebuild + reseat have settled, false if they threw
   reseat: () => _reseatTruckAtSpawn(),     // resolves when the truck is seated at the spawn
-  // BUG-152: the region centre is the SEED's spawn — resolveSpawn's own point, memoised (a hit right after the settle),
-  // pure in the seed (test/world-determinism.mjs link 1) and the same point every headless story gate centres on
+  // BUG-152: the region center is the SEED's spawn — resolveSpawn's own point, memoized (a hit right after the settle),
+  // pure in the seed (test/world-determinism.mjs link 1) and the same point every headless story gate centers on
   // (spawnDecision). Not the truck: the seat lifts it ≤ 14 cm off along the slope normal, and a failed seat left it at
-  // the menu world's spawn, a few hundred metres away.
+  // the menu world's spawn, a few hundred meters away.
   // Queued behind the in-flight seat: _rebuildFullNow has no await before its reseat, so the seat is on _reseatChain
   // 150 ms after applySeed. Story's slow-settle fallback calls this mid-settle; it then waits for the seat and hits the
   // memo, rather than running a second resolveSpawn across the seat's setRadius/buildNow (or on the old seed's roads).
@@ -9498,7 +9498,7 @@ const storySystem = new StorySystem({
     return _reseatChain.then(at, at).then(({ position: p }) => ({ x: p.x, z: p.z }))
   },
   // THE SEED DECIDES WHERE THE WORLD IS, AND NOTHING ELSE (owner, 2026-08-11). A free-roam teleport
-  // leaves a spawn override behind, and _reseatTruckAtSpawnInner honours it ahead of resolveSpawn —
+  // leaves a spawn override behind, and _reseatTruckAtSpawnInner honors it ahead of resolveSpawn —
   // so without this, entering story mode seats the truck wherever you last teleported and the region
   // centre (and therefore every POI) follows the player instead of the seed. See _spawnOverride.
   clearSpawnOverride: () => { _spawnOverride = null },
@@ -9840,7 +9840,7 @@ const LOAD_HINT_STORY = 'the whole region is routed once, up front — after thi
 function _enterStageLoad (text, hint = '') {
   _hideMainMenu()
   menuStage.setActive(true)
-  menuStage.setMenuShift(false)   // the menu is gone: the truck slides back to the centre of the frame
+  menuStage.setMenuShift(false)   // the menu is gone: the truck slides back to the center of the frame
   _simHeld = true
   document.body.classList.add('stage-on')
   const cap = document.getElementById('load-caption')
@@ -9977,7 +9977,7 @@ for (const id of ['pm-restart', 'sp-restart', 'sp-menu']) {
 // FEAT-67: CANCEL the job in hand — canon: the player phones the customer and cancels on them. The
 // only thing that cancels a job (owner, 2026-09-27): leaving the route or region never does, and the
 // pause menu's exits end the whole run rather than cancel. The giver's slot then locks for the
-// offer's FULL expiry length from now — cancelling an offer that already expired is not free.
+// offer's FULL expiry length from now — canceling an offer that already expired is not free.
 //
 // THE BUTTON is "abandon job", sitting to the right of the run timer in #mission-hud / #paper-hud
 // (owner, 2026-10-02 — it used to be a pause-menu entry). ONE element, moved into whichever HUD is
@@ -10342,7 +10342,7 @@ function _endRun (kind) {
 
 /**
  * FEAT-163: is the camera (the listener) inside a bore? The surface resolver's own ownership rule: on a
- * bore span of the nearest run, and below the tube's apex. Read-only; carveHint is memoised per cell.
+ * bore span of the nearest run, and below the tube's apex. Read-only; carveHint is memoized per cell.
  */
 function _listenerInBore () {
   if (_labActive || !roadSystem) return false
@@ -11096,7 +11096,7 @@ function loop (t) {
 
   // FEAT-47: the story day clock stepped inside the fixed step above (FEAT-113) — here we only
   // hand its two outputs on. Both are PER FRAME, not on the 10 Hz HUD block: a 200 ms doze is
-  // over in a dozen frames, so a 100 ms cadence would quantise the eyelids into a stutter and let
+  // over in a dozen frames, so a 100 ms cadence would quantize the eyelids into a stutter and let
   // the attenuation lag the blink. Two style writes on cached elements — cheap enough to afford.
   setControlAttenuation(daySystem.attenuation())   // identically 1 outside a doze
   setSteerRateScale(daySystem.steerRateScale())    // 1 when rested
@@ -11107,7 +11107,7 @@ function loop (t) {
   // near-boundary pulse runs at a rate a 10 Hz poll would stutter).
   _updateRankTimer()
   _updateJobDue()
-  _updateJobPromise()   // R-17: the reward / deed lines, coloured live
+  _updateJobPromise()   // R-17: the reward / deed lines, colored live
 
   // FEAT-22: water submersion flag — CG vs the local water surface (pond plane). Once per render
   // frame (not per physics substep): v1 only SETS the flag; nothing in stepPhysics consumes it yet.
@@ -11173,17 +11173,17 @@ function loop (t) {
     terrainSystem?.onStreamJump()
     propSystem?.onStreamJump()
   }
-  // FEAT-06: keep the sun's shadow frustum centred on the view, else only tiles near origin get
+  // FEAT-06: keep the sun's shadow frustum centered on the view, else only tiles near origin get
   // shadows. QUAL-02: the direction now comes from SkySystem.sunDirection (so shadows align with the
   // visible sun in the sky) — place the light along that direction at a fixed standoff, target the
-  // centre. A day/night cycle that animates the sun elevation moves the shadows for free.
+  // center. A day/night cycle that animates the sun elevation moves the shadows for free.
   // PERF-06: skip the follow entirely when the Quality tier disabled shadows (sun.castShadow=false) —
-  // there is no shadow map to centre, so the matrix writes would be wasted work.
+  // there is no shadow map to center, so the matrix writes would be wasted work.
   if (sun.castShadow) {
     const sunDir = skySystem.sunDirection
-    // BUG-29: texel-snap the follow centre. The ortho shadow camera is re-centred on the continuous
+    // BUG-29: texel-snap the follow center. The ortho shadow camera is re-centered on the continuous
     // streamCenter every frame; un-snapped, the 2048² map's texel grid slides sub-texel under the
-    // geometry → swimming/dithering shadow edges. Quantise the centre to one shadow-texel increment in
+    // geometry → swimming/dithering shadow edges. Quantize the center to one shadow-texel increment in
     // the LIGHT's view basis (its right/up axes are the shadow-map axes), so the sampling grid stays
     // world-locked. forward = pos→target dir = +sunDir (toward the sun); up = world Y, so
     // right = worldUp × forward lies in the ground plane and matches Three's lookAt basis.
@@ -11192,13 +11192,13 @@ function loop (t) {
     if (_shadowRight.lengthSq() < 1e-8) _shadowRight.set(1, 0, 0)   // degenerate: sun straight overhead
     _shadowRight.normalize()
     _shadowUp.copy(_shadowFwd).cross(_shadowRight).normalize()
-    // Centre on the TRUCK, not the streaming/camera centre. The frustum is now truck-sized (±40 m,
+    // Center on the TRUCK, not the streaming/camera center. The frustum is now truck-sized (±40 m,
     // see QUALITY_PRESETS) because the truck is very nearly the only caster, so it has to track the
     // caster rather than the view — in freecam the truck keeps its shadow while you fly away, and
     // when parked, panning the camera no longer re-arms the shadow pass (PERF-16) for nothing.
     // Carry the truck's Y too (this used to pin y=0): with a tight frustum and a 200 m standoff, a
-    // truck a few hundred metres up a mountain would otherwise sit near or past the shadow camera's
-    // near plane. Snapping still quantises the R/U components below, so the grid stays world-locked.
+    // truck a few hundred meters up a mountain would otherwise sit near or past the shadow camera's
+    // near plane. Snapping still quantizes the R/U components below, so the grid stays world-locked.
     _shadowCenter.copy(vehicleState.position)
     const snapR = Math.round(_shadowCenter.dot(_shadowRight) / SHADOW_TEXEL) * SHADOW_TEXEL
     const snapU = Math.round(_shadowCenter.dot(_shadowUp)    / SHADOW_TEXEL) * SHADOW_TEXEL
@@ -11216,7 +11216,7 @@ function loop (t) {
     sun.target.updateMatrixWorld()
 
     // PERF-16: re-arm the on-demand shadow render only when the shadow could actually change.
-    //   1. texel-snapped frustum centre moved (camera crossed a shadow texel),
+    //   1. texel-snapped frustum center moved (camera crossed a shadow texel),
     //   2. the sun/key-light direction moved (day/night cycle is future work — this trigger batches
     //      shadow refreshes to however often SkySystem moves the sun; no per-frame updates when it's
     //      static, no plumbing when it starts moving),
@@ -11253,7 +11253,7 @@ function loop (t) {
 
     // ── Terrain cascade follow (`sunFar`) ──────────────────────────────────────────────────────
     // Same texel-snapped construction as above, with two deliberate differences:
-    //  1. It centres on the STREAM centre (camera in freecam, truck otherwise), not on the truck.
+    //  1. It centers on the STREAM centre (camera in freecam, truck otherwise), not on the truck.
     //     This map exists to shade the VIEW — a mountain 200 m away casting into the valley you are
     //     looking at is the whole point — whereas the near map exists to track the one caster.
     //  2. It snaps to SHADOW_FAR_SNAP (64 m), not to one texel. At 0.25 m/texel a texel-grade snap
@@ -11288,7 +11288,7 @@ function loop (t) {
     }
   }
   // FEAT-31: in the testing lab NONE of the worldgen streaming block below runs. The lab is where
-  // vehicle behaviour is measured, so leaving terrain/road/prop/water generation churning in the
+  // vehicle behavior is measured, so leaving terrain/road/prop/water generation churning in the
   // background would put its cost inside every measurement — and hiding the meshes (which
   // enterLab also does) buys only the draw calls, not the generation. Gate the WORK, not just the
   // pixels. Nothing is disposed, so leaving the lab re-streams from warm caches.
@@ -11339,7 +11339,7 @@ function loop (t) {
   // Day/night SUN GENERATION. The baked atlas is a projection along the key light, so as the cycle
   // swings the sun those projections go stale — without this, tree shadows point at dawn all day.
   // Policy lives here (the bake system deliberately does not track live chunks):
-  //   · trigger on DRIFT IN METRES (shadowDriftFor), not on shear or on an angle — see there;
+  //   · trigger on DRIFT IN METERS (shadowDriftFor), not on shear or on an angle — see there;
   //   · never start a roll while the previous one is still draining, so a fast clock self-throttles
   //     to the slicer's rate instead of queueing without bound;
   //   · plus a wall-clock floor, so a debug dayLengthSec of 5 s can't saturate the baker;
@@ -11360,7 +11360,7 @@ function loop (t) {
   }
   _pt = performance.now()
   // PERF-33: clear atlas tiles that still hold a departed chunk's shadows (toroidal slot reuse) the
-  // moment the window moves — early-outs unless the stream centre changed chunk.
+  // moment the window moves — early-outs unless the stream center changed chunk.
   if (shadowBake && !_labActive) shadowBake.syncCenter(Math.floor(streamCenter.x / CHUNK_SIZE), Math.floor(streamCenter.z / CHUNK_SIZE))
   if (shadowBake && shadowBake.hasWork() && !_labActive) { perfEvent('shadow.bake'); shadowBake.update(_streamBudget.deadline()) }   // PERF-26 tag
   if (terrainBake && !_labActive) terrainBake.update(terrainSystem._material, terrainSystem._chunkMap, vehicleState.position, Math.floor(streamCenter.x / CHUNK_SIZE), Math.floor(streamCenter.z / CHUNK_SIZE))
@@ -11533,7 +11533,7 @@ function loop (t) {
     if (missionSystem && (missionSystem.state === 'countdown' || missionSystem.state === 'staging'
                           || missionSystem.state === 'running' || missionSystem.state === 'loading'
                           || (missionSystem.state !== 'done' && (_tutDrive() || _waypointOn())))) _renderMissionUI()
-    // FEAT-88: a load whose job is gone (cancelled, exited, a new run) leaves with it.
+    // FEAT-88: a load whose job is gone (canceled, exited, a new run) leaves with it.
     if (_haul && (!missionSystem?.isOnJob() || missionSystem.mission !== _haul.mission)) _haulClear()
     // FEAT-96: …and so does a freight load, on delivery, clean-up or a new run. (A debug load has no
     // mission and stays until replaced.) The weld dies with the body.

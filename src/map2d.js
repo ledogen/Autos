@@ -63,7 +63,7 @@ const MAP_RADIUS_MAX = 2000
 // HOW FAR OUT THE MAP MAY ZOOM (owner, 2026-09-14: "limit map minimum zoom so we don't freeze
 // framing a huge region"). The freeze is a WORLD-SPAN cost, not a pixel cost: every contour cell,
 // cover texel, road polyline and glyph in view is walked per redraw, so the bill scales with the
-// square of the metres on screen and is indifferent to how big the window is. The cap is therefore
+// square of the meters on screen and is indifferent to how big the window is. The cap is therefore
 // stated as a world span and converted to a px/m floor against the live sheet — a small window and
 // a large one both stop at the same amount of WORLD.
 //
@@ -91,7 +91,7 @@ const RESTREAM_MOVE   = 300    // m — floor; see _anchorDrifted (threshold sca
 
 // ── Topographic paper (the map's whole visual identity) ───────────────────────────────────────
 // The map is drawn as a USGS/Forest-Service quadrangle: pale green vegetated ground, burgundy
-// contours off the binned coarse-height field, black-cased roads. Every colour below is picked
+// contours off the binned coarse-height field, black-cased roads. Every color below is picked
 // against the paper green, not against the old dark canvas — anything light-on-dark (the road
 // stroke, the crossing dots, the scale bar) had to be re-inked when the ground went pale.
 // Vegetated ground. Sampled off the owner's USGS reference sheet (2026-08-15): the brightest,
@@ -122,7 +122,7 @@ const INDEX_W       = 0.85        // px — index contour weight
 const ROAD_INK      = '#0b0b0b'   // roads — solid black, for maximum contrast against the sheet
 const ROAD_W        = 2.2         // px — road stroke weight
 // Bored stretches — the road, seen through the hill. OPAQUE on purpose: as 38%-black alpha this
-// took its colour from whatever happened to be underneath, so the moment another layer painted
+// took its color from whatever happened to be underneath, so the moment another layer painted
 // road-black under it (the camp-zone casing pass did exactly that) the bore rendered solid black
 // and the bug looked like it lived in the tunnel code. This value is the exact composite of that
 // alpha over PAPER_GREEN, so it is byte-identical on bare paper and immune everywhere else.
@@ -167,14 +167,14 @@ const INDEX_EVERY   = 5           // every Nth contour is an index contour (so 5
 const MAP_LABEL_FONT = `'Open Sans', 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif`
 
 
-// Contour interval, metres — a CONSTANT, the way a printed quadrangle states one interval for the
+// Contour interval, meters — a CONSTANT, the way a printed quadrangle states one interval for the
 // whole sheet (owner, 2026-08-11). An earlier pass chose it per redraw from the terrain's slope so
 // lines held a fixed screen spacing at any zoom; that read as the ground changing shape when you
 // scrolled the wheel, which is exactly what a map must never do.
 //
 // The cost of the constant is at the extremes of the zoom range, and it is real: zoomed far out the
 // 10 m lines pack tighter than a pixel and collapse into a burgundy wash. That is the honest
-// behaviour of a fixed-interval sheet viewed at the wrong scale.
+// behavior of a fixed-interval sheet viewed at the wrong scale.
 const CONTOUR_IV = 20
 
 // Height-field sampling. The field is `road._coarseH` — the SAME closure the router prices grade
@@ -220,7 +220,7 @@ const HILLSHADE_K   = 2.2              // gradient → shade gain; ~1.0 saturate
 // The raster is keyed to a FIXED WORLD LATTICE, never to the view. Same discipline as the terrain
 // and scatter (D-16 window-invariance): a clearing has to have the same shape and the same edge
 // whatever zoom you found it at, and a view-aligned raster would reshape it under the cursor.
-// The three cover bins. Two fill colours only — COVER_HIGH prints the same green as COVER_MED and
+// The three cover bins. Two fill colors only — COVER_HIGH prints the same green as COVER_MED and
 // is told apart by carrying foliage glyphs, which is the reference's own vocabulary (owner,
 // 2026-08-15: "low cover is white, med cover is green and high cover is foliage icon").
 const COVER_LOW  = 0
@@ -253,7 +253,7 @@ const COVER_COUNT_BLUR = 4
 // ── Water ─────────────────────────────────────────────────────────────────────────────────────
 // Rivers and ponds, straight off the play WaterSystem (injected — see the getWater ctor option).
 // Both queries are cell-cached inside that system, so this is a fetch and not a generation pass.
-const WATER_INK     = '#4da2e8'   // stream centreline + pond outline — the reference's blue
+const WATER_INK     = '#4da2e8'   // stream centerline + pond outline — the reference's blue
 const WATER_FILL    = '#bcdcf5'   // pond body
 const WATER_W       = 1.6         // px — stream stroke weight
 const WATER_MARGIN  = 200         // m — bbox slop so a stream entering from off-sheet is drawn
@@ -287,7 +287,7 @@ const GLYPH_MIN_PX   = 16
 // the two were the same idea, and left it covering 0.47% of ground.
 
 // ── Background overscan ───────────────────────────────────────────────────────────────────────
-// The cached background is rendered OVERSCAN× the screen in each axis, centred on the view, so
+// The cached background is rendered OVERSCAN× the screen in each axis, centered on the view, so
 // half a screen of map already exists off every edge. Mid-drag, render() blits that bitmap at an
 // offset (the sharp redraw waits for the gesture to settle — see _deferBgRedraw); at 1× the
 // leading edge had nothing to reveal and scrolled in blank until you let go, which read as the
@@ -310,7 +310,7 @@ const BG_OVERSCAN = 2
 // the same budget, see _stepBackground) and swaps in whole.
 //
 // Ground tiles come in levels of detail: GROUND_TEX texels a side at all levels, a texel of
-// GROUND_TEXEL_M · 2^level metres, and a view uses the finest level whose texel still spans
+// GROUND_TEXEL_M · 2^level meters, and a view uses the finest level whose texel still spans
 // GROUND_TEXEL_PX device pixels. That bounds both the tiles a view needs (~100 on a 2066×1200
 // canvas zoomed all the way out) and their memory: the whole-map view used to compose ONE 4 m image
 // of the overscanned sheet per rebuild, ~100 MB at that canvas size.
@@ -351,7 +351,7 @@ const BARRIER_INK   = '#ff965a'   // the old region ring's orange (FEAT-43), now
 const COLLAR        = 30          // px — margin on the top/left/right edges
 const COLLAR_BOTTOM = 56          // px — deeper: it also carries the scale bar + interval note
 const COLLAR_TICK   = 7           // px — length of a grid tick into the margin
-// World size of one index cell, metres. Chosen per frame from this ladder so a cell lands near
+// World size of one index cell, meters. Chosen per frame from this ladder so a cell lands near
 // GRID_CELL_PX on screen — the index has to stay countable across the whole zoom range.
 const GRID_LADDER   = [50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000]
 const GRID_CELL_PX  = 165
@@ -361,7 +361,7 @@ const GRID_LETTERS  = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const CAR_ICON_L = 16.2   // 13.5 + 20 % with the POI icons (FEAT-210)
 // FEAT-210: mission diamonds, half-diagonal in px. Alone (a giver with no pictogram) it is the old
 // 0.4 × icon size; behind a pictogram it is drawn big enough that its tips stand clear of the glyph
-// on all four sides, so the family colour still reads around the icon.
+// on all four sides, so the family color still reads around the icon.
 const DIAMOND_R      = POI_ICON_PX * 0.4
 const DIAMOND_BACK_R = POI_ICON_PX * 0.72
 
@@ -526,8 +526,8 @@ export class Map2D {
         this._streamAt   = null          // THREE.Vector3 the network was last streamed around
         this._streamTimer = 0            // pan-debounce handle
         this._paramTimer  = 0            // road-slider-change debounce handle (live rebuild while open)
-        // FEAT-211: the map opens centred on the truck and follows it, until a pan input (stick, WASD, drag) or a
-        // list pick lets go; the centre key ('c', the pad's stick click) takes it back.
+        // FEAT-211: the map opens centered on the truck and follows it, until a pan input (stick, WASD, drag) or a
+        // list pick lets go; the center key ('c', the pad's stick click) takes it back.
         this._tracking   = false
         this._listId     = null          // the row the list has highlighted (a POI id; a shop's item is 'id#n'), or null
         this._rows       = []            // the list's rows as last built: { id, x, z, poi, shop }, nearest first
@@ -551,7 +551,7 @@ export class Map2D {
         this._pumpTimer   = 0            // setTimeout handle between chunks
         this._pumpToken   = 0            // invalidates in-flight warm polls when a new stream starts
 
-        // View transform: pan = world center of the view; zoom = px per world metre.
+        // View transform: pan = world center of the view; zoom = px per world meter.
         this._panX = 0
         this._panZ = 0
         this._zoom = 0.1
@@ -654,7 +654,7 @@ export class Map2D {
     }
 
     /**
-     * Ensure the map streams at least `r` metres around the pan cursor. Used by story mode so the
+     * Ensure the map streams at least `r` meters around the pan cursor. Used by story mode so the
      * network always extends past the blue route — without this the map looks like it is
      * missing roads the mission "invented", when in fact it simply had not built that far.
      * Only ever grows, and re-streams if the current pass already finished short of the new target.
@@ -668,13 +668,13 @@ export class Map2D {
     }
 
     /**
-     * FEAT-43: in story mode the network is streamed ONCE, around the region centre, and then left
+     * FEAT-43: in story mode the network is streamed ONCE, around the region center, and then left
      * alone (owner, 2026-08-11).
      *
      * Free roam has to chase the pan cursor: the world is unbounded, so the only way to show the
      * road under your cursor is to re-stream around it. A story-mode region is not unbounded —
-     * main.js already asks for `region.r + 200` on open, so a single stream anchored at the centre
-     * covers everything the player can legally reach, and re-centring it on every pan is pure
+     * main.js already asks for `region.r + 200` on open, so a single stream anchored at the center
+     * covers everything the player can legally reach, and re-centering it on every pan is pure
      * churn. Measured on a 2.5 km region: each re-stream update ran ~2.2 s and the map issues one
      * per radius step, and because the window is a DISC being dragged around a region it already
      * covered, an 850 m pan dropped 21 edges off the trailing side while gaining 15 on the leading
@@ -693,7 +693,7 @@ export class Map2D {
     }
 
     /**
-     * BUG-68 — make one stream from the region centre COVER the region, rather than testing whether
+     * BUG-68 — make one stream from the region center COVER the region, rather than testing whether
      * it happens to. Called on open and every frame the map is open, so the map self-manages its
      * story window no matter who opened it.
      *
@@ -738,9 +738,9 @@ export class Map2D {
         return reg ? `${this._getSeed()}|${reg.x}|${reg.z}|${reg.r}` : null
     }
 
-    // The world point the network is streamed around: the region centre when locked, else the pan
+    // The world point the network is streamed around: the region center when locked, else the pan
     // cursor. Single source of truth for both _startStream and the drift checks that trigger it —
-    // if those two disagreed, a locked map would re-stream forever chasing a centre it never moves to.
+    // if those two disagreed, a locked map would re-stream forever chasing a center it never moves to.
     _streamAnchor() {
         const lock = this._regionLock()
         return lock ? { x: lock.x, z: lock.z } : { x: this._panX, z: this._panZ }
@@ -750,7 +750,7 @@ export class Map2D {
     // Always false once a locked region is fully streamed — which is the whole point.
     _anchorDrifted() {
         // BUG-68: a frozen story region is done, permanently. This is the explicit half of the
-        // freeze — the lock already keeps the anchor pinned to the region centre, but stating it
+        // freeze — the lock already keeps the anchor pinned to the region center, but stating it
         // here means no future caller can re-open the question by resetting _streamAt.
         if (this._regionFrozen && this._regionFrozen === this._regionKey()) return false
         if (!this._streamAt) return true
@@ -830,7 +830,7 @@ export class Map2D {
         const sig = this._paramSig()
         if (!this._road || sig !== this._sig) { this._buildRoad(); this._sig = sig }
 
-        // FEAT-211 (owner, 2026-11-13): every open is centred on the truck and follows it.
+        // FEAT-211 (owner, 2026-11-13): every open is centered on the truck and follows it.
         const car = this._getCar()
         this._panX = car.x; this._panZ = car.z
         this._tracking = true
@@ -858,7 +858,7 @@ export class Map2D {
         // Everything the bitmap depends on dirties it at the source: pan/zoom (frameBounds, the
         // gesture debounce), the network (_pump), the world (_buildRoad), water (setWaterNoGo)
         // and the window size (_resize). The view check below catches a close mid-gesture, where
-        // hide() cancelled the settle timer before it could ask for the sharp redraw.
+        // hide() canceled the settle timer before it could ask for the sharp redraw.
         if (this._bgPanX !== this._panX || this._bgPanZ !== this._panZ || this._bgZoom !== this._zoom) this._bgDirty = true
     }
 
@@ -866,7 +866,7 @@ export class Map2D {
      * PERF-52 (owner, 2026-11-16: the first open hangs 0.5–1 s): do the first open's work behind the loading screen.
      * That work is the first background build — the ground's cover raster, the water warm-up, the contours (a 2 s
      * long task on a loaded box, all of it noise2D / coarseHeight in the tiles) — and every tile and cover chunk of it
-     * is memoised, so the first real open then rebuilds from memos in a frame or two. Runs the same world path show()
+     * is memoized, so the first real open then rebuilds from memos in a frame or two. Runs the same world path show()
      * does (_paramSig → _buildRoad, which drops the memos with the old world), on the window laid out but not painted,
      * and starts no network stream: show() does that, as ever. The caller has the body OUT of stage-on (the stage hides
      * #map-window, and a hidden window has no size to build for). Synchronous: it is the loading screen's last step.
@@ -948,7 +948,7 @@ export class Map2D {
 
     /**
      * Close and forget the network: the next show() rebuilds from nothing (_buildRoad clears the
-     * stream state) and re-centres on the car. Called on every world change except story → free
+     * stream state) and re-centers on the car. Called on every world change except story → free
      * roam on the same seed — a stale instance carried across a seed swap drew two worlds' roads.
      */
     reset() {
@@ -972,11 +972,11 @@ export class Map2D {
      *   ← / → (pad LB / RB) flip the offers at the highlighted (or hovered) POI; the pad's D-pad ← / → send nothing here
      *   Enter (pad A)    Shopping: open or close the highlighted shop (a pump has nothing to open). FEAT-234: it no
      *                    longer drops the waypoint — that is N / Y / a click alone
-     *   N (pad Y)        drop the waypoint under the cursor (the pad's is the sheet centre, so a highlighted row's
+     *   N (pad Y)        drop the waypoint under the cursor (the pad's is the sheet center, so a highlighted row's
      *                    place), or clear it when the cursor is on it (_waypointAt). A click on the sheet does the same.
      *   Esc (pad B)      close the open shop; else leave the list — the highlight clears and the map stays put; with
      *                    neither it falls through to main.js, which closes the map
-     *   c (stick click)  back to centred on the truck, tracking
+     *   c (stick click)  back to centered on the truck, tracking
      */
     _onKeyDown(e) {
         if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -1030,8 +1030,8 @@ export class Map2D {
     }
 
     /**
-     * FEAT-211: drop the waypoint at screen (sx, sy) — default the cursor (the mouse's, or the pad's at the sheet centre),
-     * else the sheet centre — or clear it when that point is on the pin (WAYPOINT_HIT_PX). True if main.js acted.
+     * FEAT-211: drop the waypoint at screen (sx, sy) — default the cursor (the mouse's, or the pad's at the sheet center),
+     * else the sheet center — or clear it when that point is on the pin (WAYPOINT_HIT_PX). True if main.js acted.
      */
     _waypointAt(sx = this._hoverX ?? this._sheet().cx, sy = this._hoverY ?? this._sheet().cy) {
         const w = this._getWaypoint(), s = this._sheet()
@@ -1046,7 +1046,7 @@ export class Map2D {
         if (n > 1) this._hoverIdx = ((this._hoverIdx + d) % n + n) % n
     }
 
-    /** FEAT-211: back to centred on the truck, following it. */
+    /** FEAT-211: back to centered on the truck, following it. */
     _centre() {
         const car = this._getCar()
         this._panX = car.x; this._panZ = car.z
@@ -1091,7 +1091,7 @@ export class Map2D {
      *   Shopping  every POI that sells, pumps included, stocked or not (board.shop decides which and words it): its
      *             name, its distance, then its pump price and its "new stock in…" timer. The open shop's items follow
      *             its header in line, each a row of its own for the D-pad: name and price, condition, how long it
-     *             stays, the flavour text. A pump has nothing to open.
+     *             stays, the flavor text. A pump has nothing to open.
      */
     _refreshList() {
         const now = performance.now()
@@ -1251,10 +1251,10 @@ export class Map2D {
         }
     }
 
-    // Begin/restart the chunked stream around the anchor (pan cursor in free roam, region centre in
+    // Begin/restart the chunked stream around the anchor (pan cursor in free roam, region center in
     // story mode — see _regionLock): grow the radius through MAP_RADIUS_STEPS one chunk per timer
     // tick, marking the bg dirty after each so the network visibly fills in. Already-routed edges
-    // hit the warm route cache, so re-streaming a centre that's already covered is comparatively
+    // hit the warm route cache, so re-streaming a center that's already covered is comparatively
     // cheap — but not free, which is why a locked region never asks for a second pass.
     _startStream() {
         clearTimeout(this._pumpTimer)
@@ -1369,8 +1369,8 @@ export class Map2D {
 
     // ── Transform helpers ────────────────────────────────────────────────────────────────────
     // The sheet — the drawable map area inside the collar. The collar is deeper at the bottom
-    // (scale bar + interval note), so this rect is NOT canvas-centred, and the whole view
-    // transform hangs off ITS centre instead. Anything that converts between world and screen
+    // (scale bar + interval note), so this rect is NOT canvas-centered, and the whole view
+    // transform hangs off ITS center instead. Anything that converts between world and screen
     // must go through here, or the map slides out from under its own border: _sx/_sy, the
     // wheel-zoom anchor, the double-click pick, the cached-background blit delta, and the
     // world transform of the cached layers (_worldXf) all share this one definition.
@@ -1385,7 +1385,7 @@ export class Map2D {
     }
 
     /**
-     * Zoom limits, px per world metre. The floor is MIN_VIEW_SPAN_M of world fitted to the SHORT
+     * Zoom limits, px per world meter. The floor is MIN_VIEW_SPAN_M of world fitted to the SHORT
      * edge of the sheet: fitting the short edge (not the long one) is what guarantees the whole
      * span is visible on both axes. Recomputed per call because the sheet changes with the window.
      */
@@ -1518,7 +1518,7 @@ export class Map2D {
 
     /**
      * FEAT-133: the pad's virtual cursor. Shown only while the pad is the active input (gamepad.js
-     * pad.active — whichever moved last drives). It stays pinned at the sheet centre and the left
+     * pad.active — whichever moved last drives). It stays pinned at the sheet center and the left
      * stick (FEAT-175) slides the map under it at PAD_PARAMS.mapPanRate px/s (owner, 2026-10-19: the cursor
      * never travels the screen). It writes the SAME _hoverX/_hoverY the mouse does, so POI hover
      * cards, Q / E (LB / RB on the pad — gamepad.js MAP_KEYS) and the coordinate marginalia all work
@@ -1654,7 +1654,7 @@ export class Map2D {
         if (this._tracking) {
             // FEAT-211: follow the truck. The cached sheet is blitted at the offset as it drifts; once the drift eats
             // half the overscan margin a rebuild starts (sliced, PERF-46), and free roam re-streams around the new
-            // centre like a pan would (a story region never drifts).
+            // center like a pan would (a story region never drifts).
             const car = this._getCar()
             this._panX = car.x; this._panZ = car.z
             if (this._bgZoom && (Math.abs(this._panX - this._bgPanX) * this._zoom > this._bgOffX / 2
@@ -1825,7 +1825,7 @@ export class Map2D {
         if (this._bgDeadline !== Infinity) this._bgDeadline = 0
         yield
 
-        // The draw is ONE unit, all canvas calls: spread over frames, the canvas rasterises it in several
+        // The draw is ONE unit, all canvas calls: spread over frames, the canvas rasterizes it in several
         // flushes, and Chrome then antialiases the strokes differently (measured: the edge pixels of roads
         // and streams changed with frame timing).
         const n = this._bgNext
@@ -1851,9 +1851,9 @@ export class Map2D {
         this._bgJob = null
     }
 
-    // PERF-38: point `ctx` at WORLD metres through the current view (plus a CSS-px offset — the cached
+    // PERF-38: point `ctx` at WORLD meters through the current view (plus a CSS-px offset — the cached
     // bitmap's overscan margin), so the cached world-space Path2Ds stroke without re-projecting a
-    // vertex. Line widths drawn under it are in metres: divide the px weight by the zoom.
+    // vertex. Line widths drawn under it are in meters: divide the px weight by the zoom.
     _worldXf(ctx, ox = 0, oy = 0) {
         const k = this._dpr * this._zoom, s = this._sheetRect
         ctx.setTransform(k, 0, 0, k, this._dpr * (ox + s.cx - this._panX * this._zoom), this._dpr * (oy + s.cy - this._panZ * this._zoom))
@@ -1883,7 +1883,7 @@ export class Map2D {
     _drawSheet(ctx, job) {
         const dpr = this._dpr, ox = this._bgOffX, oy = this._bgOffY
         // Ground: each tile's bitmap onto its world square, the square's corners snapped to whole
-        // DEVICE pixels so neighbours share an edge exactly (an antialiased fractional edge lets the
+        // DEVICE pixels so neighbors share an edge exactly (an antialiased fractional edge lets the
         // paper show through as a hairline). The 1-texel apron is what the filter reads across a
         // tile edge. Smoothing ON only to take the stair-steps off the texels: _groundTile's
         // threshold has already put every texel on one side of a cover boundary (or, at a coarse
@@ -1926,10 +1926,10 @@ export class Map2D {
     // Path2Ds, intermediate and index.
     //
     // Contours come straight off the height field the rest of the sim already agrees on
-    // (`road._coarseH`, so the labels are the metres the truck actually climbs). The tile samples a
+    // (`road._coarseH`, so the labels are the meters the truck actually climbs). The tile samples a
     // grid on the WORLD lattice of `step` and MARCHING SQUARES it once per crossed level: each grid
     // cell knows which levels pass through it from its own min/max, so the field is walked ONE time
-    // regardless of how many contours cross it. Tiles are whole cells of their step, so neighbours
+    // regardless of how many contours cross it. Tiles are whole cells of their step, so neighbors
     // meet on a shared lattice line and the same lattice gives the same lines at every pan.
     //
     // Segments are emitted disjointly (no contour tracing / polyline stitching). With a round
@@ -1984,7 +1984,7 @@ export class Map2D {
                         // Saddles: two disjoint arcs through the cell. Resolved the same way every
                         // time rather than by the corner average — at this cell size the two
                         // readings differ by a sub-pixel wiggle, and a consistent choice keeps
-                        // neighbouring cells agreeing on which way the pass runs.
+                        // neighboring cells agreeing on which way the pass runs.
                         case 5:  seg(out, xl, ly(), ex(), yt); seg(out, bx(), yb, xr, ry()); break
                         case 10: seg(out, ex(), yt, xr, ry()); seg(out, xl, ly(), bx(), yb); break
                     }
@@ -2011,13 +2011,13 @@ export class Map2D {
         const road = this._road
         const e = GROUND_TEXEL_M * 2 ** lv, side = GROUND_TEX * e, X0 = tx * side, Z0 = tz * side
         // Cover bins on the COVER_CELL lattice, run BG_SEAM_M past the tile on every side so the
-        // cover blur sees real neighbours at its edge. Biome only: the fill never reads the MED/HIGH
+        // cover blur sees real neighbors at its edge. Biome only: the fill never reads the MED/HIGH
         // split (see _coverRaster).
         const cx0 = X0 - BG_SEAM_M, cz0 = Z0 - BG_SEAM_M, cw = (side + 2 * BG_SEAM_M) / COVER_CELL
         const { bin: cover } = yield* this._coverRaster(cx0, cz0, cw, cw, false)
         // Heights for the hillshade, TWO cells past the tile each side: the texels read nodes up to one
         // cell out, and those need a real central difference — a one-sided one at the lattice border
-        // shades the last cell differently from the neighbour tile's and prints a seam.
+        // shades the last cell differently from the neighbor tile's and prints a seam.
         const hc = Math.max(COVER_CELL, e), hx0 = X0 - 2 * hc, hz0 = Z0 - 2 * hc, hw = side / hc + 4
         const hg = new Float32Array(hw * hw)
         for (let j = 0; j < hw; j++) {
@@ -2175,7 +2175,7 @@ export class Map2D {
         }
     }
 
-    // One flora chunk's memoised cover: the per-cell biome always, the scatter counts when `replay`.
+    // One flora chunk's memoized cover: the per-cell biome always, the scatter counts when `replay`.
     _coverChunk(cx, cz, replay, samplers) {
         const CH = FLORA_PARAMS.chunkSize, seed = this._getSeed()
         const key = cx + ',' + cz
@@ -2293,7 +2293,7 @@ export class Map2D {
 
         // ── Counts → one of THREE bins. No ramp between them (owner, 2026-08-15): a printed sheet
         //    states a category, it does not fade between two. So the sheet only ever carries two
-        //    fill colours, and the third bin is distinguished by carrying foliage glyphs on the
+        //    fill colors, and the third bin is distinguished by carrying foliage glyphs on the
         //    same green as the second:
         //
         //      COVER_LOW   → white   (meadow, bare rock, water margin — open ground)
@@ -2301,7 +2301,7 @@ export class Map2D {
         //      COVER_HIGH  → green + foliage glyphs (see _drawGlyphs)
         //
         // The counts are AREA-AVERAGED before binning, and that order is the correctness of this
-        // layer. "Is this ground forested" is a property of a neighbourhood, not of a 16 m cell: a
+        // layer. "Is this ground forested" is a property of a neighborhood, not of a 16 m cell: a
         // cell with no trunk in it, ringed by cells full of trees, is the gap between two trunks,
         // not a meadow. Binning the bare counts put 41% of the world under white (measured, seed 6)
         // purely because the scatter drops trees in clusters.
@@ -2341,7 +2341,7 @@ export class Map2D {
     // PERF-46: fetched and pathed ahead of the draw by _waterPlate (sliced), so this only draws.
     _drawWater(ctx, { ponds, streams }) {
         // Ponds first: a stream draining into one should read as running INTO the water body, so
-        // its centreline is drawn over the pond fill rather than under it.
+        // its centerline is drawn over the pond fill rather than under it.
         for (const [p, img] of ponds) {
             const sx = this._sx(p.floorX - p.radius), sy = this._sy(p.floorZ - p.radius)
             const prev = ctx.imageSmoothingEnabled
@@ -2370,7 +2370,7 @@ export class Map2D {
             const img = yield* this._pondRaster(water, p)
             if (img) ponds.push([p, img])
         }
-        // The streams' centrelines as ONE screen-space path, stroked once by _drawWater.
+        // The streams' centerlines as ONE screen-space path, stroked once by _drawWater.
         const streams = new Path2D()
         for (const st of yield* this._waterQuery(water, '_collectStreams', x0, z0, x1, z1)) {
             const pts = st.points
@@ -2386,7 +2386,7 @@ export class Map2D {
     // way out, the whole sheet's query was a 10–15 ms unit under 4× slow-CPU emulation). The queries walk WATER cells
     // row by row (z outer) and keep a feature at its first sighting, and `method` takes the walk box and the keep box
     // apart: so walking band after band, keeping against the whole box and each key's first sighting, returns the
-    // whole-box list in the whole-box order (the ponds' draw order). A band re-walks its neighbours' margin rows.
+    // whole-box list in the whole-box order (the ponds' draw order). A band re-walks its neighbors' margin rows.
     *_waterQuery(water, method, x0, z0, x1, z1) {
         const out = [], seen = new Set()
         for (let b = z0; b <= z1; b += WATER_BAND_M) {
@@ -2409,12 +2409,12 @@ export class Map2D {
      * The test is WaterSystem.waterSurfaceY's own, not an approximation of it: inside the disc AND
      * ground below waterLevel. Same rule, so the printed shore is the shore the truck drives to.
      *
-     * Rasterised rather than traced. Marching squares would give a path, but filling one needs the
+     * Rasterized rather than traced. Marching squares would give a path, but filling one needs the
      * segments stitched into closed rings — bookkeeping this map has deliberately avoided
      * everywhere else (see _contourTile's note on disjoint segments) — and a pond's outline can be
      * several disjoint rings anyway, once islands and inlets are in play. A small bitmap gets the
      * exact shape for none of that machinery, and the shoreline INK falls out of the same pass: a
-     * water texel with a dry 4-neighbour is an edge texel.
+     * water texel with a dry 4-neighbor is an edge texel.
      */
     *_pondRaster(water, p) {
         const rpx = p.radius * this._zoom
@@ -2430,7 +2430,7 @@ export class Map2D {
         // Texel grid over the pond's bounding square, ~1 screen px per texel (the square spans the
         // DIAMETER, 2·rpx px), so the shore resolves at the limit of what can be seen. Capped so a
         // large pond at high zoom cannot turn into an unbounded raster.
-        // PERF-38: the raster is memoised per pond and resolution, the resolution rounded up to a
+        // PERF-38: the raster is memoized per pond and resolution, the resolution rounded up to a
         // power of two so a zoom reuses it — the shore samples the RAW height field, ~25 ms a pass
         // when every visible pond re-rastered on every rebuild.
         const n = Math.min(POND_TEXELS_MAX, 2 ** Math.ceil(Math.log2(Math.max(8, rpx * 2))))
@@ -2460,7 +2460,7 @@ export class Map2D {
                 for (let i = 0; i < n; i++) {
                     const k = j * n + i
                     if (!wet[k]) continue
-                    // Edge texel = wet with a dry (or off-grid) 4-neighbour. Off-grid counts as dry,
+                    // Edge texel = wet with a dry (or off-grid) 4-neighbor. Off-grid counts as dry,
                     // which is correct: the grid spans the whole disc, so there is no water past it.
                     const edge = (i === 0     || !wet[k - 1]) || (i === n - 1 || !wet[k + 1]) ||
                                  (j === 0     || !wet[k - n]) || (j === n - 1 || !wet[k + n])
@@ -2527,7 +2527,7 @@ export class Map2D {
     // (2) Road centerlines — each streamed network run projected (x,z) → screen. A single solid
     //     black stroke (owner, 2026-08-11): the cased double line a quadrangle uses for a
     //     light-duty road needs ~4 px of width to show its fill, and below that it degrades into a
-    //     grey smudge. One black line holds its weight at every zoom this map supports.
+    //     gray smudge. One black line holds its weight at every zoom this map supports.
     // PERF-38: one world-space Path2D for the whole network, rebuilt only when the network changes, and
     // stroked through the view transform (_worldXf) — no per-vertex projection per rebuild.
     _drawRoads(ctx, ox, oy) {
@@ -2613,7 +2613,7 @@ export class Map2D {
     // square across the roadway. It replaces the arch pictogram that used to sit at the bore's
     // midpoint: an icon said "a tunnel is somewhere near here", whereas the portal bars say
     // exactly where you go underground and where you come out, which is the thing a driver reading
-    // the map actually needs. Spans live on the net entries (netEntry.tunnelSpans, run-arc metres
+    // the map actually needs. Spans live on the net entries (netEntry.tunnelSpans, run-arc meters
     // in the polyCum domain set at assembly).
     //
     // Drawn as FURNITURE, not into the cached background (owner, 2026-08-07): a camp zone paints a
@@ -2628,7 +2628,7 @@ export class Map2D {
         for (const e of road._network.values()) {
             if (!e.tunnelSpans || !e.points || !e.polyCum || e.mapHidden || (keep && !keep(e))) continue
             for (const sp of e.tunnelSpans) {
-                // The bore itself: same centreline, lighter ink and a shade thinner, so it reads as
+                // The bore itself: same centerline, lighter ink and a shade thinner, so it reads as
                 // road-under-ground without competing with the surface network.
                 const seg = this._arcSlice(e.points, e.polyCum, sp.s0, sp.s1)
                 if (seg) {
@@ -2669,7 +2669,7 @@ export class Map2D {
     //
     // FEAT-326 PROTOTYPE (DEC-507, owner 2026-11-27): "the crisp circle is not shown but instead a fog of war enshrouds the
     // edges of the map" — fixed, the whole region visible from the start. A radial gradient (a fill whose opacity is set by
-    // distance from the region centre) in the sheet's blank margin paper, clear inside rFade − FOG_IN_M and opaque from
+    // distance from the region center) in the sheet's blank margin paper, clear inside rFade − FOG_IN_M and opaque from
     // rFade + FOG_OUT_M, laid over every map layer but the job line, the waypoint and the truck. So nothing out there shows
     // (roads, POIs, labels, the boss road's ground) except what is drawn back over it: the open exit and the camp leg
     // (network entries flagged mapOpen, boss-slide.js buildBossWorld), the camp, and a bar where each closed road meets the
@@ -2704,7 +2704,7 @@ export class Map2D {
             this._drawTunnels(ctx, e => e.mapOpen)
         }
         // DEC-509: a bar across each closed road where it meets the fog, along its barricade row (main.js _barricadeRows).
-        // Only rows within FOG_BAR_M of the edge: the boss road's own row stands kilometres out, on a road the map never draws.
+        // Only rows within FOG_BAR_M of the edge: the boss road's own row stands kilometers out, on a road the map never draws.
         ctx.lineCap = 'round'
         for (const row of this._getBarriers()) {
             if (Math.abs(Math.hypot(row.x - f.reg.x, row.z - f.reg.z) - f.r) > FOG_BAR_M || row.poses.length < 2) continue
@@ -2765,7 +2765,7 @@ export class Map2D {
         const m = hv?.poly?.length > 1 ? { poly: hv.poly, start: hv.start, end: hv.end } : this._getMission()
         if (!m) return
         if (m.poly && m.poly.length > 1) {
-            // ROYAL BLUE over a paper-coloured halo (owner, 2026-09-27: the pale blue was hard to
+            // ROYAL BLUE over a paper-colored halo (owner, 2026-09-27: the pale blue was hard to
             // read against the black road). The halo is what separates the line from the road it
             // runs along; the deeper blue is what makes it read as the route and not as water.
             ctx.lineJoin = 'round'; ctx.lineCap = 'round'
@@ -2813,9 +2813,9 @@ export class Map2D {
     }
 
     // FEAT-45: dispersed-camping zones, rendered the way a BLM/forest-service map renders them —
-    // as a coloured CASING along the roads inside the zone, never as a filled blob. That is not a
+    // as a colored CASING along the roads inside the zone, never as a filled blob. That is not a
     // stylistic choice: camping is tethered to `campRoadEdgeM` of the road edge (camp.js), so the
-    // stretch of road IS the affordance. A filled disc would promise a square kilometre of legal
+    // stretch of road IS the affordance. A filled disc would promise a square kilometer of legal
     // ground the player can't actually use, which is exactly the wrong read.
     //
     // Drawn as world FURNITURE (with the region ring and the POIs) rather than into the cached
@@ -2851,7 +2851,7 @@ export class Map2D {
         ctx.restore()
     }
 
-    // Draw one 24-box glyph from data/map-icons.js centred on (sx, sy), filled in whatever
+    // Draw one 24-box glyph from data/map-icons.js centered on (sx, sy), filled in whatever
     // fillStyle is already set and outlined near-black. The single place any glyph is rendered, so
     // the POI markers and the paper-route glyph cannot drift apart in weight or outline. Caller sets
     // fillStyle/strokeStyle; `key` is the Path2D cache key (glyphs are static, only positions move,
@@ -2868,7 +2868,7 @@ export class Map2D {
         ctx.restore()
     }
 
-    // FEAT-210: a mission diamond of half-diagonal r, one equal wedge per colour, the first from the
+    // FEAT-210: a mission diamond of half-diagonal r, one equal wedge per color, the first from the
     // top going clockwise — so two families split it left | right. Outlined like a glyph.
     _drawDiamond(ctx, sx, sy, r, colors) {
         const outline = new Path2D(`M${sx} ${sy - r}L${sx + r} ${sy}L${sx} ${sy + r}L${sx - r} ${sy}Z`)
@@ -2946,7 +2946,7 @@ export class Map2D {
     }
 
     // FEAT-46/60: POI markers — the navigate-to-it affordance. Each roster type carries its own
-    // glyph, colour and label (data/map-icons.js), because "drive to the gas station" is only a
+    // glyph, color and label (data/map-icons.js), because "drive to the gas station" is only a
     // plan if the map says which marker that is. Drawn as world FURNITURE (with the region ring,
     // under the mission overlay and the car) rather than into the cached background: POIs are
     // placed at story-mode entry, by which time the background may already have been baked. Empty
@@ -2961,9 +2961,9 @@ export class Map2D {
             const sx = this._sx(q.x), sy = this._sy(q.z)
             const st = board?.status(q.id) ?? null
             // FEAT-210 (owner, 2026-11-13): a DIAMOND means "work here" and is the background of every
-            // giver, one segment per family on offer (grey when nothing is); the PICTOGRAM says what
+            // giver, one segment per family on offer (gray when nothing is); the PICTOGRAM says what
             // the place is and sits on top. A vendor with no work is its pictogram alone.
-            let half = POI_ICON_PX / 2   // how far the marker reaches below its centre — the label goes under it
+            let half = POI_ICON_PX / 2   // how far the marker reaches below its center — the label goes under it
             if (st?.source || !ico.path) {
                 const r = ico.path ? DIAMOND_BACK_R : DIAMOND_R
                 const fams = st?.families ?? []
@@ -2977,12 +2977,12 @@ export class Map2D {
                 ctx.fillStyle = ico.color
                 this._drawGlyph(ctx, q.type, ico.path, sx, sy)
             }
-            // The label is what makes the roster findable; an unlabelled marker is the problem
+            // The label is what makes the roster findable; an unlabeled marker is the problem
             // FEAT-60 set out to fix. Diamonds carry none on purpose (see data/map-icons.js).
             if (ico.label) {
-                // Quadrangle lettering: black humanist sans, haloed in the PAPER colour so it lifts
+                // Quadrangle lettering: black humanist sans, haloed in the PAPER color so it lifts
                 // off the contour hatching without being a black-on-black smudge. (The halo used to
-                // be near-black under the glyph's own colour — that was for the dark canvas.)
+                // be near-black under the glyph's own color — that was for the dark canvas.)
                 ctx.font = `600 ${document.documentElement.dataset.uiScale === 'big' ? 13 : 11}px ${MAP_LABEL_FONT}`   // FEAT-327: a little larger at Big (owner 2026-11-23)
                 ctx.textAlign = 'center'
                 ctx.textBaseline = 'top'
@@ -3138,7 +3138,7 @@ export class Map2D {
         ctx.fillStyle = '#6a6458'
         let hx = inL
         if (c?.badge) {
-            // The job-type badge (OfferBoard jobBadge): the map's mission diamond in the family colour,
+            // The job-type badge (OfferBoard jobBadge): the map's mission diamond in the family color,
             // its letters kept inside as the reminder (FEAT-210, owner 2026-11-13; was a letter box).
             const r = (ctx.measureText(c.badge).width + B.FSS * k) / 2 + 3 * k
             const cy = ty + B.FSS * k / 2
@@ -3258,7 +3258,7 @@ export class Map2D {
 
     /**
      * FEAT-67: the giver's portrait — PLACEHOLDER. A flat tile with a head-and-shoulders silhouette
-     * (flat colour, faceted-simple, per ART-STYLE). The real art will be an RPG-style portrait picked
+     * (flat color, faceted-simple, per ART-STYLE). The real art will be an RPG-style portrait picked
      * from a pool by `p.sex`; swapping it in touches only this method.
      */
     _drawPortrait(ctx, p, x, y, S) {
@@ -3323,7 +3323,7 @@ export class Map2D {
 
     /**
      * FEAT-211: the truck's edge marker — when the truck is off the sheet (panned or zoomed away), the car's red
-     * triangle sits just inside the neatline where the line from the sheet's centre to the truck crosses it, and
+     * triangle sits just inside the neatline where the line from the sheet's center to the truck crosses it, and
      * points along that line.
      */
     _drawCarEdge(ctx) {
@@ -3345,7 +3345,7 @@ export class Map2D {
      * The index marks are the point of the whole thing. Ticks sit at true world-grid boundaries
      * and the letters/numbers name the cells BETWEEN them, so the collar slides continuously as
      * you pan — the frame stops reading as a viewport and starts reading as a photograph of a
-     * printed map that happens to be centred where you are.
+     * printed map that happens to be centered where you are.
      */
     _drawCollar(ctx) {
         const W = this._cssW, H = this._cssH
@@ -3382,7 +3382,7 @@ export class Map2D {
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
 
-        // Columns: ticks on the world-grid lines, letters centred in the cells between them.
+        // Columns: ticks on the world-grid lines, letters centered in the cells between them.
         const nA = Math.floor((this._panX - s.cx / this._zoom) / cell)
         const nB = Math.floor((this._panX + (W - s.cx) / this._zoom) / cell)
         for (let n = nA; n <= nB + 1; n++) {
@@ -3436,7 +3436,7 @@ export class Map2D {
 
     /** The legend's layout constants and its height (it is as wide as the column it sits in). */
     _legendBox() {
-        const fams = new Set(Object.values(FAMILY_COLOR)).size + 1   // colours shared by families, + NO WORK NOW
+        const fams = new Set(Object.values(FAMILY_COLOR)).size + 1   // colors shared by families, + NO WORK NOW
         const SYM = 34, ROW = 20, SUB = 16, PAD = 8, HEAD = 22
         const rows = ['Mission', null, 'Road',   // no Shop row: a shop is lettered on the sheet (owner, 2026-11-14, feat210-look)
                       'Stream', 'Pond', 'Tunnel', 'Camping area']
@@ -3470,11 +3470,11 @@ export class Map2D {
      * map boxes its own (owner, 2026-11-13: "inspired by forest service map branding" — a real object,
      * so the object sets the look, UI-STYLE §2): the agency's green band with the title in its gold,
      * the map's cream underneath, and each entry drawn with the SAME inks and weights the sheet uses.
-     * The mission row lists the family colours under it, families sharing a colour on one line — the
+     * The mission row lists the family colors under it, families sharing a color on one line — the
      * blue diamond was the one the owner could not place.
      */
     _drawLegend(ctx, x, y, W) {
-        const groups = new Map()   // colour → its family labels
+        const groups = new Map()   // color → its family labels
         for (const [f, c] of Object.entries(FAMILY_COLOR)) groups.set(c, [...(groups.get(c) ?? []), FAMILY_LABEL[f]])
         const fams = [...groups].map(([c, l]) => [c, l.join(' / ')]).concat([[EMPTY_DIAMOND_COLOR, 'NO WORK NOW']])
         const { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H } = this._legendBox()
@@ -3541,7 +3541,7 @@ export class Map2D {
     _drawMarginalia(ctx, s, H) {
         const by = (s.y1 + H) / 2 + 8      // baseline of the marginalia row, below the index letters
         // A "nice" world length near 120 px wide.
-        // FEAT-332: nice in the unit it is labelled in (feet below 0.1 mi, miles above), then back to metres for the bar.
+        // FEAT-332: nice in the unit it is labeled in (feet below 0.1 mi, miles above), then back to meters for the bar.
         const rawM = 120 / this._zoom
         const ft = rawM * FT_PER_M < 0.1 * 5280
         const raw = ft ? rawM * FT_PER_M : rawM / M_PER_MI

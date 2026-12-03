@@ -99,7 +99,7 @@ for (const s of SEEDS) {
 
     // 3.
     // A pad that could hold a POI beside hers: poiPadSpacing along the edge, as the roster keeps taken pads (an
-    // overlapping pad of another kind is an alternative to hers, not a neighbour). Real same-edge pairs are never
+    // overlapping pad of another kind is an alternative to hers, not a neighbor). Real same-edge pairs are never
     // closer, and an ordinary job's floor (1050 m) is past that, so no job can be near-zero long.
     const twin = mom && poi.pool().find(q => q.edge === mom.edge && Math.abs(q.s - mom.s) >= POI_PARAMS.poiPadSpacing)
     if (!twin) { check(`${s}: (no pad a POI apart on mom's edge here — BUG-125's check needs 2646203056)`, s !== SEEDS[0]); continue }

@@ -6,7 +6,7 @@
 //   1. register that side, routed (length, not condemned), and count it in the junction degree;
 //   2. build it identically in the network worker (buildNetworkSnapshot: same RoadSystem, params snapshot, pond discs)
 //      and answer the same degree after adoptNetwork;
-//   3. build it identically from another window (centred on the side, a free-roam radius);
+//   3. build it identically from another window (centered on the side, a free-roam radius);
 // and a window with no failed route (seed 6, the worker-parity window) restores nothing, so it exports as before.
 // Run: node test/urquhart-restore.mjs
 import * as THREE from 'three'
@@ -52,7 +52,7 @@ const ad = new RoadSystem(SEED, P); ad.adoptNetwork(wk)
 log(ad._graphDegreeOf(id(A)) === degA && ad._graphDegreeOf(id(B)) === rs._graphDegreeOf(id(B)), 'adoptNetwork answers the restored nodes\' degrees as the builder does',
     `${A}: ${ad._graphDegreeOf(id(A))} vs ${degA}, ${B}: ${ad._graphDegreeOf(id(B))} vs ${rs._graphDegreeOf(id(B))}`)
 
-// 3. another window: centred on the restored side, free-roam radius
+// 3. another window: centered on the restored side, free-roam radius
 const pa = rs._nodePos(id(A)), pb = rs._nodePos(id(B))
 const w2 = build(SEED, { x: (pa.x + pb.x) / 2, z: (pa.z + pb.z) / 2 }, 1600).rs, e2 = runOf(w2, A, B)
 log(!!e2 && JSON.stringify(Array.from(e2.polyCum)) === JSON.stringify(Array.from(e.polyCum)) && JSON.stringify(e2.centerline?.primitives) === JSON.stringify(e.centerline?.primitives),

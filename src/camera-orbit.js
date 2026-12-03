@@ -36,7 +36,7 @@ const PITCH_FOLLOW = 0.6                       // fraction of the grade the came
 const PITCH_STIFFNESS = 1.5                    // s⁻¹
 const PITCH_CLAMP = 0.6                        // rad
 
-// Reverse: travelling backward faster than REV_ENTER swings the camera round to the front; it swings back once the
+// Reverse: traveling backward faster than REV_ENTER swings the camera round to the front; it swings back once the
 // truck moves forward again. The gap is hysteresis (a stop mid three-point-turn leaves the view alone). DEC-583: the
 // settings checkbox (flip) turns it off — the camera then stays behind the body while reversing.
 const REV_ENTER = -1.8                         // m/s along body forward

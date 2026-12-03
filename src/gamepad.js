@@ -30,7 +30,7 @@ export const PAD_PARAMS = {
   // between is the turning-force map (DEC-585, tire.js turnForceStick: equal travel, equal steps of force). OFF = full stick
   // is full lock at any speed (the stick IS the wheel); the keyboard then keeps the old speed-scaled envelope.
   steerAssist: true,
-  // Oversteer assist: ON = the stick commands the front slip angle, δ = θ_f + stick·steerSlipFrac·α_opt — centre stick
+  // Oversteer assist: ON = the stick commands the front slip angle, δ = θ_f + stick·steerSlipFrac·α_opt — center stick
   // lets the wheels follow the front axle's travel, so a slide countersteers itself hands-off.
   oversteerAssist: false,
   // Its strength G: δ = G·θ_f + stick·α*. 1 = the wheels follow the front axle's travel in full (the first build: a tank
@@ -45,7 +45,7 @@ export const PAD_PARAMS = {
   // Center softening k, 0 … 1.5: out = sign(x)·|x|^(1+k) (steerCurve). 0 = linear, 1 = the parabola x·|x|,
   // 1.5 = |x|^2.5 — always through ±1, so full stick is still full lock. Owner 2026-10-20: 100 % was
   // "almost perfect" and wanted room past it, so the old blend (1−k)·x + k·x·|x| — which goes
-  // negative-slope at centre past k = 1 — became a power law; 0 % and 100 % are unchanged. Only with
+  // negative-slope at center past k = 1 — became a power law; 0 % and 100 % are unchanged. Only with
   // the steering assist OFF (DEC-585): with it on the stick is linear into the turning-force map.
   steerShape:      1,
   steerSlewRate:   4.8,   // rad/s (6.0 → 4.8, −20 % 2026-10-21) — max wheel-angle rate, so a flicked stick can't step the physics
@@ -57,7 +57,7 @@ export const PAD_PARAMS = {
   orbitHold: 1.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
   orbitReturnSpeed: 90,   // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; owner default 2026-12-02)
   reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
-  // FEAT-175: with the map open the LEFT stick pans the map under a fixed centre cursor (map2d.js), and
+  // FEAT-175: with the map open the LEFT stick pans the map under a fixed center cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   mapPanRate:    600,     // CSS px/s of sheet slide at full deflection
   mapZoomRate:   2.0,     // e-folds/s at full deflection (up in, down out): ×7.4 per second
@@ -114,7 +114,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 // cardHolds: set by main.js — a press-any-key dialogue card is up, so B advances it instead of opening the B menu.
 // mouseLive (FEAT-255): false from any pad button / stick input until the mouse actually MOVES (or a real key is
 // pressed). While false, hover is ignored — menu-nav.js's pointer highlight, map2d.js's list rows and its mouse cursor —
-// so a mouse left resting on the UI cannot hold a highlight or the map's centre while the pad drives.
+// so a mouse left resting on the UI cannot hold a highlight or the map's center while the pad drives.
 export const pad = { active: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,

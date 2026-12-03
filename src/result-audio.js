@@ -1,7 +1,7 @@
 /**
  * src/result-audio.js — FEAT-120 grade stingers, FEAT-131 phase 1: the result card's reveal
  * gets its sound. Synthesized, on the one shared AudioContext, on the master bus dry (UI, not the
- * world bus: the cab's glass and a tunnel's echo never colour the card). The owner kept both takes on 2026-11-02
+ * world bus: the cab's glass and a tunnel's echo never color the card). The owner kept both takes on 2026-11-02
  * ("i like coin and stingers"); prototypes in tools/audio-proto/proto.js. The synth coin, tick train and miss thud are gone
  * (DEC-569/571): the coins are recorded takes now (sample-audio.js, money/).
  *

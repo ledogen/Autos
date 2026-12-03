@@ -16,7 +16,7 @@ import { TerrainPhysics, RoadPhysics } from '../src/terrain-physics.js'
 let fail = 0
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fail++ }
 const S = 64, N = 65, HILL = 20
-// The terrain chunk mesh: PlaneGeometry rotated flat and centred on the chunk, as terrain.js builds it.
+// The terrain chunk mesh: PlaneGeometry rotated flat and centered on the chunk, as terrain.js builds it.
 const plane = new THREE.PlaneGeometry(S, S, N - 1, N - 1)
 plane.rotateX(-Math.PI / 2)
 const posAttr = plane.attributes.position

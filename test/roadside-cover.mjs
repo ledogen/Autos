@@ -3,7 +3,7 @@
 // Headless, synthetic road (a straight run along +Z at mid-chunk), analytic samplers. Asserts:
 //   1. clump geometry — opaque non-indexed flat-shaded meshes, finite, `aSway` spans 0 (root) → ~1 (tip)
 //   2. the WALL stands only in the beat-back band: every cover clump is ≥ halfWidth + beatBackMin
-//      off the centreline (never on the pavement or in the mown verge), the band is populated on
+//      off the centerline (never on the pavement or in the mown verge), the band is populated on
 //      BOTH sides, and every placement lands inside its own chunk (the 3×3 walk hands the edges
 //      to the chunk they land in)
 //   3. nothing stands beside a bore span or on a pad

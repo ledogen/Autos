@@ -16,7 +16,7 @@
  *   - SM-INV-3 — no par countdown on the HUD while driving. The player sees elapsed time and
  *     distance-to-go; par itself is never shown — its surface is the letter (result card, and live
  *     on the FEAT-87 rank timer).
- *   - REGENERATE/RETRY are testing affordances and are labelled as such. Real story mode has no
+ *   - REGENERATE/RETRY are testing affordances and are labeled as such. Real story mode has no
  *     do-overs: regenerate exists only for Quick Job (a POI job's offers come from the mission
  *     board, FEAT-67), and retry is gated off for paid jobs by PAID_JOB_DO_OVERS. Quick Job keeps
  *     both; it is the calibration rig and pays nothing.
@@ -58,16 +58,16 @@ const ON_JOB_STATES = new Set(['countdown', 'loading', 'staging', 'running'])
 // free-roam affordance and the play instance only ever held a ~320 m window. It is not necessary
 // now: missions exist ONLY inside story mode — the Quick Job button is hidden outside it and POI
 // givers are placed and dropped with the region — and story mode has already built the play
-// instance out to REGION_RADIUS_M + WARM_MARGIN_M around the region centre and FROZEN it. That
+// instance out to REGION_RADIUS_M + WARM_MARGIN_M around the region center and FROZEN it. That
 // band is a strict superset of anything a mission may propose (the wall clips candidates well
 // inside it), so the private instance was duplicated plan-layer work whose pre-warm could not even
 // begin until the loading screen cleared. Rushing straight into a Quick Job beat the warm and paid
 // the build synchronously on the main thread — that was "building the road network for this area".
 // If free-roam missions ever return they need their own wide band again: blueprint it from here.
-// Leg bounds are measured in ROAD metres along the planning graph (BUG-52 — they were chord-sum
-// metres until then). Scaled ×1.3 from the chord-era 1500 / 4000 so leg lengths did not move with
-// the fix: shortest-path distances read 1.19-1.35× (p50) longer in road metres than in chord-sum
-// metres on seeds 6/20/11 at a 1400 m band. Payout scales with leg length, so retuning these is an
+// Leg bounds are measured in ROAD meters along the planning graph (BUG-52 — they were chord-sum
+// meters until then). Scaled ×1.3 from the chord-era 1500 / 4000 so leg lengths did not move with
+// the fix: shortest-path distances read 1.19-1.35× (p50) longer in road meters than in chord-sum
+// meters on seeds 6/20/11 at a 1400 m band. Payout scales with leg length, so retuning these is an
 // economy call, not a planner one.
 const LEG_MIN = 1950                // m of road
 const LEG_MAX = 5200                // m of road
@@ -80,7 +80,7 @@ const COUNTDOWN = 3.0               // s — the start countdown (a START count,
 // choice. Instead the marker owns a radius: accept, sort yourself out inside it for as long as you
 // like, and the clock starts the instant you cross the threshold. Accepting SWAPS the marker's
 // orange interaction ring for a green one at this radius (main.js's _updateMissionRings), so there
-// is only ever one circle in front of you and its colour is the state: orange means "stop here",
+// is only ever one circle in front of you and its color is the state: orange means "stop here",
 // green means "cross here and you're running".
 // Quick Job keeps the countdown: it TELEPORTS you to a start pin already facing the right way, so
 // the handbrake launch is exactly right there and nothing about it needs fixing.
@@ -94,7 +94,7 @@ export const START_ZONE_R = 25      // m — POI start threshold, measured from 
 // session. (Its regenerate half went with FEAT-67: a POI job's offers are the board's, and there is
 // nothing to re-roll.) Quick Job (fromPoi === null) is untouched — it pays nothing.
 const PAID_JOB_DO_OVERS = false
-// FEAT-67: road-metre graph distance band for a POI DESTINATION (×1.3 from the chord-era 800, as
+// FEAT-67: road-meter graph distance band for a POI DESTINATION (×1.3 from the chord-era 800, as
 // LEG_MIN above). Wider at the bottom than the roadside band (LEG_MIN): a region holds ~14 POIs, so
 // demanding the full LEG_MIN would leave most offers with no POI in range and quietly turn the
 // 50 % POI share into a roadside one.
@@ -288,7 +288,7 @@ export class MissionSystem {
         this._trace = []         // driven trace rows (see update); reset on accept
         this._traceTick = 0
         // FEAT-67: the parked POI's live board offers and which one the panel shows. `_plan` is
-        // main.js's offer→mission callback (memoised on the offer, so cycling back is instant).
+        // main.js's offer→mission callback (memoized on the offer, so cycling back is instant).
         this.offers = []
         this.offerIdx = 0
         this.offer = null
@@ -437,7 +437,7 @@ export class MissionSystem {
         if (this.state !== 'done' || !this.mission) return
         // FEAT-53: no retry on a paid job — driving it badly, retrying, and getting paid for the
         // good lap is a direct payout exploit. (The _settled flag below is the second line of
-        // defence if this gate is ever bypassed.)
+        // defense if this gate is ever bypassed.)
         if (!PAID_JOB_DO_OVERS && this.mission.fromPoi) return
         this.result = null
         // ALWAYS seats, even for a POI job: a retry is a second lap of a known road for calibration,
@@ -454,8 +454,8 @@ export class MissionSystem {
      * FEAT-46: a POI job skips the seat on ACCEPT — the player drove to the marker themselves and
      * the job starts from where they are parked. (Owner, 2026-07-28: "no need to teleport the car to
      * the road. the player should know they need to get outta there quick.") The pad sits beside the
-     * centerline, so the first few metres are the driver's own problem, which is the point — and
-     * since 2026-08-02 those metres are UNTIMED: the start zone is where you sort out the pull-out.
+     * centerline, so the first few meters are the driver's own problem, which is the point — and
+     * since 2026-08-02 those meters are UNTIMED: the start zone is where you sort out the pull-out.
      *
      * @param {{seat:boolean, setSpawn:boolean}} o
      */
@@ -716,7 +716,7 @@ export class MissionSystem {
     startZone() { return this.mission?.startZone || null }
 
     /**
-     * Metres of slack left inside the start zone: r − (distance from its centre). Zero or below
+     * Meters of slack left inside the start zone: r − (distance from its center). Zero or below
      * means the truck has crossed the threshold. Returns 0 when there is no zone, so a job that
      * somehow reaches 'staging' without one starts immediately rather than hanging there forever.
      */
@@ -727,7 +727,7 @@ export class MissionSystem {
         return z.r - Math.hypot(c.x - z.x, c.z - z.z)
     }
 
-    /** Metres remaining, as the crow flies. Used for the ARRIVAL check (a radius on a point). */
+    /** Meters remaining, as the crow flies. Used for the ARRIVAL check (a radius on a point). */
     distanceToGo() {
         if (!this.mission) return 0
         // FEAT-102: a fetch measures to the CURRENT leg's end — the pickup, then home.
@@ -737,7 +737,7 @@ export class MissionSystem {
     }
 
     /**
-     * Metres remaining ALONG THE ROUTE to the current leg's end (BUG-205) — the honest HUD number. Crow-flies distance INCREASES
+     * Meters remaining ALONG THE ROUTE to the current leg's end (BUG-205) — the honest HUD number. Crow-flies distance INCREASES
      * while you drive a winding route correctly, which reads as "going the wrong way" (and once
      * broke a verification run). Projects the car onto the mission polyline (windowed around the
      * last match, full re-scan when the window loses the car) and reports the arc left from there.
@@ -939,7 +939,7 @@ export class MissionSystem {
 
     /**
      * FEAT-67: price one board offer from `poi` WITHOUT touching the system's state — the map's
-     * hover card and the parked panel both call this (through main.js, which memoises the result on
+     * hover card and the parked panel both call this (through main.js, which memoizes the result on
      * the offer). Same retry rule as _generate, but every roll draws from the offer's own seeded
      * stream, so the same offer always plans the same route.
      *
@@ -963,7 +963,7 @@ export class MissionSystem {
         if (dest?.fetch) m = fetchRoute(m, poi.id)
         if (dest?.stops > 1) m = this._multiDrop(m, { rng, dest, tries, poi })
         m.fromPoi = poi.id
-        // The start threshold is centred on the MARKER (where you are parked), not on the mission's
+        // The start threshold is centered on the MARKER (where you are parked), not on the mission's
         // road-side start pin ~11 m out across the shoulder.
         m.startZone = { x: poi.x, z: poi.z, y: poi.y ?? 0, r: START_ZONE_R }
         return m
@@ -1046,7 +1046,7 @@ export class MissionSystem {
     }
 
     /**
-     * Roll one mission. Plan on the node graph with road-metre edge lengths (BUG-52; cheap — anchors
+     * Roll one mission. Plan on the node graph with road-meter edge lengths (BUG-52; cheap — anchors
      * only, no routing), then route ONLY the chosen path and price it with the par oracle.
      *
      * Par is the time on THIS route, the geometrically shortest one. That is honest for a beta
@@ -1059,7 +1059,7 @@ export class MissionSystem {
      * @param {()=>number} [o.rng] — FEAT-67: the roll's randomness. A board offer passes its own
      *   seeded stream (same offer → same route); Quick Job keeps Math.random (SM-INV-12 run layer).
      * @param {object|null} [o.dest] — FEAT-67: destination wish (see planOffer). Anchored rolls only.
-     * @param {number} [o.minM] — a leg floor in road metres on top of the planner's own (an item
+     * @param {number} [o.minM] — a leg floor in road meters on top of the planner's own (an item
      *   reward needs the distance, owner 2026-10-25). Anchored POI legs only; the roadside floor
      *   (LEG_MIN) is above any value passed today.
      */
@@ -1080,7 +1080,7 @@ export class MissionSystem {
         // frontier can exist in this band and not in the 320 m play band the truck streams on
         // arrival — its side road's far node lies beyond the other band's graph margin. A mission
         // planned onto a frontier edge then "evaporates" (mission-network's drop-point check,
-        // seed 6 (3825,-1225): 1.95 km from a 1400 m band centre). Ground inside the radius is
+        // seed 6 (3825,-1225): 1.95 km from a 1400 m band center). Ground inside the radius is
         // complete in both bands; the frontier is not, and it is not the planner's to roll on.
         const region = this._planRegion(road)
         const rMax = region ? region.r - REGION_MARGIN : Infinity
@@ -1108,7 +1108,7 @@ export class MissionSystem {
         // thing that bounds a job is the WALL rather than a window that slid about with the truck;
         // the shortest-path route body stays intentional (a quick job takes the natural line).
 
-        // Dijkstra over the graph's road-metre edges (BUG-52) from one start → reachable nodes in the leg band,
+        // Dijkstra over the graph's road-meter edges (BUG-52) from one start → reachable nodes in the leg band,
         // capped at MAX_EDGES hops. No routing here (graph metric only), so it's cheap to run per
         // start candidate. Returns the parent chain plus the qualifying endpoints.
         const legCandidates = (startK, lo = LEG_MIN, hi = LEG_MAX) => {
@@ -1435,7 +1435,7 @@ export function polyCumOf (poly) {
     return cum
 }
 
-/** FEAT-217 (DEC-270): metres left ALONG a planned route ({ poly, polyCum }) from (x, z) — the arc past the line's nearest
+/** FEAT-217 (DEC-270): meters left ALONG a planned route ({ poly, polyCum }) from (x, z) — the arc past the line's nearest
  *  vertex, floored at the crow distance to its end (routeRemaining's rule). For a line with no job behind it (the
  *  tutorial's GPS). ponytail: a full scan with no window, so a line that doubles back past itself can match the far arm;
  *  routeRemaining's window is the upgrade if a tutorial line ever does. `end` (FEAT-311): measure to that vertex instead of the
@@ -1581,7 +1581,7 @@ export function buildRunExport ({ note = '', segs, result, edges = 0, start = nu
                 const y = sg.gradeAt(sc)
                 if (prevX !== null) sAcc += Math.hypot(p.x - prevX, p.z - prevZ, y - prevY)
                 prevX = p.x; prevZ = p.z; prevY = y
-                // Local grade from a centred difference on the design elevation.
+                // Local grade from a centered difference on the design elevation.
                 const ds = span / nS
                 const yF = sg.gradeAt(Math.max(0, Math.min(sg.centerline.length, sc + dir * ds * 0.5)))
                 const yB = sg.gradeAt(Math.max(0, Math.min(sg.centerline.length, sc - dir * ds * 0.5)))

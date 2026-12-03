@@ -48,7 +48,7 @@ export function buildRoadRegion (s) {
     return out
 }
 
-// The POI half builds on the road half; its result is memoised too (the POI build does not touch the network).
+// The POI half builds on the road half; its result is memoized too (the POI build does not touch the network).
 const _poi = new Map()
 export function buildStoryRegion (s) {
     if (_shared && _poi.has(s)) return _poi.get(s)

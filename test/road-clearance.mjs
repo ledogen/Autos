@@ -33,7 +33,7 @@
 // RANDOM-SEED LEG (BUG-105, 2026-11-06): the battery above is nine hand-picked windows, and random seeds are where
 // the residue lived (owner: "i do care about grazing without an intersection"). Twelve 1400 m windows at the origin,
 // the first 12 of BUG-105's census list (mulberry32 from 0xB105B104, drawn once — never hand-picked), built the way
-// the game builds them (pond no-go wired). It gates the GRAZE tier at zero: centres under 2·halfWidth + clearEdgeM
+// the game builds them (pond no-go wired). It gates the GRAZE tier at zero: centers under 2·halfWidth + clearEdgeM
 // (under 12 m of daylight), outside the same exclusions. Banks-only contact is reported, not gated (tier split
 // adopted 2026-11-06 on the owner's rulings, BUG-64 (a)). No pins: the four owner-call sites (two tangles with no
 // buildable departure, two stacked-bench pairs) are not on these seeds.

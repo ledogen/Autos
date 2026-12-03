@@ -3,13 +3,13 @@
 //   node test/leg-overlap-census.mjs <seed,seed,…> [--r=1000] [--top=8]
 //
 // For every node within R of the origin, every pair of its incident runs: walk run a out from the node at 1 m
-// (to 80 m) and find the nearest point of run b's first 120 m. Where the two centrelines are closer than one road
+// (to 80 m) and find the nearest point of run b's first 120 m. Where the two centerlines are closer than one road
 // width (2·roadHalfWidth: the two decks overlap) the midpoint between them lies on BOTH decks, so the physics ground
 // (analyticHeight with the road carve) must be continuous there; the resolver's winner flips somewhere on the segment
 // between them (bisected to 1 mm), and a 5 cm move across that flip rising more than STEP_MIN is two disagreeing decks: the tear (BUG-179: 3.3 m at the
 // owner's capture). A pair is counted when its worst such step exceeds STEP_MIN; the report gives the count and the
-// worst step per seed, then the worst pairs with the node, the arc out from it, the centre-to-centre separation and
-// the two centreline grades' gap there.
+// worst step per seed, then the worst pairs with the node, the arc out from it, the center-to-center separation and
+// the two centerline grades' gap there.
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'

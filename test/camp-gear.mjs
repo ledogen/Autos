@@ -7,7 +7,7 @@
 //      (fire, overFire) never overlaps the sleeping group (bed, shelter, shade) — those two nest by design.
 //      FEAT-171: THE DRAPE — every ground × bedding × blanket stack (4 × 2 × 3), built by camp-gear.js
 //      stackBed on the real models. Per 5 cm cell, a draped layer's LOWEST underside (its downward faces,
-//      sampled at their centres and edge middles — a pillow on the bedroll's own fold is not its underside)
+//      sampled at their centers and edge middles — a pillow on the bedroll's own fold is not its underside)
 //      never sinks more than DIP_M into the raw tops under it, and never hovers more than HOVER_M over the
 //      surface it was draped onto (drapeField) — interior cells only; HOVER_M is a sheet's chord between its
 //      vertices, sagging below or bridging above the drape's bilinear surface. Where that surface tents over a step (the reach, the fall) is

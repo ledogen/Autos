@@ -3,7 +3,7 @@
 // park at the mark, then compare the ground the WHEELS read (analyticHeight) with the Box3D colliders
 // the CHASSIS hits (terrain heightfield = group 1, road trimesh / statics = groups 3|4) on a 0.5 m grid.
 // Healthy: wheel compression ~0.03 m, truck y ≈ 179.33, no collider point > 0.15 m above the wheel
-// ground (a fresh load reads +0.067 terrain / +0.053 road: triangle-vs-analytic discretisation). The bug: compression 0, y 179.51, chunk (3,9)'s heightfield + road trimesh 0.3–0.68 m high.
+// ground (a fresh load reads +0.067 terrain / +0.053 road: triangle-vs-analytic discretization). The bug: compression 0, y 179.51, chunk (3,9)'s heightfield + road trimesh 0.3–0.68 m high.
 //
 // Run: node test/bug76-browser-probe.mjs [devPort=8000] [path|direct]
 import { launchChrome, connect, sleep } from './lib/cdp.mjs'

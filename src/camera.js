@@ -53,16 +53,16 @@ function _orbitBy (dYaw, dPitch) {
 }
 // FEAT-125 right-stick look: the stick drives the same orbit (chase, camp focus) and the same hood look offset, as a
 // RATE. While padLookT > 0 the view counts as looked-at; it is re-armed to the re-centre time by any deflection and
-// runs down once the stick is centred, so the chase re-centre (or hood recentre) starts that long after the last touch.
+// runs down once the stick is centered, so the chase re-centre (or hood recenter) starts that long after the last touch.
 // DEC-583: the settings slider "orbit re-centre time" (PAD_PARAMS.orbitHold), 0–5 s, or never (ORBIT_HOLD_NEVER).
 let padLookT     = 0
 let _stickLook   = false   // the right stick is deflected this frame
 // Owner, 2026-10-20: with the truck STOPPED the look lingers — the countdown holds for as long as the
 // truck sits still with no pedal down — and the first press of throttle or brake/reverse from a stop
 // hands the view straight back to the chase cam (which swings round the right way, the reverse view).
-// Moving, orbitHold applies as before. A pedal press that STARTS while moving never recentres, so
+// Moving, orbitHold applies as before. A pedal press that STARTS while moving never recenters, so
 // aiming a paper throw while driving is untouched.
-const LOOK_LINGER_SPEED = 0.5   // m/s — "stopped", for the linger and the pedal recentre
+const LOOK_LINGER_SPEED = 0.5   // m/s — "stopped", for the linger and the pedal recenter
 let _pedalWas    = false
 
 // ── Hood-cam drag-look state ─────────────────────────────────────────────────────
@@ -338,7 +338,7 @@ function _exitFreecam () {
  * @param {object} vehicleState — {position: THREE.Vector3, quaternion: THREE.Quaternion, velocity: THREE.Vector3}
  * @param {number} dt — frame delta time in seconds (wall clock: input, freecam, the look timers)
  * @param {number} [followDt] — BUG-102: how far the DRAWN truck advanced in sim time this frame. The chase
- *   orbit (its trail, pitch low-pass, rate caps and swing) runs on it, so the trail is the same in metres at any load.
+ *   orbit (its trail, pitch low-pass, rate caps and swing) runs on it, so the trail is the same in meters at any load.
  *   It equals `dt` at a healthy frame rate; it falls behind only when the sim does (PERF-32's catch-up budget
  *   runs it in slow motion, a hold stops it). On the wall clock the spring then pulled in tight around a
  *   slow-motion truck and dropped back behind it the moment the frame rate recovered.

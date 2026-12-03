@@ -10,21 +10,21 @@
  * The obvious cheap read is "evaluate the scatter's rejection tests on a grid" — slope >
  * slopeRejectMax, in a pond, in a stream channel. That produces an almost uniformly green sheet,
  * because slopeRejectMax is 0.38 (data/flora.js) — ~21°, steep ground the region rarely shows. The variation you actually see standing in the world
- * comes from CLUSTERING — clustersPerChunk (4) centres per 64 m chunk, each dropping
+ * comes from CLUSTERING — clustersPerChunk (4) centers per 64 m chunk, each dropping
  * treesPerCluster (4–11) trees inside clusterRadius (18 m). Four 18 m discs cover ~4070 m² of a
  * 4096 m² chunk, so with overlap they leave real gaps. Those gaps are the open ground, and only a
  * replay of the cluster placement can find them.
  *
  * ── What is approximated (this is the "cheap proxy", not the exact scatter) ───────────────────
  * The rng stream is replayed EXACTLY — same mulberry32(seedFor(seed,'flora',cx,cz)), same draw
- * order — so cluster centres and tree offsets are the real ones. What is swapped out is the
+ * order — so cluster centers and tree offsets are the real ones. What is swapped out is the
  * expensive sampler chain:
  *
  *   prop-scatter                      map-cover
  *   ────────────────────────────────  ──────────────────────────────────────────────────
  *   terrain.analyticNormal (slope)    slope from the coarse height field's gradient
  *   terrain.analyticHeight            road._coarseH
- *   roadBlocked (9 m of centreline)   dropped — see ROAD EXCLUSION below
+ *   roadBlocked (9 m of centerline)   dropped — see ROAD EXCLUSION below
  *
  * The slope swap is sound by measurement, not by hope: fineAmplitude is 0.5 m at a 20 m
  * wavelength against coarseAmplitude 150 m, so the detail octave contributes ~2.5% slope. Against
@@ -32,7 +32,7 @@
  * map's contours are already drawn from, so the green agrees with the lines it sits under.
  *
  * ROAD EXCLUSION is dropped on purpose: it is a 9 m corridor, and the map paints a 2.2 px black
- * road over that exact corridor afterwards. Reinstating it would cost a centreline distance query
+ * road over that exact corridor afterwards. Reinstating it would cost a centerline distance query
  * per candidate — the single most expensive sampler in the set — to reveal ground that is about to
  * be covered in ink.
  *
@@ -45,13 +45,13 @@ import { mulberry32, seedFor } from './seed.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { treeClusterPass } from './props/prop-scatter.js'
 
-// Cover raster cell, metres. Sub-chunk (64 / 16 = 4×4 cells per chunk) so a cluster's 18 m disc
+// Cover raster cell, meters. Sub-chunk (64 / 16 = 4×4 cells per chunk) so a cluster's 18 m disc
 // spans a couple of cells and its edge can land somewhere other than a chunk boundary — at full
 // chunk resolution the sheet reads as 64 m squares no matter how hard it is blurred.
 export const COVER_CELL = 16
 const CELLS_PER_CHUNK = FLORA_PARAMS.chunkSize / COVER_CELL   // 4
 
-// Tree counts per cell that read as each band, applied to the NEIGHBOURHOOD-AVERAGED count, not to
+// Tree counts per cell that read as each band, applied to the NEIGHBORHOOD-AVERAGED count, not to
 // a bare cell — see the area-average note in map2d's _coverRaster. Calibrated against the measured
 // distribution over 40×40 chunks of seed 6 (mean 1.45 trees/cell, 41% of bare cells empty; after a
 // one-cell area average, p10 0.67 / p50 1.44 / p90 2.33).
@@ -115,8 +115,8 @@ export function chunkCover (cx, cz, worldSeed, s, P = FLORA_PARAMS) {
   let r
   do { r = g.next() } while (!r.done)
   for (const t of r.value) {
-    // Trees can land OUTSIDE the chunk (a cluster centre near an edge throws up to clusterRadius
-    // past it) — those are dropped here and re-found when the neighbouring chunk runs its own
+    // Trees can land OUTSIDE the chunk (a cluster center near an edge throws up to clusterRadius
+    // past it) — those are dropped here and re-found when the neighboring chunk runs its own
     // clusters, so no tree is double-counted and none of the clustering that straddles a boundary
     // is lost.
     const li = Math.floor((t.x - ox) / COVER_CELL)

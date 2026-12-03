@@ -3,7 +3,7 @@
 // The player is BILLY (DEC-343). He has just been fired from the burger joint (opening.md, ratified 2026-08-05)
 // and has gone to his uncle Larry, who runs the delivery service, for a source of income.
 //
-// `text` is TRUSTED AUTHORED MARKUP: <span class="dlg-key">…</span> colours a control glyph. Never
+// `text` is TRUSTED AUTHORED MARKUP: <span class="dlg-key">…</span> colors a control glyph. Never
 // put player input or a formatted number through this field — the renderer sets innerHTML.
 // A line that differs by input says it once per input: <span class="kc-kb">…</span><span class="kc-pad">…</span>,
 // and CSS shows the half for the device driving now (body.pad-on), switching live (FEAT-174). Never both in words.
@@ -61,7 +61,7 @@ export const RUN_INTRO = [
 
 // ── FEAT-147: the opening ─────────────────────────────────────────────────────────────────────
 // FEAT-229 (owner's dialogue pass, 2026-11-16, DEC-320..326): the lines below are written from the owner's paraphrases;
-// the script is his to finalise.
+// the script is his to finalize.
 
 /** DEC-320 → DEC-348: Billy's best friend, a voice only (no model, no POI): on the phone, and at the camping area in
  *  person, pulled over by your truck (DEC-345) with nothing drawn. One constant, so a rename is one edit. */
@@ -258,7 +258,7 @@ export const TUT = {
         { speaker: 'Mom', text: `And here's a secret, honey: while you're parked with the handbrake up, time doesn't pass.` },
         { speaker: 'Mom', text: `When you're out late, find flat ground off the road and make camp. A nice spot rests you better than a bad one.` },
         { speaker: 'Mom', text: `And first thing tomorrow, go get your last paycheck from work.` },   // DEC-422: mom's, not Katie's
-        // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (greyed
+        // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (grayed
         // until the slider reads the alarm, main.js _syncSleepRow); "leave" is locked.
         { speaker: 'Mom', until: 'slept', allow: ['#cp-sleep', '#cp-hours', '#cp-sleep-go'], hi: ['#cp-sleep', '#cp-hours', '#cp-sleep-go:not(:disabled)'],
             text: `Sleep is how a day ends. Set your alarm clock for {alarm}: pick sleep and slide it until it reads wake {alarm}, then sleep. The bar shows how rested you'll wake up.` },

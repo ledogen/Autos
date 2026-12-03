@@ -215,12 +215,12 @@ export const DAMAGE_PARAMS = {
   // than the original fit so pads actually wear out inside a run).
   durBrake:       2.31e9,    // J per axle to destroy the pads
 
-  // Engine: f(rpm, torque, load). Normalised so 1.0 = redline at full load.
+  // Engine: f(rpm, torque, load). Normalized so 1.0 = redline at full load.
   // 10x FASTER as of 2026-08-23 (owner: "soooooooo slow"). At the fitted rate an engine outlasted
   // several runs and was a component the player never thought about — the same reason the brakes
   // were sped up. Hard driving now costs an engine in about eleven hours rather than a hundred and
   // ten, and a blocked air filter multiplies that by up to twenty on top (and old oil too, FEAT-202).
-  durEngine:      2.0e4,     // normalised load-seconds
+  durEngine:      2.0e4,     // normalized load-seconds
   engineRPMExp:   2.0,       // rpm term exponent — revving hurts superlinearly
 
   // ── Engine temperature (FEAT-51, owner 2026-10-16) ─────────────────────────────────────────────
@@ -248,12 +248,12 @@ export const DAMAGE_PARAMS = {
   //
   // Owner rate (2026-11-14, swapped with the oil's): about 60 real-world minutes of HARD driving before
   // it needs replacing. "Hard" here is the same duty cycle the tire and brake fits use — sustained high
-  // rpm under load, which reads about 0.5 on this normalised insult — so 3600 s x 0.5 = 1800.
+  // rpm under load, which reads about 0.5 on this normalized insult — so 3600 s x 0.5 = 1800.
   //
   // The EFFECT is the whole point and it is deliberately a cliff, not a slope: nothing measurable
   // until 20%, then engine wear multiplies hard. A filter is cheap and the warning is loud; letting
   // it bottom out silently is what kills the engine, and that asymmetry is the mechanic.
-  durFilter:        1800,    // normalised load-seconds to a fully blocked filter
+  durFilter:        1800,    // normalized load-seconds to a fully blocked filter
   filterKnee:       0.20,    // below this the filter starts choking the engine
   // DEC-136 (owner, 2026-11-14): the filter's and the oil's penalties ADD (engine wear x (1 + filter extra +
   // oil extra)), the oil's extra at empty is twice the filter's at blocked, and with both at 0 a 50% engine
@@ -270,7 +270,7 @@ export const DAMAGE_PARAMS = {
   // oilKnee 1 is the pure straight line from new.
   //   900 = 30 min of hard driving (insult 0.5) from new to empty, half the filter's life (owner,
   //   2026-11-14: "swap air filter and oil lifetimes"); it bites from 15 min. oilKnee is still [DEFAULT].
-  durOil:           900,     // normalised load-seconds to worn-out oil
+  durOil:           900,     // normalized load-seconds to worn-out oil
   oilKnee:          0.5,     // below this old oil starts wearing the engine
   oilEngineMult:    1 + 382 / 27,   // ≈ 15.15 — at empty oil, filter clean: twice the filter's extra (DEC-136)
 
@@ -478,7 +478,7 @@ export const DAMAGE_PARAMS = {
   //   · the quantity is FORCE through the contact, read from the engine's per-step normal impulse
   //     over dt — not an impulse total, which measures how long something was leaned on rather
   //     than how hard it was hit, and let a 1 mph crawl out-read a 92 mph strike;
-  //   · below yield NOTHING happens, however long the load is held. A wheel parked against a kerb
+  //   · below yield NOTHING happens, however long the load is held. A wheel parked against a curb
   //     is not slowly bending;
   //   · above yield the damage is the overload, not the total load, because only the excess goes
   //     into permanent set.
@@ -492,7 +492,7 @@ export const DAMAGE_PARAMS = {
   // the rim. So the number has to come from driving. Measured after the contact-model fix, running
   // over a 34 cm rock reads 0.3-5.1 kN across 11-61 mph, so this sits just under the worst of those:
   // nothing at ordinary speeds, and only the hardest hits mark a wheel. That matches the owner's
-  // read that a straight-on rock or kerb at 20 mph should leave the rim fine.
+  // read that a straight-on rock or curb at 20 mph should leave the rim fine.
   // 2026-10-03 (owner: rims bent a little too easily — threshold AND severity): every yield up
   // ~1/3 for debris and ~10% for road, every write-off scale up ~1/4. The road yield is held under
   // the 2 m drop's 86 kN so that drop still marks the rim (now ~1.4% instead of ~3%).
@@ -524,18 +524,18 @@ export const DAMAGE_PARAMS = {
   // of the geometry rather than being thresholded in. Yield sits under the 2 m figure and the
   // overload scale puts a 2 m landing at about a tenth of a wheel.
   // 2026-11-11 (owner: "wheels should only fail from impact in exceedingly hard impacts (7+m) and the
-  // tire should protect them" — one wheel failed from airtime and one on the shoulder kerb in a single
+  // tire should protect them" — one wheel failed from airtime and one on the shoulder curb in a single
   // run). BUG-140 (the body moves within the step) had already moved the drop curve: the tire now first
-  // reaches the rim at 5 m, not 2 m. But kerbs still read against the old 46 kN yield, so a 15 cm
+  // reaches the rim at 5 m, not 2 m. But curbs still read against the old 46 kN yield, so a 15 cm
   // road-edge step at 45 mph and 30° cost a wheel 22 %. The yield now sits at the 7 m drop's rim load,
   // and the write-off at the 10 m drop's. Measured headless (scratch rig, the real stepPhysics + the
   // FEAT-70 tire cylinder):
   //     flat drop     5 m 1.8 kN · 7 m 81 kN · 8 m 129 kN · 9 m 192 kN · 10 m 261 kN
   //                   → 0 / 0 / 14 / 49 / 100 % of a front wheel
-  //     15 cm kerb    10–30 mph at 10–90°: ≤ 9 kN → 0 %.  45 mph straight on 79 kN → 0 %.
+  //     15 cm curb    10–30 mph at 10–90°: ≤ 9 kN → 0 %.  45 mph straight on 79 kN → 0 %.
   //                   45 mph at 45° 215 kN → 65 %; 60 mph often a write-off.
   // Uneven landings stay far below the yield: nose-down 15° from 5 m 16 kN, across the road edge 14 kN.
-  // Kerbs cannot be made gentler without also making the 10 m drop harmless: both are read on this one
+  // Curbs cannot be made gentler without also making the 10 m drop harmless: both are read on this one
   // force scale (owner chose this edge, 2026-11-11).
   rimYieldRoadMult: 24,   // x static wheel load (≈80 kN, a 7 m drop): ROAD/terrain contacts
   rimFullRoadMult:  54,   // x static wheel load (≈180 kN) of OVERLOAD writes the wheel off (a 10 m drop)
@@ -1136,7 +1136,7 @@ export class DamageModel {
   /**
    * Feed one step's worth of raw contact readout and let the model decide whether that is an
    * impact worth landing. This is the entry point the game loop calls; `applyImpact` below is the
-   * entry point an impact goes through once one has been recognised.
+   * entry point an impact goes through once one has been recognized.
    *
    * A collision is a BURST, not an instant. The engine reports a manifold on every step the bodies
    * are touching, so the same crash arrives as a few dozen consecutive readings that rise to a peak
@@ -1444,7 +1444,7 @@ export class DamageModel {
     // physics.js locks its spin). The full rate above: the folded rim is steel, not air.
     const cr = params._wheelCollapseR || (params._wheelCollapseR = [0, 0, 0, 0])
     for (let i = 0; i < 4; i++) cr[i] = this.collapsed(i) ? DAMAGE_PARAMS.wheelCollapseR : 0
-    // Per-wheel out-of-round, in metres peak-to-peak. Added to the params.wheelRunout slider so
+    // Per-wheel out-of-round, in meters peak-to-peak. Added to the params.wheelRunout slider so
     // that slider stays usable on its own as a test tool with damage off.
     const ro = params._wheelRunout || (params._wheelRunout = [0, 0, 0, 0])
     for (let i = 0; i < 4; i++) ro[i] = this.wheelRunout(i, params)
@@ -1479,7 +1479,7 @@ export class DamageModel {
   }
 
   /**
-   * Out-of-round for one wheel, in metres peak-to-peak — the effective value physics should use.
+   * Out-of-round for one wheel, in meters peak-to-peak — the effective value physics should use.
    *
    * Linear in condition: a wheel at full health is perfectly round, one at zero carries the full
    * ratified 0.04 m. The manual `params.wheelRunout` slider adds on top so it keeps working as a
@@ -1700,7 +1700,7 @@ export class DamageModel {
     // being HIT, not worn out by driving. The one exception is a rim run on the road with no tire
     // left on it (FEAT-94, above), which is the rim being hit continuously. A strut-acceleration source was tried and deleted — it
     // measured 95,000 minutes to destroy a wheel, so it was not a mechanism, and strut acceleration
-    // is a poor proxy for the one real non-collision case (a pothole or kerb strike) anyway. If
+    // is a poor proxy for the one real non-collision case (a pothole or curb strike) anyway. If
     // that case is ever wanted, the hook is _landBumpStop below, which is already peak-priced and
     // already bends alignment for exactly this reason — not a differenced velocity signal.
 

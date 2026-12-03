@@ -18,7 +18,7 @@
  *   return mix( 1.0, shadow, shadowIntensity );
  * and by that point shadowCoord.xy is in [0,1] shadow-map space (perspective divide already
  * applied; w == 1 for a directional light's ortho projection anyway). We scale
- * shadowIntensity by a Chebyshev-distance fade from the map centre, so the fade tracks the
+ * shadowIntensity by a Chebyshev-distance fade from the map center, so the fade tracks the
  * square frustum exactly. replaceAll patches all three branches in one go.
  *
  * MUST run before the first render (any compiled material bakes its chunks) — main.js calls
@@ -73,7 +73,7 @@ export function installShadowEdgeFade(opts = {}) {
  *
  * BUG-217 (the near term's mix): BUG-78 first shipped as `near · s_n + far · s_f · s_n`. On ground
  * the far map shades, that is K·n outside the near map but 0 inside it wherever the near map ALSO sees
- * the caster: a patch 35 % darker that travelled with the truck. And the near map sees a hill only
+ * the caster: a patch 35 % darker that traveled with the truck. And the near map sees a hill only
  * partly — its shadow camera sits 200 m up-sun of the truck, so casters further than that are behind
  * its near plane, and the ±40 m box ends — so the patch's edge slid as the truck moved (owner,
  * 2026-11-18: an edge ~20 m ahead and behind; a hill-shadow edge moving with the truck under a frozen

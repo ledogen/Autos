@@ -1,10 +1,10 @@
 // GATE (run-all): node test/road-overlap-join.mjs   [--verbose]
 //
 // BUG-105 overlap join (owner, 2026-11-07, bug105-overlap: "(a) join with two Ts"). Two shipped roads that share no
-// node but lie on each other's pavement for tens of metres are joined after layout (RoadSystem._v2JoinOverlaps): a T
+// node but lie on each other's pavement for tens of meters are joined after layout (RoadSystem._v2JoinOverlaps): a T
 // where they first touch, one shared road over the stretch, a T where they part. The one such pair in 240 census
 // windows is seed 1394642004 at (683, 1286): a promoted T's departure (g:0,1,0:368191,1465680,-1) beside
-// g:1,1,1:1,2,1 for ~80 m. On a window centred on it, built as the game builds them (pond no-go), this asserts:
+// g:1,1,1:1,2,1 for ~80 m. On a window centered on it, built as the game builds them (pond no-go), this asserts:
 //
 //   join     the pair is joined: two new Ts on the other road, each with three runs ending at it (< 0.5 m), the side
 //            road's two halves keep its two original ends (node 0,1,0 and the promoted T), and the decks agree at

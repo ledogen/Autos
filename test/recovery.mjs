@@ -10,7 +10,7 @@
 //      Parked at a shop, the 0 km tow there cures only a roll: its bench and shelf are the cure [DEFAULT,
 //      the orchestrator's reading of the owner's rule].
 //   3c. The mobile tire service (amendment 5): new stock parts where a tire or wheel is dead, a patch on
-//      a sound flat; (parts + the shop's labour) × 1.5 + the call-out, × the tier; the tow's wait, then
+//      a sound flat; (parts + the shop's labor) × 1.5 + the call-out, × the tier; the tow's wait, then
 //      the fitting. Nothing to fix, or no shop, no quote.
 //   4. The spare (fitSpare, on the corner the player picks): an ordinary inventory part (owner,
 //      2026-10-21). It is a mounted pair, so its tire goes on with its wear and its wheel with its own

@@ -158,7 +158,7 @@ export function turnForceStick (params, x, aStar) {
  *   set (tireNominalLoad, tireLoadSensitivity, tireRatedLoad, tireOverloadDrop) via gripLoad().
  * @param {number} [muScale=1] - PER-WHEEL friction multiplier (SM-3 tire wear + FEAT-38 surface μ).
  *   The caller owns which wheel this is; this module stays a pure single-tire function. Multiplies
- *   params.frictionCoeff, so 1.0 is exactly the old behaviour.
+ *   params.frictionCoeff, so 1.0 is exactly the old behavior.
  * @returns {{Flong: number, Flat: number, dFmagDs: number}}
  *   Flong: positive = wheel-forward (drive direction).
  *   Flat:  positive = wheel-right.

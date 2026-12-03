@@ -10,7 +10,7 @@
 //   1. AXIS/UV: project world points through the real camera (position+lookAt exactly as
 //      ShadowBakeSystem.update does) and assert NDC→tile-UV equals the shader's fract(xz/CHUNK),
 //      including points in negative-coordinate chunks.
-//   2. SHEAR: the vertex-shader ground offset per metre of height (uShearXZ = -sunDir.xz/|sunDir.y|,
+//   2. SHEAR: the vertex-shader ground offset per meter of height (uShearXZ = -sunDir.xz/|sunDir.y|,
 //      setSun) must land a point's silhouette exactly where the sun ray through that point hits the
 //      ground — i.e. where the realtime shadow map would put it.
 //   3. TILE: the toroidal tile index (pmod) matches the shader's mod(floor(...), N) for negative
@@ -42,7 +42,7 @@ const bakeUV = (cx, cz, wx, wz) => {
   const p = new THREE.Vector3(wx, 0, wz).project(cam)
   return { u: (p.x + 1) / 2, v: (p.y + 1) / 2 }   // NDC → in-tile UV (viewport = the chunk's tile)
 }
-// Off-centre points in a positive and a negative chunk — mirrors survive centre points, not these.
+// Off-center points in a positive and a negative chunk — mirrors survive center points, not these.
 const PTS = [
   [0, 0, 10, 10], [0, 0, 10, 50], [0, 0, 50, 10], [0, 0, 32, 5],
   [-3, -2, -3 * CHUNK + 7, -2 * CHUNK + 55], [-1, 4, -CHUNK + 60, 4 * CHUNK + 3],
@@ -85,7 +85,7 @@ for (const sun of [new THREE.Vector3(0.4, 0.8, 0.2), new THREE.Vector3(-0.3, 0.6
     check(`ground-fit plane grade ${g} (|S|=${mag.toFixed(2)})`, Math.abs(k - kTrue) < 0.01,
       `k=${k.toFixed(4)} analytic=${kTrue.toFixed(4)}`)
   }
-  // flat ground → exactly the old behaviour
+  // flat ground → exactly the old behavior
   check('ground-fit flat == 1', Math.abs(shadowShearScale(bx, by, bz, h0, S.x, S.y, () => by) - 1) < 1e-3)
   // cliff (terrain drops away, ray never lands) → clamped, finite
   const kCliff = shadowShearScale(bx, by, bz, h0, S.x, S.y, () => -1e6)
@@ -99,7 +99,7 @@ for (const cx of [-25, -13, -1, 0, 7, 30]) {
   check(`tile index cx=${cx}`, pmod(cx, ATLAS_N) === glslTile(cx * CHUNK + 1),
     `js=${pmod(cx, ATLAS_N)} glsl=${glslTile(cx * CHUNK + 1)}`)
 }
-// Prop ring (main.js QUALITY presets propRing ≤ 3 → diameter 7) + the ±1 neighbour bake margin
+// Prop ring (main.js QUALITY presets propRing ≤ 3 → diameter 7) + the ±1 neighbor bake margin
 // must fit ATLAS_N or live chunks alias onto one tile. Read the live values from main.js.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

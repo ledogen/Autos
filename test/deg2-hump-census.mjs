@@ -1,7 +1,7 @@
 // scratch: census of deg-2 connector "humps" across a streamed network.
-// For every connector, walk each leg's centreline through the connector footprint and measure
+// For every connector, walk each leg's centerline through the connector footprint and measure
 //   hump   = max(final surface − that leg's own ribbon surface)      [m]
-//   break  = max longitudinal grade CHANGE per metre of the final surface (the launch metric)
+//   break  = max longitudinal grade CHANGE per meter of the final surface (the launch metric)
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'

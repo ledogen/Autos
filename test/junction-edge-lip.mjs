@@ -1,4 +1,4 @@
-// GATE (BUG-122/123): the asphalt edge at a junction stands the designed kerb above the dirt beside it, and the dirt
+// GATE (BUG-122/123): the asphalt edge at a junction stands the designed curb above the dirt beside it, and the dirt
 // never pokes up through a junction pad.
 //
 // On random seeds (pond no-go wired), every ringed junction's legs are walked 2–30 m out from the node, both edges:
@@ -98,8 +98,8 @@ for (const S of SEEDS) {
       }
     }
     // RIM (BUG-145): the pad's own edge between its legs — physics 5 cm inside the ring minus 5 cm outside, every 0.5 m
-    // of ring, away from the legs' pavements (their edges are LIP's) — stands the designed kerb, no more than LIP_MAX.
-    // BUG-150: and the dirt never stands ABOVE the rim (a wall, not a kerb): a duck cap held seed 169372896's hillside-T
+    // of ring, away from the legs' pavements (their edges are LIP's) — stands the designed curb, no more than LIP_MAX.
+    // BUG-150: and the dirt never stands ABOVE the rim (a wall, not a curb): a duck cap held seed 169372896's hillside-T
     // dirt 1.2 m off the leg's section where the pad sits 1.88 m under it — 0.38 m of wall at (15.4, −910.4). That seed
     // is not in SEEDS: it also carries BUG-151's 1.8 cm poke (BUG-146 took its 0.080 m tear); add it with that fix.
     for (let i = 0; i < ring.length; i++) {
@@ -119,7 +119,7 @@ for (const S of SEEDS) {
       }
     }
     // SMOOTH: the pad's surface (what the wheel rides inside the ring) on a G grid, each point against its +x and +z
-    // neighbours. A pair rising more than REFINE is re-sampled every G / 5: a ramp spreads out there, a tear does not —
+    // neighbors. A pair rising more than REFINE is re-sampled every G / 5: a ramp spreads out there, a tear does not —
     // the TEAR is the biggest step at that spacing. BUG-137: a T's trunk tore where it bends at its node; BUG-144: a pad
     // tore where two nearly parallel legs' mouth bands met (_padRibbonMask took the heavier leg's deck); BUG-146: their
     // DRAWN ribbons touched at the mouths, decks apart (0.14 m per 5 cm at 1353361482 (26.8, 721.0), 0.12 m at

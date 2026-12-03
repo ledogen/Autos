@@ -3,7 +3,7 @@
 //
 // nearest() walks a fixed arc-length grid and keeps the strict argmin. PERF-32 skips grid points that
 // the 1-Lipschitz bound (|P(s2)-P(s1)| <= |s2-s1|, exact for an arc-length parameterization) proves
-// cannot strictly beat the best distance seen so far. That is a pure evaluation-count optimisation:
+// cannot strictly beat the best distance seen so far. That is a pure evaluation-count optimization:
 // same grid, same visit order, same strict-`<` update rule, so the answer must be identical to the
 // LAST BIT, not merely close. This gate holds that claim, because everything downstream is a physical
 // surface — _runGradeAt feeds the connector carve the road height the wheels ride on, and the mesh
@@ -23,7 +23,7 @@ const log = (ok, name, msg) => {
     ok ? pass++ : fail++
 }
 
-// The pre-PERF-32 scan, verbatim — the reference the optimisation must reproduce. (The foot refine after it is shared.)
+// The pre-PERF-32 scan, verbatim — the reference the optimization must reproduce. (The foot refine after it is shared.)
 function refNearest(cl, x, z, ds, sMin, sMax) {
     if (cl.primitives.length === 0) return null
     const lo = Math.max(0, Math.min(cl.length, sMin))

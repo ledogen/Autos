@@ -3,7 +3,7 @@
 // POIs are the "walk up and get a job" interaction (FEAT-43 slice 1) — an orange placeholder cube
 // standing on its own flattened pull-off beside the road, dispersed along the network.
 //
-// THE DETERMINISM RULE THIS MODULE EXISTS TO HONOUR (owner, 2026-07-28): POIs must not influence
+// THE DETERMINISM RULE THIS MODULE EXISTS TO HONOR (owner, 2026-07-28): POIs must not influence
 // routing. The same seed opened in free roam and in story mode must produce identical centerlines,
 // identical road surface and identical par — you just don't see the pads in free roam. So:
 //   • Placement runs strictly DOWNSTREAM of routing. It reads the already-routed network
@@ -16,7 +16,7 @@
 // Placement is keyed off the ABSTRACT GRAPH EDGE (the two site ids), never the streamed runKey:
 // post-BUG-25 the window-bounded crossing cull can flip whole edges on a re-stream, so a
 // runKey-derived roll would not be window-invariant. Site ids are `[cellX, cellZ, index]` triples —
-// a pure function of (seed, params), stable from any stream centre.
+// a pure function of (seed, params), stable from any stream center.
 //
 // DESIGN.md "Where missions and POIs live" [RATIFIED 2026-07-20]: a POI is an arbitrary
 // (edge, arcS) point, NEVER snapped to a graph node. Nodes are a routing artifact ~640 m apart and
@@ -25,7 +25,7 @@
 import { PROP_MODELS, modelsTagged } from '../data/prop-models.js'   // FEAT-59/60: authored collision metadata
 import { REGION_MARGIN, buildGraphAdj, graphDijkstra, edgeLeaves, MissionSystem } from './mission.js'   // FEAT-61: the wall a customer must sit inside; FEAT-103: the camp's road; BUG-128: a road that leaves it; FEAT-292: the planner that measures the requisition
 import { requisitionTotal } from './requisition.js'   // FEAT-292 (DEC-424): the requisition's loaded total, as the board plans it
-import { houseRungs, roadDistFromLarry, idKey } from './paper-route.js'   // FEAT-61: the ladder placement serves, in road metres
+import { houseRungs, roadDistFromLarry, idKey } from './paper-route.js'   // FEAT-61: the ladder placement serves, in road meters
 import { SOURCES } from '../data/offers.js'           // FEAT-67: which types post offers (→ `jobs`)
 import { hash32, mulberry32 } from './seed.js'        // per-edge / per-POI PRNG keys (byte-stable)
 import { padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'   // FEAT-71: the pad's own shape, for the yard clip; FEAT-295: a house pad's gap
@@ -74,7 +74,7 @@ export const POI_PARAMS = {
     poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
-    // building could only stand dead centre with its yard split front and back. Square-ish corners
+    // building could only stand dead center with its yard split front and back. Square-ish corners
     // let a model's `seat` push it against the back edge and give the road side a real yard (owner,
     // 2026-10-07). Free in pads: _footprint has always tested the full rectangle. Deepening the pad
     // instead was measured and refused: 10 m deep cost ~35% of viable pads and 5 of 8 census seeds
@@ -85,7 +85,7 @@ export const POI_PARAMS = {
     // road's own cut/fill (median 10 m of it on seed 6 — the road can sit deep in a bench), which
     // is not the pad's scar and rejected essentially everything. Against the carved surface the
     // best-of-two-sides distribution on seed 6 runs p25 2.7 m / p50 3.5 m, so 3.0 admits roughly a
-    // third of candidates — a couple of metres of bench, which is what a real forest-service
+    // third of candidates — a couple of meters of bench, which is what a real forest-service
     // pullout looks like, and far short of a gouge.
     poiMaxCutFill:    3.0,    // m
     // Reject a lay-by hung off a superelevated sweeper (it reads wrong and drains into the road).
@@ -108,8 +108,8 @@ export const POI_PARAMS = {
     // THE COUNT AND THE DISTANCE BOTH COME FROM THE LADDER — PAPER_PARAMS.tiers and .tierRoadM,
     // read through houseRungs(). There is no poiHouseCount and no poiHouseR: a single count in a
     // single radius cannot serve a ladder, so buildHouses() fills the pool band by band, innermost
-    // first, in ROAD metres from Larry's door (owner, 2026-10-15 — this replaced straight-line
-    // rings round the region centre, which left Larry on the first ring's edge).
+    // first, in ROAD meters from Larry's door (owner, 2026-10-15 — this replaced straight-line
+    // rings round the region center, which left Larry on the first ring's edge).
     //
     // COUNT IS HARD, DISTANCE RELAXES — but only as far as it must: a band too sparse to fill its
     // quota borrows the nearest-by-road sites just past its edge, never past the outer band (owner,
@@ -123,7 +123,7 @@ export const POI_PARAMS = {
                               // region yielded 6 / 11 / 4 viable customers on seeds 6 / 11 / 42 and
                               // the count could never be met; at 30 m all three place 15 — but only
                               // by letting the ring grow to ~1.7 km. Re-measured 2026-08-11 against
-                              // the HARD rings: the FIRST rung's kilometre holds only 5 / 7 / 9 at
+                              // the HARD rings: the FIRST rung's kilometer holds only 5 / 7 / 9 at
                               // 30 m and 9-15 at 15 m, and the first rung is the one that starves.
                               // The step halved because the rings stopped relaxing — the same
                               // supply now has to come out of a third the area. ~230 ms per region,
@@ -133,13 +133,13 @@ export const POI_PARAMS = {
                               // do exist. Paid once per region, behind the loading screen, against
                               // a ~15 s cold load.
     poiHouseMinSep:   10,     // m — min spacing between CHOSEN customers, and THE knob that decides
-                              // whether a street reads as rural neighbours or as a terrace. Relaxes
+                              // whether a street reads as rural neighbors or as a terrace. Relaxes
                               // (halves) only if the network cannot supply the count at this spacing.
                               // 80 → 10 (owner, 2026-08-11): with hard rings the separation is what
                               // has to give, and 10 m is the owner's floor. In practice it is rarely
                               // reached — the reject battery scatters the viable sites far more
                               // widely than this — so it reads as a backstop, not as a terrace.
-    poiHouseLat:      13,     // m from centerline to the target centre. Past the shoulder edge
+    poiHouseLat:      13,     // m from centerline to the target center. Past the shoulder edge
                               // (7.5) by more than the target radius, so the circle never overlaps
                               // road surface — a paper that lands on the tarmac must not score.
                               // Moved out with the radius below (12 → 13): at 12 a 5 m circle would
@@ -192,7 +192,7 @@ export const POI_PARAMS = {
  *
  * Sitings:
  *   'nearSpawn' — inside poiNearSpawnR of the region centre (which IS the spawn).
- *   'coverage'  — the set that minimises the worst drive from any pad to its nearest member.
+ *   'coverage'  — the set that minimizes the worst drive from any pad to its nearest member.
  *   'any'       — anywhere in the pool.
  *
  * `jobs` is WHETHER PARKING HERE OPENS AN OFFER, and it is DERIVED, not hand-set (FEAT-67): a
@@ -296,7 +296,7 @@ export const POI_ROSTER = [
     // and each residence draws from every asset carrying it, keyed to the pad's own identity so the
     // choice is a pure function of the seed. Widening the pool is therefore a one-line edit to the
     // registry — and the owner has ruled that widening it MAY reshuffle which marker wears what on
-    // an existing seed. That is the licence this design is built on; do not add a stability
+    // an existing seed. That is the license this design is built on; do not add a stability
     // guarantee here without re-reading that sentence.
     { type: 'residence',    count: 5, modelPool: 'residence', siting: 'any' },
     // Office, school and doctor each stand on their own model (ASSET-69/73/70, owner 2026-10-31).
@@ -331,7 +331,7 @@ const PARTY_SLOT = { type: 'cutOffParty', model: 'cutOffParty', jobs: false }
 export const CAMP_SLOT = { type: 'expeditionCamp', count: 1, model: 'expeditionCamp', siting: 'camp', jobs: true }
 
 /**
- * FEAT-88: POI `q`'s drop zone in world space — its centre and the yaw of the marker frame it is
+ * FEAT-88: POI `q`'s drop zone in world space — its center and the yaw of the marker frame it is
  * authored in (the zone's long axis is that frame's +X). Null for a POI with no drop zone.
  * Same mapping as the mesh: model (x, z) → world (x·cos + z·sin, −x·sin + z·cos).
  * `box` defaults to the drop zone; ASSET-74 passes the model's park box (`q.park`) — same frame.
@@ -347,14 +347,14 @@ export function dropZoneWorld (q, box = q?.drop) {
 
 /**
  * BUG-114: where a tow leaves the truck at POI `q` — { x, z, heading } for main.js's ground seat. Never
- * on the marker: the shop tow used to seat at the pad centre, inside the placeholder cube, and the truck
+ * on the marker: the shop tow used to seat at the pad center, inside the placeholder cube, and the truck
  * climbed onto it (1.1 m up, perched on its belly) and came off it upside down.
  *   • A pump island: its first pump zone, nose along the island. Model +X in world is (cos yaw, −sin yaw)
  *     and the truck's forward is (−sin h, −cos h), so h = yaw − π/2 lays the truck alongside.
- *   • A PARK box (FEAT-178: the service station's bay A lift): its centre, nose along the box's long side —
+ *   • A PARK box (FEAT-178: the service station's bay A lift): its center, nose along the box's long side —
  *     into the bay (model +Z, h = yaw + π) for a box deeper than wide, alongside (model +X) otherwise.
- *   • Anything else is a KEYLESS marker (a cube): the road-side strip of the pad, centred between the cube's
- *     face and the pad's edge (2.4 m off the centre on a 4 m half-width), heading along the road. A 1.9 m truck
+ *   • Anything else is a KEYLESS marker (a cube): the road-side strip of the pad, centered between the cube's
+ *     face and the pad's edge (2.4 m off the center on a 4 m half-width), heading along the road. A 1.9 m truck
  *     clears both by ~0.6 m.
  */
 export function towSeat (q) {
@@ -370,12 +370,12 @@ export function towSeat (q) {
     return { x: q.x - q.nx * lat, z: q.z - q.nz * lat, heading: Math.atan2(-q.tx, -q.tz) }
 }
 
-const SEAT_STRIP_M = 2.8   // m — a plain pad's start seat off its centre toward the road: the 14 x 8 lay-by's road-side strip
+const SEAT_STRIP_M = 2.8   // m — a plain pad's start seat off its center toward the road: the 14 x 8 lay-by's road-side strip
 
 // FEAT-318 (DEC-474, owner 2026-11-20): no round interaction regions. A POI's parking spot is its model's PARK box (a
 // driveway, a stall, a lift), else a SHOULDER STRIP in front of its pad: "at least two and a half car lengths and two
 // car widths, so it's easy to just fly in and park". The Ranger is 4.705 x 1.66 m (data/ranger.js bodyLength /
-// bodyWidth): 11.76 x 3.32 m, rounded up to the half metre. Always the Ranger's, never the selected vehicle's: the
+// bodyWidth): 11.76 x 3.32 m, rounded up to the half meter. Always the Ranger's, never the selected vehicle's: the
 // strip is world geometry, a pure function of the seed.
 const SPOT_LEN = Math.ceil(2.5 * RANGER_PARAMS.bodyLength * 2) / 2   // 12.0 m along the road
 const SPOT_DEPTH = Math.ceil(2 * RANGER_PARAMS.bodyWidth * 2) / 2   // 3.5 m across
@@ -386,7 +386,7 @@ const layByBay = q => q.type === 'autoShop' && !(q.setback > 0) && !!q.park
 const SOLID_SPOT_CLEAR = 0.3   // m — and the marker's own boxes (a building, Larry's van)
 const SPOT_CLEAR = 0.1   // m from the paved edge (the lane's edge line) to the strip: it never overlaps the travel lane
 
-/** FEAT-318: a yard piece's plan reach from its centre, m: its collision's radius or half-diagonal. */
+/** FEAT-318: a yard piece's plan reach from its center, m: its collision's radius or half-diagonal. */
 const satReach = (key) => { const c = PROP_MODELS[key]?.collision; return c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5 }
 
 /** FEAT-318: is (x, z) on POI `q`'s ground — its pad, or its parking spot grown by `slack`? What "at a POI" means
@@ -409,14 +409,14 @@ export function startSeat (q, roadWidth) {
     const heading = Math.atan2(-q.tx, -q.tz)
     if (q.park) { const b = dropZoneWorld(q, q.park); return { x: b.x, z: b.z, heading } }   // FEAT-318: its parking spot
     if (PROP_MODELS[q.modelKey]?.yard) {
-        const lane = roadWidth / 4   // the near lane's centre: a quarter of the paved width off the centreline
+        const lane = roadWidth / 4   // the near lane's centre: a quarter of the paved width off the centerline
         return { x: q.roadX + q.nx * lane, z: q.roadZ + q.nz * lane, heading }
     }
     return { x: q.x - q.nx * SEAT_STRIP_M, z: q.z - q.nz * SEAT_STRIP_M, heading }
 }
 
 /**
- * FEAT-88: is the world point (x, z) over POI `q`'s drop zone, grown by `slack` metres on every
+ * FEAT-88: is the world point (x, z) over POI `q`'s drop zone, grown by `slack` meters on every
  * side? Pure. The point is taken into the marker's own frame the way queryContact does (undo
  * modelYaw about Y) and tested against the rectangle. False for a POI with no drop zone.
  * `box` defaults to the drop zone; ASSET-74 passes the model's park box (`q.park`) — same frame.
@@ -433,7 +433,7 @@ export function overDropZone (q, x, z, slack = 0, box = q?.drop) {
 
 /**
  * FEAT-275 (DEC-429): every residence but an RV has a mailbox, and it stands OUT AT THE ROAD, on the shoulder
- * where the pad meets it, not beside the house. The flavour is a pure function of (seed, POI id), drawn from the
+ * where the pad meets it, not beside the house. The flavor is a pure function of (seed, POI id), drawn from the
  * 'mailbox' pool of data/prop-models.js (ASSET-22's eleven). Not 'lawnFurniture': the yard scatter must not draw
  * eleven of them. Placed by PoiSystem._residenceMailbox from the road geometry, cold from the seed, never saved.
  */
@@ -490,9 +490,9 @@ export function satSolid (sat) {
  * nearly empty, a few full (median 12.5 %, 21 % past half, 3.5 % past 90 %).
  *
  * Mass properties as a SHELL of the empty mass (thin-walled cylinder or box over the collider's extents) plus
- * the CONTENTS as a solid filling the bottom of it to the fill fraction, so a full drum is heavier, lower-centred
+ * the CONTENTS as a solid filling the bottom of it to the fill fraction, so a full drum is heavier, lower-centered
  * and differently stiff in roll than an empty one, not a light one with a number changed. Inertia is about the
- * combined centre of mass, body frame (the collider's bbox centre, y up). `half` = debris.js halfExtents.
+ * combined center of mass, body frame (the collider's bbox center, y up). `half` = debris.js halfExtents.
  * Null for a fixed-mass knockable (the lawn furniture: density over its hull, as before). `fill` overrides the draw
  * (test/lawn-knock.mjs's empty / median / full rows).
  * @returns {{massKg:number, fill:number, inertia:{x,y,z}, center:{x,y,z}}|null}
@@ -691,7 +691,7 @@ const padsClash = (a, b, spacing) => a.edge === b.edge && Math.abs(a.s - b.s) < 
 /** Region population (23 in R1), derived from the roster so the two can never drift apart. */
 export const POI_COUNT = POI_ROSTER.reduce((n, s) => n + s.count, 0)
 
-// Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the centre.
+// Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the center.
 const CUTFILL_NU = 5, CUTFILL_NV = 3
 
 // The graph's edges as {ka, kb, a, b} (ka < kb), sorted by canonical key — a stable order for ids.
@@ -906,7 +906,7 @@ export class PoiSystem {
      * Every VIABLE pad the last build considered, before the roster picked from it. Read-only.
      *
      * This is where the window-invariance guarantee now lives (FEAT-60). A pad's position is still
-     * a pure function of (seed, edge), so the pool is identical from any stream centre — but WHICH
+     * a pure function of (seed, edge), so the pool is identical from any stream center — but WHICH
      * pads become POIs, and what type they are, is necessarily region-scoped: you cannot promise a
      * region two gas stations from decisions each edge makes alone. build() runs once per region on
      * the spawn, so selection is stable in play; the invariant that survives is this one.
@@ -915,7 +915,7 @@ export class PoiSystem {
 
     /**
      * Place POIs across the routed network inside a circle, and hand the pads to the RoadSystem so
-     * the terrain carve flattens them. Idempotent for the same (centre, radius, seed).
+     * the terrain carve flattens them. Idempotent for the same (center, radius, seed).
      *
      * Cost: one pass over the region's graph edges, a handful of terrain/water samples per
      * candidate. Runs ONCE at story-mode entry (behind the loading screen), never in the frame loop.
@@ -966,7 +966,7 @@ export class PoiSystem {
             let leaves = null               // BUG-128, below: once per edge, and only for an edge that has a pad
             for (const kind of padKinds(P)) for (const poi of this._padsOnEdge(road, e, P, seed, kind)) {
             // THE REGION CLIP IS A POST-FILTER, NEVER A REJECT TEST. Applied inside candidate
-            // selection it would make WHICH arc position wins depend on the region centre — and a
+            // selection it would make WHICH arc position wins depend on the region center — and a
             // POI 400 m inside the wall then moved when the window moved. Window-invariance means
             // the edge decides where its POI goes; the region only decides whether it is kept.
             if (Math.hypot(poi.x - center.x, poi.z - center.z) > radius - poi.halfLen - 20) continue
@@ -1001,7 +1001,7 @@ export class PoiSystem {
         const camp = first && this._evenRequisition(out, crossings, { x: center.x, z: center.z, r: radius, nodes }, seed, P)
         out.forEach((q, i) => { q.index = i })
         // FEAT-154: the barricade rows (the camp's at its pad, then one at every road out) and the
-        // edge fade's return spots. Deterministic in (seed, network, centre), like the camp.
+        // edge fade's return spots. Deterministic in (seed, network, center), like the camp.
         const campRow = camp ? this._barrierRow(road, road.edgeParData(camp.aId, camp.bId), camp.rowS, Math.sign(camp.s - camp.rowS), P) : []
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
         this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
@@ -1020,7 +1020,7 @@ export class PoiSystem {
         // height is the road's and no pad reaches inside the shoulder edge (road.js POI_ROAD_FEATHER).
         const junctions = road.padReachNodes()
         for (const q of out) {
-            // BUG-243 (DEC-589): a lay-by auto shop's pad is levelled with the road at its bay, then gets a driveway too.
+            // BUG-243 (DEC-589): a lay-by auto shop's pad is leveled with the road at its bay, then gets a driveway too.
             if (layByBay(q)) this._levelBay(road, q, P)
             // FEAT-302 (DEC-440): the driveway from the shoulder to the set-back pad. Nothing of the yard stands on it.
             q.drive = this._driveway(road, q, P, junctions)
@@ -1051,7 +1051,7 @@ export class PoiSystem {
     /**
      * BUG-243 (DEC-589, "level the pad with the road at the bay"): _evaluate set the lay-by pad at the road's top at the
      * shoulder edge level with the pad's MIDDLE; the service bay stands 3.45 m along, so on a 14.6 % road the pad missed
-     * the road there by 0.5 m. Re-pin q.y to the road's top level with the bay's centre. NOT held to poiMaxCutFill: that
+     * the road there by 0.5 m. Re-pin q.y to the road's top level with the bay's center. NOT held to poiMaxCutFill: that
      * cap chose the site, at the old height; clamped to it, 5 of 38 lay-by shops kept a 0.1-0.4 m miss and the lip the
      * owner ruled out (2026-12-02 measurement), so the bench may run up to road grade x 3.45 m past it.
      * Runs after the type is drawn and before setPoiPads, on the same window-free inputs as _evaluate.
@@ -1124,7 +1124,7 @@ export class PoiSystem {
                 for (const p of parts) {
                     if (p.run) continue
                     let prev = null
-                    for (let i = 0; i <= 16 && d.ok; i++) {   // the carved dirt (road.js: top − clearance·s) along the centreline
+                    for (let i = 0; i <= 16 && d.ok; i++) {   // the carved dirt (road.js: top − clearance·s) along the centerline
                         const f = i / 16, u = p.u + p.shear * f, v = d.vs[Math.round((u - d.us[0]) / (d.us.at(-1) - d.us[0]) * (d.us.length - 1))]
                         const vv = v + (v1 - v) * f, dr = driveAt(t, q.tx * u + q.nx * vv, q.tz * u + q.nz * vv, false)
                         const y = dr.y - P.roadClearanceMargin * dr.s
@@ -1144,9 +1144,9 @@ export class PoiSystem {
     }
 
     /**
-     * FEAT-302: the road end of `parts`, sampled every metre over every mouth (u0 − hw − flare … u0 + shear + hw + flare):
+     * FEAT-302: the road end of `parts`, sampled every meter over every mouth (u0 − hw − flare … u0 + shear + hw + flare):
      * from the nominal ribbon edge, step to where the nearest road's ribbon edge really is (twice: a bend's edge is not
-     * straight across a lot-wide mouth). There, the asphalt's top and its cross slope over the last half metre (the
+     * straight across a lot-wide mouth). There, the asphalt's top and its cross slope over the last half meter (the
      * road's normal: crown + camber). `ok` when every sample's nearest road is the pad's own, inside the asphalt's
      * reach, clear of junction ground. `reach`: the farthest driveway point from the pad centre (road.js bounds).
      */
@@ -1219,7 +1219,7 @@ export class PoiSystem {
                 if (need <= 0.01) break
                 lat += need + 0.05
             }
-            // world centre → the model frame: local x along (cos y, −sin y), local z along (sin y, cos y)
+            // world center → the model frame: local x along (cos y, −sin y), local z along (sin y, cos y)
             const wx = q.roadX + q.tx * a + q.nx * lat - (q.modelX ?? q.x), wz = q.roadZ + q.tz * a + q.nz * lat - (q.modelZ ?? q.z)
             const box = { x: wx * cs - wz * sn, z: wx * sn + wz * cs, halfX: along ? hl : hd, halfZ: along ? hd : hl, strip: true }
             first ??= box
@@ -1239,7 +1239,7 @@ export class PoiSystem {
 
     /**
      * FEAT-275 (DEC-429): a mailbox on the road SHOULDER beside `site` ({ id, aId, bId, side }), at the first arc of
-     * `arcs` that passes. The post stands poiMailboxInset inside the shoulder's outer edge (7.0 m off the centreline;
+     * `arcs` that passes. The post stands poiMailboxInset inside the shoulder's outer edge (7.0 m off the centerline;
      * the lane ends at 5.0), door (-Z) to the road. Rejected: a bore, junction ground (`junctions`), any road nearer
      * than this offset (another road, or a hairpin of its own), water. Its height is sampleRoadTopY: inside the road footprint that IS the surface the
      * truck drives on (main.js _groundSampleY), so the base sits on it (`onRoad`: the yard's analyticHeight
@@ -1329,8 +1329,8 @@ export class PoiSystem {
             this._placeHousesOnEdge(road, e, P, cands)
         }
 
-        // FILL THE LADDER, INNERMOST BAND FIRST — in ROAD metres from Larry's door (owner,
-        // 2026-10-15; replaced the 2026-08-11 straight-line rings round the region centre, which put
+        // FILL THE LADDER, INNERMOST BAND FIRST — in ROAD meters from Larry's door (owner,
+        // 2026-10-15; replaced the 2026-08-11 straight-line rings round the region center, which put
         // Larry on the first ring's edge on seed 1097699782 and drew a 7.1 km four-house route).
         //
         // The bands are cumulative (distance, count) quotas — 4 within 1 km of road, 9 within 2 km,
@@ -1404,15 +1404,15 @@ export class PoiSystem {
     }
 
     /**
-     * FEAT-295: a house for route stop `h`, its porch to the road and the porch floor's centre ON the stop's target
-     * (h.x, h.z, poiHouseLat off the centreline), so the scored point does not move and a paper resting on the porch
+     * FEAT-295: a house for route stop `h`, its porch to the road and the porch floor's center ON the stop's target
+     * (h.x, h.z, poiHouseLat off the centerline), so the scored point does not move and a paper resting on the porch
      * scores best. The model is drawn from ROUTE_HOUSE_POOL by (seed, stop); one that does not fit gives way to the
      * next in the pool. Null when none fits: the stop keeps its bare target and its mailbox.
      *
      * Its PAD is a residence's: from poiPadGap past the shoulder back to the house's back eave, poiRouteHouseSideYard
      * past each gable, flat at the road's top at the shoulder edge (the carve sinks it roadClearanceMargin, which is
      * where the house stands: BUG-91's rule). It must stay inside poiMaxCutFill of the ground, off junction aprons,
-     * roster pads (a rim hold and a metre apart), water, other roads, and other route houses' pads; the house itself
+     * roster pads (a rim hold and a meter apart), water, other roads, and other route houses' pads; the house itself
      * (its boxes + poiRouteHouseMargin) keeps off every road's shoulder.
      */
     _routeHouse (road, h, P, seed, junctions, rosterPads) {
@@ -1427,7 +1427,7 @@ export class PoiSystem {
         for (let i = 0; i < pool.length; i++) {
             const key = pool[(k0 + i) % pool.length]
             const col = PROP_MODELS[key].collision, pc = col.boxes[PROP_MODELS[key].porch]
-            // the origin that puts the porch centre on the target (model −Z to the road: yaw = atan2(nx, nz))
+            // the origin that puts the porch center on the target (model −Z to the road: yaw = atan2(nx, nz))
             const X0 = h.x - (pc.c[0] * cs + pc.c[2] * sn), Z0 = h.z - (-pc.c[0] * sn + pc.c[2] * cs)
             const world = (lx, lz) => [X0 + lx * cs + lz * sn, Z0 - lx * sn + lz * cs]
             let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
@@ -1490,7 +1490,7 @@ export class PoiSystem {
         const span = L - 2 * clear
         const steps = Math.floor(span / P.poiHouseSpacing)
         for (let k = 0; k < steps; k++) {
-            // Jitter inside the step, never across it, so two neighbours can never collapse together.
+            // Jitter inside the step, never across it, so two neighbors can never collapse together.
             const s = off + clear + (k + 0.15 + rnd() * 0.7) * P.poiHouseSpacing
             // Side is a coin flip here, not a terrain choice: both sides of the road have houses on
             // them, and there is no bench to make cheap. Evaluate the chosen side only — if it fails
@@ -1503,10 +1503,10 @@ export class PoiSystem {
 
     /**
      * THE OTHER-ROAD KEEP-OUT (owner, 2026-09-07). A site is evaluated against ITS edge: `lat`
-     * metres off that centreline, past its shoulder. Nothing checked the OTHER roads. Two legs of
+     * meters off that centerline, past its shoulder. Nothing checked the OTHER roads. Two legs of
      * a junction leave it a road width and a half apart, and a house target 13 m off one of them
-     * landed 2.6 m from the other's centreline — the first customer of seed 1517161527's paper
-     * route sat on the neighbouring road's asphalt. So: the road nearest the site must be the
+     * landed 2.6 m from the other's centerline — the first customer of seed 1517161527's paper
+     * route sat on the neighboring road's asphalt. So: the road nearest the site must be the
      * site's own, and nothing else may pass inside the same `lat` the site keeps from its own road.
      * One query, no routing change — a router-side keep-out would move roads for a placement
      * problem.
@@ -1582,7 +1582,7 @@ export class PoiSystem {
             if (hi - lo > P.poiHouseMaxDrop) return null
         }
 
-        // yaw matches the pad convention (model −Z faces the road) so a modelled house can drop
+        // yaw matches the pad convention (model −Z faces the road) so a modeled house can drop
         // straight in when FEAT-60 gets around to one.
         return { x: cx, y, z: cz, tx, tz, nx, nz, side, yaw: Math.atan2(nx, nz) }
     }
@@ -1607,7 +1607,7 @@ export class PoiSystem {
         // Ordered by a STABLE PER-SITE KEY, not shuffled (BUG-45). A Fisher-Yates consumes one
         // draw per element, so a ring holding one more candidate re-orders the WHOLE list and
         // picks fifteen different customers — and the ring's contents move whenever the region
-        // centre does. See _pickStable for the mechanism and why the centre is not stable.
+        // center does. See _pickStable for the mechanism and why the center is not stable.
         const seed = this._d.getSeed()
         const order = cands
             .map(q => ({ q, k: hash32(`poi-spread:${seed}:${q.id}`) }))
@@ -1706,7 +1706,7 @@ export class PoiSystem {
         // in data/prop-models.js. Both the mesh and the oriented contact box read THIS.
         q.modelYaw = q.yaw + (spec?.yawOffset ?? 0)
         // FEAT-71: where the MODEL stands, as opposed to q.x/q.z, the pad centre (which the
-        // carve, the ring and the park trigger keep using). `seat` slides it that many metres
+        // carve, the ring and the park trigger keep using). `seat` slides it that many meters
         // away from the road so its yard is the road side. Mesh, contact box, drop zone and
         // yard all read THIS origin.
         // FEAT-105: `seatAlong` slides it along its OWN +X as well — the barn stands at one end
@@ -1721,7 +1721,7 @@ export class PoiSystem {
         // base-seated at q.y floated 15 cm over its own pad. The camp seat (main.js) already
         // corrects for the same gap. q.y stays the pad's record: the carve keys off it.
         q.baseY = q.y - P.roadClearanceMargin
-        // BUG-43: which colour from the model's curated palette. A slot may pin it (the
+        // BUG-43: which color from the model's curated palette. A slot may pin it (the
         // two story houses must never match); otherwise a raw hash off the pad id, which
         // spawnModel takes modulo the palette length. Ignored by a model with no palette.
         q.modelVariant = slot.variant ?? hash32(`poi-variant:${seed}:${q.id}`)
@@ -1746,10 +1746,10 @@ export class PoiSystem {
      *
      * BUG-45, and the reason this is not a shuffle. The old version did
      * `avail.splice(floor(rnd() * avail.length), 1)` — an index into a list whose LENGTH is a
-     * function of the region centre and of whatever happened to be streamed when the pool was
+     * function of the region center and of whatever happened to be streamed when the pool was
      * gathered. Both of those move: the spawn probe (`_reseatTruckAtSpawn`) resolves against the
      * network that is streamed at the time, so re-entering story mode on an already-loaded seed
-     * can land the truck tens of metres from where the cold entry did. One pad entering or leaving
+     * can land the truck tens of meters from where the cold entry did. One pad entering or leaving
      * the ring then shifted every index after it, and mom and Larry swapped houses.
      *
      * Keying the choice to the pad's own identity makes the selection depend on WHICH pads exist,
@@ -1771,12 +1771,12 @@ export class PoiSystem {
     }
 
     /**
-     * Take `n` pads within poiNearSpawnR of the region centre — which IS the spawn, so this is
+     * Take `n` pads within poiNearSpawnR of the region center — which IS the spawn, so this is
      * "a short drive from where you wake up" (mom's and Larry's).
      *
      * THE COUNT IS HARD, THE DISTANCE RELAXES (owner, 2026-08-05): if the ring holds too few pads
      * it grows by poiNearSpawnStep until it does. On seed 6 it never has to — 11 of the 46 pads
-     * sit inside the first kilometre — but a seed whose spawn is on a bare stretch must still get
+     * sit inside the first kilometer — but a seed whose spawn is on a bare stretch must still get
      * both houses, further out rather than not at all.
      */
     _pickNearSpawn (free, center, n, salt, P) {
@@ -1788,7 +1788,7 @@ export class PoiSystem {
     }
 
     /**
-     * Take the `n` pads that best COVER the region: the set minimising the worst distance from any
+     * Take the `n` pads that best COVER the region: the set minimizing the worst distance from any
      * pad in the pool to its nearest member. Subject to a poiStationMinSep floor between members,
      * relaxed (halved) until a valid set exists.
      *
@@ -1806,7 +1806,7 @@ export class PoiSystem {
      * evaluations, and the result is the true optimum. n > 2 (FEAT-50's four gas pumps) is GREEDY
      * farthest-point: the first pick is the pad that alone covers the pool best, and each next pick
      * is the free pad farthest from every pick so far (subject to the same halving floor), then a
-     * swap pass improves it. Greedy k-centre is within 2× of the optimal worst-case distance before
+     * swap pass improves it. Greedy k-center is within 2× of the optimal worst-case distance before
      * the swaps, and the whole search is a few passes instead of C(pool, n) subsets.
      *
      * @param {number} minSep — the slot's anti-clustering floor (poiStationMinSep / poiPumpMinSep).
@@ -1932,9 +1932,9 @@ export class PoiSystem {
      * physics is honest. Returns the prop-collider convention ({nx,ny,nz,depth}, normal points OUT
      * of the solid) so main.js's queryContacts splice is identical to the prop one. THREE-free.
      *
-     * FEAT-60: the box is now per-POI. A modelled marker uses the registry's AUTHORED collision
+     * FEAT-60: the box is now per-POI. A modeled marker uses the registry's AUTHORED collision
      * dims, rotated to the marker's modelYaw (an ORIENTED box — a 12 m trailer standing at 40° to the
-     * world axes has a world AABB half again its size, and you would bounce off thin air two metres
+     * world axes has a world AABB half again its size, and you would bounce off thin air two meters
      * from the wall). Keyless POIs keep the poiCubeSize cube, which the yaw leaves unchanged
      * because a cube is rotation-invariant — so their contact is bit-identical to before.
      */
@@ -1963,7 +1963,7 @@ export class PoiSystem {
 
     /**
      * One marker's contact. Its solid shape is `collision.boxes` when the asset lists several
-     * (offset, model-local — a yard of separate things), else one box of `collision.size` centred
+     * (offset, model-local — a yard of separate things), else one box of `collision.size` centered
      * on the marker, else the placeholder cube. First box in contact wins, as POIs never overlap.
      */
     _boxesContact (q, cube, cx, cy, cz, r) {
@@ -1988,7 +1988,7 @@ export class PoiSystem {
             const dx =  cs * wx - sn * wz - ox
             const dz =  sn * wx + cs * wz - oz
             if (dx > hx + r || dx < -hx - r || dz > hz + r || dz < -hz - r) continue
-            // Closest point on the box to the query centre, in box-local axes.
+            // Closest point on the box to the query center, in box-local axes.
             const qx = dx < -hx ? -hx : dx > hx ? hx : dx
             const qy = dy < -hy ? -hy : dy > hy ? hy : dy
             const qz = dz < -hz ? -hz : dz > hz ? hz : dz
@@ -2000,7 +2000,7 @@ export class PoiSystem {
                 const d = Math.sqrt(d2)
                 lx = ex / d; ly = ey / d; lz = ez / d; depth = r - d
             } else {
-                // Centre inside the box: push out along the axis with the least penetration.
+                // Center inside the box: push out along the axis with the least penetration.
                 const px = hx - Math.abs(dx), py = hy - Math.abs(dy), pz = hz - Math.abs(dz)
                 if (px <= py && px <= pz)      { lx = Math.sign(dx) || 1; ly = 0; lz = 0; depth = px + r }
                 else if (py <= pz)             { lx = 0; ly = Math.sign(dy) || 1; lz = 0; depth = py + r }
@@ -2026,14 +2026,14 @@ export class PoiSystem {
      * FEAT-292: a GENERATOR of every qualifying crossing in that preference order, one pad each, computed only as far
      * as it is read: build takes the first, and _evenRequisition reads on only when that one's requisition is off.
      *
-     * Deterministic in (seed, network, centre). The far node is past the wall, so the planner enters
+     * Deterministic in (seed, network, center). The far node is past the wall, so the planner enters
      * the camp's edge through its inner node only (mission.js `_roll`), and nothing the game sends a
      * player to can sit past it: the pool, the customers and the planners' graph already drop the edge.
      * Yields pad records (the _padsOnEdge shape) plus `rowS`, the arc where its barricade row stands
      * (build hands it to _barrierRow); nothing when no road qualifies.
      */
     * _campCrossings (road, canon, r, wall, posOf, adj, P) {
-        // ROAD metres from the spawn, which is the region centre and stands on a road: find its point
+        // ROAD meters from the spawn, which is the region center and stands on a road: find its point
         // on the planners' edges (10 m samples), then go out through either end of that edge. The
         // nearest NODE is no stand-in — on seed 4 it sits 1.9 km of road from the spawn's own edge.
         let at = null
@@ -2054,7 +2054,7 @@ export class PoiSystem {
         const d0 = graphDijkstra(adj, k0).dist, d1 = graphDijkstra(adj, k1).dist
         const dist = new Map()
         for (const [k, v] of d0) dist.set(k, Math.min(v + at.t, (d1.get(k) ?? Infinity) + at.L - at.t))
-        // Road metres from a node back to the last junction. The cut edge is not in adj, so a node
+        // Road meters from a node back to the last junction. The cut edge is not in adj, so a node
         // whose only planner edge leads back is a bend in the connector, not a junction.
         const runBack = (k) => {
             let len = 0, prev = null
@@ -2079,7 +2079,7 @@ export class PoiSystem {
             const p0 = ed.centerline.pointAt(off), p1 = ed.centerline.pointAt(off + L)
             const dir = Math.hypot(p0.x - hp.x, p0.z - hp.z) < Math.hypot(p1.x - hp.x, p1.z - hp.z) ? 1 : -1
             const sHome = dir > 0 ? off : off + L
-            let cut = null      // road metres from the home node to the first point past the wall
+            let cut = null      // road meters from the home node to the first point past the wall
             for (let t = 0; t <= L; t += 5) if (r(ed.centerline.pointAt(sHome + dir * t)) > wall) { cut = t; break }
             if (cut == null || cut + runBack(hk) < P.poiCampMinRunM) continue
             roads.push({ e, ek, ed, off, L, hk, sHome, dir, cut, d: dist.get(hk) + cut })
@@ -2138,7 +2138,7 @@ export class PoiSystem {
      * deck's plane under it: the roads out cross the wall on grades to 37 % and cross-slopes to 20 %
      * (seed 6), and main.js makes each a loose 10 kg debris body (FEAT-154, owner 2026-10-31), which
      * must start at rest — not drop onto the slope, nor burst out of a deck it was sunk into. Base
-     * poses { x, y, z, yaw, n }: the deck height at its centre and the plane's unit normal.
+     * poses { x, y, z, yaw, n }: the deck height at its center and the plane's unit normal.
      */
     _barrierRow (road, ed, s, inward, P) {
         const [w, , d] = PROP_MODELS.roadBarrier.collision.size, n = P.poiRowBarricades
@@ -2225,7 +2225,7 @@ export class PoiSystem {
      * the planners use never gets one, even where it bulges past the wall, or it would stand on a job
      * route. Each crossing (5 m samples) gets a row facing back inside, slid along the edge to keep
      * poiRowNodeClearM from both its ends (a junction mouth) — so past a junction just inside the wall
-     * a leg's row can stand a few metres beyond the edge fade's line (owner, 2026-10-31: accepted). The
+     * a leg's row can stand a few meters beyond the edge fade's line (owner, 2026-10-31: accepted). The
      * camp's edge is skipped: its row stands at the pad. BUG-63's parallel runs are roads out too (_wallRoads).
      * Each road's rows are also filed under its key in `rowsOf` (read by _returnSpots).
      */
@@ -2264,7 +2264,7 @@ export class PoiSystem {
      *
      * BUG-222 (2026-11-18): only a row on the spot's OWN road can put it past (`rowsOf`: road key → its barricades).
      * A row's half-plane reaches 60 m sideways, so tested against every row it dropped the inside stretch of a
-     * neighbouring road (a sibling leg off a junction just outside the wall): on 5 of 24 far returns over 60 worlds
+     * neighboring road (a sibling leg off a junction just outside the wall): on 5 of 24 far returns over 60 worlds
      * the fade then skipped a spot 13–32 m inside the truck's own row for one 41–62 m away, once 454 m.
      */
     _returnSpots (road, canon, r, rIn, adj, rowsOf, P) {
@@ -2452,7 +2452,7 @@ export class PoiSystem {
                 if (water.streamChannelAt?.(px, pz)?.inChannel) return null
             }
             // FEAT-302 (DEC-069: where a road crosses water it is a causeway; a driveway is not one): a SET-BACK pad's
-            // driveway crosses the ground between the asphalt and the pad, so that band is dry too, every metre over
+            // driveway crosses the ground between the asphalt and the pad, so that band is dry too, every meter over
             // the pad's length and the mouth's flare (where every middle and lot mouth lands; a residence's ramps reach
             // further and are tested in _driveway). Wet: this tier fails, and the site tries the other side, then
             // today's lay-by at the road (no driveway).

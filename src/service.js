@@ -4,7 +4,7 @@
 //   • Every auto shop is a service center: repairs, part swaps, and it still posts missions.
 //   • REPAIR and BUY are separate. Buying is the only way to change a part's family, and the only way
 //     back to 100%: a repair reaches data/parts.js REPAIR_CAP at most, in REPAIR_STEP increments, for
-//     money and labour hours pro rata on the gap repaired (REPAIRS). Tires, brakes, the air filter and
+//     money and labor hours pro rata on the gap repaired (REPAIRS). Tires, brakes, the air filter and
 //     the headlights are REPLACE-ONLY (no REPAIRS row); the shop still PATCHES a flat (PATCH) — the
 //     hole, not the wear. Alignment is an adjustment: always straight back to 100%, and ONE job for
 //     all four corners at one flat price (owner, 2026-11-05: align()).
@@ -14,7 +14,7 @@
 //     that dialogue entirely") — selling is My Items' job (half its price × its condition). A massless
 //     stock part ('No lift') is an absence: nothing comes off.
 //   • Browsing is free — the frame loop holds the clock while the screen is open — and each repair or
-//     swap adds its labour hours, the way the tow does.
+//     swap adds its labor hours, the way the tow does.
 //   • FEAT-212 (owner, 2026-11-13): THE CART. "You queue up all the work that you want to do. The vehicle updates in real
 //     time … Payment and time skip only occurs on checkout." queue() runs a job for real on the truck and the inventory
 //     (so later jobs see what earlier ones did: swap a corner, then repair what is on it now), and holds its money, its
@@ -84,7 +84,7 @@ export class ServiceCenter {
      *   damage, parts, inventory   the DamageModel, PartsSystem and InventorySystem
      *   money() / spend($) / earn($)   the wallet (economySystem.money / spend / addSpot)
      *   tier()                     the price multiplier now (economySystem.tierNow)
-     *   advanceHours(h)            labour on the clock (daySystem.advanceMinutes)
+     *   advanceHours(h)            labor on the clock (daySystem.advanceMinutes)
      *   eat(h)                     FEAT-232: a meal eaten here holds hunger `h` hours (daySystem.eat); optional
      *   stock() / unstock(i)       this shop's shelf now (src/shop-stock.js shelf / take)
      *   freeRepairs() / useFreeRepair()   repairs owed for nothing (expedition-rewards); optional
@@ -235,7 +235,7 @@ export class ServiceCenter {
      *  × the day tier. `partId` prices the classes REPAIRS leaves to the part. `onTruck`: the
      *  mechanic has to get at it first. */
     /** expedition-rewards option 2: the crew's line at A or better owes one repair — a bench repair at no charge while
-     *  one is held (the labour still goes on the clock). Deps `freeRepairs()` / `useFreeRepair()`, both optional. */
+     *  one is held (the labor still goes on the clock). Deps `freeRepairs()` / `useFreeRepair()`, both optional. */
     _free () { return (this.freeRepairs?.() ?? 0) > 0 }
     /** FEAT-184 (DEC-151, owner 2026-11-14: "i had no money to buy a spare. that should also be 'on mom'"): the
      *  tutorial's tire. While `onMom(id, 'part')` holds the part costs nothing, and while `onMom(id, 'labour')` holds
@@ -420,7 +420,7 @@ export class ServiceCenter {
     }
 
     // ── The shelf: this shop's stock right now (src/shop-stock.js; the deps `stock()` / `unstock(i)`).
-    //    The Parts Shop sells ONLY what is on it — repairs are labour and never out of stock.
+    //    The Parts Shop sells ONLY what is on it — repairs are labor and never out of stock.
 
     /** Shelf slot `i`'s price now (a used part is priced by its condition), or null if it is empty. */
     shelfPrice (i) {
@@ -527,7 +527,7 @@ export class ServiceCenter {
         return { price: cents((hubs * HUB.price + beads * BEAD.price) * this.tier()), hours: hubs * HUB.hours + beads * BEAD.hours }
     }
 
-    /** The labour to put part `id` into `socket`: on a corner, a mounted tire is the pair off and on
+    /** The labor to put part `id` into `socket`: on a corner, a mounted tire is the pair off and on
      *  (2 hub); a loose tire or wheel also comes off and goes on its partner (+2 bead). Any other
      *  socket is its hours and the shop's minimum charge, REPAIR_SETUP's price (owner, 2026-10-23), × the socket's
      *  `fitX` (the air filter's third). */

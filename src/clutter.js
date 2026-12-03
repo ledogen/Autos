@@ -14,7 +14,7 @@
  * mailboxes (FEAT-280) are meant to come in through the same add().
  *
  * Not instanced, on purpose (measured 2026-11-18): the clutter is many DIFFERENT models a few copies each (yards ~20
- * models over ~45 pieces; ASSET-22's eleven mailbox flavours of 3–7 primitives), so one InstancedMesh per model × primitive
+ * models over ~45 pieces; ASSET-22's eleven mailbox flavors of 3–7 primitives), so one InstancedMesh per model × primitive
  * would draw every one of them every frame, region-wide, against ~10 draw calls today with per-object frustum culling
  * and the BUG-164 yard cull. Instancing pays for many copies of ONE mesh in view, which is the prop system's grass and
  * rocks (src/props/prop-system.js).

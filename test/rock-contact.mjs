@@ -1,12 +1,12 @@
 // GATE (BUG-139): a rock prop pushes a wheel out the way it came — it never reads a point outside it as inside, and never
-// reports the depth that physics.js's tunnelling failsafe teleports on.
+// reports the depth that physics.js's tunneling failsafe teleports on.
 //
 // The owner, 2026-11-07: tumbling over, or driving onto, partly buried rock props teleported the truck up. sphereVsMesh
-// (src/props/prop-collider.js) judged a wheel centre inside a rock by the NEAREST face's normal; at an edge or vertex
+// (src/props/prop-collider.js) judged a wheel center inside a rock by the NEAREST face's normal; at an edge or vertex
 // shared by several faces the one picked can face away, and 2.3 % of points just outside the game's rocks read inside,
-// at depth r + distance (up to 4 m). A truly inside centre read r + distance too. Past 2r either fires Step 1's failsafe.
+// at depth r + distance (up to 4 m). A truly inside center read r + distance too. Past 2r either fires Step 1's failsafe.
 //   1. CONTACT: points around every rock and boulder variant of the palette (seed 6), against an independent inside test
-//      (three-ray majority): no outside point reads inside (depth > r), and no depth ever reaches 2r (an inside centre
+//      (three-ray majority): no outside point reads inside (depth > r), and no depth ever reaches 2r (an inside center
 //      keeps BUG-54's way out, r + distance, held under 1.9 r).
 //   2. DRIVE + TUMBLE: the truck over a half-buried rock on flat ground (the rock mirrored into the engine as the game
 //      does), driven at 5/10/15 m/s and tumbled sideways onto it: no step's wheel query reaches 2r.

@@ -38,7 +38,7 @@ const flat = () => 0
 export const TARGETS = {
   wall:     { ground: flat, build: (e, yaw) => box(e, 0, 1.5, FACE_Z - 0.5, 3, 1.5, 0.5, yaw) },
   building: { ground: flat, build: (e, yaw) => box(e, 0, 2, FACE_Z - 4, 5, 2, 4, yaw) },
-  // A trunk is round, so its glancing case is an OFFSET hit instead: the trunk 0.75 m off the centreline, at the bumper's corner.
+  // A trunk is round, so its glancing case is an OFFSET hit instead: the trunk 0.75 m off the centerline, at the bumper's corner.
   tree:     { ground: flat, build: (e, yaw) => { const b = e.createBody({ type: 'static' }), x = yaw ? 0.75 : 0
     e.addCapsule(b, { x, y: 0, z: FACE_Z - 0.35 }, { x, y: 8, z: FACE_Z - 0.35 }, 0.35, MAT) } },
   face:     { ground: cliff, build: () => {} },

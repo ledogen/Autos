@@ -5,7 +5,7 @@
 // navigator.getGamepads(), which src/gamepad.js polls every frame, so the game's own input path drives (no src/ change).
 // Per seed, ~7 min with the boot:
 //   drive  story mode, seated from Larry's yard onto the road network, a route at play speeds for 300 s, one 60 s leg
-//          riding the road edge (centre 5 m off the line: one side's wheels over the lip on the shoulder — PERF-42's
+//          riding the road edge (center 5 m off the line: one side's wheels over the lip on the shoulder — PERF-42's
 //          hot spot, the autopilot otherwise keeps to the middle), one off-road leg. The driver is src/autopilot.js (FEAT-293; pure: state in, controls out — meant to grow into in-game AI
 //          cars); this file is its consumer: controls onto the pad, trouble into re-seats (then crank, then park off)
 //   map    stopped, the map open: zoom right out, a fast pan into undrawn ground, zoom back in, pan on (30 s)
@@ -534,7 +534,7 @@ function summarise (B, win, recalc = {}) {
     for (const s of S) for (const [k, v] of Object.entries(s.cpu)) buckets[k] = (buckets[k] ?? 0) + v / S.length
     const main = Object.values(buckets).reduce((a, b) => a + b, 0)
     // Spikes, per second (the PERF-42 lesson: phase averages hid both bugs). Physics over MOVING seconds only — v > 3 m/s
-    // in this second and both neighbours, so a re-seat (teleport, settle, crank) is not a spike. The map: its postStream
+    // in this second and both neighbors, so a re-seat (teleport, settle, crank) is not a spike. The map: its postStream
     // seconds after the transition.
     const all = B.samples, mov = all.filter((s, i) => s.t >= lo && s.t <= t1 && s.v > 3 && all[i - 1]?.v > 3 && all[i + 1]?.v > 3)
     const phys = mov.map(s => s.cpu['frame.physics'] ?? 0)

@@ -2,12 +2,12 @@
 //
 // A scenario is a pinned world, a pinned start, a line of gates and a finish. THE SEED IS THE WHOLE
 // WORLD (FEAT-62, measured by test/world-determinism.mjs): roads, terrain and props are pure
-// functions of it, so the poses below are plain world coordinates and need no stored centre.
+// functions of it, so the poses below are plain world coordinates and need no stored center.
 //
 // The poses were extracted from the REAL routed road headless (seed + current params), not eyeballed:
-// each is a centreline point with the road's forward tangent as `heading` (the body convention —
+// each is a centerline point with the road's forward tangent as `heading` (the body convention —
 // forward is (-sin h, 0, -cos h), the same one _seatOnGroundPlane and resolveSpawn use).
-// test/scenario-route.mjs re-checks that every pose still sits on the road centreline and faces down
+// test/scenario-route.mjs re-checks that every pose still sits on the road centerline and faces down
 // it, so a router/param change that moves the road fails the gate instead of silently leaving the
 // gates standing in a field. If it fails, re-extract the poses; do not loosen the gate.
 //
@@ -20,7 +20,7 @@
 //   start             — the white start columns (decoration: the clock starts on the countdown's GO)
 //   gates             — cyan checkpoints, crossed in any order; all are required for a valid time
 //   finish            — the red finish columns; crossing them ends the run
-//   gateHalfWidth     — m from the centreline to each column (road half-width 5 + most of the 2.5 m
+//   gateHalfWidth     — m from the centerline to each column (road half-width 5 + most of the 2.5 m
 //                       shoulder). The crossing test is gateHalfWidth + GATE_SLACK_M (src/scenario.js).
 
 export const SCENARIOS = [
@@ -86,7 +86,7 @@ export const SCENARIOS = [
       { x:  464.32, z: -294.29, heading: -2.1588 },   // into the long right-hander
       { x:  530.97, z: -147.18, heading:  3.1397 },   // out of the dip
       { x:  483.39, z:  -18.49, heading:  2.5536 },   // before the closing flick
-      { x:  460.78, z:   55.20, heading:  2.1899 },   // the capture mark, on the centreline
+      { x:  460.78, z:   55.20, heading:  2.1899 },   // the capture mark, on the centerline
       { x:  347.83, z:  136.59, heading:  1.7805 },   // the run in to the tackle shop
     ],
     finish: { x:  229.92, z:  120.28, heading:  1.0549 },   // the tackle shop's frontage

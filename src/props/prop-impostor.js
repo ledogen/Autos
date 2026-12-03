@@ -51,7 +51,7 @@ export class PropImpostors {
   /**
    * @param {THREE.WebGLRenderer} renderer
    * @param {{sun: THREE.DirectionalLight, ambient: THREE.HemisphereLight, sunDir: THREE.Vector3}}
-   *        lights — the LIVE scene lights (colour/intensity read at each rebake) plus the sky
+   *        lights — the LIVE scene lights (color/intensity read at each rebake) plus the sky
    *        system's canonical key-light DIRECTION (sun.position is the shadow-follow's business —
    *        at boot it still holds a placeholder, so it must not be used for the bake direction).
    */
@@ -76,7 +76,7 @@ export class PropImpostors {
       uHeadDir: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] },
       uHeadCone: { value: [new THREE.Vector2(1, 1), new THREE.Vector2(1, 1)] },     // cos(angle), cos(angle·(1 − penumbra))
       uHeadRange: { value: [new THREE.Vector2(0, 2), new THREE.Vector2(0, 2)] },    // cutoff distance, decay
-      uHeadC: { value: [new THREE.Vector3(), new THREE.Vector3()] },                // colour × intensity (0 when off)
+      uHeadC: { value: [new THREE.Vector3(), new THREE.Vector3()] },                // color × intensity (0 when off)
       uHeadMat: { value: [0, 1].map((i) => heads[i]?.shadow.matrix ?? new THREE.Matrix4()) },
       uHeadMap: { value: null },
     }
@@ -111,7 +111,7 @@ export class PropImpostors {
 
   /**
    * The live rig's Lambert terms (BUG-96): the shader lights each texel by its baked normal as
-   * three's Lambert does — sun colour × intensity × max(n·L, 0) plus the hemisphere mixed by n.y —
+   * three's Lambert does — sun color × intensity × max(n·L, 0) plus the hemisphere mixed by n.y —
    * so a billboard and its 3D original agree at every hour. `litGain` scales the sun term only.
    */
   _updateLightUniforms () {
@@ -176,7 +176,7 @@ export class PropImpostors {
       e.uTile.set(cx / this._cols, cy / this._rows, 1 / this._cols, 1 / this._rows)
       // Vertical anchor correction: the square capture region's bottom sits at (h−S)/2 in prop-local
       // Y — BELOW the base for wide-format props (squat aspens, and boulders whose blob geometry is
-      // origin-centred so h/2 ≪ their visual middle). Without this the texture bottom was pinned to
+      // origin-centered so h/2 ≪ their visual middle). Without this the texture bottom was pinned to
       // the anchor, floating wide props by up to half the width/height difference.
       e.y0n = (e.height - e.size) / (2 * e.size)          // capture-bottom offset ÷ S (≤ 0)
       e.material = this._makeBillboardMaterial(e.uTile, e.y0n)
@@ -239,7 +239,7 @@ export class PropImpostors {
     r.getClearColor(prevClear)
     // BLACK clear, alpha 0: linear filtering (and mip generation) across the cutout edge then
     // yields exactly premultiplied samples — (fg·w, w) — and the billboard shader recovers the
-    // foliage colour with rgb/a. Any non-black clear bleeds its own colour into edge texels
+    // foliage color with rgb/a. Any non-black clear bleeds its own color into edge texels
     // (the previous neutral-green clear left a dark fringe on every sprite edge).
     r.setClearColor(0x000000, 0)
 
@@ -252,7 +252,7 @@ export class PropImpostors {
       // canopy at ground level with no trunk ("buried trees", user report 2026-07-17; confirmed
       // numerically by __impAtlasStats content span [0, 0.5] on every tile).
       cam.left = -S / 2; cam.right = S / 2; cam.top = S / 2; cam.bottom = -S / 2
-      cam.position.set(0, cy, 100)                     // side view down -Z, centred on the capture band
+      cam.position.set(0, cy, 100)                     // side view down -Z, centered on the capture band
       cam.lookAt(0, cy, 0)
       cam.updateProjectionMatrix()
       cam.updateMatrixWorld(true)
@@ -283,9 +283,9 @@ export class PropImpostors {
         uY0n: { value: y0n },         // capture-bottom offset ÷ S (see build()) — exact vertical anchor
         // The live rig's Lambert terms (_updateLightUniforms):
         uSunDir: { value: new THREE.Vector3(0, 1, 0) },
-        uSunC: { value: new THREE.Vector3(0, 0, 0) },    // sun colour × intensity × litGain
-        uSkyC: { value: new THREE.Vector3(1, 1, 1) },    // hemisphere sky colour × intensity
-        uGndC: { value: new THREE.Vector3(0, 0, 0) },    // hemisphere ground colour × intensity
+        uSunC: { value: new THREE.Vector3(0, 0, 0) },    // sun color × intensity × litGain
+        uSkyC: { value: new THREE.Vector3(1, 1, 1) },    // hemisphere sky color × intensity
+        uGndC: { value: new THREE.Vector3(0, 0, 0) },    // hemisphere ground color × intensity
       }]),
       vertexShader: /* glsl */`
         attribute vec3 aPos;          // anchor: trunk base / prop origin (world)

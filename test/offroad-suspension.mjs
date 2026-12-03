@@ -45,7 +45,7 @@ function params (ids, loadKg) {
   parts.start()
   for (const id of ids) for (const s of PARTS[id].slot === 'springs' || PARTS[id].slot === 'dampers'
     ? [PARTS[id].slot + 'Front', PARTS[id].slot + 'Rear'] : [PARTS[id].slot]) parts.fit(id, null, s)
-  if (loadKg) {   // bed centre 1.52 m behind the CG, rear axle 1.5675 m: 98 % of it on the rear axle
+  if (loadKg) {   // bed center 1.52 m behind the CG, rear axle 1.5675 m: 98 % of it on the rear axle
     const front = P.mass * P.weightFront + loadKg * (1 - (1.52 + P.wheelbase * P.weightRear) / P.wheelbase)
     P.mass += loadKg; P.weightFront = front / P.mass; P.weightRear = 1 - P.weightFront
   }

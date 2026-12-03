@@ -33,7 +33,7 @@ console.log('§1 the normal picks the FACE, the point picks which end of it')
   ok(classifyImpactRegion({ x: 0, y: -0.6, z: 0 }, ny) === null, 'a vertical push underneath is the GROUND, not armor')
   ok(classifyImpactRegion({ x: 0, y: 1.0, z: 0 }, ny) === null, '...and one from above is the roof, which has no armor either')
 
-  // The sign of a manifold normal depends on which shape the engine labelled A, so the classifier
+  // The sign of a manifold normal depends on which shape the engine labeled A, so the classifier
   // must read magnitudes only. Flipping every normal must change nothing.
   const flip = (v) => ({ x: -v.x, y: -v.y, z: -v.z })
   const same = [[{ x: 0, y: 0, z: -2.1 }, nz], [{ x: 0.9, y: 0, z: 0 }, nx], [{ x: 0, y: -0.6, z: 0 }, ny]]

@@ -70,7 +70,7 @@ console.log('\n§2 measured: the two sources are priced on their OWN scales')
     console.log(`  ${mph} mph over a rock peaks the core at ${kN} kN → ${lost.toFixed(2)}% of the wheel`)
     ok(lost < 1, '...which leaves the rim essentially intact, as a real tire would')
   }
-  // Landing and kerb loads come through the ROAD path and are an order of magnitude larger, so they
+  // Landing and curb loads come through the ROAD path and are an order of magnitude larger, so they
   // get their own yield and overload scale. Owner's target (2026-11-11): the tire protects the wheel
   // from everything softer than a 7 m drop (BUG-158). Since BUG-160 the inflated tire pops first at about
   // that load and the wheel under it bends only from twice it, so a 10 m drop marks it rather than writing it off.

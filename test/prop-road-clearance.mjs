@@ -1,7 +1,7 @@
 // test/prop-road-clearance.mjs — BUG-23 gate: no hard-collidable prop overhangs the driveable lane.
 //
-// The scatter road-exclusion must keep a collidable prop's WHOLE BODY (centre + overhang) off the
-// road, inflating the keep-out by the prop's bounding radius — a big rock/boulder whose centre sits
+// The scatter road-exclusion must keep a collidable prop's WHOLE BODY (center + overhang) off the
+// road, inflating the keep-out by the prop's bounding radius — a big rock/boulder whose center sits
 // just off the ribbon used to wall off the lane (BUG-23). This gate scatters a band of chunks across
 // a synthetic road over a sweep of seeds and asserts, for every collidable (rock/boulder) placement,
 // that its VISIBLE horizontal extent clears the driveable surface. Plus two guards:
@@ -46,7 +46,7 @@ const baseSamplers = (roadClear) => ({
   roadDist: (x, z) => { const d = distToRoad(x, z); return d < 25 ? d : Infinity },
   roadClear,
 })
-// Real (radius-aware) keep-out and a legacy fixed-radius keep-out (the pre-fix behaviour).
+// Real (radius-aware) keep-out and a legacy fixed-radius keep-out (the pre-fix behavior).
 const realSamplers   = baseSamplers((x, z, keepOut) => distToRoad(x, z) >= keepOut)
 const legacySamplers = baseSamplers((x, z) => distToRoad(x, z) >= P.scatter.roadExclusion)
 
@@ -77,7 +77,7 @@ console.log('1. no collidable prop overhangs the driveable lane (real radius-awa
       for (const pl of scatterChunk(cx, cz, seed, realSamplers, P)) {
         if (!isCollidable(pl.cat)) continue
         collidables++
-        const clear = distToRoad(pl.x, pl.z) - worldVisR(pl)   // gap from prop edge to centreline
+        const clear = distToRoad(pl.x, pl.z) - worldVisR(pl)   // gap from prop edge to centerline
         worstClear = Math.min(worstClear, clear)
         checked++
       }

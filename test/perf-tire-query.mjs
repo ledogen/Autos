@@ -1,7 +1,7 @@
 // test/perf-tire-query.mjs — PERF-39 rainy-day bench (NOT a gate): the cost of one wheel's ground query on REAL roads for a
 // MOVING truck (new 5 cm memo cells every step, as in play), and how far the cheaper variants move the answer.
 //   node test/perf-tire-query.mjs [seed]
-// Wheel positions walk every run's centreline at 33 cm a step (20 m/s at 60 Hz) at lateral offsets across the deck, the
+// Wheel positions walk every run's centerline at 33 cm a step (20 m/s at 60 Hz) at lateral offsets across the deck, the
 // deck edge and the shoulder. Variants: per-sample road resolves (as shipped) vs one resolve at the hub; 9+10 vs 9+6.
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'

@@ -184,7 +184,7 @@ console.log('\nfling regression — coast over a small rock, no throttle:')
 
 // ── Crawl-over-rock consistency (owner capture 1786777538787, 2026-08-15) ────────────────────
 // Dead-slow crawl straight over the rounded rock. The deep-overlap fallback used to flip its
-// normal downward once the hub sank past the rock's centre — the contact then pushed the wheel
+// normal downward once the hub sank past the rock's center — the contact then pushed the wheel
 // THROUGH the rock (flickering Fz, no climb). The honest signature of riding OVER: the body
 // visibly rises, contact stays finite, nothing launches.
 console.log('\ncrawl-over-rock — the wheel climbs it, never passes through:')

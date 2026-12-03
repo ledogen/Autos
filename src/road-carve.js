@@ -35,7 +35,7 @@ export const DEEP_BANK_TOE_EXTRA = 18  // m
 export const PAD_RIM_HOLD = 1.6
 
 /**
- * Signed distance (m, negative inside) from a pad's centre-relative point (dx, dz) to its edge.
+ * Signed distance (m, negative inside) from a pad's center-relative point (dx, dz) to its edge.
  * The shape is a rounded rectangle, halfLen along the pad tangent (tx, tz) by halfWid across it,
  * with corner radius `cornerR` — which DEFAULTS TO halfWid, and a rounded rectangle whose corner
  * radius is its half width is exactly the old stadium (a disc when halfLen == halfWid, as camp pads
@@ -68,7 +68,7 @@ export function padSd(q, dx, dz) {
  * the asphalt top there (ys) and the road's outward cross slope there (gs, dy/dv: crown + camber), shared by every part.
  * A part is either
  *   a MOUTH { u, hw, flare, shear, vEnd }: from the ribbon edge (t = 0) to the pad's near side (t = 1) and on to vEnd
- *     (a lot's road-side edge on the pad, DEC-498 "meet up with the poi parking lot"; else v1). Its centre runs
+ *     (a lot's road-side edge on the pad, DEC-498 "meet up with the poi parking lot"; else v1). Its center runs
  *     u + shear·t (a trailer's ramps cross the set-back at 45°), its half width hw widens by flare·(1 − t)² at the road
  *     (a junction's fillet). Its top: the ROAD'S PLANE at the edge, ys + gs·(v − vs), blended by smoothstep(t) to the
  *     pad's flat q.y, so it is tangent to the road at the edge and to the pad at the pad: no step, no crease.
@@ -178,7 +178,7 @@ export function crownProfile(uLat, halfWidth, crownHeight) {
 /**
  * Deterministic pothole / crack micro-noise for road surfaces.
  *
- * Returns a small signed Y perturbation (metres) at a world position.
+ * Returns a small signed Y perturbation (meters) at a world position.
  * Applied ONLY to on-ribbon vertices (latDist < halfWidth) by the caller;
  * must be zero-called for shoulder/terrain vertices to avoid bleeding.
  *
@@ -193,11 +193,11 @@ export function crownProfile(uLat, halfWidth, crownHeight) {
  * SURF-06 / D-03: same roadQuality value drives both markings (road-mesh.js)
  * and pothole severity (here).
  *
- * @param {number} wx           — world X of the vertex (metres)
- * @param {number} wz           — world Z of the vertex (metres)
+ * @param {number} wx           — world X of the vertex (meters)
+ * @param {number} wz           — world Z of the vertex (meters)
  * @param {number} rq           — road quality in [0,1]; 1=smooth, 0=rough
  * @param {object} params       — RANGER_PARAMS (potholeEnabled, potholeAmplitude, potholeFrequency)
- * @returns {number} Signed Y perturbation (metres). Always 0 when potholeEnabled is falsy.
+ * @returns {number} Signed Y perturbation (meters). Always 0 when potholeEnabled is falsy.
  *
  * Pure function — no imports, no side effects. Deterministic (D-16).
  */
@@ -277,7 +277,7 @@ export function potholeNoise(wx, wz, rq, params) {
  * Returns Math.sign(cross) * (dtLen / ds) where:
  *   cross  = T0x*T1z - T0z*T1x  (positive = left turn / CCW)
  *   dtLen  = |T1 - T0|           (chord of tangent change)
- *   ds     = arc-length span between the two tangent sample points (metres)
+ *   ds     = arc-length span between the two tangent sample points (meters)
  *
  * Degenerate guards (T-09-04):
  *   - Either tangent length < 1e-8 → 0 (collapsed spline)
@@ -287,7 +287,7 @@ export function potholeNoise(wx, wz, rq, params) {
  * @param {number} T0z — XZ tangent 0, Z component (unit vector)
  * @param {number} T1x — XZ tangent 1, X component (unit vector)
  * @param {number} T1z — XZ tangent 1, Z component (unit vector)
- * @param {number} ds  — arc-length span between the two sample points (metres)
+ * @param {number} ds  — arc-length span between the two sample points (meters)
  * @returns {number} Signed curvature κ (1/m). Positive = left turn (CCW).
  *
  * Pure function — no imports, no side effects. Deterministic (D-16).

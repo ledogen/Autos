@@ -124,7 +124,7 @@ export function drumPositions (value, n, dp) {
 }
 
 /**
- * FEAT-50: what a tow to fuel costs (owner, 2026-10-16): a flat call-out fee plus a per-kilometre
+ * FEAT-50: what a tow to fuel costs (owner, 2026-10-16): a flat call-out fee plus a per-kilometer
  * fee, both scaled by the day tier the rest of the run's prices ride on.
  */
 export function towPrice (km, dayTier, params) {

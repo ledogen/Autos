@@ -1,17 +1,17 @@
 /**
- * src/tire-audio.js — procedural tyre audio: slip (screech / dirt tear) + rolling road noise.
+ * src/tire-audio.js — procedural tire audio: slip (screech / dirt tear) + rolling road noise.
  *
  * Always-running generators whose gains are driven by per-wheel state; nothing is ever created or
  * stopped per frame (see QUALITY notes below) — we only modulate AudioParams.
  *
- * TWO FAMILIES. The SLIP voices below need the tyre to be sliding. The ROLLING voices need only
+ * TWO FAMILIES. The SLIP voices below need the tire to be sliding. The ROLLING voices need only
  * contact and road speed, and are what you hear cruising: a blacktop engine (low body + tread-block
  * impacts, its own chain) and a dirt engine that is literally the wheelspin roar turned down — see
  * the ROLL_ and ROAD_ constants. Rolling level is computed PER WHEEL (load × the surface under that wheel, averaged),
  * so straddling the shoulder splits the level across the two engines instead of flipping between
  * them. Airspeed-driven wind noise is a separate module: src/wind-audio.js.
  *
- *  1) SCREECH (asphalt): tyre squeal is STICK-SLIP oscillation — the tread block grips, deflects,
+ *  1) SCREECH (asphalt): tire squeal is STICK-SLIP oscillation — the tread block grips, deflects,
  *     releases and snaps back at an audible rate, the same physics family as a bowed string. So it
  *     is a TONAL sound: one pitched note ~600-1300 Hz with harmonically related partials, not a
  *     dissonant clash. We build f0 (triangle) + 2·f0 + 3·f0 so they FUSE into a single squeal, then
@@ -50,7 +50,7 @@ const SLIP_MAX   = 12.0    // m/s — combined slip at/above this is full volume
 const FN_MIN     = 50      // N — normal force below this ⇒ wheel airborne (fn is 0 in the air)
 // Per-wheel load → volume weight, shared by EVERY voice (slip and rolling, both surfaces). Was a
 // plain min(1, fn/fzRef): linear, and clamped at the static load so weight transfer could only ever
-// make a wheel quieter, never louder. Now it curves and is allowed past 1, so a compressed tyre
+// make a wheel quieter, never louder. Now it curves and is allowed past 1, so a compressed tire
 // genuinely shouts and an unloaded one nearly drops out. Normalized at fn = fzRef → exactly 1, so
 // the tuned cruise balance is unchanged; only the DYNAMICS around it grow. This is most obvious
 // off-road, where the surface is constantly loading and unloading each corner.
@@ -64,7 +64,7 @@ const SCREECH_F0     = 750     // Hz — stick-slip fundamental at the slip floo
 const SCREECH_F_RISE = 300     // Hz — added at full slip (bigger slip angle ⇒ more aggressive tone)
 const SCREECH_F_MIN  = 600     // Hz — clamp: squeal energy lives in ~500-1500 Hz
 const SCREECH_F_MAX  = 1300
-const SCREECH_LOAD_PULL = 0.10 // heavier tyre ⇒ LOWER pitch; max 10% down at full load
+const SCREECH_LOAD_PULL = 0.10 // heavier tire ⇒ LOWER pitch; max 10% down at full load
 const SCREECH_TILT   = 3800    // Hz — anti-shrill lowpass above the formant
 // Vibrato is deliberately SHALLOW and slightly slow. A 7 Hz / 18 Hz-deep sine on a harmonic stack is
 // literally the recipe for an operatic vibrato, and that is what it sounded like. The waver a real
@@ -82,7 +82,7 @@ const WANDER_STEP    = 6.0     // Hz per frame — random-walk increment
 //     as undifferentiated "noise"; a surface needs motion to be identifiable. Named SCRUB rather than
 //     "tear" so it is never confused with the dirt-slip tear (DIRT_LP) below.
 const SCREECH_TONE_MIX = 0.5   // tonal core level into the screech bus (was implicitly 1.0)
-const SCRUB_LP       = 700     // Hz — centre of the scrub lowpass
+const SCRUB_LP       = 700     // Hz — center of the scrub lowpass
 const SCRUB_Q        = 1.6     // up from 0.9: enough resonance that the moving corner below is
                                // AUDIBLE. A flat lowpass on brown noise sweeps inaudibly — it just
                                // gets duller and brighter, which reads as "noise", not as a surface.
@@ -99,8 +99,8 @@ const JUDDER_HZ      = 28      // Hz — amplitude-judder LFO (re-rolled 24-34 H
 const JUDDER_DEPTH   = 0.30    // fraction of current level — depth scales with level, so 0 stays 0
 
 // ── Dirt voicing ──────────────────────────────────────────────────────────────────────────
-// The sweep sits deliberately LOW. Opening the cutoff toward ~1.3 kHz made a spinning tyre get
-// brighter, which reads as spraying/hissing; a tyre tearing into dirt is a low RIP, so the top of
+// The sweep sits deliberately LOW. Opening the cutoff toward ~1.3 kHz made a spinning tire get
+// brighter, which reads as spraying/hissing; a tire tearing into dirt is a low RIP, so the top of
 // the sweep is bass-shifted and the filter is given enough Q to growl at the corner instead.
 const DIRT_LP_BASE = 170       // Hz — lowpass cutoff at the slip floor (low roar)
 const DIRT_LP_RISE = 520       // Hz — cutoff added at full slip (opens to ~690 Hz, not ~1320)
@@ -117,10 +117,10 @@ const NOISE_SECONDS = 3        // looped buffer length; long enough to hide the 
 // Level is per wheel: a wheel only contributes while it is loaded and in contact, and its surface
 // is sampled at ITS OWN contact patch — so two wheels on the shoulder and two on tarmac genuinely
 // feed the two engines separately, and a wheel in the air contributes nothing.
-const ROLL_V_FLOOR = 1.0       // m/s — below this a rolling tyre is silent
+const ROLL_V_FLOOR = 1.0       // m/s — below this a rolling tire is silent
 const ROLL_V_REF   = 30.0      // m/s (~108 km/h) — speed at which the roll curve reaches 1
 const ROLL_EXP     = 1.4       // level = (v/ROLL_V_REF)^this — rolling noise builds faster than linear
-// Blacktop engine: its OWN voicing, not a re-tint of the dirt roar, and NOT a noise bed. A tyre on
+// Blacktop engine: its OWN voicing, not a re-tint of the dirt roar, and NOT a noise bed. A tire on
 // tarmac is a series of IMPACTS — each tread block slams the road and the carcass rings — so this is
 // built as a low resonant body plus a hard amplitude modulation at the block-passage rate. Two
 // deliberate choices carry the weight:
@@ -170,10 +170,10 @@ const ROAD_DIRT_GAIN = 0.55    // against the slip layer's DIRT_SLIP_GAIN — st
                                // "quieter version", now in a band you can actually hear
 
 // ── Rim grind (FEAT-94): a flat run until the tire is gone puts the steel rim on the road ──────
-// Noise through a resonant band whose centre climbs with road speed (steel dragging on aggregate),
+// Noise through a resonant band whose center climbs with road speed (steel dragging on aggregate),
 // pulsed once per wheel revolution because a rim run flat is no longer round — it bites once a turn.
 // Asphalt is the bright full-level case; on dirt it is duller and quieter.
-const GRIND_F      = 900       // Hz — band centre at a crawl
+const GRIND_F      = 900       // Hz — band center at a crawl
 const GRIND_F_RISE = 1800      // Hz — added at ROLL_V_REF
 const GRIND_Q      = 6
 const GRIND_GAIN   = 0.45      // level at ROLL_V_REF on asphalt, before the road volume
@@ -465,13 +465,13 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
     if (!wd) continue
     const fn = wd.fn || 0
     if (fn <= FN_MIN) continue                       // airborne ⇒ no contact noise
-    fnSum += fn                                      // total tyre load — pulls squeal pitch down
+    fnSum += fn                                      // total tire load — pulls squeal pitch down
 
     // Load weight — see LOAD_EXP/LOAD_CAP. Feeds the slip voices AND the rolling voices below.
     const load = Math.min(LOAD_CAP, Math.pow(fn / fzRef, LOAD_EXP))
 
     // Surface under THIS wheel. Sampled before the slip gate below, because rolling noise exists
-    // whether or not the tyre is slipping — this is the only per-wheel term road noise has.
+    // whether or not the tire is slipping — this is the only per-wheel term road noise has.
     const isFront = i < 2
     const lx = (i === 0 || i === 2) ? -(isFront ? tF : tR) : (isFront ? tF : tR)
     const lz = isFront ? -(L * params.weightRear) : (L * params.weightFront)
@@ -505,7 +505,7 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   rollLoose *= 0.25
 
   // Road speed drives both rolling engines. XZ ground speed (not the 3-D airspeed wind-audio.js
-  // uses): what a tyre hears is how fast the contact patch is travelling over the surface.
+  // uses): what a tire hears is how fast the contact patch is traveling over the surface.
   const roadSpeed = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z)
   let ru = (roadSpeed - ROLL_V_FLOOR) / (ROLL_V_REF - ROLL_V_FLOOR)
   if (ru < 0) ru = 0
@@ -513,7 +513,7 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   const roll = Math.pow(ru, ROLL_EXP)
 
   // ── Screech: stick-slip note. Pitch climbs with the worst slipping wheel and is pulled DOWN by
-  // total tyre load (a loaded tread block sticks longer ⇒ slower slip cycle). Clamped to the band
+  // total tire load (a loaded tread block sticks longer ⇒ slower slip cycle). Clamped to the band
   // where real squeal energy lives.
   const t = _slipRamp(maxSlip)
   const loadNorm = fnSum / (params.mass * LOAD_REF_G)              // 1.0 ≈ static weight on 4 wheels
@@ -561,7 +561,7 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   setT(roadHumGain.gain, ROAD_HUM_GAIN * pavedRoll, now, TC)
 
   // Impact rate rides ACTUAL wheel revolutions (v / 2πr), not the speed ramp — so the slams stay
-  // locked to how fast the tyre is turning and slow down honestly as the truck rolls to a stop.
+  // locked to how fast the tire is turning and slow down honestly as the truck rolls to a stop.
   const rRoll = 0.25 * (wheelRadiusOf(0, params) + wheelRadiusOf(1, params) + wheelRadiusOf(2, params) + wheelRadiusOf(3, params))   // FEAT-330
   const rev = roadSpeed / (2 * Math.PI * Math.max(0.1, rRoll))
   let slamHz = SLAM_PER_REV * rev

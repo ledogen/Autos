@@ -38,7 +38,7 @@ const ROCK = DEBRIS_TYPES.rock
 let fail = 0
 const ok = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); if (!cond) fail = 1 }
 
-/** The rock GLB's vertices, centred on their bbox — the same hull debris.js builds at runtime. */
+/** The rock GLB's vertices, centered on their bbox — the same hull debris.js builds at runtime. */
 function rockHull () {
   const buf = fs.readFileSync(new URL('../assets/models/test-rock.glb', import.meta.url))
   const jl = buf.readUInt32LE(12)

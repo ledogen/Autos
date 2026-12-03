@@ -5,8 +5,8 @@
 // A model opts in with `pumpFace` in data/prop-models.js:
 //   material  the face material's name (substring) — its atlas carries the gauge artwork
 //   region    [x, y, w, h] of that artwork in the atlas image, px from the image's top-left; scale = canvas px per atlas px
-//   plates    model-local centre of each gauge plate, n = the plate's outward normal along Z (±1); w, h = plate size, m
-//   bg / wheel / ink / dot   window ground, drum face, figure and decimal-point colours
+//   plates    model-local center of each gauge plate, n = the plate's outward normal along Z (±1); w, h = plate size, m
+//   bg / wheel / ink / dot   window ground, drum face, figure and decimal-point colors
 //   windows   [{ r: [x, y, w, h] in region px, show: 'sale' | 'gal' | 'price', n drums, dp decimals }]
 //   rest      the values every idle face shows (what the bake prints)
 //

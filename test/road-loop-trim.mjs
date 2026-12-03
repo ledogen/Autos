@@ -22,7 +22,7 @@ import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const VERBOSE = process.argv.includes('--verbose')
 const LOOP_M = 500
-// seed, window centre, the site node the trim must act on (null: the class check only)
+// seed, window center, the site node the trim must act on (null: the class check only)
 // BUG-258 (DEC-513, 2026-11-28): the rounded ridges route 3502246374's site 2,0,1 and 844938307's site 1,0,0 without a
 // loop, so neither is trimmed any more; both windows stay for the class check. 2859146312's site 1,1,2 is the one new
 // trim a 240-seed B2 census found (wip/bug-258/b2/trim-census.jsonl in the BUG-258 worktree).

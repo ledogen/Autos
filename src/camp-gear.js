@@ -17,9 +17,9 @@
 //
 // THE BED DRAPES. The bedding is wider than any pad (0.86–0.88 m on 0.51–0.78 m), so a rigid layer seated
 // on the one under it floats its edges in the air. Each layer above the ground is BENT onto the ones under
-// it instead: their triangles are rasterised into a height field in the bed's frame (model space — every
+// it instead: their triangles are rasterized into a height field in the bed's frame (model space — every
 // bed model shares it), the field is spread so it falls away from a support's edge at DRAPE.fall (rise per
-// metre: the overhang hangs) after a flat DRAPE.reachM (covers the cells the raster misses and a sheet's
+// meter: the overhang hangs) after a flat DRAPE.reachM (covers the cells the raster misses and a sheet's
 // chord between its vertices), and every vertex of the layer is lifted by the field under it. The models'
 // faces share no vertices, so a per-vertex lift keeps every seam closed. A draped layer gets its own copy
 // of the geometry (pooled geometry is never written — BUG-72), disposed on hide.
@@ -31,7 +31,7 @@ import * as THREE from 'three'
 import { getModel, spawnModel, instantiate } from './model-service.js'
 import { ITEMS } from '../data/items.js'
 
-/** Pad-frame slot points, metres: u along the road, v away from it. The pad is ±campPadHalfM (3). */
+/** Pad-frame slot points, meters: u along the road, v away from it. The pad is ±campPadHalfM (3). */
 export const CAMP_SLOTS = {
   fire:     { u: 0, v: -1.3 },   // campfire.js lights it here: road side, in front of the bed
   overFire: { u: 0, v: -1.3 },
@@ -85,7 +85,7 @@ function _eachTri (root, fn) {
 
 /**
  * The top of `roots` as a height field: each cell (size `cell`, over x0..x1 × z0..z1) the highest point of
- * any triangle at the cell's centre, 0 (the ground) where there is none. { x0, z0, nx, nz, cell, h }.
+ * any triangle at the cell's center, 0 (the ground) where there is none. { x0, z0, nx, nz, cell, h }.
  */
 export function supportField (roots, { x0, x1, z0, z1 }, cell) {
   const nx = Math.ceil((x1 - x0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1
@@ -93,7 +93,7 @@ export function supportField (roots, { x0, x1, z0, z1 }, cell) {
   for (const r of roots) {
     _eachTri(r, (a, b, c) => {
       const d = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
-      if (Math.abs(d) < 1e-12) return   // edge-on: its neighbours carry the top
+      if (Math.abs(d) < 1e-12) return   // edge-on: its neighbors carry the top
       const i0 = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - x0) / cell)), i1 = Math.min(nx - 1, Math.floor((Math.max(a.x, b.x, c.x) - x0) / cell))
       const j0 = Math.max(0, Math.ceil((Math.min(a.z, b.z, c.z) - z0) / cell)), j1 = Math.min(nz - 1, Math.floor((Math.max(a.z, b.z, c.z) - z0) / cell))
       for (let i = i0; i <= i1; i++) {

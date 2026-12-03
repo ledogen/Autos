@@ -68,7 +68,7 @@ export async function replayEvent(capture, { THREE, surfaceChanged = false }) {
     const sch = ev.streamCenterHistory || []
     const center = sch.length ? sch[sch.length - 1] : { x: col(frames[0], 'px'), z: col(frames[0], 'pz') }
     // BUG-76/83: the game routes AROUND ponds — without the same water no-go the router builds a
-    // different network and the terrain self-check fails by tens of metres (mirrors replay.mjs).
+    // different network and the terrain self-check fails by tens of meters (mirrors replay.mjs).
     const { rawHeightWorld } = makeTerrainHeadless(seed, params, null)
     const water = new WaterSystem(seed, params, rawHeightWorld)
     const pondDiscs = (minX, minZ, maxX, maxZ) => {

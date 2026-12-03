@@ -11,7 +11,7 @@
  *   heightAt(x,z)   -> number              // terrainSystem.analyticHeight
  *   normalAt(x,z)   -> {x,y,z}             // terrainSystem.analyticNormal (slope = 1 - .y)
  *   roadBlocked(x,z)-> boolean             // true if within FLORA_PARAMS.scatter.roadExclusion of road
- *   roadClear(x,z,keepOut) -> boolean      // BUG-23: true if NO road centreline within keepOut metres
+ *   roadClear(x,z,keepOut) -> boolean      // BUG-23: true if NO road centerline within keepOut meters
  *                                          //   (radius-aware keep-out; legacy sets may omit it)
  *   roadWalk(cx,cz,stepM) -> [{runKey, samples:[{x,z,tx,tz,arcS,bore}]}]   // FEAT-85 (optional):
  *                                          //   road slices around the chunk, sampled along the arc
@@ -89,7 +89,7 @@ export function* treeClusterPass (rng, ox, oz, worldSeed, samplers, P = FLORA_PA
     if (slope > S.slopeRejectMax) return
     const cfg = P[cat]
     // Uniform brightness jitter (NO hue shift) — instanceColor multiplies the WHOLE tree, so a
-    // coloured tint would bleed the canopy hue onto the trunk (was greening the white aspen bark).
+    // colored tint would bleed the canopy hue onto the trunk (was greening the white aspen bark).
     const b = 0.92 + rng() * 0.16
     const t = {
       cat, variant: (rng() * cfg.variants) | 0, x, z,
@@ -113,7 +113,7 @@ export function* treeClusterPass (rng, ox, oz, worldSeed, samplers, P = FLORA_PA
     // above, which is only the species mask (aspen vs pine) and has always been named that.
     const ground = biomeAt(ccx, ccz, worldSeed, { heightAt, slopeAt })
 
-    // species probability: aspen favoured in meadows (low slope) + at elevation; pine on steeps.
+    // species probability: aspen favored in meadows (low slope) + at elevation; pine on steeps.
     let pAspen
     if (slope <= S.slopeMeadowMax)      pAspen = 0.85
     else if (slope >= S.slopeSteepMin)  pAspen = 0.15
@@ -169,8 +169,8 @@ function chunkHelpers (cx, cz, samplers, P, out, rng) {
   const { heightAt, roadBlocked, roadClear: roadClearFn } = samplers
   const skinCut = samplers.skinCut || (() => false)
 
-  // BUG-23: radius-aware road keep-out. roadClear(x,z,keepOut) is true when NO road centreline lies
-  // within keepOut metres. Falls back to the legacy fixed-radius roadBlocked for older fixtures that
+  // BUG-23: radius-aware road keep-out. roadClear(x,z,keepOut) is true when NO road centerline lies
+  // within keepOut meters. Falls back to the legacy fixed-radius roadBlocked for older fixtures that
   // predate roadClear (keepOut then ignored — they only exercise determinism, not the inflated mask).
   const roadClear = roadClearFn || ((x, z) => !roadBlocked(x, z))
 
@@ -178,7 +178,7 @@ function chunkHelpers (cx, cz, samplers, P, out, rng) {
   // (underwater trees). The skirt stays plantable (vegetated shoreline). Absent (older fixtures /
   // gates) → no exclusion, placements byte-unchanged. Pure fn of seed/coords → window-invariant.
   // PERF-34: ONE "any water near this chunk?" query, then constant-"no" samplers where there is
-  // none — a streamAt walks a whole centreline per call and the bed-rock boost passes ask hundreds
+  // none — a streamAt walks a whole centerline per call and the bed-rock boost passes ask hundreds
   // of times per chunk (two-thirds of a chunk's scatter at 200 mph, on stream-less ground). The
   // boost passes draw from their OWN seeded streams and place nothing off-channel, so skipping
   // them where no stream is near is byte-identical. Older fixtures (no waterNear) keep both.
@@ -208,7 +208,7 @@ function chunkHelpers (cx, cz, samplers, P, out, rng) {
   const placeBlob = (cat, x, z, buryRange, ignoreRoad = false, rngArg = rng, allowChannel = false) => {
     const cfg = P[cat]
     // BUG-23: exclude road-respecting props from the road FOOTPRINT, inflating the keep-out by the
-    // prop's own bounding radius so a big rock/boulder whose CENTRE sits just off the ribbon can no
+    // prop's own bounding radius so a big rock/boulder whose CENTER sits just off the ribbon can no
     // longer overhang (and wall off) the driveable lane. Pure fn of seed/coords (window-invariant).
     if (!ignoreRoad && !roadClear(x, z, S.roadExclusion + blobBoundR(cfg))) return
     if (inPondWater(x, z)) return   // FEAT-17: no rocks/bushes under the pond plane
@@ -226,13 +226,13 @@ function chunkHelpers (cx, cz, samplers, P, out, rng) {
     const gy = heightAt(x, z)          // analyticHeight → includes the stream carve, so channel rocks sit on the bed
     const pl = {
       cat, variant, x, z,
-      y: gy + halfH * (0.5 - bury),     // bury 0.5 → centre at ground; →1 sinks it
+      y: gy + halfH * (0.5 - bury),     // bury 0.5 → center at ground; →1 sinks it
       gy,                               // PERF-14: ground Y captured here so commit never re-samples
       scale, rotY: rngArg() * Math.PI * 2,
       tint: tintFor(rngArg, cfg.color, cfg.colorJitter),
     }
     // Owner 2026-09-28: the decorative litter rocks (medRock, smallRock) TUMBLE — a random lean
-    // (tilt about a random horizontal axis, then the yaw; the blob is centred at its origin so it
+    // (tilt about a random horizontal axis, then the yaw; the blob is centered at its origin so it
     // stays bedded) instead of sitting upright on a hillside like they were set down. Owner
     // 2026-10-15 (review-2 R-04): the large collidable `rock` is yaw-only, like boulders — its
     // collision sphere (rBulk, prop-palette.js) is calibrated on the UPRIGHT blob, and tumbled it
@@ -420,14 +420,14 @@ function* litterPasses(out, cx, cz, worldSeed, samplers, P, h) {
   const ox = cx * size, oz = cz * size
   const { inPondWater, inStreamChannel, slopeAt, placeBlob, blobBoundR } = h
   const Z = S.zoneRocks, C = S.cover
-  // Road reach: the widest keep-out any litter candidate asks about. If no road centreline lies
-  // within (half the chunk diagonal + that) of the chunk centre, every roadClear below is true.
+  // Road reach: the widest keep-out any litter candidate asks about. If no road centerline lies
+  // within (half the chunk diagonal + that) of the chunk center, every roadClear below is true.
   const reach = Math.max(
     Z && P.medRock ? S.roadExclusion + blobBoundR(P.rock) : 0,
     C ? S.roadHalfWidth + C.wallBeatBack[1] : 0)
   const roadNear = !h.roadClear(ox + size / 2, oz + size / 2, size * 0.7072 + reach)
-  // Centreline samples (1.8 m apart) bucketed into 12 m cells over the chunk + a margin. A
-  // candidate's distance to the nearest sample is the centreline distance ± 0.9 m, so only a
+  // Centerline samples (1.8 m apart) bucketed into 12 m cells over the chunk + a margin. A
+  // candidate's distance to the nearest sample is the centerline distance ± 0.9 m, so only a
   // candidate inside that band around its keep-out pays the exact queryNearest. Litter only —
   // the collidable large rock always asks exactly (a lay-by pad counts as road there, and the
   // BUG-71 sweep would otherwise condemn its chunk).
@@ -573,13 +573,13 @@ function noise1(t, seed) {
  * FEAT-85: the cover pass. Two sources (data/flora.js scatter.cover explains the intent):
  *   THE WALL — walks the road slices around this chunk (samplers.roadWalk) and, per sample and
  *   side, stands `wallRows` candidates in a band whose inner face sits halfWidth + beatBack off
- *   the centreline, beatBack wandering along the run's arc by a noise field. A second field
+ *   the centerline, beatBack wandering along the run's arc by a noise field. A second field
  *   picks hedge (brush) vs verge (grass) per stretch. Only candidates that LAND in this chunk are
- *   kept (the 3×3 walk means the neighbour's slice fills the edge from the other side).
+ *   kept (the 3×3 walk means the neighbor's slice fills the edge from the other side).
  *   THE BACKCOUNTRY — chunk-rng candidates kept with probability ground × patchiness, held off
  *   the road by the widest beat-back so they never stand in the mown verge.
  * Every per-candidate draw comes from a stream seeded by the candidate's WORLD POSITION, so the
- * result does not depend on which neighbours' roads were registered at scatter time.
+ * result does not depend on which neighbors' roads were registered at scatter time.
  */
 function* coverPass(out, cx, cz, worldSeed, samplers, P, h) {
   const S = P.scatter, C = S.cover
@@ -615,8 +615,8 @@ function* coverPass(out, cx, cz, worldSeed, samplers, P, h) {
     const cfg = P[cat]
     if (!cfg) return
     const gy = heightAt(x, z)
-    // Brightness-only tint (like trees): the clump's colours are baked per vertex (base → tip),
-    // and instanceColor MULTIPLIES them, so a coloured tint would square the green.
+    // Brightness-only tint (like trees): the clump's colors are baked per vertex (base → tip),
+    // and instanceColor MULTIPLIES them, so a colored tint would square the green.
     const b = 1 + (prng() * 2 - 1) * cfg.colorJitter
     out.push({
       cat, variant: (prng() * cfg.variants) | 0, x, z,

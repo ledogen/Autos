@@ -10,7 +10,7 @@
 //
 // Gated by class (BUG-154 / BUG-155 folded in, 2026-11-09):
 //   - a promoted T's departure band (offCurveSpans ± 0.5): physics frames on the band's own continuous polyline frame
-//     (_bandRefine, BUG-154), the ribbon's centre rides the slice spline, which rounds each vertex — ≤ ~10 cm laterally
+//     (_bandRefine, BUG-154), the ribbon's center rides the slice spline, which rounds each vertex — ≤ ~10 cm laterally
 //     × the band's cross-slope. Measured 2.3 cm worst (2654449719); bar MAX_BAND 2.5 cm. Before BUG-154 the faceted
 //     chord frame stepped up to 0.38 m here.
 //   - the QUAL-10 ruled blend near a junction node: past a leg's cutback the clamp is one-sided (BUG-155), so physics is

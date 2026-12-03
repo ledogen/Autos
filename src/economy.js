@@ -98,7 +98,7 @@ export const ECONOMY_PARAMS = {
     fragileLinePerKm: { veryFragile: 0.03, fragile: 0.02, sturdy: 0.01 },
 
     // GAME-FEEL REVIEW 2026-10-23 (R-01): the run opens with the LAST PAYCHECK from the burger joint —
-    // opening.md's own proposed flavour ("a closing door, not a floor"). One max day-1 job's worth. It
+    // opening.md's own proposed flavor ("a closing door, not a floor"). One max day-1 job's worth. It
     // exists for a structural reason: the haul yard sells its stock up front (FEAT-114 §5b) and a $0
     // wallet made the always-on yard the first disabled button a new player meets. Scales with
     // nothing: a fixed day-1 sum.
@@ -200,7 +200,7 @@ export const ECONOMY_PARAMS = {
     towPerKm:      2,     // $ per km of tow (straight line to the destination)
     towBaseHours:  3,     // game h — the wait for the truck: you're in the boonies, 3 h at least (owner, 2026-10-23)
     towHoursPerKm: 0.5,   // game h per km — the haul itself
-    // FEAT-162 amendment 5 (owner, 2026-11-05): the mobile tire service is the shop's parts + labour ×
+    // FEAT-162 amendment 5 (owner, 2026-11-05): the mobile tire service is the shop's parts + labor ×
     // this, plus towFlat, × dayTier; it waits as the tow from the nearest shop would (src/recovery.js).
     roadsideMarkup: 1.5,  // [DEFAULT]
 }

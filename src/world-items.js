@@ -31,7 +31,7 @@ export function rest (i, pose) {
 
 /**
  * Plan distance from `it` ({ x, z } — an item, or a lost bed piece, FEAT-144) to the truck at (x, z): to its footprint when `fp` is given, else to the
- * point. The reach is "parked within a couple meters" OF THE TRUCK — measured from its centre, a thing
+ * point. The reach is "parked within a couple meters" OF THE TRUCK — measured from its center, a thing
  * set down behind the tailgate (2.5 m back) would already have used half the reach.
  * @param {{fx: number, fz: number, front: number, rear: number, half: number}} [fp] - the truck's unit
  *   forward in plan, how far its nose and tail stand ahead of and behind (x, z), and its half width [m].

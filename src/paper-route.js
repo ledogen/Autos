@@ -66,13 +66,13 @@ export const PAPER_PARAMS = {
     // drive any unlocked size. Run-layer, so it is re-earned every run like everything else.
     // BUG-134 (owner, 2026-11-07, bug134-route: "a. drop customers 4 / 7 / 9 / 11 customers"): was 4 / 9 / 12 / 15.
     tiers:       [4, 7, 9, 11],
-    // …and how far out each rung's houses are PLACED, in metres of ROAD from Larry's house (owner,
+    // …and how far out each rung's houses are PLACED, in meters of ROAD from Larry's house (owner,
     // 2026-10-15). PLACEMENT ONLY since FEAT-141: poi.js's buildHouses still fills the bands
     // innermost first (stamping `paperTier`), which spreads the customers outward, but the stamp no
     // longer decides who is on a route — every customer is deliverable and the plotter picks.
     //
-    // ROAD DISTANCE FROM LARRY, NOT RINGS ROUND THE REGION CENTRE. The 2026-08-11 rings (1.0 / 1.5 /
-    // 2.0 km straight-line from the centre) did not survive seed 1097699782: Larry sat 936 m out, on
+    // ROAD DISTANCE FROM LARRY, NOT RINGS ROUND THE REGION CENTER. The 2026-08-11 rings (1.0 / 1.5 /
+    // 2.0 km straight-line from the center) did not survive seed 1097699782: Larry sat 936 m out, on
     // the first ring's edge, so rung one could only offer houses behind him or across the middle and
     // drew a 7.10 km four-house route where a 2.20 km one existed on a street the ring excluded. The
     // route starts at Larry, so the only distance that prices it is the drive from his door.
@@ -126,7 +126,7 @@ export function customersForTier (tier = runPaper.tier) {
 
 /**
  * The rungs as placement sees them: one cumulative `{ tier, d, n }` quota per rung, innermost first
- * — n customers within d metres of road from Larry. buildHouses tops each band up from the last and
+ * — n customers within d meters of road from Larry. buildHouses tops each band up from the last and
  * stamps the houses it adds with `tier`, so a rung's route is everyone stamped at or below it.
  */
 export function houseRungs (P = PAPER_PARAMS) {
@@ -145,8 +145,8 @@ export function stockForTier (tier = runPaper.tier) {
 
 /**
  * FEAT-282 (DEC-416, owner 2026-11-17): the per-throw read-out's accuracy word. The owner fixed only the bullseye
- * (within half a metre of the centre); great / ok / bad are cut on the pay a throw earns, q (throw.js accuracyScore,
- * linear 1.0 at the centre to 0.30 at the 3 m rim): great pays at least 3/4 of a paper (inside ~1.07 m), ok at least
+ * (within half a meter of the center); great / ok / bad are cut on the pay a throw earns, q (throw.js accuracyScore,
+ * linear 1.0 at the center to 0.30 at the 3 m rim): great pays at least 3/4 of a paper (inside ~1.07 m), ok at least
  * a half (inside ~2.14 m), bad is the rest [DEFAULT]. `color` is a UI-STYLE token: blue, green, yellow, red.
  * A per-throw read-out, not a result card, so DEC-118's no-letter rule does not apply.
  */
@@ -273,7 +273,7 @@ const HELD_KARP_MAX = 15
 
 // FEAT-63: masks between yields in the Held-Karp loop. Measured at fifteen stops the whole loop is
 // ~14 ms over 32768 masks — 0.43 µs each — so 1024 masks is a ~0.45 ms slice. Small enough that the
-// pump's budget is honoured rather than blown by one indivisible chunk, large enough that the yield
+// pump's budget is honored rather than blown by one indivisible chunk, large enough that the yield
 // itself is noise. Must be a power of two: the loop tests it with a bitmask.
 const HK_CHUNK = 1024
 
@@ -293,7 +293,7 @@ export const RR_PARAMS = {
                       // throw turns the line back within this (plus the ~ms job) when going back is the shorter tour
     snapM:    200,    // queryNearest search radius for the truck's own road point
     keepM:    5,      // BUG-212: m a re-planned tour must beat the one being followed by before the guide switches order.
-                      // Tours tie to the metre (stops up to ~1 km apart), and the re-plan every tourS flipped the GPS leg
+                      // Tours tie to the meter (stops up to ~1 km apart), and the re-plan every tourS flipped the GPS leg
                       // between them every second or two. Census (test/gps-multistop-census.mjs, 6 random seeds, 448
                       // drives): 0 m left 2 flip-backs, 5 m and 25 m none — the smallest that stops it [census-measured]
 }
@@ -433,7 +433,7 @@ const _hkPool = []
  * There is normally exactly one lease and every job reuses it. The busy flag exists for the one
  * case that would otherwise corrupt a route silently: a synchronous `planTour` (a new route being
  * accepted) running while a sliced re-plan sits suspended mid-DP. That cannot happen today — a
- * re-plan is cancelled when the route ends — but "cannot happen today" is how this class of bug
+ * re-plan is canceled when the route ends — but "cannot happen today" is how this class of bug
  * ships, so the second caller gets its own tables instead of scribbling on the first one's.
  */
 function _leaseHkTables (SZ, n) {
@@ -570,7 +570,7 @@ export function splitRoadGraph (road, larry, points, region = null, margin = 100
 }
 
 /**
- * Metres of ROAD from Larry's door to each of `points`, by id — one Dijkstra over the split graph.
+ * Meters of ROAD from Larry's door to each of `points`, by id — one Dijkstra over the split graph.
  * A point with no road back to Larry is absent from the map. Null when there is no graph at all.
  */
 export function roadDistFromLarry (road, larry, points, region = null, margin = 100) {
@@ -638,7 +638,7 @@ export function* planRoundJob (road, larry, allCust, want, region = null, margin
  * and the polyline build are sub-millisecond, so slicing them would buy nothing but state to get
  * wrong; the Dijkstras are ~0.1-0.2 ms each; and the Held-Karp mask loop is the whole 14 ms at
  * fifteen stops. So: one yield per Dijkstra, and one every HK_CHUNK masks. A single `next()` is
- * therefore always well under half a millisecond, which is what lets the pump honour a small
+ * therefore always well under half a millisecond, which is what lets the pump honor a small
  * budget honestly rather than overshooting it by one enormous chunk.
  *
  * Same arguments, same return value as planTour.
@@ -680,7 +680,7 @@ export function* planTourJob (road, larry, allCust, want, region = null, margin 
     // 2-opt was not enough, and the reason is worth keeping. On an open path with a pinned start,
     // reversing a sub-run cannot rotate the sequence — turning A,B,C,D into D,A,B,C is not a
     // reversal of anything — so the very case that hurts most (one stop on the far side that ought
-    // to be visited first) is outside the neighbourhood 2-opt can search. Held-Karp is exact and,
+    // to be visited first) is outside the neighborhood 2-opt can search. Held-Karp is exact and,
     // at fifteen stops, cheap: 2^15 × 15 states is a few million operations once per route, behind
     // the briefing cards. Above the ladder's top rung it falls back to the greedy order rather than
     // trying to allocate a 2^n table.
@@ -949,7 +949,7 @@ export class PaperRouteSystem {
      * The map drew every customer in the region but never the ROUTE, so there was no way — in game
      * or in a screenshot — to see which houses were on it or what line it took. That made a routing
      * complaint impossible to answer without rebuilding the region headlessly and guessing the
-     * region centre. A route you cannot see is a route you cannot report a bug about.
+     * region center. A route you cannot see is a route you cannot report a bug about.
      */
     markers () {
         // Whenever a route EXISTS — the offer included, exactly like MissionSystem.markers(). Seeing
@@ -1057,13 +1057,13 @@ export class PaperRouteSystem {
     stock () { return this.run ? this.run.stock : 0 }
     delivered () { return this.run ? this.run.hits.size : 0 }
 
-    /** FEAT-133: is a customer still owed a paper within r metres of (x, z)? (The pad's throw gate.) */
+    /** FEAT-133: is a customer still owed a paper within r meters of (x, z)? (The pad's throw gate.) */
     owedWithin (x, z, r) {
         if (this.state !== 'running') return false
         return this.route.customers.some(c => !this.run.hits.has(c.id) && Math.hypot(c.x - x, c.z - z) < r)
     }
     /**
-     * FEAT-311: metres left along the line the GPS follows (line(): the guide's tour from the truck) from (x, z) — to the
+     * FEAT-311: meters left along the line the GPS follows (line(): the guide's tour from the truck) from (x, z) — to the
      * next porch still owed, and to the last — or null. mission.js _tourLeft's measure: the leg is matched on its own
      * slice of the line, the total adds the line past that porch (the tour ends at its last porch).
      */
@@ -1369,7 +1369,7 @@ export class PaperRouteSystem {
      *
      * At least one `next()` runs per call even on a zero budget, so a permanently loaded frame
      * cannot starve the job — it only slows it. And because a single `next()` is bounded (one
-     * Dijkstra, or HK_CHUNK masks — both well under half a millisecond at fifteen stops), honouring
+     * Dijkstra, or HK_CHUNK masks — both well under half a millisecond at fifteen stops), honoring
      * a small budget does not depend on the caller guessing the chunk size right.
      */
     pumpReroute (budgetMs = 2) {
@@ -1382,7 +1382,7 @@ export class PaperRouteSystem {
         const route = r.value
 
         // THE STALENESS GUARD. The job planned from where the truck WAS. At the measured ~120 ms
-        // and 20 m/s that is under three metres, so this should never fire — it is here for a
+        // and 20 m/s that is under three meters, so this should never fire — it is here for a
         // frame-rate collapse, and it logs when it fires precisely because it means the budget
         // model was wrong somewhere.
         //
@@ -1391,7 +1391,7 @@ export class PaperRouteSystem {
         // truck parked 60 m off the tarmac permanently stale and re-plan it forever, burning the
         // frame budget for as long as it sat there. The gate caught exactly that.
         //
-        // One retry, then take what we have. A route planned from a hundred metres back is a little
+        // One retry, then take what we have. A route planned from a hundred meters back is a little
         // stale at its first turn and completely fine after that; a re-plan that will not converge
         // is worse than either.
         const car = this._getCar()
@@ -1437,7 +1437,7 @@ export class PaperRouteSystem {
     }
 
     /**
-     * Distance from the truck to the line, from the baked polyline's vertices. Quantised by the
+     * Distance from the truck to the line, from the baked polyline's vertices. Quantized by the
      * polyline's own ~25 m spacing, which is why RR_PARAMS.offM is comfortably larger than that — this
      * decides "wrong turn or not", and it does not need to be exact to do that.
      */

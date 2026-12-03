@@ -3,10 +3,10 @@
 // Seed GATE_SEED's real world (test/lib/world-rig.mjs: the terrain heightfield and road trimesh the game mirrors). On
 // each of its first CANDS candidate cuts (src/rockslide.js candidateAt, the director's own test) a batch is released
 // exactly as the director releases one (batchBodies: the patch, v0 down the fall line, the rolling spin) and stepped 12 s.
-// A slide is ON TIME when at least one rock crosses the face-side lane centre inside the arrival model's window,
+// A slide is ON TIME when at least one rock crosses the face-side lane center inside the arrival model's window,
 // T ± WINDOW_S (T = arrivalS, the fit in the ticket). Also: the same slide replays to the same rock positions in a
 // FRESH engine (the engine is deterministic from the same start; a slide is not seeded world state, but a replayed log
-// must still mean one thing), and no rock ends below the ground (no tunnelling through the heightfield).
+// must still mean one thing), and no rock ends below the ground (no tunneling through the heightfield).
 // BUG-268: the replay is NOT made in the engine that already ran slides. A used Box3D world keeps history past
 // destroyBody: its id free list hands the replay's rocks their ids in another order (the solver is order-dependent: on
 // the BUG-258b world that alone moved a rest position 3.64 m), and stepped history beyond the ids (same ids, one prior

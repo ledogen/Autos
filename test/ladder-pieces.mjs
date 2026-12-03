@@ -4,7 +4,7 @@
 // reports every piece of road that reaches 500 m inside the wall, roads CUT at the wall (owner
 // ruling 2026-10-15: strict, 500 m). The biggest piece is the playable network; the rest are
 // stranded (no POIs / destinations). Shapes are DESIGN.md's ratified ladder (2026-10-12): R3 the
-// 1.5 km centre disc · R2 a 3.2 km-wide band 1.5–3.3 km out on the R1 side · R1 a 50° sector
+// 1.5 km center disc · R2 a 3.2 km-wide band 1.5–3.3 km out on the R1 side · R1 a 50° sector
 // 3.3–5.1 km out at six o'clock. Six o'clock = +z (the 2D map draws +z downward, src/map2d.js _sy).
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'

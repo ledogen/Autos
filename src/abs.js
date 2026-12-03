@@ -30,10 +30,10 @@
  *                                                    pressure the wheel last locked at, then stepped
  *                                                    up at absReapplyRate so it hovers just under lock
  *   • below absMinSpeed of reference the valves open and the pedal goes straight through — the wheels
- *     lock in the last metre, as on the real thing.
+ *     lock in the last meter, as on the real thing.
  * Finite dump/reapply rates are what make it pulse (≈5–10 Hz) rather than sit on peak slip.
  *
- * Pressure is normalised: p[i] ∈ [0, pedal] is the fraction of full line pressure at wheel i, which
+ * Pressure is normalized: p[i] ∈ [0, pedal] is the fraction of full line pressure at wheel i, which
  * getBrakeTorque (physics.js) uses in place of the pedal. ABS can only take pressure away.
  * ponytail: the ECU loop is the physics step (60 Hz); period controllers ran ~100–200 Hz. A faster
  * loop would need the wheel ω integrated in substeps — nothing new to sample at 60 Hz otherwise.

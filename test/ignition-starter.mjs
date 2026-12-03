@@ -52,7 +52,7 @@ console.log('\n── 1. hold-to-crank catches at ignitionCatchTime ────
 
   const full = crankFor(nominal + 4 * DT)
   check(full.vs.ignition.state === RUNNING, 'engine RUNNING after a full crank')
-  // Tolerance is 2 steps: one for the fixed-step quantisation of the catch threshold itself, one
+  // Tolerance is 2 steps: one for the fixed-step quantization of the catch threshold itself, one
   // for this loop's own float drift accumulating t += DT. Not slack in the model.
   const err = Math.abs(full.caught - nominal)
   check(err <= 2 * DT + 1e-9, `caught at ${full.caught.toFixed(3)}s vs nominal ${nominal}s (within two steps)`)

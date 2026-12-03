@@ -3,7 +3,7 @@
 // One seed: the real world (test/lib/world-rig.mjs: road, terrain heightfield + road trimesh colliders the game
 // mirrors), the candidacy census over every run (src/rockslide.js candidateAt, both directions, at 20 m/s), then
 // slides released on a sample of candidates (src/rockslide.js batchBodies — the director's own layout) for each v0.
-// Per rock: when it crosses the face-side lane centre and where along the road, and where it comes to rest.
+// Per rock: when it crosses the face-side lane center and where along the road, and where it comes to rest.
 
 import * as THREE from 'three'
 import { RANGER_PARAMS } from '../../data/ranger.js'

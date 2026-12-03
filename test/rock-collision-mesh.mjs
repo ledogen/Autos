@@ -11,7 +11,7 @@
 //   (4) the instance transform (offset + Y-rotation + uniform scale) round-trips correctly.
 //   (5) BUG-54: the collidable ROCK (once a sphere that stood up to 1.12 m taller than the rock, and
 //       0.34 m proud of a rock buried out of sight) is its own mesh too: collider top = visible top, a
-//       buried rock is no invisible kerb, a wheel centre INSIDE a rock is pushed out (small rocks make
+//       buried rock is no invisible curb, a wheel center INSIDE a rock is pushed out (small rocks make
 //       that real), and every face winds outward (the inside test reads the face normal).
 //
 // Run: node test/rock-collision-mesh.mjs   (exit 0 = pass)
@@ -27,7 +27,7 @@ const P = FLORA_PARAMS
 const R_PROBE = 0.4
 
 // Geometry helpers over the triangle soup. bs = boundingSphere radius; support(d) = reach along d;
-// outVert = the farthest-from-centre vertex (used as a known ON-SURFACE point + its radial ~ normal).
+// outVert = the farthest-from-center vertex (used as a known ON-SURFACE point + its radial ~ normal).
 const meshStats = (tris) => {
   let bs = 0, outVert = [0, 0, 0]
   for (let i = 0; i < tris.length; i += 3) {
@@ -69,7 +69,7 @@ console.log('2. a probe grazing the surface contacts with an outward normal + sm
   const { outVert } = meshStats(tris)
   const dir = norm3(outVert)                        // radial ≈ outward normal at the outermost vertex
   const rV = Math.hypot(outVert[0], outVert[1], outVert[2])
-  // probe centred R_PROBE - 0.1 radially outside that surface vertex → penetration ~0.1
+  // probe centered R_PROBE - 0.1 radially outside that surface vertex → penetration ~0.1
   const q = [dir[0] * (rV + R_PROBE - 0.1), dir[1] * (rV + R_PROBE - 0.1), dir[2] * (rV + R_PROBE - 0.1)]
   const hit = sphereVsMeshInstance(q[0], q[1], q[2], R_PROBE, tris, 0, 0, 0, 0, 1)
   ok(hit !== null, `probe touching the surface contacts (outer vertex at ${rV.toFixed(2)} m)`)
@@ -107,7 +107,7 @@ console.log('4. instance transform (offset + Y-rotation + uniform scale) round-t
   const wvx = c * outVert[0] + s * outVert[2], wvz = -s * outVert[0] + c * outVert[2], wvy = outVert[1]
   const sfx = O[0] + wvx * scale, sfy = O[1] + wvy * scale, sfz = O[2] + wvz * scale
   const wdir = norm3([wvx, wvy, wvz])
-  // probe centred R_PROBE - 0.1 outside that world surface point → world penetration ~0.1
+  // probe centered R_PROBE - 0.1 outside that world surface point → world penetration ~0.1
   const qx = sfx + wdir[0] * (R_PROBE - 0.1), qy = sfy + wdir[1] * (R_PROBE - 0.1), qz = sfz + wdir[2] * (R_PROBE - 0.1)
   const hit = sphereVsMeshInstance(qx, qy, qz, R_PROBE, tris, O[0], O[1], O[2], rotY, scale)
   ok(hit !== null, 'transformed boulder: probe at the rotated/scaled surface contacts')
@@ -142,9 +142,9 @@ console.log('5. BUG-54: the collidable ROCK collides as its own mesh — no invi
     // Buried out of sight (top 2 cm under the ground at y = 0): a wheel resting on the ground over it
     // touches nothing. The retired sphere stood up to 0.34 m proud here.
     if (sphereVsMeshInstance(tx, R, tz, R, t, 0, -top - 0.02, 0, 0, 1)) buriedOk = false
-    // Centre inside the rock (its origin, and halfway up): the contact must say how to get OUT —
+    // Center inside the rock (its origin, and halfway up): the contact must say how to get OUT —
     // depth > r, and stepping depth + 1 cm along each returned normal clears the rock within three
-    // steps (one nearest-face push can leave a neighbouring lump ≤ 0.1 m into a 0.37 m sphere; the
+    // steps (one nearest-face push can leave a neighboring lump ≤ 0.1 m into a 0.37 m sphere; the
     // solver resolves that over steps, as here).
     for (const y of [0, top / 2]) {
       const h0 = sphereVsMeshInstance(0, y, 0, R, t, 0, 0, 0, 0, 1)

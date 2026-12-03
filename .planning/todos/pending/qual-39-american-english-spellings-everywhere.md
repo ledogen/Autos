@@ -23,7 +23,7 @@ Scope in order: (1) every string the player can read (menus, HUD, dialogue, item
 ## Tracker
 - [x] Grep list of British spellings with counts, by layer
 - [x] Player-visible text changed
-- [ ] Data and comments changed
+- [x] Data and comments changed, except the skipped files (branch land/qual-39-comments: 303 files, 1893 lines). Later pass: `node tools/spelling-sweep.mjs --apply --no-skip` after the open branches land (it only touches files still holding a British spelling)
 - [ ] Identifiers renamed where mechanical, gates green
 
 ## Log
@@ -112,3 +112,4 @@ land/bug-293-tow-card-overlap exists but has no src/data/index.html diff yet.
 - 2026-12-02: step 1 done by a lane agent: the list is above. No game text and no code changed.
 - 2026-12-02: on main: player-visible and debug text landed on main (11ba10b3).
 - 2026-12-03 — owner: keep handbrake and gearbox (DEC-618); also sweep the comments (DEC-619), after the open branches land.
+- 2026-12-03: comment sweep done on land/qual-39-comments with tools/spelling-sweep.mjs (comment tokens only; comment-stripped text and esbuild-minified output byte-identical for all changed files; world + physics fingerprints ALL IDENTICAL). Skipped for open branches: index.html, src/damage-screen.js, data/prop-models.js, test/lawn-knock.mjs, test/gates.mjs, test/pad-e2e.mjs, test/cdp-smoke.mjs. Words that read as code (quoted, after a dot, before `(` `:` `=`) or that are a camelCase/hyphen/path identifier stay as written.

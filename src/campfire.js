@@ -5,8 +5,8 @@
 //
 //   • FLAMES — a handful of low-poly cones, unlit (MeshBasicMaterial), each breathing and swaying on
 //     its own sum-of-sines clock. ART-STYLE.md rules out a soft textured sprite, so the flame is
-//     geometry like everything else: faceted, flat colours. The facets read because each triangle
-//     gets its own baked brightness (vertex colours), not because anything lights them — a flame is
+//     geometry like everything else: faceted, flat colors. The facets read because each triangle
+//     gets its own baked brightness (vertex colors), not because anything lights them — a flame is
 //     an emitter, so it must not shade with the sun.
 //   • COALS — the model's FireCoal material gets a DULL emissive glow that pulses slowly. It also
 //     covers the black bed and the charred log tips, so it stays low: it is the bed smouldering.
@@ -19,7 +19,7 @@
 //     jitter is what makes nearby ground "move" without a shadow map). Scaled by the sky's
 //     nightFactor the same way the headlight pools are (vehicle-model.js LIGHT_ENV): faint by day,
 //     full at night.
-//   • DEAD (FEAT-264, ASSET-90): the ashes-only model, nothing lit, and thin grey smoke off the heap. The
+//   • DEAD (FEAT-264, ASSET-90): the ashes-only model, nothing lit, and thin gray smoke off the heap. The
 //     smoke is NOT built here: smokeSource() names the point and smoke.js's puff pool draws it (DEC-397).
 //
 // NO SHADOWS FROM THE FIRE, for now (owner, 2026-10-01). A shadow-casting PointLight renders six
@@ -52,7 +52,7 @@ export const CAMPFIRE_PARAMS = {
   flicker:        0.18,    // ± fraction of intensity the flicker swings
   jitterM:        0.04,    // m — light position wobble
   flameHeight:    1.0,     // scale on the flame cones' authored heights
-  coalGlow:       0.6,     // emissiveIntensity of the modelled FireCoal bed (dull — see header)
+  coalGlow:       0.6,     // emissiveIntensity of the modeled FireCoal bed (dull — see header)
   hotCoalGlow:    2.6,     // emissiveIntensity of the hot coals at their pulse's midpoint
   emberRate:      5,       // embers per second
 }
@@ -67,7 +67,7 @@ const EMBER_POOL = 32
 // butts stand, so a hot coal placed among them is hidden (the first try was). These ring the OUTER
 // band of the black bed instead (r 0.10–0.12, inside bed_r_black 0.126), between the logs and the
 // stones, where the camp camera can see them. Seated on the ash mound (0.054 m at r 0.126 rising to
-// 0.064 at the centre) with a little over half showing, so they read as IN the bed, not on it.
+// 0.064 at the center) with a little over half showing, so they read as IN the bed, not on it.
 // Blender (x, y, z-up) → glTF (x, z, −y).
 const HOT_COALS = [[0.4, 0.108], [1.7, 0.118], [2.9, 0.102], [4.1, 0.116], [5.3, 0.110]].map(([a, r], k) => {
   const surf = 0.054 + 0.010 * Math.max(0, 1 - r / 0.126)
@@ -75,7 +75,7 @@ const HOT_COALS = [[0.4, 0.108], [1.7, 0.118], [2.9, 0.102], [4.1, 0.116], [5.3,
   return { x: r * Math.cos(a), y: surf + 0.25 * size * 0.62, z: -r * Math.sin(a), size, ph: k * 1.3 }
 })
 
-// The flame cones: [x, z, baseRadius, height, colour, phase]. Three orange outer tongues around a
+// The flame cones: [x, z, baseRadius, height, color, phase]. Three orange outer tongues around a
 // yellow core, sized to rise through ASSET-24's 0.38 m teepee and lick ~0.15 m out of the top.
 // Bases stay inside r ≈ 0.085 so the outer band of the black bed (and the hot coals on it) shows:
 // the first cut reached 0.13 m and buried the whole bed under opaque flame.
@@ -168,7 +168,7 @@ export class CampfireFx {
 
     this._coalMats = []
     // Hot coals: one material each so each can pulse on its own phase (5 draws, trivial).
-    // flatShading so the facets catch the firelight like the modelled coals beside them.
+    // flatShading so the facets catch the firelight like the modeled coals beside them.
     const coalGeo = new THREE.IcosahedronGeometry(1, 0)
     this._hotCoals = HOT_COALS.map((c) => {
       const mat = new THREE.MeshStandardMaterial({
@@ -225,7 +225,7 @@ export class CampfireFx {
   }
 
   /**
-   * Light the fire at a pad. Yaw is randomised (ASSET-24 is rotationally symmetric — "yaw-randomise
+   * Light the fire at a pad. Yaw is randomized (ASSET-24 is rotationally symmetric — "yaw-randomize
    * on placement") but deterministically, from the pad's position, so the same pad lays the same fire.
    */
   show (x, y, z) {

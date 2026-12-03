@@ -91,7 +91,7 @@ export function biomeAt (x, z, seed, s, P = BIOME_PARAMS) {
   // through analyticNormal in the world, ±8 m on the map — which also meant the two consumers were
   // not answering quite the same question). At that scale every ridgelet crossing a basin floor
   // spikes the slope over the threshold, so the meadow broke into ribbons of forest following
-  // metre-scale wrinkles that nobody standing in the field would call a treeline. Reading the
+  // meter-scale wrinkles that nobody standing in the field would call a treeline. Reading the
   // gradient across the ring instead asks whether the LANDFORM is flat, which is what a meadow is,
   // and it makes both consumers read identically.
   const r = P.meadowRingR

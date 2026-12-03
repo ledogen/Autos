@@ -9,7 +9,7 @@
 //   2. Each rock's height: (y − ground) / (its own radius × axis-y × scale) lies in 0.5 − its category's bury range.
 //      With the nominal radius (the old sink) a small variant leaves that range — the check has teeth.
 //   3. Posed as prop-system.js draws it (yaw, tilt, scale), no rock floats (its lowest point above the ground) and
-//      none is out of sight, on flat ground, 45° and 60° (rocks have no slope limit; they favour steep ground).
+//      none is out of sight, on flat ground, 45° and 60° (rocks have no slope limit; they favor steep ground).
 //   4. Bushes keep their category sink (only rocks were ruled).
 // Rock colliders are built from the same placement record (y, scale, rotY) and the same variant triangles
 // (terrain-physics.js PropPhysics), so MESH == PHYSICS moves with it by construction.
@@ -33,7 +33,7 @@ console.log('§1 PropSystem hands the palette\'s radii to the scatter')
     `rock, boulder, medium and small rock radii, one per variant (rocks ${radii.rock.map(r => r.toFixed(2)).join(' ')} m; the old sink used ${F.rock.blob.radius[1]} for all)`)
 }
 
-/** A plane of grade `g` (rise per metre along +x) and its unit normal. */
+/** A plane of grade `g` (rise per meter along +x) and its unit normal. */
 const plane = (g) => { const k = Math.hypot(g, 1); return { heightAt: (x) => g * x, normalAt: () => ({ x: -g / k, y: 1 / k, z: 0 }), roadBlocked: () => false } }
 const v = new THREE.Vector3(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), m = new THREE.Matrix4(), e = new THREE.Euler(), ax = new THREE.Vector3()
 const scatter = (s) => { const out = []; for (let cx = -1; cx <= 1; cx++) for (let cz = -1; cz <= 1; cz++) out.push(...scatterChunk(cx, cz, SEED, s)); return out }

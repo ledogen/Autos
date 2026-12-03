@@ -15,9 +15,9 @@
 // slope on the uphill side, so on the uphill half the surface is legitimately BELOW raw and there is
 // no embankment to hold up. Measured on seeds 6/7/20, the shortfall was strictly one-sided every time
 // (e.g. seed 7 @(909,634): +lat dies at 7.6 m, −lat holds past 11 m; raw terrain climbs ~1.03 m per
-// metre of lateral there — a ~46° hillside — while the carve descends ~0.17 m/m from camber and crown,
+// meter of lateral there — a ~46° hillside — while the carve descends ~0.17 m/m from camber and crown,
 // so they cross at lat ≈ 7.55 and the carve is a CUT past that). blendW was 1.000 throughout in every
-// such case and the mesh agreed to the centimetre: no raised band, no fall-through, a false alarm.
+// such case and the mesh agreed to the centimeter: no raised band, no fall-through, a false alarm.
 //
 // blendW is the honest quantity. RoadSystem._carveCrossSection sets blendW = 1.0 for
 // radDist < carveHalfWidth unconditionally and only ramps down over the shoulder to the toe, so a
@@ -121,7 +121,7 @@ for (const seed of SEEDS) {
 
         for (const sign of [1, -1]) {
             // Pin the projection to the station foot (nr0) so the lateral march can't snap to a
-            // NEIGHBOUR run. (At parallel/stacked-road overlaps a free re-resolve jumps to the closer
+            // NEIGHBOR run. (At parallel/stacked-road overlaps a free re-resolve jumps to the closer
             // road at a different height — a real but SEPARATE defect, COVER/FEAT-10 route merge, not
             // the footprint clip under test.) analyticHeight = raw + blendW·(gradeY − raw).
             let prev = null, prevXZ = null, sawFill = false

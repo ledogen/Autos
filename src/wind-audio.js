@@ -92,7 +92,7 @@ export function updateWindAudio (vehicleState) {
 
   if (!enabled) { _mute(now); return }
 
-  // Airspeed: full 3-D speed, not the XZ ground speed the tyre systems use — a truck dropping off a
+  // Airspeed: full 3-D speed, not the XZ ground speed the tire systems use — a truck dropping off a
   // jump is still moving through air, and the wind should not dip while it does.
   const v = vehicleState.velocity
   const speed = Math.hypot(v.x, v.y, v.z)

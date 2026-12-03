@@ -66,7 +66,7 @@ const measure = async () => {
   await js('window.__map2d().hide(), window.__view(300, window.__terrain().analyticHeight(300, 300) + 60, 300, 0.8, -1.4), true')
   await sleep(3000)
   const ground = await shotStats()
-  // Level at the horizon: far terrain under fog, whose colour is read from the fog cube.
+  // Level at the horizon: far terrain under fog, whose color is read from the fog cube.
   await js('window.__view(300, window.__terrain().analyticHeight(300, 300) + 25, 300, 0.8, -0.02), true')
   await sleep(2000)
   const fog = await shotStats()

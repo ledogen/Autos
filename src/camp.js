@@ -2,7 +2,7 @@
 //
 // A dispersed-camping ZONE (a "camping area") is a permission, not a place: a stretch of road
 // (BLM/forest-service style) beside which pulling off and sleeping is allowed. It carries no quality
-// judgement at all — how good a given spot is comes from the LIVE grading in Phase D (flatness /
+// judgment at all — how good a given spot is comes from the LIVE grading in Phase D (flatness /
 // view / shade / water), never from the zone.
 //
 // A ZONE IS ONE CONTINUOUS RUN OF ROAD (FEAT-299, DEC-437). It was a disc laid over the network, and
@@ -28,8 +28,8 @@
 // write sleeping twice. So: `_moms` holds her parking spot (FEAT-318: the box poi.js gives her, handed in to
 // build(), never derived here), `atMoms()` gates her doorstep, and nothing about camping's zone permission,
 // road tether, pad digging or vibe grading applies to the place. FEAT-45 originally pinned her to
-// the region centre as a stand-in, which is how the world briefly had two mom's houses several
-// hundred metres apart — one on the map, one with the trailer on it.
+// the region center as a stand-in, which is how the world briefly had two mom's houses several
+// hundred meters apart — one on the map, one with the trailer on it.
 //
 // Isolation discipline (the story.js / poi.js / day.js rule): no THREE, no worldgen imports.
 // Everything arrives through the `deps` adapter main.js hands us.
@@ -83,7 +83,7 @@ export const CAMP_PARAMS = {
 
     // ── The view (the field-of-vision scan — see skylineView) ─────────────────────────────────
     campViewR:        2000, // m — outer reach of the scan. "Extremely far away" has to mean km, not
-                            // hundreds of metres, or a hillside 600 m off reads as a vista.
+                            // hundreds of meters, or a hillside 600 m off reads as a vista.
     campViewFarM:     1200, // m — distance at which terrain counts as fully far away. Terrain nearer
                             // than this scores in proportion, so 60 m of hillside is worth ~nothing.
 
@@ -92,7 +92,7 @@ export const CAMP_PARAMS = {
     // scores mountains that are never rendered: the terrain mesh ends at the chunk ring (~160 m on
     // Normal, ~288 m on Ultra), FogExp2 at 0.006 is 96% opaque by 300 m, and the camera far plane
     // clips at 1000 m. campViewFarM 1200 is therefore PAST the far plane. The far half of this
-    // judgement is real terrain the player cannot yet see, and the score is knowingly ahead of the
+    // judgment is real terrain the player cannot yet see, and the score is knowingly ahead of the
     // renderer — FEAT-56 is what closes the gap. Do not "fix" it by shrinking the scan to the fog:
     // that reduces an epic view to "you can see 200 m", which is not the thing being scored.
     campViewNearM:    12,   // m — first sample. Nearer than this is the pad itself, not the view.
@@ -126,7 +126,7 @@ export const CAMP_PARAMS = {
 // Vibe weights, RE-RATIFIED 2026-08-01 as the bar's FOUR segments: flatness 40%, view 15%, shade
 // 20%, water 25%. (Was flat 50 / shade 30 / water 20 before the view segment landed.) They are the
 // max widths of the stacked bar as well as the score weights, so the bar IS the score — a full
-// flatness segment is visibly two fifths of the bar because flatness is two fifths of the judgement.
+// flatness segment is visibly two fifths of the bar because flatness is two fifths of the judgment.
 // Keep the four in the bar's left-to-right order; index.html and _renderVibeBar assume it.
 export const VIBE_W = { flat: 0.4, view: 0.15, shade: 0.2, water: 0.25 }
 
@@ -203,7 +203,7 @@ const CAMP_ROAD_CLEAR_TOL_M = 0.25
  * it is worth being precise about what it replaced, because the two sound alike and are not.
  *
  * The first cut scored AZIMUTHAL openness — how many compass directions were unobstructed. That is
- * the wrong axis, and a flat plain is the proof: every direction is open and sees for kilometres, so
+ * the wrong axis, and a flat plain is the proof: every direction is open and sees for kilometers, so
  * it scored well, while what you would actually be looking at is grass 40 m from your boots with the
  * whole distance crushed into a hairline at the horizon. Field of vision is ANGULAR, so the scan is
  * angular: each azimuth is marched outward, and each visible sample is credited with the SLICE OF
@@ -215,7 +215,7 @@ const CAMP_ROAD_CLEAR_TOL_M = 0.25
  *   · campViewFovDeg clips the band to ±20° of level. Below that is the ground at your feet, which
  *     no one counts as their view, and above it is sky or a wall you are not looking at. Without the
  *     clip a summit scores badly, because the mountainside beneath you fills half the frame.
- *   · SKY IS NOT PENALISED. The average is taken over the terrain-filled part of the band only.
+ *   · SKY IS NOT PENALIZED. The average is taken over the terrain-filled part of the band only.
  *     What ruins a view is near ground in your face, not the absence of anything — so a cliff edge
  *     with nothing but air in front reads as a view (and an azimuth with no terrain in band at all
  *     scores 1). What kills a direction is a hillside, which fills the band at close range.
@@ -231,7 +231,7 @@ const CAMP_ROAD_CLEAR_TOL_M = 0.25
  * SAMPLER instead, so it is as pure as the sampler is: fed terrain.rawHeightWorld (pure noise, no
  * carve, no streaming) the answer is a function of (worldSeed, x, z) and nothing else.
  *
- * @param {(x:number,z:number)=>number} sampleH  height sampler, metres
+ * @param {(x:number,z:number)=>number} sampleH  height sampler, meters
  * @param {number} x
  * @param {number} z
  * @param {object} P  merged CAMP_PARAMS
@@ -342,7 +342,7 @@ function segNear (p, q, x, z) {
 /**
  * FEAT-299 (DEC-437): one camping area, grown along the roads `segs` ({ka, kb, pts, cum, L, tun}: pts[0] sits
  * on ka, `tun` its bores) from the road point nearest `from`: every road within driving distance ρ of that
- * point, ρ found by bisection so the area holds `target` metres of road (a road piece smaller than that is
+ * point, ρ found by bisection so the area holds `target` meters of road (a road piece smaller than that is
  * taken whole). A ball in driving distance is ONE piece by construction — every point's shortest drive to
  * the seed runs inside the ball — and at a junction it carries on down every leg: the junction is absorbed.
  * `spans` are the road it covers, per road; `lines` the same road minus its bores (you cannot camp in a
@@ -501,7 +501,7 @@ export class CampSystem {
 
     /**
      * Roll the zone SEEDS for a region disc, `{x, z, u}` (u the size roll). Idempotent for the same
-     * (centre, radius, seed) — the same discipline poiSystem.build() uses, so a re-entry into the same
+     * (center, radius, seed) — the same discipline poiSystem.build() uses, so a re-entry into the same
      * region is free. The zones themselves grow from these over the network in growAreas().
      *
      * Cost: one roll per macro cell overlapping the region (a 2.5 km region is ~7×7 cells). No
@@ -510,7 +510,7 @@ export class CampSystem {
      * @param momsAt mom's parking spot in world space, { x, z, yaw, halfX, halfZ } (poi.js dropZoneWorld of her park
      *   box, FEAT-318), from the POI roster (FEAT-60). MOM'S HOUSE IS NOT A CAMP
      *   — it is a POI with a building on it, and sleeping there merely reuses this module's sleep
-     *   path because a bed is a bed. Passing it in (rather than assuming the region centre, as
+     *   path because a bed is a bed. Passing it in (rather than assuming the region center, as
      *   FEAT-45 did) is what stops the world from having two mom's houses in two places.
      */
     build (center, radius, momsAt = null) {
@@ -542,7 +542,7 @@ export class CampSystem {
         this._list = []
         this._built = { x: center.x, z: center.z, r: radius, seed }
         // A new region is a new run's ground: last region's camps are gone, and mom's house is
-        // wherever this region's roster put it. FEAT-45 sited it at the region centre because
+        // wherever this region's roster put it. FEAT-45 sited it at the region center because
         // nothing yet decided where mom lived; FEAT-60's roster does, guarantees exactly one per
         // region, and puts a trailer on it. Null only if a pool too small to fill even the first
         // roster slot left the region without one — better no marker than a phantom bed.
@@ -603,7 +603,7 @@ export class CampSystem {
             // The i-th fill rolls its size like any zone: the fill order is canonical (segs sorted above).
             list.push({ ...growArea(segs, w.at, size(mulberry32(hash32(`campfill:${this._built.seed}:${i}`))())), fill: true })
         }
-        // A NEW array: map2d memoises its casing on the list's identity.
+        // A NEW array: map2d memoizes its casing on the list's identity.
         this._list = list
         this._rev++
         return this._list
@@ -722,7 +722,7 @@ export class CampSystem {
      * Cadence: the ~10 Hz prompt poll. The ladder is graded only when the truck has left the
      * CAMP_RESAMPLE_M ball it was last graded in (or crossed the centerline); on a memo hit the four
      * CHEAP fields — zone membership, road lateral, tether, has-road — are refreshed anyway, so the
-     * prompt's gating stays live at 10 Hz while only the expensive judgement is held still.
+     * prompt's gating stays live at 10 Hz while only the expensive judgment is held still.
      */
     evaluate (x, z) {
         const zone = this.zoneAt(x, z)
@@ -777,7 +777,7 @@ export class CampSystem {
 
         // The pad record — the POI pad shape verbatim, because it rides the POI pad carve.
         // y = the chosen spot's own ground level (its lattice mean): a camp bench is flattened to
-        // the ground it sits on, not to the road, since it is metres off the shoulder.
+        // the ground it sits on, not to the road, since it is meters off the shoulder.
         out.pad = {
             x: pick.x, z: pick.z, y: pick.y,
             tx: r.nr.tx, tz: r.nr.tz, nx: r.nr.nx, nz: r.nr.nz,
@@ -1055,7 +1055,7 @@ export class CampSystem {
      * The one zone seed roll for macro cell (cx,cz), or null. PURE f(seed, cell, params) — this is
      * the whole of SM-INV-12 for camping. The draw order (chance → x → z → size) is part of the
      * layout of every seed: do not reorder it. The fourth draw was the old disc's radius; FEAT-299
-     * spends it on the size roll `u` (0..1), so every seed point stands where its disc centre stood.
+     * spends it on the size roll `u` (0..1), so every seed point stands where its disc center stood.
      */
     _cellZone (cx, cz, seed, P) {
         const rnd = mulberry32(hash32(`camp:${seed}:${cx},${cz}`))

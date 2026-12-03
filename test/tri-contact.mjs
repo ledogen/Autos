@@ -1,11 +1,11 @@
 // test/tri-contact.mjs — QUAL-38 step 1 gate: the sphere-vs-triangle contact (src/world-contacts.js `_triContacts`,
 // `closestPointOnTriangle`, Ericson §5.1.5) that the lab ramp and the barrel cube's kick ramp collide through.
 //
-// One triangle on the y = 0 plane, A(0,0,0) B(1,0,0) C(0,0,1), a sphere of r = 0.5 at hand-placed centres:
+// One triangle on the y = 0 plane, A(0,0,0) B(1,0,0) C(0,0,1), a sphere of r = 0.5 at hand-placed centers:
 //   face    over the interior: closest point straight below, normal +y, depth r − height
 //   edge    beyond each edge (AB, AC, BC): closest point the foot on that edge
 //   vertex  beyond each corner: closest point the corner itself
-//   miss    too high over the face: no contact; centre ON the face: skipped (WR-05, zero-length normal)
+//   miss    too high over the face: no contact; center ON the face: skipped (WR-05, zero-length normal)
 // Every expected value is worked out by hand in the comment beside it.
 import { _triContacts, closestPointOnTriangle } from '../src/world-contacts.js'
 

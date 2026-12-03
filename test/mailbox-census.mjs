@@ -5,7 +5,7 @@
 //     reach clear of the lane (none on the deck), off every roster pad, on no junction pad, in no bore, in no water
 //   · its base is within 5 cm of the surface the truck drives there (main.js _groundSampleY's rule: the road top
 //     inside the road footprint, else the carved terrain), at the post and 15 cm round it
-//   · it faces the road: its door (-Z) points at the nearest centreline within ~25 degrees
+//   · it faces the road: its door (-Z) points at the nearest centerline within ~25 degrees
 //   · it is near its own pad: within 12 m of the pad's road-edge end (where the pad meets the road)
 //   · every paper-route house (poi.mailboxes(), the orchestrator's reading of DEC-429's "30% can remain just boxes")
 //     has one on the shoulder in front of its target (within 3.5 m along the road), held to the same tests

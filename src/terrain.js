@@ -10,7 +10,7 @@
  *    — used by queryContacts for physics contacts (no chunk-seam gap)
  *  - reinitWorker(worldSeed, params): sends init message to Worker, rebuilds noise closures
  *  - rebuildAllChunksFromWorker(): Path B — disposes all chunks and re-requests from Worker
- *  - rebuildAllChunks(): Path A — recolours the built chunks in place (Terrain Look sliders)
+ *  - rebuildAllChunks(): Path A — recolors the built chunks in place (Terrain Look sliders)
  *
  * Physics contract: analyticHeight never returns 0 for unloaded chunks.
  * Rendering contract: chunk meshes use shared MeshPhongMaterial — do NOT dispose per-chunk.
@@ -60,9 +60,9 @@ const        MAX_REQUESTS_PER_FRAME = 8 // PERF-02: cap worker `generate` dispat
 // FEAT-40 tunnel-mouth skin cut (the shader's capsule; tunnelCutAt() is its JS mirror — both read these).
 const        TUNNEL_CUT_LEN       = 16  // m the cut runs into the bore from each mouth (capsule length)
 const        TUNNEL_CUT_CAP       = 1.2 // m outside the mouth where the flat outer end sits (inside the tube's 1.5 m proud lip)
-const        TUNNEL_CUT_FLOOR     = 1.2 // m below the axis (the deck centre) the cut stops — BUG-93: 1.2 m under grade
+const        TUNNEL_CUT_FLOOR     = 1.2 // m below the axis (the deck center) the cut stops — BUG-93: 1.2 m under grade
 // BUG-81 item 5: the hole follows the TUBE and is the tube's own size past the collar. A straight,
-// level capsule 0.45 m wider than the lining and centred 0.4 m above the deck left skin open outside
+// level capsule 0.45 m wider than the lining and centered 0.4 m above the deck left skin open outside
 // the tube — 0.45 m all round, 0.85 m at the crown, more on the outside of a bend or up a grade — and
 // the map showed sky through it (owner's screenshot 2026-11-01). The wide radius stays only inside the
 // collar's buried depth, where the ring's outer band hides the ragged cut.
@@ -139,7 +139,7 @@ export class TerrainSystem {
         // (world-independent — a texture is a look, not a place). ~40 ms, pure typed arrays.
         this._surfTex = this._bakeSurfaceTextures()
 
-        // FEAT-05: per-pixel procedural detail on top of the per-vertex biome colour — fbm
+        // FEAT-05: per-pixel procedural detail on top of the per-vertex biome color — fbm
         // albedo mottle + a normal bump that ramps in with rockiness (steep OR above-treeline),
         // so granite reads bumpy and meadow reads smooth. Uniforms are live-tunable from the
         // debug panel; uDetailScale=0 is the PERF-05 kill-switch. Single shared material →
@@ -166,11 +166,11 @@ export class TerrainSystem {
             // as when it multiplied the whole key. main.js sets it; 1.0 = single-light fallback.
             uShadowLightGain: { value: 1.0 },
             // QUAL-18: baked shadows dissolve with view distance (LOD) so the far ring softens into
-            // fog instead of ending on a line. View-space distance in metres.
+            // fog instead of ending on a line. View-space distance in meters.
             uShadowFadeStart:{ value: 150.0 },
             uShadowFadeEnd:  { value: 240.0 },
             // FEAT-40: tunnel-mouth cutouts. The terrain SKIN is fragment-discarded inside a capsule
-            // at each bore portal (pos.xyz = mouth centre, pos.w = hole radius; axis.xyz = unit
+            // at each bore portal (pos.xyz = mouth center, pos.w = hole radius; axis.xyz = unit
             // inward tangent, axis.w = inward length) so the camera can see into the tube. Visual
             // only — physics/height sampling never read this. Synced in _syncTunnelUniforms.
             uTunnelN:    { value: 0 },
@@ -180,8 +180,8 @@ export class TerrainSystem {
             // FEAT-84: per-zone surface detail (terrain-texture.js). The vertex `aSurf` weights
             // (grass, dirt, rock) pick between three tileable albedo-modulation+height / normal
             // pairs, height-weighted so the taller feature wins at an interface. uSurfScale is
-            // repeats per metre per zone; uSurfDepth the blend transition width; uSurfAlbW and
-            // uSurfNormal the two strengths (0 = palette colour / geometric normal untouched).
+            // repeats per meter per zone; uSurfDepth the blend transition width; uSurfAlbW and
+            // uSurfNormal the two strengths (0 = palette color / geometric normal untouched).
             // Everything sits behind uDetailScale > 0 like the fbm, so Low's kill-switch holds.
             uSurfAlbG: { value: this._surfTex.grass.map }, uSurfNrmG: { value: this._surfTex.grass.normalMap },
             uSurfAlbD: { value: this._surfTex.dirt.map },  uSurfNrmD: { value: this._surfTex.dirt.normalMap },
@@ -191,7 +191,7 @@ export class TerrainSystem {
                 1 / (params.terrainTexTileDirt  ?? 2.4),
                 1 / (params.terrainTexTileRock  ?? 8.0)) },
             uSurfDepth:  { value: params.terrainTexBlendDepth ?? 0.22 },
-            // Albedo (colour) modulation per zone — owner 2026-09-25: on rock and on engineered
+            // Albedo (color) modulation per zone — owner 2026-09-25: on rock and on engineered
             // cut faces (vSurf.w forces it there), OFF on grass and dirt (fill included) where it
             // read as "gravel wallpaper" against the flat palette. Relief stays on every zone.
             uSurfAlbW:   { value: new THREE.Vector3(
@@ -199,12 +199,12 @@ export class TerrainSystem {
                 params.terrainTexAlbedoDirt  ?? 0,
                 params.terrainTexAlbedoRock  ?? 0.55) },
             uSurfNormal: { value: params.terrainTexNormal     ?? 0.8  },
-            // FEAT-84 local colouring: where the height contest hands a zone MORE share than its
+            // FEAT-84 local coloring: where the height contest hands a zone MORE share than its
             // vertex weight (rock poking through dirt), the fragment is pulled toward that zone's
-            // palette colour — otherwise a rock texel is just dirt-coloured relief. Written from the
-            // params in _syncSurfacePalette, so the colour pickers keep driving them.
+            // palette color — otherwise a rock texel is just dirt-colored relief. Written from the
+            // params in _syncSurfacePalette, so the color pickers keep driving them.
             uColGrass: { value: new THREE.Color() }, uColDirt: { value: new THREE.Color() }, uColRock: { value: new THREE.Color() },
-            // THE colour key for "rock with foliage underneath" (owner 2026-09-25, scenes 20 vs
+            // THE color key for "rock with foliage underneath" (owner 2026-09-25, scenes 20 vs
             // 22): wherever rock is present, the ground BETWEEN the rocks — grass, dirt, or the
             // rock zone's own joints — pulls toward uRockGapGreen, gated by inclination
             // (uRockGreenSlope: steep faces go bare). One key for every biome, so a rock poking
@@ -224,14 +224,14 @@ export class TerrainSystem {
             // … and pure dirt keeps a small floor of its own (a few rocks poking through a
             // basin's dirt rim); grass contributes nothing, so a lowland meadow shows none.
             uDirtRockFloor:   { value: params.terrainDirtRockFloor   ?? 0.03 },
-            // A pebble is a rock and rocks are grey (owner 2026-09-25, scene 21): the dirt
-            // map's own pebbles take the rock colour — this share of them (tallest first) on
+            // A pebble is a rock and rocks are gray (owner 2026-09-25, scene 21): the dirt
+            // map's own pebbles take the rock color — this share of them (tallest first) on
             // pure dirt, all of them as the rock share rises — so across a dirt→rock blend only
-            // the NUMBER of grey rocks changes, never their colour.
+            // the NUMBER of gray rocks changes, never their color.
             uDirtPebbleGrey:  { value: params.terrainDirtPebbleGrey  ?? 0.35 },
             // Green between the rock fragments only on low-inclination rock — shoulders, hill
             // tops (owner 2026-09-25: steep faces slide, nothing grows in the joints). The joint
-            // texels' green goes to a grey of the same brightness as the slope passes Lo→Hi.
+            // texels' green goes to a gray of the same brightness as the slope passes Lo→Hi.
             // Engineered cut faces are exempt (the owner likes the stripes there).
             uRockGreenSlope:  { value: new THREE.Vector2(params.terrainRockGreenSlopeLo ?? 0.25, params.terrainRockGreenSlopeHi ?? 0.5) },
             // A/B lever (owner 2026-09-24): 0 skips the whole FEAT-84 block — six texture taps,
@@ -498,7 +498,7 @@ export class TerrainSystem {
                             '\t\t#endif')
                     )
                     // BUG-259: the bore floor (boreFloorMaterial, below: this one program) takes no sun deep in a bore. Its
-                    // colour is the cut bench's × the bore shade (road-mesh.js buildTunnelTube); on the terrain the gate is 0.
+                    // color is the cut bench's × the bore shade (road-mesh.js buildTunnelTube); on the terrain the gate is 0.
                     const cutR = _hexLin(params.terrainCutoutColor ?? 0x757066)[0]
                     shader.uniforms.uBoreSunGate = { value: 0 }
                     shader.fragmentShader = 'uniform float uBoreSunGate;\n' + gateSunInBore(shader.fragmentShader, `( vColor.r / ${cutR.toFixed(5)} )`, 'uBoreSunGate')
@@ -547,7 +547,7 @@ export class TerrainSystem {
         // (replies carry the chunk key; _flushPendingQueue sorts nearest-first, so out-of-order
         // arrival across the pool is already handled), and are round-robined below. Pool size leaves
         // headroom for the main thread + the separate road worker; a 1-worker fallback keeps
-        // low-core machines at parity with the old single-worker behaviour.
+        // low-core machines at parity with the old single-worker behavior.
         const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4
         const poolSize = Math.max(1, Math.min(3, cores - 2))
         this._workers = []
@@ -676,8 +676,8 @@ export class TerrainSystem {
                         const p = rs.runPointAt(runKey, s)
                         if (!p) continue
                         const pr = rs.runProfile(s, runKey)
-                        // BUG-81 item 5: the tube's centreline as pos + axis·t + bend·t² — the axis is the
-                        // deck tangent with its grade, the bend fitted to the centre TUNNEL_CUT_LEN in.
+                        // BUG-81 item 5: the tube's centerline as pos + axis·t + bend·t² — the axis is the
+                        // deck tangent with its grade, the bend fitted to the center TUNNEL_CUT_LEN in.
                         const ax = pr.tx * inward, az = pr.tz * inward
                         const g = (rs.runProfile(s + inward, runKey).gradeY - pr.gradeY)
                         const L = TUNNEL_CUT_LEN, q = rs.runPointAt(runKey, s + inward * L)
@@ -956,7 +956,7 @@ export class TerrainSystem {
     }
 
     /**
-     * True when the VISIBLE ring around the last update's centre is fully built and carved against
+     * True when the VISIBLE ring around the last update's center is fully built and carved against
      * the current inputs — the moment a loading screen can hand the world over. The warm margin is
      * left out on purpose: it exists to be built before it is seen, not to hold the handover.
      */
@@ -981,7 +981,7 @@ export class TerrainSystem {
     }
 
     /**
-     * PERF-33: the stream centre JUMPED (teleport, spawn, free-cam placement). The backlog for the old
+     * PERF-33: the stream center JUMPED (teleport, spawn, free-cam placement). The backlog for the old
      * spot is dropped lazily and ONLY where it is out of range — _flushPendingQueue discards replies and
      * an active carve outside the keep ring, and the in-flight cap bounds what a Worker still owes —
      * so work a spawn warm already queued AT the destination survives. What this adds is the refill
@@ -1057,7 +1057,7 @@ export class TerrainSystem {
      *
      * @param {number} wx - World X coordinate.
      * @param {number} wz - World Z coordinate.
-     * @returns {number} Raw (carve-free) terrain height in metres.
+     * @returns {number} Raw (carve-free) terrain height in meters.
      */
     rawHeightWorld(wx, wz) {
         if (!this._noiseCoarse) throw new Error('rawHeightWorld called before reinitWorker — call-order bug')
@@ -1071,7 +1071,7 @@ export class TerrainSystem {
      *
      * @param {number} wx - World X coordinate.
      * @param {number} wz - World Z coordinate.
-     * @returns {number} Height in metres.
+     * @returns {number} Height in meters.
      */
     // nrHint (optional): a precomputed roadSystem.carveHint(wx,wz) result, threaded through so a tight
     // cluster of samples (analyticNormal's ±0.5 m offsets, queryContacts' height+normal for one wheel)
@@ -1104,7 +1104,7 @@ export class TerrainSystem {
         // (_composeCarvedY) uses this same un-suppressed blend, so the ribbon deck seats
         // on the filled terrain and collision agrees with the rendered surface.
         // FEAT-40: queryY threads into the road resolve — inside a bore span the road only owns
-        // below-apex probes; above-apex or Y-less queries fall through to a neighbouring surface
+        // below-apex probes; above-apex or Y-less queries fall through to a neighboring surface
         // run or raw terrain (the hill overhead) inside _sampleCarveWorld.
         if (out) out.blendW = 0
         if (this._roadSystem) {
@@ -1313,7 +1313,7 @@ export class TerrainSystem {
         missing.sort((a, b) => a.score - b.score)   // PERF-33: near-then-ahead (was nearest-first)
         // PERF-19.2: scale the per-frame dispatch budget with the pool size so N workers stay fed
         // (an 8/frame cap would leave a 3-worker pool starved — dispatch, not generation, would
-        // become the limiter). ×1 for the single-worker fallback = the old PERF-02 behaviour.
+        // become the limiter). ×1 for the single-worker fallback = the old PERF-02 behavior.
         // PERF-33: plus an IN-FLIGHT cap. A posted request cannot be recalled, so everything queued
         // inside a Worker is work a teleport or a turn has to wait behind; keeping only a few per
         // Worker keeps that backlog short and lets the ordering above re-decide every frame.
@@ -1333,10 +1333,10 @@ export class TerrainSystem {
     }
 
     /**
-     * Path A: RECOLOUR every built chunk in place — the Terrain Look palette / biome sliders
-     * (debug.js _recolor). Only colours move: the shader palette (_syncSurfacePalette) and each
-     * chunk's vertex colours + surface weights. Y, normals and colliders are untouched (nothing a
-     * recolour slider reads changes them). The meadow radius (terrainRelRadius) is one of those
+     * Path A: RECOLOR every built chunk in place — the Terrain Look palette / biome sliders
+     * (debug.js _recolor). Only colors move: the shader palette (_syncSurfacePalette) and each
+     * chunk's vertex colors + surface weights. Y, normals and colliders are untouched (nothing a
+     * recolor slider reads changes them). The meadow radius (terrainRelRadius) is one of those
      * sliders, so the cached local-mean grid is recomputed here.
      */
     rebuildAllChunks() {
@@ -1406,7 +1406,7 @@ export class TerrainSystem {
     }
 
     /**
-     * Does the road network reach this chunk? RoadSystem.networkCoversTile (corners + centre, five
+     * Does the road network reach this chunk? RoadSystem.networkCoversTile (corners + center, five
      * squared-distance tests) — runs once per live chunk per ring-sync tick, alongside the generation
      * check it complements. No road wired: nothing to wait for.
      */
@@ -1529,7 +1529,7 @@ export class TerrainSystem {
         // for vertices too far from any road. The actual surface comes from _resolveRoadSurface.
         const _ptC = performance.now()
         const samples = this._roadSystem.collectChunkSplinePoints(chunkCX, chunkCZ, queryRadius)
-        // QUAL-16: append deg-2 connector centreline points so the per-vertex distance SKIP below doesn't
+        // QUAL-16: append deg-2 connector centerline points so the per-vertex distance SKIP below doesn't
         // drop a connector's outer flank (far from every RUN sample) → its fill/cut bench gets carved
         // (mesh == collision; no wall at the asphalt edge). Same stride-3 layout as the run samples.
         const _connSamples = this._roadSystem.collectConnectorSamples(chunkCX, chunkCZ, queryRadius)
@@ -1682,24 +1682,24 @@ export class TerrainSystem {
      * Seam-free + deterministic: sampled from rawHeightWorld() (a pure fn of world coords, carve-free
      * so road cuts never read as meadows) on a coarse grid that extends a HALO of `terrainRelRadius`
      * beyond the chunk, then box-blurred (separable) so in-chunk nodes always average a FULL window of
-     * real neighbour terrain — no chunk-edge discontinuity. Cheap: ~(baseNodes+2·halo)² height evals
-     * per chunk (≈360 at defaults), not one per vertex. Returns world-space metres.
+     * real neighbor terrain — no chunk-edge discontinuity. Cheap: ~(baseNodes+2·halo)² height evals
+     * per chunk (≈360 at defaults), not one per vertex. Returns world-space meters.
      *
      * @param {number} cx - chunk X index
      * @param {number} cz - chunk Z index
-     * @returns {Float32Array} N·N local-mean heights (row-major i = zi·N + xi), world-space metres
+     * @returns {Float32Array} N·N local-mean heights (row-major i = zi·N + xi), world-space meters
      * @private
      */
     _localMeanGrid(cx, cz) {
         const N = GRID_SAMPLES, S = CHUNK_SIZE
         const cell   = S / (N - 1)
         const STRIDE = 8                                   // low-res grid: every 8th cell
-        const R      = this._params.terrainRelRadius ?? 40 // m — neighbourhood radius
+        const R      = this._params.terrainRelRadius ?? 40 // m — neighborhood radius
         const halo   = Math.max(1, Math.ceil(R / (cell * STRIDE)))
         const base   = Math.floor((N - 1) / STRIDE) + 1    // in-chunk low-res nodes per side
         const LN     = base + 2 * halo
 
-        // Sample raw landform at each low-res node (incl. halo into neighbour chunks).
+        // Sample raw landform at each low-res node (incl. halo into neighbor chunks).
         const lr = new Float32Array(LN * LN)
         for (let jz = 0; jz < LN; jz++) {
             const wz = cz * S + (jz - halo) * STRIDE * cell
@@ -1751,8 +1751,8 @@ export class TerrainSystem {
      *   dirt → vegetation → granite rock  (vegetation = fertile↔meadow by relative elevation;
      *     rock driven by slope cliff band D-11 OR above-treeline altitude — FEAT-05)
      *   → Engineered carve zone (feathered by blendW from the carve system): shoulder dirt
-     *     (D-07 fill colour) ↔ broken rock (D-10 cutout colour) by excavation depth through a
-     *     fade CENTRED on the cut/fill crossover (roadCutRockFade). BUG-74: was the SIGN of
+     *     (D-07 fill color) ↔ broken rock (D-10 cutout color) by excavation depth through a
+     *     fade CENTERED on the cut/fill crossover (roadCutRockFade). BUG-74: was the SIGN of
      *     grade−raw, which flipped along the flat 3 m bench beside the asphalt wherever the raw
      *     hill happened to cross the grade — a hard tan strip against the rock bench (case 25:
      *     bench fill +2 → +0.4 m, rock 1 from the first vertex past 8 m; a 0.5 m scrape as a
@@ -1772,7 +1772,7 @@ export class TerrainSystem {
         // Cliff thresholds from params (D-11). Fall back to defaults if not in params.
         const cliffLo = this._params.roadCliffSlopeLo ?? 0.3
         const cliffHi = this._params.roadCliffSlopeHi ?? 0.6
-        // BUG-74: half-width (m of excavation) of the rock↔dirt fade centred on the cut/fill crossover.
+        // BUG-74: half-width (m of excavation) of the rock↔dirt fade centered on the cut/fill crossover.
         const cutRockFade = this._params.roadCutRockFade ?? 2.0
         // BUG-74 class 1: the fill BURIES the natural rock by its own thickness (roadFillRockBury m
         // of fill hides it all). Coverage is s^γ of the tile, tallest fragments first (the shader's
@@ -1785,7 +1785,7 @@ export class TerrainSystem {
         const nrmAttr = geom.attributes.normal
         const nVerts = N * N
 
-        // BUG-72 (main) / BUG-73 (branch): write INTO the geometry's existing colour and aSurf
+        // BUG-72 (main) / BUG-73 (branch): write INTO the geometry's existing color and aSurf
         // attributes when they fit. Replacing them with new BufferAttributes every write stranded
         // the old ones' GPU buffers — three.js frees attribute buffers only on geometry.dispose(),
         // and a pooled geometry is never disposed — so every chunk build AND every re-carve leaked
@@ -1796,7 +1796,7 @@ export class TerrainSystem {
         if (!surfAttr || surfAttr.itemSize !== 4 || surfAttr.count !== nVerts) { surfAttr = new THREE.BufferAttribute(new Float32Array(nVerts * 4), 4); geom.setAttribute('aSurf', surfAttr) }
         const colorArr = colAttr.array
         // FEAT-84: (grass, dirt, rock) surface weights, sum 1 — the shader's texture blend reads
-        // these; they are the same feathered biome decision the colour below is made from.
+        // these; they are the same feathered biome decision the color below is made from.
         const surfArr = surfAttr.array
 
         // ── Alpine biome palette (FEAT-05) — decoded from params as LINEAR RGB (/255) ───
@@ -1836,7 +1836,7 @@ export class TerrainSystem {
             }
 
             // ── Road zone blend (carveData) ──────────────────────────────────
-            // BUG-74: cut-ness is excavation DEPTH through a fade CENTRED on the cut/fill crossover
+            // BUG-74: cut-ness is excavation DEPTH through a fade CENTERED on the cut/fill crossover
             // — 0.5 where the grade meets the raw hill, full broken rock once the road sits
             // cutRockFade m into it (the ballast bench the road is built on), shoulder dirt once it
             // rides that far up on fill. Was a sign test (isFill = delta > 0), which painted a hard
@@ -1872,16 +1872,16 @@ export class TerrainSystem {
             const VG_G = GR_G + (MD_G - GR_G) * meadowness
             const VG_B = GR_B + (MD_B - GR_B) * meadowness
             // Rock from steepness (the cliff band) OR from altitude (bare granite above treeline)
-            // OR from standing proud of the neighbourhood (FEAT-84 knolls — owner 2026-09-23:
+            // OR from standing proud of the neighborhood (FEAT-84 knolls — owner 2026-09-23:
             // "rocks poking thru grass around local maxima"). rel > 0 is the same relative
             // elevation the meadow rule reads negative; the knoll share is capped so the vertex
-            // stays a rock/grass MIX and the height contest + local colouring do the poking.
+            // stays a rock/grass MIX and the height contest + local coloring do the poking.
             const knoll = _smooth01(knollLo, knollHi, rel) * knollRock
             const rockBlend = Math.max(cliffBlend, _smooth01(treeLo, treeHi, worldH), knoll)
 
             // Step 1: dirt → vegetation (fertile/meadow). Rock is NOT blended into the vertex
             // colour (owner 2026-09-25) — the shader paints it by the share rock wins (sRock, or
-            // the per-texel height contest), so a mixed vertex is brown WITH grey on it.
+            // the per-texel height contest), so a mixed vertex is brown WITH gray on it.
             let r = DT_R + (VG_R - DT_R) * vegBlend
             let g = DT_G + (VG_G - DT_G) * vegBlend
             let b = DT_B + (VG_B - DT_B) * vegBlend
@@ -1894,7 +1894,7 @@ export class TerrainSystem {
 
             // Step 2: blend road zone on top (feathered by blendW — free from carve system)
             if (carveZoneBlend > 1e-6) {
-                // Shoulder dirt (fill colour) → cutout colour by cut-ness; the shader paints the
+                // Shoulder dirt (fill color) → cutout color by cut-ness; the shader paints the
                 // rock share on top, so a wall's toe is dirt with fragments thickening up the face.
                 const zr = DF_R + (CO_R - DF_R) * cutness
                 const zg = DF_G + (CO_G - DF_G) * cutness
@@ -1918,7 +1918,7 @@ export class TerrainSystem {
             surfArr[i * 4    ] = sGrass
             surfArr[i * 4 + 1] = sDirt
             surfArr[i * 4 + 2] = sRock
-            surfArr[i * 4 + 3] = carveZoneBlend * cutness   // engineered CUT face: keeps its colour, gets albedo (BUG-74: fill is ground)
+            surfArr[i * 4 + 3] = carveZoneBlend * cutness   // engineered CUT face: keeps its color, gets albedo (BUG-74: fill is ground)
         }
 
         colAttr.needsUpdate = true
@@ -1926,9 +1926,9 @@ export class TerrainSystem {
     }
 
     /**
-     * FEAT-84: push the palette-derived shader colours (local-colouring targets, grass splotch
-     * colours) from the params. Called at construction and on every recolour (the colour pickers
-     * route through rebuildAllChunks), so the pickers move the textures' colours too.
+     * FEAT-84: push the palette-derived shader colours (local-coloring targets, grass splotch
+     * colors) from the params. Called at construction and on every recolor (the color pickers
+     * route through rebuildAllChunks), so the pickers move the textures' colors too.
      */
     _syncSurfacePalette() {
         const p = this._params, U = this._terrainUniforms
@@ -1960,8 +1960,8 @@ export class TerrainSystem {
 
     _surfTexKey() {
         const p = this._params
-        // Only the dirt base is baked in; the rock colour reaches the shader as uColRock, so a rock
-        // colour change must not trigger a ~40 ms re-bake that produces identical bytes.
+        // Only the dirt base is baked in; the rock color reaches the shader as uColRock, so a rock
+        // color change must not trigger a ~40 ms re-bake that produces identical bytes.
         return `${p.terrainDirtColor}`
     }
     _bakeSurfaceTextures() {
@@ -2000,7 +2000,7 @@ export class TerrainSystem {
      * height GRID (the position attribute's Y values), replacing THREE's computeVertexNormals()
      * face-normal pass. ~65×65 reads + one normalize per vertex — far cheaper than building and
      * averaging face normals — and because it reads the POST-carve Y it preserves carve-aware shading
-     * (the road trough / fill embankment still light correctly). At the chunk border the neighbour
+     * (the road trough / fill embankment still light correctly). At the chunk border the neighbor
      * sample comes from analyticHeight (BUG-75), so shading is continuous across chunk seams.
      * Convention matches analyticNormal:
      * n = normalize(-dh/dx, 1, -dh/dz). Vertex layout is row-major i = zi*N + xi (xi→+x, zi→+z),
@@ -2019,8 +2019,8 @@ export class TerrainSystem {
             geom.setAttribute('normal', nrm)
         }
         const inv2c = 1 / (2 * cell)
-        // BUG-75: the border rows get a REAL neighbour — the carved analytic height one cell
-        // outside the chunk (the same surface the neighbour's own Y grid is composed from), so
+        // BUG-75: the border rows get a REAL neighbor — the carved analytic height one cell
+        // outside the chunk (the same surface the neighbor's own Y grid is composed from), so
         // both chunks compute the same normal along a shared border whatever the load order.
         // One-sided differences here were the straight shading step across every chunk edge,
         // and every slope-keyed rule (cliff share, bare-rock, under-rock green) stepped with it.
@@ -2145,7 +2145,7 @@ export class TerrainSystem {
             perfAdd('flush.buildStreamTable', performance.now() - _pt)
             const pos = geom.attributes.position
             for (let i = 0; i < N * N; i++) {
-                // heights[i] is raw from the Worker (world-space metres); apply the
+                // heights[i] is raw from the Worker (world-space meters); apply the
                 // shared stream+road composition (_composeCarvedY — the same formula analyticHeight
                 // applies from the live samplers).
                 pos.setY(i, this._composeCarvedY(heights[i], carveData, streamData, i))
@@ -2157,7 +2157,7 @@ export class TerrainSystem {
             // in/out as the camera moves. Recompute from the freshly written positions.
             geom.computeBoundingSphere()
             _pt = performance.now()
-            this._computeGridNormals(geom, cx, cz)  // PERF-03: grid-FD normals (rendering only; physics uses analyticNormal); BUG-75: border rows use the carved analytic neighbour
+            this._computeGridNormals(geom, cx, cz)  // PERF-03: grid-FD normals (rendering only; physics uses analyticNormal); BUG-75: border rows use the carved analytic neighbor
             perfAdd('flush.gridNormals', performance.now() - _pt)
 
             // ── Alpine biome vertex colors (FEAT-05; D-09/D-10/D-11 feathering kept) ─────
@@ -2204,7 +2204,7 @@ export class TerrainSystem {
             this._chunkMap.set(key, {
                 cx, cz,   // S-38: the ring passes read these instead of re-parsing the key
                 mesh, heights, carveData: carveData ?? null,
-                localMean,   // S-38: a pure fn of (cx, cz, seed, terrainRelRadius) — recomputed only by a recolour
+                localMean,   // S-38: a pure fn of (cx, cz, seed, terrainRelRadius) — recomputed only by a recolor
                 streamData: streamData ?? null,   // FEAT-18: stream table (the recarve path reuses it)
                 builtRoadGeneration: this._roadSystem?.roadGeneration() ?? -1,
                 // Was the road network actually REACHING this chunk when its carve was built? A

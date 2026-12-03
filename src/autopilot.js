@@ -19,7 +19,7 @@
 //                                g·sinθ (a descent brakes worse, a climb better), a stop at the route's end, and a
 //                                sight-distance cap (stop inside 90 m) that is what slows it on steep descents.
 //   path tracking                WHERE TO POINT — pure pursuit on its own lane (keeps right on the two-lane deck, a quarter
-//                                deck right of the centreline, tapered to the centre in tight bends), the look-ahead 0.8 s of
+//                                deck right of the centerline, tapered to the center in tight bends), the look-ahead 0.8 s of
 //                                travel, cut to 0.8·R in a tight bend so it does not chord a hairpin.
 //   actuation                    a PI speed loop with grade feed-forward onto throttle / brake (never the brake at a
 //                                standstill: on the automatic that IS reverse), the handbrake to hold. On a manual the
@@ -134,7 +134,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
  * @param o.route    makeRoute(...)
  * @param o.inBore   optional (x, z) => bool — inside a tunnel: shorter look-ahead, 10 m/s cap
  * @param o.flat     optional () => bool — a flat tire (src/damage.js flat[]); the driver stops for it
- * @param o.keepRight  drive its own lane on the two-lane deck (default true); false keeps the centreline (the bench)
+ * @param o.keepRight  drive its own lane on the two-lane deck (default true); false keeps the centerline (the bench)
  * @param o.recover  true (default): fix what a driver can (above); false (the bench): report every trouble at once
  * @param o.vMax, o.kLat, o.kBrake   cruise (m/s); the cornering and braking budgets as shares of μ·g
  */
@@ -148,13 +148,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   let offNow = 0, bore = false, boreT = 0, thrLast = 0, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
-  const ahead = (i, m) => {   // the index `m` metres of route ahead of i, stopping short of a jump
+  const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
     const s0 = path[i].s
     while (i < path.length - 2 && path[i + 1].s - s0 < m && !path[i + 1].jump) i++
     return i
   }
   const nearest = (p, lo, hi) => { let bi = lo, b = Infinity; for (let j = lo; j < hi; j++) { const d = hyp(path[j].x, path[j].z, p.x, p.z); if (d < b) { b = d; bi = j } } return bi }
-  // Signed distance from the centreline at segment idx→idx+1, + = right of travel; and the arc position along it.
+  // Signed distance from the centerline at segment idx→idx+1, + = right of travel; and the arc position along it.
   let projS = 0
   const lateral = (p) => {
     const a = path[idx], b = path[Math.min(idx + 1, path.length - 1)]
@@ -251,12 +251,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     get idx () { return idx }, get dist () { return dist }, get detouring () { return !!detour },
     get state () { return state }, get trouble () { return trouble }, get lat () { return lat }, get offset () { return offNow }, get vT () { return vTlast },
     dbg: null, _vs: null,
-    /** Metres off the route's line to drive, + = right of travel. With keepRight it is a quarter of the deck; the bench
+    /** Meters off the route's line to drive, + = right of travel. With keepRight it is a quarter of the deck; the bench
      *  sets it (PERF-42 rides the road edge with it). */
     lane: keepRight && halfW >= 4 ? halfW / 2 : 0,
     /** Snap the route position to the point nearest `p` (a car placed by someone else) and start afresh. */
     locate (p) { idx = nearest(p, 0, path.length); reset() },
-    /** Where to re-seat the car to carry on: `m` metres ahead on the route, facing along it (the bench's teleport). */
+    /** Where to re-seat the car to carry on: `m` meters ahead on the route, facing along it (the bench's teleport). */
     resume (m = 25) {
       idx = ahead(idx, m); if (path[idx + 1]?.jump) idx++   // BUG-254: a jump inside `m` is taken, never a seat at the dead end before it
       while (path.length - idx < 300 && route.extend()) { /* grow */ }
@@ -264,7 +264,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       detour = null; reset()
       return { x: a.x, z: a.z, heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)) }
     },
-    /** Leave the road for `to` (any {x, z}), then come back onto the route `rejoin` metres ahead of here (the bench). */
+    /** Leave the road for `to` (any {x, z}), then come back onto the route `rejoin` meters ahead of here (the bench). */
     detour (to, rejoin = 250) { detour = { to, back: ahead(idx, rejoin), leg: 0, t0: clock } },
     /** The next junction ahead: { turn (deg, + left), exits, m } or null. For a status line; not for the step. */
     nextTurn () {
@@ -345,7 +345,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return out
   }
 
-  // Pure pursuit at the point `L` metres of arc ahead of the car's projection, shifted `off` m right of travel.
+  // Pure pursuit at the point `L` meters of arc ahead of the car's projection, shifted `off` m right of travel.
   function pursue (p, hx, hz, L, off) {
     const s1 = projS + L
     let j = idx
@@ -397,7 +397,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     }
     let vT = Math.min(bore ? 10 : vMax, sv[0])
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
-    // Lane: a quarter deck right, tapered to the centre where the bend is tighter than 60 m (it would cut the inside).
+    // Lane: a quarter deck right, tapered to the center where the bend is tighter than 60 m (it would cut the inside).
     const off = bore ? 0 : ap.lane * clamp((rNear - 20) / 40, 0, 1)
     const L = clamp(0.8 * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off

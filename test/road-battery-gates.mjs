@@ -1,6 +1,6 @@
 // test/road-battery-gates.mjs — INFRA-19: the eleven gates that each build the whole BUG-56 road battery
 // (test/lib/road-battery.mjs WINDOWS, 9 windows on RANGER_PARAMS) run in ONE process, so each window is built once
-// and handed to every gate (shareWindows() memoises buildWindow). Each gate's own file is unchanged and still runs
+// and handed to every gate (shareWindows() memoizes buildWindow). Each gate's own file is unchanged and still runs
 // alone: `node test/<gate>.mjs`. Its output here is the same as alone, line for line (proven at INFRA-19's landing).
 //
 // To move a gate off the shared battery (e.g. onto its own seeds): delete its line below and register its file in

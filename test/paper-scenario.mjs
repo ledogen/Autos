@@ -4,7 +4,7 @@
 // all come out of the world. The owner opened every rung of the ladder from the start (2026-11-06), so a world
 // change that leaves seed 90 short of a rung — no Larry, too few customers, a tour that cannot route — would
 // ship a scenario whose 9 or 11 button does nothing. This builds the region exactly as story entry does (the
-// spawn's centre, pond no-go, the warm radius, validateArea's main piece) and plans each rung the way Larry's
+// spawn's center, pond no-go, the warm radius, validateArea's main piece) and plans each rung the way Larry's
 // card does (planTour over every customer, N of them).
 //
 // Heavy: one 2800 m region (~20–60 s).

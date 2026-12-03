@@ -1,6 +1,6 @@
 // SMOKE (not a gate — rainy-day script): roll Quick Jobs on the network story mode actually hands
 // the planner, i.e. the PLAY RoadSystem warmed to REGION_RADIUS_M + WARM_MARGIN_M around the
-// region centre and frozen. The mission-network gate plans on a 1400 m band for speed; this checks
+// region center and frozen. The mission-network gate plans on a 1400 m band for speed; this checks
 // the real region band produces legal, in-region jobs.
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'

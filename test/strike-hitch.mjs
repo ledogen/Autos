@@ -29,7 +29,7 @@ const MARGIN = 1.25   // the old nose's crate wedge was 2.1× the bound; the hon
 let fails = 0
 const check = (label, ok) => { console.log(`${ok ? '[ ok ]' : '[FAIL]'} ${label}`); if (!ok) fails++ }
 
-// The model's vertices, centred on its bounding box, thinned to 40 farthest-spread points (Box3D caps a hull
+// The model's vertices, centered on its bounding box, thinned to 40 farthest-spread points (Box3D caps a hull
 // at 255 half-edges) — the target's convex hull as the census stands it.
 function hullOf (url) {
   const buf = fs.readFileSync(new URL('../' + url, import.meta.url))

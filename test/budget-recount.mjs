@@ -94,7 +94,7 @@ export const ASSUME = {
     overheadH: 1.5,        // [A] game h a day off the job clock: finding camp ~1 h, a sit-down meal 0.5 h
     awakeH: 16,            // DAY_PARAMS.fullEnergyH
     galPerKm: 0.29,        // [A] honest 15 mpg (fuel-map's city anchor) × fuelBurnScale 7 → 0.29 gal/km; 20 mpg → 0.22
-    insultMission: 0.35,   // [A] mean normalised engine load on a job (0.5 = the wear fits' "hard")
+    insultMission: 0.35,   // [A] mean normalized engine load on a job (0.5 = the wear fits' "hard")
     insultTravel: 0.2,     // [A] between jobs
     foodPerH: 0.5,         // $ per hour of hunger hold, the cheapest lines (chili dog 5/10 h, groceries 5/10 h, potato 2/4 h)
     incidentPerDay: 0,     // [A] $ day-1 of crashes: plugs, bent wheels, tows. Swept below.

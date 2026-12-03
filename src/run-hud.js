@@ -29,7 +29,7 @@ export function _tapeTo (strip, x) {
   const dpr = window.devicePixelRatio, t = Math.round((TAPE_VIEW_W / 2 - x) * dpr) / dpr
   if (strip._x !== t) { strip._x = t; strip.style.transform = `translateX(${t}px)` }
 }
-/** Paint a tape's cells (`<prefix>-<state>`) from the state → colour table that owns them (day.js, economy.js). */
+/** Paint a tape's cells (`<prefix>-<state>`) from the state → color table that owns them (day.js, economy.js). */
 function _paintCells (prefix, colours) { for (const k in colours) document.getElementById(`${prefix}-${k}`).style.background = colours[k] }
 
 // ── FEAT-55: the Energy meter and (FEAT-198) hunger under it, top-right under the wallet ───
@@ -154,7 +154,7 @@ export function _updateJobPromise () {
   }
   rows?.forEach((r, i) => _hudText(_jpRoot.children[i].querySelector('.jp-text'), r.what))
 }
-// R-23 (owner, 2026-10-24): the top-centre readout lands the bad news LIVE — the moment the job turns,
+// R-23 (owner, 2026-10-24): the top-center readout lands the bad news LIVE — the moment the job turns,
 // not on the result card. Persistent while the condition holds; a partial spill flashes for a beat.
 const HUD_BEAT_S = 3
 let _spill = { key: null, aboard: -1, lost: 0, until: 0 }

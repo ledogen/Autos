@@ -137,7 +137,7 @@ function discSpans (d, q) {
     return out
 }
 
-/** Metres of road in the union of `spans` (several zones may cover one stretch). */
+/** Meters of road in the union of `spans` (several zones may cover one stretch). */
 function union (spans) {
     const by = new Map()
     for (const s of spans) { const k = s.ka < s.kb ? s.ka + '|' + s.kb : s.kb + '|' + s.ka, f = s.ka < s.kb
@@ -236,7 +236,7 @@ function sheet () {
         const poly = (pts, st) => `<polyline fill="none" ${st} points="${pts.map((p) => X(p.x) + ',' + Z(p.z)).join(' ')}"/>`
         const pts = (k, a = 0, b = Infinity) => { const { p, c } = d.runs[k], o = []; for (let i = 0; i < c.length; i++) if (c[i] >= a - 1e-6 && c[i] <= b + 1e-6) o.push({ x: p[2 * i], z: p[2 * i + 1] }); return o }
         const roads = d.edges.map(([, , k]) => poly(pts(k), 'stroke="#9a9a9a" stroke-width="1.6"')).join('')
-        // Bores as the map draws them: lighter, so a gap in a zone's colour there reads as the tunnel it is.
+        // Bores as the map draws them: lighter, so a gap in a zone's color there reads as the tunnel it is.
         const bores = d.edges.flatMap(([, , k]) => d.runs[k].t.map(([a, b]) => poly(pts(k, a, b), 'stroke="#fff" stroke-width="7" stroke-opacity="0.9"')
             + poly(pts(k, a, b), 'stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="4 3"'))).join('')
         const ring = `<circle cx="${X(d.C.x)}" cy="${Z(d.C.z)}" r="${(2500 / (2 * R) * W).toFixed(1)}" fill="none" stroke="#333" stroke-dasharray="6 4"/>`

@@ -29,7 +29,7 @@ const LOG = process.argv.includes('--log')
 let fail = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fail = 1 }
 
-/** The GLB's vertices, centred on their bbox — what debris.js _extractHull hands the engine. */
+/** The GLB's vertices, centered on their bbox — what debris.js _extractHull hands the engine. */
 function glbPoints (rel) {
   const buf = fs.readFileSync(new URL(rel, import.meta.url))
   const jl = buf.readUInt32LE(12)

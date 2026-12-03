@@ -2,7 +2,7 @@
  * src/suspension.js — the strut model: four quarter-car spring-dampers on a rigid body.
  *
  * Each corner is a hub that slides along the body's own up/down axis (the strut). Its state is
- * strutComp / strutCompVel (compression in metres, positive = compressed). Per physics step,
+ * strutComp / strutCompVel (compression in meters, positive = compressed). Per physics step,
  * stepSuspensionSubsteps integrates the four hubs at dt/4 against the tire spring (which reads the
  * ground through queryContacts) and publishes three per-corner results for physics.js to apply:
  *   params._tireFz[i]         strut-axis tire load      → the Pacejka normal force
@@ -100,14 +100,14 @@ export function getWheelPosition (corner, vehicleState, params) {
 /*
  * ── Out-of-round tires (SM-3) ───────────────────────────────────────────────────────────────────
  *
- * `params.wheelRunout` is the PEAK-TO-PEAK radius variation in metres (0 = perfectly round), so the
+ * `params.wheelRunout` is the PEAK-TO-PEAK radius variation in meters (0 = perfectly round), so the
  * amplitude about the nominal radius is half of it: a 0.02 m runout means +/-0.01 m.
  *
  * The SHAPE is set by RUNOUT_HARMONIC — how many high spots there are around the carcass, which is
  * the whole character of the defect:
  *
  *   n = 1  ECCENTRIC. One high spot. r(theta) = R + A*sin(theta + phi), which to first order is a
- *          round tire whose centre is offset from the axle — a bent rim, a flat spot, a tire mounted
+ *          round tire whose center is offset from the axle — a bent rim, a flat spot, a tire mounted
  *          with its high point off the valve. ONE hop per revolution, at wheel frequency.
  *   n = 2  OVAL. Two high spots, 180 deg apart, so the carcass is squashed across one diameter and
  *          stretched across the other. Uneven wear, a pinched rim, a heat-set carcass. TWO hops per
@@ -201,13 +201,13 @@ const _terms = { spring: 0, damp: 0 }   // scratch — consumed immediately by e
 export function carcassStiffness (params) {
   return params.tireCarcassStiffness ?? params.tireStiffness
 }
-const RIM_DAMP_MULT = 8     // the damper is integrated implicitly on the hub, so this is a modelling choice, not a stability bound
+const RIM_DAMP_MULT = 8     // the damper is integrated implicitly on the hub, so this is a modeling choice, not a stability bound
 
 const RUNOUT_PHASE = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]
 export const RUNOUT_HARMONIC = 2   // 1 = eccentric (one high spot), 2 = oval (two)
 
 /**
- * Peak-to-peak radial runout in effect on one corner, in metres.
+ * Peak-to-peak radial runout in effect on one corner, in meters.
  *
  * `params.wheelRunout` is the manual slider (a whole-vehicle test value); `params._wheelRunout[i]`
  * is the per-wheel value the SM-3 damage model publishes from that wheel's condition, in the same
@@ -251,7 +251,7 @@ export function wheelInertiaOf (corner, params) {
  * @param {number} corner - 0-3 (FL, FR, RL, RR).
  * @param {object} vehicleState - uses .wheelPhase[corner] (rad, integrated in physics.js).
  * @param {object} params - uses wheelRadius, plus wheelRunout / _wheelRunout via wheelRunoutOf().
- * @returns {number} radius in metres.
+ * @returns {number} radius in meters.
  */
 export function effectiveWheelRadius (corner, vehicleState, params) {
   const collapsed = params._wheelCollapseR?.[corner]   // FEAT-162: the folded rim, no runout to speak of
@@ -375,7 +375,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   //   suspension damping: c_S·sdt/m_u < 2 (damper explicit-Euler stability)
   // N=4 gives sdt=4.17ms at 60Hz: c_S·sdt/m_u = 0.81 front / 0.93 rear (3500 / 4000 N·s/m on an
   // 18 kg wheel) — safe. The bump stop needs no check: it is integrated implicitly (see below),
-  // so its progressive rate (up to 8 × 330 kN/m) cannot destabilise the step.
+  // so its progressive rate (up to 8 × 330 kN/m) cannot destabilize the step.
   if (!params._suspStabChecked) {
     const N_check      = 4
     const sdt_check    = dt / N_check
@@ -626,7 +626,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       //     The frame then hit the hill at 150 km/h and the engine's response read as a launch.
       //   · DAMPED on compression only (bumpStopDamping): rubber absorbs, it does not spring back.
       //   · INTEGRATED IMPLICITLY: the stop's force is evaluated at the NEW hub velocity, so a rate of
-      //     megannewtons per metre cannot blow the explicit hub step up (the spring and damper below
+      //     megannewtons per meter cannot blow the explicit hub step up (the spring and damper below
       //     stay explicit, as calibrated). Implicit Euler is also lossy, which for a stop is right.
       //   The stop's reaction now reaches the BODY too (see suspForce) — it never did before, which is
       //   why the body could keep sinking through the stop.

@@ -1,6 +1,6 @@
 // ── FEAT-184: the tutorial seed ─────────────────────────────────────────────────────────────
 // THE SEED IS THE WHOLE WORLD (as data/scenarios.js). The owner's pick 2026-11-28 (DEC-526, from the BUG-258 search on
-// the rounded ridges, wip/tut-r5/): a 7.04 km day, longest leg 1.75 km, 1436 hard metres, steepest climb/descent 24.5 %.
+// the rounded ridges, wip/tut-r5/): a 7.04 km day, longest leg 1.75 km, 1436 hard meters, steepest climb/descent 24.5 %.
 // It replaced 1872706826 (DEC-402; the rounded ridges, DEC-513, moved its places so the tutorial no longer played),
 // which replaced 3590618618 (DEC-351, too steep), which replaced 822480141 (FEAT-184's pick).
 // It is the owner's named exception to "there is no default seed" (DEC-111, DEC-149): the first playthrough
@@ -15,7 +15,7 @@ export const PACK_TOSS = { x: 2.2, z: -5.6, y: 1.2 }
 
 // FEAT-288 P4 (DEC-422: "Move the flat to be a little bit earlier in the sequence before you go into the tunnel"; DEC-426
 // Q5: about 250 m into the drive home, "depending on the seed"): the flat goes off once the truck is closer to mom's, by
-// crow, than the point alongM metres along the drive home's own line (the plan _homeGuide draws, the camping area's door to
+// crow, than the point alongM meters along the drive home's own line (the plan _homeGuide draws, the camping area's door to
 // hers). A pure distance, no height: BUG-216's deck moves near the tunnel cannot shift it. Measured on 1872706826
 // (test/tutorial-seed.mjs, 2026-11-18): the line is 0.78 km and its tunnel starts 457 m along it; the flat goes off at the
 // line's first vertex past 250 m, 264 m along, 193 m short of the portal (the gate holds ≥ 150 m), and the tow to the same

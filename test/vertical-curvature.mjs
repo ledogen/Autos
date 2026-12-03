@@ -59,7 +59,7 @@ const JN_KMAX = 0.11     // 1/m — hard line in junction zones
 // nodes) and BUG-155's one-sided clamp re-shapes the mouth blends; ~9 mild 0.030–0.035 kinks cross KFLAG each way,
 // net −1, sharpest unchanged (0.092 /m).
 // junction 201 → 202 (2026-11-12, PERF-39: Centerline.nearest's foot refine is the exact arc step, so the carve's arc
-// position off the centreline on a bend is exact — it was up to 9 cm off at the deck edge). No new kink: seed 11's
+// position off the centerline on a bend is exact — it was up to 9 cm off at the deck edge). No new kink: seed 11's
 // crest pair on g:2,1,2:3,1,1 track −2.5 (s 810.7 −0.035 /m and s 820.2 −0.041 /m) is the same surface within 2 mm on
 // main; one sample between them moved 0.0297 → 0.0305 /m, across KFLAG, and the 15 m merge now counts the pair as two
 // (2039.1, 710.6). Sharpest unchanged (0.092 /m).
@@ -158,7 +158,7 @@ for (const Wn of windows) {
   const hits = []
   // BUG-127: a run's line runs on into its node, but inside a junction end's trim the ribbon is not drawn: the pad is,
   // or at a deg-2 bend the connector strip (scanned below), and at a sharp bend the line's outer lanes cross gravel
-  // there. A sample is driven only where asphalt is drawn under it; elsewhere it is off the road (a kerb is a kerb).
+  // there. A sample is driven only where asphalt is drawn under it; elsewhere it is off the road (a curb is a curb).
   const hw = P.roadHalfWidth ?? 5, cut0 = road.junctionCutbackDist()
   const drawn = (x, z) => {
     const raw = terr.rawHeightWorld(x, z), nr = road._resolveRoadSurface(x, z)

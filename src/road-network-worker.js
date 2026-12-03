@@ -64,7 +64,7 @@ export function snapshotRoadParams(v) {
  * How far beyond the stream radius the pond-disc collection must reach so the worker's disc list
  * contains every pond ANY build query can touch. The build queries water at three ranges past the
  * band: the Urquhart graph pads the band by roadGraphMargin site-cells; Poisson acceptance reads
- * neighbour sites another ceil(roadSiteMinDist/S)+1 cells out; corridor route specs pad each
+ * neighbor sites another ceil(roadSiteMinDist/S)+1 cells out; corridor route specs pad each
  * edge's bbox by their own search margin. A pad that covers the farthest of those (plus cell-
  * floor rounding slack) makes membership exact — a NEVER-queried extra disc is harmless, a
  * missing one resurrects a drowned site (measured: the first parity run missed a pond 4.3 km out

@@ -12,7 +12,7 @@
 //         store hands back (the save-file hook treats load() as untrusted).
 //   B. WORLD (heavy). Every pose in data/scenarios.js — spawn, start, gates, finish — is re-checked
 //      against the road the game builds for that seed with the CURRENT params: on the road
-//      (debugSampleAt hit), within POSE_LAT_M of the centreline, and facing along it. The poses are
+//      (debugSampleAt hit), within POSE_LAT_M of the centerline, and facing along it. The poses are
 //      plain world coordinates; a router or param change that moves the road fails here instead of
 //      leaving gates standing in a field. Fix by re-extracting the poses, never by loosening this.
 import * as THREE from 'three'
@@ -64,7 +64,7 @@ check('3 gate 1 passed, gate 2 not', sys.passed[0] && !sys.passed[1] && sys.gate
 drive(-61)
 check('3 all gates → valid finish on the board', sys.state === 'done' && sys.result.valid && sys.result.rank === 1 && sys.result.newBest)
 const t1 = sys.result.elapsed
-// 70 one-metre steps from z = 10 to the finish at z = −60, ±1 for where float drift lands GO.
+// 70 one-meter steps from z = 10 to the finish at z = −60, ±1 for where float drift lands GO.
 const steps = t1 / DT
 check('2 clock is whole fixed steps of driving', Math.abs(steps - Math.round(steps)) < 1e-6 && steps >= 70 && steps <= 71, `elapsed ${t1} = ${steps} steps`)
 
@@ -101,7 +101,7 @@ try { deadR = new Leaderboard({ store: localStore(deadLS) }).submit('d', 70) } c
 check('5 blocked storage neither throws nor loses the result', deadR && deadR !== 'threw' && deadR.rank === 1, JSON.stringify(deadR))
 
 // ── B. world ─────────────────────────────────────────────────────────────────────────────────────
-const POSE_LAT_M = 1.5    // m off the centreline
+const POSE_LAT_M = 1.5    // m off the centerline
 const POSE_DOT = 0.95     // |cos| between the pose heading and the road tangent (~18°)
 for (const s of SCENARIOS) {
     if (s.kind === 'paper') continue   // FEAT-62: no authored poses — the world's own POIs place it (test/paper-scenario.mjs)
