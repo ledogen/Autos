@@ -866,7 +866,7 @@ await armThrowSpies()
 const parked0 = (await vs()).parked
 let r = await threwAfter(() => tapB(0))
 check(r.aim && r.f === 1 && r.sp === 0 && (await vs()).parked === parked0, `DBL aiming: A throws once (F ${r.f}x, aim ${r.aim}), no handbrake blip (Space ${r.sp}x), park state unchanged (${parked0} -> ${(await vs()).parked})`)
-r = await threwAfter(async () => { await js('__fp.b[0] = 1'); await sleep(450); const hb = (await vs()).hb; await js('__fp.b[0] = 0'); window.__hbHeld = hb })
+r = await threwAfter(async () => { await js('__fp.b[0] = 1'); await sleep(450); await js('__fp.b[0] = 0') })
 check(r.f === 1 && r.sp === 0, `DBL aiming: A held is still one throw and never the handbrake (F ${r.f}x, Space ${r.sp}x)`)
 r = await threwAfter(() => tapB(5))
 check(!r.aim && r.f === 0 && r.e === 1, `DBL aiming: RB upshifts (E ${r.e}x) and does not throw (F ${r.f}x, aim ${r.aim})`)
