@@ -140,6 +140,13 @@ export const ROAD_V2 = {
   // wClear (FEAT-77): the router's surcharge, in metres of road, on each metre driven inside another
   // road's clearance, graded × (1 − distance / owed clearance). A cost, never a gate (corridorSearch).
   wClear: 12,
+  // refitRadiusFloorM (BUG-274, seed 6 (6325, −1003)): the BUG-274 re-search (corridor-router.js, `occupied.refit`)
+  // refuses a line whose minimum radius is tighter than the original's (DEC-576). Set, a re-search may tighten it
+  // down to this floor instead. Measured: the seed-6 loser's re-search clears the rule at 26.8 m against the
+  // original's 29.8 m and is refused only by that bar; the median route's minimum radius is ~30 m and a quarter of
+  // routes ship a 12 m hairpin. null = off (the strict bar; worlds identical to DEC-576). Candidate: 15, the
+  // roadMinTurnRadius floor the carve and junction band already use. Turning it on is an owner call.
+  refitRadiusFloorM: 15,
   shoveClearM: 12,
   // BUG-55 pair census: an edge is a CANDIDATE conflict partner of a registering edge when its
   // node-to-node CHORD comes within this of the registering edge's ROUTE polyline. Chord-to-
