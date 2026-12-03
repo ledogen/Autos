@@ -12,12 +12,7 @@ lane: engine & world
 # BUG-277: A road's bank reversing through an S-bend leaves a bump on plain road
 
 ## Next steps
-Owner picked C (DEC-590, 2026-12-02): round the corners of the bank profile over 16 m, rate stays 1.5 degrees per metre. Build it in `_computeCamberArrays` (the cross-run seed stays the same routine, BUG-19), re-measure on the real 4 m profile (the census script used a 0.5 m grid), and add a gate pinning one site.
-**Built (owner picked C, DEC-590): the bank's slew corners are rounded over 16 m at the root, `_computeCamberArrays`.**
-Branch `land/bug-277-bank-rounding` (worktree `CarGame-bug277c`), awaiting the orchestrator's smoke + landing.
-- Last box: an owner drive through an S-bend in the outer lane (the in-lane wheel is where the old 8.4 % slope step was).
-- Then close. The whole-track worst (29 cm) is not bank: it is the off-centre vertex step in the Description's last
-  section, its own ticket (not yet opened).
+On main since 2026-12-02 (f839032e). Left: an owner drive through an S-bend in the outer lane, then close. The 29 cm whole-track worst is the off-centre vertex step, its own ticket (BUG-292, test-only, closed).
 
 ## Summary
 Where a leg is an S-bend, its bank swings from one side to the other at the camber slew limit (roadCamberRate 1.5 °/m).
@@ -93,7 +88,7 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
 ## Tracker
 - [x] Census: bank-reversal bumps on plain road over random seeds (one terrain now: the rounded ridges landed, BUG-258)
 - [x] Root fix proposed (a reversal rate or a bank that eases through zero), MESH == PHYSICS holds — options A–D priced, awaiting the owner's pick
-- [ ] A gate that pins one reversal site
+- [x] A gate that pins one reversal site
 - [x] Root fix: option C (owner, DEC-590), built in `_computeCamberArrays`; MESH == PHYSICS by construction (one routine)
 - [x] A gate: `test/bank-slew-rounding.mjs` pins the rounding on a synthetic S-bend (fast; pure maths, no world build)
 - [ ] Owner drive: an S-bend in the outer lane
@@ -122,3 +117,4 @@ node, φ 15.5°, grade 15.4 %): 13 cm across 0.5 m at the inner lane wheel, the 
   Census, 12 seeds, in lane: bank part at reversals 7.8/13.9/25.3 → 2.9/4.2/7.5 cm (med/p90/worst); slope step at slew
   corners 6.1/8.2/13.2 → 1.9/2.1/3.8 % (residual = l·r·4/16 from the 4 m point spacing). Steady-corner bank ≤ 0.03°.
   Fingerprint-world: network + junctions identical; surface/carve/tiles + profiles/poi/water/props move. Physics fp identical.
+- 2026-12-02: on main: landed on main (f839032e).

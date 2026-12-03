@@ -613,3 +613,43 @@ Next for free lanes: BUG-243 option C (after BUG-277 lands) · FEAT-352 third pa
 Why the Chrome queue starved: `tools/chrome-slot.sh` polls every 5 s and a chain's next job re-took the slot at once. Fixed on main
 (9ac929a4: a newcomer sleeps 6 s first). Existing worktrees still carry the old script. A command that killed my own queued checks was
 denied by the permission system: do not retry it.
+
+## State at 2026-12-02 08:35 (owner asleep; nothing pushed)
+
+Landed since 05:05: FEAT-338 assists · BUG-277 bank rounding · FEAT-351 step 1 · FEAT-342 diagnostics Style B · FEAT-352 third pad
+layout · BUG-292 census branch (test only; BUG-292 CLOSED as a measurement fault, the census sampled chords, not the real centre
+line). Main combined check PASSED at 83ce8063 (gates 19 green, smoke 46 steps on the second try, pad ALL OK). Play build = 83ce8063.
+Waiting on cards: `land/bug-243-bay-entry` (CarGame-bug243c, 81b836d5, smoke + pad passed; card bug243-pad-earthwork-limit) ·
+`land/bug-297-toasts-over-windows` (435e0be5, not smoked; card bug297-toasts-behind-windows) · FEAT-189, FEAT-351 step 2, BUG-261 as
+before. New cards: feat352-layout-buttons, feat352-rb-while-aiming, road-grade-breaks-look-or-leave.
+Running: BUG-298 (15 cm deck drop near a junction apron). Held: QUAL-39 spellings (collides with the card-held UI branches).
+Next free ids: DEC-602, FEAT-355, BUG-299, INFRA-23, QUAL-40.
+
+## State at 2026-12-02 11:25 (owner asleep; nothing pushed)
+
+Landed since 08:35: BUG-298 census fix (test only, CLOSED as a census artifact) · QUAL-39 player-visible + debug panel spellings ·
+BUG-293 tow card beside its row. Main combined check PASSED at f77b277e (smoke 47 steps, pad ALL OK); play build = f77b277e.
+Scribe brought the night's tickets up to date; closed BUG-295, FEAT-338, FEAT-353.
+Running: BUG-274 seed-6 clearance pair (Opus, CarGame-bug274b, param default off, owner picks if worlds change) · BUG-92 ABS rumble +
+BUG-267 remainder (Sonnet, CarGame-bug92).
+New cards: qual39-handbrake-gearbox-words, qual39-how-far. Still card-held: BUG-243, BUG-297, FEAT-189, FEAT-351 step 2, BUG-261.
+Next candidates (scribe's list): FEAT-91 splitting yard (check against the arc trial FEAT-325 first), FEAT-281 last box, FEAT-336
+pad-e2e check, FEAT-304 (needs an owner number). FEAT-337 can close (FEAT-353 landed).
+Lesson: a worktree an agent makes without the node_modules symlink fails gates in bulk within a minute; say the symlink in every brief.
+
+## State at 2026-12-02 14:05 (owner asleep; nothing pushed)
+
+Landed since 11:25 (all test-only, play build still f77b277e): abs-rumble gate (BUG-92 chain proven, real pad unverified) · pad checks
+for the diagnostics cursor and swap picker (FEAT-336) · FEAT-281 last measurement.
+Built, default off, card-held: `land/bug-274-seed6-pair` (CarGame-bug274b, 42373635; `refitRadiusFloorM`; card
+bug274-allow-tighter-reroute; loosens a bar DEC-576 names, so a new record on his answer).
+New cards: bug274-allow-tighter-reroute, feat336-dpad-down-from-drawing. 26 cards open.
+No lane running: every remaining candidate needs the owner first (FEAT-91 vs the arc trial, FEAT-304 number, T-node clearance pairs
+touch junction promotion). On his answers, land in this order: BUG-243, BUG-297 (then prove toasts vs the story dock), BUG-274,
+FEAT-351 step 2 (hand-merge with BUG-293's two rules in index.html), FEAT-189, BUG-261.
+
+## State at 2026-12-02 16:40 (last tick of the overnight timer; nothing pushed)
+
+No change since 14:05: no card answers, no new notes, no lane running, main and the play build (f77b277e game code) unchanged.
+The hourly cron dc2902ff has fired its last slot; the orchestrator now acts only when the owner speaks or pings.
+Owner asked 15:10 for a reusable brief of the lane tracker: `wip/lane-tracker-design.md`, published privately as an artifact.

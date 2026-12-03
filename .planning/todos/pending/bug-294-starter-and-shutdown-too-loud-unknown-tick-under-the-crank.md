@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-294: Starter and shutdown sounds too loud, and an unknown tick under the crank
 
 ## Next steps
-Owner listens (branch `land/bug-294-start-stop-levels`). Starter -10 dB, shutdown -19.5 dB, engine-sim crank rows muted while cranking. Dials: `STARTER_GAIN_DB`, `KEYOFF_GAIN_DB` in `src/engine-audio.js`. Open call: the idle itself is only -47 dBFS rms at volume 0.5, so these targets are quiet in absolute terms; if the new starter is too soft, raise the constants, not the ratio.
+On main since 2026-12-02 (80756a1d). Left: an owner listen to the starter (-10 dB), shutdown (-19.5 dB) and the crank without the tick. Dials `STARTER_GAIN_DB`, `KEYOFF_GAIN_DB` in `src/engine-audio.js`.
 
 ## Summary
 After the sound pass the starter motor and the shutdown are too loud. During cranking a second ticking sound plays behind the Tacoma crank take, and the owner does not know what it is.
@@ -32,3 +32,4 @@ The owner's words are in the source line. Three separate items: starter level, s
 ## Log
 - 2026-12-02: minted by the intake scribe from the owner's inbox note. No code touched.
 - 2026-12-02: levels at the world bus (volume 0.5), dBFS rms: idle -47.4, 3000 rpm light -16.9; chugs -34.4 -> -44.4, head -44.7 -> -54.8, catch -26.1 -> -36.1, key-off -27.7 -> -47.2 (peak -11.0 -> -30.5). The tick: the engine-sim unfired crank rows (`vulcan30_crank_dry` 200 rpm, `crank500_dry`) played under the Tacoma take (`updateEngineAudio`, was `crankOn || keyOff`); 3 pulses/rev = 10-13 Hz at 200-250 rpm, same rate as the 80 ms chug loop. No synthesized starter is left. Now key-off only. Gate fails on old code with exactly those two rows. Unverified: the ear.
+- 2026-12-02: on main: landed on main (80756a1d).

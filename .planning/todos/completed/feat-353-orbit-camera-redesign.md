@@ -1,7 +1,7 @@
 ---
 id: FEAT-353
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-01
 source: owner, card feat337-orbit-sliders, 2026-12-01 (DEC-583)
@@ -12,11 +12,7 @@ lane: unplaced
 # FEAT-353: Redesign the orbit (chase) camera as simply as possible
 
 ## Next steps
-Owner: drive the branch `land/feat-353-orbit-camera` and judge the feel. Settings (main menu or pause → settings →
-controller): **orbit re-centre time** (0–5 s in 0.25 s steps, then **never**), **orbit re-centre speed** (30–600 °/s,
-default 120 ≈ the old swing), **camera flip when reversing** (on/off, default on). Try a look-back at speed and let go,
-with 0 s and 120 °/s, then 600 °/s; drift a corner; back up with the flip off.
-Owner approved 2026-12-02 (DEC-600): land it, defaults re-centre time 1 s and re-centre speed 90 degrees per second. The branch `land/feat-353-orbit-camera` (commit 75ecc91b sets the defaults) is not on main yet. Land it; the ticket closes then.
+Closed. On main since 2026-12-02 (b7132109).
 
 ## Summary
 DEC-583. The camera always faces the truck. It still trails further behind at speed. Two settings: re-centre time
@@ -37,7 +33,7 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
 - [x] Checkbox: flip the camera when reversing (e)
 - [x] Terrain collision kept (camera never under ground or through a cut) (f) + boom gates
 - [x] Gates + pad-e2e green; smoke red only at skipMenus ("clean: service left open"), the same failure feat-350's non-camera branch shows
-- [ ] Owner feel
+- [x] Owner feel
 
 ## Decisions
 - DEC-583 (supersedes DEC-575).
@@ -59,3 +55,4 @@ strength" slider (DEC-575, now superseded) blends two swing shapes and has no fe
   RUN-ALL: all 19 gates green. pad-e2e ALL OK. cdp-smoke: camera steps green, then FAIL at skipMenus (not camera, also on feat-350);
   its newRun/pad steps did not run. Shots in main's wip/feat-353/. Unverified: the feel (owner).
 - 2026-12-02: owner drove it: land it, defaults 1 s and 90 degrees per second (DEC-600; branch commit 75ecc91b). Not on main yet, so the ticket stays open.
+- 2026-12-02: on main (b7132109). Landed with defaults 1 s and 90 deg/s; owner approved the feel (DEC-600). Closed.

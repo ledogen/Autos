@@ -12,7 +12,10 @@ lane: engine & world
 # BUG-274: Two legs of one node run closer than the clearance rule
 
 ## Next steps
-The narrow fix (DEC-576) is on main since 2026-12-01 (160ea291); it fixes the seed 3 pair. Cost: +3.1 % wall, +1.7 % CPU on a network build over 13 windows, worst window +7 %. This ticket stays open only for the seed 6 pair, which keeps `road-clearance` red (the one expected red, 203/204).
+OWNER CALL: turn on `refitRadiusFloorM: 15` (data/road-v2.js, on `land/bug-274-seed6-pair`, default OFF) or keep the
+seed 6 pair a known red (DEC-576). Pictures: `wip/bug-274/seed6-pair-before-after.png`, `wip/bug-274/rand1329132406-before-after.png`
+(main checkout). On: road-clearance green, 2 legs move in 13 windows, junctions/components unchanged, cost −0.3 % (noise).
+Off: worlds identical to main (fingerprint-world ALL IDENTICAL). Flipping it changes a DEC-576 bar, so it needs a new record.
 
 ## Summary
 Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m short on the pinned site with rounded ridges; on main's terrain 2 such pairs in 10 random seeds.
@@ -22,7 +25,11 @@ Pairs of legs from one node miss the 1 m / 20 m near-miss rule: 1.9 m and 4.5 m 
 - [x] Census: 17 windows (15 random + the two gate windows), candidates C2, C3, C2+C3, C2+C3 half-cell (wip/bug-274/cen-*.json)
 - [x] Owner call on the reach: the narrow fix, seed 6 stays a known red (DEC-576)
 - [x] Cost on the road-building path measured (Log 2026-12-01)
-- [ ] Narrow fix landed, full gates green but road-clearance's seed 6 pair (DEC-576)
+- [x] Narrow fix landed, full gates green but road-clearance's seed 6 pair (DEC-576; main 160ea291)
+- [x] Seed 6 pair diagnosed: the C4 re-search clears it but is refused by the radius bar alone (Log 2026-12-02)
+- [x] Census of that class on 12 random seeds: 0 pairs (Log 2026-12-02)
+- [x] Cure behind a default-off knob, `refitRadiusFloorM` (fingerprint off: ALL IDENTICAL to main)
+- [ ] Owner: turn it on (15) or keep the known red
 
 ## Description
 Where legs are separated: `_v2ClearPartners` (road.js ~3794), pass 2. A shared-node pair is judged past the FIXED 30 m
@@ -92,3 +99,16 @@ back only if it GRAZES (centres under the 22 m floor) past the GEOMETRIC throat 
   208/209, only road-clearance red at seed 6 (6325,−1003) (main: also seed 3 (630,−721)). fingerprint-world: only seed11 origin
   differs (network…water, all road-derived; props same). Tutorial and 3536081374 regions: 0 of 169 / 197 runs differ.
 - 2026-12-01 — orchestrator: narrow fix landed on main 160ea291; open for the seed 6 pair only.
+- 2026-12-02 (lane, land/bug-274-seed6-pair): seed 6 pair = leg 8,-2,1|9,-2,1 vs 9,-3,2|9,-2,1 at (6325,−1003), 26.6 m vs 28.5 over 8 m,
+  36 m from node 9,-2,1. The C4 re-search (+16 m band) brings it to 34.1 m but is refused ONLY by the radius bar (corridor-router.js
+  ~1319: min radius 26.8 < 29.8 m; cost 1.007x, feasible). +32 m gives the same line. Same root as seed 3 (berth priced on the lattice);
+  only the blocker differs (seed 3: T ownership, C2; seed 6: the radius bar).
+  Census, 12 random seeds (mulberry32 0xB274C6C6, wip/bug-274/census6.mjs): 0 pairs of this class; 2 other shared-node pairs, both at
+  promoted T nodes (1329132406 (−1501,286) 3.0 m/8 m; 645923166 (362,−1109) 1.6 m/4 m), not reached by the knob. Knob 15: seed 6 cured,
+  1329132406's leg 1,-4,2|0,-3,0 re-routed (41.4 → 22.2 m radius, up to 188 m; its 18 m T stub collapses into the node; no pair before or
+  after), nothing else moves; junctions and components unchanged in all 13 windows; fingerprint-world ALL IDENTICAL on too.
+  Build cost, ABBA×3, 13 windows: −0.3 % sum of medians (range 0.977–1.039; seed 6 +3.9 %, its leg longer).
+  run-all --changed=data/road-v2.js,src/corridor-router.js --serial: off "RUN-ALL: 152/153 gates green — FAILED: road-battery-gates.mjs"
+  (only road-clearance, seed 6); on (15, temp branch) "RUN-ALL: all 153 gates green ✓". Pictures read: seed 6's leg trades a straight
+  climb for an S-bend round a spur; 1329132406's leg is 224 m shorter with a small kink. Census/perf/sheet tools in wip/bug-274/.
+

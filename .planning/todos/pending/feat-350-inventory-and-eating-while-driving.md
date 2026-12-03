@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-350: Open the inventory and eat while driving
 
 ## Next steps
-Built on `land/feat-350-inventory-moving` (2026-12-01); waits for the owner drive, then land.
+On main since 2026-12-02 (98afc60e). Left: the owner drive (inventory and eating while moving, DEC-578).
 
 ## Summary
 Owner (DEC-578): the inventory screen opens while the truck moves, and food can be eaten while moving. Eating takes no
@@ -50,3 +50,4 @@ D-pad and A drive the window.
   `day.js eat()` only sets `_fedUntilH` (no advanceMinutes). Quick keys 1-4 already ran moving (header comment) and are unchanged.
   Known: the legacy (non-Roamer) HUD's PARK stencil still overlays the zone while moving.
 - 2026-12-01 — minted by the orchestrator from the owner's inbox note and chat.
+- 2026-12-02: on main: landed on main (98afc60e).

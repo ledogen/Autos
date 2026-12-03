@@ -34,7 +34,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   tractionControl: false,   // RANGER_PARAMS.tractionControl — brake + torque traction control (FEAT-159; owner: off)
   stickDeadzone: 0.10,      // PAD_PARAMS.stickDeadzone — keep equal to gamepad.js's default
   steerShape: 1,            // PAD_PARAMS.steerShape — likewise, 100 % when first toggled on (DEC-489) (0 linear … 1 parabolic … 1.5)
-  padLayout: 'Professor',   // PAD_PARAMS.padLayout — DEC-431: 'Professor' · 'Ventura Highway' (gamepad.js PAD_LAYOUTS)
+  padLayout: 'Professor',   // PAD_PARAMS.padLayout — DEC-431: 'Professor' · 'Ventura Highway' · 'do not be late' (gamepad.js PAD_LAYOUTS)
   orbitHold: 1,             // PAD_PARAMS.orbitHold — DEC-583: orbit re-centre time, s: 0–5 in 0.25 s notches, ORBIT_HOLD_NEVER = never
   orbitReturnSpeed: 90,     // PAD_PARAMS.orbitReturnSpeed — DEC-583: orbit re-centre speed, deg/s (30–600); owner default 1 s and 90 deg/s, 2026-12-02
   reverseFlip: true,        // PAD_PARAMS.reverseFlip — DEC-583: the chase camera swings to the front while reversing

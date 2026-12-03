@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-342: Unify the Roamer storyline's UI on the map's style
 
 ## Next steps
-Diagnostics: Style B is the only layout on `land/feat-342-diag` (DEC-598): A, `?diag=` and the hover card are deleted, the legend sits under the drawing on the left in every state, Big UI list has a scroll fade. Land it (orchestrator runs cdp-smoke). Other open items stay as they were.
+On main since 2026-12-02 (9c0571a6). Diagnostics Style B only is on main (9c0571a6). Left: the owner look at `wip/feat-342/current3/` and the diagnostics, plus cdp-smoke / pad-e2e on main; the other open items stay as they were.
 
 ## Summary
 Every menu, card and HUD piece is reworked to one style, guided by the in-game map. The owner supplies the references.
@@ -102,3 +102,4 @@ Reference images: `wip/ui-refs/` in the main checkout (git-invisible).
 - 2026-12-01 — orchestrator: rounds two to four landed on main; smoke and pad test green; diagnostics A/B built on land/feat-342-diag, awaiting the owner's pick.
 - 2026-12-02: owner picked diagnostics Style B (DEC-598); legend moves under the diagram, left side. Branch land/feat-342-diag not on main yet.
 - 2026-12-02 — diagnostics Style B final on `land/feat-342-diag`: layout A, `?diag=`, `#dmg-tip` and the `.diag-*` selectors deleted (one `.ds-*` rule set); legend under the drawing in every state incl. pick mode (it no longer hides there); Big UI list gets a `.more` mask fade while rows hide below (`_cue()`); `.ds-list` negative side margin removed (it stuck 4 px out of `.ds-side`/`.ds-body`: the scrollWidth overflow, now 0); Big UI pick mode: the picker (`.ds-pick`) scrolls inside the drawing's height with the same fade (the card stays in the viewport; the swap actions are below the fold until scrolled). Measures `wip/feat-342/diag/final/measure.json`. Roamer class, damage values and Big UI forced in the shots. Not run: cdp-smoke (orchestrator).
+- 2026-12-02: on main: diagnostics Style B landed on main (9c0571a6, DEC-598).

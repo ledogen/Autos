@@ -345,6 +345,71 @@ w = await walk('damperRear', 0, 14, 5)
 check(w === 'springRear armorLeft brakeRear tireRL wheelRL', `rear left, D-pad ← (the body side stays on this axle): ${w}`)
 w = await walk('damperFront', 1, 15, 5)
 check(w === 'springFront armorRight brakeFront tireFR wheelFR', `front right, D-pad →: ${w}`)
+// FEAT-336: the cursor is predictable in all four directions, the description pane follows it, and the swap-two-wheels
+// picker (which scrolls at Big UI, 1280 x 720) is walkable down to its three action buttons, each scrolled into view and pressable.
+const tap = async (b) => { await js(`__fp.b[${b}] = 1`); await sleep(120); await js(`__fp.b[${b}] = 0`); await sleep(220) }
+const dmgFocus = () => js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f ? (f.dataset.track ?? f.dataset.act ?? f.className) + "#" + [...document.querySelectorAll("#dmg-screen [data-track]")].indexOf(f) + (f.closest(".ds-list") ? "(row)" : "") : null })()')
+const paneOf = () => js('document.querySelector("#dmg-screen .ds-pane").innerHTML')
+await js('__padMod.pad.mouseLive = true')
+await js('document.querySelector("#dmg-screen .ds-part[data-track=tireFL]").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))')
+for (const [name, b] of [['left', 14], ['right', 15], ['up', 12], ['down', 13]]) {
+  const a = await dmgFocus(); const pa = await paneOf()
+  await tap(b)
+  const f = await dmgFocus(), p = await paneOf()
+  check(f !== null && !/dp-empty/.test(p) && await js('document.getElementById("dmg-screen").classList.contains("open")'), `diagnostics D-pad ${name}: cursor ${a} -> ${f}, the description pane is showing a part, the screen stays open`)
+  const lab = await js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f?.dataset.track ? (document.querySelector("#dmg-screen .ds-pane")?.textContent ?? "") : "" })()')
+  if (f && f !== a) check(p !== pa || a === null, `diagnostics D-pad ${name}: the pane changed with the cursor (${a} -> ${f})`)
+}
+const visible = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const box = e?.closest('.ds-pick'); if (!e || !box) return false
+  const r = e.getBoundingClientRect(), q = box.getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1 })()`)
+const walkTrail = []
+const walkTo = async (pred, dir, n = 30) => { walkTrail.length = 0; for (let k = 0; k < n; k++) { if (await js(pred)) return true; await tap(dir); walkTrail.push(await dmgFocus()) } return await js(pred) }
+const swapScale = async (label) => {
+  const onSwap = '(document.querySelector("#dmg-screen .nav-focus")?.dataset.act === "swap")'
+  // From the drawing, D-pad down at Small UI only cycles the drawing and the Back button (the list and Swap sit off to the right);
+  // a step right out of the drawing's row lands on the list, and down from there reaches Swap. Big UI's down reaches it directly.
+  const toSwap = async () => {
+    let ok = await walkTo(onSwap, 13, 12)
+    if (!ok) { await walkTo('!!document.querySelector("#dmg-screen .ds-list .nav-focus")', 15, 12); ok = await walkTo(onSwap, 13, 12) }
+    return ok
+  }
+  const got = await toSwap()
+  const dbg = got ? '' : await js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"), r = f.getBoundingClientRect(), s = document.querySelector("#dmg-screen .ds-swap").getBoundingClientRect(); const u = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return JSON.stringify({ f: [r.x, r.y, r.width, r.height].map(Math.round), swap: [s.x, s.y, s.width, s.height].map(Math.round), under: u?.dataset?.track ?? u?.className?.baseVal ?? u?.tagName, mouseLive: __padMod.pad.mouseLive, vp: [innerWidth, innerHeight] }) })()')
+  check(got, `${label}: the D-pad walks down to "Swap two wheels"${got ? '' : ' trail: ' + walkTrail.slice(0, 12).join(' > ') + ' ' + dbg}`)
+  if (!got) return
+  for (let i = 0; i < 3; i++) {
+    if (i) { await js('document.getElementById("dmg-icon").click()'); await sleep(300); check(await toSwap(), `${label} [${i}]: back on "Swap two wheels"`) }
+    await tap(0)
+    check(await js('document.getElementById("dmg-screen").classList.contains("picking")'), `${label}: A on Swap opens the picker`)
+    check(await walkTo('(document.querySelector("#dmg-screen .nav-focus")?.dataset.track === "tireFL")', 13, 8) || await walkTo('(document.querySelector("#dmg-screen .nav-focus")?.dataset.track === "tireFL")', 12, 8), `${label}: the cursor reaches the front-left row`)
+    await tap(0)
+    const nBtn = await js('document.querySelectorAll("#dmg-screen .ds-pick [data-act=pick-do]").length')
+    check(nBtn === 3, `${label}: picking a corner shows three swap buttons (${nBtn})`)
+    const onBtn = `(document.querySelector("#dmg-screen .nav-focus")?.dataset.i === "${i}" && document.querySelector("#dmg-screen .nav-focus").dataset.act === "pick-do")`
+    check(await walkTo(onBtn, 13, 10) || await walkTo(onBtn, 12, 10), `${label}: the cursor walks to action button ${i}`)
+    check(await visible(`#dmg-screen .ds-pick [data-act=pick-do][data-i="${i}"]`), `${label}: action button ${i} is scrolled fully into view`)
+    if (i === 0) {
+      await tap(1)   // B backs out of the picker: the swap card closes, the vehicle screen is not left half open
+      check(!await js('document.getElementById("dmg-screen").classList.contains("picking")'), `${label}: B leaves the picker`)
+      await js('document.getElementById("dmg-icon").click()'); await sleep(300)
+      await toSwap(); await tap(0); await walkTo('(document.querySelector("#dmg-screen .nav-focus")?.dataset.track === "tireFL")', 13, 8); await tap(0)
+      await walkTo(onBtn, 13, 10)
+    }
+    await tap(0)   // A runs the swap; the screen closes after
+    check(!await js('document.getElementById("dmg-screen").classList.contains("open")'), `${label}: A on action button ${i} runs it and the screen closes`)
+  }
+}
+await js('__padMod.pad.mouseLive = false')   // the synthetic pointerover above is over: a live mouse would snap the cursor back under the pointer
+{ const t0 = Date.now(); let o = true; for (let k = 0; k < 20 && o; k++) { o = await js('document.getElementById("dmg-screen").classList.contains("open")'); await sleep(100) }
+  check(o, `diagnostics still open after the four D-pad directions (${o ? 'open 2 s' : 'closed after ' + (Date.now() - t0) + ' ms; parked=' + await js('__vs.parked') + ' menuOn=' + await js('!!document.querySelector("#hud-icons .menu-sel")') + ' dialogue=' + await js('(() => { const p = document.getElementById("dialogue-panel"); return p.style.display + ":" + p.textContent.slice(0, 80) })()')})`) }
+await swapScale('Small UI')
+await c.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+await js('document.documentElement.dataset.uiScale = "big"'); await sleep(300)
+if (!await js('document.getElementById("dmg-screen").classList.contains("open")')) { await js('document.getElementById("dmg-icon").click()'); await sleep(400) }
+await swapScale('Big UI 1280x720')
+await js('document.documentElement.dataset.uiScale = "small"')
+await c.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(300)
+await js('document.getElementById("dmg-icon").click()'); await sleep(400)
 await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)
 check(!await js('document.getElementById("dmg-screen").classList.contains("open")'), 'B closes the damage screen')
 // FEAT-288 P2: the tutorial gate (src/tut-gate.js) under the flat's card (data/dialogue.js tut-flat, V's lesson). A free-roam
@@ -726,5 +791,52 @@ await js('__R.clutchAssist = true')
 // BUG-265: the brake tap (RB's Space on the Professor layout) on an open result card never closes it or takes its cash.
 await js(`(() => { const m = __mission(); m.state = 'done'; m.result = { award: { stowed: 'dinner', cost: 5 } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); window.__r265 = m.state; m.state = 'idle'; m.result = null })()`)
 check(await js('__r265') === 'done', `BUG-265: Space on an open result card leaves it open (state ${await js('__r265')})`)
+// ── FEAT-352 (DEC-582): the third layout, "do not be late": shifting on the shoulders. Chosen on the settings page (a click on the
+// selector's ▸ is what the D-pad's → does), then RB upshifts, LB downshifts, A is the handbrake, X the clutch, B the side menu.
+const cycleLayout = async () => {
+  await press(START); check(await shown('pause-menu'), 'DBL: Start pauses')
+  for (let d = 0; d < 6 && await navText() !== 'settings'; d++) await press(DOWN)
+  await press(A); check(await shown('mm-settings-panel'), 'DBL: settings open')
+  await js(`document.querySelector('#mm-settings-panel [data-key="padLayout"] .sel-next').click()`); await sleep(300)
+  await press(B); await press(START); check(!await shown('pause-menu'), 'DBL: Start resumes')
+}
+await cycleLayout()
+check(await js('__padMod.PAD_PARAMS.padLayout') === 'do not be late' && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'do not be late', 'DBL: pad layout → "do not be late", live and saved')
+ch = await chart()
+check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'RB' && ch['downshift (manual)'] === 'LB' && ch['clutch (manual)'] === 'X'
+  && ch.inventory === 'B (hold, ↑/↓, release)' && ch['back (menus, cards, map)'] === 'B' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
+  `DBL: the binding chart shows its buttons: ${JSON.stringify(ch)}`)
+check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'B', 'DBL: the side menu\'s "hold" line reads B')
+await js(`__vs.drivetrain.mGear = 0; __vs.drivetrain.shiftT = 0; __vs.drivetrain.locked = false; __R.clutchAssist = true`); await sleep(300)
+if ((await vs()).parked) await press(A)   // A is the park tap here too
+await keysSeen()
+await press(5); await sleep(400)
+check(await gear() === 1, `DBL manual, assist ON: RB shifts N → 1 (gear ${await gear()}, keys "${await keysSeen()}")`)
+await press(4); await sleep(400)
+check(await gear() === 0, `DBL manual: LB shifts 1 → N (gear ${await gear()})`)
+await js('__R.clutchAssist = false')
+await press(5); await sleep(400)
+check(await gear() === 0, `DBL manual, assist OFF: RB without the clutch is rejected (gear ${await gear()})`)
+await js('__fp.b[2] = 1'); await sleep(200); await press(5); await sleep(400); await js('__fp.b[2] = 0')
+check(await gear() === 1, `DBL manual, assist OFF: X (clutch) + RB shifts N → 1 (gear ${await gear()})`)
+await js('__R.clutchAssist = true'); await keysSeen()
+await js('__fp.b[0] = 1'); await sleep(300); const dh = await vs(); await js('__fp.b[0] = 0'); await sleep(200)
+check(dh.hb, `DBL: A held is the handbrake (hb=${dh.hb})`)
+await js('__fp.b[1] = 1'); await sleep(250); const dOn = await menuOn(), dPick = await pick(); await js('__fp.b[1] = 0'); await sleep(500)
+check(dOn && !!dPick, `DBL: B held opens the side menu (${dPick})`)
+if (await inv()) { await press(B); await sleep(300) }
+// Reload: the choice persists; the selector wraps back to Professor, whose chart returns.
+await c.cmd('Page.navigate', { url: `http://localhost:${PORT}/index.html?nomenu=1&seed=6` })
+for (let t = 0; t < 160 && !(await js('window.__rsReady === true')); t++) await sleep(250)
+await sleep(500)
+await js(fakePad)
+await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
+await sleep(300)
+ch = await chart()
+check(await js('window.__o') === 'do not be late' && ch['upshift (manual)'] === 'RB', `DBL: after a reload the layout is still "do not be late", chart too (${await js('window.__o')})`)
+await cycleLayout()
+ch = await chart()
+check(JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'Professor' && ch['handbrake / park (tap)'] === 'RB' && ch['upshift (manual)'] === 'A' && ch['clutch (manual)'] === 'LB',
+  `DBL: the selector wraps back to Professor, saved, chart restored: ${JSON.stringify(ch)}`)
 console.log(fails ? `${fails} FAILED` : 'ALL OK', '| console errors:', errs.length ? errs : 'none')
 c.close(); cleanup(); process.exit(fails ? 1 : 0)

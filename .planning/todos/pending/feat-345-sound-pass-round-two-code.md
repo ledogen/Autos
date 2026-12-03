@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-345: Sound pass round two (the code changes)
 
 ## Next steps
-On main since 2026-12-01 (0e5e4b38); rank missed (de7c1509), the renders box (8b88df1e) and the reverse whine (`src/gearbox-audio.js`, landed 2026-12-01) are all in. The whine is matched to the reference numerically and has never been heard: take `wip/audio/reverse-gear-and-diff-whine/synth-reverse-saw-matched.wav`. Nothing is left to build. For the owner's ear: the reverse whine (level `REV_LEVEL` 0.1 is a guess; the reference's 1.26 kHz bump is the next lever), the rank-missed level (0.8, a guess) and that it shares its take with fragile-cargo hits; all bed levels; strap-break on cancel; pump register and coin overlap.
+On main since 2026-12-02 (a16b52a5). Reverse whine in the automatic landed too (a16b52a5, DEC-584); everything else was in since 2026-12-01 (0e5e4b38). Nothing is left to build. For the owner's ear: the reverse whine (level `REV_LEVEL` 0.1 is a guess; take `wip/audio/reverse-gear-and-diff-whine/synth-reverse-saw-matched.wav`), the rank-missed level (0.8, a guess), all bed levels, strap-break on cancel, pump register and coin overlap.
 
 ## Summary
 On 2026-11-30 the owner listened to every card on the Sounds tab. The takes were recut the same day (FEAT-120 log). This ticket covers the parts that need code: synth tweaks, a silent rod knock, removals, gating and level changes. Sample playback for the recorded takes is FEAT-344, not this ticket.
@@ -114,3 +114,4 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - 2026-12-01: renders box closed. The ▶ cards already play the new code; bush crash take rendered (`tools/audio-proto/scenarios/bush-crash.js`).
 - 2026-12-01: reverse whine built on `land/feat-345-reverse-whine` (not landed). Reference decoded and analysed headless (whine passage 106-114 s, f0 490-830 Hz): harmonics fall as 1/k to ~1.1 kHz, then roughly -4 dB at 1.6 kHz, -9 at 3.2, -16 at 4.5. Voice = sawtooth at 17 x rpm/60 Hz, 2nd-order lowpass 2.3 kHz Q 0.7, 12 % wobble at mesh/25, louder under throttle. Shaft speed read off the wheels x final drive x reverse ratio (3.40 for the M5OD-R1), silent for an automatic or out of reverse. Worst third-octave error 5.5 dB (the reference has a bump at 1.26 kHz and a dip at 1.6-2 kHz the synth lacks). Not heard by anyone; a spectral match did not make the starter sound right either.
 - 2026-12-01 — orchestrator: reverse whine landed on main (cdp-smoke 44 steps and pad-e2e green on the branch tip).
+- 2026-12-02: on main: reverse whine in the automatic landed on main (a16b52a5, DEC-584).

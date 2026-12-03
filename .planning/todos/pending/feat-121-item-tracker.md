@@ -836,3 +836,4 @@ ruling found). Only open ruling: whether the arc trial's cheaper power-mod price
 - 2026-12-01 - table re-check (`docs/feat-121-table-truth`): every row of "Ratified and not fully shipped" re-read against main; 12 rows were already built (packs, protection pads, coolers, camp food, mat/bedliner, dinner meal, stock engine); power mods are 7 of 10 (FEAT-325); the "Proposed tickets" section was deleted as stale. Docs only.
 - 2026-12-02: owner ruled the tent: general store, always on the shelf, $15 (DEC-594). Not built: add the shelf row to the general store data, update the tent row in this table.
 - 2026-12-02: owner: tent sold at the general store, always on the shelf, $15. `data/shop-stock.js` generalStore.always gains 'tent' (ITEM_PRICE.tent was already 15); `test/shop-stock.mjs` pins it.
+- 2026-12-02: tent shelf row + data/shop-stock.js landed on main (6baf6e5b, DEC-594).

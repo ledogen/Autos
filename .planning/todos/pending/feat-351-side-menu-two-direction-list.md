@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-351: The side menu becomes a two-direction list, Close menu in the middle
 
 ## Next steps
-Build after FEAT-350 lands (same files).
+On main since 2026-12-02 (9a6efba0). Step 1 (two-direction list, cursor stops on greyed rows, Camp and Tow always present) is on main. Left: step 2 waits on card `feat351-menu-above-job-card` (side menu above the job card); tut-gate not checked here; the owner hands-on.
 
 ## Summary
 DEC-579: top to bottom Job details, Truck, Inventory, Close menu, Camp, Tow, Abandon. The cursor starts on Close menu.
@@ -24,8 +24,8 @@ The resting column's symbols follow the same order (DEC-570: the icons stay wher
 Keyboard direct keys are unchanged.
 
 ## Tracker
-- [ ] Row order and start row
-- [ ] Cursor stops on greyed rows, park hint on release
+- [x] Row order and start row
+- [x] Cursor stops on greyed rows, park hint on release
 - [ ] pad-e2e, tut-gate and smoke updated and green
 - [ ] Owner hands-on
 
@@ -44,3 +44,4 @@ Keyboard direct keys are unchanged.
 
 ## Log
 - 2026-12-01 — minted by the orchestrator from the owner's chat ruling.
+- 2026-12-02: on main: step 1 landed on main (9a6efba0, DEC-579/581/588); step 2 waits on the card.

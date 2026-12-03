@@ -11540,15 +11540,15 @@ export class RoadSystem {
         if (latDist <= halfWidth) return null
 
         const reachCap = PAD_RIM_HOLD + shoulderWidth + maxToe
-        let best = null, bestSd = Infinity, bestY = 0, bestS = 1, onDrive = false
+        let best = null, bestSd = Infinity, bestY = 0, bestS = 1, onDrive = false, padDriveSd = Infinity
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
             const rough = Math.max(q.halfLen + q.halfWid, q.drive?.reach ?? 0) + reachCap + 1   // FEAT-302: a trailer's ramps reach past the pad
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             const sd = padSd(q, dx, dz)
-            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; bestS = 1; onDrive = false }
             // FEAT-302: the pad's driveway is part of its bench, graded on its own surface (road-carve.js driveAt).
             const dr = driveAt(q, dx, dz, false)   // a run is the pad's own ground
+            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; bestS = 1; onDrive = false; padDriveSd = dr ? dr.sd : Infinity }
             if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y; bestS = dr.s; onDrive = true }
         }
         if (!best || bestSd > reachCap) return null
@@ -11562,8 +11562,13 @@ export class RoadSystem {
         // within 4.1 m of a mouth and nowhere else. max() with the pad gate keeps it continuous across the shoulder edge.
         const gu = Math.min(1, Math.max(0, (latDist - gateLat) / POI_ROAD_FEATHER))
         let gate = gu * gu * (3 - 2 * gu)
-        if (onDrive) {
-            const gm = 1 - Math.min(1, Math.max(0, (bestSd - PAD_RIM_HOLD) / shoulderWidth))
+        // BUG-243 (DEC-589): a LAY-BY pad with a driveway (the auto shop) takes its mouth's authority where the pad wins
+        // too. Its edge stands 0.6 m past the shoulder, inside this feather, so the road's shoulder and cut bank kept up
+        // to 80 % of the pad's road-side band behind the mouth (a 0.1-0.2 m step where the mouth met the pad) and the
+        // authority jumped at the mouth's corners. A set-back pad keeps its own gate: its edge is past the feather.
+        const driveSd = onDrive ? bestSd : !(best.setback > 0) ? padDriveSd : Infinity
+        if (driveSd < Infinity) {
+            const gm = 1 - Math.min(1, Math.max(0, (driveSd - PAD_RIM_HOLD) / shoulderWidth))
             gate = Math.max(gate, gm * gm * (3 - 2 * gm))
         }
         if (gate <= 0) return null

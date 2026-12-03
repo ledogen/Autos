@@ -75,8 +75,13 @@ function sampleRun (road, T, k, e, opts = {}) {
   const plain = new Uint8Array(n), rp = {}
   for (let i = 0; i < n; i++) {
     s[i] = i * H
-    const c = road.runPointAt(k, s[i]), q = road.runPointAt(k, Math.min(L, s[i] + 0.25)), p = road.runPointAt(k, Math.max(0, s[i] - 0.25))
-    const tl = Math.hypot(q.x - p.x, q.z - p.z) || 1, tx = (q.x - p.x) / tl, tz = (q.z - p.z) / tl
+    // BUG-292: the wheel point rides the analytic centre line (the curve physics and the ribbon use). The old frame (the
+    // polyline + the ±0.25 m chord's normal) swung by φ at each vertex, so its off-centre point jumped 2·l·tan(φ/2) along
+    // the road: a fake step of that × grade (up to 58 cm in lane at 19° / 38 %), never in the deck.
+    let c, tx, tz
+    if (e.centerline && e.clArc) { const sc = lerpAt(e.polyCum, e.clArc, s[i]), t = e.centerline.tangentAt(sc); c = e.centerline.pointAt(sc); tx = t.x; tz = t.z }
+    else { c = road.runPointAt(k, s[i]); const q = road.runPointAt(k, Math.min(L, s[i] + 0.25)), p = road.runPointAt(k, Math.max(0, s[i] - 0.25))
+      const tl = Math.hypot(q.x - p.x, q.z - p.z) || 1; tx = (q.x - p.x) / tl; tz = (q.z - p.z) / tl }
     x[i] = c.x; z[i] = c.z
     th[i] = road.camberProfile(a0 + s[i], k); thOwn[i] = lerpAt(own.arcPos, own.camberRad, a0 + s[i]); thT[i] = lerpAt(tgt.arcPos, tgt.camberRad, a0 + s[i])
     thRaw[i] = lerpAt(raw.arcPos, raw.camberRad, a0 + s[i])

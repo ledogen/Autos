@@ -12,7 +12,7 @@ lane: free lane
 # BUG-267: planTour and a drained planTourJob return different tours when the full tour is over the length cap
 
 ## Next steps
-Owner ruled 2026-12-02 (DEC-592): keep today's behaviour, a promised round never loses a house. Only the test changes: `paper-reroute` claims 1 and 2 compare like with like (against `planRoundJob`, or drain `planTourJob` with the same cap). Then look at the `multi-drop-tour` NaN stop separately.
+On main since 2026-12-02 (6baf6e5b). `multi-drop-tour` and `story-poi` both pass on main and on land/bug-258b-ridge-round (ridgeRoundM 4); the NaN does not reproduce. Close the ticket unless it returns; the one unchecked box is the 258b landing gates (that lane's).
 
 ## Summary
 On the BUG-258 rounded terrain, `paper-reroute` seed 6 gave a drained `planTourJob` tour of 16.06 km and a `planTour` tour of 12.96 km for the same input. The gate states "one algorithm, two drivers, same route". It is one algorithm, but `planTour` is not a bare drain of it.
@@ -34,8 +34,8 @@ So the gate's claim 1 ("a fully-drained job matches planTour exactly") is only t
 - [ ] `paper-reroute` claim 1 and 2 compare like with like (same cap on both sides)
 - [x] Owner: which is the contract for a round over the cap (offer preview drops a house; GPS re-plan does not)
 - [x] `paper-reroute` claim 1 and 2 compare like with like (same cap on both sides)
-- [ ] `multi-drop-tour` NaN stop explained on main, or confirmed to need the BUG-258 terrain
-- [ ] `story-poi` missing offer checked
+- [x] `multi-drop-tour` NaN stop: does not reproduce (see Log 2026-12-02 lane); not explained, no fault found
+- [x] `story-poi` missing offer checked: passes
 - [ ] Gates green on land/bug-258b-ridge-round
 
 ## Decisions
@@ -51,3 +51,5 @@ BUG-258 (ticket Log 2026-11-26) · BUG-134 (the cap and the n - 1 loop) · FEAT-
 - 2026-11-26: minted from lane a's findings. Lane u census on main: 2 of 40 seeds differ, both over the 15 500 m cap, gaps 3.90 and 5.50 km; cause is `planRoundJob`'s n - 1 loop, not the sliced job. The census drained the job twice (not one `next()` at a time), so it does not re-test the gate's slicing claim 2. Not fixed.
 - 2026-12-02: owner ruled on the owed card (DEC-592). No game code changes; the test is corrected.
 - 2026-12-02: owner: keep today's behaviour, a promised round never loses a house; only the test is corrected. `test/paper-reroute.mjs` now plans the job at the stop count planTour settled on. No src/ change. multi-drop-tour NaN and story-poi still unchecked.
+- 2026-12-02: on main: `paper-reroute` fix landed on main (6baf6e5b).
+- 2026-12-02 — lane: ran `multi-drop-tour` (seeds 3200351065, 6) and `story-poi` on main (418b0c44) and on land/bug-258b-ridge-round (d7ceb7dc): both `all passed` / `ALL POI CHECKS PASSED`; plus an 8-random-seed census on 258b, 247 multi-drop offers, none without a point. The NaN needs a leg with no `pt` (`test/multi-drop-tour.mjs:97`); no leg lacks one now. Likely an earlier state of the 258b branch (its later fix 0336d160, edge fade returning the truck on the row's own road, touched the sibling-leg path) but that is unproven. No code change.
