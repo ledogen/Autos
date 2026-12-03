@@ -372,7 +372,7 @@ export const PARTS = {
     // FEAT-189: the rest of the exhaust ladder, one exhaust at a time (stock → sport → open headers → race, owner 2026-11-08),
     // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
     // headers' −3 % midrange dip, the race exhaust's +4 % midrange, the masses and the shelf weights are [DEFAULT]. The
-    // headers' heat is NOT built: no mod has a heat field.
+    // headers are a torque shape and a sound only: no heat term (owner 2026-12-03, DEC-610).
     // `redlineRpm` (FEAT-189, DEC-595): rpm the part adds to the engine's rev limiter (src/parts.js engineFor), so the
     // drivetrain's limiter, the tach's red zone and the revs the engine sound follows all move with it. Owner 11-08.
     // `ir` (FEAT-189, DEC-595: "each exhaust should get its own IR"): the exhaust's sound, built in code by src/exhaust-ir.js

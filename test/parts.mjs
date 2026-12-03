@@ -34,6 +34,7 @@ import { DamageModel } from '../src/damage.js'
 import { truckConfig, massLimits } from '../src/load-verdict.js'
 import { ENGINES } from '../data/engines.js'
 import { putTruck, loadTruck } from '../src/save.js'
+import { makeIgnitionState, RUNNING } from '../src/ignition.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -365,6 +366,58 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   check('dyno race ECU on the V6: the peaks labelled 157 → 170 hp @ 5200, 184 → 199 lb·ft, redline 5500 → 6250',
     /power 157 → 170 hp @ 5200/.test(dynoHtml('chipRace', 'engineStock')) && /torque 184 → 199 lb·ft/.test(dynoHtml('chipRace', 'engineStock'))
     && /redline 5500 → 6250/.test(dynoHtml('chipRace', 'engineStock')))
+}
+
+// ── 12. FEAT-189 (owner 2026-12-03): the automatic's upshift follows the limiter (DEC-608), wear reads the STOCK limiter
+//        (DEC-611), the open headers are a torque shape and a sound only (DEC-610) ──────────────────────────────────────────
+{
+  // DEC-608: floor it in an automatic from rest; every WOT upshift lands at the fitted shiftUpRPM — 5400 stock, 6150 with the race ECU.
+  const DT = 1 / 60
+  const upshifts = (P) => {
+    const vs = { throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], ignition: makeIgnitionState(RUNNING) }, rpms = []
+    let g = 1
+    for (let i = 0; i * DT < 130; i++) {   // test/shift-schedule.mjs's ramp: 1 mph per second to 130 mph
+      const v = i * DT * 0.44704
+      vs.wheelOmega.fill(v / P.wheelRadius)
+      const before = vs.drivetrain?.coupledRPM ?? 0
+      stepDrivetrain(vs, P, DT, v)
+      if (vs.drivetrain.gear !== g) { rpms.push(before); g = vs.drivetrain.gear }
+    }
+    return rpms
+  }
+  parts.start()
+  check('DEC-608: stock V6 upshifts at 5400, 100 under its 5500 limiter', params.shiftUpRPM === 5400 && params.shiftUpRPM === ENGINES.vulcan30.shiftUpRPM)
+  const stockUp = upshifts({ ...params, transmissionType: 'automatic' })
+  parts.fit('chipRace')
+  check('DEC-608: race ECU (+750) moves the upshift to 6150, still 100 under its 6250 limiter', params.shiftUpRPM === 6150 && params.engineRedlineRPM === 6250)
+  const raceUp = upshifts({ ...params, transmissionType: 'automatic' })
+  check(`DEC-608: floored automatic, stock: every upshift at ~5400 (${stockUp.map(Math.round).join(', ')})`,
+    stockUp.length >= 3 && stockUp.every(r => Math.abs(r - 5400) < 60))
+  check(`DEC-608: floored automatic, race ECU: every upshift at ~6150 (${raceUp.map(Math.round).join(', ')})`,
+    raceUp.length === stockUp.length && raceUp.every(r => Math.abs(r - 6150) < 60))
+  parts.fit('engineI4', null, 'engine')
+  check('DEC-608: I4 + race ECU upshifts at 6750 (its own 6000 + 750)', params.shiftUpRPM === ENGINES.duratec23.shiftUpRPM + 750)
+
+  // DEC-611: the engine-wear insult at the same rpm and load is the same with the race ECU as stock (the STOCK limiter).
+  const wearAt = (rpm) => {
+    const d = new DamageModel({ params }), got = []
+    d.wear = (id, amt) => { if (id === 'engine') got.push(amt) }
+    d.step({ throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], drivetrain: { engineRPM: rpm } }, params, 1 / 60)
+    return got.reduce((a, b) => a + b, 0)
+  }
+  parts.start()
+  const stockW = wearAt(5000)
+  parts.fit('chipRace')
+  const raceW = wearAt(5000)
+  check(`DEC-611: engine wear at 5000 rpm WOT equal with the race ECU (${raceW.toExponential(4)}) and stock (${stockW.toExponential(4)})`,
+    stockW > 0 && raceW === stockW && params.engineStockRedlineRPM === 5500 && params.engineRedlineRPM === 6250)
+
+  // DEC-610: the open headers change exactly two things on the engine — the torque curve and the exhaust's sound.
+  const st = engineFor({ engine: 'engineStock' }), hd = engineFor({ engine: 'engineStock', exhaust: 'exhaustHeaders' })
+  const diff = Object.keys({ ...st, ...hd }).filter(k => JSON.stringify(st[k]) !== JSON.stringify(hd[k])).sort()
+  check(`DEC-610: headers change only the torque curve and the exhaust IR, no heat term (${diff.join(', ')})`,
+    diff.join() === 'engineTorqueCurve,exhaustIr' && !Object.keys(PARTS.exhaustHeaders).some(k => /heat|cool|therm/i.test(k)))
+  parts.start()
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')

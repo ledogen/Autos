@@ -1708,7 +1708,8 @@ export class DamageModel {
     const dtr = vehicleState.drivetrain
     if (dtr) {
       const idle    = params.engineIdleRPM || 750
-      const redline = params.engineRedlineRPM || 5500
+      // DEC-611: the STOCK limiter (src/parts.js engineFor), so a raised one gives no wear discount at the same rpm.
+      const redline = params.engineStockRedlineRPM || params.engineRedlineRPM || 5500
       const rpmN    = Math.max(0, ((dtr.engineRPM || idle) - idle) / (redline - idle))
       const loadN   = Math.max(0, Math.min(1, vehicleState.throttle || 0))
       const insult  = Math.pow(rpmN, P.engineRPMExp) * loadN
