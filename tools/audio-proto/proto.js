@@ -71,7 +71,7 @@ export function playStinger (level = 2, at = 0) {
 }
 
 // ── BUMP-STOP CLUNK — a strut bottoming on its rubber stop: a low thump 90 → 50 Hz in 40 ms and a
-//    10 ms metallic click near 2 kHz. `s` 0..1 = closing speed at the stop, normalised.
+//    10 ms metallic click near 2 kHz. `s` 0..1 = closing speed at the stop, normalized.
 export function playBumpStop (s = 0.6, at = 0) {
     const ctx = _live(); if (!ctx) return
     const t = ctx.currentTime + at, g = 0.15 + 0.6 * s, out = _out(ctx, g * _jit(0.15)), p = _jit(0.06)
