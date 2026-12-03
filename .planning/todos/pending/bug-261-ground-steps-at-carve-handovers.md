@@ -159,5 +159,6 @@ BUG-258 (the census and its sheet) · BUG-130
   retired-funnel residual; the census samples 40 chunks per world (31 non-portal steps).
 - 2026-12-03: N1 built in, N2 + both switches deleted, census excludes portal mound faces (b2b82166). 32 worlds (24 + 8 random):
   funnel steps 9.9 → 5.0/world (24 old seeds 8.8 → 4.4; the census samples moved with main's network), all steps 42 → 36.
-  fingerprint-world: surface + carve differ on 3 windows, rest identical; physics identical. Gates, pictures: see the report.
-  Unverified: no drive.
+  fingerprint-world: surface + carve differ on 3 windows, rest identical; physics identical. Cut near portals +0.09 % (8 new
+  seeds). `run-all --changed` 103/103 green (tunnel-x-junction included). Pictures `wip/bug-261/n1/s484467394-{before,after}.png`
+  (main checkout): the toothed wall left of the portal is a smooth slope. Unverified: no drive.
