@@ -12,14 +12,11 @@ lane: engine & world
 # BUG-261: The ground jumps at carve handovers and switchback arm flips
 
 ## Next steps
-**Owner pick (prototype built, nothing lands without it):** which bore-funnel option ships — none / N1 / N2 / N1 + N2.
-Sheets (main checkout, git-invisible): `wip/bug-261-sheets/s1-seed465737683.png` (bend over a portal),
-`s2-seed170475908.png` (bored road meets an open road), `s3-seed308883464.png` (portal line), `before-only.png`
-(the two hairpins and a portal mound face, for the record). Branch `land/bug-261-carve-handover`; both options sit behind
-road params that default off (`boreFunnelUnion` = N1, `boreFunnelPlane` = N2; URL `?boreFunnelUnion=1&boreFunnelPlane=1`).
-Recommended: **N1 alone** — it removes the bore-funnel steps the census finds (11 → 2.2 per world) for +0.1 % cut near
-portals and no new step; N2 fixes nothing the census samples, cuts +3.7 % more near portals and opens short bent bores
-into notches. After the pick: flip the default (or delete the losing branch of code), then option H (hairpin centre).
+**Owner drive:** take a tunnel mouth that sits beside another road (seed 484467394, the portal near (325, −1953) is one)
+and say whether the ground beside the mouth now reads as one earthwork. N1 is the built behaviour (DEC-603); the census no
+longer counts a portal's mound face (DEC-604). After the drive: option H (hairpin centre), and the residual below.
+Residual found 2026-12-03 (not N1's, before = after): at seed 170475908 (−920, −1954) a 7.7 m step on the portal line,
+16 m off the road, where the approach rides FILL: inside the span the funnel returns raw because its floor is above the hill.
 
 ## Summary
 The BUG-258 census found places where the ground itself jumps (a step: more than 0.5 m within 0.1 m), about 76 per world, that none of BUG-258's three fixes touch.
@@ -129,26 +126,28 @@ a bend, so it reaches lower over the chamber — DEC-494 territory); the rest gr
 
 ## Tracker
 - [x] Each cause measured apart (count per world, worst height) — 2026-12-01, 24 random worlds
-- [ ] The 7.5 m step at seed 465737683 (689, 186) gone
-- [ ] Steps per world down, road deck unmoved (0.000 m), MESH == PHYSICS held — N1 prototype: 78 → 67 per world; one function
-  (`_boreSkinCS`) serves physics and the mesh carve table
-- [x] Before/after sheet on random seeds — 2026-12-01, `wip/bug-261-sheets/` (main checkout), three bore sites × 4 variants
-- [ ] Owner pick: none / N1 / N2 / N1 + N2
+- [ ] The 7.5 m step at seed 465737683 (689, 186) gone — 2026-12-03: worst jump within 3 m 8.05 → 4.44 m; a 1.43 m
+  bend-sweep funnel step stays there (the N2 case, not built)
+- [x] Funnel steps per world down, road deck unmoved, MESH == PHYSICS held — 2026-12-03, 32 worlds: 9.9 → 5.0 bore-funnel
+  steps per world, no new step anywhere; mesh vs height query ≤ 1.4e-5 m at every handover; window delta 0
+- [x] Before/after sheet on random seeds — 2026-12-01, `wip/bug-261-sheets/` (main checkout)
+- [x] Owner pick — N1 alone (DEC-603); N2 deleted
+- [x] Census stops counting the portal mound face (DEC-604)
+- [ ] Owner drive past a tunnel mouth beside another road
 
 ## Decisions
 Orchestrator, 2026-12-01: prototype both N1 and N2 behind params (off = today), sheets for the owner. The pick is the owner's.
+DEC-603 (owner, 2026-12-03): N1 alone ships. DEC-604 (owner, 2026-12-03): a portal's mound face is designed, not a step.
 
 ## Open questions
-- Is the portal mound face (43 per world, 7–9 m, at the portal line behind the collar) accepted as designed (BUG-81 item 5)? The
-  census counts it apart and does not call it a defect.
+- The fill-at-portal step (seed 170475908 (−920, −1954), 7.7 m): a new cause, not yet a design question.
 
 ## Links
 BUG-258 (the census and its sheet) · BUG-130
 
 ## Files
-`src/road.js` (`_sampleCarve` bore loop, `_boreSkinCS`, `_boreNotchCS`, `_carveCrossSectionBlended` rival loop,
-`_resolveRoadSurface` rival weights) · `src/terrain.js` (carve table calls `_boreSkinCS`) · `data/ranger.js` (`boreFunnelUnion`,
-`boreFunnelPlane`) · `src/main.js` (URL override) · `test/bug261-step-census.mjs` (rainy-day census by cause, `BORE=n1|n2|n1n2`)
+`src/road.js` (`_boreNotchCS`, `_boreSkinCS`, `_carveCrossSectionBlended` rival loop) · `src/terrain.js` (carve table calls
+`_boreSkinCS`) · `test/bug261-step-census.mjs` (rainy-day census by cause; the summary leaves portalMound out, DEC-604)
 
 ## Log
 - 2026-11-24: minted from the BUG-258 study's report.
@@ -158,3 +157,7 @@ BUG-258 (the census and its sheet) · BUG-130
 - 2026-12-01: prototypes N1 + N2 behind params (7ffc70ee..8cceef0a); off = fingerprint-world ALL IDENTICAL. Census/costs above;
   sheets `wip/bug-261-sheets/` (main checkout; data + scripts in its `data/`). Gates: see the report. Unverified: no drive; N1
   retired-funnel residual; the census samples 40 chunks per world (31 non-portal steps).
+- 2026-12-03: N1 built in, N2 + both switches deleted, census excludes portal mound faces (b2b82166). 32 worlds (24 + 8 random):
+  funnel steps 9.9 → 5.0/world (24 old seeds 8.8 → 4.4; the census samples moved with main's network), all steps 42 → 36.
+  fingerprint-world: surface + carve differ on 3 windows, rest identical; physics identical. Gates, pictures: see the report.
+  Unverified: no drive.
