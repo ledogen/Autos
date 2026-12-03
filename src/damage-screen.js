@@ -691,7 +691,7 @@ export class DamageScreen {
         + j.loose.map(r => row(`data-inv="${r.index}"`, r.ok, T?.index === r.index, NEUTRAL, r.name, r.flat, r.line)).join('')
         + `</div>`
     }
-    if (j.about) h += `<div class="dp-about">${j.about}</div>`
+    if (j.about && !DIAGNAV) h += `<div class="dp-about">${j.about}</div>`   // FEAT-336 prototypes: it reads in the pane instead (_setHover)
     const what = T == null ? null : T.track ? TRACKS[T.track].label : T.corner != null ? CORNER_NAME[T.corner]
       : j.loose.find(r => r.index === T.index)?.name
     h += what
@@ -883,6 +883,7 @@ export class DamageScreen {
     if (DIAGNAV === 3) this._setTab(SYSTEMS.findIndex(([, a, b]) => ORDER.indexOf(this._start) >= a && ORDER.indexOf(this._start) < b), false)
     this._listKey = ''
     this.screen.querySelector('.ds-keys').textContent = this._job ? '▴ ▾ choose · A picks' : NAV_HINT[DIAGNAV]
+    if (this._job) this._setHover(null)   // the job's own line (the spare's condition) fills the pane until a corner is pointed at
   }
 
   /** 3: show tab t (mouse click or ◂▸); the drawing dims every part outside it. */
@@ -936,7 +937,7 @@ export class DamageScreen {
     const all = () => [...this.parts, ...this.listEl.children]
     if (this._hover) for (const el of all()) if (el.dataset.track === this._hover) el.classList.remove('hot')
     this._hover = id
-    if (!id) { this.paneEl.innerHTML = PANE_EMPTY; return }
+    if (!id) { this.paneEl.innerHTML = DIAGNAV && this._job?.about ? `<div class="dp-about">${this._job.about}</div>` : PANE_EMPTY; return }
     for (const el of all()) if (el.dataset.track === id) el.classList.add('hot')
     this._fillPane(id)
   }
