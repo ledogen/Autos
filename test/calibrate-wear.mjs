@@ -82,7 +82,7 @@ const FWD_Z = -1   // front wheels sit at negative z
 /**
  * Run a scenario and return the MEAN per-step tire insult and brake-torque sums, in exactly the
  * units src/damage.js integrates. `hold` is re-applied every step so the state does not decay away
- * from the driving condition we are trying to characterise.
+ * from the driving condition we are trying to characterize.
  */
 function measure (label, hold, steps) {
   const vs = clone(settled)

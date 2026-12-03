@@ -7,7 +7,7 @@
 // What is asserted:
 //   1. ORDERING — the scores rank the way a person would rank the places. This is the real gate;
 //      the absolute numbers are tuning and are allowed to move.
-//   2. A FLAT PLAIN IS NOT A VIEW. It is open and it sees for kilometres, so any AZIMUTHAL measure
+//   2. A FLAT PLAIN IS NOT A VIEW. It is open and it sees for kilometers, so any AZIMUTHAL measure
 //      of openness scores it well — and since a plain also scores full flatness, that would make
 //      featureless ground the best campsite in the world. The angular weighting is what stops it:
 //      what you are actually looking at on a plain is grass 40 m away. If someone re-reads the score
@@ -24,7 +24,7 @@ let fails = 0
 const ok = (cond, msg) => { if (!cond) { fails++; console.log(`  FAIL  ${msg}`) } else console.log(`  ok    ${msg}`) }
 
 // ── Synthetic landscapes ───────────────────────────────────────────────────────────────────────
-// Each is height(x,z) in metres, centred on the origin unless stated.
+// Each is height(x,z) in meters, centered on the origin unless stated.
 
 const plain = () => 0
 

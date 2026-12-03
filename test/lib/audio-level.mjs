@@ -1,7 +1,7 @@
 // test/lib/audio-level.mjs — BUG-294: pure-node level measurement of the shipped audio takes.
 // Decodes assets/audio/**.flac with ffmpeg (a dev tool, not a dependency of the game), returns
 // per-channel float arrays, rms/peak in dBFS, and the engine chain's muffler convolution (the stock IR,
-// unnormalised, exactly as engine-audio.js loads it).
+// unnormalized, exactly as engine-audio.js loads it).
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

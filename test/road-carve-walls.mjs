@@ -39,7 +39,7 @@ const ONLY = (argv.find((a) => a.startsWith('--window=')) || '').split('=')[1]
 const HW = P.roadHalfWidth ?? 5
 const SH = P.roadShoulderWidth ?? 2.5
 const CUT = P.roadCutSlope ?? 1.0
-const GENTLE = 0.6       // raw rise per metre (31°) — steeper raw ground explains a steep carve
+const GENTLE = 0.6       // raw rise per meter (31°) — steeper raw ground explains a steep carve
 const TOL = 0.25         // m per m — composition may not add more than this to the steeper bank
 const deg = (g) => (Math.atan(g) * 180 / Math.PI).toFixed(0)
 let comp = 0, single = 0, overlap = 0, fails = 0

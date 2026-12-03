@@ -7,7 +7,7 @@
 //              the culler saw different crossings — a real network-character change.
 //   GEOMETRY   for each kept run, lateral deviation between the two centerlines (directed
 //              sample→nearest-segment distance, both directions, mean + max). This is "did the
-//              road move on the hillside", in metres.
+//              road move on the hillside", in meters.
 //   CHARACTER  aggregate stats recomputed per dump from the polylines: length, curvature-band
 //              share (sweep/gentle/medium/hairpin — length-weighted), straight-span share,
 //              grade p95/max. These are the road-character.mjs numbers the feel was tuned on

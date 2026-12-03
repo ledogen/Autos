@@ -6,7 +6,7 @@
 // 40 m short of it. Each step runs what main.js runs: debris.beforeStep → stepPhysics (8 engine substeps) → debris.update.
 // States, each timed per step (ms, median and p99):
 //   rest   — 300 steps of the settled pile;
-//   blast  — every rock kicked 6 m/s out from the pile centre + 3 m/s up, then 15 s (the awake share every 0.5 s);
+//   blast  — every rock kicked 6 m/s out from the pile center + 3 m/s up, then 15 s (the awake share every 0.5 s);
 //   plough — the pile re-settled, the truck driven through it at 30 km/h by pure pursuit, 8 s.
 // The engine's own profile (b3World_GetProfile: broad phase `pairs`, narrow phase `collide`, `solve`) is read through a
 // module hook that adds one getter to physics-engine.js AS IT LOADS (src/ is not edited; the game never sees it).
@@ -215,9 +215,9 @@ function settle (hs, maxS = 30) {
   return +((k + 1) / 60).toFixed(1)
 }
 
-// R (lever mode): a charge's reach — only rocks within R m of the centre, Δv falling linearly to 0 at R. Default: the whole pile.
+// R (lever mode): a charge's reach — only rocks within R m of the center, Δv falling linearly to 0 at R. Default: the whole pile.
 function blast (hs, R = Infinity) {
-  // Centre: the pile's middle, 0.5 m under the deck. Δv 6 m/s radial (XZ) + 3 m/s up, as an impulse m·Δv.
+  // Center: the pile's middle, 0.5 m under the deck. Δv 6 m/s radial (XZ) + 3 m/s up, as an impulse m·Δv.
   const mid = at(run.s + Math.ceil(hs.length / (COLS * LAYERS)) * PITCH / 2), cy = deckY(mid.x, mid.z) - 0.5
   const p = new THREE.Vector3(), qq = new THREE.Quaternion()
   for (const h of hs) {

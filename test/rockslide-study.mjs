@@ -2,9 +2,9 @@
 //
 // Planar slopes: a static box face at θ meeting a flat road box at its toe (x = 0, the slope rises toward −x).
 // The deck starts SHOULDER m past the toe (a cut's toe sits ~3 m out from the deck edge on the seeds, see the
-// ticket), the near lane centre 2.5 m further, the far deck edge 10 m on. A batch of 5–15 slide rocks
+// ticket), the near lane center 2.5 m further, the far deck edge 10 m on. A batch of 5–15 slide rocks
 // (src/rockslide.js rockGeo: the scatter's medium-rock blob, granite) is dropped in a 3 m patch on the face, its
-// centre H m above the toe, with v0 down the fall line. Per rock: the time it reaches the near lane, the spread
+// center H m above the toe, with v0 down the fall line. Per rock: the time it reaches the near lane, the spread
 // along the road there, and where it ends up.
 //
 // Run: node test/rockslide-study.mjs [--quick]       (the full grid is ~216 cells × 3 batches)
@@ -17,7 +17,7 @@ import { mulberry32 } from '../src/seed.js'
 const DT = 1 / 60, SUB = 8, SIM_S = 14
 export const SHOULDER = 3, LANE = SHOULDER + 2.5, FAR = SHOULDER + 10
 
-/** Bbox-centred hull points + bounding radius of a rock geo. */
+/** Bbox-centered hull points + bounding radius of a rock geo. */
 export function hullOf (geo) {
   const pts = Float32Array.from(geo.attributes.position.array)
   let r = 0; for (let i = 0; i < pts.length; i += 3) r = Math.max(r, Math.hypot(pts[i], pts[i + 1], pts[i + 2]))
@@ -25,7 +25,7 @@ export function hullOf (geo) {
 }
 
 /**
- * Lay n rocks in a patch: returns centres in the patch frame (u along the fall line, w across, h off the face),
+ * Lay n rocks in a patch: returns centers in the patch frame (u along the fall line, w across, h off the face),
  * non-overlapping by bounding sphere, a second layer above when the patch is full.
  */
 export function patchLayout (rocks, rng, patch = SLIDE.patchM) {
@@ -58,7 +58,7 @@ export async function planarBatch ({ deg, H, radius, v0, n, seed, axis = SLIDE.a
   const L = H / Math.sin(th) + 6
   // Face: a 1 m thick box whose top face is the slope, from 1 m below the toe to L up it.
   const half = { x: L / 2 + 0.5, y: 0.5, z: 20 }
-  const mid = (L - 1) / 2   // slope distance of the box centre from the toe
+  const mid = (L - 1) / 2   // slope distance of the box center from the toe
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -th)
   const face = eng.createBody({ type: 'static',
     position: { x: -mid * Math.cos(th) - nrm.x * 0.5, y: mid * Math.sin(th) - nrm.y * 0.5, z: 0 }, quaternion: { x: q.x, y: q.y, z: q.z, w: q.w } })
@@ -71,7 +71,7 @@ export async function planarBatch ({ deg, H, radius, v0, n, seed, axis = SLIDE.a
     const h = hullOf(rockGeo(r, rng, axis)); return { ...h }
   })
   const lay = patchLayout(kinds, rng)
-  const sPatch = H / Math.sin(th)   // patch centre, slope distance from the toe
+  const sPatch = H / Math.sin(th)   // patch center, slope distance from the toe
   const down = { x: Math.cos(th), y: -Math.sin(th) }
   const bodies = kinds.map((k, i) => {
     const o = lay[i], s = sPatch - o.u

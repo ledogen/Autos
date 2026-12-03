@@ -45,7 +45,7 @@ const f2 = (v) => (v == null ? '  n/a' : (v >= 0 ? ' ' : '') + v.toFixed(2))
 // quality,par_ms) and we derive the same summaries here — keeping stored runs raw (runs/README.md).
 const FLAT_GRADE = 0.005          // |grade| below this reads as level, not slope
 function features (r) {
-  if (r.terrain && r.corners) {   // /1: pre-summarised
+  if (r.terrain && r.corners) {   // /1: pre-summarized
     const c = r.corners.pct_by_radius ?? {}
     return {
       pct_downhill: r.terrain.pct_downhill, pct_uphill: r.terrain.pct_uphill, net_m: r.terrain.net_m,
@@ -115,7 +115,7 @@ if (unlabelled.length) console.log(`  (${unlabelled.length} run(s) with no felt 
 // mixed mean read 0.805 ("too loose") purely because most of the corpus predates the re-anchor.
 const onPar = runs.filter(r => r.felt === 'par' && refKey(r) === current).map(r => r.result.ratio)
 console.log('')
-// [RE-CENTRED 2026-08-16] The band used to sit on 1.0, because par was the drive a felt-par run
+// [RE-CENTERED 2026-08-16] The band used to sit on 1.0, because par was the drive a felt-par run
 // was meant to match. Par is the C/D boundary now — the slowest PASS — so a felt-par drive should
 // clear it with room and land mid-C, ~0.88 (the same target calibrate-par.mjs fits against). A
 // felt-par drive arriving AT 1.0 no longer reads as "well calibrated"; it means the player is

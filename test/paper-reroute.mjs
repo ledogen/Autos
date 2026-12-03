@@ -132,17 +132,17 @@ const N = base.customers.length
         check('…and never re-adds one already delivered',
             delivered.every(c => !got.has(c.id)))
 
-        // WHAT THE PLAYER WOULD DRIVE BY IGNORING THE RE-PLAN: the metres still ahead of them on
+        // WHAT THE PLAYER WOULD DRIVE BY IGNORING THE RE-PLAN: the meters still ahead of them on
         // the ORIGINAL line, measured along its own baked polyline from the nearest vertex to the
         // origin. Comparing the re-plan against another re-plan would be a tautology; this is the
         // real alternative.
         //
-        // The 2 % slack is honest rather than defensive. The DP minimises the planner's graph
+        // The 2 % slack is honest rather than defensive. The DP minimizes the planner's graph
         // metric — chord for whole edges, true arc for split ones, deliberately mixed (see
         // planTourJob) — while `distance` here is computePar's true arc over the routed segments.
         // Optimal in the first is not identically optimal in the second, so a hairline overshoot is
-        // a metric artefact and not a regression. A re-plan that came out MEANINGFULLY longer would
-        // mean the optimiser is being handed the wrong graph, and that is what this catches.
+        // a metric artifact and not a regression. A re-plan that came out MEANINGFULLY longer would
+        // mean the optimizer is being handed the wrong graph, and that is what this catches.
         const cum = base.polyCum, poly = base.poly
         let bi = 0, bd = Infinity
         for (let i = 0; i < poly.length; i++) {
@@ -192,9 +192,9 @@ const N = base.customers.length
 // So: sweep every jump point across the tier ladder in two worlds and assert the DISTRIBUTION.
 // Measured over 4 seeds × 39 scenarios with the corrected metric — median gain 20.5/25.7/31.5/46.1%,
 // worst single scenario −1.3%, and zero scenarios below −2% anywhere. The per-scenario floor reuses
-// the same 1.02 metric-artefact slack as the mid-route check above (the DP minimises the planner's
+// the same 1.02 metric-artifact slack as the mid-route check above (the DP minimizes the planner's
 // mixed chord/arc graph metric while `distance` is computePar's true arc, so a hairline overshoot is
-// an artefact; a large one is a real regression).
+// an artifact; a large one is a real regression).
 //
 // [2026-09-09 merge train] The "typical gain" bars (median >10 %, >5 % on 60 % of scenarios) were
 // fitted ~2x under the weakest of those four medians — and the very next worldgen change broke the
@@ -299,7 +299,7 @@ const N = base.customers.length
 // you came, and the chevrons pointing at customer two light up again. The cause was not the chevron
 // code — `advanceProgress` is a nearest-point projection, not a ratchet, so driving back walks `s`
 // backwards quite correctly. The cause was that the LINE still had the served porches on it,
-// because an in-order delivery deliberately skipped the re-plan as an optimisation.
+// because an in-order delivery deliberately skipped the re-plan as an optimization.
 //
 // So the property to hold is not "re-plan when the order is wrong". It is this one, and it is
 // checked here through the live system rather than the planner, because the trigger is what broke.

@@ -46,7 +46,7 @@ const EDGE_TOL = CLEAR + Math.sin(MAX_CAMBER) * DLAT + 0.06
 // road-smoothness longitudinal gate + the junction angular-step probes), so its lateral "step" across the
 // banked ramp is a measurement artifact, not a tear. Within PLAZA_R of a node we therefore relax the flat
 // tolerance to PLAZA_TOL — chosen just above the measured max banked-ramp step (≈0.54 m across all seed-6/7
-// junctions) so a genuine mesh tear (multi-metre, or the ≈0.5 m BUG-15 cliff on a NON-plaza ribbon) is still
+// junctions) so a genuine mesh tear (multi-meter, or the ≈0.5 m BUG-15 cliff on a NON-plaza ribbon) is still
 // caught. Everywhere ≥ PLAZA_R the gate stays fully strict (FLAT_TOL); the blend is faded out by then
 // (road.js JN_FADE_OUT), so this exemption changes NO verdict off the plaza — verified against the pre-blend
 // surface, where there are zero flat-zone violations at ANY distance.
@@ -85,7 +85,7 @@ const log = (ok, name, msg) => {
 for (const seed of SEEDS) {
     const road = new RoadSystem(seed, RANGER_PARAMS)
     road.update(new THREE.Vector3(0, 0, 0))
-    // Node-junction centres for the plaza exemption (window-invariant, cached by _networkRev).
+    // Node-junction centers for the plaza exemption (window-invariant, cached by _networkRev).
     road._detectNodeJunctions()
     const nodePts = [...road._nodeJunctions.values()].map(n => ({ x: n.pos.x, z: n.pos.z }))
     const inPlaza = (x, z) => {
@@ -118,7 +118,7 @@ for (const seed of SEEDS) {
             // FEAT-68 (2026-08-19): skip stations where a DIFFERENT run passes inside the sweep's
             // reach. This gate's invariant is that a run's OWN shoulder is laterally continuous;
             // where two approaches converge near a shared junction node (naive meets — junction
-            // geometry is deferred by the ticket) the sweep crosses onto the neighbour's apron and
+            // geometry is deferred by the ticket) the sweep crosses onto the neighbor's apron and
             // the seam between two carve heights reads as a step. That seam is the junction pass's
             // work item, not a shoulder tear (measured: both historical failures sat 4-8 m from a
             // second run at node 1,-1,1's approaches).
@@ -175,12 +175,12 @@ for (const seed of SEEDS) {
                         // 65 over CHUNK_SIZE 64) via bilinear interpolation — so an analytic discontinuity
                         // narrower than a station-to-station arc step can exist in this pinned formula yet
                         // never surface in what ships (no grid vertex has to land in a sliver that thin, and
-                        // bilinear interpolation from its normal neighbours dilutes it even if one does).
+                        // bilinear interpolation from its normal neighbors dilutes it even if one does).
                         // Confirmed case: roadWOver 19000 flagged (884,908) seed 6, a single-station spike
                         // (2.83 m) that was already back under 0.25 m one ARC_DS station later — i.e. an
                         // isolated numerical singularity in the formula, not a sustained tear. Verified
                         // directly against the live game (drive-through + screenshots, 2026-07-27): no felt
-                        // defect. Re-check any violation a couple of metres further along the SAME run at a
+                        // defect. Re-check any violation a couple of meters further along the SAME run at a
                         // freshly pinned station; only count it if the step still reproduces there.
                         if (step - tol > 0) {
                             const cfx = fx + (tx / tl) * ARC_CONFIRM, cfz = fz + (tz / tl) * ARC_CONFIRM

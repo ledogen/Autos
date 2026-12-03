@@ -2,7 +2,7 @@
 //
 // Owner, 2026-11-07: "I just spawned into the story mode, skipped the tutorial, and found my truck parked over the
 // cinder block fire pit. I was literally completely immobilized because I couldn't drive off of it." The skip seated
-// the truck on mom's pad, 2.8 m in from its centre, which is her trailer's YARD: the lawn furniture's strips either
+// the truck on mom's pad, 2.8 m in from its center, which is her trailer's YARD: the lawn furniture's strips either
 // side of the door path. poi.js startSeat now parks it in the road's near lane in front of any POI with a yard.
 //
 // The starts (poi.js startSeat, which main.js _seatAt seats): the burger joint (a played opening: the run starts
@@ -19,7 +19,7 @@
 //
 //   4. FEAT-318 (DEC-474): every POI that answers the brake (a job giver, mom's) has a parking spot, never a circle; each
 //      SHOULDER STRIP is at least 2.5 Ranger lengths by 2 widths, no point of it (a 0.5 m grid) is inside the travel
-//      lanes of ANY road (< roadHalfWidth from its centreline), and it overlaps no POI solid and no solid prop — the
+//      lanes of ANY road (< roadHalfWidth from its centerline), and it overlaps no POI solid and no solid prop — the
 //      first three start seats now stand in their strips.
 //
 // Seeds: the report's shape, 1701194613 (the old seat on her propane tank), 1 and 1780111592, plus two RANDOM seeds
@@ -127,7 +127,7 @@ function region (s) {
   return { poi, propsNear, road }
 }
 
-/** What blocks a seat (or any plan rectangle `t`): POI solids by exact overlap; a solid prop whose centre is within its
+/** What blocks a seat (or any plan rectangle `t`): POI solids by exact overlap; a solid prop whose center is within its
  *  own radius of the footprint. */
 function blockers (solids, propsNear, seat, t = truck(seat)) {
   const hits = solids.filter(r => overlap(t, r)).map(r => r.what)

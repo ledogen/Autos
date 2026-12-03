@@ -1,10 +1,10 @@
 // RAINY-DAY (BUG-277) — not a gate. The bank-reversal bump on plain road: census, closed-form check, candidate cures.
 //
 // WHAT IS MEASURED. The tire deck the struts ride (terrain analyticHeight, potholes off) along every run of the alpha
-// region (REGION_RADIUS_M disc round the spawn probe base), every 0.5 m, at the centre line and at two wheel-track
-// pairs: the truck centred on the road (±half track, 0.715 m) and the truck in its lane (outer wheel at 2.5 + 0.715 =
+// region (REGION_RADIUS_M disc round the spawn probe base), every 0.5 m, at the center line and at two wheel-track
+// pairs: the truck centered on the road (±half track, 0.715 m) and the truck in its lane (outer wheel at 2.5 + 0.715 =
 // 3.215 m). PLAIN road only: ≥ END m from a run's ends (connector mouths, junction blends), the camber profile equal to
-// the run's own slew march (no junction / crossing / story-cut ease), and the centre line on this run's own deck.
+// the run's own slew march (no junction / crossing / story-cut ease), and the center line on this run's own deck.
 //   bump(L)  a track's height minus the mean of the two heights L/2 either side (an L straightedge's mid-ordinate).
 //            L = 8 m is the bars' straightedge (DEC-461, connector-bend-bumps: 10 / 15 cm); L = 3 m ≈ the wheelbase
 //            (2.85 m). Implied vertical acceleration at V: v²·κ with κ = 8·bump/L² (the circle through the 3 points).
@@ -13,7 +13,7 @@
 // limit (roadCamberRate) starts or stops binding. Closed form for a corner with ≥ L/2 of slew on its slewing side:
 //   bank bump = l·r·L/4·cos(bank)   (a grade break of l·r on the track; r = 1.5 °/m → 0.0262 rad/m)
 // CURES are patched inside this script only (the measured deck ± l·(sin θcure − sin θ)): roadCamberRate 1.0 / 0.75, a
-// centred moving average of the current bank over Lb (rounds every corner with a parabola: C1, same rate), and a
+// centered moving average of the current bank over Lb (rounds every corner with a parabola: C1, same rate), and a
 // smoothstep over each rate-limited stretch (C1, same length), all applied to the UNROUNDED march (camberRoundM 0); since
 // BUG-277 src rounds the bank's corners over 16 m (row 'built'), and slew corners are located on the unrounded march. Cost: the shortfall of the bank's lateral support
 // against its own target, g·(tan θtarget − tan θ) on the target's side (speed-independent: a bank carries g·tan θ).
@@ -75,7 +75,7 @@ function sampleRun (road, T, k, e, opts = {}) {
   const plain = new Uint8Array(n), rp = {}
   for (let i = 0; i < n; i++) {
     s[i] = i * H
-    // BUG-292: the wheel point rides the analytic centre line (the curve physics and the ribbon use). The old frame (the
+    // BUG-292: the wheel point rides the analytic center line (the curve physics and the ribbon use). The old frame (the
     // polyline + the ±0.25 m chord's normal) swung by φ at each vertex, so its off-centre point jumped 2·l·tan(φ/2) along
     // the road: a fake step of that × grade (up to 58 cm in lane at 19° / 38 %), never in the deck.
     let c, tx, tz
@@ -179,7 +179,7 @@ for (const S of SEEDS) {
     const r = sampleRun(road, T, k, e, { cx, cz })
     const offs = []; for (let i = 0; i < r.n; i++) if (r.plain[i]) offs.push(r.yc[i] - r.gy[i])
     if (offs.length < 20) continue
-    const off = pct(offs, 0.5)   // the deck check: the centre line is this run's own deck (gradeY + crown/clearance)
+    const off = pct(offs, 0.5)   // the deck check: the center line is this run's own deck (gradeY + crown/clearance)
     for (let i = 0; i < r.n; i++) if (r.plain[i] && Math.abs(r.yc[i] - r.gy[i] - off) > 0.03) r.plain[i] = 0
     RUNS++
     let pn = 0; for (let i = 0; i < r.n; i++) pn += r.plain[i]

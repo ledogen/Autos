@@ -4,9 +4,9 @@
 //
 // The real driver (src/pad-rumble.js stepPadRumble + flushPadRumble, with a fake pad that records every playEffect) and the
 // real contact one-shots (contact-audio.js: bump stops, landings) behind the real physics, on the real world (world rig:
-// road trimesh, terrain, props), the autopilot (src/autopilot.js, the bench's mode: centreline, a dead end jumps) on asphalt at 60 and 80 km/h. Every effect the pad
-// gets while no kick is ringing, no tyre slides and the truck is on asphalt must be silent (0 / 0 or a reset). Then the
-// events: a handbrake slide on flat ground, and a flat tyre, each command a non-zero effect.
+// road trimesh, terrain, props), the autopilot (src/autopilot.js, the bench's mode: centerline, a dead end jumps) on asphalt at 60 and 80 km/h. Every effect the pad
+// gets while no kick is ringing, no tire slides and the truck is on asphalt must be silent (0 / 0 or a reset). Then the
+// events: a handbrake slide on flat ground, and a flat tire, each command a non-zero effect.
 import * as THREE from 'three'
 let simMs = 0
 globalThis.performance.now = () => simMs   // the driver's clocks (send rate, kick decay, staleness) on sim time
@@ -85,7 +85,7 @@ for (const kmh of [60, 80]) {
 }
 w.dispose?.()
 
-// The events, on flat ground (test/lib/flat-drive.mjs): a handbrake slide, then a flat tyre. Each must command an effect.
+// The events, on flat ground (test/lib/flat-drive.mjs): a handbrake slide, then a flat tire. Each must command an effect.
 const fire = async (name, opts, flat) => {
   sent.length = 0
   let t = 0

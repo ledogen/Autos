@@ -6,8 +6,8 @@
 // per QUAL-29 the A/B reference is main as it stands, not the v1-at-reanchor column).
 //
 // For every unordered pair of registered runs it finds the maximal SHARED SPANS — stretches where
-// the two centrelines stay within mergeProxM (18 m, the shared-earthworks distance) — and reports:
-//   - how many pairs share ground at all, and how many metres in total
+// the two centerlines stay within mergeProxM (18 m, the shared-earthworks distance) — and reports:
+//   - how many pairs share ground at all, and how many meters in total
 //   - the span-length distribution, split node-anchored vs mid-span
 //   - the outcome each sharing pair actually got: MERGE / SHOVE / NOTHING
 //
@@ -25,7 +25,7 @@
 // so the two directions agree to within a sample; separation never exceeds 18 m by construction.
 //
 // Rainy-day script, NOT a gate — it measures, it does not assert. Multi-seed is the point: a
-// single seed explains the mechanism but cannot say whether a later change generalises.
+// single seed explains the mechanism but cannot say whether a later change generalizes.
 // USAGE: node test/route-sharing-census.mjs [seed,seed,...] [radius]
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'

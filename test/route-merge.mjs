@@ -40,7 +40,7 @@ function collinearOverlap(a, b, band) {
       if (Math.abs(dot) > 0.95) { covered++; break }   // ~18° = "parallel"
     }
   }
-  return covered * SAMPLE   // metres of A that lie on top of B
+  return covered * SAMPLE   // meters of A that lie on top of B
 }
 
 function analyze(seedStr) {

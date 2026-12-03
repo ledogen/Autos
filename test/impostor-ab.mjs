@@ -5,7 +5,7 @@
 // (setLodRing(0) — everything beyond the camera chunk renders impostor quads). Saves the PNG
 // pairs for eyeballing and computes in-page pixel metrics over the CHANGED region (the pixels
 // the swap actually touched): changed-pixel count, mean RGB of each side, and centroid shift —
-// i.e. "how wrong is the billboard's colour/brightness/position vs the real prop".
+// i.e. "how wrong is the billboard's color/brightness/position vs the real prop".
 //
 // PREREQ: dev server for the checkout under test (worktree: `npm run dev -- --port 8031`).
 // USAGE:

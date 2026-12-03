@@ -76,7 +76,7 @@ let prevW = Infinity, worst = 0, worstH = 0
 for (let h = 18; h <= 21; h += 1 / 30) { const w = at(h, 0.25) * renderer.toneMappingExposure; if (w / prevW > worst) { worst = w / prevW; worstH = h } prevW = w }
 check('the evening land never brightens 18:00 → 21:00 (2-min steps)', worst <= 1.0005, `${hm(worstH)} rose ×${worst.toFixed(4)}`)
 // FEAT-180 r5 (owner 11-14: "the yellow green fog is sweet when looking into the sun but jarring when looking away"): at
-// 05:43 and its sunset mirror the horizon row opposite the sun is near grey (chroma = (max − min) / max of the linear LUT
+// 05:43 and its sunset mirror the horizon row opposite the sun is near gray (chroma = (max − min) / max of the linear LUT
 // texel; 1.0 with duskAway 0, its blue clipped to 0), and the row toward the sun is within 2 % of it (the nearest
 // column sits up to 2.8° off the sun's azimuth, so it is desaturated by (1 − cos) / 2 of that).
 const horizonTexel = (h, da) => {

@@ -10,14 +10,14 @@
 //                            (residual = hairpin-apex geometry).
 //   2. SEAM-PARAM-ROBUST   — Road Overhaul: now that the ribbon samples ONE continuous, arc-length-
 //                            EXACT primitive centerline (CenterlineCurve) per run, the seam is small
-//                            under BOTH the uniform-u and cumulative-XZ parameterisations. The old
+//                            under BOTH the uniform-u and cumulative-XZ parameterizations. The old
 //                            FIX-ENGAGED check asserted cumulative-XZ was ≥2× better than uniform-u —
 //                            that gap only existed because the Catmull-Rom slice spline was NOT arc-
 //                            length-uniform (it overshot, BUG-12). With the fold fixed at the source
 //                            (the exact centerline) that compensation is structurally unnecessary;
-//                            this gate now guards that both parameterisations stay below the floor.
+//                            this gate now guards that both parameterizations stay below the floor.
 //   3. RIBBON-MATCHES-CARVE— ribbon arcS (cumulative-XZ) and carve arcS (cumulative-XZ) resolve the
-//                            SAME gradeY at the same world point (<0.1 m); vs metres if carve were
+//                            SAME gradeY at the same world point (<0.1 m); vs meters if carve were
 //                            left uniform-u → the truck would sink through the visual road.
 //
 // The arcS→gradeY model below is byte-identical to test/seam-grade.mjs (which was validated against
@@ -49,7 +49,7 @@ function makeGradeY(np) {
     }
 }
 
-// Worst tile-seam step in rendered centerline Y for a given arcS parameterisation (verbatim seam-grade).
+// Worst tile-seam step in rendered centerline Y for a given arcS parameterization (verbatim seam-grade).
 // A "seam" = two near-coincident XZ verts from DIFFERENT tiles whose arcS is near-equal (<8 m) — a true
 // tile boundary, not a switchback/hairpin stack.
 function seamWorst(dump, useXZ) {
@@ -78,7 +78,7 @@ function seamWorst(dump, useXZ) {
 }
 
 // Worst gap between the ribbon Y (always cumulative-XZ) and the carve surface Y (nearest-XZ sample's
-// arcS under `carveUseXZ`). Both cumulative-XZ → 0 gap; carve uniform-u → metres (sink-through). Verbatim.
+// arcS under `carveUseXZ`). Both cumulative-XZ → 0 gap; carve uniform-u → meters (sink-through). Verbatim.
 function ribbonVsCarve(dump, carveUseXZ) {
     const gradeY = makeGradeY(dump.networkPoints)
     const build = (useXZ) => {

@@ -17,7 +17,7 @@
 // FEAT-299 (DEC-437): every zone is ONE piece of road (its stretches joined through shared nodes, found
 // here by union-find) holding its target road (± 1 m), or the whole of its road piece when that is shorter.
 //
-//   node test/camp-reach.mjs --seeds=1,6,7                 other seeds (`seed@x:z` pins the region centre)
+//   node test/camp-reach.mjs --seeds=1,6,7                 other seeds (`seed@x:z` pins the region center)
 //   node test/camp-reach.mjs --report --caps=1500,2000     before, and after a fill at each cap (never fails)
 //
 // Heavy: routes a full 2800 m region per seed (~15 s each).

@@ -41,7 +41,7 @@ function streamSpawnRegion (seedStr) {
 
 // BUG-127: a run's centerline runs on into its node, but inside a junction end's trim the ribbon is not drawn (the pad
 // is, or at a deg-2 bend the connector strip), and at a sharp bend the line crosses the gravel outer corner, then
-// climbs the connector's real kerb. A step counts only between two samples that both stand on drawn asphalt.
+// climbs the connector's real curb. A step counts only between two samples that both stand on drawn asphalt.
 function drawnAt (road, terr, x, z) {
   const hw = P.roadHalfWidth ?? 5, raw = terr.rawHeightWorld(x, z), nr = road._resolveRoadSurface(x, z)
   if (nr) {

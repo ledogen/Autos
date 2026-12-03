@@ -1,6 +1,6 @@
 // test/paper-guide-keep.mjs — BUG-212 (owner 2026-11-17: "the GPS map line gets kind of confused especially for missions
 // with multiple stops"). Measured by test/gps-multistop-census.mjs: two owed houses whose road points nearly coincide tie the
-// shortest remaining tour to the metre, so the guide's re-plan every RR_PARAMS.tourS swapped them every second or two, and
+// shortest remaining tour to the meter, so the guide's re-plan every RR_PARAMS.tourS swapped them every second or two, and
 // the GPS leg (and its turn arrow) jumped between the two. planTourJob now keeps the order being followed unless a new
 // tour beats it by more than RR_PARAMS.keepM. Seed 24's story region (seed 1's until BUG-258), Larry's 4-house round driven from the spawn: a driver that follows the GPS
 // 20 m a re-plan (one tourS at ~20 m/s) never sees the leg's target come back to a house it left without a delivery — and,

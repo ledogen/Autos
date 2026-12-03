@@ -1,7 +1,7 @@
 // test/fingerprint-world.mjs — full-precision WORLDGEN fingerprint, for proving a refactor is
 // output-identical (review-2, S-80). Rainy-day script, NOT a gate.
 //
-// For six fixed (seed, centre, radius) windows it builds the road network synchronously — water
+// For six fixed (seed, center, radius) windows it builds the road network synchronously — water
 // no-go wired as main.js does — and hashes (sha256 over JSON numbers, which round-trip doubles
 // exactly, or over Float64 bytes) one value per component:
 //   network   exportNetwork(): run keys, cells, point/polyCum/clArc arrays, prims, graph, promoted
@@ -13,7 +13,7 @@
 //   carve     TerrainSystem._buildCarveTable for every chunk the network touches in the window
 //   tiles     every road tile's render geometry (_buildRoadTile: ribbons, pads, bores, portals)
 //   water     ponds + streams in the window, and their stream/bed ribbon geometry
-//   props     scatterChunk output for the 3x3 chunks at the centre, main.js's sampler set
+//   props     scatterChunk output for the 3x3 chunks at the center, main.js's sampler set
 // The POIs are built right after the network (as story mode does) so every later component sees
 // their pads. The terrain is test/lib/terrain-headless.mjs: road carve yes, stream carve no.
 //
@@ -38,7 +38,7 @@ import { makeTerrainHeadless, makeNoise } from './lib/terrain-headless.mjs'
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1]
 const OUT = arg('out'), CMP = arg('compare')
 
-// Centres are the ones the existing gates use (network-worker-parity, world-determinism, road-battery).
+// Centers are the ones the existing gates use (network-worker-parity, world-determinism, road-battery).
 const WINDOWS = [
   { name: 'seed6 origin story',  seed: 6,  cx: 0,     cz: 0,    r: 1400, step: 16 },
   { name: 'seed11 origin story', seed: 11, cx: 0,     cz: 0,    r: 1400, step: 16 },

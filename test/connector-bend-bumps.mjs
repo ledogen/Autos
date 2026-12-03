@@ -5,10 +5,10 @@
 //   1. different banks at the node: BUG-90 ran one leg's bank off, the other kept the shared start bank (the capture,
 //      seed 1225608752 (−765.9, 222.7): +28 cm hump, −32 cm dip, a crease) — the node now decides for both legs;
 //   2. the node a sag or crest the profile never smoothed: two separately solved runs meet with a grade break (worst
-//      2973054976 (956.3, −66.4), 55 cm) — now one parabolic vertical curve centred on the node;
+//      2973054976 (956.3, −66.4), 55 cm) — now one parabolic vertical curve centered on the node;
 //   3. the connector blending two runs' EXTENDED grades (worst 4082309632 (255.5, −692.1), 34 cm) and
 //   4. their extended cross-sections (worst 3138363520 (874.2, −108.8), 38 cm) — the core now has its own deck: height a
-//      cubic in arc length (C1 to each run at its mouth), the crown about its centre line, a bank run linearly between.
+//      cubic in arc length (C1 to each run at its mouth), the crown about its center line, a bank run linearly between.
 // Checks per site:
 //   banks  at a gentle bend the legs' banks at the node agree (away frame, a continuous bank reads a and −a): |aA + aB|
 //          < 0.5° (a sharp bend's legs take the shared plane's cross-slope, each in its own frame);

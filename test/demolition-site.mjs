@@ -10,7 +10,7 @@
 //
 //   2. SAME EVERY TIME — siteTargets on the same plan gives the same targets, to the bit (SM-INV-12).
 //   3. A FULL SITE — at least the dressing's minimum count, less two (a site may come out short).
-//   4. ON THE SHOULDER — every target off every deck (the nearest centreline is not within the half-width), its centre half a shoulder past the deck edge of
+//   4. ON THE SHOULDER — every target off every deck (the nearest centerline is not within the half-width), its center half a shoulder past the deck edge of
 //      its own route within 0.5 m, within the route's last siteM, at least nodeClearM from any
 //      junction node, out of water, its footprint no steeper than maxSlope, standing on the lowest
 //      ground under it.
@@ -119,7 +119,7 @@ for (const s of SEEDS) {
         if (T.length > rolledCount(dressing, key)) bad.over.push(`${tag}`)
         if (rolledCount(dressing, key) !== T.length) bad.count.push(`${tag} card ${rolledCount(dressing, key)} stood ${T.length}`)
         if (T.length < want - 2) bad.full.push(`${tag} ${T.length}/${want}`)
-        // The route's own centreline, 1 m apart, each point with its metres-before-the-end.
+        // The route's own centerline, 1 m apart, each point with its meters-before-the-end.
         const pts = []
         let u = 0
         for (let i = m.segments.length - 1; i >= 0; i--) {

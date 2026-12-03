@@ -98,7 +98,7 @@ const roadBW = (x, z) => road._sampleCarveWorld(x, z, rawHeightWorld(x, z))?.ble
             prevBedH = h
             // Outside EVERY channel (sampler says sw=0, no road): untouched terrain — the carve
             // never leaks beyond its own cross-section. (A fixed perpendicular offset can land in a
-            // NEIGHBOURING stream's legitimate channel, so ask the sampler, not geometry-of-one.)
+            // NEIGHBORING stream's legitimate channel, so ask the sampler, not geometry-of-one.)
             const { nx, nz } = perpAt(st, i)
             const off = streamWidth + streamBankWidth + 2
             const ox = p.x + nx * off, oz = p.z + nz * off
@@ -132,7 +132,7 @@ const roadBW = (x, z) => road._sampleCarveWorld(x, z, rawHeightWorld(x, z))?.ble
 }
 
 // ── 3 + 4. CAUSEWAY-DECK + CHANNEL-UNDER at real road×stream crossings ──────────────────────────
-// A crossing = the first stream centreline point of each run that sits under a road CORE (blend
+// A crossing = the first stream centerline point of each run that sits under a road CORE (blend
 // ≥ 0.99) — read off the same carve physics uses, no separate intersection model (R-22 deleted the
 // streamRoadCrossings bridge-site finder this block used to call).
 {

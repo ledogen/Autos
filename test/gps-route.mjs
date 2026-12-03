@@ -155,7 +155,7 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
 // oracle's sampler — the routed design polyline — and it is NOT the surface the world builds; the
 // carve, the ribbon and the physics all read RoadSystem.runProfile().gradeY, a later pipeline
 // stage, and on this network the two disagree by a per-run offset of up to 27 m. Baking gradeAt put
-// 5.6% of chevrons UNDER the road (depth-tested away: "they disappear") and 7.2% more than a metre
+// 5.6% of chevrons UNDER the road (depth-tested away: "they disappear") and 7.2% more than a meter
 // over it ("floating in the sky"), and left the junction arrow a median 7 m off. So: whatever the
 // caller injects is the elevation, gradeAt is used only where the injector declines, and a bake
 // that fell back anywhere must SAY so — GpsSystem re-bakes `partial` routes as the network streams.

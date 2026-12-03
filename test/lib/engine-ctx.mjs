@@ -7,7 +7,7 @@
 //
 // Usage per scenario:
 //   const ctx = await makeEngineCtx(vs, P, { groundFn: (x, z) => -tanT * z, extent: 1024, cell: 8 })
-//   (cx, cz centre the heightfield square when the scenario is not at the origin — e.g. a replayed
+//   (cx, cz center the heightfield square when the scenario is not at the origin — e.g. a replayed
 //   capture somewhere out in the world. `road: true` builds it as the road deck instead, FEAT-193.)
 //   ... stepPhysics(vs, P, DT, queryContacts, ctx) ...
 //   ctx.dispose()

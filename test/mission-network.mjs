@@ -11,7 +11,7 @@
 //
 // Two further properties are pinned here because both produced real, separate defects:
 //   - the mission's centerline must BE the registered centerline object, not a re-route. Routing an
-//     edge in isolation loses its neighbours' corridor context and lands a visibly different curve.
+//     edge in isolation loses its neighbors' corridor context and lands a visibly different curve.
 //   - `edgeParData` must return the REGISTERED key spelling. An edge is stored under whichever
 //     endpoint order was seen first, and `roadQuality` HASHES the runKey — so handing back the
 //     reversed spelling silently yields a different surface-quality series for the same tarmac.
@@ -63,7 +63,7 @@ road.update(new THREE.Vector3(C.x, 0, C.z))
 // without testing anything and the original bug could walk straight back in.
 //
 // HISTORY, because this check has now been wrong twice in opposite directions:
-//   · originally it asserted a healthy cull share (~15% of raw edges near centre do not exist).
+//   · originally it asserted a healthy cull share (~15% of raw edges near center do not exist).
 //   · FEAT-68 (2026-08-19) DELETED the routed-geometry culls, so it inverted to `culled === 0`.
 //   · BUG-57's keep-the-connection ladder then re-introduced a DELETE last-resort, making a
 //     non-zero share correct again — and the inverted check went red without a defect behind it.
@@ -173,7 +173,7 @@ const ms = new MissionSystem({
 }
 
 // ── 2. the route uses the world's OWN centerline, not a re-route ─────────────────────────────────
-// Routing an edge in isolation loses its neighbours' corridor context and lands a visibly different
+// Routing an edge in isolation loses its neighbors' corridor context and lands a visibly different
 // curve, so the mission's blue line must be the white line the world actually built.
 //
 // For a PLAIN run that is object identity with the registered centerline, and this asserted exactly
@@ -199,7 +199,7 @@ const ms = new MissionSystem({
         continue
       }
       // Merged: the sampler must interpolate the registered points, so every sampled position sits
-      // ON that polyline. Deviation is floating-point noise if it is the same geometry, and metres
+      // ON that polyline. Deviation is floating-point noise if it is the same geometry, and meters
       // if the segment carried a re-route or a stale primitive.
       merged++
       let dev = 0
@@ -291,8 +291,8 @@ const ms = new MissionSystem({
 // ── 6. FEAT-43: a story region CONFINES the mission ─────────────────────────────────────────────
 // Story mode fences the player inside REGION_RADIUS_M, but Quick Job rolls BOTH endpoints freely
 // from the network's node set — and that set reaches well past its nominal radius, because the
-// streamed band carries a wide margin. Measured on seed 6 before the fix: a 1400 m band centred ON
-// the region centre still offered nodes out to 2783 m, 4 of 43 beyond a 2500 m wall, so roughly one
+// streamed band carries a wide margin. Measured on seed 6 before the fix: a 1400 m band centered ON
+// the region center still offered nodes out to 2783 m, 4 of 43 beyond a 2500 m wall, so roughly one
 // roll in ten sent the player outside the world they were allowed to be in. Regenerating just
 // re-rolled the dice. The guard matters more now that the real network is the whole region band.
 //
@@ -330,7 +330,7 @@ const ms = new MissionSystem({
   // the mode would quietly stop offering jobs, which looks identical to "it's still generating".
   check('confinement still yields missions at a healthy rate', rolls >= 20, `${rolls}/25 rolls produced a mission`)
 
-  // And it must stay OPT-IN: free roam (no region) keeps the original unconfined behaviour, which
+  // And it must stay OPT-IN: free roam (no region) keeps the original unconfined behavior, which
   // is what every section above has been exercising all along.
   reseed(1007)
   let free = 0
@@ -345,14 +345,14 @@ const ms = new MissionSystem({
 //
 // HISTORY, because this section previously asserted the opposite. Until 2026-09-06 the two series
 // deliberately differed and that was ruled WONTFIX (2026-08-03): the disagreement was measured as
-// centimetres in the run INTERIOR and confined to junction END BANDS, where par has already clamped
+// centimeters in the run INTERIOR and confined to junction END BANDS, where par has already clamped
 // the truck to a junction speed cap. This section pinned that SHAPE, as an alarm rather than a
 // correctness check. The alarm then fired (interior p99 3.241 m, band p99 400 m) — and the diagnosis
 // was that it had never been an elevation problem at all. `edgeParData` handed out a sampler keyed
 // on `clArc`, the PRE-MERGE routed centerline arc, while a merged run's points follow the winner's
 // course, whose arc is `polyCum`. Compared at matched XZ the worst run's "elevation disagreement"
 // collapsed from 3.156 m to 0.298 m; the arc offset between the two domains reached 17.3 m, and
-// `centerline.length` was short by up to 6.80% (33.3 m) on 10 of 52 runs. BUG-41 re-parameterised
+// `centerline.length` was short by up to 6.80% (33.3 m) on 10 of 52 runs. BUG-41 re-parameterized
 // the sampler onto the driven arc, so the two now agree BY CONSTRUCTION and the checks below assert
 // agreement rather than a licensed shape.
 //
@@ -377,7 +377,7 @@ const ms = new MissionSystem({
     if (e.polyCum) {
       const d = Math.abs(L - e.polyCum[e.polyCum.length - 1])
       // Scored RELATIVE to run length: the residual is chord-vs-arc SAMPLING, which scales with the
-      // run (and its curviness), so a fixed metre bar silently tightens as runs get longer.
+      // run (and its curviness), so a fixed meter bar silently tightens as runs get longer.
       const rel = d / Math.max(1, e.polyCum[e.polyCum.length - 1])
       if (rel > domRel) { domRel = rel; domMax = d; domWorst = ed.key; domL = e.polyCum[e.polyCum.length - 1] }
     }
@@ -411,7 +411,7 @@ const ms = new MissionSystem({
   // half of what this comment already said ("max 0.39 m ... 0.040%") and therefore tightened silently as
   // runs got longer: a curvy 899 m run at 0.062% is 0.560 m and failed a bar its 0.040% sibling passed.
   // 0.15% keeps >2x headroom over the measured worst while staying ~500x below the failure this guards —
-  // a run re-seated without its par arc shows up here at TENS OF METRES, not fractions of one.
+  // a run re-seated without its par arc shows up here at TENS OF METERS, not fractions of one.
   const domBar = Math.max(0.5, 0.0015 * domL)
   check('BUG-41: par and runProfile index the run by the SAME arc',
     domMax < domBar, `worst |par length - driven length| ${domMax.toFixed(3)} m (${(domRel * 100).toFixed(4)}% of a ${domL.toFixed(0)} m run, bar ${domBar.toFixed(2)} m) on ${domWorst}`)

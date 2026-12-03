@@ -5,7 +5,7 @@
 // colliders through terrain-physics.js PoiPhysics (main.js _syncPoiPhysics hands it the same record), the paper
 // through debris.js + throw.js PaperThrows, launched as main.js _throwRoll does (16 m/s along the aim plus the
 // truck's velocity, 1.5 m above the truck's origin, 1.2 m out along the aim). The truck sits in the near lane
-// (2.5 m off the centreline) at the stop, parked or rolling at 8 m/s with the aim led back against the roll;
+// (2.5 m off the centerline) at the stop, parked or rolling at 8 m/s with the aim led back against the roll;
 // a fan of pitches 0–30°. Per house:
 //   · at least one pitch rests on the porch floor (inside the box's footprint, at its top: the box is solid)
 //   · every paper that rests on the porch scores (paper-route.js accuracyScore inside the target radius) and is

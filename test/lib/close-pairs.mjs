@@ -16,7 +16,7 @@ const THROAT = 30        // m — from a shared node: the pad and the deck hold 
 const STEP = 4           // m — station spacing along the first run
 // FEAT-77 (owner ruling 2026-09-10): the throat is GEOMETRIC — two legs of one node owe each
 // other the rule only once their pavements have parted, i.e. from the first sample where the
-// centrelines are `floor` (2·HW + clearEdgeM) apart; never less than THROAT, never more than
+// centerlines are `floor` (2·HW + clearEdgeM) apart; never less than THROAT, never more than
 // 4·THROAT (a pair that has not parted by then is a hug, and the rule's floor applies). The
 // same definition the planner uses (RoadSystem._v2ThroatLen).
 const THROAT_CAP = 4 * THROAT

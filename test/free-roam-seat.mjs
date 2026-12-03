@@ -10,7 +10,7 @@
 //   stays   the seat is on the spawn's own road, within 200 m of the spawn point;
 //   clean   where the spawn broke no rule, the seat does not move it (< 1 m).
 //
-// The spawn DECISION itself (the story region's centre, BUG-121) is world-determinism's, and unchanged.
+// The spawn DECISION itself (the story region's center, BUG-121) is world-determinism's, and unchanged.
 
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { RANGER_PARAMS as P } from '../data/ranger.js'

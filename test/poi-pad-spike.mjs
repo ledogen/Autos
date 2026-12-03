@@ -7,7 +7,7 @@
 // one 1 m grid edge); a 12-seed census (test/pad-wall-census.mjs) found 177 of 468 pads with > 0.3 m, worst 5.7 m.
 //
 // Window: seed 281831 round that camp (the network is window-invariant), the POI build over it, plus the camp.
-// For every pad, on the chunk vertex lattice inside the ring (1 m, integer world metres):
+// For every pad, on the chunk vertex lattice inside the ring (1 m, integer world meters):
 //   1. no vertex stands more than 5 cm outside [min, max] of the no-pad ground and the design of every bench whose
 //      ring reaches it (this window sites a POI 9 m from the camp, so two rings overlap there). A bench's design
 //      includes its DRIVEWAY's (road-carve.js driveAt, less the clearance eased in by its s, as road.js _withPoiPad

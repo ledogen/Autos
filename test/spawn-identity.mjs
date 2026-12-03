@@ -19,7 +19,7 @@ const PARAMS = { ...TEST_PARAMS, roadSiteSpacing: 640 }   // sparse graph (match
 
 // Replicates resolveSpawn's road-probe DECISION (src/main.js ~349-415), minus the browser-only warms
 // (headless has no dispatcher → _warmTileBand no-ops; ensureTile sync-routes the SAME centerlines).
-// recenterRadius: null → HEAD behaviour (restore savedRadius before the recenter); a number → the
+// recenterRadius: null → HEAD behavior (restore savedRadius before the recenter); a number → the
 // candidate reduced radius the recenter's ensureTile streams over.
 function spawnDecision(seed, { recenterRadius = null } = {}) {
     const road = new RoadSystem(seed, PARAMS, COARSE_HEIGHT)

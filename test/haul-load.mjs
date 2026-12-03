@@ -11,7 +11,7 @@
 //   (a) DETERMINISM — the same key gives the same drop points, spins and variants; another key does not.
 //   (b) LOADING — the stock's ends (12 and 30 bundles) dropped on a truck parked squarely over the zone: at least 80%
 //       land in the well (the loader is sloppy — a lost piece or two is part of the job, owner
-//       2026-10-09); one parked a metre off catches under 80% (parking is the skill).
+//       2026-10-09); one parked a meter off catches under 80% (parking is the skill).
 //   (No RIDE check: spilling on the drive is the player's fault and the point of a loose heap —
 //   owner 2026-10-09 dropped the old "launch to 60 and a hard stop loses nothing" assertion.)
 //   (d) WEAR — with the bundles flagged noDamage the chassis contact readout ignores them; unflagged,
@@ -43,7 +43,7 @@ console.log('(0) every bundle hull builds, at the mass offers.js says:')
 }
 
 // From here on the load uses what the GAME would build (haul-rig.mjs useGameHulls), so (b)–(d) test
-// the shipped behaviour even while (0) is red on an asset.
+// the shipped behavior even while (0) is red on an asset.
 await useGameHulls()
 
 console.log('(a) determinism:')

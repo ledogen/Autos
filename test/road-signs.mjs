@@ -11,7 +11,7 @@
 //      Hairpin: the road ahead turns ≥ 135° one way within its window, mirrored to that hand. Advisory: a bend ahead
 //      turns the way the arrow points, its posted MPH is below par's approach and at or under par's speed in the bend,
 //      and the face's number is that MPH. No rock slide sign anywhere (DEC-512).
-//   2. CLEARANCE — no road centreline within 5.5 m (off every asphalt), outside every junction pad, POI lot and POI
+//   2. CLEARANCE — no road centerline within 5.5 m (off every asphalt), outside every junction pad, POI lot and POI
 //      parking spot (BUG-287: FEAT-318's shoulder strip or the model's PARK box),
 //      out of water, not in a tunnel span, ground within 1 m of the driven deck, inside the region.
 //   3. NONE MISSING — every series, every downgrade, every 3-way stem, every 4-way approach, every hairpin and every
@@ -52,7 +52,7 @@ function project (e, x, z) {
     return best
 }
 
-/** Heading steps (signed rad, + = a right turn travelling dir) over `len` m of travel from s, 10 m apart. */
+/** Heading steps (signed rad, + = a right turn traveling dir) over `len` m of travel from s, 10 m apart. */
 function turns (e, s, dir, len) {
     const L = e.polyCum.at(-1), out = []
     let prev = null

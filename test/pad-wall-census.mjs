@@ -3,7 +3,7 @@
 // Per seed: the story region as story mode builds it (spawn → validateArea → PoiSystem.build, which hands
 // the lay-by pads to the carve), the stream carve wired the way main.js wires it, plus camp pads sited by
 // the real CampSystem.evaluate at random road points (flat sites only, as the make-camp prompt allows).
-// For every pad, the terrain on the CHUNK GRID (1 m vertices at integer world metres, the triangle
+// For every pad, the terrain on the CHUNK GRID (1 m vertices at integer world meters, the triangle
 // diagonal included) inside the pad's carve ring, with the pads on and with them off:
 //   grade   worst |Δh| / edge length on an edge the pad moved   (base = the same edge with no pads)
 //   step    worst |Δh| on such an edge (m)

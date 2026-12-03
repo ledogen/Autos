@@ -11,7 +11,7 @@
 //      linear in the stop count for the reason that matters: the route grows OUTWARD.
 //   3. THE ROUTE GROWS, IT DOES NOT MOVE (SM-INV-12). The tier chooses who is on the route, never
 //      what exists — so a lower tier's customers must be a SUBSET of a higher tier's. Tier 1 is
-//      the streets within a kilometre of road from Larry's door, tier 4 is everyone within five.
+//      the streets within a kilometer of road from Larry's door, tier 4 is everyone within five.
 //   3c. THE BANDS ARE ROAD DISTANCE FROM LARRY (owner, 2026-10-15). The top route's length against
 //      the owner's ~14 km driving budget is reported, not checked (BUG-134 owns the bound).
 //   4. THE ROADS ARE REAL. Every segment names an edge the network registered, and the routed
@@ -119,7 +119,7 @@ for (let tier = 0; tier < PAPER_PARAMS.tiers.length; tier++) {
                 + ` supplies ${have} of ${want} customers on this world`)
         }
 
-        // A longer route is a longer par. Weak form on purpose: the tour is nearest-neighbour, so
+        // A longer route is a longer par. Weak form on purpose: the tour is nearest-neighbor, so
         // growth is monotone but not proportional — which is exactly what distinguishes ONE par
         // over a route from four leg pars added together.
         let monotone = true
@@ -152,9 +152,9 @@ for (let i = 1; i < tours.length; i++) {
 
 // ── 3c. THE BANDS ARE ROAD DISTANCE FROM LARRY, AND THE TOP ROUTE FITS THE BUDGET ───────────────
 //
-// Owner, 2026-10-15: the rungs used to be straight-line rings round the REGION CENTRE, and on seed
+// Owner, 2026-10-15: the rungs used to be straight-line rings round the REGION CENTER, and on seed
 // 1097699782 Larry sat on the first ring's edge — rung one drew a 7.10 km four-house route where a
-// 2.20 km one existed on a street the ring excluded. The bands are now metres of ROAD from Larry's
+// 2.20 km one existed on a street the ring excluded. The bands are now meters of ROAD from Larry's
 // door, measured on the planner's own split graph, so a band's edge is a drive and not a circle.
 {
     const dist = roadDistFromLarry(W.road, larry, customers, region, 100)
@@ -253,7 +253,7 @@ for (const t of tours.filter(Boolean)) {
 // is why a broken-looking mission could not be told apart from a mission that was working.
 //
 // So: drive a whole route headlessly. Take it from Larry, leave the threshold, land a paper dead
-// centre on every customer, and check the money arrives.
+// center on every customer, and check the money arrives.
 {
     const car = { x: larry.x, z: larry.z }
     const settled = []
@@ -295,7 +295,7 @@ for (const t of tours.filter(Boolean)) {
     const drive = (seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) paper.update(1 / 60) }
     drive(3)
 
-    // THE REPORTED BUG. A paper on the centre point of a customer on the route must credit them,
+    // THE REPORTED BUG. A paper on the center point of a customer on the route must credit them,
     // exactly once, and must return the accuracy the read-out shows.
     const route = paper.routeCustomers()
     const first = route[0]
@@ -314,7 +314,7 @@ for (const t of tours.filter(Boolean)) {
         `already ${again?.already}, delivered ${paper.delivered()}`)
 
     // DEC-398 (FEAT-266, replacing FEAT-141's any-customer rule): only the round's planned N count. A paper dead
-    // centre on a customer OFF the plotted route scores nothing and reads as an ordinary miss.
+    // center on a customer OFF the plotted route scores nothing and reads as an ordinary miss.
     const offRound = customers.find(c => !route.some(r => r.id === c.id))
     check('the region has a customer off the plotted route to throw at', !!offRound)
     if (offRound) {

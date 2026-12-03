@@ -3,7 +3,7 @@
 // not just on the sparse routed control polyline.
 //
 // THE GAP THIS CLOSES: arc-router.mjs proves the *routed* polyline is valid on synthetic routes;
-// the replay fold metric uses a ±4 m window that averages sub-metre kinks away; debugDumpNearestRun
+// the replay fold metric uses a ±4 m window that averages sub-meter kinks away; debugDumpNearestRun
 // .minTurnRadius just echoes a param. NONE of them measure the dense centripetal-Catmull-Rom curve
 // the ribbon actually sweeps. This gate does: it concatenates each run's slice `samples` in arc
 // order (continuous across tile boundaries) and measures the min 3-point circumradius.
@@ -44,7 +44,7 @@ function denseMinRadius(pts, skip = 2) {
 }
 
 // Collect every slice of one run from the tile store, sampled EXACTLY as road-mesh.js sweepRibbon
-// sweeps it: spline.getSpacedPoints(N) (== getPointAt, arc-length parameterised) at ~2 m resolution.
+// sweeps it: spline.getSpacedPoints(N) (== getPointAt, arc-length parameterized) at ~2 m resolution.
 // This is the geometry the ribbon mesh actually has, so its curvature is the true fold metric —
 // uniform-PARAMETER getPoints would over-sample brief Catmull-Rom bulges the ribbon never resolves.
 // (road-headless.mjs's sampleRegion likewise reads road._network/_tiles directly.)

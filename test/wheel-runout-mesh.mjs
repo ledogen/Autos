@@ -1,7 +1,7 @@
 /**
  * Gate: the out-of-round tire MESH agrees with the out-of-round CONTACT RADIUS.
  *
- * params.wheelRunout is modelled twice, on purpose:
+ * params.wheelRunout is modeled twice, on purpose:
  *   - suspension.js effectiveWheelRadius() — the radius the contact query uses, R + A·sin(phase + φc)
  *   - vehicle-model.js applyWheelRunout()  — tread vertices displaced by carcassRadialOffset(psi)
  *

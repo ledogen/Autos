@@ -183,7 +183,7 @@ for (let f = 0; f < 120; f++) {
 ok(lagMax < 0.008, `drawn load sits in the drawn bed at 1–4 steps a frame, 15 m/s: ${(lagMax * 1000).toFixed(2)} mm off its strap pose (< 8; a once-a-frame snapshot would be ${onceMax.toFixed(2)} m behind)`)
 td.engine.dispose()
 
-// 7. BUG-161 / BUG-165: a small block level with the RR hub, its centre r + 3 cm off the hub. INBOARD (2 cm inside the
+// 7. BUG-161 / BUG-165: a small block level with the RR hub, its center r + 3 cm off the hub. INBOARD (2 cm inside the
 // wheel's query sphere, wholly inboard of the tread: the freight-strap setup BUG-161 used) the tire never presses it,
 // loose or welded, at any ride height or at ±30° of roll — the query is cut to the tire's width (BUG-165). AHEAD of the
 // tread (inside the width, normal horizontal so the n.y < −0.1 filter passes it) a loose block is pressed, the control

@@ -255,9 +255,9 @@ console.log('8. BUG-71 road-intrusion sweep is a fixed point of the scatter (no 
 console.log('8b. an owed pass (one visit per live chunk, 2 per call) clears EVERY intruded chunk')
 {
   // The cursor bug: releasing a doomed chunk slid the keys after it down one index while the cursor
-  // advanced the full step, so each drop skipped its neighbour and one ring of visits left those
+  // advanced the full step, so each drop skipped its neighbor and one ring of visits left those
   // chunks' props on the road for good (free-roam reseed 6 → 3015284719: 152 props left in the road).
-  // The road runs along a chunk ROW so the doomed chunks are neighbours in key order (the case that
+  // The road runs along a chunk ROW so the doomed chunks are neighbors in key order (the case that
   // skips). A road appears through every chunk column at once AFTER the scatter, the sweep runs on the main
   // thread's budget, and the re-scatter must see the new road — so the samplers read a mutable flag.
   const scene = new THREE.Scene()

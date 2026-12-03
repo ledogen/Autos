@@ -7,7 +7,7 @@
 //      (the BUG-232/234 census rule; main: 1-3 per seed; one seed keeps a ceiling, below);
 //   2. at each traced site every run within 60 m has its steepest 10 m at or under the 38 % ceiling (main: 39-279 %);
 //   3. every promoted node has 3 legs, or 4 for an X, and every leg's deck at the node is the node's (< 1 cm).
-// The owner's world (terrain coarseAmplitude 75, wGrade 290; his capture's centre and radius): no two runs sharing
+// The owner's world (terrain coarseAmplitude 75, wGrade 290; his capture's center and radius): no two runs sharing
 // no node lie under 2·HW apart for the overlap join's 20 m within 150 m of his mark (main: 164 m), and no crossing.
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'

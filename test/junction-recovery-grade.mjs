@@ -1,6 +1,6 @@
 // GATE (BUG-200, DEC-409): a junction's recovery — the blend from the level junction deck back to the road's own grade —
 // is held to the design maximum (gMaxRoad 24 %, or the run's own solved grade where that is steeper); the old 38 %
-// ceiling pass runs only where no curve meeting the crest/sag rule fits. Grade = a run's steepest 10 m: centred 10 m
+// ceiling pass runs only where no curve meeting the crest/sag rule fits. Grade = a run's steepest 10 m: centered 10 m
 // baseline on 5 m samples of the shipped profile (runProfile), the tutorial-seed search's measure.
 //   1. seed 688224244's hairpin (#9, the chained fork P at (54, −2547)): every run ending at P ≤ 25 % (38.8 % before).
 //   2. CEILINGS on fixed random seeds (pond no-go wired, runs whose steepest 10 m lies within 3000 m of the origin):

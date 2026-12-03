@@ -5,7 +5,7 @@
 // from 2 m inside the asphalt edge, square to the road, to the far end of the park box, every 0.1 m, on the surface the
 // wheels ride (asphalt: sampleRoadTopY; off it: analyticHeight, the carved ground the mesh and the heightfield share).
 // Reports per bay:
-//   rise      park-box centre minus the asphalt edge (m, signed: + = the bay is above the road)
+//   rise      park-box center minus the asphalt edge (m, signed: + = the bay is above the road)
 //   lip       the largest height change over any 0.3 m (a tire-sized step; m)
 //   g05       steepest 0.5 m grade (%)
 //   gWB       steepest grade over one wheelbase (2.85 m, data/ranger.js wheelbase; %)

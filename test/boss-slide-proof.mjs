@@ -2,7 +2,7 @@
 //
 // One real world (test/lib/rockslide-hit.mjs hitWorld), the real DebrisSystem and src/boss-slide.js BossSlide: the
 // 150-rock slide built 40 m ahead of the parked truck on a straight road, settled; then one charge thrown at the
-// face's middle, then three more down the road's centre line, then the truck driven through at 20 km/h.
+// face's middle, then three more down the road's center line, then the truck driven through at 20 km/h.
 // Each step runs what main.js runs: debris.beforeStep → stepPhysics → debris.update, plus boss.update per step.
 // Reported per state (ms/step, p50 / p99): total step, and "slide" = engine step (b3World_GetProfile) + debris JS.
 // The truck's own share is the no-rock base (node's ground query is uncached, so the base is not the game's).
@@ -12,8 +12,8 @@
 // (a ray per 0.2 × 0.3 m cell against rocks and static solids). A cell is an obstacle where the pile stands ≥ H_BLOCK
 // above the deck / ground, or where the ground's own grade is ≥ GRADE_BLOCK (a hillside face or a drop). The WIDEST
 // CORRIDOR is the widest truck that has a path from the asphalt PRE_M short of the heap to anywhere past its far side
-// between obstacles (twice the largest clearance a path keeps), over a band ±BAND_M across the centre line; a truck is TRACK_W wide at its tyres'
-// outer faces. Then the truck is really driven at the slide along lines across the road (centre, lanes, shoulders) at
+// between obstacles (twice the largest clearance a path keeps), over a band ±BAND_M across the center line; a truck is TRACK_W wide at its tires'
+// outer faces. Then the truck is really driven at the slide along lines across the road (center, lanes, shoulders) at
 // 12 km/h: "through" = past the slide's far end. Then: a blast beside a shoulder rock leaves it where it was, and the
 // throw delay (BOSS.cooldownS) refuses a second charge until it has run out.
 //
@@ -94,7 +94,7 @@ function park (s, c = 0, dir = 1) {
 }
 const fwd = new THREE.Vector3()
 let sNear = 0
-// Pure pursuit along the run (`dir` its travel sense), `c` m to the left of its centre line.
+// Pure pursuit along the run (`dir` its travel sense), `c` m to the left of its center line.
 function pursue (v, c = 0, dir = 1) {
   let best = Infinity, sb = sNear
   for (let ds = -6; ds <= 6; ds++) { const p = at(sNear + ds), d = Math.hypot(p.x - vs.position.x, p.z - vs.position.z); if (d < best) { best = d; sb = sNear + ds } }
@@ -129,10 +129,10 @@ function throwAt (t, T = 0.9) {
 // ── Slice 2 block checks (DEC-496) ─────────────────────────────────────────────────────────────────────────────────
 const H_BLOCK = 0.35                                  // m of pile over the ground the truck rolls over (its wheel radius is 0.37)
 const GRADE_BLOCK = Math.tan(45 * Math.PI / 180)      // ground steeper than 45° is a face or a drop (the truck drove past along 30°)
-const TRACK_W = P.trackRear + P.wheelWidth            // m, the truck across its tyres' outer faces (1.68)
+const TRACK_W = P.trackRear + P.wheelWidth            // m, the truck across its tires' outer faces (1.68)
 const BAND_M = 24, CELL_C = 0.2, CELL_S = 0.3, CLEAR_CAP = 4
 const PRE_M = 15                                      // the map starts this far short of the heap: a way round must leave the road there
-const LINES = [0, 3.5, -3.5, 6.5, -6.5, 9, -9, 14, -14]       // m left of the centre line: the lanes, the shoulders, past them
+const LINES = [0, 3.5, -3.5, 6.5, -6.5, 9, -9, 14, -14]       // m left of the center line: the lanes, the shoulders, past them
 const RAMS = [0, 3.5, -3.5]                           // the same lanes rammed at RAM_KMH (the owner's 40 m run-up)
 const DRIVE_KMH = 12, RAM_KMH = 30
 let fails = 0
@@ -159,7 +159,7 @@ function mapSlide (sl) {
       ob[i * m + j] = h >= H_BLOCK || grade >= GRADE_BLOCK || j === 0 || j === m - 1 ? 1 : 0
     }
   }
-  // Clearance of every open cell: the distance to the nearest obstacle (centre to centre, less half a cell), capped.
+  // Clearance of every open cell: the distance to the nearest obstacle (center to center, less half a cell), capped.
   const cl = new Float64Array(n * m), wi = Math.ceil(CLEAR_CAP / CELL_S), wj = Math.ceil(CLEAR_CAP / CELL_C)
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
     if (ob[i * m + j]) continue
@@ -172,7 +172,7 @@ function mapSlide (sl) {
     cl[i * m + j] = Math.max(0, Math.sqrt(d2) - CELL_C / 2)
   }
   // Widest corridor = the bottleneck of the best path from the near row to the far row: add cells widest first
-  // (union-find, 8-neighbours) until the two rows join; the clearance then is the path's narrowest point.
+  // (union-find, 8-neighbors) until the two rows join; the clearance then is the path's narrowest point.
   const N = n * m, par = Int32Array.from({ length: N + 2 }, (_, k) => k), NEAR = N, FAR = N + 1
   const find = k => { while (par[k] !== k) { par[k] = par[par[k]]; k = par[k] } return k }
   const join = (a, b) => { par[find(a)] = find(b) }
@@ -282,7 +282,7 @@ if (SITES > 0) {
       const r = boss.shoulders[0], p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion()
       E.getTransform(boss.shoulderBody, p0, q0)
       const pose0 = [...boss.rocks.keys()].map(h => { debris.pose(h, _pp, _qq); return _pp.clone() })
-      const f = -Math.sign(r.c) * (r.hx + 0.3)   // toward the centre line, just off the rock's road face
+      const f = -Math.sign(r.c) * (r.hx + 0.3)   // toward the center line, just off the rock's road face
       boss.detonate({ x: r.x + r.nx * f, y: r.y + 0.3, z: r.z + r.nz * f })
       for (let i = 0; i < 120; i++) step()
       E.getTransform(boss.shoulderBody, p1, q1)
@@ -360,7 +360,7 @@ if (ROUTE) {
     day.sleep(8, 0.5)
     check(Math.abs(day.hour() - 6) < 1e-9 && day.day() === 4 && day.energyH() === DAY_PARAMS.fullEnergyH && takeSkipH(day.hour(), S) !== null,
       `bed: 8 h → ${hm(day.hour())} day ${day.day()}, energy ${day.energyH().toFixed(1)} h, the take ${takeSkipH(day.hour(), S) !== null ? 'open' : 'REFUSED'}`)
-    // The bypass guard: 30 m off the centre line (the edge + 25 m) for 5 s calls it off; back on resets; no teleport meanwhile.
+    // The bypass guard: 30 m off the center line (the edge + 25 m) for 5 s calls it off; back on resets; no teleport meanwhile.
     const bp = boss.path, mid = Math.floor(bp.points.length / 2), a = bp.points[mid], b2 = bp.points[mid + 1], l = Math.hypot(b2.x - a.x, b2.z - a.z)
     const off = d => ({ x: a.x - (b2.z - a.z) / l * d, z: a.z + (b2.x - a.x) / l * d })
     const g = new BypassGuard(), far = off(45), near = off(20)
@@ -412,7 +412,7 @@ if (ROUTE) {
     console.log(`  leg ${(legs.L / 1000).toFixed(2)} km: candidate slopes ≥ 100 m apart, out ${nOut}, back ${nBack} (at ${V} m/s)`)
     const dir = new RockslideDirector({ debris, road: () => w.road, heightAt, rng: mulberry32(SEED ^ 0x51d) })
     await Promise.all(dir._kinds.map(k => debris.load(k)))   // the rocks' hulls load async (a release before that spawns nothing)
-    const drive = (pts, cum, from, to, gate) => {   // kinematic: the truck on the centre line at V, 10 Hz (node's ground query is slow)
+    const drive = (pts, cum, from, to, gate) => {   // kinematic: the truck on the center line at V, 10 Hz (node's ground query is slow)
       const sg = Math.sign(to - from), ev0 = dir.events, at = []
       for (let s = from; sg * (to - s) > 0; s += sg * V / 10) {
         const c = runAt(pts, cum, s), t = { x: c.x, y: c.y, z: c.z, vx: sg * c.tx * V, vz: sg * c.tz * V }
@@ -552,7 +552,7 @@ if (ROUTE) {
     console.log(`RESULT ${JSON.stringify({ seed: ROUTE, lead: speeds.map(V => { const r = rows.filter(x => x.V === V); return { V, n: r.length, T: r.map(x => +x.T.toFixed(2)), first: r.map(x => x.first == null ? null : +x.first.toFixed(1)), med: r.map(x => x.med == null ? null : +x.med.toFixed(1)), lane: r.map(x => x.lane == null ? null : +x.lane.toFixed(1)), off: r.map(x => x.off == null ? null : +x.off.toFixed(1)) } }), fails })}`)
     process.exit(fails ? 1 : 0)
   }
-  // Grade (max over 10 m), the deepest cut (raw ground over the deck, centre line) and the deepest fill, per run.
+  // Grade (max over 10 m), the deepest cut (raw ground over the deck, center line) and the deepest fill, per run.
   const stats = (e) => {
     const p = e.points, c = e.polyCum
     let g = 0, gAt = 0, cut = 0, fill = 0, j = 0
@@ -574,7 +574,7 @@ if (ROUTE) {
     for (const d of [-6, -4, -3, -2, 0, 2, 3, 4, 6]) for (const ax of [0, 1]) { const x = mx + (ax ? d : 0), z = mz + (ax ? 0 : d), r = w.road._resolveRoadSurface(x, z); console.log(`    ${ax ? 'dx' : 'dz'} ${d}: top ${w.road.sampleRoadTopY(x, z)?.toFixed(2)} ground ${heightAt(x, z).toFixed(2)} on ${r?.runKey?.slice(0, 24)} arc ${r?.arcS?.toFixed(1)}`) }
     if (arg('xs', null)) { let c = 0; for (const p of LP.centerline.primitives) { if (c + p.length > 640 && c < 820) console.log(`    prim s ${c.toFixed(1)}–${(c + p.length).toFixed(1)} κ ${p.kappa.toFixed(4)} θ0 ${p.theta0.toFixed(3)} θ1 ${p.theta1.toFixed(3)} (${p.x0.toFixed(1)}, ${p.z0.toFixed(1)})`); c += p.length } } }   // a place capture's mark (node test/replay.mjs reads the same)
   // Road character (owner, 2026-11-27: the leg "was very very straight"): heading change per km and bends per km, the
-  // centre line resampled every 10 m; a bend = a run of same-handed 10 m steps each turning ≥ 1.5° (R ≲ 380 m), ≥ 10° in all.
+  // center line resampled every 10 m; a bend = a run of same-handed 10 m steps each turning ≥ 1.5° (R ≲ 380 m), ≥ 10° in all.
   const character = (lines) => {
     let km = 0, turn = 0, bends = 0
     for (const P of lines) {
@@ -601,8 +601,8 @@ if (ROUTE) {
   // %/10 m — dips and crests) and of camber (°/10 m); and heading kinks where two primitives meet (> 2°). p99 and max.
   // Measured on the DRIVEN surface, the way the truck meets it: every run's ribbon between its mouths, and every deg-2
   // connector (lead-in, fillet, lead-in) at a node one of the runs ends on, each resampled every 1 m. Heights are the
-  // asphalt top (sampleRoadTopY, mesh == physics); camber is the top 3 m either side of the centre line. A kink is a
-  // heading step > 2° on the drawn line: a join of two centre-line primitives, or a node the world left without a
+  // asphalt top (sampleRoadTopY, mesh == physics); camber is the top 3 m either side of the center line. A kink is a
+  // heading step > 2° on the drawn line: a join of two center-line primitives, or a node the world left without a
   // connector. Min radius: 10 m over the heading change across 10 m of the line.
   const defects = (keys) => {
     const dg = [], dc = [], rs = [], pct = (a, q) => a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))].toFixed(2) : 0
@@ -767,7 +767,7 @@ if (ROUTE) {
   check(bSpared === bPast, `bulge roads: ${bSpared}/${bPast} poses past the line spared by the edge fade and the wall`)
   const closed = cross.filter(c => !c.open && !inLine(c.key)).map(c => {
     // its row: within 30 m of the crossing (poiRowSlideM along the road, or just across a junction mouth on the line, where the
-    // row stands on the neighbouring run), on a road through the crossing
+    // row stands on the neighboring run), on a road through the crossing
     const pts = c.pts, mine = rows.filter(r => Math.hypot(r[1].x - c.x, r[1].z - c.z) <= 30 && Math.abs(dC(r[1]) - wallR) <= POI_PARAMS.poiRowSlideM + 5)
     const deck = mine.every(r => r.every(b => w.road.sampleRoadTopY(b.x, b.z) != null))
     let past = 0, spared = 0, backIn = 0
@@ -837,7 +837,7 @@ for (let rep = 0; rep < REPS; rep++) {
   const after = rec(180), sleep = {}
   for (let i = 180; i < 900; i++) { step(); if (i === 299) sleep['5s'] = asleep() }
   sleep['15s'] = asleep()
-  // Three more down the centre line, 2 m apart into the pile, 4 s between.
+  // Three more down the center line, 2 m apart into the pile, 4 s between.
   for (let c = 1; c <= 3; c++) {
     const t = at(sl.s0 + 1.5 * c); throwAt({ x: t.x, y: deckY(t.x, t.z) + 0.6, z: t.z }, 1.0)
     for (let i = 0; i < 240; i++) step()

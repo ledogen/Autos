@@ -1,5 +1,5 @@
 // BUG-261 rainy-day script (NOT a gate): the BUG-258 crease census's STEP segments (> 0.5 m within 0.1 m), each located
-// and classed by cause (boreNotch; armflip; sweep = a bend's centre of curvature; union; jpad; connector; stream; poiPad;
+// and classed by cause (boreNotch; armflip; sweep = a bend's center of curvature; union; jpad; connector; stream; poiPad;
 // footprint; other). portalMound = the designed BUG-81 mound face at a portal line, behind the collar: NOT a step (DEC-604),
 // so the summary reports it apart and leaves it out of the step count.
 //   node test/bug261-step-census.mjs census <seed…>  |  site <seed> <x> <z> [half]  |  summary <file.jsonl…>

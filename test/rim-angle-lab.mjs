@@ -17,7 +17,7 @@ import { GROUP_STATIC } from '../src/physics-engine.js'
 const flag = (n, d) => { const a = process.argv.find(s => s.startsWith(`--${n}=`)); return a ? a.split('=')[1] : d }
 const KS = flag('k', '100000,150000,200000').split(',').map(Number)
 const ROCK_R = Number(flag('r', 0.35))
-const ROCK_Y = Number(flag('y', 0.10))        // centre height: mostly proud of the ground
+const ROCK_Y = Number(flag('y', 0.10))        // center height: mostly proud of the ground
 const DT = 1 / 60
 
 function eqOf (p) {
@@ -35,7 +35,7 @@ function eqOf (p) {
 }
 
 // 15°-style downhill into flat through a circular fillet of radius R. Profile coordinate s =
-// distance along −Z (the truck's heading); the fillet starts DIP_SA metres down the slope.
+// distance along −Z (the truck's heading); the fillet starts DIP_SA meters down the slope.
 const DIP_S0 = 2, DIP_SA = 30
 function makeDip (deg, R) {
   const th = deg * Math.PI / 180, t = Math.tan(th)
@@ -45,7 +45,7 @@ function makeDip (deg, R) {
   const P2 = { s: sC + T, y: yC }
   const O = { s: P2.s, y: yC + R }
   const h = (s) => s <= P1.s ? -t * s : s >= P2.s ? yC : O.y - Math.sqrt(Math.max(0, R * R - (s - O.s) ** 2))
-  // Sphere (centre s,y radius r) vs the profile: closest point on line / arc / line.
+  // Sphere (center s,y radius r) vs the profile: closest point on line / arc / line.
   const contact = (s, y, r) => {
     let best = null
     const consider = (qs, qy) => {
@@ -56,7 +56,7 @@ function makeDip (deg, R) {
     { const a = Math.atan2(s - O.s, -(y - O.y)), aMax = th   // angle from straight-down, toward -s is negative
       const ac = Math.max(-aMax, Math.min(0, a)); consider(O.s + R * Math.sin(ac), O.y - R * Math.cos(ac)) }
     consider(Math.max(s, P2.s), yC)
-    if (y < h(s)) return { depth: r + (h(s) - y), ns: 0, ny: 1, qs: s, qy: h(s) }   // centre below ground
+    if (y < h(s)) return { depth: r + (h(s) - y), ns: 0, ny: 1, qs: s, qy: h(s) }   // center below ground
     const depth = r - best.d
     if (depth <= 0 || best.d < 1e-9) return null
     return { depth, ns: (s - best.qs) / best.d, ny: (y - best.qy) / best.d, qs: best.qs, qy: best.qy }
@@ -88,7 +88,7 @@ async function run (k, mph, latOff, yawDeg, sc = {}) {
     rimForce: [0, 0, 0, 0], rimForceRoad: [0, 0, 0, 0], bumpForce: [0, 0, 0, 0],
   }
   const ctx = await makeEngineCtx(vs, P, { groundFn: dip ? (x, z) => dip.h(-z) : () => 0, extent: 128, cell: dip ? 0.5 : 4 })
-  // Put the rock 8 m ahead of the FL wheel along the heading, shifted `latOff` metres to the right
+  // Put the rock 8 m ahead of the FL wheel along the heading, shifted `latOff` meters to the right
   // of the wheel centre-line (negative = inboard for FL ... sign is body-right).
   const hub0 = getWheelPosition(0, vs, P)
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q)

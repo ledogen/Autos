@@ -1,7 +1,7 @@
 // GATE: the testing lab's barrel cube stands on its own — full-height towers settle, sleep and hold.
 //
 // The cube (src/debris.js cubeLayout, BARREL_CUBE_LAYERS tall) is side² freestanding towers of
-// upright drums with clear air between them, so ONE tower's behaviour is the whole cube's: a 3 × 3
+// upright drums with clear air between them, so ONE tower's behavior is the whole cube's: a 3 × 3
 // footprint at full height settles the same columns the game does at a fraction of the cost. Real
 // drum-closed hull (read from the GLB like cargo-bed.mjs reads the rock), real DEBRIS_TYPES material.
 //
@@ -21,7 +21,7 @@ import { cubeLayout, DEBRIS_TYPES, BARREL_CUBE_LAYERS, STACK_HEIGHT } from '../s
 let fail = 0
 const ok = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); if (!cond) fail = 1 }
 
-/** drum-closed's vertices, bbox-centred — the hull debris.js builds at runtime. */
+/** drum-closed's vertices, bbox-centered — the hull debris.js builds at runtime. */
 function drumHull () {
   const buf = fs.readFileSync(new URL('../assets/models/drum-closed.glb', import.meta.url))
   const jl = buf.readUInt32LE(12)

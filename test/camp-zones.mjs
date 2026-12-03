@@ -4,7 +4,7 @@
 //
 //   1. Determinism — same seed → bit-identical seed list; a different seed differs.
 //   2. WINDOW-INVARIANCE — a seed's existence/position/size roll is a pure fn of (seed, macro cell,
-//      CAMP_PARAMS). Two regions built from different centres must agree exactly on every seed
+//      CAMP_PARAMS). Two regions built from different centers must agree exactly on every seed
 //      that lies in both.
 //   3. THE REGION CLIP IS A POST-FILTER — build() may only decide whether a seed is KEPT, never
 //      where it is: every kept seed equals its own cell's roll.
@@ -47,7 +47,7 @@ const REGION_R = 2500
   check('rebuild of the same region is idempotent (same array back)', sys.build({ x: 0, z: 0 }, REGION_R) === first)
 }
 
-// ── 2. Window-invariance across region centres ──────────────────────────────────────────────────
+// ── 2. Window-invariance across region centers ──────────────────────────────────────────────────
 {
   const cA = { x: 0, z: 0 }, cB = { x: 800, z: -600 }
   const A = mkCamp(6).build(cA, REGION_R)
@@ -56,7 +56,7 @@ const REGION_R = 2500
   const mapB = new Map(B.map(q => [key(q), q]))
   let shared = 0, mismatched = 0, missing = 0
   for (const q of A) {
-    if (!inR(q, cB)) continue                    // centre not in B's region — B owes nothing
+    if (!inR(q, cB)) continue                    // center not in B's region — B owes nothing
     shared++
     if (!mapB.has(key(q))) missing++
     else if (JSON.stringify(mapB.get(key(q))) !== JSON.stringify(q)) mismatched++

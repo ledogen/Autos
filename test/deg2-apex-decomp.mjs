@@ -2,8 +2,8 @@
 //
 //   node test/deg2-apex-decomp.mjs <place-capture.json>
 //
-// Finds the deg-2 connector nearest the capture's mark and walks its centreline, printing what
-// _connectorDesignAt blends at each station: each leg's centreline grade, its lateral fold xs (crown +
+// Finds the deg-2 connector nearest the capture's mark and walks its centerline, printing what
+// _connectorDesignAt blends at each station: each leg's centerline grade, its lateral fold xs (crown +
 // camber·lat), its gap to that leg's asphalt edge, its off-end distance, leg A's share of the weight,
 // and the resulting design top (grade + lateral) relative to the node height. A crest that the legs do
 // not have shows up as `vs node` going positive while both legs' grades fall away from the node.

@@ -2,7 +2,7 @@
 //
 // Two legs of one T that both dive into the hill ~10 m out run their bores 11 m apart there, so the 10.6 m masonry
 // collar of one (road-mesh.js buildPortalRing) stood inside the other's bore: a stone block 0.9–2.2 m off the
-// centreline, 1–4 m before the other's portal (seed 717319401, a 10.4 m/s jolt in the drive soak), and the other's
+// centerline, 1–4 m before the other's portal (seed 717319401, a 10.4 m/s jolt in the drive soak), and the other's
 // upper arch 6 m up inside the first. The collar is now clipped by the sibling-tube test the tube itself uses.
 //
 // Every true portal ring on the seed, built as the road tile builds it, is tested against every other run's bore

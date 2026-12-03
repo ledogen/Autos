@@ -52,8 +52,8 @@ const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : PINNED   // a ce
 // line's shortest path; 3873008110, the one gas station stood on such a road. 398411380: a row 20 m from a junction stood on
 // its steep leg's vertical knee, 18 cm off its plane, until rows moved to fit one (poi.js _rowOnPlane) (2026-11-07).
 // 660454599: the owner's lost run (FEAT-292), a 32 km requisition at today's crossing — its camp moves.
-// 2611481022 (BUG-222): a sibling leg's row dropped the spots on the inside stretch of its neighbour, so the fade from
-// that neighbour's row returned 51 m off on the sibling; a spot is now dropped only by a row on its own road.
+// 2611481022 (BUG-222): a sibling leg's row dropped the spots on the inside stretch of its neighbor, so the fade from
+// that neighbor's row returned 51 m off on the sibling; a spot is now dropped only by a row on its own road.
 const kept = { n: 0, moved: 0 }
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -112,7 +112,7 @@ for (const s of SEEDS) {
     const mid = (row) => row[(per - 1) >> 1]
     const face = (b) => ({ x: -Math.sin(b.yaw), z: -Math.cos(b.yaw) })   // a model's -Z, the striped side
     // The crossings, found independently: every edge off the planners' graph, each change of side of the
-    // wall along its centreline (5 m samples). The camp's edge is the camp's row.
+    // wall along its centerline (5 m samples). The camp's edge is the camp's row.
     const crossings = [], seenE = new Set()
     for (const [a, b] of g.edges) {
         const ka = g.key(a), kb = g.key(b), ek = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
@@ -175,7 +175,7 @@ for (const s of SEEDS) {
     // EXEMPT (BUG-128, 2026-11-07): a row whose road has NO END ON THE PLANNERS' GRAPH. It closes a stretch nothing
     // inside connects to (a road that dips into the circle with both ends outside it, or a road out of a stranded
     // pocket), so no return spot sits behind it, and the fade's answer, the nearest real road, is right however far.
-    // The road is read under the row's middle barricade, which stands on the centreline.
+    // The road is read under the row's middle barricade, which stands on the centerline.
     const linked = (row) => {
         const c = mid(row), q = road.queryNearest(c.x, c.z, 15)
         const e = q?.runKey ? g.edges.find(([, , k]) => k === q.runKey) ?? road._network.get(q.runKey) : null

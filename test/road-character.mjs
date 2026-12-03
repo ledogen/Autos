@@ -54,7 +54,7 @@ const STEEP_TERRAIN = 0.10       // raw-terrain grade that classifies a switchba
 const V_REF        = 25          // m/s — crest vertical-g reference speed
 // QUAL-28: was `roadGraphMaxGrade ?? 0.15` — a v1 parameter deleted by FEAT-68, so the bar was a
 // silent hard-coded 0.15 wearing its name. The live v2 knobs: gMaxRoad is the hard vocabulary cap
-// the router may not exceed, and g* = 1/sqrt(wGrade) is the grade its price list is minimised at,
+// the router may not exceed, and g* = 1/sqrt(wGrade) is the grade its price list is minimized at,
 // i.e. the one it WANTS. Compliance is reported against the cap, comfort against g*.
 const maxGradeTarget = P.roadV2?.gMaxRoad ?? 0.24
 const gStar = 1 / Math.sqrt(P.roadV2?.wGrade ?? 180)

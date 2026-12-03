@@ -26,15 +26,15 @@
 // (roadFillSlope 3:1 -> 0.333 V/H), which is the steepest transition the two roads can actually be
 // joined by. Above that line the ground between them is a cliff, whatever it is called.
 //
-//   RULE 1 — CENTRELINE to centreline. The original bar. Owner's first reproducer under it: 0.88 m
+//   RULE 1 — CENTERLINE to centerline. The original bar. Owner's first reproducer under it: 0.88 m
 //            of deck gap at 1.0 m of separation, allowed 0.48 — a FAIL, the lip in the screenshot.
 //            A fork gore 9 m out with 1.5 m of gap is allowed 3.1 and passes: two roads leaving a
 //            junction on their own grades, edges grazing, no wall in a lane.
 //
 //   RULE 2 — RIBBON EDGE to whatever the other run's surface does at that same piece of ground
 //            (BUG-56 B1, 2026-08-27). A pavement is 2*roadHalfWidth wide and it is BANKED: its edge
-//            sits halfWidth*sin(camber) off its own crown. So two centrelines can agree to the
-//            centimetre while the decks they carry are 30 deg apart — which is exactly what the
+//            sits halfWidth*sin(camber) off its own crown. So two centerlines can agree to the
+//            centimeter while the decks they carry are 30 deg apart — which is exactly what the
 //            owner photographed at the seed-6 fork, and exactly what rule 1 printed as CLEAN:
 //
 //              fork (-1585,1336)  edge gap 1.92 m at 0.0 m separation, camber 15.4 vs -0.2 deg
@@ -85,7 +85,7 @@ const VERBOSE = argv.includes('--verbose')
 const TOP = Number((argv.find((a) => a.startsWith('--top=')) || '--top=6').split('=')[1])
 const ONLY = (argv.find((a) => a.startsWith('--window=')) || '').split('=')[1]
 
-const NEAR  = P.roadV2?.mergeProxM ?? 18            // m — shared-earthworks centre separation
+const NEAR  = P.roadV2?.mergeProxM ?? 18            // m — shared-earthworks center separation
 const FILLV = 1 / (P.roadFillSlope ?? 3)            // V/H — the embankment the carve actually builds
 const TOL   = 0.15                                  // m — road-smoothness's collision-surface WALL
 const STEP  = 2.0                                   // m — sampling pitch along the first run
@@ -106,7 +106,7 @@ const padReach = (road, key, s, L) => {
   if (arcs) for (const j of arcs) { const d = Math.abs(s - j.arc); if (d < (j.cutback ?? PADR) && (j.cutback ?? PADR) > r) r = j.cutback }
   return r
 }
-const HW    = P.roadHalfWidth ?? 5                  // m — the ribbon reaches +/-HW from centreline
+const HW    = P.roadHalfWidth ?? 5                  // m — the ribbon reaches +/-HW from centerline
 
 const allowed = (d) => TOL + FILLV * d
 
@@ -182,7 +182,7 @@ const scan = (road) => {
     const nodePts = []
     if (shared.includes(A.a)) nodePts.push(pA[0])
     if (shared.includes(A.b)) nodePts.push(pA[pA.length - 1])
-    // R3: the PAIR'S OWN divergence points are pad centres in their own right — where one of the
+    // R3: the PAIR'S OWN divergence points are pad centers in their own right — where one of the
     // two cedes to the other, the release (wye) point gets the same 10 m footprint a node gets.
     const relPts = (X, otherKey) => {
       for (const sp of X.e.cededSpans || []) {
@@ -209,7 +209,7 @@ const scan = (road) => {
       if (n.d >= NEAR) continue
       if (inBore(A.e, s) || inBore(B.e, n.s)) continue
       // R2/R8 (owner, 2026-08-31/09-01): "clear of one another" is ONE ROAD WIDTH centre to
-      // centre — over 10 m each road owes the other nothing (own deck, own camber, own grade;
+      // center — over 10 m each road owes the other nothing (own deck, own camber, own grade;
       // R8's table). The fill-slope inequality between 10 and 18 m was the old generic ruler and
       // it is what scored class E's junctions "far too big". Those samples are counted, not
       // gated: the 10–18 m band still shares earthworks, and the report keeps it visible.
@@ -217,13 +217,13 @@ const scan = (road) => {
       let dNode = Infinity
       for (const q of nodePts) dNode = Math.min(dNode, Math.hypot(ax - q.x, az - q.z))
 
-      // RULE 1 — CENTRELINES. Two crowns at one height each; the original bar.
+      // RULE 1 — CENTERLINES. Two crowns at one height each; the original bar.
       let worst = null
       const dyC = Math.abs(ay - shippedY(B, n.s))
       const exC = dyC - allowed(n.d)
       if (exC > 5e-3) worst = { rule: 'deck', excess: exC, dy: dyC, sep: n.d, camA: 0, camB: 0 }
 
-      // RULE 2 — RIBBON EDGES (B1). A centreline pair can agree perfectly and still present a wall,
+      // RULE 2 — RIBBON EDGES (B1). A centerline pair can agree perfectly and still present a wall,
       // because a banked deck puts its edge HW*sin(camber) off its own crown: mark A swings 34 deg of
       // camber in 45 m, which is +/-2.8 m of edge height that a crown-to-crown ruler cannot see. So
       // probe BOTH of A's pavement edges, and ask what B's surface does at that same piece of ground:
@@ -232,7 +232,7 @@ const scan = (road) => {
       //                                             remaining edge-to-edge separation |lat| - HW
       // A ribbon only EXISTS between its cut-backs: within PADR of a run end the ribbon is trimmed
       // and the junction pad owns that ground, so an edge probe there is a pad measurement, not a
-      // span one — same policy the centreline rule applies via dNode.
+      // span one — same policy the centerline rule applies via dNode.
       let edgePad = false
       const dxs = pA[lo + 1].x - pA[lo].x, dzs = pA[lo + 1].z - pA[lo].z
       const ls  = Math.hypot(dxs, dzs) || 1

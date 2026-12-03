@@ -14,7 +14,7 @@
 // Per house, speed and angle, throttle held at the speed (the truck keeps pushing): no hub ever crosses the porch's
 // face (its overlap with the porch box stays under the tire's radius: a wheel inside the porch is the clip), and the
 // bumper never reaches the house wall. Measured: 2–5 cm pressed in at a crawl, 21–25 cm at 8 m/s (past the 15 cm soft
-// band: the rim meets the step, as it would on a 40 cm kerb at 18 mph).
+// band: the rim meets the step, as it would on a 40 cm curb at 18 mph).
 // Run: node test/porch-strike.mjs
 import * as THREE from 'three'
 import { RANGER_PARAMS } from '../data/ranger.js'

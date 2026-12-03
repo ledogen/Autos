@@ -8,7 +8,7 @@
 // and asserts the surface is BOUNDED and SMOOTH — no extreme spikes, no per-cell wall blow-ups.
 //
 // It is the regression net the prior attempt lacked: GREEN on the shipped carve, RED on a carve that
-// tears. Calibrate thresholds generously (this catches CATASTROPHE — metres of spike — not the subtle
+// tears. Calibrate thresholds generously (this catches CATASTROPHE — meters of spike — not the subtle
 // QUAL-06 staircase, which is a separate, tighter metric).
 //
 // Run: node test/carve-mesh-smoothness.mjs   (exit 0 = mesh surface is intact)
@@ -22,8 +22,8 @@ import { makeTerrainHeadless, makeNoise } from './lib/terrain-headless.mjs'
 const SEEDS = [6, 7]
 const N = 65, CS = 64
 // Thresholds (catastrophe-scale): a real carve bank can be steep, but adjacent 1 m cells never jump by
-// more than a few metres of SECOND difference, and the carve never lifts/sinks a vertex tens of metres
-// off where raw+road-grade could plausibly put it. The broken attempt spiked by 10s–100s of metres.
+// more than a few meters of SECOND difference, and the carve never lifts/sinks a vertex tens of meters
+// off where raw+road-grade could plausibly put it. The broken attempt spiked by 10s–100s of meters.
 // Calibrated GOOD (shipped) vs BROKEN (the torn QUAL-07 attempt), 2026-06-27:
 //   worst 2nd-diff   GOOD 40–45 m   BROKEN 144–147 m
 //   spike edges >6 m GOOD ~1.0%     BROKEN ~3.1%

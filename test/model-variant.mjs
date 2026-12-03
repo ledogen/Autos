@@ -1,10 +1,10 @@
-// test/model-variant.mjs — BUG-43 per-instance recolour gate.
+// test/model-variant.mjs — BUG-43 per-instance recolor gate.
 //
-// Object3D.clone() shares materials by reference, so a naive recolour of one spawned model bleeds
+// Object3D.clone() shares materials by reference, so a naive recolor of one spawned model bleeds
 // into every instance. model-service's answer is to SWAP material objects from a palette built once
 // at load. This runs that exact path (buildPalette + instantiate, the code spawnModel calls) on a
 // GLTFLoader.parse() of the shipped trailer, headless, and asserts:
-//   (a) two instances on different variants wear different TrailerBody materials and colours
+//   (a) two instances on different variants wear different TrailerBody materials and colors
 //   (b) materials NOT in the palette stay the SAME object across instances — the fix must not
 //       silently regress into cloning everything
 //   (c) variant 0 is the template's own material, and the template is never mutated

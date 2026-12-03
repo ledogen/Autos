@@ -20,7 +20,7 @@
 // Slice 2 (the owner: "the junction pads do bleed outside of the tunnels sometimes which Looks weird because the gravel
 // texture on the shoulder disappears"):
 //   7. the pad is the legs' own pavement: no point of its ring stands more than 0.1 m outside every leg's lane
-//      (halfWidth from the centreline, the leg run on straight R past the node as its tube is), so the bore floor's
+//      (halfWidth from the centerline, the leg run on straight R past the node as its tube is), so the bore floor's
 //      gravel shoulder (R − halfWidth = 3 m) runs on round the chamber. Main: fillets 1.5 m into the shoulder at
 //      1960791808, the convex-hull pad 4.3 m past the WALL at 2280440363 (two roads crossing at 3°);
 //   8. MESH == PHYSICS over the whole pad: on a 1 m grid inside the ring the collider (analyticHeight in the chamber) and

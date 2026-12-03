@@ -140,7 +140,7 @@ log(ponds0.length > 0 && streams0.length > 0, 'NON-VACUOUS',
         const end = st.points[st.points.length - 1]
         if (st.drop <= 0) notDescending++
         // Every trace SETTLES at a basin floor: the endpoint is a local minimum at the
-        // descent scale (no 8-neighbour at `step` is lower). True by construction.
+        // descent scale (no 8-neighbor at `step` is lower). True by construction.
         for (let a = 0; a < 8; a++) {
             const ang = a / 8 * Math.PI * 2
             if (ws._height(end.x + Math.cos(ang) * step, end.z + Math.sin(ang) * step) < end.y - 1e-6) { notMin++; break }

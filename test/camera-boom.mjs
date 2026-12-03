@@ -27,7 +27,7 @@ assert(boomFreeFraction(exitPivot, { x: -4, y: 8, z: 0 }, hillBore) < 1, 'tunnel
 assert.equal(boomFreeFraction({ x: -6, y: 0.9, z: 0 }, { x: 0, y: 3.4, z: 0 }, hillBore), 1, 'tunnel entry from inside looking out: free')
 
 // The real probe against road colliders (main.js passes GROUP_STATIC | GROUP_ROAD). A bore along x: a flat deck
-// (up-facing, surface only, as RoadPhysics adds ribbons) and a half-tube lining of radius 5 about the deck's centre
+// (up-facing, surface only, as RoadPhysics adds ribbons) and a half-tube lining of radius 5 about the deck's center
 // line, both windings (RoadPhysics' shell rule). The analytic surface is the mountain 100 m above (pivot under it).
 const eng = await createPhysicsEngine()
 const quads = (pts, both) => { const idx = []; for (let i = 0; i < pts.length / 12; i++) { const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); if (both) idx.push(b, b + 2, b + 1, b, b + 3, b + 2) } return [new Float32Array(pts), new Uint32Array(idx)] }

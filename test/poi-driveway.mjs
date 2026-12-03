@@ -1,5 +1,5 @@
 // GATE (FEAT-302, DEC-440 / DEC-498 / DEC-517): every set-back POI pad is reachable from its road by its gravel driveway.
-//   BUG-243 (DEC-589): so is every auto shop, a lay-by one too (its pad levelled with the road at the bay).
+//   BUG-243 (DEC-589): so is every auto shop, a lay-by one too (its pad leveled with the road at the bay).
 //   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--json=<file>]   (no --seed: the pinned random seeds below)
 //
 // On each seed's story region (test/lib/story-region.mjs, built as main.js builds it), for every POI whose pad is set back:
@@ -9,7 +9,7 @@
 //   2. NO STEP where it meets the pad or a paved lot (under STEP_MAX), nor at the asphalt edge (under STEP_ROAD_MAX: the
 //      terrain mesh's 1 m cells meet the ribbon's exact edge there, a few cm of interpolation; an ordinary road edge drops
 //      roadClearanceMargin, 0.15 m, onto its shoulder dirt).
-//   3. THE TRUCK CLIMBS IT: along every mouth's centreline (asphalt edge to pad) no 0.25 m step steeper than GRADE_MAX (the
+//   3. THE TRUCK CLIMBS IT: along every mouth's centerline (asphalt edge to pad) no 0.25 m step steeper than GRADE_MAX (the
 //      drivetrain-climb gate has the truck climb 30 % from a stop). Across it (±1 m) no cross slope over TILT_MAX, or,
 //      beside a road steeper than that, over the road's own grade at the mouth + TILT_ROAD_EXTRA: at the asphalt edge the
 //      driveway IS the road's plane (road-carve.js driveAt), so its tilt there is the grade the truck is already on, and

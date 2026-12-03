@@ -11,12 +11,12 @@
 //      the probe ran — a session that drove 3 km, or warmed a 2500 m story region, holds far more
 //      network than a cold boot. It must not.
 //
-//   2. THE REGION CENTRE IS THE SPAWN. Story entry settles the world, then takes the centre from
+//   2. THE REGION CENTER IS THE SPAWN. Story entry settles the world, then takes the center from
 //      resolveSpawn itself (main.js `spawnCentre`, BUG-152) — not from the seated truck, which a
-//      failed settle left at the menu world's spawn. So the centre inherits link 1's purity, and
+//      failed settle left at the menu world's spawn. So the center inherits link 1's purity, and
 //      where the player was standing when they opened the menu cannot reach world generation.
 //
-//   3. WHAT THE REGION CONTAINS IS A PURE FUNCTION OF (SEED, CENTRE). The registered network graph,
+//   3. WHAT THE REGION CONTAINS IS A PURE FUNCTION OF (SEED, CENTER). The registered network graph,
 //      the POI candidate pool, the roster and the newspaper customers must be identical from any
 //      prior streaming history. A window-dependent planner decision (BUG-25's window-bounded
 //      crossing cull was one, deleted with FEAT-68) can flip whole edges on a re-stream, and a
@@ -51,7 +51,7 @@ const CHEAP = [
     ['idled at spawn (320 m)',  { x: 0, z: 0, r: 320 }],
     ['drove 3 km away (320 m)', { x: 3000, z: 0, r: 320 }],
 ]
-// WIDE means "wider than the play radius, centred somewhere else" — that is the shape of the threat
+// WIDE means "wider than the play radius, centered somewhere else" — that is the shape of the threat
 // (a bigger window feeds a different edge set to BUG-25's crossing cull), and 1500 m carries it. A
 // 2500 m pre-stream was measured and adds nothing but eight minutes.
 const WIDE = [
@@ -90,17 +90,17 @@ const WIDE_SEEDS = [6, 90]
 }
 
 // ── 1b. the replica's spawn is the GAME's spawn ─────────────────────────────────────────────────
-// BUG-110: every story gate centres its region on spawnDecision, so a replica that answers differently
+// BUG-110: every story gate centers its region on spawnDecision, so a replica that answers differently
 // from main.js measures a region nobody plays. 4194356868 is the owner's seed, read in a browser (Lane A,
 // 2026-11-05: free roam and story agree); a pond beside its probe is what the replica once missed.
-// 1 and 6 matched the game to centimetres in the same check, so their pins are the replica's values.
+// 1 and 6 matched the game to centimeters in the same check, so their pins are the replica's values.
 // 0.25 m: the game's 4194356868 reading sits 0.12 m from the replica's — the same road, the same region.
 // BUG-121 (owner 11-07, bug121-spawn "(a) land it, worlds move once"): queryNearest's far answer was the spawn's
 // road, so all three spawns moved (206, 210, 135 m). Re-read in a browser on the fix (wip/bug-121/spawn-read.mjs,
 // free roam ?seed=, the truck as seated): the replica sits 0.10, 0.06 and 0.08 m from those readings.
 // BUG-141 (11-07): free roam now refines the seat from this decision (RoadSystem.freeRoamSeat: level road, away from a
 // dead end, facing the long way), so a free-roam reading is the DECISION only where the seat did not move; story never
-// refines (its region centre is the decision). These three seeds' seats stay within 2 cm (seed 6 turns round).
+// refines (its region center is the decision). These three seeds' seats stay within 2 cm (seed 6 turns round).
 {
     const GAME = [[4194356868, 71.24, -44.80], [1, 242.10, 198.78], [6, -45.67, 16.23]]
     for (const [seed, x, z] of GAME) {
@@ -111,7 +111,7 @@ const WIDE_SEEDS = [6, 90]
     }
 }
 
-// ── 2/3. what the region CONTAINS is a pure function of (seed, centre) ──────────────────────────
+// ── 2/3. what the region CONTAINS is a pure function of (seed, center) ──────────────────────────
 //
 // Fingerprints the whole placement layer, not just the roster: the graph it reads, the pool it
 // selects from, and every choice made out of that pool. A difference anywhere here means two
@@ -178,7 +178,7 @@ for (const [seed, C] of [[6, { x: 4500, z: 600 }], [90, { x: -72.27, z: 140.48 }
 //
 // Everything above measures `resolveSpawn`, which is pure in the seed. The live game can SKIP it:
 // `_reseatTruckAtSpawnInner` checks `_spawnOverride` FIRST, and a free-roam teleport leaves one set.
-// The region centre is then captured from wherever the truck landed, so the world follows the player
+// The region center is then captured from wherever the truck landed, so the world follows the player
 // — teleport to Larry's, exit to free roam, re-enter the same seed, and every POI has moved (owner,
 // 2026-08-11). No headless harness can see that: it is main.js/story.js wiring, not worldgen.
 //

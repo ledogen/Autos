@@ -7,7 +7,7 @@
 //                       nodes, one dominant connected component.
 //   (b) INVARIANCE    — the EDGE SET (keyed by world endpoint positions) + per-edge grade are identical
 //                       from two stream centers over a shared interior box (the make-or-break: the
-//                       bounded Urquhart neighbourhood must make interior edges center-independent).
+//                       bounded Urquhart neighborhood must make interior edges center-independent).
 //   (c) VARIETY       — roads run in VARIED directions, not all parallel (blue-noise kills the rows).
 //   (d) SMOOTHNESS    — the collision surface (_resolveRoadSurface) is step-free along every edge.
 //   (e) FLAT MERGES   — graph mode forces every crossing flat (no GRADE_SEP overpasses).
@@ -143,7 +143,7 @@ const edgeKey = (r, e) => { const a = posKey(r._nodePos(e.cellA)), b = posKey(r.
 // Corridor avoidance prevents this at routing time; the clearance cull backstops it — this
 // asserts the end result. 0.5 m absorbs polyline-vs-primitive sampling phase noise.
 {
-    // R8 re-baseline (owner ruling 2026-09-01): over ONE ROAD WIDTH of centre separation, two
+    // R8 re-baseline (owner ruling 2026-09-01): over ONE ROAD WIDTH of center separation, two
     // roads are two roads — each gets its own full deck, own camber, own grade. The old floor
     // (pavement + shoulders + margin = 17.5 m) predates that ruling and read legal 10–18 m
     // shared-earthworks ground as a defect; the QUALITY of that band (deck-height compatibility)

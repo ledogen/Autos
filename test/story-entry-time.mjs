@@ -46,7 +46,7 @@ const evalOr = async (expr, what) => {
 let booted = false
 for (let i = 0; i < 240; i++) {
   // Defensive INSIDE the page: the dev handles are module-scope closures, so calling one before
-  // its system initialises throws a TDZ ReferenceError rather than returning undefined.
+  // its system initializes throws a TDZ ReferenceError rather than returning undefined.
   const ok = await evalOr(`(() => { try { return !!(window.__story && window.__story() && window.__car && window.__car().y > -1e3) } catch { return false } })()`, 'boot probe')
   if (ok) { booted = true; break }
   await sleep(500)

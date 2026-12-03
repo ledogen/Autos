@@ -63,7 +63,7 @@ console.log(`§1 the thresholds (${(POP_N / 1000).toFixed(1)} kN on the core, ${
   }
 }
 
-/** The GLB's vertices, centred on their bbox — what debris.js _extractHull hands the engine. */
+/** The GLB's vertices, centered on their bbox — what debris.js _extractHull hands the engine. */
 function glbPoints (rel) {
   const buf = fs.readFileSync(new URL(rel, import.meta.url))
   const jl = buf.readUInt32LE(12)
@@ -119,7 +119,7 @@ async function drive (mph, lat, hazard = true) {
   let peak = 0, pinch = 0
   const fwd = new THREE.Vector3()
   for (let s = 0; s < 4 * 60; s++) {
-    // Hold the labelled speed, so the label is the speed the rock is met at.
+    // Hold the labeled speed, so the label is the speed the rock is met at.
     const v = vs.velocity.dot(fwd.set(0, 0, -1).applyQuaternion(vs.quaternion))
     vs.throttle = Math.max(0, Math.min(1, (speed - v) * 0.5)); vs.brake = Math.max(0, Math.min(1, (v - speed) * 0.5))
     stepPhysics(vs, P, DT, flat, ctx)

@@ -68,7 +68,7 @@ for (const seed of SEEDS) {
         const p = b.pts[nearA ? 0 : b.pts.length - 1]
         const g = road._coarseH(p.x, p.z)
         // Cover profile walking OUT of the portal toward the node — how deep an open cut would be
-        // if the span were clipped back by `k` metres.
+        // if the span were clipped back by `k` meters.
         const prof = []
         for (const k of [0, 10, 20, 30, 40, 60]) {
             const s = nearA ? b.s0 + k : b.s1 - k

@@ -37,12 +37,12 @@
 // BUG-129 (an embankment fill that stops in a 1 m cliff ~19 m out). BUG-126 was the autopilot, not the world.
 // FALSE-POSITIVE CLASSES — read these before routing a flag:
 //   • the designed 0.15 m asphalt lip (≤ 0.19 m across its slope at 5.0–5.3 m): a strut / jolt where a wheel climbs back
-//     from the shoulder at speed is a kerb strike, not a seam. The cross-section shows a single lip.
+//     from the shoulder at speed is a curb strike, not a seam. The cross-section shows a single lip.
 //   • the autopilot riding the shoulder or a ditch beside a junction, or off-road under an embankment at 15–20 m/s:
 //     large loads (40–120 kN) on honest rough ground. site-steps finds no step over the lip there.
 //   • a bore: the arch leans in, so a truck whose outer wheels pass ~7 m touches the lining (BUG-126's ruling). The
 //     autopilot keeps out (no off-road leg, a shorter look-ahead and ≤ 10 m/s within a bore or 20 m of a portal); a
-//     strike on a road tile's lining with the truck > 5.5 m off the centreline is still the autopilot.
+//     strike on a road tile's lining with the truck > 5.5 m off the centerline is still the autopilot.
 //   • a hit that does not reproduce on replay: the capture starts 10 s before, from a snapshot, and a re-seat or a
 //     streaming order can differ — treat it as noise unless it recurs.
 //   • `stuck` right after a wall strike is the same event, not a second one.
@@ -128,7 +128,7 @@ function makeRouter (road, rng) {
     n.ends.push(en); node.set(en, n)
   }
   const endOf = (e, end) => ends.find(x => x.e === e && x.end === end)
-  let cur = endOf(edges[Math.floor(rng() * edges.length)], 0)   // travelling from this end
+  let cur = endOf(edges[Math.floor(rng() * edges.length)], 0)   // traveling from this end
   const path = []
   const push = (en, jump = false) => {
     const pts = en.end === 0 ? en.e.points : [...en.e.points].reverse()
@@ -291,7 +291,7 @@ async function soakSeed (seed, replay = null) {
         }
       }
       if (!offroad) {
-        // In a bore (or within 20 m of a portal; a negative inset grows the span) the walls stand ~8 m off the centreline
+        // In a bore (or within 20 m of a portal; a negative inset grows the span) the walls stand ~8 m off the centerline
         // and the arch leans in, so a truck whose outer wheels pass ~7 m touches it (BUG-126's ruling). The pursuit cuts
         // curves by about its look-ahead: there it looks nearer and drives no faster than 10 m/s.
         const nrB = w.road.queryNearest(p.x, p.z, 15), inBore = !!nrB && !!w.road.tunnelSpanAt(nrB.runKey ?? '', nrB.arcS ?? 0, -20)
@@ -376,7 +376,7 @@ async function soakSeed (seed, replay = null) {
     }
     const fz = Math.max(...P._tireFz)
     // SOAK_TRACE=n on a replay: the last n steps, per corner — tire load, the hub's height over the ground, its lateral
-    // offset from the nearest road's centreline, and the road's top there (what each wheel is riding into).
+    // offset from the nearest road's centerline, and the road's top there (what each wheel is riding into).
     if (replay && process.env.SOAK_TRACE && steps > flagStep - +process.env.SOAK_TRACE) {
       const cs = [0, 1, 2, 3].map(i => {
         const hub = getWheelPosition(i, vs, P), r = w.road.queryNearest(hub.x, hub.z, 15)
@@ -408,7 +408,7 @@ async function soakSeed (seed, replay = null) {
         const k = P._tireFz.indexOf(Math.max(...P._tireFz)), hub = getWheelPosition(k, vs, P)
         const vl = Math.hypot(vs.velocity.x, vs.velocity.z), ux = vs.velocity.x / vl, uz = vs.velocity.z / vl
         console.log(`    corner ${k} hub (${hub.x.toFixed(2)}, ${hub.y.toFixed(2)}, ${hub.z.toFixed(2)}), along (${ux.toFixed(2)}, ${uz.toFixed(2)})`)
-        // across the road at the hub: from the centreline side outwards (the road's own normal)
+        // across the road at the hub: from the centerline side outwards (the road's own normal)
         // (off-road, with no road within 15 m, there is no cross-section to take)
         const rn = w.road.queryNearest(hub.x, hub.z, 15), ox = rn?.point ? hub.x - rn.point.x : 0, oz = rn?.point ? hub.z - rn.point.z : 0, ol = Math.hypot(ox, oz)
         if (!rn?.point || !ol) console.log('      (no road within 15 m: no cross-section)')
@@ -434,7 +434,7 @@ async function soakSeed (seed, replay = null) {
       const hp = hit.point ? new THREE.Vector3(hit.point.x, hit.point.y, hit.point.z).applyQuaternion(vs.quaternion).add(p) : p
       const near = w.props.queryProps(hp.x, hp.y, hp.z, 4, []).length || w.pois.queryContact(hp.x, hp.y, hp.z, 6)
         || (() => { const r = w.road.queryNearest(hp.x, hp.z, 15); return !!r && !!w.road.tunnelSpanAt(r.runKey ?? '', r.arcS ?? 0, -20) })()   // a bore, or a portal's walls
-      // On the drawn terrain or road (a bank, a kerb, the deck): visible, whatever its slope — so its normal says nothing.
+      // On the drawn terrain or road (a bank, a curb, the deck): visible, whatever its slope — so its normal says nothing.
       const onSurface = Math.abs(hp.y - ground(hp.x, hp.z, hp.y)) < 0.5
       if (!near && !onSurface) {
         flag('collider', hit.impulse, { hitAt: { x: +hp.x.toFixed(2), y: +hp.y.toFixed(2), z: +hp.z.toFixed(2) }, surfaceY: +ground(hp.x, hp.z, hp.y).toFixed(2) })

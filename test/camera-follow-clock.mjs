@@ -65,7 +65,7 @@ for (const [name, sched] of Object.entries(SCHED)) {
 }
 
 // DEC-256 (owner, 2026-11-15): the speed-based trail keeps tracking while the player ORBITS (aim mode = the drag orbit's
-// state), so recentring after a speed change does not jump. 10 m/s → orbit → 25 m/s for 4 s → release: the orbit radius
+// state), so recentering after a speed change does not jump. 10 m/s → orbit → 25 m/s for 4 s → release: the orbit radius
 // must have grown to the follow trail, and the first follow frames move the camera by under 0.5 m beyond the truck's own step.
 {
   const cam = new THREE.PerspectiveCamera()

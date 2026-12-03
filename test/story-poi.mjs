@@ -17,7 +17,7 @@
 //
 //   2. WINDOW-INVARIANCE. Placement is keyed off the ABSTRACT GRAPH EDGE (site-id pairs), never the
 //      streamed runKey, which can change between streams of the same ground.
-//      A POI seen from one stream centre must be in exactly the same place from another.
+//      A POI seen from one stream center must be in exactly the same place from another.
 //
 //   3. THE PAD IS REAL. Carving is on off the shoulder (mesh == collision is covered by the shared
 //      cross-section gates; here we only pin that the bench exists and is flat).
@@ -27,7 +27,7 @@
 //
 //   5. A JOB TAKEN FROM A POI STARTS AT THAT POI — on every offer. FEAT-67: the board's offers are
 //      seeded (same offer → same route), a POI destination ends at that POI, and the parked panel
-//      presents the board's live offers (cycle, memoised re-park, accept takes, cancel locks).
+//      presents the board's live offers (cycle, memoized re-park, accept takes, cancel locks).
 //
 // Heavy: needs a real streamed, routed network.
 import * as THREE from 'three'
@@ -151,9 +151,9 @@ const W = makeWorld(C.x, C.z, R)
     console.log(`       ${probes.length} carve probes across ${lats.length} lateral offsets on every registered run; ${shoulder.filter(Boolean).length} shoulder probes in a driveway mouth, ${mouth} of them changed`)
 }
 
-// ── 3. window-invariance: the same PADS from a different stream centre ──────────────────────────
+// ── 3. window-invariance: the same PADS from a different stream center ──────────────────────────
 // FEAT-60 moved where this guarantee lives. A pad's POSITION is still a pure function of (seed,
-// edge) and must be identical from any stream centre — that is what this asserts, over the
+// edge) and must be identical from any stream center — that is what this asserts, over the
 // candidate POOL. Which pads get promoted to POIs, and what type they become, is now necessarily
 // region-scoped: no edge-local rule can promise a region two gas stations. build() runs once per
 // region on the spawn, so the selection is stable in play; the pool is what has to be invariant.
@@ -224,7 +224,7 @@ const W = makeWorld(C.x, C.z, R)
     let checked = 0, notFlat = 0, notCarved = 0, worstFlat = 0
     for (const q of W.poi.list()) {
         checked++
-        // Sample the pad interior, staying a metre inside the rim so the toe ramp isn't included.
+        // Sample the pad interior, staying a meter inside the rim so the toe ramp isn't included.
         let lo = Infinity, hi = -Infinity, carved = 0, n = 0
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
             const u = i * (q.halfLen - 1.5), v = j * (q.halfWid - 1.5)
@@ -374,7 +374,7 @@ function boardRig (ms, nowH = 6) {
 
 // ── 7. FEAT-67: the parked panel presents the BOARD's live offers ────────────────────────────────
 // Replaces FEAT-53's single hidden offer per POI per day. Parking shows the POI's live offers one at
-// a time; Q/E (cycle) steps through them; re-parking presents the same offers (memoised routes — no
+// a time; Q/E (cycle) steps through them; re-parking presents the same offers (memoized routes — no
 // reroll farming); accept takes the offer OFF the board.
 {
     const ms = new MissionSystem({
@@ -929,7 +929,7 @@ function boardRig (ms, nowH = 6) {
     check('mom\'s house does not hand out freight (her doorstep must win the park trigger)',
         !!momSpot && !list.some(q => q.jobs && overDropZone(q, momSpot.x, momSpot.z, 0.3, q.park)))
 
-    // A modelled POI carries its authored contact box and a yaw, both stamped at build time — the
+    // A modeled POI carries its authored contact box and a yaw, both stamped at build time — the
     // physics must never wait on a GLB fetch to decide whether a building is solid.
     const modelled = list.filter(q => q.modelKey && !q.parked)   // ASSET-32: Larry's carries his van too, below
     check('modelled POIs exist (the ticket\'s proof: a type that looks like what it is)',
@@ -959,7 +959,7 @@ function boardRig (ms, nowH = 6) {
         givers.length > 0 && givers.every(q => pool.includes(q.modelKey)),
         givers.map(q => q.modelKey).join(', '))
 
-    // EVERY modelled marker must FIT ITS PAD, which is what yawOffset exists to buy. The pad is
+    // EVERY modeled marker must FIT ITS PAD, which is what yawOffset exists to buy. The pad is
     // 2·poiPadHalfLen along the road by 2·poiPadHalfWid across it, and the model's own box is
     // turned into that frame by its offset alone (the pad yaw cancels — it IS the frame). An
     // unturned 8 m Winnebago spans the full 8 m width with its nose on the shoulder edge; this is
@@ -987,11 +987,11 @@ function boardRig (ms, nowH = 6) {
             && seat + across * 0.5 <= hw + PAD_RIM_HOLD)
     }
 
-    // The marker is SOLID, and for a modelled one that means solid at its own size. Probe just
+    // The marker is SOLID, and for a modeled one that means solid at its own size. Probe just
     // outside and just inside the long face of a trailer, in ITS frame — a world-AABB regression
-    // would report contact metres off the wall. Pinned to a trailerHomeA: the assertions below are
+    // would report contact meters off the wall. Pinned to a trailerHomeA: the assertions below are
     // written about a 12 m box whose length runs down its own +X, which is that asset's geometry
-    // and not a property of "whatever is modelled first".
+    // and not a property of "whatever is modeled first".
     const t = modelled.find(q => q.modelKey === 'trailerHomeA')
     check('a trailerHomeA marker exists to probe', !!t)
     const s3 = t.collision.size
@@ -1050,9 +1050,9 @@ function boardRig (ms, nowH = 6) {
 // ── 6c. THE ROSTER SURVIVES A SPAWN THAT MOVED (BUG-45) ─────────────────────────────────────────
 //
 // Owner-reported 2026-08-09: leave story mode and re-enter on the SAME seed, and mom's house and
-// Larry's house have swapped places. The region centre is wherever the truck lands, and the spawn
+// Larry's house have swapped places. The region center is wherever the truck lands, and the spawn
 // probe (_reseatTruckAtSpawn) resolves against whatever is streamed at the time — so a warm
-// re-entry can seat the truck tens of metres from where the cold entry did.
+// re-entry can seat the truck tens of meters from where the cold entry did.
 //
 // That must not re-cast the roster. It used to: the picks were an INDEX into a filtered list
 // (`floor(rnd() * ring.length)`), so one pad crossing the near-spawn ring shifted every index
@@ -1076,7 +1076,7 @@ function boardRig (ms, nowH = 6) {
       `mom ${refMom} → ${mom}, larry ${refLarry} → ${larry}`)
   }
 
-  // …and the selection is still deterministic: same centre, same answer, twice.
+  // …and the selection is still deterministic: same center, same answer, twice.
   const twice = makeWorld(C.x, C.z, R).poi.build(C, R)
   check('the roster is still a pure function of (seed, pool)',
     idOf(twice, 'momsHouse') === refMom && idOf(twice, 'larrysHouse') === refLarry)

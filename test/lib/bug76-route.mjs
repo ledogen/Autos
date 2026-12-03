@@ -1,5 +1,5 @@
 // BUG-76 fixture: the owner's free-roam route on seed "w" (autos-capture-1790494688182.json's
-// stream-centre history, rounded to 1 m), ending beside the mark (245.24, 603.59) where a
+// stream-center history, rounded to 1 m), ending beside the mark (245.24, 603.59) where a
 // window-dependent T promotion flips the road 0.6 m. Driving it at the Normal-quality road radius
 // (320 m) reproduces both the flip and, before the fix, the stale carve. Shared by
 // adopt-reconcile.mjs and road-flip-distance.mjs so the route is stated once.

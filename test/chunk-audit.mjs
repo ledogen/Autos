@@ -1,6 +1,6 @@
 // test/chunk-audit.mjs — BUG-73 hunting tool: load the app fresh, park the freecam, then audit
 // every resident terrain chunk from INSIDE the page — geometry mean Y vs the stored raw heights,
-// mean grass / rock / carve share from aSurf, mean colour greenness — and flag any chunk that is
+// mean grass / rock / carve share from aSurf, mean color greenness — and flag any chunk that is
 // high (above the treeline) yet vegetated, which the biome ladder cannot legitimately produce.
 // Usage: node test/chunk-audit.mjs [port=3754] [seed=w] [x=197] [z=634] [camY=190]
 // Writes a screenshot next to the report. Not a gate.

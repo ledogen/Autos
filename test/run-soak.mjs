@@ -273,7 +273,7 @@ async function saveAndResume () {
     `the resume changed the run: ${JSON.stringify({ day: before.day, money: before.money, h: before.h, tut: before.tut })} → ${JSON.stringify({ day: after.day, money: after.money, h: after.h, tut: after.tut, sameRoster })}`)
 }
 
-// A 0.1 m drop, not the teleport's default 0.5: every seat with a fragile crate aboard was a half-metre fall
+// A 0.1 m drop, not the teleport's default 0.5: every seat with a fragile crate aboard was a half-meter fall
 // a driven truck never takes (one soak run broke the camp-gear crate on them).
 async function seat (p) {
   await js(`window.__seated = false; window.__teleport(${p.x}, ${p.z}, ${p.h}, 0.1).then(() => { window.__seated = true })`)
@@ -289,7 +289,7 @@ async function park (fresh = true) {
   check(await until(() => js('window.__vs.parked'), 3000), 'the truck would not park')
 }
 
-/** A drive of `m` metres burns its fuel (never below a 0.3 gal reserve: the soak refuels under 5). */
+/** A drive of `m` meters burns its fuel (never below a 0.3 gal reserve: the soak refuels under 5). */
 const burn = (m) => js(`window.__vs.fuel.gal = Math.max(0.3, window.__vs.fuel.gal - ${m / 1609.34 / MPG})`)
 /** A drive to (x, z) costs game time and fuel even though the soak teleports. */
 async function drive (to) {

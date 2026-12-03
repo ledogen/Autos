@@ -35,7 +35,7 @@ const STEP = 20, NEAR = 18
 const out = { seeds: SEEDS, hud: [], tours: [], demoMap: [] }
 const KEEPS = [null, 0, 5, 25]   // BUG-212: no hysteresis (main before), then RR_PARAMS.keepM of 0 (ties only) / 5 / 25 m
 
-// The point `u` metres along `poly` from its start (a planner line starts at the truck's road point). Never "from the nearest
+// The point `u` meters along `poly` from its start (a planner line starts at the truck's road point). Never "from the nearest
 // vertex": a tour that comes back past the truck would hand the driver its return pass (it ping-ponged on one).
 function at (poly, u) {
     for (let i = 0; i < poly.length - 1; i++) {
@@ -127,7 +127,7 @@ for (const s of SEEDS) {
         const seen = []   // the last few targets with no service between
         let script = null, missed = null
         const firstPos = c
-        // start a little behind the first stop's road point, on the line from the region centre's side
+        // start a little behind the first stop's road point, on the line from the region center's side
         const init = drain(planGuideJob(road, C, stops, region))
         if (!init?.poly) return null
         c = { x: init.poly[0].x, z: init.poly[0].z }

@@ -1,4 +1,4 @@
-// test/rockslide-study-sum.mjs — FEAT-26: summarise `test/rockslide-study.mjs --real` JSON lines (census + trial tables + the arrival fit).
+// test/rockslide-study-sum.mjs — FEAT-26: summarize `test/rockslide-study.mjs --real` JSON lines (census + trial tables + the arrival fit).
 // Run: node test/rockslide-study-sum.mjs <file.jsonl…> [--shape=scatter] [--v0=4]
 import fs from 'node:fs'
 const files = process.argv.slice(2).filter(a => !a.startsWith('--'))
@@ -32,7 +32,7 @@ for (const [a, b] of bins) for (const [ta, tb] of [[0, 4], [4, 9]]) {
   const rocks = ts.flatMap(t => t.rocks), ln = rocks.filter(r => r.t != null)
   console.log(`  drop ${a}–${b === 99 ? '+' : b} m, toe ${ta}–${tb - 1} m: ${ts.length} slides, lane ${(100 * ln.length / rocks.length).toFixed(0)}%, slides ≥1 ${(100 * ts.filter(t => t.rocks.some(r => r.t != null)).length / ts.length).toFixed(0)}%, t50 ${f2(pct(ln.map(r => r.t), 0.5))} s`)
 }
-// Least squares: t = a + b·√drop + c·lat (lat = toe → lane centre, m), per rock that crossed.
+// Least squares: t = a + b·√drop + c·lat (lat = toe → lane center, m), per rock that crossed.
 const X = [], Y = []
 for (const t of sel) for (const r of t.rocks) if (r.t != null) { X.push([1, Math.sqrt(t.dropM), EDGE + t.toeD - LANE]); Y.push(r.t) }
 if (X.length > 5) {

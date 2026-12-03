@@ -9,7 +9,7 @@
 //                   Split into node-sharing (the two runs meet at some node elsewhere) and
 //                   disjoint (they have no node in common at all).
 // The VERTICAL GAP at each crossing is the severity: under ~6 m the two carve footprints fight over
-// the same dirt and it reads as a terrain tear; tens of metres apart is just two roads on a hillside.
+// the same dirt and it reads as a terrain tear; tens of meters apart is just two roads on a hillside.
 //
 // Rainy-day script, not a gate — run it when working BUG-53.
 // USAGE: node test/crossing-census.mjs

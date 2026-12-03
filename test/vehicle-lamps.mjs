@@ -3,14 +3,14 @@
 // vehicle-model.js splitRearGroup takes every face of a model's `reverse.material` (by substring) whose centroid
 // sits behind `rearZ` and lights it in reverse. Anything else wearing that material at the tail lights with the
 // lamps: the Ranger's licence plate did (owner, 2026-11-07: "license plate lights up when the reverse lights do").
-// The reverse lamps sit at the tail's corners, so every one of those faces must lie outboard of the centre band
+// The reverse lamps sit at the tail's corners, so every one of those faces must lie outboard of the center band
 // where a plate hangs. Reads the raw GLB in mesh-local coordinates, as the split does.
 //
 //   node test/vehicle-lamps.mjs [--glb=<path>]    (--glb: check that file against the first spec with `reverse`)
 import fs from 'fs'
 import { VEHICLE_MODELS } from '../data/vehicle-models.js'
 
-const CENTRE_M = 0.3   // half-width of the centre band; a licence plate is 0.30 m wide
+const CENTRE_M = 0.3   // half-width of the center band; a license plate is 0.30 m wide
 const ARG = process.argv.find((a) => a.startsWith('--glb='))?.split('=')[1]
 
 let fails = 0

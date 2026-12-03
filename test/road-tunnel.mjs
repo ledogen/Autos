@@ -52,8 +52,8 @@ check(tunneled.length >= 1, `seed ${SEED} region has tunneled edges: ${tunneled.
 // FEAT-68: the ceiling is the SOLVER's contract, not a round number — gMaxBore (0.18) plus its
 // documented cap tolerance: the DP allows a half-quantum overshoot (yStep 0.5 over a station of
 // L/round(L/10) ≈ 9.5-10.5 m → up to ~2.6 pp; see the M0 record), and the vSmooth corner
-// rounding never steepens a grade past its window's steepest (BUG-216: a convex mix of its neighbours). +0.03 covers both (measured worst 20.53%);
-// anything above it is a real solver violation, not quantisation.
+// rounding never steepens a grade past its window's steepest (BUG-216: a convex mix of its neighbors). +0.03 covers both (measured worst 20.53%);
+// anything above it is a real solver violation, not quantization.
 // THE PORTAL IS A TRANSITION, NOT A LINE (owner ruling 2026-09-07). A span boundary does NOT sit on
 // the profile's own station grid: _v2GradePts solves at nSt = round(L/10) stations, but a spliced run
 // carries spans shifted arithmetically into its new arc domain (road.js `clip(T.tunnelSpans, …)`), so
@@ -120,7 +120,7 @@ check(floorOK === sampled, `in-bore probe rides the road floor: ${floorOK}/${sam
 // ── (3b) BUG-81 item 5: earth frames every portal — no bare tube top behind the collar ───────────
 // The mouth funnel rises from the deck, so on its own it only clears the crown ~6.7 m in; the skin
 // over the tube is held at a mound R + 1.5 m about the deck (road.js BORE_MOUND_M). Probe 1, 3 and
-// 6 m in, on the centreline and ±4 m across: the drawn (Y-less) skin stands ≥ 1 m over the arch there.
+// 6 m in, on the centerline and ±4 m across: the drawn (Y-less) skin stands ≥ 1 m over the arch there.
 // Where the raw hill itself is lower than that no carve can frame the portal — counted, not gated.
 {
   const R = P.tunnelBoreRadius ?? 8

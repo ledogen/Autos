@@ -6,21 +6,21 @@
 // and the 57° cone edge cut it off within 0.2 m of ground (0 → 78 between 0.5 and 0.7 m ahead of the lamp). Fix: the
 // pattern is squashed below the axis (HEAD_TUNE.highCoreDownDeg, a real high beam's few-degree vertical spread).
 //
-// The ground illuminance on the lamp's centreline by three.js's spot formula (r184 lights_pars_begin + the cookie):
+// The ground illuminance on the lamp's centerline by three.js's spot formula (r184 lights_pars_begin + the cookie):
 //   E(d) = I · pattern(0, el)/peak · smoothstep(cos angle, cos(angle·(1−penumbra)), cos θ) · r^−decay · window(r) · (h / r)
 // for the lamp 0.55–0.75 m over flat ground. RULE: within 4 m of the lamp neither beam's illuminance rises faster than
-// RISE_MAX of its near-field maximum per metre: the low beam's own soft ramp (1.1–1.5 /m), never the old high beam's edge
+// RISE_MAX of its near-field maximum per meter: the low beam's own soft ramp (1.1–1.5 /m), never the old high beam's edge
 // (2.6 /m at 0.55 m ahead, re-checked below as the control by setting highCoreDownDeg back to the round disk's 28°).
 import { lowBeam, highBeam, HEAD_TUNE as T } from '../src/vehicle-model.js'
 
-const RISE_MAX = 1.6   // per metre, of the near-field maximum
+const RISE_MAX = 1.6   // per meter, of the near-field maximum
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
 let fail = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fail = 1 }
 
 function profile (beam, I, ang, pen, dist, h) {
   let peak = 0
-  for (let el = -60; el <= 10; el += 0.25) for (let az = -60; az <= 60; az += 1) peak = Math.max(peak, beam(az, el))   // drawCookie's normalisation
+  for (let el = -60; el <= 10; el += 0.25) for (let az = -60; az <= 60; az += 1) peak = Math.max(peak, beam(az, el))   // drawCookie's normalization
   const out = []
   for (let d = 0.3; d <= 30; d += 0.02) {
     const r = Math.hypot(d, h), el = -Math.atan2(h, d) * 180 / Math.PI

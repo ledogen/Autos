@@ -4,11 +4,11 @@
 //      above the cap; none for a replace-only class (tire, brake, filter, headlights); alignment only
 //      straight. Quotes pro rata on the gap repaired, × the day tier; a part-priced class uses the
 //      fitted part's price.
-//   2. repair(): charges, sets the target (never past the cap), adds the labour hours; refuses a
+//   2. repair(): charges, sets the target (never past the cap), adds the labor hours; refuses a
 //      target off the list; straightening zeroes the bent geometry; a wallet that can't cover it
 //      changes nothing. The shop patches a flat: air back in, condition unchanged.
 //   3. Buy & fit off the shelf: priced by condition × tier (buyQuote, the Shop tab's price and hours), charges, empties the slot, bolts the part on
-//      with its condition, adds the socket's labour; the old part goes straight into the inventory WITH
+//      with its condition, adds the socket's labor; the old part goes straight into the inventory WITH
 //      its wear and its puncture (owner 11-04: no sell / keep prompt) and sells from there (half price ×
 //      condition); exchanging it back on brings that wear back, on any corner for a tire. A flat tire
 //      won't go on.
@@ -130,7 +130,7 @@ stock(['dampersHD'], ['tireSport', 0.5], ['tirePlugKit'])
 check('a used part is priced by its condition, × tier', near(svc.shelfPrice(1), PARTS.tireSport.price * 0.5)
   && (tier = 2, near(svc.shelfPrice(1), PARTS.tireSport.price)) && (tier = 1) && svc.shelfPrice(2) > 0)
 // BUG-263: a new Standard tire on a late day: the shelf figure, the carry quote and the fitted quote all carry the day tier,
-// part AND labour; the fitted quote is exactly the shelf figure plus the fitting.
+// part AND labor; the fitted quote is exactly the shelf figure plus the fitting.
 stock(['tireStandard'])
 check('BUG-263: Standard tire on day 5 (tier 1.21): shelf, carry and fit quotes all scaled, fit = shelf + labour',
   [1, 1.21].every(t => (tier = t, near(svc.shelfPrice(0), PARTS.tireStandard.price * t) && near(svc.buyQuote(0).price, svc.shelfPrice(0))
@@ -152,7 +152,7 @@ check('an exchange off the tires pays the minimum charge too, × tier', svc.fitL
   && (tier = 2, svc.fitLabour('springsHD', 'springsFront').price === 2 * SU.price) && (tier = 1))
 check('the air filter fits for a sixth of the minimum charge, in 15 min (owner, 2026-11-06; halved by DEC-482)',
   svc.fitLabour('airFilterStock', 'airFilter').price === Math.round(SU.price / 6 * 100) / 100 && svc.fitLabour('airFilterStock', 'airFilter').hours === 0.25)
-// BUG-213 / DEC-475: labour rides the difficulty's cost row exactly as the part does, "off" included (day 12 = day 1).
+// BUG-213 / DEC-475: labor rides the difficulty's cost row exactly as the part does, "off" included (day 12 = day 1).
 {
   const labour = () => [svc.fitLabour('springsHD', 'springsFront').price, svc.fitLabour('airFilterStock', 'airFilter').price,
     svc.beadQuote().price, svc.oilQuote().price], part = () => svc.sellValue('dampersOEM')
@@ -253,7 +253,7 @@ check('a mounted tire sells as its tire plus its wheel', near(svc.ownedValue({ i
 check('only parts sell', !svc.sellOwned(inventory.list().find(r => r.id === 'tirePlugKit').index))
 
 // ── 8. Swapping a mounted pair ────────────────────────────────────────────────────────────────
-svc.close(); inventory.start(); hours = 0; wallet = 100   // FEAT-325: §7's sale of a $10 tire no longer covers the labour
+svc.close(); inventory.start(); hours = 0; wallet = 100   // FEAT-325: §7's sale of a $10 tire no longer covers the labor
 const sp = () => inventory.list().find(r => r.id === 'spareTire')
 inventory.grant('spareTire', 1, { cond: 0.7, flat: true, tire: 'tireSport', wheel: 'wheelSteel', wheelCond: 0.5 })
 check('a flat pair won\'t go on', !svc.swapPair(sp().index, 0))
@@ -318,7 +318,7 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     inventory.take(mi)
 }
 
-// expedition-rewards option 2: the crew's line owes one repair — $0 while it is held, the labour still on the clock, one use.
+// expedition-rewards option 2: the crew's line owes one repair — $0 while it is held, the labor still on the clock, one use.
 {
     let owed = 1, w = 100, h = 0
     const dm = damage

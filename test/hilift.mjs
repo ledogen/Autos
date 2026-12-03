@@ -9,7 +9,7 @@
 //     press and rolls no faster than 4 rad/s; on the slopes every one within two. Before the slow press
 //     (constant 14 kN·m, cut at each balance): roof level 4/6 in one press, slopes 21/24 in one press,
 //     24/24 in two, 5.0 rad/s at the fastest. The slope misses are a sliding roof: the body's pair
-//     friction is BUG-27b's 0.1, below tan 8°, so a truck on its roof slides tens of metres downhill.
+//     friction is BUG-27b's 0.1, below tan 8°, so a truck on its roof slides tens of meters downhill.
 // The heave's torque is the only thing that differs from a free truck: it goes in through
 // vehicleState.jackTorque, which stepPhysics adds to the chassis torque it hands the engine.
 

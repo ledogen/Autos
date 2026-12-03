@@ -118,7 +118,7 @@ async function drive (mph, lat, scale, yaw, trace = false) {
   let vPrev = speed, firstTouch = -1
   const N = Math.round(60 * Math.max(6, 20 / speed))   // past the rock at any speed (it lies 12 m ahead)
   for (let s = 0; s < N; s++) {
-    // Hold the labelled speed (a plain proportional throttle/brake), so the label IS the contact speed.
+    // Hold the labeled speed (a plain proportional throttle/brake), so the label IS the contact speed.
     const vNow = -vs.velocity.dot(fwd.set(0, 0, 1).applyQuaternion(vs.quaternion))
     vs.throttle = Math.max(0, Math.min(1, (speed - vNow) * 0.5)); vs.brake = Math.max(0, Math.min(1, (vNow - speed) * 0.5))
     stepPhysics(vs, P, DT, flatQ, ctx)

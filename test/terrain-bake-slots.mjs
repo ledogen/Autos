@@ -2,7 +2,7 @@
 // The bake atlas is toroidal (a slot is shared by every chunk BAKE_N apart); the High/Ultra chunk rings are wider
 // than that. A fake renderer records which chunk was last rendered into each atlas slot; after the bake settles,
 // every chunk on the baked or blend material must find its own pixels in its slot. Run over the Ultra ring
-// (ring 4 + warm 4 + keep 1 → 19 chunks across), then with the stream centre walked 7 chunks out and back (a chunk
+// (ring 4 + warm 4 + keep 1 → 19 chunks across), then with the stream center walked 7 chunks out and back (a chunk
 // returning to the window must not trust a slot that was overwritten while it was out).
 import * as THREE from 'three'
 import { TerrainBake } from '../src/terrain-bake.js'
@@ -34,7 +34,7 @@ function ringAt (ccx, ccz) {
   }
   return m
 }
-const chunks = new Map()                  // chunk records persist across centre moves, like terrain.js's map
+const chunks = new Map()                  // chunk records persist across center moves, like terrain.js's map
 function settle (ccx, ccz) {
   truck.set(ccx * CHUNK_SIZE + 1, 0, ccz * CHUNK_SIZE + 1)
   for (const [k, c] of ringAt(ccx, ccz)) if (!chunks.has(k)) chunks.set(k, c)

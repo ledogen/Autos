@@ -1,7 +1,7 @@
 // test/capture-classify.mjs — BUG-53: what is actually at an owner's captured spot, and did it merge?
 //
 // The owner marks a place in-game (capture key, kind "place") when a stretch of road looks wrong.
-// This rebuilds the network with the window centred on that mark, finds the runs there, and answers
+// This rebuilds the network with the window centered on that mark, finds the runs there, and answers
 // the two questions a capture asks:
 //
 //   1. WHAT IS IT — for every pair of runs at the mark: do they share a node, how far do they run

@@ -1,14 +1,14 @@
-// RAINY-DAY (BUG-292) — not a gate. Does the off-centre deck step at a centre-line vertex?
+// RAINY-DAY (BUG-292) — not a gate. Does the off-centre deck step at a center-line vertex?
 //
 // The claim tested: at each vertex of a run's polyline the deck at lateral offset l steps by 2·l·tan(φ/2)·grade
 // (φ the vertex's deflection). Two ways of placing the wheel point at run arc s, lateral l:
 //   chord     the polyline point (runPointAt) + l × the normal of the ±0.25 m chord through it — the frame
 //             test/bank-reversal-census.mjs uses. Across a vertex its normal swings by φ inside 0.5 m of arc, so on the
 //             inside of the bend the point runs BACKWARDS 2·l·tan(φ/2) along the road and forwards on the outside.
-//   analytic  the run's analytic centre line (the curve the physics refines onto and the ribbon is swept on) at the
+//   analytic  the run's analytic center line (the curve the physics refines onto and the ribbon is swept on) at the
 //             same arc + l × its own normal: the path a wheel traces holding its lane. In a BUG-53 departure band
 //             (offCurveSpans) the run has left that curve: there the ribbon is drawn on, and physics projects onto, the
-//             band's own continuous frame (_bandFrameAt, BUG-154), so this frame takes it too. BUG-298: on the centre line
+//             band's own continuous frame (_bandFrameAt, BUG-154), so this frame takes it too. BUG-298: on the center line
 //             a band's wheel "at 3.2 m" sat 1.6 m or more further out, past the drawn edge, and read the 15 cm
 //             asphalt→dirt drop (28 false "steps", all in bands). SELF-CHECK: every analytic-frame point must resolve at
 //             its own lateral ±10 cm (4 points read 2–4.7 cm off, a few mm of height), or the census measures its frame,
