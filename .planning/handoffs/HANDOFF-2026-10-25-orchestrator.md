@@ -653,3 +653,17 @@ FEAT-351 step 2 (hand-merge with BUG-293's two rules in index.html), FEAT-189, B
 No change since 14:05: no card answers, no new notes, no lane running, main and the play build (f77b277e game code) unchanged.
 The hourly cron dc2902ff has fired its last slot; the orchestrator now acts only when the owner speaks or pings.
 Owner asked 15:10 for a reusable brief of the lane tracker: `wip/lane-tracker-design.md`, published privately as an artifact.
+
+## State at 2026-12-03 02:00 (owner asleep; hourly cron b02c1402 until ~13:00; nothing pushed)
+
+Owner answered 20 cards at 00:27 (DEC-602..620, scribe commit 8a5aa007; cards moved to answered/).
+Landed: BUG-243 bay entry, BUG-274 re-route floor on at 15 m. MAIN IS FULLY GREEN for the first time at 8a5aa007
+(RUN-ALL all 154 gates green, smoke 47 steps, pad ALL OK). Play build = 8a5aa007. Memory note project_known_red_gates is now stale.
+Checked and waiting on an owner look: `land/asset-95-wooden-barrel` (dac28ac4, smoke + pad passed; card asset95-wooden-barrel-look;
+Vite :3896) · `land/feat-351-side-menu` (aac6f2c6, card feat351-job-card-left-edge-look, Vite :3911, full smoke owed on approval).
+In the Chrome queue: `land/feat-352-throw-a` (b6c0cc35): land on a clean pass (DEC-616); card feat352-throw-a-which-layouts asks
+the scope, then record which older RB-throw records it amends (DEC-431, 465, 496, 499) for that layout.
+Running: BUG-297 proof (CarGame-bug297; a previous agent's `rm -rf` was DENIED: delete nothing there, new files go to
+wip/bug-297/queued-2/) · FEAT-336 three navigation prototypes (Opus, CarGame-feat336b, `?diagnav=1|2|3`) · FEAT-189 finish (Opus,
+CarGame-feat189b, DEC-608..611) · BUG-261 N1 as the built path, N2 deleted (Opus, CarGame-bug261, DEC-603/604).
+Queued last: QUAL-39 comment sweep (DEC-619), after every open branch lands.
