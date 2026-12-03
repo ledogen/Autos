@@ -83,11 +83,14 @@ export const PAD_PARAMS = {
 // Professor RB hold is the handbrake. Menus, cards and the map read the physical buttons, as in every layout.
 export const PAD_LAYOUTS = { 'Professor': {}, 'Ventura Highway': { 0: 5, 1: 0, 5: 1 }, 'do not be late': { 4: 2, 5: 0, 0: 5, 2: 4 } }
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB']
+// DEC-616 (owner, 2026-12-03: "Throw with A"): in 'do not be late' the paper throw is A, not an RB tap (RB only shifts there).
+const aThrows = () => PAD_PARAMS.padLayout === 'do not be late'
 const swap = () => PAD_LAYOUTS[PAD_PARAMS.padLayout] ?? {}
 /** The physical button that plays Professor button `r`'s driving role in the chosen layout. */
 function roleBtn (r) { const s = swap(); for (const i in s) if (s[i] === r) return +i; return r }
 /** The pad label of a BINDINGS row in the chosen layout: a row with a `role` names the button that now plays it. */
 export const padOf = (b) => {
+  if (b.throwBtn && aThrows()) return 'right stick aims, A'   // DEC-616: the throw row names the layout's throw button
   const p = b.padVentura && padBByMotion() ? b.padVentura : b.pad   // DEC-465: a row whose pad half differs where B is by motion (Ventura Highway)
   return b.role == null ? p : p.replace(new RegExp(`\\b${NAMES[b.role]}\\b`, 'g'), NAMES[roleBtn(b.role)])
 }
@@ -95,8 +98,8 @@ export const padOf = (b) => {
 export const padRbBrakes = () => roleBtn(5) === 5
 /** DEC-465: B is not the back / menu button (Ventura Highway: B upshifts, so it is back by motion and closes the pump). */
 export const padBByMotion = () => roleBtn(1) !== 1
-/** The button name of a driving role in the chosen layout — 'menu' (the side menu) or 'brake' (handbrake / park tap). */
-export const padRoleName = (role) => NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
+/** The button name of a driving role in the chosen layout — 'menu' (the side menu), 'brake' (handbrake / park tap) or 'throw' (the paper throw). */
+export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB') : NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 
 // menuActive: set by src/menu-nav.js — true while a menu owns the screen (the pad then speaks MENU_KEYS).
 // menuDrives: set by src/menu-nav.js — that menu is the pause menu (its settings page, the give-up card): the truck still drives.
@@ -138,7 +141,7 @@ export const BINDINGS = [
   { action: 'look around',           key: 'mouse',     pad: 'right stick' },
   { action: 'map: pan',              key: 'WASD / mouse drag', pad: 'left stick (map open)' },
   { action: 'handbrake / park (tap)', key: ' ',        pad: 'RB', button: 5, role: 5 },
-  { action: 'throw paper (aiming)',  key: 'F (hold, release)', pad: 'right stick aims, RB tap' },
+  { action: 'throw paper (aiming)',  key: 'F (hold, release)', pad: 'right stick aims, RB tap', throwBtn: true },
   { action: 'clutch (manual)',       key: 'Shift',     pad: 'LB', button: 4, role: 4 },
   { action: 'upshift (manual)',      key: 'e',         pad: 'A',  button: 0, role: 0 },
   { action: 'downshift (manual)',    key: 'q',         pad: 'X',  button: 2, role: 2 },
@@ -219,7 +222,7 @@ const LAYOUT_KEYS = Object.fromEntries(Object.entries(PAD_LAYOUTS).map(([name, s
   for (const i of [12, 13, 14, 15]) delete result[i]
   const card = { ...CARD_KEYS }
   if (!rbBrakes) delete card[5]
-  return [name, { drive, pump: { ...drive, ...(bBack ? {} : { 1: null }) }, result, card, byB: !bBack }]
+  return [name, { aThrow: name === 'do not be late', drive, pump: { ...drive, ...(bBack ? {} : { 1: null }) }, result, card, byB: !bBack }]
 }))
 const NAV = [['ArrowUp', 12], ['ArrowDown', 13], ['ArrowLeft', 14], ['ArrowRight', 15]]
 const NAV_DELAY_MS = 400, NAV_REPEAT_MS = 120, NAV_STICK = 0.5
@@ -358,7 +361,7 @@ function poll () {
   if (rbDown && !rbGeneric) {
     if (!rbOwned) {
       pad.active = true
-      if (pad.throwReady()) rbAt = now
+      if (pad.throwReady() && !L.aThrow) rbAt = now   // DEC-616: in 'do not be late' A throws; RB is the upshift at once
       else { rbHeld = true; if (rbKey) sendKey('keydown', rbKey) }
     } else if (rbAt >= 0 && (!drive || now - rbAt >= PAD_PARAMS.throwTapMs)) { rbAt = -1; rbHeld = true; if (rbKey) sendKey('keydown', rbKey) }
     // ↑ a held-back press that can no longer throw (a card came up under it) is the role it would have been
@@ -378,6 +381,7 @@ function poll () {
       else if (keys === L.pump) { pad.pumpClose?.(); pad.active = true }
     }
     if (drive && i === 0 && pad.abandonArmed()) { pad.abandonConfirm(); pad.active = true; k = null }   // DEC-574: A confirms an armed abandon, silent as a drive key
+    else if (drive && i === 0 && L.aThrow && pad.throwReady()) { sendKey('keydown', 'f'); sendKey('keyup', 'f'); pad.active = true; k = null }   // DEC-616: while aiming A throws and is silent as a drive key (no handbrake / park from this press)
     if (k == null || (drive && bDown && i === DOWN)) k = null
     held.set(i, k)
     if (k != null) { sendKey('keydown', k); pad.active = true; pad.mouseLive = false }

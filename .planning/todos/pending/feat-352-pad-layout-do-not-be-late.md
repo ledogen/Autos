@@ -14,7 +14,8 @@ lane: unplaced
 ## Next steps
 On main since 2026-12-02 (83ce8063). Left: the owner confirms or changes the [DEFAULT] cells (card `feat352-layout-buttons`: A handbrake, X clutch, B menu), then hands-on with a real pad.
 
-## Summary
+DEC-616 (owner 2026-12-03, "Throw with A. Disable throwing while in a menu"), built on land/feat-352-throw-a: in this layout A throws while aiming and RB only upshifts; no throw in any menu, any layout, any device. Professor and Ventura Highway still throw with RB (the owner's answer named this layout only).
+
 DEC-582: a third named layout beside Professor and Ventura Highway. RB upshifts, LB downshifts.
 
 ## Description
@@ -48,3 +49,4 @@ result card, the paper throw tap while aiming), which must be re-checked for a l
 - 2026-12-01 — minted by the orchestrator from the owner's chat ruling.
 - 2026-12-02 — built on land/feat-352-third-layout. RB/LB shift, A handbrake, X clutch, B menu/back; pump and camp prompts now key off 'B by motion' (VH only) rather than 'RB brakes'. Unverified: a real controller.
 - 2026-12-02: on main: landed on main (83ce8063, DEC-582).
+- 2026-12-03 — land/feat-352-throw-a: A throws while aiming in 'do not be late' (silent as a drive key: no handbrake/park from that press), RB upshifts at once; main.js _canThrow/pad.canThrow refuse in any menu/window/map/pump/dialogue (`_menuUp`); throw prompt + binding row follow the layout (`padRoleName('throw')`). pad-e2e extended. Unverified: a real pad.

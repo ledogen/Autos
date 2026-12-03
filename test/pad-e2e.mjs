@@ -791,6 +791,40 @@ await js('__R.clutchAssist = true')
 // BUG-265: the brake tap (RB's Space on the Professor layout) on an open result card never closes it or takes its cash.
 await js(`(() => { const m = __mission(); m.state = 'done'; m.result = { award: { stowed: 'dinner', cost: 5 } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); window.__r265 = m.state; m.state = 'idle'; m.result = null })()`)
 check(await js('__r265') === 'done', `BUG-265: Space on an open result card leaves it open (state ${await js('__r265')})`)
+
+// ── DEC-616 (owner, 2026-12-03: "Throw with A. Disable throwing while in a menu"). A throw is seen by the AIM it leaves: a throw holds
+// the aim view past the key's release, a refused one drops it at once (main.js _canThrow). throwReady is forced on (a route needs a whole run).
+const threwAfter = async (act) => {
+  await js(`(async () => { const m = await import(performance.getEntriesByType("resource").map(r => r.name).find(n => n.includes("/src/camera.js"))); window.__aimMod = m; m.setAimMode(false) })()`)
+  await sleep(100); await js('window.__fk = 0; window.__sk = 0; window.__ek = 0')
+  await act(); await sleep(300)
+  const r = { aim: await js('__aimMod.isAiming()'), f: await js('__fk'), sp: await js('__sk'), e: await js('__ek') }
+  await js('__aimMod.setAimMode(false)'); await sleep(100)
+  return r
+}
+const kbF = async () => { await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))`); await sleep(100); await js(`document.dispatchEvent(new KeyboardEvent('keyup', { key: 'f', bubbles: true }))`) }
+const tapB = async (i) => { await js(`__fp.b[${i}] = 1`); await sleep(100); await js(`__fp.b[${i}] = 0`); await sleep(150) }
+// One spy per page (a reload drops it); counters are reset by threwAfter.
+const armThrowSpies = async () => js(`window.__padMod.pad.throwReady = () => true
+  if (!window.__thrSpy) { window.__thrSpy = true; window.__fk = window.__sk = window.__ek = 0
+    window.addEventListener('keydown', e => { if (e.key === 'f') __fk++; if (e.key === ' ') __sk++; if (e.key === 'e') __ek++ }, true) }`)
+// With the side menu held and with the map open: the pad button, then the keyboard key, throw nothing.
+const noThrowInMenus = async (tag, btn) => {
+  await js('__fp.b[1] = 1'); await sleep(300)
+  let r = await threwAfter(() => tapB(btn))
+  check(!r.aim, `${tag}: side menu held, pad button ${btn} throws nothing (aim ${r.aim}, F ${r.f}x)`)
+  r = await threwAfter(kbF)
+  check(!r.aim, `${tag}: side menu held, the F key throws nothing (aim ${r.aim})`)
+  await js('__fp.b[1] = 0'); await sleep(400)
+  if (await inv()) { await press(B); await sleep(300) }
+  await press(8); await sleep(500)
+  check(await mapShown(), `${tag}: map opens`)
+  r = await threwAfter(() => tapB(btn))
+  const r2 = await threwAfter(kbF)
+  check(!r.aim && !r2.aim, `${tag}: map open, pad button ${btn} and the F key throw nothing (aim ${r.aim}/${r2.aim})`)
+  await press(B); await sleep(400)
+  check(!await mapShown(), `${tag}: map closed again`)
+}
 // ── FEAT-352 (DEC-582): the third layout, "do not be late": shifting on the shoulders. Chosen on the settings page (a click on the
 // selector's ▸ is what the D-pad's → does), then RB upshifts, LB downshifts, A is the handbrake, X the clutch, B the side menu.
 const cycleLayout = async () => {
@@ -804,7 +838,7 @@ await cycleLayout()
 check(await js('__padMod.PAD_PARAMS.padLayout') === 'do not be late' && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'do not be late', 'DBL: pad layout → "do not be late", live and saved')
 ch = await chart()
 check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'RB' && ch['downshift (manual)'] === 'LB' && ch['clutch (manual)'] === 'X'
-  && ch.inventory === 'B (hold, ↑/↓, release)' && ch['back (menus, cards, map)'] === 'B' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
+  && ch.inventory === 'B (hold, ↑/↓, release)' && ch['back (menus, cards, map)'] === 'B' && ch['throw paper (aiming)'] === 'right stick aims, A' && ch['cards: pick / press'] === 'D-pad / A (card up)',
   `DBL: the binding chart shows its buttons: ${JSON.stringify(ch)}`)
 check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'B', 'DBL: the side menu\'s "hold" line reads B')
 await js(`__vs.drivetrain.mGear = 0; __vs.drivetrain.shiftT = 0; __vs.drivetrain.locked = false; __R.clutchAssist = true`); await sleep(300)
@@ -825,6 +859,18 @@ check(dh.hb, `DBL: A held is the handbrake (hb=${dh.hb})`)
 await js('__fp.b[1] = 1'); await sleep(250); const dOn = await menuOn(), dPick = await pick(); await js('__fp.b[1] = 0'); await sleep(500)
 check(dOn && !!dPick, `DBL: B held opens the side menu (${dPick})`)
 if (await inv()) { await press(B); await sleep(300) }
+
+// DEC-616: in "do not be late" A throws while aiming and RB only shifts; menus and the map block every throw.
+check(await js('__padMod.padRoleName("throw")') === 'A', 'DBL: the throw prompt glyph reads A')
+await armThrowSpies()
+const parked0 = (await vs()).parked
+let r = await threwAfter(() => tapB(0))
+check(r.aim && r.f === 1 && r.sp === 0 && (await vs()).parked === parked0, `DBL aiming: A throws once (F ${r.f}x, aim ${r.aim}), no handbrake blip (Space ${r.sp}x), park state unchanged (${parked0} -> ${(await vs()).parked})`)
+r = await threwAfter(async () => { await js('__fp.b[0] = 1'); await sleep(450); await js('__fp.b[0] = 0') })
+check(r.f === 1 && r.sp === 0, `DBL aiming: A held is still one throw and never the handbrake (F ${r.f}x, Space ${r.sp}x)`)
+r = await threwAfter(() => tapB(5))
+check(!r.aim && r.f === 0 && r.e === 1, `DBL aiming: RB upshifts (E ${r.e}x) and does not throw (F ${r.f}x, aim ${r.aim})`)
+await noThrowInMenus('DBL', A)
 // Reload: the choice persists; the selector wraps back to Professor, whose chart returns.
 await c.cmd('Page.navigate', { url: `http://localhost:${PORT}/index.html?nomenu=1&seed=6` })
 for (let t = 0; t < 160 && !(await js('window.__rsReady === true')); t++) await sleep(250)
@@ -838,5 +884,15 @@ await cycleLayout()
 ch = await chart()
 check(JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'Professor' && ch['handbrake / park (tap)'] === 'RB' && ch['upshift (manual)'] === 'A' && ch['clutch (manual)'] === 'LB',
   `DBL: the selector wraps back to Professor, saved, chart restored: ${JSON.stringify(ch)}`)
+
+// DEC-616: Professor still throws with RB (A is the upshift there) while aiming, and menus block it too.
+await js(`(async () => { window.__padMod = ${appMod('/src/gamepad.js')} })()`); await sleep(200)
+check(await js('__padMod.padRoleName("throw")') === 'RB', 'Professor: the throw prompt glyph reads RB')
+await armThrowSpies()
+r = await threwAfter(() => tapB(5))
+check(r.aim && r.f === 1 && r.sp === 0, `Professor aiming: RB tap still throws (F ${r.f}x, aim ${r.aim}, Space ${r.sp}x)`)
+r = await threwAfter(() => tapB(0))
+check(!r.aim && r.f === 0, `Professor aiming: A does not throw (F ${r.f}x)`)
+await noThrowInMenus('Professor', 5)
 console.log(fails ? `${fails} FAILED` : 'ALL OK', '| console errors:', errs.length ? errs : 'none')
 c.close(); cleanup(); process.exit(fails ? 1 : 0)
