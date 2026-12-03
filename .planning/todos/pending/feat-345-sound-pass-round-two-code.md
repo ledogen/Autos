@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-345: Sound pass round two (the code changes)
 
 ## Next steps
-On main since 2026-12-01 (0e5e4b38); Tracker re-ticked against the code 2026-12-01; rank missed landed the same day (de7c1509). Still owed: the reverse whine in `src/` (a prototype only, not matched to the owner's reference) and the offline renders for the FEAT-120 cards. For the owner's ear: the rank-missed level (0.8, a guess) and that it shares its take with fragile-cargo hits; all bed levels; strap-break on cancel; pump register and coin overlap.
+On main since 2026-12-02 (a16b52a5). Reverse whine in the automatic landed too (a16b52a5, DEC-584); everything else was in since 2026-12-01 (0e5e4b38). Nothing is left to build. For the owner's ear: the reverse whine (level `REV_LEVEL` 0.1 is a guess; take `wip/audio/reverse-gear-and-diff-whine/synth-reverse-saw-matched.wav`), the rank-missed level (0.8, a guess), all bed levels, strap-break on cancel, pump register and coin overlap.
 
 ## Summary
 On 2026-11-30 the owner listened to every card on the Sounds tab. The takes were recut the same day (FEAT-120 log). This ticket covers the parts that need code: synth tweaks, a silent rod knock, removals, gating and level changes. Sample playback for the recorded takes is FEAT-344, not this ticket.
@@ -87,7 +87,7 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - [x] Charge blast: more noise (on main: `src/charge-audio.js` puff 5 kHz → 400 Hz, gain 1.1, 1.0 s)
 - [x] Engine seize: sharper crack (`src/knock-audio.js:69-81` highpass 1.5 kHz, 12 ms crack)
 - [x] Landing thud: fast noise slap on the hit (`src/contact-audio.js:101`)
-- [ ] Reverse whine: sawtooth prototype matched to the owner's reference (prototype built, `tools/audio-proto/proto-b2.js` `_whine(..., saw)` lowpass 4.8 kHz; match to the reference by ear unchecked; no voice in `src/`)
+- [ ] Reverse whine: sawtooth voice in `src/gearbox-audio.js` (`updateReverseWhine`, wired in main.js beside the knock), spectrum fitted to the reference (worst third-octave error 5.5 dB below 4.8 kHz); gate `test/reverse-whine.mjs`; NOT judged by ear: the owner's listen is the tick
 - [x] Rod knock audible (`src/knock-audio.js:37` `disableNormalization`, level 0.25); its ▶ back (`tools/dashboard/app.html:1096` `knock-sweep`) on the FEAT-120 card (the `knock-sweep` driver was deleted from `tools/dashboard/app.html` in 089fe6de: re-add it from git)
 - [x] Tick train, miss thud, pump nozzle and synth coin removed (no `playTickTrain`/`playThud`/`playNozzle`/`playCoin` left in `src/`)
 - [x] Coins on paid and on paying (with FEAT-344) (`src/main.js:7712`, `:8276` paid; `_pay` at `:6574` paying)
@@ -96,7 +96,7 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - [x] Crickets −20 % (`src/ambient-audio.js:33` 0.024)
 - [x] Phone: one ring (`src/phone-audio.js:52` `CYCLES = 1`)
 - [x] Day birds, campfire, camp zip, stream and job-site ambience (with FEAT-344) (`src/main.js:6602-6613` beds, `:7822` zip)
-- [ ] An offline render of each changed voice on its FEAT-120 card (not verified; only the knock's ▶ was re-added)
+- [x] An offline render of each changed voice on its FEAT-120 card: the seize, landing, phone and knock cards play the changed src code on ▶ (no take, one ▶ per row, DEC-571); the bush crash has no ▶ hook, so its take is the render (2026-12-01)
 
 ## Links
 - FEAT-120: the cards, with each "Owner's ear, 2026-11-30" bullet.
@@ -111,3 +111,7 @@ They take over the tick train's job. The takes are on the "Payout coin and grade
 - 2026-12-01: MEASURED the 4 Hz stream poll headless (3 random seeds, 600 polls each at 24 m/s through fresh cells). Cold, nothing prebuilt: median 0.04 ms, p99 2.6-3.6 ms, worst 4-8 ms on a new cell, 45-51 ms on the very first poll (first water-cell build + JIT). Warm: worst 0.14-0.22 ms. The cold cost is the water-cell build (streamMaxLength 1400 m margin = 9x9 cells), which terrain chunk carving (terrain.js:1365 `streamsNear`) already pays ahead of the car; with an 800 m terrain-like query run first the poll is worst 0.17-0.25 ms. So the poll itself is not the hitch. No change. Unverified in-browser (no Chrome allowed): whether a hitch exists comes from the shared cell build, not this poll.
 - 2026-12-01: Tracker re-ticked against main's code. Not built: rank missed (no hook plays the take), reverse whine in src/ (prototype only). Offline renders unchecked.
 - 2026-12-01: rank missed wired in main.js `_updateRankTimer`: `money/rank-missed` (gain 0.8, a guess) plays once each time the band under the arrow gets worse. That is the old `_rtBreakLetter` event (FEAT-87 4273b443; hook deleted with the letter tile in FEAT-342/DEC-560). By ear only: no gate observes played samples.
+- 2026-12-01: renders box closed. The ▶ cards already play the new code; bush crash take rendered (`tools/audio-proto/scenarios/bush-crash.js`).
+- 2026-12-01: reverse whine built on `land/feat-345-reverse-whine` (not landed). Reference decoded and analysed headless (whine passage 106-114 s, f0 490-830 Hz): harmonics fall as 1/k to ~1.1 kHz, then roughly -4 dB at 1.6 kHz, -9 at 3.2, -16 at 4.5. Voice = sawtooth at 17 x rpm/60 Hz, 2nd-order lowpass 2.3 kHz Q 0.7, 12 % wobble at mesh/25, louder under throttle. Shaft speed read off the wheels x final drive x reverse ratio (3.40 for the M5OD-R1), silent for an automatic or out of reverse. Worst third-octave error 5.5 dB (the reference has a bump at 1.26 kHz and a dip at 1.6-2 kHz the synth lacks). Not heard by anyone; a spectral match did not make the starter sound right either.
+- 2026-12-01 — orchestrator: reverse whine landed on main (cdp-smoke 44 steps and pad-e2e green on the branch tip).
+- 2026-12-02: on main: reverse whine in the automatic landed on main (a16b52a5, DEC-584).

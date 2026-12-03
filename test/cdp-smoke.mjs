@@ -295,7 +295,7 @@ const STEPS = [
     await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
     const click = () => js(`(() => { const mm = document.getElementById('main-menu'); if (!mm) return false
       if (!mm.classList.contains('setup')) { document.getElementById('mm-new')?.click(); if (!mm.classList.contains('setup')) return false }
-      const p = document.querySelector('#mm-scenario-list button:nth-child(3)')   // list: descent, descent 2, the paper route
+      const p = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))   // by name: the list's order moves when a scenario is added
       if (!p) { for (let i = 0; i < 4 && document.getElementById('mm-setup-panel').dataset.mode !== 'scenarios'; i++) document.querySelector('button[data-key=gameMode]').click(); return false }
       p.click(); return /paper/.test(p.textContent) })()`).catch(() => false)
     check(await until(click, 30000, 2), 'the paper route button never came up on the menu')
@@ -535,6 +535,37 @@ const STEPS = [
     check(b224.n > 10 && !b224.bad && b224.vMax < 5, `leaving the lab threw the truck (BUG-224): ${JSON.stringify(b224)}`)
     const c = await car()
     check(c.y > await js(`window.terrain(${c.x}, ${c.z})`) - 1, `truck under the world after leaving the lab: y ${c.y.toFixed(1)}`)
+  }],
+  ['menuModes', async () => {
+    // BUG-295: free roam's pause menu has no "story mode" row (the lab and scenarios keep it), and no hole in what is left.
+    // BUG-296: the new-game page's mode row (button[data-key=gameMode]) sits at the same rect in every mode, at 1600x900 and
+    // 1280x720, Small and Big. MENU_SHOTS=<dir> writes the two pictures. Runs after boot (free roam): SMOKE_STEPS=boot,menuModes.
+    for (let i = 0; i < 4 && await js('document.getElementById("pause-menu").style.display !== "flex"'); i++) { await tap('Escape'); await sleep(300) }
+    check(await js('document.getElementById("pause-menu").style.display === "flex"'), 'Esc did not pause')
+    const rows = await js('[...document.querySelectorAll("#pause-menu button")].filter(b => b.checkVisibility()).map(b => b.id).join(" ")')
+    check(rows === 'pm-resume pm-lab pm-settings pm-menu', `free roam's pause menu shows "${rows}", want "pm-resume pm-lab pm-settings pm-menu" (BUG-295: no pm-story)`)
+    await js('document.getElementById("pm-menu").click()')
+    await js('document.getElementById("mm-new").click()')
+    const rect = () => js('(() => { const r = document.querySelector("button[data-key=gameMode]").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => +n.toFixed(2)).join(",") })()')
+    const modeName = () => js('document.querySelector("[data-key=gameMode] .sel-val").textContent.replace(/[◂▸]/g, "").trim()')
+    const shotsDir = process.env.MENU_SHOTS
+    if (shotsDir) mkdirSync(shotsDir, { recursive: true })
+    for (const [w, h] of [[1600, 900], [1280, 720]]) {
+      await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+      for (const sc of ['small', 'big']) {
+        await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(400)
+        const seen = []
+        for (let i = 0; i < 4; i++) {
+          seen.push([await modeName(), await rect()])
+          if (shotsDir && w === 1600 && sc === 'small' && i < 2) writeFileSync(`${shotsDir}/mainmenu-${seen[i][0].replace(/ /g, '-')}-1600.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
+          await js('document.querySelector("[data-key=gameMode] .sel-next").click()'); await sleep(150)
+        }
+        check(seen.length === 4 && seen.every(([, r]) => r === seen[0][1]), `mode row moves with the mode at ${w}x${h} ${sc}: ${JSON.stringify(seen)}`)
+        console.log(`  menuModes ${w}x${h} ${sc}: ${seen.map(x => x[0]).join(' / ')} all at ${seen[0][1]}`)
+      }
+    }
+    await client.cmd('Emulation.clearDeviceMetricsOverride')
+    await js('document.documentElement.dataset.uiScale = "small"')
   }],
   ['story', async () => {
     // FEAT-41: pm-story opens the run setup page (the seed modal is left with the refusal only).
@@ -1045,16 +1076,22 @@ const STEPS = [
     check(await js('window.__inv.slotCap()') === 8 && await js('window.__openMenus().length') === 0, 'the step left the slot cap raised or a menu open')
   }],
   ['inventory', async () => {
-    // FEAT-122: parked only (like V) — Tab driving pulses the park sign and opens nothing; parked,
-    // Tab toggles the screen and Esc closes it. The grid draws every slot, and the run starts with
+    // FEAT-122 / FEAT-350: Tab opens it driving too (DEC-578; only eating works moving); Tab toggles the screen and Esc closes it. The grid draws every slot, and the run starts with
     // the Pack holding the bedroll.
     const open = () => js('document.getElementById("inv-screen").classList.contains("open")')
     check(await js('!!document.querySelector("#park-zone #inv-icon") && !!document.querySelector("#park-zone #dmg-icon")'),
       'inventory + damage icons are not both inside the park zone')
     if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
     await tap('Tab'); await sleep(300)
-    check(!await open(), 'Tab opened the inventory while not parked')
-    check(await js('document.getElementById("park-zone").classList.contains("locked")'), 'park zone not locked while unparked')
+    check(await open(), 'FEAT-350 (DEC-578): Tab did not open the inventory while not parked')
+    check(await js('document.getElementById("park-zone").classList.contains("locked")'), 'park zone (the damage screen) not locked while unparked')
+    check(await js('document.getElementById("inv-icon").classList.contains("ready")'), 'the inventory icon is not inked while unparked')
+    // The window's own keys leave the drive keys alone: W still throttles with it open, a tool stays refused.
+    await key('w', true); await sleep(400)
+    check(await js('window.__vs.throttle') > 0.5, `W did not throttle with the inventory open: ${await js('window.__vs.throttle')}`)
+    await key('w', false)
+    await tap('Escape'); await sleep(200)
+    check(!await open(), 'Esc left the inventory open (unparked)')
     await tap(' ')
     check(await until(() => js('window.__vs.parked'), 1000), 'Space did not park')
     await tap('Tab')
@@ -1791,6 +1828,57 @@ const STEPS = [
     await seat(camp.x, camp.z, camp.h)
     check(await until(() => js('window.__edgeArmed()'), 2000), 'seated at the camp (on the way out), the edge return stayed disarmed')
   }],
+  ['towCard', async () => {
+    // BUG-293: the Recovery card opened from the side menu must not overlap the menu column or the job card, with and without a job
+    // held, at 1600x900 and Big 1280x720. TOW_SHOTS=<dir> writes the pictures. Runs after story: SMOKE_STEPS=boot,story,towCard.
+    const held = () => js('["countdown", "loading", "staging", "running"].includes(window.__mission().state)')
+    const rects = () => js(`(() => { const R = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }
+      const vis = e => e && e.checkVisibility() && e.getBoundingClientRect().width > 0
+      const rc = document.getElementById('recovery-card'); const c = R(rc)
+      const others = ['hud-icons', 'jb-panel', 'job-cancel', 'camp-prompt'].map(id => document.getElementById(id)).filter(vis)
+        .concat([...document.querySelectorAll('#park-zone .hud-row, #hud-icons .hud-row')].filter(vis)).filter(e => !e.contains(rc) && !rc.contains(e))
+      return others.map(e => { const o = R(e); return { id: e.id || e.className, w: Math.min(c[2], o[2]) - Math.max(c[0], o[0]), h: Math.min(c[3], o[3]) - Math.max(c[1], o[1]) } })
+        .filter(o => o.w > 0.5 && o.h > 0.5) })()`)
+    const over = []
+    // The tow row hides on any POI's ground (_atPoi), and the full run arrives here parked at the expedition camp: stand 150 m off first.
+    if (await js('document.getElementById("recovery-row").style.display !== "flex"')) {
+      const p = await js('({ x: window.__vs.position.x + 150, z: window.__vs.position.z, h: 0 })')
+      await seat(p.x, p.z, p.h)
+    }
+    for (const hasJob of [false, true]) {
+      if (hasJob) {
+        await js('window.__mission().enter()')
+        check(await until(() => js('window.__mission().state === "offer"'), 10000), 'the quick job never reached its offer')
+        await js('document.getElementById("mp-accept").click()')
+        check(await until(held, 10000), 'accepting the quick job held nothing')
+      }
+      await park()
+      check(await js('window.__vs.parked'), 'the truck did not park')
+      for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
+        await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+        await js(`document.documentElement.dataset.uiScale = '${sc}'`)
+        for (const list of ['hud-list', 'hud-menu-on']) {
+          await js(`document.body.classList.add('${list}')`)
+          await js('document.getElementById("recovery-icon").click()')
+          check(await until(() => js('document.getElementById("recovery-card").checkVisibility()'), 3000), 'the Recovery card did not open')
+          await sleep(400)
+          const tag = `${hasJob ? 'job' : 'nojob'}-${w}-${list}`
+          if (process.env.TOW_SHOTS) { mkdirSync(process.env.TOW_SHOTS, { recursive: true })
+            writeFileSync(`${process.env.TOW_SHOTS}/${tag}.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+          const bad = await rects()
+          console.log(`  towCard ${tag}: overlaps ${JSON.stringify(bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`))}`)
+          if (bad.length) over.push(`${tag}: ${bad.map(o => `${o.id} ${Math.round(o.w)}x${Math.round(o.h)}`).join(', ')}`)
+          await js('document.getElementById("recovery-icon").click()')
+          await js(`document.body.classList.remove('${list}')`)
+        }
+      }
+    }
+    await client.cmd('Emulation.clearDeviceMetricsOverride', {})
+    await js('document.documentElement.dataset.uiScale = "small"')
+    check(over.length === 0, `BUG-293: the Recovery card overlaps: ${over.join(' | ')}`)
+    await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')
+    await js('window.__mission().exit()')
+  }],
   ['campJob', async () => {
     // BUG-291 (DEC-051: a job is player state): with a job in hand the expedition camp still shows its prompt and its card
     // (bed, shelf, fire). The card must not offer the boss run on top of the held job, and the job stays held throughout.
@@ -1983,6 +2071,73 @@ const STEPS = [
     await tap(' ')   // brake off: the next step parks fresh
     await sleep(300)
   }],
+  // BUG-219 (DEC-587): parked at a giver with its offer card up over the map, the Missions / Shopping column is gone and the
+  // legend sits in the sheet's top-right corner; Q / E still flip the offers (the keyboard twins of LB / RB), pad X does
+  // nothing, no tab moves; leaving the state brings the column and the legend's place back. Runs after story: SMOKE_STEPS=boot,story,mapGiver.
+  // Pictures with MAPGIVER_SHOTS=<dir>: giver-1600.png, giver-big-1280.png, lists-1600.png.
+  ['mapGiver', async () => {
+    const p = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
+      const q = window.__map2d()._getPois().find(q => q.jobs && !q.hidden && !q.drop && !(q.park && !q.park.strip) && q.type !== 'expeditionCamp'
+        && b.status(q.id)?.family === 'delivery' && b.view(q.id, 0)?.count > 0)
+      return q ? { h: Math.atan2(-q.tx, -q.tz), type: q.type, ...${PAD_SEAT}(q) } : null })()`)
+    if (!p) { console.log('  mapGiver: no plain delivery giver with a live offer — step skipped'); return }
+    const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
+    const shot = async (f) => { if (!process.env.MAPGIVER_SHOTS) return; mkdirSync(process.env.MAPGIVER_SHOTS, { recursive: true }); await frames(10, 400)
+      writeFileSync(`${process.env.MAPGIVER_SHOTS}/${f}`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+    await seat(p.x, p.z, p.h)
+    await park(true)
+    if (SHOP_TYPES.has(p.type)) { check(await until(() => vis('svc-screen'), 2000), `parking at the ${p.type} opened no shop screen`); await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()') }
+    check(await until(() => vis('mp-accept'), 2000), `parking at the ${p.type} pad opened no offer`)
+    if (!await js('window.__map2d().isOpen()')) await js('document.getElementById("mp-map").click()')   // DEC-573: the card's go to map
+    check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the card\'s go to map did not open the map')
+    const geo = () => js(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } }
+      return { open: window.__map2d().isOpen(), side: getComputedStyle(document.getElementById('map-side')).display, sideW: r('map-side').w,
+        legendIn: document.getElementById('map-legend').parentElement.id, legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
+        tab: window.__map2d().tab, idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+    const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1
+    const state = async (what, clear = true) => {
+      const g = await geo()
+      check(g.open, `${what}: the map is not open behind the offer card`)
+      check(g.side === 'none' && g.sideW === 0, `${what}: the lists column is still there (display ${g.side}, ${g.sideW} px)`)
+      check(g.legendIn === 'map-window', `${what}: the legend is not in the map window (in #${g.legendIn})`)
+      check(inside(g.legend, g.sheet), `${what}: the legend leaves the sheet ${JSON.stringify([g.legend, g.sheet])}`)
+      check(!clear || !hit(g.legend, g.card), `${what}: the legend overlaps the offer card ${JSON.stringify([g.legend, g.card])}`)
+      return g
+    }
+    const g0 = await state('1600x900')
+    await shot('giver-1600.png')
+    // Q / E flip the offers (two offers needed to see it); no key or button moves a tab.
+    if (g0.n > 1) {
+      await tap('e'); check(await until(async () => (await geo()).idx !== g0.idx, 1500), 'E did not flip the giver\'s offer')
+      await tap('q'); check(await until(async () => (await geo()).idx === g0.idx, 1500), 'Q did not flip the offer back')
+    } else console.log('  mapGiver: the giver has one offer; Q / E flipping unchecked this run')
+    await padOn(); await btn(2)
+    const g1 = await geo()
+    check(g1.tab === g0.tab && g1.idx === g0.idx && g1.side === 'none', `pad X changed something at the giver: ${JSON.stringify([g0.tab, g1.tab, g0.idx, g1.idx, g1.side])}`)
+    // The legend's controls rows list only what answers here.
+    check(await js('window.__map2d()._controlRows().every(([l]) => l !== "waypoint" && l !== "tab")'), 'the legend lists a control the card state does not answer')
+    // A window resize inside the state: the layout holds, at Small and at Big.
+    await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+    await js(`document.documentElement.dataset.uiScale = 'big'`); await sleep(600)
+    await state('1280x720 Big', false)   // the card is 870 px wide there and covers the sheet: the legend sits under it, in the map
+    await shot('giver-big-1280.png')
+    await js(`document.documentElement.dataset.uiScale = 'small'`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
+    await state('back at 1600x900')
+    // Leave: back out of the card; the column and the legend's own place return when the map shows again.
+    await js('document.getElementById("mp-decline").click()')
+    check(await until(async () => !(await vis('mp-accept')), 2000), 'the card did not close')
+    if (!await js('window.__map2d().isOpen()')) await tap('m')
+    check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the map would not open after leaving the giver')
+    await sleep(400)
+    const g2 = await geo()
+    check(g2.side !== 'none' && g2.sideW > 100 && g2.legendIn === 'map-side', `after leaving the giver the lists column / legend did not return: ${JSON.stringify(g2)}`)
+    check(g2.legend.w > 0 && inside(g2.legend, { l: g2.sheet.r, t: g2.sheet.t - 1, r: g2.sheet.r + g2.sideW + 1, b: g2.sheet.b + 1 }), `the legend is not back in its column ${JSON.stringify([g2.legend, g2.sheet])}`)
+    check(await js('window.__map2d()._controlRows().some(([l]) => l === "tab" || l === "waypoint")'), 'the normal controls rows did not come back')
+    await shot('lists-1600.png')
+    await js('window.__map2d().hide()')
+    await tap('Shift')   // the pad had the last say: a trusted key hands the controls back
+  }],
   ['offer', async () => {
     // A plain delivery giver (no bed-over-drop or park-box rule) with a live offer: seat the truck on
     // its pad (q.x/z — the solid model stands off it at modelX/Z), pull the brake, accept, drive.
@@ -2075,7 +2230,7 @@ const STEPS = [
     await js('document.getElementById("pm-save").click()')
     check(await until(() => js('document.getElementById("mm-continue").offsetParent !== null'), 5000), 'no continue button after save & exit')
     // The warning lives on the new-game page beside story's start (02c92535), so it is shown/hidden by style, not visibility here.
-    check(await js('(n => n.style.display !== "none" && n.previousElementSibling.id === "su-start")(document.getElementById("mm-save-note"))'), 'with a run saved, no save warning beside story\'s start')
+    check(await js('(n => n.style.visibility !== "hidden" && n.previousElementSibling.id === "su-start")(document.getElementById("mm-save-note"))'), 'with a run saved, no save warning beside story\'s start')
     const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
     const paused = 'document.getElementById("resume-card").style.display === "flex"'
     const resume = async (what) => {
@@ -2266,7 +2421,7 @@ const STEPS = [
       check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), `${t}: the run log did not download exactly one file at the card's button (DEC-481): ${await js('window.__rlSaved.length - ' + dl0)}`)
       check(await until(() => js('document.getElementById("main-menu").style.display === "flex"'), 3000), `${t}: no main menu after the card`)
       check(await js('document.getElementById("mm-continue").offsetParent === null'), `${t}: "continue" offers an ended run`)
-      check(await js('document.getElementById("mm-save-note").style.display === "none"'), `${t}: the save warning outlived the save`)
+      check(await js('document.getElementById("mm-save-note").style.visibility === "hidden"'), `${t}: the save warning outlived the save`)
       check(await js('!document.querySelector("canvas").style.filter'), `${t}: the world stayed black and white`)
       check(await js('window.__stage._dragYaw === 0 && window.__stage._dragPitch === 0'), `${t}: the menu truck kept the last orbit (BUG-109: back to the resting shot)`)
       console.log(`  endings: "${t}" — ${body.replace(/\s+/g, ' ').slice(0, 100)}`)
@@ -2282,7 +2437,7 @@ const STEPS = [
         check(rootItems === 'new game · settings', `main menu root reads "${rootItems}", want "new game · settings"`)
       }
       await js('document.getElementById("mm-new").click()')
-      const modeView = () => js(`(() => { const v = id => document.getElementById(id).offsetParent !== null
+      const modeView = () => js(`(() => { const v = id => document.getElementById(id).offsetParent !== null && document.getElementById(id).checkVisibility({ visibilityProperty: true })
         return { mode: document.querySelector('[data-key=gameMode] .sel-val').textContent.replace(/[◂▸]/g, '').trim(),
                  start: v('su-start'), world: v('su-seed'), list: v('mm-scenario-list') && document.querySelectorAll('#mm-scenario-list button').length } })()`)
       const steps = []
@@ -3633,8 +3788,8 @@ const STEPS = [
         before: ["inv-screen","dmg-screen","svc-screen"].filter(i => document.getElementById(i)?.classList.contains("open")).concat(["camp-panel","mission-panel","paper-panel","scenario-panel","recovery-card"].filter(i => document.getElementById(i)?.style.display === "block")).map(i => i + ": " + document.getElementById(i).innerText.replace(/\\s+/g, " ").slice(0, 100)) }) })()` })).result.result.value
     await js('__fp.b[1] = 1'); await frames(4, 200)
     const menu = modes + await js('JSON.stringify({ on: document.body.classList.contains("hud-menu-on"), sel: document.querySelector(".menu-sel")?.id, zone: document.getElementById("park-zone").className, parked: window.__vs.parked, icons: [...document.querySelectorAll("#hud-icons .hud-icon")].map(e => e.id + (e.offsetParent ? "" : "·hidden")), dlg: getComputedStyle(document.getElementById("dialogue-panel")).display, cards: ["inv-screen","dmg-screen","svc-screen"].filter(i => document.getElementById(i)?.classList.contains("open")).concat(["camp-panel","mission-panel","paper-panel","scenario-panel","recovery-card"].filter(i => document.getElementById(i)?.style.display === "block")).map(i => i + ": " + document.getElementById(i).innerText.replace(/\\s+/g, " ").slice(0, 80)) })')
-    // DEC-570: the pre-selection is "Close menu", so B held, D-pad down to the inventory row, B let go.
-    for (let i = 0; i < 6 && await js('document.querySelector(".menu-sel")?.id') !== 'inv-icon'; i++) { await js('__fp.b[13] = 1'); await frames(3, 80); await js('__fp.b[13] = 0'); await frames(2, 60) }
+    // DEC-579: the pre-selection is "Close menu", in the middle of the list, and Inventory is one D-pad UP from it: B held, up once, B let go.
+    for (let i = 0; i < 6 && await js('document.querySelector(".menu-sel")?.id') !== 'inv-icon'; i++) { await js('__fp.b[12] = 1'); await frames(3, 80); await js('__fp.b[12] = 0'); await frames(2, 60) }
     await js('__fp.b[1] = 0'); await frames(4, 250)
     check(await until(() => js('document.getElementById("inv-screen").classList.contains("open")'), 2000), `B held, D-pad to the inventory row, B let go did not open the inventory: ${menu}`)
     check(await js('[...document.querySelectorAll("#inv-screen .inv-slot .keycap")].every(k => getComputedStyle(k).display === "none")'), 'the inventory shows quick-slot keys while the pad drives')
@@ -3706,7 +3861,12 @@ const STEPS = [
     const padCap = () => js('[...document.querySelectorAll("#job-cancel .kc-pad")].map(e => e.textContent).join("")')
     check(await padCap() === '' && !await js('!!document.querySelector("#hud-b-hint .bh-abandon, #hud-menu-label")'), `a B + ↑ abandon is still printed (keycap "${await padCap()}")`)
     const a1 = await pick()
-    check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu first (DEC-570), abandon last and the end holds: ${JSON.stringify(a1)}`)
+    check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu is the start (DEC-570, DEC-579), abandon last and the end holds: ${JSON.stringify(a1)}`)
+    // DEC-579 + DEC-588: the list's drawn order, top to bottom, and EVERY row is always there (Camp and Tow greyed, not hidden), so with a job in
+    // hand Down from Close is always Camp, Tow, abandon and Up is Inventory, Truck, Job details, wherever the truck stands.
+    { const ord = await js(`[...document.querySelectorAll('#hud-icons .hud-icon, #hud-icons #job-cancel')].filter(e => e.offsetParent !== null || e.id === 'job-cancel')
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.id).join(' ')`)
+      check(ord === 'jobdet-icon dmg-icon inv-icon close-icon camp-icon recovery-icon job-cancel', `the side menu's order is not DEC-579/588's: ${ord}`) }
     // DEC-574: armed, the row names its controls (A confirms, B backs out); B never confirms.
     check(/abandon/.test(await js('document.getElementById("job-cancel").textContent')) && await js(`document.getElementById("job-cancel").classList.contains("armed")`), `picking "abandon job" did not arm it: "${await js('document.getElementById("job-cancel").textContent')}" class "${await js('document.getElementById("job-cancel").className')}"`)
     check(/A/.test(await padCap()) && /B/.test(await padCap()), `armed, the abandon does not print its A confirm and B back glyphs (keycaps "${await padCap()}")`)

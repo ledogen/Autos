@@ -12,7 +12,7 @@ lane: engine & world (world-gen; Opus)
 # BUG-243: The service station is hard to drive into: scoot it or match its pad height to the road
 
 ## Next steps
-**Measured 2026-12-01 (Log). Waiting on the owner's pick (Open questions): A leave, B re-pin, or C re-pin + the gravel driveway on lay-by auto shops.** FEAT-302 already fixed the set-back shops (44 %); the step is real and systematic on the lay-by ones (56 %). Option C is a look change (a gravel strip across the shoulder in front of the bay), so it is the owner's. On a pick: build it in `src/poi.js` (pad height in `_evaluate` / the driveway gate in `_driveway`), gate it in `test/poi-driveway.mjs`, run fingerprint-world.
+Merged to main 2026-12-03 (4ec49e35, DEC-602: lay-by auto shop pads are exempt from the 3 m earthwork limit; the global limit is unchanged). Left: the owner drives into a lay-by bay (seed 2633181234, the shop at -821, 354) and says whether it is right.
 
 ## Summary
 Owner's words:
@@ -50,26 +50,30 @@ Moving the building does not help: it is 12.6 m long on a 14 m pad, so bay A can
 
 ## Tracker
 - [x] Measured: pad-to-road height step and the approach slope at auto shops (24 random seeds, 48 shops; 200 not needed, the lay-by step is the same on every one)
-- [ ] Owner picks A / B / C (Open questions)
-- [ ] The pad's height matches the road at the entry, or the building moves, so the truck rolls in without a lip
-- [ ] MESH == PHYSICS holds (terrain-physics mirror)
+- [x] Owner picks A / B / C: C (DEC-589)
+- [x] The pad's height matches the road at the entry, or the building moves, so the truck rolls in without a lip (2026-12-02: lay-by lip 0.154 → 0.030 m median, grade 32 → 10 %)
+- [x] MESH == PHYSICS holds (terrain-physics mirror): one carve (`road.js _poiPadCarve`) for mesh and collider, the gravel ribbon on it (`poi-driveway` gate)
 - [ ] Owner has looked
 
 ## Decisions
 - Governing records: DEC-440 (pads set back, a driveway), DEC-498 (a driveway is a physics surface, may change the shoulder inside its mouth), DEC-517 (gravel, as built). No conflict: option C extends the DEC-517 driveway to lay-by auto shops, which FEAT-302 left without one; that extension is the owner's.
+- 2026-12-02, owner (card bug243-auto-shop-bay-entry, DEC-589): "C: level the pad with the road at the bay, and add the gravel driveway across the bay (recommended)". Extends DEC-440 and DEC-517 to lay-by auto shops.
 
 ## Open questions
-- **Pick (2026-12-01, numbers in Description):** A, leave it (FEAT-302 already fixed 44 % of shops); B, set the pad's height from the road level with the bay (no look change; the 0.15 m lip at the asphalt edge stays on every lay-by shop); C, B plus the gravel driveway across the bay on lay-by shops (no lip, 16 % worst, the same as the set-back shops; a gravel strip shows on the shoulder). Recommendation: C.
-- Which POI is "the service station": the auto shop (the scribe's reading) or the gas station? Confirm.
-- Overlap with FEAT-302 (the pad rework: pad back 2-3 m, a driveway). If the driveway ships, this may close with it; the owner or the orchestrator decides to merge them.
-- Related, no conflict: BUG-214 (pad and camp pads make spiky walls on the perimeter) and DEC-228 / DEC-296 (bay light) are separate.
+- Which POI is "the service station": the owner picked on the auto-shop card (the card text and option C name the auto shop); the gas station reading was offered and not chosen.
+- Overlap with FEAT-302 (the pad rework): the driveway ships here for lay-by shops.
+- Related, no conflict: BUG-214 and DEC-228 / DEC-296 are separate.
 
 ## Links
 FEAT-302 (pad rework); BUG-214; FEAT-71 (POI satellite placement).
 
 ## Files
-`src/poi.js` (`_evaluate` step 3, `_driveway`) · `src/road.js` (`_poiPadCarve`) · `test/bug243-bay-entry.mjs` (rainy-day measurement + option prototypes)
+`src/poi.js` (`layByBay`, `_levelBay`, `_driveway`) · `src/road.js` (`_poiPadCarve`: a lay-by pad with a driveway takes its mouth's authority) · `test/poi-driveway.mjs` (now holds every auto shop) · `test/bug243-bay-entry.mjs` (rainy-day measurement + option prototypes)
 
 ## Log
 - 2026-11-19: minted by the intake scribe from the owner's inbox note. No code touched.
 - 2026-12-01: measured, `test/bug243-bay-entry.mjs` on 24 random seeds (`wip/bug-243/seeds.txt`), 48 auto shops. Lay-by bays (56 %): lip 0.156 m and 32 % over 0.5 m (median), 27/27 and 23/27 over the limits; set-back bays 0/21. Options B and C prototyped (table). No src/ change; stopped for the owner's pick. Unverified: C's extra earthwork against the 3 m cap (the re-pin moves a pad up to 0.67 m), and the look.
+- 2026-12-02: owner picked C on the owed card (DEC-589). Not built yet.
+- 2026-12-02: built C on `land/bug-243-bay-entry`. `_levelBay` re-pins a lay-by auto shop's pad to the road's top level with its bay (not clamped to the 3 m siting cap: clamped, 5/38 kept the lip; unclamped the bench runs to 3.41 m), then the FEAT-302 gravel driveway across the bay; `_poiPadCarve` gives that lay-by pad its mouth's authority (a 0.1-0.2 m step at the pad edge otherwise). 30 seeds, 38 lay-by shops: lip 0.154 → 0.030 m median (worst 0.192 → 0.079), 0.5 m grade 32 → 10 % (worst 52 → 26, one shop on a banked road); set-back shops unchanged. World fingerprint: poi/surface/carve in the story windows only; physics identical.
+  Gates (affected, two --only --serial halves): `RUN-ALL: all 52 gates green ✓` and `RUN-ALL: 51/52 gates green — FAILED: road-battery-gates.mjs` (road-clearance only, BUG-274, red on main). Pictures: wip/bug-243/{before,after}-{driver,above}.png (seed 2633181234, shop -821,354; the tutorial card covers the centre). Unverified: a real drive into a bay.
+- 2026-12-03 — owner ruled on the earthwork limit (DEC-602): lay-by auto shop pads exceed the 3 m limit, global limit unchanged. Merged to main (4ec49e35). Owner look still open.

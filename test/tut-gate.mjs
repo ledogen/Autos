@@ -185,7 +185,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
 // ── 6. FEAT-305 (tutorial round 5) ──
 { const nav = readFileSync(new URL('../src/menu-nav.js', import.meta.url), 'utf8'), hud = readFileSync(new URL('../src/hud-menu.js', import.meta.url), 'utf8')
   // DEC-443: the highlight and the B menu walk every item; a locked one is refused only when pressed (the click listener)
-  ok(/const live = \(c\) => \[\.\.\.c\.querySelectorAll\(c\.classList\.contains\('picking'\) \? PICK_ITEMS : ITEMS\)\]\.filter\(el => el\.offsetParent !== null\)\n/.test(nav), 'DEC-443: menu-nav live() fences nothing (but a tire pick)')
+  ok(/const live = \(c\) => \[\.\.\.c\.querySelectorAll\(c\.classList\.contains\('picking'\) \? PICK_ITEMS : ITEMS\)\]\.filter\(el => el\.offsetParent !== null && el\.checkVisibility\(\{ visibilityProperty: true \}\)\)[^\n]*\n/.test(nav), 'DEC-443: menu-nav live() fences nothing (but a tire pick)')
   ok(/PICK_ITEMS = '\.ds-pick button:not\(:disabled\)'/.test(nav), 'FEAT-336: a tire pick lets the arrows reach only the picker column')
   ok(/data-act="pick-do" data-primary/.test(readFileSync(new URL('../src/damage-screen.js', import.meta.url), 'utf8')), 'FEAT-336: the pick\'s confirm is the primary, so pick + confirm is two presses')
   ok(/if \(!allowsEl\(cur\)\) return/.test(nav), "DEC-443: a locked slider takes no arrow step")
@@ -201,6 +201,16 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   // item 11: a press-any card shuts the screens under it; item 12: the lesson's spare fits only the flat corner
   ok(/if \(card && card !== _dlg\.card && !card\.until\) \{ damageScreen\.close\(\); inventoryScreen\.close\(\) \}/.test(dlgView), 'item 11: a card that owns every key shuts the inventory under it')
   ok(/corner: \(c\) => trap \? damageModel\.flat\[c\] : !e\.flat/.test(main), 'item 12: the trap\'s spare is offered the flat corner alone') }
+
+// FEAT-350 (DEC-578): the inventory opens moving, eating works moving, every other action keeps the parking brake.
+{ const inv = readFileSync(new URL('../src/inventory-screen.js', import.meta.url), 'utf8'), hud = readFileSync(new URL('../src/hud-menu.js', import.meta.url), 'utf8')
+  ok(/_locked \(\) \{ return this\.isBlocked\(\) \}/.test(inv) && !/hintPark\(\)/.test(inv), 'DEC-578: the inventory opens moving (only a POI / cart shuts it)')
+  ok(/_canAct \(row\) \{ return !!this\.vehicleState\.parked \|\| row\?\.use === 'eat' \}/.test(inv), 'DEC-578: moving, eating is the one live item action')
+  ok(/!\['close', 'take', 'leave'\]\.includes\(b\.dataset\.act\) && !this\._canAct/.test(inv), 'DEC-578: a moving click on any other action is refused')
+  ok(/btn\('use', r\.kind === 'food' \? 'eat' : 'use', this\._canAct\(r\)\)/.test(inv) && /btn\('drop', 'drop', still\)/.test(inv) && /\(a\.enabled \?\? true\) && still/.test(inv), 'DEC-578: tool actions, drop and pack read disabled moving')
+  ok(/el\.matches\('#inv-icon\.ready'\)/.test(hud) && /#hud-icons \.hud-icon:not\(#camp-icon, #close-icon, #jobdet-icon, #inv-icon\.ready\)|\.hud-icon:not\(#camp-icon, #close-icon, #jobdet-icon, #inv-icon\.ready\)/.test(html), 'DEC-578: the side list walks Inventory and inks it moving')
+  const day = readFileSync(new URL('../src/day.js', import.meta.url), 'utf8')
+  ok(!/eat \(satietyH\) \{[^}]*advance/.test(day), 'DEC-578: eating advances no game time (day.js eat() only sets the satiety counter)') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

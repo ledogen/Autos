@@ -24,27 +24,39 @@
 
 /** Live-tunable through the debug menu (Vehicle → Controller). */
 export const PAD_PARAMS = {
-  // Steering assist: ON = full stick reaches the speed-scaled limit (vehicle.js dynamicMaxSteer),
-  // the same envelope the keyboard gets. OFF = full stick is full lock at any speed, linear — for a
-  // driver who wants the stick to be the wheel.
+  // FEAT-338 (DEC-537): two separate steering settings, for the stick AND the keyboard (vehicle.js § 2; the AI ignores both).
+  // Steering assist: ON = full stick holds the front slip angle at steerSlipFrac × the tire's best (tire.js
+  // optimalSlipAngle), the cap opening to full lock on the countersteer side while the truck oversteers, and the stick
+  // between is the turning-force map (DEC-585, tire.js turnForceStick: equal travel, equal steps of force). OFF = full stick
+  // is full lock at any speed (the stick IS the wheel); the keyboard then keeps the old speed-scaled envelope.
   steerAssist: true,
+  // Oversteer assist: ON = the stick commands the front slip angle, δ = θ_f + stick·steerSlipFrac·α_opt — centre stick
+  // lets the wheels follow the front axle's travel, so a slide countersteers itself hands-off.
+  oversteerAssist: false,
+  // Its strength G: δ = G·θ_f + stick·α*. 1 = the wheels follow the front axle's travel in full (the first build: a tank
+  // slapper on the correction, owner 2026-12-01); DEC-585 halved it.
+  oversteerGain: 0.5,
+  steerSlipFrac: 1,       // k: fraction of α_opt at full stick (DEC-585: 1, full stick = the force peak, 17.3° on the shipped tire)
+  steerSlipVLo:  4,       // m/s — below this both assists give the plain full-lock stick…
+  steerSlipVHi:  8,       // m/s — …blended linearly to the slip law by here (and in reverse: full lock)
+  steerSlipTau:  0.05,    // s — low-pass on the front axle's travel angle θ_f (bumps must not jitter the cap)
   stickDeadzone:   0.10,  // |x| below this reads 0; the rest is rescaled so travel still spans 0..1
   triggerDeadzone: 0.03,
   // Center softening k, 0 … 1.5: out = sign(x)·|x|^(1+k) (steerCurve). 0 = linear, 1 = the parabola x·|x|,
   // 1.5 = |x|^2.5 — always through ±1, so full stick is still full lock. Owner 2026-10-20: 100 % was
   // "almost perfect" and wanted room past it, so the old blend (1−k)·x + k·x·|x| — which goes
   // negative-slope at centre past k = 1 — became a power law; 0 % and 100 % are unchanged. Only with
-  // the steering assist OFF: the assist's speed-scaled envelope is the shaping when it is on.
+  // the steering assist OFF (DEC-585): with it on the stick is linear into the turning-force map.
   steerShape:      1,
   steerSlewRate:   4.8,   // rad/s (6.0 → 4.8, −20 % 2026-10-21) — max wheel-angle rate, so a flicked stick can't step the physics
   // Right stick = camera orbit RATE (not a 1:1 map of the mouse drag): full deflection turns the
   // view at orbitRate; orbitHold seconds after the stick is let go the chase cam takes back over.
   orbitRate: 2.0,         // rad/s at full deflection (FEAT-133: one rate, aiming a paper too)
-  // DEC-575 (owner, 2026-12-01): the two settings sliders blend the OLD re-centre (orbitHold 2 s, then the capped swing-back,
-  // orbitReturnGain 0) into the FEAT-337 one (orbitHold 0, the 0.25 s ease at gain 1). Defaults are the old feel.
-  orbitHold: 2.0,         // s  (settings "Orbit re-centre time": 2 s old … 0 s FEAT-337)
-  orbitReturnGain: 0,     // 0..1  (settings "Orbit re-centre strength": 0 = the yaw-rate-capped swing-back … 1 = the eased return)
-  orbitReturn: 0.25,      // s: the eased return's time constant (FEAT-337); orbitReturnGain scales how much of it applies
+  // DEC-583 (owner, 2026-12-01): the chase re-centre is a wait, then a turn back behind the truck at a set speed
+  // (src/camera-orbit.js). Settings sliders; the defaults are the old feel.
+  orbitHold: 1.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
+  orbitReturnSpeed: 90,   // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; owner default 2026-12-02)
+  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed centre cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   mapPanRate:    600,     // CSS px/s of sheet slide at full deflection
@@ -65,18 +77,24 @@ export const PAD_PARAMS = {
 // DEC-465 (owner, 2026-11-20) replaced three guessed cells, Ventura Highway only: RB is silent on a plain card (it
 // used to send Space: decline an offer, back a camp face); the result card's B is back at rest and the upshift moving;
 // the pump is LT (A the handbrake there, B closes it and pays); DEC-467: LT pumps in Professor too, A no longer does. LAYOUT_KEYS below builds them.
-export const PAD_LAYOUTS = { 'Professor': {}, 'Ventura Highway': { 0: 5, 1: 0, 5: 1 } }
+// DEC-582 (owner, 2026-12-01): a third layout, 'do not be late', shifts on the shoulders: RB upshifts (Professor's A role),
+// LB downshifts (X's), A is the handbrake / park tap (RB's), X the clutch (LB's) [DEFAULT: the owner named only the shifts].
+// B stays the side menu and the back. RB's tap still throws while aiming; held past throwTapMs it is the upshift (e), as a
+// Professor RB hold is the handbrake. Menus, cards and the map read the physical buttons, as in every layout.
+export const PAD_LAYOUTS = { 'Professor': {}, 'Ventura Highway': { 0: 5, 1: 0, 5: 1 }, 'do not be late': { 4: 2, 5: 0, 0: 5, 2: 4 } }
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB']
 const swap = () => PAD_LAYOUTS[PAD_PARAMS.padLayout] ?? {}
 /** The physical button that plays Professor button `r`'s driving role in the chosen layout. */
 function roleBtn (r) { const s = swap(); for (const i in s) if (s[i] === r) return +i; return r }
 /** The pad label of a BINDINGS row in the chosen layout: a row with a `role` names the button that now plays it. */
 export const padOf = (b) => {
-  const p = b.padVentura && !padRbBrakes() ? b.padVentura : b.pad   // DEC-465: a row whose pad half differs in Ventura Highway
+  const p = b.padVentura && padBByMotion() ? b.padVentura : b.pad   // DEC-465: a row whose pad half differs where B is by motion (Ventura Highway)
   return b.role == null ? p : p.replace(new RegExp(`\\b${NAMES[b.role]}\\b`, 'g'), NAMES[roleBtn(b.role)])
 }
-/** DEC-465: RB is still the handbrake (Professor). False in Ventura Highway: RB is silent on a card and the pump closes on B. */
+/** DEC-465: RB is still the handbrake (Professor). False elsewhere: RB is silent on a plain card. */
 export const padRbBrakes = () => roleBtn(5) === 5
+/** DEC-465: B is not the back / menu button (Ventura Highway: B upshifts, so it is back by motion and closes the pump). */
+export const padBByMotion = () => roleBtn(1) !== 1
 /** The button name of a driving role in the chosen layout — 'menu' (the side menu) or 'brake' (handbrake / park tap). */
 export const padRoleName = (role) => NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 
@@ -121,9 +139,9 @@ export const BINDINGS = [
   { action: 'map: pan',              key: 'WASD / mouse drag', pad: 'left stick (map open)' },
   { action: 'handbrake / park (tap)', key: ' ',        pad: 'RB', button: 5, role: 5 },
   { action: 'throw paper (aiming)',  key: 'F (hold, release)', pad: 'right stick aims, RB tap' },
-  { action: 'clutch (manual)',       key: 'Shift',     pad: 'LB', button: 4 },
+  { action: 'clutch (manual)',       key: 'Shift',     pad: 'LB', button: 4, role: 4 },
   { action: 'upshift (manual)',      key: 'e',         pad: 'A',  button: 0, role: 0 },
-  { action: 'downshift (manual)',    key: 'q',         pad: 'X',  button: 2 },
+  { action: 'downshift (manual)',    key: 'q',         pad: 'X',  button: 2, role: 2 },
   { action: 'ignition (hold)',       key: 'i',         pad: 'Y',  button: 3 },
   { action: 'pump (hold)',           key: 'f',         pad: 'LT (pump open)' },
   { action: 'camera mode (service: next viewpoint)', key: 'c',         pad: 'right stick click', button: 11 },
@@ -196,12 +214,12 @@ const LAYOUT_KEYS = Object.fromEntries(Object.entries(PAD_LAYOUTS).map(([name, s
   // DEC-465: where RB no longer plays the handbrake (Ventura Highway) it is silent on a plain card, the result card's B is
   // back or the upshift by motion (poll: pad.atRest), the pump's B closes it (pad.pumpClose, null here) and its A stays the
   // handbrake (DEC-466: LT pumps, read in poll); the drive table's A is already Space.
-  const rbBrakes = (s[5] ?? 5) === 5
-  const result = rbBrakes ? { ...drive, 1: 'Escape', 5: ' ' } : { ...drive, 1: null }
+  const rbBrakes = (s[5] ?? 5) === 5, bBack = (s[1] ?? 1) === 1   // DEC-582: RB's drive role differs from B's (do not be late: RB upshifts, B is still back)
+  const result = { ...drive, 1: bBack ? 'Escape' : null }
   for (const i of [12, 13, 14, 15]) delete result[i]
   const card = { ...CARD_KEYS }
   if (!rbBrakes) delete card[5]
-  return [name, { drive, pump: { ...drive, ...(rbBrakes ? {} : { 1: null }) }, result, card, byB: !rbBrakes }]
+  return [name, { drive, pump: { ...drive, ...(bBack ? {} : { 1: null }) }, result, card, byB: !bBack }]
 }))
 const NAV = [['ArrowUp', 12], ['ArrowDown', 13], ['ArrowLeft', 14], ['ArrowRight', 15]]
 const NAV_DELAY_MS = 400, NAV_REPEAT_MS = 120, NAV_STICK = 0.5
@@ -274,6 +292,7 @@ function poll () {
   const menuHolds = menu && !pad.menuDrives()
   const L = LAYOUT_KEYS[PAD_PARAMS.padLayout] ?? LAYOUT_KEYS.Professor
   const menuBtn = roleBtn(1), rbMenu = menuBtn === RB   // DEC-431: the side menu's button; RB's drive role is the menu
+  const rbKey = L.drive[RB]   // RB's drive key: Space (Professor), E (do not be late), none (Ventura Highway: the menu)
   let keys = menu ? MENU_KEYS
     : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_TAB_KEYS : map ? CARD_MAP_KEYS : L.card)
     : map ? MAP_KEYS : L.drive
@@ -285,7 +304,7 @@ function poll () {
   // went down with and is read afresh as the drive's. Not the other buttons: A / Y / L3 held through a close would fire
   // a shift, the ignition or the lights nobody asked for — and never A or B (DEC-431: Ventura Highway's handbrake is A),
   // which select and back on every screen, so their presses are always the screen's.
-  if (drive) for (const i of [4, roleBtn(5)]) if (i > 1 && held.has(i) && held.get(i) !== keys[i]) { if (held.get(i) != null) sendKey('keyup', held.get(i)); held.delete(i) }
+  if (drive) for (const i of [roleBtn(4), roleBtn(5)]) if (i > 1 && held.has(i) && held.get(i) !== keys[i]) { if (held.get(i) != null) sendKey('keyup', held.get(i)); held.delete(i) }
   const down = new Set(), nav = new Set()
   let bDown = false, dpad = 0, rightDown = false   // bDown: the layout's menu button is physically down
   // A press keeps the meaning it went down with until it is let go (as `held` does for every other button).
@@ -340,13 +359,13 @@ function poll () {
     if (!rbOwned) {
       pad.active = true
       if (pad.throwReady()) rbAt = now
-      else { rbHeld = true; if (!rbMenu) sendKey('keydown', ' ') }
-    } else if (rbAt >= 0 && (!drive || now - rbAt >= PAD_PARAMS.throwTapMs)) { rbAt = -1; rbHeld = true; if (!rbMenu) sendKey('keydown', ' ') }
+      else { rbHeld = true; if (rbKey) sendKey('keydown', rbKey) }
+    } else if (rbAt >= 0 && (!drive || now - rbAt >= PAD_PARAMS.throwTapMs)) { rbAt = -1; rbHeld = true; if (rbKey) sendKey('keydown', rbKey) }
     // ↑ a held-back press that can no longer throw (a card came up under it) is the role it would have been
   } else if (!rbDown) {
     if (drive && rbAt >= 0 && any) { sendKey('keydown', 'f'); sendKey('keyup', 'f') }   // a tap: throw
-    else if (rbAt >= 0 && any && !rbMenu) { sendKey('keydown', ' '); sendKey('keyup', ' ') }      // …or, off the drive layout, a brake tap
-    if (rbHeld && !rbMenu) sendKey('keyup', ' ')
+    else if (rbAt >= 0 && any && rbKey) { sendKey('keydown', rbKey); sendKey('keyup', rbKey) }      // …or, off the drive layout, a brake tap
+    if (rbHeld && rbKey) sendKey('keyup', rbKey)
     rbAt = -1; rbHeld = false
   }
   if (rbMenu) bDown = rbHeld   // Ventura Highway: the menu is RB's role once the press is past any throw hold-back

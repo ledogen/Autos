@@ -94,7 +94,7 @@ export const STOREFRONT = {
     // FEAT-260 (owner, 2026-11-17: "This store needs to carry more than just groceries"): the salad, the deli sandwich,
     // the cookies and the bread.
     generalStore: { always: ['coffee', 'energyDrink', 'zipTies', 'ductTape', 'potato', 'cannedBeans', 'groceries', 'apple', 'beefJerky', 'salad', 'deliSandwich', 'cookies', 'bread', 'blanket', 'airMattress', 'sleepingPad', 'sleepingBag',
-                             'ice', 'cooler', 'rucksack', 'bubbleWrap', 'furniturePad'],   // DEC-503: the Rucksack is always on the shelf
+                             'ice', 'cooler', 'rucksack', 'bubbleWrap', 'furniturePad', 'tent'],   // DEC-503: the Rucksack is always on the shelf; FEAT-121 (owner 2026-12-02): the tent, always, $15 (ITEM_PRICE)
                     weights: { deluxeSleepingPad: 0.25, iceKing: 0.25,
                                // FEAT-182 (owner, DEC-503): the Daypack, the Duffel and the Frame pack are rare rolls (Rarely = 1)
                                daypack: 1, duffel: 1, framePack: 1 } },

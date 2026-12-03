@@ -441,7 +441,7 @@ unrolled, which is why their thumbnails are unrolled inflatables.
 
 ### Tent
 status: todo · design: idea · build: effect · needs: camp render · where: generalStore
-Audit 2026-11-16: item, rest bonus, model, $15 auto-shop shelf and A–S reward ship. Missing: the general-store shelf; design still `idea`.
+Audit 2026-11-16: item, rest bonus, model, $15 auto-shop shelf and A–S reward ship. General-store shelf: always, $15 (owner, 2026-12-02); design still `idea`.
 A multiplier on the night (open: flat like the bag and blanket?). Model done (ASSET-23); placement is FEAT-66.
 
 ### Cot
@@ -826,8 +826,14 @@ ruling found). Only open ruling: whether the arc trial's cheaper power-mod price
 6. **Fishing** (FEAT-37) — 4 fish, Fishing gear, Confluence lure.
 7. **Stack caps** (small, no ticket) — every ruled stack size; fold into proposal 1.
 
+## Decisions
+- 2026-12-02, owner (card feat121-tent-shelf, DEC-594): "Sell it at the general store, always on the shelf, $15".
+
 ## Log
 
 - 2026-11-16 — item audit (lane B, `land/items-audit`): every row's status set from the game; per-row "Audit" lines added; the Audit section above lists what is ratified and unbuilt, the buildable groups and the blocking systems. Docs only.
 2026-11-16 (bookkeeping sweep): landed since the audit: camp gear + Rucksack on the general-store shelf (9b81847c, merge d4189fbb, prices [DEFAULT]; Rucksack $25 invented), bedliner/mat (c7231fb2, FEAT-231), groceries (56a949e8), fresh clock rows (e22a2d35). Look card `groceries-campgear-look`.
 - 2026-12-01 - table re-check (`docs/feat-121-table-truth`): every row of "Ratified and not fully shipped" re-read against main; 12 rows were already built (packs, protection pads, coolers, camp food, mat/bedliner, dinner meal, stock engine); power mods are 7 of 10 (FEAT-325); the "Proposed tickets" section was deleted as stale. Docs only.
+- 2026-12-02: owner ruled the tent: general store, always on the shelf, $15 (DEC-594). Not built: add the shelf row to the general store data, update the tent row in this table.
+- 2026-12-02: owner: tent sold at the general store, always on the shelf, $15. `data/shop-stock.js` generalStore.always gains 'tent' (ITEM_PRICE.tent was already 15); `test/shop-stock.mjs` pins it.
+- 2026-12-02: tent shelf row + data/shop-stock.js landed on main (6baf6e5b, DEC-594).

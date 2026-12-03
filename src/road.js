@@ -11540,15 +11540,15 @@ export class RoadSystem {
         if (latDist <= halfWidth) return null
 
         const reachCap = PAD_RIM_HOLD + shoulderWidth + maxToe
-        let best = null, bestSd = Infinity, bestY = 0, bestS = 1, onDrive = false
+        let best = null, bestSd = Infinity, bestY = 0, bestS = 1, onDrive = false, padDriveSd = Infinity
         for (const q of pads) {
             const dx = wx - q.x, dz = wz - q.z
             const rough = Math.max(q.halfLen + q.halfWid, q.drive?.reach ?? 0) + reachCap + 1   // FEAT-302: a trailer's ramps reach past the pad
             if (dx > rough || dx < -rough || dz > rough || dz < -rough) continue
             const sd = padSd(q, dx, dz)
-            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; bestS = 1; onDrive = false }
             // FEAT-302: the pad's driveway is part of its bench, graded on its own surface (road-carve.js driveAt).
             const dr = driveAt(q, dx, dz, false)   // a run is the pad's own ground
+            if (sd < bestSd) { bestSd = sd; best = q; bestY = q.y; bestS = 1; onDrive = false; padDriveSd = dr ? dr.sd : Infinity }
             if (dr && dr.sd < bestSd) { bestSd = dr.sd; best = q; bestY = dr.y; bestS = dr.s; onDrive = true }
         }
         if (!best || bestSd > reachCap) return null
@@ -11562,8 +11562,13 @@ export class RoadSystem {
         // within 4.1 m of a mouth and nowhere else. max() with the pad gate keeps it continuous across the shoulder edge.
         const gu = Math.min(1, Math.max(0, (latDist - gateLat) / POI_ROAD_FEATHER))
         let gate = gu * gu * (3 - 2 * gu)
-        if (onDrive) {
-            const gm = 1 - Math.min(1, Math.max(0, (bestSd - PAD_RIM_HOLD) / shoulderWidth))
+        // BUG-243 (DEC-589): a LAY-BY pad with a driveway (the auto shop) takes its mouth's authority where the pad wins
+        // too. Its edge stands 0.6 m past the shoulder, inside this feather, so the road's shoulder and cut bank kept up
+        // to 80 % of the pad's road-side band behind the mouth (a 0.1-0.2 m step where the mouth met the pad) and the
+        // authority jumped at the mouth's corners. A set-back pad keeps its own gate: its edge is past the feather.
+        const driveSd = onDrive ? bestSd : !(best.setback > 0) ? padDriveSd : Infinity
+        if (driveSd < Infinity) {
+            const gm = 1 - Math.min(1, Math.max(0, (driveSd - PAD_RIM_HOLD) / shoulderWidth))
             gate = Math.max(gate, gm * gm * (3 - 2 * gm))
         }
         if (gate <= 0) return null
@@ -12880,6 +12885,35 @@ export class RoadSystem {
             else if (delta < -maxDelta) prev = prev - maxDelta
             else                        prev = raw
             camberRad[i] = prev
+        }
+
+        // BUG-277 (DEC-590): round the corners of the bank's slew. The march above is a rate clamp, so the
+        // bank's slope jumps where the 1.5 °/m limit starts or stops binding: a grade break of l·r on a wheel
+        // track l m off the centre line (16.8 cm under an 8 m straightedge for the in-lane outer wheel).
+        // Rule: each stored bank becomes the mean of the marched bank (piecewise-linear between points,
+        // integrated exactly) over a centred camberRoundM (16 m) window. Each corner becomes a parabola 16 m
+        // long; the peak rate stays ≤ roadCamberRate and a held bank ≥ 16 m long keeps its value. The window
+        // shrinks symmetrically within camberRoundM/2 of a run's ends, so camberRad[0] stays the seed and the
+        // end stays the march's end: _runEndCamber's seed chain (BUG-19) is unchanged. This rounds the
+        // CROSS-SLOPE's along-road profile only; it is NOT a longitudinal grade smoother (DEC-065 stands).
+        // Junction / crossing / story-cut eases apply after this, in _buildCamberProfile.
+        const halfRound = (p.camberRoundM ?? 0) / 2
+        if (halfRound > 0 && N > 2) {
+            const cum = new Float64Array(N)   // ∫ bank ds from arc0 to arcPos[i]
+            for (let i = 1; i < N; i++) cum[i] = cum[i - 1] + 0.5 * (camberRad[i - 1] + camberRad[i]) * (arcPos[i] - arcPos[i - 1])
+            const intTo = (s) => {
+                let lo = 0, hi = N - 1
+                while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (arcPos[mid] <= s) lo = mid; else hi = mid }
+                const len = arcPos[hi] - arcPos[lo], u = s - arcPos[lo]
+                if (len < 1e-9) return cum[lo]
+                return cum[lo] + u * (camberRad[lo] + 0.5 * (camberRad[hi] - camberRad[lo]) * u / len)
+            }
+            const rounded = camberRad.slice()
+            for (let i = 1; i < N - 1; i++) {
+                const s = arcPos[i], w = Math.min(halfRound, s - arc0, totalArc - s)
+                if (w > 1e-6) rounded[i] = (intTo(s + w) - intTo(s - w)) / (2 * w)
+            }
+            return { arcPos, camberRad: rounded }
         }
         return { arcPos, camberRad }
     }

@@ -12,8 +12,7 @@ lane: B (build) · C (fold into items.md / FEAT-121 + the page)
 # FEAT-189: power mods — ten engine mods, multiplicative, with slots
 
 ## Next steps
-Owner: rule the four open questions below (race ECU limiter, the headers' heat and noise, epic rarity, the redline
-mods in general). Orchestrator: land `land/feat-189-last-three-mods` after QUAL-37 (it stacks on `qual/37-fallbacks-3`).
+Owner answered 2026-12-02 (DEC-595). Build: (1) the per-mod `redlineRpm` field (chip +350, cams +250, race ECU +750) with the V6 torque curve extended past 5800 rpm; (2) each exhaust mod gets its own "IR" (read as impulse response for the exhaust sound; confirm the term before building); (3) the office stops giving power mods, gas station, auto shop, residence, motorist and Larry's house keep giving them; (4) a dyno curve graph for the power mods in the shop interface, if it can be rendered.
 
 ## Summary
 Ten engine mods with the owner's figures. Seven shipped as FEAT-325 (arc trial, DEC-515's figures) on the
@@ -102,6 +101,8 @@ The peak rpm does not move: every gain is at its full value from 4750 rpm up, be
 - 2026-11-25, owner (DEC-504): power mods are alpha work. "build power mods or explicitly tell me what you need from me in a card".
 - 2026-11-27, owner (DEC-515): "dont chase the targets. intake 10, +4%. flywheel $10 inertia 75%. chip +5%. cams $15 +8%.
   turbo +30%". Rows he did not name keep the arc trial's figures; the last three were never in the trial, so they take 11-08's.
+- 2026-12-02, owner (card feat189-redline-heat-noise, DEC-595): "each exhaust should get its own IR
+office should not provide power mods. gas station auto shop residence motorist and larry yes. also build the per-mode redline field. can we render a dyno curve graph for the power mods in the shop interface? if so do it too".
 
 ## Open questions
 
@@ -125,3 +126,4 @@ The peak rpm does not move: every gain is at its full value from 4750 rpm up, be
 - 2026-12-01: open headers, race exhaust, race ECU on the FEAT-325 layer (`land/feat-189-last-three-mods`, 7288f87a),
   stacked on `qual/37-fallbacks-3`. `test/parts.mjs` § 9 pins price, gates, shelf, one-per-socket and peak power (table
   above). Not built: limiter, heat, sound (Open questions). Unverified in the browser (no Chrome on a lane).
+- 2026-12-02: owner answered the redline/heat/noise card (DEC-595). Open: what "IR" means for the exhaust (impulse response assumed), and the heat question was not answered. Not built.

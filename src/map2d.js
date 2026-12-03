@@ -463,6 +463,8 @@ export class Map2D {
         this._win       = document.getElementById('map-window')
         this._list      = document.getElementById('map-list')
         this._legendEl  = document.getElementById('map-legend')
+        this._side      = document.getElementById('map-side')
+        this._atGiver   = false    // BUG-219 (DEC-587): parked at a giver browsing its offers — no list column, the legend in a corner of the sheet
         this._legendOpen = true    // FEAT-327: open by default; a click on its green band folds it away to the bottom of the column
         this._legendEl?.addEventListener('click', (e) => { if (e.offsetY < this._legendBox().HEAD) { this._legendOpen = !this._legendOpen; this._paintLegend() } })
         this._legendEl?.addEventListener('mousemove', (e) => { this._legendEl.style.cursor = e.offsetY < this._legendBox().HEAD ? 'pointer' : '' })
@@ -790,12 +792,32 @@ export class Map2D {
 
     isOpen() { return this._open }
 
+    /**
+     * BUG-219 (DEC-587, owner 2026-12-02): while the player is parked at a giver browsing its offers (hoverLocked: the
+     * mission system is in state 'offer', its card up over the map) there is no Missions / Shopping column, so no tab
+     * to switch: the column is display:none and the legend moves to the sheet's top-right corner (index.html
+     * #map-legend.corner). The map's own hover or list-picked cards are NOT this state: the lists stay there.
+     * Returns true when the layout changed (the caller re-measures).
+     */
+    _syncGiver() {
+        const g = !!this._hoverLocked()
+        if (g === this._atGiver || !this._side) return false
+        this._atGiver = g
+        this._side.style.display = g ? 'none' : ''
+        const el = this._legendEl
+        if (el) { (g ? this._win : this._side).appendChild(el); el.classList.toggle('corner', g) }
+        this._measure()
+        this._paintLegend()
+        return true
+    }
+
     toggle() { this._open ? this.hide() : this.show() }
 
     show() {
         if (this._open) return
         this._open = true
         this._win.style.display = 'flex'
+        this._syncGiver()
         this._measure()
         // Resize only when the window actually changed: assigning canvas.width wipes the cached
         // background even at the same size, and _resize marks it dirty for exactly that case.
@@ -1626,6 +1648,7 @@ export class Map2D {
         this._syncRegionWindow()
         // …and if play has registered more of its region since we copied it, re-take the copy.
         if (this._playOutgrewMap()) this._startStream()
+        this._syncGiver()
         if (this._sizeStale()) this._resize()
         this._keyPan()           // FEAT-211: WASD, before the tracking below reads whether a pan let go of it
         if (this._tracking) {
@@ -1638,7 +1661,7 @@ export class Map2D {
                               || Math.abs(this._panZ - this._bgPanZ) * this._zoom > this._bgOffY / 2)) this._bgDirty = true
             if (!this._streaming && this._streamAt && this._anchorDrifted()) this._startStream()
         }
-        this._refreshList()
+        if (!this._atGiver) this._refreshList()
         if (this._bgDirty && !this._bgJob) { this._startBackground(); this._bgDirty = false }
         // Nothing valid on screen yet (first open, resize) → finish now rather than paint in bands.
         if (this._bgJob) this._stepBackground(this._bgZoom ? BG_SLICE_MS : Infinity)
@@ -3547,6 +3570,10 @@ export class Map2D {
     // (park-badge.js keycap): the key's cap on the keyboard, the pad's button when the pad last drove (pad.active); the pad's
     // face buttons and sticks are round.
     _controlRows() {
+        if (this._atGiver) {   // BUG-219: the card is up, so WASD, N / Y and the tabs are not the map's: only what answers
+            return pad.active ? [['pan', ['L']], ['zoom', ['R']], ['offers', ['LB', 'RB']]]
+                : [['pan', ['drag']], ['zoom', ['wheel']], ['offers', ['Q', 'E']]]
+        }
         return pad.active
             ? [['pan', ['L']], ['zoom', ['R']], ['waypoint', ['Y']], ['cards', ['LB', 'RB']], ['tab', ['X']]]
             : [['pan', ['WASD']], ['zoom', ['wheel']], ['waypoint', ['N', 'click']]]

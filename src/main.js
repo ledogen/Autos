@@ -72,13 +72,13 @@ import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
-import { loadSettings, saveSettings } from './settings.js'   // FEAT-41: the player's saved choices
+import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
 import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
 import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
-import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padRbBrakes } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
+import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padRbBrakes, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
 import { initTutGate, stepFor, allows, BETWEEN } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
@@ -136,7 +136,7 @@ import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-6
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
 import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
-import { playGearGrind } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
+import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
@@ -1636,8 +1636,8 @@ document.getElementById('ss-start')?.addEventListener('click', () => _startStory
 //     they change, never part of a world. Each is the same-named field of the object in _LIVE.
 // Both pages draw their ◂ value ▸ rows from this one table, keyed by the settings key.
 const _settings = loadSettings()
-const _LIVE = { steerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
-  throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnGain: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
+const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
+  throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
@@ -1677,6 +1677,7 @@ const SELECTORS = {
                   get: () => _setupTruck, set: (t) => { _setupTruck = t } },
   gearbox:      { name: 'gearbox',         opts: [['auto', 'automatic'], ['manual', 'manual']] },
   steerAssist:  { name: 'steering assist', opts: [[true, 'on'], [false, 'off']] },
+  oversteerAssist: { name: 'oversteer assist', opts: [[true, 'on'], [false, 'off']] },   // FEAT-338 (DEC-537)
   // A slider: 0 % linear … 100 % parabolic … 150 % (gamepad.js steerCurve), with a tiny plot of the map.
   // i / 10 so the saved value round-trips to exactly the same notch. Shown only with the assist off —
   // the only time it acts.
@@ -1687,11 +1688,14 @@ const SELECTORS = {
   throttleAssist:  { name: 'throttle assist',  opts: [[true, 'on'], [false, 'off']] },   // FEAT-159 (src/traction.js)
   tractionControl: { name: 'traction control', opts: [[true, 'on'], [false, 'off']] },
   stickDeadzone: { name: 'stick deadzone', opts: Array.from({ length: 11 }, (_, i) => [i * 2 / 100, `${i * 2} %`]) },   // DEC-490: 0–20 % in 2 % steps
-  // DEC-575: the right-stick re-centre, two sliders. Notches are i / 20 · max so the saved value round-trips (2 s old … 0 s FEAT-337; 0 old … 100 % FEAT-337).
-  orbitHold:    { name: 'orbit re-centre time', slider: true, max: 2, opts: Array.from({ length: 21 }, (_, i) => [i / 10, `${(i / 10).toFixed(1)} s`]) },
-  orbitReturnGain: { name: 'orbit re-centre strength', slider: true, max: 1, opts: Array.from({ length: 21 }, (_, i) => [i / 20, `${i * 5} %`]) },
+  // DEC-583: the chase re-centre — wait (0–5 s in 0.25 s notches, then never: settings.js ORBIT_HOLD_NEVER), then turn back
+  // behind the truck at a speed (deg/s). i / 4 and i · 30 round-trip exactly. The reverse flip is a plain on/off.
+  orbitHold:    { name: 'orbit re-center time', slider: true, max: ORBIT_HOLD_NEVER,
+                  opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
+  orbitReturnSpeed: { name: 'orbit re-center speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
+  reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
-  padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
+  padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', opts: [['small', 'small'], ['big', 'big']] },   // FEAT-248: index.html `html[data-ui-scale=big]`
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
 }
@@ -1807,10 +1811,10 @@ document.getElementById('mm-new')?.addEventListener('click', () => _openSetup())
  *  new-game page's start (story mode only). Wired here, ahead of the boot awaits (the free-roam seat is ~2.5 s of cold routing), like the
  *  buttons above: it shows with the menu, and an early click waits in _startStory's `await _worldReady`. */
 function _syncContinue () {
-  for (const id of ['mm-continue', 'mm-save-note']) {
-    const el = document.getElementById(id)
-    if (el) el.style.display = hasRun() ? '' : 'none'
-  }
+  const cont = document.getElementById('mm-continue')
+  if (cont) cont.style.display = hasRun() ? '' : 'none'
+  const note = document.getElementById('mm-save-note')   // BUG-296: hidden, not removed — its line stays so the mode row never moves
+  if (note) note.style.visibility = hasRun() ? '' : 'hidden'
 }
 _syncContinue()
 document.getElementById('mm-continue')?.addEventListener('click', () => {
@@ -4212,7 +4216,7 @@ const inventorySystem = new InventorySystem({
 const _MEAL_NOTE = { all: 'You are too full. Eating this now would waste it.',
   some: 'You are nearly full. Some of this would go to waste.' }
 const _mealNote = (holdH) => _MEAL_NOTE[daySystem.mealWaste(holdH)] ?? null
-// Parked only, like V; a POI that owns the brake here blocks it the same way (_updateParkTriggers).
+// DEC-578: opens moving too; a POI that owns the brake here (or a cart) shuts it. Only eating works moving.
 const inventoryScreen = new InventoryScreen(inventorySystem, vehicleState, {
   isSuppressed: () => menuStage.isActive(),
   isBlocked: () => damageScreen.blocked || serviceCenter.cart.length > 0,   // FEAT-212: nothing used or dropped behind a cart a discard puts back
@@ -6476,7 +6480,7 @@ function _renderPumpDisplay (dt) {
   const tankFull = vehicleState.fuel.gal >= RANGER_PARAMS.fuelTankGal - 1e-6
   const full = (tankFull && !fuelStop.cans.some(c => c.cap - c.gal > 1e-6)) || (fuelStop.cutoff && !broke)
   // FEAT-305: its key, in the pad's layout (DEC-431). DEC-466 Ventura Highway: A is the handbrake here and B is back (it pays).
-  const pay = padRbBrakes() ? `release the handbrake ${keycap('Space')} to pay`
+  const pay = !padBByMotion() ? `release the handbrake ${keycap('Space')} to pay`
     : `<span class="kc-kb">release the handbrake ${keycap('Space')} to pay</span><span class="kc-pad">release the handbrake ${keycap('Space')} to pay · ${keycap('Esc', 'B')}back</span>`
   document.getElementById('pd-hint').innerHTML = !fuelStop.isOpen ? 'thank you — drive safe'
     : _momMakesYouFill() ? `mom says fill it up · hold ${keycap('F')} till the money's gone`   // FEAT-184 PLACEHOLDER words
@@ -9266,6 +9270,11 @@ function _syncPauseSave (live = storySystem.isActive() && !storySystem.isEnterin
     const b = document.getElementById(id)
     if (b) b.style.display = storySystem.isActive() && !dev ? 'none' : ''
   }
+  // BUG-295 (owner, 2026-12-02): free roam's pause menu has no "story mode" row — story starts from new game. The lab and a scenario keep it
+  // (it is their way to the setup page).
+  const freeRoam = !storySystem.isActive() && !_labActive && !scenarioSystem.isActive() && !_paperScenario
+  const storyRow = document.getElementById('pm-story')
+  if (storyRow && freeRoam) storyRow.style.display = 'none'
 }
 
 function _hidePauseMenu () {
@@ -10714,7 +10723,7 @@ document.addEventListener('visibilitychange', () => setAudioPageActive(!document
 // FEAT-23: WebAudio may only start inside a user gesture (browser autoplay policy). ANY gesture
 // counts — a click too: a resumed run is reached by mouse alone (continue → resume) with the engine
 // already idling, and a keydown-only unlock left it silent until the first key. Idempotent.
-function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio(); ensureSamples() }
+function _unlockAudio () { ensureEngineAudio(); ensureKnockAudio(); ensureReverseWhine(); ensureTireAudio(); ensureWindAudio(); ensureAmbientAudio(); ensureSamples() }
 // BUG-239: window + capture, so no menu / card handler (menu-nav.js and the dialogue card stopPropagation on the
 // keys a keyboard-only player uses) can swallow it. It stays armed until the context reports `running`: a key the
 // browser does not count as a gesture (Escape) leaves it suspended, and the next key resumes it.
@@ -11394,6 +11403,11 @@ function loop (t) {
       vehicleState.ignition?.state === 'off')
     setKnockAudio(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)
     updateKnockAudio(damageModel.get('engine'), dtrain.engineRPM, vehicleState.throttle, vehicleState.ignition?.state === IGN_RUNNING)
+    setReverseWhine(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)   // FEAT-345: the reverse gear's whine
+    const _man = RANGER_PARAMS.transmissionType === 'manual'   // DEC-584: the automatic whines too; S is its reverse throttle
+    updateReverseWhine(_man ? (dtrain.mGear ?? 0) < 0 : dtrain.activeGear === 0,
+      (vehicleState.wheelOmega[2] + vehicleState.wheelOmega[3]) / 2, RANGER_PARAMS.reverseRatio, RANGER_PARAMS.finalDrive,
+      _man ? vehicleState.throttle : vehicleState.brake, _man ? (vehicleState.clutch ?? 1) : 1)
   }
 
   // FEAT-33 ignition audio, in two halves.

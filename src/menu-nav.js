@@ -63,7 +63,7 @@ function cardContainer () {
 const ITEMS = 'button, input, .jc-x[data-expand], .inv-slot[data-slot], .inv-slot[data-packslot], .inv-slot[data-ground], #dmg-screen .ds-part[data-track], #dmg-screen .ds-row[data-track]'
 /** The items the arrows can land on: every one showing. DEC-443 (owner, 2026-11-19): a tutorial lesson never fences the
  *  highlight; what it locks (src/tut-gate.js) is refused when PRESSED — the click is caught there — so a wrong one does nothing. */
-const live = (c) => [...c.querySelectorAll(c.classList.contains('picking') ? PICK_ITEMS : ITEMS)].filter(el => el.offsetParent !== null)
+const live = (c) => [...c.querySelectorAll(c.classList.contains('picking') ? PICK_ITEMS : ITEMS)].filter(el => el.offsetParent !== null && el.checkVisibility({ visibilityProperty: true }))   // BUG-296: a visibility:hidden row keeps its line but is not a stop
 /** FEAT-336 (owner, 2026-11-28): while a roadside job picks its tire, the arrows reach ONLY the picker column (the four
  *  corners, the loose tires, the confirm), never the pictogram's other parts or the card's close. B still backs out. */
 const PICK_ITEMS = '.ds-pick button:not(:disabled)'

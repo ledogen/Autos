@@ -179,15 +179,17 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Player-input feel, not vehicle physics — but it sits with the steering it shapes. Read live by
   // gamepad.js (deadzones, curve) and vehicle.js (assist, slew) every frame.
   const padFolder = vehicleFolder.addFolder('Controller (FEAT-125)')
-  padFolder.add(PAD_PARAMS, 'steerAssist').name('Steering assist (speed-scaled lock)')
+  padFolder.add(PAD_PARAMS, 'steerAssist').name('Steering assist (slip cap, opens in a slide)')   // FEAT-338 (DEC-537)
+  padFolder.add(PAD_PARAMS, 'oversteerAssist').name('Oversteer assist (stick = front slip)')
+  padFolder.add(PAD_PARAMS, 'oversteerGain', 0, 1, 0.05).name('Oversteer assist strength (× front travel)')   // DEC-585
+  padFolder.add(PAD_PARAMS, 'steerSlipFrac', 0.5, 1, 0.05).name('Assist slip at full stick (× best angle)')
   padFolder.add(PAD_PARAMS, 'stickDeadzone', 0, 0.2, 0.02).name('Stick deadzone')
   padFolder.add(PAD_PARAMS, 'triggerDeadzone', 0, 0.2, 0.01).name('Trigger deadzone')
   padFolder.add(PAD_PARAMS, 'steerShape', 0, 1.5, 0.05).name('Steer curve (|x|^(1+k): 0 linear, 1 parabola)')
   padFolder.add(PAD_PARAMS, 'steerSlewRate', 1, 20, 0.5).name('Steer slew (rad/s)')
   padFolder.add(PAD_PARAMS, 'orbitRate', 0.5, 6, 0.1).name('Right-stick orbit rate (rad/s)')
-  padFolder.add(PAD_PARAMS, 'orbitHold', 0, 5, 0.1).name('Orbit hold before chase (s)')
-  padFolder.add(PAD_PARAMS, 'orbitReturn', 0.05, 1, 0.05).name('Chase return ease on release (s)')
-  padFolder.add(PAD_PARAMS, 'orbitReturnGain', 0, 1, 0.05).name('Chase return ease strength')
+  padFolder.add(PAD_PARAMS, 'orbitHold', 0, 6, 0.25).name('Orbit re-center time (s, 6 = never)')
+  padFolder.add(PAD_PARAMS, 'orbitReturnSpeed', 30, 600, 30).name('Orbit re-center speed (deg/s)')
   padFolder.add(PAD_PARAMS, 'mapPanRate', 200, 1500, 50).name('Map pan speed (px/s)')
   padFolder.add(PAD_PARAMS, 'mapZoomRate', 0.5, 5, 0.1).name('Map stick zoom rate (e-folds/s)')
   padFolder.add(PAD_PARAMS, 'throwTapMs', 80, 400, 10).name('RB throw tap, max (ms)')
@@ -708,10 +710,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   const lookFolder = terrainFolder.addFolder('Terrain Look (alpine)')
   const _recolor = () => { if (typeof callbacks.rebuildTerrain === 'function') callbacks.rebuildTerrain() }
   const _setU = (n, v) => { if (typeof callbacks.setTerrainUniform === 'function') callbacks.setTerrainUniform(n, v) }
-  lookFolder.addColor(params, 'terrainGrassColor').name('Fertile colour').onChange(_recolor)
-  lookFolder.addColor(params, 'terrainMeadowColor').name('Meadow colour').onChange(_recolor)
-  lookFolder.addColor(params, 'terrainDirtColor').name('Dirt colour').onChange(_recolor)
-  lookFolder.addColor(params, 'terrainRockColor').name('Rock colour').onChange(_recolor)
+  lookFolder.addColor(params, 'terrainGrassColor').name('Fertile color').onChange(_recolor)
+  lookFolder.addColor(params, 'terrainMeadowColor').name('Meadow color').onChange(_recolor)
+  lookFolder.addColor(params, 'terrainDirtColor').name('Dirt color').onChange(_recolor)
+  lookFolder.addColor(params, 'terrainRockColor').name('Rock color').onChange(_recolor)
   lookFolder.add(params, 'terrainGrassSlopeMax', 0.05, 0.40, 0.01).name('Grass slope max').onChange(_recolor)
   // Meadow (relative elevation): basins below the local mean greenify; radius sets the valley scale.
   lookFolder.add(params, 'terrainRelRadius', 10, 120, 5).name('Meadow radius (m)').onChange(_recolor)
@@ -739,7 +741,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   lookFolder.add(params, 'terrainTexAlbedoRock', 0, 1.0, 0.05).name('Albedo: rock + cut faces').onChange(v => _setU('uSurfAlbW.z', v))
   lookFolder.add(params, 'terrainRockSparsity', 0.5, 10, 0.1).name('Rock sparsity (γ)').onChange(v => _setU('uRockSparsity', v))
   lookFolder.add(params, 'terrainDirtRockFloor', 0, 0.3, 0.01).name('Dirt rock floor').onChange(v => _setU('uDirtRockFloor', v))
-  lookFolder.add(params, 'terrainDirtPebbleGrey', 0, 1, 0.05).name('Dirt pebbles grey').onChange(v => _setU('uDirtPebbleGrey', v))
+  lookFolder.add(params, 'terrainDirtPebbleGrey', 0, 1, 0.05).name('Dirt pebbles gray').onChange(v => _setU('uDirtPebbleGrey', v))
   lookFolder.addColor(params, 'terrainRockGapGreen').name('Under-rock green (key)').onChange(_recolor)
   lookFolder.add(params, 'terrainUnderRockGreen', 0, 1, 0.05).name('Under-rock green amount').onChange(v => _setU('uUnderRockGreen', v))
   lookFolder.add(params, 'terrainBiomeDither', 0, 1, 0.05).name('Biome dither').onChange(v => _setU('uBiomeDither.x', v))
@@ -1013,8 +1015,8 @@ export function initDebug (params, callbacks = {}, options = {}) {
     roadShoulderWidth:     'Width (m) of the dirt shoulder flanking each side of the paved surface.',
     roadCliffSlopeLo:      'Lower slope threshold where terrain starts shading as cliff rock.',
     roadCliffSlopeHi:      'Upper slope threshold where terrain is fully cliff rock.',
-    roadFillRockBury:      'Metres of fill that bury the natural rock under a road embankment. Thinner fill shows the tallest fragments first, so rock surfaces through the toe of the fill.',
-    roadCutRockFade:       'Half-width (m of cut/fill depth) of the fade between the cut\'s broken rock and shoulder dirt, centred where the road grade meets the hill.',
+    roadFillRockBury:      'Meters of fill that bury the natural rock under a road embankment. Thinner fill shows the tallest fragments first, so rock surfaces through the toe of the fill.',
+    roadCutRockFade:       'Half-width (m of cut/fill depth) of the fade between the cut\'s broken rock and shoulder dirt, centered where the road grade meets the hill.',
     roadSkirtDepth:        'How far (m) the road-edge skirt drops below the ribbon to hide seams against terrain.',
     roadPolygonOffsetFactor:'Depth-bias factor pushing the road decal above terrain to prevent z-fighting.',
     roadPolygonOffsetUnits: 'Depth-bias units for the road decal (pairs with PolyOffset Factor).',
@@ -1022,7 +1024,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
     roadCarveExtraWidth:   'Widens the carved trough (m) beyond the road. Effective width is capped at Min Turn Radius.',
     roadTileKeepMargin:    'Hysteresis (in tiles) before a streamed road tile is dropped — reduces churn at the ring edge.',
     roadCamberRate:        'Max rate the camber may change along the road (°/m). Lower = smoother banking across seams.',
-    roadDirtColor:         'Colour of the dirt shoulder apron.',
+    roadDirtColor:         'Color of the dirt shoulder apron.',
     // Junctions
     roadJunctionCutback:     'How far (m) the ribbon legs pull back from a junction to make room for the pad.',
     roadFilletRadius:        'Corner rounding (m) of the junction pad — the tangent arc joining adjacent legs\' road edges. Auto-shrinks at tight corners.',
@@ -1084,10 +1086,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   fxFolder.add(params, 'dustAmount', 0, 2, 0.05).name('Dust Amount')
   fxFolder.close()
   const FX_INFO = {
-    dirtSprayEnabled: 'Slip-driven dirt thrown off the tyres on loose surfaces: a stream of dark clods fired backwards out of the contact patch, plus the slow floating dust motes that shed off them. Off on asphalt, where tire smoke takes over instead.',
+    dirtSprayEnabled: 'Slip-driven dirt thrown off the tires on loose surfaces: a stream of dark clods fired backwards out of the contact patch, plus the slow floating dust motes that shed off them. Off on asphalt, where tire smoke takes over instead.',
     dirtSprayAmount:  'Density multiplier for the dirt clod stream (floaters scale with it). 0 = off, 1 = default.',
     dirtSprayColor:   'Base tint of thrown earth — clods render darker than this, the floating motes lighter.',
-    smokeEnabled:     'Grey friction smoke off the rubber. Needs a tyre that is BOTH slipping and loaded. Strongest on pavement; off the road it drops to the Smoke Off-Road floor and dirt spray takes the surface.',
+    smokeEnabled:     'Gray friction smoke off the rubber. Needs a tire that is BOTH slipping and loaded. Strongest on pavement; off the road it drops to the Smoke Off-Road floor and dirt spray takes the surface.',
     smokeAmount:      'Density multiplier for tire smoke. 0 = off, 1 = default.',
     smokeOffRoadFloor: 'How much tire smoke survives off the paved ribbon, as a fraction of the on-road amount. 1 = smokes the same everywhere (the pre-BUG-38 behaviour), 0 = pavement only. Default 0.15 — a dirt burnout still hazes, thinly.',
     dustEnabled:      'Ambient dust haze kicked up by rolling/slipping wheels, faded down on the paved ribbon.',

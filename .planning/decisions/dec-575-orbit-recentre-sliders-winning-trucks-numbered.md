@@ -1,6 +1,6 @@
 ---
 id: DEC-575
-status: standing
+status: superseded
 decided: 2026-12-01
 area: ui
 governs: FEAT-337, FEAT-205, src/main.js, follow camera, orbit re-centre, settings, winning truck

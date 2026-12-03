@@ -22,7 +22,7 @@ export const FREIGHT = {
   propanePallet:     { label: 'Propane 4-pack, full',        model: 'propanePallet',     massKg: 80, form: 'boxed' },
   drum:              { label: 'Drum, full (oil), on a pallet', model: 'drumPallet',      massKg: 213, form: 'boxed' },
   barrelPlastic:     { label: 'Barrel, full (water), on a pallet', model: 'barrelPallet', massKg: 230, form: 'boxed' },
-  tireStack:         { label: 'Tyres, eight',                model: 'tireStack',         massKg: 105, form: 'boxed' },
+  tireStack:         { label: 'Tires, eight',                model: 'tireStack',         massKg: 105, form: 'boxed' },
   producePalletTomatoes: { label: 'Pallet of tomatoes',      model: 'producePalletTomatoes', massKg: 365, form: 'boxed' },
   producePalletSquash:   { label: 'Pallet of squash',        model: 'producePalletSquash',   massKg: 315, form: 'boxed' },
   producePalletPeppers:  { label: 'Pallet of peppers',       model: 'producePalletPeppers',  massKg: 235, form: 'boxed' },

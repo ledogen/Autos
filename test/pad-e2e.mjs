@@ -17,6 +17,8 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CHROME, launchChrome, connect, sleep, keyEvent } from './lib/cdp.mjs'
+import { optimalSlipAngle, turnForceStick } from '../src/tire.js'
+import { RANGER_PARAMS } from '../data/ranger.js'
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const given = process.argv.find(a => a.startsWith('--port='))?.slice(7)
@@ -41,7 +43,7 @@ for (let t = 0; t < 120 && !(await js('window.__rsReady === true')); t++) await 
 await js(`window.__fp = { on: true, axes: [0, 0, 0, 0], b: new Array(17).fill(0) }
   navigator.getGamepads = () => __fp.on ? [{ index: 0, id: 'fake', mapping: 'standard', axes: __fp.axes,
     buttons: __fp.b.map(v => ({ value: v, pressed: v > 0.5, touched: v > 0 })) }] : [null]`)
-const vs = () => js('({ thr: __vs.throttle, brk: __vs.brake, steer: __vs.steerAngle, parked: __vs.parked, hb: __vs.handbrake, v: Math.hypot(__vs.velocity.x, __vs.velocity.z) })')
+const vs = () => js('({ thr: __vs.throttle, brk: __vs.brake, steer: __vs.steerAngle, th: __vs.steerSlipTheta ?? 0, parked: __vs.parked, hb: __vs.handbrake, v: Math.hypot(__vs.velocity.x, __vs.velocity.z) })')
 
 await js('__fp.b[7] = 0.4'); await sleep(500)
 let s = await vs()
@@ -51,8 +53,12 @@ check(!s.parked, `trigger released the park latch (parked=${s.parked})`)
 await js('__fp.b[7] = 1'); await sleep(3000)
 await js('__fp.axes[0] = -1'); await sleep(600)
 s = await vs()
-const dyn = 0.52 / (1 + s.v / 15)
-check(Math.abs(s.steer - dyn) < 0.03, `assist ON, full left stick at ${s.v.toFixed(1)} m/s -> steer ${s.steer.toFixed(3)} (want speed-scaled ${dyn.toFixed(3)})`)
+// FEAT-338 (DEC-537, DEC-585): the steering assist caps the FRONT SLIP ANGLE at tire.js optimalSlipAngle = 0.302 rad (17.3°)
+// on the shipped tire: full stick is θ_f + 0.302 in full lock, θ_f the front axle's (filtered) travel angle, blended from
+// full lock at 4 m/s to the cap at 8 m/s (PAD_PARAMS.steerSlipVLo / VHi; the CG speed stands in for the front axle's).
+const CAP = optimalSlipAngle(RANGER_PARAMS), blend = (v, c) => 0.52 + (c - 0.52) * Math.max(0, Math.min(1, (v - 4) / 4))
+const capL = blend(s.v, Math.min(0.52, Math.max(0, s.th + CAP)))
+check(Math.abs(s.steer - capL) < 0.03, `assist ON, full left stick at ${s.v.toFixed(1)} m/s -> steer ${s.steer.toFixed(3)} (want the slip cap θ_f + 0.302 = ${capL.toFixed(3)})`)
 await js('(async () => { const m = await import(performance.getEntriesByType("resource").map(r => r.name).find(n => n.includes("/src/gamepad.js"))); m.PAD_PARAMS.steerAssist = false })()'); await sleep(400)
 s = await vs()
 check(Math.abs(s.steer - 0.52) < 0.03, `assist OFF -> steer ${s.steer.toFixed(3)} (want full lock 0.52)`)
@@ -60,16 +66,28 @@ await js('(async () => { const m = await import(performance.getEntriesByType("re
 await js('__fp.axes[0] = 0.5'); await sleep(600)
 s = await vs()
 const dz = (0.5 - 0.08) / 0.92
-check(Math.abs(s.steer + dz * 0.52 / (1 + s.v / 15)) < 0.03, `half right stick -> steer ${s.steer.toFixed(3)} (want ${(-dz * 0.52 / (1 + s.v / 15)).toFixed(3)})`)
+// Half stick runs the turning-force map (DEC-585: tire.js turnForceStick, blended in by the same 4 → 8 m/s weight) to the
+// right edge, the slip cap −θ_f + 0.302 — or, linear, to full lock while the truck still yaws left against the countersteer
+// (the assist's oversteer unlock), whichever state the swing leaves it in.
+const capR = blend(s.v, Math.min(0.52, Math.max(0, -s.th + CAP))), wR = Math.max(0, Math.min(1, (s.v - 4) / 4))
+const xs = dz + (turnForceStick(RANGER_PARAMS, dz, CAP) - dz) * wR
+check(Math.abs(s.steer + xs * capR) < 0.03 || Math.abs(s.steer + dz * 0.52) < 0.03, `half right stick -> steer ${s.steer.toFixed(3)} (want ${(-xs * capR).toFixed(3)} on the force map, or ${(-dz * 0.52).toFixed(3)} unlocked)`)
 
 // Keyboard takeover: a real W press while the pad is resting.
 await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
-// Rolling, unparked, nothing else up (free roam: no camp, no recovery): the park zone's icons are off
-// the B menu (owner, 2026-10-21), so there is no menu — the PARK stencil pulses instead.
+// Rolling, unparked, nothing else up (free roam: no camp, no recovery): FEAT-350 (DEC-578) the inventory opens moving, so the
+// B menu is up on it (the damage screen's row stays parked-only); release opens it, B closes it, the pad still drives.
 await js('__fp.b[1] = 1'); await sleep(200)
-check(!await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#park-zone .pz-badge").classList.contains("hint")'),
-      'unparked, B held opens no menu (park-gated icons are not on it) and pulses PARK')
-await js('__fp.b[1] = 0'); await sleep(200)
+check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
+      'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
+// FEAT-351 (DEC-581): the cursor STOPS on the greyed damage row (parked-only), and a release there opens nothing.
+await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150)
+const onGrey = await js('document.querySelector("#hud-icons .menu-sel")?.id')
+await js('__fp.b[1] = 0'); await sleep(400)
+check(onGrey === 'dmg-icon' && !await js('document.querySelector("#dmg-screen.open, #inv-screen.open")') && !await js('document.body.classList.contains("hud-menu-on")'),
+      `moving: D-pad down stops on the greyed damage row (${onGrey}); releasing there opens nothing (DEC-581)`)
+await js('__fp.b[1] = 1'); await sleep(200); await js('__fp.b[1] = 0'); await sleep(400)   // the tap opens the pre-selected inventory
+await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)   // B closes the window the release opened
 await keyEvent(c, 'w', true); await sleep(1500)
 s = await vs(); check(s.thr > 0.95, `keyboard W takes over from a resting pad -> throttle ${s.thr.toFixed(2)}`)
 await keyEvent(c, 'w', false); await sleep(300)
@@ -220,7 +238,7 @@ const off = () => js(`(() => { const c = __cam().position, p = __vs.position, q 
   return Math.atan2(Math.sin(cb - behind), Math.cos(cb - behind)) * 180 / Math.PI })()`)
 await js('__fp.axes[2] = 1'); await sleep(600); await js('__fp.axes[2] = 0')
 const o1 = await off(); check(Math.abs(o1) > 45, `0.6 s full right stick orbits the view (${o1.toFixed(0)} deg off behind)`)
-// DEC-575: the defaults are the OLD re-centre (orbitHold 2 s, strength 0), so a stopped truck's view lingers again.
+// DEC-583: the default re-centre time is the old 2 s, so a stopped truck's view lingers.
 await sleep(1500); const o2 = await off(); check(Math.abs(o2 - o1) < 3, `1.5 s after release it HOLDS (${o2.toFixed(0)} deg)`)
 await sleep(2500); const o3 = await off(); check(Math.abs(o3 - o1) < 3, `stopped, ~4 s after release it still lingers (${o3.toFixed(0)} deg)`)
 // FEAT-194 part 1 + DEC-255: on the AUTOMATIC (this truck) LT at rest is the reverse pedal and releases the park
@@ -230,7 +248,7 @@ await js('__fp.b[6] = 0.6'); await sleep(150); await js('__fp.b[6] = 0'); await 
 check(!(await vs()).parked, 'DEC-255: an LT tap while parked on the automatic releases the parking brake (reverse pedal)')
 await js('__fp.b[6] = 0.6'); await sleep(1500); await js('__fp.b[6] = 0'); await sleep(100)
 check(!(await vs()).parked, 'DEC-255: LT held 1.5 s on the automatic keeps it released (backing out)')
-await sleep(2000); const o4 = await off(); check(Math.abs(Math.abs(o4) - 180) < 15, `a brake pull from a stop (automatic: reverse, DEC-255) swings the view round to the front, camera.js reverseView (${o4.toFixed(0)} deg)`)
+await sleep(2000); const o4 = await off(); check(Math.abs(Math.abs(o4) - 180) < 15, `a brake pull from a stop (automatic: reverse, DEC-255) swings the view round to the front, camera-orbit.js reverse view (${o4.toFixed(0)} deg)`)
 await js('__fp.b[15] = 1'); await sleep(1300); await js('__fp.b[15] = 0'); await sleep(2500)   // D-pad → hold: parked at rest again
 s = await vs(); check(s.parked && s.v < 0.2, `D-pad → hold re-parks the truck at rest after the reverse (parked=${s.parked}, v=${s.v.toFixed(2)})`)
 // B no longer aims (owner, 2026-10-21): held in the drive layout it is the icon menu. Off a route the
@@ -327,6 +345,71 @@ w = await walk('damperRear', 0, 14, 5)
 check(w === 'springRear armorLeft brakeRear tireRL wheelRL', `rear left, D-pad ← (the body side stays on this axle): ${w}`)
 w = await walk('damperFront', 1, 15, 5)
 check(w === 'springFront armorRight brakeFront tireFR wheelFR', `front right, D-pad →: ${w}`)
+// FEAT-336: the cursor is predictable in all four directions, the description pane follows it, and the swap-two-wheels
+// picker (which scrolls at Big UI, 1280 x 720) is walkable down to its three action buttons, each scrolled into view and pressable.
+const tap = async (b) => { await js(`__fp.b[${b}] = 1`); await sleep(120); await js(`__fp.b[${b}] = 0`); await sleep(220) }
+const dmgFocus = () => js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f ? (f.dataset.track ?? f.dataset.act ?? f.className) + "#" + [...document.querySelectorAll("#dmg-screen [data-track]")].indexOf(f) + (f.closest(".ds-list") ? "(row)" : "") : null })()')
+const paneOf = () => js('document.querySelector("#dmg-screen .ds-pane").innerHTML')
+await js('__padMod.pad.mouseLive = true')
+await js('document.querySelector("#dmg-screen .ds-part[data-track=tireFL]").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))')
+for (const [name, b] of [['left', 14], ['right', 15], ['up', 12], ['down', 13]]) {
+  const a = await dmgFocus(); const pa = await paneOf()
+  await tap(b)
+  const f = await dmgFocus(), p = await paneOf()
+  check(f !== null && !/dp-empty/.test(p) && await js('document.getElementById("dmg-screen").classList.contains("open")'), `diagnostics D-pad ${name}: cursor ${a} -> ${f}, the description pane is showing a part, the screen stays open`)
+  const lab = await js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f?.dataset.track ? (document.querySelector("#dmg-screen .ds-pane")?.textContent ?? "") : "" })()')
+  if (f && f !== a) check(p !== pa || a === null, `diagnostics D-pad ${name}: the pane changed with the cursor (${a} -> ${f})`)
+}
+const visible = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const box = e?.closest('.ds-pick'); if (!e || !box) return false
+  const r = e.getBoundingClientRect(), q = box.getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1 })()`)
+const walkTrail = []
+const walkTo = async (pred, dir, n = 30) => { walkTrail.length = 0; for (let k = 0; k < n; k++) { if (await js(pred)) return true; await tap(dir); walkTrail.push(await dmgFocus()) } return await js(pred) }
+const swapScale = async (label) => {
+  const onSwap = '(document.querySelector("#dmg-screen .nav-focus")?.dataset.act === "swap")'
+  // From the drawing, D-pad down at Small UI only cycles the drawing and the Back button (the list and Swap sit off to the right);
+  // a step right out of the drawing's row lands on the list, and down from there reaches Swap. Big UI's down reaches it directly.
+  const toSwap = async () => {
+    let ok = await walkTo(onSwap, 13, 12)
+    if (!ok) { await walkTo('!!document.querySelector("#dmg-screen .ds-list .nav-focus")', 15, 12); ok = await walkTo(onSwap, 13, 12) }
+    return ok
+  }
+  const got = await toSwap()
+  const dbg = got ? '' : await js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"), r = f.getBoundingClientRect(), s = document.querySelector("#dmg-screen .ds-swap").getBoundingClientRect(); const u = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return JSON.stringify({ f: [r.x, r.y, r.width, r.height].map(Math.round), swap: [s.x, s.y, s.width, s.height].map(Math.round), under: u?.dataset?.track ?? u?.className?.baseVal ?? u?.tagName, mouseLive: __padMod.pad.mouseLive, vp: [innerWidth, innerHeight] }) })()')
+  check(got, `${label}: the D-pad walks down to "Swap two wheels"${got ? '' : ' trail: ' + walkTrail.slice(0, 12).join(' > ') + ' ' + dbg}`)
+  if (!got) return
+  for (let i = 0; i < 3; i++) {
+    if (i) { await js('document.getElementById("dmg-icon").click()'); await sleep(300); check(await toSwap(), `${label} [${i}]: back on "Swap two wheels"`) }
+    await tap(0)
+    check(await js('document.getElementById("dmg-screen").classList.contains("picking")'), `${label}: A on Swap opens the picker`)
+    check(await walkTo('(document.querySelector("#dmg-screen .nav-focus")?.dataset.track === "tireFL")', 13, 8) || await walkTo('(document.querySelector("#dmg-screen .nav-focus")?.dataset.track === "tireFL")', 12, 8), `${label}: the cursor reaches the front-left row`)
+    await tap(0)
+    const nBtn = await js('document.querySelectorAll("#dmg-screen .ds-pick [data-act=pick-do]").length')
+    check(nBtn === 3, `${label}: picking a corner shows three swap buttons (${nBtn})`)
+    const onBtn = `(document.querySelector("#dmg-screen .nav-focus")?.dataset.i === "${i}" && document.querySelector("#dmg-screen .nav-focus").dataset.act === "pick-do")`
+    check(await walkTo(onBtn, 13, 10) || await walkTo(onBtn, 12, 10), `${label}: the cursor walks to action button ${i}`)
+    check(await visible(`#dmg-screen .ds-pick [data-act=pick-do][data-i="${i}"]`), `${label}: action button ${i} is scrolled fully into view`)
+    if (i === 0) {
+      await tap(1)   // B backs out of the picker: the swap card closes, the vehicle screen is not left half open
+      check(!await js('document.getElementById("dmg-screen").classList.contains("picking")'), `${label}: B leaves the picker`)
+      await js('document.getElementById("dmg-icon").click()'); await sleep(300)
+      await toSwap(); await tap(0); await walkTo('(document.querySelector("#dmg-screen .nav-focus")?.dataset.track === "tireFL")', 13, 8); await tap(0)
+      await walkTo(onBtn, 13, 10)
+    }
+    await tap(0)   // A runs the swap; the screen closes after
+    check(!await js('document.getElementById("dmg-screen").classList.contains("open")'), `${label}: A on action button ${i} runs it and the screen closes`)
+  }
+}
+await js('__padMod.pad.mouseLive = false')   // the synthetic pointerover above is over: a live mouse would snap the cursor back under the pointer
+{ const t0 = Date.now(); let o = true; for (let k = 0; k < 20 && o; k++) { o = await js('document.getElementById("dmg-screen").classList.contains("open")'); await sleep(100) }
+  check(o, `diagnostics still open after the four D-pad directions (${o ? 'open 2 s' : 'closed after ' + (Date.now() - t0) + ' ms; parked=' + await js('__vs.parked') + ' menuOn=' + await js('!!document.querySelector("#hud-icons .menu-sel")') + ' dialogue=' + await js('(() => { const p = document.getElementById("dialogue-panel"); return p.style.display + ":" + p.textContent.slice(0, 80) })()')})`) }
+await swapScale('Small UI')
+await c.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+await js('document.documentElement.dataset.uiScale = "big"'); await sleep(300)
+if (!await js('document.getElementById("dmg-screen").classList.contains("open")')) { await js('document.getElementById("dmg-icon").click()'); await sleep(400) }
+await swapScale('Big UI 1280x720')
+await js('document.documentElement.dataset.uiScale = "small"')
+await c.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(300)
+await js('document.getElementById("dmg-icon").click()'); await sleep(400)
 await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)
 check(!await js('document.getElementById("dmg-screen").classList.contains("open")'), 'B closes the damage screen')
 // FEAT-288 P2: the tutorial gate (src/tut-gate.js) under the flat's card (data/dialogue.js tut-flat, V's lesson). A free-roam
@@ -467,8 +550,11 @@ const pauseDrives = async (tag) => {
 await press(START)
 check(await shown('pause-menu'), 'Start pauses')
 await pauseDrives('Professor')
-await press(DOWN, 3)   // the pause list opens on resume (no placing press any more)
-check(await navText() === 'settings', `pause list: down ×3 from resume reaches settings (${await navText()})`)
+// The pause list opens on resume; walk to settings by what the row IS, not a press count (BUG-295: free roam has no story row,
+// and a hidden row must not swallow a press, so resume → lab → settings is two downs).
+let downs = 0
+for (; downs < 6 && await navText() !== 'settings'; downs++) await press(DOWN, 1)
+check(await navText() === 'settings' && downs === 2, `pause list: down ×${downs} from resume reaches settings, hidden story row skipped (${await navText()})`)
 await press(A)
 check(await shown('mm-settings-panel'), 'A opens settings inside the pause box')
 check(await js('!document.querySelector("#mm-settings-panel [data-key=gearbox]")'), 'no gearbox row in the in-game settings (pre-game only)')
@@ -478,7 +564,7 @@ await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.
 await sleep(200)
 const pp = await js('window.__o')
 check(pp === false && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).steerAssist === false, `steering assist → off, live and saved (${pp})`)
-await press(DOWN); await press(RIGHT, 2)   // assist off revealed center softening at its 100 % default (DEC-489): → 120 %
+await press(DOWN, 2); await press(RIGHT, 2)   // past the oversteer assist; assist off revealed center softening at its 100 % default (DEC-489): → 120 %
 await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.steerShape })()`)
 await sleep(200)
 const shape = await js('window.__o')
@@ -492,7 +578,7 @@ const dzSet = await js('window.__o')
 check(dzSet === 0.12 && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).stickDeadzone === 0.12, `stick deadzone → 12 %, live and saved (${dzSet})`)
 // FEAT-294 (DEC-431): the pad layout row, past controller vibration: Professor → Ventura Highway, live and saved, and the
 // binding chart and the side menu's "hold" line name its buttons.
-await press(DOWN, 4); await press(RIGHT)   // DEC-575: past the two orbit re-centre sliders and controller vibration
+await press(DOWN, 5); await press(RIGHT)   // DEC-583: past the orbit re-centre time and speed, the reverse flip and controller vibration
 await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
 await sleep(200)
 const lay = await js('window.__o')
@@ -583,7 +669,31 @@ const rolls = async (what) => {
   await js('__fp.b[7] = 0.6'); await sleep(1200); s = await vs(); await js('__fp.b[7] = 0'); await sleep(200)
   check(!s.parked && s.v > 0.5, `VH ${what}: after B the gas lets the parking brake go and rolls the truck (parked ${s.parked}, v ${s.v.toFixed(2)})`)
 }
-await rolls('inventory'); await repark(); await keysSeen()
+await rolls('inventory')
+// FEAT-350 (DEC-578): rolling, the inventory opens (RB menu), eating works and takes no game time, a tool stays refused, the
+// truck keeps driving under the window, and B closes it.
+{ await js(`window.__inv.grant('chiliDog'); window.__inv.grant('tirePlugKit')`)
+  await js('__fp.b[7] = 0.6'); await sleep(900)   // the gas stays on for the whole step
+  const mv = async () => (await vs()).v
+  await js('{ const d = __day(); d._fedUntilH = d.clockH() + 2 }')   // free roam is never hungry (Infinity): start a hold to eat into
+  const day0 = await js('__day().clockH()'), fed0 = await js('__day().fedLeftH()')
+  await js('__fp.b[5] = 1'); await sleep(250); const rp = await pick(); await js('__fp.b[5] = 0'); await sleep(500)
+  check(rp === 'inv-icon' && await inv() && !(await vs()).parked, `moving: RB menu opens the inventory (${rp}, open ${await inv()}, parked ${(await vs()).parked})`)
+  const rowOf = (id) => js(`[...document.querySelectorAll('#inv-screen .inv-slot[data-slot]')].findIndex(e => e.dataset.id === '${id}')`)
+  const clickSlot = (id) => js(`document.querySelector('#inv-screen .inv-slot[data-id="${id}"]').click()`)
+  await clickSlot('tirePlugKit')
+  check(await js(`[...document.querySelectorAll('#inv-screen .is-strip .is-btn')].filter(b => b.dataset.act !== 'close').every(b => b.disabled)`), 'moving: a tool\'s buttons read disabled')
+  await clickSlot('chiliDog')
+  const eat = await js(`(b => b && !b.disabled)(document.querySelector('#inv-screen .is-btn[data-act="use"]'))`)
+  await js(`document.querySelector('#inv-screen .is-btn[data-act="use"]').click()`); await sleep(300)
+  const fed1 = await js('__day().fedLeftH()'), day1 = await js('__day().clockH()'), v1 = await mv()
+  check(eat && fed1 > fed0 + 1, `moving: eating is live and fed the player (${fed0.toFixed(2)} -> ${fed1.toFixed(2)} h)`)
+  check(Math.abs((day1 - day0) - 0.0) < 0.05, `moving: eating advanced no game time (clock ${day0.toFixed(3)} -> ${day1.toFixed(3)} h, a few real seconds)`)
+  check(!(await vs()).parked && v1 > 0.5 && await inv(), `moving: the truck kept driving under the open window (v ${v1.toFixed(2)})`)
+  await js('__fp.b[1] = 1'); await sleep(300); await js('__fp.b[1] = 0'); await sleep(300)
+  check(!await inv(), 'moving: B closes the inventory')
+  await js('__fp.b[7] = 0'); await js(`window.__inv.consume('tirePlugKit')`) }
+await repark(); await keysSeen()
 // An A press that CLOSES a screen is the screen's: the inventory's back button, held past the close, never pulls the handbrake.
 await js('__fp.b[5] = 1'); await sleep(250); const zH = await zone(); await js('__fp.b[5] = 0'); await sleep(500)
 for (let i = 0; i < 14 && !await js('!!document.querySelector("#inv-screen .nav-focus[data-act=close]")'); i++) await press(DOWN)
@@ -681,5 +791,52 @@ await js('__R.clutchAssist = true')
 // BUG-265: the brake tap (RB's Space on the Professor layout) on an open result card never closes it or takes its cash.
 await js(`(() => { const m = __mission(); m.state = 'done'; m.result = { award: { stowed: 'dinner', cost: 5 } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); window.__r265 = m.state; m.state = 'idle'; m.result = null })()`)
 check(await js('__r265') === 'done', `BUG-265: Space on an open result card leaves it open (state ${await js('__r265')})`)
+// ── FEAT-352 (DEC-582): the third layout, "do not be late": shifting on the shoulders. Chosen on the settings page (a click on the
+// selector's ▸ is what the D-pad's → does), then RB upshifts, LB downshifts, A is the handbrake, X the clutch, B the side menu.
+const cycleLayout = async () => {
+  await press(START); check(await shown('pause-menu'), 'DBL: Start pauses')
+  for (let d = 0; d < 6 && await navText() !== 'settings'; d++) await press(DOWN)
+  await press(A); check(await shown('mm-settings-panel'), 'DBL: settings open')
+  await js(`document.querySelector('#mm-settings-panel [data-key="padLayout"] .sel-next').click()`); await sleep(300)
+  await press(B); await press(START); check(!await shown('pause-menu'), 'DBL: Start resumes')
+}
+await cycleLayout()
+check(await js('__padMod.PAD_PARAMS.padLayout') === 'do not be late' && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'do not be late', 'DBL: pad layout → "do not be late", live and saved')
+ch = await chart()
+check(ch['handbrake / park (tap)'] === 'A' && ch['upshift (manual)'] === 'RB' && ch['downshift (manual)'] === 'LB' && ch['clutch (manual)'] === 'X'
+  && ch.inventory === 'B (hold, ↑/↓, release)' && ch['back (menus, cards, map)'] === 'B' && ch['throw paper (aiming)'] === 'right stick aims, RB tap' && ch['cards: pick / press'] === 'D-pad / A (card up)',
+  `DBL: the binding chart shows its buttons: ${JSON.stringify(ch)}`)
+check(await js('document.querySelector("#hud-b-hint .kc-pad").textContent') === 'B', 'DBL: the side menu\'s "hold" line reads B')
+await js(`__vs.drivetrain.mGear = 0; __vs.drivetrain.shiftT = 0; __vs.drivetrain.locked = false; __R.clutchAssist = true`); await sleep(300)
+if ((await vs()).parked) await press(A)   // A is the park tap here too
+await keysSeen()
+await press(5); await sleep(400)
+check(await gear() === 1, `DBL manual, assist ON: RB shifts N → 1 (gear ${await gear()}, keys "${await keysSeen()}")`)
+await press(4); await sleep(400)
+check(await gear() === 0, `DBL manual: LB shifts 1 → N (gear ${await gear()})`)
+await js('__R.clutchAssist = false')
+await press(5); await sleep(400)
+check(await gear() === 0, `DBL manual, assist OFF: RB without the clutch is rejected (gear ${await gear()})`)
+await js('__fp.b[2] = 1'); await sleep(200); await press(5); await sleep(400); await js('__fp.b[2] = 0')
+check(await gear() === 1, `DBL manual, assist OFF: X (clutch) + RB shifts N → 1 (gear ${await gear()})`)
+await js('__R.clutchAssist = true'); await keysSeen()
+await js('__fp.b[0] = 1'); await sleep(300); const dh = await vs(); await js('__fp.b[0] = 0'); await sleep(200)
+check(dh.hb, `DBL: A held is the handbrake (hb=${dh.hb})`)
+await js('__fp.b[1] = 1'); await sleep(250); const dOn = await menuOn(), dPick = await pick(); await js('__fp.b[1] = 0'); await sleep(500)
+check(dOn && !!dPick, `DBL: B held opens the side menu (${dPick})`)
+if (await inv()) { await press(B); await sleep(300) }
+// Reload: the choice persists; the selector wraps back to Professor, whose chart returns.
+await c.cmd('Page.navigate', { url: `http://localhost:${PORT}/index.html?nomenu=1&seed=6` })
+for (let t = 0; t < 160 && !(await js('window.__rsReady === true')); t++) await sleep(250)
+await sleep(500)
+await js(fakePad)
+await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
+await sleep(300)
+ch = await chart()
+check(await js('window.__o') === 'do not be late' && ch['upshift (manual)'] === 'RB', `DBL: after a reload the layout is still "do not be late", chart too (${await js('window.__o')})`)
+await cycleLayout()
+ch = await chart()
+check(JSON.parse(await js('localStorage.getItem("autos-settings/1")')).padLayout === 'Professor' && ch['handbrake / park (tap)'] === 'RB' && ch['upshift (manual)'] === 'A' && ch['clutch (manual)'] === 'LB',
+  `DBL: the selector wraps back to Professor, saved, chart restored: ${JSON.stringify(ch)}`)
 console.log(fails ? `${fails} FAILED` : 'ALL OK', '| console errors:', errs.length ? errs : 'none')
 c.close(); cleanup(); process.exit(fails ? 1 : 0)

@@ -221,5 +221,9 @@ check('FEAT-116: general store sells bubble wrap ($4) and the furniture pad ($10
   && !ITEM_PRICE.heavyDutyPad && !Object.values(STOREFRONT).some(s => [...s.always, ...Object.keys(s.weights ?? {})].includes('heavyDutyPad')) && REWARD_ONLY.has('heavyDutyPad'))
 check('FEAT-116: the heavy-duty pad reads $20 on a reward card (the middle of $10-30)', rewardValue('heavyDutyPad') === 20)
 
+// FEAT-121 (owner, 2026-12-02): the tent is always on the general store's shelf, $15.
+check('FEAT-121: the tent is a general-store always-line at $15',
+  STOREFRONT.generalStore.always.includes('tent') && ITEM_PRICE.tent === 15)
+
 console.log(fails ? `\n${fails} FAILED` : '\nshop-stock gate: ALL OK')
 process.exit(fails ? 1 : 0)

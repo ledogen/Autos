@@ -973,7 +973,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     h.add(HEAD_TUNE, 'lensHigh', 0, 80, 1).name('lens high').onChange(reapply)
     h.add(HEAD_TUNE, 'lowIntensity', 0, 2000, 10).onChange(reapply)
     h.add(HEAD_TUNE, 'highIntensity', 0, 3000, 10).onChange(reapply)
-    h.addColor(HEAD_TUNE, 'color').name('colour (halogen ≈3300 K)').onChange(reapply)
+    h.addColor(HEAD_TUNE, 'color').name('color (halogen ≈3300 K)').onChange(reapply)
     const redraw = () => { lowCookie.redraw(); highCookie.redraw() }
     h.add(HEAD_TUNE, 'lowCutoffDeg', -3, 1, 0.01).name('low cutoff (deg)').onChange(redraw)
     h.add(HEAD_TUNE, 'lowSoftDeg', 0.1, 3, 0.05).name('low cutoff softness (deg)').onChange(redraw)
