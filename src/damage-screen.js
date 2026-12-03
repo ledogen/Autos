@@ -610,6 +610,7 @@ export class DamageScreen {
     this.iconEl.classList.remove('on')
     this.screen.classList.add('open')
     this._paintScreen()
+    if (DIAGNAV) { this.listEl.scrollTop = 0; this.listEl.querySelector('.ds-row[data-primary]')?.scrollIntoView({ block: 'nearest' }); this._cue() }   // the start row in view (the wake never scrolls, BUG-255)
   }
 
   close () {
