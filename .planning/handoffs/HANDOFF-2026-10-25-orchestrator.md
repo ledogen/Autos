@@ -697,3 +697,10 @@ BUG-299 merged (47aef38c); main's combined check running (gates 102 green at 09:
 wip/smoke/night-1202.txt). REBUILD THE PLAY BUILD when it shows MAIN CHECK DONE with both green (play build is still 9fc88e19).
 Then close BUG-299 (move to completed/). No lane is building: nothing ratified is left that does not need the owner.
 Not ticketed yet: small teeth along the crest of a portal mound (seen in wip/bug-299/ pictures, seed 170475908; present before the fix).
+
+## State at 2026-12-03 13:00 (the hourly cron has run out; nothing pushed)
+
+Main green at 8bf90d93 + docs (BUG-299 closed); play build = 8bf90d93. No lane running, no branch in checking.
+Everything left waits on the owner: cards feat336-navigation-pick (:3914), asset95-wooden-barrel-look (:3912),
+feat351-job-card-left-edge-look (:3913), feat352-throw-a-which-layouts, plus six listens/drives/text cards.
+After the three look branches land: `node tools/spelling-sweep.mjs --apply --no-skip`, and index.html by hand (QUAL-39).
