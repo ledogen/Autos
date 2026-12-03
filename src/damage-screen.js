@@ -447,7 +447,11 @@ html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
 #dmg-screen .ds-keys { font-size: 12px; color: var(--text-dim); align-self: center; margin-right: auto; }
 #dmg-screen.nav1:not(.picking) .ds-side, #dmg-screen.nav3:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 90px); }
 #dmg-screen.nav1:not(.picking) .ds-list, #dmg-screen.nav3:not(.picking) .ds-list { flex: 1; min-height: 0; overflow-y: auto; display: block; }
-#dmg-screen.nav1 .ds-row, #dmg-screen.nav3 .ds-row { padding: 4px 10px; }
+#dmg-screen.nav1 .ds-row, #dmg-screen.nav3 .ds-row { padding: 4px 10px; scroll-margin: 6px 0 26px; }   /* the cursor never stops under the .more fade */
+#dmg-screen.nav1:not(.picking) .ds-list, #dmg-screen.nav3:not(.picking) .ds-list { padding: 4px; margin: -4px; }   /* room for the cursor ring inside the scroller */
+/* The cursor's part on the drawing wears the cursor ring too (the list leads, the drawing shows where). */
+#dmg-screen.nav1 .ds-part.hot, #dmg-screen.nav3 .ds-part.hot { outline: 2px solid var(--accent-system); outline-offset: 2px; }
+body.roamer #dmg-screen.nav1 .ds-part.hot, body.roamer #dmg-screen.nav3 .ds-part.hot { outline-color: var(--r-ink); }
 #dmg-screen.nav1 .ds-swap, #dmg-screen.nav3 .ds-swap { order: -1; margin: 0 0 6px; }
 #dmg-screen.nav1 .ds-pane, #dmg-screen.nav3 .ds-pane { min-height: 21em; }
 #dmg-screen.picking .ds-tabs { display: none; }
@@ -467,6 +471,12 @@ html[data-ui-scale=big] #dmg-screen.nav2 .ds-body { grid-template-areas: "fig si
 #dmg-screen.picking .ds-ring, #dmg-screen.picking .ds-ring-arrow { opacity: 0.25; }
 html[data-ui-scale=big] #dmg-screen.nav1:not(.picking) .ds-side, html[data-ui-scale=big] #dmg-screen.nav3:not(.picking) .ds-side { height: auto; }
 html[data-ui-scale=big] #dmg-screen.nav1 .ds-pane, html[data-ui-scale=big] #dmg-screen.nav3 .ds-pane { min-height: 0; }
+/* The swap picker, all three: at Big UI it takes the column's full height (the pane, short in pick mode, moves under the drawing),
+   so its corners and actions show at once and nothing scrolls; the picked corner reads as picked. */
+html[data-ui-scale=big] #dmg-screen:is(.nav1, .nav2, .nav3).picking .ds-body { grid-template-areas: "fig side" "pane side"; }
+html[data-ui-scale=big] #dmg-screen:is(.nav1, .nav2, .nav3).picking .ds-side { contain: none; }
+html[data-ui-scale=big] #dmg-screen:is(.nav1, .nav2, .nav3).picking .ds-pick { overflow: visible; mask-image: none; }
+body.roamer #dmg-screen:is(.nav1, .nav2, .nav3) .ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }
 `
 
 export class DamageScreen {
@@ -817,10 +827,10 @@ export class DamageScreen {
 
   // ── FEAT-336 prototype (?diagnav=N): the three models' plumbing. Deleted with the switch. ───────────────────────────
 
-  /** Worst first by the shown condition, ties (a healthy truck) in the fixed ORDER, so the order never shuffles. */
+  /** Worst first by the shown percentage, ties (a healthy truck) in the fixed ORDER, so the order never shuffles. */
   _protoSorted () {
-    const m = this.model, o = (id) => ORDER.indexOf(id)
-    return ORDER.filter(id => shown(m, id)).sort((a, b) => shownCond(m, a) - shownCond(m, b) || o(a) - o(b))
+    const m = this.model, o = (id) => ORDER.indexOf(id), p = (id) => Math.round(shownCond(m, id) * 100)   // by the % it SHOWS: two '100%' tires never swap on a 0.001
+    return ORDER.filter(id => shown(m, id)).sort((a, b) => p(a) - p(b) || o(a) - o(b))
   }
 
   /** 1: the damaged parts worst first, then every sound part in the fixed order. */
@@ -872,6 +882,7 @@ export class DamageScreen {
     if (DIAGNAV === 2) (this._ringStops().find(s => s.dataset.track === this._start) ?? this._ringStops()[0]).setAttribute('data-primary', '')
     if (DIAGNAV === 3) this._setTab(SYSTEMS.findIndex(([, a, b]) => ORDER.indexOf(this._start) >= a && ORDER.indexOf(this._start) < b), false)
     this._listKey = ''
+    this.screen.querySelector('.ds-keys').textContent = this._job ? '▴ ▾ choose · A picks' : NAV_HINT[DIAGNAV]
   }
 
   /** 3: show tab t (mouse click or ◂▸); the drawing dims every part outside it. */
