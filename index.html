@@ -1166,7 +1166,7 @@
       font-size: 18px;
       letter-spacing: 1px;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-      z-index: 96;
+      z-index: 89;   /* BUG-297: UNDER every window (map 90, panels/screens 95, pause 100), over the HUD blocks (88). A persistent alert is still up when the window closes (DEC-327). */
       pointer-events: none;
       user-select: none;
       opacity: 0;
@@ -1176,12 +1176,14 @@
     #machine-word { color: var(--warn); }
     #machine-word.bad { color: var(--bad); }
     /* BUG-204: the strip's rows never sit on the job stack (rank bar and tile, promise lines, a fragile load's bars,
-       "Wrong way" under the tile): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
+       "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
        zoom with the stack. */
-    :is(#spawn-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px)); }
-    #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px); }
-    #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px); }
+    :is(#spawn-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
+    #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
+    #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
+    /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
+    body.win-open :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
     /* FEAT-342 (DEC-573): the strip's toasts in the Roamer card family: paper, 2 px ink border, bold ink words, no glow. A warning (--r-mustard) and
        a failure (--r-red) change the border and a 6 px side bar only; the words stay ink. The key is an ink chip, like the hold-B row's. */
     body.roamer :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { padding: 6px 14px; background: var(--r-paper); border: 2px solid var(--r-ink);
