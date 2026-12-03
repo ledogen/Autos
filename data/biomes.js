@@ -13,12 +13,12 @@
  * map-cover.js decides where the map prints green. Same function, same thresholds, one source.
  *
  * Units: slope is `1 - normal.y` (0 flat → 1 vertical), matching flora.js's scatter thresholds.
- * Distances in metres.
+ * Distances in meters.
  */
 
 export const BIOME_PARAMS = {
   // ── ROCK: too steep to hold a forest ───────────────────────────────────────────────────────
-  // Kept ABOVE flora's slopeSteepMin (0.34) on purpose. Below that line the scatter favours pine
+  // Kept ABOVE flora's slopeSteepMin (0.34) on purpose. Below that line the scatter favors pine
   // over aspen, which is a statement that steep ground is still FORESTED — dropping the reject
   // under it would delete the pine-dominant band the species mix exists to describe.
   // 0.38 puts bare rock on ~1.2% of ground (measured, seed 6) — occasional, which is the point:
@@ -33,11 +33,11 @@ export const BIOME_PARAMS = {
   // trees, and a steep gully bottom carries water away rather than holding it.
   // Both meadow tests read ONE 4-point ring at this radius — the landform's gradient across it,
   // and its height against the ring's mean. Deliberately wide: read at a short baseline, flatness
-  // spikes over every metre-scale wrinkle on a basin floor and the meadow comes out shot through
+  // spikes over every meter-scale wrinkle on a basin floor and the meadow comes out shot through
   // with green ribbons that no one standing in the field would call a treeline.
   // Wide on purpose, and this radius is the single biggest lever on whether meadows read as solid
   // regions or as ribbons. Measured over seed 6, holding the other two fixed (open% / boundary
-  // neighbours per open cell — lower is more solid):
+  // neighbors per open cell — lower is more solid):
   //
   //     r=55  →  7.5% / 1.277      r=180 → 16.3% / 0.557
   //     r=90  → 10.1% / 0.907      r=250 → 21.1% / 0.398

@@ -10,7 +10,7 @@
  * meshes), NOT per-instance — per-instance variety comes from instance transform + tint. This is
  * the perf contract: a few baked geometries instanced thousands of times (see FEAT-06 ticket).
  *
- * Units: metres. Colours: 0xRRGGBB.
+ * Units: meters. Colors: 0xRRGGBB.
  */
 
 import { CHUNK_SIZE } from '../src/terrain-height.js'
@@ -21,8 +21,8 @@ export const FLORA_PARAMS = {
 
   // ── Scatter / biome ───────────────────────────────────────────────────────────
   scatter: {
-    clustersPerChunk: 4,        // tree cluster centres seeded per chunk (grouping)
-    clusterRadius:    18,       // m — individuals scatter within this of a cluster centre
+    clustersPerChunk: 4,        // tree cluster centers seeded per chunk (grouping)
+    clusterRadius:    18,       // m — individuals scatter within this of a cluster center
     treesPerCluster:  [4, 11],  // [min,max] individuals per cluster
     rocksPerChunk:    [8, 18],  // collidable rocks (independent scatter) — 12–26 × 0.7, owner 2026-09-24 ("medium and large −30 %")
     smallRocksPerChunk:[60, 110],// decorative <0.1 m rocks (non-collidable; also shoulder + road) — owner 2026-09-23: "a ton more"; the zone pass below adds the localised ones
@@ -44,8 +44,8 @@ export const FLORA_PARAMS = {
     smallRockOnRoadKeep:0.07,   // fraction of small rocks kept ON the road surface (sparse)
 
     // Species selection by terrain (slope = 1 - normal.y; 0 flat, →1 vertical):
-    slopeMeadowMax:   0.16,     // below → meadow (aspen favoured)
-    slopeSteepMin:    0.34,     // above → steep/exposed (pine favoured); between → biome-noise mix
+    slopeMeadowMax:   0.16,     // below → meadow (aspen favored)
+    slopeSteepMin:    0.34,     // above → steep/exposed (pine favored); between → biome-noise mix
     // Above this, no trees at all. Was 0.75, which NEVER FIRED: this terrain tops out at slope
     // 0.593 (measured, 160k samples on seed 6 — p50 0.094, p90 0.248, max 0.593), so the world had
     // no bare ground anywhere and the 2D map had nothing honest to print white. Mirrors
@@ -55,12 +55,12 @@ export const FLORA_PARAMS = {
     biomeNoiseFreq:   0.012,    // low-freq world-space mask for meadow/exposed blending
     // Aspen gets MORE common with elevation; pine ~uniform. Weight = 1 + k*(elev/elevRef).
     aspenElevBias:    0.6,
-    elevRef:          120,      // m — elevation normaliser for the bias term
+    elevRef:          120,      // m — elevation normalizer for the bias term
 
     // ── Zone rocks (owner 2026-09-23): rocks that FOLLOW THE GROUND TEXTURE. The base rock
     // passes above are chunk-uniform; this additive pass stands small / medium / large rocks
     // where the ground reads rock (the fragment texture), fewer on dirt, a trace on grass, and
-    // LOCALISED — its own patchiness field (~30 m) so a rocky slope has rubble fans and bare
+    // LOCALIZED — its own patchiness field (~30 m) so a rocky slope has rubble fans and bare
     // stretches, not a stipple. Not tier-scaled: rocks are what tie the props to the bump map,
     // and the owner wants them on every quality setting. Small + medium are non-collidable
     // (medium is ground-clearance scale, half-buried); large are the collidable `rock` class.
@@ -76,7 +76,7 @@ export const FLORA_PARAMS = {
 
     // ── FEAT-85: roadside cover — where grass tufts and brush stand ───────────────────────
     // Two sources, both only where the ground reads green (terrain.groundAt / vegBlendOf — the same rule
-    // the terrain paints green with, so the cover never stands on brown or grey ground):
+    // the terrain paints green with, so the cover never stands on brown or gray ground):
     //  • THE WALL: road maintenance beats the brush back from the pavement edge, so it stands as
     //    a band whose inner face wanders 1–4 m off the edge along the road (a noise field over the
     //    run's arc-length, per side) — never a straight hedge. Inside the band the placement is
@@ -85,7 +85,7 @@ export const FLORA_PARAMS = {
     //  • THE BACKCOUNTRY: a sparse general scatter gated by ITS OWN patchiness field (~40 m
     //    wavelength) so open ground has bare stretches and thick stretches, not a uniform stipple.
     // Randomness is keyed by world POSITION (not the chunk rng), so a chunk's cover is the same
-    // whichever neighbours were streamed when it was scattered.
+    // whichever neighbors were streamed when it was scattered.
     cover: {
       enabled:          true,     // tier-written: Low turns it off (new chunks skip the pass)
       density:          1.0,      // tier-written: × on the BACKCOUNTRY attempts (Normal 1, High/Ultra more; the wall is a road feature and does not scale)
@@ -210,7 +210,7 @@ export const FLORA_PARAMS = {
     trunk: { segCount: [4, 6], baseRadius: [0.26, 0.42],
              taperPow: 1.25, topFrac: 0.45, bend: 0.14, sides: 6 },
     barkColor: 0x6f5c46, barkFleck: 0x40362b, fleckChance: 0.30,   // weathered dead wood
-    color: 0x6f5c46, colorJitter: 0.10,   // instance tint (multiplies the baked bark colours)
+    color: 0x6f5c46, colorJitter: 0.10,   // instance tint (multiplies the baked bark colors)
     instScale: [0.65, 1.5],
   },
 
@@ -231,7 +231,7 @@ export const FLORA_PARAMS = {
     color: 0x56755a, tipColor: 0x9dab77, spikeColor: 0xb8a56a, colorJitter: 0.12,
     instScale: [0.8, 1.25],
   },
-  // Big sagebrush: gnarled arching stems with clusters of small grey-green leaf cards. ~85 tris.
+  // Big sagebrush: gnarled arching stems with clusters of small gray-green leaf cards. ~85 tris.
   // (The physics `bush` blob stays — this is visual cover only; owner 2026-09-22.)
   sage: {
     variants: 4,
@@ -288,7 +288,7 @@ export const FLORA_PARAMS = {
     // A roll re-queues the live chunks nearest-first and the bake slicer spreads them over the
     // following frames (MAX_BAKES_PER_CALL), so the atlas is never restamped in a single frame.
     //
-    // sunRebakeM is measured in METRES the shadow tip of a 10 m tree would move — the shear itself
+    // sunRebakeM is measured in METERS the shadow tip of a 10 m tree would move — the shear itself
     // explodes near the horizon, so thresholding it directly would mean re-baking constantly at
     // dusk and never at noon, for no visual reason. Lower = shadows track the sun more finely and
     // roll more often; raise it if rolls ever show up in the frame budget.

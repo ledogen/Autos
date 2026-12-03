@@ -4,7 +4,7 @@
 // .planning/todos/pending/feat-67-visible-offer-board.md.
 //
 // ── FAMILIES ────────────────────────────────────────────────────────────────────────────────
-// Every thing belongs to one mission family. The family sets the diamond colour and how the job
+// Every thing belongs to one mission family. The family sets the diamond color and how the job
 // is graded and paid:
 //   delivery   — light, all about time; par pay                   (green)
 //   fragile    — graded on shock to the load; par pay             (orange)
@@ -26,7 +26,7 @@
 //   phrase   how the card says it: "Deb needs {phrase} delivered to …"
 //   family   one of the families above
 //   massKg   [min, max] — rolled per offer, shown on the card as cargo weight
-//            A modelled bed load is ONE number, as built ([m, m]) — the model is fixed, so is its
+//            A modeled bed load is ONE number, as built ([m, m]) — the model is fixed, so is its
 //            mass (owner, 2026-10-11); the derivation of each is in cargo.md.
 //   pools    which sources may post it (keys of SOURCES below)
 //   own      (optional, owner 2026-11-17) true = the poster's own thing, needed somewhere else. The
@@ -59,7 +59,7 @@
 // motorist (they post only their own ride — owner, 2026-10-07), nor the office or school, which post
 // only their own two jobs each (FEAT-153, owner 2026-11-02).
 const ANY_GIVER = ['generalStore', 'autoShop', 'workSite', 'residence', 'farm', 'doctor']
-const YARD_TRADE = ['generalStore', 'gasStation', 'farm']   // FEAT-96: the palletised singles' circuit
+const YARD_TRADE = ['generalStore', 'gasStation', 'farm']   // FEAT-96: the palletized singles' circuit
 
 // Households: a residence or a farm (a farm is a residence too — it carries the tag).
 const HOME = ['residence', 'farm']
@@ -109,7 +109,7 @@ export const THINGS = [
       pools: HOME, own: true },
     { id: 'campChair',  phrase: 'a camping chair',         family: 'delivery', massKg: [3, 5],
       pools: HOME, own: true },
-    // Neighbour to neighbour (owner, 2026-10-08): household → household.
+    // Neighbor to neighbor (owner, 2026-10-08): household → household.
     { id: 'golfClubs',  phrase: 'golf clubs',              family: 'delivery', massKg: [9, 14],
       pools: HOME, to: HOME },
     { id: 'fruitCake',  phrase: 'fruit cake',              family: 'delivery', massKg: [1, 2],
@@ -265,7 +265,7 @@ export const THINGS = [
       pools: ['generalStore'], to: ['workSite'], load: 'concretePallet' },
     { id: 'jobBox',       phrase: 'a job box',                family: 'freight', massKg: [175, 175],
       pools: ['residence'], to: ['workSite'], load: 'jobBox' },   // owner, 2026-10-11: from home to the site
-    // The palletised singles and the ties: to and from the store, the gas station and the farms
+    // The palletized singles and the ties: to and from the store, the gas station and the farms
     // (owner, 2026-10-12).
     { id: 'railwayTies',  phrase: 'five railway ties',        family: 'freight', massKg: [455, 455],
       pools: YARD_TRADE, to: YARD_TRADE, load: 'railwayTies' },
@@ -502,8 +502,8 @@ export const RARE_PULL = 0.1
 //
 //   slots      ALWAYS-ON: live offers at once. A [lo, hi] pair is rolled once per POI.
 //   cap        BUDGET: the most budget jobs this place holds at once (live, taken or locked).
-//   expiryH    offer lifetime in game-hours, as the centre value; EXPIRY_NOISE applies on top.
-//              A [lo, hi] pair means the centre is rolled once per POI in that range. null = the
+//   expiryH    offer lifetime in game-hours, as the center value; EXPIRY_NOISE applies on top.
+//              A [lo, hi] pair means the center is rolled once per POI in that range. null = the
 //              offer never expires and shows no timer (Larry, owner 2026-10-07).
 //   lockH      (optional) lock length after a completion or cancel, replacing the fresh full expiry.
 //   families   which families this source may post
@@ -733,7 +733,7 @@ export const EXPIRY_NOISE = 0.3
 // CANCEL both lock the slot for a FRESH full expiry, counted from that moment (`lockH` overrides
 // the length). Keeping the original timer let a player finish a job ten minutes before it expired
 // and get a new one straight away. A locked budget slot stays parked on its place — which takes no
-// new budget job until the lock clears — and then refills at a random eligible place. Cancelling
+// new budget job until the lock clears — and then refills at a random eligible place. Canceling
 // is a button (the player phones the customer); nothing else cancels a job.
 
 // ── Roll shares (owner, 2026-09-26) ─────────────────────────────────────────────────────────
@@ -743,7 +743,7 @@ export const EXPIRY_NOISE = 0.3
  *  item rewards"): 0.40 gave 36.3 of 100 offers an item over all sources (some post none: a light freight load, …),
  *  so the roll is set to what lands the whole board at 50 (wip/feat-321/census.mjs). */
 export const BONUS_CHANCE = 0.55
-// An offer carrying an item plans no leg shorter than this (road metres): a 0.3 km courier handed
+// An offer carrying an item plans no leg shorter than this (road meters): a 0.3 km courier handed
 // out a mounted tire on S (owner, 2026-10-25: "increase the item reward floor to 1.5 or 2 km").
 // Enforced by the planner (src/mission.js minM) so the card never has to strip a promised tip —
 // a bonus offer whose every destination is nearer simply does not plan, and is not posted as takeable.

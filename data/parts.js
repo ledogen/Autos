@@ -7,7 +7,7 @@
 //
 //   SLOTS       the sockets on the truck: each covers at most ONE damage track (owner, 2026-10-20 —
 //               a part is what the durability system tracks: one tire, or one axle's pair of springs,
-//               shocks, brakes or roll bar), with its swap labour in game hours (`hours`, [DEFAULT]).
+//               shocks, brakes or roll bar), with its swap labor in game hours (`hours`, [DEFAULT]).
 //               `takes` names the part slot it accepts when that isn't its own key: the four tire
 //               corners all take a 'tire', so one race tire on one corner is the player's call. The
 //               wheel is its own part under the tire (owner, 2026-10-21: the damage model already
@@ -17,9 +17,9 @@
 //               swapping back to stock restores them exactly. Every part in a slot patches the SAME
 //               keys, and no two slots share a key — test/parts.mjs pins both.
 //   family      'oem' | 'sport' | 'offroad' | 'hd' | 'old' (items.md §3d; 'old' is §3g's bottom rung)
-//   rarity      'common' | 'uncommon' | 'rare' | 'legendary' — how scarce it is, shown as the colour
+//   rarity      'common' | 'uncommon' | 'rare' | 'legendary' — how scarce it is, shown as the color
 //               behind its slot's shared icon (owner, 2026-10-20: race gear is rare, sport uncommon).
-//               A colour, never a number (SM-INV-10).
+//               A color, never a number (SM-INV-10).
 //   icon        the thumbnail stem when the slot's won't do: brakes are pads OR drum shoes by what the
 //               part is, not by axle (owner, 2026-10-21 — this truck has rear drums, a later one may not)
 //   patch       the params it writes (absolute values for THIS truck — a part is for a Ranger). A part that fits
@@ -82,13 +82,13 @@ export const SLOTS = {
     // FEAT-204 bolt-ons (DEC-028: parts on the truck configuration, lost on death). `bolton`: the service screen's
     // Bolt-ons node lists them. No wear track of their own; the bull bar `guards` the front panel's (its part's
     // `armor` is that track's durability multiplier). There is no bed toolbox before the alpha (owner, 2026-11-17,
-    // DEC-372): the model ships (ASSET-87) and waits on FEAT-253's bed-load placement. Fitting labour [DEFAULT].
+    // DEC-372): the model ships (ASSET-87) and waits on FEAT-253's bed-load placement. Fitting labor [DEFAULT].
     roofRack:     { name: 'Roof rack',         hours: 1,    tracks: [], bolton: true },
     bullBar:      { name: 'Bull bar',          hours: 1.5,  tracks: [], bolton: true, guards: 'armorFront' },
     lightBar:     { name: 'Light bar',         hours: 1,    tracks: [], bolton: true },
     // FEAT-325 (arc trial, owner 2026-11-23: "mods fit both engines. they also carry over if you upgrade the engine"): the
     // power mods. No wear track; `mod`: the service screen's Power mods node lists them. One forced-induction socket:
-    // a turbo OR a supercharger. Labour hours [DEFAULT].
+    // a turbo OR a supercharger. Labor hours [DEFAULT].
     intake:       { name: 'Intake',            hours: 0.5,  tracks: [], mod: true },
     exhaust:      { name: 'Exhaust',           hours: 1,    tracks: [], mod: true },
     flywheel:     { name: 'Flywheel',          hours: 3,    tracks: [], mod: true },
@@ -322,7 +322,7 @@ export const PARTS = {
     headlightStock:{ name: 'Headlight',            slot: 'headlight', family: 'oem', rarity: 'common', price: 6, massKg: 1.5, stock: true,
                      patch: {}, desc: 'A sealed beam lamp, either side.' },
 
-    // ── FEAT-204 bolt-ons (DEC-028/129/340/341). Prices, masses, the armour factor and the light gain are [DEFAULT]
+    // ── FEAT-204 bolt-ons (DEC-028/129/340/341). Prices, masses, the armor factor and the light gain are [DEFAULT]
     //    (DEC-342, draft); the rack's +4 slots are the owner's (DEC-129). The light bar burns with the HIGH beams only (L, DEC-373):
     //    it raises the two head spots' intensity (headlightGain) and range (headlightReach), no lamp of its own (DEC-229).
 //    `icon`: placeholder thumbnails (the lift kit's, the headlight's) until their own are rendered (assets/models/src/items.py).
@@ -425,7 +425,7 @@ export const REPAIRS = {
     wheel:        { price: 8,    hours: 1 },     // straightened
     armor:        { price: 10,   hours: 2 },     // panel beaten
     // FEAT-285 / DEC-419 (owner, 2026-11-17): the part-priced 0→100% rate is $4 for springs and dampers (was the part's own price:
-    // stock $7 / $6, HD $25). REPAIR_SETUP (the labour) is untouched; both ride the day tier.
+    // stock $7 / $6, HD $25). REPAIR_SETUP (the labor) is untouched; both ride the day tier.
     spring:       { price: 4,    hours: 2 },     // re-arched
     damper:       { price: 4,    hours: 1.5 },   // rebuilt
     // Owner, 2026-10-22: a rebuild to the cap costs MORE than a used engine ($64 vs $60 new) — "it

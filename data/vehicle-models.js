@@ -29,7 +29,7 @@
 
 export const VEHICLE_MODELS = {
   // ASSET-34 — the hero truck, and the only model authored specifically for this game.
-  // Modelled to the PHYSICS PRESET rather than to the real truck: `assets/models/src/ranger.py`
+  // Modeled to the PHYSICS PRESET rather than to the real truck: `assets/models/src/ranger.py`
   // places the wheel arches on data/ranger.js's axles (car-local z -1.2825 / +1.5675) and sizes
   // the body to bodyLength, so the procedural wheels land in the openings.  targetLength MUST
   // equal the model's own length or the loader rescales it and the wheels leave the arches —
@@ -37,9 +37,9 @@ export const VEHICLE_MODELS = {
   // 0.731 m, then pushed to 0.771 so the chrome blade stands 100 mm proud of the sheet metal
   // instead of 60.  targetLength,
   // shiftRear and shiftDown below are PRINTED BY THE GENERATOR — re-run it and copy them across
-  // rather than eyeballing them, because they encode the loader's bounding-box re-centring.
+  // rather than eyeballing them, because they encode the loader's bounding-box re-centering.
   //
-  // Clear glass and a modelled interior are a deliberate ART-STYLE exception for this file only
+  // Clear glass and a modeled interior are a deliberate ART-STYLE exception for this file only
   // (owner ruling 2026-08-25); see .planning/research/ART-STYLE.md, "Sanctioned exceptions".
   //
   // The steering wheel ships as its own node named `SteeringWheel`, parented to the body with its
@@ -61,7 +61,7 @@ export const VEHICLE_MODELS = {
     // changes this: re-run the generator and copy its printout.
     shiftDown: -0.045,
     // The OPEN-BED collider (physics.js createVehicleChassis `bed`): floor, walls, tailgate and
-    // wheelhouse boxes, in body-local metres (forward = -Z, origin at the CG). Every number is a
+    // wheelhouse boxes, in body-local meters (forward = -Z, origin at the CG). Every number is a
     // named constant from ranger.py mapped through the loader's transform: the glTF export puts
     // Blender +Z on model +Y and Blender -Y on model +Z, auto-scale is exactly 1.0, and the ground
     // plant lands the model root at body-local y = -0.651. So body y = <ranger.py Z> - 0.651 and
@@ -99,7 +99,7 @@ export const VEHICLE_MODELS = {
       tires:   { softKg: 570, hardKg: 820, popKg: 600 },
     },
     // The whip antenna, built and bent procedurally by src/vehicle-model.js (createAntenna) — NOT in
-    // the .glb, where it could only ride the body rigidly. base/tip in body-local metres (same
+    // the .glb, where it could only ride the body rigidly. base/tip in body-local meters (same
     // mapping as `bed`: ranger.py (0.782, 1.020, 1.118) -> (0.812, 1.002, 1.928)); radius at the
     // base; `material` is matched by substring against the model's materials.
     antenna: { base: [0.782, 0.467, -1.020], tip: [0.812, 1.277, -1.002], radius: 0.011, material: 'RangerTrim' },

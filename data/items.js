@@ -9,7 +9,7 @@
 //   massKg   real load on the chassis while stowed (items.md rule 2 — a load, never a stat)
 //   desc     described, never scored (SM-INV-10): no numbers, ever — the gate checks for digits
 //   thumb    the thumbnail's file stem when it isn't the id (parts share one per kind)
-//   rarity   parts only: the colour behind the icon (src/ui-colors.js RARITY_COLOR)
+//   rarity   parts only: the color behind the icon (src/ui-colors.js RARITY_COLOR)
 //   use      the effect hook main.js supplies, if the effect is built. Usable items auto-bind to
 //            a free quick slot (keys 1–4, items.md §1c).
 //   uses     uses per unit (a pack, a roll), when more than one: the stack tracks the open one's `left`

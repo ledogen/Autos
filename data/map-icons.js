@@ -1,6 +1,6 @@
 // data/map-icons.js — the 2D map's glyph table for the POI roster (FEAT-60).
 //
-// Every roster type in src/poi.js gets a row here: a colour, a label, and (once authored) a
+// Every roster type in src/poi.js gets a row here: a color, a label, and (once authored) a
 // pictogram. src/map2d.js reads nothing else — adding an icon is editing this file.
 //
 // ── HOW TO ADD A PICTOGRAM ──────────────────────────────────────────────────────────────────
@@ -8,7 +8,7 @@
 // styling. Author it wherever you like (Illustrator/Figma/Inkscape, or an icon set), then paste
 // the single `d` attribute in. Rules the renderer assumes:
 //
-//   • **24 × 24 viewBox, origin top-left.** map2d centres and scales from that box, so a glyph
+//   • **24 × 24 viewBox, origin top-left.** map2d centers and scales from that box, so a glyph
 //     drawn to any other size lands off-centre or wrong-sized. Most icon sets ship 24×24 already.
 //   • **Filled shapes, not strokes.** The path is filled with the row's `color` and outlined in
 //     near-black for contrast against terrain. A stroke-only icon (thin outlines, `fill:none`)
@@ -17,12 +17,12 @@
 //     fill rule is nonzero, so an inner subpath drawn in the opposite winding cuts a hole).
 //   • Keep it legible at ~14 px. Interior detail below ~1.5 units of the 24 disappears on screen.
 //
-// Third-party icons need a licence line in assets/models/CREDITS.md, same as a model.
+// Third-party icons need a license line in assets/models/CREDITS.md, same as a model.
 //
-// A row with `path: null` falls back to the plain diamond in its own colour, still labelled — so
+// A row with `path: null` falls back to the plain diamond in its own color, still labeled — so
 // the map is readable before any of this is drawn, and improves one paste at a time.
 //
-// Colours are picked to stay apart from the map's existing palette (src/map2d.js: paper green
+// Colors are picked to stay apart from the map's existing palette (src/map2d.js: paper green
 // #e9f1db, black road ink #0b0b0b, tunnel #808c75, route blue #2f55d4, water #4da2e8, car #ff5a3c)
 // and from each other at small size.
 
@@ -36,7 +36,7 @@
 // Gabled house, eaves overhanging both walls, doorway cut out of the front. Shared by the two
 // houses on the roster: they are the same building to a driver glancing at the map, and the
 // colour (plus the label under it) is what says whose it is. Two near-identical house drawings
-// would read as one repeated marker — one drawing in two colours reads as a pair on purpose.
+// would read as one repeated marker — one drawing in two colors reads as a pair on purpose.
 const HOUSE = 'M12 2.5 L22.5 11.5 L19.5 11.5 L19.5 21.5 L4.5 21.5 L4.5 11.5 L1.5 11.5 Z'
             + 'M10 14 L10 21.5 L14 21.5 L14 14 Z'
 
@@ -88,16 +88,16 @@ export const POI_ICONS = {
     // dy = y−12 (a −45° rotation, then the scale that fits the rotated bounding box). Changing the
     // outline changes which points are extreme — including the BULGES of the arcs, not just their
     // endpoints — which changes that scale, so the whole glyph gets recomputed rather than patched.
-    // The pre-rotation figure is: head circle centred (12,7) r5; jaw notch x 10..14 cut into it
-    // from above, with a r2 half-round throat centred (12,5); prong tips where the notch sides
+    // The pre-rotation figure is: head circle centered (12,7) r5; jaw notch x 10..14 cut into it
+    // from above, with a r2 half-round throat centered (12,5); prong tips where the notch sides
     // cross the head circle, at y 2.417; handle x 10.2..13.8 running from the circle down to y 20
     // with a r1.8 cap. Radii scale with the glyph: 5→6.54, 2→2.61, 1.8→2.35.
     //
     // Head size is NOT a free dial: shrinking the boss thins the prongs, because a prong is just
     // the gap between the notch side and the circle. The jaw narrowed from 5 wide to 4 alongside
-    // this, and the head centre rose from y8 to y7 so the notch crosses the circle nearer its
+    // this, and the head center rose from y8 to y7 so the notch crosses the circle nearer its
     // widest point — without both, a r5 head leaves ~2 units of prong, which the outline eats.
-    // As drawn the prongs are 3.4 units with ~2.2 of colour surviving.
+    // As drawn the prongs are 3.4 units with ~2.2 of color surviving.
     autoShop:     { label: 'Auto',    color: '#c8d0d8', path:
         'M10.73 14.06 A6.54 6.54 0 0 1 2 5.7 L4.39 8.08 A2.61 2.61 0 0 0 8.08 4.39 L5.7 2'
       + ' A6.54 6.54 0 0 1 14.06 10.73 L21.76 18.44 A2.35 2.35 0 0 1 18.44 21.76 Z' },
@@ -105,10 +105,10 @@ export const POI_ICONS = {
     // deliberately wider than the window needs — at the old width the frame around the display was
     // ~1.5 units, which the 1.2-unit outline ate from both sides until it read as mush. 2.5 units
     // of wall each side is the minimum that survives being drawn.
-    // Sits 1.75 right of where it was drawn: the pump spanned x 1..19.5, so its centre was at 10.25
-    // while map2d centres the LABEL on the 24-box centre, 12 — the glyph read as shoved left of its
-    // own text. Nudged so the silhouette is symmetric about 12. (Bbox centre is the honest target
-    // here because the pump's area centroid lands at 10.24 too — the wide body left of centre and
+    // Sits 1.75 right of where it was drawn: the pump spanned x 1..19.5, so its center was at 10.25
+    // while map2d centers the LABEL on the 24-box center, 12 — the glyph read as shoved left of its
+    // own text. Nudged so the silhouette is symmetric about 12. (Bbox center is the honest target
+    // here because the pump's area centroid lands at 10.24 too — the wide body left of center and
     // the thin hose column right of it happen to balance.)
     // FEAT-50: the PUMP owns this glyph now — the lone island is what it draws. The station (a store
     // with pumps) is the shopfront below.
@@ -139,9 +139,9 @@ export const POI_ICONS = {
     // thick throughout — a hook at true wire gauge is thinner than the outline everywhere and comes
     // out a black squiggle. The eye is a FULL ring (outer 4.2, bore 1.9) rather than a bore punched
     // through the top of the shank: that left 1.3 units of wall, and with 0.6 of outline landing on
-    // each side of it barely a tenth of a unit of colour survived, so the eye read as a solid black
+    // each side of it barely a tenth of a unit of color survived, so the eye read as a solid black
     // dot. 2.3 units of wall keeps ~1.1 showing. Eye and wire are one subpath — the shank meets the
-    // ring where the circle crosses x = centre ± 1.4, so there is no seam stroked across the join.
+    // ring where the circle crosses x = center ± 1.4, so there is no seam stroked across the join.
     // No pictogram (owner, 2026-11-13: a place gets a custom icon only if it does more than give missions).
     tackleShop:   { label: 'Tackle',  color: '#5fd8b8', path: null },
     // FEAT-88/91 firewood yard: three log ends stacked two-and-one, the way a cord face reads from
@@ -162,7 +162,7 @@ export const POI_ICONS = {
     // Every class with no glyph of its own (residence, farm, the motorist) is the diamond alone,
     // unlabelled: there are many of them and naming each would turn the map into a wall of text.
     // FEAT-67: the story map is the mission board, and hovering a diamond shows its offer. This
-    // colour is for a diamond that NEVER gives work: the map paper, so it reads hollow.
+    // color is for a diamond that NEVER gives work: the map paper, so it reads hollow.
     diamond:      { label: null,      color: '#cfe2bd', path: null },
 }
 
@@ -178,7 +178,7 @@ export const FAMILY_LABEL = {
 /**
  * FEAT-67/210: mission diamond fill by family — a table lookup, not code. The diamond is the BACKGROUND
  * of every place with work on offer (owner, 2026-11-13); a pictogram, when the place has one, is drawn
- * over it in its own colour. One segment per family on offer there (map2d _drawDiamond).
+ * over it in its own color. One segment per family on offer there (map2d _drawDiamond).
  */
 export const FAMILY_COLOR = {
     delivery:   '#5ad06a',   // green

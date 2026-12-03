@@ -1,6 +1,6 @@
 // data/road-v2.js — FEAT-68 corridor router (v2) price list.
 // The router buys elevation with MONEY, never with length, so every entry is a price expressed in
-// METRES OF FLAT ROAD (cRoadM = 1 is the numéraire: "a metre of bore costs the same as N metres of
+// METERS OF FLAT ROAD (cRoadM = 1 is the numéraire: "a meter of bore costs the same as N meters of
 // road"). This replaced v1's ~15 interacting abstract weights with ~5 physically-meaningful ones.
 //
 // The game reads it as RANGER_PARAMS.roadV2 (data/ranger.js holds THIS object, not a copy), rather
@@ -14,7 +14,7 @@
 export const ROAD_V2 = {
   cRoadM: 1.0,      // on-grade road, per m — the unit everything else is quoted in
   // Grade discomfort: cost/m factor is 1 + wGrade·g². Climbing H m at grade g costs about
-  // H·(1/g + wGrade·g), minimised at g* = 1/√wGrade — so this sets the grade the router WANTS to
+  // H·(1/g + wGrade·g), minimized at g* = 1/√wGrade — so this sets the grade the router WANTS to
   // climb at. 40 put g* at 16% and the solver just took steep straights (owner: "no switchbacks");
   // 120 puts g* near 9%, forest-road grade, so length wins against sustained steepness.
   // Owner review 2026-08-20: 120 → 180 alongside cTurn 30 → 55 — "this forces a little more
@@ -22,7 +22,7 @@ export const ROAD_V2 = {
   wGrade: 180,
   cCutM: 0.15,      // cut, per m of length per m of depth (linear haul term)
   // Quadratic cut term (owner 2026-08-18: "no visual difference in the mountaintop above a tunnel —
-  // just carve a clean hole"): real cuttings go superlinear past ~8 m (rock walls, stabilisation),
+  // just carve a clean hole"): real cuttings go superlinear past ~8 m (rock walls, stabilization),
   // and without it the solver trenched to the 20 m class boundary before conceding a portal
   // (measured: ~60 m × 19 m exit trench on the canonical bore).
   // Cut ≈ bore at ~9 m. The solver can't act on that (a bore only exists past cutMax), so
@@ -62,7 +62,7 @@ export const ROAD_V2 = {
   // decks raise "why is there no road down there"); their machinery is now deleted rather than
   // parked. The way back is a post-router conversion of stream/water crossings only.
   fillMax: 8,       // m above ground beyond which a deck is unbuildable
-  // Vertical corner-rounding window in METRES (0 = off). The solved profile is defined at ~10 m
+  // Vertical corner-rounding window in METERS (0 = off). The solved profile is defined at ~10 m
   // stations and lerped onto the 4 m polyline, so grade is constant within a station and changes
   // INSTANTANEOUSLY at each one — a corner every 10 m, which reads as a periodic tick through the
   // suspension however small the grade step (owner 2026-08-20: "lots of tiny microcrests and
@@ -82,7 +82,7 @@ export const ROAD_V2 = {
   // — and a sag may add at most sagLoad·g. 0.5 means: at par you keep half your weight; at 1.41×
   // par you are weightless; beyond that you fly. At 28 m/s that is R ≥ 160 m; at a 15 m/s
   // corner, 46 m. Applied as a re-priced post-pass on the solved profile (corridor-router.js
-  // roundCrests). 0 = off = the old "crest airtime is a feature" behaviour.
+  // roundCrests). 0 = off = the old "crest airtime is a feature" behavior.
   crestHold: 0.5,
   sagLoad: 1.0,
   onTol: 0.75,      // m — |deck − ground| within this counts as on-grade
@@ -97,14 +97,14 @@ export const ROAD_V2 = {
   gradeTol: 0.14,
   // BUG-53 merge (phase 2, owner ruling 2026-08-22): "evaluate where these come within some
   // proximity of one another, then merge and share one run until they diverge again or hit a
-  // node". Two runs leaving the same node CONFLICT while their centres are within mergeProxM;
+  // node". Two runs leaving the same node CONFLICT while their centers are within mergeProxM;
   // the loser adopts the winner's course from the node out to the last conflict, then tapers
   // back onto its own. 18 m is the shared-earthworks distance — halfWidth 5 + shoulder 2.5 each
   // side + 3 m carve extra — i.e. the separation below which the two roads write their cut/fill
   // stencils into the same terrain vertices. Owner-set 2026-08-22.
   mergeProxM: 18,
   sibConeDeg: 25,        // R5: demoted-rung departure within this cone of a sibling's bearing pays extra
-  wSibDepart: 3,         // R5: the surcharge, cost per metre while inside the cone near the node
+  wSibDepart: 3,         // R5: the surcharge, cost per meter while inside the cone near the node
   sibReachM: 120,        // R5: how far from the node the surcharge reaches
   mergePinDeclineMaxM: 80,   // R6: a pinned loser declines its merge when overlap is under this and crossing-free
   // A merged pair may swing apart and come back — that FLARE is a bulge in one road, not two
@@ -137,7 +137,7 @@ export const ROAD_V2 = {
   // at 60° are inside 22 m of each other for the first 22 m out by geometry. There the planner
   // keeps its old proximity (mergeProxM).
   clearThroatM: 30,
-  // wClear (FEAT-77): the router's surcharge, in metres of road, on each metre driven inside another
+  // wClear (FEAT-77): the router's surcharge, in meters of road, on each meter driven inside another
   // road's clearance, graded × (1 − distance / owed clearance). A cost, never a gate (corridorSearch).
   wClear: 12,
   // refitRadiusFloorM (BUG-274, seed 6 (6325, −1003)): the BUG-274 re-search (corridor-router.js, `occupied.refit`)

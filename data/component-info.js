@@ -1,7 +1,7 @@
 // FEAT-213 — component info texts: the owner's words, 2026-11-13, VERBATIM (authored lines; never reword).
 // One table, read by the auto shop's (i) buttons (src/service-screen.js) and the diagnostics tip
 // (src/damage-screen.js). Markup, stripped to plain text it is exactly the owner's sentence:
-//   [[name]]  a component (coloured --accent-story)     {{name}}  an item (coloured --poi-text)
+//   [[name]]  a component (colored --accent-story)     {{name}}  an item (colored --poi-text)
 // "x%" is each text's real threshold, filled at render from DAMAGE_PARAMS by `infoHtml` (see XPCT).
 
 export const COMPONENT_INFO = {
@@ -26,7 +26,7 @@ const XPCT = { brakes: 'brakeKnee', filter: 'filterKnee', lights: 'headlightFlic
 export const CLASS_INFO = { tire: 'tires', wheel: 'wheels', brake: 'brakes', spring: 'springs', damper: 'dampers',
   filter: 'filter', radiator: 'radiator', engine: 'engine', transmission: 'transmission', headlights: 'lights', armor: 'panels' }
 
-/** The text as HTML with its names coloured; `P` is DAMAGE_PARAMS. */
+/** The text as HTML with its names colored; `P` is DAMAGE_PARAMS. */
 export function infoHtml (key, P) {
   const t = COMPONENT_INFO[key]
   if (!t) return ''
