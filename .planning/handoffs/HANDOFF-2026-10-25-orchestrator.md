@@ -667,3 +667,16 @@ Running: BUG-297 proof (CarGame-bug297; a previous agent's `rm -rf` was DENIED: 
 wip/bug-297/queued-2/) · FEAT-336 three navigation prototypes (Opus, CarGame-feat336b, `?diagnav=1|2|3`) · FEAT-189 finish (Opus,
 CarGame-feat189b, DEC-608..611) · BUG-261 N1 as the built path, N2 deleted (Opus, CarGame-bug261, DEC-603/604).
 Queued last: QUAL-39 comment sweep (DEC-619), after every open branch lands.
+
+## State at 2026-12-03 05:00 (owner asleep; cron b02c1402 until ~13:00; nothing pushed)
+
+Main checked green at 07bfb325 (throw with A); play build = 07bfb325. Merged after it, combined check RUNNING
+(`wip/smoke/main-check.sh 07bfb325`, result in wip/smoke/night-1202.txt): FEAT-189 power mods · BUG-261 bore funnel N1 ·
+BUG-297 queued toasts. REBUILD THE PLAY BUILD when it passes. Watch pad-e2e's two "DBL manual, assist OFF" shift checks: they
+failed once then passed on the bug297 branch (suspected timing flake; if they fail on main twice it is real).
+Owner looks open, each with a server on the tailnet address (NOT localhost; an agent's default Vite binds [::1] only, so always
+start look servers with `--host 100.111.133.99` and verify with curl): barrel :3912 · side menu :3913 · diagnostics nav :3914
+(`?diagnav=1|2|3`, card feat336-navigation-pick).
+Next: QUAL-39 comment sweep (DEC-619) once the combined check is green and no branch is open except the three owner looks
+(tell the sweep to skip src/damage-screen.js, index.html's HUD column and data/prop-models.js, or do those files after they land).
+To ticket: BUG-261 follow-up, a 7.7 m step on a portal line where the approach rides on fill (seed 170475908 at -920,-1954).
