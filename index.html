@@ -1650,7 +1650,7 @@
     html[data-hudtr] body.roamer #run-hud .rh-clock { grid-column: 1 / -1; grid-row: 2; }
     html[data-hudtr] body.roamer #run-hud .rh-deeds:nth-of-type(3) { grid-column: 1 / -1; grid-row: 3; }   /* the requisition line, when there is one */
     html[data-hudtr] body.roamer #energy-meter { border-top-width: 1px; }
-    html[data-hudtr] body.roamer #hud-icons { align-self: flex-end; margin-top: 8px; border: 2px solid var(--r-ink); }
+    html[data-hudtr] body.roamer #hud-icons { align-self: flex-end; margin-top: 8px; border: 2px solid var(--r-ink); font-family: var(--font); color: var(--r-ink); }   /* the job block gave the column its font and ink: out of it, it says so itself */
     html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) #hud-icons { border-left: 0; }
     html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) #hud-icons::after { left: auto; right: 100%; width: 238px; border: 2px solid var(--r-ink); border-right: 0; }
     html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) :is(#hud-icons, #park-zone) .hud-row, html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) #job-cancel { align-self: flex-end; flex-direction: row-reverse; }
