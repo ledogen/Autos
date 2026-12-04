@@ -219,17 +219,20 @@ export class ServiceScreen {
    * @param {() => number} o.nowH - the game clock (daySystem.clockH): the shelf's time left
    * @param {(open:boolean) => void} o.onView - the screen opened / closed (main.js: the camera)
    * @param {() => void} o.openDiagnostics - Maintenance's "Vehicle Diagnostics": the V-key damage screen over this one
+   * @param {(id: string|null) => void} [o.eatPreview] - FEAT-362: the shelf item under the pointer / pad highlight, or null (main.js:
+   *   the hunger strip shows the post-meal level for a food, the inventory's eat hover rule, DEC-438)
    */
-  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics }) {
+  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {} }) {
     this.service = service
     this.vehicleState = vehicleState
-    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics })
+    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview })
     this.isOpen = false
     this.tab = 'maint'
     this.name = ''
     this.store = false    // FEAT-104: a storefront's shop, not a service center
     this.paths = {}       // FEAT-212: per tab, the open tree item per level, by id (`this.path`)
     this.target = {}      // repair key → the chosen target condition
+    this._eatId = null    // FEAT-362: the shelf item last handed to eatPreview
     this._pv = null       // the live preview's `slot:socket`, or null
     this._mouse = true    // the last input was the pointer (else keys / the pad, which move .nav-focus)
     this.leaving = null   // FEAT-212: asked to leave with a full cart — what to do once it is checked out or discarded
@@ -287,6 +290,7 @@ export class ServiceScreen {
     this.msg = false; clearTimeout(this._msgTimer)
     this.service.close()   // a cart still full here (the truck towed off) is discarded
     this.screen.classList.remove('open')
+    this.eatPreview(this._eatId = null)
     if (!this.store) this.onView(false)
   }
 
@@ -295,6 +299,10 @@ export class ServiceScreen {
   update () {
     if (!this.isOpen) return
     if (!this.vehicleState.parked) { this.close(); return }
+    // FEAT-362: any shelf row under the pointer / highlight, food or not (the callback shows nothing for a non-food)
+    const el = this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null
+    const eatId = el?.closest('[data-item]')?.dataset.item ?? null
+    if (eatId !== this._eatId) this.eatPreview(this._eatId = eatId)   // on change only: the inventory's own hover shares the strip
     const want = this.tab === 'shop' ? this._previewWant() : null
     const key = want ? `${want.slot}:${want.socket}` : null
     if (key === this._pv) return

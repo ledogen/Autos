@@ -39,6 +39,22 @@ check('eat() adds exactly what mealGainH said', Math.abs(day.fedLeftH() - left1 
   check('FEAT-301: the hover preview (leftAfterMeal, hungerWord) equals what eat() leaves, over hungry / fed / capped states', ok, `${n} meals`)
 }
 
+// FEAT-362: the shop's hover preview is _previewEat = leftAfterMeal(foodSatietyH) for a food with a satiety, nothing otherwise.
+// Every hunger-restoring item must land exactly where eat() leaves it (with and without the cooking kit); non-foods restore none.
+{
+  let ok = true, n = 0, none = 0
+  for (const [id, it] of Object.entries(ITEMS)) {
+    for (const kit of [false, true]) {
+      const d = new DaySystem({ setTimeOfDay: () => {} }); d.start(); d.advanceMinutes((DAY_PARAMS.mealHoldH + 1) * 60)
+      if (it.kind === 'food' && it.satiety != null) {
+        const want = d.leftAfterMeal(foodSatietyH(id, kit)); d.eat(foodSatietyH(id, kit)); n++
+        ok &&= Math.abs(d.fedLeftH() - want) < 1e-9 && want > 0
+      } else if (it.kind !== 'food') none++
+    }
+  }
+  check('FEAT-362: every hunger-restoring item previews exactly what eating leaves; non-foods have no satiety to preview', ok && n > 20 && ITEMS.coffee?.satiety == null && ITEMS.dinnerMeal.satiety > 0, `${n} food/kit pairs, ${none} non-food`)
+}
+
 // The inventory, wired as main.js wires it: the eat effect plus the BUG-211 note.
 const NOTE = { all: 'too full', some: 'nearly full' }   // main.js _MEAL_NOTE's shape
 const note = (h) => NOTE[day.mealWaste(h)] ?? null
