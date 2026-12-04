@@ -49,7 +49,7 @@ function frame (clockRuns) {
   const before = events
   E.updateEngineAudio(1500, 0.3, true, 6, null)
   K.updateKnockAudio(0.1, 1500, 0.3, true)
-  G.updateReverseWhine(true, -1, 40, 3.4, 3.73, 0.5, 1)
+  G.updateReverseWhine(true, -1, 40, 3.4, 3.73, 600, 4)
   E.startCrankAudio(200)
   T.updateTireAudio(vs, params, () => 1)
   W.updateWindAudio(vs)
