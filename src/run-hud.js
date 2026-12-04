@@ -11,7 +11,7 @@ import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
-import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'
+import { RANK_TIMER_PARAMS, rankBarMode, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'
 import { playSample } from './sample-audio.js'
 
 let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp
@@ -105,9 +105,10 @@ function _rankTimerSource () {
     if (m.mission.expired) return null   // FEAT-113: a job that pays nothing has no rank to chase
     // QUAL-36 (DEC-399, superseding DEC-178; DEC-181): a job is HURRIED or CALM. Courier-family jobs and demolition are
     // hurried; fragile, haul and freight are calm (their letter is condition / count / kg, so a time bar would promise a
-    // grade the job does not give) unless the giver is Impatient — then the bar shows the TIP only.
-    const calm = !!(m.mission.fragile || m.mission.bundles || m.mission.cargoKg)
-    if (calm && !m.mission.traits?.includes('impatient')) return null
+    // grade the job does not give) unless the giver is Impatient — then the bar shows the TIP only. FEAT-361 (DEC-626): a HAUL
+    // always shows that tip-only bar (rank-timer.js rankBarMode); the clock is the mission's own, from the start line, as the tip's.
+    const mode = rankBarMode(m.mission)
+    if (!mode) return null
     // R-22 (owner, 2026-10-24): the bar shows only once the goal is NEAR — the last nearFrac of the
     // route (never under nearMinM) — and stays from there. Latched per job, so a GPS re-plan that
     // lengthens the route cannot take it away again.
@@ -115,7 +116,7 @@ function _rankTimerSource () {
     if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
     return { key: m.mission, elapsed: m.elapsed, par: m.mission.par,
              thresholds: m.mission.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT,
-             gate: calm ? null : m.mission.bonus?.gate ?? null, near: _rtNear }
+             gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, near: _rtNear }
   }
   const p = paperRouteSystem
   if (p && p.isCarrying() && p.run && p.route && !p.run.expired) {

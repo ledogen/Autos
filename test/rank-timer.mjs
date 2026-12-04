@@ -16,7 +16,7 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, rankTimerLayout, rankTimerFrame, tapeX } from '../src/rank-timer.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
 import { bonusEarned } from '../src/economy.js'
 import { readFileSync } from 'node:fs'
@@ -134,8 +134,15 @@ const PAR = 180   // the measured day-1 average (economy.js)
   // FEAT-139 (§2b): freight's letter is the kg, so it gets no bar — like fragile and haul (FEAT-97).
   // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): calm jobs have no bar unless the giver is Impatient (then tip-only);
   // demolition (targets) is hurried — never in the calm set.
-  check('no bar on a calm job unless Impatient; demolition is hurried', /if \(calm && !m\.mission\.traits\?\.includes\('impatient'\)\) return null/.test(block)
-    && /gate: calm \? null/.test(block) && !/targets/.test(block.slice(0, block.indexOf('if (calm'))))
+  // FEAT-361 (DEC-626): a HAUL always gets the tip-only bar (no deed gate mark); fragile / freight stay calm unless Impatient.
+  const imp = ['impatient']
+  const bar = [['haul plain', { bundles: 8 }, 'tip'], ['haul impatient', { bundles: 8, traits: imp }, 'tip'],
+    ['fragile plain', { fragile: true }, null], ['freight plain', { cargoKg: 400 }, null],
+    ['fragile impatient', { fragile: true, traits: imp }, 'tip'], ['freight impatient', { cargoKg: 400, traits: imp }, 'tip'],
+    ['courier', {}, 'full'], ['courier impatient', { traits: imp }, 'full'], ['demolition', { targets: [1] }, 'full']]
+  for (const [n, j, want] of bar) check(`rankBarMode: ${n} -> ${want}`, rankBarMode(j) === want, String(rankBarMode(j)))
+  check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
+    /const mode = rankBarMode\(m\.mission\)\s*\n\s*if \(!mode\) return null/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
     !/(textContent|innerHTML)\s*=\s*[^\n]*(toFixed|Math\.round|Math\.floor|remaining|elapsed|\bpar\b)/.test(block))

@@ -31,6 +31,17 @@
 /** Rank letters in the order the bands lie along the time axis. */
 export const RANK_ORDER = ['S', 'A', 'B', 'C', 'D']
 
+/**
+ * Which bar a job gets (QUAL-36 DEC-399/DEC-181; FEAT-361 DEC-626): 'full' = hurried job, bar with the deed gate mark;
+ * 'tip' = calm job whose clock still decides the tip (a HAUL always, fragile / freight only with an Impatient giver),
+ * no gate mark (the deed is the count / condition / kg); null = no bar.
+ */
+export function rankBarMode (job) {
+    const calm = !!(job.fragile || job.bundles || job.cargoKg)
+    if (!calm) return 'full'
+    return job.bundles || job.traits?.includes('impatient') ? 'tip' : null
+}
+
 export const RANK_TIMER_PARAMS = {
     appearS:    15,     // s — the bar pops up this long before the S/A line, not before (paper rounds)
     // R-22 (owner, 2026-10-24): on a courier job the bar shows only NEAR THE GOAL — "if you're

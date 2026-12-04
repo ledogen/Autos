@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-361: A haul shows the rank timer
 
 ## Next steps
-A Sonnet lane builds it; card `feat361-haul-rank-timer-why` tells the owner why the bar was off and asks the scope.
+Built on land/feat-361-haul-rank-timer (pure-node proven). Owner needs to SEE it in the browser: haul, plain giver, bar appears near the goal, tip-only (no gold deed mark). Card `feat361-haul-rank-timer-why` still asks about fragile / freight.
 
 ## Summary
 Owner, 2026-12-03: "Completed a haul mission and I feel like it would have been more exciting if it had a rank timer And you
@@ -26,9 +26,10 @@ grade the job does not give". The code already has the answer for that: with an 
 TIP only (`src/run-hud.js` ~107).
 
 ## Tracker
-- [ ] Haul shows the bar (tip only), with and without an Impatient giver
-- [ ] Fragile and freight unchanged
-- [ ] Gate asserts updated
+- [x] Haul shows the bar (tip only), with and without an Impatient giver (`rankBarMode` in rank-timer.js, used by run-hud.js `_rankTimerSource`)
+- [x] Fragile and freight unchanged
+- [x] Gate asserts updated (test/rank-timer.mjs)
+- [ ] Seen in the browser (nobody has)
 
 ## Decisions
 DEC-626 (amends DEC-399 / DEC-178 for haul).
