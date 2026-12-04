@@ -131,18 +131,16 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const end = hud.length   // _updateRankTimer is the last function in run-hud.js
   check('the rank timer driver exists in run-hud.js', start > 0 && end > start)
   const block = hud.slice(start, end)
-  // FEAT-139 (§2b): freight's letter is the kg, so it gets no bar — like fragile and haul (FEAT-97).
-  // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): calm jobs have no bar unless the giver is Impatient (then tip-only);
-  // demolition (targets) is hurried — never in the calm set.
-  // FEAT-361 (DEC-626): a HAUL always gets the tip-only bar (no deed gate mark); fragile / freight stay calm unless Impatient.
+  // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): demolition (targets) is hurried — never in the calm set.
+  // FEAT-361 (DEC-626, DEC-628): every calm job (haul, fragile, freight) gets the tip-only bar (no deed gate mark), whoever the giver.
   const imp = ['impatient']
   const bar = [['haul plain', { bundles: 8 }, 'tip'], ['haul impatient', { bundles: 8, traits: imp }, 'tip'],
-    ['fragile plain', { fragile: true }, null], ['freight plain', { cargoKg: 400 }, null],
+    ['fragile plain', { fragile: true }, 'tip'], ['freight plain', { cargoKg: 400 }, 'tip'],
     ['fragile impatient', { fragile: true, traits: imp }, 'tip'], ['freight impatient', { cargoKg: 400, traits: imp }, 'tip'],
     ['courier', {}, 'full'], ['courier impatient', { traits: imp }, 'full'], ['demolition', { targets: [1] }, 'full']]
   for (const [n, j, want] of bar) check(`rankBarMode: ${n} -> ${want}`, rankBarMode(j) === want, String(rankBarMode(j)))
   check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
-    /const mode = rankBarMode\(m\.mission\)\s*\n\s*if \(!mode\) return null/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
+    /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
     !/(textContent|innerHTML)\s*=\s*[^\n]*(toFixed|Math\.round|Math\.floor|remaining|elapsed|\bpar\b)/.test(block))

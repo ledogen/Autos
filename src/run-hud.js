@@ -105,10 +105,9 @@ function _rankTimerSource () {
     if (m.mission.expired) return null   // FEAT-113: a job that pays nothing has no rank to chase
     // QUAL-36 (DEC-399, superseding DEC-178; DEC-181): a job is HURRIED or CALM. Courier-family jobs and demolition are
     // hurried; fragile, haul and freight are calm (their letter is condition / count / kg, so a time bar would promise a
-    // grade the job does not give) unless the giver is Impatient — then the bar shows the TIP only. FEAT-361 (DEC-626): a HAUL
-    // always shows that tip-only bar (rank-timer.js rankBarMode); the clock is the mission's own, from the start line, as the tip's.
+    // grade the job does not give), so their bar shows the TIP only, no deed gate mark. FEAT-361 (DEC-626, DEC-628): every
+    // calm job shows it (rank-timer.js rankBarMode); the clock is the mission's own, from the start line, as the tip's.
     const mode = rankBarMode(m.mission)
-    if (!mode) return null
     // R-22 (owner, 2026-10-24): the bar shows only once the goal is NEAR — the last nearFrac of the
     // route (never under nearMinM) — and stays from there. Latched per job, so a GPS re-plan that
     // lengthens the route cannot take it away again.

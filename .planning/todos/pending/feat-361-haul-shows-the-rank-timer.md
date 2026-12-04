@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-361: A haul shows the rank timer
 
 ## Next steps
-Built on land/feat-361-haul-rank-timer (pure-node proven). Owner needs to SEE it in the browser: haul, plain giver, bar appears near the goal, tip-only (no gold deed mark). Card `feat361-haul-rank-timer-why` still asks about fragile / freight.
+Built on land/feat-361-haul-rank-timer (pure-node proven). Owner needs to SEE it in the browser: haul, plain giver, bar appears near the goal, tip-only (no gold deed mark). Fragile and freight get the same tip bar (DEC-628).
 
 ## Summary
 Owner, 2026-12-03: "Completed a haul mission and I feel like it would have been more exciting if it had a rank timer And you
@@ -27,15 +27,16 @@ TIP only (`src/run-hud.js` ~107).
 
 ## Tracker
 - [x] Haul shows the bar (tip only), with and without an Impatient giver (`rankBarMode` in rank-timer.js, used by run-hud.js `_rankTimerSource`)
-- [x] Fragile and freight unchanged
+- [x] Fragile and freight show the tip bar too (DEC-628)
 - [x] Gate asserts updated (test/rank-timer.mjs)
 - [ ] Seen in the browser (nobody has)
 
 ## Decisions
 DEC-626 (amends DEC-399 / DEC-178 for haul).
+DEC-628 (owner, card `feat361-haul-rank-timer-why`, 2026-12-04): "Haul, fragile and freight all get the tip bar". Every calm job shows the tip-only bar, no deed gate mark; Impatient no longer gates the bar.
 
 ## Open questions
-- Fragile and freight too? (card)
+- None.
 
 ## Links
 - QUAL-36

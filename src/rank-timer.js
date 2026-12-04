@@ -32,14 +32,12 @@
 export const RANK_ORDER = ['S', 'A', 'B', 'C', 'D']
 
 /**
- * Which bar a job gets (QUAL-36 DEC-399/DEC-181; FEAT-361 DEC-626): 'full' = hurried job, bar with the deed gate mark;
- * 'tip' = calm job whose clock still decides the tip (a HAUL always, fragile / freight only with an Impatient giver),
- * no gate mark (the deed is the count / condition / kg); null = no bar.
+ * Which bar a job gets (QUAL-36 DEC-399/DEC-181; FEAT-361 DEC-626, DEC-628): 'full' = hurried job, bar with the deed
+ * gate mark; 'tip' = calm job (fragile, haul, freight — always, whoever the giver), the clock decides the tip, no gate
+ * mark (the deed is the count / condition / kg). Every job has a bar.
  */
 export function rankBarMode (job) {
-    const calm = !!(job.fragile || job.bundles || job.cargoKg)
-    if (!calm) return 'full'
-    return job.bundles || job.traits?.includes('impatient') ? 'tip' : null
+    return job.fragile || job.bundles || job.cargoKg ? 'tip' : 'full'
 }
 
 export const RANK_TIMER_PARAMS = {
