@@ -84,8 +84,18 @@ for (const [tag, base] of builds) {
       await js(`(() => { const m = window.__map2d(); m._panX = ${p.x}; m._panZ = ${p.z}; m._bgDirty = true })()`)
       await frames(6)
       const pos = await js(`(() => { const m = window.__map2d(), r = document.getElementById('map2d').getBoundingClientRect(); return { x: r.left + m._sx(${p.x}), y: r.top + m._sy(${p.z}) } })()`)
+      // The Missions list's highlight (`_listId`, FEAT-211) answers INSTEAD of the cursor (_updateHover): the start giver's row is
+      // highlighted on open, which is why every card was Gilbert's. Drop it the way a mouse move on the sheet does (`_leaveList`),
+      // then hover with the cursor; if that still misses, pick the row through the list's own path (`_pickRow`).
+      await js('window.__map2d()._leaveList()')
+      await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pos.x + 30, y: pos.y + 30 })
       await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pos.x, y: pos.y })
       await frames(4)
+      if (await js(`window.__map2d()._hoverPoi !== ${JSON.stringify(p.id)}`)) {
+        step(`${tag}: cursor missed ${kind}, picking its list row`)
+        await js(`window.__map2d()._pickRow(${JSON.stringify(p.id)})`)
+        await frames(4)
+      }
       await js(`window.__map2d()._hoverIdx = ${p.i}`)
       await frames(6); await sleep(300)
       const hv = await js(`(() => { const m = window.__map2d(), v = m._hoverView, s = m._sheet(), r = document.getElementById('map2d').getBoundingClientRect()
