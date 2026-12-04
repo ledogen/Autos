@@ -4342,6 +4342,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
   },
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
+  eatPreview: _previewEat,   // FEAT-362: hovering / highlighting a food on the shelf draws the post-meal hunger, as the inventory's eat does
   // A front three-quarter view of the parked truck while the screen is open (owner, 2026-10-22): the
   // orbit's bearing is the nose turned 40° aside, far enough back to hold the whole truck. A drag still
   // orbits it; closing hands the view back to the chase cam. The truck stays put on its own: the
