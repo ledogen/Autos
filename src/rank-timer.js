@@ -15,8 +15,9 @@
 //     rank" from these same seconds (main.js _promiseRows); once the bar is up it replaces that.
 //   • NOT THERE UNTIL IT MATTERS (owner, 2026-10-01). The bar pops up `appearS` (15) seconds before
 //     the S/A line and stays for the rest of the job. `shown` is that decision.
-//   • THE CREEP IS THE ONLY WARNING (DEC-555, DEC-560): no glow, no heartbeat, no letter tile. The
-//     next cell slides toward the arrow; that is all the player is told before a line goes past.
+//   • THE CREEP AND THE HEARTBEAT ARE THE WARNING (DEC-555, DEC-560; the heartbeat returned by DEC-627): no
+//     glow, no letter tile. The next cell slides toward the arrow, and in the last `escalateS` seconds before a
+//     line a kick-drum heartbeat rises from 48 to 140 bpm (`intensity`, `heartbeatStep`; heartbeat-audio.js).
 //   • THE OFFER'S GATE IS MARKED, AND CROSSING IT IS THE "BONUS LOST" BEAT. A gate of X is earned
 //     at X or better (economy.js bonusEarned), so the bonus lapses the instant the X band ends:
 //     gate 'S' is the S/A line, 'A' the A/B line, 'B' the B/C line, 'C' the C/D line. `lost` fires
@@ -49,6 +50,13 @@ export const RANK_TIMER_PARAMS = {
     nearFrac:   0.25,
     nearMinM:   400,    // m
     beatS:      1.4,    // s — how long the "bonus lost" / "too slow" beat holds on screen
+    // The heartbeat (FEAT-87, back by DEC-627) [owner, 2026-10-01: "slow and mild leading into fast, stronger
+    // pulsing right before breakaway"; top 140 bpm, 2026-10-02]: ONE oscillator whose frequency ramps with
+    // intensity² and whose peaks fire the kick. No randomness.
+    escalateS:  10,     // s — a line within this many seconds starts the heartbeat
+    pulseHzMin: 0.8,    // Hz — the oscillator at the start of the ramp (48 bpm)
+    pulseHzMax: 140 / 60, // Hz — …at the line (140 bpm)
+    heartMin:   0.35,   // heartbeat loudness at the start of the ramp (→ 1 at the line; × 0.5 for a light line)
 }
 
 /**
@@ -110,14 +118,16 @@ function letterAt (ratio, T) {
  * @param {number} elapsed — seconds on the mission clock now
  * @param {number} prevElapsed — the same, last frame (crossings are detected on the step)
  * @param {object} [P]
- * @returns {{shown:boolean, letter:string, lost:boolean, slow:boolean}}
+ * @returns {{shown:boolean, letter:string, intensity:number, heavy:boolean, lost:boolean, slow:boolean}}
  *   `shown`     the timer is on screen — from appearS before the S/A line to the end of the job
  *   `letter`    the band under the arrow now
+ *   `intensity` 0 → 1 over the last escalateS seconds before the NEXT line, 0 further out and in D (the heartbeat)
+ *   `heavy`     the next line is the bonus gate or the C/D line
  *   `lost`      the bonus gate went past on THIS step (fires once)
  *   `slow`      the C/D line went past on THIS step (fires once)
  */
 export function rankTimerFrame (layout, elapsed, prevElapsed, P = RANK_TIMER_PARAMS) {
-    if (!layout) return { shown: false, letter: 'D', lost: false, slow: false }
+    if (!layout) return { shown: false, letter: 'D', intensity: 0, heavy: false, lost: false, slow: false }
     const e = Math.max(0, elapsed), T = layout.thresholds
     const shown = e >= layout.bands[0].t1 - P.appearS
     const letter = letterAt(e / layout.par, T)
@@ -131,5 +141,22 @@ export function rankTimerFrame (layout, elapsed, prevElapsed, P = RANK_TIMER_PAR
         const k = layout.bands.findIndex(b => b.t1 === t)     // the band that ends on this line
         return li <= k && i > k
     }
-    return { shown, letter, lost: crossed(layout.gateT), slow: crossed(layout.slowT) }
+    const nextT = i < 4 ? layout.bands[i].t1 : null   // the line ahead; none once in D
+    const intensity = nextT == null ? 0 : Math.min(1, Math.max(0, 1 - (nextT - e) / P.escalateS))
+    const heavy = nextT != null && (nextT === layout.gateT || nextT === layout.slowT)
+    return { shown, letter, intensity, heavy, lost: crossed(layout.gateT), slow: crossed(layout.slowT) }
+}
+
+/**
+ * BUG-303 / DEC-627: one step of the heartbeat oscillator. Its frequency ramps pulseHzMin → pulseHzMax with intensity²;
+ * the phase INTEGRATES (phase += 2π·f·dt) so the ramp is continuous. A beat fires on the step the phase crosses a PEAK
+ * (sin = 1, phase = π/2 + 2πk). Calm (intensity 0) resets the phase and is silent.
+ * @returns {{phase:number, beat:boolean, level:number}} `level` is the kick's loudness 0..1 (× 0.5 for a light line)
+ */
+export function heartbeatStep (phase, intensity, dt, heavy, P = RANK_TIMER_PARAMS) {
+    if (intensity <= 0) return { phase: 0, beat: false, level: 0 }
+    const freq = P.pulseHzMin + (P.pulseHzMax - P.pulseHzMin) * intensity * intensity
+    const next = phase + 2 * Math.PI * freq * dt
+    const peak = (p) => Math.floor((p - Math.PI / 2) / (2 * Math.PI))
+    return { phase: next, beat: peak(next) > peak(phase), level: (P.heartMin + (1 - P.heartMin) * intensity) * (heavy ? 1 : 0.5) }
 }
