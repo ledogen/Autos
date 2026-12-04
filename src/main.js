@@ -135,7 +135,7 @@ import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
-import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience, shopAmbienceAt } from './sample-audio.js'   // FEAT-344: the recorded takes
 import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
@@ -11503,7 +11503,7 @@ function loop (t) {
     _stepAmbienceBeds(heard && RANGER_PARAMS.ambientAudioEnabled !== false, p, frameTime)   // FEAT-345
     // FEAT-344: the recorded takes with a frame-level trigger — the pump motor bed, the shop's tools by day, the handbrake lever.
     setPumpMotor(fuelStop.isOpen)
-    stepShopAmbience(serviceScreen.isOpen && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
+    stepShopAmbience(serviceScreen.isOpen && shopAmbienceAt(_servicePoi?.type) && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
     if (!!vehicleState.handbrake !== _handbrakeWas) playHandbrake(_handbrakeWas = !!vehicleState.handbrake)
   }
 

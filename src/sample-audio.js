@@ -131,9 +131,13 @@ export const playStrapBreak = () => playSample('strap/break', { gain: LEVEL })
 export const playHandbrake = (down) => playSample(down ? 'handbrake/pull' : 'handbrake/release', { gain: LEVEL })
 
 /**
- * Service shop ambience: while `on`, a tool every 1.5–5 s. The TOOL is picked first, never the same
- * twice running, then one of its takes. Per frame; `dt` in seconds.
+ * Service shop ambience: while `on`, a tool every 2.25–7.5 s (mean 4.875 s; BUG-302, owner 2026-12-03: a third
+ * fewer than the old 1.5–5 s, mean 3.25 s). The TOOL is picked first, never the same twice running, then one of
+ * its takes. Per frame; `dt` in seconds.
  */
+export const SHOP_WAIT_S = [2.25, 5.25]   // [min, spread] of the wait between tools
+/** BUG-302: only the auto shop's lift has tools going; every storefront (general store, farm stall, ...) opens the same screen. */
+export const shopAmbienceAt = (poiType) => poiType === 'autoShop'
 let shopWait = 0
 let shopTool = -1
 export function stepShopAmbience (on, dt) {
@@ -142,5 +146,5 @@ export function stepShopAmbience (on, dt) {
   let i
   do i = Math.floor(Math.random() * SHOP_TOOLS.length); while (i === shopTool)
   shopTool = i
-  if (playSample(SHOP_TOOLS[i], { gain: 0.5 })) shopWait = 1.5 + Math.random() * 3.5
+  if (playSample(SHOP_TOOLS[i], { gain: 0.5 })) shopWait = SHOP_WAIT_S[0] + Math.random() * SHOP_WAIT_S[1]
 }
