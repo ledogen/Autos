@@ -80,7 +80,7 @@ await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
 await js('__fp.b[1] = 1'); await sleep(200)
 check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
       'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
-// FEAT-351 (DEC-581): the cursor STOPS on the greyed damage row (parked-only), and a release there opens nothing.
+// FEAT-351 (DEC-581): the cursor STOPS on the grayed damage row (parked-only), and a release there opens nothing.
 await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150)
 const onGrey = await js('document.querySelector("#hud-icons .menu-sel")?.id')
 await js('__fp.b[1] = 0'); await sleep(400)
@@ -115,7 +115,7 @@ await js('__fp.b[8] = 1'); await sleep(200); await js('__fp.b[8] = 0'); await sl
 check(!mapBefore && await mapShown(), `View tap opens the map (${mapBefore} -> ${await mapShown()})`)
 await js('__fp.b[8] = 1'); await sleep(200); await js('__fp.b[8] = 0'); await sleep(500)
 check(!await mapShown(), 'a second View tap closes it')
-// FEAT-133: on the map the cursor stays at the centre, the left stick pans (FEAT-175), and LB / RB flip offers as the arrows, X is the tab (Q) — FEAT-239.
+// FEAT-133: on the map the cursor stays at the center, the left stick pans (FEAT-175), and LB / RB flip offers as the arrows, X is the tab (Q) — FEAT-239.
 // The window spy registers before the map opens, so it sees keys ahead of the map's capture handler;
 // the document spy sits where vehicle.js listens, so a stopped Q / E never reaches the gearbox.
 await js(`window.__win = []; window.__doc = []
@@ -182,7 +182,7 @@ check(sh.id === 'far' && sh.open === null, `A on the open shop's header again cl
 await btnS(1); sh = await ss(); check(sh.id === null && sh.open2, `the next B leaves the list, the map still open (${sh.id})`)
 await btnS(2); sh = await ss(); check(sh.tab === 'missions', `X swaps back to Missions (${sh.tab})`)
 // FEAT-211 landing 3: the waypoint on the pad. Free roam has no run, so main.js's side is stubbed (it records the drop and
-// says yes). Y sends n and drops it at the pad cursor (the sheet centre) without touching the ignition; Y again, on the pin,
+// says yes). Y sends n and drops it at the pad cursor (the sheet center) without touching the ignition; Y again, on the pin,
 // clears it. DEC-319 / FEAT-234: A (and Enter) no longer drop it; A on a highlighted shop still opens the shop.
 await js(`(() => { const m = __map2d(); window.__wpStub = [m._getWaypoint, m._onWaypoint]; window.__wp = { at: null, calls: 0 }
   m._getWaypoint = () => __wp.at && { ...__wp.at, poly: null }

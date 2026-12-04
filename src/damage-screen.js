@@ -27,8 +27,8 @@
  *     (owner, 2026-10-15): the screen exists to share information, so it is not hidden behind a toggle.
  *   - Springs and dampers are drawn differently: a zigzag coil and a piston.
  *   - Quiet when fine, loud when broken (owner, 2026-10-15): a sound part is drawn in a muted tone,
- *     and only a part below the top band takes a saturated colour, so damage stands out on its own.
- *     Colour is STEPPED into bands, not a gradient. The exact number lives in the list and the card.
+ *     and only a part below the top band takes a saturated color, so damage stands out on its own.
+ *     Color is STEPPED into bands, not a gradient. The exact number lives in the list and the card.
  *   - A symptom line ("vulnerable to punctures under 50%") appears only once a part has actually
  *     crossed the threshold that causes it, so a healthy truck shows no warnings at all.
  *   - PICK MODE (owner, 2026-10-22): roadside tire work picks its tire HERE, on the same pictogram,
@@ -70,12 +70,12 @@ const CONSEQUENCE = {
 }
 
 /**
- * Condition bands, best first: a part takes the colour of the first band whose floor it is at or
+ * Condition bands, best first: a part takes the color of the first band whose floor it is at or
  * above. 30% sits on the spring/damper/brake knee and 50% on the puncture and lamp thresholds, so
  * a band change means the truck has started doing something new. The top band is deliberately
  * muted: a sound part should not compete with a damaged one for the eye.
  */
-// The colours are custom properties (:root below; body.roamer redefines them, DEC-568: olive / mustard / orange / red, every part inked).
+// The colors are custom properties (:root below; body.roamer redefines them, DEC-568: olive / mustard / orange / red, every part inked).
 const BANDS = [
   { min: 0.8, color: 'var(--ds-sound)' },   // sound — desaturated grey-green (was 0.9; owner 2026-11-05)
   { min: 0.5, color: 'var(--ds-worn)' },   // worn
@@ -172,20 +172,20 @@ function symptoms (m, id) {
 
 // ── Pictogram geometry ──────────────────────────────────────────────────────────────────────────
 // Forward = up, the driver's left on screen-left. Drawn to the 2002 Ranger's real plan dimensions at
-// S = 56 units per metre, so the outline reads as a truck rather than a bus (owner, 2026-10-01):
+// S = 56 units per meter, so the outline reads as a truck rather than a bus (owner, 2026-10-01):
 //   body 1.77 m wide × 4.76 m long → 100 × 267 (aspect 2.7, same as the truck)
 //   front overhang 0.80 m, wheelbase 2.83 m, rear overhang 1.14 m → axles at y 65 and 223
 //   tire 0.74 m × 0.235 m → 41 × 14
 // The liberty is the wheels: they sit OUTBOARD of the body line instead of under it, drawn wider than
 // scale (20, not 14), with the brake caliper in the gap between tire and body. The gap keeps wheel and
 // body visibly separate parts (owner, 2026-10-15), and every corner part has room to be pointed at.
-const CX = 120                            // body centreline; mx() mirrors about it
+const CX = 120                            // body centerline; mx() mirrors about it
 const BODY_L = 70, BODY_R = 170           // body side lines
 const FRONT_Y = 20, REAR_Y = 287          // bumper lines
 const AXLE_Y = [65, 223]                  // front, rear
 const TIRE_W = 20, TIRE_H = 41
 const TIRE_X = 34                         // left tire's outer edge; its inner edge is 16 clear of the body line
-const BRAKE_X = 59, BRAKE_W = 5           // left caliper, centred in the tire-to-body gap
+const BRAKE_X = 59, BRAKE_W = 5           // left caliper, centered in the tire-to-body gap
 const VIEWBOX = '14 8 212 290'            // trimmed to the drawing, alignment text included
 const NEUTRAL = '#56616c'                 // non-damageable linework (cab, bed, hood)
 
@@ -193,16 +193,16 @@ const NEUTRAL = '#56616c'                 // non-damageable linework (cab, bed, 
 const mx = (x) => 2 * CX - x
 
 /**
- * One damageable shape. `paint` says which attribute carries the condition colour; `hit` queues an
+ * One damageable shape. `paint` says which attribute carries the condition color; `hit` queues an
  * invisible, larger hover target (onto `hits`) for parts too thin to point at. The targets are drawn
- * UNDER every visible part, so a neighbour's target can never steal the hover from the part itself.
+ * UNDER every visible part, so a neighbor's target can never steal the hover from the part itself.
  */
 function part (id, shape, paint = 'fill', hit = null, hits = null) {
   if (hit && hits) hits.push(`<rect class="ds-hit" data-track="${id}" data-paint="none" x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}"/>`)
   return shape.replace(/^<(\w+)/, `<$1 class="ds-part" data-track="${id}" data-paint="${paint}"`)
 }
 
-/** The zigzag coil spring, centred on (cx, cy). */
+/** The zigzag coil spring, centered on (cx, cy). */
 function springPath (cx, cy) {
   const w = 4, h = 24, n = 6
   let d = `M${cx},${cy - h / 2}`
@@ -237,13 +237,13 @@ function buildPictogram () {
   s.push(P('radiator', `<rect x="102" y="30" width="36" height="9" rx="1.5"/>`))
   s.push(`<path class="ds-detail" d="M108,31.5 V37.5 M114,31.5 V37.5 M120,31.5 V37.5 M126,31.5 V37.5 M132,31.5 V37.5"/>`)
   // Air filter ahead of the engine: a cone filter in plan, narrow closed end forward, its neck
-  // running back into the intake. Pleat lines in the dark detail colour, like the grille.
+  // running back into the intake. Pleat lines in the dark detail color, like the grille.
   s.push(P('airFilter', `<path d="M114,43 L126,43 L131,55 L124,55 L124,59 L116,59 L116,55 L109,55 Z"/>`))
   s.push(`<path class="ds-detail" d="M117,44.5 L115,53.5 M120,44.5 V53.5 M123,44.5 L125,53.5"/>`)
   // FEAT-202 (owner, 2026-11-13; squatter 2026-11-14): the engine is drawn FRONT-ON, the one part of the
   // plan that is not — a V6 (the Ranger's 4.0) seen as a wide, short block, 44 x 23 (was 38 x 31): shallow
   // banks lean out from the crank, the filter's neck running into the valley, head-gasket lines across
-  // both banks and the crank pulley in the dark detail colour. The oil pan sits under the crankcase,
+  // both banks and the crank pulley in the dark detail color. The oil pan sits under the crankcase,
   // so engine and oil read as one assembly.
   s.push(P('engine', `<path d="M98,68 L109,62 L120,73 L131,62 L142,68 L136,76 L136,85 L104,85 L104,76 Z"/>`))
   s.push(`<path class="ds-detail" d="M103,72 L111,67.5 M137,72 L129,67.5"/>`)
@@ -783,7 +783,7 @@ export class DamageScreen {
     this._cue()
   }
 
-  /** Big UI scrolls the list: .more fades its bottom edge while rows are hidden below (a scroll cue, no new colour). */
+  /** Big UI scrolls the list: .more fades its bottom edge while rows are hidden below (a scroll cue, no new color). */
   _cue () {
     for (const l of [this.listEl, this.pickEl]) l.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 2)
   }
