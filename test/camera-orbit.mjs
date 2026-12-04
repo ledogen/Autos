@@ -9,6 +9,8 @@
 //   e. reverse flip off: backing up never flips the camera to the front (on: it does).
 //   f. over a bumpy profile, at every look yaw and pitch, through a re-centre and the reverse flip, the camera never
 //      goes below ground + the boom's clearance (the real boomFreeFraction as the probe).
+//   g. BUG-301 the float: parked, a 30° heading step reaches the camera in 0.333 s (63 %) / 0.733 s (95 %) and a 2 Hz
+//      ±3° heading wobble at 0.368 of its size — the pre-FEAT-353 camera's numbers (FEAT-353 had 0.150 / 0.233 s, 0.995).
 //
 // Pure node: three + a one-line `document` stub (camera.js registers its input listeners at load).
 globalThis.document ??= { addEventListener () {}, querySelector: () => null, exitPointerLock () {} }
@@ -82,7 +84,8 @@ for (const v of [10, 20, 30]) {
   for (let i = 0; i < 60; i++) frame(cam, vs)   // let the follow settle behind the stick's last frame
   const o0 = offBehind(cam, vs)
   let drift = 0
-  for (let i = 0; i < 60 * 30; i++) { if (i > 600 && i < 900) vs.yaw += 0.3 * STEP; frame(cam, vs); drift = Math.max(drift, Math.abs(offBehind(cam, vs) - o0)) }
+  // Not measured during the turn and its first second after: there the camera floats behind the heading (BUG-301, g).
+  for (let i = 0; i < 60 * 30; i++) { if (i > 600 && i < 900) vs.yaw += 0.3 * STEP; frame(cam, vs); if (i <= 600 || i > 960) drift = Math.max(drift, Math.abs(offBehind(cam, vs) - o0)) }
   ok(Math.abs(o0) > 80 && drift < 3, `never: looked ${o0.toFixed(0)}° off behind, still within ${drift.toFixed(2)}° after 30 s and a 90° turn`)
 }
 
@@ -133,6 +136,26 @@ for (const flip of [false, true]) {
   vs.v = 12; run(300)                                                                         // and back
   setCameraBoomProbe(null)
   ok(worst > -0.05, `bumpy profile: ${n} frames, the camera stays ≥ ground + ${BOOM_CLEARANCE} m clearance (worst margin ${worst.toFixed(3)} m)`)
+}
+
+// g. BUG-301: the camera's bearing round a parked truck under a heading step and a heading wobble (pure camera-orbit.js).
+{
+  const bearing = (yawAt, seconds) => {
+    const s = createOrbit(), out = []
+    const inp = { pos: { x: 0, y: 0, z: 0 }, fwd: { x: 0, y: 0, z: -1 }, vel: { x: 0, y: 0, z: 0 }, spinY: 0, upY: 1, looking: false, snap: true, speed: 1, flip: true }
+    for (let i = 0; i < seconds / STEP; i++) {
+      const y = yawAt(i * STEP); inp.fwd = { x: -Math.sin(y), y: 0, z: -Math.cos(y) }
+      const p = stepOrbit(s, inp, STEP); inp.snap = false
+      out.push(Math.atan2(p.x, p.z) * DEG)
+    }
+    return out
+  }
+  const step = bearing((t) => (t >= 1 ? 30 / DEG : 0), 4)
+  const reach = (f) => (step.findIndex((b, i) => i >= 60 && b >= 30 * f) - 60) * STEP
+  const wob = bearing((t) => 3 / DEG * Math.sin(4 * Math.PI * t), 10).slice(300)
+  const ratio = (Math.max(...wob) - Math.min(...wob)) / 6
+  ok(Math.abs(reach(0.632) - 0.333) < 0.02 && Math.abs(reach(0.95) - 0.733) < 0.02 && Math.abs(ratio - 0.368) < 0.02,
+    `heading float: 30° step 63 % in ${reach(0.632).toFixed(3)} s, 95 % in ${reach(0.95).toFixed(3)} s; 2 Hz ±3° wobble at ${ratio.toFixed(3)} (before FEAT-353: 0.333 / 0.733 s, 0.368)`)
 }
 
 reset()
