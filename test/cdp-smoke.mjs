@@ -553,7 +553,7 @@ const STEPS = [
     for (const [w, h] of [[1600, 900], [1280, 720]]) {
       await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
       for (const sc of ['small', 'big']) {
-        await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(400)
+        await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(400)
         const seen = []
         for (let i = 0; i < 4; i++) {
           seen.push([await modeName(), await rect()])
@@ -565,7 +565,7 @@ const STEPS = [
       }
     }
     await client.cmd('Emulation.clearDeviceMetricsOverride')
-    await js('document.documentElement.dataset.uiScale = "small"')
+    await js('__applyUiScale(100)')
   }],
   ['story', async () => {
     // FEAT-41: pm-story opens the run setup page (the seed modal is left with the refusal only).
@@ -624,7 +624,7 @@ const STEPS = [
     if (process.env.READOUT_SHOT) {
       mkdirSync('wip/bugs-gfc', { recursive: true })
       for (const size of ['small', 'big']) {
-        await js(`(() => { document.documentElement.dataset.uiScale = '${size}'; const h = document.getElementById('mission-hud'); h.style.display = 'block'
+        await js(`(() => { __applyUiScale(${size === 'big' ? 140 : 100}); const h = document.getElementById('mission-hud'); h.style.display = 'block'
           h.querySelector('.hud-text').textContent = '12.48 km (48.73 km) · stop 2 of 4: Hollis Feed and Seed · due in 6h 30m'
           document.getElementById('rank-timer').style.display = 'block' })()`)
         await frames(10, 300)
@@ -1488,7 +1488,7 @@ const STEPS = [
       for (const [w, h] of VPS) {
         await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
         for (const sc of ['small', 'big']) {
-          await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+          await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(500)
           const sh = await client.cmd('Page.captureScreenshot', { format: 'png' })
           writeFileSync(`wip/ui-1117/${sc}-${name}-${w}.png`, Buffer.from(sh.result.data, 'base64'))
           if (sc !== 'big') continue
@@ -1538,7 +1538,7 @@ const STEPS = [
     if (await js('window.__vs.parked') === false) await park(true)
     await tap('Tab'); await sleep(300)
     if (await js('document.getElementById("inv-screen").classList.contains("open")')) { await each('inventory'); await tap('Tab') }
-    await js('document.documentElement.dataset.uiScale = "small"')
+    await js('__applyUiScale(100)')
   }],
   ['service', async () => {
     // SM-3: park at an auto shop → the service screen; both tabs render; Esc closes it.
@@ -1852,7 +1852,7 @@ const STEPS = [
     const rows = [], bad = []
     for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
       await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
-      await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+      await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(500)
       if (process.env.TOAST_NODOCK) await js("document.body.style.removeProperty('--dock-b')")   // the BEFORE: the toasts as they sat without the dock offset
       for (const open of ['none', 'diag', 'map']) {
         if (open === 'diag') await tap('v')
@@ -1873,7 +1873,7 @@ const STEPS = [
     }
     // BUG-297 (DEC-607): a toast fired with a window open is QUEUED (not visible), and shows, in the order fired, when the last window closes.
     const T = id => js(`(() => { const e = document.getElementById('${id}'); return e.style.opacity === '1' && getComputedStyle(e).visibility === 'visible' })()`)
-    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"'); await sleep(300)
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('__applyUiScale(100)'); await sleep(300)
     const shot = async n => { if (!process.env.TOAST_SHOTS) return; const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, n + '.png'), Buffer.from(sh.result.data, 'base64')) }
         for (const open of ['diag', 'map']) {
       await tap(open === 'diag' ? 'v' : 'm'); await sleep(400)
@@ -1889,7 +1889,7 @@ const STEPS = [
     }
     if (process.env.TOAST_LOG) console.log(rows.join('\n'))
     check(!bad.length, `${bad.length} of ${rows.length}: ${bad[0]}`)
-    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"')
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('__applyUiScale(100)')
     console.log(`  toasts: ${rows.length} samples, none over a window or the dock`)
   }],
   ['towCard', async () => {
@@ -1920,7 +1920,7 @@ const STEPS = [
       check(await js('window.__vs.parked'), 'the truck did not park')
       for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
         await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
-        await js(`document.documentElement.dataset.uiScale = '${sc}'`)
+        await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`)
         for (const list of ['hud-list', 'hud-menu-on']) {
           await js(`document.body.classList.add('${list}')`)
           await js('document.getElementById("recovery-icon").click()')
@@ -1938,7 +1938,7 @@ const STEPS = [
       }
     }
     await client.cmd('Emulation.clearDeviceMetricsOverride', {})
-    await js('document.documentElement.dataset.uiScale = "small"')
+    await js('__applyUiScale(100)')
     check(over.length === 0, `BUG-293: the Recovery card overlaps: ${over.join(' | ')}`)
     await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')
     await js('window.__mission().exit()')
@@ -2719,7 +2719,7 @@ const STEPS = [
     const gateShot = async (name) => { if (!process.env.GATE_SHOTS) return; mkdirSync(process.env.GATE_SHOTS, { recursive: true })
       const was = await js('document.documentElement.dataset.uiScale')
       for (const sc of ['small', 'big']) {   // FEAT-248: both UI sizes
-        await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(400)
+        await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(400)
         writeFileSync(join(process.env.GATE_SHOTS, `${name}-${sc}.png`), Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
       await js(`document.documentElement.dataset.uiScale = '${was}'`) }
     // FEAT-305 look sheet: one frame as it stands (no UI-size pass), and a gateShot with the pad's halves showing
