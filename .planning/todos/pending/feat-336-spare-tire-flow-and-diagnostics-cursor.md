@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-336: Spare tire in fewer presses; diagnostics menu cursor predictable
 
 ## Next steps
-Owner (DEC-612): try the three navigation prototypes with his own pad (branch `proto/feat-336-diag-nav`, Vite :3897, `?diagnav=1|2|3`; comparison below) and pick one. Then an agent makes the pick the default, deletes the switch and the other two, moves the stale-start fix into menu-nav's `sync()`, and rewrites pad-e2e's diagnostics walk for it.
+Owner look at the landed Systems tabs (DEC-623) on branch `land/feat-336-systems-tabs` (Vite :3917), paper and dark looks, Small and Big UI; then land. Open owner call: yellow (worn) vs orange (damaged) on paper is still a near-lightness pair at full opacity (see the 2026-12-03 Log entry), so a second step (colour or stroke) is his.
 
 ## Summary
 Owner: "Changing a spare tire takes too many button clicks and when you select the tire the confirmation button is hard to navigate to because of the density of the vehicle diagnostics menu. I think we should clean up the vehicle diagnostics menu and make the cursor movement more predictable. I also think when you're applying a spare it should limit you to just choosing the four tires. You shouldn't be able to select anything else, so it's easier to get that done."
@@ -59,7 +59,9 @@ Pictures (damaged truck, cursor on tire RL; the swap picker open with the cursor
 
 ## Tracker
 - [x] Three navigation prototypes behind `?diagnav=1|2|3`, press counts measured at 1600x900 and Big UI 1280x720 (DEC-612)
-- [ ] Owner picks one of the three (DEC-612)
+- [x] Owner picks one of the three (DEC-612): Systems tabs (DEC-623)
+- [x] Systems tabs are THE navigation: options 1 and 2, `?diagnav` and the FEAT-196 axle walk deleted; stale start fixed in menu-nav's `sync()`; pad-e2e walks the tabs
+- [x] Parts outside the open tab dimmed less (owner note 2026-12-03): opacity 0.3 to 0.75
 - [x] Applying a spare: only the four tires are selectable
 - [x] Fewer presses from "use spare" to done (count before/after)
 - [x] Cursor movement in the diagnostics menu is predictable (pad e2e)

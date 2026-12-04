@@ -427,7 +427,6 @@ html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-pick { flex: 1; min-height: 0; overflow-y: auto; }   /* the picker scrolls inside the drawing's height, with the same fade */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
 #dmg-screen .ds-list.more, #dmg-screen .ds-pick.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
-html[data-ui-scale=big] #dmg-screen .ds-pane { min-height: 0; }
 html[data-ui-scale=big] #dmg-screen .ds-svg { height: calc(27vh / var(--ui-zoom)); }
 html[data-ui-scale=big] #dmg-screen .ds-row { padding: 3px 8px; }
 html[data-ui-scale=big] #dmg-screen .dr-top { font-size: 12px; }
@@ -450,6 +449,13 @@ body.roamer #dmg-screen .ds-tab:hover { background: color-mix(in srgb, var(--r-i
 body.roamer #dmg-screen .ds-tab.on { color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); border-color: var(--r-ink); }
 #dmg-screen:not(.picking) .ds-part.ds-off { opacity: 0.75; }   /* owner 2026-12-03: at 0.3 worn (mustard) and damaged (orange) blurred on paper; at 0.75 every band still reads */
 /* Big UI: the side column is only as tall as the drawing (contain: size above), the description under both. */
+/* FEAT-336: at Big UI the height goes to the list. A row is one line (its symptom lines read in the pane right under it, for the
+   cursor's part), the pane's name and % share a line, and the pane holds the tallest description (tire FL, damaged), so the card
+   neither leaves the screen nor resizes as the cursor moves. */
+html[data-ui-scale=big] #dmg-screen .ds-list .dr-sym { display: none; }
+html[data-ui-scale=big] #dmg-screen .ds-pane { line-height: 1.35; min-height: 0; }
+html[data-ui-scale=big] #dmg-screen:not(.picking) .ds-pane { min-height: 16em; }
+html[data-ui-scale=big] #dmg-screen .ds-pane :is(.dt-name, .dt-pct) { display: inline-block; margin-right: 10px; }
 html[data-ui-scale=big] #dmg-screen:not(.picking) .ds-side { height: auto; }
 /* The swap picker at Big UI takes the column's full height (the pane, short in pick mode, moves under the drawing),
    so its corners and actions show at once and nothing scrolls; the picked corner reads as picked. */
