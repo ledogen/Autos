@@ -144,6 +144,12 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const mod = readFileSync(new URL('../src/rank-timer.js', import.meta.url), 'utf8')
   check('rank-timer.js imports nothing', !/^\s*import\s/m.test(mod))
   check('all three scrollers use tapeX', (hud.match(/tapeX\(/g) ?? []).length >= 3)
+  // BUG-303: a rank missed (the letter under the arrow gets worse) plays the SYNTHESIZED glass break, not the FEAT-345 mug sample.
+  check('rank missed calls the synth playGlassBreak on a letter change, never a sample',
+    /f\.letter !== _rtLetter\) playGlassBreak\(\)/.test(block) && !/playSample|rank-missed/.test(hud))
+  const glass = readFileSync(new URL('../src/glass-audio.js', import.meta.url), 'utf8')
+  check('glass-audio.js exports playGlassBreak and holds the synth voices (thunk, pop, crumble, tinkle)',
+    /export function playGlassBreak/.test(glass) && /createOscillator/.test(glass) && /GRAINS/.test(glass) && !/playSample/.test(glass))
 }
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)

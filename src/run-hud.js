@@ -12,7 +12,7 @@ import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
 import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'
-import { playSample } from './sample-audio.js'
+import { playGlassBreak } from './glass-audio.js'
 
 let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp
 export function initRunHud (deps) {
@@ -224,8 +224,8 @@ export function _updateRankTimer () {
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
   _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
-  // FEAT-345: the old tile-shatter's event (FEAT-87, a line goes past) takes the recorded mug break, once per rank missed. Gain 0.8 is a guess (as money/paying).
-  if (_rtLetter && f.letter !== _rtLetter) playSample('money/rank-missed', { gain: 0.8 })
+  // BUG-303: a line went past (FEAT-87's event) = the synthesized side-window break, once per rank missed (owner 2026-12-03: preferred over the FEAT-345 mug sample).
+  if (_rtLetter && f.letter !== _rtLetter) playGlassBreak()
   _rtLetter = f.letter
   // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
   // re-trigger it). Both fire once, on the crossing frame.
