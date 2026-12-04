@@ -23,8 +23,8 @@ Owner, 2026-12-03: "We lost the heartbeat sound and I realize I prefer the synth
 
 ## Tracker
 - [x] Rank break: cause found (a44bc4bc / a02743a6), restored, gate asserts in test/rank-timer.mjs
-- [ ] Heartbeat: waits on the owner (DEC-560 conflict)
-- [ ] Nobody has listened to the restored break
+- [x] Heartbeat: restored as it was, sound only (DEC-627): `src/heartbeat-audio.js` (the pre-dd023daf file, kick 150 → 45 Hz over 70 ms, 0.32 s body, 15 ms click, lub + dub 0.14 s later at 0.7, peak gain 0.6); `intensity`/`heavy`/`heartbeatStep` in `src/rank-timer.js`; `run-hud.js` plays it on whichever bar shows; gate section 7 in `test/rank-timer.mjs`
+- [ ] Nobody has listened to the restored break or the heartbeat
 
 ## Decisions
 To check by the lane.
@@ -39,5 +39,6 @@ None yet.
 To be found.
 
 ## Log
+- 2026-12-04 — lane land/bug-303-heartbeat: DEC-627 ruled the heartbeat back. Removed by dd023daf (FEAT-342 stage 3, file deleted, driver gone from main.js). Cue as it was: one oscillator, 0.8 Hz (48 bpm) to 140 bpm ∝ intensity² over the last escalateS = 10 s before the next line, kick on each phase peak, level (0.35 + 0.65·intensity) × 1 heavy (bonus gate, C/D) or × 0.5. Not owner-heard.
 - 2026-12-03 — lane land/bug-302-303-audio: rank break restored; heartbeat held on DEC-560.
 - 2026-12-03 — minted from the owner's inbox note.

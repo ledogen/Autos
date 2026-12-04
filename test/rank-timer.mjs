@@ -16,7 +16,7 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
 import { bonusEarned } from '../src/economy.js'
 import { readFileSync } from 'node:fs'
@@ -150,6 +150,33 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const glass = readFileSync(new URL('../src/glass-audio.js', import.meta.url), 'utf8')
   check('glass-audio.js exports playGlassBreak and holds the synth voices (thunk, pop, crumble, tinkle)',
     /export function playGlassBreak/.test(glass) && /createOscillator/.test(glass) && /GRAINS/.test(glass) && !/playSample/.test(glass))
+}
+
+// ── 7. the heartbeat (BUG-303, DEC-627): only in the last escalateS seconds before a line ─────────
+{
+  const L = rankTimerLayout(PAR, T, 'S')
+  const lines = [T.S * PAR, T.A * PAR, T.B * PAR, T.C * PAR]
+  const dt = 1 / 60
+  let phase = 0, beats = []
+  for (let e = dt; e < PAR + 20; e += dt) {
+    const f = rankTimerFrame(L, e, e - dt)
+    const h = heartbeatStep(phase, f.intensity, dt, f.heavy)
+    phase = h.phase
+    const ahead = lines.map(t => t - e).find(d => d > 0)   // seconds to the next line, undefined in D
+    if (h.beat) beats.push({ e, ahead, level: h.level })
+  }
+  check('no beat further than escalateS from a line, none in D', beats.length > 0 && beats.every(b => b.ahead !== undefined && b.ahead <= P.escalateS))
+  for (const t of lines) {
+    const w = beats.filter(b => b.e > t - P.escalateS && b.e <= t)
+    check(`heartbeat fires before the ${(t / PAR).toFixed(2)}×par line (${w.length} beats)`, w.length >= 3)
+  }
+  const before = beats.filter(b => b.e <= lines[0])
+  check('level rises toward the line; a light line is half as loud as a heavy one',
+    before.at(-1).level > before[0].level && heartbeatStep(0, 1, 0.01, false).level === 0.5 && heartbeatStep(0, 1, 0.01, true).level === 1)
+  check('calm resets the phase and is silent', heartbeatStep(5, 0, dt, true).phase === 0 && !heartbeatStep(5, 0, dt, true).beat)
+  const hud = readFileSync(new URL('../src/run-hud.js', import.meta.url), 'utf8')
+  check('run-hud plays the heartbeat on a beat; no glow or tile returned',
+    /if \(hb\.beat\) playHeartbeat\(hb\.level\)/.test(hud) && !/boxShadow|rt-shard|letterBox/.test(hud))
 }
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)

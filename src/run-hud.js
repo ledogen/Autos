@@ -11,8 +11,9 @@ import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
-import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from './rank-timer.js'
+import { RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
 import { playGlassBreak } from './glass-audio.js'
+import { playHeartbeat } from './heartbeat-audio.js'   // BUG-303 / DEC-627
 
 let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp
 export function initRunHud (deps) {
@@ -83,8 +84,8 @@ const _hmTopH = () => DAY_PARAMS.satietyCapH
 // because the creep IS the display. It sits in the job block (bottom left) with the other two scrollers.
 //
 // Binding (SM-INV-3 as amended 2026-08-17; FEAT-87 rulings): NO digits on this surface — the only text is the letters on the
-// cells. Boundary proximity, never `3:41 remaining`. The creep toward the next cell is the only warning (DEC-555, DEC-560: no
-// glow, no heartbeat, no letter tile). The offer's bonus gate is a gold mark on the tape; crossing it plays the "bonus lost"
+// cells. Boundary proximity, never `3:41 remaining`. The creep toward the next cell and the heartbeat in the last escalateS
+// seconds before a line are the warning (DEC-555, DEC-560: no glow, no letter tile; DEC-627: the heartbeat is back). The offer's bonus gate is a gold mark on the tape; crossing it plays the "bonus lost"
 // beat, crossing the C/D line "too slow". Both are display only — the payout underneath is the same continuous line (SM-INV-4).
 //
 // NOT ON SCREEN UNTIL IT MATTERS [owner, 2026-10-01]: the bar shows RT.appearS seconds before the S/A line (rank-timer.js `shown`)
@@ -96,7 +97,7 @@ const _hmTopH = () => DAY_PARAMS.satietyCapH
 // no gate (rounds carry no bonus item).
 const RT = RANK_TIMER_PARAMS
 let _rtEls = null, _rtKey = null, _rtLayout = null, _rtPrev = -1
-let _rtBeatT = 0, _rtShown = false
+let _rtBeatT = 0, _rtShown = false, _rtPhase = 0, _rtLastNow = 0   // the heartbeat oscillator's phase and last hot frame (0 = calm)
 let _rtLetter = null   // FEAT-345: the band last seen under the arrow; a worse one = a line went past
 let _rtNearKey = null, _rtNear = false   // R-22: the near-the-goal latch, per job
 function _rankTimerSource () {
@@ -230,6 +231,10 @@ export function _updateRankTimer () {
   // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
   // re-trigger it). Both fire once, on the crossing frame.
   const now = performance.now() / 1000
+  // BUG-303 / DEC-627: the heartbeat returns, sound only. Calm (`_rtLastNow` 0) steps with dt 0; the pause-safe dt cap is the old one.
+  const hb = heartbeatStep(_rtPhase, f.intensity, _rtLastNow ? Math.min(0.1, now - _rtLastNow) : 0, f.heavy, RT)
+  _rtPhase = hb.phase; _rtLastNow = f.intensity > 0 ? now : 0
+  if (hb.beat) playHeartbeat(hb.level)
   if (f.lost || f.slow) {
     E.root.classList.remove('rt-lost', 'rt-slow')
     void E.root.offsetWidth    // restart the CSS animation if a beat is already playing
