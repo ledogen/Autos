@@ -1,10 +1,9 @@
-// test/crank-sounds.mjs — BUG-294: while the starter cranks, the recorded Tacoma crank (starter-1-crank-head +
-// starter-2-chugs) AND the engine-sim's unfired "motoring" rows sound. The rows tick under the Tacoma take at
+// test/crank-sounds.mjs — BUG-294: while the starter cranks, the recorded Tacoma chugs (starter-2-chugs, started
+// on the press 12 ms in; the spin-up head is not played) AND the engine-sim's unfired "motoring" rows sound. The rows tick under the Tacoma take at
 // 10-13 Hz; the owner heard it and ruled the starter over the tick fine (2026-12-03), so they play again.
 // Drives engine-audio.js against a recording fake AudioContext, then walks the node graph from every started
 // source to the destination, multiplying the gains' targets: a source counts as AUDIBLE when its path is open.
-// Also proves the head is played from past its leading silence (13.7 ms, measured) and the check can fail
-// (silent before the key turns).
+// Also proves the loop starts on the press and the check can fail (silent before the key turns).
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -23,7 +22,7 @@ class Param { constructor (v = 0) { this.value = v } setTargetAtTime (v) { this.
 const PARAMS = new Set(['gain', 'frequency', 'Q', 'detune', 'playbackRate', 'delayTime', 'threshold', 'knee', 'ratio', 'attack', 'release'])
 function node (kind) {
   const params = {}, outs = []
-  const n = new Proxy({ kind, outs, connect (o) { outs.push(o); return o }, disconnect () {}, start (when, off) { n.started = true; n.startOffset = off }, stop () {}, setPeriodicWave () {} }, {
+  const n = new Proxy({ kind, outs, connect (o) { outs.push(o); return o }, disconnect () {}, start (when, off) { n.started = true; n.startWhen = when; n.startOffset = off }, stop () {}, setPeriodicWave () {} }, {
     get: (t, k) => k in t || !PARAMS.has(k) ? t[k] : (params[k] ??= new Param(k === 'gain' ? 1 : 0)),
     set: (t, k, v) => { t[k] = v; return true },
   })
@@ -68,12 +67,13 @@ let fail = 0
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fail++ }
 
 check(audible().length === 0, `silent before the key turns (audible: ${audible().join(', ') || 'none'})`)
+const crankAt = clock
 for (let i = 0; i < 60; i++) { E.startCrankAudio(230); tick(230, false, false) }
 const cranking = [...new Set(audible())].sort()
-check(cranking.includes('starter-1-crank-head.flac') && cranking.includes('starter-2-chugs.flac'), `cranking: the recorded crank plays (audible: ${cranking.join(', ') || 'none'})`)
+check(cranking.includes('starter-2-chugs.flac') && !cranking.includes('starter-1-crank-head.flac'), `cranking: the recorded chugs play, not the spin-up head (audible: ${cranking.join(', ') || 'none'})`)
 check(cranking.some(t => /vulcan30_(crank|\d+_motor)/.test(t)), 'cranking: the engine-sim motoring rows play under it (BUG-294, owner 2026-12-03)')
-const head = all.find(n => n.started && n.buffer?.tag === 'starter-1-crank-head.flac')
-check(head && head.startOffset > 0.012 && head.startOffset < 0.0137, `the head starts past its 13.7 ms of leading silence (offset ${head?.startOffset})`)
+const chug = all.find(n => n.started && n.buffer?.tag === 'starter-2-chugs.flac')
+check(chug && chug.startOffset === 0.012 && chug.startWhen === crankAt, `the chug loop starts on the press (at ${chug?.startWhen} vs ${crankAt}), 12 ms in: its first chug (58 ms in the take) lands at once (offset ${chug?.startOffset})`)
 E.stopCrankAudio()
 for (let i = 0; i < 60; i++) tick(300, false, true)
 const off = audible().filter(t => /vulcan30_(crank|\d+_motor)/.test(t))

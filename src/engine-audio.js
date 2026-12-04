@@ -609,8 +609,8 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 //
 // STARTER: two recorded layers. The ENGINE being dragged over compression is the engine-sim crank take
 // (updateBake above, through the exhaust like every other loop). The STARTER MOTOR itself is the owner's
-// Tacoma cold-start recording (FEAT-344, cut in three on the FEAT-120 card): the key click and starter
-// engaging (starter-1-crank-head), then two chugs LOOPED for as long as the crank lasts (the crank time
+// Tacoma cold-start recording (FEAT-344, cut in three on the FEAT-120 card): two chugs LOOPED from the press
+// for as long as the crank lasts (starter-2-chugs; the spin-up hum before them, starter-1-crank-head, is not played; the crank time
 // is the game's: ignitionCatchTime 0.25 s new → 2.0 s worn), then the catch and flare (starter-3-catch,
 // playCatchAudio). The loop plays at playbackRate = rpm / STARTER_REF_RPM, so it tracks the live crank
 // speed. main.js hands in the STARTER's speed, not the engine's: past starterFreeRPM the overrunning
@@ -621,7 +621,12 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // The pinion-out click on release stays synthesized. Key-off is the recorded keyoff take
 // (playKeyOffAudio); the coast-down rows in updateBake carry on underneath it.
 
-const HEAD_LEAD_S = 0.013     // starter-1-crank-head opens with 13.7 ms of digital silence (measured, BUG-294): skip it so the key click lands on the press
+// BUG-294 (owner 2026-12-04: "retrim the starter sample. To my ear the sound of it starting to crank is after the
+// beginning of the clip"). Measured on the Tacoma take (5 ms rms): 10 ms of digital silence, then a -42 dB spin-up hum
+// to 60 ms, and the FIRST CHUG (rms -30 dB, 12 dB up) at ~58 ms = 13 ms into the chug loop. The head (0-45 ms) is that
+// hum, -53 dBFS at the bus, inaudible under the chugs, and is no longer played. The loop starts 12 ms in, so the first
+// chug lands on the press; its second pass wraps to 0 (the loop is 0-80 ms, join jump 0.00 of one sample step).
+const CHUG_LEAD_S = 0.012
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
 const STARTER_LEVEL = 0.35    // default starter-motor level slider (STARTER_GAIN_DB below is its level)
 // Both crank layers play no slower than this. The crank spins up from 0 in the first ~100 ms, and
@@ -638,7 +643,7 @@ let crankOn = false      // level state, so the per-frame calls from main.js are
 // BUG-294 (owner 2026-12-02: starter and shutdown "too loud"). Measured at the world bus, default volume
 // 0.5: the chug loop sat at -34 dBFS rms and the key-off at -28, against an idle of -47. Set from the
 // idle: the crank about idle + 3 dB, the shutdown no louder than the idle it ends. A first setting for the ear.
-export const STARTER_GAIN_DB = -12   // head, chugs and catch at the default slider (was -1.9 dB, the old 0.8)
+export const STARTER_GAIN_DB = -12   // chugs and catch at the default slider (was -1.9 dB, the old 0.8)
 export const KEYOFF_GAIN_DB = -21.5  // the key-off take (was -1.9 dB)
 const dbLin = d => Math.pow(10, d / 20)
 const starterGain = () => volume * starterLevel / STARTER_LEVEL * dbLin(STARTER_GAIN_DB)
@@ -653,10 +658,8 @@ export function startCrankAudio (rpm = STARTER_REF_RPM) {
   if (!enabled || !getAudioContext(false) || !audioClockLive()) return
   if (starterLoop) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
   if (crankOn) return
-  const head = playSample('engine/starter-1-crank-head', { gain: starterGain(), jitter: false, from: HEAD_LEAD_S })
-  if (!head) return   // takes not decoded yet: try again next frame
-  crankOn = true
-  starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), at: head.dur })
+  starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), from: CHUG_LEAD_S })
+  crankOn = !!starterLoop   // takes not decoded yet: try again next frame
 }
 
 /** Key released off START (whether it caught or not). Idempotent. */
