@@ -92,7 +92,20 @@ Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> 
 - **Never push** without the owner's word: pushing deploys Pages. origin = d7dc18e1 (pushed 11-08 on the owner's
   word); every landing since is unpushed. `npm run test:all` before a push or on request (no known red since 11-01).
 - CPU: a shared 10-core Mac. Each lane ≤ 2 heavy processes; every headless Chrome through `tools/chrome-slot.sh`
-  (two machine-wide slots). For a batch of landings, call a landing window (lanes hold Chrome, gates and soaks).
+  (two machine-wide slots, first come first served). For a batch of landings, call a landing window.
+- **THE ORCHESTRATOR OWNS CHROME, AND EVERY JOB MUST WAKE IT (DEC-630, owner 2026-12-04).** Three rules, each from
+  a stall that cost a night:
+  1. **Never start a check detached.** `wip/smoke/night-chain.sh <suffix>`, `wip/smoke/main-check.sh <base>` and
+     every picture job are started with the Bash tool's `run_in_background: true`, never `(nohup … &)`. A detached
+     job ends by writing a file, which wakes nobody: on 12-04 five green branches sat five hours. A background
+     task re-invokes the orchestrator when it exits; land or resume in that same turn.
+  2. **Lanes never touch Chrome.** A lane hands back finished with a `BROWSER JOB:` command; the orchestrator runs
+     it through the slot as its own background task, looks at the result, and resumes the lane (SendMessage) only
+     if something needs fixing. Never brief a lane to smoke, shoot or "wait for the slot".
+  3. **Do not smoke twice.** The landing chain (smoke + pad on the branch tip) is the only branch smoke; then
+     one combined check of main per batch of merges. Order the queue by what unblocks the most.
+  Backstop only: an hourly CronCreate watcher (session-only; re-create it after a context break or a new
+  session) that reads the inbox, resumes any stopped lane with work unfinished, and lands what is green.
 
 ## The tracker (INFRA-11: local files, no artifact, no publish)
 - **The owner's page** is the dashboard's home tab, http://localhost:8010/ (`npm run dash`; a SessionStart hook
