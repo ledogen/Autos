@@ -1,6 +1,6 @@
 ---
 id: DEC-383
-status: standing
+status: superseded
 decided: 2026-11-17
 area: ui
 governs: FEAT-248, index.html, src/settings.js, UI-STYLE.md
