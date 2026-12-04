@@ -1724,10 +1724,16 @@ const SELECTORS = {
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
-  uiScale:      { name: 'UI size', opts: [['small', 'small'], ['big', 'big']] },   // FEAT-248: index.html `html[data-ui-scale=big]`
+  uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
 }
-document.documentElement.dataset.uiScale = _settings.uiScale   // FEAT-248: CSS does the rest
+/** FEAT-355: the UI size, percent. CSS zoom reads --ui-zoom; `data-ui-scale=big` (index.html) switches the re-flowed layouts on from 130 %. */
+function _applyUiScale (pct) {
+  document.documentElement.style.setProperty('--ui-zoom', pct / 100)
+  if (pct >= 130) document.documentElement.dataset.uiScale = 'big'; else delete document.documentElement.dataset.uiScale
+}
+_applyUiScale(_settings.uiScale)
+window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
 let _setupMode = 'story'   // FEAT-156: the new-game page's mode — 'story' | 'scenarios' | 'freeroam' | 'lab'
@@ -1769,7 +1775,7 @@ function _cycleSelector (b, dir) {
   if (set) set(next); else _settings[key] = next
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
-  if (key === 'uiScale') document.documentElement.dataset.uiScale = next
+  if (key === 'uiScale') _applyUiScale(next)
   if (key === 'padLayout') _syncPadLayout()
   _renderSelectors()
 }
