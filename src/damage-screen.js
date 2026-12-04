@@ -1,6 +1,6 @@
 /**
  * FEAT-90 — the player's damage screen: a top-down pictogram of the truck, every damageable part
- * shaded by its condition band (see BANDS), a list of the five worst parts beside it, plus the
+ * shaded by its condition band (see BANDS), its parts listed beside it in four system tabs (FEAT-336), plus the
  * icon in the top-right column that tells you when it is worth a look.
  *
  * This is the PLAYER surface. The diagnostic text readout (damage-hud.js) is the development
@@ -85,39 +85,29 @@ const BANDS = [
 export const bandColor = (c) => BANDS.find(b => c >= b.min).color
 /** Condition as the eye should read it: a flat tire is failing however much tread it has left. */
 const shownCond = (m, id) => (TRACKS[id].cls === 'tire' && m.flat[TRACKS[id].wheel] ? 0 : m.get(id))
-const LIST_ROWS = 5
 const PANE_EMPTY = '<div class="dp-empty">Point at a part, or move the cursor to it, for its condition.</div>'   // FEAT-342
 
-// ── FEAT-336 PROTOTYPE (owner 2026-12-03, DEC-612): three navigation models behind ?diagnav=1|2|3; absent = main's.
-// Plumbing for his pick only: the switch and the two models he does not choose are deleted when he picks.
-//   1 One list: every part in one list, worst first, ▴▾ only; Swap is the row above the first part; the drawing only lights.
-//   2 Round the truck: the cursor lives on the drawing; ◂▸ walk a fixed clockwise ring (drawn dashed), ▾ is Swap under it.
-//   3 Systems: ◂▸ pick a system tab (Wheels / Chassis / Engine / Body), ▴▾ the part inside it; Swap heads the Wheels tab.
-// In all three the ends hold (the side menu's rule, DEC-579), B leaves, and the cursor opens on the worst part.
-const DIAGNAV = +new URLSearchParams(globalThis.location?.search ?? '').get('diagnav') || 0
-/** Every track in one fixed order, grouped by system: option 1's order for sound parts and ties, option 3's tabs. */
+// FEAT-336 (DEC-612, DEC-623: the owner picked "Systems" of three prototypes): the parts sit in four system tabs over the
+// list. ◂ ▸ change tab (landing on its first part), ▴ ▾ walk its parts in a fixed order; Swap heads the Wheels tab. The ends
+// hold (the side menu's rule, DEC-579), B leaves from anywhere, and every open starts on the worst part, in its tab.
+/** Every track in one fixed order, grouped by system. */
 const ORDER = ['tireFL', 'tireFR', 'tireRL', 'tireRR', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR', 'alignFL', 'alignFR', 'alignRL', 'alignRR',
   'brakeFront', 'brakeRear', 'springFront', 'springRear', 'damperFront', 'damperRear',
   'engine', 'oil', 'airFilter', 'radiator', 'transmission', 'diff',
   'armorFront', 'armorLeft', 'armorRight', 'armorRear', 'headlightL', 'headlightR']
 const SYSTEMS = [['Wheels', 0, 12], ['Chassis', 12, 18], ['Engine', 18, 24], ['Body', 24, 30]]   // [tab, from, to) in ORDER
-/** Option 2: the drawn parts clockwise from the left side, one stop per track (.R = the right-hand shape of an axle's pair). */
-const RING = ['armorLeft', 'alignFL', 'tireFL', 'wheelFL', 'brakeFront', 'springFront', 'damperFront', 'headlightL', 'armorFront', 'radiator',
-  'headlightR', 'airFilter', 'engine', 'oil', 'tireFR', 'wheelFR', 'alignFR', 'armorRight', 'alignRR', 'tireRR', 'wheelRR',
-  'brakeRear.R', 'springRear.R', 'damperRear.R', 'armorRear', 'tireRL', 'wheelRL', 'alignRL']
-const NAV_HINT = ['', '▴ ▾ walk the parts, worst first', '◂ ▸ round the truck · ▾ swap', '◂ ▸ system · ▴ ▾ part']
+const tabOf = (id) => SYSTEMS.findIndex(([, a, b]) => ORDER.indexOf(id) >= a && ORDER.indexOf(id) < b)
+const NAV_HINT = '◂ ▸ system · ▴ ▾ part', PICK_HINT = '▴ ▾ choose · A picks'
 
 /** FEAT-126: a manualOnly track (the transmission) exists only on a truck with a manual fitted; FEAT-166:
  *  a clutchOnly track (the diff's packs) only with a clutch-type LSD. */
 const shown = (m, id) => (!TRACKS[id]?.manualOnly || m.manualBox) && (!TRACKS[id]?.clutchOnly || m.clutchDiff)
 
-/**
- * The `n` worst parts, a flat tire counting as zero: { id, label, c (its condition), color (its band) }.
- * The screen's list and FEAT-146's run summary read this one ranking, so the two never disagree.
- */
-export function worstParts (m, n) {
-  return Object.keys(TRACKS).filter(id => shown(m, id)).sort((a, b) => shownCond(m, a) - shownCond(m, b)).slice(0, n)
-    .map(id => ({ id, label: TRACKS[id].label, c: m.get(id), color: bandColor(shownCond(m, id)) }))
+/** The part the cursor opens on: the lowest % SHOWN (a flat tire reads 0), ties broken by ORDER, so two '100%' tires never
+ *  trade places on a 0.001 and a healthy truck opens on tire FL. */
+function worstPart (m) {
+  const p = (id) => Math.round(shownCond(m, id) * 100)
+  return ORDER.filter(id => shown(m, id)).reduce((w, id) => p(id) < p(w) ? id : w)
 }
 
 /**
@@ -381,7 +371,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen .ds-ticks { position: relative; height: 12px; margin-top: 5px; color: var(--text-faint); }
 #dmg-screen .ds-ticks span { position: absolute; transform: translateX(-50%); }
 /* Pick mode: only what the job can pick stays live (.pickable); the side column becomes the picker. */
-#dmg-screen.picking .ds-side > .ds-sub, #dmg-screen.picking .ds-list { display: none; }
+#dmg-screen.picking .ds-list { display: none; }
 #dmg-screen .ds-pick { display: none; flex-direction: column; gap: 4px; }
 #dmg-screen.picking .ds-pick { display: flex; }
 #dmg-screen.picking .ds-part:not(.pickable), #dmg-screen.picking .ds-hit:not(.pickable),
@@ -410,19 +400,20 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
    the part's detail (.ds-pane) directly under the list. One layout; the pane replaced the old hover card. */
 #dmg-screen .ds-body { display: grid; grid-template-columns: 300px 360px; grid-template-areas: "fig side" "fig pane"; gap: 4px 18px; align-items: start; }
 #dmg-screen .ds-pane { grid-area: pane; font: 12px/1.45 var(--font); color: var(--text); padding: 8px 10px 8px 12px;
-  border: 1px solid var(--line); border-left: 6px solid var(--r-ink, var(--line)); min-height: 4.4em; box-sizing: border-box; }
+  border: 1px solid var(--line); border-left: 6px solid var(--r-ink, var(--line)); min-height: 21em; box-sizing: border-box; }   /* FEAT-336: as tall as the longest description, so the cursor never resizes the card */
 #dmg-screen .ds-pane .dt-pct { font-size: 16px; font-weight: bold; margin-right: 8px; }
 #dmg-screen .ds-pane .dt-name { font-weight: 700; }
 #dmg-screen .ds-pane .dt-extra { color: var(--bad-text); }
 #dmg-screen .ds-pane .dt-why { margin-top: 4px; color: var(--text-dim); }
 #dmg-screen .ds-pane .dp-empty { color: var(--text-dim); }
-#dmg-screen .ds-list { padding: 4px 0 2px; margin: -4px 0 0; flex: 1; display: flex; flex-direction: column; }   /* 4 px of air above: the focus ring is never clipped */
-#dmg-screen .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); padding: 8px 10px;
-  flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
+/* FEAT-336: the open tab's parts scroll in a fixed height; 4 px of air round them, so the cursor ring is never clipped. */
+#dmg-screen .ds-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; margin: -4px; }
+#dmg-screen .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); padding: 4px 10px;
+  scroll-margin: 6px 0 26px; }   /* the cursor never stops under the .more fade */
 #dmg-screen .ds-row:last-child { border-bottom-color: transparent; }
 body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
 #dmg-screen .dr-top { font-size: 14px; }
-/* The legend sits UNDER the truck, as wide as the drawing; a short list fills its column: the rows share the height. */
+/* The legend sits UNDER the truck, as wide as the drawing. */
 #dmg-screen .ds-fig { grid-area: fig; align-self: center; display: flex; flex-direction: column; justify-self: center; }
 #dmg-screen .ds-fig .ds-legend { margin-top: 6px; }
 #dmg-screen .ds-svg { height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
@@ -435,7 +426,6 @@ html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 
 html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-pick { flex: 1; min-height: 0; overflow-y: auto; }   /* the picker scrolls inside the drawing's height, with the same fade */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
-html[data-ui-scale=big] #dmg-screen .ds-list { min-height: 0; overflow-y: auto; }
 #dmg-screen .ds-list.more, #dmg-screen .ds-pick.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
 html[data-ui-scale=big] #dmg-screen .ds-pane { min-height: 0; }
 html[data-ui-scale=big] #dmg-screen .ds-svg { height: calc(27vh / var(--ui-zoom)); }
@@ -443,40 +433,30 @@ html[data-ui-scale=big] #dmg-screen .ds-row { padding: 3px 8px; }
 html[data-ui-scale=big] #dmg-screen .dr-top { font-size: 12px; }
 html[data-ui-scale=big] #dmg-screen .dr-sym { line-height: 1.2; margin-top: 0; }
 html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
-/* FEAT-336 prototype (?diagnav=N). 1 and 3: the list scrolls in a fixed height, so moving the cursor never resizes the card. */
+/* FEAT-336 (DEC-623): the system tabs. The list scrolls in a fixed height, so moving the cursor never resizes the card. */
 #dmg-screen .ds-keys { font-size: 12px; color: var(--text-dim); align-self: center; margin-right: auto; }
-#dmg-screen.nav1:not(.picking) .ds-side, #dmg-screen.nav3:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 90px); }
-#dmg-screen.nav1:not(.picking) .ds-list, #dmg-screen.nav3:not(.picking) .ds-list { flex: 1; min-height: 0; overflow-y: auto; display: block; }
-#dmg-screen.nav1 .ds-row, #dmg-screen.nav3 .ds-row { padding: 4px 10px; scroll-margin: 6px 0 26px; }   /* the cursor never stops under the .more fade */
-#dmg-screen.nav1:not(.picking) .ds-list, #dmg-screen.nav3:not(.picking) .ds-list { padding: 4px; margin: -4px; }   /* room for the cursor ring inside the scroller */
+#dmg-screen:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 90px); }
 /* The cursor's part on the drawing wears the cursor ring too (the list leads, the drawing shows where). */
-#dmg-screen.nav1 .ds-part.hot, #dmg-screen.nav3 .ds-part.hot { outline: 2px solid var(--accent-system); outline-offset: 2px; }
-body.roamer #dmg-screen.nav1 .ds-part.hot, body.roamer #dmg-screen.nav3 .ds-part.hot { outline-color: var(--r-ink); }
-#dmg-screen.nav1 .ds-swap, #dmg-screen.nav3 .ds-swap { order: -1; margin: 0 0 6px; }
-#dmg-screen.nav1 .ds-pane, #dmg-screen.nav3 .ds-pane { min-height: 21em; }
+#dmg-screen .ds-part.hot { outline: 2px solid var(--accent-system); outline-offset: 2px; }
+body.roamer #dmg-screen .ds-part.hot { outline-color: var(--r-ink); }
+#dmg-screen .ds-swap { order: -1; margin: 0 0 6px; }
 #dmg-screen.picking .ds-tabs { display: none; }
-#dmg-screen .ds-sep { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); padding: 6px 10px 2px; }
 #dmg-screen .ds-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
-#dmg-screen .ds-tab { flex: 1; font: 12px var(--font); color: var(--text-body); background: transparent; border: 1px solid var(--line-control);
-  border-bottom: 4px solid var(--ds-sound); border-radius: 0; padding: 4px 2px; cursor: pointer; }
+#dmg-screen .ds-tab { flex: 1; font: 12px var(--font); text-align: center; color: var(--text-body); border: 1px solid var(--line-control);
+  border-bottom: 4px solid var(--ds-sound); padding: 4px 2px; cursor: pointer; transition: background 0.1s, border-color 0.1s; }
+#dmg-screen .ds-tab:hover { background: rgba(255,255,255,0.09); border-top-color: var(--line-hover); border-left-color: var(--line-hover); border-right-color: var(--line-hover); }
 #dmg-screen .ds-tab.on { font-weight: 800; color: var(--text-bright); background: rgba(255,255,255,0.12); }
+body.roamer #dmg-screen .ds-tab:hover { background: color-mix(in srgb, var(--r-ink) 7%, transparent); }
 body.roamer #dmg-screen .ds-tab.on { color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); border-color: var(--r-ink); }
-#dmg-screen.nav3:not(.picking) .ds-part.ds-off { opacity: 0.3; }
-/* 2: Swap sits under the drawing (▾ from any part), the ring is drawn dashed round the truck. */
-#dmg-screen.nav2 .ds-body { grid-template-areas: "fig side" "fig pane" "act pane"; }
-#dmg-screen.nav2 .ds-body > .ds-swap { grid-area: act; justify-self: center; width: auto; margin-top: 4px; }
-html[data-ui-scale=big] #dmg-screen.nav2 .ds-body { grid-template-areas: "fig side" "act side" "pane pane"; }
-#dmg-screen .ds-ring { fill: none; stroke: var(--text-faint); stroke-width: 1; stroke-dasharray: 2 4; }
-#dmg-screen .ds-ring-arrow { fill: var(--text-faint); }
-#dmg-screen.picking .ds-ring, #dmg-screen.picking .ds-ring-arrow { opacity: 0.25; }
-html[data-ui-scale=big] #dmg-screen.nav1:not(.picking) .ds-side, html[data-ui-scale=big] #dmg-screen.nav3:not(.picking) .ds-side { height: auto; }
-html[data-ui-scale=big] #dmg-screen.nav1 .ds-pane, html[data-ui-scale=big] #dmg-screen.nav3 .ds-pane { min-height: 0; }
-/* The swap picker, all three: at Big UI it takes the column's full height (the pane, short in pick mode, moves under the drawing),
+#dmg-screen:not(.picking) .ds-part.ds-off { opacity: 0.3; }
+/* Big UI: the side column is only as tall as the drawing (contain: size above), the description under both. */
+html[data-ui-scale=big] #dmg-screen:not(.picking) .ds-side { height: auto; }
+/* The swap picker at Big UI takes the column's full height (the pane, short in pick mode, moves under the drawing),
    so its corners and actions show at once and nothing scrolls; the picked corner reads as picked. */
-html[data-ui-scale=big] #dmg-screen:is(.nav1, .nav2, .nav3).picking .ds-body { grid-template-areas: "fig side" "pane side"; }
-html[data-ui-scale=big] #dmg-screen:is(.nav1, .nav2, .nav3).picking .ds-side { contain: none; }
-html[data-ui-scale=big] #dmg-screen:is(.nav1, .nav2, .nav3).picking .ds-pick { overflow: visible; mask-image: none; }
-body.roamer #dmg-screen:is(.nav1, .nav2, .nav3) .ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }
+html[data-ui-scale=big] #dmg-screen.picking .ds-body { grid-template-areas: "fig side" "pane side"; }
+html[data-ui-scale=big] #dmg-screen.picking .ds-side { contain: none; }
+html[data-ui-scale=big] #dmg-screen.picking .ds-pick { overflow: visible; mask-image: none; }
+body.roamer #dmg-screen .ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }
 `
 
 export class DamageScreen {
@@ -528,30 +508,21 @@ export class DamageScreen {
       + `<div class="ds-head"><span class="ds-title"></span></div>`
       + `<div class="ds-body"><div class="ds-fig">${buildPictogram()}<div class="ds-legend">${buildLegend()}</div></div>`
       + `<div class="ds-pane"></div>`
-      + `<div class="ds-side"><div class="ds-sub">Worst parts</div><div class="ds-list"></div><div class="ds-pick"></div>`
+      + `<div class="ds-side"><div class="ds-tabs" role="tablist">`
+      + SYSTEMS.map(([n], i) => `<div class="ds-tab" role="tab" data-act="dtab" data-i="${i}">${n}</div>`).join('')   // not a button: not a cursor stop, ◂ ▸ change it
+      + `</div><div class="ds-list"></div><div class="ds-pick"></div>`
       + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
       + `</div></div>`
       + BACK_BUTTON
       + `</div>`
     document.body.appendChild(this.screen)
+    this.screen.querySelector('.card-foot').insertAdjacentHTML('afterbegin', `<span class="ds-keys"></span>`)
+    this.keysEl = this.screen.querySelector('.ds-keys')
+    this._tabs = [...this.screen.querySelectorAll('.ds-tab')]
+    this._tab = 0
+    this._start = null   // the worst part at open: the list row the cursor starts on (data-primary)
     this.parts = [...this.screen.querySelectorAll('[data-track]')]   // pictogram only: the list is still empty
-    // FEAT-196 (owner, 2026-11-12): ←/→ on the pad walk each axle in the diagram's order, inside out —
-    // damper, spring, body, brake, tire, wheel — instead of by distance, where a tire and its wheel share
-    // a centre and the body side's centre is mid-truck. menu-nav.js asks the card through navStep.
-    const at = (t, side = 0) => this.screen.querySelectorAll(`.ds-part[data-track="${t}"]`)[side]   // a shared axle part: left first
-    this._navRows = ['Front', 'Rear'].map((ax) => {
-      const c = ax[0], half = (s, side) => [`damper${ax}`, `spring${ax}`, `armor${s}`, `brake${ax}`].map(t => at(t, t.startsWith('armor') ? 0 : side))
-      return [at(`wheel${c}L`), at(`tire${c}L`), ...half('Left', 0).reverse(), ...half('Right', 1), at(`tire${c}R`), at(`wheel${c}R`)]
-    })
-    this._navRow = this._navRows[0]
-    this.screen.navStep = (el, dx, dy) => {
-      if (dy) return null
-      const rows = this._navRows.filter(r => r.includes(el))   // a body side is on both axles: stay on the last
-      if (!rows.length) return null
-      const row = this._navRow = rows.includes(this._navRow) ? this._navRow : rows[0]
-      const live = row.filter(p => p === el || !this._job || p.classList.contains('pickable'))   // pick mode: only what it offers
-      return live[live.indexOf(el) + dx] ?? null
-    }
+    this.screen.navStep = (el, dx, dy) => this._step(el, dx, dy)   // menu-nav.js asks the card for every D-pad / arrow step
     this.listEl = this.screen.querySelector('.ds-list')
     this.listEl.addEventListener('scroll', () => this._cue())
     this.pickEl = this.screen.querySelector('.ds-pick')
@@ -570,9 +541,9 @@ export class DamageScreen {
       if (e.target === this.screen) this.close()
       else if (this._job) this._onPick(e)
       else if (e.target.closest('[data-act="swap"]')) this.onSwap?.()
-      else if (e.target.closest('[data-act="dtab"]')) this._setTab(+e.target.closest('[data-act="dtab"]').dataset.i)   // FEAT-336 prototype 3
+      else if (e.target.closest('[data-act="dtab"]')) this._setTab(+e.target.closest('[data-act="dtab"]').dataset.i)
+      else if (e.target.closest('svg [data-track]')) this._setTab(tabOf(e.target.closest('[data-track]').dataset.track))   // a click on the drawing opens that part's tab
     })
-    if (DIAGNAV) this._protoInit()
 
     // The detail pane follows the hovered part.
     this.screen.addEventListener('mousemove', (e) => {
@@ -604,22 +575,28 @@ export class DamageScreen {
   open () {
     this.isOpen = true
     this.titleEl.textContent = this._job?.title ?? 'Vehicle condition'
-    if (DIAGNAV) this._protoOpen()
-    this.screen.querySelector('.ds-swap').style.display = this.onSwap && !this._job && (DIAGNAV !== 3 || this._tab === 0) ? '' : 'none'
+    // FEAT-336: every open starts on the worst part (its row is data-primary: menu-nav's wake lands on it), in its tab.
+    this._start = worstPart(this.model)
+    this._setTab(tabOf(this._start), false)
+    this._listKey = ''
+    this.keysEl.textContent = this._job ? PICK_HINT : NAV_HINT
+    if (this._job) this._setHover(null)   // the job's own line (the spare's condition) fills the pane until a corner is pointed at
     this.alerting = false        // viewed — the icon goes back to being an optional tab
     this.iconEl.classList.remove('on')
     this.screen.classList.add('open')
     this._paintScreen()
-    if (DIAGNAV) { this.listEl.scrollTop = 0; this.listEl.querySelector('.ds-row[data-primary]')?.scrollIntoView({ block: 'nearest' }); this._cue() }   // the start row in view (the wake never scrolls, BUG-255)
+    this.listEl.scrollTop = 0   // the start row in view (the wake never scrolls, BUG-255)
+    this.listEl.querySelector('.ds-row[data-primary]')?.scrollIntoView({ block: 'nearest' })
+    this._cue()
   }
 
   close () {
     if (!this.isOpen) return
     this.isOpen = false
     this.screen.classList.remove('open', 'picking')
-    this._setHover(null)
     const job = this._job
     this._job = null
+    this._setHover(null)
     this._target = null
     this._markPicked()
     job?.onClose?.()
@@ -692,7 +669,6 @@ export class DamageScreen {
         + j.loose.map(r => row(`data-inv="${r.index}"`, r.ok, T?.index === r.index, NEUTRAL, r.name, r.flat, r.line)).join('')
         + `</div>`
     }
-    if (j.about && !DIAGNAV) h += `<div class="dp-about">${j.about}</div>`   // FEAT-336 prototypes: it reads in the pane instead (_setHover)
     const what = T == null ? null : T.track ? TRACKS[T.track].label : T.corner != null ? CORNER_NAME[T.corner]
       : j.loose.find(r => r.index === T.index)?.name
     h += what
@@ -807,124 +783,47 @@ export class DamageScreen {
     for (const l of [this.listEl, this.pickEl]) l.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 2)
   }
 
-  /** The five worst parts, a flat tire counting as zero. Rebuilt only when what it shows changes. */
+  /** The open tab's parts in the fixed ORDER; each tab's bottom edge takes its worst part's band. Rebuilt only when what it shows changes. */
   _renderList () {
-    const m = this.model
-    const ids = DIAGNAV === 1 ? this._protoAll() : DIAGNAV === 3 ? this._protoTab() : worstParts(m, LIST_ROWS).map(r => r.id)
-    const rows = ids.map(id => ({ id, c: m.get(id), color: bandColor(shownCond(m, id)), label: this._label(id), sym: symptoms(m, id) }))
-    const key = rows.map(r => `${r.id}:${r.label}:${Math.round(r.c * 100)}:${r.sym.join('|')}`).join(',') + (DIAGNAV ? ':' + this._start + this._tab : '')
-    if (DIAGNAV === 3) this._protoChips()
+    const m = this.model, ids = (t) => ORDER.slice(SYSTEMS[t][1], SYSTEMS[t][2]).filter(id => shown(m, id))
+    this._tabs.forEach((el, t) => { el.style.borderBottomColor = bandColor(Math.min(...ids(t).map(id => shownCond(m, id)))) })
+    const rows = ids(this._tab).map(id => ({ id, c: m.get(id), color: bandColor(shownCond(m, id)), label: this._label(id), sym: symptoms(m, id) }))
+    const key = rows.map(r => `${r.id}:${r.label}:${Math.round(r.c * 100)}:${r.sym.join('|')}`).join(',') + ':' + this._start
     if (key === this._listKey) return
     this._listKey = key
-    const sound = DIAGNAV === 1 ? rows.findIndex(r => shownCond(m, r.id) >= BANDS[0].min) : -1   // prototype 1: where the sound parts start
-    this.listEl.innerHTML = rows.map(({ id, label, c, color: col, sym }, i) => {
-      return (i === sound ? `<div class="ds-sep">Sound</div>` : '')
-        + `<div class="ds-row${id === this._hover ? ' hot' : ''}" data-track="${id}"${DIAGNAV !== 2 && id === this._start ? ' data-primary' : ''} style="border-left-color:${col}">`
+    this.listEl.innerHTML = rows.map(({ id, label, c, color: col, sym }) => {
+      return `<div class="ds-row${id === this._hover ? ' hot' : ''}" data-track="${id}"${id === this._start ? ' data-primary' : ''} style="border-left-color:${col}">`
         + `<div class="dr-top"><span>${label}</span><span class="dr-pct" style="color:${col}">${Math.round(c * 100)}%</span></div>`
         + sym.map(l => `<div class="dr-sym">${l}</div>`).join('')
         + `</div>`
     }).join('')
   }
 
-  // ── FEAT-336 prototype (?diagnav=N): the three models' plumbing. Deleted with the switch. ───────────────────────────
-
-  /** Worst first by the shown percentage, ties (a healthy truck) in the fixed ORDER, so the order never shuffles. */
-  _protoSorted () {
-    const m = this.model, o = (id) => ORDER.indexOf(id), p = (id) => Math.round(shownCond(m, id) * 100)   // by the % it SHOWS: two '100%' tires never swap on a 0.001
-    return ORDER.filter(id => shown(m, id)).sort((a, b) => p(a) - p(b) || o(a) - o(b))
-  }
-
-  /** 1: the damaged parts worst first, then every sound part in the fixed order. */
-  _protoAll () {
-    const m = this.model, bad = this._protoSorted().filter(id => shownCond(m, id) < BANDS[0].min)
-    return [...bad, ...ORDER.filter(id => shown(m, id) && !bad.includes(id))]
-  }
-
-  /** 3: the open tab's parts, fixed order. */
-  _protoTab () { const [, a, b] = SYSTEMS[this._tab]; return ORDER.slice(a, b).filter(id => shown(this.model, id)) }
-
-  /** 3: each tab's bottom edge takes its worst part's band. */
-  _protoChips () {
-    const m = this.model
-    this._tabs.forEach((t, i) => {
-      const ids = ORDER.slice(SYSTEMS[i][1], SYSTEMS[i][2]).filter(id => shown(m, id))
-      t.style.borderBottomColor = bandColor(Math.min(...ids.map(id => shownCond(m, id))))
-    })
-  }
-
-  _protoInit () {
-    this.screen.classList.add('nav' + DIAGNAV)
-    this._tab = 0
-    this._start = null
-    // A highlight left on a drawing shape survived a close (an SVG shape has no offsetParent, so menu-nav's sync never dropped
-    // it) and the screen reopened wherever it was left. Here every shape reads "hidden" while the screen is shut, so each
-    // open starts on its data-primary: the worst part. (Main has the same stale start; the real fix is menu-nav's sync.)
-    for (const el of this.parts) Object.defineProperty(el, 'offsetParent', { get: () => (this.isOpen ? this.screen : null) })
-    this.screen.querySelector('.card-foot').insertAdjacentHTML('afterbegin', `<span class="ds-keys">${NAV_HINT[DIAGNAV]}</span>`)
-    const swap = this.screen.querySelector('.ds-swap')
-    if (DIAGNAV === 1) this.screen.querySelector('.ds-side > .ds-sub').textContent = 'All parts, worst first'
-    if (DIAGNAV === 2) {
-      this.screen.querySelector('.ds-body').append(swap)
-      this.screen.querySelector('.ds-neutral').insertAdjacentHTML('beforebegin', `<rect class="ds-ring" x="22" y="11" width="196" height="284" rx="26"/>`
-        + `<path class="ds-ring-arrow" d="M116,8 L124,11 L116,14 Z M124,292 L116,295 L124,298 Z M19,157 L22,149 L25,157 Z M215,149 L218,157 L221,149 Z"/>`)
-    }
-    if (DIAGNAV === 3) {
-      const sub = this.screen.querySelector('.ds-side > .ds-sub')
-      sub.outerHTML = `<div class="ds-tabs">${SYSTEMS.map(([n], i) => `<button class="ds-tab" data-act="dtab" data-i="${i}">${n}</button>`).join('')}</div>`
-      this._tabs = [...this.screen.querySelectorAll('.ds-tab')]
-    }
-    this.screen.navStep = (el, dx, dy) => this._protoStep(el, dx, dy)
-  }
-
-  /** Each open: the cursor's start is the worst part (data-primary; menu-nav's wake lands on it), and 3 opens that part's tab. */
-  _protoOpen () {
-    this._start = this._protoSorted()[0]
-    for (const el of this.screen.querySelectorAll('.ds-part[data-primary]')) el.removeAttribute('data-primary')
-    if (DIAGNAV === 2) (this._ringStops().find(s => s.dataset.track === this._start) ?? this._ringStops()[0]).setAttribute('data-primary', '')
-    if (DIAGNAV === 3) this._setTab(SYSTEMS.findIndex(([, a, b]) => ORDER.indexOf(this._start) >= a && ORDER.indexOf(this._start) < b), false)
-    this._listKey = ''
-    this.screen.querySelector('.ds-keys').textContent = this._job ? '▴ ▾ choose · A picks' : NAV_HINT[DIAGNAV]
-    if (this._job) this._setHover(null)   // the job's own line (the spare's condition) fills the pane until a corner is pointed at
-  }
-
-  /** 3: show tab t (mouse click or ◂▸); the drawing dims every part outside it. */
+  /** Show tab t (a click, or ◂ ▸); the drawing dims every part outside it, and Swap shows on Wheels only. */
   _setTab (t, render = true) {
     this._tab = t
-    this._tabs.forEach((b, i) => b.classList.toggle('on', i === t))
+    this._tabs.forEach((el, i) => { el.classList.toggle('on', i === t); el.setAttribute('aria-selected', i === t) })
     const [, a, b] = SYSTEMS[t], ids = ORDER.slice(a, b)
     for (const el of this.parts) el.classList.toggle('ds-off', !ids.includes(el.dataset.track))
     this.screen.querySelector('.ds-swap').style.display = this.onSwap && !this._job && t === 0 ? '' : 'none'
     if (render) { this._listKey = ''; this._renderList(); this.listEl.scrollTop = 0; this._cue() }
   }
 
-  /** 2: the ring's shapes, live (an alignment readout is a stop only while it shows a bend). */
-  _ringStops () {
-    return RING.map(s => { const [id, side] = s.split('.'); return shown(this.model, id) && this.screen.querySelectorAll(`.ds-part[data-track="${id}"]`)[side ? 1 : 0] })
-      .filter(el => el && (TRACKS[el.dataset.track].cls !== 'alignment' || el.textContent !== ''))
-  }
-
-  /** menu-nav's hook: the next item for a D-pad step. Always an item (the ends hold), never null, so nearest() never runs. */
-  _protoStep (el, dx, dy) {
+  /** menu-nav's hook: the next item for a D-pad / arrow step. Always an item (the ends hold), never null, so its spatial
+   *  nearest() never runs here. ◂ ▸ change tab and land on its first part; ▴ ▾ walk Swap (Wheels only) and the rows. */
+  _step (el, dx, dy) {
     const clamp = (list, i) => list[Math.max(0, Math.min(list.length - 1, i))]
     if (this._job) { const b = [...this.pickEl.querySelectorAll('button:not(:disabled)')]; return dx || !b.includes(el) ? el : clamp(b, b.indexOf(el) + dy) }
-    const swap = this.screen.querySelector('.ds-swap'), hasSwap = swap.style.display !== 'none'
-    const id = el.dataset?.track
-    if (DIAGNAV === 2) {
-      const stops = this._ringStops(), i = stops.findIndex(s => s.dataset.track === id)
-      if (el === swap) return dy < 0 ? (this._ringAt?.isConnected ? this._ringAt : stops[0]) : el
-      if (i < 0) return stops[0]
-      if (dy > 0) { this._ringAt = stops[i]; return hasSwap ? swap : stops[i] }
-      return dy ? stops[i] : stops[(i + dx + stops.length) % stops.length]
-    }
-    if (DIAGNAV === 3 && dx) {
-      const t = Math.max(0, Math.min(SYSTEMS.length - 1, this._tab + dx))
+    if (dx) {
+      const t = clamp([0, 1, 2, 3], this._tab + dx)
       if (t === this._tab) return el
       this._setTab(t)
       return this.listEl.querySelector('.ds-row')
     }
-    const stops = [...(hasSwap ? [swap] : []), ...this.listEl.querySelectorAll('.ds-row')]
-    if (dx) return el
-    const i = stops.indexOf(el) >= 0 ? stops.indexOf(el) : stops.findIndex(s => id && s.dataset.track === id)
+    const swap = this.screen.querySelector('.ds-swap')
+    const stops = [...(swap.style.display !== 'none' ? [swap] : []), ...this.listEl.querySelectorAll('.ds-row')]
+    // From a drawing shape the mouse left the cursor on: step from that part's row (its tab is the open one after a click).
+    const i = stops.indexOf(el) >= 0 ? stops.indexOf(el) : stops.findIndex(s => el.dataset?.track && s.dataset.track === el.dataset.track)
     return i < 0 ? stops.find(s => s.hasAttribute('data-primary')) ?? stops[0] : clamp(stops, i + dy)
   }
 
@@ -938,7 +837,7 @@ export class DamageScreen {
     const all = () => [...this.parts, ...this.listEl.children]
     if (this._hover) for (const el of all()) if (el.dataset.track === this._hover) el.classList.remove('hot')
     this._hover = id
-    if (!id) { this.paneEl.innerHTML = DIAGNAV && this._job?.about ? `<div class="dp-about">${this._job.about}</div>` : PANE_EMPTY; return }
+    if (!id) { this.paneEl.innerHTML = this._job?.about ? `<div class="dp-about">${this._job.about}</div>` : PANE_EMPTY; return }
     for (const el of all()) if (el.dataset.track === id) el.classList.add('hot')
     this._fillPane(id)
   }
