@@ -404,10 +404,10 @@ await js('__padMod.pad.mouseLive = false')   // the synthetic pointerover above 
   check(o, `diagnostics still open after the four D-pad directions (${o ? 'open 2 s' : 'closed after ' + (Date.now() - t0) + ' ms; parked=' + await js('__vs.parked') + ' menuOn=' + await js('!!document.querySelector("#hud-icons .menu-sel")') + ' dialogue=' + await js('(() => { const p = document.getElementById("dialogue-panel"); return p.style.display + ":" + p.textContent.slice(0, 80) })()')})`) }
 await swapScale('Small UI')
 await c.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-await js('document.documentElement.dataset.uiScale = "big"'); await sleep(300)
+await js('__applyUiScale(140)'); await sleep(300)
 if (!await js('document.getElementById("dmg-screen").classList.contains("open")')) { await js('document.getElementById("dmg-icon").click()'); await sleep(400) }
 await swapScale('Big UI 1280x720')
-await js('document.documentElement.dataset.uiScale = "small"')
+await js('__applyUiScale(100)')
 await c.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(300)
 await js('document.getElementById("dmg-icon").click()'); await sleep(400)
 await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)

@@ -2183,10 +2183,10 @@ const STEPS = [
     check(await js('window.__map2d()._controlRows().every(([l]) => l !== "waypoint" && l !== "tab")'), 'the legend lists a control the card state does not answer')
     // A window resize inside the state: the layout holds, at Small and at Big.
     await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-    await js(`document.documentElement.dataset.uiScale = 'big'`); await sleep(600)
+    await js(`__applyUiScale(140)`); await sleep(600)
     await state('1280x720 Big', false)   // the card is 870 px wide there and covers the sheet: the legend sits under it, in the map
     await shot('giver-big-1280.png')
-    await js(`document.documentElement.dataset.uiScale = 'small'`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
+    await js(`__applyUiScale(100)`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
     await state('back at 1600x900')
     // Leave: back out of the card; the column and the legend's own place return when the map shows again.
     await js('document.getElementById("mp-decline").click()')
@@ -2717,11 +2717,11 @@ const STEPS = [
     }
     // GATE_SHOTS=<dir>: a screenshot of each FEAT-288 lesson's ringed state (the P3a look sheet)
     const gateShot = async (name) => { if (!process.env.GATE_SHOTS) return; mkdirSync(process.env.GATE_SHOTS, { recursive: true })
-      const was = await js('document.documentElement.dataset.uiScale')
+      const was = await js('window.__settings.uiScale')
       for (const sc of ['small', 'big']) {   // FEAT-248: both UI sizes
         await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(400)
         writeFileSync(join(process.env.GATE_SHOTS, `${name}-${sc}.png`), Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-      await js(`document.documentElement.dataset.uiScale = '${was}'`) }
+      await js(`__applyUiScale(${was})`) }
     // FEAT-305 look sheet: one frame as it stands (no UI-size pass), and a gateShot with the pad's halves showing
     const shot = async (name) => { if (!process.env.GATE_SHOTS) return; mkdirSync(process.env.GATE_SHOTS, { recursive: true })
       writeFileSync(join(process.env.GATE_SHOTS, `${name}.png`), Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
