@@ -1461,7 +1461,17 @@ function _paintAlerts (dt) {
 // BUG-297: the strip's rows also sit under the top-right dock (energy / hunger / wallet), which they would otherwise cover at Big UI widths.
 {
   const dock = document.getElementById('hud-dock')
-  if (dock) new ResizeObserver(() => document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom + 8}px`)).observe(dock)
+  // FEAT-356: the dock is the status block alone (the side menu hangs under it, out of flow). Big UI zooms every toast (css px = viewport px / zoom), so the
+  // offset is divided by the zoom or the toasts land 1.4x too low. Resize also refires it: a scale or ladder-zoom change does not resize the dock's css box.
+  const setDockB = () => {
+    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1
+    document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom / z + 8}px`)
+  }
+  if (dock) {
+    new ResizeObserver(setDockB).observe(dock)
+    window.addEventListener('resize', setDockB)
+    new MutationObserver(setDockB).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui-scale'] })
+  }
 }
 
 // ── FEAT-33 "hold I to start the truck" hint ──────────────────────────────────────────────

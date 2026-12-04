@@ -1493,8 +1493,7 @@
     body.roamer .sc-arrow { border-top-color: var(--r-ink); }
     body.roamer #run-hud .rh-deeds { color: var(--r-ink); }
     body.roamer #run-hud .rh-clock { color: var(--r-ink); font-weight: 700; letter-spacing: 0; }
-    /* DEC-568: #job-block is a bare row, bottom left: the symbol column (#hud-icons) attached to the LEFT of the panel (#jb-panel),
-       bottom-aligned. The column is one symbol wide at rest and widens in place into the list, pushing the panel right. */
+    /* DEC-568 + FEAT-356: #job-block is a bare row, bottom left, holding the job panel (#jb-panel); the symbol column is not in it any more (top right). */
     body.roamer #job-block { display: flex; align-items: flex-end; position: fixed; left: 14px; bottom: 14px; z-index: 88; padding: 0;
       font-family: var(--font); color: var(--r-ink); pointer-events: none; }
     body.roamer #jb-panel { width: 332px; box-sizing: border-box; pointer-events: none; }
@@ -1553,6 +1552,17 @@
     body.roamer #job-g { margin: 0; }
     html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }
     html[data-ui-scale=big] body.roamer :is(#job-block, #hud-dock) { zoom: var(--ui-zoom); }
+    /* FEAT-356: the status block and the open side list stack in one column (14 + 143 + 8 + 260 px at zoom 1, the list with a job's 7 rows), and the Big gauge
+       cluster (fixed size, 276 px tall, bottom right) takes the screen's last 290 px: the column needs 417 x zoom + 300 px of height. So the dock's zoom steps down
+       on short screens: 1.4 from 883 px high, 1.2 from 800, 1.0 below (1280x720 Big shows the Small size). */
+    @media (max-height: 882px) { html[data-ui-scale=big] body.roamer #hud-dock { zoom: 1.2; } }
+    @media (max-height: 799px) { html[data-ui-scale=big] body.roamer #hud-dock { zoom: 1; } }
+    /* FEAT-356: the status block (z 96 over the inventory and the diagnostics) would cover the card's right edge on a narrow screen: the card centres in what is left of it. */
+    @media (max-width: 1380px) { body.roamer :is(#inv-screen, #dmg-screen) { padding-right: 330px; box-sizing: border-box; } }
+    @media (max-width: 1640px) { html[data-ui-scale=big] body.roamer :is(#inv-screen, #dmg-screen) { padding-right: 330px; box-sizing: border-box; } }
+    /* FEAT-356: the map (z 90) covers most of the block and would leave a cut strip of it; the block hides while the map is open, the side menu stays on top for Back. */
+    body.roamer.map-open :is(#run-hud, #energy-meter) { visibility: hidden; }
+    body.roamer.map-open #hud-dock { z-index: 96; }
     /* DEC-568/570 + FEAT-356 (DEC-629): the action symbols are a COLUMN in the top-right dock, under the status block, framed in ink on paper.
        EVERY row (the "hold B" row between the symbols, the symbols, the abandon cross) is one box, 36 px tall, symbol 32 px wide at x = 5: a symbol
        with its key UNDER it (the .keycap rule below is the ONE rule that places it; the corner-tag variant is in its comment). Opening
@@ -1560,7 +1570,7 @@
        moves NOTHING: the column keeps its 46 px at the right edge, the rows grow to the LEFT (width 280, row-reverse) and a frame (#hud-icons::after)
        is drawn behind the words. The whole row (symbol, key, words) is one target: highlight and click. States: plain = cannot act (dim),
        .ready = can act, .on = in use (an olive ring); body.rolling (truck moving) greys every symbol but the tent, Job details and Inventory (DEC-578). */
-    body.roamer #hud-icons { position: relative; display: flex; flex-direction: column; align-items: stretch; align-self: flex-end; gap: 0; margin: 8px 0 0; padding: 0;
+    body.roamer #hud-icons { position: absolute; top: 100%; right: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 8px 0 0; padding: 0;   /* out of the dock's flow: the dock's box is the status block alone, the toasts clear it (--dock-b) */
       background: var(--r-paper); border: 2px solid var(--r-ink); box-sizing: border-box; width: 46px; pointer-events: auto;
       font-family: var(--font); color: var(--r-ink); }   /* 46 = 5 + 32 + 5 + the two borders: the width, open or shut */
     body.roamer #park-zone { flex-direction: column; align-items: stretch; gap: 0; }
