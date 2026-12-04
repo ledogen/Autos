@@ -276,22 +276,22 @@ export class GaugeCluster {
   /** 0 = E, 1 = F. Fed every frame from the tank (FEAT-50). */
   setFuelLevel (frac) { this._fuelFrac = Math.max(0, Math.min(1, frac)) }
 
-  /** FEAT-50: the low-fuel lamp's sender — true below the warning level. Lit only with the key on. */
+  /** FEAT-50: the low-fuel lamp's sender — true below the warning level. Lit in every key position (FEAT-364). */
   setLowFuel (on) { this._lowFuel = !!on }
 
-  /** FEAT-94: the tire-pressure lamp's sender — true while any tire is flat. Lit only with the key on. */
+  /** FEAT-94: the tire-pressure lamp's sender — true while any tire is flat. Lit in every key position (FEAT-364). */
   setFlat (on) { this._flat = !!on }
 
-  /** FEAT-34: the BRAKE lamp's sender — the parking brake applied (latched, or held). Lit only with the key on. */
+  /** FEAT-34: the BRAKE lamp's sender — the parking brake applied (latched, or held). Lit in every key position (FEAT-364). */
   setParkBrake (on) { this._parkBrake = !!on }
 
   /** FEAT-34: the high-beam lamp's sender. On the headlamp circuit, not the ignition: lit with the key off too. */
   setHeadlights (mode, dead) { this._lights = mode | 0; this._lightsDead = !!dead }
 
-  /** FEAT-34: the CHECK ENGINE lamp's sender — engine condition at or under its knee. Lit only with the key on. */
+  /** FEAT-34: the CHECK ENGINE lamp's sender — engine condition at or under its knee. Lit in every key position (FEAT-364). */
   setCheckEngine (on) { this._checkEngine = !!on }
 
-  /** FEAT-34: the overheat lamp's sender — the coolant past H, where engine damage starts. Lit only with the key on. */
+  /** FEAT-34: the overheat lamp's sender — the coolant past H, where engine damage starts. Lit in every key position (FEAT-364). */
   setOverheat (on) { this._overheat = !!on }
 
   /** 0 = C, 1 = H (FEAT-51: C = 90 °C, mid = 100 °C, H = 110 °C on the stock thermostat). */
@@ -688,10 +688,10 @@ export class GaugeCluster {
 
   // FEAT-50: the LOW FUEL lamp — a plain orange lens on the fuel dial's low side, under the E and
   // clear of the needle's sweep (which runs across the top of the dial). Like a real dash lamp it is
-  // dark with the key off, a barely-there lens when unlit, and a glowing orange disc when lit.
-  _lowLit () { return this._lowFuel && this._keyPos !== 'off' }
+  // (FEAT-364, owner 2026-12-04: lamps work with the key off, it reads clearer) a barely-there lens when unlit, and a glowing orange disc when lit.
+  _lowLit () { return this._lowFuel }
 
-  // FEAT-126: the gear, lit like the lamps (dark with the key off), in the tach face above RPM x1000 —
+  // FEAT-126: the gear, a readout not a lamp (dark with the key off, FEAT-364 leaves it), in the tach face above RPM x1000 —
   // under the needle, which is drawn after it.
   _drawGear (ctx) {
     if (!this._gear || this._keyPos === 'off') return
@@ -723,7 +723,7 @@ export class GaugeCluster {
   // with a "!" in it) in the speedo face above MPH, mirroring the gear in the tach. A state, never a
   // number (SM-INV-10): it says a tire is flat, not which one or how much — the pop and the pull
   // already say which. Under the needle, which is drawn after it.
-  _flatLit () { return this._flat && this._keyPos !== 'off' }
+  _flatLit () { return this._flat }
   _drawFlatLamp (ctx) {
     const x = 0, y = 0, r = 7
     const lit = this._flatLit()
@@ -748,7 +748,7 @@ export class GaugeCluster {
   // is red, high beam blue). BRAKE: "((!))" over the word, at the tach's lower left as the 2002 cluster draws it (the
   // lower right is the speedo's since the faces joined). Lit while the parking brake is applied
   // and, as the guide says, "momentarily at start up to ensure the circuit is functional" (the key at START).
-  _brakeLit () { return this._keyPos === 'start' || (this._parkBrake && this._keyPos !== 'off') }
+  _brakeLit () { return this._keyPos === 'start' || this._parkBrake }
   // Round 7: the row's slot i (0..3, left to right, centered on the tach hub) as the origin, the glyph scaled by k so
   // every lamp's visual bounding box has about the same size (LAMP_K, round 8). Call after ctx.save(); the caller's restore undoes it.
   _lampAt (ctx, i, k) {
@@ -804,7 +804,7 @@ export class GaugeCluster {
   // CHECK ENGINE as the symbol, not the 2002's text lens (owner: "check engine (as a symbol)"): the ISO engine
   // outline, amber, on the C side. Lit at the engine's knee (DAMAGE_PARAMS.engineKnee, 50 %), where its power
   // loss steepens; and at START, the bulb check the 2002 guide describes for this lamp, like BRAKE.
-  _checkEngineLit () { return this._keyPos === 'start' || (this._checkEngine && this._keyPos !== 'off') }
+  _checkEngineLit () { return this._keyPos === 'start' || this._checkEngine }
   _drawCheckEngineLamp (ctx) {
     const x = 0.3, y = -0.25   // the glyph's own center is (−0.3, +0.25) from its drawing origin; this recenters it
     const lit = this._checkEngineLit()
@@ -830,7 +830,7 @@ export class GaugeCluster {
   // The overheat lamp — owner: "mimic low fuel with a light under the high side of coolant gauge". The low-fuel
   // lens's twin under H, red (FMVSS 101's color for a coolant-temperature telltale). Lit past H, where engine
   // damage and power loss start (DAMAGE_PARAMS.tempHotC).
-  _overheatLit () { return this._overheat && this._keyPos !== 'off' }
+  _overheatLit () { return this._overheat }
   _drawOverheatLamp (ctx) {
     const x = TEMP.cx + 15, y = TEMP.cy + 9, r = 3.2
     const lit = this._overheatLit()
