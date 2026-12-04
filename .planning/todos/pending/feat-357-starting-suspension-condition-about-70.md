@@ -1,7 +1,7 @@
 ---
 id: FEAT-357
 type: feature
-status: open
+status: done
 severity: minor
 opened: 2026-12-03
 source: owner inbox note 2026-12-03
@@ -19,12 +19,12 @@ Owner, 2026-12-03: "i started a new game and my springs are at 34% as the starti
 all suspension components" (DEC-624).
 
 ## Description
-Not yet read: where the starting condition is rolled and what range each part gets today.
+`src/jalopy.js` JALOPY_COND (line 17-22): `rollJalopy` draws each spring/damper track evenly in [0.3, 0.5] (FEAT-325, arc trial). 34 % was a plain roll, not a bug. Now [0.6, 0.8]. Suspension = classes spring + damper (4 tracks); alignment is wheel geometry and anti-roll bars have no condition track, so neither counted.
 
 ## Tracker
-- [ ] Start roll found (file:line), today's ranges listed per part
-- [ ] Suspension components start at about 70 %
-- [ ] Proven on 20 fresh runs (random seeds): min / median / max per suspension part, other parts unchanged
+- [x] Start roll found (file:line), today's ranges listed per part
+- [x] Suspension components start at about 70 %
+- [x] Proven on 20 fresh runs (random seeds): min / median / max per suspension part, other parts unchanged
 
 ## Decisions
 DEC-624.
@@ -40,3 +40,4 @@ DEC-624.
 
 ## Log
 - 2026-12-03 — minted from the owner's inbox note.
+- 2026-12-03 — land/feat-357-suspension-start: spring and damper range 0.3-0.5 -> 0.6-0.8; gate check 1b in test/jalopy.mjs. 20 random seeds before median ~0.38-0.42, after ~0.67-0.72.

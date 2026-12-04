@@ -13,10 +13,10 @@ import { TRACKS } from './damage.js'
 import { mulberry32 } from './seed.js'
 
 /** Starting condition per damage class, [lo, hi], drawn evenly per track.
- *  FEAT-325 (arc trial, owner 2026-11-23): tires "around 50%" → 40–60 %; shocks and springs "roll at 30-50%". */
+ *  FEAT-325 (arc trial, owner 2026-11-23): tires "around 50%" → 40–60 %; shocks and springs "roll at 30-50%"; FEAT-357 / DEC-624 (owner 2026-12-03, springs came out 34 %): springs and dampers 60–80 %, centred on 70. */
 export const JALOPY_COND = {
   tire: [0.4, 0.6], wheel: [0.7, 1], alignment: [0.75, 1],
-  spring: [0.3, 0.5], damper: [0.3, 0.5], brake: [0.35, 0.75],
+  spring: [0.6, 0.8], damper: [0.6, 0.8], brake: [0.35, 0.75],
   engine: [0.55, 0.85], filter: [0.4, 0.8], oil: [0.6, 0.8], radiator: [0.5, 0.9], transmission: [0.5, 0.85],
   headlights: [0.6, 1], armor: [0.5, 0.9],
 }
