@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-356: Everything in the top right: one status block, side menu under it (prototype)
 
 ## Next steps
-A lane builds a PROTOTYPE on its own branch for the owner to look at. Nothing lands without his word.
+Prototype BUILT on `proto/feat-356-top-right-block` (switch `?hudtr=1`, off = main's layout). The owner looks (pictures in main's `wip/feat-356/`, look URL in the lane report) and picks: this layout, the FEAT-351 layout, or main's. Nothing lands without his word; if picked, the switch is deleted.
 
 ## Summary
 Owner, 2026-12-03, after seeing the FEAT-336 shots where the side menu sits beside the wallet: "Hold on to the revised build
@@ -31,7 +31,7 @@ relative sizes. The side (B) menu sits directly under the block. The items panel
 layout: do not land it, do not delete it.
 
 ## Tracker
-- [ ] Prototype on a branch, look link for the owner
+- [x] Prototype on a branch, look link for the owner
 - [ ] Owner's call: this layout, the FEAT-351 layout, or main's
 
 ## Decisions
@@ -48,3 +48,4 @@ DEC-568 and DEC-573 govern the side menu and job block today.
 
 ## Log
 - 2026-12-03 — minted from the owner's chat message.
+- 2026-12-03 — prototype: CSS in index.html (block "FEAT-356 PROTOTYPE", before the map window rules) + three small main.js edits (`_hudTr` flag, `_mountRoamerHud` leaves #hud-icons in the dock, `--dock-b` clears only the status block). Side menu column hugs the right edge under the block, its list opens LEFT; job block unchanged bottom left (flush to the screen edge now that the column left it). Conflicts with DEC-568, DEC-573, DEC-552/553 (job block owns the side column), DEC-579/614 (menu above job card). Gates and pictures: see the lane report.
