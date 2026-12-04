@@ -257,7 +257,7 @@ export function updateEngineAudio (rpm, throttle, firing = true, cylinders = 6, 
   if (activeEngine !== engine && bakes[activeEngine]) silence(bakes[activeEngine], now)
   activeEngine = engine
   const bake = bakes[engine]
-  if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && keyOff, now)   // BUG-294: NOT while cranking — the Tacoma take is the whole crank
+  if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && (crankOn || keyOff), now)   // BUG-294: the crank rows play under the Tacoma take again (owner 2026-12-03: the starter over the tick is fine)
   if (!enabled || bake) { setT(master.gain, 0, now, tc); return }
 
   // FEAT-33: `firing` is false whenever the ignition is not RUNNING. This drone models COMBUSTION,
@@ -480,9 +480,9 @@ export function setExhaustIr (spec = null) {
  * - `idle`: the free (or balanced) idle replaces the off voice of the row nearest its rpm. The dyno
  *   holding 750 at closed throttle is motoring a little, not idling; the idle take is the real thing.
  * - `crank` (and `motor`, if a bake adds them): the engine turned UNFIRED — no combustion — at a held
- *   rpm. Sorted by rpm they are the MOTORING rows: what plays while it coasts down after the key is
- *   cut, and while the driveline drags it round key-off. NOT while the starter cranks (BUG-294): the
- *   sim's 3-per-rev compression pulses ticked behind the recorded Tacoma crank at the same 10-13 Hz.
+ *   rpm. Sorted by rpm they are the MOTORING rows: what plays while the starter cranks a dead engine,
+ *   while it coasts down after the key is cut, and while the driveline drags it round key-off. (Their
+ *   3-per-rev pulses tick under the Tacoma crank at 10-13 Hz: BUG-294, owner 2026-12-03 accepts it.)
  */
 async function loadBake (engine) {
   bakes[engine] = null
@@ -534,7 +534,7 @@ function silence (bake, now) {
 
 /**
  * `on`: combustion (RUNNING and not stumbling). `unfired`: the engine is turning with no combustion —
- * key-off (coasting down, or dragged round by the driveline) — and the MOTORING rows play
+ * cranking, or key-off (coasting down, or dragged round by the driveline) — and the MOTORING rows play
  * instead of the grid, crossfaded by log-rpm the same way. That coast-down IS the engine-kill sound.
  * They fade out between MOTOR_FADE_RPM and CRANK_SOUND_FLOOR_RPM: a crank's 0-rpm spin-up fades in
  * there, and a dying engine's last turns fade out there.
@@ -621,6 +621,7 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // The pinion-out click on release stays synthesized. Key-off is the recorded keyoff take
 // (playKeyOffAudio); the coast-down rows in updateBake carry on underneath it.
 
+const HEAD_LEAD_S = 0.013     // starter-1-crank-head opens with 13.7 ms of digital silence (measured, BUG-294): skip it so the key click lands on the press
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
 const STARTER_LEVEL = 0.35    // default starter-motor level slider (STARTER_GAIN_DB below is its level)
 // Both crank layers play no slower than this. The crank spins up from 0 in the first ~100 ms, and
@@ -652,7 +653,7 @@ export function startCrankAudio (rpm = STARTER_REF_RPM) {
   if (!enabled || !getAudioContext(false) || !audioClockLive()) return
   if (starterLoop) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
   if (crankOn) return
-  const head = playSample('engine/starter-1-crank-head', { gain: starterGain(), jitter: false })
+  const head = playSample('engine/starter-1-crank-head', { gain: starterGain(), jitter: false, from: HEAD_LEAD_S })
   if (!head) return   // takes not decoded yet: try again next frame
   crankOn = true
   starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), at: head.dur })
