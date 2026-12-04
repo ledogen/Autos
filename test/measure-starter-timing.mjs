@@ -18,19 +18,19 @@ const until = async (f, ms) => { for (const t0 = Date.now(); Date.now() - t0 < m
 const key = (k, code, down) => c.cmd('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k, code, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) })
 await c.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
   const M = window.__m = { ev: [], blocks: [] }, o = AudioNode.prototype.connect
-  const now = () => window.__ctx ? window.__ctx.currentTime : -1
+  const now = () => performance.now() / 1000   // wall clock: headless Chrome may not advance ctx.currentTime at all (the diag line says)
   AudioNode.prototype.connect = function (d, ...a) {
     const r = o.call(this, d, ...a)
     if (d instanceof AudioDestinationNode && !this.__t) {
       this.__t = 1; const cx = window.__ctx = this.context, sp = cx.createScriptProcessor(256, 1, 1)
-      sp.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); let p = 0; for (let i = 0; i < x.length; i++) p += x[i] * x[i]; M.blocks.push([e.playbackTime, p / x.length]) }
+      sp.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); let p = 0; for (let i = 0; i < x.length; i++) p += x[i] * x[i]; M.blocks.push([now(), p / x.length]) }
       o.call(this, sp); o.call(sp, cx.destination)
     }
     return r
   }
   const s = AudioBufferSourceNode.prototype.start
-  AudioBufferSourceNode.prototype.start = function (w = 0, ...r) { if (this.buffer && this.buffer.duration < 2) M.ev.push(['start ' + Math.round(this.buffer.duration * 1000) + 'ms buf' + (this.loop ? ' loop' : ''), now(), w]); return s.call(this, w, ...r) }
-  addEventListener('keydown', e => { if (e.code === 'KeyI' && !e.repeat) M.ev.push(['keydown', now()]) }, true)
+  AudioBufferSourceNode.prototype.start = function (w = 0, ...r) { if (this.buffer && this.buffer.duration < 2) M.ev.push(['start ' + Math.round(this.buffer.duration * 1000) + 'ms buf' + (this.loop ? ' loop' : ''), now(), w - (window.__ctx ? window.__ctx.currentTime : 0)]); return s.call(this, w, ...r) }
+  addEventListener('keydown', e => { if (e.code === 'KeyI' && !e.repeat) { M.ev.push(['keydown', now()]); const c = window.__ctx; M.ev.push(['diag ctx ' + (c && c.state) + ' t=' + (c && c.currentTime.toFixed(3)) + ' blocks so far ' + M.blocks.length, now()]) } }, true)
   let last = null
   const poll = () => { const st = window.__vs && window.__vs.ignition && window.__vs.ignition.state; if (st !== last) { last = st; M.ev.push(['ign ' + st, now()]) } requestAnimationFrame(poll) }
   requestAnimationFrame(poll)
@@ -55,7 +55,7 @@ async function run (label, port, warm) {
   const hot = m.blocks.find(b => b[0] >= kd && dB(b[1]) > Math.max(base + 6, -90))
   const ms = t => ((t - kd) * 1000).toFixed(0).padStart(6)
   console.log(`\n== ${label} ${warm ? 'WARM' : 'COLD'} (caught: ${ok}); output baseline before the key ${base.toFixed(1)} dBFS`)
-  for (const e of m.ev) console.log(`  ${ms(e[1])} ms  ${e[0]}${e[2] ? ' (scheduled +' + ((e[2] - e[1]) * 1000).toFixed(0) + ' ms)' : ''}`)
+  for (const e of m.ev) console.log(`  ${ms(e[1])} ms  ${e[0]}${e[2] ? ' (scheduled +' + (e[2] * 1000).toFixed(0) + ' ms)' : ''}`)
   console.log(hot ? `  ${ms(hot[0])} ms  FIRST OUTPUT ENERGY ${dB(hot[1]).toFixed(1)} dBFS (> baseline + 6 dB)` : '  no output energy')
   const cr = m.ev.find(e => e[0] === 'ign cranking')?.[1], ca = m.ev.find(e => e[0] === 'start 1625ms buf')?.[1]
   if (cr != null && ca != null) {
