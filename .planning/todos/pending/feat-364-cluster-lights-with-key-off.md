@@ -11,31 +11,30 @@ lane: unplaced
 # FEAT-364: Cluster warning lights still work with the key off
 
 ## Next steps
-A lane builds it on a branch; the owner looks.
+Owner looks at the three pictures (key off + parking brake, key off + fault, key on) on branch `land/feat-364-cluster-lights-key-off`; then land.
 
 ## Summary
 Owner, 2026-12-04: "Let's have the cluster lights still work when the key is off. its just more clear that way"
 
 ## Description
-Not yet read in code.
+`src/cluster.js` blanked every lamp with `_keyPos === 'off'`. Now LOW FUEL, TIRE, BRAKE (parking brake), CHECK ENGINE and OVERHEAT show their real state in every key position. BRAKE and CHECK ENGINE keep their momentary bulb check at START only, so a lit lamp with the key off is always a real fault. The cluster draws no oil or battery lamp. Needles (speed, rpm, fuel, temp) were never gated by the key; unchanged. The gear readout stays dark with the key off (a readout, not a lamp).
 
 ## Tracker
-- [x] Today's behaviour measured: gain = 0.1 x engineAudioVolume x min(1, shaft rpm/600) x (0.35 + 0.65 x pedal x clutch); pitch = shaft rpm (wheels x 3.73 x reverse ratio) x 25 x 0.68 / 60. Peak 0.05, and 0.035 at coast (-9 dB re peak) with the clutch out; engine idle is 0.029, so the whine ran at -4.4 dB re engine idle even coasting.
-- [x] Built and proven in numbers (test/reverse-whine.mjs prints the table)
-- [ ] Owner listens
+- [x] Lamps read the real state with the key off (`_lowLit`, `_flatLit`, `_brakeLit`, `_checkEngineLit`, `_overheatLit`)
+- [x] Pure-node proof: `test/ignition-starter.mjs` section 9, all three key positions
+- [ ] Owner looks
 
 ## Decisions
-To check by the lane.
+No standing record governs lamp behaviour by key position (DEC-267/268/284/285/331/350/391 are layout only).
 
 ## Open questions
-None yet.
+Gear readout with the key off: keep dark (chosen) or show it?
 
 ## Links
 None yet.
 
 ## Files
-`src/gearbox-audio.js` (reverseWhineDrive), `src/main.js` (call site, rear `_driveTorque[2]+[3]`), `data/audio.js` (REVERSE_WHINE), `test/reverse-whine.mjs`.
+`src/cluster.js`, `test/ignition-starter.mjs`, `test/gates.mjs` (extraDeps).
 
 ## Log
-- 2026-12-03 — built: gain = REV_LEVEL x 0.25 (-12 dB) x smoothstep(|axle Nm|/600) x smoothstep(|speed|/6 m/s); 0 at rest or no torque. dB re old peak: 5 mph coast -38, 5 mph 800 Nm -22, 15 mph coast -24, 15 mph loaded -12. Unheard.
-- 2026-12-03 — minted from the owner's inbox note.
+- 2026-12-04 — built on `land/feat-364-cluster-lights-key-off`; gate ignition-starter green. Pictures in `wip/feat-364/` (main checkout).

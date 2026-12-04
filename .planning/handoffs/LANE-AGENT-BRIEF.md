@@ -25,8 +25,14 @@ The owner does not talk to you. The orchestrator does. CLAUDE.md applies in full
 - **Tickets** you write or touch follow `.planning/todos/TEMPLATE.md` (fixed sections, fixed order; keep `Next steps`
   and the `Tracker` boxes current: the owner reads those two first).
 - **Commit WIP at every working step**: `git commit -m 'wip(NN): …' -- <paths>` (never `git add` a set).
-- **CPU**: at most 2 heavy processes (`run-all --serial` or `--only`; Chrome only via `tools/chrome-slot.sh`).
-  Never kill another lane's process. **No cdp-smoke on a branch**: the orchestrator smokes main after each merge.
+- **CPU**: at most 2 heavy processes (`run-all --serial` or `--only`). Never kill another lane's process.
+- **A lane never starts headless Chrome (DEC-630).** No cdp-smoke, no pad-e2e, no screenshot job, no browser
+  measurement. Chrome is one shared queue and a lane that waits on it is stopped by the harness and never resumes
+  on its own: that stalled a night of lanes on 2026-12-04. Instead: prove what you can pure-node, and when a
+  picture or a browser run is needed, WRITE the script (one command, run from your worktree root, output to a
+  named folder under `/Users/ledogen/CodeShit/CarGame/wip/<ticket>/`), commit, and hand back with the exact
+  command under a line `BROWSER JOB:`. The orchestrator runs it and resumes you with the results if there is
+  anything to fix. Hand back finished, never "waiting".
 - **A job over ~10 min** (a gate run, a soak, a census): start it detached, `nohup <cmd> > <log> 2>&1 &`, and wait
   on the log (a Monitor until-loop on its last line). It then outlives you if you stop, and the next agent reads the log.
   **Every wait loop carries a time limit** (a counter: `for i in $(seq 45); do <check> && break; sleep 20; done`; macOS has no `timeout` binary): on 2026-11-17

@@ -92,7 +92,20 @@ Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> 
 - **Never push** without the owner's word: pushing deploys Pages. origin = d7dc18e1 (pushed 11-08 on the owner's
   word); every landing since is unpushed. `npm run test:all` before a push or on request (no known red since 11-01).
 - CPU: a shared 10-core Mac. Each lane ≤ 2 heavy processes; every headless Chrome through `tools/chrome-slot.sh`
-  (two machine-wide slots). For a batch of landings, call a landing window (lanes hold Chrome, gates and soaks).
+  (two machine-wide slots, first come first served). For a batch of landings, call a landing window.
+- **THE ORCHESTRATOR OWNS CHROME, AND EVERY JOB MUST WAKE IT (DEC-630, owner 2026-12-04).** Three rules, each from
+  a stall that cost a night:
+  1. **Never start a check detached.** `wip/smoke/night-chain.sh <suffix>`, `wip/smoke/main-check.sh <base>` and
+     every picture job are started with the Bash tool's `run_in_background: true`, never `(nohup … &)`. A detached
+     job ends by writing a file, which wakes nobody: on 12-04 five green branches sat five hours. A background
+     task re-invokes the orchestrator when it exits; land or resume in that same turn.
+  2. **Lanes never touch Chrome.** A lane hands back finished with a `BROWSER JOB:` command; the orchestrator runs
+     it through the slot as its own background task, looks at the result, and resumes the lane (SendMessage) only
+     if something needs fixing. Never brief a lane to smoke, shoot or "wait for the slot".
+  3. **Do not smoke twice.** The landing chain (smoke + pad on the branch tip) is the only branch smoke; then
+     one combined check of main per batch of merges. Order the queue by what unblocks the most.
+  Backstop only: an hourly CronCreate watcher (session-only; re-create it after a context break or a new
+  session) that reads the inbox, resumes any stopped lane with work unfinished, and lands what is green.
 
 ## The tracker (INFRA-11: local files, no artifact, no publish)
 - **The owner's page** is the dashboard's home tab, http://localhost:8010/ (`npm run dash`; a SessionStart hook
@@ -704,3 +717,23 @@ Main green at 8bf90d93 + docs (BUG-299 closed); play build = 8bf90d93. No lane r
 Everything left waits on the owner: cards feat336-navigation-pick (:3914), asset95-wooden-barrel-look (:3912),
 feat351-job-card-left-edge-look (:3913), feat352-throw-a-which-layouts, plus six listens/drives/text cards.
 After the three look branches land: `node tools/spelling-sweep.mjs --apply --no-skip`, and index.html by hand (QUAL-39).
+
+## State at 11:45 on 2026-12-04 (orchestrator)
+
+Process: DEC-630 is in force (see "THE ORCHESTRATOR OWNS CHROME" above). Hourly watcher = CronCreate at :17, session-only: re-create it.
+Do not overlap two full smokes (load flakes at 10:41); picture jobs may share the second slot.
+
+Main = 0ae0661d, checked green (smoke 48 steps, pad ALL OK); 8002 play build rebuilt there; nothing pushed. 8003 spare = 9ba40bac, owner's, rebuild only on request.
+Landed 12-04: FEAT-336 Systems tabs · BUG-302/303 shop sounds + synth break · BUG-304/305 FEAT-360 audio · FEAT-361 tip bar (DEC-626, DEC-628) ·
+FEAT-362 hunger preview · BUG-303 heartbeat (DEC-627) · FEAT-355 UI percent slider (DEC-622) · BUG-300 skip hover · FEAT-364 cluster lights key off.
+Tickets of the landed work are still in pending/: close them (owner look owed on most).
+
+Open branches:
+- `land/feat-359-map-mission-card` (CarGame-feat359, look :3920): pictures good; smoke chain running; land when green. Card `feat359-haul-card-cost-per-bundle-or-load`; also ask "17-14" vs "18-14" and the "generous" line.
+- `land/feat-363-lap-circuit` (CarGame-feat363, drive :3924): green; HOLD for the owner's drive and name (card `feat363-little-loop-drive-and-name`; id is permanent).
+- `land/feat-358-shop-lock-12h` (CarGame-feat358, tip f2bde6c3): green incl. a save-replay fix; HOLD for card `feat358-old-saves-under-new-shop-rows`; measure the owner's day-2 save under the new rows and add the number to the card.
+- `land/bug-294-starter-timing` (CarGame-bug294b, listen :3928): gates green; HOLD for card `bug294-starter-too-quiet-pick`.
+- `land/feat-356-top-right-block` (CarGame-feat356b, look :3926): DEC-629 real build, agent running (briefed before DEC-630, runs its own Chrome).
+- Held, not to land, not to delete until FEAT-356 is on main: `land/feat-351-side-menu`.
+Open owner questions not on a card: gear readout lit with key off (FEAT-364) · "on the clock" wording on Impatient offers · heartbeat on the tip bar too or hurried jobs only · menu hint overlaps the paper route blurb (unticketed).
+Next ids: DEC-631, FEAT-365, BUG-306.

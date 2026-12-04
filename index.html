@@ -72,15 +72,14 @@
     /* FEAT-248: UI size. ONE lever: CSS `zoom` (scales an element's lengths, text and children by one factor) on every
        top-level 2D element, never on the WebGL canvas (the first <canvas>, a direct child of body). Small = 1 = today.
        Big is for a TV; the factor is the one number below (see FEAT-248). */
-    html { --ui-zoom: 1; }
-    html[data-ui-scale=big] { --ui-zoom: 1.4; }
-    html[data-ui-scale=big] body > :not(canvas:first-child) { zoom: var(--ui-zoom); }
+    html { --ui-zoom: 1; }   /* FEAT-355 (DEC-622): main.js sets it from the UI size percent (100 % = 1, 140 % = DEC-464's 1.4); `data-ui-scale=big` = 130 % and up */
+    body > :not(canvas:first-child) { zoom: var(--ui-zoom); }
     /* FEAT-327 (owner, 2026-11-23, big scale: "significantly reduce the cluster size", "the mission overlay, timer, details are in the way ...
        the rank display in particular ... shrink it a little"; the HUD and text are otherwise good). A rule on the element itself REPLACES
        its 1.4 above (zoom does not stack on one element), so these are absolute sizes: the cluster at 1.0 (its Small size, 29 % under Big),
        the run readout + its column at 1.15. */
-    html[data-ui-scale=big] #cluster { zoom: 1; }
-    html[data-ui-scale=big] #mission-hud, html[data-ui-scale=big] #paper-hud, html[data-ui-scale=big] #job-stack { zoom: 1.15; }
+    html[data-ui-scale=big] #cluster { zoom: calc(var(--ui-zoom) / 1.4); }   /* FEAT-355: 1 at 140 %, scaled with the slider */
+    html[data-ui-scale=big] #mission-hud, html[data-ui-scale=big] #paper-hud, html[data-ui-scale=big] #job-stack { zoom: calc(var(--ui-zoom) * 1.15 / 1.4); }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #111; overflow: hidden; }
     canvas { display: block; }
@@ -375,6 +374,10 @@
     #main-menu button.nav-focus { color: var(--text-bright); border-left-color: var(--accent-system); padding-left: 26px; }
     #pause-menu button.nav-focus, #towel-card button.nav-focus, #tut-card button.nav-focus, #story-seed-modal button.nav-focus {   /* BUG-119: the towel card drew no highlight */ background: rgba(255, 255, 255, 0.08); color: var(--text-bright); border-color: var(--line-hover); }
     input.nav-focus { border-color: var(--accent-system) !important; outline: none; }
+    /* BUG-300 (owner 2026-12-03: the tutorial skip hover is "really weak"): on the Roamer paper a white 8 % fill is invisible (ink text
+       and a cream card stay as they are; only the border moved ink to olive). Hover and the pad highlight are one look: an ink fill, paper
+       text, the pump-display's foot band. Covers the pause menu, towel card, tutorial card and story seed modal in a story run. */
+    body.roamer :is(#pause-menu, #towel-card, #tut-card, #story-seed-modal) button:is(:hover, .nav-focus):not(:disabled) { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-ink); }
     /* FEAT-133: the in-game cards each style their buttons their own way, so the pad's highlight is an
        outline that reads on all of them (light paper cards and dark screens alike). */
     #mission-panel .nav-focus, #paper-panel .nav-focus, #scenario-panel .nav-focus, #camp-panel .nav-focus,
@@ -1550,7 +1553,7 @@
     body.roamer #job-promise { margin: 0; padding: 5px 12px; background: none; border-width: 1px 0 0; border-color: var(--r-ink); }
     body.roamer #job-promise .jp-row { display: grid; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; line-height: 18px; }
     body.roamer #job-g { margin: 0; }
-    html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }
+    html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }   /* FEAT-355: inside #job-block, which carries the zoom */
     html[data-ui-scale=big] body.roamer :is(#job-block, #hud-dock) { zoom: var(--ui-zoom); }
     /* FEAT-356: the status block and the open side list stack in one column (14 + 143 + 8 + 260 px at zoom 1, the list with a job's 7 rows), and the Big gauge
        cluster (fixed size, 276 px tall, bottom right) takes the screen's last 290 px: the column needs 417 x zoom + 300 px of height. So the dock's zoom steps down
