@@ -1,8 +1,8 @@
-// FEAT-359 picture driver: node wip/feat-359/shots.mjs <tag>=<baseUrl> ... --out=<dir> [--cdp=<port>]
+// FEAT-359 picture driver (rainy-day script, not a gate): node test/feat359-shots.mjs <tag>=<baseUrl> ... --out=<dir> [--cdp=<port>]
 // Boots a story run (seed 6 = test seed), opens the map, hovers one card per job kind, screenshots at 1600x900 small and 1280x720 big.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { launchChrome, connect, sleep } from '../../test/lib/cdp.mjs'
+import { launchChrome, connect, sleep } from './lib/cdp.mjs'
 
 const args = process.argv.slice(2)
 const out = args.find(a => a.startsWith('--out='))?.slice(6) ?? 'shots'
