@@ -8,7 +8,8 @@
  * point ~v/5 m behind the truck and the view cut across its path: 52.7° off the truck at 30 m/s, 125.8° with
  * FEAT-337's ease.)
  *
- *   yaw       = followYaw + yawOff. followYaw tracks "behind the truck" (FEAT-95 rate cap); yawOff is the player's look.
+ *   yaw       = floatYaw + yawOff. followYaw tracks "behind the truck" (FEAT-95 rate cap); floatYaw trails it at
+ *               ORBIT_LAG_K (BUG-301: the old spring's heading float); yawOff is the player's look.
  *   elevation = ORBIT_PHI0 + pitchOff, tilted by the low-passed grade along the view (the old pitch-follow).
  *   distance  = ORBIT_DIST horizontally lengthened by the trail: the speed lag the owner keeps (DEC-583, DEC-256).
  *
@@ -56,6 +57,7 @@ const _rampShare = (a, kdt) => (kdt > 1e-6 ? (1 - a) / kdt : 1)   // BUG-282: se
 export function createOrbit () {
   return {
     followYaw: Math.PI, yawOff: 0, pitchOff: 0, // the camera's yaw (rad, world Y; 0 = camera on +Z) and its look offsets
+    floatYaw: Math.PI,                          // followYaw, lagged (BUG-301)
     swingVel: 0, swingRate: 2,                  // the swing's current rate and its target rate (rad/s)
     reverse: false, pitch: 0,                   // reverse view; the low-passed grade along the view
     trail: { x: 0, y: 0, z: 0 },                // the lag (chaser − truck)
@@ -99,7 +101,7 @@ export function stepOrbit (s, i, dt) {
   else if (!i.looking && horiz > 1e-3) {
     const vFwd = (vel.x * fwd.x + vel.z * fwd.z) / horiz
     const want = i.flip && (s.reverse ? vFwd <= REV_EXIT : vFwd < REV_ENTER)
-    if (want !== s.reverse) { s.reverse = want; s.followYaw += Math.PI; s.yawOff -= Math.PI; s.swingRate = REV_SWING_RATE }
+    if (want !== s.reverse) { s.reverse = want; s.followYaw += Math.PI; s.floatYaw += Math.PI; s.yawOff -= Math.PI; s.swingRate = REV_SWING_RATE }
   }
 
   // followYaw → behind the body (the front when reversing), leaned toward the trail (the truck's recent path) by the
@@ -109,10 +111,16 @@ export function stepOrbit (s, i, dt) {
   const tl = Math.hypot(t.x, t.z), w = tl > 1e-6 ? Math.max(0, (t.x * bx + t.z * bz) / tl) : 0
   const rh = ORBIT_DIST * Math.cos(ORBIT_PHI0)
   const target = Math.atan2(rh * bx + w * t.x, rh * bz + w * t.z)
-  if (i.snap) s.followYaw = target
+  if (i.snap) s.floatYaw = s.followYaw = target
   else {
     const cap = YAW_MAX_RATE * horiz * horiz * dt
-    s.followYaw += Math.max(-cap, Math.min(cap, _wrap(target - s.followYaw)))
+    const turn = Math.max(-cap, Math.min(cap, _wrap(target - s.followYaw)))
+    s.followYaw += turn
+    // BUG-301: the float. The old camera chased its goal in WORLD space at ORBIT_LAG_K, so a heading change reached the
+    // view with a 0.2 s lag and a 2 Hz heading wobble arrived at ~37 %; FEAT-353 had followYaw drive the view directly
+    // (1:1, "locked to the truck's heading"). floatYaw chases followYaw by the trail's exact step (BUG-282).
+    const kdt = ORBIT_LAG_K * dt, a = Math.exp(-kdt)
+    s.floatYaw = s.followYaw + a * _wrap(s.floatYaw - s.followYaw + turn) - _rampShare(a, kdt) * turn
   }
 
   // The swing: the look offsets run back to zero along a straight line in (yaw, pitch) at swingRate, eased.
@@ -129,7 +137,7 @@ export function stepOrbit (s, i, dt) {
   }
 
   // Pitch-follow: the body's grade along the view (behind: as is; in front, the reverse view: mirrored).
-  const yaw = s.followYaw + s.yawOff
+  const yaw = s.floatYaw + s.yawOff
   const grade = Math.max(-PITCH_CLAMP, Math.min(PITCH_CLAMP, Math.asin(Math.max(-1, Math.min(1, fwd.y))) * Math.cos(yaw - behind)))
   s.pitch = i.snap ? grade : s.pitch + (grade - s.pitch) * (1 - Math.exp(-PITCH_STIFFNESS * dt))
   const el = ORBIT_PHI0 + s.pitchOff - PITCH_FOLLOW * s.pitch
