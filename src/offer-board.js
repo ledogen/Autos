@@ -1015,7 +1015,7 @@ export class OfferBoard {
      *        configured NOW, or null (cab cargo). Computed by the caller — the board never sees the truck
      *        (SM-INV-12), it only words the verdict.
      * @returns {{family, rows: Array<{label:string,value:string,detail?:string,lead?:boolean}>, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
-     *            pay: string|null, terms: string[], times: string[], bonus: string|null,
+     *            dist: string|null, facts: string[], times: string[], bonus: string|null,
      *            verdict: {level: 'warning'|'overload', text: string}|null}|null}
      */
     card (offer, { nowH, payTier = 1, route = null, customers = null, verdict = null } = {}) {
@@ -1073,29 +1073,31 @@ export class OfferBoard {
             // DEC-403: a demolition base is paid a share per target as each falls; the tip is time alone. PLACEHOLDER words.
             : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}: base per target, tip on time` }
             : { label: 'Pays', value: `${money(range.base)} – ${money(range.max)} based on speed` }
-        const pay = payRow && `${payRow.label.replace(/s$/, '')} ${payRow.value}`   // "Pay $a – $b …" / "Bundle costs …"
-        const terms = []
-        if (route?.distance > 0) terms.push(formatDistance(route.distance))
-        if (sp.fragile) terms.push(sp.fragile.tierName)   // what the player is up against (owner, 2026-10-23)
-        // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256).
-        if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles available` : `${sp.massKg} kg`)
-        // R-20: the tip is speed on fragile too; what the condition moves is the BASE (splitFragilePayout
-        // pays half of it flat and half × health) — the owner asked, so the card says it.
-        if (sp.fragile) terms.push('damage docks the base')
-        // The clocks ride their OWN row (`times`, 2026-10-23): one row of distance + tier + kg + both
-        // timers ran ~60 characters against the ~45 the map card fits, and spilled off it. BUG-162: a
-        // haul shows both like every other job — its timers were dropped the same morning for that
-        // overflow, and the own row fixed it.
+        // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
+        // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
+        // `dist` / `facts` / `times` / `deed` are those lines; a haul's money is per bundle (the load is picked at the yard).
+        const dist = route?.distance > 0 ? formatDistance(route.distance) : null
+        const facts = []
+        const payRng = range && `${money(range.base)}-${money(range.max)}`
+        if (sp.stock) {
+            const cost = stockPrice(par, payTier, sp.payMult)
+            facts.push([`${sp.stock} bundles`, `cost: ${money(cost)}`, range && `profit: ${money(range.base - cost)}-${money(range.max - cost)}`].filter(Boolean).join(' · '))
+        } else {
+            // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256) and this line.
+            facts.push([sp.fragile?.tierName,
+                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : `${sp.massKg} kg`,
+                payRng ? `pays: ${payRng}` : sp.family === 'papers' ? 'planning the route…' : null].filter(Boolean).join(' · '))
+            // R-20: the tip is speed on fragile too; what the condition moves is the BASE (splitFragilePayout)
+            if (sp.fragile) facts.push('damage docks the base')
+        }
+        // The clocks ride their OWN line (BUG-162: a haul shows both). A never-expiring offer (Larry's) shows no
+        // board timer (owner, 2026-10-07). R-10: the board clock is how long the offer stays POSTED; the other is the
+        // delivery window once taken. FEAT-272 (DEC-412): the yard's line is shelf stock, always there; its clock is the restock.
+        // FEAT-359: the owner's words, "new stock" / "mission timer" (was "time limit", FEAT-113: from accept; none on a line).
         const times = []
         const expiresInH = offer.expiresH - nowH
-        // A never-expiring offer (Larry's) shows no timer at all (owner, 2026-10-07).
-        // R-10: two clocks in one grammar ("expires in … · deliver within …") read as one deadline
-        // twice. The board clock is how long the offer stays POSTED; the other is the delivery window
-        // once taken — so say each in its own words.
-        // Reworded again 2026-10-24 (owner): "available for: 10h" and "time limit: 4h 22m".
-        // FEAT-272 (DEC-412): the firewood yard's line is shelf stock, always there; the clock is its restock.
-        if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock in' : 'available for'}: ${formatGameDuration(expiresInH)}`)
-        if (!sp.line && par > 0) times.push(`time limit: ${formatGameDuration(this.deadlineH(offer, par))}`)   // FEAT-113: from accept; never on a job take() gives none
+        if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock' : 'available for'}: ${formatGameDuration(expiresInH)}`)
+        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, par))}`)
         // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
         // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
         const deedText = sp.family === 'papers' ? null : (sp.deeds === 'none' ? 'Deed: none — off the books'
@@ -1124,8 +1126,8 @@ export class OfferBoard {
             flavor: giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient')),
             sentence,
             rows,
-            pay,
-            terms,
+            dist,
+            facts,
             times,
             // FEAT-199 (owner, 2026-11-11): the OPTIONAL item — earned at its gate, taken off the cash at the
             // result card: "Optional item: Compressor (−$20) — if B or better". Larry's card never rolls one.
@@ -1136,7 +1138,9 @@ export class OfferBoard {
             // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better.
             deed: sp.family === 'papers' ? null
                 : sp.deeds === 'none' ? 'Deed: none — off the books'
-                : deedLine(sp.family, this._region, cargoId, km, sp.massKg) + (sp.deeds === 'extraHalf' ? ' · +1/2 at C or better' : ''),
+                // FEAT-359: a haul's deed on the map card is by count — "deed 18+: 1 · 17-14: 1/2"
+                : (sp.family === 'haul' ? (t => `deed ${t.B}+: 1 · ${t.B - 1}-${t.C}: 1/2`)(rankTable('haul', this._region, cargoId))
+                    : deedLine(sp.family, this._region, cargoId, km, sp.massKg)) + (sp.deeds === 'extraHalf' ? ' · +1/2 at C or better' : ''),
             // FEAT-142: bottom-left of the card, the trait's name and what it does to THIS offer, in the
             // card's own numbers (owner, 2026-11-01: "i cant tell if the modifiers are actually doing anything").
             traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, par, range, money)) : null,
@@ -1200,7 +1204,7 @@ export class OfferBoard {
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
                        ...(sp.targets ? [{ t: ' along ' }, { t: route?.placeName ?? sp.placeName, b: true }]
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
-            pay: 'Unpaid — the camp’s requisition', terms, times: ['no time limit'], bonus: null,
+            dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", N%+ intact, or the letter.
             deed,
             verdict: verdict && verdict.verdict !== 'fits'

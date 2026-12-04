@@ -344,10 +344,11 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     // FEAT-267 (DEC-399): a hurried job — its deed and gate are courier's letters on time, and its deadline is par × (1 + 1.25).
     check('a demolition card names its count in the sentence, no smash line (FEAT-256), states the deed and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
         /needs \d+ /.test(card?.sentence.map(x => x.t).join('')) && !/\{n\}/.test(card?.sentence.map(x => x.t).join(''))
-            && !card.terms.some(t => /smash/.test(t)) && card.deed === 'Deed: 1 if B or better · 1/2 at C'
-            && /^Pay \$[\d.]+ – \$[\d.]+: base per target, tip on time$/.test(card.pay)   // DEC-403
+            && !card.facts.some(t => /smash/.test(t)) && card.deed === 'Deed: 1 if B or better · 1/2 at C'
+            && /^\$[\d.]+ – \$[\d.]+: base per target, tip on time$/.test(card.rows.find(r => r.label === 'Pays')?.value)   // DEC-403
+            && /^\d+ targets · pays: \$[\d.]+-\$[\d.]+$/.test(card.facts[0])   // FEAT-359
             && gateLine('B', 'demolition', 1) === 'if B or better' && DEADLINE_SLACK.demolition === 1.25,
-        JSON.stringify(card && { terms: card.terms, deed: card.deed, pay: card.pay }))
+        JSON.stringify(card && { facts: card.facts, deed: card.deed, rows: card.rows }))
 }
 
 // ── 11. names ───────────────────────────────────────────────────────────────────────────────────
@@ -433,16 +434,17 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     const cp = b.card(plain.o, { nowH: plain.t, payTier: 1.52, route })
     const pr = payRange(360, 1.52)
     check('a plain offer quotes the whole line and what moves it — "Pay $B – $M based on speed" (R-03/R-20)',
-        cp.pay === `Pay $${formatMoney(pr.base)} – $${formatMoney(pr.max)} based on speed`, cp.pay)
+        cp.rows.find(r => r.label === 'Pays')?.value === `$${formatMoney(pr.base)} – $${formatMoney(pr.max)} based on speed`
+        && cp.facts[0].endsWith(`pays: $${formatMoney(pr.base)}-$${formatMoney(pr.max)}`), JSON.stringify([cp.rows, cp.facts]))   // FEAT-359: the map card's line
     check('every courier card states its deed line as numerals (R-09/R-19)', cp.deed === 'Deed: 1 if B or better · 1/2 at C', cp.deed)
     // FEAT-342 (DEC-554): the Roamer card's table — additive rows, the same words as the old fields.
     const rl = Object.fromEntries(cp.rows.map(r => [r.label, r.value]))
     check('FEAT-342: a courier card has rows Pays · Distance · Load · Time limit · Deed, and the Pays row is the pay line without its verb',
         cp.rows.map(r => r.label).join() === `Pays,Distance,Load,${cp.times.length > 1 ? 'Available for,' : ''}Time limit,Deed`
-        && `Pay ${rl.Pays}` === cp.pay && rl.Deed === cp.deed.slice(6) && cp.rows.every(r => r.value) && !cp.rows.some(r => r.lead), JSON.stringify(cp.rows))
+        && rl.Deed === cp.deed.slice(6) && cp.rows.every(r => r.value) && !cp.rows.some(r => r.lead), JSON.stringify(cp.rows))
     const cb = b.card(bonused.o, { nowH: bonused.t, payTier: 1.52, route })
     check('a bonus offer quotes the same whole line as a plain one (FEAT-199: its item is optional, off the cash)',
-        cb.pay === cp.pay, cb.pay)
+        cb.rows.find(r => r.label === 'Pays').value === rl.Pays && cb.facts[0].split(' · ').pop() === cp.facts[0].split(' · ').pop(), cb.facts[0])
     const bw = b.spec(bonused.o).bonus
     check('FEAT-199: the card says "Optional item: <item> (−$N) — <gate>", N = itemCost = the item\'s value × ITEM_COST_FRAC',
         cb.bonus === `Optional item: ${bw.name} (−$${formatMoney(itemCost(bw.rewardId))}) — if ${gateText(bw.gate)}`
@@ -458,12 +460,12 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('FEAT-199: every reward has a cost above $0 (nothing is free by omission)', REWARD_LIST.every(w => itemCost(w.id) > 0),
         REWARD_LIST.filter(w => !(itemCost(w.id) > 0)).map(w => w.id).join(', '))
     check('FEAT-332 (DEC-519): distances read in miles, feet under 0.1 mi',
-        formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(161) === '0.1 mi' && !/\bkm\b/.test(cp.terms.join()))
+        formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(161) === '0.1 mi' && !/\bkm\b/.test(cp.dist))
     check('gate text: "S only" / "X or better"', gateText('S') === 'S only' && gateText('B') === 'B or better')
-    check('the card states distance and weight, then "available for:" and "time limit:" on their own row (R-10)',
-        cp.terms.length === 2 && cp.terms[0] === '1.5 mi' && cp.times.length === 2
+    check('the card states distance, then weight and pay, then "available for:" and "mission timer:" on their own row (R-10; FEAT-359)',
+        cp.dist === '1.5 mi' && /^[\d.]+ kg · pays: /.test(cp.facts[0]) && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
-        && cp.times[1] === `time limit: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [...cp.terms, ...cp.times].join(' | '))
+        && cp.times[1] === `mission timer: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
     check('a roadside drop names its rolled place', cp.sentence.some(r => r.t === b.spec(plain.o).placeName))
     const dest = POIS.find(q => q.type === 'gasStation').id
     const cd = b.card(plain.o, { nowH: plain.t, route: { ...route, endPoiId: dest } })
@@ -691,12 +693,12 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             const card = b.card(o, { nowH: t, route: { par: 300, distance: 3000 } })
             const pr = payRange(300, 1, want, sp.tipMult ?? 1)
             // R-20: a haul reads as a trade — what a bundle costs, what it sells for.
-            const wantPay = `Bundle costs $${formatMoney(stockPrice(300, 1, want))} · sells for `
-                + `$${formatMoney(pr.base)} – $${formatMoney(pr.max)} by speed`   // FEAT-199: a bonus haul quotes the range too
+            const cost = stockPrice(300, 1, want)
+            const wantFacts = `${sp.stock} bundles · cost: $${formatMoney(cost)} · profit: $${formatMoney(pr.base - cost)}-$${formatMoney(pr.max - cost)}`   // FEAT-359; FEAT-199: a bonus haul quotes the range too
             if (Math.abs(sp.payMult - want) > 1e-12
-                || card.pay !== wantPay
-                || card.terms.join('|') !== `1.9 mi|${sp.stock} bundles available`
-                || card.times.join('|') !== `new stock in: ${formatGameDuration(o.expiresH - t)}|time limit: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock in"
+                || card.facts.join('|') !== wantFacts
+                || card.dist !== '1.9 mi'
+                || card.times.join('|') !== `new stock: ${formatGameDuration(o.expiresH - t)}|mission timer: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock" (FEAT-359)
             // §6: a gate the stock can't meet never rolls; the card prints the count behind it.
             if (sp.bonus) {
                 gated++
