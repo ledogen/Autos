@@ -1658,6 +1658,12 @@
     html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) :is(#camp-row, #recovery-row, #park-zone.locked .hud-row:not(#inv-dock))::before { flex: 1; padding: 0 8px 0 0; text-align: right; }
     html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) #job-cancel::before { margin: 0 0 0 8px; }
     html[data-hudtr] body.roamer #job-cancel .keycap { left: auto; right: 5px; }
+    /* FEAT-356 (owner 2026-12-04: "a little bump out to suggest that B opens all the menus"): the hold-B prompt is a TAB hung from the menu's bottom edge
+       (right-aligned, border shared with the menu), not a row among the items. Closed: "hold (B)". Open: the same tab reads "(B) Close menu" / "Back". */
+    html[data-hudtr] body.roamer #hud-icons > #hud-b-hint, html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) #hud-icons > #hud-b-hint { position: absolute; top: calc(100% + 2px); right: -2px; z-index: 2; order: 0;
+      width: auto; height: 28px; padding: 0 10px; flex-direction: row; align-self: auto; align-items: center; gap: 6px; background: var(--r-paper); border: 2px solid var(--r-ink); border-top: 0; box-shadow: none; white-space: nowrap; }
+    html[data-hudtr] body.roamer #close-icon { flex-direction: row; width: auto; height: auto; gap: 6px; }
+    html[data-hudtr] body.roamer:is(.hud-menu-on, .hud-list) #hud-b-hint::after { flex: none; padding: 0 0 0 4px; text-align: left; }
     html[data-hudtr] body.roamer .hud-row > :is(#camp-prompt, #recovery-card) { left: auto; right: calc(100% + 2px); top: -2px; bottom: auto; }
     /* FEAT-211: the map window, 90 % of the screen (owner, 2026-11-14), over the LIVE world (main.js renders it as
        usual), dimmed by the window's shadow: a spread shadow is the cheapest full-screen tint there is. */
