@@ -1,0 +1,46 @@
+---
+id: FEAT-361
+type: feature
+status: open
+severity: minor
+opened: 2026-12-03
+source: owner inbox note 2026-12-03
+relates: DEC-626, DEC-399, DEC-178, src/run-hud.js
+---
+lane: unplaced
+
+# FEAT-361: A haul shows the rank timer
+
+## Next steps
+A Sonnet lane builds it; card `feat361-haul-rank-timer-why` tells the owner why the bar was off and asks the scope.
+
+## Summary
+Owner, 2026-12-03: "Completed a haul mission and I feel like it would have been more exciting if it had a rank timer And you
+are tipped on speed so I think we should just add it. Maybe give me a card telling me why I removed the ring timer in the
+first place." (DEC-626)
+
+## Description
+Why it was off (DEC-178, owner's deep dive QUAL-36, 2026-11-14): "The tip is a clock on every type, but only the types where
+time is the job should show it". A haul's letter and deed come from the bundles delivered, so a time bar "would promise a
+grade the job does not give". The code already has the answer for that: with an Impatient giver, a calm job's bar shows the
+TIP only (`src/run-hud.js` ~107).
+
+## Tracker
+- [ ] Haul shows the bar (tip only), with and without an Impatient giver
+- [ ] Fragile and freight unchanged
+- [ ] Gate asserts updated
+
+## Decisions
+DEC-626 (amends DEC-399 / DEC-178 for haul).
+
+## Open questions
+- Fragile and freight too? (card)
+
+## Links
+- QUAL-36
+
+## Files
+- `src/run-hud.js`
+
+## Log
+- 2026-12-03 — minted from the owner's inbox note.
