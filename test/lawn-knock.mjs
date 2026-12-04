@@ -46,6 +46,7 @@ const { makeVehicleState } = await import('../src/vehicle-state.js')
 const { computeStaticEquilibrium } = await import('../src/suspension.js')
 const { RUNNING } = await import('../src/ignition.js')
 const { DebrisSystem, DEBRIS_CAP } = await import('../src/debris.js')
+const { getModel } = await import('../src/model-service.js')
 const { DamageModel, TRACK_IDS } = await import('../src/damage.js')
 const { PoiSystem, satSolid, knockMass } = await import('../src/poi.js')
 const { TARGET_TYPES } = await import('../src/demolition.js')
@@ -66,7 +67,7 @@ const MASS = { flamingoUp: 0.3, flamingoDown: 0.3, campChair: 3.5, gnome: 10, be
 const ornamentSpec = (key) => { const k = PROP_MODELS[key].knockable
   return { model: key, massKg: k.massKg ?? k.emptyKg, friction: 0.6, restitution: k.restitution ?? 0.3, crushN: k.crushN } }
 // FEAT-268: the farm's knockables (the yardClutter drums and crates) and the one that stays solid.
-const FARM = ['drumClosed', 'drumOpen', 'drumCrushed', 'barrelPlastic', 'smallCrate', 'largeCrate']
+const FARM = ['drumClosed', 'drumOpen', 'drumCrushed', 'barrelPlastic', 'barrelWood', 'smallCrate', 'largeCrate']   // ASSET-95: + the oak barrel
 
 /** A flat world: engine, 6 km ground slab, the real DebrisSystem, every lawn knockable loaded. */
 async function world () {
@@ -301,6 +302,17 @@ console.log('\n§6 the farm\'s drums and crates (FEAT-268)')
     const med = (m[999] - k.emptyKg) / (k.fullKg - k.emptyKg)
     check(`${key}: the median placement is ${(100 * med).toFixed(0)} % full (u³ draw: 12.5 %)`, Math.abs(med - 0.125) < 0.03)
   }
+  // ASSET-95: the oak barrel's body is built from its own GLB — the collider spans the mesh's bounds (debris.js may
+  // thin a hull past the engine's edge limit to its 40 most spread-out points; that must not shrink it), and the
+  // registry `collision.size` the yard solver spaces it by is that same box.
+  {
+    const box = new THREE.Box3().setFromObject((await getModel('barrelWood')).template), size = box.getSize(new THREE.Vector3())
+    const h = debris.halfExtents('ornament:barrelWood'), cs = PROP_MODELS.barrelWood.collision.size
+    const err = Math.max(Math.abs(2 * h.x - size.x), Math.abs(2 * h.y - size.y), Math.abs(2 * h.z - size.z))
+    const regErr = Math.max(...[size.x, size.y, size.z].map((v, i) => Math.abs(v - cs[i])))
+    check(`barrelWood: collider ${(2 * h.x).toFixed(3)} × ${(2 * h.y).toFixed(3)} × ${(2 * h.z).toFixed(3)} m == mesh bounds ${size.x.toFixed(3)} × ${size.y.toFixed(3)} × ${size.z.toFixed(3)} (worst ${(1000 * err).toFixed(1)} mm ≤ 15), registry size within ${(1000 * regErr).toFixed(1)} mm ≤ 10`,
+      err <= 0.015 && regErr <= 0.010)
+  }
   check('a placement\'s load is the same on every call (no state, nothing saved)', same)
   check('every load lies in its row\'s range', inRange)
   // The engine body: a full drum stood as main.js stands it weighs knockMass's mass, with its centre of mass low.
@@ -318,7 +330,7 @@ console.log('\n§6 the farm\'s drums and crates (FEAT-268)')
     && TARGET_TYPES.drumOpen.massKg === 18 && TARGET_TYPES.smallCrate.massKg === 18 && TARGET_TYPES.smallCrate.restitution === 0.1)
 
   console.log('    the hit (speed held): what           km/h  kg      truck Δv m/s  worst step / bound  launch ×v  armor lost  worst part lost')
-  for (const key of ['drumClosed', 'barrelPlastic', 'smallCrate', 'largeCrate']) for (const fill of [0, 0.125, 1]) for (const kmh of [20, 40, 60]) {
+  for (const key of ['drumClosed', 'barrelPlastic', 'barrelWood', 'smallCrate', 'largeCrate']) for (const fill of [0, 0.125, 1]) for (const kmh of [20, 40, 60]) {
     const speed = kmh / 3.6, base = await strike(null, speed), r = await strike(key, speed, undefined, { fill })
     if (r.hit < 0) { check(`${key} at ${kmh} km/h: the truck reached it`, false); continue }
     let worst = 0, lost = 0, launch = 0
