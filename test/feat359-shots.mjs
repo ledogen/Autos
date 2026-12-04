@@ -47,6 +47,13 @@ for (const [tag, base] of builds) {
     await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); await sleep(80)
     await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); await sleep(250)
   }
+  // The truck starts parked at a giver with its offer card up: the map then LOCKS its hover to that giver (hoverLocked,
+  // BUG-219), so every picture showed the start POI's card. Leave the offer (the card's Back button) before opening the map.
+  if (await js('window.__mission().state') === 'offer') {
+    step(`${tag}: leaving the start giver's offer card`)
+    await js('document.getElementById("mp-decline").click()')
+    if (!await until(() => js('window.__mission().state !== "offer"'), 8000)) throw new Error(`${tag}: still in the offer state`)
+  }
   await key('m', true); await sleep(100); await key('m', false)
   if (!await until(() => js('window.__map2d().isOpen()'), 8000)) throw new Error(`${tag}: map did not open`)
   step(`${tag}: map open, picking one card per kind`)
@@ -59,8 +66,9 @@ for (const [tag, base] of builds) {
         const c = v.card, line = /Unpaid/.test((c.rows ?? [])[0]?.value ?? '') || /Unpaid/.test(c.pay ?? '')
         const kind = line ? 'line' : (c.rows ?? []).some(r => r.label === 'Stock') || c.family === 'haul' ? 'haul' : c.family
         const bonus = !!c.bonus, k2 = bonus ? kind + '-bonus' : kind
-        if (!got[kind]) got[kind] = { id: q.id, i, x: q.x, z: q.z, bonus }
-        if (bonus && !got[k2]) got[k2] = { id: q.id, i, x: q.x, z: q.z, bonus }
+        const name = b.name?.(q.id) ?? null
+        if (!got[kind]) got[kind] = { id: q.id, i, x: q.x, z: q.z, bonus, name }
+        if (bonus && !got[k2]) got[k2] = { id: q.id, i, x: q.x, z: q.z, bonus, name }
         if ((v.count ?? 1) <= i + 1) break
       }
     }
@@ -68,8 +76,8 @@ for (const [tag, base] of builds) {
   writeFileSync(join(out, `${tag}-picks.json`), JSON.stringify(picks, null, 1))
   step(`${tag}: picked ${Object.keys(picks).join(', ')}`)
   for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
-    await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
-    await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(800)
+    await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: false })   // 2x: the crops are for reading the text
+    await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(1200)
     for (const [kind, p] of Object.entries(picks)) {
       step(`${tag}: ${kind} ${w}x${h} ${sc}`)
       try {
@@ -80,9 +88,16 @@ for (const [tag, base] of builds) {
       await frames(4)
       await js(`window.__map2d()._hoverIdx = ${p.i}`)
       await frames(6); await sleep(300)
-      const hv = await js(`(() => { const v = window.__map2d()._hoverView; return v ? { id: window.__map2d()._hoverPoi, idx: v.idx, fam: v.card?.family } : null })()`)
+      const hv = await js(`(() => { const m = window.__map2d(), v = m._hoverView, s = m._sheet(), r = document.getElementById('map2d').getBoundingClientRect()
+        return v ? { id: m._hoverPoi, idx: v.idx, fam: v.card?.family, name: v.name, corner: m._cardCorner, x0: r.left + s.x0, x1: r.left + s.x1, y0: r.top + s.y0, y1: r.top + s.y1 } : null })()`)
       console.log(tag, kind, w, sc, JSON.stringify(hv))
-      await shot(`${tag}-${kind}-${w}x${h}-${sc}.png`)
+      // the card must be THIS pick's: its POI, offer index and title (a locked hover shows the start giver's card instead)
+      if (!hv || hv.id !== p.id || hv.idx !== p.i || hv.name !== p.name) { console.log(`  FAILED ${tag} ${kind} ${w} ${sc}: card is ${JSON.stringify(hv && [hv.id, hv.idx, hv.name])}, wanted ${JSON.stringify([p.id, p.i, p.name])}`); continue }
+      // crop to the docked corner's card (up to 620 x 620 CSS px, a little margin), at device scale 2
+      const CW = Math.min(620, hv.x1 - hv.x0), CH = Math.min(620, hv.y1 - hv.y0)
+      const cx = hv.corner?.endsWith('r') ? hv.x1 - CW : hv.x0, cy = hv.corner?.startsWith('b') ? hv.y1 - CH : hv.y0
+      const s = await client.cmd('Page.captureScreenshot', { format: 'png', clip: { x: cx, y: cy, width: CW, height: CH, scale: 1 } }, { timeoutMs: 20000 })
+      writeFileSync(join(out, `${tag}-${kind}-${w}x${h}-${sc}.png`), Buffer.from(s.result.data, 'base64'))
       } catch (e) { console.log(`  FAILED ${tag} ${kind} ${w} ${sc}: ${e.message.slice(0, 200)}`) }   // one card failing must not lose the rest
     }
   }
