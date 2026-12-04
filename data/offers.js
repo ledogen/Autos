@@ -592,10 +592,10 @@ export const SOURCES = {
     firewoodYard: { slots: 1,      expiryH: 24, families: ['haul'] },
     foodVendor:   { slots: [2, 3], expiryH: 2,  families: ['delivery'] },
     // ── the budget (FEAT-101) ──
-    generalStore:     { cap: 2, expiryH: 24,       families: ['delivery', 'fragile', 'freight'] },
-    autoShop:         { cap: 2, expiryH: 48,       families: ['delivery', 'freight', 'fragile'] },   // the windshield
+    generalStore:     { cap: 2, expiryH: 24, lockH: 12,      families: ['delivery', 'fragile', 'freight'] },
+    autoShop:         { cap: 2, expiryH: 24, lockH: 12,      families: ['delivery', 'freight', 'fragile'] },   // the windshield
     // The gas station posts work too, reversing "some stores are just stores" (2026-09-26).
-    gasStation:       { cap: 2, expiryH: 24,       families: ['delivery', 'freight'] },
+    gasStation:       { cap: 2, expiryH: 24, lockH: 12,      families: ['delivery', 'freight'] },
     workSite:         { cap: 2, expiryH: [24, 72], families: ['delivery', 'freight', 'demolition'] },
     residence:        { cap: 2, expiryH: [24, 72], families: ['delivery', 'fragile', 'demolition', 'freight'] },
     farm:             { cap: 2, expiryH: [24, 72], families: ['delivery', 'freight', 'fragile', 'demolition'] },
