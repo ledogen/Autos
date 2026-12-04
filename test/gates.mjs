@@ -212,7 +212,7 @@ export const GATES = [
     desc: 'BUG-114: a tow seats the truck clear of where it tows to' },
   { file: 'strike-hitch.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/small-crate.glb', 'assets/models/drum-closed.glb'],
     desc: 'BUG-108: a sleeping demolition target struck at 40 mph wakes and moves correctly' },
-  { file: 'lawn-knock.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/flamingo-a.glb', 'assets/models/flamingo-b.glb', 'assets/models/camp-chair.glb', 'assets/models/gnome.glb', 'assets/models/beach-ball.glb', 'assets/models/bbq-grill.glb', 'assets/models/propane-tank.glb', 'assets/models/potted-plant.glb', 'assets/models/drum-closed.glb'],
+  { file: 'lawn-knock.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/flamingo-a.glb', 'assets/models/flamingo-b.glb', 'assets/models/camp-chair.glb', 'assets/models/gnome.glb', 'assets/models/beach-ball.glb', 'assets/models/bbq-grill.glb', 'assets/models/propane-tank.glb', 'assets/models/potted-plant.glb', 'assets/models/drum-closed.glb', 'assets/models/barrel-wood.glb'],
     desc: 'FEAT-251: every lawn item except the fire pit is knocked flying with mass' },
   { file: 'barricade-ground.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'BUG-172: a barricade row and other near-truck model-to-body swaps spawn only once ground under them is ready' },

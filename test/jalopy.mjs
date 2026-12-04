@@ -62,6 +62,8 @@ for (let seed = 1; seed <= N; seed++) {
   }
 }
 check('1. every track starts inside its range', inRange, badDetail)
+// FEAT-357 / DEC-624: springs and dampers never start below 60 %.
+check('1b. FEAT-357: springs and dampers start at 60 % or more', Object.entries(TRACKS).every(([id, t]) => !['spring', 'damper'].includes(t.cls) || JALOPY_COND[t.cls][0] >= 0.6 - 1e-9) && roll(1).cond.springFront >= 0.6)
 check('2. only the ruled parts vary; the rest is stock', partsOk, badDetail)
 check('3. the rare branch shows up: no front bar', seen.has('arbFrontNone'))
 check('4. every run has the old spare in the inventory, its wear in range', spareOk && spares === N, `spares ${spares}/${N} ${badDetail}`)

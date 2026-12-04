@@ -16,7 +16,7 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankTimerLayout, rankTimerFrame, tapeX } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
 import { bonusEarned } from '../src/economy.js'
 import { readFileSync } from 'node:fs'
@@ -131,11 +131,16 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const end = hud.length   // _updateRankTimer is the last function in run-hud.js
   check('the rank timer driver exists in run-hud.js', start > 0 && end > start)
   const block = hud.slice(start, end)
-  // FEAT-139 (§2b): freight's letter is the kg, so it gets no bar — like fragile and haul (FEAT-97).
-  // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): calm jobs have no bar unless the giver is Impatient (then tip-only);
-  // demolition (targets) is hurried — never in the calm set.
-  check('no bar on a calm job unless Impatient; demolition is hurried', /if \(calm && !m\.mission\.traits\?\.includes\('impatient'\)\) return null/.test(block)
-    && /gate: calm \? null/.test(block) && !/targets/.test(block.slice(0, block.indexOf('if (calm'))))
+  // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): demolition (targets) is hurried — never in the calm set.
+  // FEAT-361 (DEC-626, DEC-628): every calm job (haul, fragile, freight) gets the tip-only bar (no deed gate mark), whoever the giver.
+  const imp = ['impatient']
+  const bar = [['haul plain', { bundles: 8 }, 'tip'], ['haul impatient', { bundles: 8, traits: imp }, 'tip'],
+    ['fragile plain', { fragile: true }, 'tip'], ['freight plain', { cargoKg: 400 }, 'tip'],
+    ['fragile impatient', { fragile: true, traits: imp }, 'tip'], ['freight impatient', { cargoKg: 400, traits: imp }, 'tip'],
+    ['courier', {}, 'full'], ['courier impatient', { traits: imp }, 'full'], ['demolition', { targets: [1] }, 'full']]
+  for (const [n, j, want] of bar) check(`rankBarMode: ${n} -> ${want}`, rankBarMode(j) === want, String(rankBarMode(j)))
+  check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
+    /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
     !/(textContent|innerHTML)\s*=\s*[^\n]*(toFixed|Math\.round|Math\.floor|remaining|elapsed|\bpar\b)/.test(block))
@@ -144,6 +149,39 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const mod = readFileSync(new URL('../src/rank-timer.js', import.meta.url), 'utf8')
   check('rank-timer.js imports nothing', !/^\s*import\s/m.test(mod))
   check('all three scrollers use tapeX', (hud.match(/tapeX\(/g) ?? []).length >= 3)
+  // BUG-303: a rank missed (the letter under the arrow gets worse) plays the SYNTHESIZED glass break, not the FEAT-345 mug sample.
+  check('rank missed calls the synth playGlassBreak on a letter change, never a sample',
+    /f\.letter !== _rtLetter\) playGlassBreak\(\)/.test(block) && !/playSample|rank-missed/.test(hud))
+  const glass = readFileSync(new URL('../src/glass-audio.js', import.meta.url), 'utf8')
+  check('glass-audio.js exports playGlassBreak and holds the synth voices (thunk, pop, crumble, tinkle)',
+    /export function playGlassBreak/.test(glass) && /createOscillator/.test(glass) && /GRAINS/.test(glass) && !/playSample/.test(glass))
+}
+
+// ── 7. the heartbeat (BUG-303, DEC-627): only in the last escalateS seconds before a line ─────────
+{
+  const L = rankTimerLayout(PAR, T, 'S')
+  const lines = [T.S * PAR, T.A * PAR, T.B * PAR, T.C * PAR]
+  const dt = 1 / 60
+  let phase = 0, beats = []
+  for (let e = dt; e < PAR + 20; e += dt) {
+    const f = rankTimerFrame(L, e, e - dt)
+    const h = heartbeatStep(phase, f.intensity, dt, f.heavy)
+    phase = h.phase
+    const ahead = lines.map(t => t - e).find(d => d > 0)   // seconds to the next line, undefined in D
+    if (h.beat) beats.push({ e, ahead, level: h.level })
+  }
+  check('no beat further than escalateS from a line, none in D', beats.length > 0 && beats.every(b => b.ahead !== undefined && b.ahead <= P.escalateS))
+  for (const t of lines) {
+    const w = beats.filter(b => b.e > t - P.escalateS && b.e <= t)
+    check(`heartbeat fires before the ${(t / PAR).toFixed(2)}×par line (${w.length} beats)`, w.length >= 3)
+  }
+  const before = beats.filter(b => b.e <= lines[0])
+  check('level rises toward the line; a light line is half as loud as a heavy one',
+    before.at(-1).level > before[0].level && heartbeatStep(0, 1, 0.01, false).level === 0.5 && heartbeatStep(0, 1, 0.01, true).level === 1)
+  check('calm resets the phase and is silent', heartbeatStep(5, 0, dt, true).phase === 0 && !heartbeatStep(5, 0, dt, true).beat)
+  const hud = readFileSync(new URL('../src/run-hud.js', import.meta.url), 'utf8')
+  check('run-hud plays the heartbeat on a beat; no glow or tile returned',
+    /if \(hb\.beat\) playHeartbeat\(hb\.level\)/.test(hud) && !/boxShadow|rt-shard|letterBox/.test(hud))
 }
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)

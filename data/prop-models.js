@@ -213,6 +213,18 @@ export const PROP_MODELS = {
     yardGroup: [1, 3],
     knockable: { emptyKg: 9, fullKg: 207, shell: 'cylinder' },   // FEAT-268: 9 kg HDPE + 198 kg water, as the drum
   },
+  // ASSET-95 — coopered oak barrel (a 225 L barrique), 1400 tris, 0.70 x 0.95 x 0.71 m measured (the bung faces -Z),
+  // base-seated. 16 staves with seams and per-stave COLOR_0 tints, six steel hoops, recessed boarded heads, a bung.
+  // BarrelWood (tinted, slot 0) + BarrelHoop; no recolour hook. Owner, 2026-12-03: "Same idea as the metal barrel or
+  // plastic drum i.e. rigid body upon hit" — so the drums' yard-clutter row, verbatim in shape.
+  barrelWood: {
+    url: 'assets/models/barrel-wood.glb',
+    collision: { shape: 'hull-from-mesh', size: [0.70, 0.95, 0.71] },
+    tags: ['yardClutter'],
+    yardGroup: [1, 2],
+    // ~50 kg empty oak; full is 95 % of 225 L of water, 214 kg, as the drums' convention.
+    knockable: { emptyKg: 50, fullKg: 264, shell: 'cylinder' },
+  },
 
   // ASSET-27 — timber stringer pallet, empty. 268 tris, 1.00 x 0.145 x 1.20 m (stringers along -Z,
   // forks enter across X), base-seated; stacks flush at y = 0.145. One material (PalletWood) with

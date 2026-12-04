@@ -135,7 +135,8 @@ import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
-import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience, shopAmbienceAt } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { makeBirdsFade, stepBirdsFade } from './birds-fade.js'
 import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
@@ -4346,6 +4347,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
   },
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
+  eatPreview: _previewEat,   // FEAT-362: hovering / highlighting a food on the shelf draws the post-meal hunger, as the inventory's eat does
   // A front three-quarter view of the parked truck while the screen is open (owner, 2026-10-22): the
   // orbit's bearing is the nose turned 40° aside, far enough back to hold the whole truck. A drag still
   // orbits it; closing hands the view back to the chase cam. The truck stays put on its own: the
@@ -6420,6 +6422,7 @@ function _pay ($) {
 const BIRDS_LEVEL = 0.1, FIRE_LEVEL = 0.3, STREAM_LEVEL = 0.12, JOBSITE_LEVEL = 0.12
 const STREAM_REACH_M = 120, STREAM_NEAR_M = 20, JOBSITE_REACH_M = 70
 let _bushWas = false
+const _birdsFade = makeBirdsFade()
 let _streamT = 0, _streamNear = 0, _streamFar = 0
 /** Distance [m] from (x, z) to the nearest stream's bank edge (0 inside it), or Infinity. */
 function _streamBankDist (x, z) {
@@ -6438,8 +6441,9 @@ function _streamBankDist (x, z) {
 function _stepAmbienceBeds (on, p, dt) {
   const k = (m, reach) => on ? Math.max(0, 1 - m / reach) : 0
   const day = on ? 1 - nightWeight(SKY_CYCLE.hour) : 0
-  setBed('ambience/birds-1', BIRDS_LEVEL * day)
-  setBed('ambience/birds-2', BIRDS_LEVEL * day)
+  const fast = stepBirdsFade(_birdsFade, Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z), dt)   // FEAT-360: wind drowns the birds above 10 mph
+  setBed('ambience/birds-1', BIRDS_LEVEL * day * fast)
+  setBed('ambience/birds-2', BIRDS_LEVEL * day * fast)
   setBed('ambience/campfire', on && campfire.lit && !_campBusy ? FIRE_LEVEL : 0, 0.4)
   if ((_streamT -= dt) <= 0) {   // the stream walk is a polyline scan: 4 Hz is plenty for a fade
     _streamT = 0.25
@@ -11449,7 +11453,8 @@ function loop (t) {
     const _man = RANGER_PARAMS.transmissionType === 'manual'   // DEC-584: the automatic whines too; S is its reverse throttle
     updateReverseWhine(_man ? (dtrain.mGear ?? 0) < 0 : dtrain.activeGear === 0,
       (vehicleState.wheelOmega[2] + vehicleState.wheelOmega[3]) / 2, RANGER_PARAMS.reverseRatio, RANGER_PARAMS.finalDrive,
-      _man ? vehicleState.throttle : vehicleState.brake, _man ? (vehicleState.clutch ?? 1) : 1)
+      (RANGER_PARAMS._driveTorque?.[2] ?? 0) + (RANGER_PARAMS._driveTorque?.[3] ?? 0), // BUG-304: the real rear-axle torque (throttle and engine braking)
+      Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z))
   }
 
   // FEAT-33 ignition audio, in two halves.
@@ -11508,7 +11513,7 @@ function loop (t) {
     _stepAmbienceBeds(heard && RANGER_PARAMS.ambientAudioEnabled !== false, p, frameTime)   // FEAT-345
     // FEAT-344: the recorded takes with a frame-level trigger — the pump motor bed, the shop's tools by day, the handbrake lever.
     setPumpMotor(fuelStop.isOpen)
-    stepShopAmbience(serviceScreen.isOpen && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
+    stepShopAmbience(serviceScreen.isOpen && shopAmbienceAt(_servicePoi?.type) && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
     if (!!vehicleState.handbrake !== _handbrakeWas) playHandbrake(_handbrakeWas = !!vehicleState.handbrake)
   }
 
