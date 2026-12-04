@@ -44,9 +44,13 @@ export function _buildScenarioColumns (def) {
     })
     _scnPairs.push({ kind, idx, x: pose.x, z: pose.z, meshes, seated: false })
   }
-  add(def.start, 'start', 0)
-  def.gates.forEach((g, i) => add(g, 'gate', i))
-  add(def.finish, 'finish', 0)
+  if (def.kind === 'circuit') {   // FEAT-363: gates[0] is the start/finish line (white); the rest are gates
+    def.gates.forEach((g, i) => add(g, i ? 'gate' : 'start', i))
+  } else {
+    add(def.start, 'start', 0)
+    def.gates.forEach((g, i) => add(g, 'gate', i))
+    add(def.finish, 'finish', 0)
+  }
   _seatScenarioColumns()
 }
 /**
@@ -85,25 +89,34 @@ export function _renderScenarioUI () {
       break
     case 'running':
       show(panel, false); show(hud, true)
-      hudText.textContent = `${formatTime(sc.elapsed)}   gate ${sc.gatesPassed()} / ${sc.def.gates.length}`
+      if (sc.isCircuit()) {   // FEAT-363: lap n / N, this lap, best lap, total
+        const best = sc.bestLap()
+        hudText.textContent = `lap ${Math.min(sc.lapTimes.length + 1, sc.laps)} / ${sc.laps}   ${formatTime(sc.lapElapsed())}`
+          + `   best ${best != null ? formatTime(best) : '--'}   total ${formatTime(sc.elapsed)}`
+          + (sc.lapVoided() ? '   missed a gate, lap not counted' : '')
+      } else {
+        hudText.textContent = `${formatTime(sc.elapsed)}   gate ${sc.gatesPassed()} / ${sc.def.gates.length}`
+      }
       break
     case 'done': {
       show(hud, false); show(panel, true)
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = sc.result
       const title = document.getElementById('sp-title')
-      if (title) title.textContent = `scenario · ${sc.def.name}`
+      if (title) title.textContent = `scenario · ${sc.def.name}` + (sc.isCircuit() ? ` · ${sc.laps} laps${sc.reverse ? ' · reverse' : ''}` : '')
       const status = !r.valid
         ? `<span class="sp-miss">missed ${r.missed} gate${r.missed === 1 ? '' : 's'} &mdash; time not recorded</span>`
         : r.newBest ? '<span class="sp-best">NEW BEST</span>'
         : r.rank ? `<span class="mp-dim">#${r.rank} on the board</span>`
         : '<span class="mp-dim">off the board</span>'
-      const rows = scenarioLeaderboard.entries(sc.def.id).slice(0, 5)
+      const rows = scenarioLeaderboard.entries(sc.boardKey).slice(0, 5)
         .map((e, i) => `<tr class="${r.valid && r.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
           + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`)
         .join('')
+      // FEAT-363: a circuit lists its laps, the best one marked.
+      const laps = r.lapTimes ? '<br>' + r.lapTimes.map((t, i) => `<span class="${t === r.bestLap ? 'sp-best' : 'mp-dim'}">lap ${i + 1} ${formatTime(t)}</span>`).join(' &nbsp;') : ''
       document.getElementById('sp-body').innerHTML =
-        `<span class="mp-big">${formatTime(r.elapsed)}</span><br>${status}`
+        `<span class="mp-big">${formatTime(r.elapsed)}</span><br>${status}${laps}`
         + (rows ? `<table class="sp-board">${rows}</table>` : '')
       break
     }

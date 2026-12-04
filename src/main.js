@@ -131,7 +131,7 @@ import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world
 import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
-import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown / gates / finish rules
+import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
@@ -1726,10 +1726,15 @@ const SELECTORS = {
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', opts: [['small', 'small'], ['big', 'big']] },   // FEAT-248: index.html `html[data-ui-scale=big]`
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  // FEAT-363: a circuit scenario's laps and layout, under its button in the scenario list (_renderScenarioList). Page
+  // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
+  scnLaps:      { name: 'laps', opts: CIRCUIT_LAPS.map(n => [n, `${n}`]), get: () => _circuitLaps, set: (n) => { _circuitLaps = n } },
+  scnReverse:   { name: 'layout', opts: [[false, 'forward'], [true, 'reverse']], get: () => _circuitReverse, set: (r) => { _circuitReverse = r } },
 }
 document.documentElement.dataset.uiScale = _settings.uiScale   // FEAT-248: CSS does the rest
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
+let _circuitLaps = CIRCUIT_LAPS[0], _circuitReverse = false   // FEAT-363
 let _setupMode = 'story'   // FEAT-156: the new-game page's mode — 'story' | 'scenarios' | 'freeroam' | 'lab'
 function _fitGearbox (gearbox = _settings.gearbox) {
   fitTransmission(RANGER_PARAMS, vehicleState, gearbox === 'manual' ? 'm5odr1' : _STOCK_BOX)
@@ -1773,7 +1778,8 @@ function _cycleSelector (b, dir) {
   if (key === 'padLayout') _syncPadLayout()
   _renderSelectors()
 }
-for (const b of document.querySelectorAll('button.mm-sel')) {
+/** Wire a selector row's clicks (◂ / ▸ / a slider's bar). Rows built later (the scenario list's) call it too. */
+function _bindSelector (b) {
   b.addEventListener('click', (e) => {
     const bar = e.target.closest('.sel-bar')
     if (bar) {   // a slider's bar: jump to the notch under the pointer
@@ -1786,6 +1792,7 @@ for (const b of document.querySelectorAll('button.mm-sel')) {
     _cycleSelector(b, e.target.closest('.sel-prev') ? -1 : 1)
   })
 }
+for (const b of document.querySelectorAll('button.mm-sel')) _bindSelector(b)
 // A clicked button keeps focus, and a focused button turns Space — the brake — into another click.
 // None of the menu buttons may take it (the #job-cancel trick).
 for (const b of document.querySelectorAll('#main-menu button, #pause-menu button')) {
@@ -1932,11 +1939,25 @@ function _renderScenarioList () {
     const best = def.kind === 'paper'
       ? PAPER_PARAMS.tiers.map(n => [n, scenarioLeaderboard.best(`${def.id}:${n}`)]).filter(([, t]) => t != null)
           .map(([n, t]) => `${n}: ${formatTime(t)}`).join(', ') || null
+      : def.kind === 'circuit'   // FEAT-363: one board per (laps, layout)
+        ? CIRCUIT_LAPS.flatMap(n => [false, true].map(rev => [`${n}${rev ? ' reverse' : ''}`, scenarioLeaderboard.best(boardKey(def, n, rev))]))
+            .filter(([, t]) => t != null).map(([k, t]) => `${k}: ${formatTime(t)}`).join(', ') || null
       : (t => t != null ? formatTime(t) : null)(scenarioLeaderboard.best(def.id))
     b.innerHTML = `${def.name}<span class="mm-sub">${def.blurb}`
       + `${best != null ? ` &middot; best ${best}` : ''}</span>`
-    b.addEventListener('click', () => { if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def) })
+    b.addEventListener('click', () => {
+      if (def.kind === 'paper') _startPaperScenario(def)
+      else void _startScenario(def, { laps: _circuitLaps, reverse: _circuitReverse })   // a trial ignores both
+    })
     list.appendChild(b)
+    // FEAT-363: a circuit's laps and layout rows sit under its button, chosen before the start (mouse ◂ ▸, ← / →, D-pad).
+    if (def.kind === 'circuit') for (const key of ['scnLaps', 'scnReverse']) {
+      const row = document.createElement('button')
+      row.className = 'mm-sel'
+      row.dataset.key = key
+      _bindSelector(row)
+      list.appendChild(row)
+    }
   }
   // Not a timed run, so not in SCENARIOS (no seed, no gates, no board): the lab's barrel cube.
   const cube = document.createElement('button')
@@ -9346,8 +9367,10 @@ const _scnColMat = {
 initScenarioView({ scenarioSystem, scenarioLeaderboard, paperRouteSystem, scene, _scnColMat, _groundSampleY, getRoadSystem: () => roadSystem, getPaperScenario: () => _paperScenario, getPaperSizeIdx: () => _paperSizeIdx })   // QUAL-38 step 6: after everything it receives exists
 function _nextFrame () { return new Promise(res => requestAnimationFrame(() => res())) }
 
-/** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. */
-async function _startScenario (def) {
+/** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. `opts` = a circuit's
+ *  { laps, reverse } (FEAT-363); a reversed circuit seats on its own grid, `spawnReverse`. */
+async function _startScenario (def, opts = {}) {
+  const sp = opts.reverse && def.kind === 'circuit' ? def.spawnReverse : def.spawn
   _enterStageLoad(`loading ${def.name}\u2026`)
   await _worldReady
   if (scenarioSystem.isActive()) _exitScenario()
@@ -9360,13 +9383,13 @@ async function _startScenario (def) {
     applyWorld(WORLD_PRESETS.classic)   // FEAT-41: a scenario is authored on (and timed against) Classic
     if (!_isWorldLoaded(def.seed)) await applyWorldSeed(def.seed)
     // AFTER the reseed: applyWorldSeed clears the override, and the rebuild's own reseat runs first.
-    _spawnOverride = { align: true, x: def.spawn.x, z: def.spawn.z, heading: def.spawn.heading, drop: 0 }
+    _spawnOverride = { align: true, x: sp.x, z: sp.z, heading: sp.heading, drop: 0 }
     await _seatOnStreamedGround()
   } finally {
     _exitStageLoad()
   }
   _buildScenarioColumns(def)
-  scenarioSystem.enter(def)
+  scenarioSystem.enter(def, opts)
 }
 
 /**
@@ -9399,7 +9422,7 @@ let _scenarioRestarting = false
 async function _restartScenario () {
   if (!scenarioSystem.isActive() || _scenarioRestarting) return
   _hidePauseMenu()
-  const sp = scenarioSystem.def.spawn
+  const sp = scenarioSystem.spawn
   const far = Math.hypot(vehicleState.position.x - sp.x, vehicleState.position.z - sp.z) > SCENARIO_QUICK_RESTART_M
   if (far) {
     _scenarioRestarting = true

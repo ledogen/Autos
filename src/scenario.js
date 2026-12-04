@@ -15,12 +15,29 @@
 //     soft lock (finish refuses until you drive back up the hill) would be worse than an honest
 //     "missed a gate".
 //
+// A CIRCUIT (kind 'circuit', FEAT-363) is a closed line of gates: gates[0] is the start/finish line and the last gate
+// leads back to it. The player picks the lap count (CIRCUIT_LAPS) and the direction before the start. Its rules:
+//   • The grid sits just behind the line. The first crossing of the line starts lap 1 (whose time still runs from GO).
+//   • Gates count only IN ORDER, in the chosen direction: only the next gate is tested, so a skipped gate stalls the
+//     sheet until it is driven, and a gate crossed the wrong way does nothing.
+//   • Crossing the line with every gate passed counts the lap. With some gates passed it does NOT: the lap is voided
+//     (the HUD says so) and a new one starts there. With none passed it does nothing (rolling back over the line).
+//   • Reverse flips every heading and runs the gates backwards from the same line; the grid is `spawnReverse`.
+//   • The run ends on the last counted lap, so a circuit result is always valid. One board per (laps, direction).
+//
 // Pure: no THREE, no DOM. Car position comes in through getCar(); results go to the injected
 // Leaderboard. Driven only from main.js's fixed-step block, so a frame spike can neither stretch the
 // clock nor step over a line (one segment test per line per step — the FEAT-31 lab gate pattern).
 
 export const COUNTDOWN_S = 3      // s — the same start count a Quick Job uses
 export const GATE_SLACK_M = 3     // m — crossing tolerance beyond each column
+export const CIRCUIT_LAPS = [3, 5, 7]   // FEAT-363 (owner, 2026-12-04): the lap counts a circuit offers
+const VOID_NOTE_S = 4             // s — the HUD's "lap not counted" note stays up this long
+
+/** The leaderboard key: a trial's id; a circuit's id + lap count + direction, so times on one board compare. */
+export function boardKey (def, laps, reverse) {
+  return def.kind === 'circuit' ? `${def.id}:${laps}:${reverse ? 'reverse' : 'forward'}` : def.id
+}
 
 /** Body-forward unit vector for a heading (forward = (-sin h, 0, -cos h), the seat convention). */
 function fwd (h) { return { x: -Math.sin(h), z: -Math.cos(h) } }
@@ -68,19 +85,45 @@ export class ScenarioSystem {
     this._gates = []
     this._finish = null
     this._last = null            // car XZ at the previous step
+    // FEAT-363 circuit state (unused by a trial)
+    this.laps = 0                // laps to drive
+    this.reverse = false
+    this.spawn = null            // the grid pose for this direction (def.spawn or def.spawnReverse)
+    this.boardKey = null
+    this._order = []             // gate indices in driving order; [0] is the line
+    this._next = 0               // position in _order of the next gate to cross
+    this.lapTimes = []           // counted laps, s
+    this._lapStart = 0           // elapsed at the start of the current lap
+    this._voidAt = -Infinity     // elapsed when the last lap was voided
   }
 
   isActive () { return this.state !== 'idle' }
   /** The countdown holds the truck (main.js feeds this to setLaunchHold, like the Quick Job). */
   isHeld () { return this.state === 'countdown' }
   gatesPassed () { return this.passed.filter(Boolean).length }
+  isCircuit () { return this.def?.kind === 'circuit' }
+  lapElapsed () { return this.elapsed - this._lapStart }
+  bestLap () { return this.lapTimes.length ? Math.min(...this.lapTimes) : null }
+  /** The last lap was voided (a gate missed) within the last few seconds — the HUD shows it. */
+  lapVoided () { return this.elapsed - this._voidAt < VOID_NOTE_S }
 
-  /** Arm a scenario. The caller has already seated the truck at def.spawn. */
-  enter (def) {
+  /**
+   * Arm a scenario. The caller has already seated the truck at this.spawn's pose (def.spawn, or
+   * def.spawnReverse for a reversed circuit — the same choice, made by the caller before the seat).
+   * A circuit takes `laps` (one of CIRCUIT_LAPS) and `reverse`; a trial ignores both.
+   */
+  enter (def, { laps = CIRCUIT_LAPS[0], reverse = false } = {}) {
     this.def = def
     const hw = def.gateHalfWidth + GATE_SLACK_M
-    this._gates = def.gates.map(g => line(g, hw))
-    this._finish = line(def.finish, hw)
+    const circuit = def.kind === 'circuit'
+    this.laps = circuit ? laps : 0
+    this.reverse = circuit && reverse
+    this.spawn = this.reverse ? def.spawnReverse : def.spawn
+    this.boardKey = boardKey(def, laps, this.reverse)
+    const n = def.gates.length
+    this._gates = def.gates.map(g => line(this.reverse ? { ...g, heading: g.heading + Math.PI } : g, hw))
+    this._order = def.gates.map((_, i) => this.reverse ? (n - i) % n : i)
+    this._finish = circuit ? null : line(def.finish, hw)
     this.restart()
   }
 
@@ -93,6 +136,10 @@ export class ScenarioSystem {
     this.passed = this._gates.map(() => false)
     this.result = null
     this._last = null
+    this._next = 0
+    this.lapTimes = []
+    this._lapStart = 0
+    this._voidAt = -Infinity
     this._onChange()
   }
 
@@ -119,6 +166,7 @@ export class ScenarioSystem {
     const last = this._last
     this._last = { x: c.x, z: c.z }
     if (!last) return
+    if (this._finish === null) { if (this._stepCircuit(last, c)) this._onChange(); return }
 
     let changed = false
     for (let i = 0; i < this._gates.length; i++) {
@@ -133,5 +181,34 @@ export class ScenarioSystem {
       changed = true
     }
     if (changed) this._onChange()
+  }
+
+  /** FEAT-363: one step of a circuit (the rules in the header). Returns true when the state changed. */
+  _stepCircuit (last, c) {
+    const n = this._order.length
+    // _next: 0 = the line not yet crossed, 1 … n−1 = the next gate's place in _order, n = every gate done.
+    if (crossedLine(this._gates[0], last.x, last.z, c.x, c.z)) {
+      if (this._next === 0) { this._next = 1; return true } // the first crossing: lap 1 is under way (timed from GO)
+      if (this._next === n) {                              // every gate, in order: the lap counts
+        this.lapTimes.push(this.elapsed - this._lapStart)
+        if (this.lapTimes.length >= this.laps) {
+          const board = this.leaderboard.submit(this.boardKey, this.elapsed)
+          this.result = { elapsed: this.elapsed, missed: 0, valid: true, lapTimes: [...this.lapTimes], bestLap: this.bestLap(), ...board }
+          this.state = 'done'
+          return true
+        }
+      } else if (this._next > 1) this._voidAt = this.elapsed  // some gates but not all: the lap is voided
+      else return false                                    // none: rolled back over the line, nothing to do
+      this._lapStart = this.elapsed
+      this.passed = this._gates.map(() => false)
+      this._next = 1
+      return true
+    }
+    if (this._next === 0 || this._next === n) return false
+    const gi = this._order[this._next]
+    if (!crossedLine(this._gates[gi], last.x, last.z, c.x, c.z)) return false
+    this.passed[gi] = true
+    this._next++
+    return true
   }
 }

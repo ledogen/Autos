@@ -15,8 +15,13 @@
 //      (debugSampleAt hit), within POSE_LAT_M of the centerline, and facing along it. The poses are
 //      plain world coordinates; a router or param change that moves the road fails here instead of
 //      leaving gates standing in a field. Fix by re-extracting the poses, never by loosening this.
+//   C. CIRCUITS (FEAT-363, inside B's world). The loop is stitched from the road graph through the gates in order
+//      and must close; every gate and both grids face the lap direction (signed, not |cos|) in BOTH directions, each
+//      grid sits just behind the line; laps are driven along that centerline: 3, 5 and 7 laps in both directions end
+//      exactly on the Nth line crossing; a lap round a skipped gate is voided, and driving it the wrong way counts nothing.
 import * as THREE from 'three'
-import { crossedLine, ScenarioSystem, COUNTDOWN_S, GATE_SLACK_M } from '../src/scenario.js'
+import { crossedLine, ScenarioSystem, COUNTDOWN_S, GATE_SLACK_M, CIRCUIT_LAPS } from '../src/scenario.js'
+import { buildGraphAdj, graphDijkstra } from '../src/mission.js'
 import { Leaderboard, memoryStore, localStore, STORE_PREFIX } from '../src/leaderboard.js'
 import { SCENARIOS } from '../data/scenarios.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
@@ -115,7 +120,9 @@ for (const s of SCENARIOS) {
         for (const p of water.pondsNear(x0, z0, x1, z1)) d.push(p.floorX, p.floorZ, p.radius + p.skirt)
         return d
     })
-    const poses = [['spawn', s.spawn], ['start', s.start], ...s.gates.map((g, i) => [`gate ${i + 1}`, g]), ['finish', s.finish]]
+    const poses = s.kind === 'circuit'
+        ? [['spawn', s.spawn], ['spawn reverse', s.spawnReverse], ...s.gates.map((g, i) => [i ? `gate ${i}` : 'line', g])]
+        : [['spawn', s.spawn], ['start', s.start], ...s.gates.map((g, i) => [`gate ${i + 1}`, g]), ['finish', s.finish]]
     for (const [label, p] of poses) {
         road.update(new THREE.Vector3(p.x, 0, p.z))
         const hit = road.debugSampleAt(p.x, p.z)
@@ -125,6 +132,107 @@ for (const s of SCENARIOS) {
         check(`B ${s.id} ${label}: on the road, centred, aligned`,
             hit.hit === 1 && Math.abs(hit.lat) <= POSE_LAT_M && dot >= POSE_DOT,
             `hit ${hit.hit} lat ${hit.lat?.toFixed(2)} m |cos| ${dot.toFixed(3)}`)
+    }
+    if (s.kind === 'circuit') checkCircuit(s, road)
+}
+
+// ── C. circuits ──────────────────────────────────────────────────────────────────────────────────
+/** The loop through the gates in order, as a closed polyline [{x, z}] (≤ 1 m spacing) in the FORWARD lap direction. */
+function stitchLoop (s, road) {
+    road.update(new THREE.Vector3(s.gates[0].x, 0, s.gates[0].z))
+    const g = road.networkGraph(), K = g.key
+    const byRun = new Map(g.edges.map(e => [e[2], e]))
+    const { adj, idOf } = buildGraphAdj(g)
+    const ends = (a, b) => {   // the edge's sampler, and its arc at node a and at node b
+        const ed = road.edgeParData(a, b), off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length
+        const pa = g.pos(a), p0 = ed.centerline.pointAt(off), p1 = ed.centerline.pointAt(off + L)
+        const aLow = Math.hypot(p0.x - pa.x, p0.z - pa.z) < Math.hypot(p1.x - pa.x, p1.z - pa.z)
+        return { cl: ed.centerline, sa: aLow ? off : off + L, sb: aLow ? off + L : off }
+    }
+    const out = []
+    const arc = (cl, s0, s1) => {
+        const n = Math.max(1, Math.ceil(Math.abs(s1 - s0)))
+        for (let i = out.length ? 1 : 0; i <= n; i++) { const p = cl.pointAt(s0 + (s1 - s0) * i / n); out.push({ x: p.x, z: p.z }) }
+    }
+    // Each gate: its edge, its arc, and the node it drives towards (the pose heading against the arc tangent).
+    const at = s.gates.map(p => {
+        const hit = road.debugSampleAt(p.x, p.z), e = byRun.get(hit.runKey)
+        const t = road.runProfile(hit.arcS, hit.runKey), up = -Math.sin(p.heading) * t.tx - Math.cos(p.heading) * t.tz > 0
+        const E = ends(e[0], e[1]), towardB = up === (E.sb > E.sa)
+        return { e, E, s: hit.arcS, exit: towardB ? e[1] : e[0], entry: towardB ? e[0] : e[1], exitS: towardB ? E.sb : E.sa, entryS: towardB ? E.sa : E.sb }
+    })
+    for (let k = 0; k < at.length; k++) {
+        const A = at[k], B = at[(k + 1) % at.length]
+        if (A.e[2] === B.e[2] && (B.s - A.s) * (A.exitS - A.s) > 0) { arc(A.E.cl, A.s, B.s); continue }   // same road, ahead
+        arc(A.E.cl, A.s, A.exitS)
+        const { prev } = graphDijkstra(adj, K(A.exit)), path = [K(B.entry)]
+        while (path[0] !== K(A.exit)) { const p = prev.get(path[0]); if (p == null) return null; path.unshift(p) }
+        for (let i = 0; i + 1 < path.length; i++) { const E = ends(idOf.get(path[i]), idOf.get(path[i + 1])); arc(E.cl, E.sa, E.sb) }
+        arc(B.E.cl, B.entryS, B.s)
+    }
+    return out
+}
+
+function checkCircuit (s, road) {
+    const loop = stitchLoop(s, road)
+    check(`C ${s.id}: the gates stitch into a loop on the road graph`, !!loop)
+    if (!loop) return
+    const gap = Math.hypot(loop.at(-1).x - loop[0].x, loop.at(-1).z - loop[0].z)
+    let L = 0
+    for (let i = 1; i < loop.length; i++) L += Math.hypot(loop[i].x - loop[i - 1].x, loop[i].z - loop[i - 1].z)
+    check(`C ${s.id}: the loop closes (${L.toFixed(0)} m)`, gap < 0.5 && L > 100, `end gap ${gap.toFixed(2)} m`)
+    loop.pop()
+    const N = loop.length, wrapI = (i) => ((i % N) + N) % N
+    const nearest = (p) => loop.reduce((b, q, i) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(loop[b].x - p.x, loop[b].z - p.z) ? i : b, 0)
+    const tangent = (i) => { const a = loop[wrapI(i - 2)], b = loop[wrapI(i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z); return { x: (b.x - a.x) / l, z: (b.z - a.z) / l } }
+    // Facing the lap direction, SIGNED: the lines ScenarioSystem builds (reverse = derived) and the grid it seats.
+    for (const rev of [false, true]) {
+        const sys = new ScenarioSystem({ getCar: () => ({ x: 0, z: 0 }), leaderboard: new Leaderboard() })
+        sys.enter(s, { reverse: rev })
+        const sg = rev ? -1 : 1, fw = (p) => { const t = tangent(nearest(p)); return sg * (-Math.sin(p.heading) * t.x - Math.cos(p.heading) * t.z) }
+        const worst = Math.min(...sys._gates.map(l => { const t = tangent(nearest(l)); return sg * (l.fx * t.x + l.fz * t.z) }), fw(sys.spawn))
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'}: every line and the grid face the lap direction`, worst >= POSE_DOT, `worst cos ${worst.toFixed(3)}`)
+        const l0 = sys._gates[0], back = (sys.spawn.x - l0.x) * l0.fx + (sys.spawn.z - l0.z) * l0.fz
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'}: the grid is 5–15 m behind the line`, back <= -5 && back >= -15, `${back.toFixed(1)} m`)
+    }
+    // Drive it: from the grid along the centerline, one loop point (≤ 1 m) per fixed step. `dodge(q)` shoves the car
+    // sideways (m) at centerline point q; `turnAt` = the step after which the car turns round and drives the other way.
+    const DT = 1 / 60
+    const run = ({ laps, rev, steps, dodge = () => 0, turnAt = Infinity }) => {
+        const car = { x: 0, z: 0 }
+        const sys = new ScenarioSystem({ getCar: () => car, leaderboard: new Leaderboard() })
+        sys.enter(s, { laps, reverse: rev })
+        let i = nearest(sys.spawn)
+        Object.assign(car, loop[i])
+        for (let k = 0; k < Math.round(COUNTDOWN_S * 60) + 2; k++) sys.update(DT)
+        for (let m = 1; m <= steps && sys.state === 'running'; m++) {
+            i = wrapI(i + ((m > turnAt) !== rev ? -1 : 1))
+            const q = loop[i], t = tangent(i), off = dodge(q, m)
+            car.x = q.x - t.z * off; car.z = q.z + t.x * off
+            sys.update(DT)
+        }
+        return sys
+    }
+    const toLine = (rev) => { const i0 = nearest(rev ? s.spawnReverse : s.spawn), j = nearest(s.gates[0]); return wrapI(rev ? i0 - j : j - i0) }
+    for (const rev of [false, true]) for (const laps of CIRCUIT_LAPS) {
+        const full = toLine(rev) + laps * N
+        const short = run({ laps, rev, steps: full - 3 }), done = run({ laps, rev, steps: full + 3 })
+        check(`C ${s.id} ${laps} laps ${rev ? 'reverse' : 'forward'}: running 3 m short of the last line, done 3 m past it`,
+            short.state === 'running' && short.lapTimes.length === laps - 1 && done.state === 'done' && done.result.lapTimes.length === laps
+            && Math.abs(done.result.lapTimes.reduce((a, b) => a + b, 0) - done.result.elapsed) < 1e-6 && done.result.rank === 1,
+            `short ${short.state}/${short.lapTimes.length} done ${done.state}/${done.result?.lapTimes.length}`)
+    }
+    for (const rev of [false, true]) {
+        // Lap 2 goes round gate 2 (20 m off the centerline within 15 m of it — through the trees): voided, not counted.
+        const g2 = s.gates[2], lap1 = toLine(rev) + N
+        const skip = run({ laps: 3, rev, steps: lap1 + N + 5, dodge: (q, m) => m > lap1 && m < lap1 + N && Math.hypot(q.x - g2.x, q.z - g2.z) < 15 ? 20 : 0 })
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'}: a lap round a skipped gate is voided, not counted`,
+            skip.state === 'running' && skip.lapTimes.length === 1 && skip.lapVoided(), `laps ${skip.lapTimes.length} voided ${skip.lapVoided()}`)
+        // Over the line, turn round 10 m later, then four laps the wrong way: nothing counts.
+        const wrong = run({ laps: 3, rev, steps: toLine(rev) + 10 + 4 * N, turnAt: toLine(rev) + 10 })
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'}: over the line, then four laps the wrong way count nothing`,
+            wrong.state === 'running' && wrong.lapTimes.length === 0 && wrong.gatesPassed() === 0 && !wrong.lapVoided(),
+            `laps ${wrong.lapTimes.length} gates ${wrong.gatesPassed()}`)
     }
 }
 
