@@ -1461,16 +1461,22 @@ function _paintAlerts (dt) {
 // BUG-297: the strip's rows also sit under the top-right dock (energy / hunger / wallet), which they would otherwise cover at Big UI widths.
 {
   const dock = document.getElementById('hud-dock')
-  // FEAT-356: the dock is the status block alone (the side menu hangs under it, out of flow). Big UI zooms every toast (css px = viewport px / zoom), so the
-  // offset is divided by the zoom or the toasts land 1.4x too low. Resize also refires it: a scale or ladder-zoom change does not resize the dock's css box.
+  // FEAT-356: the dock is the status block alone (the side menu hangs under it, out of flow). The UI size (--ui-zoom, FEAT-355) zooms every toast (css px = viewport
+  // px / zoom), so the offset is divided by it. The dock's own zoom is the UI size CAPPED so block + open list with a job (425 css px) stay above the gauge cluster
+  // (290 px x its zoom: --ui-zoom, or --ui-zoom / 1.4 from 130 %): --dock-zoom. --win-pad clears the block for the 718 px inventory / diagnostics card. Refires on
+  // resize and on a UI-size change (the dock's css box does not change under zoom).
   const setDockB = () => {
-    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1
+    const root = document.documentElement, z = parseFloat(getComputedStyle(root).getPropertyValue('--ui-zoom')) || 1
+    const big = z >= 1.3, zc = big ? z / 1.4 : z
+    const zd = Math.min(z, Math.max(0.4, (innerHeight - 290 * zc) / 425))
+    if (root.style.getPropertyValue('--dock-zoom') !== String(zd)) root.style.setProperty('--dock-zoom', zd)   // unchanged = no style mutation, so the observer below cannot loop
+    document.body.style.setProperty('--win-pad', innerWidth < (big ? 718 : 718 * z) + 2 * (331 * zd + 14) ? '330px' : '0px')
     document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom / z + 8}px`)
   }
   if (dock) {
     new ResizeObserver(setDockB).observe(dock)
     window.addEventListener('resize', setDockB)
-    new MutationObserver(setDockB).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui-scale'] })
+    new MutationObserver(setDockB).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
   }
 }
 

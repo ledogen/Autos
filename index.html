@@ -1554,15 +1554,14 @@
     body.roamer #job-promise .jp-row { display: grid; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; line-height: 18px; }
     body.roamer #job-g { margin: 0; }
     html[data-ui-scale=big] body.roamer :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }   /* FEAT-355: inside #job-block, which carries the zoom */
-    html[data-ui-scale=big] body.roamer :is(#job-block, #hud-dock) { zoom: var(--ui-zoom); }
-    /* FEAT-356: the status block and the open side list stack in one column (14 + 143 + 8 + 260 px at zoom 1, the list with a job's 7 rows), and the Big gauge
-       cluster (fixed size, 276 px tall, bottom right) takes the screen's last 290 px: the column needs 417 x zoom + 300 px of height. So the dock's zoom steps down
-       on short screens: 1.4 from 883 px high, 1.2 from 800, 1.0 below (1280x720 Big shows the Small size). */
-    @media (max-height: 882px) { html[data-ui-scale=big] body.roamer #hud-dock { zoom: 1.2; } }
-    @media (max-height: 799px) { html[data-ui-scale=big] body.roamer #hud-dock { zoom: 1; } }
-    /* FEAT-356: the status block (z 96 over the inventory and the diagnostics) would cover the card's right edge on a narrow screen: the card centres in what is left of it. */
-    @media (max-width: 1380px) { body.roamer :is(#inv-screen, #dmg-screen) { padding-right: 330px; box-sizing: border-box; } }
-    @media (max-width: 1640px) { html[data-ui-scale=big] body.roamer :is(#inv-screen, #dmg-screen) { padding-right: 330px; box-sizing: border-box; } }
+    html[data-ui-scale=big] body.roamer #job-block { zoom: var(--ui-zoom); }
+    /* FEAT-356 (on FEAT-355's --ui-zoom): the dock is the UI size, CAPPED by --dock-zoom (main.js setDockB) so the status block plus the open side list with a job
+       (14 + 143 + 8 + 260 = 425 px at zoom 1) never reach the gauge cluster: dock zoom = min(--ui-zoom, (window height - 290 x the cluster's zoom) / 425), where
+       290 = the cluster's 276 px + 14 margin and its zoom is --ui-zoom below 130 % and --ui-zoom / 1.4 from 130 % (top of this file). A design choice the owner may veto. */
+    body.roamer #hud-dock { zoom: var(--dock-zoom, var(--ui-zoom)); }
+    /* FEAT-356: the status block (z 96 over the inventory and the diagnostics) would cover the card's right edge on a narrow screen: main.js setDockB sets --win-pad
+       when the card (718 px, x --ui-zoom below 130 %) plus the block on both sides no longer fits, and the card then centres in what is left of the block. */
+    body.roamer :is(#inv-screen, #dmg-screen) { padding-right: var(--win-pad, 0px); box-sizing: border-box; }
     /* FEAT-356: the map (z 90) covers most of the block and would leave a cut strip of it; the block hides while the map is open, the side menu stays on top for Back. */
     body.roamer.map-open :is(#run-hud, #energy-meter) { visibility: hidden; }
     body.roamer.map-open #hud-dock { z-index: 96; }
