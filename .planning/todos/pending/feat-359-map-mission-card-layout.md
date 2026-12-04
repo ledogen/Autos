@@ -28,15 +28,18 @@ line 1 distance in miles, slightly larger. Line 2 the bundle count, the cost, th
 The example is a haul card; whether every job kind gets the same order is for the lane to propose.
 
 ## Tracker
-- [ ] Today's card rows listed per job kind
-- [ ] New layout built, both UI sizes
-- [ ] Before / after pictures, owner look
+- [x] Today's card rows listed per job kind (map hover card, canvas, `map2d.js _drawOfferCard`): pay line (green) · terms line (grey: distance, tier, kg or "N bundles available") · times line (grey) · deed line (story blue) · verdict (amber/red) · traits (grey) · optional-item card (gold)
+- [x] New layout built (branch land/feat-359-map-mission-card), both UI sizes (the card scales with the map's k)
+- [ ] Before / after pictures, owner look (pictures in main's wip/feat-359/)
 
 ## Decisions
-To check: records on the offer card's rows and colours.
+Built per the owner's note, which wins over: DEC-119/R-20 ("Pay $B – $M based on speed": haul says "profit:", others "pays:"), DEC-554 (both clocks kept, but renamed "new stock" / "mission timer"; the DOM Roamer card still says "Time limit"), R-21 (deed blue dropped from the card body, the title stays Story blue). DEC-413/421 family colours stay on the diamond and left bar. DEC-254 / DEC-519 respected.
 
 ## Open questions
-- Other job kinds (delivery, fragile, freight, demolition, papers): same order?
+- PROPOSAL (not the owner's words), other kinds, same order: line 1 distance; line 2 "[tier ·] N kg · pays: $a-$b" (demolition "N targets"; fragile adds a line "damage docks the base"; papers "planning the route…" until planned); line 3 "available for: X · mission timer: X" (a haul's board clock is "new stock"); line 4 the deed in today's words. Requisition line: "<cargo> · unpaid", "mission timer: none", deed as today.
+- Haul cost / profit are PER BUNDLE (the load is picked at the yard); he may mean the whole load.
+- Haul deed reads "deed 18+: 1 · 17-14: 1/2" (non-overlapping), where he wrote "18-14".
+- Kept the load verdict (Warning / Overload) in amber / red: a warning, not decoration. His "all the same" was read as the deed and line colouring. One ink `#1a1a1a` for everything else (kind word, rows, optional item text); the POI title stays story blue.
 
 ## Links
 - FEAT-113, FEAT-272
@@ -46,3 +49,4 @@ To check: records on the offer card's rows and colours.
 
 ## Log
 - 2026-12-03 — minted from the owner's inbox note.
+- 2026-12-03 — built on land/feat-359-map-mission-card; `test/offer-board.mjs` asserts moved to `dist` / `facts` / `times` (card `pay` and `terms` fields removed). Look: http://100.111.133.99:3920.
