@@ -448,7 +448,7 @@ body.roamer #dmg-screen .ds-part.hot { outline-color: var(--r-ink); }
 #dmg-screen .ds-tab.on { font-weight: 800; color: var(--text-bright); background: rgba(255,255,255,0.12); }
 body.roamer #dmg-screen .ds-tab:hover { background: color-mix(in srgb, var(--r-ink) 7%, transparent); }
 body.roamer #dmg-screen .ds-tab.on { color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); border-color: var(--r-ink); }
-#dmg-screen:not(.picking) .ds-part.ds-off { opacity: 0.3; }
+#dmg-screen:not(.picking) .ds-part.ds-off { opacity: 0.75; }   /* owner 2026-12-03: at 0.3 worn (mustard) and damaged (orange) blurred on paper; at 0.75 every band still reads */
 /* Big UI: the side column is only as tall as the drawing (contain: size above), the description under both. */
 html[data-ui-scale=big] #dmg-screen:not(.picking) .ds-side { height: auto; }
 /* The swap picker at Big UI takes the column's full height (the pane, short in pick mode, moves under the drawing),
