@@ -737,3 +737,13 @@ Open branches:
 - Held, not to land, not to delete until FEAT-356 is on main: `land/feat-351-side-menu`.
 Open owner questions not on a card: gear readout lit with key off (FEAT-364) · "on the clock" wording on Impatient offers · heartbeat on the tip bar too or hurried jobs only · menu hint overlaps the paper route blurb (unticketed).
 Next ids: DEC-631, FEAT-365, BUG-306.
+
+## State at 15:45 on 2026-12-04 (orchestrator)
+
+Main = 95dd3d82, checked green (56 gates, smoke 48 steps, pad ALL OK); 8002 play build rebuilt there; the owner's day-2 save loads on it with no errors. Nothing pushed.
+Landed since 11:45: FEAT-359 map mission card (DEC-632 per bundle) · FEAT-356 top-right status block (DEC-629) · FEAT-358 shop offers + save board-clock fix (DEC-625, DEC-631).
+Open, both waiting on the owner:
+- `land/bug-294-starter-timing` (CarGame-bug294b, tip 14138e6c, listen :3928): DEC-633 retrim built, gates green; card `bug294-starter-retrim-listen`. On landing: smoke chain first; delete the now unused head sample in `assets/audio/engine/` unless he wants it kept.
+- `land/feat-363-lap-circuit` (CarGame-feat363, drive :3924): green; card `feat363-little-loop-drive-and-name` (id permanent).
+Leftovers: retire `land/feat-351-side-menu` and the FEAT-356 prototype branch (ask before deleting) · close the tickets of today's landed work · FEAT-356 4K-at-60 % picture never taken (the shot script drops the CDP socket on a full 3840x2160 screenshot; crop it) · mission card "17-14" vs the owner's "18-14" and the "generous" line unanswered · menu hint overlaps the paper route blurb (unticketed) · QUAL-39 leftover sweep (`node tools/spelling-sweep.mjs --apply --no-skip`, index.html by hand) now unblocked since the look branches landed.
+Next ids: DEC-634, FEAT-365, BUG-306.
