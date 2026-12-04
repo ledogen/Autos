@@ -1461,7 +1461,23 @@ function _paintAlerts (dt) {
 // BUG-297: the strip's rows also sit under the top-right dock (energy / hunger / wallet), which they would otherwise cover at Big UI widths.
 {
   const dock = document.getElementById('hud-dock')
-  if (dock) new ResizeObserver(() => document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom + 8}px`)).observe(dock)
+  // FEAT-356: the dock is the status block alone (the side menu hangs under it, out of flow). The UI size (--ui-zoom, FEAT-355) zooms every toast (css px = viewport
+  // px / zoom), so the offset is divided by it. The dock's own zoom is the UI size CAPPED so block + open list with a job (425 css px) stay above the gauge cluster
+  // (290 px x its zoom: --ui-zoom, or --ui-zoom / 1.4 from 130 %): --dock-zoom. --win-pad clears the block for the 718 px inventory / diagnostics card. Refires on
+  // resize and on a UI-size change (the dock's css box does not change under zoom).
+  const setDockB = () => {
+    const root = document.documentElement, z = parseFloat(getComputedStyle(root).getPropertyValue('--ui-zoom')) || 1
+    const big = z >= 1.3, zc = big ? z / 1.4 : z
+    const zd = Math.min(z, Math.max(0.4, (innerHeight - 290 * zc) / 425))
+    if (root.style.getPropertyValue('--dock-zoom') !== String(zd)) root.style.setProperty('--dock-zoom', zd)   // unchanged = no style mutation, so the observer below cannot loop
+    document.body.style.setProperty('--win-pad', innerWidth < (big ? 718 : 718 * z) + 2 * (331 * zd + 14) ? '330px' : '0px')
+    document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom / z + 8}px`)
+  }
+  if (dock) {
+    new ResizeObserver(setDockB).observe(dock)
+    window.addEventListener('resize', setDockB)
+    new MutationObserver(setDockB).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+  }
 }
 
 // ── FEAT-33 "hold I to start the truck" hint ──────────────────────────────────────────────
@@ -8487,7 +8503,8 @@ document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEA
 // ── FEAT-342 (DEC-552, DEC-553): the Roamer job block, bottom left ─────────────────────────
 // body.roamer moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
 // after. The nodes keep their ids, so the code that writes them (and the tutorial's highlights, tut-gate.js ZONES) never knows.
-const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack', 'hud-icons']
+// FEAT-356 (DEC-629): the action symbols (#hud-icons) stay in the top-right dock, under the status block; they do not move.
+const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack']
 let _roamerHome = null
 function _mountRoamerHud (on) {
   const block = document.getElementById('job-block')
@@ -8498,7 +8515,6 @@ function _mountRoamerHud (on) {
     const rows = document.getElementById('jb-rows')
     for (const el of els.slice(0, 2)) rows.before(el)
     document.getElementById('jb-panel').append(els[2])
-    block.prepend(els[3])   // DEC-568: the symbol column sits left of the panel
   } else {
     for (let i = els.length - 1; i >= 0; i--) _roamerHome[i][0].insertBefore(els[i], _roamerHome[i][1])   // last first: a recorded sibling may itself have moved
     _roamerHome = null
