@@ -406,7 +406,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 /* The legend sits UNDER the truck, as wide as the drawing; a short list fills its column: the rows share the height. */
 #dmg-screen .ds-fig { grid-area: fig; align-self: center; display: flex; flex-direction: column; justify-self: center; }
 #dmg-screen .ds-fig .ds-legend { margin-top: 6px; }
-#dmg-screen .ds-svg { height: calc(min(50vh, 380px) / var(--ui-zoom, 1)); }
+#dmg-screen .ds-svg { height: calc(min(50vh, 380px) / max(var(--ui-zoom, 1), 1)); }   /* FEAT-355: below 100 % the drawing shrinks with the UI, not stays 380 screen px */
 #dmg-screen .ds-side { grid-area: side; width: auto; display: flex; flex-direction: column; }
 /* Big UI (1.4x zoom, 514 css px of a 720 screen): the window keeps the on-screen width it has at normal size (718 px, so 513 css px here); the
    columns give way, the text grows. The description takes the whole width under both columns; the list is only as tall as the drawing and
