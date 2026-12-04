@@ -179,9 +179,6 @@ import { runLog, scalars } from './run-log.js'             // FEAT-242 (DEC-358)
 // Refreshing the same ?seed= URL reproduces the same terrain (SEED-01/03).
 const _urlParams = new URLSearchParams(window.location.search)
 const _urlSeed = _urlParams.get('seed')
-// FEAT-356 PROTOTYPE: ?hudtr=1 = the top-right status block (wallet + energy + hunger) with the side menu under it. Deleted if the owner picks main's layout.
-const _hudTr = _urlParams.get('hudtr') === '1'
-if (_hudTr) document.documentElement.dataset.hudtr = '1'
 // PERF-08 harness flags: ?prof=1 exposes the window.__q/__ri/__perfData/__lever dev handles +
 // mirrors perf buckets into performance.measure (trace user_timing). ?noaa=1 disables MSAA at
 // renderer construction (AA can't toggle live — context creation flag). Zero cost when absent.
@@ -1464,9 +1461,7 @@ function _paintAlerts (dt) {
 // BUG-297: the strip's rows also sit under the top-right dock (energy / hunger / wallet), which they would otherwise cover at Big UI widths.
 {
   const dock = document.getElementById('hud-dock')
-  // FEAT-356: with ?hudtr=1 the dock also holds the side menu; toasts only clear the status block above it (the menu is a narrow column at the edge).
-  const blockEl = _hudTr && document.getElementById('energy-meter')
-  if (dock) new ResizeObserver(() => document.body.style.setProperty('--dock-b', `${(blockEl?.offsetParent ? blockEl : dock).getBoundingClientRect().bottom + 8}px`)).observe(dock)
+  if (dock) new ResizeObserver(() => document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom + 8}px`)).observe(dock)
 }
 
 // ── FEAT-33 "hold I to start the truck" hint ──────────────────────────────────────────────
@@ -8486,7 +8481,8 @@ document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEA
 // ── FEAT-342 (DEC-552, DEC-553): the Roamer job block, bottom left ─────────────────────────
 // body.roamer moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
 // after. The nodes keep their ids, so the code that writes them (and the tutorial's highlights, tut-gate.js ZONES) never knows.
-const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack', 'hud-icons']
+// FEAT-356 (DEC-629): the action symbols (#hud-icons) stay in the top-right dock, under the status block; they do not move.
+const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack']
 let _roamerHome = null
 function _mountRoamerHud (on) {
   const block = document.getElementById('job-block')
@@ -8497,7 +8493,6 @@ function _mountRoamerHud (on) {
     const rows = document.getElementById('jb-rows')
     for (const el of els.slice(0, 2)) rows.before(el)
     document.getElementById('jb-panel').append(els[2])
-    if (!_hudTr) block.prepend(els[3])   // DEC-568: the symbol column sits left of the panel (FEAT-356 ?hudtr=1: it stays in the top-right dock, under the block)
   } else {
     for (let i = els.length - 1; i >= 0; i--) _roamerHome[i][0].insertBefore(els[i], _roamerHome[i][1])   // last first: a recorded sibling may itself have moved
     _roamerHome = null
