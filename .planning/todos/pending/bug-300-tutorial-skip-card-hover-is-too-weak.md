@@ -22,9 +22,9 @@ Owner, 2026-12-03: "The hover on the tutorial skip box is really weak and hard t
 Not yet measured: the contrast between a button at rest, under the mouse, and selected by keyboard or controller.
 
 ## Tracker
-- [ ] Measure the three states' contrast
-- [ ] Hover clearly visible, using only UI-STYLE palette tokens
-- [ ] Before and after pictures
+- [x] Measure the three states' contrast
+- [x] Hover clearly visible, using only UI-STYLE palette tokens
+- [x] Before and after pictures (wip/bug-300/ in the main checkout)
 
 ## Decisions
 None.
@@ -40,3 +40,4 @@ None.
 
 ## Log
 - 2026-12-03 — minted from the owner's inbox note.
+- 2026-12-03 (lane) — root: `index.html` hover rule (~l.139) and `.nav-focus` rule (~l.376) are the same white 8 % fill; under `body.roamer` (paper `#F4ECD6`, text ink `#2B2620` at rest AND on hover) that moved only the border (ink to olive), contrast of the fill vs rest about 1.01:1. Fix: one `body.roamer :is(#pause-menu, #towel-card, #tut-card, #story-seed-modal) button:is(:hover,.nav-focus)` rule: ink fill, paper text (about 12.7:1). Same four cards change in story runs; the dark non-roamer look (free roam) was looked at and reads fine (border and text brighten), left alone. A real mouse move over a button moves the pad highlight onto it (`menu-nav.js` pointerover), so one button is marked at a time and Enter activates it.

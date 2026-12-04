@@ -374,6 +374,10 @@
     #main-menu button.nav-focus { color: var(--text-bright); border-left-color: var(--accent-system); padding-left: 26px; }
     #pause-menu button.nav-focus, #towel-card button.nav-focus, #tut-card button.nav-focus, #story-seed-modal button.nav-focus {   /* BUG-119: the towel card drew no highlight */ background: rgba(255, 255, 255, 0.08); color: var(--text-bright); border-color: var(--line-hover); }
     input.nav-focus { border-color: var(--accent-system) !important; outline: none; }
+    /* BUG-300 (owner 2026-12-03: the tutorial skip hover is "really weak"): on the Roamer paper a white 8 % fill is invisible (ink text
+       and a cream card stay as they are; only the border moved ink to olive). Hover and the pad highlight are one look: an ink fill, paper
+       text, the pump-display's foot band. Covers the pause menu, towel card, tutorial card and story seed modal in a story run. */
+    body.roamer :is(#pause-menu, #towel-card, #tut-card, #story-seed-modal) button:is(:hover, .nav-focus):not(:disabled) { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-ink); }
     /* FEAT-133: the in-game cards each style their buttons their own way, so the pad's highlight is an
        outline that reads on all of them (light paper cards and dark screens alike). */
     #mission-panel .nav-focus, #paper-panel .nav-focus, #scenario-panel .nav-focus, #camp-panel .nav-focus,
