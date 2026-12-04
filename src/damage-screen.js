@@ -398,7 +398,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 .info-item { color: var(--poi-text); }
 /* FEAT-342 (DEC-573, owner 2026-12-02: "Style B"): the wide list on the RIGHT, the truck on the left with the colour legend UNDER it (.ds-fig),
    the part's detail (.ds-pane) directly under the list. One layout; the pane replaced the old hover card. */
-#dmg-screen .ds-body { display: grid; grid-template-columns: 300px 360px; grid-template-areas: "fig side" "fig pane"; gap: 4px 18px; align-items: start; }
+#dmg-screen .ds-body { display: grid; grid-template-columns: 300px 360px; grid-template-areas: "fig tabs" "fig side" "fig pane"; gap: 4px 18px; align-items: start; }
 #dmg-screen .ds-pane { grid-area: pane; font: 12px/1.45 var(--font); color: var(--text); padding: 8px 10px 8px 12px;
   border: 1px solid var(--line); border-left: 6px solid var(--r-ink, var(--line)); min-height: 21em; box-sizing: border-box; }   /* FEAT-336: as tall as the longest description, so the cursor never resizes the card */
 #dmg-screen .ds-pane .dt-pct { font-size: 16px; font-weight: bold; margin-right: 8px; }
@@ -422,7 +422,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
    columns give way, the text grows. The description takes the whole width under both columns; the list is only as tall as the drawing and
    scrolls (contain: size = it asks the row for no height); .more fades its bottom edge while rows are hidden below. */
 html[data-ui-scale=big] #dmg-screen .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
-html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "fig side" "pane pane"; align-items: stretch; }
+html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "tabs tabs" "fig side" "pane pane"; align-items: stretch; }
 html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-pick { flex: 1; min-height: 0; overflow-y: auto; }   /* the picker scrolls inside the drawing's height, with the same fade */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
@@ -435,13 +435,13 @@ html[data-ui-scale=big] #dmg-screen .dr-sym { line-height: 1.2; margin-top: 0; }
 html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
 /* FEAT-336 (DEC-623): the system tabs. The list scrolls in a fixed height, so moving the cursor never resizes the card. */
 #dmg-screen .ds-keys { font-size: 12px; color: var(--text-dim); align-self: center; margin-right: auto; }
-#dmg-screen:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 90px); }
+#dmg-screen:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 122px); }
 /* The cursor's part on the drawing wears the cursor ring too (the list leads, the drawing shows where). */
 #dmg-screen .ds-part.hot { outline: 2px solid var(--accent-system); outline-offset: 2px; }
 body.roamer #dmg-screen .ds-part.hot { outline-color: var(--r-ink); }
 #dmg-screen .ds-swap { order: -1; margin: 0 0 6px; }
 #dmg-screen.picking .ds-tabs { display: none; }
-#dmg-screen .ds-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+#dmg-screen .ds-tabs { grid-area: tabs; display: flex; gap: 4px; margin-bottom: 2px; }   /* its own grid row: across both columns at Big UI, so the list keeps the drawing's full height */
 #dmg-screen .ds-tab { flex: 1; font: 12px var(--font); text-align: center; color: var(--text-body); border: 1px solid var(--line-control);
   border-bottom: 4px solid var(--ds-sound); padding: 4px 2px; cursor: pointer; transition: background 0.1s, border-color 0.1s; }
 #dmg-screen .ds-tab:hover { background: rgba(255,255,255,0.09); border-top-color: var(--line-hover); border-left-color: var(--line-hover); border-right-color: var(--line-hover); }
@@ -507,10 +507,9 @@ export class DamageScreen {
       `<div class="ds-card">`
       + `<div class="ds-head"><span class="ds-title"></span></div>`
       + `<div class="ds-body"><div class="ds-fig">${buildPictogram()}<div class="ds-legend">${buildLegend()}</div></div>`
-      + `<div class="ds-pane"></div>`
-      + `<div class="ds-side"><div class="ds-tabs" role="tablist">`
+      + `<div class="ds-pane"></div><div class="ds-tabs" role="tablist">`
       + SYSTEMS.map(([n], i) => `<div class="ds-tab" role="tab" data-act="dtab" data-i="${i}">${n}</div>`).join('')   // not a button: not a cursor stop, ◂ ▸ change it
-      + `</div><div class="ds-list"></div><div class="ds-pick"></div>`
+      + `</div><div class="ds-side"><div class="ds-list"></div><div class="ds-pick"></div>`
       + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
       + `</div></div>`
       + BACK_BUTTON
