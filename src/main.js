@@ -33,7 +33,7 @@ import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
 import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
-import { MenuStage } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
+import { MenuStage, buildLiftRock, dropBedRock, SHOW } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
 import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } from './damage.js'    // SM-3: component condition model
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
@@ -10885,26 +10885,58 @@ let _ignEdge = null   // S-61: the ignition catch edge, latched per step, played
 // would be (half the last refresh gap early), which absorbs vsync timestamp jitter at any display rate.
 const _frameDue = createFrameCap()   // src/frame-cap.js
 
-// FEAT-365 (DEC-637): the fixed menu camera on the menu world: the stage's shot (data/menu-places.js MENU_CAM), rigid to
-// the truck's body, so it frames the truck the way the stage frames its own. On: the shot's lens and the place's sky clock;
-// off (a load or the world takes the screen): the chase camera's lens and the clock it had.
+// FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js buildLiftRock, dropBedRock, SHOW) played
+// by the REAL truck in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed
+// once from the seat (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the lift rock set
+// in the ground under the front-left wheel; the truck raised SHOW.dropH, parked, engine off. Each frame the world sim stays
+// HELD (no input, no game systems): this steps the truck alone, like the stage, with the rock added to its wheel contacts,
+// and drops the bed rocks on the stage's clock. Off (a load or the world takes the screen): the rock and the bed rocks are
+// removed, the lens and clock put back; the truck is the next seat's to place (every game start reseats it).
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
-const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcTarget = new THREE.Vector3(), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
-let _mcSaved = null   // { fov, hour } while the menu camera holds the world camera
-function _aimMenuCamera (on) {
+const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
+let _show = null   // { fov, hour, eye, target, rock, rocks, t, acc } while the show runs
+const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's wheel contacts + the lift rock (static: qcPlus cannot see it)
+  const hits = queryContacts(cx, cy, cz, r, footprint, axle)
+  for (const h of physicsEngine.contactSphere({ x: cx, y: cy, z: cz }, r, { collidesWith: GROUP_STATIC })) {
+    if (h.body === _show.rock.body) hits.push({ normal: h.normal, depth: h.depth, contactPoint: h.contactPoint, sizeR: h.sizeR })
+  }
+  return hits
+}
+function _menuShow (on, dt) {
   if (!on) {
-    if (_mcSaved) { camera.fov = _mcSaved.fov; camera.filmOffset = 0; camera.updateProjectionMatrix(); skySystem.setTimeOfDay(_mcSaved.hour); _mcSaved = null }
+    if (!_show) return
+    scene.remove(_show.rock.mesh); _show.rock.mesh.geometry.dispose(); _show.rock.mesh.material.dispose()
+    physicsEngine.destroyBody(_show.rock.body)
+    debrisSystem.remove(_show.rocks)
+    camera.fov = _show.fov; camera.filmOffset = 0; camera.updateProjectionMatrix(); skySystem.setTimeOfDay(_show.hour)
+    _show = null
     return
   }
-  if (!_mcSaved) {
-    _mcSaved = { fov: camera.fov, hour: SKY_CYCLE.hour }
+  if (!_show) {
+    const p = vehicleState.position, q = vehicleState.quaternion
+    const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
+    const eye = at(_mcLocal.eye), target = at(_mcLocal.target), fl = at({ ..._mcLocal.target, y: _mcBodyY })
+    const rock = buildLiftRock(physicsEngine, scene, fl.x, terrainSystem.analyticHeight(fl.x, fl.z, _qcHintAt(fl.x, fl.z)), fl.z)
+    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0 }
     camera.fov = MENU_CAM.fov; camera.filmOffset = MENU_CAM.lensShiftMm; camera.updateProjectionMatrix()
     skySystem.setTimeOfDay(MENU_PLACE.hour)
+    p.y += SHOW.dropH
+    vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
+    vehicleState.ignition = makeIgnitionState(IGN_OFF); vehicleState.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
+    vehicleState.handbrake = true; vehicleState.parked = true; vehicleState.throttle = 0; vehicleState.brake = 0; vehicleState.steerAngle = 0
   }
-  const p = vehicleState.position, q = vehicleState.quaternion, bodyY = _mcBodyY   // the local y is over the ground; the body origin is bodyY over it
-  _mcTarget.set(_mcLocal.target.x, _mcLocal.target.y - bodyY, _mcLocal.target.z).applyQuaternion(q).add(p)
-  camera.position.set(_mcLocal.eye.x, _mcLocal.eye.y - bodyY, _mcLocal.eye.z).applyQuaternion(q).add(p)
-  camera.lookAt(_mcTarget)
+  // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
+  _show.acc += dt
+  for (let n = 0; _show.acc >= PHYSICS_DT && n < 4; n++) {
+    debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
+    stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
+    _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
+    const i = _show.rocks.length
+    if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
+  }
+  if (_show.acc >= PHYSICS_DT) _show.acc = 0
+  camera.position.copy(_show.eye)
+  camera.lookAt(_show.target)
 }
 
 function loop (t) {
@@ -11704,7 +11736,6 @@ function loop (t) {
   const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
   updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
   _cameraDrawnT = drawnT
-  _aimMenuCamera(_menuWorldShown())   // FEAT-365: over the chase camera while the menu shows the menu world
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
   debrisSystem.update(_renderAlpha)   // FEAT-36: engine → debris meshes, at the truck's render alpha
   // FEAT-26: the slide director — the odometer's draw, the pick ahead, the release, the fade. Held with the sim;
@@ -11721,6 +11752,9 @@ function loop (t) {
   // Restore physics position/quaternion — the interpolated copies were render-only.
   vehicleState.position  = _physPos
   vehicleState.quaternion = _physQuat
+  // FEAT-365: the truck show + fixed camera (over the chase camera) while the menu shows the menu world. AFTER the restore:
+  // it steps the PHYSICS pose (the held sim copies it into the render pose next frame, one frame behind, like any step).
+  _menuShow(_menuWorldShown(), frameTime)
 
   // Collider wireframes: follow dynamic bodies, cull far statics (no-op while disabled). The
   // chassis wireframe takes the INTERPOLATED render pose, not the engine transform — the meshes

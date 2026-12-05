@@ -128,6 +128,65 @@ function _uniquePoints (arr) {
   return out
 }
 
+/**
+ * The lift rock (see MenuStage._buildRock's note), set part-buried in ground at `groundY` under (x, z) — shared with the
+ * menu world (main.js, FEAT-365), which runs the same show on the real truck. Returns { mesh, body }; the caller removes both.
+ */
+export function buildLiftRock (engine, scene, x, groundY, z) {
+  // Icosahedron, one subdivision: 80 flat faces, the right density for a faceted low-poly rock
+  // (ART-STYLE.md — detail as geometry, never smooth-shaded). Non-indexed, so vertices are
+  // duplicated per face: the perturbation is a function of DIRECTION, not of vertex index, or the
+  // copies of a shared corner would move apart and tear the surface open.
+  const geo = new THREE.IcosahedronGeometry(1, 1)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i)
+    const k = 1 + 0.15 * Math.sin(3.1 * px + 1.7) * Math.cos(2.3 * pz - 0.9) + 0.09 * Math.sin(5.1 * py)
+    pos.setXYZ(i, px * k * ROCK_R, Math.min(py * k * ROCK_RY, ROCK_RY * ROCK_FLAT), pz * k * ROCK_R)
+  }
+  geo.computeVertexNormals()
+
+  const mesh = new THREE.Mesh(geo,
+    new THREE.MeshStandardMaterial({ color: COL_ROCK, roughness: 1, flatShading: true }))
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  // BURIED: the body sits low enough that only ROCK_PROUD of it stands above the ground; the ground
+  // hides the rest, and the camera never goes below it.
+  mesh.position.set(x, groundY + ROCK_PROUD - ROCK_RY * ROCK_FLAT, z)
+  scene.add(mesh)
+
+  const body = engine.createBody({
+    type: 'static',
+    position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+    userData: { kind: 'stage-rock' },
+  })
+  // UNIQUE vertices only. The geometry is non-indexed, so pos.array carries every corner once per
+  // face it belongs to — 240 points for 80 faces, where the shape has 42. Handing all 240 to
+  // b3CreateHull produced a hull that only reported contacts once a query sphere was deep inside
+  // it: shallow overlaps, which is every overlap a tire rolling onto a rock has, came back empty
+  // and the truck settled straight through it. Deduped it is the same solid, described honestly.
+  engine.addHull(body, _uniquePoints(pos.array), { friction: 0.95, group: GROUP_STATIC })
+  return { mesh, body }
+}
+
+/**
+ * The second beat's i-th rock into the bed of the truck at `vs` (its CURRENT pose: settled by now, possibly tilted on the
+ * lift rock), through `debris` (a DebrisSystem). Spread across the well: a three-column zigzag inside the wheelhouse walls
+ * (±0.545), walking evenly down the floor from 0.3 m behind the front wall to 0.3 m short of the tail; same-column neighbours
+ * land ~0.4 m apart, about one rock, so the pile spreads rather than towers. Pinned (outside DEBRIS_CAP, 12) so all ROCK_N
+ * stay; the caller removes them. Returns the body, or null while the rock GLB is still in flight (retry next step).
+ */
+const _bedP = new THREE.Vector3()
+export function dropBedRock (debris, vs, i) {
+  const span = RANGER_BED.tailZ - RANGER_BED.frontZ - 0.6
+  _bedP.set([-0.3, 0.3, 0][i % 3], RANGER_BED.floorY, RANGER_BED.frontZ + 0.3 + span * i / Math.max(1, ROCK_N - 1))
+    .applyQuaternion(vs.quaternion).add(vs.position)
+  return debris.spawn('rock', { x: _bedP.x, y: _bedP.y + ROCK_DROP_H, z: _bedP.z }, { x: 0, y: -1.2, z: 0 }, { pinned: true })
+}
+
+// The show's timing, for the menu world (main.js) to run the same beats.
+export const SHOW = { dropH: DROP_H, rocksAt: ROCKS_AT, rockN: ROCK_N, rockGap: ROCK_GAP }
+
 export class MenuStage {
   /**
    * @param {object} [opts]
@@ -212,7 +271,6 @@ export class MenuStage {
     this._axisRight = new THREE.Vector3()
     this._pivot = new THREE.Vector3()
     this._bedPivot = new THREE.Vector3()
-    this._bedWorld = new THREE.Vector3()
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────────────────────────
@@ -325,39 +383,7 @@ export class MenuStage {
    * smooth star-shaped blob is convex, so the hull of its vertices is the surface it is drawn as.
    */
   _buildRock () {
-    // Icosahedron, one subdivision: 80 flat faces, the right density for a faceted low-poly rock
-    // (ART-STYLE.md — detail as geometry, never smooth-shaded). Non-indexed, so vertices are
-    // duplicated per face: the perturbation is a function of DIRECTION, not of vertex index, or the
-    // copies of a shared corner would move apart and tear the surface open.
-    const geo = new THREE.IcosahedronGeometry(1, 1)
-    const pos = geo.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-      const k = 1 + 0.15 * Math.sin(3.1 * x + 1.7) * Math.cos(2.3 * z - 0.9) + 0.09 * Math.sin(5.1 * y)
-      pos.setXYZ(i, x * k * ROCK_R, Math.min(y * k * ROCK_RY, ROCK_RY * ROCK_FLAT), z * k * ROCK_R)
-    }
-    geo.computeVertexNormals()
-
-    const mesh = new THREE.Mesh(geo,
-      new THREE.MeshStandardMaterial({ color: COL_ROCK, roughness: 1, flatShading: true }))
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    // BURIED: the body sits low enough that only ROCK_PROUD of it stands above the plane. The
-    // plane has no depth to hide the rest in, but it is opaque and the camera never goes below it.
-    mesh.position.set(this._rockSpot.x, ROCK_PROUD - ROCK_RY * ROCK_FLAT, this._rockSpot.z)
-    this.scene.add(mesh)
-
-    this._rockBody = this._engine.createBody({
-      type: 'static',
-      position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
-      userData: { kind: 'stage-rock' },
-    })
-    // UNIQUE vertices only. The geometry is non-indexed, so pos.array carries every corner once per
-    // face it belongs to — 240 points for 80 faces, where the shape has 42. Handing all 240 to
-    // b3CreateHull produced a hull that only reported contacts once a query sphere was deep inside
-    // it: shallow overlaps, which is every overlap a tire rolling onto a rock has, came back empty
-    // and the truck settled straight through it. Deduped it is the same solid, described honestly.
-    this._engine.addHull(this._rockBody, _uniquePoints(pos.array), { friction: 0.95, group: GROUP_STATIC })
+    this._rockBody = buildLiftRock(this._engine, this.scene, this._rockSpot.x, 0, this._rockSpot.z).body
   }
 
   _buildTruck () {
@@ -508,20 +534,7 @@ export class MenuStage {
   _maybeDropRock () {
     if (this._rocksDone >= ROCK_N) return
     if (this._simT < ROCKS_AT + this._rocksDone * ROCK_GAP) return
-    // Bed floor, in the truck's CURRENT pose (it has settled by now, possibly tilted on the mound).
-    // Spread across the well: a three-column zigzag inside the wheelhouse walls (±0.545), walking
-    // evenly down the floor from 0.3 m behind the front wall to 0.3 m short of the tail. Same-column
-    // neighbors land ~0.4 m apart — about one rock — so the pile spreads rather than towers.
-    const i = this._rocksDone
-    const span = RANGER_BED.tailZ - RANGER_BED.frontZ - 0.6
-    this._bedWorld.set([-0.3, 0.3, 0][i % 3], RANGER_BED.floorY,
-      RANGER_BED.frontZ + 0.3 + span * i / Math.max(1, ROCK_N - 1))
-      .applyQuaternion(this._vs.quaternion).add(this._vs.position)
-    const ok = this._debris.spawn('rock',
-      { x: this._bedWorld.x, y: this._bedWorld.y + ROCK_DROP_H, z: this._bedWorld.z },
-      { x: 0, y: -1.2, z: 0 },
-      { pinned: true })   // outside DEBRIS_CAP (12) so all ROCK_N stay; reset's clear() still removes them
-    if (ok) this._rocksDone++
+    if (dropBedRock(this._debris, this._vs, this._rocksDone)) this._rocksDone++   // reset's clear() removes them
   }
 
   /**

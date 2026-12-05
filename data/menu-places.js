@@ -8,7 +8,8 @@
  *
  * The owner hand-picks the scene. Rows 0..2 are the candidates FEAT-365 found with a pure-node scan of the
  * seed's roads, ponds and tree scatter (the menu world is a free-roam world: no POIs); `?menuplace=<row>` shows another row (the pictures). When he picks,
- * his row goes first. All rows share ONE seed, so the menu world is one build whichever row is shown.
+ * his row goes first. All rows share ONE seed, so the menu world is one build whichever row is shown. Every row is clear
+ * of trees and collidable props within 6 m of the truck and within 1.5 m of the camera's line to it.
  *
  *   seed     what a player would type (parseWorldSeed: text or a number)
  *   x, z     world metres (north = -Z, east = +X, as the map draws it)
@@ -16,8 +17,9 @@
  *   hour     the sky clock while the menu is up (sky.js setTimeOfDay)
  */
 export const MENU_PLACES = [
-  // Parked 6-14 m off a road, parallel to it; the land falls ~8 deg away within 100 m, horizon 2 deg low: the long view.
-  { seed: 'roamer', x: -108, z: -192, heading: 135, hour: 18.0, note: 'roadside pull-out, long view, evening' },
+  // Parked 6-14 m off a road, parallel to it; the land falls ~5 deg away within 100 m, horizon 4 deg high: the long view.
+  // (Was -108, -192: a tree stood 3.6 m from the truck, through the cab in the picture.)
+  { seed: 'roamer', x: 636, z: -468, heading: 66, hour: 18.0, note: 'roadside pull-out, long view, evening' },
   // A 50 m pond (centre -576, 352) in the camera's cone, ~130 m off; the ground drops ~8 deg toward it.
   { seed: 'roamer', x: -540, z: 480, heading: 195, hour: 9.5, note: 'above a pond, morning' },
   // A road through a wood: 6-14 m off it, 30 trees within 40 m, the ground falling ~5 deg away. (Not "by a POI": free roam builds
