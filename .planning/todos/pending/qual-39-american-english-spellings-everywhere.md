@@ -24,6 +24,7 @@ Scope in order: (1) every string the player can read (menus, HUD, dialogue, item
 - [x] Grep list of British spellings with counts, by layer
 - [x] Player-visible text changed
 - [x] Data and comments changed, except the skipped files (branch land/qual-39-comments: 303 files, 1893 lines). Later pass: `node tools/spelling-sweep.mjs --apply --no-skip` after the open branches land (it only touches files still holding a British spelling)
+- [x] Leftover pass on land/qual-39-leftover-sweep: 6 JS files (169 lines) by the tool with --no-skip, index.html (37 comment lines) by hand. Built JS bundles identical before and after; built html differs only in comments. "judgement" left (the tool's list omits it; accepted US variant)
 - [ ] Identifiers renamed where mechanical, gates green
 
 ## Log

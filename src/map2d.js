@@ -24,7 +24,7 @@ import { POI_ICONS, POI_ICON_PX, NEWSPAPER, FAMILY_COLOR, FAMILY_LABEL, EMPTY_DI
 // R-21 (owner, 2026-10-24, tentative): the POI title and HUD wear the story blue (FEAT-359: the card body no longer does — CARD_INK) — the paper
 // card's blue here, --accent-story on the HUD and the panels.
 const DEED_INK = '#2a5d9f'
-const CARD_INK = '#1a1a1a'   // FEAT-359: the offer card's one text colour
+const CARD_INK = '#1a1a1a'   // FEAT-359: the offer card's one text color
 import { chunkCover, slopeFromGradient, COVER_CELL, CELLS_PER_CHUNK, DENSE_MIN }
     from './map-cover.js'
 import { biomeAt, isWetGround, BIOME } from './biome.js'
@@ -3197,7 +3197,7 @@ export class Map2D {
         for (const l of sent) { this._drawRuns(ctx, l, tx0, ly, fN, fB, '#1a1a1a'); ly += LH }
         ty += 3 * LH + 4 * k
         // FEAT-359 (owner, 2026-12-03): "the colors make no sense … they should all just be the same" — CARD_INK for every line
-        // (was green pay, grey terms, blue deed, amber / red verdict). Distance first and a size up; then the facts, the
+        // (was green pay, gray terms, blue deed, amber / red verdict). Distance first and a size up; then the facts, the
         // clocks (R-10, DEC-554: both), the deed (R-09) and FEAT-112's load verdict.
         if (c.dist) { this._drawRuns(ctx, [{ t: c.dist, b: true }], inL, ty - 1 * k, `700 ${B.FS * 1.3 * k}px ${MAP_LABEL_FONT}`, `700 ${B.FS * 1.3 * k}px ${MAP_LABEL_FONT}`, CARD_INK); ty += B.DIST * LH }
         for (const f of c.facts) { this._drawRuns(ctx, [{ t: f }], inL, ty, fN, fB, CARD_INK); ty += LH }
