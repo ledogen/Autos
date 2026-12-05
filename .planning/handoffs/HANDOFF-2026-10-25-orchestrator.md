@@ -747,3 +747,13 @@ Open, both waiting on the owner:
 - `land/feat-363-lap-circuit` (CarGame-feat363, drive :3924): green; card `feat363-little-loop-drive-and-name` (id permanent).
 Leftovers: retire `land/feat-351-side-menu` and the FEAT-356 prototype branch (ask before deleting) · close the tickets of today's landed work · FEAT-356 4K-at-60 % picture never taken (the shot script drops the CDP socket on a full 3840x2160 screenshot; crop it) · mission card "17-14" vs the owner's "18-14" and the "generous" line unanswered · menu hint overlaps the paper route blurb (unticketed) · QUAL-39 leftover sweep (`node tools/spelling-sweep.mjs --apply --no-skip`, index.html by hand) now unblocked since the look branches landed.
 Next ids: DEC-634, FEAT-365, BUG-306.
+
+## State at 19:45 on 2026-12-04 (orchestrator)
+
+Main = 34097418 plus docs, checked green; 8002 play build rebuilt there. Nothing pushed. Landed since 15:45: QUAL-39 leftover sweep · BUG-306 menu hint.
+BRANDING (owner, chat 12-04): DEC-634 one shared UI kit, a reskin per game · DEC-635 the menu goes paper, Autos branding dropped (working title "The Roamer") · DEC-636 alpha release steps (Steam page, official URL, marketing; in MILESTONES release cuts) · DEC-637 everything is paper, menu scene = pinned seed · DEC-638 the menu world may be baked (not needed: the live build won).
+- `land/feat-365-paper-menu` (CarGame-feat365, tip 2bf26676, look m4air:3930/?menuplace=0|1|2): paper everywhere, the real world behind the menu at a pinned seed (data/menu-places.js), fixed camera; picture job `node test/feat365-shots.mjs` PASS; gates 12 green; NOT smoked. HOLD for card `feat365-menu-scene-pick`. NEXT after his pick: corner lift + bed rocks in the real scene, a daytime free roam HUD picture, check back-to-menu rebuild and a start racing it, fold `body.roamer X` rules, ~80 leftover dark hex values; then night-chain, land.
+- Still held: `land/bug-294-starter-timing` (14138e6c, :3928, card `bug294-starter-retrim-listen`; on landing delete the unused head sample) · `land/feat-363-lap-circuit` (:3924, card `feat363-little-loop-drive-and-name`; it will conflict with FEAT-365's menu CSS, merge main into it after 365 lands).
+Other open cards: `brand-story-game-name` (also decides the repo rename) · `brand-one-title-or-several`.
+Rule learned: hold decision-record commits while main-check runs (the check logs the sha per step).
+Next ids: DEC-639, FEAT-366, BUG-307.
