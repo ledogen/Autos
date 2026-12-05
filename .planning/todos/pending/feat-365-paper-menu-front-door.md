@@ -4,90 +4,131 @@ type: feature
 status: open
 severity: major
 opened: 2026-12-04
-source: owner, 2026-12-04 — DEC-635 "switch things to a paper UI style"
-relates: DEC-635, DEC-634, DEC-546, DEC-547, DEC-548, DEC-063, DEC-415, FEAT-342, FEAT-41, BUG-306, src/stage.js, index.html
+source: owner, 2026-12-04 — DEC-635 "switch things to a paper UI style"; DEC-637 "Everything should be paper", the menu scene a pinned seed; DEC-638 a menu bake allowed
+relates: DEC-635, DEC-637, DEC-638, DEC-057, DEC-058, DEC-483, DEC-634, DEC-546, DEC-547, DEC-548, DEC-063, DEC-415, FEAT-342, FEAT-41, BUG-306, src/stage.js, src/main.js, index.html
 ---
 lane: unplaced
 
 # FEAT-365: The main menu becomes the story game's paper front door
 
 ## Next steps
-Orchestrator runs `node test/feat365-shots.mjs` from the worktree (branch `land/feat-365-paper-menu`); the owner looks at the three
-candidate places in `wip/feat-365/` and picks one (or names his own seed + spot), and names the game (card `brand-story-game-name`).
+1. Orchestrator runs `node test/feat365-shots.mjs` from the worktree (branch `land/feat-365-paper-menu`): pictures of the three real
+   places (LIVE menu world) and of free roam's paper HUD land in `wip/feat-365/`; the scan fails on any retired dark colour.
+2. Owner picks: the place (row 0, 1, 2 or his own seed + spot), and LIVE vs BAKED (Decisions → the comparison below). LIVE is built.
+3. Owner names the game (card `brand-story-game-name`).
 
 ## Summary
-DEC-635: the dark green "AUTOS" title card goes. Every menu screen takes the Roamer paper style, the truck sits in a daylit outdoor
-place the owner picks by hand, and "AUTOS" leaves everything a player sees. The layout of the menu stays exactly as it is.
+DEC-635: the dark "AUTOS" title card goes, every menu screen is paper, "AUTOS" leaves everything a player sees, the layout stays.
+DEC-637: everything is paper (free roam's HUD too, one family), and the menu scene is the REAL world at a pinned seed and place,
+with a fixed camera. DEC-638: a baked menu scene is allowed (menu only), not built yet: LIVE and BAKED are compared below.
 
 ## Description
-### The ruling (DEC-635, verbatim)
-"Free build = alpha"
+### The rulings (verbatim)
+DEC-635: "Agreed on the front door. I think the easiest thing to do is just transfer all of the autos' content to the Roamer style. The layout of the menu scene is perfect already. We just need to drop the truck onto a bespoke hand selected outdoor scene. We can absolutely keep the one corner lift and the rocks dropping into the bed if it's the theming perfectly. We just need to get rid of the dark backgrounds, probably get rid of the dark vignette, switch things to a paper UI style, etc. Those is not a product we're planning on selling, therefore we can drop its branding entirely from the project and just switch over to the newer, better paper UI."
 
-"Agreed on the front door. I think the easiest thing to do is just transfer all of the autos' content to the Roamer style. The layout of the menu scene is perfect already. We just need to drop the truck onto a bespoke hand selected outdoor scene. We can absolutely keep the one corner lift and the rocks dropping into the bed if it's the theming perfectly. We just need to get rid of the dark backgrounds, probably get rid of the dark vignette, switch things to a paper UI style, etc. Those is not a product we're planning on selling, therefore we can drop its branding entirely from the project and just switch over to the newer, better paper UI."
+DEC-637: "Free Rome's driving HUD should drop the dark look and adopt paper. Everything should be paper. Just get rid of the autos style we were maintaining."
 
-### What was there
-`src/stage.js` (FEAT-41 MenuStage) is a second, private world: its own scene, camera, physics and truck, so it keeps animating while
-the real world is reseeded behind a load. It drew a black void: a black plane, a dark fog, a cool key light, one part-buried rock under
-the front-left wheel, twenty rocks dropped into the bed. The menu's HTML sat over it with a dark left scrim.
+DEC-637: "When building the menu scene, it might be simpler to pre-bake a seed and just drop the truck in that seed in the specified place with a fixed camera. The benefit here is we get roads, ponds, streams, trees, and props for free, and the load time is minimized because the seed is cached. The other nice thing about this is, once a player loads the game and changes the quality level, that quality can be applied on all future menu screens for free and we don't have to maintain a different menu scene for each quality level"
 
-### Slice 1 (this branch)
-- **Paper menu screens.** The boot splash, main menu (with its new-game and settings pages), story seed prompt, load caption and pause
-  card join the `body.roamer` token block's selector, so they are paper in free roam too. The dark left scrim and the load caption's
-  dark fade became the same gradients in paper (`color-mix` of `--r-paper`); the splash ground is paper; the pause card and the seed
-  prompt are paper cards (2 px ink border, the olive band title). Retired CSS deleted: the white-tint hovers of the pause and seed
-  prompt, the green glow on the selector arrows, a raw `#2f6da4`.
-- **Daylit place.** The stage builds a 600 m patch of the pinned seed's terrain from the world's own `height()` (terrain-height.js),
-  coloured by the world's biome rule (dirt, grass by `vegBlendOf`, granite steep or above the treeline), pressed flat inside 5.5 m
-  (blending back by 16 m) so the wheels' flat analytic plane is honest. A flat sky dome in the fog colour; the key light is
-  `sunAt(hour)` from sky.js, golden when low. The one-corner lift and the rocks into the bed are unchanged. Only bare land is built:
-  no roads, water, trees or POIs (the stage must not touch the world being rebuilt).
-- **Pinned place as data.** `data/menu-places.js` `MENU_PLACES`: seed, x, z, heading (compass deg the nose points), hour. Row 0 is
-  shown; `?menuplace=<row>` shows another. Three candidates from a pure-node terrain scan (flat spot, then the land along the camera's
-  bearing, heading + 152 deg): row 0 `pull-out` (2200, −1040) heading 30, 19:00, a high granite bench with the land dropping ~180 m
-  across the backdrop; row 1 `owens valley` (600, 1240) heading 150, 12:30, a basin floor with every side ≥ 44 m higher at 200 m;
-  row 2 `bishop` (200, −440) heading 60, 08:00, valley floor under a ~250 m rise.
-- **The name.** "The Roamer" is a working title the owner does not love (DEC-634). It is typed ONCE, in `index.html`'s `<title>`;
-  main.js `GAME_TITLE` reads it into the menu title. The boot splash says "loading" (it paints before any JS).
+DEC-638: "You don't play the menu world so it's fine... just do the menu for now." / "we could also bake just the title screen meshes and textures or something since it doesn't really need to be scrutinized or driven but that seems like a lot of building, too"
+
+### How it worked before (read from main.js, 2026-12-04)
+- **Boot to menu:** the boot splash until the stage's first painted frame, then the menu over the stage (the private second world,
+  `src/stage.js`). Behind it the app builds a REAL world on a random seed (DEC-058) and seats the truck at that seed's spawn. The menu
+  buttons work at once; a pick made before the world is ready waits on the load caption (`_worldReady`).
+- **New game, Random (blank seed):** `_resolveSeed('')` rolls a NEW random seed, so it is never the world already built behind the
+  menu: free roam pays a full rebuild (`applyWorldSeed`), story a full region build, behind the stage + load caption. (The comment
+  over `_startFreeRoam` says picking the boot seed "costs nothing but a re-seat"; only a `?seed=` link does that, DEC-483.) The world
+  built behind the menu at boot was therefore never played, except through a `?seed=` link.
+- **New game, typed seed:** the same rebuild, the same wait.
+- **Back to the menu from pause:** the menu over the stage; the player's world stays loaded behind it, no rebuild.
+
+### Built
+- **Everything paper (DEC-637).** `body.roamer` is on from page load (`<body class="stage-on roamer">`); main.js no longer toggles it
+  (only the job block's LAYOUT, `_mountRoamerHud`, stays a story run's). The dark token values are deleted: one `:root` block, the
+  role tokens point at the Roamer palette. Developer chrome: `#hud` keeps its green as `--dev`; lil-gui, stats, plots, `#dmg-hud`
+  untouched. hud-menu.js's "Close menu row only under roamer" check went (always true); the job-stack anchor checks the mount.
+- **LIVE menu world (DEC-637).** Without `?seed=` and `?nomenu`, the boot world is the menu place's seed (`MENU_PLACE`, `?menuplace=`),
+  the truck seated at (x, z, heading) by an align:true override tagged `menu` (`_menuSeat`, also used by `_rebuildFullNow`). When the
+  world is ready (`_worldInit`) the loop draws the WORLD under the menu with the fixed camera `_aimMenuCamera` (the stage's shot,
+  `MENU_CAM` in data/menu-places.js, rigid to the truck body; the place's sky hour while it shows, the old hour back after). Back to
+  the menu rebuilds the menu world (the stage shows meanwhile). Rebuilds are now serialized (`_rebuildChain`): a game started during
+  the menu rebuild waits for it instead of interleaving.
+- **The stage** keeps the loads and the boot until the menu world is ready: back to a plain plane, now paper (background and fog
+  `--r-paper`, floor `--r-rule`, exposure 1.0). The bare-terrain patch, the sun and sky code and the sky.js helpers from slice 1 are
+  deleted. The corner lift and the rocks in the bed still play there, NOT yet in the menu world (NEXT).
+- **Three real places, one seed** (`roamer`), from a pure-node scan over the real roads, ponds, POIs and tree scatter, with the
+  menu camera's view tested (ground within 100 m below −0.5 deg in a ±28 deg cone, the 150-600 m skyline between −8 and +5 deg):
+  row 0 (−108, −192) heading 135, 18:00, 6-14 m off a road, the land falling ~8 deg away (long view);
+  row 1 (−540, 480) heading 195, 09:30, a 50 m pond ~130 m off in the cone, the ground dropping ~8 deg toward it;
+  row 2 (804, 408) heading 135, 13:00, a gas pump 25-70 m off in the cone, 24 trees within 40 m.
+- **The name.** "The Roamer" (working title, DEC-634) is typed ONCE, in `index.html`'s `<title>`; main.js `GAME_TITLE` reads it.
+
+### LIVE vs BAKED (the owner's choice, DEC-638)
+Measured pure-node, single thread (`test/lib/world-rig.mjs` buildWorld, seed `roamer` at row 0; no meshes, no GPU): roads + water +
+POIs 4.1 s at the 320 m play radius, 6.7 s at the 672 m spawn radius; the 3x3 colliders + props round the truck 0.8 s. The browser
+fans routing over its worker pool; the recorded browser cold loads are ~2.5 s of cold routing for a free-roam seat (main.js) and
+5.9 s for a cold load (QUAL-14). Not measured in a browser here (DEC-630).
+
+| | LIVE (built) | BAKED |
+|---|---|---|
+| What | the pinned seed built cold as the real world behind the menu | a one-off export of the place (terrain in view, roads, water, trees, props) to a static mesh file the stage loads; the random world keeps building behind the menu as today |
+| Boot to menu | one world build, the same cost as today's random one; the stage shows until it is ready | the stage loads the file (~1.5-3 MB gzip) |
+| Random / typed seed | unchanged: a full build, as today (Random never reused the boot world) | unchanged |
+| Back to the menu | +1 menu-world build (seconds, faster the second time in a session: the route cache `_sessionRouteCache`); a start during it waits for it | free: the stage shows the file |
+| Quality settings | all of them, for free (it IS the world) | resolution and shadows only; no prop ring, LOD, draw distance, cover density or terrain bake |
+| Goes stale when | never | any change to terrain height, roads, water, POI siting, prop scatter, palettes or materials: re-export by hand |
+| Code | ~70 lines in main.js + the data row | an export tool ~300-450 lines (world-rig build, chunk meshes, road tiles, water, prop instances, GLTFExporter in node) + a stage loader ~60-100 lines |
+| Size | none | ~40 terrain chunks in view x 4225 vertices ≈ 3-6 MB raw, ~1.5-3 MB gzip |
+| DEC-057 | untouched (cold build) | allowed for the menu only (DEC-638) |
+
+Nothing caches worlds today except the in-session route cache (`_sessionRouteCache`, memory only, QUAL-14). The IndexedDB route
+store QUAL-14 measured (second visit 0.9 s) is no longer in `src/`.
 
 ### "AUTOS" strings
-Removed (player-facing): the page `<title>`, the boot splash title, the main menu title. The tab icon (`assets/favicon.svg`, no
-text but the System green on black) took the paper palette too.
+Removed (player-facing): the page `<title>`, the boot splash title, the main menu title; the favicon took the paper palette.
 Left alone (not player-facing, or a rename loses data): `package.json` name `autos`; storage keys `autos-run/1`, `autos-trucks/1`,
 `autos-truck/1`, `autos-settings/1`, `autos-runlog/1` + IndexedDB `autos-runlog`, `autos-scenario-times/1:`, `autos-best/<seed>`;
-download names `autos-run-<seed>-<start>.jsonl` (tools/run-log-summary.mjs, the smoke and the save tool read it),
-`autos-capture-*.json` / `autos-log-*.json`; the capture format field `autosCapture`; code comments and file headers; repo docs;
-the Ranger model credit "built for AUTOS" in `data/vehicle-models.js`; the temp folder prefix in `test/lib/cdp.mjs`.
+download names `autos-run-<seed>-<start>.jsonl`, `autos-capture-*.json` / `autos-log-*.json`; the capture field `autosCapture`; code
+comments and file headers; repo docs; the Ranger model credit "built for AUTOS"; the temp folder prefix in `test/lib/cdp.mjs`.
 
 ## Tracker
-- [x] Menu screens paper (boot splash, main menu, new game, settings, seed prompt, load caption, pause); layout unchanged; BUG-306 scroll area and hint row kept
-- [x] Dark scrim, dark load fade, black void and dark fog gone; daylit terrain, sun from the place's hour
-- [x] Menu place pinned as data (`data/menu-places.js`), three candidates, `?menuplace=<row>`
+- [x] Menu screens paper; layout unchanged; BUG-306 scroll area and hint row kept
+- [x] Everything paper: `body.roamer` always on, one token set, the dark values deleted, dev chrome on `--dev` (DEC-637)
+- [x] Menu place pinned as data, three REAL candidates on one seed, `?menuplace=<row>`; the shot `MENU_CAM` shared
+- [x] LIVE menu world: pinned seed behind the menu, truck seated at the place, camera fixed (DEC-637)
 - [x] "AUTOS" off the player's screen; "The Roamer" in one place (`<title>`)
-- [x] UI-STYLE.md (System row, section 8) and LAYOUT.md updated
-- [x] Picture + computed-colour script written: `test/feat365-shots.mjs`
-- [ ] Pictures taken (browser job) and the colour scan passes
-- [ ] Owner picks the place (or gives his own seed + spot); his row goes first
+- [x] UI-STYLE.md (one family) and LAYOUT.md updated
+- [x] Picture + whole-page colour scan script: `test/feat365-shots.mjs`
+- [ ] Pictures taken (browser job), the scan passes
+- [ ] Owner picks the place and LIVE vs BAKED
+- [ ] The corner lift + rocks in the bed in the menu world (NEXT)
 - [ ] Owner names the game (card `brand-story-game-name`)
 
 ## Decisions
-- 2026-12-04, owner (DEC-635): the quoted ruling above. Amends DEC-547, DEC-063, DEC-415.
+- 2026-12-04, owner (DEC-635): the front door goes paper. Amends DEC-547, DEC-063, DEC-415.
+- 2026-12-04, owner (DEC-637): everything paper; the menu scene is a pinned seed. Amends DEC-548 point 1, DEC-063, DEC-058 (menu only).
+- 2026-12-04, owner (DEC-638): DEC-057 lifted for the menu scene only; a bake allowed, not built yet.
 
 ## Open questions
-- Which place (one of the three, or his own). If he wants a road, water, trees or a POI in the shot, the stage has to build them too
-  (bare land only today).
-- DEC-548 point 1 ("Pause, settings ... inside a Roamer run wear the AUTOS style") is not listed as amended by DEC-635, but DEC-635
-  governs pause and settings and says "transfer all of the autos' content to the Roamer style". Built to DEC-635; DEC-548 wants an
-  owner flip to superseded (or a new record).
-- The paper wash behind the menu type (was the dark vignette): keep it, or plain ink type straight on the land?
+- Which place, and LIVE or BAKED (table above).
+- The corner lift and the rocks in the menu world: the stage's static rock under the front-left wheel and its debris drop would have
+  to be added to the real world's physics at the place (the world's DebrisSystem exists, main.js `debrisSystem`). Wanted there, or is
+  a parked truck enough?
+- Everything paper: unsure whether these count as "everything": the gauge cluster (left a real object, §2), the pump face (real
+  object), the map canvas (reads tokens off the page, so it flipped), the camp vibe bar colours (`.vseg-*`, a domain palette).
 
 ## Links
-DEC-635, DEC-634. BUG-306 (the branch this builds on). Pictures: `wip/feat-365/` (main checkout).
+DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this builds on). Pictures: `wip/feat-365/` (main checkout).
 
 ## Files
-`src/stage.js` · `data/menu-places.js` · `index.html` · `src/main.js` · `assets/favicon.svg` · `test/feat365-shots.mjs` · `.planning/research/UI-STYLE.md` · `.planning/research/LAYOUT.md`
+`index.html` · `src/main.js` · `src/stage.js` · `src/hud-menu.js` · `data/menu-places.js` · `assets/favicon.svg` · `test/feat365-shots.mjs` · `.planning/research/UI-STYLE.md` · `.planning/research/LAYOUT.md`
 
 ## Log
-- 2026-12-04: slice 1 on `land/feat-365-paper-menu` (off `land/bug-306-menu-hint-overlap`). Stage ground build checked pure-node
-  (30 ms, pad exactly flat, camera bearing = heading + 152 deg). `vite build` OK. Gates: `RUN-ALL: all 12 gates green ✓` (affected,
-  --serial; cdp-smoke and pad-e2e held back, DEC-630). Unverified: every picture; exposure 1.0, sky and light colours are first
-  guesses marked [DEFAULT].
+- 2026-12-04: slice 1 on `land/feat-365-paper-menu` (off `land/bug-306-menu-hint-overlap`): paper menu screens, a bare-terrain stage.
+  Pictures passed the colour scan; the owner's coordinator found the scenes empty and badly lit.
+- 2026-12-04: slice 2 (DEC-637/638): everything paper; the LIVE menu world; the stage back to a paper plane; three real places.
+  NEXT: the truck show (corner lift, rocks) in the menu world; the old dark look's leftovers in index.html: ~80 hard-coded literals
+  in base rules (white tints, black shadows, `#1b2026`...), most overridden by a `body.roamer` rule, any that still shows is a HIT in
+  the picture scan; then fold each `body.roamer X` rule into its `X` rule (a mechanical pass, no visible change); the boot cut from
+  the stage to the menu world (a hard cut, no fade).
