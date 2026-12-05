@@ -260,7 +260,7 @@
     #main-menu {
       display: flex;
       position: fixed;
-      inset: 0;
+      inset: 0 0 48px 0;   /* BUG-306: the scroll area ends above the fixed .mm-foot hint (26 px up + 12 px text), so a long list never runs under it */
       z-index: 205;
       flex-direction: column;
       justify-content: safe center;   /* FEAT-248: a page taller than the screen (Big) starts at its top and scrolls */
@@ -268,6 +268,14 @@
       gap: 10px;
       padding: 0 0 0 68px;
       font-family: var(--font);
+    }
+    /* BUG-306: the scrim stays full-screen (the scroll box is 48 px shorter than the window); z-index -1 sits behind the content, inside #main-menu's own stacking context. */
+    #main-menu::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
       background: linear-gradient(100deg, rgba(4,7,10,0.92) 0%, rgba(4,7,10,0.72) 38%, rgba(4,7,10,0.0) 56%);
     }
     #mm-root { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
