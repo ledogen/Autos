@@ -24,15 +24,29 @@ if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => 
 const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1280,720' })
 const client = await connect({ port: CDP })
 const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
-await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?nomenu=1&seed=6` })
+await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?nomenu=1&seed=roamer` })
 if (!await until(() => js('window.__rsReady === true'), 180000)) { console.error('FAIL: world never ready'); cleanup(); process.exit(1) }
 await client.cmd('Page.bringToFront')
 await sleep(3000)
+// Open roadside above a pond on the menu seed (data/menu-places.js row 1 of branch land/feat-365-paper-menu: -540, 480, compass 195);
+// the seed-6 free-roam spawn sits in a tunnel. __teleport heading is radians, positive = west, so compass degrees negate.
+await client.cmd('Runtime.evaluate', { awaitPromise: true, expression: `window.__teleport(-540, 480, ${-195 * Math.PI / 180}, 0.5)` }, { timeoutMs: 120000 })
+await js('window.sky.setTimeOfDay(13)')
+await sleep(6000)   // chunks stream in, the truck settles on its springs, the chase camera swings round
 // Hide every page element that is not the canvas or one of its ancestors (HUD, gauges, debug text, lil-gui, stats).
 await js(`(() => {
   const keep = new Set(); for (let e = window.__renderer().domElement; e; e = e.parentElement) keep.add(e)
   for (const e of keep) for (const c of e.parentElement ? e.parentElement.children : []) if (!keep.has(c)) c.style.setProperty('display', 'none', 'important')
+  const st = document.createElement('style'); st.textContent = '#teleport-btn { display: none !important }'; document.head.appendChild(st)   // the freecam's "Teleport here (T)" button
 })()`)
+// Mean luminance (0..255) of a base64 PNG, read back through a canvas, so a dark scene can never pass silently.
+const lumOf = async b64 => (await client.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
+  const im = new Image(); im.src = 'data:image/png;base64,${b64}'; await im.decode()
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data
+  let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+  return s / (d.length / 4)
+})()` }, { timeoutMs: 60000 })).result.result.value
 // Front three-quarter view, body about half the frame: the chase camera looks along the truck's heading, so read that,
 // then park the freecam 6 m ahead and 3.5 m to the side of the truck, 1.6 m up, looking at the body.
 const frame = `(() => {
@@ -44,6 +58,13 @@ const frame = `(() => {
   window.__view(ox, oy, oz, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)))
 })()`
 await js(frame)
+await js('window.sky.setTimeOfDay(13)'); await sleep(1500)
+{ // lit-scene assertion: a 1 pm open-air frame is bright (a tunnel or a night frame measured ~20-40)
+  const probe = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 })
+  const lum = await lumOf(probe.result.data)
+  console.log(`mean luminance ${lum.toFixed(1)} / 255`)
+  if (!(lum >= 70)) { console.error(`FAIL: scene is dark (mean luminance ${lum.toFixed(1)} < 70): tunnel, night, or the sky hour was overridden`); cleanup(); process.exit(1) }
+}
 const shots = []
 for (const p of FACTORY_PAINTS) {
   await js(`window.__bodyColor(${JSON.stringify(p.hex)}); window.sky.setTimeOfDay(13)`)   // ~1 pm, set again each shot in case the clock pushed
