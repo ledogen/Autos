@@ -14,24 +14,28 @@ the CSS strings that `damage-screen.js` / `inventory-screen.js` inject, and in i
 gauge cluster and debug plots set colours in JS and stay outside this palette. Never pick a value
 "close to" an existing one: that habit is how the game ended up with four "press this" yellows.
 
-## 1. Two families, by who is talking
+## 1. One family: paper (DEC-637)
 
-| Family | Who is talking | Where | Accent |
+**Everything is paper** (owner, 2026-12-04: "Free Rome's driving HUD should drop the dark look and adopt paper. Everything should
+be paper. Just get rid of the autos style we were maintaining."). There is ONE look, the Roamer's (§8), in every mode: menus,
+pause, settings, free roam's HUD and cards, story. The old dark "System / AUTOS" set (black glass panels, `#00ff88` green) is
+deleted: `body.roamer` is on from page load (index.html `<body>`), so every rule prefixed with it applies everywhere.
+
+Two accents remain, picked by who is talking, not by where the element sits:
+
+| Accent | Who is talking | Where | Token |
 |---|---|---|---|
-| **System** | The game as software | boot splash, main menu, pause, settings, run setup, seed prompt, load caption | **Paper since FEAT-365 (DEC-635)**: these containers re-point the tokens at the Roamer palette (§8) in every mode, free roam too, so `--accent-system` reads olive here (the title, the focus bar, slider fills). The menu keeps its layout and its left-anchored wash, now paper; the pause card and seed prompt are paper cards with the olive band. Free roam's HUD and cards keep the dark set and the `#00ff88` green |
-| **Story** | The world, talking to the driver | offer, camp, paper, dialogue and scenario cards; the run HUD; prompts | `--accent-story` blue, used on the card title and the speaker name |
+| **System** | The game as software | boot splash, main menu, pause, settings, run setup, seed prompt, load caption | `--accent-system` = olive (the title, the focus bar, slider fills) |
+| **Story** | The world, talking to the driver | offer, camp, paper, dialogue and scenario cards; the run HUD; prompts | `--accent-story` = blue, on the card title and the speaker name |
 
-Pick the family by who is talking, not by where the element sits on screen. A settings page opened
-from pause is still System. A job card opened from the map is still Story.
-
-Developer chrome is outside this guide: the debug HUD (`#hud`), lil-gui, stats, the debug plots
-and the damage diagnostic readout (`damage-hud.js`). It takes the pinned font, and nothing else
-here applies.
+Developer chrome is outside this guide: the debug HUD (`#hud`, its own `--dev` green), lil-gui, stats,
+the debug plots and the damage diagnostic readout (`damage-hud.js`). It takes the pinned font, and
+nothing else here applies.
 
 ## 2. Real objects copy the object
 
 If a UI element *represents a real-world thing*, it looks like that thing: its colours, its
-material, its typography. Everything else uses the dark panel. This is the screen-side version of
+material, its typography. Everything else is a paper card (§8). This is the screen-side version of
 ART-STYLE's "man-made objects are saturated".
 
 - **Reference piece: the pump face** (`#pump-display`, FEAT-50). It copies the gauge on
@@ -46,8 +50,9 @@ not (the pump's drums are mono anyway).
 
 ## 3. Tokens
 
-These are the canonical values. Each "Replaces" column lists the drifted copies that fold into it
-when the `:root` block lands.
+These are the role tokens. Since DEC-637 every one of them points at a Roamer palette token (§8), which
+holds the only raw values; the old dark values are gone. The "Replaces" columns are history: the
+drifted copies the 2026-10-20 baseline folded in.
 
 Every text, line and meaning colour is a token. Shading may stay literal: shadows, gloss
 gradients, and translucent tints of a token colour (e.g. `rgba(255,159,67,0.14)` behind a `--poi`
@@ -57,24 +62,24 @@ border).
 
 | Token | Value | Use | Replaces |
 |---|---|---|---|
-| `--hud-bg` | `rgba(0,0,0,0.6)` | Readouts you look *through*: mission HUD, wallet, energy, GPS | 0.55, 0.62, 0.66 |
-| `--card-bg` | `rgba(0,0,0,0.86)` | Things you *read*: mission, paper, dialogue and scenario cards | 0.72 |
-| `--menu-bg` | `rgba(0,0,0,0.7)` | Menus you *sit in* with the world still visible: pause, seed prompt, camp card | 0.82 |
-| `--scrim` | `rgba(4,7,10,α)` | Gradients over the menu stage (α ramps 0.94 → 0) | — |
-| `--line` | `#3a4450` | HUD box border, dividers | `#3b4753`, `#3a4650`, `#2c343d` |
-| `--line-card` | `#4a5a6a` | Card / modal border | `#444` |
-| `--line-control` | `#55606b` | Button border, bar outline | `#555` |
-| `--line-hover` | `#8fa2b4` | Hovered button border | `#888` |
+| `--hud-bg` | `--r-paper` | Readouts: mission HUD, wallet, energy, GPS | 0.55, 0.62, 0.66 |
+| `--card-bg` | `--r-paper` | Things you *read*: mission, paper, dialogue and scenario cards | 0.72 |
+| `--menu-bg` | `--r-paper` | Menus: pause, seed prompt, camp card, the boot splash | 0.82 |
+| (wash) | `--r-paper` mixed toward transparent | The gradient over the menu scene (main menu, load caption) | the old `rgba(4,7,10,α)` scrim |
+| `--line` | `--r-rule` | HUD box border, dividers | `#3b4753`, `#3a4650`, `#2c343d` |
+| `--line-card` | `--r-ink` | Card / modal border | `#444` |
+| `--line-control` | `--r-ink` | Button border, bar outline | `#555` |
+| `--line-hover` | `--r-olive` | Hovered button border | `#888` |
 
 ### Text
 
 | Token | Value | Use | Replaces |
 |---|---|---|---|
-| `--text-bright` | `#ffffff` | The number that is the news, hovered text | `#fff` |
-| `--text` | `#e6ecf2` | HUD readouts | — |
-| `--text-body` | `#cfd6dd` | Card and menu body text | `#cccccc`, `#d8d8d0`, `#b9c4cd` |
-| `--text-dim` | `#8a939c` | Secondary lines, labels | `#8fa0b0`, `#9fb3c8`, `#a8b0b8` |
-| `--text-faint` | `#6a7a88` | Hints, footers, placeholders | `#55636f`, `#6b747d` |
+| `--text-bright` | `--r-ink` | The number that is the news, hovered text | `#fff` |
+| `--text` | `--r-ink` | HUD readouts | — |
+| `--text-body` | `--r-ink` | Card and menu body text | `#cccccc`, `#d8d8d0`, `#b9c4cd` |
+| `--text-dim` | `--r-dim` | Secondary lines, labels | `#8fa0b0`, `#9fb3c8`, `#a8b0b8` |
+| `--text-faint` | `--r-dim` | Hints, footers, placeholders | `#55636f`, `#6b747d` |
 
 ### Meaning colours
 
@@ -83,16 +88,17 @@ this ramp. The CSS drifted from it; the CSS is what moves.
 
 | Token | Value | Means | Replaces |
 |---|---|---|---|
-| `--accent-system` | `#00ff88` | System family accent (§1) | `#00c870` |
-| `--accent-story` | `#7fc2ff` | Story family accent, navigation and GPS | `#7fc3ff` |
-| `--key` | `#ffcf3c` | "Press this": key glyphs, countdowns, good deeds | `#ffd54a`, `#ffd43b` |
-| `--money` | `#8ce99a` | Money, GO, a hit, good news | `#2fe6ff`, `#7ed957` |
-| `--accept` / `-text` | `#5ad06a` / `#b6f0be` | The affirmative button | — |
-| `--warn` / `-line` / `-text` | `#ffb020` / `#b8801f` / `#e8d7b0` | Caution that is not failure: load verdicts, refused seed, a missed throw | `#ffd43b` |
-| `--bad` / `-line` / `-text` | `#ff5a4e` / `#8a4a44` / `#ff8a7a` | Failure, abandon, overload, damage | `#ff6b6b`, `#ff6b5b`, `#ff8f7a`, `#c0392b`, `#e0705c` |
-| `--poi` / `-text` | `#ff9f43` / `#ffb066` | Points of interest, recovery | `#ff7a18`, `#ffd9a8` |
+| `--accent-system` | `--r-olive` | System accent (§1) | `#00c870` |
+| `--accent-story` | `--r-blue` | Story accent, navigation and GPS | `#7fc3ff` |
+| `--key` | `--r-mustard` | "Press this": key glyphs, countdowns, good deeds | `#ffd54a`, `#ffd43b` |
+| `--money` | `--r-money` | Money, GO, a hit, good news | `#2fe6ff`, `#7ed957` |
+| `--accept` / `-text` | `--r-olive` (both) | The affirmative button | — |
+| `--warn` / `-line` / `-text` | `--r-orange` (all) | Caution that is not failure: load verdicts, refused seed, a missed throw | `#ffd43b` |
+| `--bad` / `-line` / `-text` | `--r-red` (all) | Failure, abandon, overload, damage | `#ff6b6b`, `#ff6b5b`, `#ff8f7a`, `#c0392b`, `#e0705c` |
+| `--poi` / `-text` | `--r-orange` (both) | Points of interest, recovery | `#ff7a18`, `#ffd9a8` |
 | `--haul` | `#9b5fd1` | The haul mission family's diamond (DEC-421, owner 2026-11-18: purple may designate a mission type). Not for anything else | — |
-| `--camp` / `-text` | `#ffdc3c` / `#ffe89a` | Camping (map casing, tent "on", camp prompt) | — |
+| `--camp` / `-text` | `--r-mustard` (both) | Camping (map casing, tent "on", camp prompt) | — |
+| `--dev` | `#00ff88` | Developer chrome only (the debug `#hud`); never on a player-facing element | the old `--accent-system` |
 | `--rarity-common` | `#8a929b` | Part rarity: common, the tint behind a part's icon (owner, 2026-10-20: gray) | — |
 | `--rarity-uncommon` | `#4fa35a` | Part rarity: uncommon (green) | — |
 | `--rarity-rare` | `#3f7fd6` | Part rarity: rare (blue) | — |
@@ -103,8 +109,8 @@ The `--rarity-*` tokens are set in JS, not in `:root`: `RARITY_COLOR` in `src/ui
 The `-text` variant is the light tint used for body text on that colour's panel. The `-line`
 variant is a darker border for a resting state.
 
-`--key` and `--camp` are deliberately two different yellows (the camp one is the map's casing ink).
-**Do not add a third.** `--warn` is amber so it can never be mistaken for "press this".
+On paper `--key` and `--camp` are the same mustard and `--warn` is orange, so "press this" and
+caution still never share a colour. **Do not add a third yellow.**
 
 ### Domain palettes: one owner each, never copied
 
@@ -195,11 +201,10 @@ band; do not invent a number between bands.
 ## 8. Roamer (FEAT-342; DEC-546 to DEC-560)
 
 The storyline's look: a USFS brochure, flat colour blocks on paper, small-town midwestern, never pretending it is not a game.
-It applies **while a story run is live** (`body.roamer`, set in main.js `onRegionLive`, cleared in `onRegionExit`;
-scenarios and the paper scenario count). Every Roamer rule is prefixed `body.roamer`. **The menu screens are paper always**
-(FEAT-365, DEC-635, amending DEC-547/548): `#boot-loading`, `#main-menu` (its new-game and settings pages), `#story-seed-modal`,
-`#load-caption` and `#pause-menu` share the `body.roamer` token block's selector, so they flip in free roam too. **What keeps the
-dark look** (§1 to §7): free roam's HUD and cards, and the debug panel. The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
+It applies **everywhere, always** (DEC-637: "Everything should be paper"): `body.roamer` is on from page load (index.html
+`<body>`), so every Roamer rule (prefixed `body.roamer`) applies in free roam, the menus and story alike. Only the job block's
+LAYOUT is a story run's (`main.js _mountRoamerHud`, mounted in `onRegionLive`, unmounted in `onRegionExit`; scenarios count).
+Developer chrome keeps its own look (§1). The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
 
 **Palette** (tokens `--r-*` in the `:root` block; type a raw hex nowhere else):
 
@@ -217,8 +222,7 @@ dark look** (§1 to §7): free roam's HUD and cards, and the debug panel. The mo
 | `--r-orange` | #B5622A | worse step of the scrollers; warnings, POI text |
 | `--r-rule` | #C9BFA6 | hairlines between rows |
 
-Under `body.roamer` the AUTOS tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...) are re-pointed at these, so most
-story CSS flips with no per-rule edit.
+The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §3) point at these in the one `:root` block.
 
 **Rules**
 - One olive band per card: white bold title, the job type on its right, the family diamond on it (DEC-421). A **red band replaces
@@ -251,7 +255,7 @@ story CSS flips with no per-rule edit.
 - **Inventory and map** (DEC-566, DEC-567): the inventory screen is a paper card with an olive title band and the double rule; in a story
   run the map's list column is paper with an olive band holding the tabs and the clock, and the legend canvas (map2d.js, tokens read
   off the page) is a boxed panel with the same band and rule. The "double click to teleport" chip takes the paper-label style. Free
-  roam keeps the AUTOS look (everything keys off `body.roamer`).
+  roam has the same look (DEC-637).
 - **The side column** (DEC-568, DEC-570; spec `wip/feat-342/mocks/R2Menu.dc.html`): the action symbols are a vertical column at the
   top right, UNDER the status block (`#hud-icons` stays in `#hud-dock`, right-aligned; DEC-629 replaced the old "left of the job panel"
   placement), 46 px wide incl. its 2 px ink frame at Small UI (a symbol is 32 px at x = 5). The hold-B prompt is a ROW of the column, between
