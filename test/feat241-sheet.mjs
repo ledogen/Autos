@@ -54,7 +54,7 @@ for (const p of FACTORY_PAINTS) {
   console.log(`${p.id} ${p.name} (${p.code}) ${p.hex}`)
 }
 // sheet.png: the seven shots as centre-cropped tiles side by side, labelled name / code / hex, drawn in the page's own canvas.
-const sheet = await client.evalJS(`(async () => {
+const sheetR = await client.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
   const shots = ${JSON.stringify(shots)}, paints = ${JSON.stringify(FACTORY_PAINTS)}
   const TW = 400, TH = 450, LH = 64
   const cv = document.createElement('canvas'); cv.width = TW * paints.length; cv.height = TH + LH
@@ -68,8 +68,9 @@ const sheet = await client.evalJS(`(async () => {
     g.fillStyle = paints[i].hex; g.fillRect(i * TW + 8, TH + 48, 60, 10)
   }
   return cv.toDataURL('image/png').split(',')[1]
-})()`)
-if (sheet.err) { console.error('FAIL sheet: ' + sheet.err); cleanup(); process.exit(1) }
-writeFileSync(join(out, 'sheet.png'), Buffer.from(sheet.val, 'base64'))
+})()` }, { timeoutMs: 60000 })
+const sheet = sheetR.result
+if (sheet.exceptionDetails) { console.error('FAIL sheet: ' + (sheet.exceptionDetails.exception?.description || sheet.exceptionDetails.text)); cleanup(); process.exit(1) }
+writeFileSync(join(out, 'sheet.png'), Buffer.from(sheet.result.value, 'base64'))
 console.log('sheet.png written')
 cleanup(); vite.kill(); process.exit(0)
