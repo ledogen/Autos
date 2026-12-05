@@ -143,11 +143,10 @@ const LEGEND_GREEN  = '#2c5234'
 const LEGEND_GOLD   = '#ffc72c'
 const LEGEND_CTL_ROW = 22   // FEAT-327: one controls row in the legend
 /**
- * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here), or null outside a story run. The
- * map is free roam's too, and free roam keeps the Forest Service legend and chips; only `body.roamer` takes the paper-label style.
+ * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here). The paper look is on always (DEC-637),
+ * so this never returns null; the `R ? paper : Forest Service` branches that call it are the dead half (a follow-up deletes them).
  */
 function roamerInk() {
-    if (!document.body.classList.contains('roamer')) return null
     const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim()
     return { paper: v('--r-paper'), ink: v('--r-ink'), olive: v('--r-olive'), white: v('--r-white'), gap: parseFloat(v('--r-dr-gap')) || 1.5 }
 }
@@ -1637,7 +1636,7 @@ export class Map2D {
     // transform/network changed, then blits it and draws the (moving) car marker + legend on top.
     render() {
         if (!this._open) return
-        if (pad.active !== this._legendPad || document.body.classList.contains('roamer') !== this._legendRoamer) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
+        if (pad.active !== this._legendPad) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
         // Live road-param tracking: show() only checks the signature on OPEN, so a road-slider change
         // made WHILE the map is open would otherwise leave the map's own read-only RoadSystem stale
         // (the play network rebuilds via main.js debouncedRoadRebuild; the map is decoupled). Re-check
@@ -3456,7 +3455,6 @@ export class Map2D {
         const el = this._legendEl
         if (!el) return
         this._legendPad = pad.active
-        this._legendRoamer = document.body.classList.contains('roamer')   // FEAT-342: repainted when a story run starts or ends
         const W = el.clientWidth, H = this._legendBox().H, dpr = this._dpr || 1
         if (!W) return
         el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); el.style.height = H + 'px'
