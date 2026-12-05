@@ -50,7 +50,8 @@ the front-left wheel, twenty rocks dropped into the bed. The menu's HTML sat ove
   main.js `GAME_TITLE` reads it into the menu title. The boot splash says "loading" (it paints before any JS).
 
 ### "AUTOS" strings
-Removed (player-facing): the page `<title>`, the boot splash title, the main menu title.
+Removed (player-facing): the page `<title>`, the boot splash title, the main menu title. The tab icon (`assets/favicon.svg`, no
+text but the System green on black) took the paper palette too.
 Left alone (not player-facing, or a rename loses data): `package.json` name `autos`; storage keys `autos-run/1`, `autos-trucks/1`,
 `autos-truck/1`, `autos-settings/1`, `autos-runlog/1` + IndexedDB `autos-runlog`, `autos-scenario-times/1:`, `autos-best/<seed>`;
 download names `autos-run-<seed>-<start>.jsonl` (tools/run-log-summary.mjs, the smoke and the save tool read it),
@@ -83,9 +84,10 @@ the Ranger model credit "built for AUTOS" in `data/vehicle-models.js`; the temp 
 DEC-635, DEC-634. BUG-306 (the branch this builds on). Pictures: `wip/feat-365/` (main checkout).
 
 ## Files
-`src/stage.js` · `data/menu-places.js` · `index.html` · `src/main.js` · `test/feat365-shots.mjs` · `.planning/research/UI-STYLE.md` · `.planning/research/LAYOUT.md`
+`src/stage.js` · `data/menu-places.js` · `index.html` · `src/main.js` · `assets/favicon.svg` · `test/feat365-shots.mjs` · `.planning/research/UI-STYLE.md` · `.planning/research/LAYOUT.md`
 
 ## Log
 - 2026-12-04: slice 1 on `land/feat-365-paper-menu` (off `land/bug-306-menu-hint-overlap`). Stage ground build checked pure-node
-  (30 ms, pad exactly flat, camera bearing = heading + 152 deg). Unverified: every picture; exposure 1.0, sky and light colours are
-  first guesses marked [DEFAULT].
+  (30 ms, pad exactly flat, camera bearing = heading + 152 deg). `vite build` OK. Gates: `RUN-ALL: all 12 gates green ✓` (affected,
+  --serial; cdp-smoke and pad-e2e held back, DEC-630). Unverified: every picture; exposure 1.0, sky and light colours are first
+  guesses marked [DEFAULT].
