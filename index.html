@@ -828,7 +828,7 @@
       display: flex; align-items: center; justify-content: center;
     }
     body.pad-on .hud-icon .keycap { display: none; }
-    #hud-b-hint { align-items: center; gap: 6px; }
+    #hud-b-hint { display: none; align-items: center; gap: 6px; }
     body.pad-on #hud-b-hint { display: flex; }
     #hud-b-hint .kc-round { color: var(--text); }
     #hud-b-hint .hud-icon { display: flex; align-items: center; gap: 6px; width: auto; height: auto; padding: 0; background: none; border: 0; opacity: 1; cursor: default; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-shadow: inherit; }
@@ -1507,16 +1507,19 @@
       background: var(--r-paper); border: 2px solid var(--r-ink); box-sizing: border-box; width: 46px; pointer-events: auto;
       font-family: var(--font); color: var(--r-ink); }   /* 46 = 5 + 32 + 5 + the two borders: the width, open or shut */
     body.roamer #park-zone { flex-direction: column; align-items: stretch; gap: 0; }
-    /* FEAT-351 (DEC-579): the column reads Job details, Truck, Inventory, Close menu, Camp, Tow, abandon. The park zone's rows join the
-       column as flex items (display: contents) so one `order` runs across it; the zone's own box draws nothing in the Roamer HUD. */
+    /* FEAT-351 (DEC-579): in a story run the column reads Job details, Truck, Inventory, Close menu, Camp, Tow, abandon (the
+       two-direction list, hud-menu.js starts on Close menu). The park zone's rows join the column as flex items (display: contents)
+       so one `order` runs across it; the zone's own box draws nothing. Outside a story run (free roam, the lab): Inventory on top,
+       Close menu no row, the cursor on the top pick, as before DEC-637 made the look paper everywhere. */
     body.roamer #park-zone { display: contents; }
-    body.roamer #jobdet-row { order: 1; }
-    body.roamer #dmg-dock { order: 2; }
-    body.roamer #park-zone #inv-dock { order: 3; }
-    body.roamer #hud-icons > #hud-b-hint { order: 4; }
-    body.roamer #camp-row { order: 5; }
-    body.roamer #recovery-row { order: 6; }
-    body.roamer #hud-icons > #job-cancel { order: 7; }
+    #park-zone #inv-dock { order: -1; }
+    body.story-run #jobdet-row { order: 1; }
+    body.story-run #dmg-dock { order: 2; }
+    body.story-run #park-zone #inv-dock { order: 3; }
+    body.story-run #hud-icons > #hud-b-hint { order: 4; }
+    body.story-run #camp-row { order: 5; }
+    body.story-run #recovery-row { order: 6; }
+    body.story-run #hud-icons > #job-cancel { order: 7; }
     /* FEAT-351 (DEC-588): Camp and Tow are ALWAYS rows in the Roamer column, so a row is always the same number of presses away. main.js still writes
        their inline display (flex = usable here, none = not here): that stays the truth the code reads; the CSS shows the row anyway and grays it.
        Only in a story run (body.story-run): camp and tow are story features, and body.roamer is the paper LOOK, on everywhere (DEC-637). */
@@ -1542,7 +1545,8 @@
       color: var(--r-dim); font: 700 12px/12px var(--font); text-transform: none; }
     /* The top row: "hold" over the B glyph; in the list it reads Close menu and is the default cursor (DEC-570). */
     body.roamer #hud-icons > #hud-b-hint { height: 40px; }   /* "hold" over the glyph needs its 4 px of air; the symbol rows are 36 */
-    body.roamer #hud-b-hint { display: flex; color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
+    body.story-run #hud-b-hint { display: flex; }   /* the Close menu row is a story run's (hud-menu.js); elsewhere it shows with a pad (body.pad-on) */
+    body.roamer #hud-b-hint { color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
     body.roamer #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
     body.roamer #close-icon :is(.kc-round, .cl-key) { box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--r-ink); color: var(--r-paper);
       font: 700 12px/20px var(--font); text-align: center; text-transform: none; }

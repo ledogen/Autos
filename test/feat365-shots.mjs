@@ -183,17 +183,17 @@ if (storyOnly.length) { console.error(`    HIT free roam shows story HUD: ${stor
 })
 
 await stage('B menu', async () => {
-step('free roam: the B menu held')   // keyboard B held opens the list (hud-menu.js); the release picks the pre-selected Close menu
+// Outside a story run only the PAD's B opens the list (the keyboard's B and the mouse's hover are the story job block's, main.js
+// _roamerHome, as before DEC-637). The picture is the LOOK of the open list: the class hud-menu.js's open() sets (body.hud-menu-on);
+// the walk itself is test/pad-e2e.mjs's.
+step('free roam: the B menu list (body.hud-menu-on, the pad\'s open look)')
 await sleep(1500)
-await key('b', 66, 'keyDown')
-await sleep(800)
-await shot('freeroam-1600x900-bmenu.png')
-const bOpen = await js('document.body.classList.contains("hud-menu-on")')
-console.log(`  B menu: body.hud-menu-on ${bOpen}`)
-if (!bOpen) { console.error('    HIT the B menu never opened'); bad++ }
-await scan('free roam B menu')
-await key('b', 66, 'keyUp')
+await js('document.body.classList.add("hud-menu-on")')
 await sleep(500)
+await shot('freeroam-1600x900-bmenu.png')
+await scan('free roam B menu')
+await js('document.body.classList.remove("hud-menu-on")')
+await sleep(300)
 })
 
 const openPause = async () => {
