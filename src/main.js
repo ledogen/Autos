@@ -8540,7 +8540,7 @@ document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEA
 })
 
 // ── FEAT-342 (DEC-552, DEC-553): the Roamer job block, bottom left ─────────────────────────
-// body.roamer moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
+// A story run (body.story-run) moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
 // after. The nodes keep their ids, so the code that writes them (and the tutorial's highlights, tut-gate.js ZONES) never knows.
 // FEAT-356 (DEC-629): the action symbols (#hud-icons) stay in the top-right dock, under the status block; they do not move.
 const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack']
@@ -9675,7 +9675,7 @@ const storySystem = new StorySystem({
   onRegionLive: (center, radius) => {
     if (!center) return
     // FEAT-342: the job block's LAYOUT and body.story-run (the CSS's "a story run is live": the run HUD, the camp and tow rows) are a
-    // story run's (scenarios too); body.roamer is only the paper LOOK, on always (DEC-637, index.html). Both off in onRegionExit.
+    // story run's (scenarios too); the paper look is the base CSS, on always (DEC-637, index.html). Both off in onRegionExit.
     document.body.classList.add('story-run'); _mountRoamerHud(true)
     // FEAT-47: the run's clock opens at dayStartHour and takes over the sky — FEAT-170: a NEW run's at the
     // opening's 7:30 pm on day 0 (a resume puts its own clock back below).

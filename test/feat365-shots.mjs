@@ -88,15 +88,15 @@ const SCAN = `(() => {
     }
   }
   const st = window.__stage
-  return { hits, n, roamer: document.body.classList.contains('roamer'), stage: st ? st.scene.background?.getHexString() : null }
+  return { hits, n, stage: st ? st.scene.background?.getHexString() : null }
 })()`
 
 let bad = 0
 const scan = async tag => {
   const r = await js(SCAN)
-  console.log(`  ${tag}: scanned ${r.n} visible boxes; body.roamer ${r.roamer}; stage background ${r.stage}; dark-set hits ${r.hits.length}`)
+  console.log(`  ${tag}: scanned ${r.n} visible boxes; stage background ${r.stage}; dark-set hits ${r.hits.length}`)
   for (const h of r.hits) console.error(`    HIT ${h}`)
-  if (r.hits.length || !r.roamer || r.stage === '0a0d11') bad++
+  if (r.hits.length || r.stage === '0a0d11') bad++
   return r
 }
 
@@ -267,6 +267,6 @@ if (!await until(() => js(driving), 180000)) throw new Error('the new game never
 
 cleanup?.()
 try { vite.kill() } catch {}
-if (bad) { console.error(`FEAT-365 FAIL: ${bad} HIT(s): a step that failed, a retired dark colour, no menu world, story HUD in free roam, or no body.roamer (see HIT lines)`); process.exit(1) }
+if (bad) { console.error(`FEAT-365 FAIL: ${bad} HIT(s): a step that failed, a retired dark colour, no menu world or story HUD in free roam (see HIT lines)`); process.exit(1) }
 console.log(`FEAT-365 PASS: paper everywhere outside developer chrome, every step ran${SKIP_PLACES ? ' (places skipped)' : ''}; pictures in ${out}`)
 process.exit(0)

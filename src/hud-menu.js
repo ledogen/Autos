@@ -36,7 +36,7 @@ const needsPark = el => document.body.classList.contains('rolling') && (el.id ==
 
 /** Every row of the list, top to bottom as drawn (DEC-579: Job details, Truck, Inventory, Close menu, Camp, Tow; index.html `order`),
  *  then the abandon button. Grayed rows are walked too (DEC-581), so a row is always the same number of presses away.
- *  Close menu is a row in a story run's list only (body.story-run; body.roamer is the paper look, always on, DEC-637): outside one
+ *  Close menu is a row in a story run's list only (body.story-run; the paper look is the base CSS, DEC-637): outside one
  *  the hint shows with a pad and the cursor starts on the top pick. */
 const usable = () => [...document.querySelectorAll('#hud-icons .hud-icon')]
   .filter(el => el.offsetParent !== null && (el.id !== 'close-icon' || document.body.classList.contains('story-run')))
