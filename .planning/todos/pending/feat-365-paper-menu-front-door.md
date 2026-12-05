@@ -56,10 +56,17 @@ DEC-638: "You don't play the menu world so it's fine... just do the menu for now
   the menu rebuild waits for it instead of interleaving.
 - **The stage** keeps the loads and the boot until the menu world is ready: back to a plain plane, now paper (background and fog
   `--r-paper`, floor `--r-rule`, exposure 1.0). The bare-terrain patch, the sun and sky code and the sky.js helpers from slice 1 are
-  deleted. The corner lift and the rocks in the bed still play there, NOT yet in the menu world (NEXT).
+  deleted.
+- **The truck show in the menu world** (main.js `_menuShow`, on stage.js's exported `buildLiftRock` / `dropBedRock` / `SHOW`): on
+  the menu world's first frame the lift rock is set in the real ground under the front-left wheel, the truck is raised the stage's
+  0.46 m (parked, engine off) and stepped ALONE (the world sim stays held), with the static rock added to its wheel contacts; the
+  20 bed rocks drop on the stage's clock. The seat settles by that drop, the same steps every time. The camera is fixed once from
+  the seat. The menu closing removes the rock, its body and the bed rocks; every game start reseats the truck.
+- **Places clear of props**: the scan rejects a seat with a tree or collidable prop within 6 m of the truck or within 1.5 m of the
+  camera's line to it. Row 0 had a tree 3.6 m from the truck (through the cab in the picture); it moved to (636, −468) heading 66.
 - **Three real places, one seed** (`roamer`), from a pure-node scan over the real roads, ponds, POIs and tree scatter, with the
   menu camera's view tested (ground within 100 m below −0.5 deg in a ±28 deg cone, the 150-600 m skyline between −8 and +5 deg):
-  row 0 (−108, −192) heading 135, 18:00, 6-14 m off a road, the land falling ~8 deg away (long view);
+  row 0 (636, −468) heading 66, 18:00, 6-14 m off a road, the land falling ~5 deg away (long view);
   row 1 (−540, 480) heading 195, 09:30, a 50 m pond ~130 m off in the cone, the ground dropping ~8 deg toward it;
   row 2 (804, 372) heading 228, 13:00, 6-14 m off a road through a wood, 30 trees within 40 m, the ground falling ~5 deg away.
   ("Among trees near a POI" is impossible: free roam builds no POIs, `poiSystem.build` runs only in story's `onRegionLive`,
@@ -121,9 +128,10 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
 - [x] "AUTOS" off the player's screen; "The Roamer" in one place (`<title>`)
 - [x] UI-STYLE.md (one family) and LAYOUT.md updated
 - [x] Picture + whole-page colour scan script: `test/feat365-shots.mjs`
-- [ ] Pictures taken (browser job), the scan passes
+- [x] Pictures taken (browser job), the scan passes (2026-12-04)
 - [ ] Owner picks the place and LIVE vs BAKED
-- [ ] The corner lift + rocks in the bed in the menu world (NEXT)
+- [x] The corner lift + rocks in the bed in the menu world (built; browser job pending)
+- [ ] Pictures of the show, free roam in daylight, the B menu, the lab; back to menu + new game (browser job)
 - [ ] Owner names the game (card `brand-story-game-name`)
 
 ## Decisions
@@ -133,9 +141,6 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
 
 ## Open questions
 - Which place, and LIVE or BAKED (table above).
-- The corner lift and the rocks in the menu world: the stage's static rock under the front-left wheel and its debris drop would have
-  to be added to the real world's physics at the place (the world's DebrisSystem exists, main.js `debrisSystem`). Wanted there, or is
-  a parked truck enough?
 - Everything paper: unsure whether these count as "everything": the gauge cluster (left a real object, §2), the pump face (real
   object), the map canvas (reads tokens off the page, so it flipped), the camp vibe bar colours (`.vseg-*`, a domain palette).
 
@@ -165,3 +170,11 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
   in base rules (white tints, black shadows, `#1b2026`...), most overridden by a `body.roamer` rule, any that still shows is a HIT in
   the picture scan; then fold each `body.roamer X` rule into its `X` rule (a mechanical pass, no visible change); the boot cut from
   the stage to the menu world (a hard cut, no fade).
+- 2026-12-04: the job passed. Built: the truck show in the menu world (about 60 lines in main.js, stage.js's rock and bed drop
+  exported); places clear of props (row 0 moved off a tree); the picture script takes free roam on the open road by place 0 at
+  midday (asserts the bore shade is 1, open air), the B menu held, the lab, and from a menu boot: free roam, pause, back to the main
+  menu (the menu world within 90 s), a new free roam straight after (must reach driving with no show state and no pinned debris).
+  CSS: deleted the 137 base declarations a same-selector `body.roamer` rule always overrides (index.html 156.2 → 151.2 kB). NOT
+  done: folding `body.roamer S` into `S` (it lowers specificity by one class and one element, so another rule can start winning;
+  needs a computed-style diff of every element before and after, in a browser). map2d.js still tests `body.roamer` (always true).
+  Gates (affected, --serial): 12, 12 and 3 green. Unverified until the browser job: all of it.

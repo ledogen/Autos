@@ -149,7 +149,8 @@ the boot until the menu world is ready — its OWN scene, camera, physics world 
 plane, so it keeps animating while the real world is being reseeded and routed. Only `main.js`
 constructs it; the pure-node gates never touch it, same rule as `debris.js`. FEAT-365 (DEC-637): the
 main menu itself shows the REAL world at a pinned place, a row of `data/menu-places.js` (seed, x, z,
-heading, hour; `?menuplace=<row>` picks another; main.js `_menuSeat` / `_aimMenuCamera`), under the
+heading, hour; `?menuplace=<row>` picks another; main.js `_menuSeat` / `_menuShow`, the stage's truck show
+on the real truck through stage.js's exported `buildLiftRock` / `dropBedRock` / `SHOW`), under the
 shot `MENU_CAM` that the stage frames by too) · `settings.js` (FEAT-41 the player's saved choices — world
 preset, gearbox, assists — under one localStorage key, defaults on any storage failure; main.js applies
 them) · `menu-nav.js` (FEAT-41 ↑/↓/←/→/Enter over whichever menu owns the screen — one path for keyboard
