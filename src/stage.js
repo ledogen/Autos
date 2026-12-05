@@ -2,9 +2,7 @@
  * src/stage.js — MenuStage: the sim in a bottle (FEAT-41).
  *
  * The live 3D scene behind the main menu, and — the reason it earns its keep — the LOADING screen.
- * A daylit patch of real terrain (FEAT-365, DEC-635: a pinned place from data/menu-places.js, its
- * ground built by the world's own height() for that seed) with a flat pull-out under the truck and
- * one part-buried rock on it. The hero truck is dropped 18 inches so
+ * A sheet of paper (DEC-637) with a ground plane and one part-buried rock. The hero truck is dropped 18 inches so
  * its front-left wheel lands ON that rock, and once the suspension settles ten more fall into the
  * bed and squat the rear. No animation curves anywhere: the real Pacejka/strut stack does all of it,
  * and the truck stays cocked on the rock because the rock is static geometry, not a prop it can
@@ -52,14 +50,9 @@ import { computeStaticEquilibrium } from './suspension.js'
 import { OFF as IGN_OFF } from './ignition.js'
 import { DebrisSystem } from './debris.js'
 import { pad } from './gamepad.js'   // BUG-109: the right stick orbits the menu truck
-import { MENU_PLACES } from '../data/menu-places.js'
-import { height, makeTerrainNoise } from './terrain-height.js'   // THE world's height function (FEAT-365)
-import { parseWorldSeed, smooth01 } from './seed.js'
-import { vegBlendOf } from './terrain.js'
-import { sunAt } from './sky.js'
+import { MENU_CAM } from '../data/menu-places.js'
 
 const PHYSICS_DT = 1 / 60
-const D2R = Math.PI / 180
 
 // ── The beat sheet (FEAT-41, owner-specified) ────────────────────────────────────────────────────
 const DROP_H      = 0.46    // m — 18 in, the specified drop height above flat ground
@@ -83,8 +76,9 @@ const ROCK_N      = 20    // ~50 kg each: a tonne in the bed, so the rear squats
 const ROCK_GAP    = 0.20    // s between rocks: staggered so the 50 kg impulses cannot stack
 const ROCK_DROP_H = 2.6     // m above the bed floor → ~7 m/s at contact: a firm thump, not a launch
 const PARALLAX    = 5 * Math.PI / 180   // rad — cursor-follow orbit limit, both axes
-const CAM_RISE_M = 0.35   // m — FEAT-281 (owner: "slide the main menu camera up a little bit"): the look-at point rises, the rig with it, so the truck sits lower in frame [DEFAULT]
-const LENS_SHIFT_MM = -4.5   // mm of 35 mm film: −4.5 ≈ 10 % of a 16:9 frame to the right (more on a narrower window)
+// The shot (FEAT-365): data/menu-places.js MENU_CAM, shared with main.js's menu camera in the real world.
+// rise: FEAT-281's lift of the look-at point. lensShiftMm: mm of 35 mm film, −4.5 ≈ 10 % of a 16:9 frame to the right.
+const { rise: CAM_RISE_M, lensShiftMm: LENS_SHIFT_MM } = MENU_CAM
 const LENS_EASE_S   = 0.25   // s — time constant of the slide back to center once the menu is gone (and out again)
 // Click-drag orbit, layered UNDER the parallax so the resting shot is unchanged until someone drags.
 const DRAG_RAD_PER_PX = 0.006             // rad of orbit per pixel dragged
@@ -106,25 +100,20 @@ const RANGER_BED = DEFAULT_VEHICLE_MODEL.bed
 // slow motion, which looks like a heavy truck and not like a stutter.
 const MAX_STEPS_PER_FRAME = 4
 
-// ── The place (FEAT-365): a patch of the pinned seed's terrain, flattened into a pull-out under the truck ──
-const GROUND_R   = 600      // m — patch radius; the fog has eaten it (~97 %) by the edge
-const GROUND_N   = 181      // vertices per side
-const GROUND_P   = 1.7      // grid warp: spacing ~0.3 m at the truck, ~11 m at the rim
-const PAD_R      = 5.5      // m — flat (y = 0, the wheels' analytic plane) inside this radius…
-const PAD_R2     = 16       // m — …blending to the real terrain by this one
-const FOG_DENSITY = 0.0031  // FogExp2: ~10 % at 100 m, ~58 % at 300 m [DEFAULT]
-
 // ── Palette (ART-STYLE.md: flat colors, no textures, faceted, desaturated nature) ───────────────
-const COL_SKY    = 0x9fbfdc   // hazy high-desert blue: the sky dome AND the fog, so the patch rim dissolves into it
-const COL_ROCK   = 0x6b6b6e   // cool gray stone — the rock under the front-left wheel
-const COL_HEMI_SKY = 0xbcd4ea, COL_HEMI_GND = 0x6b5a40   // the daylight fill: sky above, warm dirt bounce below
-const COL_SUN_LOW = 0xffc98a, COL_SUN_HIGH = 0xfff1dc    // the key: golden near the horizon, near-white high
+// Everything is paper (DEC-635, DEC-637): the truck stands on a sheet, not in a black void. The
+// background and the fog are --r-paper (index.html) and the floor is --r-rule, so the plane's rim
+// dissolves into the page and the shadow still reads. (three mixes the fog AFTER tone mapping, so the
+// rim meets the background exactly.)
+const COL_PAPER  = 0xf4ecd6   // --r-paper: the background and the fog
+const COL_ROCK   = 0x6b6b6e   // cool gray stone — the one thing on the plane, so it carries the shot
+const COL_GROUND = 0xc9bfa6   // --r-rule: a shade under the page, so the truck's shadow has somewhere to fall
 
-// The world runs ACES tone mapping at the sky look's exposure (~0.5 by day — sky.js), calibrated for
-// ITS light units; the stage has its own lights, so it renders at its own exposure and puts the
-// renderer's back before returning. Save/restore rather than assignment: sky.js only writes exposure
-// when the LOOK changes, so a stomped value would survive into the world for the rest of the session.
-const STAGE_EXPOSURE = 1.0    // FEAT-365: was 1.45 for the old black floor (no bounce); daylight needs less [DEFAULT]
+// The world runs ACES tone mapping at the sky look's exposure (~0.46 by day — sky.js), calibrated
+// for ITS light units; the stage renders at its own exposure and puts the renderer's back before
+// returning. Save/restore rather than assignment: sky.js only writes exposure when the LOOK
+// changes, so a stomped value would survive into the world for the rest of the session.
+const STAGE_EXPOSURE = 1.0    // FEAT-365: was 1.45 for the black floor (no bounce); a pale floor gives it back [DEFAULT]
 
 /** Collapse a non-indexed position array to its distinct points (1 µm buckets). */
 function _uniquePoints (arr) {
@@ -202,19 +191,12 @@ export class MenuStage {
     window.addEventListener('pointercancel', this._onUp)
     window.addEventListener('dblclick', this._onDbl)
 
-    // FEAT-365: which place. `?menuplace=<row>` shows another row of data/menu-places.js (the pictures).
-    const row = Number(new URLSearchParams(location.search).get('menuplace')) || 0
-    this._place = MENU_PLACES[row] ?? MENU_PLACES[0]
-    // Stage-local → world: the stage keeps the truck at the origin at TRUCK_YAW, so the world is
-    // turned round it until the truck's nose points at the place's compass heading (north = −Z).
-    const phi = -this._place.heading * D2R - TRUCK_YAW
-    this._cos = Math.cos(phi); this._sin = Math.sin(phi)
-
     this.scene = new THREE.Scene()
-    // Exponential fog in the sky colour dissolves the terrain patch's rim into the sky dome
-    // (_buildLights), so the land reads as running on past the horizon.
-    this.scene.fog = new THREE.FogExp2(COL_SKY, FOG_DENSITY)
-    this.camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 1400)
+    this.scene.background = new THREE.Color(COL_PAPER)
+    // Thin exponential fog in the paper colour: it dissolves the ground plane's rim into the
+    // background so the sheet reads as endless rather than as a disc on a card.
+    this.scene.fog = new THREE.FogExp2(COL_PAPER, 0.030)
+    this.camera = new THREE.PerspectiveCamera(MENU_CAM.fov, window.innerWidth / window.innerHeight, 0.1, 400)
     // A lens shift, not a camera move: the menu type owns the left of the frame, so the picture slides
     // right to sit centered in what is left (owner, 2026-10-25). The pivot and every orbit are untouched.
     this.camera.filmOffset = LENS_SHIFT_MM
@@ -276,14 +258,12 @@ export class MenuStage {
   }
 
   _buildLights () {
-    // Not SkySystem: that owns the world's renderer state and must not be shared mid-rebuild. The
-    // sun's DIRECTION is sky.js's own sunAt(place.hour); colours are a flat daylight approximation:
-    // one sky dome, one hemisphere fill, one key with a tight shadow frustum (_placeCameraRig aims it).
-    // fog:false — the dome IS the fog colour; toneMapped (the default) so it matches the fogged land.
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1100, 24, 12),
-      new THREE.MeshBasicMaterial({ color: COL_SKY, side: THREE.BackSide, fog: false, depthWrite: false })))
-    this.scene.add(new THREE.HemisphereLight(COL_HEMI_SKY, COL_HEMI_GND, 1.5))
-    const key = new THREE.DirectionalLight(COL_SUN_HIGH, 3.2)
+    // Not sky.js: the stage is a sheet of paper, not a time of day. One key with a tight shadow frustum,
+    // one hemisphere fill (paper above, the floor's --r-rule below). The key sits front-right so the
+    // front-LEFT corner — the star of the shot — is the shaded side with a rim.
+    this.scene.add(new THREE.HemisphereLight(COL_PAPER, COL_GROUND, 1.2))
+    const key = new THREE.DirectionalLight(0xfff1dc, 3.2)
+    key.position.set(6, 7, -5)
     key.castShadow = true
     key.shadow.mapSize.set(1024, 1024)
     const c = key.shadow.camera
@@ -297,49 +277,26 @@ export class MenuStage {
     this.scene.add(key)
     this.scene.add(key.target)
     this._key = key
+    // Cool bounce from behind-left so the shaded side is not a silhouette.
+    const fill = new THREE.DirectionalLight(0x8fa8c8, 0.9)
+    fill.position.set(-7, 3, 6)
+    this.scene.add(fill)
   }
 
   /**
-   * The ground: the place's terrain (FEAT-365) and the static slab under it. The terrain is DRAWN
-   * only: the wheels ride the analytic plane y = 0 (_queryContacts), so the patch is pressed flat to
-   * y = 0 inside PAD_R — a pull-out — and blends back to the real heights by PAD_R2, well outside
-   * anywhere a wheel or a bed rock goes. The shape the front wheel lands on is a static, part-buried
-   * rock body (see _buildRock), not a sculpted heightfield.
+   * The ground: one paper-toned plane and the static slab under it. Nothing else — the shape the front
+   * wheel lands on is a static, part-buried rock body (see _buildRock), not a sculpted heightfield.
    */
   _buildGround () {
-    const p = STAGE_PARAMS, pl = this._place, c = this._cos, s = this._sin
-    const n = makeTerrainNoise(parseWorldSeed(pl.seed))
-    const hAt = (lx, lz) => height(pl.x + lx * c + lz * s, pl.z - lx * s + lz * c, n.noiseCoarse, n.noiseFine, n.noiseRegional, p)
-    const h0 = hAt(0, 0)
-    // A plane grid, warped so the cells are fine at the truck and coarse at the rim. PlaneGeometry is
-    // in XY facing +Z; (x, y) → (x, −y) on the ground keeps its winding facing up.
-    const warp = (u) => Math.sign(u) * GROUND_R * Math.abs(u) ** GROUND_P
-    const geo = new THREE.PlaneGeometry(2, 2, GROUND_N - 1, GROUND_N - 1)
-    const pos = geo.attributes.position
-    const worldH = new Float32Array(pos.count)
-    for (let i = 0; i < pos.count; i++) {
-      const lx = warp(pos.getX(i)), lz = -warp(pos.getY(i))
-      worldH[i] = hAt(lx, lz)
-      pos.setXYZ(i, lx, (worldH[i] - h0) * smooth01(PAD_R, PAD_R2, Math.hypot(lx, lz)), lz)
-    }
-    geo.computeVertexNormals()
-    // The world's own biome rule, simplified (terrain.js _writeChunkVertexColors): dirt, grass where
-    // flat and below the treeline (vegBlendOf), granite where steep or above it. No road carve, no meadow.
-    const dirt = new THREE.Color(p.terrainDirtColor), grass = new THREE.Color(p.terrainGrassColor)
-    const rock = new THREE.Color(p.terrainRockColor), col = new THREE.Color()
-    const cols = new Float32Array(pos.count * 3), nrm = geo.attributes.normal
-    for (let i = 0; i < pos.count; i++) {
-      const slope = 1 - Math.max(0, Math.min(1, nrm.getY(i)))
-      col.lerpColors(dirt, grass, vegBlendOf(slope, worldH[i], p.terrainGrassSlopeMax, p.terrainTreelineLo, p.terrainTreelineHi))
-      col.lerp(rock, Math.max(smooth01(p.roadCliffSlopeLo, p.roadCliffSlopeHi, slope), smooth01(p.terrainTreelineLo, p.terrainTreelineHi, worldH[i])))
-      cols[i * 3] = col.r; cols[i * 3 + 1] = col.g; cols[i * 3 + 2] = col.b
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
-    const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }))
-    land.receiveShadow = true
-    this.scene.add(land)
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(160, 160),
+      new THREE.MeshStandardMaterial({ color: COL_GROUND, roughness: 1 }))
+    plane.rotation.x = -Math.PI / 2
+    plane.receiveShadow = true
+    this.scene.add(plane)
 
     // Where the rock goes: under the front-left wheel's landing spot, so the drop is asymmetric.
+    const p = STAGE_PARAMS
     const flLocal = new THREE.Vector3(-p.trackFront / 2, 0, -(p.wheelbase * p.weightRear))
     const q = new THREE.Quaternion().setFromAxisAngle(this._axisY, TRUCK_YAW)
     this._rockSpot = flLocal.clone().applyQuaternion(q)   // truck sits at world XZ origin
@@ -413,7 +370,7 @@ export class MenuStage {
     // spots throw a large soft pool across the foreground — which is what that gray arc in front of
     // the truck was — and the tail running lights put a red patch under the rear wheel.
     this._model.setHeadlightMode(0)
-    this._model.setNightFactor(0)   // every menu place is a daytime row — never night
+    this._model.setNightFactor(0)   // the stage is a sheet of paper, not a time of day — never night
 
     // Ground query: the flat plane, PLUS the static rock.
     //
@@ -453,19 +410,13 @@ export class MenuStage {
     const left = new THREE.Vector3(-1, 0, 0).applyQuaternion(q)
     this._camTarget.set(this._rockSpot.x, p.wheelRadius * 1.25 + CAM_RISE_M, this._rockSpot.z)
     this._camBase.copy(this._camTarget)
-      .addScaledVector(fwd, 5.9)
-      .addScaledVector(left, 3.1)
-      .add(new THREE.Vector3(0, 1.45, 0))
+      .addScaledVector(fwd, MENU_CAM.ahead)
+      .addScaledVector(left, MENU_CAM.aside)
+      .add(new THREE.Vector3(0, MENU_CAM.up, 0))
     this._camOff.copy(this._camBase).sub(this._camTarget)
-    // Key light = the place's sun (FEAT-365), aimed at the shot so the tight shadow frustum is spent
-    // where it is seen. sunAt's azimuth is compass (from north toward east; world north −Z, east +X);
-    // held ≥ 5° up so a dawn/dusk row cannot smear the shadow across the whole patch.
-    const sun = sunAt(this._place.hour), el = Math.max(sun.el, 5 * D2R)
-    const wx = Math.cos(el) * Math.sin(sun.az), wz = -Math.cos(el) * Math.cos(sun.az)
-    const sunLocal = new THREE.Vector3(wx * this._cos - wz * this._sin, Math.sin(el), wx * this._sin + wz * this._cos)
-    this._key.color.lerpColors(new THREE.Color(COL_SUN_LOW), new THREE.Color(COL_SUN_HIGH), smooth01(5 * D2R, 35 * D2R, el))
+    // Key light aimed at the shot, so the tight shadow frustum is spent where it is seen.
     this._key.target.position.copy(this._camTarget)
-    this._key.position.copy(this._camTarget).addScaledVector(sunLocal, 20)
+    this._key.position.copy(this._camTarget).add(new THREE.Vector3(6, 7, -5))
   }
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────────────────────────

@@ -697,92 +697,6 @@ const illuminant = (st) => {
   return [0, 1, 2].map(c => st.eSun[c] * sh + st.eMoon[c] * mh + g * st.eSky[c])
 }
 
-// ── The land's light as pure functions (FEAT-365: SkySystem uses them, and the menu stage asks for any hour) ──
-/** Noon's reference (SkySystem._calibrate): the eye's anchor `noonEA`, the daylight white point `wb`, noon's cast. */
-function calibrate () {
-  const st = simulate(SOLAR_NOON_H, 0, newState())
-  const l = lum(...st.tSun)
-  const ill = illuminant(st), il = lum(...ill)
-  return { noonEA: st.eA, wb: st.tSun.map(t => Math.pow(l / t, WB_STRENGTH)), noonCast: ill.map(c => il / c) }
-}
-/** Eye adaptation (SkySystem._adaptScale): sun units → render units against noon's illuminance. */
-function adaptScale (eH, noonEA, land) {
-  const p = SKY_PARAMS, r = Math.max(eH, 1e-12) / noonEA, x = Math.min(0, Math.log10(r))
-  return Math.PI / noonEA * Math.pow(10, land ? eyeCurve(x, 0, p.landDepth, p.landTwilight) : eyeCurve(x, p.skyAdapt, p.skyDepth, p.skyTwilight)) / r
-}
-/** keep = how much of the illuminant's cast survives: 0 takes WB_ADAPT of it out (the eye's own balance), 1 keeps all of it. */
-const castWB = (cal, ill, il, keep) => cal.wb.map((w, c) => w * Math.pow(il / Math.max(ill[c], 1e-30) / cal.noonCast[c], WB_ADAPT * (1 - keep)))
-/** White balance `w`, rod vision `night`, then saturation `sat`: one color treatment for every natural radiance. */
-function grade (r, g, b, out, night, sat, w) {
-  r *= w[0]; g *= w[1]; b *= w[2]
-  const l = lum(r, g, b)
-  r += (l * NIGHT_TINT[0] - r) * night * 0.9; g += (l * NIGHT_TINT[1] - g) * night * 0.9; b += (l * NIGHT_TINT[2] - b) * night * 0.9
-  const l2 = lum(r, g, b)
-  out[0] = Math.max(0, l2 + (r - l2) * sat); out[1] = Math.max(0, l2 + (g - l2) * sat); out[2] = Math.max(0, l2 + (b - l2) * sat)
-  return out
-}
-/** The land's lights for a simulated state, linear render units: `key` (sun while any of its disc is up, else the moon;
- *  direction `kd`), `sky` (the hemisphere fill before × ambient) and `gnd` (the ground's bounce). `cal` = calibrate(). */
-function landLight (st, cal) {
-  const p = SKY_PARAMS, SL = adaptScale(st.eEye, cal.noonEA, true) * p.landGain
-  const ill = illuminant(st), il = lum(...ill), wbL = castWB(cal, ill, il, p.landCast)
-  // The key light: the sun while any of its disc is up, else the moon. Both through the air.
-  const sunKey = lum(...st.eSun) * Math.max(0, st.sunDir.y) >= lum(...st.eMoon) * Math.max(0, st.moonDir.y)
-  const e = sunKey ? st.eSun : st.eMoon, kd = sunKey ? st.sunDir : st.moonDir
-  const night = rods(st.eA)   // what a surface lit by this light looks like to the adapted eye
-  // The land's own white balance, warmer than the sky's (the legacy's sunlit ground read warm, b/r 0.92 against
-  // the rebuild's 1.15), handed over to the rods' blue-gray as the night comes in.
-  // Rod vision on the land keeps its blue (nightBlue) rather than draining to the sky's gray: the legacy's moonlit
-  // blue night, which the owner wants back.
-  const wt = p.warmth * (1 - night), tint = [1, 1 - 0.25 * wt, 1 - wt], ls = p.saturation * (1 - night) + p.nightBlue * night
-  const key = grade(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls, wbL)
-  // The fill: the sky's own irradiance, and the ground lit by everything above it.
-  const sky = grade(st.eSky[0] * p.skyGain * SL * tint[0], st.eSky[1] * p.skyGain * SL * tint[1], st.eSky[2] * p.skyGain * SL * tint[2], [0, 0, 0], night, ls, wbL)
-  const down = Math.max(0, kd.y)
-  const gnd = [0, 1, 2].map(c => GROUND_ALBEDO[c] * p.bounce * (key[c] * down + sky[c]))
-  return { key, sky, gnd, kd }
-}
-/** 0 = daylight … 1 = night for a sun direction (SkySystem.nightFactor): sun from 4° above to 6° below. */
-const nightFactorOf = (sunDir) => clamp01((4 * D2R - Math.asin(sunDir.y)) / (10 * D2R))
-
-/**
- * FEAT-365: the world's land lighting at clock `hour`, with no side effects (no lights, renderer or shared uniform
- * touched), for a scene that is not the world: the menu stage. The same numbers SkySystem.setTimeOfDay(hour) gives
- * the world's sun and hemisphere, and the land exposure. The sky's own colour is NOT here (that is the LUT pipeline).
- * @returns {{ keyDir: THREE.Vector3, keyColor: number[], keyIntensity: number, skyColor: number[], groundColor: number[], exposure: number }}
- *   colours linear RGB; keyDir world (north −Z, east +X), held ≥ 3° up like the world's shadow direction.
- */
-export function landLightsAt (hour) {
-  const st = simulate(((hour % 24) + 24) % 24, MOON_PARAMS.phase / 2, newState())   // free roam's moon (SkySystem's default _cycle)
-  const { key, sky, gnd, kd } = landLight(st, calibrate())
-  const kmax = Math.max(key[0], key[1], key[2], 1e-9), a = SKY_PARAMS.ambient
-  const keyDir = kd.clone()
-  if (keyDir.y < Math.sin(3 * D2R)) {
-    const hl = Math.hypot(kd.x, kd.z) || 1
-    keyDir.set(kd.x / hl * Math.cos(3 * D2R), Math.sin(3 * D2R), kd.z / hl * Math.cos(3 * D2R))
-  }
-  return { keyDir, keyColor: key.map(c => c / kmax), keyIntensity: kmax, skyColor: sky.map(c => c * a), groundColor: gnd,
-    exposure: LAND_EXPOSURE_DAY + (LAND_EXPOSURE_NIGHT - LAND_EXPOSURE_DAY) * nightFactorOf(st.sunDir) }
-}
-
-let _skies = 0   // SkySystems built so far (horizonAt's guard)
-/**
- * FEAT-365: the world's horizon colour at clock `hour`, linear RGB as displayed: what SkySystem writes as the flat fog
- * colour (the LUT's horizon row, mean), for a scene that is not the world. The LUT pipeline is not separable from the
- * shared sky state, so this runs a throwaway SkySystem on stub objects, which REWRITES that shared state: it may only
- * run BEFORE the world's SkySystem exists (main.js builds the MenuStage first), whose constructor then re-applies all of
- * it. Throws otherwise. SKY_CYCLE.hour is put back.
- */
-export function horizonAt (hour) {
-  if (_skies) throw new Error('horizonAt: the world sky is already built (it would be overwritten)')
-  const h0 = SKY_CYCLE.hour, scene = new THREE.Scene()
-  scene.fog = new THREE.FogExp2(0, 0)
-  new SkySystem({ scene, renderer: {}, sun: new THREE.DirectionalLight(), ambient: new THREE.HemisphereLight() }).setTimeOfDay(hour)
-  SKY_CYCLE.hour = h0
-  _skies--
-  return scene.fog.color.toArray()
-}
-
 const _c = new THREE.Color()
 const _v = new THREE.Vector3()
 const _m4 = new THREE.Matrix4()
@@ -797,7 +711,6 @@ export class SkySystem {
    */
   constructor ({ scene, renderer, sun, sunFar, farSplit = 0, ambient }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping   // the land's curve (TWO CURVES); the sky grades itself
-    _skies++
     this.scene = scene
     this.renderer = renderer
     // BUG-182: a GPU reset (webglcontextrestored) empties the fog cube: bake it next frame. (?. — the node gates' stub.)
@@ -878,23 +791,32 @@ export class SkySystem {
    *  and its direct sunlight is the white point — a camera's "daylight" white balance, applied partly
    *  (WB_STRENGTH), so noon sun reads near-white while dawn and dusk keep their color. */
   _calibrate () {
-    this._cal = calibrate()   // { noonEA, wb, noonCast }: the module function, shared with landLightsAt (FEAT-365)
-    this._noonEA = this._cal.noonEA
+    const st = simulate(SOLAR_NOON_H, 0, newState())
+    this._noonEA = st.eA
+    const l = lum(...st.tSun)
+    this._wb = st.tSun.map(t => Math.pow(l / t, WB_STRENGTH))
+    const ill = illuminant(st), il = lum(...ill)
+    this._noonCast = ill.map(c => il / c)
     this._particleNorm = 0
   }
 
   /** Eye adaptation: sun units → render units. At noon a horizontal white surface reads π (radiance 1); below it the
    *  displayed brightness against noon's follows eyeCurve, the land's or the sky's. */
-  _adaptScale (eH, land = false) { return adaptScale(eH, this._noonEA, land) }
+  _adaptScale (eH, land = false) {
+    const p = SKY_PARAMS, r = Math.max(eH, 1e-12) / this._noonEA, x = Math.min(0, Math.log10(r))
+    return Math.PI / this._noonEA * Math.pow(10, land ? eyeCurve(x, 0, p.landDepth, p.landTwilight) : eyeCurve(x, p.skyAdapt, p.skyDepth, p.skyTwilight)) / r
+  }
 
   _apply (st) {
     this.sunDir.copy(st.sunDir); this.moonDir.copy(st.moonDir)   // first: nightFactor() reads sunDir
-    // S: the sky's eye (sun units → render units); X: its pre-exposed scale (the land's light is landLight's, below).
-    const p = SKY_PARAMS, S = this._adaptScale(st.eEye), X = S * p.exposure
-    // White balance, rod vision and the saturation trim: one color treatment for every natural radiance (grade).
+    // S: the eye (sun units → render units); X: the sky's pre-exposed scale; SL: the land's light, into ACES.
+    const p = SKY_PARAMS, S = this._adaptScale(st.eEye), X = S * p.exposure, SL = this._adaptScale(st.eEye, true) * p.landGain
+    // White balance, rod vision and the saturation trim: one color treatment for every natural radiance.
     // `night` is rods() of the light's own brightness.
     const ill = illuminant(st), il = lum(...ill)
-    const wb = castWB(this._cal, ill, il, p.skyCast)
+    // keep = how much of the cast survives: 0 takes WB_ADAPT of it out (the eye's own balance), 1 keeps all of it.
+    const castWB = (keep) => this._wb.map((w, c) => w * Math.pow(il / Math.max(ill[c], 1e-30) / this._noonCast[c], WB_ADAPT * (1 - keep)))
+    const wb = castWB(p.skyCast), wbL = castWB(p.landCast)
     // THE TWILIGHT GRADE (round 3, owner 11-09: "i much prefer the blues and greens in the sky during sunrise and sunset in
     // the legacy sky"). A grade, not physics: from the sun 14° up through the twilight, the sky (and so the fog) gets
     // duskSat more saturation, and a teal split tone — the sky above the horizon band that is not the warm glow tinted
@@ -911,9 +833,24 @@ export class SkySystem {
     // duskAway of it opposite, faded out above the band as the teal comes in (TEAL_EL0 → TEAL_EL1). It is the LUT, so
     // the fog and the sky behind it stay one function.
     const away = p.duskAway * tw, sd = st.sunDir, saz = Math.atan2(sd.x, -sd.z), sh = Math.hypot(sd.x, sd.z)
-    const treat = (r, g, b, out, night, sat = ss * (1 - night) + p.nightBlue * night, w = wb) => grade(r, g, b, out, night, sat, w)
-    // The land's lights (key, sky fill, ground bounce): the module's landLight, which landLightsAt shares (FEAT-365).
-    const { key, sky, gnd, kd } = landLight(st, this._cal)
+    const treat = (r, g, b, out, night, sat = ss * (1 - night) + p.nightBlue * night, w = wb) => {
+      r *= w[0]; g *= w[1]; b *= w[2]
+      const l = lum(r, g, b)
+      r += (l * NIGHT_TINT[0] - r) * night * 0.9; g += (l * NIGHT_TINT[1] - g) * night * 0.9; b += (l * NIGHT_TINT[2] - b) * night * 0.9
+      const l2 = lum(r, g, b)
+      out[0] = Math.max(0, l2 + (r - l2) * sat); out[1] = Math.max(0, l2 + (g - l2) * sat); out[2] = Math.max(0, l2 + (b - l2) * sat)
+      return out
+    }
+    // The key light: the sun while any of its disc is up, else the moon. Both through the air.
+    const sunKey = lum(...st.eSun) * Math.max(0, st.sunDir.y) >= lum(...st.eMoon) * Math.max(0, st.moonDir.y)
+    const e = sunKey ? st.eSun : st.eMoon, kd = sunKey ? st.sunDir : st.moonDir
+    const night = rods(st.eA)   // what a surface lit by this light looks like to the adapted eye
+    // The land's own white balance, warmer than the sky's (the legacy's sunlit ground read warm, b/r 0.92 against
+    // the rebuild's 1.15), handed over to the rods' blue-gray as the night comes in.
+    // Rod vision on the land keeps its blue (nightBlue) rather than draining to the sky's gray: the legacy's moonlit
+    // blue night, which the owner wants back.
+    const wt = p.warmth * (1 - night), tint = [1, 1 - 0.25 * wt, 1 - wt], ls = p.saturation * (1 - night) + p.nightBlue * night
+    const key = treat(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls, wbL)
     const kmax = Math.max(key[0], key[1], key[2], 1e-9)
     // Shadows from a body at the horizon smear the whole map; hold the direction ≥ 3° up (its light is ~0 there).
     this.sunDirection.copy(kd)
@@ -925,6 +862,9 @@ export class SkySystem {
     this.sun.intensity = kmax * (1 - this.farSplit)
     if (this.sunFar) { this.sunFar.color.copy(this.sun.color); this.sunFar.intensity = kmax * this.farSplit }
     // The fill: the sky's own irradiance (× ambient), and the ground lit by everything above it.
+    const sky = treat(st.eSky[0] * p.skyGain * SL * tint[0], st.eSky[1] * p.skyGain * SL * tint[1], st.eSky[2] * p.skyGain * SL * tint[2], [0, 0, 0], night, ls, wbL)
+    const down = Math.max(0, kd.y)
+    const gnd = [0, 1, 2].map(c => GROUND_ALBEDO[c] * p.bounce * (key[c] * down + sky[c]))
     this.ambient.color.setRGB(sky[0] * p.ambient, sky[1] * p.ambient, sky[2] * p.ambient, THREE.LinearSRGBColorSpace)
     this.ambient.groundColor.setRGB(gnd[0], gnd[1], gnd[2], THREE.LinearSRGBColorSpace)
     this.ambient.intensity = 1
@@ -1061,7 +1001,7 @@ export class SkySystem {
   setLiveExposure (k) { U.skyAE.value.x = k; this.renderer.toneMappingExposure = this.landExposure * k }
 
   /** 0 = daylight … 1 = night, for the lamps (headlight pools, campfire): sun from 4° above to 6° below. */
-  nightFactor () { return nightFactorOf(this.sunDir) }
+  nightFactor () { return clamp01((4 * D2R - Math.asin(this.sunDir.y)) / (10 * D2R)) }
 
   /** Linear RGB multiplier for the unlit particles (dust/smoke/spray): their irradiance against noon's.
    *  `sunVis` (FEAT-243, 0..1) scales the key light alone: 0 = in the terrain's shadow, lit by the fill only. */
