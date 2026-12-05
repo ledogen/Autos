@@ -24,7 +24,9 @@ const label = args.find(a => !a.startsWith('--'))
 const cmp = arg('compare', null)
 const out = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-365/style-diff')
 const HTTP = +arg('http', 8367), CDP = +arg('cdp', 9367)
-const SCENES = ['menu', 'freeroam-driving', 'freeroam-pause', 'story-run', 'offer-small', 'offer-big']
+// The last four open a card with the sequences test/cdp-smoke.mjs uses (its helpers are copied below as s*): offer = the "uiscale" step, inventory =
+// the "inventory" step (Tab, unparked), camp = the "camp" step (brake at mom's house), damage-pick = the "tires" step (the spare's tire picker).
+const SCENES = ['menu', 'freeroam-driving', 'freeroam-pause', 'story-run', 'offer-small', 'offer-big', 'inventory', 'camp-card', 'damage-pick']
 const MIN_EL = 50   // the page has hundreds of ids; fewer means the dump read a dead or blank page
 if (!label) { console.error('usage: node test/feat365-style-diff.mjs <label> [--compare=<other label>] [--no-boot]'); process.exit(2) }
 mkdirSync(out, { recursive: true })
@@ -66,11 +68,87 @@ const DUMP = `(() => {
   return res.length
 })()`
 
+// Copied verbatim from test/cdp-smoke.mjs (PAD_SEAT) — where a player parks at a giver.
+const PAD_SEAT = `((q) => { const P = window.__poi(), y = (q.y ?? 0) + 0.8
+  if (q.park) { const s = window.__towSeat(q); return { x: s.x, z: s.z, h: s.heading } }
+  const dx = q.roadX - q.x, dz = q.roadZ - q.z, L = Math.hypot(dx, dz) || 1
+  for (let t = 0; t <= Math.min(9, L); t += 0.5) {
+    const x = q.x + dx / L * t, z = q.z + dz / L * t
+    if (!P.queryContact(x, y, z, 3)) return { x, z }
+  }
+  return { x: q.x, z: q.z } })`
+
 async function runScene (name, i) {
   const { cleanup } = launchChrome('about:blank', { port: CDP + i, windowSize: '1600,900' })
+  let client = null
+  const recent = []
   try {
-    const client = await connect({ port: CDP + i })
+    client = await connect({ port: CDP + i })
+    client.on('Runtime.consoleAPICalled', p => { recent.push(`${p.type}: ${p.args.map(a => a.value ?? a.description ?? a.type).join(' ')}`.slice(0, 300)); if (recent.length > 20) recent.shift() })
     const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
+    // ── the smoke's helpers, copied (key/tap/frames/untilSim/simFor/seat/park) ──
+    const skey = async (k, down, { shift = false } = {}) => {
+      const code = k.length === 1 && /[a-z]/i.test(k) ? `Key${k.toUpperCase()}` : ({ ' ': 'Space', '`': 'Backquote' })[k] ?? k
+      await client.cmd('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: shift && k.length === 1 ? k.toUpperCase() : k, code, modifiers: shift ? 8 : 0 })
+    }
+    const sframes = async (n, ms) => {
+      await js(`window.__frOk = false; { let k = 0; const t0 = performance.now()
+        const f = () => (++k >= ${n} && performance.now() - t0 >= ${ms}) ? (window.__frOk = true) : requestAnimationFrame(f)
+        requestAnimationFrame(f) }`)
+      await until(() => js('window.__frOk'), 5000, 30)
+    }
+    const stap = async k => { await skey(k, true); await sframes(2, 60); await skey(k, false) }
+    const untilSim = async (fn, s) => {
+      const t0 = await js('window.__simT()')
+      let last = t0, seen = Date.now()
+      for (;;) {
+        const v = await fn(); if (v) return v
+        const t = await js('window.__simT()')
+        if (t - t0 >= s) return null
+        if (t > last) { last = t; seen = Date.now() }
+        if (Date.now() - seen > 10000) throw new Error(`the sim stopped stepping, ${(t - t0).toFixed(2)} of ${s} sim-s in`)
+        await sleep(50)
+      }
+    }
+    const simFor = s => untilSim(() => false, s)
+    const sseat = async (x, z, h) => {
+      await js(`window.__seated = false; window.__teleport(${x}, ${z}, ${h}).then(() => { window.__seated = true })`)
+      if (!await until(() => js('window.__seated'), 30000, 250)) throw new Error(`teleport to (${x.toFixed(0)}, ${z.toFixed(0)}) never seated`)
+      await simFor(1)
+    }
+    const spark = async (fresh = false) => {
+      if (fresh && await js('window.__vs.parked')) { await stap(' '); await sframes(4, 250) }
+      if (await js('window.__vs.velocity.length() > 1.2')) {
+        await skey('s', true)
+        await until(() => js('window.__vs.velocity.length() < 1.2'), 15000)
+        await skey('s', false)
+      }
+      await skey(' ', true)
+      await sframes(4, 250)
+      await until(() => js('window.__vs.velocity.length() < 0.5'), 30000)
+      await skey(' ', false); await sframes(2, 60)
+      if (!await js('window.__vs.parked')) await stap(' ')
+    }
+    const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
+    try {
+    return await sceneBody(name, client, js, { skey, sframes, stap, simFor, sseat, spark, vis })
+    } catch (e) {
+      // a failed scene leaves its state next to the log, so the next failure is readable from the file
+      try {
+        const st = await js(`(() => { const v = window.__vs, p = v?.position
+          const pois = (window.__map2d?.()._getPois?.() ?? []).map(q => ({ type: q.type, id: q.id, d: p ? Math.hypot(q.x - p.x, q.z - p.z) : null })).sort((a, b) => a.d - b.d)[0]
+          const cards = [...document.querySelectorAll('body > *[id]')].filter(e => e.checkVisibility() && e.tagName !== 'CANVAS').map(e => e.id)
+          return { bodyClass: document.body.className, parked: v?.parked ?? null, speed: v ? v.velocity.length() : null, nearestPoi: pois ?? null, visibleCards: cards, simT: window.__simT?.() } })()`)
+        writeFileSync(join(out, `${label}-${name}-fail.json`), JSON.stringify({ scene: name, error: e.message, state: st, console: recent }, null, 1))
+      } catch (e2) { writeFileSync(join(out, `${label}-${name}-fail.json`), JSON.stringify({ scene: name, error: e.message, stateError: e2.message, console: recent }, null, 1)) }
+      throw e
+    }
+  } finally { try { cleanup() } catch {} }
+}
+
+async function sceneBody (name, client, js, H) {
+  const { skey, sframes, stap, simFor, sseat, spark, vis } = H
+  {
     const key = async (k, vk, type) => { for (const t of type ? [type] : ['keyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type: t, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: vk }) }
     const size = () => client.cmd('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false })
     const goto = async q => { await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?${q}` }); await client.cmd('Page.bringToFront') }
@@ -109,31 +187,52 @@ async function runScene (name, i) {
       await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')   // seed 6: the test seed, for repeatability
       if (!await until(() => js('document.body.classList.contains("story-run") && !document.body.classList.contains("stage-on") && getComputedStyle(document.getElementById("run-hud")).display !== "none"'), 180000)) throw new Error('the story run never went live')
       await sleep(3000)
-      if (name.startsWith('offer')) {
-        // the smoke's "offer" state: a farm with a job up, park at it, open its jobs card, at 1280x720 and the named UI size
-        await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-        const live = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
-          const q = window.__map2d()._getPois().find(q => q.type === 'farm' && !q.hidden && !q.drop && !(q.park && !q.park.strip) && b.view(q.id, 0)?.count > 0)
-          if (!q) return null
-          const P = window.__poi(), y = (q.y ?? 0) + 0.8
-          let s = { x: q.x, z: q.z }
-          if (q.park) { const t = window.__towSeat(q); s = { x: t.x, z: t.z, h: t.heading } } else {
-            const dx = q.roadX - q.x, dz = q.roadZ - q.z, L = Math.hypot(dx, dz) || 1
-            for (let t = 0; t <= Math.min(9, L); t += 0.5) { const x = q.x + dx / L * t, z = q.z + dz / L * t; if (!P.queryContact(x, y, z, 3)) { s = { x, z }; break } } }
-          return { x: s.x, z: s.z, h: s.h ?? Math.atan2(-q.tx, -q.tz) } })()`)
-        if (!live) throw new Error('no farm with an offer on this seed')
-        await js(`window.__seated = false; window.__teleport(${live.x}, ${live.z}, ${live.h}).then(() => { window.__seated = true })`)
-        if (!await until(() => js('window.__seated === true'), 30000)) throw new Error('the farm seat never landed')
-        await sleep(1500)
-        await key(' ', 32, 'keyDown')   // handbrake until at rest, then it latches
-        await until(() => js('window.__vs.velocity.length() < 0.5'), 30000)
-        await key(' ', 32, 'keyUp'); await sleep(300)
-        if (!await js('window.__vs.parked')) await key(' ', 32)
-        if (!await until(() => js('document.getElementById("svc-screen")?.checkVisibility()'), 8000)) throw new Error('the service card never opened')
-        await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
-        if (!await until(() => js('document.getElementById("mp-accept")?.checkVisibility()'), 4000)) throw new Error('the offer card never opened')
-        await js(`__applyUiScale(${name === 'offer-big' ? 140 : 100})`)
-        await sleep(800)
+      if (name !== 'story-run') {
+        // the smoke's own sequences (uiscale / inventory / camp / tires steps), after its "dismiss the dialogue" loop
+        for (let i = 0; i < 6 && await js('document.getElementById("dialogue-panel").checkVisibility()'); i++) { await stap('Enter'); await sleep(150) }
+        const check = (c, what) => { if (!c) throw new Error(what) }
+        if (name.startsWith('offer')) {
+          // "uiscale": a farm that has a job up, its jobs button; then 1280x720 at the named UI size
+          const live = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
+            const q = window.__map2d()._getPois().find(q => q.type === 'farm' && !q.hidden && !q.drop && !(q.park && !q.park.strip) && b.view(q.id, 0)?.count > 0)
+            return q ? { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } : null })()`)
+          check(live, 'no farm with an offer on this seed')
+          await sseat(live.x, live.z, live.h); await spark(true)
+          check(await until(() => vis('svc-screen'), 2000), 'the service card never opened')
+          await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
+          check(await until(() => vis('mp-accept'), 2000), 'the offer card never opened')
+          await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+          await js(`__applyUiScale(${name === 'offer-big' ? 140 : 100})`); await sleep(500)
+        } else if (name === 'inventory') {
+          // "inventory": Tab while not parked opens it
+          if (await js('window.__vs.parked')) { await stap(' '); await sleep(400) }
+          await stap('Tab'); await sleep(300)
+          check(await js('document.getElementById("inv-screen").classList.contains("open")'), 'Tab did not open the inventory')
+        } else if (name === 'camp-card') {
+          // "camp": mom's doorstep, brake in her strip
+          const p = await js(`(() => { const m = window.__map2d()._getPois().find(q => q.type === 'momsHouse'); if (!m) return null
+            return { h: Math.atan2(-m.tx, -m.tz), ...${PAD_SEAT}(m) } })()`)
+          check(p, "no mom's house in the region")
+          await sseat(p.x, p.z, p.h)
+          const panel = () => js('getComputedStyle(document.getElementById("camp-panel")).display !== "none"')
+          if (await js('window.__vs.parked')) { await stap(' '); await sleep(400) }
+          await stap(' ')
+          check(await until(panel, 2000), "parking at mom's opened no camp panel")
+          await sleep(500)
+        } else if (name === 'damage-pick') {
+          // "tires": park, a spare and a plug kit, a flat, use the spare: the tire picker
+          const inv = () => js('document.getElementById("inv-screen").classList.contains("open")')
+          const picking = () => js('document.getElementById("dmg-screen").classList.contains("picking")')
+          if (!await js('window.__vs.parked')) await stap(' ')
+          check(await until(() => js('window.__vs.parked'), 1000), 'Space did not park')
+          await js('window.__inv.grant("spareTire"); window.__inv.grant("tirePlugKit"); window.__damage.flat[1] = true')
+          if (!await inv()) { await stap('Tab'); await until(inv, 1000) }
+          const ix = await js('window.__inv.list().findIndex(r => r.id === "spareTire")')
+          await js(`document.querySelector('#inv-screen .inv-slot[data-slot="${ix}"]').click()`)
+          await js('document.querySelector("#inv-screen [data-act=use], #inv-screen [data-act=action]").click()')
+          check(await until(picking, 1000), 'using the spare opened no tire picker')
+          await sleep(500)
+        }
       }
     }
     const n = await js(DUMP)
@@ -142,7 +241,7 @@ async function runScene (name, i) {
     for (let at = 0; at < n; at += 25) for (const [k, o] of JSON.parse(await js(`JSON.stringify(window.__sd.slice(${at}, ${at + 25}))`))) dump[k] = o
     if (Object.keys(dump).length < MIN_EL) throw new Error('the chunks came back short')
     return dump
-  } finally { try { cleanup() } catch {} }
+  }
 }
 
 if (!args.includes('--no-boot')) {
