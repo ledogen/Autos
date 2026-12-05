@@ -1306,8 +1306,8 @@
     .jc-row { display: grid; grid-template-columns: 160px 1fr; padding: 7px 0; border-bottom: 1px solid var(--r-rule); }
     .jc-row:last-child { border-bottom: 0; }
     /* Big UI zoom 1.4: a 7-row offer is 507 css px tall, taller than a 720 px screen's 514 minus the 26 px gap; tighten the rows only there (Small untouched). */
-    html[data-ui-scale=big].jc-row { padding: 3px 0; }
-    html[data-ui-scale=big]:is(#mp-body, #pp-body) { padding-top: 12px; }
+    html[data-ui-scale=big] .jc-row { padding: 3px 0; }
+    html[data-ui-scale=big] :is(#mp-body, #pp-body) { padding-top: 12px; }
     .jc-l { color: var(--r-dim); }
     .jc-lead .jc-v { font-size: 22px; }
     .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
@@ -1448,8 +1448,8 @@
     #job-promise { margin: 0; padding: 5px 12px; background: none; border-width: 1px 0 0; border-color: var(--r-ink); }
     #job-promise .jp-row { display: grid; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; line-height: 18px; }
     #job-g { margin: 0; }
-    html[data-ui-scale=big]:is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }   /* FEAT-355: inside #job-block, which carries the zoom */
-    html[data-ui-scale=big]#job-block { zoom: var(--ui-zoom); }
+    html[data-ui-scale=big] :is(#mission-hud, #paper-hud, #job-stack) { zoom: 1; }   /* FEAT-355: inside #job-block, which carries the zoom */
+    html[data-ui-scale=big] #job-block { zoom: var(--ui-zoom); }
     /* FEAT-356 (on FEAT-355's --ui-zoom): the dock is the UI size, CAPPED by --dock-zoom (main.js setDockB) so the status block plus the open side list with a job
        (14 + 143 + 8 + 260 = 425 px at zoom 1) never reach the gauge cluster: dock zoom = min(--ui-zoom, (window height - 290 x the cluster's zoom) / 425), where
        290 = the cluster's 276 px + 14 margin and its zoom is --ui-zoom below 130 % and --ui-zoom / 1.4 from 130 % (top of this file). A design choice the owner may veto. */
