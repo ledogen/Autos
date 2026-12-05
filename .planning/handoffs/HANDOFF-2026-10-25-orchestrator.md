@@ -757,3 +757,11 @@ BRANDING (owner, chat 12-04): DEC-634 one shared UI kit, a reskin per game · DE
 Other open cards: `brand-story-game-name` (also decides the repo rename) · `brand-one-title-or-several`.
 Rule learned: hold decision-record commits while main-check runs (the check logs the sha per step).
 Next ids: DEC-639, FEAT-366, BUG-307.
+
+## State at 03:00 on 2026-12-05 (orchestrator)
+
+Main = 82f099bd (docs only since 34097418; BUG-306 and FEAT-356 tickets closed). Nothing pushed. Hourly watcher cron and ping watcher are session-only: re-create both in a new session.
+- `land/feat-365-paper-menu` (CarGame-feat365, tip 59a10296, look m4air:3930/?menuplace=0|1|2). Since 69cbbb64: the `body.roamer` fold is DONE (class no longer set; ~250 rules folded; inventory paper values moved into src/inventory-screen.js). Proof at the tip's src (0151382a onward is test-only): cdp-smoke PASS 48 steps, pad-e2e ALL OK, `node test/feat365-style-diff.mjs after --compare=before` over 9 scenes (menu, free roam drive, pause, story run, offer small/big, inventory, camp card, damage picker) shows only wear-grade colours and #inv-tip position, the same set as the same-commit noise run. Dumps in wip/feat-365/style-diff/ (before = 69cbbb64). Not covered: hover/focus states, pseudo-elements, result cards, Quick Job. Optional leftover: dead dark declarations inside shared dark rule lists. STILL HELD for card `feat365-menu-scene-pick`; on the pick set the default row in data/menu-places.js, land, main-check, rebuild 8002.
+- Lesson: the Edit tool trims a trailing space in replace_all; `html[data-ui-scale=big] body.roamer ` lost its space and glued four selectors (caught by smoke step "uiscale").
+- Held as before: `land/bug-294-starter-timing` (:3928) · `land/feat-363-lap-circuit` (:3924).
+Next ids: DEC-639, FEAT-366, BUG-307.
