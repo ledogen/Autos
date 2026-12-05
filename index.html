@@ -1331,12 +1331,12 @@
     #mp-actions > #mp-prev { order: 1; } #mp-actions > #mp-pager { order: 2; } #mp-actions > #mp-next { order: 3; }
     #mp-actions > #mp-accept, #pp-actions > #pp-accept { order: 4; } #mp-actions > #mp-decline, #pp-actions > #pp-decline { order: 5; }
     #mission-panel :is(#mp-prev, #mp-next) { min-height: 0; padding: 0 4px; border: 0; font-weight: 400; background: none; }
-    :is(#mp-map, #pp-map) { order: 5; flex: none; padding: 0 14px; }   /* DEC-573: after Back, same plain button */
+    :is(#mission-panel, #paper-panel) :is(#mp-map, #pp-map) { order: 5; flex: none; padding: 0 14px; }   /* DEC-573: after Back, same plain button */
     #mp-pager { color: var(--r-dim); font-size: 14px; white-space: nowrap; }
     #mp-pager:empty { display: none; }
-    :is(#mp-decline, #pp-decline) { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; }
-    :is(#mp-decline, #pp-decline) .keycap { margin: 0; border-color: var(--r-ink); color: var(--r-ink); }
-    :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
+    :is(#mission-panel, #paper-panel) :is(#mp-decline, #pp-decline) { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; }
+    :is(#mission-panel, #paper-panel) :is(#mp-decline, #pp-decline) .keycap { margin: 0; border-color: var(--r-ink); color: var(--r-ink); }
+    :is(#mission-panel, #paper-panel) :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
     /* The camp card and its prompt (owner 2026-12-01: "camp is wrong style"): the job card's family. Ink bold title (DEC-573), ink rules,
        ink focus ring. The vibe code is Roamer colors only: flat mustard, view orange, shade olive, water blue (bar, legend, words). */
     #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(100vw - 32px); }
@@ -1364,31 +1364,8 @@
     /* FEAT-342 (DEC-567 W6): the inventory screen on the Roamer palette: a paper card with an ink border, an olive band for the
        title, the double rule under it, bordered square buttons. Layout and behavior are src/inventory-screen.js's, unchanged;
        its rarity tints (inline) stay. */
-    #inv-screen .is-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; padding: 0 0 14px; color: var(--r-ink); }
     #inv-screen .is-card > :not(.is-head) { margin-left: 16px; margin-right: 16px; }
-    #inv-screen .is-head { margin: 0 0 calc(var(--r-dr-gap) + 7px + 14px); padding: 8px 16px; background: var(--r-olive);
-      box-shadow: 0 3px 0 var(--r-paper), 0 6px 0 var(--r-ink), 0 calc(6px + var(--r-dr-gap)) 0 var(--r-paper), 0 calc(7px + var(--r-dr-gap)) 0 var(--r-ink); }   /* the double rule, as shadows (the band's own width) */
-    #inv-screen .is-head .is-title { font-size: 14px; font-weight: 800; letter-spacing: 1px; color: var(--r-white); }
-    #inv-screen .is-sub { color: var(--r-dim); }
-    #inv-screen .is-pending { border: 2px solid var(--r-ink); border-radius: 0; background: none; margin-bottom: 10px; }
-    .inv-slot { border-radius: 0; background: none; border: 1px dashed var(--r-dim); }
-    .inv-slot.full { border: 2px solid var(--r-ink); background: color-mix(in srgb, var(--r-ink) 6%, transparent); }
-    .inv-slot.full:hover { border-color: var(--r-olive); }
-    .inv-slot.sel { border-color: var(--r-ink); box-shadow: 0 0 0 3px var(--r-olive); }
-    .inv-slot.worn { border-color: var(--r-mustard); }
-    .inv-slot.drop { border-color: var(--r-olive); box-shadow: 0 0 0 3px var(--r-olive); }
-    .inv-slot .sl-name, .inv-slot .sl-n, .inv-slot .sl-spoil { color: var(--r-ink); text-shadow: none; }
-    .inv-slot .keycap.keycap { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-paper); }   /* doubled: ties body.pad-on .keycap:has(> .kc-round) (0,3,1) and is later; the ink box stays with a pad glyph */
-    .inv-slot .sl-fresh { border-color: var(--r-ink); background: var(--r-paper); }
-    .inv-slot .sl-fresh i { background: var(--r-ink); }
-    #inv-screen .is-strip { border-top: 1px solid var(--r-ink); }
-    #inv-screen .st-name { font-weight: 700; }
-    #inv-screen .st-tag { color: var(--r-mustard); }
-    #inv-screen :is(.st-cond, .st-desc, .st-hint) { color: var(--r-dim); }
-    #inv-screen .is-btn { color: var(--r-ink); background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; font-weight: 700; }
-    #inv-screen .is-btn:hover:not(:disabled) { background: var(--r-olive); border-color: var(--r-ink); color: var(--r-white); }
-    #inv-tip { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; color: var(--r-ink); }
-    #inv-tip .tp-desc, #inv-tip .tp-cond { color: var(--r-dim); }
+    body .inv-slot .keycap.keycap { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-paper); }   /* (0,3,1): ties body.pad-on .keycap:has(> .kc-round) and is later, so the ink box stays with a pad glyph */
     /* FEAT-342 stage 3 (DEC-552, DEC-553, DEC-555..559): the Roamer driving HUD. Top right stays the dock (wallet, deeds, clock; one
        tag with the energy and hunger scrollers); top left is left empty for a minimap. Bottom left is the JOB BLOCK: main.js
        _mountRoamerHud moves the run readout, the rank stack and the action symbols into #job-block. Text sizes are the mock's
@@ -1534,7 +1511,7 @@
     #hud-icons > #hud-b-hint { height: 40px; }   /* "hold" over the glyph needs its 4 px of air; the symbol rows are 36 */
     body.story-run #hud-b-hint { display: flex; }   /* the Close menu row is a story run's (hud-menu.js); elsewhere it shows with a pad (body.pad-on) */
     #hud-b-hint { color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
-    #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
+    #hud-b-hint #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
     #close-icon :is(.kc-round, .cl-key) { box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--r-ink); color: var(--r-paper);
       font: 700 12px/20px var(--font); text-align: center; text-transform: none; }
     #close-icon .cl-key { display: block; border-radius: 3px; }
