@@ -59,6 +59,9 @@ step('navigate the menu')
 await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6` })
 if (!await until(() => js('(() => { const b = document.getElementById("mm-new"); return !!b && !!b.offsetParent })()'), 120000)) throw new Error('main menu never showed')
 await client.cmd('Page.bringToFront')
+// The menu's handlers are wired while main.js is still evaluating (BUG-231): wait for the world, then retry the click until the page's element shows.
+step('wait for the world (__rsReady)')
+if (!await until(() => js('window.__rsReady === true'), 180000)) throw new Error('world never ready')
 
 for (const [w, h] of [[1600, 900], [1280, 720]]) {
   for (const zoom of [1, 1.4]) {
@@ -66,9 +69,13 @@ for (const [w, h] of [[1600, 900], [1280, 720]]) {
     step(`${tag}: size the window and the UI`)
     await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
     await js(`document.documentElement.style.setProperty('--ui-zoom', '${zoom}'); ${zoom >= 1.3 ? 'document.documentElement.dataset.uiScale = "big"' : 'delete document.documentElement.dataset.uiScale'}`)
+    if (zoom === 1) {   // the scrim moved to #main-menu::after: one full-window picture of the main page per size
+      await sleep(500)
+      step(`${tag}: main page picture`)
+      await shot(`${tag.replace('@', '-')}-main.png`)
+    }
     step(`${tag}: new game page, mode scenarios`)
-    await js('document.getElementById("mm-new").click()')
-    if (!await until(() => js('!!document.getElementById("su-back").offsetParent'), 10000)) throw new Error(`${tag}: new game page never opened`)
+    if (!await until(() => js('(() => { const b = document.getElementById("su-back"); if (b.offsetParent) return true; document.getElementById("mm-new").click(); return false })()'), 60000, 300)) throw new Error(`${tag}: new game page never opened`)
     for (let i = 0; i < 6 && !await js('document.getElementById("mm-setup-panel").dataset.mode === "scenarios"'); i++) {
       await js('document.querySelector("#mm-setup-panel [data-key=gameMode]").click()'); await sleep(300)
     }
