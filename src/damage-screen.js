@@ -75,7 +75,7 @@ const CONSEQUENCE = {
  * a band change means the truck has started doing something new. The top band is deliberately
  * muted: a sound part should not compete with a damaged one for the eye.
  */
-// The colors are custom properties (:root below; body.roamer redefines them, DEC-568: olive / mustard / orange / red, every part inked).
+// The colors are custom properties (:root below, DEC-568: olive / mustard / orange / red, every part inked).
 const BANDS = [
   { min: 0.8, color: 'var(--ds-sound)' },   // sound — desaturated grey-green (was 0.9; owner 2026-11-05)
   { min: 0.5, color: 'var(--ds-worn)' },   // worn
@@ -316,10 +316,8 @@ function buildIcon () {
 }
 
 const CSS = `
-:root { --ds-sound: #5f7a6b; --ds-worn: #d9c04a; --ds-damaged: #e8893a; --ds-failing: #e5574a; }
-body.roamer { --ds-sound: var(--r-olive); --ds-worn: var(--r-mustard); --ds-damaged: var(--r-orange); --ds-failing: var(--r-red); }
-body.roamer #dmg-screen .ds-part:not([data-paint="stroke"]):not([data-paint="none"]) { stroke: var(--r-ink); stroke-width: 1.2; }   /* an ink outline, so mustard reads on paper */
-body.roamer #dmg-screen .ds-bar { border: 1px solid var(--r-ink); height: 8px; border-radius: 0; gap: 0; }
+:root { --ds-sound: var(--r-olive); --ds-worn: var(--r-mustard); --ds-damaged: var(--r-orange); --ds-failing: var(--r-red); }
+#dmg-screen .ds-part:not([data-paint="stroke"]):not([data-paint="none"]) { stroke: var(--r-ink); stroke-width: 1.2; }   /* an ink outline, so mustard reads on paper */
 /* The chip itself is the shared .hud-icon (index.html), square like every other (owner, 2026-10-21;
    it was 62 px tall for the truck); only the alert look is specific to it. */
 #dmg-icon.on { border-color: var(--bad); }
@@ -331,15 +329,11 @@ body.roamer #dmg-screen .ds-bar { border: 1px solid var(--r-ink); height: 8px; b
 #dmg-screen { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(6,8,10,0.45);
   align-items: center; justify-content: center; font-family: var(--font); color: var(--text); }
 #dmg-screen.open { display: flex; }
-#dmg-screen .ds-card { background: rgba(14,17,20,0.92); border: 1px solid var(--line); border-radius: 8px;
-  padding: 12px 18px 12px; display: flex; flex-direction: column; align-items: center; }
-#dmg-screen .ds-head { width: 100%; margin-bottom: 4px; }
-#dmg-screen .ds-title { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); }
-/* FEAT-342 (DEC-560): the damage screen is trouble, so the Roamer card wears the red band (paper, ink border, no corners). */
-body.roamer #dmg-screen .ds-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; padding-top: 0; }
-body.roamer #dmg-screen .ds-head { align-self: stretch; width: auto; margin: 0 -18px 4px; padding: 12px 18px; background: var(--r-red); }
-body.roamer #dmg-screen .ds-title { font-size: 14px; font-weight: 800; color: var(--r-white); }
-body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
+/* FEAT-342 (DEC-560): the damage screen is trouble, so the card wears the red band (paper, ink border, no corners). */
+#dmg-screen .ds-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0;
+  padding: 0 18px 12px; display: flex; flex-direction: column; align-items: center; }
+#dmg-screen .ds-head { align-self: stretch; width: auto; margin: 0 -18px 4px; padding: 12px 18px; background: var(--r-red); }
+#dmg-screen .ds-title { font-size: 14px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--r-white); }
 #dmg-screen .card-foot { align-self: stretch; }
 #dmg-screen .ds-svg { height: min(60vh, 460px); width: auto; display: block; margin: 4px 0; }
 #dmg-screen .ds-part { cursor: help; transition: filter 0.15s; }
@@ -359,7 +353,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
   margin-bottom: 6px; }
 #dmg-screen .ds-row { padding: 5px 7px; border-radius: 4px; border-left: 3px solid; cursor: help;
   margin-bottom: 3px; background: rgba(255,255,255,0.03); }
-#dmg-screen .ds-row:hover, #dmg-screen .ds-row.hot { background: rgba(255,255,255,0.10); }
+#dmg-screen .ds-row:hover, #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
 #dmg-screen .ds-row > * { pointer-events: none; }
 #dmg-screen .dr-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-body); }
 #dmg-screen .dr-pct { font-weight: bold; }
@@ -367,7 +361,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen .ds-legend { margin-top: auto; display: flex; align-items: flex-start; gap: 6px;
   font-size: 12px; line-height: 6px; color: var(--text-dim); }
 #dmg-screen .ds-scale { flex: 1; }
-#dmg-screen .ds-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 1px; }
+#dmg-screen .ds-bar { display: flex; height: 8px; border: 1px solid var(--r-ink); border-radius: 0; overflow: hidden; gap: 0; }
 #dmg-screen .ds-ticks { position: relative; height: 12px; margin-top: 5px; color: var(--text-faint); }
 #dmg-screen .ds-ticks span { position: absolute; transform: translateX(-50%); }
 /* Pick mode: only what the job can pick stays live (.pickable); the side column becomes the picker. */
@@ -383,7 +377,7 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
   background: transparent; border: 1px solid var(--line-control); border-left: 3px solid; border-radius: 3px;
   padding: 4px 7px; cursor: pointer; transition: background 0.1s, border-color 0.1s; }
 #dmg-screen .ds-pbtn:hover:not(:disabled) { background: rgba(255,255,255,0.09); border-color: var(--line-hover); }
-#dmg-screen .ds-pbtn.on { background: rgba(255,255,255,0.12); border-color: var(--text-bright); }
+#dmg-screen .ds-pbtn.ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }   /* doubled class: beats :hover:not(:disabled) (the paper rule had body.roamer for that) */
 #dmg-screen .ds-pbtn:disabled { opacity: 0.4; cursor: default; }
 #dmg-screen .ds-pbtn.ok { border-left-width: 1px; }
 #dmg-screen .ds-pbtn.ok { display: flex; align-items: center; gap: 6px; border-color: var(--accept); color: var(--accept-text); }
@@ -411,7 +405,6 @@ body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { bac
 #dmg-screen .ds-row { margin-bottom: 0; background: none; border-bottom: 1px solid var(--r-rule, var(--line)); padding: 4px 10px;
   scroll-margin: 6px 0 26px; }   /* the cursor never stops under the .more fade */
 #dmg-screen .ds-row:last-child { border-bottom-color: transparent; }
-body.roamer #dmg-screen .ds-row:hover, body.roamer #dmg-screen .ds-row.hot { background: color-mix(in srgb, var(--r-ink) 10%, transparent); }
 #dmg-screen .dr-top { font-size: 14px; }
 /* The legend sits UNDER the truck, as wide as the drawing. */
 #dmg-screen .ds-fig { grid-area: fig; align-self: center; display: flex; flex-direction: column; justify-self: center; }
@@ -436,17 +429,14 @@ html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
 #dmg-screen .ds-keys { font-size: 12px; color: var(--text-dim); align-self: center; margin-right: auto; }
 #dmg-screen:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 122px); }
 /* The cursor's part on the drawing wears the cursor ring too (the list leads, the drawing shows where). */
-#dmg-screen .ds-part.hot { outline: 2px solid var(--accent-system); outline-offset: 2px; }
-body.roamer #dmg-screen .ds-part.hot { outline-color: var(--r-ink); }
+#dmg-screen .ds-part.hot { outline: 2px solid var(--r-ink); outline-offset: 2px; }
 #dmg-screen .ds-swap { order: -1; margin: 0 0 6px; }
 #dmg-screen.picking .ds-tabs { display: none; }
 #dmg-screen .ds-tabs { grid-area: tabs; display: flex; gap: 4px; margin-bottom: 2px; }   /* its own grid row: across both columns at Big UI, so the list keeps the drawing's full height */
 #dmg-screen .ds-tab { flex: 1; font: 12px var(--font); text-align: center; color: var(--text-body); border: 1px solid var(--line-control);
   border-bottom: 4px solid var(--ds-sound); padding: 4px 2px; cursor: pointer; transition: background 0.1s, border-color 0.1s; }
-#dmg-screen .ds-tab:hover { background: rgba(255,255,255,0.09); border-top-color: var(--line-hover); border-left-color: var(--line-hover); border-right-color: var(--line-hover); }
-#dmg-screen .ds-tab.on { font-weight: 800; color: var(--text-bright); background: rgba(255,255,255,0.12); }
-body.roamer #dmg-screen .ds-tab:hover { background: color-mix(in srgb, var(--r-ink) 7%, transparent); }
-body.roamer #dmg-screen .ds-tab.on { color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); border-color: var(--r-ink); }
+#dmg-screen .ds-tab:hover { background: color-mix(in srgb, var(--r-ink) 7%, transparent); border-top-color: var(--line-hover); border-left-color: var(--line-hover); border-right-color: var(--line-hover); }
+#dmg-screen .ds-tab.on { font-weight: 800; color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); border-color: var(--r-ink); }
 #dmg-screen:not(.picking) .ds-part.ds-off { opacity: 0.75; }   /* owner 2026-12-03: at 0.3 worn (mustard) and damaged (orange) blurred on paper; at 0.75 every band still reads */
 /* Big UI: the side column is only as tall as the drawing (contain: size above), the description under both. */
 /* FEAT-336: at Big UI the height goes to the list. A row is one line (its symptom lines read in the pane right under it, for the
@@ -462,7 +452,6 @@ html[data-ui-scale=big] #dmg-screen:not(.picking) .ds-side { height: auto; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-body { grid-template-areas: "fig side" "pane side"; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-side { contain: none; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-pick { overflow: visible; mask-image: none; }
-body.roamer #dmg-screen .ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }
 `
 
 export class DamageScreen {
