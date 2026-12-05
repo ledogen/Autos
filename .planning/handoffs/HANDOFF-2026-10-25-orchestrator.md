@@ -765,3 +765,5 @@ Main = 82f099bd (docs only since 34097418; BUG-306 and FEAT-356 tickets closed).
 - Lesson: the Edit tool trims a trailing space in replace_all; `html[data-ui-scale=big] body.roamer ` lost its space and glued four selectors (caught by smoke step "uiscale").
 - Held as before: `land/bug-294-starter-timing` (:3928) · `land/feat-363-lap-circuit` (:3924).
 Next ids: DEC-639, FEAT-366, BUG-307.
+- 04:25: `land/feat-241-factory-colour` (CarGame-feat241, tip 1da1e430, no look server): a story run rolls one of seven paints (data/factory-paints.js), stored in the save. cdp-smoke PASS 48, pad-e2e ALL OK at 049102d1 (later commits are the sheet script only). Sheet: wip/feat-241/sheet.png via `node test/feat241-sheet.mjs`. HOLD for cards `feat241-paint-sheet` (lands it), `feat241-tutorial-colour`, `feat241-free-roam-colour`, `feat241-colour-follows-seed`. Paint names and codes are from memory, unchecked. Each answer becomes a decision record.
+- Only other buildable-without-the-owner ticket found 12-05: QUAL-37 (display helpers out of sim modules), after the open branches land.
