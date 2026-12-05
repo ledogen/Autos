@@ -202,8 +202,10 @@ band; do not invent a number between bands.
 
 The storyline's look: a USFS brochure, flat colour blocks on paper, small-town midwestern, never pretending it is not a game.
 It applies **everywhere, always** (DEC-637: "Everything should be paper"): `body.roamer` is on from page load (index.html
-`<body>`), so every Roamer rule (prefixed `body.roamer`) applies in free roam, the menus and story alike. Only the job block's
-LAYOUT is a story run's (`main.js _mountRoamerHud`, mounted in `onRegionLive`, unmounted in `onRegionExit`; scenarios count).
+`<body>`), so every Roamer rule (prefixed `body.roamer`) applies in free roam, the menus and story alike. `body.roamer` is the
+LOOK only: a rule that switches a story FEATURE on (the run HUD's deeds and wallet, the camp and tow rows) keys on
+`body.story-run`, and the job block's LAYOUT is mounted by `main.js _mountRoamerHud`; both are set in `onRegionLive` and cleared in
+`onRegionExit` (scenarios count).
 Developer chrome keeps its own look (§1). The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
 
 **Palette** (tokens `--r-*` in the `:root` block; type a raw hex nowhere else):

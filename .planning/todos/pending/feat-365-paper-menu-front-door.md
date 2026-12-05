@@ -152,6 +152,15 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
   `vite build` OK. Gates (affected, --serial): `RUN-ALL: all 12 gates green ✓` (cdp-smoke and pad-e2e held back, DEC-630).
   Unverified: every picture (the menu world, the free roam HUD in paper), the stage-to-world cut at boot, the back-to-menu rebuild
   and a start racing it, the place's hour on the sky and its restore.
+- 2026-12-04: the browser job FAILED: the menu world never showed (all three places), and free roam showed story's run HUD (deeds,
+  wallet, clock) and the camp / tow rows. Root cause 1: the menu boot seat is the first boot seat WITH an override, so
+  `_reseatTruckAtSpawnInner` (main.js:1226) read `storySystem` before its declaration (main.js:9547): a `const` is unreachable, and
+  throws, until the module body gets there. The top-level await rejected and main.js stopped. Fixed: that read is guarded by
+  `_worldInit` (no story can be live before the world). Root cause 2: two `body.roamer` rules meant "a story run is live" (the run
+  HUD's `display: grid !important`, the camp / tow rows' `display: flex !important`); they key on a new `body.story-run`, set and
+  cleared where `roamer` used to be. The picture script now waits 90 s, prints the evidence on a timeout (dev handle
+  `window.__menuWorld()`, body classes, the last 40 console lines), deletes its old pictures first, and asserts that free roam
+  shows no run HUD, camp / tow row or energy meter.
   NEXT: the truck show (corner lift, rocks) in the menu world; the old dark look's leftovers in index.html: ~80 hard-coded literals
   in base rules (white tints, black shadows, `#1b2026`...), most overridden by a `body.roamer` rule, any that still shows is a HIT in
   the picture scan; then fold each `body.roamer X` rule into its `X` rule (a mechanical pass, no visible change); the boot cut from
