@@ -70,6 +70,7 @@ import { TireSmokeSystem } from './smoke.js'
 import { DirtSpraySystem } from './dirt-spray.js'
 import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced low-poly cumulus to the horizon
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
+import { MENU_PLACES, MENU_CAM, menuCamLocal } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
@@ -194,7 +195,12 @@ if (_PROF) perfEnableUserTiming()
 const _hitchArg = _urlParams.get('hitch')
 const _HITCH = _hitchArg !== null || _PROF
 if (_HITCH) perfEnableHitchLog(Number(_hitchArg) > 1 ? Number(_hitchArg) : 24)
-let _seedString = _resolveSeed(_urlSeed)   // current seed STRING (reference for captures; numeric worldSeed drives repro)
+// FEAT-365 (DEC-637, amending DEC-058 for the menu only): the world behind the main menu is the PINNED menu place's
+// seed (data/menu-places.js; `?menuplace=<row>` picks a row), the truck seated there under a fixed camera. A link's
+// ?seed= keeps its own world (DEC-483: the setup page reuses it), and ?nomenu=1 boots a random one as before.
+const MENU_PLACE = MENU_PLACES[Number(_urlParams.get('menuplace')) || 0] ?? MENU_PLACES[0]
+const _menuPinned = !_urlSeed && !_urlParams.has('nomenu')
+let _seedString = _resolveSeed(_urlSeed ?? (_menuPinned ? MENU_PLACE.seed : null))   // current seed STRING (reference for captures; numeric worldSeed drives repro)
 let worldSeed = parseWorldSeed(_seedString)
 
 // Capture stream-center ring (Phase 4/5): last N stream centers, for event/tear reproduction. Cheap —
@@ -826,6 +832,7 @@ async function resolveSpawn (wseed, params) {
 let _rebuildDebounceTimer = null
 let _reseedRequestedAt = null   // PERF-27: applyWorldSeed → rebuild-body start (debounce + scheduling)
 let _rebuildPending = null   // { promise, resolve } for the currently-debounced rebuild
+let _rebuildChain = Promise.resolve()   // the running rebuild's tail: the next one starts after it
 function debouncedRebuildFull () {
   clearTimeout(_rebuildDebounceTimer)
   if (!_rebuildPending) {
@@ -834,7 +841,11 @@ function debouncedRebuildFull () {
   }
   const pending = _rebuildPending
   _rebuildDebounceTimer = setTimeout(() => {
-    void _rebuildFullNow()
+    // FEAT-365: one rebuild at a time. The menu world rebuilds when the player returns to the menu, and a
+    // game started during it must wait for it, not interleave with its awaits (two bodies on one world).
+    const run = _rebuildChain.then(() => _rebuildFullNow())
+    _rebuildChain = run.catch(() => {})
+    void run
       .then(() => true, e => { console.error('[main] full rebuild failed', e); return false })
       .then(ok => { if (_rebuildPending === pending) _rebuildPending = null; pending.resolve(ok) })
   }, 150)
@@ -857,7 +868,8 @@ async function _rebuildFullNow () {
     // A new world: nothing measured against the old one may outlive it. (_spawnOverride is dropped
     // by applyWorldSeed for a seed change; a terrain-shape slider reaches here directly, and an
     // absolute-Y spawn point under regenerated ground is exactly the stale point its comment forbids.)
-    _spawnOverride = null
+    // FEAT-365: the menu world's seat is not a stale point: it is the world's own pinned place.
+    _spawnOverride = _menuSeat()
     _treeChunkCache.clear()
     _streamCenterRing.length = 0
     // (rebuildAllChunksFromWorker moved BELOW the reseat — see the ORDER MATTERS note there.)
@@ -945,6 +957,7 @@ function applyWorldSeed (v) {
   cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
   _spawnOverride = null
+  _menuWorld = false   // FEAT-365: whatever the menu showed is going
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
@@ -1064,6 +1077,17 @@ function _reseatTruckAtSpawn () {
 // exactly the bug the owner reproduced. `clearSpawnOverride` is called on story entry so the seed,
 // and nothing else, decides where the world is built. See test/world-determinism.mjs.
 let _spawnOverride = null
+
+// FEAT-365 (DEC-637): the menu world. While the main menu is open on the pinned seed, every cold seat lands at the menu
+// place (an align:true override tagged `menu`); once that seat is done the world IS the menu world (_menuWorld) and the
+// loop draws it under the fixed menu camera instead of the stage. Any reseed clears it (applyWorldSeed).
+let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
+let _menuWorld = false
+function _menuSeat () {
+  if (!_menuPinned || !_menuOpen || worldSeed !== parseWorldSeed(MENU_PLACE.seed)) return null
+  // Compass heading → the seat's: _seatOnGroundPlane puts the nose at −(sin h, cos h), compass c at (sin c, −cos c).
+  return { align: true, menu: true, x: MENU_PLACE.x, z: MENU_PLACE.z, heading: -MENU_PLACE.heading * Math.PI / 180, drop: 0 }
+}
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
 // setFromAxisAngle(Y, h): body forward is (0,0,-1) → world (-sin h, 0, -cos h) ⇒ h = atan2(-fx, -fz).
@@ -1262,6 +1286,7 @@ async function _reseatTruckAtSpawnInner () {
   // The alert goes too: it holds until the damage screen is opened, so a repaired truck kept the lit
   // icon and read as still broken (owner, 2026-10-14).
   if (_gameMode !== 'story') { damageModel.setAll(1); damageModel.publish(RANGER_PARAMS); damageScreen.clearAlert() }
+  _menuWorld = !!_spawnOverride?.menu   // FEAT-365: the truck now stands at the menu place
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -9070,6 +9095,7 @@ applyQuality('Normal')
 // Seat the truck (top-level await — main.js is a module, so everything below, including the
 // render loop start, waits). resolveSpawn builds each band it needs on the network Worker before
 // touching it, so the cold load is an event-loop-friendly wait rather than a synchronous block.
+_spawnOverride = _menuSeat()   // FEAT-365: a menu boot seats at the menu place (null otherwise: the seed's spawn)
 await _reseatTruckAtSpawn()
 perfMark('init: spawn reseated')  // D-arc
 
@@ -9859,8 +9885,12 @@ function _showMainMenu () {
   _syncContinue()
   _simHeld = true
   document.body.classList.add('stage-on')
+  _menuOpen = true
+  // FEAT-365: back from a game, the world behind the menu is rebuilt at the pinned place (the stage shows meanwhile).
+  if (_menuPinned && _worldInit && !_menuWorld) void applyWorldSeed(MENU_PLACE.seed)
 }
 function _hideMainMenu () {
+  _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
 }
@@ -10846,6 +10876,29 @@ let _ignEdge = null   // S-61: the ignition catch edge, latched per step, played
 // resyncs instead of bursting. A frame is drawn when it is nearer its due time than the next refresh
 // would be (half the last refresh gap early), which absorbs vsync timestamp jitter at any display rate.
 const _frameDue = createFrameCap()   // src/frame-cap.js
+
+// FEAT-365 (DEC-637): the fixed menu camera on the menu world: the stage's shot (data/menu-places.js MENU_CAM), rigid to
+// the truck's body, so it frames the truck the way the stage frames its own. On: the shot's lens and the place's sky clock;
+// off (a load or the world takes the screen): the chase camera's lens and the clock it had.
+const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
+const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcTarget = new THREE.Vector3(), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
+let _mcSaved = null   // { fov, hour } while the menu camera holds the world camera
+function _aimMenuCamera (on) {
+  if (!on) {
+    if (_mcSaved) { camera.fov = _mcSaved.fov; camera.filmOffset = 0; camera.updateProjectionMatrix(); skySystem.setTimeOfDay(_mcSaved.hour); _mcSaved = null }
+    return
+  }
+  if (!_mcSaved) {
+    _mcSaved = { fov: camera.fov, hour: SKY_CYCLE.hour }
+    camera.fov = MENU_CAM.fov; camera.filmOffset = MENU_CAM.lensShiftMm; camera.updateProjectionMatrix()
+    skySystem.setTimeOfDay(MENU_PLACE.hour)
+  }
+  const p = vehicleState.position, q = vehicleState.quaternion, bodyY = _mcBodyY   // the local y is over the ground; the body origin is bodyY over it
+  _mcTarget.set(_mcLocal.target.x, _mcLocal.target.y - bodyY, _mcLocal.target.z).applyQuaternion(q).add(p)
+  camera.position.set(_mcLocal.eye.x, _mcLocal.eye.y - bodyY, _mcLocal.eye.z).applyQuaternion(q).add(p)
+  camera.lookAt(_mcTarget)
+}
+
 function loop (t) {
   requestAnimationFrame(loop)
   if (!_frameDue(t, _settings.frameCap)) return
@@ -11643,6 +11696,7 @@ function loop (t) {
   const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
   updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
   _cameraDrawnT = drawnT
+  _aimMenuCamera(_menuWorldShown())   // FEAT-365: over the chase camera while the menu shows the menu world
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
   debrisSystem.update(_renderAlpha)   // FEAT-36: engine → debris meshes, at the truck's render alpha
   // FEAT-26: the slide director — the odometer's draw, the pick ahead, the release, the fade. Held with the sim;
@@ -11756,7 +11810,8 @@ function loop (t) {
   // not just tidiness — it hands the GPU to the build that is running underneath.
   // FEAT-211 (owner, 2026-11-14: "make the background live"): the world renders behind the map window at full rate,
   // reversing PERF-38's skip (the frozen frame); the window covers 81 % of it, which the GPU still draws.
-  if (menuStage.isActive()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
+  // FEAT-365: the menu over the menu world draws the WORLD (the stage is the loads' and the boot's until it is ready).
+  if (menuStage.isActive() && !_menuWorldShown()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
   else {
     // PERF-56: the map window is opaque, so the world under it is mask-occluded (_mapOccluder) and the meter holds k
     // (it would read the black hole the mask leaves).

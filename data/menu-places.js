@@ -15,7 +15,12 @@
  *   hour     the sky clock while the menu is up (sky.js setTimeOfDay)
  */
 export const MENU_PLACES = [
-  { seed: 'roamer', x: 0, z: 0, heading: 0, hour: 17.5, note: 'placeholder' },
+  // Parked 6-14 m off a road, parallel to it; the land falls ~8 deg away within 100 m, horizon 2 deg low: the long view.
+  { seed: 'roamer', x: -108, z: -192, heading: 135, hour: 18.0, note: 'roadside pull-out, long view, evening' },
+  // A 50 m pond (centre -576, 352) in the camera's cone, ~130 m off; the ground drops ~8 deg toward it.
+  { seed: 'roamer', x: -540, z: 480, heading: 195, hour: 9.5, note: 'above a pond, morning' },
+  // A gas pump 25-70 m off in the cone, 24 trees within 40 m of the truck.
+  { seed: 'roamer', x: 804, z: 408, heading: 135, hour: 13.0, note: 'among trees by a gas pump, midday' },
 ]
 
 /**
