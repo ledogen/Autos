@@ -1083,6 +1083,8 @@ let _spawnOverride = null
 // loop draws it under the fixed menu camera instead of the stage. Any reseed clears it (applyWorldSeed).
 let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
 let _menuWorld = false
+let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rock, rocks, t, acc }
+const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
 function _menuSeat () {
   if (!_menuPinned || !_menuOpen || worldSeed !== parseWorldSeed(MENU_PLACE.seed)) return null
   // Compass heading → the seat's: _seatOnGroundPlane puts the nose at −(sin h, cos h), compass c at (sin c, −cos c).
@@ -1091,7 +1093,8 @@ function _menuSeat () {
 // Dev handle (like __stage), read-only: the menu world's state. test/feat365-shots.mjs waits on `.shown` and prints it all on a
 // timeout. Set this early so it exists even if the boot dies further down (a read past that point throws, which is evidence too).
 window.__menuWorld = () => ({ shown: _menuWorldShown(), menuWorld: _menuWorld, menuOpen: _menuOpen, worldInit: _worldInit,
-  pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode })
+  pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode,
+  show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length } : null })
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
 // setFromAxisAngle(Y, h): body forward is (0,0,-1) → world (-sin h, 0, -cos h) ⇒ h = atan2(-fx, -fz).
@@ -10892,9 +10895,7 @@ const _frameDue = createFrameCap()   // src/frame-cap.js
 // HELD (no input, no game systems): this steps the truck alone, like the stage, with the rock added to its wheel contacts,
 // and drops the bed rocks on the stage's clock. Off (a load or the world takes the screen): the rock and the bed rocks are
 // removed, the lens and clock put back; the truck is the next seat's to place (every game start reseats it).
-const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
 const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
-let _show = null   // { fov, hour, eye, target, rock, rocks, t, acc } while the show runs
 const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's wheel contacts + the lift rock (static: qcPlus cannot see it)
   const hits = queryContacts(cx, cy, cz, r, footprint, axle)
   for (const h of physicsEngine.contactSphere({ x: cx, y: cy, z: cz }, r, { collidesWith: GROUP_STATIC })) {

@@ -3,8 +3,11 @@
 // keep the link's world instead of the menu world, DEC-483) at 1600x900 it waits up to 90 s for the menu WORLD to show (the dev handle
 // window.__menuWorld().shown, DEC-637: the real world at the pinned seed, truck at the place, fixed camera; on a timeout it prints the
 // handle's state, body classes and the last 40 console lines) and takes the main page, the new-game page (mode scenarios) and the
-// settings page; row 0 also at 1280x720 with UI size 140 %. Then free roam (?seed=6&nomenu=1): a driving picture with the HUD (W held
-// ~3 s; asserts no story-only HUD piece shows: run HUD, camp / tow rows, energy), and the pause card (Esc).
+// settings page; row 0 also at 1280x720 with UI size 140 %. Then free roam (?seed=roamer&nomenu=1, seated on the open road by place 0,
+// midday): a driving picture with the HUD (W held ~3 s; asserts no story-only HUD piece shows: run HUD, camp / tow rows, energy), the
+// B menu held, the pause card (Esc), the testing lab (pause → testing lab), back to the main menu from pause (the menu world must show
+// again within 90 s, state printed on a timeout) and a new free-roam game straight after (must reach driving, the menu show gone:
+// no show state, no pinned debris).
 // Every visit reads the COMPUTED styles of every VISIBLE element (and its ::before/::after) in the page, minus developer chrome (#hud,
 // #dmg-hud, lil-gui, stats.js), and fails loudly on any colour of the retired dark "System/Autos" set (DEC-637: everything is paper).
 // Default out: wip/feat-365/ of the main checkout; this run's old pictures there are deleted first.
@@ -22,7 +25,7 @@ const out = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-365')
 const HTTP = +arg('http', 8365), CDP = +arg('cdp', 9365)
 mkdirSync(out, { recursive: true })
 // This run's pictures only: a stale one from an earlier run must never pass for a new one.
-for (const f of readdirSync(out)) if (/^(place\d+|freeroam|pause)-.*\.png$/.test(f)) rmSync(join(out, f))
+for (const f of readdirSync(out)) if (/^(place\d+|freeroam|pause|lab|backmenu|newgame)-.*\.png$/.test(f)) rmSync(join(out, f))
 
 const step = s => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
 const until = async (f, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true } catch {} await sleep(every) } return false }
@@ -141,12 +144,25 @@ for (let row = 0; row < MENU_PLACES.length; row++) {
   }
 }
 
-step('free roam (?seed=6&nomenu=1): driving with the HUD, then the pause card')
-await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6&nomenu=1` })
+// Free roam on the menu seed, put on the open road beside place 0 at midday (free roam's sky stands at 12:00): the paper HUD
+// reads only in daylight, out of a tunnel (the old ?seed=6 spawn sat in a bore).
+step('free roam (?seed=roamer&nomenu=1): on the open road by place 0, driving with the HUD, the B menu, the pause card, the lab')
+await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=roamer&nomenu=1` })
 await client.cmd('Page.bringToFront')
-if (!await until(() => js('window.__rsReady === true'), 180000)) throw new Error('free roam never ready')
+recent.length = 0
+if (!await until(() => js('window.__rsReady === true'), 180000)) { await evidence('free roam'); throw new Error('free roam never ready') }
 await size(1600, 900, 1)
-await sleep(1500)
+const P0 = MENU_PLACES[0]
+const road = await js(`(() => { const n = window.__roadSys().queryNearest(${P0.x}, ${P0.z}, 40); if (!n) return null
+  const h = Math.atan2(-n.tangent.x, -n.tangent.z); window.__tp(n.point.x, n.point.z, h, 0.3); return { x: n.point.x, z: n.point.z, h } })()`)
+if (!road) throw new Error(`no road within 40 m of place 0 (${P0.x}, ${P0.z})`)
+await sleep(1000)
+const ck = (v) => Math.floor(v / 64)
+if (!await until(() => js(`window.__world().hasGround(${ck(road.x)}, ${ck(road.z)}) && window.__world().hasProps(${ck(road.x)}, ${ck(road.z)})`), 60000)) console.error('    note: the ground or props round the road seat never reported streamed')
+await sleep(3000)
+const bore = await js(`(() => { const c = window.__car(); return window.__roadSys().boreShadeAt(c.x, c.y, c.z) })()`)
+console.log(`  free roam: seated on the road at (${road.x.toFixed(0)}, ${road.z.toFixed(0)}); bore shade ${bore} (1 = open air)`)
+if (bore < 0.99) { console.error('    HIT free roam seat is in a bore: the HUD picture would be dark'); bad++ }
 await key('w', 87, 'keyDown')
 await sleep(3000)
 await shot('freeroam-1600x900-driving.png')
@@ -156,10 +172,78 @@ await scan('free roam driving')
 const storyOnly = await js(`['run-hud', 'camp-row', 'recovery-row', 'energy-meter'].filter(id => { const el = document.getElementById(id); return el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' })`)
 console.log(`  free roam: story-only HUD pieces visible: ${storyOnly.length ? storyOnly.join(', ') : 'none'}`)
 if (storyOnly.length) { console.error(`    HIT free roam shows story HUD: ${storyOnly.join(', ')}`); bad++ }
-if (!await until(async () => { if (await js('document.getElementById("pause-menu").style.display === "flex"')) return true; await key('Escape', 27); return false }, 20000, 600)) throw new Error('pause card never opened')
+
+step('free roam: the B menu held')   // keyboard B held opens the list (hud-menu.js); the release picks the pre-selected Close menu
+await sleep(1500)
+await key('b', 66, 'keyDown')
+await sleep(800)
+await shot('freeroam-1600x900-bmenu.png')
+const bOpen = await js('document.body.classList.contains("hud-menu-on")')
+console.log(`  B menu: body.hud-menu-on ${bOpen}`)
+if (!bOpen) { console.error('    HIT the B menu never opened'); bad++ }
+await scan('free roam B menu')
+await key('b', 66, 'keyUp')
 await sleep(500)
+
+const openPause = async () => {
+  if (!await until(async () => { if (await js('document.getElementById("pause-menu").style.display === "flex"')) return true; await key('Escape', 27); return false }, 20000, 600)) throw new Error('pause card never opened')
+  await sleep(500)
+}
+await openPause()
 await shot('pause-1600x900.png')
 await scan('pause')
+
+step('testing lab (pause → testing lab)')
+await js('document.getElementById("pm-lab").click()')
+if (!await until(() => js('window.__menuWorld().mode === "lab" && document.getElementById("pause-menu").style.display !== "flex"'), 30000)) { await evidence('lab'); throw new Error('the lab never opened') }
+await sleep(2500)
+await shot('lab-1600x900.png')
+await scan('lab')
+
+// Back to the main menu from pause: the menu world must come back (a rebuild of the menu seed), then a new game straight away.
+// From a page that booted into the menu (a ?seed= / ?nomenu link keeps its own world, DEC-483): menu → free roam → pause → menu.
+const startFreeRoam = async () => {
+  if (!await until(() => js('(() => { const b = document.getElementById("su-back"); if (b.offsetParent) return true; document.getElementById("mm-new").click(); return false })()'), 30000, 300)) throw new Error('new game page never opened')
+  for (let i = 0; i < 6 && !await js('document.getElementById("mm-setup-panel").dataset.mode === "freeroam"'); i++) {
+    await js('document.querySelector("#mm-setup-panel [data-key=gameMode]").click()'); await sleep(300)
+  }
+  await js('document.getElementById("su-start").click()')
+}
+const driving = 'window.__menuWorld().mode === "freeroam" && !window.__menuWorld().menuOpen && !document.body.classList.contains("stage-on") && window.__rsReady === true'
+step('boot into the menu, start free roam, then back to the main menu from pause (the menu world within 90 s)')
+await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?menuplace=0` })
+recent.length = 0
+if (!await until(() => js('typeof window.__menuWorld === "function" && window.__menuWorld().shown'), 90000)) { await evidence('boot'); throw new Error('the menu world never showed at boot') }
+await startFreeRoam()
+if (!await until(() => js(driving), 180000)) { await evidence('first free roam'); throw new Error('the first free roam never reached driving') }
+await sleep(1500)
+await openPause()
+recent.length = 0
+await js('document.getElementById("pm-menu").click()')
+if (!await until(() => js('window.__menuWorld().shown'), 90000)) { console.error('    HIT back to menu: the menu world never showed again'); await evidence('back to menu'); bad++ }
+else {
+  await sleep(4000)
+  await shot('backmenu-1600x900-main.png')
+  await scan('back to menu')
+  const sh = await js('window.__menuWorld().show')
+  console.log(`  back to menu: show ${JSON.stringify(sh)}`)
+}
+
+step('new game straight after (free roam, random seed): must reach driving')
+recent.length = 0
+await startFreeRoam()
+if (!await until(() => js(driving), 180000)) { console.error('    HIT the new game never reached driving'); await evidence('new game'); bad++ }
+else {
+  await sleep(1500)
+  // The show stops and leaves nothing: no show state, no pinned debris (the bed rocks are pinned), the truck's engine running.
+  const left = await js('({ show: window.__menuWorld().show, pinned: window.__debris._live.filter(r => r.pinned).length, seed: window.__menuWorld().seed })')
+  console.log(`  new game: seed ${left.seed}; show ${JSON.stringify(left.show)}; pinned debris ${left.pinned}`)
+  if (left.show || left.pinned) { console.error('    HIT the menu show left something behind'); bad++ }
+  await key('w', 87, 'keyDown'); await sleep(2000)
+  await shot('newgame-1600x900-driving.png')
+  await key('w', 87, 'keyUp')
+  await scan('new game driving')
+}
 
 cleanup?.()
 try { vite.kill() } catch {}
