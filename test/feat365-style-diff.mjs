@@ -188,9 +188,22 @@ async function sceneBody (name, client, js, H) {
       if (!await until(() => js('document.body.classList.contains("story-run") && !document.body.classList.contains("stage-on") && getComputedStyle(document.getElementById("run-hud")).display !== "none"'), 180000)) throw new Error('the story run never went live')
       await sleep(3000)
       if (name !== 'story-run') {
-        // the smoke's own sequences (uiscale / inventory / camp / tires steps), after its "dismiss the dialogue" loop
-        for (let i = 0; i < 6 && await js('document.getElementById("dialogue-panel").checkVisibility()'); i++) { await stap('Enter'); await sleep(150) }
+        // the smoke's "story" step: the run opens on the firing; HOLD M (twice: the first asks "are you sure", playedBefore is false) skips
+        // the tutorial to the burger joint at 07:00, then Larry's cards are pressed away. Without it the tutorial card holds the sim.
         const check = (c, what) => { if (!c) throw new Error(what) }
+        const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
+        check(await until(dlg, 3000), 'the run did not open on the firing')
+        await skey('m', true); await sleep(1300); await skey('m', false)
+        check(await until(async () => /are you sure you want to skip the tutorial/.test(await js('document.getElementById("skip-hint").textContent')), 2000), 'the first M hold asked no confirmation')
+        await skey('m', true); await sleep(1300); await skey('m', false)
+        check(await until(() => js('window.__tutorial().phase === "free" && window.__mission().state === "idle" && window.__day().clockH() > 6.9'), 8000), 'holding M did not skip the tutorial')
+        check(await until(dlg, 3000), 'no card after the skip (the last check, then Larry)')
+        for (let i = 0; i < 24 && (await dlg() || await until(dlg, 600)); i++) { await stap('Enter'); await sleep(250) }
+        check(!await dlg(), "the skip's cards did not close after 24 presses")
+        // preconditions of every scene below: no open window, the sim stepping
+        check(await until(() => js('!document.body.classList.contains("win-open")'), 3000), `a window is still open: body "${await js('document.body.className')}"`)
+        { const t0 = await js('window.__simT()'); await sleep(1000)
+          check(await js('window.__simT()') > t0 + 0.2, `the sim is not stepping (simT ${t0}); body "${await js('document.body.className')}"`) }
         if (name.startsWith('offer')) {
           // "uiscale": a farm that has a job up, its jobs button; then 1280x720 at the named UI size
           const live = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
