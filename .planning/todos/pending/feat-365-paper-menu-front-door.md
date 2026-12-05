@@ -61,7 +61,9 @@ DEC-638: "You don't play the menu world so it's fine... just do the menu for now
   menu camera's view tested (ground within 100 m below −0.5 deg in a ±28 deg cone, the 150-600 m skyline between −8 and +5 deg):
   row 0 (−108, −192) heading 135, 18:00, 6-14 m off a road, the land falling ~8 deg away (long view);
   row 1 (−540, 480) heading 195, 09:30, a 50 m pond ~130 m off in the cone, the ground dropping ~8 deg toward it;
-  row 2 (804, 408) heading 135, 13:00, a gas pump 25-70 m off in the cone, 24 trees within 40 m.
+  row 2 (804, 372) heading 228, 13:00, 6-14 m off a road through a wood, 30 trees within 40 m, the ground falling ~5 deg away.
+  ("Among trees near a POI" is impossible: free roam builds no POIs, `poiSystem.build` runs only in story's `onRegionLive`,
+  main.js:9701. A first row 2 by a gas pump came from a scan world that had POIs; the menu world does not.)
 - **The name.** "The Roamer" (working title, DEC-634) is typed ONCE, in `index.html`'s `<title>`; main.js `GAME_TITLE` reads it.
 
 ### LIVE vs BAKED (the owner's choice, DEC-638)
@@ -81,6 +83,25 @@ fans routing over its worker pool; the recorded browser cold loads are ~2.5 s of
 | Code | ~70 lines in main.js + the data row | an export tool ~300-450 lines (world-rig build, chunk meshes, road tiles, water, prop instances, GLTFExporter in node) + a stage loader ~60-100 lines |
 | Size | none | ~40 terrain chunks in view x 4225 vertices ≈ 3-6 MB raw, ~1.5-3 MB gzip |
 | DEC-057 | untouched (cold build) | allowed for the menu only (DEC-638) |
+
+**(3) SMALL LIVE** (owner: "We could use a free-roam world and lower the network planner radius as low as is stable to reduce load
+time. It just needs to build the scene deterministically"). Measured pure-node at row 0, road planner radius vs build: 672 m 7.9-8.9 s,
+320 m 4.2 s, 240 m 4.1 s, 160 m 4.4 s, 100 m 4.3 s (+0.9 s colliders/props each). It bottoms out at 320 m: the network is planned on a
+256 m macro-grid band of `ceil(R / 256) + 1` cells each side (road.js:2083-2085, constants road.js:901, :1095), so every R up to 256 m
+plans the same 5-cell band. The roads in view do NOT change with the radius: 0 of 787 view samples differ between 100 and 672 m (rows
+0 and 2); the carved ground differs at 4 of 787 (row 0). LIVE already seats at the play radius (320 m, `netClient.buildNow('play', ...,
+_proto.radius)`), so SMALL LIVE saves ~0 s over LIVE; going under the floor means shrinking the band itself (ROAD_BAND_MARGIN 1 → 0
+plans 3 cells), which changes the network at the band's edge and is a road.js change, not a knob.
+
+**Can a menu world live in the private stage WHILE the random world builds behind it?** The generators are classes and CAN be built
+twice: `test/lib/world-rig.mjs:39-106` builds a whole second world (RoadSystem, WaterSystem, PoiSystem, terrain, PropSystem,
+RoadMeshSystem, colliders) from the same modules. But main.js wires exactly ONE world as module bindings that everything closes
+over: `roadSystem` (main.js:224, built :3453), `scene` (:2030), `terrainSystem` (:2984), `physicsEngine` (:2991), `poiSystem` (:3470),
+`netClient` (:8911-8913), `propSystem` (:8981); the sky is shared module state (sky.js `SKY_CYCLE`). Two coexisting worlds = the stage
+owning a world-rig-like build with meshes (~250-400 lines in stage.js: its own RoadSystem + route worker pool, terrain chunk meshes,
+road tiles, water, props) and both builds splitting the same cores while they run, so the random world builds SLOWER than now.
+**But Random does not need it:** Random never used the world behind the menu (above: a blank seed rolls a new seed and rebuilds), so
+LIVE leaves Random exactly as fast as today. LIVE's only new wait is back-to-the-menu (one menu-world build, ~4-5 s pure-node at 320 m).
 
 Nothing caches worlds today except the in-session route cache (`_sessionRouteCache`, memory only, QUAL-14). The IndexedDB route
 store QUAL-14 measured (second visit 0.9 s) is no longer in `src/`.
@@ -128,6 +149,9 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
 - 2026-12-04: slice 1 on `land/feat-365-paper-menu` (off `land/bug-306-menu-hint-overlap`): paper menu screens, a bare-terrain stage.
   Pictures passed the colour scan; the owner's coordinator found the scenes empty and badly lit.
 - 2026-12-04: slice 2 (DEC-637/638): everything paper; the LIVE menu world; the stage back to a paper plane; three real places.
+  `vite build` OK. Gates (affected, --serial): `RUN-ALL: all 12 gates green ✓` (cdp-smoke and pad-e2e held back, DEC-630).
+  Unverified: every picture (the menu world, the free roam HUD in paper), the stage-to-world cut at boot, the back-to-menu rebuild
+  and a start racing it, the place's hour on the sky and its restore.
   NEXT: the truck show (corner lift, rocks) in the menu world; the old dark look's leftovers in index.html: ~80 hard-coded literals
   in base rules (white tints, black shadows, `#1b2026`...), most overridden by a `body.roamer` rule, any that still shows is a HIT in
   the picture scan; then fold each `body.roamer X` rule into its `X` rule (a mechanical pass, no visible change); the boot cut from

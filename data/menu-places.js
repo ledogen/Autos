@@ -3,10 +3,11 @@
  *
  * The world behind the main menu is the REAL world at a pinned seed (DEC-637 amends DEC-058 for the menu
  * only), built cold like any other (DEC-057), with the truck seated at (x, z) and the camera fixed on it.
- * Roads, water, trees, props and the player's quality level come with it.
+ * Roads, water, trees, props and the player's quality level come with it. The roads in view are the same at
+ * any road-planner radius from 100 to 1000 m (FEAT-365 measured), so the place does not move with quality.
  *
  * The owner hand-picks the scene. Rows 0..2 are the candidates FEAT-365 found with a pure-node scan of the
- * seed's roads, ponds, POIs and trees; `?menuplace=<row>` shows another row (the pictures). When he picks,
+ * seed's roads, ponds and tree scatter (the menu world is a free-roam world: no POIs); `?menuplace=<row>` shows another row (the pictures). When he picks,
  * his row goes first. All rows share ONE seed, so the menu world is one build whichever row is shown.
  *
  *   seed     what a player would type (parseWorldSeed: text or a number)
@@ -19,8 +20,9 @@ export const MENU_PLACES = [
   { seed: 'roamer', x: -108, z: -192, heading: 135, hour: 18.0, note: 'roadside pull-out, long view, evening' },
   // A 50 m pond (centre -576, 352) in the camera's cone, ~130 m off; the ground drops ~8 deg toward it.
   { seed: 'roamer', x: -540, z: 480, heading: 195, hour: 9.5, note: 'above a pond, morning' },
-  // A gas pump 25-70 m off in the cone, 24 trees within 40 m of the truck.
-  { seed: 'roamer', x: 804, z: 408, heading: 135, hour: 13.0, note: 'among trees by a gas pump, midday' },
+  // A road through a wood: 6-14 m off it, 30 trees within 40 m, the ground falling ~5 deg away. (Not "by a POI": free roam builds
+  // no POIs, main.js onRegionLive is story's.)
+  { seed: 'roamer', x: 804, z: 372, heading: 228, hour: 13.0, note: 'roadside in the trees, midday' },
 ]
 
 /**
