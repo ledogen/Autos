@@ -601,7 +601,7 @@
       transition: background 0.1s, color 0.1s;
     }
     #mission-panel button:hover, #scenario-panel button:hover, #run-end button:hover, #camp-panel button:hover:not(:disabled) { background: rgba(255,255,255,0.09); color: var(--text-bright); border-color: var(--line-hover); }
-    #camp-panel button:disabled { color: var(--text-faint); border-color: var(--line); cursor: default; }
+    #camp-panel button:disabled { cursor: default; }
     #camp-panel button .keycap { margin: 0 7px 0 0; }   /* the back's key, before its word (.card-back's order) */
     #mp-accept, #cp-prep-go { border-color: var(--accept); color: var(--accept-text); }
     #mp-decline { border-color: var(--line-control); color: var(--text-dim); }
@@ -635,27 +635,13 @@
       text-align: center;
       white-space: pre;
     }
-    /* FEAT-67: "abandon job", to the right of the run timer inside the same box. The HUD itself is
-       click-through; only this button takes the pointer. Muted red, armed (first click) goes hot. */
+    /* FEAT-67: "abandon job" (the paper look is the body.roamer #job-cancel rules). */
     #job-cancel {
-      pointer-events: auto;
-      margin-left: 14px;
       vertical-align: 2px;
-      font-family: var(--font);
-      font-size: 12px;
-      padding: 2px 8px;
-      min-width: 14ch;   /* same width armed or not, so the timer text never shifts */
-      background: rgba(120, 32, 26, 0.55);
-      border: 1px solid var(--bad-line);
-      border-radius: 3px;
-      color: var(--bad-text);
-      cursor: pointer;
+      min-width: 14ch;   /* same width armed or not */
     }
-    #job-cancel:hover { background: rgba(160, 44, 34, 0.75); color: var(--text-bright); }
-    #job-cancel.armed { background: var(--bad); border-color: var(--bad-text); color: var(--text-bright); }
     /* moving: "park to abandon" — the button is inert until the brake is latched */
-    #job-cancel.unparked, #job-cancel.unparked:hover { background: rgba(0, 0, 0, 0.35); border-color: var(--line); color: var(--text-body); cursor: default; }
-    #job-cancel .keycap { margin-right: 0.4em; }
+    #job-cancel.unparked, #job-cancel.unparked:hover { background: rgba(0, 0, 0, 0.35); border-color: var(--line); cursor: default; }
     #mission-hud .mh-count { font-size: 44px; color: var(--key); }
 
     /* FEAT-63: the GPS re-plan indicator. Bottom-right and quiet — it reports that help is on the
@@ -665,7 +651,7 @@
     /* FEAT-170: hold M to skip the opening — bottom-left (the cluster owns bottom-right), over the cards (z 96),
        shown while the opening can be skipped. The bar fills over the hold (main.js SKIP_HOLD_MS). */
     #skip-hint {
-      position: fixed; left: 18px; bottom: 18px; z-index: 96;
+      position: fixed; z-index: 96;
       background: var(--hud-bg); border: 1px solid var(--line); padding: 6px 12px 8px;
       font: 12px var(--font); color: var(--text-dim);
     }
@@ -725,9 +711,9 @@
     .card-back:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--line-hover); }
     .card-back .keycap { margin: 0; }
 
-    /* FEAT-50: the PUMP FACE — styled after the island's own gauge face (gas-pump.glb): a black
-       bezel, a red GASOLINE band, a cream face, and mechanical drum registers, white figures on
-       black wheels. The drums are 0–9 strips slid by translateY from main.js (_setDrums); the face
+    /* FEAT-50: the PUMP FACE — styled after the island's own gauge face (gas-pump.glb): a bezel, a
+       GASOLINE band, a face (their colours: the body.roamer rules below), and mechanical drum registers,
+       white figures on black wheels. The drums are 0–9 strips slid by translateY from main.js (_setDrums); the face
        only owns the look. Bottom-center, above the prompt line, while the pump is open and for the
        receipt's hold after. */
     #pump-display {
@@ -735,16 +721,16 @@
       transform: translateX(-50%) translateY(16px) scale(0.96);
       opacity: 0; pointer-events: none;
       transition: opacity 0.25s ease, transform 0.25s cubic-bezier(.2, 1.4, .4, 1);
-      background: #e9dfc4; border: 6px solid #141414; border-radius: 10px;
+      border: 6px solid; border-radius: 10px;
       box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.25);
-      width: 280px; font-family: var(--font); color: #1b1b1b; overflow: hidden;
+      width: 280px; font-family: var(--font); overflow: hidden;
     }
     #pump-display.on { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
     #pump-display.receipt { transition: opacity 1.2s ease 1.2s, transform 0.25s; }
     #pump-display.receipt.on { opacity: 0.94; }
     #pump-display .pd-band {
-      background: #c4302a; color: #fff6e6; font: bold 15px/1 var(--font); letter-spacing: 6px;
-      text-align: center; padding: 6px 0 5px; border-bottom: 3px solid #141414;
+      font: bold 15px/1 var(--font); letter-spacing: 6px;
+      text-align: center; padding: 6px 0 5px;
     }
     #pump-display .pd-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 2px; }
     #pump-display .pd-label { font: bold 13px/1 var(--font); letter-spacing: 2px; }
@@ -763,10 +749,10 @@
     @keyframes pd-bounce { 0% { transform: translateY(0); } 35% { transform: translateY(2px); } 100% { transform: translateY(0); } }
     #pump-display .pd-foot {
       display: flex; justify-content: space-between; margin: 8px 14px 0; padding: 5px 8px;
-      background: #141414; color: #ffcf6a; font: bold 12px/1.2 var(--font); letter-spacing: 1px; border-radius: 3px;
+      font: bold 12px/1.2 var(--font); letter-spacing: 1px; border-radius: 3px;
     }
-    #pump-display .pd-hint { padding: 8px 10px 9px; text-align: center; font-size: 12px; color: #3a3226; }
-    #pump-display .pd-hint .keycap { color: #1b1b1b; border-color: #6b6150; background: rgba(0, 0, 0, 0.06); }
+    #pump-display .pd-hint { padding: 8px 10px 9px; text-align: center; font-size: 12px; }
+    #pump-display .pd-hint .keycap { background: rgba(0, 0, 0, 0.06); }
     /* FEAT-342 stage 6 (DEC-551, DEC-560): the 2D face on the Roamer palette: paper and ink, two stars on the band, a blue rule under it.
        The drums are untouched, and so is the 3D pump. */
     body.roamer #pump-display { background: var(--r-paper); border-color: var(--r-ink); color: var(--r-ink); }
@@ -822,36 +808,27 @@
       z-index: 88;
       pointer-events: none;
       display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
     }
-    #hud-icons { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; margin-top: 4px; }
     .hud-row { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; }
     /* The icon chip. Three states: backgrounded (default — can't act on it right now), .ready (one
        press away) and .on (open, or asking to be looked at). The trigger key is drawn on the chip's
        lower-left corner so the binding is learnable before it is ever needed. */
     .hud-icon {
       position: relative; pointer-events: auto; cursor: pointer; box-sizing: border-box;
-      width: 46px; height: 46px; padding: 4px 5px;
-      background: var(--hud-bg); border: 1px solid var(--line); border-radius: 8px;
       opacity: 0.35; transition: opacity 0.4s, border-color 0.4s;
     }
     .hud-icon.ready { opacity: 0.75; }
     .hud-icon.on, .hud-icon:hover { opacity: 1; }
-    .hud-icon { color: var(--text-bright); }   /* the symbols are drawn in currentColor (FEAT-342) */
-    .hud-icon svg { width: 100%; height: 100%; display: block; }
+    .hud-icon svg { display: block; }
     /* The key tab: one size and shape for every chip, whatever the label (V, Tab, a pad button),
        so the tabs line up down the column (owner, 2026-10-21). On the pad they go: the whole column
        is one B-hold menu, and #hud-b-hint says so once. */
     .hud-icon .keycap {
-      position: absolute; left: -9px; bottom: -8px; margin: 0; box-sizing: border-box;
-      display: flex; align-items: center; justify-content: center; width: 32px; height: 22px; padding: 0;
-      font-size: 14px; line-height: 1; background: #1b2026;
+      left: -9px; bottom: -8px; box-sizing: border-box;
+      display: flex; align-items: center; justify-content: center;
     }
     body.pad-on .hud-icon .keycap { display: none; }
-    #hud-b-hint { display: none; align-items: center; gap: 6px; font: 12px var(--font); color: var(--text-dim);
-      letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+    #hud-b-hint { align-items: center; gap: 6px; }
     body.pad-on #hud-b-hint { display: flex; }
     #hud-b-hint .kc-round { color: var(--text); }
     #hud-b-hint .hud-icon { display: flex; align-items: center; gap: 6px; width: auto; height: auto; padding: 0; background: none; border: 0; opacity: 1; cursor: default; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-shadow: inherit; }
@@ -863,10 +840,8 @@
        owns the .locked flag; a press while locked pulses the sign (.hint). Each row keeps the
        icon's width so nothing beside an icon can widen the zone. Frameless (owner, 2026-10-21): the
        stencil alone marks it, and its icons line up with the camp icon below. */
-    #park-zone { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+    #park-zone { position: relative; }
     #park-zone .hud-row { width: 46px; justify-content: flex-start; }
-    /* Inventory on top whatever order the screens are built in (owner, 2026-10-21). */
-    #park-zone #inv-dock { order: -1; }
     #park-zone .hud-row > * { flex-shrink: 0; }
     /* The sign is a stencil: P-A-R-K in frameless block capitals stacked top to bottom over the
        zone, in front of its icons to say they are shut (owner, 2026-10-21; was a blue badge with the
@@ -927,20 +902,15 @@
       font-size: 14px;
       color: var(--text);
       text-align: right;
-      line-height: 1.5;
     }
     #run-hud .rh-money { font-size: 18px; color: var(--money); }
-    /* R-21 (owner, 2026-10-24, tentative): deeds are a currency — one color everywhere, the story blue.
-       Revert = this line back to var(--key) and the .mp-deed rule below. */
-    #run-hud .rh-deeds { color: var(--accent-story); }
-    #run-hud .rh-clock { color: var(--text-dim); letter-spacing: 1px; }
 
     /* FEAT-342 (DEC-555, DEC-559): the SCROLLER, one geometry for rank, energy and hunger. A label, then a tape of equal-width
        cells (a state each, painted from day.js / economy.js colors, white word on them) sliding under a fixed small arrow.
        main.js places the tape per frame with tapeX (rank-timer.js); the creep toward the next cell is the only warning.
        --sc-cell and --sc-view are the pixel sizes tapeX is given (main.js TAPE_CELL_W / TAPE_VIEW_W) — keep in step. */
     .sc { --sc-cell: 79px; --sc-view: 251px; display: flex; align-items: flex-end; height: 32px; font: 13px var(--font); color: var(--text); }
-    .sc-l { flex: none; width: 76px; height: 22px; padding-left: 12px; line-height: 22px; color: var(--text-dim); text-transform: uppercase; }
+    .sc-l { flex: none; width: 76px; padding-left: 12px; text-transform: uppercase; }
     .sc-v { position: relative; overflow: hidden; flex: none; width: var(--sc-view); height: 32px; }
     .sc-arrow { position: absolute; left: calc(50% - 7px); top: 0; border: 7px solid transparent; border-top: 9px solid var(--text-bright); border-bottom: 0; }
     .sc-tape { position: absolute; left: 0; top: 10px; display: flex; /* no transition: the per-frame transform IS the animation */ }
@@ -956,13 +926,9 @@
     /* The column under the mission readout: the rank timer, then the job's due time (FEAT-113).
        Each child shows and hides on its own; the stack keeps the due line tucked under the rank. */
     #job-stack {
-      position: fixed;
       top: 60px;    /* clears the one-line mission readout (16 px type + padding + border) */
       left: 0; right: 0;
-      width: fit-content;
-      margin: 0 auto;
-      display: flex; flex-direction: column; align-items: center;
-      z-index: 88;
+      display: flex; flex-direction: column;
       pointer-events: none;
     }
     #rank-timer {
@@ -977,12 +943,12 @@
        the scroller's creep is the warning. In the run readout's own box so it reads against the sky; main.js _updateJobPromise
        writes the rows. */
     #job-promise {
-      display: none; margin-top: 6px; padding: 4px 12px;
-      background: var(--hud-bg); border: 1px solid var(--line);
+      display: none;
+      border: 1px solid var(--line);
       font-family: var(--font); font-size: 13px; color: var(--text); text-align: left;
       font-variant-numeric: tabular-nums;   /* BUG-245: a ticking clock keeps its width */
     }
-    #job-promise .jp-row { display: flex; align-items: center; gap: 8px; line-height: 22px; }
+    #job-promise .jp-row { align-items: center; gap: 8px; }
     #job-promise .jp-l { min-width: 7ch; font-size: 11px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: var(--text-body); }
     /* R-23: the readout turns red for bad news — CARGO DESTROYED, LOAD LOST, OUT OF TIME — and pops once. */
     #mission-hud.mh-bad, #paper-hud.mh-bad {
@@ -990,25 +956,18 @@
       animation: rt-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
     }
     /* FEAT-139: fragile's felt-g bar. The fill scales by per-frame transform, never a transition. */
-    #job-g { display: none; margin-top: 8px; gap: 18px; font-family: var(--font); color: var(--text); }
-    #job-g.on { display: flex; }   /* main.js _updateFragileG; the bars' values are custom properties (--jg-v fill, --jg-pos mark, --jg-h health %) so Roamer can lay the same nodes out flat */
-    #job-g .jg-r { display: none; }
-    #job-g .jg-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    #job-g .jg-val { font-size: 14px; margin-top: -2px; }
+    #job-g { display: none; gap: 18px; font-family: var(--font); color: var(--text); }   /* main.js _updateFragileG shows it (.on); the bars' values are custom properties (--jg-v fill, --jg-pos mark, --jg-h health %) */
+    #job-g .jg-col { flex-direction: column; align-items: center; gap: 6px; }
     #job-g .jg-mark span {
-      position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
-      font-family: var(--font); font-size: 12px; white-space: nowrap;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.8);
+      position: absolute;
+      font-family: var(--font); white-space: nowrap;
     }
     #job-g .jg-floor span { color: var(--warn); }
     #job-g .jg-ten span { color: var(--text-bright); }
     #job-g .jg-break span { color: var(--bad-text); }
-    #job-g .jg-bar { position: relative; width: 12px; height: 90px; background: var(--hud-bg); border: 1px solid var(--line-control); }
-    #job-g .jg-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: var(--text); transform-origin: bottom; transform: scaleY(var(--jg-v, 0)); }
-    #job-g .jg-fill[data-band=warn] { background: var(--warn); }
-    #job-g .jg-fill[data-band=bad] { background: var(--bad); }
-    #job-g .jg-health { background: color-mix(in oklch, var(--money) calc(var(--jg-h, 100) * 1%), var(--bad)); }
-    #job-g .jg-mark { position: absolute; left: -4px; right: -4px; height: 2px; bottom: calc(var(--jg-pos, 0) * 100% - 1px); }
+    #job-g .jg-bar { position: relative; }
+    #job-g .jg-fill { position: absolute; left: 0; bottom: 0; }
+    #job-g .jg-mark { position: absolute; }
     #job-g .jg-floor { background: var(--warn); }
     #job-g .jg-ten { background: var(--text-bright); }
     #job-g .jg-break { background: var(--bad); }
@@ -1016,10 +975,6 @@
       from { opacity: 0; scale: 0.5 1.4; }
       60%  { scale: 1.06 0.94; }
       to   { opacity: 1; scale: 1; }
-    }
-    #job-g .rt-label {
-      font-size: 12px; font-weight: bold; letter-spacing: 1px; color: var(--text-body); text-transform: uppercase;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.8);
     }
     /* The offer's bonus gate: a gold line through the tape where the bonus lapses. Goes gray once it has gone past. */
     #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); box-shadow: 0 0 1px #000; }
@@ -1164,9 +1119,6 @@
       opacity: 0;
       transition: opacity 1s ease;
     }
-    #ignition-hint .k { color: var(--key); }
-    #machine-word { color: var(--warn); }
-    #machine-word.bad { color: var(--bad); }
     /* BUG-204: the strip's rows never sit on the job stack (rank bar and tile, promise lines, a fragile load's bars,
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
@@ -1216,17 +1168,13 @@
        The tent icon is a National Park Service road-sign pictogram: white tent stencil on NPS
        brown. It lives in the top-right icon column (#hud-dock); its card carries the vibe bar. */
     #camp-row { display: none; }
-    #camp-icon { background: #6b4423; border-color: #8a6440; }
-    #camp-icon.on { border-color: var(--camp); }
-    /* The "looking for a campsite" card, beside the tent. Yellow to match the map's camping casing. */
+    /* The "looking for a campsite" card, beside the tent. */
     #camp-prompt {
       display: none;
       background: var(--hud-bg);
-      border: 1px solid var(--camp);
       padding: 4px 14px;
       font-family: var(--font);
       font-size: 16px;
-      color: var(--camp-text);
       /* NO white-space:pre here (unlike #poi-prompt): the children are block elements, and pre
          renders the markup's own newlines between them as literal blank lines — which is exactly
          the mystery height the owner screenshotted on 2026-07-31. */
@@ -1300,7 +1248,6 @@
     /* The zero tick: left of it is sleep debt (hours owed), right of it is energy in hand. */
     .energy-bar .ezero {
       position: absolute; top: -1px; bottom: -1px; width: 1px;
-      background: #aab4be;
     }
 
     /* Full-screen fade behind the make-camp chore and the night. Plain black, above the panels,
@@ -1343,15 +1290,10 @@
     .cp-dim { color: var(--text-dim); }
     .cp-warn { color: var(--warn-text); }   /* BUG-209: a refused cook */
     .cp-ok { color: var(--money); } .cp-no { color: var(--bad-text); }   /* FEAT-326 prep list: met / not met */
-    /* The confirm face's stats line. The judgement words wear the vibe bar's colors (see the
-       color-code note on .vseg-*) so the reader can tie a word to a segment; the vibe number
-       itself is neutral white because it is the sum of all four. */
+    /* The confirm face's stats line. The judgement words (.cp-flat / -view / -trees / -water, the body.roamer rules) wear the
+       vibe bar's colors so the reader can tie a word to a segment; the vibe number itself is neutral because it is the sum of all four. */
     .cp-stat  { color: var(--text-bright); }
     .cp-perk  { color: var(--text-body); }   /* FEAT-312: the packed gear's lines under the site stats */
-    .cp-flat  { color: #e8d44a; }
-    .cp-view  { color: #b98ae0; }
-    .cp-trees { color: #7fd86a; }
-    .cp-water { color: #4aa8d8; }
     .mp-diamond text { font: 700 12px var(--font); fill: rgba(0, 0, 0, 0.85); }
     /* FEAT-342 (DEC-546..560, UI-STYLE.md section 8): the Roamer job card on #mission-panel and #paper-panel. Paper with an ink
        border, an olive band, a double rule, a table. Sizes are the mock-ups' x 1.23 snapped to the type scale. Result cards,
@@ -1570,7 +1512,7 @@
     body.roamer #park-zone { display: contents; }
     body.roamer #jobdet-row { order: 1; }
     body.roamer #dmg-dock { order: 2; }
-    body.roamer #park-zone #inv-dock { order: 3; }   /* beats `#park-zone #inv-dock { order: -1 }` */
+    body.roamer #park-zone #inv-dock { order: 3; }
     body.roamer #hud-icons > #hud-b-hint { order: 4; }
     body.roamer #camp-row { order: 5; }
     body.roamer #recovery-row { order: 6; }
@@ -1652,26 +1594,23 @@
        offset, and the strip that uncovers must read as more sheet, not as a gutter. flex-basis 0 + min-width 0: a
        canvas's intrinsic width is its backing size, which must never decide the layout. */
     #map2d { flex: 1 1 0; min-width: 0; height: 100%; display: block; background: #cfe2bd; cursor: grab; }
-    #map-side { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; background: var(--card-bg);
-                border-left: 1px solid var(--line-card); font-family: var(--font); font-size: 14px; color: var(--text-body); }
-    #map-list-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px 8px; font-size: 12px; }
-    /* The list's two tabs (pad X or Q swap them, a click too): the one showing carries the story accent. */
-    #map-list-head .ml-tab { color: var(--text-faint); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; margin-right: 10px;
+    #map-side { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; font-family: var(--font); }
+    #map-list-head { display: flex; justify-content: space-between; }
+    /* The list's two tabs (pad X or Q swap them, a click too). */
+    #map-list-head .ml-tab { letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
                              transition: color 0.1s; }
-    #map-list-head .ml-tab:hover { color: var(--text-bright); }
-    #map-list-head .ml-tab.on { color: var(--accent-story); }
     /* The run HUD's clock, repeated: the window covers the HUD on a small screen, and the clock is where a job's due
        time is read while weighing offers (owner, 2026-10-15). */
-    #map-clock { color: var(--text-dim); letter-spacing: 1px; white-space: nowrap; }
+    #map-clock { white-space: nowrap; }
     #map-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-    #map-list .ml-row { display: flex; align-items: center; gap: 8px; padding: 6px 14px; cursor: pointer;
-                        border-left: 2px solid transparent; transition: background-color 0.1s, border-color 0.1s; }
-    #map-list .ml-row.on { background: rgba(255,255,255,0.2); border-left-color: var(--accent-system); color: var(--text-bright); }   /* FEAT-305: lighter (was 0.09), more contrast */
+    #map-list .ml-row { display: flex; align-items: center; gap: 8px; cursor: pointer;
+                        transition: background-color 0.1s, border-color 0.1s; }
+    #map-list .ml-row.on { border-left-color: var(--accent-system); }
     #map-list .ml-fams { flex: 0 0 auto; display: flex; gap: 3px; }
-    #map-list .ml-fams i { width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid rgba(0,0,0,0.6); }
+    #map-list .ml-fams i { transform: rotate(45deg); }
     #map-list .ml-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #map-list .ml-dist { flex: 0 0 auto; color: var(--text-dim); }
-    #map-list .ml-none { padding: 6px 14px; color: var(--text-faint); font-size: 12px; }
+    #map-list .ml-none { padding: 6px 14px; font-size: 12px; }
     /* FEAT-211 Shopping: a shop's header wraps its pump price / new-stock line under its name; its items, open, sit
        indented under it, each wrapping whole (name and price, condition and how long it stays, the flavor text). */
     #map-list .ml-shop, #map-list .ml-item { flex-wrap: wrap; row-gap: 2px; }
@@ -1679,13 +1618,12 @@
     #map-list .ml-sub, #map-list .ml-desc { flex: 1 0 100%; font-size: 12px; color: var(--text-dim); }
     #map-list .ml-shop .ml-sub { padding-left: 18px; }
     #map-list .ml-item, #map-list .ml-in { padding-left: 32px; }
-    #map-list .ml-desc { color: var(--text-faint); }
-    #map-list .ml-price { flex: 0 0 auto; color: var(--money); }
+    #map-list .ml-price { flex: 0 0 auto; }
     #map-list .ml-bar { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: 1px; border: 1px solid var(--line-control); }
     #map-list .ml-bar i { display: block; height: 100%; }
-    /* FEAT-342 (DEC-566, map pick 11a; spec wip/feat-342/mocks/MapSide.dc.html): the list column on the Roamer palette in a story run. Paper,
+    /* FEAT-342 (DEC-566, map pick 11a; spec wip/feat-342/mocks/MapSide.dc.html): the list column on the Roamer palette (everywhere, DEC-637). Paper,
        an olive band holding the two tabs (the showing one a paper tab) and the clock, the double rule, ruled rows. The legend under it is
-       drawn on a canvas (map2d.js _drawLegend), which reads the same tokens. Free roam (no body.roamer) keeps the AUTOS look. */
+       drawn on a canvas (map2d.js _drawLegend), which reads the same tokens. */
     body.roamer #map-side { background: var(--r-paper); border-left: 2px solid var(--r-ink); color: var(--r-ink); font-size: 13px; }
     body.roamer #map-list-head { align-items: stretch; padding: 0; background: var(--r-olive); color: var(--r-white); font-size: 13px; font-weight: 800; letter-spacing: 1px; }
     body.roamer #map-list-head > span:first-child { display: flex; }
