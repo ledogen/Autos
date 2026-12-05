@@ -377,7 +377,7 @@ const CSS = `
   background: transparent; border: 1px solid var(--line-control); border-left: 3px solid; border-radius: 3px;
   padding: 4px 7px; cursor: pointer; transition: background 0.1s, border-color 0.1s; }
 #dmg-screen .ds-pbtn:hover:not(:disabled) { background: rgba(255,255,255,0.09); border-color: var(--line-hover); }
-#dmg-screen .ds-pbtn.ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }   /* doubled class: beats :hover:not(:disabled) (the paper rule had body.roamer for that) */
+#dmg-screen .ds-pbtn.ds-pbtn.on { font-weight: 800; border-color: var(--r-ink); background: color-mix(in srgb, var(--r-ink) 12%, transparent); }   /* doubled class: beats :hover:not(:disabled) */
 #dmg-screen .ds-pbtn:disabled { opacity: 0.4; cursor: default; }
 #dmg-screen .ds-pbtn.ok { border-left-width: 1px; }
 #dmg-screen .ds-pbtn.ok { display: flex; align-items: center; gap: 6px; border-color: var(--accept); color: var(--accept-text); }
