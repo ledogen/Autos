@@ -28,11 +28,48 @@ await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?no
 if (!await until(() => js('window.__rsReady === true'), 180000)) { console.error('FAIL: world never ready'); cleanup(); process.exit(1) }
 await client.cmd('Page.bringToFront')
 await sleep(3000)
+// Hide every page element that is not the canvas or one of its ancestors (HUD, gauges, debug text, lil-gui, stats).
+await js(`(() => {
+  const keep = new Set(); for (let e = window.__renderer().domElement; e; e = e.parentElement) keep.add(e)
+  for (const e of keep) for (const c of e.parentElement ? e.parentElement.children : []) if (!keep.has(c)) c.style.setProperty('display', 'none', 'important')
+})()`)
+// Front three-quarter view, body about half the frame: the chase camera looks along the truck's heading, so read that,
+// then park the freecam 6 m ahead and 3.5 m to the side of the truck, 1.6 m up, looking at the body.
+const frame = `(() => {
+  const c = window.__car(), d = new (window.__cam().position.constructor)()
+  window.__cam().getWorldDirection(d)
+  const h = Math.hypot(d.x, d.z), fx = d.x / h, fz = d.z / h, sx = -fz, sz = fx   // forward, and its right-hand side
+  const ox = c.x + fx * 6 + sx * 3.5, oz = c.z + fz * 6 + sz * 3.5, oy = c.y + 1.6
+  const dx = c.x - ox, dy = (c.y + 0.3) - oy, dz = c.z - oz
+  window.__view(ox, oy, oz, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)))
+})()`
+await js(frame)
+const shots = []
 for (const p of FACTORY_PAINTS) {
-  await js(`window.__bodyColor(${JSON.stringify(p.hex)})`)
-  await sleep(1200)
+  await js(`window.__bodyColor(${JSON.stringify(p.hex)}); window.sky.setTimeOfDay(13)`)   // ~1 pm, set again each shot in case the clock pushed
+  await sleep(1500)
   const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 })
   writeFileSync(join(out, `${p.id}.png`), Buffer.from(s.result.data, 'base64'))
+  shots.push(s.result.data)
   console.log(`${p.id} ${p.name} (${p.code}) ${p.hex}`)
 }
+// sheet.png: the seven shots as centre-cropped tiles side by side, labelled name / code / hex, drawn in the page's own canvas.
+const sheet = await client.evalJS(`(async () => {
+  const shots = ${JSON.stringify(shots)}, paints = ${JSON.stringify(FACTORY_PAINTS)}
+  const TW = 400, TH = 450, LH = 64
+  const cv = document.createElement('canvas'); cv.width = TW * paints.length; cv.height = TH + LH
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height)
+  for (let i = 0; i < paints.length; i++) {
+    const im = new Image(); im.src = 'data:image/png;base64,' + shots[i]; await im.decode()
+    const sh = im.height, sw = Math.round(sh * TW / TH), sx = Math.round((im.width - sw) / 2)
+    g.drawImage(im, sx, 0, sw, sh, i * TW, 0, TW, TH)
+    g.fillStyle = '#000'; g.font = '16px monospace'; g.textBaseline = 'top'
+    g.fillText(paints[i].name, i * TW + 8, TH + 6); g.fillText(paints[i].code + '  ' + paints[i].hex, i * TW + 8, TH + 28)
+    g.fillStyle = paints[i].hex; g.fillRect(i * TW + 8, TH + 48, 60, 10)
+  }
+  return cv.toDataURL('image/png').split(',')[1]
+})()`)
+if (sheet.err) { console.error('FAIL sheet: ' + sheet.err); cleanup(); process.exit(1) }
+writeFileSync(join(out, 'sheet.png'), Buffer.from(sheet.val, 'base64'))
+console.log('sheet.png written')
 cleanup(); vite.kill(); process.exit(0)
