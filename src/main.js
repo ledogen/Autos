@@ -2923,6 +2923,7 @@ _gui.add(_fogState, 'disabled').name('Disable fog').onChange((v) => {
 // Body paint color picker (visual-model) — recolors the imported truck's paint coat live.
 const _bodyColor = { color: '#2f6da4' }
 _gui.addColor(_bodyColor, 'color').name('Body color').onChange((v) => setBodyColor(v))
+window.__bodyColor = setBodyColor   // dev handle — test/feat241-sheet.mjs paints the truck in each factory paint
 
 // FEAT-59 acceptance proof: spawn the news-roll 3 m ahead of the vehicle, seated on the ground.
 // The real consumer is the newspaper-delivery mission (throw arc lives there, not here).
