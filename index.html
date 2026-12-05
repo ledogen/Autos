@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>AUTOS</title>
+  <title>The Roamer</title>   <!-- FEAT-365: the game's name, typed here ONCE (main.js GAME_TITLE reads it); a working title, DEC-634 -->
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
   <style>
     /* UI-STYLE.md (.planning/research/) — the token palette. Every text, line and meaning color in
@@ -19,10 +19,9 @@
       descent-override: 23.6%;
       line-gap-override: 0%;
     }
-    /* FEAT-342 (DEC-546..560): the AUTOS token set below is the engine's and stays on the main menu, free roam, the pause
-       menu and settings; the pause / main-menu containers re-state it under body.roamer so the Roamer block after it
-       (UI-STYLE.md "Roamer") does not reach them (DEC-548). */
-    :root, body.roamer :is(#pause-menu, #main-menu) {
+    /* FEAT-342 (DEC-546..560): the dark token set below stays on free roam's HUD and cards. The menu screens take the
+       paper set (FEAT-365, DEC-635): see the Roamer block after it. */
+    :root {
       --font: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
       /* surfaces + lines */
       --hud-bg: rgba(0, 0, 0, 0.6);
@@ -57,8 +56,10 @@
       --r-mustard: #A8862A; --r-orange: #B5622A; --r-rule: #C9BFA6; --r-white: #ffffff; --r-dr-gap: 1.5px;
     }
     /* body.roamer is on while a story run is live (main.js onRegionLive .. onRegionExit; scenarios count). It re-points the
-       AUTOS tokens at the Roamer palette so story CSS flips without per-rule edits. Every Roamer rule is prefixed with it. */
-    body.roamer {
+       dark tokens at the Roamer palette so story CSS flips without per-rule edits. Every Roamer rule is prefixed with it.
+       FEAT-365 (DEC-635): the menu screens (boot splash, main menu with its new-game and settings pages, seed prompt, load
+       caption, pause) are paper ALWAYS, in free roam too: the same re-point on their containers. */
+    body.roamer, #boot-loading, #main-menu, #story-seed-modal, #load-caption, #pause-menu {
       --hud-bg: var(--r-paper);  --card-bg: var(--r-paper);  --menu-bg: var(--r-paper);
       --line: var(--r-rule);  --line-card: var(--r-ink);  --line-control: var(--r-ink);  --line-hover: var(--r-olive);
       --text-bright: var(--r-ink);  --text: var(--r-ink);  --text-body: var(--r-ink);
@@ -101,7 +102,7 @@
       left: 50%;
       transform: translate(-50%, -50%);
       background: var(--menu-bg);
-      border: 1px solid var(--line-card);
+      border: 2px solid var(--line-card);   /* FEAT-365: a paper card's 2 px ink border (UI-STYLE.md section 8) */
       padding: 28px 40px;
       font-family: var(--font);
       font-size: 16px;
@@ -119,6 +120,8 @@
       text-transform: uppercase;
       margin-bottom: 6px;
     }
+    /* FEAT-365 (DEC-635): the pause card wears the paper card's olive band (UI-STYLE.md section 8), edge to edge over its padding. */
+    #pause-menu .pm-title { align-self: stretch; margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; }
     /* FEAT-296 (DEC-475): the code line never sets the box's width (inline-size containment: it counts as 0 wide); it
        stretches to the width the buttons set and wraps, so the pause box is as wide as on any other screen. */
     #pause-menu .pm-code { color: var(--text-faint); font-size: 12px; margin: -10px 0 4px; user-select: text;
@@ -135,7 +138,7 @@
       text-align: left;
       transition: background 0.1s, color 0.1s;
     }
-    #pause-menu button:hover, #towel-card button:hover, #tut-card button:hover {
+    #towel-card button:hover, #tut-card button:hover {
       background: rgba(255, 255, 255, 0.08);
       color: var(--text-bright);
       border-color: var(--line-hover);
@@ -150,7 +153,7 @@
     /* FEAT-184 (DEC-147): the intro's card — play the tutorial, or skip it. The towel card's shape. */
     #tut-card { max-width: 400px; }
     #towel-card p { margin: 0 0 6px; line-height: 1.5; text-align: center; }
-    /* FEAT-43: Story Mode seed prompt (minimal; full styling deferred to FEAT-41). */
+    /* FEAT-43: Story Mode seed prompt; a paper card since FEAT-365 (DEC-635). */
     #story-seed-modal {
       display: none;
       position: fixed;
@@ -158,7 +161,7 @@
       left: 50%;
       transform: translate(-50%, -50%);
       background: var(--menu-bg);
-      border: 1px solid var(--line-card);
+      border: 2px solid var(--line-card);
       padding: 26px 34px;
       font-family: var(--font);
       font-size: 14px;
@@ -173,15 +176,20 @@
       z-index: 215;
       min-width: 220px;
     }
-    #story-seed-modal .ss-title {
-      color: var(--accent-system);
+    #story-seed-modal .ss-title {   /* the paper card's olive band, edge to edge over the padding (FEAT-365) */
+      align-self: stretch;
+      margin: -26px -34px 4px;
+      padding: 12px 18px;
+      background: var(--r-olive);
+      color: var(--r-white);
+      font-weight: 800;
       font-size: 14px;
       letter-spacing: 2px;
       text-transform: uppercase;
     }
     #story-seed-modal .ss-label { color: var(--text-dim); font-size: 12px; }
     #story-seed-modal #ss-seed {
-      background: rgba(255, 255, 255, 0.06);
+      background: none;
       border: 1px solid var(--line-control);
       color: var(--text-bright);
       font-family: var(--font);
@@ -201,12 +209,7 @@
       cursor: pointer;
       transition: background 0.1s, color 0.1s;
     }
-    #story-seed-modal button:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-bright);
-      border-color: var(--line-hover);
-    }
-    #story-seed-modal #ss-start { border-color: #2f6da4; color: var(--accent-story); }
+    #story-seed-modal #ss-start { border-color: var(--accent-story); color: var(--accent-story); }
     #story-seed-modal .ss-hint { color: var(--text-faint); font-size: 12px; }
     /* BUG-56 / workstream C, owner ruling 2026-08-27: a seed the region check REFUSED. The seed and
        the loaded parameter set are not compatible, and the honest answer is to say so and ask for a
@@ -237,7 +240,7 @@
       display: flex;
       position: fixed;
       inset: 0;
-      background: #05070a;
+      background: var(--menu-bg);   /* FEAT-365: paper, was near-black */
       color: var(--text-body);
       font-family: var(--font);
       flex-direction: column;
@@ -255,8 +258,9 @@
     #boot-loading .sl-sub { font-size: 14px; color: var(--text-dim); }
 
     /* FEAT-41 main menu. Not opaque — the whole point is the stage behind it (src/stage.js): the
-       truck drop IS the background. A left-anchored scrim keeps the type legible against it while
-       leaving the front-left corner of the truck, which is the shot, in clear air on the right. */
+       truck drop IS the background. A left-anchored paper wash (FEAT-365: was a dark scrim) keeps the
+       ink type legible over the daylit land while leaving the front-left corner of the truck, which is
+       the shot, in clear air on the right. */
     #main-menu {
       display: flex;
       position: fixed;
@@ -269,14 +273,15 @@
       padding: 0 0 0 68px;
       font-family: var(--font);
     }
-    /* BUG-306: the scrim stays full-screen (the scroll box is 48 px shorter than the window); z-index -1 sits behind the content, inside #main-menu's own stacking context. */
+    /* BUG-306: the wash stays full-screen (the scroll box is 48 px shorter than the window); z-index -1 sits behind the content, inside #main-menu's own stacking context. */
     #main-menu::after {
       content: '';
       position: fixed;
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      background: linear-gradient(100deg, rgba(4,7,10,0.92) 0%, rgba(4,7,10,0.72) 38%, rgba(4,7,10,0.0) 56%);
+      background: linear-gradient(100deg, color-mix(in srgb, var(--r-paper) 92%, transparent) 0%,
+        color-mix(in srgb, var(--r-paper) 72%, transparent) 38%, transparent 56%);
     }
     #mm-root { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     #mm-save-note { color: var(--warn-text); font-size: 12px; margin: 0 0 4px 20px; }   /* caution, not failure (UI-STYLE); 20 px = a button's label */
@@ -333,7 +338,8 @@
     #mm-settings-panel.bindings > :not(#mm-bindings-panel) { display: none; }
     #mm-settings-panel.bindings > #mm-bindings-panel { display: flex; }
     #pause-menu #mm-bindings-panel { align-items: stretch; gap: 8px; }
-    #pause-menu #mm-settings-panel .mm-title { color: var(--accent-system); font-size: 14px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+    #pause-menu #mm-settings-panel .mm-title { font-size: 14px; letter-spacing: 2px; text-transform: uppercase;   /* the pause card's olive band (FEAT-365) */
+      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; }
     /* FEAT-41 run setup: World / Truck / Assists, then start. Same page-swap as settings. */
     #mm-setup-panel { display: none; flex-direction: column; gap: 2px; align-items: flex-start; }
     #main-menu.setup #mm-root { display: none; }
@@ -349,7 +355,7 @@
     .mm-group { color: var(--text-faint); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin: 14px 0 4px 18px; }
     #pause-menu .mm-group { margin: 8px 0 0 0; }
     #su-seed {
-      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); color: var(--text-bright);
+      background: none; border: 1px solid var(--line); color: var(--text-bright);
       font-family: var(--font); font-size: 16px; padding: 6px 10px; margin-left: 18px; width: 300px;
     }
     #su-code { color: var(--text-faint); font-size: 12px; margin: 4px 0 0 18px; }
@@ -358,8 +364,8 @@
     button.mm-sel > span { white-space: nowrap; }
     button.mm-sel .sel-val { color: var(--text-bright); }
     button.mm-sel .sel-val i { font-style: normal; color: var(--accent-system); padding: 0 6px; display: inline-block;
-      font-size: 1.35em; line-height: 1; vertical-align: -0.08em; transition: transform 0.08s, color 0.08s, text-shadow 0.08s; }
-    button.mm-sel .sel-val i:hover { transform: scale(1.45); color: #b6ffd9; text-shadow: 0 0 8px #00ff88; }
+      font-size: 1.35em; line-height: 1; vertical-align: -0.08em; transition: transform 0.08s; }
+    button.mm-sel .sel-val i:hover { transform: scale(1.45); }
     button.mm-sel .sel-val i:active { transform: scale(1.2); }
     /* A slider row: the same ◂ value ▸ selector, its value drawn as a bar (click the bar to set it). */
     button.mm-sel .sel-bar { display: inline-block; width: 50px; height: 6px; margin-right: 8px; vertical-align: middle;
@@ -380,12 +386,15 @@
     #cs-bindings td:first-child { color: var(--text-body); }
     /* FEAT-41 menu-nav.js: the keyboard/pad highlight, drawn exactly like hover. */
     #main-menu button.nav-focus { color: var(--text-bright); border-left-color: var(--accent-system); padding-left: 26px; }
-    #pause-menu button.nav-focus, #towel-card button.nav-focus, #tut-card button.nav-focus, #story-seed-modal button.nav-focus {   /* BUG-119: the towel card drew no highlight */ background: rgba(255, 255, 255, 0.08); color: var(--text-bright); border-color: var(--line-hover); }
+    #towel-card button.nav-focus, #tut-card button.nav-focus {   /* BUG-119: the towel card drew no highlight */ background: rgba(255, 255, 255, 0.08); color: var(--text-bright); border-color: var(--line-hover); }
     input.nav-focus { border-color: var(--accent-system) !important; outline: none; }
     /* BUG-300 (owner 2026-12-03: the tutorial skip hover is "really weak"): on the Roamer paper a white 8 % fill is invisible (ink text
        and a cream card stay as they are; only the border moved ink to olive). Hover and the pad highlight are one look: an ink fill, paper
-       text, the pump-display's foot band. Covers the pause menu, towel card, tutorial card and story seed modal in a story run. */
-    body.roamer :is(#pause-menu, #towel-card, #tut-card, #story-seed-modal) button:is(:hover, .nav-focus):not(:disabled) { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-ink); }
+       text, the pump-display's foot band. Covers the towel and tutorial cards in a story run, and the pause menu and story seed modal
+       always (FEAT-365: they are paper outside a run too). */
+    :is(#pause-menu, #story-seed-modal, body.roamer #towel-card, body.roamer #tut-card) button:is(:hover, .nav-focus):not(:disabled):not(.mm-sel) { background: var(--r-ink); color: var(--r-paper); border-color: var(--r-ink); }
+    /* FEAT-365: a settings selector row in the pause card keeps ink type (its value, arrows, bar and plot would vanish on an ink fill): a 10 % ink tint, the damage screen's row hover. */
+    #pause-menu button.mm-sel:is(:hover, .nav-focus) { background: color-mix(in srgb, var(--r-ink) 10%, transparent); color: var(--r-ink); border-color: var(--r-ink); }
     /* FEAT-133: the in-game cards each style their buttons their own way, so the pad's highlight is an
        outline that reads on all of them (light paper cards and dark screens alike). */
     #mission-panel .nav-focus, #paper-panel .nav-focus, #scenario-panel .nav-focus, #camp-panel .nav-focus,
@@ -404,7 +413,7 @@
     }
 
     /* FEAT-41: while the stage owns the screen, the in-world chrome must be off it — the menu's
-       scrim is deliberately transparent on the right, so anything left standing (the gauge cluster,
+       wash is deliberately transparent on the right, so anything left standing (the gauge cluster,
        lil-gui, stats) would sit on top of the shot. !important so a later inline
        style.display from main.js cannot leak a panel onto the menu, and so simply dropping the class
        restores every element's own display without main.js re-asserting any of them. */
@@ -428,7 +437,8 @@
       gap: 8px;
       padding: 26px 40px 34px;
       font-family: var(--font);
-      background: linear-gradient(to top, rgba(4,7,10,0.94) 0%, rgba(4,7,10,0.72) 55%, rgba(4,7,10,0) 100%);
+      background: linear-gradient(to top, color-mix(in srgb, var(--r-paper) 94%, transparent) 0%,
+        color-mix(in srgb, var(--r-paper) 72%, transparent) 55%, transparent 100%);   /* FEAT-365: paper, was a dark fade */
     }
     #load-caption .sl-title {
       color: var(--accent-system);
@@ -1829,7 +1839,7 @@
   <!-- PERF-30 boot splash. Painted the instant the HTML parses; taken down by the menu stage's
        first rendered frame (src/stage.js onFirstFrame), so it never lifts onto an empty canvas. -->
   <div id="boot-loading">
-    <div class="sl-title">autos</div>
+    <div class="sl-title">loading</div>   <!-- FEAT-365: no name here; the splash paints before main.js can read GAME_TITLE -->
     <div class="sl-sub">warming up&hellip;</div>
   </div>
 
@@ -1837,7 +1847,7 @@
        buttons never live in WebGL, the truck never lives in the DOM. -->
   <div id="main-menu">
     <div id="mm-root">
-      <div class="mm-title">autos</div>
+      <div class="mm-title" id="mm-title"></div>   <!-- FEAT-365: filled from <title> by main.js (GAME_TITLE) -->
       <button id="mm-continue" style="display:none">continue</button>   <!-- FEAT-42: only while a run is saved -->
       <button id="mm-new">new game</button>   <!-- FEAT-156: the game mode is a row on the new-game page -->
       <button id="mm-settings">settings</button>

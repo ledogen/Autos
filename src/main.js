@@ -1671,6 +1671,11 @@ let _worldInit = false
 let _resolveWorldReady
 const _worldReady = new Promise((res) => { _resolveWorldReady = res })
 
+// FEAT-365 (DEC-635): the game's name is typed ONCE, in index.html's <title> (the tab has it before any JS runs);
+// the main menu's title reads it from there. "The Roamer" is a working title (DEC-634: not settled).
+const GAME_TITLE = document.title
+document.getElementById('mm-title').textContent = GAME_TITLE
+
 document.getElementById('ss-start')?.addEventListener('click', () => _startStory(_resolveSeed(document.getElementById('ss-seed')?.value)))
 
 // ── FEAT-41: run setup + settings ────────────────────────────────────────────────────────────────
