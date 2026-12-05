@@ -1453,7 +1453,7 @@ function _paintAlerts (dt) {
   if (stack) new ResizeObserver(() => {
     const h = stack.offsetHeight
     // FEAT-342: in the Roamer job block (bottom left) the stack is off the strip's way, so nothing is anchored under it.
-    if (h > 0 && !document.body.classList.contains('roamer')) document.body.style.setProperty('--job-stack-b', `${stack.offsetTop + h + 8}px`)
+    if (h > 0 && !stack.closest('#job-block')) document.body.style.setProperty('--job-stack-b', `${stack.offsetTop + h + 8}px`)
     else document.body.style.removeProperty('--job-stack-b')
   }).observe(stack)
 }
@@ -9639,7 +9639,7 @@ const storySystem = new StorySystem({
    */
   onRegionLive: (center, radius) => {
     if (!center) return
-    document.body.classList.add('roamer'); _mountRoamerHud(true)   // FEAT-342 (DEC-547): the Roamer storyline's look; scenarios are story runs too. Off in onRegionExit.
+    _mountRoamerHud(true)   // FEAT-342: the job block's LAYOUT is a story run's (scenarios too); the paper look is always on (DEC-637, body.roamer in index.html). Off in onRegionExit.
     // FEAT-47: the run's clock opens at dayStartHour and takes over the sky — FEAT-170: a NEW run's at the
     // opening's 7:30 pm on day 0 (a resume puts its own clock back below).
     if (_paperScenario) daySystem.start(1, DAY_PARAMS.dayStartHour)   // FEAT-62: a working morning, no opening
@@ -9735,7 +9735,7 @@ const storySystem = new StorySystem({
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
-    document.body.classList.remove('roamer'); _mountRoamerHud(false)   // FEAT-342
+    _mountRoamerHud(false)   // FEAT-342
     runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
       _paperScenario = null

@@ -1,27 +1,31 @@
 /**
- * data/menu-places.js — where the main-menu truck sits (FEAT-365, DEC-635).
+ * data/menu-places.js — where the main-menu truck sits, and the menu camera (FEAT-365, DEC-637).
  *
- * The menu stage (src/stage.js) builds the ground around the truck from THE world's terrain function
- * (src/terrain-height.js `height()`) for the row's seed, so a row is a real place: type the seed into
- * new game, drive to (x, z), and it is the same landform. Only the bare land is built: no roads,
- * water, trees or POIs (the stage is a second world that must keep running while the real one is
- * rebuilt, see stage.js), so a place is picked off-road.
+ * The world behind the main menu is the REAL world at a pinned seed (DEC-637 amends DEC-058 for the menu
+ * only), built cold like any other (DEC-057), with the truck seated at (x, z) and the camera fixed on it.
+ * Roads, water, trees, props and the player's quality level come with it.
  *
- * The owner hand-picks the scene (DEC-635: "a bespoke hand selected outdoor scene"). Rows 0..2 are
- * the three candidates FEAT-365 prepared from a terrain scan; `?menuplace=<row>` shows another row
- * for the pictures. When he picks, his row goes first.
+ * The owner hand-picks the scene. Rows 0..2 are the candidates FEAT-365 found with a pure-node scan of the
+ * seed's roads, ponds, POIs and trees; `?menuplace=<row>` shows another row (the pictures). When he picks,
+ * his row goes first. All rows share ONE seed, so the menu world is one build whichever row is shown.
  *
  *   seed     what a player would type (parseWorldSeed: text or a number)
  *   x, z     world metres (north = -Z, east = +X, as the map draws it)
- *   heading  compass degrees the truck's nose points (0 = north, 90 = east). The camera looks
- *            ~152 deg round from it (back-right of the truck), so that bearing is the backdrop.
- *   hour     clock time of the sun (sky.js sunAt: the Eastern Sierra on 21 June)
+ *   heading  compass degrees the truck's nose points (0 = north, 90 = east)
+ *   hour     the sky clock while the menu is up (sky.js setTimeOfDay)
  */
 export const MENU_PLACES = [
-  // A high granite bench, the land dropping ~180 m to the south across the backdrop: the long view.
-  { seed: 'pull-out', x: 2200, z: -1040, heading: 30, hour: 19.0, note: 'long view off a high bench, golden hour' },
-  // A meadow basin floor, every side 200 m out at least 44 m higher: enclosed, green, noon.
-  { seed: 'owens valley', x: 600, z: 1240, heading: 150, hour: 12.5, note: 'basin floor, hills all round, midday' },
-  // The valley floor at the foot of a ~250 m rise that fills the backdrop: a mountain wall, morning.
-  { seed: 'bishop', x: 200, z: -440, heading: 60, hour: 8.0, note: 'valley floor under a mountain wall, morning' },
+  { seed: 'roamer', x: 0, z: 0, heading: 0, hour: 17.5, note: 'placeholder' },
 ]
+
+/**
+ * The menu camera, in truck-local metres: model forward = -Z, left = -X, y above the ground under the truck.
+ * In front of the truck looking back at the front-left wheel, the body running away to the right, which leaves
+ * the frame's left third for the menu type (the FEAT-41 shot; stage.js and main.js both aim by it).
+ * CAM_RISE (FEAT-281: "slide the main menu camera up a little bit") lifts target and eye together.
+ */
+export const MENU_CAM = { fov: 38, lensShiftMm: -4.5, rise: 0.35, ahead: 5.9, aside: 3.1, up: 1.45 }
+export function menuCamLocal (p) {
+  const target = { x: -p.trackFront / 2, y: p.wheelRadius * 1.25 + MENU_CAM.rise, z: -(p.wheelbase * p.weightRear) }
+  return { target, eye: { x: target.x - MENU_CAM.aside, y: target.y + MENU_CAM.up, z: target.z - MENU_CAM.ahead } }
+}

@@ -19,47 +19,17 @@
       descent-override: 23.6%;
       line-gap-override: 0%;
     }
-    /* FEAT-342 (DEC-546..560): the dark token set below stays on free roam's HUD and cards. The menu screens take the
-       paper set (FEAT-365, DEC-635): see the Roamer block after it. */
-    :root {
-      --font: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-      /* surfaces + lines */
-      --hud-bg: rgba(0, 0, 0, 0.6);
-      --card-bg: rgba(0, 0, 0, 0.86);
-      --menu-bg: rgba(0, 0, 0, 0.7);
-      --line: #3a4450;
-      --line-card: #4a5a6a;
-      --line-control: #55606b;
-      --line-hover: #8fa2b4;
-      /* text */
-      --text-bright: #ffffff;
-      --text: #e6ecf2;
-      --text-body: #cfd6dd;
-      --text-dim: #8a939c;
-      --text-faint: #6a7a88;
-      /* meaning — one color, one job */
-      --accent-system: #00ff88;
-      --accent-story: #7fc2ff;
-      --key: #ffcf3c;
-      --money: #8ce99a;
-      --accept: #5ad06a;   --accept-text: #b6f0be;
-      --warn: #ffb020;     --warn-line: #b8801f;  --warn-text: #e8d7b0;
-      --bad: #ff5a4e;      --bad-line: #8a4a44;   --bad-text: #ff8a7a;
-      --poi: #ff9f43;      --poi-text: #ffb066;
-      --haul: #9b5fd1;     /* DEC-421: the haul family's diamond (map + offer panel); the one purple of the palette */
-      --camp: #ffdc3c;     --camp-text: #ffe89a;
-    }
-    /* FEAT-342 Roamer palette (DEC-550, DEC-558): USGS / USFS paper and ink. Raw values live here ONLY. */
+    /* ONE family, paper (DEC-637: "Everything should be paper. Just get rid of the autos style"). The Roamer palette
+       (FEAT-342, DEC-550, DEC-558: USGS / USFS paper and ink) holds the raw values; the role tokens below point at it.
+       body.roamer is ALWAYS on (index.html <body>), so the FEAT-342 rules prefixed with it apply in every mode; only the
+       job block's layout is a story run's (main.js _mountRoamerHud). Developer chrome keeps its own green (--dev). */
     :root {
       --r-paper: #F4ECD6;  --r-ink: #2B2620;   --r-olive: #556B1C;  --r-brown: #5C3E26;
       --r-blue: #2F6FA8;   --r-red: #C4302A;   --r-money: #1F5F3A;  --r-dim: #6B604F;
       --r-mustard: #A8862A; --r-orange: #B5622A; --r-rule: #C9BFA6; --r-white: #ffffff; --r-dr-gap: 1.5px;
-    }
-    /* body.roamer is on while a story run is live (main.js onRegionLive .. onRegionExit; scenarios count). It re-points the
-       dark tokens at the Roamer palette so story CSS flips without per-rule edits. Every Roamer rule is prefixed with it.
-       FEAT-365 (DEC-635): the menu screens (boot splash, main menu with its new-game and settings pages, seed prompt, load
-       caption, pause) are paper ALWAYS, in free roam too: the same re-point on their containers. */
-    body.roamer, #boot-loading, #main-menu, #story-seed-modal, #load-caption, #pause-menu {
+      --font: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+      --haul: #9b5fd1;     /* DEC-421: the haul family's diamond (map + offer panel); the one purple of the palette */
+      --dev: #00ff88;      /* developer chrome only (#hud debug readout): never on a player-facing element */
       --hud-bg: var(--r-paper);  --card-bg: var(--r-paper);  --menu-bg: var(--r-paper);
       --line: var(--r-rule);  --line-card: var(--r-ink);  --line-control: var(--r-ink);  --line-hover: var(--r-olive);
       --text-bright: var(--r-ink);  --text: var(--r-ink);  --text-body: var(--r-ink);
@@ -88,7 +58,7 @@
       position: fixed;
       top: 20px;
       left: 20px;
-      color: var(--accent-system);
+      color: var(--dev);
       font-family: var(--font);
       font-size: 14px;
       pointer-events: none;
@@ -1738,7 +1708,7 @@
   <!-- Bare specifiers ('three', 'three/addons/*', 'simplex-noise') are resolved by Vite from
        node_modules (PERF-04/PERF-20.5) — the old CDN importmap is retired. See vite.config.js. -->
 </head>
-<body class="stage-on">
+<body class="stage-on roamer">
   <!-- Canvas queried by main.js via document.querySelector('canvas') — no id required -->
   <canvas></canvas>
 
