@@ -18,7 +18,7 @@ gauge cluster and debug plots set colours in JS and stay outside this palette. N
 
 | Family | Who is talking | Where | Accent |
 |---|---|---|---|
-| **System** | The game as software | boot splash, main menu, pause, settings, run setup, seed prompt, load caption | `--accent-system` green, used on the title, the focus bar and slider fills |
+| **System** | The game as software | boot splash, main menu, pause, settings, run setup, seed prompt, load caption | **Paper since FEAT-365 (DEC-635)**: these containers re-point the tokens at the Roamer palette (§8) in every mode, free roam too, so `--accent-system` reads olive here (the title, the focus bar, slider fills). The menu keeps its layout and its left-anchored wash, now paper; the pause card and seed prompt are paper cards with the olive band. Free roam's HUD and cards keep the dark set and the `#00ff88` green |
 | **Story** | The world, talking to the driver | offer, camp, paper, dialogue and scenario cards; the run HUD; prompts | `--accent-story` blue, used on the card title and the speaker name |
 
 Pick the family by who is talking, not by where the element sits on screen. A settings page opened
@@ -147,7 +147,7 @@ shows it reads from that place.
 | 44 | countdown / GO |
 
 - **Titles:** uppercase, `letter-spacing: 2px`, the family accent, 12–14 px. Bigger titles get
-  wider spacing (the main-menu title is 30 px at 9 px spacing).
+  wider spacing (the main-menu title is 48 px at 14 px spacing, DEC-415; its text is the page's `<title>`, FEAT-365).
 - **Text over the world with no box** (toasts, the rank readout, the due line) carries a dark
   `text-shadow`. There is no background to rely on.
 
@@ -195,10 +195,11 @@ band; do not invent a number between bands.
 ## 8. Roamer (FEAT-342; DEC-546 to DEC-560)
 
 The storyline's look: a USFS brochure, flat colour blocks on paper, small-town midwestern, never pretending it is not a game.
-It applies **only while a story run is live** (`body.roamer`, set in main.js `onRegionLive`, cleared in `onRegionExit`;
-scenarios and the paper scenario count). Every Roamer rule is prefixed `body.roamer`. **What stays AUTOS** (§1 to §7 keep
-governing them, DEC-547/548): the main menu, free roam, the in-run pause menu and settings (the pause and main-menu containers
-re-state the AUTOS tokens), and the debug panel. The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
+It applies **while a story run is live** (`body.roamer`, set in main.js `onRegionLive`, cleared in `onRegionExit`;
+scenarios and the paper scenario count). Every Roamer rule is prefixed `body.roamer`. **The menu screens are paper always**
+(FEAT-365, DEC-635, amending DEC-547/548): `#boot-loading`, `#main-menu` (its new-game and settings pages), `#story-seed-modal`,
+`#load-caption` and `#pause-menu` share the `body.roamer` token block's selector, so they flip in free roam too. **What keeps the
+dark look** (§1 to §7): free roam's HUD and cards, and the debug panel. The mock-ups that are the spec: `wip/feat-342/mocks/*.dc.html` (px x 1.23 = real px at Small).
 
 **Palette** (tokens `--r-*` in the `:root` block; type a raw hex nowhere else):
 
