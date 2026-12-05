@@ -21,8 +21,9 @@
     }
     /* ONE family, paper (DEC-637: "Everything should be paper. Just get rid of the autos style"). The Roamer palette
        (FEAT-342, DEC-550, DEC-558: USGS / USFS paper and ink) holds the raw values; the role tokens below point at it.
-       body.roamer is ALWAYS on (index.html <body>), so the FEAT-342 rules prefixed with it apply in every mode; only the
-       job block's layout is a story run's (main.js _mountRoamerHud). Developer chrome keeps its own green (--dev). */
+       body.roamer is ALWAYS on (index.html <body>), so the FEAT-342 rules prefixed with it apply in every mode. A rule that
+       switches a story FEATURE on (the run HUD, the camp and tow rows) keys on body.story-run instead (main.js onRegionLive ..
+       onRegionExit), as does the job block's layout (_mountRoamerHud). Developer chrome keeps its own green (--dev). */
     :root {
       --r-paper: #F4ECD6;  --r-ink: #2B2620;   --r-olive: #556B1C;  --r-brown: #5C3E26;
       --r-blue: #2F6FA8;   --r-red: #C4302A;   --r-money: #1F5F3A;  --r-dim: #6B604F;
@@ -1469,7 +1470,7 @@
        hunger (the scrollers); the side menu (#hud-icons, it never leaves the dock) sits UNDER it and its list opens to the LEFT. The job block keeps the bottom left. */
     body.roamer #hud-dock { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
     body.roamer #hud-dock > #lab-panel { flex: none; margin-top: 8px; }
-    body.roamer #run-hud:not([style*="none"]) { display: grid !important; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 16px; text-align: left; border-bottom: 0; padding: 8px 14px 6px; }
+    body.story-run #run-hud:not([style*="none"]) { display: grid !important; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 16px; text-align: left; border-bottom: 0; padding: 8px 14px 6px; }
     body.roamer #run-hud br { display: none; }
     body.roamer #run-hud .rh-deeds:nth-of-type(2) { grid-column: 1; grid-row: 1; }
     body.roamer #run-hud .rh-money { grid-column: 2; grid-row: 1; justify-self: end; }
@@ -1575,8 +1576,9 @@
     body.roamer #recovery-row { order: 6; }
     body.roamer #hud-icons > #job-cancel { order: 7; }
     /* FEAT-351 (DEC-588): Camp and Tow are ALWAYS rows in the Roamer column, so a row is always the same number of presses away. main.js still writes
-       their inline display (flex = usable here, none = not here): that stays the truth the code reads; the CSS shows the row anyway and grays it. */
-    body.roamer :is(#camp-row, #recovery-row) { display: flex !important; }
+       their inline display (flex = usable here, none = not here): that stays the truth the code reads; the CSS shows the row anyway and grays it.
+       Only in a story run (body.story-run): camp and tow are story features, and body.roamer is the paper LOOK, on everywhere (DEC-637). */
+    body.story-run :is(#camp-row, #recovery-row) { display: flex !important; }
     body.roamer :is(#camp-row, #recovery-row)[style*="none"] .hud-icon { opacity: 0.38 !important; }
     body.roamer:is(.hud-menu-on, .hud-list) #camp-row[style*="none"]::before { content: 'no site here'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
     body.roamer:is(.hud-menu-on, .hud-list) #recovery-row[style*="none"]:not(:has(.hud-icon.ready))::before { content: 'not here'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }

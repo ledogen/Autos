@@ -1088,6 +1088,10 @@ function _menuSeat () {
   // Compass heading → the seat's: _seatOnGroundPlane puts the nose at −(sin h, cos h), compass c at (sin c, −cos c).
   return { align: true, menu: true, x: MENU_PLACE.x, z: MENU_PLACE.z, heading: -MENU_PLACE.heading * Math.PI / 180, drop: 0 }
 }
+// Dev handle (like __stage), read-only: the menu world's state. test/feat365-shots.mjs waits on `.shown` and prints it all on a
+// timeout. Set this early so it exists even if the boot dies further down (a read past that point throws, which is evidence too).
+window.__menuWorld = () => ({ shown: _menuWorldShown(), menuWorld: _menuWorld, menuOpen: _menuOpen, worldInit: _worldInit,
+  pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode })
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
 // setFromAxisAngle(Y, h): body forward is (0,0,-1) → world (-sin h, 0, -cos h) ⇒ h = atan2(-fx, -fz).
@@ -1214,10 +1218,12 @@ async function _reseatTruckAtSpawnInner () {
   // any teleport destination. Building "the band at the destination" meant re-routing a ~2.6 km
   // radius network around the drop point — story entry's multi-second warm, on every map
   // teleport, with no feedback (owner, 2026-10-05) — and re-centering the frozen region on it.
-  // storySystem is tested LAST: it is declared further down, and the boot seat has no override.
+  // storySystem is declared further down: at the boot seat it does not exist yet (touching it throws), and FEAT-365's
+  // menu boot seat HAS an override. No story can be live before the world is (every start awaits _worldReady), so
+  // _worldInit guards the read.
   // NOT in the lab either (S-62): the lab never streams roads, so the build is pure waste — and the
   // truck free-falls over the lab slab while it runs.
-  if (_spawnOverride && !_labActive && netClient && roadSystem && !storySystem.isRoadStreamSuspended()) {
+  if (_spawnOverride && !_labActive && netClient && roadSystem && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
@@ -9665,7 +9671,9 @@ const storySystem = new StorySystem({
    */
   onRegionLive: (center, radius) => {
     if (!center) return
-    _mountRoamerHud(true)   // FEAT-342: the job block's LAYOUT is a story run's (scenarios too); the paper look is always on (DEC-637, body.roamer in index.html). Off in onRegionExit.
+    // FEAT-342: the job block's LAYOUT and body.story-run (the CSS's "a story run is live": the run HUD, the camp and tow rows) are a
+    // story run's (scenarios too); body.roamer is only the paper LOOK, on always (DEC-637, index.html). Both off in onRegionExit.
+    document.body.classList.add('story-run'); _mountRoamerHud(true)
     // FEAT-47: the run's clock opens at dayStartHour and takes over the sky — FEAT-170: a NEW run's at the
     // opening's 7:30 pm on day 0 (a resume puts its own clock back below).
     if (_paperScenario) daySystem.start(1, DAY_PARAMS.dayStartHour)   // FEAT-62: a working morning, no opening
@@ -9761,7 +9769,7 @@ const storySystem = new StorySystem({
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
-    _mountRoamerHud(false)   // FEAT-342
+    document.body.classList.remove('story-run'); _mountRoamerHud(false)   // FEAT-342
     runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
       _paperScenario = null
@@ -10881,7 +10889,6 @@ const _frameDue = createFrameCap()   // src/frame-cap.js
 // the truck's body, so it frames the truck the way the stage frames its own. On: the shot's lens and the place's sky clock;
 // off (a load or the world takes the screen): the chase camera's lens and the clock it had.
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
-window.__menuWorldShown = _menuWorldShown   // dev handle (like __stage): test/feat365-shots.mjs waits on it
 const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcTarget = new THREE.Vector3(), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
 let _mcSaved = null   // { fov, hour } while the menu camera holds the world camera
 function _aimMenuCamera (on) {

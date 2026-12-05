@@ -1,13 +1,14 @@
 // FEAT-365 picture driver (rainy-day script, not a gate): node test/feat365-shots.mjs [--out=<dir>] [--http=<port>] [--cdp=<port>]
 // Starts its own Vite on this checkout. For each candidate menu place (data/menu-places.js, ?menuplace=<row>; NO ?seed=, which would
-// keep the link's world instead of the menu world, DEC-483) at 1600x900 it waits for the menu WORLD to show (window.__menuWorldShown,
-// DEC-637: the real world at the pinned seed, truck at the place, fixed camera) and takes the main page, the new-game page (mode
-// scenarios) and the settings page; row 0 also at 1280x720 with UI size 140 %. Then free roam (?seed=6&nomenu=1): a driving picture
-// with the HUD (W held ~3 s), and the pause card (Esc).
+// keep the link's world instead of the menu world, DEC-483) at 1600x900 it waits up to 90 s for the menu WORLD to show (the dev handle
+// window.__menuWorld().shown, DEC-637: the real world at the pinned seed, truck at the place, fixed camera; on a timeout it prints the
+// handle's state, body classes and the last 40 console lines) and takes the main page, the new-game page (mode scenarios) and the
+// settings page; row 0 also at 1280x720 with UI size 140 %. Then free roam (?seed=6&nomenu=1): a driving picture with the HUD (W held
+// ~3 s; asserts no story-only HUD piece shows: run HUD, camp / tow rows, energy), and the pause card (Esc).
 // Every visit reads the COMPUTED styles of every VISIBLE element (and its ::before/::after) in the page, minus developer chrome (#hud,
 // #dmg-hud, lil-gui, stats.js), and fails loudly on any colour of the retired dark "System/Autos" set (DEC-637: everything is paper).
-// Default out: wip/feat-365/ of the main checkout.
-import { mkdirSync, writeFileSync } from 'node:fs'
+// Default out: wip/feat-365/ of the main checkout; this run's old pictures there are deleted first.
+import { mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
@@ -20,6 +21,8 @@ const arg = (k, d) => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 
 const out = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-365')
 const HTTP = +arg('http', 8365), CDP = +arg('cdp', 9365)
 mkdirSync(out, { recursive: true })
+// This run's pictures only: a stale one from an earlier run must never pass for a new one.
+for (const f of readdirSync(out)) if (/^(place\d+|freeroam|pause)-.*\.png$/.test(f)) rmSync(join(out, f))
 
 const step = s => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
 const until = async (f, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true } catch {} await sleep(every) } return false }
@@ -32,6 +35,19 @@ if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => 
 const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900' })
 const client = await connect({ port: CDP })
 const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
+// The last 40 console lines and uncaught exceptions, printed when a wait times out.
+const recent = []
+const keep = s => { recent.push(s.slice(0, 300)); if (recent.length > 40) recent.shift() }
+client.on('Runtime.consoleAPICalled', p => keep(`${p.type}: ${p.args.map(a => a.value ?? a.description ?? a.type).join(' ')}`))
+client.on('Runtime.exceptionThrown', p => keep(`EXCEPTION: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`))
+const evidence = async tag => {
+  console.error(`    ${tag}: evidence`)
+  const st = await client.evalJS(`JSON.stringify({ body: document.body.className, rsReady: window.__rsReady ?? null,
+    menuWorld: typeof window.__menuWorld === 'function' ? (() => { try { return window.__menuWorld() } catch (e) { return 'threw: ' + e.message } })() : 'no __menuWorld handle',
+    stageActive: window.__stage ? window.__stage.isActive() : null })`)
+  console.error(`      state ${st.err ?? st.val}`)
+  for (const l of recent) console.error(`      | ${l}`)
+}
 const shot = async name => { const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 }); writeFileSync(join(out, name), Buffer.from(s.result.data, 'base64')); step(`  wrote ${name}`) }
 const key = async (k, vk, type) => { for (const t of type ? [type] : ['keyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type: t, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: vk }) }
 const size = async (w, h, zoom) => {
@@ -85,8 +101,11 @@ for (let row = 0; row < MENU_PLACES.length; row++) {
   await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?menuplace=${row}` })
   await client.cmd('Page.bringToFront')
   await size(1600, 900, 1)
-  step('  wait for the menu world (__menuWorldShown)')
-  if (!await until(() => js('typeof window.__menuWorldShown === "function" && window.__menuWorldShown()'), 240000)) { console.error(`    HIT ${tag}: the menu world never showed`); bad++; continue }
+  recent.length = 0
+  step('  wait for the menu world (__menuWorld().shown, 90 s)')
+  if (!await until(() => js('typeof window.__menuWorld === "function" && window.__menuWorld().shown'), 90000)) {
+    console.error(`    HIT ${tag}: the menu world never showed`); await evidence(tag); bad++; continue
+  }
   await sleep(4000)   // the terrain ring and props finish streaming round the seat
   step(`${tag}: main page`)
   await shot(`${tag}-1600x900-main.png`)
@@ -133,6 +152,10 @@ await sleep(3000)
 await shot('freeroam-1600x900-driving.png')
 await key('w', 87, 'keyUp')
 await scan('free roam driving')
+// Paper is a look, not story mode (DEC-637): the run HUD (deeds, wallet, clock), the camp / tow rows and energy are a story run's.
+const storyOnly = await js(`['run-hud', 'camp-row', 'recovery-row', 'energy-meter'].filter(id => { const el = document.getElementById(id); return el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' })`)
+console.log(`  free roam: story-only HUD pieces visible: ${storyOnly.length ? storyOnly.join(', ') : 'none'}`)
+if (storyOnly.length) { console.error(`    HIT free roam shows story HUD: ${storyOnly.join(', ')}`); bad++ }
 if (!await until(async () => { if (await js('document.getElementById("pause-menu").style.display === "flex"')) return true; await key('Escape', 27); return false }, 20000, 600)) throw new Error('pause card never opened')
 await sleep(500)
 await shot('pause-1600x900.png')
@@ -140,6 +163,6 @@ await scan('pause')
 
 cleanup?.()
 try { vite.kill() } catch {}
-if (bad) { console.error(`FEAT-365 FAIL: ${bad} visit(s) show a retired dark colour, no menu world, or no body.roamer (see HIT lines)`); process.exit(1) }
+if (bad) { console.error(`FEAT-365 FAIL: ${bad} visit(s) show a retired dark colour, no menu world, story HUD in free roam, or no body.roamer (see HIT lines)`); process.exit(1) }
 console.log(`FEAT-365 PASS: paper everywhere outside developer chrome, the menu world showed for every place; pictures in ${out}`)
 process.exit(0)
