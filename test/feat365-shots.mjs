@@ -1,9 +1,12 @@
 // FEAT-365 picture driver (rainy-day script, not a gate): node test/feat365-shots.mjs [--out=<dir>] [--http=<port>] [--cdp=<port>]
-// Starts its own Vite on this checkout. For each candidate menu place (data/menu-places.js, ?menuplace=<row>) at 1600x900 it takes the main
-// page, the new-game page (mode scenarios) and the settings page; then the main page once at 1280x720 with UI size 140 %, and the pause card
-// once (free roam via ?nomenu=1, Esc). Every visit reads the COMPUTED styles of every element (and its ::before/::after) under the menu
-// containers and fails loudly if any still carries a System green or the old dark backgrounds; it also fails if the 3D stage still has the
-// old void colour. Default out: wip/feat-365/ of the main checkout.
+// Starts its own Vite on this checkout. For each candidate menu place (data/menu-places.js, ?menuplace=<row>; NO ?seed=, which would
+// keep the link's world instead of the menu world, DEC-483) at 1600x900 it waits for the menu WORLD to show (window.__menuWorldShown,
+// DEC-637: the real world at the pinned seed, truck at the place, fixed camera) and takes the main page, the new-game page (mode
+// scenarios) and the settings page; row 0 also at 1280x720 with UI size 140 %. Then free roam (?seed=6&nomenu=1): a driving picture
+// with the HUD (W held ~3 s), and the pause card (Esc).
+// Every visit reads the COMPUTED styles of every VISIBLE element (and its ::before/::after) in the page, minus developer chrome (#hud,
+// #dmg-hud, lil-gui, stats.js), and fails loudly on any colour of the retired dark "System/Autos" set (DEC-637: everything is paper).
+// Default out: wip/feat-365/ of the main checkout.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,63 +33,61 @@ const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,9
 const client = await connect({ port: CDP })
 const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
 const shot = async name => { const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 }); writeFileSync(join(out, name), Buffer.from(s.result.data, 'base64')); step(`  wrote ${name}`) }
-const key = async (k, vk) => { for (const type of ['keyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: vk }) }
+const key = async (k, vk, type) => { for (const t of type ? [type] : ['keyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type: t, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: vk }) }
 const size = async (w, h, zoom) => {
   await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
   await js(`document.documentElement.style.setProperty('--ui-zoom', '${zoom}'); ${zoom >= 1.3 ? 'document.documentElement.dataset.uiScale = "big"' : 'delete document.documentElement.dataset.uiScale'}`)
 }
 
-// The old look, as computed values: System green #00ff88 and its hover tint #b6ffd9; the dark grounds #05070a (splash), rgba(4,7,10,a)
-// (menu scrim, load caption) and the dark token surfaces rgba(0,0,0,.6/.7/.86).
+// The retired dark set, as computed values: the old :root tokens (surfaces rgba(0,0,0,.6/.7/.86), lines #3a4450 #4a5a6a #55606b
+// #8fa2b4, text #e6ecf2 #cfd6dd #8a939c #6a7a88, System green #00ff88 and its hover #b6ffd9, story blue #7fc2ff, key #ffcf3c, money
+// #8ce99a, accept #5ad06a/#b6f0be, bad #ff5a4e/#ff8a7a) and the old menu grounds #05070a / rgba(4,7,10,a).
 const SCAN = `(() => {
-  const BAD = [/rgba?\\(0, 255, 136\\b/, /rgba?\\(182, 255, 217\\b/, /rgba?\\(5, 7, 10\\b/, /rgba?\\(4, 7, 10\\b/, /rgba\\(0, 0, 0, 0\\.(6|7|86)\\)/]
+  const RGB = ['0, 255, 136', '182, 255, 217', '5, 7, 10', '4, 7, 10', '58, 68, 80', '74, 90, 106', '85, 96, 107', '143, 162, 180',
+    '230, 236, 242', '207, 214, 221', '138, 147, 156', '106, 122, 136', '127, 194, 255', '255, 207, 60', '140, 233, 154',
+    '90, 208, 106', '182, 240, 190', '255, 90, 78', '255, 138, 122']
+  const BAD = [...RGB.map(c => new RegExp('rgba?\\\\(' + c + '\\\\b')), /rgba\\(0, 0, 0, 0\\.(6|7|86)\\)/]
   const PROPS = ['color', 'backgroundColor', 'backgroundImage', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
     'outlineColor', 'textShadow', 'fill', 'stroke']
-  const hits = [], counts = {}
-  for (const id of ['boot-loading', 'main-menu', 'story-seed-modal', 'load-caption', 'pause-menu']) {
-    const root = document.getElementById(id); if (!root) continue
-    counts[id] = 0
-    for (const el of [root, ...root.querySelectorAll('*')]) for (const pseudo of [null, '::before', '::after']) {
+  const DEV = '#hud, #dmg-hud, .lil-gui, div[style*="z-index: 10000"]'
+  const hits = []
+  let n = 0
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest(DEV) || el.tagName === 'CANVAS' || el.tagName === 'SCRIPT') continue
+    if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue   // not drawn
+    for (const pseudo of [null, '::before', '::after']) {
       const cs = getComputedStyle(el, pseudo)
       if (pseudo && cs.content === 'none') continue
-      counts[id]++
+      n++
       for (const p of PROPS) {
         const v = cs[p]
-        if (v && BAD.some(re => re.test(v))) hits.push(id + ' ' + el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+        if (v && BAD.some(re => re.test(v))) hits.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
           (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).join('.') : '') + (pseudo || '') + ' ' + p + ' = ' + v.slice(0, 90))
       }
     }
   }
   const st = window.__stage
-  const stage = st ? { place: st._place, background: st.scene.background ? st.scene.background.getHexString() : null, fog: st.scene.fog ? st.scene.fog.color.getHexString() : null } : null
-  return { hits, counts, stage }
+  return { hits, n, roamer: document.body.classList.contains('roamer'), stage: st ? st.scene.background?.getHexString() : null }
 })()`
 
 let bad = 0
 const scan = async tag => {
   const r = await js(SCAN)
-  console.log(`  ${tag}: scanned ${Object.entries(r.counts).map(([k, n]) => `${k} ${n}`).join(', ')}; old-look hits ${r.hits.length}` +
-    (r.stage ? `; stage background ${r.stage.background}, fog ${r.stage.fog}` : ''))
+  console.log(`  ${tag}: scanned ${r.n} visible boxes; body.roamer ${r.roamer}; stage background ${r.stage}; dark-set hits ${r.hits.length}`)
   for (const h of r.hits) console.error(`    HIT ${h}`)
-  if (r.stage && (r.stage.background === '0a0d11' || r.stage.fog === '0a0d11')) { console.error(`    HIT stage still the black void`); bad++ }
-  if (r.hits.length) bad++
+  if (r.hits.length || !r.roamer || r.stage === '0a0d11') bad++
   return r
-}
-const openMenu = async url => {
-  await client.cmd('Page.navigate', { url })
-  if (!await until(() => js('(() => { const b = document.getElementById("mm-new"); return !!b && !!b.offsetParent })()'), 120000)) throw new Error('main menu never showed')
-  await client.cmd('Page.bringToFront')
-  // The menu's handlers are wired while main.js is still evaluating (BUG-231): wait for the world, then retry clicks until the page shows.
-  step('  wait for the world (__rsReady)')
-  if (!await until(() => js('window.__rsReady === true'), 180000)) throw new Error('world never ready')
 }
 
 for (let row = 0; row < MENU_PLACES.length; row++) {
   const p = MENU_PLACES[row], tag = `place${row}`
   step(`${tag}: seed "${p.seed}" (${p.x}, ${p.z}) heading ${p.heading} hour ${p.hour}: ${p.note}`)
-  await openMenu(`http://localhost:${HTTP}/index.html?seed=6&menuplace=${row}`)
+  await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?menuplace=${row}` })
+  await client.cmd('Page.bringToFront')
   await size(1600, 900, 1)
-  await sleep(1500)   // the rocks are in by ~6 s after the stage starts; this is long past that, the wait covers the resize
+  step('  wait for the menu world (__menuWorldShown)')
+  if (!await until(() => js('typeof window.__menuWorldShown === "function" && window.__menuWorldShown()'), 240000)) { console.error(`    HIT ${tag}: the menu world never showed`); bad++; continue }
+  await sleep(4000)   // the terrain ring and props finish streaming round the seat
   step(`${tag}: main page`)
   await shot(`${tag}-1600x900-main.png`)
   await scan(`${tag} main`)
@@ -121,12 +122,17 @@ for (let row = 0; row < MENU_PLACES.length; row++) {
   }
 }
 
-step('pause card: free roam (?nomenu=1), Esc')
+step('free roam (?seed=6&nomenu=1): driving with the HUD, then the pause card')
 await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6&nomenu=1` })
 await client.cmd('Page.bringToFront')
 if (!await until(() => js('window.__rsReady === true'), 180000)) throw new Error('free roam never ready')
 await size(1600, 900, 1)
-await sleep(1000)
+await sleep(1500)
+await key('w', 87, 'keyDown')
+await sleep(3000)
+await shot('freeroam-1600x900-driving.png')
+await key('w', 87, 'keyUp')
+await scan('free roam driving')
 if (!await until(async () => { if (await js('document.getElementById("pause-menu").style.display === "flex"')) return true; await key('Escape', 27); return false }, 20000, 600)) throw new Error('pause card never opened')
 await sleep(500)
 await shot('pause-1600x900.png')
@@ -134,6 +140,6 @@ await scan('pause')
 
 cleanup?.()
 try { vite.kill() } catch {}
-if (bad) { console.error(`FEAT-365 FAIL: ${bad} visit(s) still show the old look (see HIT lines)`); process.exit(1) }
-console.log(`FEAT-365 PASS: no System green, no old dark ground, stage not the void; pictures in ${out}`)
+if (bad) { console.error(`FEAT-365 FAIL: ${bad} visit(s) show a retired dark colour, no menu world, or no body.roamer (see HIT lines)`); process.exit(1) }
+console.log(`FEAT-365 PASS: paper everywhere outside developer chrome, the menu world showed for every place; pictures in ${out}`)
 process.exit(0)

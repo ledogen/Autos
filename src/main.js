@@ -10881,6 +10881,7 @@ const _frameDue = createFrameCap()   // src/frame-cap.js
 // the truck's body, so it frames the truck the way the stage frames its own. On: the shot's lens and the place's sky clock;
 // off (a load or the world takes the screen): the chase camera's lens and the clock it had.
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
+window.__menuWorldShown = _menuWorldShown   // dev handle (like __stage): test/feat365-shots.mjs waits on it
 const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcTarget = new THREE.Vector3(), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
 let _mcSaved = null   // { fov, hour } while the menu camera holds the world camera
 function _aimMenuCamera (on) {
