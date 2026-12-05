@@ -1,7 +1,8 @@
 // FEAT-365 zero-visual-change proof (rainy-day script, not a gate; a BROWSER JOB, DEC-630):
 //   node test/feat365-style-diff.mjs <label> [--compare=<other label>] [--out=<dir>] [--http=<port>] [--cdp=<port>]
 //   node test/feat365-style-diff.mjs <label> --no-boot --compare=<other label>      (compare two existing dumps, no browser)
-// Four scenes (menu, free roam driving, free roam pause, a story run live), EACH in its own fresh Chrome (a dead socket in one never
+// Six scenes (menu, free roam driving, free roam pause, a story run live, and an offer card open at UI size Small and at Big, both at
+// 1280x720; the dump of an OLD commit needs this script run from the new checkout with --no-boot off against that tree), EACH in its own fresh Chrome (a dead socket in one never
 // reaches the next; the boot steps are test/feat365-shots.mjs's). Per scene, in the page: getComputedStyle of every element under body
 // that has an id, with animations and transitions off, reduced to the properties that differ from a bare element of the same tag (an
 // iframe's default); the result is read back in chunks of 25 elements (one huge string killed the CDP socket). Written to
@@ -23,7 +24,7 @@ const label = args.find(a => !a.startsWith('--'))
 const cmp = arg('compare', null)
 const out = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-365/style-diff')
 const HTTP = +arg('http', 8367), CDP = +arg('cdp', 9367)
-const SCENES = ['menu', 'freeroam-driving', 'freeroam-pause', 'story-run']
+const SCENES = ['menu', 'freeroam-driving', 'freeroam-pause', 'story-run', 'offer-small', 'offer-big']
 const MIN_EL = 50   // the page has hundreds of ids; fewer means the dump read a dead or blank page
 if (!label) { console.error('usage: node test/feat365-style-diff.mjs <label> [--compare=<other label>] [--no-boot]'); process.exit(2) }
 mkdirSync(out, { recursive: true })
@@ -44,6 +45,21 @@ const DUMP = `(() => {
     const r = ref(el.tagName.toLowerCase()), cs = getComputedStyle(el), o = {}
     for (let i = 0; i < cs.length; i++) { const v = cs.getPropertyValue(cs[i]); if (v !== r[cs[i]]) o[cs[i]] = v }
     res.push([k, o])
+  }
+  // Elements WITHOUT an id inside an open card / panel, keyed by their DOM path from the card's id ("#mission-panel>div:nth-child(2)>span:nth-child(1)").
+  const ROOTS = ['mission-panel', 'paper-panel', 'camp-panel', 'inv-screen', 'dmg-screen', 'svc-screen', 'pause-menu', 'map-window', 'hud-dock',
+    'job-block', 'main-menu', 'towel-card', 'tut-card', 'pump-display', 'recovery-card', 'dialogue-panel', 'run-end', 'scenario-panel', 'lab-panel', 'story-seed-modal']
+  for (const rid of ROOTS) {
+    const root = document.getElementById(rid)
+    if (!root || !root.checkVisibility()) continue
+    for (const el of root.querySelectorAll('*')) {
+      if (el.id || !el.checkVisibility()) continue
+      const parts = []
+      for (let n = el; n && n !== root; n = n.parentElement) parts.unshift(n.tagName.toLowerCase() + ':nth-child(' + (Array.prototype.indexOf.call(n.parentElement.children, n) + 1) + ')')
+      const r = ref(el.tagName.toLowerCase()), cs = getComputedStyle(el), o = {}
+      for (let i = 0; i < cs.length; i++) { const v = cs.getPropertyValue(cs[i]); if (v !== r[cs[i]]) o[cs[i]] = v }
+      res.push(['#' + rid + '>' + parts.join('>'), o])
+    }
   }
   fr.remove(); st.remove()
   window.__sd = res
@@ -93,6 +109,32 @@ async function runScene (name, i) {
       await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')   // seed 6: the test seed, for repeatability
       if (!await until(() => js('document.body.classList.contains("story-run") && !document.body.classList.contains("stage-on") && getComputedStyle(document.getElementById("run-hud")).display !== "none"'), 180000)) throw new Error('the story run never went live')
       await sleep(3000)
+      if (name.startsWith('offer')) {
+        // the smoke's "offer" state: a farm with a job up, park at it, open its jobs card, at 1280x720 and the named UI size
+        await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+        const live = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
+          const q = window.__map2d()._getPois().find(q => q.type === 'farm' && !q.hidden && !q.drop && !(q.park && !q.park.strip) && b.view(q.id, 0)?.count > 0)
+          if (!q) return null
+          const P = window.__poi(), y = (q.y ?? 0) + 0.8
+          let s = { x: q.x, z: q.z }
+          if (q.park) { const t = window.__towSeat(q); s = { x: t.x, z: t.z, h: t.heading } } else {
+            const dx = q.roadX - q.x, dz = q.roadZ - q.z, L = Math.hypot(dx, dz) || 1
+            for (let t = 0; t <= Math.min(9, L); t += 0.5) { const x = q.x + dx / L * t, z = q.z + dz / L * t; if (!P.queryContact(x, y, z, 3)) { s = { x, z }; break } } }
+          return { x: s.x, z: s.z, h: s.h ?? Math.atan2(-q.tx, -q.tz) } })()`)
+        if (!live) throw new Error('no farm with an offer on this seed')
+        await js(`window.__seated = false; window.__teleport(${live.x}, ${live.z}, ${live.h}).then(() => { window.__seated = true })`)
+        if (!await until(() => js('window.__seated === true'), 30000)) throw new Error('the farm seat never landed')
+        await sleep(1500)
+        await key(' ', 32, 'keyDown')   // handbrake until at rest, then it latches
+        await until(() => js('window.__vs.velocity.length() < 0.5'), 30000)
+        await key(' ', 32, 'keyUp'); await sleep(300)
+        if (!await js('window.__vs.parked')) await key(' ', 32)
+        if (!await until(() => js('document.getElementById("svc-screen")?.checkVisibility()'), 8000)) throw new Error('the service card never opened')
+        await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
+        if (!await until(() => js('document.getElementById("mp-accept")?.checkVisibility()'), 4000)) throw new Error('the offer card never opened')
+        await js(`__applyUiScale(${name === 'offer-big' ? 140 : 100})`)
+        await sleep(800)
+      }
     }
     const n = await js(DUMP)
     if (!(n >= MIN_EL)) throw new Error(`only ${n} elements with an id (need ${MIN_EL})`)
