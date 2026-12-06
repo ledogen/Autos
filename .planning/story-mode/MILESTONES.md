@@ -43,6 +43,11 @@ How the cut works:
 
 ### Alpha
 
+**The alpha's release steps** (owner, 2026-12-04, DEC-636). The alpha is the free build and stays free (DEC-634, DEC-635). Nobody outside friends and family plays it yet, because it has never been advertised. Releasing it means, in this order:
+1. A Steam page for the paid game is live first, so a player who enjoys the alpha can wishlist at once.
+2. The game moves to its official web address (the name is card `brand-story-game-name`; the repo is renamed to match).
+3. It is marketed on social media.
+
 | Ticket | Alpha slice |
 |---|---|
 | FEAT-146 | the run ends: camp (win), death, or throw in the towel — then a summary |
