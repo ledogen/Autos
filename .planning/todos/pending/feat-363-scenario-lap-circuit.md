@@ -12,8 +12,9 @@ lane: unplaced
 # FEAT-363: Scenario: a lap circuit on seed 3536081374, with laps and a reverse layout
 
 ## Next steps
-Built on `land/feat-363-lap-circuit`: the owner drives `little-loop` (new game → mode: scenarios → the little loop; pick
-laps and layout on the two rows under it), and confirms the id/name/blurb and the leaderboard split.
+Built on `land/feat-363-lap-circuit`: renamed (DEC-645) and the GPS now guides to the next gate. Next: the browser chain
+(cdp-smoke + pad-e2e + `test/feat363-shots.mjs`, chevrons at the junctions both ways), then the owner drives
+`hillside-short-circuit` (new game → mode: scenarios → hillside short circuit; laps and layout on the rows under it).
 
 ## Summary
 Owner, 2026-12-04: "Build me a scenario that goes around the tiny circuit on a 3536081374 that encircles the point 1324 - 570.
@@ -30,14 +31,20 @@ that runs it the other way round, and a start/finish line on a wide part of the 
 - [x] Start/finish placed at a wide, straight spot (width and sight line stated)
 - [x] Laps (3 / 5 / 7) and reverse in the scenario system and its menu
 - [x] `test/scenario-route.mjs` covers both directions
+- [x] Renamed: id `hillside-short-circuit`, name "hillside short circuit" (DEC-645)
+- [x] GPS (chevrons + map line) guides to the next gate, re-planned as each is passed; every gate scenario (trials too)
+- [x] Gate: the guide target is the next gate after each pass, and the planned line runs forward to it, both layouts
+- [ ] Browser chain: cdp-smoke + pad-e2e, junction pictures (`test/feat363-shots.mjs`)
 - [ ] Owner drive
 
 ## Decisions
-None yet.
+- 2026-12-06, owner (card feat363-little-loop-drive-and-name, "Good, but rename it"): "call it hillside short circuit. We
+  need GPS that guides you to the next marker. It's not clear what turn you should take at the intersection. All you have
+  to look for are the vertical posts marking the waypoints. GPS chevrons would make it totally clear." — DEC-645 (the name,
+  and the id renamed with it before landing).
 
 ## Open questions
-- Leaderboard: one board per lap count and direction? (built that way: six boards, `little-loop:<laps>:forward|reverse`)
-- The id `little-loop` is permanent once shipped (the board key); name "the little loop" and the blurb await the owner.
+- Leaderboard: one board per lap count and direction? (built that way: six boards, `hillside-short-circuit:<laps>:forward|reverse`)
 
 ## Links
 - FEAT-62, FEAT-347
@@ -52,3 +59,7 @@ None yet.
   side, no tunnel. Line mid-way on the west side's 50 m straight, 102 m from the junctions, 21 m deck + level runoff.
   `kind: 'circuit'` in src/scenario.js (gates in order, a lap counts only with all of them; reverse derived), rows under
   the button in the scenario list. Scripts + picture: main's `wip/feat-363/` (loop.svg). scenario-route green.
+- 2026-12-06 (lane): DEC-645 rename (3675182e). GPS (938bcc7c): ScenarioSystem.nextGate() → main.js plans the waypoint's
+  one-stop line from the truck to it (gps.js chevrons + map line, no ring, stray re-plan); trials guided gate by gate too.
+  The gate caught the planner sending gate 3 → 4 the long way (245 m vs 93 m): `nearest` ignored the drive out to and in
+  from the road ends; _planFromTruck now passes `nearerEnd`, which counts both (mission.js tailM). Shots script f9683743.
