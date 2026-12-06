@@ -2009,11 +2009,15 @@ function _renderScenarioList () {
 }
 /** FEAT-366: a scenario click opens its options page (a sub-state of scenarios mode: data-opt on the setup panel). */
 function _openScenarioOptions (def) {
-  const best = def.kind === 'paper'
-    ? PAPER_PARAMS.tiers.map(n => [n, scenarioLeaderboard.best(`${def.id}:${n}`)]).filter(([, t]) => t != null).map(([n, t]) => `${n}: ${formatTime(t)}`).join(', ')
-    : (t => t != null ? formatTime(t) : '')(scenarioLeaderboard.best(def.id))
+  // The whole kept board, not one time (owner, 2026-12-06): top 5 with their gearbox; the paper round's best per tier.
+  const rows = (def.kind === 'paper'
+    ? PAPER_PARAMS.tiers.map(n => [`${n} papers`, scenarioLeaderboard.entries(`${def.id}:${n}`)[0]])
+    : scenarioLeaderboard.entries(def.id).slice(0, 5).map((e, i) => [i + 1, e])).filter(([, e]) => e)
   document.getElementById('so-name').textContent = def.name
-  document.getElementById('so-blurb').textContent = def.blurb + (best ? ` \u00b7 best ${best}` : '')
+  document.getElementById('so-blurb').textContent = def.blurb
+  document.getElementById('so-board').innerHTML = rows.length
+    ? rows.map(([k, e]) => `<tr><td>${k}</td><td>${formatTime(e.elapsed)}</td><td class="mp-dim">${e.gearbox ?? ''}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`).join('')
+    : '<tr><td class="mp-dim">no times yet</td></tr>'
   document.getElementById('mm-setup-panel').dataset.opt = def.id
   _renderSelectors()
 }

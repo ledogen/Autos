@@ -40,16 +40,21 @@ that scenario: its name and blurb, a gearbox row, start, back.
 - The barrel cube (testing lab entry in the same list) is not a scenario: leave it starting directly.
 
 ## Tracker
-- [ ] Clicking a scenario opens its options view (name, blurb, best, gearbox, start, back)
-- [ ] Start fits the chosen gearbox for timed scenarios and the paper scenario
-- [ ] Back returns to the scenario list; pad/keyboard reach every row
+- [x] Clicking a scenario opens its options view (name, blurb, best, gearbox, start, back)
+- [x] Start fits the chosen gearbox for timed scenarios and the paper scenario
+- [x] Back returns to the scenario list; pad/keyboard reach every row
 - [ ] Restart keeps the box
+- [x] The page shows the kept board (top 5: rank, time, auto/manual, date; paper: best per tier; empty says "no times yet")
 - [ ] Gates green; smoke steps updated (browser job run by the orchestrator)
 - [ ] Owner look
+
+## Decisions
+- Owner, 2026-12-06 (tracker inbox 08:29): "We can also add your high scores or best times to the scenario confirmation page, i.e. after you click on a scenario it takes you to a page where you can set settings and shows your high score. Eventually we can maybe add pictures or something else mission specific on this page." Built: the page shows the scenario's top 5 with gearbox tags (paper: best per tier) and date. Pictures not built.
 
 ## Open questions
 - Leaderboard: one board per scenario with each time tagged by its gearbox (default, cheapest), or a separate board per
   gearbox? Card `feat366-leaderboard-by-gearbox`.
+- Pictures (or other mission-specific content) on this page: LATER, nothing built (owner, 2026-12-06).
 - Other settings on the screen: the owner could not think of any yet (2026-12-06). Add rows as they come.
 
 ## Files
@@ -57,3 +62,4 @@ that scenario: its name and blurb, a gearbox row, start, back.
 
 ## Log
 - 2026-12-06: ticket from the owner's inbox note; built on top of FEAT-365 to avoid re-doing its menu CSS fold.
+- 2026-12-06 (s3): slice 2: options page lists the whole board (top 5 with gearbox and date; paper best per tier). bug306/feat365 shots read the list only before a click (data-opt is cleared on mode change), so unaffected. Next: browser job (cdp-smoke + shots), restart-keeps-box check, owner look.
