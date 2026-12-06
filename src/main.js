@@ -200,6 +200,7 @@ if (_HITCH) perfEnableHitchLog(Number(_hitchArg) > 1 ? Number(_hitchArg) : 24)
 // ?seed= keeps its own world (DEC-483: the setup page reuses it), and ?nomenu=1 boots a random one as before.
 const MENU_PLACE = MENU_PLACES[Number(_urlParams.get('menuplace')) || 0] ?? MENU_PLACES[0]
 const _menuPinned = !_urlSeed && !_urlParams.has('nomenu')
+document.getElementById('main-menu').dataset.wash = _urlParams.get('menuwash') === 'b' ? 'b' : 'a'   // FEAT-365: the menu wash option (index.html), A until the owner picks
 let _seedString = _resolveSeed(_urlSeed ?? (_menuPinned ? MENU_PLACE.seed : null))   // current seed STRING (reference for captures; numeric worldSeed drives repro)
 let worldSeed = parseWorldSeed(_seedString)
 
