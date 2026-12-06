@@ -767,3 +767,15 @@ Main = 82f099bd (docs only since 34097418; BUG-306 and FEAT-356 tickets closed).
 Next ids: DEC-639, FEAT-366, BUG-307.
 - 04:25: `land/feat-241-factory-colour` (CarGame-feat241, tip 1da1e430, no look server): a story run rolls one of seven paints (data/factory-paints.js), stored in the save. cdp-smoke PASS 48, pad-e2e ALL OK at 049102d1 (later commits are the sheet script only). Sheet: wip/feat-241/sheet.png via `node test/feat241-sheet.mjs`. HOLD for cards `feat241-paint-sheet` (lands it), `feat241-tutorial-colour`, `feat241-free-roam-colour`, `feat241-colour-follows-seed`. Paint names and codes are from memory, unchecked. Each answer becomes a decision record.
 - Only other buildable-without-the-owner ticket found 12-05: QUAL-37 (display helpers out of sim modules), after the open branches land.
+
+## Restart on 2026-12-06 (owner restarts the Mac; orchestrator)
+
+Nothing was running at the restart: no lane, no check. Main = b24e61bc plus this note. Nothing pushed. On 12-05 the owner had 21 look servers of landed branches stopped.
+AFTER THE RESTART, bring back (all session- or boot-lived, none survive):
+- Tracker: `cd /Users/ledogen/CodeShit/CarGame && nohup node tools/dashboard/index.mjs > /tmp/dash.log 2>&1 &` (:8010).
+- Play builds: `python3 -m http.server <port> --bind 100.111.133.99` in `CarGame/wip/play-build` (8002), `CarGame/wip/play-build-spare` (8003), `CarGame-arc/wip/play-build` (8005).
+- Looks the open cards point at: `nohup npx vite --host 100.111.133.99 --port <port> --strictPort > /tmp/look-<port>.log 2>&1 &` in CarGame-feat365 (3930), CarGame-bug294b (3928), CarGame-feat363 (3924). Not needed: CarGame-feat351 (3911, 3913; branch to retire).
+- The hourly watcher (CronCreate, prompt in this handoff's summary of the owner's 12-04 order) and the ping watcher (stat loop on ledorepo `projects/cargame/ping.json`).
+- caffeinate is the owner's; never kill it, and it is the owner's to restart.
+Held branches, all green, each on a card: land/feat-365-paper-menu (59a10296) · land/feat-241-factory-colour (1da1e430) · land/bug-294-starter-timing (14138e6c) · land/feat-363-lap-circuit (a3ef4c30).
+Dirty worktrees seen at the restart, not this session's, left alone: CarGame-bug67 (1 file), CarGame-f180-preview (1), CarGame-run-shape (17).
