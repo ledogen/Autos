@@ -10903,8 +10903,26 @@ const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's whe
   }
   return hits
 }
+// DEC-640: the menu camera drags with the mouse (and the pad's right stick) as the old stage did (src/stage.js): yaw unbounded,
+// elevation clamped, no smoothing, it stays where released, double-click or a return to the menu puts the shot back. Not on UI.
+const _drag = { yaw: 0, pitch: 0, down: false, x: 0, y: 0 }
+const _dragOnUi = e => e.target?.closest?.('button, input, select, textarea, a, label, #mm-settings-panel')
+window.addEventListener('pointerdown', e => {
+  if (!_show || e.button !== 0 || _dragOnUi(e)) return
+  _drag.down = true; _drag.x = e.clientX; _drag.y = e.clientY; document.body.classList.add('stage-dragging')
+})
+window.addEventListener('pointermove', e => {
+  if (!_drag.down) return
+  _drag.yaw -= (e.clientX - _drag.x) * 0.006; _drag.pitch += (e.clientY - _drag.y) * 0.006
+  _drag.x = e.clientX; _drag.y = e.clientY
+})
+const _dragEnd = () => { _drag.down = false; document.body.classList.remove('stage-dragging') }
+window.addEventListener('pointerup', _dragEnd); window.addEventListener('pointercancel', _dragEnd)
+window.addEventListener('dblclick', e => { if (_show && !_dragOnUi(e)) { _drag.yaw = 0; _drag.pitch = 0 } })
+const _dragOff = new THREE.Vector3(), _dragUp = new THREE.Vector3(0, 1, 0)
 function _menuShow (on, dt) {
   if (!on) {
+    _dragEnd(); _drag.yaw = 0; _drag.pitch = 0
     if (!_show) return
     scene.remove(_show.rock.mesh); _show.rock.mesh.geometry.dispose(); _show.rock.mesh.material.dispose()
     physicsEngine.destroyBody(_show.rock.body)
@@ -10936,7 +10954,13 @@ function _menuShow (on, dt) {
     if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
-  camera.position.copy(_show.eye)
+  _drag.yaw -= pad.lookX * 1.6 * dt; _drag.pitch += pad.lookY * 1.6 * dt
+  _dragOff.copy(_show.eye).sub(_show.target)
+  const elev0 = Math.asin(_dragOff.y / _dragOff.length())   // clamped as the stage's: 2..80 deg
+  _drag.pitch = Math.min(80 * Math.PI / 180 - elev0, Math.max(2 * Math.PI / 180 - elev0, _drag.pitch))
+  _dragOff.applyAxisAngle(_dragUp, _drag.yaw)
+  _dragOff.applyAxisAngle(_dragOff.clone().cross(_dragUp).normalize(), _drag.pitch)
+  camera.position.copy(_show.target).add(_dragOff)
   camera.lookAt(_show.target)
 }
 

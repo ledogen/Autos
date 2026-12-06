@@ -229,9 +229,16 @@
     #boot-loading .sl-sub { font-size: 14px; color: var(--text-dim); }
 
     /* FEAT-41 main menu. Not opaque — the whole point is the stage behind it (src/stage.js): the
-       truck drop IS the background. A left-anchored paper wash (FEAT-365: was a dark scrim) keeps the
-       ink type legible over the daylit land while leaving the front-left corner of the truck, which is
+       truck drop IS the background. A left-anchored ink wash (FEAT-365: paper, dark again on the owner's 12-06 note) keeps the
+       light type legible over the daylit land while leaving the front-left corner of the truck, which is
        the shot, in clear air on the right. */
+    /* Owner 2026-12-06: "Let's try a dark gradient. The light one is kind of blinding." The wash is --r-ink, so the type over it flips
+       to light by re-pointing the role tokens on these two scene surfaces only; cards and pages stay paper. */
+    #main-menu, #load-caption {
+      --text-bright: var(--r-paper);  --text-body: var(--r-paper);  --text: var(--r-paper);
+      --text-dim: var(--r-rule);  --text-faint: var(--r-rule);
+      --line: var(--r-dim);  --line-control: var(--r-rule);  --accent-system: var(--r-mustard);
+    }
     #main-menu {
       display: flex;
       position: fixed;
@@ -251,8 +258,8 @@
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      background: linear-gradient(100deg, color-mix(in srgb, var(--r-paper) 92%, transparent) 0%,
-        color-mix(in srgb, var(--r-paper) 72%, transparent) 38%, transparent 56%);
+      background: linear-gradient(100deg, color-mix(in srgb, var(--r-ink) 92%, transparent) 0%,
+        color-mix(in srgb, var(--r-ink) 72%, transparent) 38%, transparent 56%);
     }
     #mm-root { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     #mm-save-note { color: var(--warn-text); font-size: 12px; margin: 0 0 4px 20px; }   /* caution, not failure (UI-STYLE); 20 px = a button's label */
@@ -408,8 +415,8 @@
       gap: 8px;
       padding: 26px 40px 34px;
       font-family: var(--font);
-      background: linear-gradient(to top, color-mix(in srgb, var(--r-paper) 94%, transparent) 0%,
-        color-mix(in srgb, var(--r-paper) 72%, transparent) 55%, transparent 100%);   /* FEAT-365: paper, was a dark fade */
+      background: linear-gradient(to top, color-mix(in srgb, var(--r-ink) 94%, transparent) 0%,
+        color-mix(in srgb, var(--r-ink) 72%, transparent) 55%, transparent 100%);   /* FEAT-365: ink wash (owner 12-06), was paper */
     }
     #load-caption .sl-title {
       color: var(--accent-system);

@@ -12,10 +12,11 @@ lane: unplaced
 # FEAT-365: The main menu becomes the story game's paper front door
 
 ## Next steps
-1. Orchestrator runs `node test/feat365-shots.mjs` from the worktree (branch `land/feat-365-paper-menu`): pictures of the three real
-   places (LIVE menu world) and of free roam's paper HUD land in `wip/feat-365/`; the scan fails on any retired dark colour.
-2. Owner picks: the place (row 0, 1, 2 or his own seed + spot), and LIVE vs BAKED (Decisions → the comparison below). LIVE is built.
-3. Owner names the game (card `brand-story-game-name`).
+1. Orchestrator runs `node test/feat365-menu-load.mjs` (3 cold boots, prints the load split) and `node test/feat365-shots.mjs` (fresh
+   pictures: the dark wash, then the style scan). Load time is NOT changed yet: the numbers decide what to cut.
+2. Owner looks at :3930: dark wash legible? drag the camera (double-click or returning to the menu resets it).
+3. Owner names the game (card `brand-story-game-name`). The scan in feat365-shots.mjs may now flag the main menu's light text as a
+   "retired dark set" colour; if it does, the scan's list needs the new menu tokens, not the CSS reverted.
 
 ## Summary
 DEC-635: the dark "AUTOS" title card goes, every menu screen is paper, "AUTOS" leaves everything a player sees, the layout stays.
@@ -138,6 +139,10 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
 - 2026-12-04, owner (DEC-635): the front door goes paper. Amends DEC-547, DEC-063, DEC-415.
 - 2026-12-04, owner (DEC-637): everything paper; the menu scene is a pinned seed. Amends DEC-548 point 1, DEC-063, DEC-058 (menu only).
 - 2026-12-04, owner (DEC-638): DEC-057 lifted for the menu scene only; a bake allowed, not built yet.
+- 2026-12-06, owner (DEC-639, DEC-640), chat: "it takes a hot second to load these. that will be improved right? My favorite is 3930.
+  Currently the camera can't be moved but you should be able to drag it with the mouse like you could previously. Let's try a dark
+  gradient. The light one is kind of blinding." Row 0 is the pick; the camera drags; the main menu's wash is ink, type is paper-light
+  (tokens re-pointed on `#main-menu, #load-caption` only; cards and pages stay paper). Load-time work waits for the timing numbers.
 
 ## Open questions
 - Which place, and LIVE or BAKED (table above).
@@ -178,3 +183,6 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
   done: folding `body.roamer S` into `S` (it lowers specificity by one class and one element, so another rule can start winning;
   needs a computed-style diff of every element before and after, in a browser). map2d.js still tests `body.roamer` (always true).
   Gates (affected, --serial): 12, 12 and 3 green. Unverified until the browser job: all of it.
+- 2026-12-06 (lane c): merged main. Menu camera drag in main.js `_menuShow` (mouse, pad right stick, dblclick reset, reset on leaving the
+  menu; not on buttons; no pivot slide to the bed, the stage's one extra). index.html wash paper to ink, text tokens flipped on the
+  menu scene only. data/menu-places.js comment marks row 0 picked. Added test/feat365-menu-load.mjs (browser job, not run).

@@ -6,9 +6,9 @@
  * Roads, water, trees, props and the player's quality level come with it. The roads in view are the same at
  * any road-planner radius from 100 to 1000 m (FEAT-365 measured), so the place does not move with quality.
  *
- * The owner hand-picks the scene. Rows 0..2 are the candidates FEAT-365 found with a pure-node scan of the
- * seed's roads, ponds and tree scatter (the menu world is a free-roam world: no POIs); `?menuplace=<row>` shows another row (the pictures). When he picks,
- * his row goes first. All rows share ONE seed, so the menu world is one build whichever row is shown. Every row is clear
+ * The owner has picked: row 0 ("My favorite is 3930", chat 2026-12-06, DEC-639), the default. Rows 1..2 stay behind `?menuplace=<row>`.
+ * They were the candidates FEAT-365 found with a pure-node scan of the
+ * seed's roads, ponds and tree scatter (the menu world is a free-roam world: no POIs). All rows share ONE seed, so the menu world is one build whichever row is shown. Every row is clear
  * of trees and collidable props within 6 m of the truck and within 1.5 m of the camera's line to it.
  *
  *   seed     what a player would type (parseWorldSeed: text or a number)
