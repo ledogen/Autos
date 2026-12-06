@@ -2059,7 +2059,7 @@ const STEPS = [
       return { prompt: document.getElementById('poi-prompt').textContent.slice(0, 80), parked: window.__vs.parked, mission: window.__mission().state,
                d: Math.hypot(c.x - q.x, c.z - q.z).toFixed(1), slot: b?.status(q.id), park: !!q.park, drop: !!q.drop } })()`))}`)
     const view = () => js(`(() => { const p = window.__paper.system
-      return { n: p.route?.customers.length, sizes: getComputedStyle(document.getElementById('pp-sizes')).display, size: window.__paper.system.sizeIdx,
+      return { n: p.route?.customers.length, sizes: [...document.querySelectorAll('#pp-sizes button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '),
                deadline: /time limit/i.test(document.getElementById('pp-body').textContent) } })()`)
     const top = await view()
     check(top.n === 7 && top.sizes === '4 7*' && top.deadline, `Larry's offer: ${JSON.stringify(top)} — want 7 customers, sizes "4 7*" and a time limit`)   // BUG-134: the ladder 4 / 7 / 9 / 11
@@ -2425,7 +2425,7 @@ const STEPS = [
     }
     await offered('entry', 60000)
     const at = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'larrysHouse'), c = window.__car()
-      return { d: Math.hypot(c.x - q.x, c.z - q.z), sizes: [...document.querySelectorAll('#pp-sizes button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '),
+      return { d: Math.hypot(c.x - q.x, c.z - q.z), sizes: getComputedStyle(document.getElementById('pp-sizes')).display, size: window.__paper.system.sizeIdx,
                deadline: /time limit/.test(document.getElementById('pp-body').textContent), decline: document.getElementById('pp-decline').style.display } })()`)
     check(at.d < 40, `paper scenario: seated ${at.d.toFixed(0)} m from Larry's`)
     check(at.sizes === 'none' && at.size === 1 && !at.deadline && at.decline === 'none', `paper scenario offer: ${JSON.stringify(at)} — want the options page's 7 customers (rung 1) and no size picker (FEAT-366), no time limit, no decline`)
