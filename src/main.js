@@ -33,7 +33,7 @@ import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
 import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
-import { MenuStage, buildLiftRock, dropBedRock, SHOW } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
+import { MenuStage, buildLiftRock, dropBedRock, SHOW, MENU_ORBIT } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
 import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } from './damage.js'    // SM-3: component condition model
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
@@ -10905,21 +10905,25 @@ const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's whe
 }
 // DEC-640: the menu camera drags with the mouse (and the pad's right stick) as the old stage did (src/stage.js): yaw unbounded,
 // elevation clamped, no smoothing, it stays where released, double-click or a return to the menu puts the shot back. Not on UI.
-const _drag = { yaw: 0, pitch: 0, down: false, x: 0, y: 0 }
+// DEC-641, also as the stage did and with its constants (MENU_ORBIT; the shot is the same ~6.8 m, so none is rescaled): a big
+// drag slides the pivot from the front-left wheel to the bed, and plain mouse movement turns the view ±5° (EMA-smoothed parallax).
+const { PARALLAX, DRAG_RAD_PER_PX, STICK_RAD_PER_S, DRAG_ELEV_MIN, DRAG_ELEV_MAX, DRAG_PIVOT_FULL, BED_PIVOT } = MENU_ORBIT
+const _drag = { yaw: 0, pitch: 0, down: false, x: 0, y: 0, mx: 0, my: 0, mxS: 0, myS: 0 }
 const _dragOnUi = e => e.target?.closest?.('button, input, select, textarea, a, label, #mm-settings-panel')
 window.addEventListener('pointerdown', e => {
   if (!_show || e.button !== 0 || _dragOnUi(e)) return
   _drag.down = true; _drag.x = e.clientX; _drag.y = e.clientY; document.body.classList.add('stage-dragging')
 })
 window.addEventListener('pointermove', e => {
+  _drag.mx = (e.clientX / window.innerWidth) * 2 - 1; _drag.my = (e.clientY / window.innerHeight) * 2 - 1   // -1..1 across the viewport
   if (!_drag.down) return
-  _drag.yaw -= (e.clientX - _drag.x) * 0.006; _drag.pitch += (e.clientY - _drag.y) * 0.006
+  _drag.yaw -= (e.clientX - _drag.x) * DRAG_RAD_PER_PX; _drag.pitch += (e.clientY - _drag.y) * DRAG_RAD_PER_PX
   _drag.x = e.clientX; _drag.y = e.clientY
 })
 const _dragEnd = () => { _drag.down = false; document.body.classList.remove('stage-dragging') }
 window.addEventListener('pointerup', _dragEnd); window.addEventListener('pointercancel', _dragEnd)
 window.addEventListener('dblclick', e => { if (_show && !_dragOnUi(e)) { _drag.yaw = 0; _drag.pitch = 0 } })
-const _dragOff = new THREE.Vector3(), _dragUp = new THREE.Vector3(0, 1, 0)
+const _dragOff = new THREE.Vector3(), _dragUp = new THREE.Vector3(0, 1, 0), _dragPivot = new THREE.Vector3(), _dragBed = new THREE.Vector3()
 function _menuShow (on, dt) {
   if (!on) {
     _dragEnd(); _drag.yaw = 0; _drag.pitch = 0
@@ -10954,14 +10958,19 @@ function _menuShow (on, dt) {
     if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
-  _drag.yaw -= pad.lookX * 1.6 * dt; _drag.pitch += pad.lookY * 1.6 * dt
+  const k = Math.min(1, dt * 4)   // ~250 ms EMA: the parallax follows the cursor without snapping to it
+  _drag.mxS += (_drag.mx - _drag.mxS) * k; _drag.myS += (_drag.my - _drag.myS) * k
+  _drag.yaw -= pad.lookX * STICK_RAD_PER_S * dt; _drag.pitch += pad.lookY * STICK_RAD_PER_S * dt
   _dragOff.copy(_show.eye).sub(_show.target)
-  const elev0 = Math.asin(_dragOff.y / _dragOff.length())   // clamped as the stage's: 2..80 deg
-  _drag.pitch = Math.min(80 * Math.PI / 180 - elev0, Math.max(2 * Math.PI / 180 - elev0, _drag.pitch))
-  _dragOff.applyAxisAngle(_dragUp, _drag.yaw)
-  _dragOff.applyAxisAngle(_dragOff.clone().cross(_dragUp).normalize(), _drag.pitch)
-  camera.position.copy(_show.target).add(_dragOff)
-  camera.lookAt(_show.target)
+  const elev0 = Math.asin(_dragOff.y / _dragOff.length())   // the drag is clamped in elevation terms, the parallax rides on top
+  _drag.pitch = Math.min(DRAG_ELEV_MAX - elev0, Math.max(DRAG_ELEV_MIN - elev0, _drag.pitch))
+  _dragOff.applyAxisAngle(_dragUp, _drag.yaw + _drag.mxS * PARALLAX)
+  _dragOff.applyAxisAngle(_dragBed.copy(_dragOff).cross(_dragUp).normalize(), _drag.pitch - _drag.myS * PARALLAX)
+  const w = Math.min(1, (Math.abs(_drag.yaw) + Math.abs(_drag.pitch)) / DRAG_PIVOT_FULL)   // the pivot's slide to the bed
+  _dragBed.copy(BED_PIVOT).applyQuaternion(vehicleState.quaternion).add(vehicleState.position)   // the truck's CURRENT pose
+  _dragPivot.copy(_show.target).lerp(_dragBed, w)
+  camera.position.copy(_dragPivot).add(_dragOff)
+  camera.lookAt(_dragPivot)
 }
 
 function loop (t) {

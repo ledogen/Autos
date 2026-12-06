@@ -90,6 +90,8 @@ const DRAG_PIVOT_FULL = 0.6               // rad of total drag at which the pivo
                                            // from the front-left wheel to BED_PIVOT
 const BED_PIVOT = new THREE.Vector3(0, 0.2, 1.0)   // body-local: between the cab and the bed, so an
                                                     // orbit keeps the whole truck and its load in frame
+// DEC-641: the menu world's camera (src/main.js _menuShow) orbits with these same constants, so the two cannot drift.
+export const MENU_ORBIT = { PARALLAX, DRAG_RAD_PER_PX, STICK_RAD_PER_S, DRAG_ELEV_MIN, DRAG_ELEV_MAX, DRAG_PIVOT_FULL, BED_PIVOT }
 
 // The bed the rocks drop into is the ranger spec's open-bed collider (data/vehicle-models.js,
 // `bed`) — the same well the world truck carries, lined up with the bed the player can SEE.
