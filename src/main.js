@@ -121,6 +121,7 @@ import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatSc
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
 import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
@@ -2922,6 +2923,7 @@ _gui.add(_fogState, 'disabled').name('Disable fog').onChange((v) => {
 // Body paint color picker (visual-model) — recolors the imported truck's paint coat live.
 const _bodyColor = { color: '#2f6da4' }
 _gui.addColor(_bodyColor, 'color').name('Body color').onChange((v) => setBodyColor(v))
+window.__bodyColor = setBodyColor   // dev handle — test/feat241-sheet.mjs paints the truck in each factory paint
 
 // FEAT-59 acceptance proof: spawn the news-roll 3 m ahead of the vehicle, seated on the ground.
 // The real consumer is the newspaper-delivery mission (throw arc lives there, not here).
@@ -4968,6 +4970,9 @@ let _openingRun = false   // onRegionLive → go-live: this new run plays the op
 // FEAT-184 (DEC-157/158): while a run plays its tutorial on the tutorial seed, the run's own world to load back at the
 // tutorial's end (the run save carries it); null otherwise.
 let _returnSeed = null
+// FEAT-241: the run's factory paint id (null = today's colour: free roam, the menu, the tutorial). Rolled at a new story
+// run's go-live, saved in the run save; a seed reroll and a tutorial round trip keep it (see _startStory).
+let _runPaint = null
 // DEC-158 is read as later runs only: the first playthrough ever (on the tutorial seed, DEC-149) stays on it. The switch:
 // true gives a run that plays the tutorial on the tutorial seed a random world back at its end too.
 const TUT_SEED_RETURNS = false
@@ -9723,6 +9728,9 @@ const storySystem = new StorySystem({
     // screen, before the handoff plays the run intro.
     // FEAT-147: a NEW run starts parked at the burger joint instead.
     _openingRun = !_pendingResume && !_paperScenario
+    // FEAT-241: roll once per run (not in a scenario or on the tutorial seed); the tutorial and free roam show today's colour.
+    if (!_runPaint && !_paperScenario && _seedString !== TUTORIAL.seed) _runPaint = rollPaint(Math.random)
+    setBodyColor(_seedString === TUTORIAL.seed ? _bodyColor.color : paintHex(_runPaint) ?? _bodyColor.color)
     if (_pendingResume) { _restoreRun(_pendingResume); _pendingResume = null }
     else if (_paperScenario) { runPaper.tier = PAPER_PARAMS.tiers.length - 1; _seatAt(_larry()) }   // FEAT-62: every rung open (owner 11-06)
     else _seatAt(_joint())
@@ -9731,6 +9739,7 @@ const storySystem = new StorySystem({
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
     document.body.classList.remove('roamer'); _mountRoamerHud(false)   // FEAT-342
+    setBodyColor(_bodyColor.color)   // FEAT-241: free roam and the menu keep today's colour
     runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
       _paperScenario = null
@@ -9956,6 +9965,7 @@ async function _startStory (seed, world = _world(), gearbox = _settings.gearbox,
   _pendingResume = resume   // every entry sets it: a resume that never went live cannot leak into the next run
   _paperScenario = scenario   // FEAT-62: every entry sets it too — a scenario never outlives its own entry
   if (scenario) _paperSizeIdx = 0   // a scenario re-opens on the owner's rated rung (BUG-231: reset here, after _worldReady)
+  if (!rerolls && !returnSeed) _runPaint = resume?.paint ?? null   // FEAT-241: a new run / a resume; a reroll or a tutorial round trip keeps the run's paint
   _returnSeed = resume?.returnSeed ?? returnSeed   // FEAT-184 (DEC-158): likewise; a resume carries its own
   _runEnded = false
   _playedS = 0                       // FEAT-146 (a resume puts the saved playtime back in _restoreRun)
@@ -10492,6 +10502,7 @@ function _runSnapshot () {
     job: _jobSnapshot(), paper: paperRouteSystem.snapshot(),   // FEAT-42 part 2: work in hand
     playedS: _playedS,   // FEAT-146: the summary's playtime
     waypoint: _waypoint && { x: _waypoint.x, z: _waypoint.z },   // FEAT-211: the player's pin (re-snapped and re-planned on resume)
+    paint: _runPaint,   // FEAT-241: the run's factory paint id (null in the tutorial: the return rolls it)
     returnSeed: _returnSeed,   // FEAT-184 (DEC-158): the run's own world, while its tutorial plays on the tutorial seed
     slidesFired: [...rockslides.fired],   // DEC-425: the requisition lines that have had their rock slide (run progress)
   }
