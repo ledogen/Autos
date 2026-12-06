@@ -2375,7 +2375,7 @@ const map2d = new Map2D({
   // FEAT-211: the player's waypoint — { x, z, poly } with poly the line the GPS guides along (null while a job has the
   // guide: the waypoint is then only a pin), or null; and the drop / clear (null) from the map's input, true if it acted.
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
-    : _tutMapLeg(),   // DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
+    : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
   onWaypoint: (p) => !dialogueSystem.holding && _tutWaypointOk(p) && _setWaypoint(p),   // a dialogue over the map keeps its Enter
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
@@ -5226,6 +5226,7 @@ const _stray = new StrayGuide()   // BUG-260: one for every guided line (the tut
 
 /** The leg in play: the route its GPS would show and the door that route ends at (null door = the route's own end), or null. */
 function _tutLeg () {
+  if (scenarioSystem.isActive()) return _scnLeg?.route ? { base: _scnLeg.route, door: _scnLeg.door } : null   // FEAT-363
   if (_tutDrive()) { const base = _homeGuide(), door = _eveTarget(); return base && door ? { base, door } : null }
   // BUG-260: a running job's line follows the truck too (it was fixed at accept). A multi-drop and a demolition site
   // have their own re-planning guide (TourGuide) and a paper round its own (FEAT-63).
@@ -5252,15 +5253,18 @@ const _tutLine = base => _stray.line(base)   // DEC-475: no leg (undefined) with
 function _tutDetourTick () {
   _stray.tick(_tutLeg(), vehicleState.position, performance.now(), leg => {
     const r = _planFromTruck(leg.door ?? routeEndDoor(roadSystem, leg.base))
-    return r && leg.base.objective ? { ...r, objective: leg.base.objective } : r   // FEAT-218: the destination's own spot, for the turn arrow
+    return r && (leg.base.objective || leg.base.noRing) ? { ...r, objective: leg.base.objective, noRing: leg.base.noRing } : r   // FEAT-218: the destination's own spot, for the turn arrow (FEAT-363: and a gate's no-ring)
   })
 }
 
-/** The shortest line by road from the truck's own road point to `door` (a POI, or anything with its { id, aId, bId, s }), or null. */
+/** The shortest line by road from the truck's own road point to `door` (a POI, or anything with its { id, aId, bId, s }), or null.
+ *  FEAT-363: `nearerEnd` counts the stretch from the truck out to each end of its road. `nearest` alone did not, so a truck
+ *  near one end of a long road was sent out the far end when the door sat just past it (the hillside circuit's gate 3 → 4:
+ *  245 m back round the loop instead of 93 m on through the junctions; test/scenario-route.mjs). */
 function _planFromTruck (door) {
   const from = roadOrigin(roadSystem, vehicleState.position)
   return from && door && missionSystem.planOffer(from, { rng: Math.random,
-    dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true } })
+    dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
 }
 
 // ── FEAT-211 landing 3: the custom waypoint ─────────────────────────────────────────────────────────
@@ -5772,6 +5776,7 @@ gpsSystem = new GpsSystem(scene, {
     // of beating it (owner, 2026-08-11). The clock measuring a different line is the REASON the
     // guidance must be optimal rather than faithful. Par itself never moves — see paper-route.js
     // line() for why route and guide are two objects.
+    if (scenarioSystem.isActive()) return _tutLine(_scnGuide())   // FEAT-363 (DEC-645): a scenario's line to its next gate
     if (paperRouteSystem?.isCarrying()) return paperRouteSystem.gpsLine()   // FEAT-266: the leg to the next house on the tour
     const s = missionSystem?.state
     // 'staging' counts: that is precisely when a POI job wants guidance, because the reason the
@@ -9390,6 +9395,24 @@ const _scnColMat = {
   gate:   _ringMat(0x2fe6ff, 0.55),
   finish: _ringMat(0xff3030, 0.6),
 }
+// FEAT-363 (DEC-645, owner 2026-12-06: "We need GPS that guides you to the next marker"): while a run is live the GPS (the
+// chevrons and the map line a job uses) guides from the truck to scenarioSystem.nextGate(), re-planned as each line is
+// passed. Nothing new: the waypoint's one-stop planner (_planFromTruck) and its stray re-plan (_tutLeg). Every gate
+// scenario, circuit or trial (a paper round has its own guide). noRing: the gate's light columns are its mark.
+let _scnLeg = null   // { gate, door, route }: the line to the gate nextGate() names
+function _scnGuide () {
+  const gate = scenarioSystem.nextGate()
+  if (gate !== _scnLeg?.gate || (gate && !_scnLeg.route)) {   // a failed plan (truck off every road) retries next frame
+    const o = gate && roadOrigin(roadSystem, gate), door = o && { ...o, id: 'scenario-gate' }, r = door && _planFromTruck(door)
+    _scnLeg = gate && { gate, door, route: r?.segments?.length ? { ...r, noRing: true } : null }
+  }
+  return _scnLeg?.route ?? null
+}
+/** The map's pin and line for the next gate (the tutorial leg's shape, fixed: no waypoint to clear). */
+function _scnMapLeg () {
+  const r = _tutLine(_scnGuide())
+  return r && { x: _scnLeg.gate.x, z: _scnLeg.gate.z, poly: r.poly ?? null, fixed: true }
+}
 initScenarioView({ scenarioSystem, scenarioLeaderboard, paperRouteSystem, scene, _scnColMat, _groundSampleY, getRoadSystem: () => roadSystem, getPaperScenario: () => _paperScenario, getPaperSizeIdx: () => _paperSizeIdx })   // QUAL-38 step 6: after everything it receives exists
 function _nextFrame () { return new Promise(res => requestAnimationFrame(() => res())) }
 
@@ -11573,6 +11596,7 @@ function loop (t) {
     if (scenarioSystem.state === 'countdown' || scenarioSystem.state === 'running') {
       _renderScenarioUI()
       _seatScenarioColumns()
+      _tutDetourTick()   // FEAT-363: the line to the next gate is re-planned from the truck after a wrong turn (BUG-260's StrayGuide)
     }
 
     // Story mode (beta): the countdown digit and the elapsed/distance readout are live values,

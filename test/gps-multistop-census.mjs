@@ -72,7 +72,7 @@ for (const s of SEEDS) {
     console.log(`seed ${s}: region ${((Date.now() - t0) / 1000).toFixed(0)} s, ${list.length} POIs`)
     // main.js _planFromTruck: the shortest line by road from the truck's road point to `door` — the planner's truth.
     const planFrom = (c, door) => { const from = roadOrigin(road, c); return from && ms.planOffer(from, { rng: Math.random,
-        dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true } }) }
+        dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true, nearerEnd: true } }) }
     const doorAt = (p, id) => { const o = roadOrigin(road, p); return o && { ...o, id } }
     const truthM = (c, door) => planFrom(c, door)?.distance ?? NaN
 

@@ -49,7 +49,7 @@ if (!far) process.exit(1)
 // main.js's plan callback: the route's own end as the door, planned from the truck's road point.
 const plan = (leg, car) => {
     const from = roadOrigin(road, car), door = routeEndDoor(road, leg.base)
-    return from && door && ms.planOffer(from, { rng: Math.random, dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true } })
+    return from && door && ms.planOffer(from, { rng: Math.random, dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
 }
 const door = routeEndDoor(road, m)
 check("routeEndDoor: the job's end, on its road", !!door && Math.hypot(door.x - m.end.x, door.z - m.end.z) < 30)

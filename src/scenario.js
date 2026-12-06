@@ -106,6 +106,16 @@ export class ScenarioSystem {
   bestLap () { return this.lapTimes.length ? Math.min(...this.lapTimes) : null }
   /** The last lap was voided (a gate missed) within the last few seconds — the HUD shows it. */
   lapVoided () { return this.elapsed - this._voidAt < VOID_NOTE_S }
+  /**
+   * FEAT-363 (DEC-645): the authored pose of the next line to cross, which main.js hands the GPS as its target; null
+   * unless running. A circuit: the next gate in driving order (the line before lap 1 and once every gate of the lap
+   * is done). A trial: the first gate not yet passed, in authored (driving) order, then the finish.
+   */
+  nextGate () {
+    if (this.state !== 'running') return null
+    const g = this.def.gates
+    return this._finish === null ? g[this._order[this._next % this._order.length]] : g.find((_, i) => !this.passed[i]) ?? this.def.finish
+  }
 
   /**
    * Arm a scenario. The caller has already seated the truck at this.spawn's pose (def.spawn, or

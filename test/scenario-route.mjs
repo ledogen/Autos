@@ -19,9 +19,14 @@
 //      and must close; every gate and both grids face the lap direction (signed, not |cos|) in BOTH directions, each
 //      grid sits just behind the line; laps are driven along that centerline: 3, 5 and 7 laps in both directions end
 //      exactly on the Nth line crossing; a lap round a skipped gate is voided, and driving it the wrong way counts nothing.
+//   GPS (FEAT-363, DEC-645). The guide target (ScenarioSystem.nextGate, what main.js hands gps.js): a trial's is the first
+//      gate not yet passed, then the finish; a circuit's is the next gate in driving order, in both directions, and moves
+//      on just as each is passed; and the GPS line the game plans from just past each gate (main.js _planFromTruck's
+//      options) runs FORWARD round the loop to the next one, the length of the loop between them, never the other way.
 import * as THREE from 'three'
 import { crossedLine, ScenarioSystem, COUNTDOWN_S, GATE_SLACK_M, CIRCUIT_LAPS } from '../src/scenario.js'
-import { buildGraphAdj, graphDijkstra } from '../src/mission.js'
+import { buildGraphAdj, graphDijkstra, MissionSystem } from '../src/mission.js'
+import { roadOrigin } from '../src/paper-route.js'
 import { Leaderboard, memoryStore, localStore, STORE_PREFIX } from '../src/leaderboard.js'
 import { SCENARIOS } from '../data/scenarios.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
@@ -104,6 +109,18 @@ const deadLS = { getItem: () => { throw new Error('blocked') }, setItem: () => {
 let deadR = null
 try { deadR = new Leaderboard({ store: localStore(deadLS) }).submit('d', 70) } catch { deadR = 'threw' }
 check('5 blocked storage neither throws nor loses the result', deadR && deadR !== 'threw' && deadR.rank === 1, JSON.stringify(deadR))
+
+{   // GPS: a trial's target — none in the count, then the first gate not passed, then the finish, then none
+    const c = { x: 0, z: 10 }, t = new ScenarioSystem({ getCar: () => c, leaderboard: new Leaderboard() })
+    t.enter(def)
+    const seq = [t.nextGate()]
+    const see = () => { const g = t.nextGate(); if (g !== seq.at(-1)) seq.push(g) }
+    for (let k = 0; k < (COUNTDOWN_S + 0.1) / DT; k++) { t.update(DT); see() }
+    while (c.z > -62) { c.z -= 1; t.update(DT); see() }
+    const want = [null, def.gates[0], def.gates[1], def.finish, null]
+    check('GPS a trial guides to each gate in turn, then the finish', seq.length === want.length && seq.every((g, i) => g === want[i]),
+        seq.map(g => g === def.finish ? 'finish' : g ? `gate ${def.gates.indexOf(g)}` : 'none').join(' → '))
+}
 
 // ── B. world ─────────────────────────────────────────────────────────────────────────────────────
 const POSE_LAT_M = 1.5    // m off the centerline
@@ -198,7 +215,7 @@ function checkCircuit (s, road) {
     // Drive it: from the grid along the centerline, one loop point (≤ 1 m) per fixed step. `dodge(q)` shoves the car
     // sideways (m) at centerline point q; `turnAt` = the step after which the car turns round and drives the other way.
     const DT = 1 / 60
-    const run = ({ laps, rev, steps, dodge = () => 0, turnAt = Infinity }) => {
+    const run = ({ laps, rev, steps, dodge = () => 0, turnAt = Infinity, watch = () => {} }) => {
         const car = { x: 0, z: 0 }
         const sys = new ScenarioSystem({ getCar: () => car, leaderboard: new Leaderboard() })
         sys.enter(s, { laps, reverse: rev })
@@ -210,6 +227,7 @@ function checkCircuit (s, road) {
             const q = loop[i], t = tangent(i), off = dodge(q, m)
             car.x = q.x - t.z * off; car.z = q.z + t.x * off
             sys.update(DT)
+            watch(sys, car)
         }
         return sys
     }
@@ -233,6 +251,43 @@ function checkCircuit (s, road) {
         check(`C ${s.id} ${rev ? 'reverse' : 'forward'}: over the line, then four laps the wrong way count nothing`,
             wrong.state === 'running' && wrong.lapTimes.length === 0 && wrong.gatesPassed() === 0 && !wrong.lapVoided(),
             `laps ${wrong.lapTimes.length} gates ${wrong.gatesPassed()}`)
+    }
+    // GPS (DEC-645): the target is the next gate in driving order and moves on as each is passed (written out here as
+    // authored indices, not read from ScenarioSystem._order).
+    const n = s.gates.length, ord = (rev) => rev ? [0, ...[...s.gates.keys()].slice(1).reverse()] : [...s.gates.keys()]
+    for (const rev of [false, true]) {
+        const seen = []
+        let far = 0
+        run({ laps: 3, rev, steps: toLine(rev) + 3 * N + 3, watch: (sys, car) => {
+            const i = s.gates.indexOf(sys.nextGate())
+            if (seen.length && seen.at(-1) === i) return
+            if (seen.length) { const p = s.gates[seen.at(-1)]; far = Math.max(far, Math.hypot(car.x - p.x, car.z - p.z)) }
+            seen.push(i)
+        } })
+        const want = [0]
+        for (let l = 0; l < 3; l++) want.push(...ord(rev).slice(1), 0)
+        want.push(-1)
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'} GPS: the target is the next gate after each pass, 3 laps`,
+            seen.join() === want.join() && far < 2, `targets ${seen.join(' ')} (want ${want.join(' ')}), switched up to ${far.toFixed(1)} m from the gate passed`)
+    }
+    // GPS line: planned from 3 m past each gate (main.js _planFromTruck's call, both tie orders), it must run FORWARD to the
+    // next gate: its length within 5 m of the loop's arc between them (the other way round is the rest of the loop).
+    const cum = [0]
+    for (let i = 1; i < N; i++) cum.push(cum[i - 1] + Math.hypot(loop[i].x - loop[i - 1].x, loop[i].z - loop[i - 1].z))
+    const arcTo = (i, j, rev) => (((rev ? cum[i] - cum[j] : cum[j] - cum[i]) % L) + L) % L
+    const ms = new MissionSystem({ getRoad: () => road, getCar: () => loop[0], getSeed: () => parseWorldSeed(s.seed), getRegion: () => null,
+        teleport () {}, setMapOpen () {}, onChange () {} })
+    for (const rev of [false, true]) {
+        const o = ord(rev)
+        let worst = 0, detail = ''
+        for (let k = 0; k < n; k++) for (const r0 of [0.2, 0.8]) {
+            const i = wrapI(nearest(s.gates[o[k]]) + (rev ? -3 : 3)), g = s.gates[o[(k + 1) % n]]
+            const from = roadOrigin(road, loop[i]), to = roadOrigin(road, g)
+            const r = from && to && ms.planOffer(from, { rng: () => r0, dest: { kind: 'poi', pois: [{ ...to, id: 'scenario-gate' }], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
+            const m = r?.segments?.reduce((t, sg) => t + Math.abs(sg.s1 - sg.s0), 0) ?? Infinity, want = arcTo(i, nearest(g), rev)
+            if (Math.abs(m - want) >= worst) { worst = Math.abs(m - want); detail = `gate ${o[k]} → ${o[(k + 1) % n]}: line ${m.toFixed(0)} m, forward arc ${want.toFixed(0)} m` }
+        }
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'} GPS: the line from each gate runs forward round the loop to the next`, worst < 5, detail)
     }
 }
 
