@@ -104,8 +104,8 @@ export const SCENARIOS = [
     // runs clockwise on the map. The line sits mid-way along the west side's 50 m straight, 102 m from either
     // junction, 21 m of deck plus level runoff. Poses extracted headless from the routed road.
     kind: 'circuit',
-    id: 'little-loop',
-    name: 'the little loop',
+    id: 'hillside-short-circuit',   // DEC-645 (owner 2026-12-06): renamed before landing; permanent from here (the board key)
+    name: 'hillside short circuit',
     blurb: '1,100 ft round, 75 ft of climb a lap, 3, 5 or 7 laps, either way round',
     seed: '3536081374',
     gateHalfWidth: 7,
