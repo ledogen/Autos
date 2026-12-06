@@ -1,0 +1,57 @@
+// FEAT-363 picture driver (rainy-day script, not a gate): node test/feat363-shots.mjs <base url> --out=<dir> [--cdp=<port>]
+// The hillside short circuit's GPS at its two junctions (DEC-645), both layouts: start the circuit from the real menu, seat
+// the truck just past the gate before the junctions (forward: gate 3, reverse: gate 4) facing the lap, make the gate
+// after the junctions the next one, and picture the chevrons from the chase cam, then the map's line. 1600x900.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { launchChrome, connect, sleep } from './lib/cdp.mjs'
+
+const args = process.argv.slice(2)
+const base = args.find(a => !a.startsWith('--')) ?? 'http://localhost:3924'
+const out = args.find(a => a.startsWith('--out='))?.slice(6) ?? 'shots'
+const CDP = +(args.find(a => a.startsWith('--cdp='))?.slice(6) ?? 9393)
+mkdirSync(out, { recursive: true })
+const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900' })
+const client = await connect({ port: CDP })
+const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
+const until = async (f, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true } catch {} await sleep(every) } return false }
+const step = s => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
+const frames = (n) => js(`new Promise(r => { let k = 0; const f = () => ++k >= ${n} ? r(1) : requestAnimationFrame(f); requestAnimationFrame(f) })`)
+const shot = async name => { const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 }); writeFileSync(join(out, name), Buffer.from(s.result.data, 'base64')); step(`wrote ${name}`) }
+const tapM = async () => { for (const type of ['keyDown', 'keyUp']) { await client.cmd('Input.dispatchKeyEvent', { type, key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77 }); await sleep(100) } }
+
+try {
+  for (const rev of [false, true]) {
+    const tag = rev ? 'reverse' : 'forward'
+    await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false })
+    await client.cmd('Page.navigate', { url: `${base}/index.html` })
+    // new game → mode "scenarios" → (reverse: the layout row once) → the circuit, by name (the cdp-smoke menuRace pattern)
+    const pick = () => js(`(() => { const mm = document.getElementById('main-menu'); if (!mm) return false
+      if (!mm.classList.contains('setup')) { document.getElementById('mm-new')?.click(); if (!mm.classList.contains('setup')) return false }
+      const p = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('hillside short circuit'))
+      if (!p) { for (let i = 0; i < 4 && document.getElementById('mm-setup-panel').dataset.mode !== 'scenarios'; i++) document.querySelector('button[data-key=gameMode]').click(); return false }
+      if (${rev}) document.querySelector('#mm-scenario-list button.mm-sel[data-key=scnReverse]').click()
+      p.click(); return true })()`).catch(() => false)
+    if (!await until(pick, 60000, 100)) throw new Error(`${tag}: the circuit's button never came up`)
+    if (!await until(() => js('window.__scenario.state === "running"'), 180000)) throw new Error(`${tag}: the circuit never started running`)
+    if (await js('window.__scenario.reverse') !== rev) throw new Error(`${tag}: the layout row did not take`)
+    step(`${tag}: running`)
+    // Just past the gate before the junctions, facing the lap; that gate's successor (in _order) is made the next.
+    const gi = rev ? 4 : 3, nextPos = rev ? 2 : 4   // reverse _order is [0, 4, 3, 2, 1]: gate 3 sits at 2
+    await js(`(() => { const s = window.__scenario, g = s.def.gates[${gi}], h = g.heading + (${rev} ? Math.PI : 0)
+      window.__teleport(g.x - Math.sin(h) * 4, g.z - Math.cos(h) * 4, h); s._last = null; s._next = ${nextPos} })()`)
+    if (!await until(() => js(`window.__scenario.nextGate() === window.__scenario.def.gates[${rev ? 3 : 4}] && !!window.__gps()?.segments?.length`), 15000))
+      throw new Error(`${tag}: no GPS line to the gate after the junctions`)
+    await frames(90)
+    await shot(`${tag}-chevrons.png`)
+    await tapM()
+    if (!await until(() => js('window.__map2d().isOpen()'), 8000)) throw new Error(`${tag}: the map did not open`)
+    await frames(30)
+    await shot(`${tag}-map.png`)
+    await tapM()
+  }
+} finally {
+  client.close?.()
+  cleanup()
+}
+process.exit(0)
