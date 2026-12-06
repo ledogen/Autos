@@ -779,3 +779,4 @@ AFTER THE RESTART, bring back (all session- or boot-lived, none survive):
 - caffeinate is the owner's; never kill it, and it is the owner's to restart.
 Held branches, all green, each on a card: land/feat-365-paper-menu (59a10296) · land/feat-241-factory-colour (1da1e430) · land/bug-294-starter-timing (14138e6c) · land/feat-363-lap-circuit (a3ef4c30).
 Dirty worktrees seen at the restart, not this session's, left alone: CarGame-bug67 (1 file), CarGame-f180-preview (1), CarGame-run-shape (17).
+- 00:25 on 12-06, after the restart: everything above is back (dashboard by its hook; 8002/8003/8005; looks 3930/3928/3924; ping watcher; hourly cron cb1f07c6 at :17). Inbox empty. The 12-03 `tutorial-test-drives` answer ("keep open", note "Not answered") filed to answered/; the card stays open. BUG-286's branch is merged on main but its ticket is still in pending/: close it.
