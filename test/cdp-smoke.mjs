@@ -1,4 +1,4 @@
-// test/cdp-smoke.mjs — INFRA-07: the in-browser behaviour gate for the code no other gate imports.
+// test/cdp-smoke.mjs — INFRA-07: the in-browser behavior gate for the code no other gate imports.
 //
 // main.js (frame loop, fixed-step accumulator, every mode transition, HUD, debug panel) is glue no
 // headless gate reaches: review-2's `_hintAt` ReferenceError threw on every wheel query, froze the
@@ -134,7 +134,7 @@ const simFor = s => untilSim(() => false, s)
 // happened to post that farm's freight (it rolled 70–88 m off the pad, never taking the offer).
 // A POI with a PARK box (FEAT-178: the shop's lift; ASSET-74: the store's lot; FEAT-318: every other giver's shoulder
 // strip, `park.strip`) answers the brake only inside it: seat
-// where a tow would (poi.js towSeat — its centre, along its long side), heading included. Callers spread this LAST.
+// where a tow would (poi.js towSeat — its center, along its long side), heading included. Callers spread this LAST.
 const PAD_SEAT = `((q) => { const P = window.__poi(), y = (q.y ?? 0) + 0.8
   if (q.park) { const s = window.__towSeat(q); return { x: s.x, z: s.z, h: s.heading } }
   const dx = q.roadX - q.x, dz = q.roadZ - q.z, L = Math.hypot(dx, dz) || 1
@@ -336,7 +336,7 @@ const STEPS = [
   ['rockslide', async () => {
     // FEAT-26: the debug trigger on a parked truck. Seat it on the face-side lane of the nearest candidate cut, trigger
     // ("Rock Slide Now"), and the director releases at once (forced + parked): the batch spawns invisible (alphaHash at
-    // opacity 0), fades in over 0.5 s, comes down onto the deck, and at least one rock touches the truck (its centre
+    // opacity 0), fades in over 0.5 s, comes down onto the deck, and at least one rock touches the truck (its center
     // inside the truck's footprint grown by its radius) on one of up to three slides.
     const c = await js(`(() => { const p = window.__vs.position, c = window.__rockslide.candidatesNear(p.x, p.z, 1500, 1, 5)[0]
       return c && { x: c.imp.x, z: c.imp.z, h: Math.atan2(-c.c.tx * c.dir, -c.c.tz * c.dir), rel: c.face.rel } })()`)
@@ -553,7 +553,7 @@ const STEPS = [
     for (const [w, h] of [[1600, 900], [1280, 720]]) {
       await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
       for (const sc of ['small', 'big']) {
-        await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(400)
+        await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(400)
         const seen = []
         for (let i = 0; i < 4; i++) {
           seen.push([await modeName(), await rect()])
@@ -565,7 +565,7 @@ const STEPS = [
       }
     }
     await client.cmd('Emulation.clearDeviceMetricsOverride')
-    await js('document.documentElement.dataset.uiScale = "small"')
+    await js('__applyUiScale(100)')
   }],
   ['story', async () => {
     // FEAT-41: pm-story opens the run setup page (the seed modal is left with the refusal only).
@@ -624,7 +624,7 @@ const STEPS = [
     if (process.env.READOUT_SHOT) {
       mkdirSync('wip/bugs-gfc', { recursive: true })
       for (const size of ['small', 'big']) {
-        await js(`(() => { document.documentElement.dataset.uiScale = '${size}'; const h = document.getElementById('mission-hud'); h.style.display = 'block'
+        await js(`(() => { __applyUiScale(${size === 'big' ? 140 : 100}); const h = document.getElementById('mission-hud'); h.style.display = 'block'
           h.querySelector('.hud-text').textContent = '12.48 km (48.73 km) · stop 2 of 4: Hollis Feed and Seed · due in 6h 30m'
           document.getElementById('rank-timer').style.display = 'block' })()`)
         await frames(10, 300)
@@ -676,7 +676,7 @@ const STEPS = [
         check(await until(() => js(`/^[\\d.,]+ (mi|ft) to the /.test(${hud0})`), 6000), `FEAT-320: short of the site the job line reads "${await js(hud0)}"`)
         check(!await js('window.__site().arrived'), 'FEAT-320: the site latched arrived 400 m short of it')
       } else console.log('  demolition: no route point 400 m short of the site — FEAT-320\'s distance line not exercised')
-      // Seat on the route's centreline beside the first target: within onM its targets become bodies.
+      // Seat on the route's centerline beside the first target: within onM its targets become bodies.
       const at = await js(`(() => { const m = window.__mission().mission, t = window.__cargo().site[0]
         let bi = 0, bd = Infinity
         m.poly.forEach((p, i) => { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < bd) { bd = d; bi = i } })
@@ -823,8 +823,8 @@ const STEPS = [
 
     // The truck (owner, 2026-10-19): Z always opens the card, and the brake sleeps you in the cab
     // anywhere — straight to the truck face off camping ground, via "sleep in the truck" on a site.
-    // q: a centreline point 300 m from mom's, and off: 9 m out to its side — past the 5 m ribbon and the
-    // 2.5 m shoulder (owner, 2026-10-20: the cab needs the truck's centre off the ribbon).
+    // q: a centerline point 300 m from mom's, and off: 9 m out to its side — past the 5 m ribbon and the
+    // 2.5 m shoulder (owner, 2026-10-20: the cab needs the truck's center off the ribbon).
     const q = await js(`(() => { const m = window.__map2d()._getPois().find(q => q.type === 'momsHouse')
       for (const e of window.__roadSys()._network.values()) for (let i = 0; i + 1 < e.points.length; i++) {
         const q = e.points[i], n = e.points[i + 1]
@@ -937,7 +937,7 @@ const STEPS = [
     const tOut = await atSpeed(s.outZ, '2-fast-no-zone', 'FEAT-308 outside every camping area at speed')
     check(tOut === 'no camping here', `outside the camping areas at speed the card is not "no camping here": "${tOut}"`)
     if (SHOTS) {
-      // Truck spots in its own lane (3 m off the centreline) inside zones, each side: the first with a good site on its
+      // Truck spots in its own lane (3 m off the centerline) inside zones, each side: the first with a good site on its
       // own side (slowed, from the chase cam), then two ≥ 300 m apart whose site is across the road (FEAT-309), from above.
       const spots = await js(`(() => { const cs = window.__campSys(), pois = window.__poi().list(), P = cs._P(), reach = cs.reachM()
         let slow = null; const across = [], tm = { one: 0, two: 0, n: 0 }
@@ -1488,7 +1488,7 @@ const STEPS = [
       for (const [w, h] of VPS) {
         await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
         for (const sc of ['small', 'big']) {
-          await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+          await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(500)
           const sh = await client.cmd('Page.captureScreenshot', { format: 'png' })
           writeFileSync(`wip/ui-1117/${sc}-${name}-${w}.png`, Buffer.from(sh.result.data, 'base64'))
           if (sc !== 'big') continue
@@ -1538,7 +1538,7 @@ const STEPS = [
     if (await js('window.__vs.parked') === false) await park(true)
     await tap('Tab'); await sleep(300)
     if (await js('document.getElementById("inv-screen").classList.contains("open")')) { await each('inventory'); await tap('Tab') }
-    await js('document.documentElement.dataset.uiScale = "small"')
+    await js('__applyUiScale(100)')
   }],
   ['service', async () => {
     // SM-3: park at an auto shop → the service screen; both tabs render; Esc closes it.
@@ -1576,7 +1576,7 @@ const STEPS = [
     writeFileSync('wip/small-1117/repair-flat.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
     check(red.every(c => c === 'rgb(196, 48, 42)'), /* FEAT-342: the Roamer failing band is road red (--r-red) */ `FEAT-244: a flat rear-right tire is not red at every level: ${JSON.stringify(red)}`)
     await js('window.__damage.flat[3] = false; document.querySelector("#svc-screen [data-tab=maint]")?.click()')
-    // FEAT-213: an open part's (i) button shows the owner's text, names coloured.
+    // FEAT-213: an open part's (i) button shows the owner's text, names colored.
     for (const id of ['brakes']) await js(`document.querySelector('#svc-screen [data-act=node][data-id="${id}"]')?.click()`)
     await js('document.querySelector("#svc-screen [data-act=info]")?.click()')
     check(await js('/below 50% they get weaker/.test(document.querySelector("#svc-screen .sv-info")?.textContent ?? "") && !!document.querySelector("#svc-screen .sv-info .info-part")'),
@@ -1852,7 +1852,7 @@ const STEPS = [
     const rows = [], bad = []
     for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
       await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
-      await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(500)
+      await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(500)
       if (process.env.TOAST_NODOCK) await js("document.body.style.removeProperty('--dock-b')")   // the BEFORE: the toasts as they sat without the dock offset
       for (const open of ['none', 'diag', 'map']) {
         if (open === 'diag') await tap('v')
@@ -1873,7 +1873,7 @@ const STEPS = [
     }
     // BUG-297 (DEC-607): a toast fired with a window open is QUEUED (not visible), and shows, in the order fired, when the last window closes.
     const T = id => js(`(() => { const e = document.getElementById('${id}'); return e.style.opacity === '1' && getComputedStyle(e).visibility === 'visible' })()`)
-    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"'); await sleep(300)
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('__applyUiScale(100)'); await sleep(300)
     const shot = async n => { if (!process.env.TOAST_SHOTS) return; const sh = await client.cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(process.env.TOAST_SHOTS, n + '.png'), Buffer.from(sh.result.data, 'base64')) }
         for (const open of ['diag', 'map']) {
       await tap(open === 'diag' ? 'v' : 'm'); await sleep(400)
@@ -1889,7 +1889,7 @@ const STEPS = [
     }
     if (process.env.TOAST_LOG) console.log(rows.join('\n'))
     check(!bad.length, `${bad.length} of ${rows.length}: ${bad[0]}`)
-    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('document.documentElement.dataset.uiScale = "small"')
+    await client.cmd('Emulation.clearDeviceMetricsOverride'); await js('__applyUiScale(100)')
     console.log(`  toasts: ${rows.length} samples, none over a window or the dock`)
   }],
   ['towCard', async () => {
@@ -1920,7 +1920,7 @@ const STEPS = [
       check(await js('window.__vs.parked'), 'the truck did not park')
       for (const [w, h, sc] of [[1600, 900, 'small'], [1280, 720, 'big']]) {
         await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
-        await js(`document.documentElement.dataset.uiScale = '${sc}'`)
+        await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`)
         for (const list of ['hud-list', 'hud-menu-on']) {
           await js(`document.body.classList.add('${list}')`)
           await js('document.getElementById("recovery-icon").click()')
@@ -1938,7 +1938,7 @@ const STEPS = [
       }
     }
     await client.cmd('Emulation.clearDeviceMetricsOverride', {})
-    await js('document.documentElement.dataset.uiScale = "small"')
+    await js('__applyUiScale(100)')
     check(over.length === 0, `BUG-293: the Recovery card overlaps: ${over.join(' | ')}`)
     await js('document.getElementById("job-cancel").click()'); await js('document.getElementById("job-cancel").click()')
     await js('window.__mission().exit()')
@@ -2033,7 +2033,7 @@ const STEPS = [
     // 15 cm, not 5: a 1 cm drop onto the sloped deck rocks to rest a few cm from where it landed, and under load that
     // landing is not repeatable — Box3D orders contacts by body creation, and streaming creates terrain/prop bodies in
     // another order (measured 11-06 at 6×: the first row's rest scatters 1–2 cm run to run, the reset row lands 1–6 cm
-    // from it, both at rest 3 sim-s later; idle, 0.0 cm). Not reset at all is metres: a knock is > 0.5 m above.
+    // from it, both at rest 3 sim-s later; idle, 0.0 cm). Not reset at all is meters: a knock is > 0.5 m above.
     check(off < 0.15, `the barricades are not back: ${after.length}/3, worst ${off.toFixed(2)} m off · Δxyz ${JSON.stringify(after.map((p, i) => p.map((v, k) => +(v - before[i][k]).toFixed(2))))}`)
     console.log(`  edge: smashed through, back at ${back.r.toFixed(0)} m facing in, the row reset (worst ${(off * 100).toFixed(1)} cm)`)
   }],
@@ -2183,10 +2183,10 @@ const STEPS = [
     check(await js('window.__map2d()._controlRows().every(([l]) => l !== "waypoint" && l !== "tab")'), 'the legend lists a control the card state does not answer')
     // A window resize inside the state: the layout holds, at Small and at Big.
     await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-    await js(`document.documentElement.dataset.uiScale = 'big'`); await sleep(600)
+    await js(`__applyUiScale(140)`); await sleep(600)
     await state('1280x720 Big', false)   // the card is 870 px wide there and covers the sheet: the legend sits under it, in the map
     await shot('giver-big-1280.png')
-    await js(`document.documentElement.dataset.uiScale = 'small'`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
+    await js(`__applyUiScale(100)`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
     await state('back at 1600x900')
     // Leave: back out of the card; the column and the legend's own place return when the map shows again.
     await js('document.getElementById("mp-decline").click()')
@@ -2245,7 +2245,7 @@ const STEPS = [
     await crank()   // story seats the truck with the engine OFF (FEAT-33)
     if (await js('window.__vs.parked')) await tap(' ')   // and latched
     // BUG-248: 4 s, then stop. The hold steers nothing, and seed 6's road bends ~50 m out: 6 s left it at 17.5 m/s
-    // 2.5 m off the centreline, and the truck then coasted unbraked (the promise-box ticks below are wall-clock) ~20 m
+    // 2.5 m off the centerline, and the truck then coasted unbraked (the promise-box ticks below are wall-clock) ~20 m
     // into the scenery at 19 m/s. Every run crashed (front armor −0.2, fronts −0.06); the bad ones wrote off a wheel
     // or two, and the save step then could not reach 5 m/s. 4 s is ~30 m, 28 m from the marker (start zone 25 m).
     const c0 = await car(); await hold('w', 4); const c1 = await car()
@@ -2533,7 +2533,7 @@ const STEPS = [
     await js('(() => { const v = window.__vs.position; window.__view(v.x + 300, v.y + 20, v.z, 0, 0) })()')
     await js('document.getElementById("pm-towel").click(); document.getElementById("tc-end").click()')
     await ended(/gave up/)
-    // BUG-109: the right stick orbits the menu truck (and the next return to the menu re-centres it: ended()).
+    // BUG-109: the right stick orbits the menu truck (and the next return to the menu re-centers it: ended()).
     await js('__fp.axes[2] = 1'); await frames(10, 300); await js('__fp.axes[2] = 0')
     check(await js('Math.abs(window.__stage._dragYaw) > 0.1'), `the right stick did not orbit the menu truck: yaw ${await js('window.__stage._dragYaw')}`)
     await padOff()
@@ -2717,11 +2717,11 @@ const STEPS = [
     }
     // GATE_SHOTS=<dir>: a screenshot of each FEAT-288 lesson's ringed state (the P3a look sheet)
     const gateShot = async (name) => { if (!process.env.GATE_SHOTS) return; mkdirSync(process.env.GATE_SHOTS, { recursive: true })
-      const was = await js('document.documentElement.dataset.uiScale')
+      const was = await js('window.__settings.uiScale')
       for (const sc of ['small', 'big']) {   // FEAT-248: both UI sizes
-        await js(`document.documentElement.dataset.uiScale = '${sc}'`); await sleep(400)
+        await js(`__applyUiScale(${sc === 'big' ? 140 : 100})`); await sleep(400)
         writeFileSync(join(process.env.GATE_SHOTS, `${name}-${sc}.png`), Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-      await js(`document.documentElement.dataset.uiScale = '${was}'`) }
+      await js(`__applyUiScale(${was})`) }
     // FEAT-305 look sheet: one frame as it stands (no UI-size pass), and a gateShot with the pad's halves showing
     const shot = async (name) => { if (!process.env.GATE_SHOTS) return; mkdirSync(process.env.GATE_SHOTS, { recursive: true })
       writeFileSync(join(process.env.GATE_SHOTS, `${name}.png`), Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
@@ -2878,10 +2878,10 @@ const STEPS = [
     const lat = (x, z) => `(() => { const q = window.__roadSys().queryNearest(${x}, ${z}, 200); return q?.point ? Math.hypot(q.point.x - ${x}, q.point.z - ${z}) : 999 })()`
     // BUG-256: both spots (off the road here, the shoulder below) are the flattest point within 300 m of the joint at a given
     // distance from the road — graded under 1.5 % (under the rolling resistance, so a truck with the brake off stays put),
-    // clear of hard props within 6 m, 90 m from every place — on a 2 m grid centred on the joint (~1 s). The old off-road
+    // clear of hard props within 6 m, 90 m from every place — on a 2 m grid centered on the joint (~1 s). The old off-road
     // pick was the first point 25–45 m beside the road wherever the 5 s of W had left the truck (wall time, so it varied run
     // to run); some picks sat on a slope that rolled the truck, brake off, 38 m down into the 10 m band DEC-219 keeps safe
-    // (6.2 m from the centreline), so no reset came. The game was right; the fixture was not.
+    // (6.2 m from the centerline), so no reset came. The game was right; the fixture was not.
     const flatSpot = (lo, hi) => js(`(() => { const v = window.__poi().list().find(p => p.type === 'foodVendor'), H = window.terrain; let best = null
       for (let dx = -300; dx <= 300; dx += 2) for (let dz = -300; dz <= 300; dz += 2) { const x = v.x + dx, z = v.z + dz
         const g = Math.hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2
@@ -2912,13 +2912,13 @@ const STEPS = [
       return JSON.stringify({ lat: window.__campSys().nearRoadInfo(v.x, v.z).lateral.toFixed(1), fromSeat: Math.hypot(v.x - ${off.x}, v.z - ${off.z}).toFixed(1), kmh: (window.__vs.velocity.length() * 3.6).toFixed(1), parked: window.__vs.parked, tut: window.__tutorial().phase }) })()`)}`)
     await strayCheck('in the evening')
     // FEAT-217 (of3s, DEC-219): the shoulder (≤ 10 m past the road's side) is safe to sit on with the brake off — no countdown, no reset.
-    // BUG-173 (DEC-230): the spot is the flattest point within 300 m that is on the shoulder (11–14 m from the centreline:
+    // BUG-173 (DEC-230): the spot is the flattest point within 300 m that is on the shoulder (11–14 m from the centerline:
     // all four wheels past the road mesh and its 2.5 m shoulder, inside DEC-219's 15 m), graded under 1.5 % (under the
     // rolling resistance, so a truck with the brake off stays put), clear of hard props within 6 m, and 90 m from every
     // place. The old pick (the first ±9 m point beside the joint) sat on a 13–35 % cross-slope 2.3 m from a trunk: the
     // truck perched or rolled, by frame timing. The old tutorial seed 822480141 had no such point within 250 m along the joint's road.
     // The check below is unchanged. FEAT-229 (DEC-402): on 1872706826 the only such spot within 400 m is one ~10 m patch
-    // 264 m north of the joint, so the search centres on the joint (not wherever R left the truck) on a 2 m grid (the 4 m
+    // 264 m north of the joint, so the search centers on the joint (not wherever R left the truck) on a 2 m grid (the 4 m
     // one stepped over the 3 m band; ~1 s).
     const sh = await flatSpot(11, 14)
     check(sh, 'FEAT-217: no shoulder spot found')
@@ -2961,7 +2961,7 @@ const STEPS = [
     // DEC-305 (DEC-238's errand): the pack lands by her steps; parked beside it, G loads it; parked at Larry's, he gives it you.
     check(await until(async () => !!(await tut()).pack, 3000), `mom's toss put no pack on the ground: ${JSON.stringify(await tut())}`)
     await readCards()   // the pick-up lesson
-    await gateShot('p5-pickup-card')   // FEAT-305 item 2: 'Park' in the key colour
+    await gateShot('p5-pickup-card')   // FEAT-305 item 2: 'Park' in the key color
     // FEAT-288 P5: the pick-up lesson's step names the pack, so the tossed pack wears the quest mark (beam + white pulse).
     check(await until(() => js('!!window.__questMark()'), 3000), `the tossed pack wears no quest mark (card up: ${JSON.stringify(await tut())})`)
     const pk = (await tut()).pack, mq = await js(`(() => { const q = window.__poi().list().find(q => q.type === 'momsHouse'); return { x: q.roadX, z: q.roadZ } })()`)
@@ -3405,7 +3405,7 @@ const STEPS = [
     await gateShot('6-mom-sleep-card')
     await js('document.getElementById("cp-sleep").click()')
     const want = await js('Math.round(6.5 - window.__day().clockH())')   // 06:30 on day 1 is clockH 6.5 (DEC-357's alarm)
-    { const bed = await clock()   // DEC-426 (Q1): Sleep is greyed until the slider reads the alarm; a click on it then sleeps nothing
+    { const bed = await clock()   // DEC-426 (Q1): Sleep is grayed until the slider reads the alarm; a click on it then sleeps nothing
       await js(`document.getElementById("cp-hours").value = "${want + 1}"; document.getElementById("cp-hours").dispatchEvent(new Event("input"))`)
       await js('document.getElementById("cp-sleep-go").click()'); await sleep(800)
       await gateShot('7-sleep-greyed')
@@ -3926,7 +3926,7 @@ const STEPS = [
     check(await padCap() === '' && !await js('!!document.querySelector("#hud-b-hint .bh-abandon, #hud-menu-label")'), `a B + ↑ abandon is still printed (keycap "${await padCap()}")`)
     const a1 = await pick()
     check(a1.first === 'close-icon' && a1.sel === 'job-cancel', `the B menu's list: Close menu is the start (DEC-570, DEC-579), abandon last and the end holds: ${JSON.stringify(a1)}`)
-    // DEC-579 + DEC-588: the list's drawn order, top to bottom, and EVERY row is always there (Camp and Tow greyed, not hidden), so with a job in
+    // DEC-579 + DEC-588: the list's drawn order, top to bottom, and EVERY row is always there (Camp and Tow grayed, not hidden), so with a job in
     // hand Down from Close is always Camp, Tow, abandon and Up is Inventory, Truck, Job details, wherever the truck stands.
     { const ord = await js(`[...document.querySelectorAll('#hud-icons .hud-icon, #hud-icons #job-cancel')].filter(e => e.offsetParent !== null || e.id === 'job-cancel')
         .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.id).join(' ')`)

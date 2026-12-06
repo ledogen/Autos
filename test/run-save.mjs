@@ -143,5 +143,25 @@ for (const seed of [6, 1536014377, 42]) {
   check(`seed ${seed}: the replay re-logs the same history`, JSON.stringify(log2.events) === JSON.stringify(saved.events))
 }
 
+// BUG-305: the board's clock never moves back, so a call stamped earlier than a query already advanced it (a rewound day
+// clock) lands on a later board than a replay, which only advances at events, would have. The log carries that clock.
+{
+  const types = ['gasStation', 'autoShop', 'generalStore', 'workSite', 'residence', 'farm', 'doctor', 'foodVendor']
+  const pois = types.flatMap((type, i) => [0, 1].map(k => ({ id: `poi:${i}|${k}`, type, modelKey: 'trailerHomeA' })))
+  for (const seed of [1, 2, 3]) {
+    const live = new OfferBoard({ seed, pois, nowH: T0 }), log = logBoard(live, T0)
+    let h = T0, took = 0
+    for (let i = 0; i < 120; i++) {
+      h += 0.5 + (i % 5)
+      live.offers(pois[0].id, h + 7)   // a query runs the board's clock ahead of the stamp below
+      const o = live.offers(pois[(i * 3) % pois.length].id, h)[0]
+      if (o && live.take(o.id, h, 300)) { took++; if (i % 3) live.abandon(o.id, h + 1); else live.complete(o.id, h + 1) }
+    }
+    const saved = JSON.parse(JSON.stringify(log))
+    const errs = errorsOf(() => logBoard(new OfferBoard({ seed, pois, nowH: T0 }), T0, saved.events))
+    check(`rewound clock, seed ${seed}: ${took} jobs replay with nothing dropped`, took > 10 && !errs.length, JSON.stringify(errs))
+  }
+}
+
 console.log(fails ? `RUN-SAVE: ${fails} FAIL` : 'ALL RUN-SAVE CHECKS PASSED')
 process.exit(fails ? 1 : 0)

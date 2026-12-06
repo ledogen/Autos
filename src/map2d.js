@@ -21,9 +21,10 @@ import * as THREE from 'three'
 import { formatDistance, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
 import { RoadSystem } from './road.js'
 import { POI_ICONS, POI_ICON_PX, NEWSPAPER, FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-60/67: map glyphs; R-08 family labels
-// R-21 (owner, 2026-10-24, tentative): deeds are a currency and wear one ink everywhere — the paper
+// R-21 (owner, 2026-10-24, tentative): the POI title and HUD wear the story blue (FEAT-359: the card body no longer does — CARD_INK) — the paper
 // card's blue here, --accent-story on the HUD and the panels.
 const DEED_INK = '#2a5d9f'
+const CARD_INK = '#1a1a1a'   // FEAT-359: the offer card's one text color
 import { chunkCover, slopeFromGradient, COVER_CELL, CELLS_PER_CHUNK, DENSE_MIN }
     from './map-cover.js'
 import { biomeAt, isWetGround, BIOME } from './biome.js'
@@ -3025,16 +3026,18 @@ export class Map2D {
         // Base units (k = 1).
         // Body 13 → 11 for full names (owner, 2026-09-28): measured over 174 k sentences on 30 seeds, 11 is
         // the largest size at which no sentence needs a fourth line (11.5 overflowed 44).
-        const B = { W: 340, PAD: 14, LH: 17, HEAD: 16, FS: 11, FSS: 10.5, BAR: 6, INSET: 4, BONUS: 42, TITLE: 18 }
+        const B = { W: 340, PAD: 14, LH: 17, HEAD: 16, FS: 11, FSS: 10.5, BAR: 6, INSET: 4, BONUS: 42, TITLE: 18, DIST: 1.3 }
         const titleH = v.name ? B.TITLE : 0     // FEAT-328: the POI's name, the card's title line
-        const baseH = B.PAD * 2 + B.HEAD + 5 * B.LH + titleH
+        // FEAT-359 (owner, 2026-12-03): the body is distance (a size larger), the facts, the clocks, the deed, in one ink.
+        const bodyRows = c ? (c.dist ? B.DIST : 0) + (c.facts?.length ?? 0) + (c.times?.length ? 1 : 0) + (c.deed ? 1 : 0) + (c.verdict ? 1 : 0) : 0
+        const baseH = B.PAD * 2 + B.HEAD + titleH + (c ? 3 * B.LH + 4 + bodyRows * B.LH : 5 * B.LH)
         const baseFull = baseH + B.BONUS
         // FEAT-211 (owner, 2026-11-14): 0.46 of the sheet's width bound the card at k = 1 once the sheet shared the window
         // with the list column; 0.75 gives back the 1.4x it had full screen at the owner's 1045 x 700.
         // BUG-251: and the WHOLE card, every row and an auto shop's shelf form included, fits the sheet's height with its
         // margins (12 base units top and bottom). The shelf grew to 6 slots + 3 always rows (FEAT-168) and the bound
         // above never counted it, so a shop's card ran off the bottom. A tall card is drawn smaller, below k = 1 if it must.
-        const rowsBase = (c?.verdict ? 1 : 0) + (c?.times?.length ? 1 : 0) + (c?.deed ? 1 : 0) + (c?.traits ?? []).reduce((n, l) => n + (l.length > 46 ? 2 : 1), 0)   // a trait line over ~46 characters wraps (FEAT-142, below)
+        const rowsBase = (c?.traits ?? []).reduce((n, l) => n + (l.length > 46 ? 2 : 1), 0)   // a trait line over ~46 characters wraps (FEAT-142, below)
         const allBase = baseH + rowsBase * B.LH + (c?.bonus ? B.BONUS : 0) + (v.shelf ? B.PAD * 2 + B.HEAD + v.shelf.length * B.LH : 0)
         const k = Math.min(Math.max(1, Math.min(1.6, (s.w * 0.75) / B.W, (s.h * 0.62) / baseFull)), s.h / (allBase + 24))
         const W = B.W * k, PAD = B.PAD * k, LH = B.LH * k, HEAD = B.HEAD * k
@@ -3057,10 +3060,7 @@ export class Map2D {
                 traitRows.push(cur)
             }
         }
-        // FEAT-112: a load verdict adds one row; so do the clocks (`times`, their own row since 2026-10-23)
-        // and the deed line (R-09).
-        const H = baseH * k + (c?.verdict ? B.LH * k : 0) + (c?.times?.length ? B.LH * k : 0) + (c?.deed ? B.LH * k : 0)
-            + traitRows.length * B.LH * k   // FEAT-142
+        const H = baseH * k + traitRows.length * B.LH * k   // FEAT-142
         const bonusH = (c?.bonus ? B.BONUS * k : 0)
             + (v.shelf ? (B.PAD * 2 + B.HEAD + v.shelf.length * B.LH) * k : 0)   // FEAT-137: an auto shop's shelf form
         const M = 12 * k                                  // margin from the sheet's edge
@@ -3135,7 +3135,7 @@ export class Map2D {
         }
         // Header: the family in small caps, the offer counter on the right.
         ctx.font = fS
-        ctx.fillStyle = '#6a6458'
+        ctx.fillStyle = CARD_INK
         let hx = inL
         if (c?.badge) {
             // The job-type badge (OfferBoard jobBadge): the map's mission diamond in the family color,
@@ -3145,7 +3145,7 @@ export class Map2D {
             this._drawDiamond(ctx, hx + r, cy, r, [accent])
             ctx.fillStyle = '#1a1a1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
             ctx.fillText(c.badge, hx + r, cy + 0.5)
-            ctx.fillStyle = '#6a6458'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+            ctx.fillStyle = CARD_INK; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
             hx += 2 * r + 6 * k
         }
         ctx.fillText(c ? (FAMILY_LABEL[c.family] ?? c.family.toUpperCase()) : 'NO WORK', hx, ty)   // R-08: COURIER, not DELIVERY
@@ -3196,27 +3196,27 @@ export class Map2D {
         let ly = ty
         for (const l of sent) { this._drawRuns(ctx, l, tx0, ly, fN, fB, '#1a1a1a'); ly += LH }
         ty += 3 * LH + 4 * k
-        if (c.pay) this._drawRuns(ctx, [{ t: c.pay, b: true }], inL, ty, fN, fB, '#1d7a33')
-        else if (c.family === 'papers') this._drawRuns(ctx, [{ t: 'planning the route…' }], inL, ty, fN, fB, '#777')
-        ty += LH
-        this._drawRuns(ctx, [{ t: c.terms.join('  ·  ') }], inL, ty, fN, fB, '#444')
-        if (c.times?.length) { ty += LH; this._drawRuns(ctx, [{ t: c.times.join('  ·  ') }], inL, ty, fN, fB, '#444') }
-        // R-09: the deed line — the third promise. R-21 (owner, 2026-10-24, tentative): deeds are a
-        // currency, so they wear ONE ink everywhere — the story blue here, --accent-story on the HUD.
-        if (c.deed) { ty += LH; this._drawRuns(ctx, [{ t: c.deed, b: true }], inL, ty, fN, fB, DEED_INK) }
-        // FEAT-112: the load verdict — amber for a warning, red for an overload (which cannot be taken).
-        if (c.verdict) { ty += LH; this._drawRuns(ctx, [{ t: c.verdict.text, b: true }], inL, ty, fN, fB,
-                                      c.verdict.level === 'overload' ? '#b3261e' : '#a06800') }
+        // FEAT-359 (owner, 2026-12-03): "the colors make no sense … they should all just be the same" — CARD_INK for every line
+        // (was green pay, gray terms, blue deed, amber / red verdict). Distance first and a size up; then the facts, the
+        // clocks (R-10, DEC-554: both), the deed (R-09) and FEAT-112's load verdict.
+        if (c.dist) { this._drawRuns(ctx, [{ t: c.dist, b: true }], inL, ty - 1 * k, `700 ${B.FS * 1.3 * k}px ${MAP_LABEL_FONT}`, `700 ${B.FS * 1.3 * k}px ${MAP_LABEL_FONT}`, CARD_INK); ty += B.DIST * LH }
+        for (const f of c.facts) { this._drawRuns(ctx, [{ t: f }], inL, ty, fN, fB, CARD_INK); ty += LH }
+        if (c.times?.length) { this._drawRuns(ctx, [{ t: c.times.join('  ·  ') }], inL, ty, fN, fB, CARD_INK); ty += LH }
+        if (c.deed) { this._drawRuns(ctx, [{ t: c.deed, b: true }], inL, ty, fN, fB, CARD_INK); ty += LH }
+        // The verdict is a warning, not decoration: it keeps its amber / red (the owner's "all the same" was the deed and line colouring).
+        if (c.verdict) { this._drawRuns(ctx, [{ t: c.verdict.text, b: true }], inL, ty, fN, fB,
+                                      c.verdict.level === 'overload' ? '#b3261e' : '#a06800'); ty += LH }
+        ty -= LH   // the traits' loop below steps before it draws
         // FEAT-142: the giver's traits, bottom-left.
-        for (const t of traitRows) { ty += LH; this._drawRuns(ctx, [{ t }], inL, ty, fN, fB, '#555') }
+        for (const t of traitRows) { ty += LH; this._drawRuns(ctx, [{ t }], inL, ty, fN, fB, CARD_INK) }
 
         // ── the OPTIONAL ITEM form, tacked onto the bottom (FEAT-199: taken off the cash, or left) ──
         if (c.bonus) {
             const by = y + H - 1.5 * k
             this._cardFrame(ctx, x, by, W, B.BONUS * k + 1.5 * k, k, '#d4a017')
-            ctx.font = fS; ctx.fillStyle = '#8a6a00'
+            ctx.font = fS; ctx.fillStyle = CARD_INK
             ctx.fillText('OPTIONAL ITEM', inL, by + 9 * k)
-            ctx.font = fB; ctx.fillStyle = '#4a3a00'
+            ctx.font = fB; ctx.fillStyle = CARD_INK
             ctx.fillText(c.bonus.replace(/^Optional item:\s*/, ''), inL, by + 23 * k)
         }
         ctx.textBaseline = 'alphabetic'

@@ -232,6 +232,28 @@ console.log('\n── 8. bump start (FEAT-258): already turning above ignitionBu
   check(e.ignition.state === RUNNING, `spin died, then 900 rpm off the wheels: bump starts (${e.ignition.state})`)
 }
 
+// 9. FEAT-364: the cluster's warning lamps show the real fault in EVERY key position (the key off no longer
+// blanks them); BRAKE and CHECK ENGINE keep their momentary bulb check at START only.
+console.log('\n── 9. cluster lamps by key position (FEAT-364) ─')
+{
+  // The lamp senders are plain fields, so a canvas that swallows every call is enough to build the cluster.
+  const ctx = new Proxy(function () {}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 8 }) : ctx), apply: () => ctx, set: () => true })
+  const canvas = () => ({ style: {}, getContext: () => ctx, addEventListener () {} })
+  globalThis.window = { devicePixelRatio: 1 }
+  globalThis.document = { createElement: canvas }
+  const { GaugeCluster } = await import('../src/cluster.js')
+  const cl = new GaugeCluster(canvas())
+  const lamps = () => [cl._lowLit(), cl._flatLit(), cl._brakeLit(), cl._checkEngineLit(), cl._overheatLit()]
+  for (const pos of ['off', 'on', 'start']) {
+    cl.setIgnition(pos)
+    cl.setLowFuel(false); cl.setFlat(false); cl.setParkBrake(false); cl.setCheckEngine(false); cl.setOverheat(false)
+    const bulb = pos === 'start'
+    check(lamps().join() === [false, false, bulb, bulb, false].join(), `${pos}: no fault, ${bulb ? 'BRAKE+CE bulb check only' : 'all dark'}`)
+    cl.setLowFuel(true); cl.setFlat(true); cl.setParkBrake(true); cl.setCheckEngine(true); cl.setOverheat(true)
+    check(lamps().every(Boolean), `${pos}: every fault lights its lamp`)
+  }
+}
+
 console.log(`\n${'═'.repeat(64)}`)
 if (failures) { console.log(`IGNITION GATE: ${failures} FAILURE(S)`); process.exit(1) }
 console.log('IGNITION GATE: all checks passed ✓')

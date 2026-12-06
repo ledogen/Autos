@@ -30,6 +30,7 @@
 
 import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise } from './engine-audio.js'
 import { playSample, loopSample, fadeOut } from './sample-audio.js'
+import { PUMP_MOTOR_LEVEL } from '../data/audio.js'
 
 const LEVEL = 0.45   // overall peak gain for the one-shots
 let _noise = null
@@ -178,7 +179,7 @@ export function setPumpFlow (on) {
 }
 
 // ── FEAT-344: the recorded motor bed (owner takes, wip/audio/pump-motor-interface-ambience) ──
-const MOTOR_LEVEL = 0.6
+const MOTOR_LEVEL = PUMP_MOTOR_LEVEL   // BUG-305: data/audio.js, 0.3 (was 0.6; -6 dB, owner: "lower the sound of the gas pump motor")
 const MOTOR_XFADE_S = 0.03   // the wind-down crossfades about 30 ms off the loop
 let _motor = null            // { up, loop } while the interface is open
 /** Per frame, edge-driven: true while the pump interface is open. */

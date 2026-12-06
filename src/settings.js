@@ -39,7 +39,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   orbitReturnSpeed: 90,     // PAD_PARAMS.orbitReturnSpeed — DEC-583: orbit re-centre speed, deg/s (30–600); owner default 1 s and 90 deg/s, 2026-12-02
   reverseFlip: true,        // PAD_PARAMS.reverseFlip — DEC-583: the chase camera swings to the front while reversing
   vibration: 1,             // RUMBLE_PARAMS.vibration — controller vibration master: 0 off · 0.5 low · 1 normal · 1.5 high (FEAT-247)
-  uiScale: 'small',         // FEAT-248: the 2D layer's size — 'small' (today's, the default) · 'big' (a TV): index.html `html[data-ui-scale=big]` zooms it
+  uiScale: 100,             // FEAT-355 (DEC-622): the 2D layer's size, percent, 50–160 in 10s. 100 = the size drawn (was 'small'), 140 = was 'big' (DEC-464). main.js _applyUiScale
   frameCap: 60,             // PERF-48 (DEC-185): render frames per second — 60 · 30 · 90 · 120 · 0 = the display's own rate (BUG-169, DEC-224). Physics is not capped
   // FEAT-184 (DEC-148, owner 2026-11-14: "no setting", "there is no more flag"): not a choice and not on any page — the
   // one mark of "this browser has played an opening before" (finished or skipped: main.js _markPlayed). Until it is set,
@@ -54,10 +54,13 @@ export function loadSettings (storage = globalThis.localStorage) {
   const out = { ...SETTINGS_DEFAULTS }
   try {
     const saved = JSON.parse(storage.getItem(KEY))
+    if (saved?.uiScale === 'small') saved.uiScale = 100   // FEAT-355: the old two-value setting
+    else if (saved?.uiScale === 'big') saved.uiScale = 140
     for (const k of Object.keys(out)) if (typeof saved?.[k] === typeof out[k]) out[k] = saved[k]
   } catch { /* missing, blocked or corrupt → defaults */ }
   // DEC-583: DEC-575 saved 0–2 s in 0.1 s notches — land it on the new 0.25 s notch (or never). The old
   // orbitReturnGain is an unknown key now and is dropped above.
+  out.uiScale = Math.max(50, Math.min(160, Math.round(out.uiScale / 10) * 10))
   out.orbitHold = out.orbitHold >= ORBIT_HOLD_NEVER ? ORBIT_HOLD_NEVER : Math.max(0, Math.min(5, Math.round(out.orbitHold * 4) / 4))
   return out
 }
