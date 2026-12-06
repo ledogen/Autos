@@ -255,20 +255,37 @@
         color-mix(in srgb, var(--r-paper) 72%, transparent) 38%, transparent 56%);
     }
     /* FEAT-365 wash option B, "the cut page" (owner 12-06, DEC-641: A = the light fade above, B beside it, `?menuwash=b`; main.js
-       sets data-wash on #main-menu). Its rules:
+       sets data-wash on #main-menu). Its rules (pass 2, after the orchestrator's review of the pass-1 pictures):
        1. The wash exists for ONE job: ink menu type legible over a live 3D scene. It is a page of the brochure laid over the photo.
-       2. Hard edge, no fade: a fade is neither paper nor scene. The page is flat --r-paper (no texture, no gradient).
-       3. It covers only the menu's column (the widest page, 68 px + a 380 px selector, plus a margin): sky and ground on the left,
-          never the truck or the lift rock. Width is in px, so the UI size zoom (FEAT-248) widens it with the type.
-       4. Contrast: ink on the page is >= 7:1 (WCAG AAA) over ANY scene; 94 % paper gives 11.2:1 over black, 12.8:1 over white.
-       5. The edge is geometry, not a picture: a faceted cut (clip-path polygon, six straight facets of irregular length),
-          the screen-side twin of ART-STYLE's "faceted, never smooth".
-       6. Less paper is less glare: the 18:00 low sun lights the truck on the right; the page is unlit and small, so the picture
-          keeps its light and the screen is no longer mostly bright paper (A's "blinding" note).
-       7. Tokens only (UI-STYLE §3, §7): --r-paper, nothing new. */
+       2. Hard edge, no fade, fully opaque: a fade is neither paper nor scene, and any see-through lets the scene ghost onto the
+          page (pass 1's 94 % showed the tree as a grey smudge). Flat colour, no texture, no gradient.
+       3. It covers only the menu's column: sky and ground on the left, never the truck or the lift rock. Width is set by the widest
+          type (THE ROAMER, 68 px pad + ~420 px of 48 px spaced caps) plus rule 5's clearance; width is in px, so the UI size zoom
+          (FEAT-248) widens it with the type.
+       4. Contrast (measured, WCAG): the page is 70 % --r-paper + 30 % --r-rule; ink on it 11.2:1 (AAA >= 7), --r-dim hint text
+          4.6:1 (AA >= 4.5), --r-olive title 4.5:1 (48 px large text, AA-large >= 3). Opaque, so these hold over ANY scene.
+       5. The edge is geometry, not a picture: a knife cut, four straight facets of irregular length, 45-68 px of sideways travel
+          each, the screen-side twin of ART-STYLE's "faceted, never smooth". Its innermost point (535 px) keeps >= 40 px clear of
+          the widest type (the title's last letter ends near 488 px; the settings rows near 422 px) at every screen size.
+       6. Less glare: the page is toned down from --r-paper (luminance 0.74 vs 0.84, -12 %) and unlit; the 18:00 low sun lights
+          the truck on the right, so the picture keeps the light (A's "blinding" note). Narrower is blocked by rule 5.
+       7. A sheet lying on the scene: a flat 5 px "thickness" band in --r-dim (the same cut, shifted right) under the edge. Flat
+          colour, no blur, no shadow filter.
+       8. Tokens only (UI-STYLE §3, §7): --r-paper, --r-rule, --r-dim, nothing new. */
+    #main-menu[data-wash="b"] { --wash-b-cut: polygon(0 0, 604px 0, 541px 31%, 603px 56%, 535px 82%, 580px 100%, 0 100%); }
     #main-menu[data-wash="b"]::after {
-      background: color-mix(in srgb, var(--r-paper) 94%, transparent);
-      clip-path: polygon(0 0, 512px 0, 498px 17%, 516px 38%, 494px 55%, 510px 79%, 500px 100%, 0 100%);
+      background: color-mix(in srgb, var(--r-paper) 70%, var(--r-rule));
+      clip-path: var(--wash-b-cut);
+    }
+    #main-menu[data-wash="b"]::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--r-dim);
+      clip-path: var(--wash-b-cut);
+      translate: 5px 0;
     }
     #mm-root { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     #mm-save-note { color: var(--warn-text); font-size: 12px; margin: 0 0 4px 20px; }   /* caution, not failure (UI-STYLE); 20 px = a button's label */

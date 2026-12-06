@@ -12,8 +12,8 @@ lane: unplaced
 # FEAT-365: The main menu becomes the story game's paper front door
 
 ## Next steps
-1. Orchestrator runs `node test/feat365-wash-shots.mjs` (wash A and B, main + settings, 1600x900 and 1280x720, into
-   `wip/feat-365/wash-*.png`) and reviews B against its rules (Decisions below); a second pass on B if it misses one.
+1. Orchestrator re-runs `node test/feat365-wash-shots.mjs` for B's pass 2 (opaque toned page, 4-facet knife cut, 5 px
+   thickness band) and reviews it against its 8 rules (Decisions below).
 2. Owner looks at :3930: `?menuwash=a` (default) vs `?menuwash=b`, and picks. The camera: a big drag slides to the bed, plain mouse
    movement turns the view ±5°.
 3. Still owed from the last round: `node test/feat365-menu-load.mjs` (the load split) and `node test/feat365-shots.mjs`.
@@ -151,15 +151,21 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
   option A and then build out something nice as another option for me to pick from. Feel free to spend a couple cycles and estimate
   it some design rules." / "I liked how the camera slid towards the truck bed on a big drag. Let's bring that back too." / "Let's
   also bring back the mouse parallax/rotate effect on regular mouse movement." The ink wash is gone (A is the light fade again).
-- Wash B, "the cut page" (lane c's rules, the owner's to accept; also above B's CSS in index.html):
+- Wash B, "the cut page" (lane c's rules, pass 2 after the orchestrator's review of pass 1; the owner's to accept; also above
+  B's CSS in index.html):
   1. One job: ink menu type legible over a live 3D scene. It is a page of the brochure laid over the photo.
-  2. Hard edge, no fade: a fade is neither paper nor scene. Flat `--r-paper`, no texture, no gradient.
-  3. Covers only the menu's column (68 px + the 380 px selector + margin, ~512 px): sky and ground on the left, never the truck or
-     the lift rock. px, so the UI size zoom widens it with the type.
-  4. Contrast >= 7:1 over any scene: 94 % paper gives ink 11.2:1 over black, 12.8:1 over white.
-  5. The edge is geometry: a faceted cut (clip-path polygon, six straight facets), ART-STYLE's "faceted, never smooth" on screen.
-  6. Less paper, less glare: the 18:00 low sun lights the truck on the right; the page is unlit and small (A's "blinding" note).
-  7. Tokens only: `--r-paper`, nothing new.
+  2. Hard edge, no fade, fully opaque (pass 1's 94 % let the tree ghost through as a grey smudge). Flat colour, no texture.
+  3. Covers only the menu's column, sized by the widest type (THE ROAMER) + rule 5's clearance: sky and ground on the left, never
+     the truck or the lift rock. px, so the UI size zoom widens it with the type.
+  4. Contrast, measured: page = 70 % `--r-paper` + 30 % `--r-rule`; ink 11.2:1 (AAA), `--r-dim` hint 4.6:1 (AA), `--r-olive`
+     48 px title 4.5:1 (AA-large). Opaque, so over any scene.
+  5. The edge is a knife cut: four straight facets of irregular length, 45-68 px sideways each; innermost point 535 px, >= 40 px
+     clear of the title's last letter (~488 px) and the settings rows (~422 px) at every size.
+  6. Less glare: the page is toned (luminance 0.74 vs paper's 0.84, -12 %) and unlit; the low sun lights the truck. Narrower is
+     blocked by rule 5 unless the title shrinks.
+  7. A sheet on the scene: a flat 5 px `--r-dim` thickness band under the cut (`::before`, same polygon shifted right). No blur,
+     no shadow filter.
+  8. Tokens only: `--r-paper`, `--r-rule`, `--r-dim`, nothing new.
 
 ## Open questions
 - Which place, and LIVE or BAKED (table above).
@@ -207,3 +213,6 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
   constants exported from stage.js (`MENU_ORBIT`), none rescaled (MENU_CAM's shot is the stage's ~6.8 m). e2cef803 A: 9624abd6's
   index.html hunks reverted (identical to 59a10296). 964d4f8a B + `?menuwash=` (`data-wash` on #main-menu; the load caption stays A).
   d0d2a5c2 test/feat365-wash-shots.mjs. Unverified: every picture, the feel of the slide and the parallax.
+- 2026-12-06 (lane c, B pass 2): opaque page (70 % paper + 30 % rule), 4 facets 45-68 px, inner point 535 px (>= 40 px clear of
+  type), 5 px `--r-dim` thickness via `::before`. Contrast computed (WCAG formula, sRGB mix): ink 11.2, dim 4.6, olive 4.5.
+  Unverified: the pictures (BROWSER JOB), the title's right edge (~488 px, read off the pass-1 pictures by eye).
