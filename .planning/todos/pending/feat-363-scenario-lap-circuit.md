@@ -63,3 +63,4 @@ that runs it the other way round, and a start/finish line on a wide part of the 
   one-stop line from the truck to it (gps.js chevrons + map line, no ring, stray re-plan); trials guided gate by gate too.
   The gate caught the planner sending gate 3 → 4 the long way (245 m vs 93 m): `nearest` ignored the drive out to and in
   from the road ends; _planFromTruck now passes `nearerEnd`, which counts both (mission.js tailM). Shots script f9683743.
+  Affected gates 57/57 green (serial, two halves). Unverified: anything in the browser (the chain + the pictures).
