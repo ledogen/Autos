@@ -10334,6 +10334,7 @@ window.__site = () => _site && { ..._site, gps: gpsSystem._src }
 window.__roadSigns = () => _roadSigns   // dev handle — FEAT-72's sheet reads where the region's signs stand
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
+window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed
 runLog.bind({ vs: vehicleState, day: daySystem, econ: economySystem, inv: inventorySystem, parts: partsSystem, damage: damageModel, play: () => _playedS, seed: () => _seedString, mode: () => _gameMode, onRoad: _truckOnRibbon, settings: () => ({ ..._settings, runGearbox: _runGearbox, runWorld: _runWorld }) })   // FEAT-242
 
 /** The run is over (FEAT-146's endings call this): delete its save and write it no more. */

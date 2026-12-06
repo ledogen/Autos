@@ -40,12 +40,24 @@ try {
     const gi = rev ? 4 : 3, nextPos = rev ? 2 : 4   // reverse _order is [0, 4, 3, 2, 1]: gate 3 sits at 2
     await js(`(() => { const s = window.__scenario, g = s.def.gates[${gi}], h = g.heading + (${rev} ? Math.PI : 0)
       window.__teleport(g.x - Math.sin(h) * 4, g.z - Math.cos(h) * 4, h); s._last = null; s._next = ${nextPos} })()`)
-    if (!await until(() => js(`window.__scenario.nextGate() === window.__scenario.def.gates[${rev ? 3 : 4}] && !!window.__gps()?.segments?.length`), 15000))
-      throw new Error(`${tag}: no GPS line to the gate after the junctions`)
-    await frames(90)
+    const fail = m => { throw new Error(`${tag}: ${m}`) }
+    const want = rev ? 3 : 4
+    // (a) the GPS has a route to the expected gate, (b) chevrons are placed, (c) the spawn toast is gone and the timer runs
+    if (!await until(() => js(`window.__scenario.nextGate() === window.__scenario.def.gates[${want}] && window.__gps()?.segments?.length > 0`), 20000)) fail(`no GPS route to gate ${want}`)
+    if (!await until(() => js('window.__gpsChevrons() > 0'), 20000)) fail('no chevrons placed on the road')
+    await until(() => js(`getComputedStyle(document.getElementById('spawn-toast')).opacity === '0'`), 8000)
+    if (!await until(() => js('window.__scenario.elapsed > 0.5'), 10000)) fail('the run timer is not advancing')
+    const info = await js(`({ gate: window.__scenario.def.gates.indexOf(window.__scenario.nextGate()), segs: window.__gps().segments.length,
+      len: Math.round(window.__gps().segments.reduce((a, s) => a + Math.abs(s.s1 - s.s0), 0)), chev: window.__gpsChevrons(), t: window.__scenario.elapsed.toFixed(1) })`)
+    step(`${tag}: next gate ${info.gate}, route ${info.segs} segments / ${info.len} m, ${info.chev} chevrons, timer ${info.t} s`)
+    await frames(30)
     await shot(`${tag}-chevrons.png`)
     await tapM()
     if (!await until(() => js('window.__map2d().isOpen()'), 8000)) throw new Error(`${tag}: the map did not open`)
+    // (c) the network has finished streaming and the map's GPS line is drawn
+    if (!await until(() => js('!window.__map2d()._streaming'), 90000)) fail('the map never finished streaming')
+    if (!await until(() => js('window.__map2d()._getWaypoint()?.poly?.length > 1'), 10000)) fail('the map has no GPS line')
+    step(`${tag}: map line ${await js('window.__map2d()._getWaypoint().poly.length')} points`)
     await frames(30)
     await shot(`${tag}-map.png`)
     await tapM()
