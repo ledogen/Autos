@@ -747,3 +747,38 @@ Open, both waiting on the owner:
 - `land/feat-363-lap-circuit` (CarGame-feat363, drive :3924): green; card `feat363-little-loop-drive-and-name` (id permanent).
 Leftovers: retire `land/feat-351-side-menu` and the FEAT-356 prototype branch (ask before deleting) · close the tickets of today's landed work · FEAT-356 4K-at-60 % picture never taken (the shot script drops the CDP socket on a full 3840x2160 screenshot; crop it) · mission card "17-14" vs the owner's "18-14" and the "generous" line unanswered · menu hint overlaps the paper route blurb (unticketed) · QUAL-39 leftover sweep (`node tools/spelling-sweep.mjs --apply --no-skip`, index.html by hand) now unblocked since the look branches landed.
 Next ids: DEC-634, FEAT-365, BUG-306.
+
+## State at 19:45 on 2026-12-04 (orchestrator)
+
+Main = 34097418 plus docs, checked green; 8002 play build rebuilt there. Nothing pushed. Landed since 15:45: QUAL-39 leftover sweep · BUG-306 menu hint.
+BRANDING (owner, chat 12-04): DEC-634 one shared UI kit, a reskin per game · DEC-635 the menu goes paper, Autos branding dropped (working title "The Roamer") · DEC-636 alpha release steps (Steam page, official URL, marketing; in MILESTONES release cuts) · DEC-637 everything is paper, menu scene = pinned seed · DEC-638 the menu world may be baked (not needed: the live build won).
+- `land/feat-365-paper-menu` (CarGame-feat365, tip 2bf26676, look m4air:3930/?menuplace=0|1|2): paper everywhere, the real world behind the menu at a pinned seed (data/menu-places.js), fixed camera; picture job `node test/feat365-shots.mjs` PASS; gates 12 green; NOT smoked. HOLD for card `feat365-menu-scene-pick`. NEXT after his pick: corner lift + bed rocks in the real scene, a daytime free roam HUD picture, check back-to-menu rebuild and a start racing it, fold `body.roamer X` rules, ~80 leftover dark hex values; then night-chain, land.
+- Still held: `land/bug-294-starter-timing` (14138e6c, :3928, card `bug294-starter-retrim-listen`; on landing delete the unused head sample) · `land/feat-363-lap-circuit` (:3924, card `feat363-little-loop-drive-and-name`; it will conflict with FEAT-365's menu CSS, merge main into it after 365 lands).
+Other open cards: `brand-story-game-name` (also decides the repo rename) · `brand-one-title-or-several`.
+Rule learned: hold decision-record commits while main-check runs (the check logs the sha per step).
+Next ids: DEC-639, FEAT-366, BUG-307.
+
+## State at 03:00 on 2026-12-05 (orchestrator)
+
+Main = 82f099bd (docs only since 34097418; BUG-306 and FEAT-356 tickets closed). Nothing pushed. Hourly watcher cron and ping watcher are session-only: re-create both in a new session.
+- `land/feat-365-paper-menu` (CarGame-feat365, tip 59a10296, look m4air:3930/?menuplace=0|1|2). Since 69cbbb64: the `body.roamer` fold is DONE (class no longer set; ~250 rules folded; inventory paper values moved into src/inventory-screen.js). Proof at the tip's src (0151382a onward is test-only): cdp-smoke PASS 48 steps, pad-e2e ALL OK, `node test/feat365-style-diff.mjs after --compare=before` over 9 scenes (menu, free roam drive, pause, story run, offer small/big, inventory, camp card, damage picker) shows only wear-grade colours and #inv-tip position, the same set as the same-commit noise run. Dumps in wip/feat-365/style-diff/ (before = 69cbbb64). Not covered: hover/focus states, pseudo-elements, result cards, Quick Job. Optional leftover: dead dark declarations inside shared dark rule lists. STILL HELD for card `feat365-menu-scene-pick`; on the pick set the default row in data/menu-places.js, land, main-check, rebuild 8002.
+- Lesson: the Edit tool trims a trailing space in replace_all; `html[data-ui-scale=big] body.roamer ` lost its space and glued four selectors (caught by smoke step "uiscale").
+- Held as before: `land/bug-294-starter-timing` (:3928) · `land/feat-363-lap-circuit` (:3924).
+Next ids: DEC-639, FEAT-366, BUG-307.
+- 04:25: `land/feat-241-factory-colour` (CarGame-feat241, tip 1da1e430, no look server): a story run rolls one of seven paints (data/factory-paints.js), stored in the save. cdp-smoke PASS 48, pad-e2e ALL OK at 049102d1 (later commits are the sheet script only). Sheet: wip/feat-241/sheet.png via `node test/feat241-sheet.mjs`. HOLD for cards `feat241-paint-sheet` (lands it), `feat241-tutorial-colour`, `feat241-free-roam-colour`, `feat241-colour-follows-seed`. Paint names and codes are from memory, unchecked. Each answer becomes a decision record.
+- Only other buildable-without-the-owner ticket found 12-05: QUAL-37 (display helpers out of sim modules), after the open branches land.
+
+## Restart on 2026-12-06 (owner restarts the Mac; orchestrator)
+
+Nothing was running at the restart: no lane, no check. Main = b24e61bc plus this note. Nothing pushed. On 12-05 the owner had 21 look servers of landed branches stopped.
+AFTER THE RESTART, bring back (all session- or boot-lived, none survive):
+- Tracker: `cd /Users/ledogen/CodeShit/CarGame && nohup node tools/dashboard/index.mjs > /tmp/dash.log 2>&1 &` (:8010).
+- Play builds: `python3 -m http.server <port> --bind 100.111.133.99` in `CarGame/wip/play-build` (8002), `CarGame/wip/play-build-spare` (8003), `CarGame-arc/wip/play-build` (8005).
+- Looks the open cards point at: `nohup npx vite --host 100.111.133.99 --port <port> --strictPort > /tmp/look-<port>.log 2>&1 &` in CarGame-feat365 (3930), CarGame-bug294b (3928), CarGame-feat363 (3924). Not needed: CarGame-feat351 (3911, 3913; branch to retire).
+- The hourly watcher (CronCreate, prompt in this handoff's summary of the owner's 12-04 order) and the ping watcher (stat loop on ledorepo `projects/cargame/ping.json`).
+- caffeinate is the owner's; never kill it, and it is the owner's to restart.
+Held branches, all green, each on a card: land/feat-365-paper-menu (59a10296) · land/feat-241-factory-colour (1da1e430) · land/bug-294-starter-timing (14138e6c) · land/feat-363-lap-circuit (a3ef4c30).
+Dirty worktrees seen at the restart, not this session's, left alone: CarGame-bug67 (1 file), CarGame-f180-preview (1), CarGame-run-shape (17).
+- 00:25 on 12-06, after the restart: everything above is back (dashboard by its hook; 8002/8003/8005; looks 3930/3928/3924; ping watcher; hourly cron cb1f07c6 at :17). Inbox empty. The 12-03 `tutorial-test-drives` answer ("keep open", note "Not answered") filed to answered/; the card stays open. BUG-286's branch is merged on main but its ticket is still in pending/: close it.
+- 00:40: tracker tweak landed (6aa0b889: owed card's expand arrow is a short wide centred button). FEAT-366 (scenario options screen with gearbox, owner inbox) RUNNING as lane s3, agent a9ad7a13, sonnet medium, worktree CarGame-feat366, branch land/feat-366-scenario-options cut from land/feat-365-paper-menu + main; lands after FEAT-365. Card `feat366-leaderboard-by-gearbox` (default built: one board, times tagged). Next ids: DEC-639, FEAT-367, BUG-307.
+- 00:50: FEAT-366 slice 2 (board on the options page) done @ f6b4dfe1, look http://m4air:3887; browser check (smoke + bug306/feat365 shots) running in the background, logs in CarGame-feat366/wip/feat-366/. Lesson: a SendMessage to an agent that is about to finish RESUMES it; it and the next fresh agent then worked the same worktree at once (no damage this time, tree clean). Before spawning a follow-up, check no earlier agent was messaged.

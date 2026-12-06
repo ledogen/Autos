@@ -1,7 +1,7 @@
 ---
 id: BUG-306
 type: bug
-status: open
+status: done
 severity: minor
 opened: 2026-12-04
 source: orchestrator, seen in the FEAT-363 menu picture 2026-12-04
@@ -11,7 +11,7 @@ lane: unplaced
 # BUG-306: The new-game menu control hint overlaps the scenario list
 
 ## Next steps
-Owner: run the BROWSER JOB (see Log) once and look at wip/bug-306/; then close.
+None. RESOLVED: landed on main at 1094bfbd (2026-12-04), pictures checked, main-check green (smoke PASS, pad ALL OK).
 
 ## Summary
 Seen in wip/feat-363/menu.png: in scenarios mode the list is longer than the window, and the fixed control hint ("up/down + enter/esc · dpad + a/b") is drawn over the paper route's blurb at the bottom. FEAT-363 adds one more entry and two selector rows.

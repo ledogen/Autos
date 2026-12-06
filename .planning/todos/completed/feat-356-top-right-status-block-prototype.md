@@ -1,7 +1,7 @@
 ---
 id: FEAT-356
 type: feature
-status: open
+status: done
 severity: minor
 opened: 2026-12-03
 source: owner in chat 2026-12-03
@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-356: Everything in the top right: one status block, side menu under it (prototype)
 
 ## Next steps
-Owner picked this layout (DEC-629, "top right, with changes: go back to the old hold b prompt in the middle"). BUILT for real on `land/feat-356-top-right-block`: the `?hudtr` switch and the old side-column / one-row dock rules are deleted, the hold-B prompt is a row in the menu again. Pictures in main's `wip/feat-356/final/`. Awaiting the orchestrator's landing.
+Owner picked this layout (DEC-629, "top right, with changes: go back to the old hold b prompt in the middle"). BUILT for real on `land/feat-356-top-right-block`: the `?hudtr` switch and the old side-column / one-row dock rules are deleted, the hold-B prompt is a row in the menu again. Pictures in main's `wip/feat-356/final/`. RESOLVED: landed on main at 6979ba63 (2026-12-04), main-check green. Unverified: the 4K-at-60 % picture (the screenshot script fails on a full 3840×2160 capture).
 
 ## Summary
 Owner, 2026-12-03, after seeing the FEAT-336 shots where the side menu sits beside the wallet: "Hold on to the revised build
