@@ -12,11 +12,12 @@ lane: unplaced
 # FEAT-365: The main menu becomes the story game's paper front door
 
 ## Next steps
-1. Orchestrator runs `node test/feat365-menu-load.mjs` (3 cold boots, prints the load split) and `node test/feat365-shots.mjs` (fresh
-   pictures: the dark wash, then the style scan). Load time is NOT changed yet: the numbers decide what to cut.
-2. Owner looks at :3930: dark wash legible? drag the camera (double-click or returning to the menu resets it).
-3. Owner names the game (card `brand-story-game-name`). The scan in feat365-shots.mjs may now flag the main menu's light text as a
-   "retired dark set" colour; if it does, the scan's list needs the new menu tokens, not the CSS reverted.
+1. Orchestrator runs `node test/feat365-wash-shots.mjs` (wash A and B, main + settings, 1600x900 and 1280x720, into
+   `wip/feat-365/wash-*.png`) and reviews B against its rules (Decisions below); a second pass on B if it misses one.
+2. Owner looks at :3930: `?menuwash=a` (default) vs `?menuwash=b`, and picks. The camera: a big drag slides to the bed, plain mouse
+   movement turns the view ±5°.
+3. Still owed from the last round: `node test/feat365-menu-load.mjs` (the load split) and `node test/feat365-shots.mjs`.
+4. Owner names the game (card `brand-story-game-name`).
 
 ## Summary
 DEC-635: the dark "AUTOS" title card goes, every menu screen is paper, "AUTOS" leaves everything a player sees, the layout stays.
@@ -134,6 +135,9 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
 - [x] The corner lift + rocks in the bed in the menu world (built; browser job pending)
 - [ ] Pictures of the show, free roam in daylight, the B menu, the lab; back to menu + new game (browser job)
 - [ ] Owner names the game (card `brand-story-game-name`)
+- [x] Camera: pivot slides to the bed on a big drag, mouse parallax ±5° (DEC-641; the stage's constants, shared)
+- [x] Wash A = the light paper fade of 59a10296; wash B = the cut page, `?menuwash=a|b` (DEC-641)
+- [ ] Wash pictures (`test/feat365-wash-shots.mjs`, browser job) and the owner's pick of A or B
 
 ## Decisions
 - 2026-12-04, owner (DEC-635): the front door goes paper. Amends DEC-547, DEC-063, DEC-415.
@@ -143,6 +147,19 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
   Currently the camera can't be moved but you should be able to drag it with the mouse like you could previously. Let's try a dark
   gradient. The light one is kind of blinding." Row 0 is the pick; the camera drags; the main menu's wash is ink, type is paper-light
   (tokens re-pointed on `#main-menu, #load-caption` only; cards and pages stay paper). Load-time work waits for the timing numbers.
+- 2026-12-06, owner (DEC-641), chat: "Not a fan of the dark gradient either, but I prefer the white one to the dark one. Leave that as
+  option A and then build out something nice as another option for me to pick from. Feel free to spend a couple cycles and estimate
+  it some design rules." / "I liked how the camera slid towards the truck bed on a big drag. Let's bring that back too." / "Let's
+  also bring back the mouse parallax/rotate effect on regular mouse movement." The ink wash is gone (A is the light fade again).
+- Wash B, "the cut page" (lane c's rules, the owner's to accept; also above B's CSS in index.html):
+  1. One job: ink menu type legible over a live 3D scene. It is a page of the brochure laid over the photo.
+  2. Hard edge, no fade: a fade is neither paper nor scene. Flat `--r-paper`, no texture, no gradient.
+  3. Covers only the menu's column (68 px + the 380 px selector + margin, ~512 px): sky and ground on the left, never the truck or
+     the lift rock. px, so the UI size zoom widens it with the type.
+  4. Contrast >= 7:1 over any scene: 94 % paper gives ink 11.2:1 over black, 12.8:1 over white.
+  5. The edge is geometry: a faceted cut (clip-path polygon, six straight facets), ART-STYLE's "faceted, never smooth" on screen.
+  6. Less paper, less glare: the 18:00 low sun lights the truck on the right; the page is unlit and small (A's "blinding" note).
+  7. Tokens only: `--r-paper`, nothing new.
 
 ## Open questions
 - Which place, and LIVE or BAKED (table above).
@@ -153,7 +170,7 @@ comments and file headers; repo docs; the Ranger model credit "built for AUTOS";
 DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this builds on). Pictures: `wip/feat-365/` (main checkout).
 
 ## Files
-`index.html` · `src/main.js` · `src/stage.js` · `src/hud-menu.js` · `data/menu-places.js` · `assets/favicon.svg` · `test/feat365-shots.mjs` · `.planning/research/UI-STYLE.md` · `.planning/research/LAYOUT.md`
+`index.html` · `src/main.js` · `src/stage.js` · `src/hud-menu.js` · `data/menu-places.js` · `assets/favicon.svg` · `test/feat365-shots.mjs` · `test/feat365-wash-shots.mjs` · `.planning/research/UI-STYLE.md` · `.planning/research/LAYOUT.md`
 
 ## Log
 - 2026-12-04: slice 1 on `land/feat-365-paper-menu` (off `land/bug-306-menu-hint-overlap`): paper menu screens, a bare-terrain stage.
@@ -186,3 +203,7 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
 - 2026-12-06 (lane c): merged main. Menu camera drag in main.js `_menuShow` (mouse, pad right stick, dblclick reset, reset on leaving the
   menu; not on buttons; no pivot slide to the bed, the stage's one extra). index.html wash paper to ink, text tokens flipped on the
   menu scene only. data/menu-places.js comment marks row 0 picked. Added test/feat365-menu-load.mjs (browser job, not run).
+- 2026-12-06 (lane c, DEC-641): 71470e52 camera: the stage's pivot slide to BED_PIVOT and ±5° EMA parallax in `_menuShow`, the
+  constants exported from stage.js (`MENU_ORBIT`), none rescaled (MENU_CAM's shot is the stage's ~6.8 m). e2cef803 A: 9624abd6's
+  index.html hunks reverted (identical to 59a10296). 964d4f8a B + `?menuwash=` (`data-wash` on #main-menu; the load caption stays A).
+  d0d2a5c2 test/feat365-wash-shots.mjs. Unverified: every picture, the feel of the slide and the parallax.
