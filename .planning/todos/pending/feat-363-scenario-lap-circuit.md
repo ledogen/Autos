@@ -50,7 +50,7 @@ that runs it the other way round, and a start/finish line on a wide part of the 
 - FEAT-62, FEAT-347
 
 ## Files
-- `data/scenarios.js`, `src/scenario.js`, `src/scenario-view.js`, `src/main.js`, `src/leaderboard.js`
+- `data/scenarios.js`, `src/scenario.js`, `src/scenario-view.js`, `src/main.js`, `src/leaderboard.js`, `src/mission.js` (nearerEnd tail), `test/scenario-route.mjs`, `test/feat363-shots.mjs`
 
 ## Log
 - 2026-12-04 — minted from the owner's chat message.
