@@ -355,6 +355,8 @@ export const GATES = [
     desc: 'FEAT-112: load verdicts (fits, warning, overload) for the truck as configured' },
   { file: 'run-save.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-42: one rolling run-save slot; put then load returns the run and leaves it' },
+  { file: 'factory-paint.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-241: seven factory paints; the roll is deterministic, one of the seven, and survives the run save' },
   { file: 'offer-board.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-67/101: same seed gives the same mission board within slot and budget caps' },
   { file: 'world-items.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
