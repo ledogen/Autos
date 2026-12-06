@@ -12,7 +12,7 @@ lane: Spare
 # FEAT-366: Scenario options screen (gearbox)
 
 ## Next steps
-Spare agent builds it on `land/feat-366-scenario-options` (cut from `land/feat-365-paper-menu`, so it lands right after FEAT-365). Owner: card `feat366-leaderboard-by-gearbox`.
+Slice 2 built (board on the options page). Left: browser job (cdp-smoke + shots), check restart keeps the box, owner look. Owner: card `feat366-leaderboard-by-gearbox`.
 
 ## Summary
 Clicking a scenario on the new-game page starts it at once, and the player cannot pick a gearbox there: the gearbox row
