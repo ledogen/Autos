@@ -306,7 +306,7 @@
   .ac-b { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,380px); gap:28px; margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
   /* contain:size takes the brief out of the row's height, so the row is as tall as the answer column (the note box can grow it)
      and the brief, stretched to that row, scrolls inside it. A fixed max-height used to pin it at 280px. */
-  .brief-w { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+  .brief-w { min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
   .brief { align-self:stretch; flex:1; contain:size; min-height:160px; overflow-y:auto; font-size:13.5px; color:var(--dim); white-space:pre-wrap; overflow-wrap:anywhere; padding-right:8px; }
   .brief-w.open .brief { contain:none; overflow:visible; }
   .more { background:none; border:0; color:var(--dim); cursor:pointer; padding:2px 10px; font-size:16px; line-height:1; border-radius:var(--r-ctl); }
@@ -1454,8 +1454,8 @@ function viewLanes() {
   const inbox = details('inbox', `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>
       <b>Inbox</b><span class="nb">${ids.length}</span>${open.length ? tg(`${open.length} open`, 'new') : ''}
-      <span class="ib-cue" aria-hidden="true"></span>
-      <span class="ib-prev">${latest ? `Latest: ${esc((latest.text || '').split('\n')[0])} <em>· ${when(latest.at)}</em>` : 'No notes yet'}</span>`,
+      <span class="ib-prev">${latest ? `Latest: ${esc((latest.text || '').split('\n')[0])} <em>· ${when(latest.at)}</em>` : 'No notes yet'}</span>
+      <span class="ib-cue" aria-hidden="true"></span>`,
     `${open.map(thread).join('') || '<p class="empty">Nothing open: every note has an answer.</p>'}
       ${handled.length ? details('in-done', `Handled <span class="nb">${handled.length}</span>`, lvOpen.has('in-done') ? handled.map(thread).join('') : '', 'ib-done') : ''}`,
     'card ib');
