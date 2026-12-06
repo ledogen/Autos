@@ -80,7 +80,7 @@ await js('__fp.axes[0] = 0; __fp.b[7] = 0'); await sleep(200)
 await js('__fp.b[1] = 1'); await sleep(200)
 check(await js('document.body.classList.contains("hud-menu-on")') && await js('document.querySelector("#hud-icons .menu-sel")?.id') === 'inv-icon',
       'unparked, B held opens the side menu on the inventory (it opens moving, DEC-578)')
-// FEAT-351 (DEC-581): the cursor STOPS on the greyed damage row (parked-only), and a release there opens nothing.
+// FEAT-351 (DEC-581): the cursor STOPS on the grayed damage row (parked-only), and a release there opens nothing.
 await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(150)
 const onGrey = await js('document.querySelector("#hud-icons .menu-sel")?.id')
 await js('__fp.b[1] = 0'); await sleep(400)
@@ -115,7 +115,7 @@ await js('__fp.b[8] = 1'); await sleep(200); await js('__fp.b[8] = 0'); await sl
 check(!mapBefore && await mapShown(), `View tap opens the map (${mapBefore} -> ${await mapShown()})`)
 await js('__fp.b[8] = 1'); await sleep(200); await js('__fp.b[8] = 0'); await sleep(500)
 check(!await mapShown(), 'a second View tap closes it')
-// FEAT-133: on the map the cursor stays at the centre, the left stick pans (FEAT-175), and LB / RB flip offers as the arrows, X is the tab (Q) — FEAT-239.
+// FEAT-133: on the map the cursor stays at the center, the left stick pans (FEAT-175), and LB / RB flip offers as the arrows, X is the tab (Q) — FEAT-239.
 // The window spy registers before the map opens, so it sees keys ahead of the map's capture handler;
 // the document spy sits where vehicle.js listens, so a stopped Q / E never reaches the gearbox.
 await js(`window.__win = []; window.__doc = []
@@ -182,7 +182,7 @@ check(sh.id === 'far' && sh.open === null, `A on the open shop's header again cl
 await btnS(1); sh = await ss(); check(sh.id === null && sh.open2, `the next B leaves the list, the map still open (${sh.id})`)
 await btnS(2); sh = await ss(); check(sh.tab === 'missions', `X swaps back to Missions (${sh.tab})`)
 // FEAT-211 landing 3: the waypoint on the pad. Free roam has no run, so main.js's side is stubbed (it records the drop and
-// says yes). Y sends n and drops it at the pad cursor (the sheet centre) without touching the ignition; Y again, on the pin,
+// says yes). Y sends n and drops it at the pad cursor (the sheet center) without touching the ignition; Y again, on the pin,
 // clears it. DEC-319 / FEAT-234: A (and Enter) no longer drop it; A on a highlighted shop still opens the shop.
 await js(`(() => { const m = __map2d(); window.__wpStub = [m._getWaypoint, m._onWaypoint]; window.__wp = { at: null, calls: 0 }
   m._getWaypoint = () => __wp.at && { ...__wp.at, poly: null }
@@ -325,54 +325,39 @@ await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sl
 check(!await inv() && !await menuOn(), 'B closes the inventory, and that back never opens the icon menu')
 await js('__fp.b[1] = 1'); await sleep(100); await js('__fp.b[1] = 0'); await sleep(500)
 check(await inv(), 'a B tap opens the top pick (the inventory)')
-// FEAT-196: on the damage diagram the D-pad walks each axle inside out — damper, spring, body, brake, tire, wheel —
-// the front tire included (a tire and its wheel share a centre, so the nearest-item step never reached one of them).
+// FEAT-336 (DEC-623): the diagnostics navigation is four system tabs. ◂ ▸ change tab (landing on its first part, the ends
+// hold), ▴ ▾ walk the open tab's parts, Swap heads the Wheels tab; the description pane follows the cursor; every open starts
+// on the worst part, in its tab, wherever the cursor was left (an SVG shape once survived a close: menu-nav's sync()).
 await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)   // B closes the inventory
-await js('document.getElementById("dmg-icon").click()'); await sleep(300)
-const walk = async (track, side, dir, n) => {
-  await js('__padMod.pad.mouseLive = true')   // FEAT-255: the synthetic pointerover below stands for a real mouse move
-  await js(`document.querySelectorAll('#dmg-screen .ds-part[data-track="${track}"]')[${side}].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
-  const seen = []
-  for (let k = 0; k < n; k++) {
-    await js(`__fp.b[${dir}] = 1`); await sleep(120); await js(`__fp.b[${dir}] = 0`); await sleep(200)
-    seen.push(await js('document.querySelector("#dmg-screen .nav-focus")?.dataset.track ?? null'))
-  }
-  return seen.join(' ')
-}
-let w = await walk('damperFront', 0, 14, 5)
-check(w === 'springFront armorLeft brakeFront tireFL wheelFL', `front left, D-pad ←: ${w}`)
-w = await walk('damperRear', 0, 14, 5)
-check(w === 'springRear armorLeft brakeRear tireRL wheelRL', `rear left, D-pad ← (the body side stays on this axle): ${w}`)
-w = await walk('damperFront', 1, 15, 5)
-check(w === 'springFront armorRight brakeFront tireFR wheelFR', `front right, D-pad →: ${w}`)
-// FEAT-336: the cursor is predictable in all four directions, the description pane follows it, and the swap-two-wheels
-// picker (which scrolls at Big UI, 1280 x 720) is walkable down to its three action buttons, each scrolled into view and pressable.
+await js('document.getElementById("dmg-icon").click()'); await sleep(400)
 const tap = async (b) => { await js(`__fp.b[${b}] = 1`); await sleep(120); await js(`__fp.b[${b}] = 0`); await sleep(220) }
-const dmgFocus = () => js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f ? (f.dataset.track ?? f.dataset.act ?? f.className) + "#" + [...document.querySelectorAll("#dmg-screen [data-track]")].indexOf(f) + (f.closest(".ds-list") ? "(row)" : "") : null })()')
-const paneOf = () => js('document.querySelector("#dmg-screen .ds-pane").innerHTML')
-await js('__padMod.pad.mouseLive = true')
-await js('document.querySelector("#dmg-screen .ds-part[data-track=tireFL]").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))')
-for (const [name, b] of [['left', 14], ['right', 15], ['up', 12], ['down', 13]]) {
-  const a = await dmgFocus(); const pa = await paneOf()
-  await tap(b)
-  const f = await dmgFocus(), p = await paneOf()
-  check(f !== null && !/dp-empty/.test(p) && await js('document.getElementById("dmg-screen").classList.contains("open")'), `diagnostics D-pad ${name}: cursor ${a} -> ${f}, the description pane is showing a part, the screen stays open`)
-  const lab = await js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f?.dataset.track ? (document.querySelector("#dmg-screen .ds-pane")?.textContent ?? "") : "" })()')
-  if (f && f !== a) check(p !== pa || a === null, `diagnostics D-pad ${name}: the pane changed with the cursor (${a} -> ${f})`)
-}
+const dmgFocus = () => js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"); return f ? (f.closest(".ds-list") ? "row:" : f.closest("svg") ? "svg:" : "") + (f.dataset.track ?? f.dataset.act ?? f.className) : null })()')
+const tabOn = () => js('document.querySelector("#dmg-screen .ds-tab.on")?.textContent')
+const paneName = () => js('document.querySelector("#dmg-screen .ds-pane .dt-name")?.textContent ?? null')
+const startRow = await js('"row:" + document.querySelector("#dmg-screen .ds-row[data-primary]")?.dataset.track')
+check(await dmgFocus() === startRow, `diagnostics open on the worst part (${await dmgFocus()}, want ${startRow})`)
+const steps = async (bs) => { const seen = []; for (const b of bs) { await tap(b); seen.push(await dmgFocus()) } return seen.join(' ') }
+let w = await steps([14, 14, 14])
+check(await tabOn() === 'Wheels', `◂ ◂ ◂ ends on the Wheels tab, the left end holds: ${w}`)
+w = await steps(Array(13).fill(12))
+check(w.endsWith('swap swap'), `▴ reaches Swap above the Wheels parts, and holds there: ${w}`)
+w = await steps([13, 13, 13])
+check(w === 'row:tireFL row:tireFR row:tireRL' && /Tire RL/.test(await paneName()), `▾ ▾ ▾ walks the Wheels parts from Swap, the pane follows: ${w} (${await paneName()})`)
+w = await steps([15, 15, 15, 15])
+check(w === 'row:brakeFront row:engine row:armorFront row:armorFront' && await tabOn() === 'Body', `▸ steps Chassis, Engine, Body (first parts), the right end holds: ${w}`)
+await js('__padMod.pad.mouseLive = true')   // FEAT-255: the synthetic pointerover below stands for a real mouse move
+await js('document.querySelector("#dmg-screen .ds-part[data-track=headlightR]").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))')
+await js('__padMod.pad.mouseLive = false')
+await tap(1); await sleep(300); await js('document.getElementById("dmg-icon").click()'); await sleep(400)
+check(await dmgFocus() === startRow, `a cursor left on the drawing does not survive a close: the reopen starts on ${await dmgFocus()} (want ${startRow})`)
 const visible = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const box = e?.closest('.ds-pick'); if (!e || !box) return false
   const r = e.getBoundingClientRect(), q = box.getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1 })()`)
 const walkTrail = []
 const walkTo = async (pred, dir, n = 30) => { walkTrail.length = 0; for (let k = 0; k < n; k++) { if (await js(pred)) return true; await tap(dir); walkTrail.push(await dmgFocus()) } return await js(pred) }
 const swapScale = async (label) => {
   const onSwap = '(document.querySelector("#dmg-screen .nav-focus")?.dataset.act === "swap")'
-  // From the drawing, D-pad down at Small UI only cycles the drawing and the Back button (the list and Swap sit off to the right);
-  // a step right out of the drawing's row lands on the list, and down from there reaches Swap. Big UI's down reaches it directly.
-  const toSwap = async () => {
-    let ok = await walkTo(onSwap, 13, 12)
-    if (!ok) { await walkTo('!!document.querySelector("#dmg-screen .ds-list .nav-focus")', 15, 12); ok = await walkTo(onSwap, 13, 12) }
-    return ok
-  }
+  // ◂ to the Wheels tab (the left end holds), then ▴ to Swap, which heads it.
+  const toSwap = async () => { await walkTo('false', 14, 3); return walkTo(onSwap, 12, 14) }
   const got = await toSwap()
   const dbg = got ? '' : await js('(() => { const f = document.querySelector("#dmg-screen .nav-focus"), r = f.getBoundingClientRect(), s = document.querySelector("#dmg-screen .ds-swap").getBoundingClientRect(); const u = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return JSON.stringify({ f: [r.x, r.y, r.width, r.height].map(Math.round), swap: [s.x, s.y, s.width, s.height].map(Math.round), under: u?.dataset?.track ?? u?.className?.baseVal ?? u?.tagName, mouseLive: __padMod.pad.mouseLive, vp: [innerWidth, innerHeight] }) })()')
   check(got, `${label}: the D-pad walks down to "Swap two wheels"${got ? '' : ' trail: ' + walkTrail.slice(0, 12).join(' > ') + ' ' + dbg}`)
@@ -401,13 +386,13 @@ const swapScale = async (label) => {
 }
 await js('__padMod.pad.mouseLive = false')   // the synthetic pointerover above is over: a live mouse would snap the cursor back under the pointer
 { const t0 = Date.now(); let o = true; for (let k = 0; k < 20 && o; k++) { o = await js('document.getElementById("dmg-screen").classList.contains("open")'); await sleep(100) }
-  check(o, `diagnostics still open after the four D-pad directions (${o ? 'open 2 s' : 'closed after ' + (Date.now() - t0) + ' ms; parked=' + await js('__vs.parked') + ' menuOn=' + await js('!!document.querySelector("#hud-icons .menu-sel")') + ' dialogue=' + await js('(() => { const p = document.getElementById("dialogue-panel"); return p.style.display + ":" + p.textContent.slice(0, 80) })()')})`) }
+  check(o, `diagnostics still open after the Systems walk (${o ? 'open 2 s' : 'closed after ' + (Date.now() - t0) + ' ms; parked=' + await js('__vs.parked') + ' menuOn=' + await js('!!document.querySelector("#hud-icons .menu-sel")') + ' dialogue=' + await js('(() => { const p = document.getElementById("dialogue-panel"); return p.style.display + ":" + p.textContent.slice(0, 80) })()')})`) }
 await swapScale('Small UI')
 await c.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-await js('document.documentElement.dataset.uiScale = "big"'); await sleep(300)
+await js('__applyUiScale(140)'); await sleep(300)
 if (!await js('document.getElementById("dmg-screen").classList.contains("open")')) { await js('document.getElementById("dmg-icon").click()'); await sleep(400) }
 await swapScale('Big UI 1280x720')
-await js('document.documentElement.dataset.uiScale = "small"')
+await js('__applyUiScale(100)')
 await c.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(300)
 await js('document.getElementById("dmg-icon").click()'); await sleep(400)
 await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)

@@ -266,7 +266,7 @@ export const GATES = [
     desc: 'FEAT-162 P1a: a wheel at exactly 0 condition publishes its folded-rim contact radius' },
   { file: 'traction.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-159: traction assists (src/traction.js) hold the rear slip near target' },
-  { file: 'ignition-starter.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
+  { file: 'ignition-starter.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['src/cluster.js'],
     desc: 'FEAT-33: ignition/starter state machine (hold-to-crank, catch time, early-release abort)' },
   { file: 'fuel-map.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-50: the engine fuel map (Willans line, data/engines.js) matches real idle/BSFC/cruise-mpg' },

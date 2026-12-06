@@ -101,9 +101,10 @@ const press = (el) => typeof el.click === 'function' ? el.click() : el.dispatchE
 /** BUG-109: the card's tab buttons (the service shop's), or none. */
 const tabsOf = (c) => c ? [...c.querySelectorAll('[data-act="tab"]')].filter(el => el.offsetParent !== null) : []
 
-/** Drop a highlight left on an item that is no longer showing (its page closed). */
+/** Drop a highlight left on an item that is no longer showing (its page closed). FEAT-336: an SVG shape (the damage screen's
+ *  drawing) has no offsetParent at all, so it never read as gone and the screen reopened wherever the cursor was last left. */
 function sync () {
-  if (cur && cur.isConnected && cur.offsetParent === null) highlight(null)
+  if (cur && cur.isConnected && (cur.ownerSVGElement ? !cur.checkVisibility() : cur.offsetParent === null)) highlight(null)
 }
 
 /** The nearest item from `from` in direction (dx, dy), off-axis distance weighted ×2; null if none.

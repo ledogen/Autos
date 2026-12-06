@@ -92,6 +92,7 @@ export const loadTruck = (i, storage = globalThis.localStorage) => loadTrucks(st
 // resume rebuilds the board and replays them. Every caller is covered without touching one — a new
 // mutator only has to be named here and return truthy when it changed something.
 const BOARD_OPS = ['take', 'complete', 'abandon', 'openLines', 'spend']   // spend: DEC-289
+const TIME_ARG = { take: 1, complete: 1, abandon: 1, openLines: 0 }   // where each op carries its clock stamp
 
 /** Wrap `board`'s mutators to log into the returned { t0H, events }, after replaying `events` onto it. */
 export function logBoard (board, t0H, events = []) {
@@ -99,14 +100,22 @@ export function logBoard (board, t0H, events = []) {
   for (const op of BOARD_OPS) {
     const f = board[op]
     if (typeof f !== 'function') continue
-    board[op] = (...a) => { const r = f.apply(board, a); if (r) log.events.push([op, ...a]); return r }
+    board[op] = (...a) => {
+      // BUG-305: the board's clock only moves forward and queries (not logged) move it. A call stamped EARLIER than that
+      // clock (a rewound day clock) finds the board already at its later time; a replay, which only advances at events,
+      // would not. So log the board's own clock first, when the call's stamp does not cover it (spend has no stamp).
+      const n0 = board._now, at = a[TIME_ARG[op]] ?? -Infinity
+      const r = f.apply(board, a)
+      if (r) { if (n0 > at) log.events.push(['advance', n0]); log.events.push([op, ...a]) }
+      return r
+    }
   }
   // BUG-152: a faithful replay takes every event (the board is pure, and only calls that took were
   // logged). One that no longer takes is dropped from the new log and every later save carries the
   // loss: a roster re-sited between sessions lost mom's take + complete and her casserole came back.
   // An integrity check at load, so any future drift is loud instead of quiet.
   // FEAT-184: an op the board no longer has (the casserole's openFirst) counts as dropped, never a throw.
-  const dropped = events.filter(([op, ...a]) => !BOARD_OPS.includes(op) || !board[op](...a)).length
+  const dropped = events.filter(([op, ...a]) => op === 'advance' ? (board.advance(...a), false) : !BOARD_OPS.includes(op) || !board[op](...a)).length
   if (dropped) console.error(`[save] board replay dropped ${dropped} of ${events.length} events`)
   return log
 }

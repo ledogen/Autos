@@ -1,4 +1,4 @@
-// data/prop-models.js — hand-modelled asset registry (FEAT-59).
+// data/prop-models.js — hand-modeled asset registry (FEAT-59).
 //
 // Distinct from data/vehicle-models.js (vehicle visuals): this registry lists every non-vehicle
 // .glb asset the game can load — mission items, static POI dressing, future physics props. The
@@ -18,7 +18,7 @@
 //                       build time; src/debris.js ignores it and hulls the mesh instead.
 //                       Shape convention: { shape: 'box'|'hull-from-mesh'|'sphere'|'none', size: [x, y, z] m }
 //                       in model-local axes (base-seated, forward = -Z).
-//                       `boxes` (optional): [{ c: [x, y, z], s: [x, y, z] }, ...] — box CENTRES and
+//                       `boxes` (optional): [{ c: [x, y, z], s: [x, y, z] }, ...] — box CENTERS and
 //                       sizes, model-local. When present these are what is solid (poi.js
 //                       queryContact) and `size` is only the overall FOOTPRINT, which the pad-fit
 //                       gate reads. For a POI that is several separate things on an open yard,
@@ -37,11 +37,11 @@
 //                       -Z at the road). The pad is 14 m along the road x 8 m across, so an asset
 //                       whose length runs down its own -Z has only 8 m to live in unless it is
 //                       turned. Default 0.
-//   seat       number — FEAT-71, POI models only: metres the model slides from the pad centre AWAY
+//   seat       number — FEAT-71, POI models only: meters the model slides from the pad center AWAY
 //                       from the road, so it stands at the back of the pad and leaves the road side
 //                       for its yard. Default 0. The pad's corners are rounded only 1.5 m
 //                       (poiPadCornerR), which is what lets a long body get back there.
-//   seatAlong  number — FEAT-105, POI models only: metres the model slides along its OWN +X, for a
+//   seatAlong  number — FEAT-105, POI models only: meters the model slides along its OWN +X, for a
 //                       model that stands at one end of its pad (the barn, yard beside it). Default 0.
 //   pad        string — FEAT-105, POI models only: this model needs a BIGGER pad than the 14 x 8
 //                       lay-by, NAMED from src/poi.js PAD_KINDS ('farm' = 22 x 11.2 m). Every model
@@ -67,17 +67,17 @@
 //                       Default [1, 1].
 //   yardMax    number — FEAT-290, satellites only: the most of this asset ONE yard may hold, across
 //                       all its groups (a house has one fire pit). Default: no cap.
-//   palette   object — CURATED RECOLOUR POOL, { <material name substring>: [[r,g,b], ...] }.
-//                       Owner ruling 2026-08-21: recolouring is not a free-for-all tint. Each
-//                       model that wants variety declares a short, hand-picked list of colours it
+//   palette   object — CURATED RECOLOR POOL, { <material name substring>: [[r,g,b], ...] }.
+//                       Owner ruling 2026-08-21: recoloring is not a free-for-all tint. Each
+//                       model that wants variety declares a short, hand-picked list of colors it
 //                       is ALLOWED to be, and spawners pick an index. The look stays art-directed;
 //                       the world stops looking cloned.
-//                         * Colours are LINEAR RGB — the same numbers as the .glb's
+//                         * Colors are LINEAR RGB — the same numbers as the .glb's
 //                           baseColorFactor, NOT sRGB. See ART-STYLE.md rule 5.
-//                         * Index 0 MUST equal the colour authored in the .glb. It is the default,
+//                         * Index 0 MUST equal the color authored in the .glb. It is the default,
 //                           and test/model-palette.mjs asserts the two have not drifted.
 //                         * Every array must be the SAME LENGTH — the index is one variant number
-//                           for the whole model, so two materials listed here recolour in lockstep
+//                           for the whole model, so two materials listed here recolor in lockstep
 //                           and you can define a coordinated outfit rather than independent dice.
 //                         * The key is matched by SUBSTRING against material names, the same
 //                           convention the vehicle loader's spec.paint uses. Renaming a material on
@@ -88,23 +88,23 @@
 //                       does for modelKey (hash32(`...:${seed}:${id}`)), never Math.random().
 //   credit     string — attribution if third-party; also recorded in assets/models/CREDITS.md
 
-// FEAT-313 (DEC-454) — the route houses' recolour banks. Each is a coordinated outfit per index: siding / trim / roof / the door-and-shutter accent
+// FEAT-313 (DEC-454) — the route houses' recolor banks. Each is a coordinated outfit per index: siding / trim / roof / the door-and-shutter accent
 // move together, in the desaturated-leaning end of ART-STYLE rule 5's man-made range (no coral, no teal). A house draws its index from
 // (seed, stop), so two of one model on a street wear different shades. LINEAR RGB; index 0 = the .glb's authored colours (test/model-palette.mjs).
 const COTTAGE_PAINT = {
-  CottageSiding: [[0.140, 0.260, 0.520], [0.500, 0.430, 0.260], [0.170, 0.240, 0.150], [0.520, 0.515, 0.490], [0.400, 0.340, 0.250]],   // 0 cornflower — AUTHORED · butter · sage · grey-white · putty
+  CottageSiding: [[0.140, 0.260, 0.520], [0.500, 0.430, 0.260], [0.170, 0.240, 0.150], [0.520, 0.515, 0.490], [0.400, 0.340, 0.250]],   // 0 cornflower — AUTHORED · butter · sage · gray-white · putty
   CottageTrim:   [[0.780, 0.770, 0.730], [0.780, 0.770, 0.730], [0.740, 0.720, 0.640], [0.270, 0.280, 0.300], [0.780, 0.770, 0.730]],
   CottageRoof:   [[0.060, 0.060, 0.065], [0.110, 0.090, 0.075], [0.060, 0.060, 0.065], [0.070, 0.070, 0.075], [0.030, 0.100, 0.055]],
   CottageRed:    [[0.420, 0.035, 0.025], [0.050, 0.150, 0.080], [0.330, 0.040, 0.030], [0.030, 0.100, 0.180], [0.300, 0.200, 0.110]],
 }
 const RANCH_PAINT = {
-  RanchSiding: [[0.420, 0.360, 0.260], [0.150, 0.200, 0.270], [0.170, 0.240, 0.150], [0.560, 0.520, 0.410], [0.500, 0.500, 0.480]],   // 0 putty tan — AUTHORED · slate · sage · cream · grey
+  RanchSiding: [[0.420, 0.360, 0.260], [0.150, 0.200, 0.270], [0.170, 0.240, 0.150], [0.560, 0.520, 0.410], [0.500, 0.500, 0.480]],   // 0 putty tan — AUTHORED · slate · sage · cream · gray
   RanchTrim:   [[0.780, 0.770, 0.730], [0.780, 0.770, 0.730], [0.740, 0.720, 0.640], [0.350, 0.300, 0.220], [0.270, 0.270, 0.280]],
   RanchRoof:   [[0.110, 0.090, 0.075], [0.070, 0.070, 0.075], [0.110, 0.090, 0.075], [0.120, 0.060, 0.040], [0.080, 0.080, 0.090]],
   RanchDoor:   [[0.200, 0.070, 0.040], [0.330, 0.040, 0.030], [0.300, 0.200, 0.110], [0.100, 0.140, 0.180], [0.120, 0.200, 0.140]],
 }
 const CABIN_PAINT = {
-  CabinSiding: [[0.330, 0.045, 0.030], [0.160, 0.150, 0.140], [0.045, 0.110, 0.060], [0.380, 0.300, 0.200], [0.140, 0.180, 0.220]],   // 0 barn red — AUTHORED · weathered grey · forest · tan · slate
+  CabinSiding: [[0.330, 0.045, 0.030], [0.160, 0.150, 0.140], [0.045, 0.110, 0.060], [0.380, 0.300, 0.200], [0.140, 0.180, 0.220]],   // 0 barn red — AUTHORED · weathered gray · forest · tan · slate
   CabinRoof:   [[0.030, 0.120, 0.060], [0.070, 0.070, 0.075], [0.070, 0.070, 0.075], [0.030, 0.120, 0.060], [0.180, 0.040, 0.030]],
 }
 
@@ -119,29 +119,29 @@ const SIGN_DOUBLE_KNOCK = { massKg: 18, restitution: 0.1 }   // a taller post + 
 // 0.93 wide x 1.30 tall x 0.13 deep (the lean included).
 const TURN_BACK_BOX = { shape: 'box', size: [0.93, 1.30, 0.13] }
 
-// ASSET-22 mailboxes: the standard-box flavours share one curated pool on their MailBox
+// ASSET-22 mailboxes: the standard-box flavors share one curated pool on their MailBox
 // material (the pillar, chicken, cast one and barn are the exceptions below). LINEAR RGB, and
 // index 0 MUST stay equal to the .glb's authored baseColorFactor (test/model-palette.mjs).
 // Judged rendered, not from the tuple — ART-STYLE rule 5.
 const MAILBOX_PAINT = [
-  [0.185, 0.192, 0.198],   // 0 galvanised steel — AUTHORED
+  [0.185, 0.192, 0.198],   // 0 galvanized steel — AUTHORED
   [0.520, 0.495, 0.430],   // 1 cream
   [0.022, 0.072, 0.038],   // 2 bottle green
   [0.195, 0.042, 0.028],   // 3 oxide red
   [0.026, 0.026, 0.028],   // 4 matte black
 ]
 
-// Per-flavour pools (owner ruling 2026-10-01): some flavours only look right in
+// Per-flavor pools (owner ruling 2026-10-01): some flavors only look right in
 // SOME paints, so they get a shorter pool rather than the kit-wide five. Pools
 // may differ in length between models — model-service takes the variant index
 // modulo each model's own pool — so the one cost is that a single seed hash no
-// longer means "the same paint" across every flavour, which nothing relies on.
+// longer means "the same paint" across every flavor, which nothing relies on.
 // Index 0 still has to equal each .glb's authored colour (test/model-palette.mjs),
 // which is why the pillar and the chicken carry their OWN box material
-// (PillarBox, ChickenBody) authored in an allowed colour instead of MailBox grey.
+// (PillarBox, ChickenBody) authored in an allowed color instead of MailBox gray.
 // The barn has NO pool at all: barn red is the only barn.
 //
-// The cast one: white, black or grey only.
+// The cast one: white, black or gray only.
 const FANCY_PAINT = [
   [0.640, 0.628, 0.608],   // 0 white — AUTHORED
   [0.030, 0.030, 0.032],   // 1 gloss black
@@ -152,8 +152,8 @@ const CHICKEN_PAINT = [
   [0.520, 0.495, 0.430],   // 0 cream — AUTHORED (the white bird of the reference)
   [0.026, 0.026, 0.028],   // 1 matte black
 ]
-// The pillar: MAILBOX_PAINT minus the galvanised grey, which read as one
-// monotone lump against grey stone. Reordered so 0 is the authored oxide red.
+// The pillar: MAILBOX_PAINT minus the galvanized gray, which read as one
+// monotone lump against gray stone. Reordered so 0 is the authored oxide red.
 const PILLAR_PAINT = [
   [0.195, 0.042, 0.028],   // 0 oxide red — AUTHORED
   [0.520, 0.495, 0.430],   // 1 cream
@@ -204,7 +204,7 @@ export const PROP_MODELS = {
     knockable: { emptyKg: 18, fullKg: 28, shell: 'cylinder' },   // FEAT-268: scrap — holds only sludge, ≤ 10 kg
   },
   // ASSET-29 — 55-gallon HDPE barrel, 348 tris, 0.585 x 0.892 m, base-seated. BarrelBlue (the
-  // recolour hook, unused — blue is the only plastic barrel) + BarrelBung. Ticket collision is a
+  // recolor hook, unused — blue is the only plastic barrel) + BarrelBung. Ticket collision is a
   // cylinder r 0.29 h 0.89, 9 kg empty, recorded as its box; inert until dynamic props (FEAT-36).
   barrelPlastic: {
     url: 'assets/models/barrel-plastic.glb',
@@ -228,7 +228,7 @@ export const PROP_MODELS = {
 
   // ASSET-27 — timber stringer pallet, empty. 268 tris, 1.00 x 0.145 x 1.20 m (stringers along -Z,
   // forks enter across X), base-seated; stacks flush at y = 0.145. One material (PalletWood) with
-  // per-board vertex-colour tints, no textures. 20 kg (the pallet convention in cargo.md; the small one is 12).
+  // per-board vertex-color tints, no textures. 20 kg (the pallet convention in cargo.md; the small one is 12).
   pallet: {
     url: 'assets/models/pallet.glb',
     collision: { shape: 'box', size: [1.00, 0.145, 1.20] },
@@ -245,7 +245,7 @@ export const PROP_MODELS = {
   },
 
   // ASSET-28 / ASSET-68 — slatted wooden crates, one generator (assets/models/src/crate.py), four
-  // .glb. Base-seated, stack flush. One material (CrateWood) with per-board vertex-colour tints;
+  // .glb. Base-seated, stack flush. One material (CrateWood) with per-board vertex-color tints;
   // the -fragile variants add one 512x512 image carrying only the FRAGILE / HANDLE WITH CARE
   // stencil (on the -Z and +Z faces). Small: 240 tris, 4 per pallet (2x2). Large: 300 tris, a
   // 0.81 m cube, 1 per pallet. mass_kg 18 / 45, inert until dynamic props (FEAT-36).
@@ -315,7 +315,7 @@ export const PROP_MODELS = {
   // FLAG: the ring means this and ASSET-08 now share their strongest silhouette
   // cue.  The tickets are explicit that a stone-ringed pit must read as "someone
   // lives here" against this one's "I slept here", so ASSET-08 needs a different
-  // distinguishing feature — a built kerb, a dug pit — before both ship.
+  // distinguishing feature — a built curb, a dug pit — before both ship.
   //
   // SHIPS COLD.  glTF carries no lights and no particle systems, so the flames,
   // the point light and the flicker are a VFX ticket.  What the .glb provides is
@@ -326,7 +326,7 @@ export const PROP_MODELS = {
   // NO COLLISION, by the ticket.  A 0.38 m fire sits on the 6 m camp pad the
   // player parks the truck on, and colliding it would make the campsite a
   // hazard course.  Material names are the API for the VFX rig: FireAsh,
-  // FireCoal, FireLog, FireStone.  No palette — a fire is not recolourable.
+  // FireCoal, FireLog, FireStone.  No palette — a fire is not recolorable.
   campfire: {
     url: 'assets/models/campfire.glb',
     collision: { shape: 'none', size: [0.708, 0.378, 0.675] },
@@ -348,7 +348,7 @@ export const PROP_MODELS = {
   // propane tank, ASSET-06 awning, ASSET-08 fire pit).
   //
   // WEBER-STYLE, owner call 2026-08-23 (the request opened as a Coleman box grill
-  // and was corrected before modelling).  RESHAPED the same day against a photo
+  // and was corrected before modeling).  RESHAPED the same day against a photo
   // reference: the ball is 0.827 as tall as it is wide (was 0.70 and read as a
   // flying saucer), the bowl's widest point sits BELOW the lid joint, the bar
   // handle owns the apex with the damper offset onto the shoulder beside it, and
@@ -366,13 +366,13 @@ export const PROP_MODELS = {
     // would let a wheel poke through, so this box covers the stance instead.
     collision: { shape: 'box', size: [0.629, 1.066, 0.629] },
     // FEAT-251: knocked flying, not a wall (owner, 2026-11-17: only the fire pit is solid). 15 kg: the real
-    // 22" kettle's shipping weight is ~14.5 kg, and the model agrees — 1.41 m² of enamelled ~1 mm steel
+    // 22" kettle's shipping weight is ~14.5 kg, and the model agrees — 1.41 m² of enameled ~1 mm steel
     // shell (11 kg) plus legs, grate, ash pan and wheels.
     knockable: { massKg: 15 },
     // Black, Weber red, bottle green.  ONE key: bowl and lid share GrillEnamel
     // because on a real kettle they are the same porcelain coat, so they must
-    // recolour together.  Handles, wheels, legs, grate and damper are all FIXED —
-    // a red kettle still has black trim and bright steel legs, and recolouring
+    // recolor together.  Handles, wheels, legs, grate and damper are all FIXED —
+    // a red kettle still has black trim and bright steel legs, and recoloring
     // those would take the model's only value contrast with it.
     //
     // ALL THREE WERE PICKED RENDERED, NOT FROM THE NUMBERS, and both non-black
@@ -387,7 +387,7 @@ export const PROP_MODELS = {
     //     visibly LIGHTER than the red beside it, despite the smaller number.
     //     That is the luminance weighting, not the gamma: green carries 0.715 of
     //     perceived luminance against red's 0.213, so equal-looking tuples are
-    //     nowhere near equal-looking colours.  Matching the red's weight needs
+    //     nowhere near equal-looking colors.  Matching the red's weight needs
     //     G ≈ 0.034, and a little blue pulls it from grass toward bottle.
     //
     // Landing the green on grass ALSO risked it reading as vegetation — the
@@ -475,7 +475,7 @@ export const PROP_MODELS = {
     // on one leg, bends one arm to the belt and hangs the other at the hip.
     // X happens to come out even at -0.206 .. +0.206; Z is where the pose
     // shows, running -0.190 .. +0.140 (the nose and boot toes reach forward,
-    // i.e. -Z).  This box is a size, not a centred extent, so it over-covers on
+    // i.e. -Z).  This box is a size, not a centered extent, so it over-covers on
     // one side — the right way round for knockable set dressing.
     collision: { shape: 'box', size: [0.412, 0.800, 0.330] },
     tags: ['lawnFurniture'],
@@ -484,7 +484,7 @@ export const PROP_MODELS = {
     knockable: { massKg: 10 },
     yardYaw: 0.5,   // faces the road, like the chair (owner 2026-10-07)
     // Blue / green / burgundy. The hat, beard, skin, leather and buckle are FIXED — a gnome is a
-    // red hat and a white beard, and recolouring those stops it being a gnome.
+    // red hat and a white beard, and recoloring those stops it being a gnome.
     //
     // The burgundy is deliberately much darker than the hat it sits under (luminance 0.042 against
     // the hat's 0.113, a 2.7x ratio). A coat matched to the hat's pillar-box red would collapse the
@@ -505,7 +505,7 @@ export const PROP_MODELS = {
   // gores as five flat material slots, no texture (the ticket offers per-panel
   // slots as its own alternative and ART-STYLE rule 1 prefers it).
   //
-  // *** ORIGIN IS THE SPHERE CENTRE, NOT BASE-SEATED. ***  Every other model in
+  // *** ORIGIN IS THE SPHERE CENTER, NOT BASE-SEATED. ***  Every other model in
   // this registry sits on y = 0; this one straddles it, because it is meant to
   // be simulated (FEAT-36) and a rigid body spins about its origin.  Anything
   // placing it statically MUST lift it by 0.40 or it sinks to its equator.
@@ -524,14 +524,14 @@ export const PROP_MODELS = {
     tags: ['lawnFurniture'],
     // FEAT-149: the collision row's own mass and bounce. FEAT-251 mass: 1.94 m² of PVC film at the 0.19 kg/m²
     // a 16" ball weighs (0.1 kg on 0.53 m²) — 0.35 kg of skin. NOT modelled: the 0.32 kg of air inside (its
-    // weight is cancelled by buoyancy, its inertia is not) and air drag, so it flies farther than a real one.
+    // weight is canceled by buoyancy, its inertia is not) and air drag, so it flies farther than a real one.
     knockable: { massKg: 0.35, restitution: 0.75 },
   },
 
   // ── POI markers ───────────────────────────────────────────────────────────────────────────
   // The homes carry the 'residence' tag, so the roster's five residence slots draw from both.
 
-  // ASSET-21 — single-wide mobile home, the first modelled POI marker (FEAT-60). Stands on a
+  // ASSET-21 — single-wide mobile home, the first modeled POI marker (FEAT-60). Stands on a
   // lay-by pad as mom's house and Larry's house.
   trailerHomeA: {
     url: 'assets/models/trailer-home-a.glb',
@@ -615,7 +615,7 @@ export const PROP_MODELS = {
   },
 
   // ASSET-93 — the cut-off party (FEAT-326's end): two beat-up GMT400 2WD work trucks, a canvas wall tent, two small
-  // tents, a fire. 8530 tris, 26 materials, no images. Origin at the centre of a 20 x 12 m pad on the ground, forward -Z
+  // tents, a fire. 8530 tris, 26 materials, no images. Origin at the center of a 20 x 12 m pad on the ground, forward -Z
   // (the road side). Solid: the pickup, the utility truck, the wall tent (measured from the .glb's vertices; the trucks
   // yaw 12 and -6 degrees, so their boxes are the axis-aligned bound). Soft: the small tents, fire, chairs, table, cans.
   cutOffParty: {
@@ -640,7 +640,7 @@ export const PROP_MODELS = {
   },
 
   // ASSET-36 kit — the firewood BUNDLE, the haul cargo (src/debris.js bundleA..C). Shrink-wrapped
-  // splits, ~0.29 x 0.30 x 0.43 m, origin at the bbox centre, long axis -Z, ~11 kg. Three
+  // splits, ~0.29 x 0.30 x 0.43 m, origin at the bbox center, long axis -Z, ~11 kg. Three
   // packings so a bed of them is not copy-paste. debris.js hulls the mesh (the film is convex by
   // construction) and sets the mass, so `collision` here is documentation.
   firewoodBundleA: { url: 'assets/models/firewood-bundle-a.glb', collision: { shape: 'hull-from-mesh', size: [0.32, 0.31, 0.42] } },
@@ -671,7 +671,7 @@ export const PROP_MODELS = {
   // model (src/poi.js names it directly): it already tells you what the job is.
   brokenCar: {
     url: 'assets/models/broken-car.glb',
-    // CAR BODY ONLY — deliberately excludes the spare, jack and tyre iron lying beside it, so you
+    // CAR BODY ONLY — deliberately excludes the spare, jack and tire iron lying beside it, so you
     // can drive over the clutter without stopping dead. 5.01 m length runs down -Z (verified off
     // the GLB: headlamps at z -2.49, tail lamps at z +2.48).
     collision: { shape: 'box', size: [1.85, 1.46, 5.02] },
@@ -680,13 +680,13 @@ export const PROP_MODELS = {
     //
     // THE SIGN IS LOAD-BEARING, do not flip it to -PI/2. ASSET-18's open item is that the wreck
     // only tells its story from the RIGHT (+X) flank — that is where the missing wheel, the brake
-    // drum, the jack, the spare and the tyre iron all are; the left side is an intact car. +PI/2
+    // drum, the jack, the spare and the tire iron all are; the left side is an intact car. +PI/2
     // turns +X toward the road on every pad orientation (verified against the pad normal, all
     // quadrants), so the damage faces the driver. -PI/2 would park the wreck's good side out.
     yawOffset: Math.PI * 0.5,
   },
 
-  // ASSET-32 — Uncle Larry's van: a 1984 Chevrolet G20 panel van (125" wheelbase), modelled off an
+  // ASSET-32 — Uncle Larry's van: a 1984 Chevrolet G20 panel van (125" wheelbase), modeled off an
   // 8-photo reference board by solved-camera overlay. 2200 tris, 11 materials, one 1024 x 128
   // image. The lettering (LARRY'S DELIVERY, both flanks) is the UncleVanSign image on the VanSign
   // material, so renaming the service is a re-bake, never a re-model. Rear doors open 100° with
@@ -694,7 +694,7 @@ export const PROP_MODELS = {
   // tools; the photos themselves are third-party and never committed).
   uncleVan: {
     url: 'assets/models/uncle-van.glb',
-    // 5.02 m bumper to bumper down -Z, centred there; the open doors reach 0.68 m behind the rear
+    // 5.02 m bumper to bumper down -Z, centered there; the open doors reach 0.68 m behind the rear
     // bumper (z +3.19), so the footprint is NOT centred: z -2.51..+3.19. 2.34 m is over the mirrors.
     collision: {
       shape: 'box', size: [2.34, 2.0, 5.70],
@@ -726,7 +726,7 @@ export const PROP_MODELS = {
   gasPump: {
     url: 'assets/models/gas-pump.glb',
     // ISLAND AND PUMPS ONLY, up to the head's hood at 1.42 m. The pole above that is 0.13 m of
-    // galvanised tube and is deliberately NOT in the box: a 4.55 m collider would be an
+    // galvanized tube and is deliberately NOT in the box: a 4.55 m collider would be an
     // invisible wall to anything tall, and clipping a mirror on a sign post is not a crash.
     // The 2.50 m length runs along +X (pole at x -1.05, pumps at x +0.28); the first pump's
     // gauge face, holster and hose face -Z.
@@ -737,7 +737,7 @@ export const PROP_MODELS = {
     // turn (the Winnebago's fix, for an 8 m body) would point both pumps up and down the road
     // instead, which is the one orientation you cannot fuel from.
     //
-    // PumpSkirt is the recolourable material if this ever wants a curated pool; none is
+    // PumpSkirt is the recolorable material if this ever wants a curated pool; none is
     // declared, because nothing passes a `variant` yet and an unused palette is only gate
     // surface. CAVEAT: the gauge face's red GASOLINE band is baked into the atlas at the same
     // red, and a palette swap would not move it — keep any pool to reds or re-bake per variant.
@@ -752,7 +752,7 @@ export const PROP_MODELS = {
     // frame as the general store's `park` box). Each takes the 4.6 x 1.85 m truck with slack: the
     // inner edge (|z| 0.95) stands 0.25 m off the island's collision face (|z| 0.70) so a mirror
     // clears it, the outer edge (|z| 2.95) stays inside the pad's 4 m half-width, and the length is
-    // centred on the pumps (x +0.28), not on the pole. ASSET-13 authors its own for its islands.
+    // centered on the pumps (x +0.28), not on the pole. ASSET-13 authors its own for its islands.
     pumpZones: [
       { x: 0.28, z: -1.95, halfX: 2.6, halfZ: 1.0 },   // road side — the first pump's face (-Z)
       { x: 0.28, z:  1.95, halfX: 2.6, halfZ: 1.0 },   // far side — the back-to-back pump
@@ -791,7 +791,7 @@ export const PROP_MODELS = {
   //   inside the 1.6 m band the carve grades flat beyond every pad (road-carve.js PAD_RIM_HOLD).
   //   seatAlong -5.5: the barn spans pad u -10.05..-0.95 of ±11, its front corners inside the
   //   1.5 m pad corner rounding, its back corners 1.26 m into the rim band.
-  //   yard: road-side ground beside the barn, ~11.5 x 6.3 m (the pad centre is at model x +5.5,
+  //   yard: road-side ground beside the barn, ~11.5 x 6.3 m (the pad center is at model x +5.5,
   //   z -0.75), dressed with 5–9 clutter props.
   barn: {
     url: 'assets/models/barn.glb',
@@ -815,7 +815,7 @@ export const PROP_MODELS = {
   },
 
   // ASSET-15 — the PRODUCE STALL, 1752 tris, 12 materials, one baked 512x384 sign. A towable trailer:
-  // deck x -1.50..1.50, frame and tyres z ±1.13, the drawbar runs on to x +2.54 and the sign stands at
+  // deck x -1.50..1.50, frame and tires z ±1.13, the drawbar runs on to x +2.54 and the sign stands at
   // x +1.54..2.70 (measured off the GLB). Serving face and sign to -Z (the road), length along +X, so
   // it lies along a lay-by with no yawOffset.
   // ITS OWN FARM POI (FEAT-74, owner 2026-10-16): one of the three farm slots (src/poi.js), on an
@@ -831,7 +831,7 @@ export const PROP_MODELS = {
   },
 
   // ASSET-74 — the GENERAL STORE, 1062 tris, 5 materials, one 512x512 atlas (the hand-lettered
-  // "Country Store" board, the ICE placard and the ice chest's two flat colours). Stucco walls under a
+  // "Country Store" board, the ICE placard and the ice chest's two flat colors). Stucco walls under a
   // red board-and-batten gable, door and sign to -Z (the road), an ice chest on the +X concrete stoop.
   // The sign is generic on purpose: any named store stands on it.
   // Built by assets/models/src/general-store.py, which prints `seat` and `park` — copy them across.
@@ -896,9 +896,9 @@ export const PROP_MODELS = {
   // slab 5 mm above the pad, so the wheels ride the analytic pad surface as everywhere else (no ramp,
   // no collider, MESH == PHYSICS). Bay B's lift is RAISED 0.9 m, empty, scissor arms showing: it is
   // what says the flat yellow plates in bay A are a lift. ShopLight (four ceiling strips) is emissive.
-  //   park: the deck of bay A's lift (both runways); the truck's centre parks in it, nose away from the
+  //   park: the deck of bay A's lift (both runways); the truck's center parks in it, nose away from the
   //   road. FEAT-178 triggers the service screen on it through the same _inPoiSpot test, so there is no
-  //   separate lift box. Without it the "park here" ring would stand at the pad centre, which is on
+  //   separate lift box. Without it the "park here" ring would stand at the pad center, which is on
   //   bay B's raised lift, inside its collider. camera (FEAT-178): bay B's back corner on the partition side,
   //   eye and look point in the model frame, vertical fov in degrees (main.js's 60; the render's only).
   //   It frames the truck's driver-side front three-quarter across bay B's lift, the open doors behind
@@ -926,16 +926,16 @@ export const PROP_MODELS = {
         { c: [-6.2, 2.3, -0.1], s: [0.2, 4.6, 7.8] },              // -X end wall
         { c: [2.6, 2.3, -0.1], s: [0.2, 4.6, 7.8] },               // partition (bay | office)
         { c: [-5.825, 2.3, -3.9], s: [0.55, 4.6, 0.2] },           // pier, -X
-        { c: [-1.8, 2.3, -3.9], s: [1.1, 4.6, 0.2] },              // pier, centre
+        { c: [-1.8, 2.3, -3.9], s: [1.1, 4.6, 0.2] },              // pier, center
         { c: [2.225, 2.3, -3.9], s: [0.55, 4.6, 0.2] },            // pier, +X
         { c: [4.5, 1.7, -1.5], s: [3.6, 3.4, 5] },                 // office
         { c: [0.35, 0.55, -0.2], s: [2.09, 1.1, 4.6] },            // lift B, raised
         { c: [-4.3, 0.46, 3.5], s: [2.6, 0.92, 0.6] },             // bench
         { c: [1.975, 0.725, 3.45], s: [0.85, 1.45, 0.6] },         // tool chest
         { c: [-1.2, 0.775, 3.48], s: [0.48, 1.55, 0.48] },         // compressor
-        { c: [-5.875, 0.85, -0.3], s: [0.45, 1.7, 1.8] },          // tyre rack
+        { c: [-5.875, 0.85, -0.3], s: [0.45, 1.7, 1.8] },          // tire rack
         { c: [-1.92, 0.69, -3.35], s: [0.32, 1.38, 0.3] },         // lift console
-        { c: [6.7, 0.33, -1.6], s: [0.66, 0.66, 0.66] },           // tyre stack
+        { c: [6.7, 0.33, -1.6], s: [0.66, 0.66, 0.66] },           // tire stack
       ],
     },
     seat: 1.3,
@@ -943,7 +943,7 @@ export const PROP_MODELS = {
     park: { x: -3.95, z: -0.2, halfX: 1.045, halfZ: 2.3 },
     camera: { eye: [2.3, 3, 3.6], look: [-3.95, 0.9, -0.499], fov: 60 },
     // FEAT-220 (owner, 2026-11-14): the other fixed viewpoints, snapped through with C / the pad's right-stick click
-    // while the screen is open (the camera is locked there). The truck's centre is (-3.95, -0.2), nose to +Z.
+    // while the screen is open (the camera is locked there). The truck's center is (-3.95, -0.2), nose to +Z.
     cameraViews: [
       { eye: [-1, 1.7, -0.2], look: [-3.95, 1.0, -0.2] },       // a closer, head-height view of the passenger side
       { eye: [-3.95, 1.7, -7.2], look: [-3.95, 1.0, -0.2] },     // outside the door, looking in at the rear
@@ -998,13 +998,13 @@ export const PROP_MODELS = {
 
   // ASSET-84 — the TACKLE SHOP, 1627 tris, 8 materials, one 1024x512 atlas (the BAIT & TACKLE board and
   // the fridge's LIVE BAIT label; generic, the name rolls per seed). The tackleShop POI: a teal board-and-
-  // batten shack under a galvanised gable roof whose front slope runs on over a plank porch, a leaping bass
+  // batten shack under a galvanized gable roof whose front slope runs on over a plank porch, a leaping bass
   // (geometry) on the ridge. A LIVE BAIT fridge and a bench on the porch, a red canoe on two sawhorses off
   // the -X end, a fish-cleaning table and buckets off the +X end. Built by assets/models/src/tackle-shop.py,
   // which prints every number below.
   //
   // On a 14 x 8 LAY-BY. seat 3.5: the back wall stands 1.3 m past the pad's far edge, inside poi-yard's
-  // PAD_RIM_HOLD - 0.25. The porch step ends at the pad centre, so the ring stands at its foot (no `park`
+  // PAD_RIM_HOLD - 0.25. The porch step ends at the pad center, so the ring stands at its foot (no `park`
   // box: an ordinary giver, like the burger joint).
   //
   // COLLISION per part. The porch is a box from the deck to its roof, so it is not driven under. The
@@ -1012,7 +1012,7 @@ export const PROP_MODELS = {
   tackleShop: {
     url: 'assets/models/tackle-shop.glb',
     collision: {
-      shape: 'box', size: [6, 3.85, 3.6],   // the shack's walls, centred on the origin (story-poi's fits-its-pad probe)
+      shape: 'box', size: [6, 3.85, 3.6],   // the shack's walls, centered on the origin (story-poi's fits-its-pad probe)
       boxes: [
         { c: [0, 1.925, 0], s: [6, 3.85, 3.6] },                   // shack
         { c: [0, 1.2, -2.5], s: [6.3, 2.401, 1.4] },               // porch
@@ -1035,9 +1035,9 @@ export const PROP_MODELS = {
   //   seat 0.6: the slab's road edge (model z -6.2) ON the pad's road edge (5.6). The store's back wall
   //   then stands 1.2 m past the far edge, inside the 1.6 m band the carve holds at pad depth
   //   (road-carve.js PAD_RIM_HOLD) — the barn's precedent.
-  //   seatAlong -2.4: the slab (model x -5.5..10.3) centred on the pad, 3.1 m bare at each end.
+  //   seatAlong -2.4: the slab (model x -5.5..10.3) centered on the pad, 3.1 m bare at each end.
   //
-  // MATERIALS. StationFascia (white) and StationAccent (red) are the brand — recolourable, no palette
+  // MATERIALS. StationFascia (white) and StationAccent (red) are the brand — recolorable, no palette
   // declared yet (nothing passes a variant). StationLamp (six soffit lenses) and StationSign (every
   // lettered face) are the NIGHT HOOKS: unlit in the file (ticket rule — no glow baked in); attach lights
   // / emissive at placement.
@@ -1091,7 +1091,7 @@ export const PROP_MODELS = {
   // One per region each, on a 14 x 8 lay-by, front to -Z (the road), length along +X, so no yawOffset.
   // Every sign is generic on purpose: the tenant, the school and the doctor are named per seed
   // (data/offer-names.js), so a board never names one. No yard (src/poi.js YARD_POOLS) and no park
-  // box: you park in the ring. Walls are centred on the origin; the stoops, steps and ramps reach past
+  // box: you park in the ring. Walls are centered on the origin; the stoops, steps and ramps reach past
   // them on the road side and, like the trailer's stoop, are not colliders.
 
   // ASSET-69 — the OFFICE, 996 tris, 8 materials, one 512x128 image (the JOB WORK board, owner
@@ -1123,7 +1123,7 @@ export const PROP_MODELS = {
   // assets/models/src/porch-houses.py; 7 materials each, no images. NOT tagged 'residence' yet: placing
   // them is FEAT-295 (owner rule: an asset ticket closes when the .glb ships). FEAT-295: tagged 'routeHouse' — the
   // pool a paper-route stop draws its house from (src/poi.js ROUTE_HOUSE_POOL); `porch` is the index in
-  // collision.boxes of the porch floor, whose centre is put on the stop's target.
+  // collision.boxes of the porch floor, whose center is put on the stop's target.
   // Two boxes each: the BODY (walls + foundation to the eave) and the PORCH FLOOR (ground to floor top,
   // wall to front edge; the board crowns sit on its top). Steps, stair, posts, porch roof and the main
   // roof are left soft, so a paper on a roof sinks to the body box's top at the eave.
@@ -1218,7 +1218,7 @@ export const PROP_MODELS = {
   // Collision is the POST ONLY and it is knockable — the blank is 12 mm of sheet 1.6 m up,
   // and clipping it should cost a mirror, not stop a truck.
   // FEAT-72 (DEC-501): placed by src/road-signs.js; knocked as a 13 kg body (a 4x4 timber post ~10 kg + the
-  // aluminium blank ~3 kg, the work signs' mass in demolition.js), standing again when its area re-streams (DEC-473).
+  // aluminum blank ~3 kg, the work signs' mass in demolition.js), standing again when its area re-streams (DEC-473).
   signGrade: { url: 'assets/models/sign-grade.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   signCurves: { url: 'assets/models/sign-curves.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   signRockslide: { url: 'assets/models/sign-rockslide.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
@@ -1227,7 +1227,7 @@ export const PROP_MODELS = {
   signStop: { url: 'assets/models/sign-stop.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   signIcy: { url: 'assets/models/sign-icy.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   // DEC-512: the hairpin (mirrored at placement like the winding road) and the advisory double signs, one file per
-  // hand because the plaque carries words. The double sign carries a second blank: ~4 kg more aluminium.
+  // hand because the plaque carries words. The double sign carries a second blank: ~4 kg more aluminum.
   signHairpin: { url: 'assets/models/sign-hairpin.glb', collision: SIGN_POST_BOX, knockable: SIGN_KNOCK },
   signAdv10L: { url: 'assets/models/sign-adv-10-l.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
   signAdv10R: { url: 'assets/models/sign-adv-10-r.glb', collision: SIGN_DOUBLE_BOX, knockable: SIGN_DOUBLE_KNOCK },
@@ -1257,7 +1257,7 @@ export const PROP_MODELS = {
   // hand-sawn 0.9 x 0.6 m ply board screwed to two 2x2 stakes at a lean, 1.30 m tall, the owner's
   // words painted on. 360 tris, 4 materials, the face one baked image. One generator,
   // assets/models/src/turn-back-sign.py, the steel-drum packaging: a wording is a .glb of its own
-  // (a palette can recolour, never re-letter). They stand only as demolition targets: within
+  // (a palette can recolor, never re-letter). They stand only as demolition targets: within
   // DEMOLITION_PARAMS.onM each becomes a debris body hulled from the whole .glb (src/demolition.js
   // TARGET_TYPES), so the box below is the whole sign, used for spacing on the shoulder.
   turnBackSign: { url: 'assets/models/turn-back-sign.glb', collision: TURN_BACK_BOX },
@@ -1265,14 +1265,14 @@ export const PROP_MODELS = {
   turnBackSignBeware: { url: 'assets/models/turn-back-sign-beware.glb', collision: TURN_BACK_BOX },
   turnBackSignNoEntry: { url: 'assets/models/turn-back-sign-no-entry.glb', collision: TURN_BACK_BOX },
 
-  // ASSET-22 — ROAD FURNITURE: the rural mailbox, ELEVEN flavours. 132–248 tris each (budget
+  // ASSET-22 — ROAD FURNITURE: the rural mailbox, ELEVEN flavors. 132–248 tris each (budget
   // 250, hard — this is the most-repeated object in the game), 2–6 flat materials, NO TEXTURES.
-  // One generator, assets/models/src/mailbox.py, the steel-drum packaging: a flavour is a .glb
+  // One generator, assets/models/src/mailbox.py, the steel-drum packaging: a flavor is a .glb
   // of its own, so a spawner brings in one mailbox, not a set.
   //
   // WHY ELEVEN AND NOT ONE. A single mailbox repeated down a road reads as a metronome. The kit
   // spends its variety on SILHOUETTE — a bank of three, a masonry pillar, a barn, a chicken and a
-  // derelict do not look like the same object at 40 m — and then on the recolour pools below,
+  // derelict do not look like the same object at 40 m — and then on the recolor pools below,
   // which are free. SIX OF THE ELEVEN REUSE THE SAME BOX unchanged and vary only what it is
   // mounted on; only the barn and the cast one replace the box itself. The ticket's 512x256 albedo (rust at the seams, timber grain, a faint house number)
   // was DROPPED: three of those four are wear, which ART-STYLE rule 1 names as the
@@ -1296,10 +1296,10 @@ export const PROP_MODELS = {
   //
   // Reachable meanwhile via spawnModel('mailboxClassic') etc.
   //
-  // CURATED RECOLOUR POOL on MailBox (owner ruling 2026-08-21, gnome precedent). Five real
-  // mailbox colours, LINEAR RGB, index 0 = the authored galvanised grey. Post, flag, hardware,
-  // stone and cap are all FIXED. Seven flavours share it; the pillar, chicken and cast one have
-  // shorter pools of their own, and the barn is never recoloured (owner, 2026-10-01).
+  // CURATED RECOLOR POOL on MailBox (owner ruling 2026-08-21, gnome precedent). Five real
+  // mailbox colors, LINEAR RGB, index 0 = the authored galvanized gray. Post, flag, hardware,
+  // stone and cap are all FIXED. Seven flavors share it; the pillar, chicken and cast one have
+  // shorter pools of their own, and the barn is never recolored (owner, 2026-10-01).
   mailboxClassic: {
     url: 'assets/models/mailbox-classic.glb',
     tags: ['mailbox'], knockable: { massKg: 8, crushN: 1500 },
@@ -1341,7 +1341,7 @@ export const PROP_MODELS = {
     // in the kit, which is what breaks the rhythm of a road of single posts.
     //
     // Its three boxes use a RECESSED door (a rim ring stepping back to an inset cap) rather
-    // than the proud slab the single-box flavours carry: three proud doors do not fit in 250
+    // than the proud slab the single-box flavors carry: three proud doors do not fit in 250
     // tris, and at a bank's viewing distance the rim shadow reads better than the slab edge.
     // One flag up, one snapped to a stub, one bare — the `Flag` node is the up one.
     collision: { shape: 'box', size: [0.840, 1.197, 0.400] },
@@ -1358,7 +1358,7 @@ export const PROP_MODELS = {
   mailboxPlanter: {
     url: 'assets/models/mailbox-planter.glb',
     tags: ['mailbox'], knockable: { massKg: 40, crushN: 1500 },
-    // 236 tris. Galvanised wash tub of flowers at the foot, a flat-capped post
+    // 236 tris. Galvanized wash tub of flowers at the foot, a flat-capped post
     // that runs past the box (the pyramid finial read as a spike — removed
     // 2026-10-01). THE COUNTERWEIGHT TO THE
     // DERELICT: place these where a road should read as cared for.
@@ -1367,7 +1367,7 @@ export const PROP_MODELS = {
     // overlap is invisible and it reads as a post standing behind the box, the
     // way the reference does.
     //
-    // COLLISION IS THE TUB, 0.554 square — this is the one flavour whose
+    // COLLISION IS THE TUB, 0.554 square — this is the one flavor whose
     // footprint is wider than its box, and a mailbox-sized collider would let
     // you drive through the planter.
     collision: { shape: 'box', size: [0.554, 1.235, 0.554] },
@@ -1381,7 +1381,7 @@ export const PROP_MODELS = {
     // X-braced barn door IS the mailbox door — the gable end is the -Z face,
     // which is the opening, and that coincidence is why the silhouette works.
     //
-    // NEVER RECOLOURED (owner, 2026-10-01): barn red is the only barn, so it
+    // NEVER RECOLORED (owner, 2026-10-01): barn red is the only barn, so it
     // declares no palette at all.
     //
     // Walls raised 2026-10-01 (ridge 1.22 m). The flag now rides outboard of
@@ -1405,7 +1405,7 @@ export const PROP_MODELS = {
     // a standard box — which is how the real ones are made, so flat plates thin
     // in X are both the cheap way and the honest way.
     //
-    // THE WHOLE BIRD RECOLOURS WITH THE BOX: neck and tail share ChickenBody,
+    // THE WHOLE BIRD RECOLORS WITH THE BOX: neck and tail share ChickenBody,
     // so a palette swap paints the chicken too. WHITE OR BLACK ONLY (owner,
     // 2026-10-01) — its own material and pool, authored cream. Comb and wattle reuse
     // MailFlag; beak and legs share ChickenBeak, so the one material the bird
@@ -1421,13 +1421,13 @@ export const PROP_MODELS = {
     url: 'assets/models/mailbox-fancy.glb',
     tags: ['mailbox'], knockable: { massKg: 14, crushN: 1500 },
     // 248 tris, THREE MATERIALS (white casting, dark knob, flag). Rebuilt
-    // 2026-10-01 from the owner's reference photo: a chunky panelled box
+    // 2026-10-01 from the owner's reference photo: a chunky paneled box
     // CANTILEVERED FORWARD (-Z, toward the road) off a square post on a wide
     // base sleeve, scroll bracket under it, name plaque on the lid, capped post
-    // and ball above. Recolours on FancyWhite/FANCY_PAINT — white, black or
+    // and ball above. Recolors on FancyWhite/FANCY_PAINT — white, black or
     // pewter only (owner, 2026-10-01).
     //
-    // COLLISION IS THE POST AND SLEEVE ONLY. Boxes here are centred on the
+    // COLLISION IS THE POST AND SLEEVE ONLY. Boxes here are centered on the
     // origin with no offset, and the cantilevered box runs 0.47 m forward of
     // it - a box big enough to cover that would be solid air behind the post.
     // The mail box itself is clippable, like the chicken's cut-outs.
@@ -1438,13 +1438,13 @@ export const PROP_MODELS = {
     url: 'assets/models/mailbox-pillar.glb',
     tags: ['mailbox'], knockable: { massKg: 150, crushN: 1500 },
     // 180 tris. Box on a dry-stacked stone pillar under a cast cap. The only wide dark base in
-    // the kit, so it is the only flavour that reads as a PROPERTY rather than as road
+    // the kit, so it is the only flavor that reads as a PROPERTY rather than as road
     // furniture — use it where a driveway means money, not on a logging spur.
     //
     // A WALL, NOT KNOCKABLE: 0.53 x 0.50 of masonry is the one thing in this kit you should
     // not be able to drive through.
     //
-    // PillarBox/PILLAR_PAINT, never the galvanised grey: grey box on grey stone
+    // PillarBox/PILLAR_PAINT, never the galvanized grey: gray box on gray stone
     // read as one monotone lump (owner, 2026-10-01).
     collision: { shape: 'box', size: [0.528, 1.273, 0.497] },
     palette: { PillarBox: PILLAR_PAINT },
@@ -1459,7 +1459,7 @@ export const PROP_MODELS = {
   // ASSET-07 — potted plant, 324 tris. Thirteen geometry leaves on stems out of an 8-sided pot (no alpha cards,
   // ART-STYLE rule 7). The box is the POT; the leaves clip.
   // FEAT-251: 14 kg — a ~4 kg terracotta pot and ~0.015 m³ of moist potting mix (~600 kg/m³, 9 kg) under the plant.
-  // Uniform density over the hull puts its centre of mass at the hull's middle, above the real one (low in the pot).
+  // Uniform density over the hull puts its center of mass at the hull's middle, above the real one (low in the pot).
   pottedPlant: { url: 'assets/models/potted-plant.glb', collision: { shape: 'box', size: [0.32, 0.69, 0.32] }, tags: ['lawnFurniture'],
     knockable: { massKg: 14 } },
   // ASSET-08 — brick fire ring, 644 tris, 1.26 m across at 1.2x (ASSET-76, owner: "20% bigger"), footing 3.6 cm
@@ -1468,15 +1468,15 @@ export const PROP_MODELS = {
   firePit: { url: 'assets/models/fire-pit.glb', collision: { shape: 'box', size: [1.26, 0.40, 1.26] }, tags: ['lawnFurniture'],
     yardMax: 1 },   // FEAT-290 (owner, 2026-11-18): a house has one fire pit
   // ASSET-12 — lumber yard kit, sawmill dressing (FEAT-91; pools FEAT-74). One generator, src/lumber.py, shared
-  // with ASSET-38. Boards are modelled, ends in LumberEnd. Offcut pile was settled by a rigid-body sim and baked.
-  lumberStack: { url: 'assets/models/lumber-stack.glb', collision: { shape: 'box', size: [1.30, 0.68, 4.05] } },   // 792 tris, 60 boards in two stickered units, no straps (a loose yard stack); no recolour hook
-  timberRack: { url: 'assets/models/timber-rack.glb', collision: { shape: 'box', size: [5.19, 2.50, 1.50] } },   // 552 tris, orange three-post cantilever rack, timbers across the arms; no recolour hook
-  offcutPile: { url: 'assets/models/offcut-pile.glb', collision: { shape: 'box', size: [2.50, 0.42, 2.99] } },   // 480 tris, 40 settled pieces; no recolour hook
+  // with ASSET-38. Boards are modeled, ends in LumberEnd. Offcut pile was settled by a rigid-body sim and baked.
+  lumberStack: { url: 'assets/models/lumber-stack.glb', collision: { shape: 'box', size: [1.30, 0.68, 4.05] } },   // 792 tris, 60 boards in two stickered units, no straps (a loose yard stack); no recolor hook
+  timberRack: { url: 'assets/models/timber-rack.glb', collision: { shape: 'box', size: [5.19, 2.50, 1.50] } },   // 552 tris, orange three-post cantilever rack, timbers across the arms; no recolor hook
+  offcutPile: { url: 'assets/models/offcut-pile.glb', collision: { shape: 'box', size: [2.50, 0.42, 2.99] } },   // 480 tris, 40 settled pieces; no recolor hook
   // ASSET-23 / ASSET-06 / ASSET-25 / ASSET-26 — camp gear: renders at the campsite under FEAT-66's slots
   // (src/camp-gear.js) when the item is PACKED, not placed from here. No camp gear spawns a body: the
   // truck is held while camped.
   tent: { url: 'assets/models/tent.glb', collision: { shape: 'box', size: [1.4, 1.1, 2.2] } },   // 200 tris, ridge tent, door -Z; the fly is double-sided so the open door shows the inside. 2.44 x 3.18 m with the guys
-  awning: { url: 'assets/models/awning.glb', collision: { shape: 'none', size: [3.04, 2.50, 2.54] } },   // 240 tris, striped canopy on four poles, open front -Z (ASSET-06, moved to camp gear by R-19); no recolour hook
+  awning: { url: 'assets/models/awning.glb', collision: { shape: 'none', size: [3.04, 2.50, 2.54] } },   // 240 tris, striped canopy on four poles, open front -Z (ASSET-06, moved to camp gear by R-19); no recolor hook
   // The camp bed slot (FEAT-66): the item thumbnails' own models, exported lying flat from
   // assets/models/src/items.py (export_glb), length along Z, head end at +Z (the back of the tent). They all
   // share that frame, so src/camp-gear.js stacks them by draping each layer over the ones under it (FEAT-171);
@@ -1486,58 +1486,58 @@ export const PROP_MODELS = {
   airMattress: { url: 'assets/models/air-mattress.glb', collision: { shape: 'none', size: [0.78, 0.19, 1.88] } },   // 4670 tris, flocked quilted top
   sleepingPad: { url: 'assets/models/sleeping-pad.glb', collision: { shape: 'none', size: [0.51, 0.08, 1.83] } },   // 8878 tris, baffled, valve at the foot
   deluxeSleepingPad: { url: 'assets/models/deluxe-sleeping-pad.glb', collision: { shape: 'none', size: [0.64, 0.14, 1.93] } },   // 6798 tris, raised pillow end
-  // ASSET-79 / ASSET-81: the blanket layer. Its ORIGIN IS THE BED'S CENTRE at its own underside; it lies FLAT
+  // ASSET-79 / ASSET-81: the blanket layer. Its ORIGIN IS THE BED'S CENTER at its own underside; it lies FLAT
   // across the foot (−Z), and the drape hangs it over the bedding's edges (FEAT-171).
   blanket: { url: 'assets/models/blanket.glb', collision: { shape: 'none', size: [1.06, 0.03, 0.80] } },   // 5324 tris, buffalo check folded in thirds
-  quilt: { url: 'assets/models/quilt.glb', collision: { shape: 'none', size: [1.10, 0.04, 0.80] } },   // 2012 tris, patchwork in five colours, each patch puffed between its seams
-  cookingKit: { url: 'assets/models/cooking-kit.glb', collision: { shape: 'box', size: [1.24, 1.08, 0.82] } },   // 388 tris, two iron A-frames, crossbar, chain, Dutch oven; no recolour hook
-  shadeTarp: { url: 'assets/models/shade-tarp.glb', collision: { shape: 'none', size: [3.73, 2.01, 3.53] } },   // 224 tris, 3 x 2.4 m fabric with a loose skirt on leaning poles and guy lines — drive-through; no recolour hook
+  quilt: { url: 'assets/models/quilt.glb', collision: { shape: 'none', size: [1.10, 0.04, 0.80] } },   // 2012 tris, patchwork in five colors, each patch puffed between its seams
+  cookingKit: { url: 'assets/models/cooking-kit.glb', collision: { shape: 'box', size: [1.24, 1.08, 0.82] } },   // 388 tris, two iron A-frames, crossbar, chain, Dutch oven; no recolor hook
+  shadeTarp: { url: 'assets/models/shade-tarp.glb', collision: { shape: 'none', size: [3.73, 2.01, 3.53] } },   // 224 tris, 3 x 2.4 m fabric with a loose skirt on leaning poles and guy lines — drive-through; no recolor hook
   // ASSET-38 — lumber bundle (freight) and the three loose boards it was split into for haul (FEAT-88: single
-  // boards as physics bodies). THE BOARDS' ORIGIN IS THE BBOX CENTRE, not base-seated — rigid bodies.
-  lumberBundle: { url: 'assets/models/lumber-bundle.glb', collision: { shape: 'hull-from-mesh', size: [0.56, 0.38, 1.78] } },   // 678 tris, 54 boards (1.73 m) under three bands, 1.78 m overall with the ragged ends — fits the 1.835 m bed with the tailgate shut; no recolour hook
-  board2x4: { url: 'assets/models/board-2x4.glb', collision: { shape: 'hull-from-mesh', size: [0.09, 0.04, 1.80] } },   // 12 tris, 1.8 m; no recolour hook
-  board2x6: { url: 'assets/models/board-2x6.glb', collision: { shape: 'hull-from-mesh', size: [0.14, 0.04, 1.80] } },   // 12 tris; no recolour hook
-  board2x8: { url: 'assets/models/board-2x8.glb', collision: { shape: 'hull-from-mesh', size: [0.18, 0.04, 1.80] } },   // 12 tris; no recolour hook
+  // boards as physics bodies). THE BOARDS' ORIGIN IS THE BBOX CENTER, not base-seated — rigid bodies.
+  lumberBundle: { url: 'assets/models/lumber-bundle.glb', collision: { shape: 'hull-from-mesh', size: [0.56, 0.38, 1.78] } },   // 678 tris, 54 boards (1.73 m) under three bands, 1.78 m overall with the ragged ends — fits the 1.835 m bed with the tailgate shut; no recolor hook
+  board2x4: { url: 'assets/models/board-2x4.glb', collision: { shape: 'hull-from-mesh', size: [0.09, 0.04, 1.80] } },   // 12 tris, 1.8 m; no recolor hook
+  board2x6: { url: 'assets/models/board-2x6.glb', collision: { shape: 'hull-from-mesh', size: [0.14, 0.04, 1.80] } },   // 12 tris; no recolor hook
+  board2x8: { url: 'assets/models/board-2x8.glb', collision: { shape: 'hull-from-mesh', size: [0.18, 0.04, 1.80] } },   // 12 tris; no recolor hook
   // Bed cargo, ASSET-39..64 — freight (FEAT-96) and fragile (FEAT-97). Loads ride long-axis down -Z so the straps
   // cross the bed. The ticket budgets (200–400) were overruled by the owner 2026-10-09: ≈1000-tri floor, model the
   // actual pieces, straps double-sided over the load's hull. debris.js hulls the mesh, straps included.
-  pelicanCase: { url: 'assets/models/pelican-case.glb', collision: { shape: 'hull-from-mesh', size: [1.09, 0.61, 0.51] } },   // ASSET-39, 380 tris, black ribbed rolling case, no straps; recolour hook CaseShell
-  glassPanes: { url: 'assets/models/glass-panes.glb', collision: { shape: 'hull-from-mesh', size: [1.02, 1.14, 1.40] } },   // ASSET-40, 284 tris, ten panes leaning on an A-frame, the 1.4 m ridge DOWN the bed and 1.02 m across so it sits between the wheelhouses (owner 2026-10-10); no recolour hook
-  ornateVase: { url: 'assets/models/ornate-vase.glb', collision: { shape: 'hull-from-mesh', size: [0.50, 0.77, 0.50] } },   // ASSET-41, 400 tris; recolour hook VaseGlaze
-  uprightPiano: { url: 'assets/models/upright-piano.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.28, 1.54] } },   // ASSET-42, 482 tris, fallboard open, keyboard to the side; no recolour hook
-  sculptureA: { url: 'assets/models/sculpture-a.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.08, 0.80] } },   // ASSET-43, 166 tris, bronze abstract on a plinth; no recolour hook
-  sculptureB: { url: 'assets/models/sculpture-b.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.54, 0.80] } },   // ASSET-43, 678 tris, marble figure, face carved into the head's own rings; no recolour hook
-  framedArtwork: { url: 'assets/models/framed-artwork.glb', collision: { shape: 'hull-from-mesh', size: [0.90, 0.15, 1.20] } },   // ASSET-44, 262 tris, crated, lying face up; no recolour hook
-  xrayMachine: { url: 'assets/models/xray-machine.glb', collision: { shape: 'hull-from-mesh', size: [0.89, 1.74, 2.36] } },   // ASSET-45, 440 tris, lengthwise; no recolour hook
-  softDrinkPallet: { url: 'assets/models/soft-drink-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.65, 1.20] } },   // ASSET-46, 1706 tris, one brand, kraft trays, slip sheet on top; recolour hook SodaCan
-  concretePallet: { url: 'assets/models/concrete-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.47, 1.20] } },   // ASSET-47, 2384 tris, 18 bags six a layer; recolour hook ConcreteBag
-  pottingSoilPallet: { url: 'assets/models/potting-soil-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.53, 1.20] } },   // ASSET-47, 1952 tris, yellow bags with a green end third; recolour hook SoilBag
-  drumStack: { url: 'assets/models/drum-stack.glb', collision: { shape: 'hull-from-mesh', size: [1.06, 0.85, 1.66] } },   // ASSET-48, 1352 tris, four of ASSET-30's closed drums ZIGZAGGED down the bed, no pallet (owner 2026-10-11: 2 x 2 was 1.18 m across the 1.09 m arch gap) — ±0.24 m alternating at a 0.36 m pitch, one strap each; recolour hook DrumPaint
+  pelicanCase: { url: 'assets/models/pelican-case.glb', collision: { shape: 'hull-from-mesh', size: [1.09, 0.61, 0.51] } },   // ASSET-39, 380 tris, black ribbed rolling case, no straps; recolor hook CaseShell
+  glassPanes: { url: 'assets/models/glass-panes.glb', collision: { shape: 'hull-from-mesh', size: [1.02, 1.14, 1.40] } },   // ASSET-40, 284 tris, ten panes leaning on an A-frame, the 1.4 m ridge DOWN the bed and 1.02 m across so it sits between the wheelhouses (owner 2026-10-10); no recolor hook
+  ornateVase: { url: 'assets/models/ornate-vase.glb', collision: { shape: 'hull-from-mesh', size: [0.50, 0.77, 0.50] } },   // ASSET-41, 400 tris; recolor hook VaseGlaze
+  uprightPiano: { url: 'assets/models/upright-piano.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.28, 1.54] } },   // ASSET-42, 482 tris, fallboard open, keyboard to the side; no recolor hook
+  sculptureA: { url: 'assets/models/sculpture-a.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.08, 0.80] } },   // ASSET-43, 166 tris, bronze abstract on a plinth; no recolor hook
+  sculptureB: { url: 'assets/models/sculpture-b.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.54, 0.80] } },   // ASSET-43, 678 tris, marble figure, face carved into the head's own rings; no recolor hook
+  framedArtwork: { url: 'assets/models/framed-artwork.glb', collision: { shape: 'hull-from-mesh', size: [0.90, 0.15, 1.20] } },   // ASSET-44, 262 tris, crated, lying face up; no recolor hook
+  xrayMachine: { url: 'assets/models/xray-machine.glb', collision: { shape: 'hull-from-mesh', size: [0.89, 1.74, 2.36] } },   // ASSET-45, 440 tris, lengthwise; no recolor hook
+  softDrinkPallet: { url: 'assets/models/soft-drink-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.65, 1.20] } },   // ASSET-46, 1706 tris, one brand, kraft trays, slip sheet on top; recolor hook SodaCan
+  concretePallet: { url: 'assets/models/concrete-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.47, 1.20] } },   // ASSET-47, 2384 tris, 18 bags six a layer; recolor hook ConcreteBag
+  pottingSoilPallet: { url: 'assets/models/potting-soil-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.53, 1.20] } },   // ASSET-47, 1952 tris, yellow bags with a green end third; recolor hook SoilBag
+  drumStack: { url: 'assets/models/drum-stack.glb', collision: { shape: 'hull-from-mesh', size: [1.06, 0.85, 1.66] } },   // ASSET-48, 1352 tris, four of ASSET-30's closed drums ZIGZAGGED down the bed, no pallet (owner 2026-10-11: 2 x 2 was 1.18 m across the 1.09 m arch gap) — ±0.24 m alternating at a 0.36 m pitch, one strap each; recolor hook DrumPaint
   // Longer than the bed, so they ride ANGLED (owner 2026-10-10): front edge at the headboard, underside on the
   // tailgate's top edge, the rest hanging past the gate. The mesh's forward-most point is the headboard contact and
   // its lowest point (the strap anchors) is the floor, so main.js's bbox placement lands the overhang by itself.
-  railwayTies: { url: 'assets/models/railway-ties.glb', collision: { shape: 'hull-from-mesh', size: [0.75, 0.94, 2.70] } },   // ASSET-52, 72 tris, five ties 3 + 2 tilted 13.3° from the floor at the headboard onto the gate; no recolour hook
-  expeditionLoad: { url: 'assets/models/expedition-load.glb', collision: { shape: 'hull-from-mesh', size: [1.40, 0.69, 1.79] }, floorSeated: true },   // ASSET-94 (DEC-532), 3138 tris, the boss run's load: a tarp over the front half, crates at the tailgate; built AROUND the wheelhouses to the bed's own numbers, so `floorSeated` keeps the loader from lifting it onto them; no recolour hook
-  plywoodSheets: { url: 'assets/models/plywood-sheets.glb', collision: { shape: 'hull-from-mesh', size: [1.24, 0.60, 2.46] }, floorSeated: true },   // ASSET-54, 156 tris, twelve sheets tilted 8.7° on the wheelhouse front corners and the gate — the model already stands on the arches, so `floorSeated` keeps the loader from lifting it onto them again; no recolour hook
-  cinderBlockPallet: { url: 'assets/models/cinder-block-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.71, 1.20] } },   // ASSET-55, 778 tris, 45 blocks in three courses; no recolour hook
-  producePalletTomatoes: { url: 'assets/models/produce-pallet-tomatoes.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.72, 1.20] } },   // ASSET-56, 2880 tris, eight slatted crates on one fill, whole fruit clipped at the fill; recolour hook Produce
-  producePalletSquash: { url: 'assets/models/produce-pallet-squash.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.79, 1.20] } },   // ASSET-56, 2916 tris; recolour hook Produce
-  producePalletPeppers: { url: 'assets/models/produce-pallet-peppers.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.72, 1.20] } },   // ASSET-56, 2954 tris; recolour hook Produce
-  jobBox: { url: 'assets/models/job-box.glb', collision: { shape: 'hull-from-mesh', size: [0.69, 0.66, 1.29] } },   // ASSET-57, 390 tris, green jobsite chest, its 1.2 m DOWN the bed so it sits between the wheelhouses, two straps over the lid (owner 2026-10-10); recolour hook JobBoxPaint
-  diningChairs: { url: 'assets/models/dining-chairs.glb', collision: { shape: 'hull-from-mesh', size: [0.53, 0.90, 0.97] } },   // ASSET-59, 448 tris, two inverted pairs; recolour hook FurnWood
-  diningTable: { url: 'assets/models/dining-table.glb', collision: { shape: 'hull-from-mesh', size: [0.90, 0.75, 1.60] } },   // ASSET-60, 534 tris, top down, its 1.6 m DOWN the bed (it is wider than the bed the other way), straps across between the legs; recolour hook FurnWood
+  railwayTies: { url: 'assets/models/railway-ties.glb', collision: { shape: 'hull-from-mesh', size: [0.75, 0.94, 2.70] } },   // ASSET-52, 72 tris, five ties 3 + 2 tilted 13.3° from the floor at the headboard onto the gate; no recolor hook
+  expeditionLoad: { url: 'assets/models/expedition-load.glb', collision: { shape: 'hull-from-mesh', size: [1.40, 0.69, 1.79] }, floorSeated: true },   // ASSET-94 (DEC-532), 3138 tris, the boss run's load: a tarp over the front half, crates at the tailgate; built AROUND the wheelhouses to the bed's own numbers, so `floorSeated` keeps the loader from lifting it onto them; no recolor hook
+  plywoodSheets: { url: 'assets/models/plywood-sheets.glb', collision: { shape: 'hull-from-mesh', size: [1.24, 0.60, 2.46] }, floorSeated: true },   // ASSET-54, 156 tris, twelve sheets tilted 8.7° on the wheelhouse front corners and the gate — the model already stands on the arches, so `floorSeated` keeps the loader from lifting it onto them again; no recolor hook
+  cinderBlockPallet: { url: 'assets/models/cinder-block-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.71, 1.20] } },   // ASSET-55, 778 tris, 45 blocks in three courses; no recolor hook
+  producePalletTomatoes: { url: 'assets/models/produce-pallet-tomatoes.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.72, 1.20] } },   // ASSET-56, 2880 tris, eight slatted crates on one fill, whole fruit clipped at the fill; recolor hook Produce
+  producePalletSquash: { url: 'assets/models/produce-pallet-squash.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.79, 1.20] } },   // ASSET-56, 2916 tris; recolor hook Produce
+  producePalletPeppers: { url: 'assets/models/produce-pallet-peppers.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.72, 1.20] } },   // ASSET-56, 2954 tris; recolor hook Produce
+  jobBox: { url: 'assets/models/job-box.glb', collision: { shape: 'hull-from-mesh', size: [0.69, 0.66, 1.29] } },   // ASSET-57, 390 tris, green jobsite chest, its 1.2 m DOWN the bed so it sits between the wheelhouses, two straps over the lid (owner 2026-10-10); recolor hook JobBoxPaint
+  diningChairs: { url: 'assets/models/dining-chairs.glb', collision: { shape: 'hull-from-mesh', size: [0.53, 0.90, 0.97] } },   // ASSET-59, 448 tris, two inverted pairs; recolor hook FurnWood
+  diningTable: { url: 'assets/models/dining-table.glb', collision: { shape: 'hull-from-mesh', size: [0.90, 0.75, 1.60] } },   // ASSET-60, 534 tris, top down, its 1.6 m DOWN the bed (it is wider than the bed the other way), straps across between the legs; recolor hook FurnWood
   spareTire: { url: 'assets/models/spare-tire.glb', collision: { shape: 'hull-from-mesh', size: [0.73, 0.24, 0.73] } },   // the inventory spare's thumbnail model (assets/models/src/items.py export_glb), 2802 tris, P235/75R15 on a steel wheel LYING FLAT — its rest pose; the stranded motorist's loose bed load
-  tireStack: { url: 'assets/models/tire-stack.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.99, 1.33] } },   // ASSET-61, 2136 tris, two stacks of four on a pallet; no recolour hook
-  gardenFountain: { url: 'assets/models/garden-fountain.glb', collision: { shape: 'hull-from-mesh', size: [1.04, 0.89, 1.04] } },   // ASSET-62, 570 tris, column in a nested basin; no recolour hook
-  wardrobe: { url: 'assets/models/wardrobe.glb', collision: { shape: 'hull-from-mesh', size: [0.71, 2.00, 1.28] } },   // ASSET-63, 344 tris, STANDING 2 m — the high-CG load; recolour hook FurnWood
-  fullLengthMirror: { url: 'assets/models/full-length-mirror.glb', collision: { shape: 'hull-from-mesh', size: [0.64, 1.70, 0.61] } },   // ASSET-64, 72 tris, leaning 7° on its kickstand, glass to the tailgate (owner 2026-10-10); no recolour hook
-  // Palletised singles (FEAT-96, owner 2026-10-10): the freight list's drum, barrel and crates as ONE item on a
+  tireStack: { url: 'assets/models/tire-stack.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.99, 1.33] } },   // ASSET-61, 2136 tris, two stacks of four on a pallet; no recolor hook
+  gardenFountain: { url: 'assets/models/garden-fountain.glb', collision: { shape: 'hull-from-mesh', size: [1.04, 0.89, 1.04] } },   // ASSET-62, 570 tris, column in a nested basin; no recolor hook
+  wardrobe: { url: 'assets/models/wardrobe.glb', collision: { shape: 'hull-from-mesh', size: [0.71, 2.00, 1.28] } },   // ASSET-63, 344 tris, STANDING 2 m — the high-CG load; recolor hook FurnWood
+  fullLengthMirror: { url: 'assets/models/full-length-mirror.glb', collision: { shape: 'hull-from-mesh', size: [0.64, 1.70, 0.61] } },   // ASSET-64, 72 tris, leaning 7° on its kickstand, glass to the tailgate (owner 2026-10-10); no recolor hook
+  // Palletized singles (FEAT-96, owner 2026-10-10): the freight list's drum, barrel and crates as ONE item on a
   // pallet under two straps, so each is a real bed load. The bare drumClosed / barrelPlastic / smallCrate /
   // largeCrate above are untouched for mixes and yard dressing. assets/models/src/freight-pallet.py.
-  drumPallet: { url: 'assets/models/drum-pallet.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.00, 0.80] } },   // 592 tris, closed drum on the small pallet; recolour hook DrumPaint
-  barrelPallet: { url: 'assets/models/barrel-pallet.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.04, 0.80] } },   // 612 tris, blue HDPE barrel on the small pallet; recolour hook BarrelBlue
-  smallCratePallet: { url: 'assets/models/small-crate-pallet.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 0.60, 0.80] } },   // 496 tris, one small crate on the small pallet; no recolour hook
-  largeCratePallet: { url: 'assets/models/large-crate-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.96, 1.20] } },   // 580 tris, the 0.81 m crate on the full pallet; no recolour hook
+  drumPallet: { url: 'assets/models/drum-pallet.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.00, 0.80] } },   // 592 tris, closed drum on the small pallet; recolor hook DrumPaint
+  barrelPallet: { url: 'assets/models/barrel-pallet.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 1.04, 0.80] } },   // 612 tris, blue HDPE barrel on the small pallet; recolor hook BarrelBlue
+  smallCratePallet: { url: 'assets/models/small-crate-pallet.glb', collision: { shape: 'hull-from-mesh', size: [0.80, 0.60, 0.80] } },   // 496 tris, one small crate on the small pallet; no recolor hook
+  largeCratePallet: { url: 'assets/models/large-crate-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.96, 1.20] } },   // 580 tris, the 0.81 m crate on the full pallet; no recolor hook
   // FEAT-143: every other inventory item as it lies on the ground once dropped (src/world-items.js; main.js
   // _groundHandle keys it by ITEMS[id].thumb ?? id). items.py export_glb, laid in its rest pose, base-seated.
   coffee: { url: 'assets/models/item-coffee.glb', collision: { shape: 'hull-from-mesh', size: [0.10, 0.15, 0.09] } },   // 346 tris

@@ -135,7 +135,8 @@ import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
-import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience, shopAmbienceAt } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { makeBirdsFade, stepBirdsFade } from './birds-fade.js'
 import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
@@ -1460,7 +1461,23 @@ function _paintAlerts (dt) {
 // BUG-297: the strip's rows also sit under the top-right dock (energy / hunger / wallet), which they would otherwise cover at Big UI widths.
 {
   const dock = document.getElementById('hud-dock')
-  if (dock) new ResizeObserver(() => document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom + 8}px`)).observe(dock)
+  // FEAT-356: the dock is the status block alone (the side menu hangs under it, out of flow). The UI size (--ui-zoom, FEAT-355) zooms every toast (css px = viewport
+  // px / zoom), so the offset is divided by it. The dock's own zoom is the UI size CAPPED so block + open list with a job (425 css px) stay above the gauge cluster
+  // (290 px x its zoom: --ui-zoom, or --ui-zoom / 1.4 from 130 %): --dock-zoom. --win-pad clears the block for the 718 px inventory / diagnostics card. Refires on
+  // resize and on a UI-size change (the dock's css box does not change under zoom).
+  const setDockB = () => {
+    const root = document.documentElement, z = parseFloat(getComputedStyle(root).getPropertyValue('--ui-zoom')) || 1
+    const big = z >= 1.3, zc = big ? z / 1.4 : z
+    const zd = Math.min(z, Math.max(0.4, (innerHeight - 290 * zc) / 425))
+    if (root.style.getPropertyValue('--dock-zoom') !== String(zd)) root.style.setProperty('--dock-zoom', zd)   // unchanged = no style mutation, so the observer below cannot loop
+    document.body.style.setProperty('--win-pad', innerWidth < (big ? 718 : 718 * z) + 2 * (331 * zd + 14) ? '330px' : '0px')
+    document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom / z + 8}px`)
+  }
+  if (dock) {
+    new ResizeObserver(setDockB).observe(dock)
+    window.addEventListener('resize', setDockB)
+    new MutationObserver(setDockB).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+  }
 }
 
 // ── FEAT-33 "hold I to start the truck" hint ──────────────────────────────────────────────
@@ -1724,14 +1741,20 @@ const SELECTORS = {
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
-  uiScale:      { name: 'UI size', opts: [['small', 'small'], ['big', 'big']] },   // FEAT-248: index.html `html[data-ui-scale=big]`
+  uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
   // FEAT-363: a circuit scenario's laps and layout, under its button in the scenario list (_renderScenarioList). Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
   scnLaps:      { name: 'laps', opts: CIRCUIT_LAPS.map(n => [n, `${n}`]), get: () => _circuitLaps, set: (n) => { _circuitLaps = n } },
   scnReverse:   { name: 'layout', opts: [[false, 'forward'], [true, 'reverse']], get: () => _circuitReverse, set: (r) => { _circuitReverse = r } },
 }
-document.documentElement.dataset.uiScale = _settings.uiScale   // FEAT-248: CSS does the rest
+/** FEAT-355: the UI size, percent. CSS zoom reads --ui-zoom; `data-ui-scale=big` (index.html) switches the re-flowed layouts on from 130 %. */
+function _applyUiScale (pct) {
+  document.documentElement.style.setProperty('--ui-zoom', pct / 100)
+  if (pct >= 130) document.documentElement.dataset.uiScale = 'big'; else delete document.documentElement.dataset.uiScale
+}
+_applyUiScale(_settings.uiScale)
+window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
 let _circuitLaps = CIRCUIT_LAPS[0], _circuitReverse = false   // FEAT-363
@@ -1774,7 +1797,7 @@ function _cycleSelector (b, dir) {
   if (set) set(next); else _settings[key] = next
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
-  if (key === 'uiScale') document.documentElement.dataset.uiScale = next
+  if (key === 'uiScale') _applyUiScale(next)
   if (key === 'padLayout') _syncPadLayout()
   _renderSelectors()
 }
@@ -4362,6 +4385,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
   },
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
+  eatPreview: _previewEat,   // FEAT-362: hovering / highlighting a food on the shelf draws the post-meal hunger, as the inventory's eat does
   // A front three-quarter view of the parked truck while the screen is open (owner, 2026-10-22): the
   // orbit's bearing is the nose turned 40° aside, far enough back to hold the whole truck. A drag still
   // orbits it; closing hands the view back to the chase cam. The truck stays put on its own: the
@@ -6436,6 +6460,7 @@ function _pay ($) {
 const BIRDS_LEVEL = 0.1, FIRE_LEVEL = 0.3, STREAM_LEVEL = 0.12, JOBSITE_LEVEL = 0.12
 const STREAM_REACH_M = 120, STREAM_NEAR_M = 20, JOBSITE_REACH_M = 70
 let _bushWas = false
+const _birdsFade = makeBirdsFade()
 let _streamT = 0, _streamNear = 0, _streamFar = 0
 /** Distance [m] from (x, z) to the nearest stream's bank edge (0 inside it), or Infinity. */
 function _streamBankDist (x, z) {
@@ -6454,8 +6479,9 @@ function _streamBankDist (x, z) {
 function _stepAmbienceBeds (on, p, dt) {
   const k = (m, reach) => on ? Math.max(0, 1 - m / reach) : 0
   const day = on ? 1 - nightWeight(SKY_CYCLE.hour) : 0
-  setBed('ambience/birds-1', BIRDS_LEVEL * day)
-  setBed('ambience/birds-2', BIRDS_LEVEL * day)
+  const fast = stepBirdsFade(_birdsFade, Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z), dt)   // FEAT-360: wind drowns the birds above 10 mph
+  setBed('ambience/birds-1', BIRDS_LEVEL * day * fast)
+  setBed('ambience/birds-2', BIRDS_LEVEL * day * fast)
   setBed('ambience/campfire', on && campfire.lit && !_campBusy ? FIRE_LEVEL : 0, 0.4)
   if ((_streamT -= dt) <= 0) {   // the stream walk is a polyline scan: 4 Hz is plenty for a fade
     _streamT = 0.25
@@ -8498,7 +8524,8 @@ document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEA
 // ── FEAT-342 (DEC-552, DEC-553): the Roamer job block, bottom left ─────────────────────────
 // body.roamer moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
 // after. The nodes keep their ids, so the code that writes them (and the tutorial's highlights, tut-gate.js ZONES) never knows.
-const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack', 'hud-icons']
+// FEAT-356 (DEC-629): the action symbols (#hud-icons) stay in the top-right dock, under the status block; they do not move.
+const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack']
 let _roamerHome = null
 function _mountRoamerHud (on) {
   const block = document.getElementById('job-block')
@@ -8509,7 +8536,6 @@ function _mountRoamerHud (on) {
     const rows = document.getElementById('jb-rows')
     for (const el of els.slice(0, 2)) rows.before(el)
     document.getElementById('jb-panel').append(els[2])
-    block.prepend(els[3])   // DEC-568: the symbol column sits left of the panel
   } else {
     for (let i = els.length - 1; i >= 0; i--) _roamerHome[i][0].insertBefore(els[i], _roamerHome[i][1])   // last first: a recorded sibling may itself have moved
     _roamerHome = null
@@ -11467,7 +11493,8 @@ function loop (t) {
     const _man = RANGER_PARAMS.transmissionType === 'manual'   // DEC-584: the automatic whines too; S is its reverse throttle
     updateReverseWhine(_man ? (dtrain.mGear ?? 0) < 0 : dtrain.activeGear === 0,
       (vehicleState.wheelOmega[2] + vehicleState.wheelOmega[3]) / 2, RANGER_PARAMS.reverseRatio, RANGER_PARAMS.finalDrive,
-      _man ? vehicleState.throttle : vehicleState.brake, _man ? (vehicleState.clutch ?? 1) : 1)
+      (RANGER_PARAMS._driveTorque?.[2] ?? 0) + (RANGER_PARAMS._driveTorque?.[3] ?? 0), // BUG-304: the real rear-axle torque (throttle and engine braking)
+      Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z))
   }
 
   // FEAT-33 ignition audio, in two halves.
@@ -11526,7 +11553,7 @@ function loop (t) {
     _stepAmbienceBeds(heard && RANGER_PARAMS.ambientAudioEnabled !== false, p, frameTime)   // FEAT-345
     // FEAT-344: the recorded takes with a frame-level trigger — the pump motor bed, the shop's tools by day, the handbrake lever.
     setPumpMotor(fuelStop.isOpen)
-    stepShopAmbience(serviceScreen.isOpen && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
+    stepShopAmbience(serviceScreen.isOpen && shopAmbienceAt(_servicePoi?.type) && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
     if (!!vehicleState.handbrake !== _handbrakeWas) playHandbrake(_handbrakeWas = !!vehicleState.handbrake)
   }
 

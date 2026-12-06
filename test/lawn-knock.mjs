@@ -6,7 +6,7 @@
 //      null); the fire pit is the one solid. Each knockable's body, built by the REAL DebrisSystem from its
 //      shipped GLB as main.js builds it, weighs its registry mass.
 //   §2 the strike — the truck at 5 / 15 / 30 m/s into a SLEEPING chair and grill stood exactly as main.js
-//      _updateOrnaments stands them (asleep at its standing pose, a centimetre clear, spawned long before the
+//      _updateOrnaments stands them (asleep at its standing pose, a centimeter clear, spawned long before the
 //      truck arrives — so promotion is the engine waking a body that already exists: no overlapping spawn, no
 //      impulse spike). It wakes on contact, is pushed (never passed through), leaves at a speed the momentum
 //      bound allows, and the truck loses at most 1.25× the momentum bound 2·m·v/M in any one step (BUG-108's
@@ -20,7 +20,7 @@
 //   §6 FEAT-268 (DEC-405, owner: "Barrels and crates at the farm should get this treatment as well … realistic but
 //      randomized weights. Max crate weight should be 200 kilograms."): the farm's drums and crates are knockable,
 //      the pallet stays solid; each load is deterministic per placement and inside its range (crates ≤ 200 kg); the
-//      engine body carries poi.js knockMass's mass AND centre of mass; the demolition kinds are untouched. The hit
+//      engine body carries poi.js knockMass's mass AND center of mass; the demolition kinds are untouched. The hit
 //      table (20 / 40 / 60 km/h × empty / median / full) holds the BUG-108 step rule; its costs are REPORTED.
 //   §7 FEAT-268 the flamingo "launched pretty hard": the light props struck at 20–80 km/h across the bumper and
 //      the wheel line leave at ≤ 3× the truck's speed (a flamingo pinched rigid under a tire took 197 kN and left
@@ -206,8 +206,8 @@ console.log('\n§3 the fire pit')
   const ground = engine.createBody({ type: 'static', position: { x: 0, y: -5, z: 0 } })
   engine.addBox(ground, { x: 3000, y: 5, z: 3000 }, { friction: 0.9, group: GROUP_TERRAIN })
   const pois = new PoiSystem({ getParams: () => ({}) })
-  // In the left wheels' line. Dead centre the 1.26 m ring fits between the wheels and the 0.40 m ring passes under
-  // the body collider (it has no axle or diff hanging below the frame), so a centred truck rolls over it.
+  // In the left wheels' line. Dead center the 1.26 m ring fits between the wheels and the 0.40 m ring passes under
+  // the body collider (it has no axle or diff hanging below the frame), so a centered truck rolls over it.
   const P0 = structuredClone(RANGER_PARAMS), wx = getWheelPosition(0, makeVehicleState(P0, RUNNING), P0).x
   const pit = satSolid({ key: 'firePit', x: wx, y: 0, z: -12, yaw: 0.4 })
   new PoiPhysics(engine).sync([pit], 1.6)
@@ -315,7 +315,7 @@ console.log('\n§6 the farm\'s drums and crates (FEAT-268)')
   }
   check('a placement\'s load is the same on every call (no state, nothing saved)', same)
   check('every load lies in its row\'s range', inRange)
-  // The engine body: a full drum stood as main.js stands it weighs knockMass's mass, with its centre of mass low.
+  // The engine body: a full drum stood as main.js stands it weighs knockMass's mass, with its center of mass low.
   for (const [key, fill] of [['drumClosed', 0], ['drumClosed', 1], ['largeCrate', 0.125], ['largeCrate', 1]]) {
     const b = stand(debris, engine, key, 20 * fill, 60, 0, undefined, fill)
     const md = knockMass(sat(key, 20 * fill, 60), debris.halfExtents(`ornament:${key}`), fill)

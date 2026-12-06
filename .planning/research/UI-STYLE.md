@@ -251,12 +251,13 @@ story CSS flips with no per-rule edit.
   run the map's list column is paper with an olive band holding the tabs and the clock, and the legend canvas (map2d.js, tokens read
   off the page) is a boxed panel with the same band and rule. The "double click to teleport" chip takes the paper-label style. Free
   roam keeps the AUTOS look (everything keys off `body.roamer`).
-- **The side column** (DEC-568, DEC-570; spec `wip/feat-342/mocks/R2Menu.dc.html`): the action symbols are a vertical column attached to
-  the LEFT of the job panel (`#hud-icons` before `#jb-panel` in `#job-block`, bottom-aligned), 44 px wide incl. its border at Small UI
-  (a symbol is 32 px at x = 5, so 5 px of margin each side), unframed ink on paper with the panel's own 2 px border. EVERY row is one box of
-  one height (36 px; the top "hold B" row 40): a 20 px symbol with its 12 px key UNDER it (ONE rule, `body.roamer .hud-icon .keycap`; its
-  comment holds the corner-tag variant). **Opening the list moves nothing**: the column keeps its width, each row grows to the right over the
-  panel (232 px) and the words appear beside the symbol, like a minimised menu popping open (`#hud-icons::after` is the words' paper).
+- **The side column** (DEC-568, DEC-570; spec `wip/feat-342/mocks/R2Menu.dc.html`): the action symbols are a vertical column at the
+  top right, UNDER the status block (`#hud-icons` stays in `#hud-dock`, right-aligned; DEC-629 replaced the old "left of the job panel"
+  placement), 46 px wide incl. its 2 px ink frame at Small UI (a symbol is 32 px at x = 5). The hold-B prompt is a ROW of the column, between
+  Inventory and Camp (not a tab). EVERY row is one box of
+  one height (36 px; the "hold B" row 40): a 20 px symbol with its 12 px key UNDER it (ONE rule, `body.roamer .hud-icon .keycap`; its
+  comment holds the corner-tag variant). **Opening the list moves nothing**: the column keeps its width, each row grows to the LEFT
+  (280 px, right-aligned, symbol at the screen edge) and the words appear beside the symbol, like a minimised menu popping open (`#hud-icons::after` is the words' paper).
   The top row is "hold" over the B glyph (a keycap B on the keyboard too); in the list it reads **Close menu**, and it is the default cursor.
   Held B (RB in Ventura Highway) on the controller **or the keyboard** (`body.hud-menu-on`, hud-menu.js drives both): arrow keys Up / Down
   (D-pad) walk the cursor, the ends hold, **releasing B picks**; picking Close menu closes with no action. While B is held the arrow keys
@@ -267,8 +268,8 @@ story CSS flips with no per-rule edit.
   "park first". Dim = cannot act, full = can, a 2 px olive ring = in use. Keys: Tab inventory, V truck, X tow truck, Z camp, J abandon, **N Job
   details** (the first free of Z X C V B N; N on the open map drops a waypoint, map-only, so the two never both fire). Job details open on their
   own right after accepting and fold away when the truck leaves the start circle or the list opens (no animation yet).
-- **The dock** (DEC-570): top right is ONE row, the energy and hunger tag on the LEFT of the wallet / deeds / clock tag, both the same height
-  (`#hud-dock` row, stretch). Every scroller's label (Energy, Hunger, Rank) is centred on the WHOLE scroller (window plus its arrow), not on the
+- **The dock** (DEC-629, replacing DEC-570's one row): top right is ONE status block in a column (`#hud-dock`): line 1 good deeds left and the
+  wallet right, line 2 date and time, line 3 energy, line 4 hunger; the side column sits under it. Every scroller's label (Energy, Hunger, Rank) is centred on the WHOLE scroller (window plus its arrow), not on the
   tape. The tutorial's "hold M to skip" prompt is top centre (`#skip-hint`, centred on the screen).
 - **Fragile readout** (DEC-568, style A): two rows in the rows' grammar inside the block: "Cargo 95% [bar]" (the load's condition, olive
   to red) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
