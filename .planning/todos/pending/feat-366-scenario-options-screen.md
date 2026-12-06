@@ -12,7 +12,7 @@ lane: Spare
 # FEAT-366: Scenario options screen (gearbox)
 
 ## Next steps
-Slice 2 built (board on the options page). Left: browser job (cdp-smoke + shots), check restart keeps the box, owner look. Owner: card `feat366-leaderboard-by-gearbox`.
+Built: customers row on the paper options page. Left: browser job (cdp-smoke paperScenario + shots, restart keeps size/box), owner look.
 
 ## Summary
 Clicking a scenario on the new-game page starts it at once, and the player cannot pick a gearbox there: the gearbox row
@@ -45,11 +45,14 @@ that scenario: its name and blurb, a gearbox row, start, back.
 - [x] Back returns to the scenario list; pad/keyboard reach every row
 - [ ] Restart keeps the box
 - [x] The page shows the kept board (top 5: rank, time, auto/manual, date; paper: best per tier; empty says "no times yet")
+- [x] Paper scenario: a `customers` row on the options page picks the tier; Larry's card shows no size picker; restart keeps it
 - [ ] Gates green; smoke steps updated (browser job run by the orchestrator)
 - [ ] Owner look
 
 ## Decisions
 - Owner, 2026-12-06 (tracker inbox 08:29): "We can also add your high scores or best times to the scenario confirmation page, i.e. after you click on a scenario it takes you to a page where you can set settings and shows your high score. Eventually we can maybe add pictures or something else mission specific on this page." Built: the page shows the scenario's top 5 with gearbox tags (paper: best per tier) and date. Pictures not built.
+- Owner, 2026-12-06 (card `feat366-options-page-look`, picked "notes"): "Looks good we should add Larry's customer account to the scenario option page". The orchestrator read "account" as speech-to-text for "count": the paper scenario's size (PAPER_PARAMS.tiers). Built as a `customers` selector row on the paper options page; Larry's card hides the size picker in a scenario (the smaller change; his briefing is untouched).
+- DEC-644 (built default): one board per scenario, each time marked by its gearbox.
 
 ## Open questions
 - Leaderboard: one board per scenario with each time tagged by its gearbox (default, cheapest), or a separate board per
@@ -63,3 +66,4 @@ that scenario: its name and blurb, a gearbox row, start, back.
 ## Log
 - 2026-12-06: ticket from the owner's inbox note; built on top of FEAT-365 to avoid re-doing its menu CSS fold.
 - 2026-12-06 (s3): slice 2: options page lists the whole board (top 5 with gearbox and date; paper best per tier). bug306/feat365 shots read the list only before a click (data-opt is cleared on mode change), so unaffected. Next: browser job (cdp-smoke + shots), restart-keeps-box check, owner look.
+- 2026-12-06 (s3): merged main (DEC-644). `customers` row (SELECTORS.customers, `_scnSize`) on the paper options page; `_startStory` seeds `_paperSizeIdx` from it, restart already reads the run's rung; `#pp-sizes` hidden under `_paperScenario`. cdp-smoke paperScenario now clicks the row once (7 customers, rung 1) and wants no picker. Browser job pending.

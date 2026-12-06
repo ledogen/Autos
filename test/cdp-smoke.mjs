@@ -2059,7 +2059,7 @@ const STEPS = [
       return { prompt: document.getElementById('poi-prompt').textContent.slice(0, 80), parked: window.__vs.parked, mission: window.__mission().state,
                d: Math.hypot(c.x - q.x, c.z - q.z).toFixed(1), slot: b?.status(q.id), park: !!q.park, drop: !!q.drop } })()`))}`)
     const view = () => js(`(() => { const p = window.__paper.system
-      return { n: p.route?.customers.length, sizes: [...document.querySelectorAll('#pp-sizes button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '),
+      return { n: p.route?.customers.length, sizes: getComputedStyle(document.getElementById('pp-sizes')).display, size: window.__paper.system.sizeIdx,
                deadline: /time limit/i.test(document.getElementById('pp-body').textContent) } })()`)
     const top = await view()
     check(top.n === 7 && top.sizes === '4 7*' && top.deadline, `Larry's offer: ${JSON.stringify(top)} — want 7 customers, sizes "4 7*" and a time limit`)   // BUG-134: the ladder 4 / 7 / 9 / 11
@@ -2414,7 +2414,7 @@ const STEPS = [
     await js('document.getElementById("mm-new").click()')
     await js('document.querySelector(\'button.mm-sel[data-key="gameMode"]\').click()')
     const pick = await js(`(() => { const b = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))
-      if (b) { b.click(); document.getElementById('so-start').click() } return !!b })()`)
+      if (b) { b.click(); document.querySelector('#mm-scn-opts button[data-key="customers"]').click(); document.getElementById('so-start').click() } return !!b })()`)   // FEAT-366: customers 4 -> 7
     check(pick, 'paper scenario: not on the scenarios page')
     const state = () => js('window.__paper.system.state')
     const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
@@ -2428,7 +2428,7 @@ const STEPS = [
       return { d: Math.hypot(c.x - q.x, c.z - q.z), sizes: [...document.querySelectorAll('#pp-sizes button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '),
                deadline: /time limit/.test(document.getElementById('pp-body').textContent), decline: document.getElementById('pp-decline').style.display } })()`)
     check(at.d < 40, `paper scenario: seated ${at.d.toFixed(0)} m from Larry's`)
-    check(at.sizes === '4* 7 9 11' && !at.deadline && at.decline === 'none', `paper scenario offer: ${JSON.stringify(at)} — want "4* 7 9 11" (BUG-134), no time limit, no decline`)
+    check(at.sizes === 'none' && at.size === 1 && !at.deadline && at.decline === 'none', `paper scenario offer: ${JSON.stringify(at)} — want the options page's 7 customers (rung 1) and no size picker (FEAT-366), no time limit, no decline`)
     check(await js('window.__autosave()') === false, 'paper scenario: the autosave wrote')
     check(await slot() === before, 'paper scenario: the run save changed on entry')
     // A fatal crash: the scenario's card, never the run's end.
