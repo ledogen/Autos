@@ -100,7 +100,7 @@ export function _renderScenarioUI () {
         : '<span class="mp-dim">off the board</span>'
       const rows = scenarioLeaderboard.entries(sc.def.id).slice(0, 5)
         .map((e, i) => `<tr class="${r.valid && r.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
-          + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`)
+          + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td><td class="mp-dim">${e.gearbox ?? ''}</td></tr>`)
         .join('')
       document.getElementById('sp-body').innerHTML =
         `<span class="mp-big">${formatTime(r.elapsed)}</span><br>${status}`
@@ -131,7 +131,7 @@ export function _renderPaperScenarioCard ({ over = null } = {}) {
   }
   const rows = scenarioLeaderboard.entries(board).slice(0, 5)
     .map((e, i) => `<tr class="${valid && r._sub?.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
-      + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`)
+      + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td><td class="mp-dim">${e.gearbox ?? ''}</td></tr>`)
     .join('')
   document.getElementById('sp-title').textContent = `scenario · ${getPaperScenario().name} · ${n} customers`
   document.getElementById('sp-body').innerHTML = (valid ? `<span class="mp-big">${formatTime(r.elapsed)}</span><br>` : '') + status

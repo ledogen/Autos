@@ -1858,6 +1858,7 @@ function _setSetupMode (mode) {
   _setupMode = mode
   _setupTruck = 'stock'
   const panel = document.getElementById('mm-setup-panel')
+  delete panel?.dataset.opt
   if (panel) panel.dataset.mode = mode
   if (mode === 'scenarios') _renderScenarioList()
 }
@@ -1979,7 +1980,7 @@ async function _enterLabFromMenu () {
 // dependencies, and the list shows each scenario's best time, so it must exist before the module
 // body below has finished building the world. Best times persist in localStorage, outside the run
 // slot (src/leaderboard.js header).
-const scenarioLeaderboard = new Leaderboard({ store: localStore() })
+const scenarioLeaderboard = new Leaderboard({ store: localStore(), gearbox: () => _runGearbox })
 // The lab's barrel cube (see _buildBarrelCube) — up here because the scenario list names its size.
 const BARREL_CUBE_RUNUP = 400 * 0.3048        // m — truck CG to the cube's near face
 const BARREL_CUBE_X = -150, BARREL_CUBE_Z = 40
@@ -1997,7 +1998,7 @@ function _renderScenarioList () {
       : (t => t != null ? formatTime(t) : null)(scenarioLeaderboard.best(def.id))
     b.innerHTML = `${def.name}<span class="mm-sub">${def.blurb}`
       + `${best != null ? ` &middot; best ${best}` : ''}</span>`
-    b.addEventListener('click', () => { if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def) })
+    b.addEventListener('click', () => _openScenarioOptions(def))
     list.appendChild(b)
   }
   // Not a timed run, so not in SCENARIOS (no seed, no gates, no board): the lab's barrel cube.
@@ -2006,6 +2007,23 @@ function _renderScenarioList () {
   cube.addEventListener('click', () => { void _startBarrelCube() })
   list.appendChild(cube)
 }
+/** FEAT-366: a scenario click opens its options page (a sub-state of scenarios mode: data-opt on the setup panel). */
+function _openScenarioOptions (def) {
+  const best = def.kind === 'paper'
+    ? PAPER_PARAMS.tiers.map(n => [n, scenarioLeaderboard.best(`${def.id}:${n}`)]).filter(([, t]) => t != null).map(([n, t]) => `${n}: ${formatTime(t)}`).join(', ')
+    : (t => t != null ? formatTime(t) : '')(scenarioLeaderboard.best(def.id))
+  document.getElementById('so-name').textContent = def.name
+  document.getElementById('so-blurb').textContent = def.blurb + (best ? ` \u00b7 best ${best}` : '')
+  document.getElementById('mm-setup-panel').dataset.opt = def.id
+  _renderSelectors()
+}
+function _closeScenarioOptions () { delete document.getElementById('mm-setup-panel').dataset.opt }
+document.getElementById('so-back')?.addEventListener('click', _closeScenarioOptions)
+document.getElementById('so-start')?.addEventListener('click', () => {
+  const def = SCENARIOS.find(d => d.id === document.getElementById('mm-setup-panel').dataset.opt)
+  if (!def) return
+  if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def)
+})
 document.getElementById('mm-settings')?.addEventListener('click', () => _openSettings(false))
 document.getElementById('mm-settings-back')?.addEventListener('click', _closeSettings)
 document.getElementById('mm-bindings')?.addEventListener('click', () => document.getElementById('mm-settings-panel')?.classList.add('bindings'))
@@ -9414,6 +9432,8 @@ function _nextFrame () { return new Promise(res => requestAnimationFrame(() => r
 
 /** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. */
 async function _startScenario (def) {
+  _fitGearbox(_settings.gearbox)   // FEAT-366: the options page's box (timed scenarios used to drive whatever was fitted)
+  _runGearbox = _settings.gearbox
   _enterStageLoad(`loading ${def.name}\u2026`)
   await _worldReady
   if (scenarioSystem.isActive()) _exitScenario()

@@ -297,7 +297,7 @@ const STEPS = [
       if (!mm.classList.contains('setup')) { document.getElementById('mm-new')?.click(); if (!mm.classList.contains('setup')) return false }
       const p = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))   // by name: the list's order moves when a scenario is added
       if (!p) { for (let i = 0; i < 4 && document.getElementById('mm-setup-panel').dataset.mode !== 'scenarios'; i++) document.querySelector('button[data-key=gameMode]').click(); return false }
-      p.click(); return /paper/.test(p.textContent) })()`).catch(() => false)
+      p.click(); document.getElementById('so-start')?.click(); return /paper/.test(p.textContent) })()`).catch(() => false)
     check(await until(click, 30000, 2), 'the paper route button never came up on the menu')
     check(await until(() => js('!!window.__paper?.system?.state && window.__paper.system.state !== "idle" && document.getElementById("main-menu").style.display === "none"'), 120000, 250),
       'a paper-route click at first paint started no run (state ' + await js('window.__paper?.system?.state') + ')')
@@ -2414,7 +2414,7 @@ const STEPS = [
     await js('document.getElementById("mm-new").click()')
     await js('document.querySelector(\'button.mm-sel[data-key="gameMode"]\').click()')
     const pick = await js(`(() => { const b = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))
-      if (b) b.click(); return !!b })()`)
+      if (b) { b.click(); document.getElementById('so-start').click() } return !!b })()`)
     check(pick, 'paper scenario: not on the scenarios page')
     const state = () => js('window.__paper.system.state')
     const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')

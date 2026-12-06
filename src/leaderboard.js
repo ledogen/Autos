@@ -9,7 +9,7 @@
 //     store.load(key)        → Array<Entry> | null      (null = nothing saved under that key)
 //     store.save(key, list)  → void                      (list is a fresh array; keep it as given)
 //
-//     Entry = { elapsed: number /* s, the fixed-step clock */, at: string /* ISO date of the run */ }
+//     Entry = { elapsed: number /* s, the fixed-step clock */, at: string /* ISO date of the run */, gearbox?: 'auto'|'manual' /* FEAT-366; absent on older entries */ }
 //     key   = `${STORE_PREFIX}${scenarioId}`  e.g. "autos-scenario-times/1:ranger-descent"
 //
 // main.js passes `localStore()`: each scenario's list is its own localStorage key, beside
@@ -56,19 +56,22 @@ export class Leaderboard {
    * @param {object} [o]
    * @param {{load:Function, save:Function}} [o.store] — the persistence hook (see header)
    * @param {number} [o.size] — entries kept per scenario
+   * @param {Function} [o.gearbox] — () => 'auto'|'manual', the box a run being submitted was driven with (FEAT-366).
+   *   One board per scenario, each time tagged. Per-gearbox boards = key the board `${id}:${gearbox}` in the callers.
    */
-  constructor ({ store = memoryStore(), size = LEADERBOARD_SIZE } = {}) {
+  constructor ({ store = memoryStore(), size = LEADERBOARD_SIZE, gearbox = () => undefined } = {}) {
+    this._gearbox = gearbox
     this._store = store
     this._size = size
   }
 
-  /** @returns {Array<{elapsed:number, at:string}>} fastest first (a copy — safe to keep) */
+  /** @returns {Array<{elapsed:number, at:string, gearbox?:string}>} fastest first (a copy — safe to keep) */
   entries (scenarioId) {
     const raw = this._store.load(STORE_PREFIX + scenarioId)
     if (!Array.isArray(raw)) return []
     return raw
       .filter(e => e && Number.isFinite(e.elapsed) && e.elapsed > 0)
-      .map(e => ({ elapsed: e.elapsed, at: String(e.at ?? '') }))
+      .map(e => ({ elapsed: e.elapsed, at: String(e.at ?? ''), ...(e.gearbox === 'auto' || e.gearbox === 'manual' ? { gearbox: e.gearbox } : {}) }))
       .sort((a, b) => a.elapsed - b.elapsed)
       .slice(0, this._size)
   }
@@ -85,7 +88,8 @@ export class Leaderboard {
   submit (scenarioId, elapsed, at = new Date().toISOString()) {
     const list = this.entries(scenarioId)
     const prevBest = list[0]?.elapsed ?? Infinity
-    const entry = { elapsed, at }
+    const gearbox = this._gearbox()
+    const entry = gearbox ? { elapsed, at, gearbox } : { elapsed, at }
     list.push(entry)
     list.sort((a, b) => a.elapsed - b.elapsed)
     const kept = list.slice(0, this._size)
