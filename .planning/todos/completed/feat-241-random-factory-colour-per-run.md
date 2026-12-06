@@ -1,7 +1,7 @@
 ---
 id: FEAT-241
 type: feature
-status: open
+status: done
 severity: minor
 opened: 2026-11-16
 source: owner, 2026-11-16 — "We should select the factory blue, green, red, black, sliver, champagne and white color. When the jalopy is rolled, it will get one of these. So you start each new run with a random factory color"
@@ -38,3 +38,5 @@ champagne, white. A new run starts with a random one.
 
 ## Log
 - 2026-12-05 f757ea09/0d572fe0: data/factory-paints.js, roll at story go-live (main.js onRegionLive), `paint` id in the run save, gate factory-paint.mjs, sheet script test/feat241-sheet.mjs. Defaults: free roam/menu/tutorial keep #2f6da4; roll = Math.random, saved (independent of seed); old save / tutorial return rolls on resume. Unverified: the picture (browser job), paint names/codes.
+
+- 2026-12-06: LANDED on main 5dd2198a (merge of land/feat-241-factory-colour). Owner answers: DEC-642 (the seven paints stand), DEC-643 (story only, not from the seed). Main-check green: cdp-smoke 48 steps, pad-e2e ALL OK. Resolution: done.
