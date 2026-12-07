@@ -86,7 +86,7 @@ import { initTutGate, stepFor, allows, BETWEEN } from './tut-gate.js'   // FEAT-
 import { createVehicleModel } from './vehicle-model.js'
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
-import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM } from './mission.js'  // story mode (beta)
+import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM, joinLegs } from './mission.js'  // story mode (beta)
 import { LabSystem, initLabUi, _renderLabUI, _gridGroundPlane } from './lab.js'                     // FEAT-31: isolated flat testing lab + timing gates
 import { StorySystem } from './story.js'                 // FEAT-43: sandboxed Story Mode gamemode (seed entry + frozen region)
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
@@ -5321,7 +5321,7 @@ const _tutLine = base => _stray.line(base)   // DEC-475: no leg (undefined) with
 /** On the run-HUD poll: re-plan the GPS line from the truck once it is off it. */
 function _tutDetourTick () {
   _stray.tick(_tutLeg(), vehicleState.position, performance.now(), leg => {
-    const r = _planFromTruck(leg.door ?? routeEndDoor(roadSystem, leg.base))
+    const r = scenarioSystem.isActive() ? _scnPlan() : _planFromTruck(leg.door ?? routeEndDoor(roadSystem, leg.base))   // FEAT-363: a scenario re-plans through both gates
     return r && (leg.base.objective || leg.base.noRing) ? { ...r, objective: leg.base.objective, noRing: leg.base.noRing } : r   // FEAT-218: the destination's own spot, for the turn arrow (FEAT-363: and a gate's no-ring)
   })
 }
@@ -5330,8 +5330,7 @@ function _tutDetourTick () {
  *  FEAT-363: `nearerEnd` counts the stretch from the truck out to each end of its road. `nearest` alone did not, so a truck
  *  near one end of a long road was sent out the far end when the door sat just past it (the hillside circuit's gate 3 → 4:
  *  245 m back round the loop instead of 93 m on through the junctions; test/scenario-route.mjs). */
-function _planFromTruck (door) {
-  const from = roadOrigin(roadSystem, vehicleState.position)
+function _planFromTruck (door, from = roadOrigin(roadSystem, vehicleState.position)) {
   return from && door && missionSystem.planOffer(from, { rng: Math.random,
     dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
 }
@@ -9470,11 +9469,21 @@ const _scnColMat = {
 // passed. Nothing new: the waypoint's one-stop planner (_planFromTruck) and its stray re-plan (_tutLeg). Every gate
 // scenario, circuit or trial (a paper round has its own guide). noRing: the gate's light columns are its mark.
 let _scnLeg = null   // { gate, door, route }: the line to the gate nextGate() names
+/** DEC-648 (owner 2026-12-06: "lets get the chevrons to go through the next 2 gates so you arent left without them
+ *  momentarily"): truck → next gate → the one after, as ONE route, so crossing the first never leaves the chevrons bare. */
+function _scnPlan () {
+  const [g1, g2] = scenarioSystem.nextGates(2)
+  const o1 = g1 && roadOrigin(roadSystem, g1), o2 = g2 && roadOrigin(roadSystem, g2)
+  const r1 = o1 && _planFromTruck({ ...o1, id: 'scenario-gate' })
+  if (!r1?.segments?.length) return null
+  const r2 = o2 && _planFromTruck({ ...o2, id: 'scenario-gate' }, o1)
+  return { ...(r2?.segments?.length ? joinLegs([r1, r2]) : r1), noRing: true }
+}
 function _scnGuide () {
   const gate = scenarioSystem.nextGate()
   if (gate !== _scnLeg?.gate || (gate && !_scnLeg.route)) {   // a failed plan (truck off every road) retries next frame
-    const o = gate && roadOrigin(roadSystem, gate), door = o && { ...o, id: 'scenario-gate' }, r = door && _planFromTruck(door)
-    _scnLeg = gate && { gate, door, route: r?.segments?.length ? { ...r, noRing: true } : null }
+    const o = gate && roadOrigin(roadSystem, gate)
+    _scnLeg = gate && { gate, door: o && { ...o, id: 'scenario-gate' }, route: o ? _scnPlan() : null }
   }
   return _scnLeg?.route ?? null
 }

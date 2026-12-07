@@ -12,7 +12,8 @@ lane: unplaced
 # FEAT-363: Scenario: a lap circuit on seed 3536081374, with laps and a reverse layout
 
 ## Next steps
-Built on `land/feat-363-lap-circuit`: renamed (DEC-645) and the GPS now guides to the next gate. Next: the browser chain
+Built on `land/feat-363-lap-circuit`: renamed (DEC-645) and the GPS now guides to the next gate and the one after (DEC-648,
+branch `land/feat-363-gps-two-gates`, headless proof in test/scenario-route.mjs). Next: the browser chain
 (cdp-smoke + pad-e2e + `test/feat363-shots.mjs`, chevrons at the junctions both ways), then the owner drives
 `hillside-short-circuit` (new game → mode: scenarios → hillside short circuit; laps and layout on the rows under it).
 
@@ -53,6 +54,9 @@ that runs it the other way round, and a start/finish line on a wide part of the 
 - `data/scenarios.js`, `src/scenario.js`, `src/scenario-view.js`, `src/main.js`, `src/leaderboard.js`, `src/mission.js` (nearerEnd tail), `test/scenario-route.mjs`, `test/feat363-shots.mjs`
 
 ## Log
+- 2026-12-06 (lane): owner "land it. lets get the chevrons to go through the next 2 gates" → DEC-648. `ScenarioSystem.nextGates(2)`;
+  main.js `_scnPlan` joins truck→gate1 and gate1→gate2 (`joinLegs`), also used by the stray re-plan; map pin stays on gate 1.
+  scenario-route.mjs checks both layouts (two legs, no gap) + the trial/final-lap ends. Browser job: test/feat363-shots.mjs (now also checks the route end).
 - 2026-12-04 — minted from the owner's chat message.
 - 2026-12-04 (lane): (1324, -570) worked as read. Smallest enclosing loop (free roam = story here): 338 m, 3 edges,
   3-way junctions at (1316, -543) and (1345, -529), 32 m apart; min R 13 m, 23 m climb a lap, a stream bank on the east

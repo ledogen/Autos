@@ -25,7 +25,7 @@
 //      options) runs FORWARD round the loop to the next one, the length of the loop between them, never the other way.
 import * as THREE from 'three'
 import { crossedLine, ScenarioSystem, COUNTDOWN_S, GATE_SLACK_M, CIRCUIT_LAPS } from '../src/scenario.js'
-import { buildGraphAdj, graphDijkstra, MissionSystem } from '../src/mission.js'
+import { buildGraphAdj, graphDijkstra, MissionSystem, joinLegs } from '../src/mission.js'
 import { roadOrigin } from '../src/paper-route.js'
 import { Leaderboard, memoryStore, localStore, STORE_PREFIX } from '../src/leaderboard.js'
 import { SCENARIOS } from '../data/scenarios.js'
@@ -124,6 +124,15 @@ check('5 blocked storage neither throws nor loses the result', deadR && deadR !=
     const want = [null, def.gates[0], def.gates[1], def.finish, null]
     check('GPS a trial guides to each gate in turn, then the finish', seq.length === want.length && seq.every((g, i) => g === want[i]),
         seq.map(g => g === def.finish ? 'finish' : g ? `gate ${def.gates.indexOf(g)}` : 'none').join(' → '))
+    // DEC-648: nextGates(2) is the next gate and the one after, ending at the finish
+    const t2 = new ScenarioSystem({ getCar: () => c, leaderboard: new Leaderboard() })
+    t2.enter(def); c.x = 0; c.z = 10
+    for (let k = 0; k < (COUNTDOWN_S + 0.1) / DT; k++) t2.update(DT)
+    const w0 = t2.nextGates(2); while (c.z > -30) { c.z -= 1; t2.update(DT) }
+    const w1 = t2.nextGates(2); while (c.z > -50) { c.z -= 1; t2.update(DT) }
+    const w2 = t2.nextGates(2)
+    check('GPS trial nextGates(2): gate 0+1, then gate 1+finish, then the finish alone',
+        w0[0] === def.gates[0] && w0[1] === def.gates[1] && w1[0] === def.gates[1] && w1[1] === def.finish && w2.length === 1 && w2[0] === def.finish)
 }
 
 // ── B. world ─────────────────────────────────────────────────────────────────────────────────────
@@ -261,9 +270,10 @@ function checkCircuit (s, road) {
     const n = s.gates.length, ord = (rev) => rev ? [0, ...[...s.gates.keys()].slice(1).reverse()] : [...s.gates.keys()]
     for (const rev of [false, true]) {
         const seen = []
-        let far = 0
+        let far = 0, badTwo = 0
         run({ laps: 3, rev, steps: toLine(rev) + 3 * N + 3, watch: (sys, car) => {
             const i = s.gates.indexOf(sys.nextGate())
+            if (i >= 0) { const w = sys.nextGates(2); if (w.length !== (sys.lapTimes.length === 2 && sys._next === s.gates.length ? 1 : 2) || w[0] !== sys.nextGate()) badTwo++ }
             if (seen.length && seen.at(-1) === i) return
             if (seen.length) { const p = s.gates[seen.at(-1)]; far = Math.max(far, Math.hypot(car.x - p.x, car.z - p.z)) }
             seen.push(i)
@@ -272,7 +282,7 @@ function checkCircuit (s, road) {
         for (let l = 0; l < 3; l++) want.push(...ord(rev).slice(1), 0)
         want.push(-1)
         check(`C ${s.id} ${rev ? 'reverse' : 'forward'} GPS: the target is the next gate after each pass, 3 laps`,
-            seen.join() === want.join() && far < 2, `targets ${seen.join(' ')} (want ${want.join(' ')}), switched up to ${far.toFixed(1)} m from the gate passed`)
+            seen.join() === want.join() && far < 2 && badTwo === 0, `targets ${seen.join(' ')} (want ${want.join(' ')}), switched up to ${far.toFixed(1)} m from the gate passed`)
     }
     // GPS line: planned from 3 m past each gate (main.js _planFromTruck's call, both tie orders), it must run FORWARD to the
     // next gate: its length within 5 m of the loop's arc between them (the other way round is the rest of the loop).
@@ -291,6 +301,21 @@ function checkCircuit (s, road) {
             const m = r?.segments?.reduce((t, sg) => t + Math.abs(sg.s1 - sg.s0), 0) ?? Infinity, want = arcTo(i, nearest(g), rev)
             if (Math.abs(m - want) >= worst) { worst = Math.abs(m - want); detail = `gate ${o[k]} → ${o[(k + 1) % n]}: line ${m.toFixed(0)} m, forward arc ${want.toFixed(0)} m` }
         }
+        // DEC-648: the guided route is two legs joined (gate k → k+1, then k+1 → k+2): continuous, and as long as both arcs
+        let worst2 = 0, detail2 = ''
+        for (let k = 0; k < n; k++) {
+            const i = wrapI(nearest(s.gates[o[k]]) + (rev ? -3 : 3)), g1 = s.gates[o[(k + 1) % n]], g2 = s.gates[o[(k + 2) % n]]
+            const mk = (d, f) => ms.planOffer(f, { rng: () => 0.2, dest: { kind: 'poi', pois: [{ ...d, id: 'scenario-gate' }], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
+            const f0 = roadOrigin(road, loop[i]), o1 = roadOrigin(road, g1), o2 = roadOrigin(road, g2)
+            const r1 = mk(o1, f0), r2 = mk(o2, o1), j = r1 && r2 && joinLegs([r1, r2])
+            const m = j?.segments?.reduce((t, sg) => t + Math.abs(sg.s1 - sg.s0), 0) ?? Infinity
+            const want = arcTo(i, nearest(g1), rev) + arcTo(nearest(g1), nearest(g2), rev)
+            let gap = 0
+            for (let q = 1; j && q < j.poly.length; q++) gap = Math.max(gap, Math.hypot(j.poly[q].x - j.poly[q - 1].x, j.poly[q].z - j.poly[q - 1].z))
+            const bad = Math.abs(m - want) + (gap > 30 ? 1e3 : 0)
+            if (bad >= worst2) { worst2 = bad; detail2 = `gates ${o[k]} → ${o[(k + 1) % n]} → ${o[(k + 2) % n]}: line ${m.toFixed(0)} m, forward arcs ${want.toFixed(0)} m, biggest poly step ${gap.toFixed(1)} m` }
+        }
+        check(`C ${s.id} ${rev ? 'reverse' : 'forward'} GPS: two legs through gate n to gate n+1, no gap`, worst2 < 5, detail2)
         check(`C ${s.id} ${rev ? 'reverse' : 'forward'} GPS: the line from each gate runs forward round the loop to the next`, worst < 5, detail)
     }
 }

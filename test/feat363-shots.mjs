@@ -51,6 +51,11 @@ try {
     const info = await js(`({ gate: window.__scenario.def.gates.indexOf(window.__scenario.nextGate()), segs: window.__gps().segments.length,
       len: Math.round(window.__gps().segments.reduce((a, s) => a + Math.abs(s.s1 - s.s0), 0)), chev: window.__gpsChevrons(), t: window.__scenario.elapsed.toFixed(1) })`)
     step(`${tag}: next gate ${info.gate}, route ${info.segs} segments / ${info.len} m, ${info.chev} chevrons, timer ${info.t} s`)
+    // DEC-648: the route runs on through the next gate to the one after it (forward: 4 then 0, reverse: 3 then 2)
+    const after = rev ? 2 : 0
+    const endGap = await js(`(() => { const p = window.__gps().poly, g = window.__scenario.def.gates[${after}]; return p?.length ? Math.round(Math.hypot(p.at(-1).x - g.x, p.at(-1).z - g.z)) : null })()`)
+    step(`${tag}: route ends ${endGap} m from gate ${after}`)
+    if (endGap === null || endGap > 15) fail(`the route does not run on to gate ${after} (${endGap} m)`)
     await frames(30)
     await shot(`${tag}-chevrons.png`)
     await tapM()
