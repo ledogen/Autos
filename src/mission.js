@@ -1498,7 +1498,7 @@ function fetchRoute (m, giverId) {
  * leg i arrives at, with the poly / segment index where it ends (guideRoute and routeRemaining cut
  * there). endPoiId is the LAST stop; stopIds names them all, in order, for the card.
  */
-function joinLegs (legs) {
+export function joinLegs (legs) {
     const segments = [], poly = [], out = []
     legs.forEach((l, i) => {
         const last = i === legs.length - 1

@@ -118,6 +118,22 @@ export class ScenarioSystem {
   }
 
   /**
+   * FEAT-363 (DEC-648): the next `k` lines to cross, in driving order, for a GPS that never runs out between two gates. A
+   * circuit wraps across laps (the line again after the last gate) and stops at the final crossing; a trial ends at the finish.
+   */
+  nextGates (k = 2) {
+    if (this.state !== 'running') return []
+    const g = this.def.gates
+    if (this._finish !== null) return [...g.filter((_, i) => !this.passed[i]), this.def.finish].slice(0, k)
+    const n = this._order.length, out = []
+    for (let j = this._next; out.length < k; j++) {
+      if (this.lapTimes.length + Math.floor((j - 1) / n) >= this.laps) break   // past the final line
+      out.push(g[this._order[j % n]])
+    }
+    return out
+  }
+
+  /**
    * Arm a scenario. The caller has already seated the truck at this.spawn's pose (def.spawn, or
    * def.spawnReverse for a reversed circuit — the same choice, made by the caller before the seat).
    * A circuit takes `laps` (one of CIRCUIT_LAPS) and `reverse`; a trial ignores both.
