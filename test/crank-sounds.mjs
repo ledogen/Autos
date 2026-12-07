@@ -45,6 +45,7 @@ globalThis.AudioContext = FakeCtx
 
 const E = await import('../src/engine-audio.js')
 const S = await import('../src/sample-audio.js')
+Object.assign(E.STARTER_LAYERS, { chugs: true, chugRate: true, crankRows: true, pinion: true, catchTake: true })   // BUG-294: the full layering; the shipped switches are the owner's call (bare bones while timing)
 E.ensureEngineAudio()
 await S.ensureSamples()
 const tick = (rpm, firing, keyOff) => { wall += 17; clock += 1 / 60; E.updateEngineAudio(rpm, 0, firing, 6, 'vulcan30', keyOff) }

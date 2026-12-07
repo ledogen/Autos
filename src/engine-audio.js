@@ -257,7 +257,7 @@ export function updateEngineAudio (rpm, throttle, firing = true, cylinders = 6, 
   if (activeEngine !== engine && bakes[activeEngine]) silence(bakes[activeEngine], now)
   activeEngine = engine
   const bake = bakes[engine]
-  if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && (crankOn || keyOff), now)   // BUG-294: the crank rows play under the Tacoma take again (owner 2026-12-03: the starter over the tick is fine)
+  if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && ((crankOn && STARTER_LAYERS.crankRows) || keyOff), now)   // BUG-294: the crank rows play under the Tacoma take again (owner 2026-12-03: the starter over the tick is fine)
   if (!enabled || bake) { setT(master.gain, 0, now, tc); return }
 
   // FEAT-33: `firing` is false whenever the ignition is not RUNNING. This drone models COMBUSTION,
@@ -636,6 +636,15 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // the chug loop cannot start before the press, so its advance skips further in; the catch's advance plays it that long
 // before the sim's catch (main.js, from the crank clock), its delay that long after.
 export const STARTER_TRIM = { chugLeadS: 0.012, catchLeadS: 0.100, chugShiftS: 0, catchShiftS: 0 }
+// BUG-294 (owner 2026-12-06: "something seriously aint right with the starter sounds. start from bare bones and just bring in
+// one sound. i can help time it"): every layer of a start, switchable in the debug panel. Bare bones = the chug loop alone,
+// at its recorded speed; the others come back one at a time as the owner times them. The running engine is not a layer here.
+//   chugs      the Tacoma crank recording, looped while the key is held at START
+//   chugRate   the loop's speed follows the crank rpm (floor CRANK_SOUND_FLOOR_RPM); off = always its recorded speed
+//   crankRows  the engine-sim motoring rows (the 'tick') under the crank
+//   pinion     the synthesized click when the key is released off START
+//   catchTake  the Tacoma catch recording on the sim's catch
+export const STARTER_LAYERS = { chugs: true, chugRate: false, crankRows: false, pinion: false, catchTake: false }
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
 const STARTER_LEVEL = 0.35    // default starter-motor level slider (STARTER_GAIN_DB below is its level)
 // Both crank layers play no slower than this. The crank spins up from 0 in the first ~100 ms, and
@@ -665,11 +674,14 @@ const starterGain = () => volume * starterLevel / STARTER_LEVEL * dbLin(STARTER_
  */
 export function startCrankAudio (rpm = STARTER_REF_RPM) {
   if (!enabled || !getAudioContext(false) || !audioClockLive()) return
-  if (starterLoop) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
+  if (starterLoop && STARTER_LAYERS.chugRate) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
   if (crankOn) return
-  const sh = STARTER_TRIM.chugShiftS
-  starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), at: Math.max(0, sh), from: STARTER_TRIM.chugLeadS + Math.max(0, -sh) })
-  crankOn = !!starterLoop   // takes not decoded yet: try again next frame
+  if (STARTER_LAYERS.chugs) {
+    const sh = STARTER_TRIM.chugShiftS
+    starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), at: Math.max(0, sh), from: STARTER_TRIM.chugLeadS + Math.max(0, -sh) })
+    if (!starterLoop) return   // takes not decoded yet: try again next frame
+  }
+  crankOn = true
 }
 
 /** Key released off START (whether it caught or not). Idempotent. */
@@ -677,7 +689,7 @@ export function stopCrankAudio () {
   if (!crankOn) return
   crankOn = false
   if (starterLoop) { fadeOut(starterLoop, 0.04); starterLoop = null }
-  if (enabled && ctx) _noiseHit(0, 0.035, 'bandpass', 1500, 1.5, 0.30)   // FEAT-120: the pinion throws out
+  if (enabled && ctx && STARTER_LAYERS.pinion) _noiseHit(0, 0.035, 'bandpass', 1500, 1.5, 0.30)   // FEAT-120: the pinion throws out
 }
 
 
@@ -701,7 +713,7 @@ function _noiseHit (at, dur, type, freq, Q, peak) {
  * be what tells them they can let go. The idle drone fades in behind it on its own.
  */
 export function playCatchAudio () {
-  if (enabled) playSample('engine/starter-3-catch', { gain: starterGain(), jitter: false, at: Math.max(0, STARTER_TRIM.catchShiftS), from: STARTER_TRIM.catchLeadS })
+  if (enabled && STARTER_LAYERS.catchTake) playSample('engine/starter-3-catch', { gain: starterGain(), jitter: false, at: Math.max(0, STARTER_TRIM.catchShiftS), from: STARTER_TRIM.catchLeadS })
 }
 
 /** The key turned off (not a stall: that has no take yet). The recorded Tacoma cut, before its evap-pump screech. */

@@ -33,7 +33,7 @@ import { resolveBuild } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
 import { THROW_PARAMS } from './throw.js'                      // FEAT-61 Phase F: throw feel
-import { STARTER_TRIM } from './engine-audio.js'   // BUG-294: the starter takes' start trims, tuned by ear
+import { STARTER_TRIM, STARTER_LAYERS } from './engine-audio.js'   // BUG-294: the starter takes' start trims, tuned by ear
 import { BOSS } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the charge's starting values, tuned live
 import { PAPER_PARAMS, RR_PARAMS } from './paper-route.js'     // FEAT-61 Phase F: payout + re-plan
 import { DAMAGE_PARAMS, TRACKS, TRACK_IDS } from './damage.js' // SM-3: component condition model
@@ -263,6 +263,12 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // pushes it through a callback. Drag it down and the truck takes measurably longer to catch —
   // that is the whole feature, previewable before any wear model exists.
   const ignFolder = driveFolder.addFolder('Ignition & Starter')
+  const layerFolder = ignFolder.addFolder('Starter layers (BUG-294)')   // bare bones: the chug loop alone, the rest switched in by ear
+  layerFolder.add(STARTER_LAYERS, 'chugs').name('Crank recording (chugs)')
+  layerFolder.add(STARTER_LAYERS, 'chugRate').name('Chugs follow crank rpm')
+  layerFolder.add(STARTER_LAYERS, 'crankRows').name('Engine-sim crank tick')
+  layerFolder.add(STARTER_LAYERS, 'pinion').name('Release click')
+  layerFolder.add(STARTER_LAYERS, 'catchTake').name('Catch recording')
   ignFolder.add(STARTER_TRIM, 'chugLeadS', 0, 0.079, 0.001).name('Starter chug skip (s)')    // BUG-294: where the chug loop starts
   ignFolder.add(STARTER_TRIM, 'catchLeadS', 0, 0.4, 0.005).name('Starter catch skip (s)')  // BUG-294: how much of the catch take's head is cut
   ignFolder.add(STARTER_TRIM, 'chugShiftS', -0.06, 0.3, 0.005).name('Starter chug shift (s, + later)')    // BUG-294: delay/advance
