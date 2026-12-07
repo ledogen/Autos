@@ -1,7 +1,7 @@
 ---
 id: FEAT-367
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-07
 source: owner, 2026-12-07 — "a small amount of screen shake and maybe a light colored translucent vignette or like damage edge indicator almost like an fps blood splash but for the car health"
@@ -34,3 +34,4 @@ Severity comes from the events that already play the sounds: `contact-audio.js` 
 
 ## Log
 - 2026-12-07: built; gate green; pictures pending (browser job). Wheel bends have no separate event today, so they shake only through the bump/impact that bent them.
+- 2026-12-07: owner "Good: land it"; merged ea9cb4f8; main-check green (20 gates, smoke, pad after stepping pad-e2e past the new row). Closed.
