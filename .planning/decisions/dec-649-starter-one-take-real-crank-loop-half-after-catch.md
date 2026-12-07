@@ -2,7 +2,7 @@
 id: DEC-649
 status: standing
 decided: 2026-12-06
-area: audio
+area: assets
 governs: BUG-294, src/engine-audio.js, src/sample-audio.js, assets/audio/engine/starter-take.flac, starter sound
 supersedes:
 ---
