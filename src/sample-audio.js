@@ -27,7 +27,7 @@ const NAMES = [
   'pump/spin-up', 'pump/loop', 'pump/wind-down', 'strap/tighten', 'strap/break', 'glug/glug',
   ...['small', 'med', 'big'].flatMap(s => sets(`hits/${s}`, 2)), ...sets('hits/debris', 2),
   'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
-  'engine/keyoff', 'engine/starter-1-crank-head', 'engine/starter-2-chugs', 'engine/starter-3-catch',
+  'engine/keyoff', 'engine/starter-take',
   'money/paid', 'money/paying', 'ambience/camp-zip',
   'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
   ...SHOP_TOOLS.flat(),
@@ -63,10 +63,10 @@ function pickName (pick) {
 
 /**
  * @param {string|string[]} pick
- * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number}} [o] gain is linear; `at` s from now
+ * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number, from?:number}} [o] gain is linear; `at` s from now; `from` s into the take
  * @returns {{src:AudioBufferSourceNode, gain:GainNode, dur:number}|null}
  */
-export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0 } = {}) {
+export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0, from = 0 } = {}) {
   const ctx = live(), buf = ctx && bufs.get(pickName(pick))
   if (!buf) return null
   const t = ctx.currentTime + at
@@ -77,20 +77,22 @@ export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0 
   const level = gain * (jitter ? db(3) : 1)
   if (fadeIn) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + fadeIn) } else g.gain.value = level
   src.connect(g); g.connect(getWorldBus())
-  src.start(t)
-  return { src, gain: g, dur: buf.duration / src.playbackRate.value }
+  src.start(t, from)
+  return { src, gain: g, dur: (buf.duration - from) / src.playbackRate.value }
 }
 
-/** A looping take starting `at` s from now (no jitter: the caller drives the rate). */
-export function loopSample (name, { gain = 1, at = 0 } = {}) {
+/** A looping take starting `at` s from now, `from` s into the take (no jitter: the caller drives the rate). `loopStart`..`loopEnd`
+ *  (s, both > 0) loop a window of it: a `from` before the window plays into it once (Web Audio's own loop points). */
+export function loopSample (name, { gain = 1, at = 0, from = 0, loopStart = 0, loopEnd = 0 } = {}) {
   const ctx = live(), buf = ctx && bufs.get(name)
   if (!buf) return null
   const src = ctx.createBufferSource()
   src.buffer = buf; src.loop = true
+  if (loopEnd > loopStart) { src.loopStart = loopStart; src.loopEnd = loopEnd }
   const g = ctx.createGain()
   g.gain.value = gain
   src.connect(g); g.connect(getWorldBus())
-  src.start(ctx.currentTime + at)
+  src.start(ctx.currentTime + at, from)
   return { src, gain: g }
 }
 
