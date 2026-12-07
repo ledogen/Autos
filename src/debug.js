@@ -148,6 +148,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
       'Springs & shocks': ['springsFront', 'springsRear', 'dampersFront', 'dampersRear', 'arbFront', 'arbRear', 'lift'],
       'Brakes': ['brakesFront', 'brakesRear'],
       'Lights': ['headlightL', 'headlightR'],
+      // From SLOTS' own flags, so a new power mod or bolt-on socket shows here with no edit (owner 2026-12-07: "how would i put a
+      // flywheel or cams on with the debug menu parts selector?")
+      'Power mods': Object.keys(SLOTS).filter(k => SLOTS[k].mod),
+      'Bolt-ons': Object.keys(SLOTS).filter(k => SLOTS[k].bolton),
     }
     for (const [group, sockets] of Object.entries(GROUPS)) {
       const f = selector.addFolder(group)
