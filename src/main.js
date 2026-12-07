@@ -11769,7 +11769,9 @@ function loop (t) {
     // FEAT-344: the recorded takes with a frame-level trigger — the pump motor bed, the shop's tools by day, the handbrake lever.
     setPumpMotor(fuelStop.isOpen)
     stepShopAmbience(serviceScreen.isOpen && shopAmbienceAt(_servicePoi?.type) && nightWeight(SKY_CYCLE.hour) < 0.5, frameTime)
-    if (!!vehicleState.handbrake !== _handbrakeWas) playHandbrake(_handbrakeWas = !!vehicleState.handbrake)
+    // Tracked always, heard only in play: the menu's stage truck parks with its handbrake on (stage.js) behind the held sim,
+    // and that flip played the lever over the menu (owner inbox 2026-12-07). Tracking it there keeps the menu close silent too.
+    if (!!vehicleState.handbrake !== _handbrakeWas) { _handbrakeWas = !!vehicleState.handbrake; if (heard) playHandbrake(_handbrakeWas) }
   }
 
   // PERF-16: throttle all HUD DOM + debug-canvas writes to ~10 Hz. These are human-readable readouts;
