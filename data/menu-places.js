@@ -40,7 +40,7 @@ export const MENU_PLACES = [
 export const MENU_CAM = { fov: 38, lensShiftMm: -4.5, rise: 0.35, ahead: 5.9, aside: 3.1, up: 1.45 }
 /**
  * The lens shift [mm of 35 mm film] for a W x H px window at UI zoom z (FEAT-365, DEC-647). The cut page (index.html
- * --wash-cut, 604 px at its widest, zoomed with the UI) is fixed in px, so a fixed shift let it cover the truck's nose at
+ * --wash-tear, 596 px at its widest (cap 604), zoomed with the UI) is fixed in px, so a fixed shift let it cover the truck's nose at
  * 1280 x 720. This keeps the truck's centre the reference frame's clearance right of the page: the reference is
  * MENU_CAM.lensShiftMm at 1600 x 900, zoom 1, and the clearance scales with the window height (the truck does: the fov is
  * vertical). three.js shifts the frustum by filmOffset / 35 of the near plane, so a fraction f of the frame width is
