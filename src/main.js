@@ -133,7 +133,7 @@ import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world
 import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
-import { ScenarioSystem } from './scenario.js'             // FEAT-62: countdown / gates / finish rules
+import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
@@ -1764,7 +1764,7 @@ const SELECTORS = {
   gearbox:      { name: 'gearbox',         opts: [['auto', 'automatic'], ['manual', 'manual']] },
   // FEAT-366: the paper scenario's route size, on its options page only (page state, never saved). Larry's card then shows no size picker.
   customers:    { name: 'customers', get opts () { return PAPER_PARAMS.tiers.map((n, i) => [i, `${n} papers`]) },
-                  show: () => SCENARIOS.find(d => d.id === document.getElementById('mm-setup-panel')?.dataset.opt)?.kind === 'paper',
+                  show: () => _scoDef()?.kind === 'paper',
                   get: () => _scnSize, set: (i) => { _scnSize = i } },
   steerAssist:  { name: 'steering assist', opts: [[true, 'on'], [false, 'off']] },
   oversteerAssist: { name: 'oversteer assist', opts: [[true, 'on'], [false, 'off']] },   // FEAT-338 (DEC-537)
@@ -1788,6 +1788,12 @@ const SELECTORS = {
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
+  // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
+  scnLaps:      { name: 'laps', opts: CIRCUIT_LAPS.map(n => [n, `${n}`]), show: () => _scoDef()?.kind === 'circuit',
+                  get: () => _circuitLaps, set: (n) => { _circuitLaps = n; _renderScoBoard() } },
+  scnReverse:   { name: 'layout', opts: [[false, 'forward'], [true, 'reverse']], show: () => _scoDef()?.kind === 'circuit',
+                  get: () => _circuitReverse, set: (r) => { _circuitReverse = r; _renderScoBoard() } },
 }
 /** FEAT-355: the UI size, percent. CSS zoom reads --ui-zoom; `data-ui-scale=big` (index.html) switches the re-flowed layouts on from 130 %. */
 function _applyUiScale (pct) {
@@ -1799,6 +1805,7 @@ window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs siz
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
 let _scnSize = 0   // FEAT-366: the customers row's rung (an index into PAPER_PARAMS.tiers); _startStory hands it to _paperSizeIdx
+let _circuitLaps = CIRCUIT_LAPS[0], _circuitReverse = false   // FEAT-363
 let _setupMode = 'story'   // FEAT-156: the new-game page's mode — 'story' | 'scenarios' | 'freeroam' | 'lab'
 function _fitGearbox (gearbox = _settings.gearbox) {
   fitTransmission(RANGER_PARAMS, vehicleState, gearbox === 'manual' ? 'm5odr1' : _STOCK_BOX)
@@ -1842,7 +1849,8 @@ function _cycleSelector (b, dir) {
   if (key === 'padLayout') _syncPadLayout()
   _renderSelectors()
 }
-for (const b of document.querySelectorAll('button.mm-sel')) {
+/** Wire a selector row's clicks (◂ / ▸ / a slider's bar). Rows built later (the scenario list's) call it too. */
+function _bindSelector (b) {
   b.addEventListener('click', (e) => {
     const bar = e.target.closest('.sel-bar')
     if (bar) {   // a slider's bar: jump to the notch under the pointer
@@ -1855,6 +1863,7 @@ for (const b of document.querySelectorAll('button.mm-sel')) {
     _cycleSelector(b, e.target.closest('.sel-prev') ? -1 : 1)
   })
 }
+for (const b of document.querySelectorAll('button.mm-sel')) _bindSelector(b)
 // A clicked button keeps focus, and a focused button turns Space — the brake — into another click.
 // None of the menu buttons may take it (the #job-cancel trick).
 for (const b of document.querySelectorAll('#main-menu button, #pause-menu button')) {
@@ -2002,6 +2011,9 @@ function _renderScenarioList () {
     const best = def.kind === 'paper'
       ? PAPER_PARAMS.tiers.map(n => [n, scenarioLeaderboard.best(`${def.id}:${n}`)]).filter(([, t]) => t != null)
           .map(([n, t]) => `${n}: ${formatTime(t)}`).join(', ') || null
+      : def.kind === 'circuit'   // FEAT-363: one board per (laps, layout)
+        ? CIRCUIT_LAPS.flatMap(n => [false, true].map(rev => [`${n}${rev ? ' reverse' : ''}`, scenarioLeaderboard.best(boardKey(def, n, rev))]))
+            .filter(([, t]) => t != null).map(([k, t]) => `${k}: ${formatTime(t)}`).join(', ') || null
       : (t => t != null ? formatTime(t) : null)(scenarioLeaderboard.best(def.id))
     b.innerHTML = `${def.name}<span class="mm-sub">${def.blurb}`
       + `${best != null ? ` &middot; best ${best}` : ''}</span>`
@@ -2015,18 +2027,24 @@ function _renderScenarioList () {
   list.appendChild(cube)
 }
 /** FEAT-366: a scenario click opens its options page (a sub-state of scenarios mode: data-opt on the setup panel). */
-function _openScenarioOptions (def) {
-  // The whole kept board, not one time (owner, 2026-12-06): top 5 with their gearbox; the paper round's best per tier.
+function _scoDef () { return SCENARIOS.find(d => d.id === document.getElementById('mm-setup-panel')?.dataset.opt) }
+/** The options page's board: the whole kept board, not one time (owner, 2026-12-06): top 5 with their gearbox; the paper
+ *  round's best per tier; a circuit's board for the laps and layout chosen (FEAT-363 boardKey). */
+function _renderScoBoard (def = _scoDef()) {
+  if (!def) return
   const rows = (def.kind === 'paper'
     ? PAPER_PARAMS.tiers.map(n => [`${n} papers`, scenarioLeaderboard.entries(`${def.id}:${n}`)[0]])
-    : scenarioLeaderboard.entries(def.id).slice(0, 5).map((e, i) => [i + 1, e])).filter(([, e]) => e)
-  document.getElementById('so-name').textContent = def.name
-  document.getElementById('so-blurb').textContent = def.blurb
+    : scenarioLeaderboard.entries(boardKey(def, _circuitLaps, _circuitReverse)).slice(0, 5).map((e, i) => [i + 1, e])).filter(([, e]) => e)
   document.getElementById('so-board').innerHTML = rows.length
     ? rows.map(([k, e]) => `<tr><td>${k}</td><td>${formatTime(e.elapsed)}</td><td class="mp-dim">${e.gearbox ?? ''}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`).join('')
     : '<tr><td class="mp-dim">no times yet</td></tr>'
+}
+function _openScenarioOptions (def) {
+  document.getElementById('so-name').textContent = def.name
+  document.getElementById('so-blurb').textContent = def.blurb
   _scnSize = 0
   document.getElementById('mm-setup-panel').dataset.opt = def.id
+  _renderScoBoard(def)
   _renderSelectors()
 }
 function _closeScenarioOptions () { delete document.getElementById('mm-setup-panel').dataset.opt }
@@ -2034,7 +2052,7 @@ document.getElementById('so-back')?.addEventListener('click', _closeScenarioOpti
 document.getElementById('so-start')?.addEventListener('click', () => {
   const def = SCENARIOS.find(d => d.id === document.getElementById('mm-setup-panel').dataset.opt)
   if (!def) return
-  if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def)
+  if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def, { laps: _circuitLaps, reverse: _circuitReverse })   // a trial ignores both
 })
 document.getElementById('mm-settings')?.addEventListener('click', () => _openSettings(false))
 document.getElementById('mm-settings-back')?.addEventListener('click', _closeSettings)
@@ -2423,7 +2441,7 @@ const map2d = new Map2D({
   // FEAT-211: the player's waypoint — { x, z, poly } with poly the line the GPS guides along (null while a job has the
   // guide: the waypoint is then only a pin), or null; and the drop / clear (null) from the map's input, true if it acted.
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
-    : _tutMapLeg(),   // DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
+    : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
   onWaypoint: (p) => !dialogueSystem.holding && _tutWaypointOk(p) && _setWaypoint(p),   // a dialogue over the map keeps its Enter
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
@@ -5278,6 +5296,7 @@ const _stray = new StrayGuide()   // BUG-260: one for every guided line (the tut
 
 /** The leg in play: the route its GPS would show and the door that route ends at (null door = the route's own end), or null. */
 function _tutLeg () {
+  if (scenarioSystem.isActive()) return _scnLeg?.route ? { base: _scnLeg.route, door: _scnLeg.door } : null   // FEAT-363
   if (_tutDrive()) { const base = _homeGuide(), door = _eveTarget(); return base && door ? { base, door } : null }
   // BUG-260: a running job's line follows the truck too (it was fixed at accept). A multi-drop and a demolition site
   // have their own re-planning guide (TourGuide) and a paper round its own (FEAT-63).
@@ -5304,15 +5323,18 @@ const _tutLine = base => _stray.line(base)   // DEC-475: no leg (undefined) with
 function _tutDetourTick () {
   _stray.tick(_tutLeg(), vehicleState.position, performance.now(), leg => {
     const r = _planFromTruck(leg.door ?? routeEndDoor(roadSystem, leg.base))
-    return r && leg.base.objective ? { ...r, objective: leg.base.objective } : r   // FEAT-218: the destination's own spot, for the turn arrow
+    return r && (leg.base.objective || leg.base.noRing) ? { ...r, objective: leg.base.objective, noRing: leg.base.noRing } : r   // FEAT-218: the destination's own spot, for the turn arrow (FEAT-363: and a gate's no-ring)
   })
 }
 
-/** The shortest line by road from the truck's own road point to `door` (a POI, or anything with its { id, aId, bId, s }), or null. */
+/** The shortest line by road from the truck's own road point to `door` (a POI, or anything with its { id, aId, bId, s }), or null.
+ *  FEAT-363: `nearerEnd` counts the stretch from the truck out to each end of its road. `nearest` alone did not, so a truck
+ *  near one end of a long road was sent out the far end when the door sat just past it (the hillside circuit's gate 3 → 4:
+ *  245 m back round the loop instead of 93 m on through the junctions; test/scenario-route.mjs). */
 function _planFromTruck (door) {
   const from = roadOrigin(roadSystem, vehicleState.position)
   return from && door && missionSystem.planOffer(from, { rng: Math.random,
-    dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true } })
+    dest: { kind: 'poi', pois: [door], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
 }
 
 // ── FEAT-211 landing 3: the custom waypoint ─────────────────────────────────────────────────────────
@@ -5824,6 +5846,7 @@ gpsSystem = new GpsSystem(scene, {
     // of beating it (owner, 2026-08-11). The clock measuring a different line is the REASON the
     // guidance must be optimal rather than faithful. Par itself never moves — see paper-route.js
     // line() for why route and guide are two objects.
+    if (scenarioSystem.isActive()) return _tutLine(_scnGuide())   // FEAT-363 (DEC-645): a scenario's line to its next gate
     if (paperRouteSystem?.isCarrying()) return paperRouteSystem.gpsLine()   // FEAT-266: the leg to the next house on the tour
     const s = missionSystem?.state
     // 'staging' counts: that is precisely when a POI job wants guidance, because the reason the
@@ -9443,13 +9466,33 @@ const _scnColMat = {
   gate:   _ringMat(0x2fe6ff, 0.55),
   finish: _ringMat(0xff3030, 0.6),
 }
+// FEAT-363 (DEC-645, owner 2026-12-06: "We need GPS that guides you to the next marker"): while a run is live the GPS (the
+// chevrons and the map line a job uses) guides from the truck to scenarioSystem.nextGate(), re-planned as each line is
+// passed. Nothing new: the waypoint's one-stop planner (_planFromTruck) and its stray re-plan (_tutLeg). Every gate
+// scenario, circuit or trial (a paper round has its own guide). noRing: the gate's light columns are its mark.
+let _scnLeg = null   // { gate, door, route }: the line to the gate nextGate() names
+function _scnGuide () {
+  const gate = scenarioSystem.nextGate()
+  if (gate !== _scnLeg?.gate || (gate && !_scnLeg.route)) {   // a failed plan (truck off every road) retries next frame
+    const o = gate && roadOrigin(roadSystem, gate), door = o && { ...o, id: 'scenario-gate' }, r = door && _planFromTruck(door)
+    _scnLeg = gate && { gate, door, route: r?.segments?.length ? { ...r, noRing: true } : null }
+  }
+  return _scnLeg?.route ?? null
+}
+/** The map's pin and line for the next gate (the tutorial leg's shape, fixed: no waypoint to clear). */
+function _scnMapLeg () {
+  const r = _tutLine(_scnGuide())
+  return r && { x: _scnLeg.gate.x, z: _scnLeg.gate.z, poly: r.poly ?? null, fixed: true }
+}
 initScenarioView({ scenarioSystem, scenarioLeaderboard, paperRouteSystem, scene, _scnColMat, _groundSampleY, getRoadSystem: () => roadSystem, getPaperScenario: () => _paperScenario, getPaperSizeIdx: () => _paperSizeIdx })   // QUAL-38 step 6: after everything it receives exists
 function _nextFrame () { return new Promise(res => requestAnimationFrame(() => res())) }
 
-/** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. */
-async function _startScenario (def) {
+/** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. `opts` = a circuit's
+ *  { laps, reverse } (FEAT-363); a reversed circuit seats on its own grid, `spawnReverse`. */
+async function _startScenario (def, opts = {}) {
   _fitGearbox(_settings.gearbox)   // FEAT-366: the options page's box (timed scenarios used to drive whatever was fitted)
   _runGearbox = _settings.gearbox
+  const sp = opts.reverse && def.kind === 'circuit' ? def.spawnReverse : def.spawn
   _enterStageLoad(`loading ${def.name}\u2026`)
   await _worldReady
   if (scenarioSystem.isActive()) _exitScenario()
@@ -9462,13 +9505,13 @@ async function _startScenario (def) {
     applyWorld(WORLD_PRESETS.classic)   // FEAT-41: a scenario is authored on (and timed against) Classic
     if (!_isWorldLoaded(def.seed)) await applyWorldSeed(def.seed)
     // AFTER the reseed: applyWorldSeed clears the override, and the rebuild's own reseat runs first.
-    _spawnOverride = { align: true, x: def.spawn.x, z: def.spawn.z, heading: def.spawn.heading, drop: 0 }
+    _spawnOverride = { align: true, x: sp.x, z: sp.z, heading: sp.heading, drop: 0 }
     await _seatOnStreamedGround()
   } finally {
     _exitStageLoad()
   }
   _buildScenarioColumns(def)
-  scenarioSystem.enter(def)
+  scenarioSystem.enter(def, opts)
 }
 
 /**
@@ -9501,7 +9544,7 @@ let _scenarioRestarting = false
 async function _restartScenario () {
   if (!scenarioSystem.isActive() || _scenarioRestarting) return
   _hidePauseMenu()
-  const sp = scenarioSystem.def.spawn
+  const sp = scenarioSystem.spawn
   const far = Math.hypot(vehicleState.position.x - sp.x, vehicleState.position.z - sp.z) > SCENARIO_QUICK_RESTART_M
   if (far) {
     _scenarioRestarting = true
@@ -10374,6 +10417,8 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
 window.__roadSigns = () => _roadSigns   // dev handle — FEAT-72's sheet reads where the region's signs stand
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
+window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
+window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed
 runLog.bind({ vs: vehicleState, day: daySystem, econ: economySystem, inv: inventorySystem, parts: partsSystem, damage: damageModel, play: () => _playedS, seed: () => _seedString, mode: () => _gameMode, onRoad: _truckOnRibbon, settings: () => ({ ..._settings, runGearbox: _runGearbox, runWorld: _runWorld }) })   // FEAT-242
 
 /** The run is over (FEAT-146's endings call this): delete its save and write it no more. */
@@ -11724,6 +11769,7 @@ function loop (t) {
     if (scenarioSystem.state === 'countdown' || scenarioSystem.state === 'running') {
       _renderScenarioUI()
       _seatScenarioColumns()
+      _tutDetourTick()   // FEAT-363: the line to the next gate is re-planned from the truck after a wrong turn (BUG-260's StrayGuide)
     }
 
     // Story mode (beta): the countdown digit and the elapsed/distance readout are live values,

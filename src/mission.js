@@ -1171,12 +1171,20 @@ export class MissionSystem {
                 // FEAT-89: `nearest` takes the closest candidate over BOTH exits (a multi-drop's next stop), by road
                 // from the exit node. FEAT-292 (DEC-424): `nearerEnd` (a requisition line) takes it over both exits by
                 // the whole drive, the stretch from the POI out to that exit included: the nearer end of its road.
-                const headM = (ex) => {
-                    if (!dest.nearerEnd || !se) return 0
-                    const off = se.arcOffset ?? 0, L = se.arcLength ?? se.centerline.length, p = posOf.get(ex)
-                    const pE = se.centerline.pointAt(off + L), pS = se.centerline.pointAt(off)
+                // FEAT-363: …and the stretch IN, from the destination's entry node to it (tailM), which also picks that
+                // entry. Without it a truck's re-plan to a door just past the far end of its own long road (a circuit
+                // gate) went in from the door's other end, round the whole loop. A one-node destination (the camp, at
+                // the wall) has no choice of entry, so a requisition line is unchanged.
+                const endM = (ed, k, s) => {   // arc along `ed` from its end at node k to arc s
+                    const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length, p = posOf.get(k)
+                    const pE = ed.centerline.pointAt(off + L), pS = ed.centerline.pointAt(off)
                     const s1 = Math.hypot(pE.x - p.x, pE.z - p.z) < Math.hypot(pS.x - p.x, pS.z - p.z) ? off + L : off
-                    return Math.abs(s1 - Math.max(off, Math.min(off + L, anchor.s)))
+                    return Math.abs(s1 - Math.max(off, Math.min(off + L, s)))
+                }
+                const headM = (ex) => dest.nearerEnd && se ? endM(se, ex, anchor.s) : 0
+                const tailM = (q, k) => {
+                    const ed = dest.nearerEnd && posOf.has(k) && road.edgeParData(q.aId, q.bId)
+                    return ed ? endM(ed, k, q.s) : 0
                 }
                 let near = null
                 for (const [ex, other] of pair) {
@@ -1190,7 +1198,7 @@ export class MissionSystem {
                         // inner). Every roster POI and customer already sits on an edge with both nodes
                         // on (poi.js build / buildHouses), so this admits the camp and nothing else.
                         if ((!adj.has(qa) && !adj.has(qb)) || edgeKey(qa, qb) === srcEdge) continue
-                        const da = c.dist.get(qa) ?? Infinity, db = c.dist.get(qb) ?? Infinity
+                        const da = (c.dist.get(qa) ?? Infinity) + tailM(q, qa), db = (c.dist.get(qb) ?? Infinity) + tailM(q, qb)
                         const entry = da <= db ? qa : qb
                         const d = Math.min(da, db)
                         // BUG-225: an UNREACHABLE destination is not a candidate. A requisition line's band is

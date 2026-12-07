@@ -12,8 +12,9 @@
 // gates standing in a field. If it fails, re-extract the poses; do not loosen the gate.
 //
 // Fields:
-//   kind              — 'trial' (default: the gates below) or 'paper' (the paper route at Larry's: no poses,
-//                       the world's own POIs place it; main.js _startPaperScenario)
+//   kind              — 'trial' (default: the gates below), 'paper' (the paper route at Larry's: no poses,
+//                       the world's own POIs place it; main.js _startPaperScenario) or 'circuit' (FEAT-363: laps of a
+//                       closed loop, the rules in src/scenario.js)
 //   id, name, blurb   — menu text; id is also the leaderboard key, so never rename a shipped one
 //   seed              — world seed STRING, exactly what the seed prompt would take
 //   spawn             — truck pose at load / restart {x, z, heading}
@@ -22,6 +23,10 @@
 //   finish            — the red finish columns; crossing them ends the run
 //   gateHalfWidth     — m from the centerline to each column (road half-width 5 + most of the 2.5 m
 //                       shoulder). The crossing test is gateHalfWidth + GATE_SLACK_M (src/scenario.js).
+// A circuit has no start or finish: gates[0] IS the start/finish line, the gates run in order round the loop and
+// the last leads back to gates[0]. Every heading faces the FORWARD lap direction; reverse is derived (heading + π,
+// gates driven backwards). `spawn` is the forward grid, `spawnReverse` the reverse one: each just behind the line
+// on its own side, facing its own lap direction. The lap count is picked on the menu (CIRCUIT_LAPS).
 
 export const SCENARIOS = [
   {
@@ -90,6 +95,29 @@ export const SCENARIOS = [
       { x:  347.83, z:  136.59, heading:  1.7805 },   // the run in to the tackle shop
     ],
     finish: { x:  229.92, z:  120.28, heading:  1.0549 },   // the tackle shop's frontage
+  },
+  {
+    // FEAT-363 (owner 2026-12-04: "the tiny circuit on 3536081374 that encircles the point 1324 - 570"). The shortest
+    // road loop round (1324, -570), the same road in free roam and story: 338 m, three graph edges, two 3-way junctions
+    // 32 m apart at its south-east corner (legs out: west from (1316, -543), south-east from (1345, -529)), 23 m of
+    // climb a lap, tightest bend R 13 m (through the south-east junction), a stream bank under the east side. Forward
+    // runs clockwise on the map. The line sits mid-way along the west side's 50 m straight, 102 m from either
+    // junction, 21 m of deck plus level runoff. Poses extracted headless from the routed road.
+    kind: 'circuit',
+    id: 'hillside-short-circuit',   // DEC-645 (owner 2026-12-06): renamed before landing; permanent from here (the board key)
+    name: 'hillside short circuit',
+    blurb: '1,100 ft round, 75 ft of climb a lap, 3, 5 or 7 laps, either way round',
+    seed: '3536081374',
+    gateHalfWidth: 7,
+    spawn:        { x: 1287.95, z: -614.41, heading: -0.4395 },   // 10 m behind the line, clockwise
+    spawnReverse: { x: 1298.45, z: -635.80, heading:  2.6779 },   // 10 m behind the line, anticlockwise
+    gates: [
+      { x: 1293.12, z: -625.14, heading: -0.4633 },   // the start/finish line
+      { x: 1334.45, z: -652.92, heading: -2.5536 },   // just past the north hairpin
+      { x: 1365.67, z: -594.08, heading: -3.1391 },   // the east side, on the stream bank
+      { x: 1357.79, z: -555.44, heading:  2.7432 },   // before the junctions
+      { x: 1290.45, z: -565.39, heading:  0.6849 },   // the west bend, back towards the line
+    ],
   },
   {
     // FEAT-62's drafted first scenario, the paper route (FEAT-61) on the owner's seed-90 world. Owner 2026-11-06:
