@@ -69,7 +69,7 @@ body:has(#svc-screen.open) #quickjob-btn, body:has(#svc-screen.open) #cluster,
 body:has(#svc-screen.open:not(.store)):not(.map-open) #hud-dock { visibility: hidden; }
 /* FEAT-300 (owner 11-19: "at the joint it should show your hunger, sleep and the time"): a storefront's shop is where you
    choose what to eat, so the dock (energy, hunger, the wallet's clock) stays. DEC-573: in its own corner, the card below it. */
-#svc-screen.store { --svc-top: max(10%, 108px); }   /* DEC-573: the dock stays in the corner (above the card, z 96); the card starts beneath it (dock bottom = 100 px, 14 + 86) */
+#svc-screen.store { --svc-top: max(10%, var(--dock-b, 108px)); }   /* DEC-573: the dock stays in the corner (above the card, z 96); the card starts beneath it. BUG-307: at the dock's MEASURED bottom (main.js setDockB --dock-b); the old fixed 108 px assumed a 100 px dock, and FEAT-356's four-line block reaches ~157 px, over the card's head (its jobs button) */
 body:has(#svc-screen.open.store):not(.map-open) #hud-dock { z-index: 96; }
 /* …only the readouts: the icon column (park badge, hold-B hint) and the start-the-truck hint are off; the card has its own Back. */
 body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen.open.store) #ignition-hint { display: none !important; }
