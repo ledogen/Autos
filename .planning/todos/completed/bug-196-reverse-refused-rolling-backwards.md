@@ -1,7 +1,7 @@
 ---
 id: BUG-196
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-11-17
 source: owner, 2026-11-17 (inbox 20261117110130-qnfh) — "When you're already rolling backwards in first gear, it's really hard to switch into reverse. I think it prevents you from making the shift."
@@ -12,7 +12,7 @@ lane: B
 # BUG-196: The manual refuses reverse while rolling backwards
 
 ## Next steps
-On main since 2026-11-17 (742cc263). Left: the owner drive: roll backwards slowly in 1st and press R, expect R to engage. At 18 mph forward R must still refuse.
+Closed 2026-12-07: the owner drove the fix on main (card bug-drives-1201, "done", none listed as failing).
 
 ## Summary
 The manual gearbox refused R at any speed above 2 km/h in EITHER direction, so a truck rolling back on a hill in 1st
@@ -37,3 +37,4 @@ rest in either direction. That is the owner's call.
 ## Log
 - 2026-11-17: fixed 60cfe72b (land/machine-1117). manual-gearbox green; fingerprint-physics identical.
 - 2026-12-01 — reconciled against main: 742cc263 merged land/machine-1117 on 2026-11-17.
+- 2026-12-07: owner drive on card bug-drives-1201: "done", nothing listed as still failing. Closed.

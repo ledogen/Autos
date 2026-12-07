@@ -1,7 +1,7 @@
 ---
 id: BUG-279
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-11-28
 source: owner, tracker inbox 2026-11-28
@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-279: A frame freeze, then the firewood explodes out of the bed
 
 ## Next steps
-On main since 2026-11-28 (a0ea5338). Left: the owner drive: haul a load over rough ground (crests, ditch lips) and expect the load to stay in the bed with no freeze and spill. The headless strike is one plausible match for the report, not a replay of it.
+Closed 2026-12-07: the owner drove the fix on main (card bug-drives-1201, "done", none listed as failing).
 
 ## Summary
 Owner: "I was playing a game and I had a glitch where it looked like the car momentarily froze but the firewood in the bed kept moving then when the game caught up the firewood was outside of the truck and it exploded all over the place which cost me the mission. This sort of instability is unacceptable."
@@ -63,3 +63,4 @@ src/physics-engine.js, src/debris.js, test/cargo-park.mjs, test/gates.mjs
 - 2026-11-28 — gates: run-all --serial on the changed paths 49/49 green (cdp-smoke/pad-e2e held back); fingerprint-physics
   vs main ALL IDENTICAL (no riders there, and an unparked step never moves one). Unverified: the owner's incident itself.
 - 2026-12-01 — reconciled against main: a0ea5338 merged land/bug-279-cargo-freeze on 2026-11-28.
+- 2026-12-07: owner drive on card bug-drives-1201: "done", nothing listed as still failing. Closed.

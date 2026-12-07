@@ -1,7 +1,7 @@
 ---
 id: BUG-197
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-17
 source: owner, 2026-11-17 (inbox 20261117100118-7hbf) — "If you add a repair to your cart And then go and move the repair slider again. It shouldn't add a second operation, it should just correct the first one. For example, if I'm 30 cents short on a repair, I should be able to just go straight back to the repair bar, nudge it a couple clicks left, hit select again, and then it should fix the price."
@@ -12,7 +12,7 @@ lane: B
 # BUG-197: Re-selecting a repair adds a second cart line instead of correcting the first
 
 ## Next steps
-On main since 2026-11-17 (742cc263). Left: the owner look: at a service center move the repair slider to a new target and expect one cart line at the new price.
+Closed 2026-12-07: the owner drove the fix on main (card bug-drives-1201, "done", none listed as failing).
 
 ## Summary
 One cart line per part repair: re-selecting a repair that is already on the cart replaces its line at the new target.
@@ -36,3 +36,4 @@ bar, its targets and its price start from the line's `from` (`targets`/`ownedTar
 ## Log
 - 2026-11-17: fixed db1209de (land/machine-1117). service gate green. The screen path is not driven by a gate (the smoke covers main).
 - 2026-12-01 — reconciled against main: 742cc263 merged land/machine-1117 on 2026-11-17.
+- 2026-12-07: owner drive on card bug-drives-1201: "done", nothing listed as still failing. Closed.

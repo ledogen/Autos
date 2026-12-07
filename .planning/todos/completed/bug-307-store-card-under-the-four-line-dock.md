@@ -1,7 +1,7 @@
 ---
 id: BUG-307
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-07
 source: owner, chat 2026-12-07 — "the jobs button on a farm was covered by the wallet ui element"
@@ -34,3 +34,4 @@ Fix: `--svc-top: max(10%, var(--dock-b, 108px))`. `--dock-b` is the dock's measu
 ## Log
 - 2026-12-07: minted from the owner's chat note; fixed by the orchestrator on land/bug-307-shop-under-dock.
 - 2026-12-07: same branch, the owner's second note: "put the accepted stamp on the left so it goes on the job card instead of on the dash cluster". `src/job-card.js` `_stampAccepted` now inks the stamp on `#job-block` (top left) two frames after the accept; where the block stays hidden (a shop still open) it falls back to where the offer card stood. DEC-650.
+- 2026-12-07: landed a73962ba (with DEC-650, the stamp on the job card); main-check green (gates, smoke on rerun: rockslide one-off flake, pad). Closed.

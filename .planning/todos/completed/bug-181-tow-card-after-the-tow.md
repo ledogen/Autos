@@ -1,7 +1,7 @@
 ---
 id: BUG-181
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-11-15
 source: owner, 2026-11-15 — "the "tow takes you to the nearest auto shop" card landed after i got towed."
@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-181: The tutorial's tow card landed after the tow
 
 ## Next steps
-On main since 2026-11-15 (e9f04b96). Left: the owner drive: replay the worst day's tow and expect the tow card first, then the recovery menu when the card ends.
+Closed 2026-12-07: the owner drove the fix on main (card bug-drives-1201, "done", none listed as failing).
 
 ## Summary
 In the tutorial's flat-tire leg, mom's "The tow takes you to the nearest auto shop" card (`tut-tow`) is meant to be read
@@ -37,3 +37,4 @@ so it never shows again. `_towTo` / `_updateParkTriggers` untouched.
 ## Log
 - 2026-11-15: f26b0d77 on land/clock-1116. SMOKE_STEPS=boot,opening PASS (opening 127 s).
 - 2026-12-01 — reconciled against main: e9f04b96 merged land/clock-1116 on 2026-11-15; the branch name no longer exists.
+- 2026-12-07: owner drive on card bug-drives-1201: "done", nothing listed as still failing. Closed.
