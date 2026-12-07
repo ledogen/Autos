@@ -6,10 +6,11 @@
  * Roads, water, trees, props and the player's quality level come with it. The roads in view are the same at
  * any road-planner radius from 100 to 1000 m (FEAT-365 measured), so the place does not move with quality.
  *
- * The owner has picked: row 0 ("My favorite is 3930", chat 2026-12-06, DEC-639), the default. Rows 1..2 stay behind `?menuplace=<row>`.
- * They were the candidates FEAT-365 found with a pure-node scan of the
- * seed's roads, ponds and tree scatter (the menu world is a free-roam world: no POIs). All rows share ONE seed, so the menu world is one build whichever row is shown. Every row is clear
- * of trees and collidable props within 6 m of the truck and within 1.5 m of the camera's line to it.
+ * The owner has picked: row 0, the owner's own place capture beside the hillside short circuit (chat 2026-12-06, DEC-646; the
+ * same seed as that scenario, data/scenarios.js). Rows 1..3 stay behind `?menuplace=<row>`: the earlier pick (DEC-639) and the
+ * candidates FEAT-365 found with a pure-node scan of the `roamer` seed's roads, ponds and tree scatter (the menu world is a
+ * free-roam world: no POIs). Rows 1..3 are clear of trees and collidable props within 6 m of the truck and within 1.5 m of the
+ * camera's line to it.
  *
  *   seed     what a player would type (parseWorldSeed: text or a number)
  *   x, z     world metres (north = -Z, east = +X, as the map draws it)
@@ -17,6 +18,9 @@
  *   hour     the sky clock while the menu is up (sky.js setTimeOfDay)
  */
 export const MENU_PLACES = [
+  // The owner's capture (autos-capture-1796626290905, 2026-12-06): truck at 1278.5, -611.1, quaternion yaw 153.2 deg = heading 207,
+  // the sky at 12:00 as captured. The circuit's centre (1324, -570) is 60 m off.
+  { seed: '3536081374', x: 1278.5, z: -611.1, heading: 207, hour: 12.0, note: 'hillside by the short circuit, midday (owner capture)' },
   // Parked 6-14 m off a road, parallel to it; the land falls ~5 deg away within 100 m, horizon 4 deg high: the long view.
   // (Was -108, -192: a tree stood 3.6 m from the truck, through the cab in the picture.)
   { seed: 'roamer', x: 636, z: -468, heading: 66, hour: 18.0, note: 'roadside pull-out, long view, evening' },

@@ -158,7 +158,7 @@ async function sceneBody (name, client, js, H) {
       await goto('seed=roamer&nomenu=1')
       if (!await until(() => js('window.__rsReady === true'), 180000)) throw new Error('free roam never ready')
       await size()
-      const P0 = MENU_PLACES[0]
+      const P0 = MENU_PLACES[1]   // the roamer place (row 0 is on another seed since DEC-646)
       const road = await js(`(() => { const n = window.__roadSys().queryNearest(${P0.x}, ${P0.z}, 40); if (!n) return null
         const h = Math.atan2(-n.tangent.x, -n.tangent.z); window.__seated = false; window.__teleport(n.point.x, n.point.z, h, 0.3).then(() => { window.__seated = true })
         return { x: n.point.x, z: n.point.z } })()`)

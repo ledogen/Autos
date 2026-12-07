@@ -1,6 +1,6 @@
 ---
 id: DEC-639
-status: standing
+status: superseded
 decided: 2026-12-06
 area: ui
 governs: FEAT-365, data/menu-places.js, menu scene
