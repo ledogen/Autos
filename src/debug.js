@@ -33,6 +33,7 @@ import { resolveBuild } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
 import { THROW_PARAMS } from './throw.js'                      // FEAT-61 Phase F: throw feel
+import { STARTER_TRIM } from './engine-audio.js'   // BUG-294: the starter takes' start trims, tuned by ear
 import { BOSS } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the charge's starting values, tuned live
 import { PAPER_PARAMS, RR_PARAMS } from './paper-route.js'     // FEAT-61 Phase F: payout + re-plan
 import { DAMAGE_PARAMS, TRACKS, TRACK_IDS } from './damage.js' // SM-3: component condition model
@@ -390,6 +391,8 @@ export function initDebug (params, callbacks = {}, options = {}) {
   driveFolder.add(params, 'engineChaseBrightDb', 0, 30, 1).name('Chase Engine Bright (dB)')
   driveFolder.add(params, 'engineChaseBoomDb', -18, 6, 1).name('Chase Engine Boom (dB)')
   driveFolder.add(params, 'starterAudioLevel', 0, 1, 0.05).name('Starter Volume')
+  driveFolder.add(STARTER_TRIM, 'chugLeadS', 0, 0.079, 0.001).name('Starter chug skip (s)')    // BUG-294: where the chug loop starts
+  driveFolder.add(STARTER_TRIM, 'catchLeadS', 0, 0.4, 0.005).name('Starter catch skip (s)')  // BUG-294: how much of the catch take's head is cut
   driveFolder.add(params, 'engineAudioCompRatio', 1, 8, 0.5).name('Engine Compression (ratio)')
   // Tire-slip audio (src/tire-audio.js) — read live every frame, no rebuild needed.
   driveFolder.add(params, 'tireAudioEnabled').name('Tire Audio')

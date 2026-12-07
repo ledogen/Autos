@@ -626,13 +626,13 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // to 60 ms, and the FIRST CHUG (rms -30 dB, 12 dB up) at ~58 ms = 13 ms into the chug loop. The head (0-45 ms) is that
 // hum, -53 dBFS at the bus, inaudible under the chugs, and is no longer played. The loop starts 12 ms in, so the first
 // chug lands on the press; its second pass wraps to 0 (the loop is 0-80 ms, join jump 0.00 of one sample step).
-const CHUG_LEAD_S = 0.012
 // BUG-294 (owner 2026-12-06, DEC-633 follow-up): the catch take is cut 125 ms into the original, where the crank was
 // still chugging. Measured (1 ms rms): 0-99 ms is the starter's last chugs (-30 dB), the FIRE jumps -33 -> -14 dB at
 // 100 ms. playCatchAudio runs on the sim's catch (RPM 400 -> 900), so the fire arrived 100 ms late and the first
 // chug was heard as the catch. Start the take at the fire. Constant: the crank length (0.25-2.0 s by wear) is
 // already spent by the time the take starts, so nothing here follows damage.
-const CATCH_LEAD_S = 0.100
+// Both trims live in STARTER_TRIM so the debug panel (Drive → Starter trim) can move them by ear; the next start uses them.
+export const STARTER_TRIM = { chugLeadS: 0.012, catchLeadS: 0.100 }
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
 const STARTER_LEVEL = 0.35    // default starter-motor level slider (STARTER_GAIN_DB below is its level)
 // Both crank layers play no slower than this. The crank spins up from 0 in the first ~100 ms, and
@@ -664,7 +664,7 @@ export function startCrankAudio (rpm = STARTER_REF_RPM) {
   if (!enabled || !getAudioContext(false) || !audioClockLive()) return
   if (starterLoop) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
   if (crankOn) return
-  starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), from: CHUG_LEAD_S })
+  starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), from: STARTER_TRIM.chugLeadS })
   crankOn = !!starterLoop   // takes not decoded yet: try again next frame
 }
 
@@ -697,7 +697,7 @@ function _noiseHit (at, dur, type, freq, Q, peak) {
  * be what tells them they can let go. The idle drone fades in behind it on its own.
  */
 export function playCatchAudio () {
-  if (enabled) playSample('engine/starter-3-catch', { gain: starterGain(), jitter: false, from: CATCH_LEAD_S })
+  if (enabled) playSample('engine/starter-3-catch', { gain: starterGain(), jitter: false, from: STARTER_TRIM.catchLeadS })
 }
 
 /** The key turned off (not a stall: that has no take yet). The recorded Tacoma cut, before its evap-pump screech. */
