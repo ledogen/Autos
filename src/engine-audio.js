@@ -609,10 +609,9 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 //
 // STARTER: two recorded layers. The ENGINE being dragged over compression is the engine-sim crank take
 // (updateBake above, through the exhaust like every other loop). The STARTER MOTOR itself is the owner's
-// Tacoma cold-start recording (FEAT-344, cut in three on the FEAT-120 card): two chugs LOOPED from the press
-// for as long as the crank lasts (starter-2-chugs; the spin-up hum before them, starter-1-crank-head, is not played; the crank time
-// is the game's: ignitionCatchTime 0.25 s new → 2.0 s worn), then the catch and flare (starter-3-catch,
-// playCatchAudio). The loop plays at playbackRate = rpm / STARTER_REF_RPM, so it tracks the live crank
+// Tacoma cold-start recording (FEAT-344), ONE take (starter-take, BUG-294: STARTER_TRIM below): its crank LOOPED from the
+// press for as long as the crank lasts (the crank time is the game's: ignitionCatchTime 0.25 s new → 2.0 s worn), then the
+// same take from its catch point (playCatchAudio). The loop plays at playbackRate = rpm / STARTER_REF_RPM, so it tracks the live crank
 // speed. main.js hands in the STARTER's speed, not the engine's: past starterFreeRPM the overrunning
 // clutch lets go, so grinding a running engine stays at the starter's free speed.
 // ponytail: STARTER_REF_RPM is a guess at the Tacoma's crank speed (nobody measured the take); retune
@@ -621,29 +620,25 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // The pinion-out click on release stays synthesized. Key-off is the recorded keyoff take
 // (playKeyOffAudio); the coast-down rows in updateBake carry on underneath it.
 
-// BUG-294 (owner 2026-12-04: "retrim the starter sample. To my ear the sound of it starting to crank is after the
-// beginning of the clip"). Measured on the Tacoma take (5 ms rms): 10 ms of digital silence, then a -42 dB spin-up hum
-// to 60 ms, and the FIRST CHUG (rms -30 dB, 12 dB up) at ~58 ms = 13 ms into the chug loop. The head (0-45 ms) is that
-// hum, -53 dBFS at the bus, inaudible under the chugs, and is no longer played. The loop starts 12 ms in, so the first
-// chug lands on the press; its second pass wraps to 0 (the loop is 0-80 ms, join jump 0.00 of one sample step).
-// BUG-294 (owner 2026-12-06, DEC-633 follow-up): the catch take is cut 125 ms into the original, where the crank was
-// still chugging. Measured (1 ms rms): 0-99 ms is the starter's last chugs (-30 dB), the FIRE jumps -33 -> -14 dB at
-// 100 ms. playCatchAudio runs on the sim's catch (RPM 400 -> 900), so the fire arrived 100 ms late and the first
-// chug was heard as the catch. Start the take at the fire. Constant: the crank length (0.25-2.0 s by wear) is
-// already spent by the time the take starts, so nothing here follows damage.
-// Both trims live in STARTER_TRIM so the debug panel (Drive → Starter …) can move them by ear; the next start uses them.
-// The shifts (owner 2026-12-06: "add a delay/advance slider for both sounds") move each take in time, + later, − earlier:
-// the chug loop cannot start before the press, so its advance skips further in; the catch's advance plays it that long
-// before the sim's catch (main.js, from the crank clock), its delay that long after.
-export const STARTER_TRIM = { chugLeadS: 0.012, catchLeadS: 0.100, chugShiftS: 0, catchShiftS: 0 }
+// BUG-294 (owner 2026-12-06: "the looped portion is so early in the recording that it isnt even cranking. the only cranking i
+// hear is after the engine catches because it plays the rest of the sample"). The old cut (a 45 ms head, an 80 ms loop from
+// 45 ms, the catch from 125 ms) took its loop from the faint lead-in. Measured on the whole take (Tacoma, ZOOM0128 from
+// 27.25 s; 5 ms rms): faint -45..-35 dB to 230 ms; the starter bites at 235 ms (-13 dB); periodic chugs every ~110 ms from
+// ~520 ms (peaks 590, 700, 810 ms: ~9 Hz, a V6 cranking near 180 rpm); steady from ~880 ms (the catch), fading by 1.7 s.
+// So the game now plays ONE take, `engine/starter-take` (the whole 1.75 s), and every point in it is a dial (seconds into the
+// take, tuned by ear in the debug panel): the crank plays from crankFromS into the loop window loopStartS..loopEndS and loops
+// it while the key is held; the catch plays the take from catchFromS. The shifts move each in time, + later, − earlier: the
+// crank cannot start before the press, so its advance skips further in; the catch's advance plays it that long before the
+// sim's catch (main.js, from the crank clock), its delay that long after.
+export const STARTER_TRIM = { crankFromS: 0.585, loopStartS: 0.585, loopEndS: 0.805, catchFromS: 0.880, chugShiftS: 0, catchShiftS: 0 }
 // BUG-294 (owner 2026-12-06: "something seriously aint right with the starter sounds. start from bare bones and just bring in
 // one sound. i can help time it"): every layer of a start, switchable in the debug panel. Bare bones = the chug loop alone,
 // at its recorded speed; the others come back one at a time as the owner times them. The running engine is not a layer here.
-//   chugs      the Tacoma crank recording, looped while the key is held at START
+//   chugs      the take's crank, looped (the loop window) while the key is held at START
 //   chugRate   the loop's speed follows the crank rpm (floor CRANK_SOUND_FLOOR_RPM); off = always its recorded speed
 //   crankRows  the engine-sim motoring rows (the 'tick') under the crank
 //   pinion     the synthesized click when the key is released off START
-//   catchTake  the Tacoma catch recording on the sim's catch
+//   catchTake  the take from its catch point, on the sim's catch
 export const STARTER_LAYERS = { chugs: true, chugRate: false, crankRows: false, pinion: false, catchTake: false }
 const STARTER_REF_RPM = 200   // crank rpm at which the starter loop plays at its recorded speed
 const STARTER_LEVEL = 0.35    // default starter-motor level slider (STARTER_GAIN_DB below is its level)
@@ -677,8 +672,9 @@ export function startCrankAudio (rpm = STARTER_REF_RPM) {
   if (starterLoop && STARTER_LAYERS.chugRate) setT(starterLoop.src.playbackRate, Math.max(CRANK_SOUND_FLOOR_RPM, rpm) / STARTER_REF_RPM, ctx.currentTime, 0.02)
   if (crankOn) return
   if (STARTER_LAYERS.chugs) {
-    const sh = STARTER_TRIM.chugShiftS
-    starterLoop = loopSample('engine/starter-2-chugs', { gain: starterGain(), at: Math.max(0, sh), from: STARTER_TRIM.chugLeadS + Math.max(0, -sh) })
+    const T = STARTER_TRIM, sh = T.chugShiftS
+    starterLoop = loopSample('engine/starter-take', { gain: starterGain(), at: Math.max(0, sh), from: Math.min(T.loopEndS - 0.005, T.crankFromS + Math.max(0, -sh)),
+      loopStart: T.loopStartS, loopEnd: T.loopEndS })
     if (!starterLoop) return   // takes not decoded yet: try again next frame
   }
   crankOn = true
@@ -713,7 +709,7 @@ function _noiseHit (at, dur, type, freq, Q, peak) {
  * be what tells them they can let go. The idle drone fades in behind it on its own.
  */
 export function playCatchAudio () {
-  if (enabled && STARTER_LAYERS.catchTake) playSample('engine/starter-3-catch', { gain: starterGain(), jitter: false, at: Math.max(0, STARTER_TRIM.catchShiftS), from: STARTER_TRIM.catchLeadS })
+  if (enabled && STARTER_LAYERS.catchTake) playSample('engine/starter-take', { gain: starterGain(), jitter: false, at: Math.max(0, STARTER_TRIM.catchShiftS), from: STARTER_TRIM.catchFromS })
 }
 
 /** The key turned off (not a stall: that has no take yet). The recorded Tacoma cut, before its evap-pump screech. */

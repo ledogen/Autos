@@ -269,8 +269,11 @@ export function initDebug (params, callbacks = {}, options = {}) {
   layerFolder.add(STARTER_LAYERS, 'crankRows').name('Engine-sim crank tick')
   layerFolder.add(STARTER_LAYERS, 'pinion').name('Release click')
   layerFolder.add(STARTER_LAYERS, 'catchTake').name('Catch recording')
-  ignFolder.add(STARTER_TRIM, 'chugLeadS', 0, 0.079, 0.001).name('Starter chug skip (s)')    // BUG-294: where the chug loop starts
-  ignFolder.add(STARTER_TRIM, 'catchLeadS', 0, 0.4, 0.005).name('Starter catch skip (s)')  // BUG-294: how much of the catch take's head is cut
+  // BUG-294: points in the one starter take (seconds into the 1.75 s recording), then the delay/advance shifts
+  ignFolder.add(STARTER_TRIM, 'crankFromS', 0, 1.7, 0.005).name('Take: crank plays from (s)')
+  ignFolder.add(STARTER_TRIM, 'loopStartS', 0, 1.7, 0.005).name('Take: crank loop start (s)')
+  ignFolder.add(STARTER_TRIM, 'loopEndS', 0.01, 1.75, 0.005).name('Take: crank loop end (s)')
+  ignFolder.add(STARTER_TRIM, 'catchFromS', 0, 1.7, 0.005).name('Take: catch plays from (s)')
   ignFolder.add(STARTER_TRIM, 'chugShiftS', -0.06, 0.3, 0.005).name('Starter chug shift (s, + later)')    // BUG-294: delay/advance
   ignFolder.add(STARTER_TRIM, 'catchShiftS', -0.25, 0.3, 0.005).name('Starter catch shift (s, + later)')  // BUG-294: delay/advance
   ignFolder.add(params, 'ignitionCatchTime', 0.05, 2.0, 0.05).name('Catch Time — healthy (s)')
