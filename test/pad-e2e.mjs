@@ -563,7 +563,7 @@ const dzSet = await js('window.__o')
 check(dzSet === 0.12 && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).stickDeadzone === 0.12, `stick deadzone → 12 %, live and saved (${dzSet})`)
 // FEAT-294 (DEC-431): the pad layout row, past controller vibration: Professor → Ventura Highway, live and saved, and the
 // binding chart and the side menu's "hold" line name its buttons.
-await press(DOWN, 5); await press(RIGHT)   // DEC-583: past the orbit re-centre time and speed, the reverse flip and controller vibration
+await press(DOWN, 6); await press(RIGHT)   // DEC-583: past the orbit re-centre time and speed, the reverse flip, screen shake (FEAT-367) and controller vibration
 await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
 await sleep(200)
 const lay = await js('window.__o')
