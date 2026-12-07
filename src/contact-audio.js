@@ -18,6 +18,7 @@
  * Every voice creates its nodes per event and lets them stop (one-shots; FEAT-120 allows it).
  */
 
+import { noteHit } from './hit-feedback.js'   // FEAT-367
 import { padHit } from './pad-rumble.js'   // FEAT-247: the same two events, felt
 import { getAudioContext, getWorldBus, whiteNoiseBuffer } from './engine-audio.js'
 import { playSample } from './sample-audio.js'
@@ -124,7 +125,7 @@ export function stepContactAudio (vehicleState, tireFz, dt) {
     bumpState[i] = 2
     if (bumpPeak[i] > BUMP_QUIET_N) {
       const s = clamp01((bumpPeak[i] - BUMP_QUIET_N) / (BUMP_FULL_N - BUMP_QUIET_N))
-      playBumpStop(s); padHit('bump', s)
+      playBumpStop(s); padHit('bump', s); noteHit(s)
     }
   }
 
@@ -137,7 +138,7 @@ export function stepContactAudio (vehicleState, tireFz, dt) {
       const vy = -(vehicleState.velocity?.y ?? 0)
       if (vy > LAND_QUIET_MS) {
         const s = clamp01((vy - LAND_QUIET_MS) / (LAND_FULL_MS - LAND_QUIET_MS))
-        playLanding(s); padHit('land', s)
+        playLanding(s); padHit('land', s); noteHit(s)
       }
     }
     airS = 0

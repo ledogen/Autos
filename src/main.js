@@ -141,6 +141,7 @@ import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, pl
 import { makeBirdsFade, stepBirdsFade } from './birds-fade.js'
 import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
+import { setShakeOn, noteHit, stepHitFeedback } from './hit-feedback.js'   // FEAT-367 (DEC-651)
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
@@ -377,6 +378,7 @@ const makePropSamplers = () => Object.fromEntries(Object.entries({
   groundReady: (cx, cz) => terrainSystem.isChunkDrivable(cx, cz),
 }).map(([k, fn]) => [k, k === 'sunShear' ? fn : _timed(k, fn)]))
 const _sunShearScratch = new THREE.Vector2()
+const _shakePos = new THREE.Vector3(), _shakeV = new THREE.Vector3(), _shakeQuat = new THREE.Quaternion(), _shakeQ2 = new THREE.Quaternion(), _shakeAxisZ = new THREE.Vector3(0, 0, 1)   // FEAT-367
 
 // ── BUG-71: prop road-intrusion sweeps — trigger and budget are two different problems ──────────
 // PropSystem.invalidateRoadIntrusions() re-tests live placements whenever the ROADS change, because
@@ -1724,6 +1726,7 @@ const _settings = loadSettings()
 const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
   throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
+setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
 // and picking one sets them all (FEAT-296: a preset is a world and a set of rules).
@@ -1783,6 +1786,7 @@ const SELECTORS = {
                   opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
   orbitReturnSpeed: { name: 'orbit re-center speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
+  screenShake:  { name: 'screen shake', opts: [[true, 'on'], [false, 'off']] },   // FEAT-367 (src/hit-feedback.js)
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
@@ -1846,6 +1850,7 @@ function _cycleSelector (b, dir) {
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
   if (key === 'uiScale') _applyUiScale(next)
   if (key === 'padLayout') _syncPadLayout()
+  if (key === 'screenShake') setShakeOn(next)
   _renderSelectors()
 }
 /** Wire a selector row's clicks (◂ / ▸ / a slider's bar). Rows built later (the scenario list's) call it too. */
@@ -11271,7 +11276,7 @@ function loop (t) {
     _stepFuelStop(PHYSICS_DT)   // FEAT-50: an open pump fills on the fixed step (pauses with the game)
     // SM-3: one bang per puncture. Drained rather than polled so a tire that pops during a
     // catch-up burst of physics steps still gets exactly one.
-    if (damageModel.popped.length) { damageModel.drainPops(); playTireBlowout(); padHit('blowout') }
+    if (damageModel.popped.length) { damageModel.drainPops(); playTireBlowout(); padHit('blowout'); noteHit(0.8) }
     // FEAT-120: the contact one-shots read the same per-step peaks the damage step just priced.
     stepContactAudio(vehicleState, RANGER_PARAMS._tireFz, PHYSICS_DT)
     stepPadRumble(vehicleState, RANGER_PARAMS, damageModel.flat, _looseSurfaceFactorAt(vehicleState.position.x, vehicleState.position.z), PHYSICS_DT)   // FEAT-247 / BUG-206: slip, a jolt, loose-surface texture, a flat, a bent wheel
@@ -11292,7 +11297,7 @@ function loop (t) {
       const landed = damageModel.feedContact(
         classifyImpactRegion(hit.point, hit.normal), hit.impulse, RANGER_PARAMS.mass, PHYSICS_DT,
         vehicleState.velocity)
-      if (landed) { damageHUD.noteImpact(landed); damageScreen.alert(); playImpact(landed.v); padHit('impact', Math.min(1, landed.v / 20)) }   // FEAT-247: Δv 20 m/s (45 mph) = full
+      if (landed) { damageHUD.noteImpact(landed); damageScreen.alert(); playImpact(landed.v); padHit('impact', Math.min(1, landed.v / 20)); noteHit(Math.min(1, landed.v / 20)) }   // FEAT-247: Δv 20 m/s (45 mph) = full
       // FEAT-146: death (SM-INV-1) — a live story run ends on its first fatal hit.
       if (damageModel.fatalImpact && storySystem.isActive() && !storySystem.isEntering()) _endRun('crash')
     }
@@ -12000,7 +12005,13 @@ function loop (t) {
     // (it would read the black hole the mask leaves).
     const mapOpen = _mapOccluder.visible = map2d.isOpen()
     liveExposure?.update(frameTime)
+    // FEAT-367: the hit shake rides the camera for this render only (camera.js keeps its own follow state clean).
+    const _sh = stepHitFeedback(frameTime)
+    _shakePos.copy(camera.position); _shakeQuat.copy(camera.quaternion)
+    camera.position.add(_shakeV.set(_sh.x, _sh.y, 0).applyQuaternion(camera.quaternion))
+    camera.quaternion.multiply(_shakeQ2.setFromAxisAngle(_shakeAxisZ, _sh.roll))
     renderer.render(scene, camera)
+    camera.position.copy(_shakePos); camera.quaternion.copy(_shakeQuat)
     if (!mapOpen) liveExposure?.meter()
   }
   perfAdd('frame.render', performance.now() - _ptR)  // D-arc: render submit (the ~8.5 s load-cost suspect)
