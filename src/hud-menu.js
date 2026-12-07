@@ -35,9 +35,11 @@ const greyed = el => el.id === 'job-cancel' ? el.classList.contains('unparked')
 const needsPark = el => document.body.classList.contains('rolling') && (el.id === 'job-cancel' || !!el.closest('#park-zone')) && !el.closest('#camp-row')   // FEAT-350: Inventory opens moving
 
 /** Every row of the list, top to bottom as drawn (DEC-579: Job details, Truck, Inventory, Close menu, Camp, Tow; index.html `order`),
- *  then the abandon button. Grayed rows are walked too (DEC-581), so a row is always the same number of presses away. */
+ *  then the abandon button. Grayed rows are walked too (DEC-581), so a row is always the same number of presses away.
+ *  Close menu is a row in a story run's list only (body.story-run; the paper look is the base CSS, DEC-637): outside one
+ *  the hint shows with a pad and the cursor starts on the top pick. */
 const usable = () => [...document.querySelectorAll('#hud-icons .hud-icon')]
-  .filter(el => el.offsetParent !== null && (el.id !== 'close-icon' || document.body.classList.contains('roamer')))
+  .filter(el => el.offsetParent !== null && (el.id !== 'close-icon' || document.body.classList.contains('story-run')))
   .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
   .concat(abandon() ?? [])
 /** DEC-443 (FEAT-305): the menu walks every usable icon, in the tutorial too; one its lesson locks is refused when picked

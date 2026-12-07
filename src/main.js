@@ -33,7 +33,7 @@ import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
 import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
-import { MenuStage } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
+import { MenuStage, buildLiftRock, dropBedRock, SHOW, MENU_ORBIT } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
 import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } from './damage.js'    // SM-3: component condition model
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
@@ -70,6 +70,7 @@ import { TireSmokeSystem } from './smoke.js'
 import { DirtSpraySystem } from './dirt-spray.js'
 import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced low-poly cumulus to the horizon
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
+import { MENU_PLACES, MENU_CAM, menuCamLocal } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
@@ -195,7 +196,13 @@ if (_PROF) perfEnableUserTiming()
 const _hitchArg = _urlParams.get('hitch')
 const _HITCH = _hitchArg !== null || _PROF
 if (_HITCH) perfEnableHitchLog(Number(_hitchArg) > 1 ? Number(_hitchArg) : 24)
-let _seedString = _resolveSeed(_urlSeed)   // current seed STRING (reference for captures; numeric worldSeed drives repro)
+// FEAT-365 (DEC-637, amending DEC-058 for the menu only): the world behind the main menu is the PINNED menu place's
+// seed (data/menu-places.js; `?menuplace=<row>` picks a row), the truck seated there under a fixed camera. A link's
+// ?seed= keeps its own world (DEC-483: the setup page reuses it), and ?nomenu=1 boots a random one as before.
+const MENU_PLACE = MENU_PLACES[Number(_urlParams.get('menuplace')) || 0] ?? MENU_PLACES[0]
+const _menuPinned = !_urlSeed && !_urlParams.has('nomenu')
+document.getElementById('main-menu').dataset.wash = _urlParams.get('menuwash') === 'b' ? 'b' : 'a'   // FEAT-365: the menu wash option (index.html), A until the owner picks
+let _seedString = _resolveSeed(_urlSeed ?? (_menuPinned ? MENU_PLACE.seed : null))   // current seed STRING (reference for captures; numeric worldSeed drives repro)
 let worldSeed = parseWorldSeed(_seedString)
 
 // Capture stream-center ring (Phase 4/5): last N stream centers, for event/tear reproduction. Cheap —
@@ -827,6 +834,7 @@ async function resolveSpawn (wseed, params) {
 let _rebuildDebounceTimer = null
 let _reseedRequestedAt = null   // PERF-27: applyWorldSeed → rebuild-body start (debounce + scheduling)
 let _rebuildPending = null   // { promise, resolve } for the currently-debounced rebuild
+let _rebuildChain = Promise.resolve()   // the running rebuild's tail: the next one starts after it
 function debouncedRebuildFull () {
   clearTimeout(_rebuildDebounceTimer)
   if (!_rebuildPending) {
@@ -835,7 +843,11 @@ function debouncedRebuildFull () {
   }
   const pending = _rebuildPending
   _rebuildDebounceTimer = setTimeout(() => {
-    void _rebuildFullNow()
+    // FEAT-365: one rebuild at a time. The menu world rebuilds when the player returns to the menu, and a
+    // game started during it must wait for it, not interleave with its awaits (two bodies on one world).
+    const run = _rebuildChain.then(() => _rebuildFullNow())
+    _rebuildChain = run.catch(() => {})
+    void run
       .then(() => true, e => { console.error('[main] full rebuild failed', e); return false })
       .then(ok => { if (_rebuildPending === pending) _rebuildPending = null; pending.resolve(ok) })
   }, 150)
@@ -858,7 +870,8 @@ async function _rebuildFullNow () {
     // A new world: nothing measured against the old one may outlive it. (_spawnOverride is dropped
     // by applyWorldSeed for a seed change; a terrain-shape slider reaches here directly, and an
     // absolute-Y spawn point under regenerated ground is exactly the stale point its comment forbids.)
-    _spawnOverride = null
+    // FEAT-365: the menu world's seat is not a stale point: it is the world's own pinned place.
+    _spawnOverride = _menuSeat()
     _treeChunkCache.clear()
     _streamCenterRing.length = 0
     // (rebuildAllChunksFromWorker moved BELOW the reseat — see the ORDER MATTERS note there.)
@@ -946,6 +959,7 @@ function applyWorldSeed (v) {
   cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
   _spawnOverride = null
+  _menuWorld = false   // FEAT-365: whatever the menu showed is going
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
@@ -1065,6 +1079,24 @@ function _reseatTruckAtSpawn () {
 // exactly the bug the owner reproduced. `clearSpawnOverride` is called on story entry so the seed,
 // and nothing else, decides where the world is built. See test/world-determinism.mjs.
 let _spawnOverride = null
+
+// FEAT-365 (DEC-637): the menu world. While the main menu is open on the pinned seed, every cold seat lands at the menu
+// place (an align:true override tagged `menu`); once that seat is done the world IS the menu world (_menuWorld) and the
+// loop draws it under the fixed menu camera instead of the stage. Any reseed clears it (applyWorldSeed).
+let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
+let _menuWorld = false
+let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rock, rocks, t, acc }
+const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
+function _menuSeat () {
+  if (!_menuPinned || !_menuOpen || worldSeed !== parseWorldSeed(MENU_PLACE.seed)) return null
+  // Compass heading → the seat's: _seatOnGroundPlane puts the nose at −(sin h, cos h), compass c at (sin c, −cos c).
+  return { align: true, menu: true, x: MENU_PLACE.x, z: MENU_PLACE.z, heading: -MENU_PLACE.heading * Math.PI / 180, drop: 0 }
+}
+// Dev handle (like __stage), read-only: the menu world's state. test/feat365-shots.mjs waits on `.shown` and prints it all on a
+// timeout. Set this early so it exists even if the boot dies further down (a read past that point throws, which is evidence too).
+window.__menuWorld = () => ({ shown: _menuWorldShown(), menuWorld: _menuWorld, menuOpen: _menuOpen, worldInit: _worldInit,
+  pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode,
+  show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length } : null })
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
 // setFromAxisAngle(Y, h): body forward is (0,0,-1) → world (-sin h, 0, -cos h) ⇒ h = atan2(-fx, -fz).
@@ -1191,10 +1223,12 @@ async function _reseatTruckAtSpawnInner () {
   // any teleport destination. Building "the band at the destination" meant re-routing a ~2.6 km
   // radius network around the drop point — story entry's multi-second warm, on every map
   // teleport, with no feedback (owner, 2026-10-05) — and re-centering the frozen region on it.
-  // storySystem is tested LAST: it is declared further down, and the boot seat has no override.
+  // storySystem is declared further down: at the boot seat it does not exist yet (touching it throws), and FEAT-365's
+  // menu boot seat HAS an override. No story can be live before the world is (every start awaits _worldReady), so
+  // _worldInit guards the read.
   // NOT in the lab either (S-62): the lab never streams roads, so the build is pure waste — and the
   // truck free-falls over the lab slab while it runs.
-  if (_spawnOverride && !_labActive && netClient && roadSystem && !storySystem.isRoadStreamSuspended()) {
+  if (_spawnOverride && !_labActive && netClient && roadSystem && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
@@ -1263,6 +1297,7 @@ async function _reseatTruckAtSpawnInner () {
   // The alert goes too: it holds until the damage screen is opened, so a repaired truck kept the lit
   // icon and read as still broken (owner, 2026-10-14).
   if (_gameMode !== 'story') { damageModel.setAll(1); damageModel.publish(RANGER_PARAMS); damageScreen.clearAlert() }
+  _menuWorld = !!_spawnOverride?.menu   // FEAT-365: the truck now stands at the menu place
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -1454,7 +1489,7 @@ function _paintAlerts (dt) {
   if (stack) new ResizeObserver(() => {
     const h = stack.offsetHeight
     // FEAT-342: in the Roamer job block (bottom left) the stack is off the strip's way, so nothing is anchored under it.
-    if (h > 0 && !document.body.classList.contains('roamer')) document.body.style.setProperty('--job-stack-b', `${stack.offsetTop + h + 8}px`)
+    if (h > 0 && !stack.closest('#job-block')) document.body.style.setProperty('--job-stack-b', `${stack.offsetTop + h + 8}px`)
     else document.body.style.removeProperty('--job-stack-b')
   }).observe(stack)
 }
@@ -1671,6 +1706,11 @@ let _simHeld = !_noMenu
 let _worldInit = false
 let _resolveWorldReady
 const _worldReady = new Promise((res) => { _resolveWorldReady = res })
+
+// FEAT-365 (DEC-635): the game's name is typed ONCE, in index.html's <title> (the tab has it before any JS runs);
+// the main menu's title reads it from there. "The Roamer" is a working title (DEC-634: not settled).
+const GAME_TITLE = document.title
+document.getElementById('mm-title').textContent = GAME_TITLE
 
 document.getElementById('ss-start')?.addEventListener('click', () => _startStory(_resolveSeed(document.getElementById('ss-seed')?.value)))
 
@@ -8506,7 +8546,7 @@ document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEA
 })
 
 // ── FEAT-342 (DEC-552, DEC-553): the Roamer job block, bottom left ─────────────────────────
-// body.roamer moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
+// A story run (body.story-run) moves the run readout, the rank stack and the action symbols into #job-block (index.html) and puts them home
 // after. The nodes keep their ids, so the code that writes them (and the tutorial's highlights, tut-gate.js ZONES) never knows.
 // FEAT-356 (DEC-629): the action symbols (#hud-icons) stay in the top-right dock, under the status block; they do not move.
 const _ROAMER_NODES = ['mission-hud', 'paper-hud', 'job-stack']
@@ -9070,6 +9110,7 @@ applyQuality('Normal')
 // Seat the truck (top-level await — main.js is a module, so everything below, including the
 // render loop start, waits). resolveSpawn builds each band it needs on the network Worker before
 // touching it, so the cold load is an event-loop-friendly wait rather than a synchronous block.
+_spawnOverride = _menuSeat()   // FEAT-365: a menu boot seats at the menu place (null otherwise: the seed's spawn)
 await _reseatTruckAtSpawn()
 perfMark('init: spawn reseated')  // D-arc
 
@@ -9639,7 +9680,9 @@ const storySystem = new StorySystem({
    */
   onRegionLive: (center, radius) => {
     if (!center) return
-    document.body.classList.add('roamer'); _mountRoamerHud(true)   // FEAT-342 (DEC-547): the Roamer storyline's look; scenarios are story runs too. Off in onRegionExit.
+    // FEAT-342: the job block's LAYOUT and body.story-run (the CSS's "a story run is live": the run HUD, the camp and tow rows) are a
+    // story run's (scenarios too); the paper look is the base CSS, on always (DEC-637, index.html). Both off in onRegionExit.
+    document.body.classList.add('story-run'); _mountRoamerHud(true)
     // FEAT-47: the run's clock opens at dayStartHour and takes over the sky — FEAT-170: a NEW run's at the
     // opening's 7:30 pm on day 0 (a resume puts its own clock back below).
     if (_paperScenario) daySystem.start(1, DAY_PARAMS.dayStartHour)   // FEAT-62: a working morning, no opening
@@ -9738,7 +9781,7 @@ const storySystem = new StorySystem({
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
-    document.body.classList.remove('roamer'); _mountRoamerHud(false)   // FEAT-342
+    document.body.classList.remove('story-run'); _mountRoamerHud(false)   // FEAT-342
     setBodyColor(_bodyColor.color)   // FEAT-241: free roam and the menu keep today's colour
     runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
@@ -9863,8 +9906,12 @@ function _showMainMenu () {
   _syncContinue()
   _simHeld = true
   document.body.classList.add('stage-on')
+  _menuOpen = true
+  // FEAT-365: back from a game, the world behind the menu is rebuilt at the pinned place (the stage shows meanwhile).
+  if (_menuPinned && _worldInit && !_menuWorld) void applyWorldSeed(MENU_PLACE.seed)
 }
 function _hideMainMenu () {
+  _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
 }
@@ -10852,6 +10899,92 @@ let _ignEdge = null   // S-61: the ignition catch edge, latched per step, played
 // resyncs instead of bursting. A frame is drawn when it is nearer its due time than the next refresh
 // would be (half the last refresh gap early), which absorbs vsync timestamp jitter at any display rate.
 const _frameDue = createFrameCap()   // src/frame-cap.js
+
+// FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js buildLiftRock, dropBedRock, SHOW) played
+// by the REAL truck in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed
+// once from the seat (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the lift rock set
+// in the ground under the front-left wheel; the truck raised SHOW.dropH, parked, engine off. Each frame the world sim stays
+// HELD (no input, no game systems): this steps the truck alone, like the stage, with the rock added to its wheel contacts,
+// and drops the bed rocks on the stage's clock. Off (a load or the world takes the screen): the rock and the bed rocks are
+// removed, the lens and clock put back; the truck is the next seat's to place (every game start reseats it).
+const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcBodyY = computeStaticEquilibrium(RANGER_PARAMS).bodyY
+const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's wheel contacts + the lift rock (static: qcPlus cannot see it)
+  const hits = queryContacts(cx, cy, cz, r, footprint, axle)
+  for (const h of physicsEngine.contactSphere({ x: cx, y: cy, z: cz }, r, { collidesWith: GROUP_STATIC })) {
+    if (h.body === _show.rock.body) hits.push({ normal: h.normal, depth: h.depth, contactPoint: h.contactPoint, sizeR: h.sizeR })
+  }
+  return hits
+}
+// DEC-640: the menu camera drags with the mouse (and the pad's right stick) as the old stage did (src/stage.js): yaw unbounded,
+// elevation clamped, no smoothing, it stays where released, double-click or a return to the menu puts the shot back. Not on UI.
+// DEC-641, also as the stage did and with its constants (MENU_ORBIT; the shot is the same ~6.8 m, so none is rescaled): a big
+// drag slides the pivot from the front-left wheel to the bed, and plain mouse movement turns the view ±5° (EMA-smoothed parallax).
+const { PARALLAX, DRAG_RAD_PER_PX, STICK_RAD_PER_S, DRAG_ELEV_MIN, DRAG_ELEV_MAX, DRAG_PIVOT_FULL, BED_PIVOT } = MENU_ORBIT
+const _drag = { yaw: 0, pitch: 0, down: false, x: 0, y: 0, mx: 0, my: 0, mxS: 0, myS: 0 }
+const _dragOnUi = e => e.target?.closest?.('button, input, select, textarea, a, label, #mm-settings-panel')
+window.addEventListener('pointerdown', e => {
+  if (!_show || e.button !== 0 || _dragOnUi(e)) return
+  _drag.down = true; _drag.x = e.clientX; _drag.y = e.clientY; document.body.classList.add('stage-dragging')
+})
+window.addEventListener('pointermove', e => {
+  _drag.mx = (e.clientX / window.innerWidth) * 2 - 1; _drag.my = (e.clientY / window.innerHeight) * 2 - 1   // -1..1 across the viewport
+  if (!_drag.down) return
+  _drag.yaw -= (e.clientX - _drag.x) * DRAG_RAD_PER_PX; _drag.pitch += (e.clientY - _drag.y) * DRAG_RAD_PER_PX
+  _drag.x = e.clientX; _drag.y = e.clientY
+})
+const _dragEnd = () => { _drag.down = false; document.body.classList.remove('stage-dragging') }
+window.addEventListener('pointerup', _dragEnd); window.addEventListener('pointercancel', _dragEnd)
+window.addEventListener('dblclick', e => { if (_show && !_dragOnUi(e)) { _drag.yaw = 0; _drag.pitch = 0 } })
+const _dragOff = new THREE.Vector3(), _dragUp = new THREE.Vector3(0, 1, 0), _dragPivot = new THREE.Vector3(), _dragBed = new THREE.Vector3()
+function _menuShow (on, dt) {
+  if (!on) {
+    _dragEnd(); _drag.yaw = 0; _drag.pitch = 0
+    if (!_show) return
+    scene.remove(_show.rock.mesh); _show.rock.mesh.geometry.dispose(); _show.rock.mesh.material.dispose()
+    physicsEngine.destroyBody(_show.rock.body)
+    debrisSystem.remove(_show.rocks)
+    camera.fov = _show.fov; camera.filmOffset = 0; camera.updateProjectionMatrix(); skySystem.setTimeOfDay(_show.hour)
+    _show = null
+    return
+  }
+  if (!_show) {
+    const p = vehicleState.position, q = vehicleState.quaternion
+    const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
+    const eye = at(_mcLocal.eye), target = at(_mcLocal.target), fl = at({ ..._mcLocal.target, y: _mcBodyY })
+    const rock = buildLiftRock(physicsEngine, scene, fl.x, terrainSystem.analyticHeight(fl.x, fl.z, _qcHintAt(fl.x, fl.z)), fl.z)
+    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0 }
+    camera.fov = MENU_CAM.fov; camera.filmOffset = MENU_CAM.lensShiftMm; camera.updateProjectionMatrix()
+    skySystem.setTimeOfDay(MENU_PLACE.hour)
+    p.y += SHOW.dropH
+    vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
+    vehicleState.ignition = makeIgnitionState(IGN_OFF); vehicleState.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
+    vehicleState.handbrake = true; vehicleState.parked = true; vehicleState.throttle = 0; vehicleState.brake = 0; vehicleState.steerAngle = 0
+  }
+  // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
+  _show.acc += dt
+  for (let n = 0; _show.acc >= PHYSICS_DT && n < 4; n++) {
+    debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
+    stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
+    _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
+    const i = _show.rocks.length
+    if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
+  }
+  if (_show.acc >= PHYSICS_DT) _show.acc = 0
+  const k = Math.min(1, dt * 4)   // ~250 ms EMA: the parallax follows the cursor without snapping to it
+  _drag.mxS += (_drag.mx - _drag.mxS) * k; _drag.myS += (_drag.my - _drag.myS) * k
+  _drag.yaw -= pad.lookX * STICK_RAD_PER_S * dt; _drag.pitch += pad.lookY * STICK_RAD_PER_S * dt
+  _dragOff.copy(_show.eye).sub(_show.target)
+  const elev0 = Math.asin(_dragOff.y / _dragOff.length())   // the drag is clamped in elevation terms, the parallax rides on top
+  _drag.pitch = Math.min(DRAG_ELEV_MAX - elev0, Math.max(DRAG_ELEV_MIN - elev0, _drag.pitch))
+  _dragOff.applyAxisAngle(_dragUp, _drag.yaw + _drag.mxS * PARALLAX)
+  _dragOff.applyAxisAngle(_dragBed.copy(_dragOff).cross(_dragUp).normalize(), _drag.pitch - _drag.myS * PARALLAX)
+  const w = Math.min(1, (Math.abs(_drag.yaw) + Math.abs(_drag.pitch)) / DRAG_PIVOT_FULL)   // the pivot's slide to the bed
+  _dragBed.copy(BED_PIVOT).applyQuaternion(vehicleState.quaternion).add(vehicleState.position)   // the truck's CURRENT pose
+  _dragPivot.copy(_show.target).lerp(_dragBed, w)
+  camera.position.copy(_dragPivot).add(_dragOff)
+  camera.lookAt(_dragPivot)
+}
+
 function loop (t) {
   requestAnimationFrame(loop)
   if (!_frameDue(t, _settings.frameCap)) return
@@ -11665,6 +11798,9 @@ function loop (t) {
   // Restore physics position/quaternion — the interpolated copies were render-only.
   vehicleState.position  = _physPos
   vehicleState.quaternion = _physQuat
+  // FEAT-365: the truck show + fixed camera (over the chase camera) while the menu shows the menu world. AFTER the restore:
+  // it steps the PHYSICS pose (the held sim copies it into the render pose next frame, one frame behind, like any step).
+  _menuShow(_menuWorldShown(), frameTime)
 
   // Collider wireframes: follow dynamic bodies, cull far statics (no-op while disabled). The
   // chassis wireframe takes the INTERPOLATED render pose, not the engine transform — the meshes
@@ -11762,7 +11898,8 @@ function loop (t) {
   // not just tidiness — it hands the GPU to the build that is running underneath.
   // FEAT-211 (owner, 2026-11-14: "make the background live"): the world renders behind the map window at full rate,
   // reversing PERF-38's skip (the frozen frame); the window covers 81 % of it, which the GPU still draws.
-  if (menuStage.isActive()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
+  // FEAT-365: the menu over the menu world draws the WORLD (the stage is the loads' and the boot's until it is ready).
+  if (menuStage.isActive() && !_menuWorldShown()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
   else {
     // PERF-56: the map window is opaque, so the world under it is mask-occluded (_mapOccluder) and the meter holds k
     // (it would read the black hole the mask leaves).

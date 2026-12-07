@@ -2,7 +2,7 @@
  * src/stage.js — MenuStage: the sim in a bottle (FEAT-41).
  *
  * The live 3D scene behind the main menu, and — the reason it earns its keep — the LOADING screen.
- * A black void with a ground plane and one part-buried rock. The hero truck is dropped 18 inches so
+ * A sheet of paper (DEC-637) with a ground plane and one part-buried rock. The hero truck is dropped 18 inches so
  * its front-left wheel lands ON that rock, and once the suspension settles ten more fall into the
  * bed and squat the rear. No animation curves anywhere: the real Pacejka/strut stack does all of it,
  * and the truck stays cocked on the rock because the rock is static geometry, not a prop it can
@@ -50,6 +50,7 @@ import { computeStaticEquilibrium } from './suspension.js'
 import { OFF as IGN_OFF } from './ignition.js'
 import { DebrisSystem } from './debris.js'
 import { pad } from './gamepad.js'   // BUG-109: the right stick orbits the menu truck
+import { MENU_CAM } from '../data/menu-places.js'
 
 const PHYSICS_DT = 1 / 60
 
@@ -75,8 +76,9 @@ const ROCK_N      = 20    // ~50 kg each: a tonne in the bed, so the rear squats
 const ROCK_GAP    = 0.20    // s between rocks: staggered so the 50 kg impulses cannot stack
 const ROCK_DROP_H = 2.6     // m above the bed floor → ~7 m/s at contact: a firm thump, not a launch
 const PARALLAX    = 5 * Math.PI / 180   // rad — cursor-follow orbit limit, both axes
-const CAM_RISE_M = 0.35   // m — FEAT-281 (owner: "slide the main menu camera up a little bit"): the look-at point rises, the rig with it, so the truck sits lower in frame [DEFAULT]
-const LENS_SHIFT_MM = -4.5   // mm of 35 mm film: −4.5 ≈ 10 % of a 16:9 frame to the right (more on a narrower window)
+// The shot (FEAT-365): data/menu-places.js MENU_CAM, shared with main.js's menu camera in the real world.
+// rise: FEAT-281's lift of the look-at point. lensShiftMm: mm of 35 mm film, −4.5 ≈ 10 % of a 16:9 frame to the right.
+const { rise: CAM_RISE_M, lensShiftMm: LENS_SHIFT_MM } = MENU_CAM
 const LENS_EASE_S   = 0.25   // s — time constant of the slide back to center once the menu is gone (and out again)
 // Click-drag orbit, layered UNDER the parallax so the resting shot is unchanged until someone drags.
 const DRAG_RAD_PER_PX = 0.006             // rad of orbit per pixel dragged
@@ -88,6 +90,8 @@ const DRAG_PIVOT_FULL = 0.6               // rad of total drag at which the pivo
                                            // from the front-left wheel to BED_PIVOT
 const BED_PIVOT = new THREE.Vector3(0, 0.2, 1.0)   // body-local: between the cab and the bed, so an
                                                     // orbit keeps the whole truck and its load in frame
+// DEC-641: the menu world's camera (src/main.js _menuShow) orbits with these same constants, so the two cannot drift.
+export const MENU_ORBIT = { PARALLAX, DRAG_RAD_PER_PX, STICK_RAD_PER_S, DRAG_ELEV_MIN, DRAG_ELEV_MAX, DRAG_PIVOT_FULL, BED_PIVOT }
 
 // The bed the rocks drop into is the ranger spec's open-bed collider (data/vehicle-models.js,
 // `bed`) — the same well the world truck carries, lined up with the bed the player can SEE.
@@ -99,18 +103,19 @@ const RANGER_BED = DEFAULT_VEHICLE_MODEL.bed
 const MAX_STEPS_PER_FRAME = 4
 
 // ── Palette (ART-STYLE.md: flat colors, no textures, faceted, desaturated nature) ───────────────
-const COL_VOID   = 0x0a0d11   // the empty stage around the plane
+// Everything is paper (DEC-635, DEC-637): the truck stands on a sheet, not in a black void. The
+// background and the fog are --r-paper (index.html) and the floor is --r-rule, so the plane's rim
+// dissolves into the page and the shadow still reads. (three mixes the fog AFTER tone mapping, so the
+// rim meets the background exactly.)
+const COL_PAPER  = 0xf4ecd6   // --r-paper: the background and the fog
 const COL_ROCK   = 0x6b6b6e   // cool gray stone — the one thing on the plane, so it carries the shot
-const COL_GROUND = 0x000000   // black (owner, 2026-09-06) — the truck reads as lit object in a void,
-                              // and its shadow simply stops existing, which is the point
+const COL_GROUND = 0xc9bfa6   // --r-rule: a shade under the page, so the truck's shadow has somewhere to fall
 
-// The world runs ACES tone mapping at the sky look's exposure (~0.46 by day — sky.js). That is
-// calibrated for a sunlit outdoor scene and crushes a small lamp-lit void to near black, so the
-// stage renders at its own exposure and puts the renderer's back before returning. Save/restore
-// rather than assignment: sky.js only writes exposure when the LOOK changes, so a stomped value
-// would survive into the world for the rest of the session.
-const STAGE_EXPOSURE = 1.45   // lifted when the floor went black: a black plane returns no bounce,
-                              // so the truck's lower half lost the fill it used to get for free
+// The world runs ACES tone mapping at the sky look's exposure (~0.46 by day — sky.js), calibrated
+// for ITS light units; the stage renders at its own exposure and puts the renderer's back before
+// returning. Save/restore rather than assignment: sky.js only writes exposure when the LOOK
+// changes, so a stomped value would survive into the world for the rest of the session.
+const STAGE_EXPOSURE = 1.0    // FEAT-365: was 1.45 for the black floor (no bounce); a pale floor gives it back [DEFAULT]
 
 /** Collapse a non-indexed position array to its distinct points (1 µm buckets). */
 function _uniquePoints (arr) {
@@ -124,6 +129,65 @@ function _uniquePoints (arr) {
   }
   return out
 }
+
+/**
+ * The lift rock (see MenuStage._buildRock's note), set part-buried in ground at `groundY` under (x, z) — shared with the
+ * menu world (main.js, FEAT-365), which runs the same show on the real truck. Returns { mesh, body }; the caller removes both.
+ */
+export function buildLiftRock (engine, scene, x, groundY, z) {
+  // Icosahedron, one subdivision: 80 flat faces, the right density for a faceted low-poly rock
+  // (ART-STYLE.md — detail as geometry, never smooth-shaded). Non-indexed, so vertices are
+  // duplicated per face: the perturbation is a function of DIRECTION, not of vertex index, or the
+  // copies of a shared corner would move apart and tear the surface open.
+  const geo = new THREE.IcosahedronGeometry(1, 1)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i)
+    const k = 1 + 0.15 * Math.sin(3.1 * px + 1.7) * Math.cos(2.3 * pz - 0.9) + 0.09 * Math.sin(5.1 * py)
+    pos.setXYZ(i, px * k * ROCK_R, Math.min(py * k * ROCK_RY, ROCK_RY * ROCK_FLAT), pz * k * ROCK_R)
+  }
+  geo.computeVertexNormals()
+
+  const mesh = new THREE.Mesh(geo,
+    new THREE.MeshStandardMaterial({ color: COL_ROCK, roughness: 1, flatShading: true }))
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  // BURIED: the body sits low enough that only ROCK_PROUD of it stands above the ground; the ground
+  // hides the rest, and the camera never goes below it.
+  mesh.position.set(x, groundY + ROCK_PROUD - ROCK_RY * ROCK_FLAT, z)
+  scene.add(mesh)
+
+  const body = engine.createBody({
+    type: 'static',
+    position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+    userData: { kind: 'stage-rock' },
+  })
+  // UNIQUE vertices only. The geometry is non-indexed, so pos.array carries every corner once per
+  // face it belongs to — 240 points for 80 faces, where the shape has 42. Handing all 240 to
+  // b3CreateHull produced a hull that only reported contacts once a query sphere was deep inside
+  // it: shallow overlaps, which is every overlap a tire rolling onto a rock has, came back empty
+  // and the truck settled straight through it. Deduped it is the same solid, described honestly.
+  engine.addHull(body, _uniquePoints(pos.array), { friction: 0.95, group: GROUP_STATIC })
+  return { mesh, body }
+}
+
+/**
+ * The second beat's i-th rock into the bed of the truck at `vs` (its CURRENT pose: settled by now, possibly tilted on the
+ * lift rock), through `debris` (a DebrisSystem). Spread across the well: a three-column zigzag inside the wheelhouse walls
+ * (±0.545), walking evenly down the floor from 0.3 m behind the front wall to 0.3 m short of the tail; same-column neighbours
+ * land ~0.4 m apart, about one rock, so the pile spreads rather than towers. Pinned (outside DEBRIS_CAP, 12) so all ROCK_N
+ * stay; the caller removes them. Returns the body, or null while the rock GLB is still in flight (retry next step).
+ */
+const _bedP = new THREE.Vector3()
+export function dropBedRock (debris, vs, i) {
+  const span = RANGER_BED.tailZ - RANGER_BED.frontZ - 0.6
+  _bedP.set([-0.3, 0.3, 0][i % 3], RANGER_BED.floorY, RANGER_BED.frontZ + 0.3 + span * i / Math.max(1, ROCK_N - 1))
+    .applyQuaternion(vs.quaternion).add(vs.position)
+  return debris.spawn('rock', { x: _bedP.x, y: _bedP.y + ROCK_DROP_H, z: _bedP.z }, { x: 0, y: -1.2, z: 0 }, { pinned: true })
+}
+
+// The show's timing, for the menu world (main.js) to run the same beats.
+export const SHOW = { dropH: DROP_H, rocksAt: ROCKS_AT, rockN: ROCK_N, rockGap: ROCK_GAP }
 
 export class MenuStage {
   /**
@@ -189,11 +253,11 @@ export class MenuStage {
     window.addEventListener('dblclick', this._onDbl)
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(COL_VOID)
-    // Thin exponential fog in the void colour: it dissolves the ground plane's rim into the
-    // background so the "empty void" reads as endless rather than as a disc on a black card.
-    this.scene.fog = new THREE.FogExp2(COL_VOID, 0.030)
-    this.camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 400)
+    this.scene.background = new THREE.Color(COL_PAPER)
+    // Thin exponential fog in the paper colour: it dissolves the ground plane's rim into the
+    // background so the sheet reads as endless rather than as a disc on a card.
+    this.scene.fog = new THREE.FogExp2(COL_PAPER, 0.030)
+    this.camera = new THREE.PerspectiveCamera(MENU_CAM.fov, window.innerWidth / window.innerHeight, 0.1, 400)
     // A lens shift, not a camera move: the menu type owns the left of the frame, so the picture slides
     // right to sit centered in what is left (owner, 2026-10-25). The pivot and every orbit are untouched.
     this.camera.filmOffset = LENS_SHIFT_MM
@@ -209,7 +273,6 @@ export class MenuStage {
     this._axisRight = new THREE.Vector3()
     this._pivot = new THREE.Vector3()
     this._bedPivot = new THREE.Vector3()
-    this._bedWorld = new THREE.Vector3()
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────────────────────────
@@ -255,10 +318,10 @@ export class MenuStage {
   }
 
   _buildLights () {
-    // Not sky.js: the stage is a void, not a time of day. One key with a tight shadow frustum, one
-    // hemisphere fill. The key sits front-right so the front-LEFT corner — the star of the shot —
-    // is the shaded side with a rim, which is what makes the wheel-on-mound silhouette read.
-    this.scene.add(new THREE.HemisphereLight(0x6d7f9c, 0x2a2f38, 1.7))
+    // Not sky.js: the stage is a sheet of paper, not a time of day. One key with a tight shadow frustum,
+    // one hemisphere fill (paper above, the floor's --r-rule below). The key sits front-right so the
+    // front-LEFT corner — the star of the shot — is the shaded side with a rim.
+    this.scene.add(new THREE.HemisphereLight(COL_PAPER, COL_GROUND, 1.2))
     const key = new THREE.DirectionalLight(0xfff1dc, 3.2)
     key.position.set(6, 7, -5)
     key.castShadow = true
@@ -281,7 +344,7 @@ export class MenuStage {
   }
 
   /**
-   * The ground: one black plane and the static slab under it. Nothing else — the shape the front
+   * The ground: one paper-toned plane and the static slab under it. Nothing else — the shape the front
    * wheel lands on is a static, part-buried rock body (see _buildRock), not a sculpted heightfield.
    */
   _buildGround () {
@@ -322,39 +385,7 @@ export class MenuStage {
    * smooth star-shaped blob is convex, so the hull of its vertices is the surface it is drawn as.
    */
   _buildRock () {
-    // Icosahedron, one subdivision: 80 flat faces, the right density for a faceted low-poly rock
-    // (ART-STYLE.md — detail as geometry, never smooth-shaded). Non-indexed, so vertices are
-    // duplicated per face: the perturbation is a function of DIRECTION, not of vertex index, or the
-    // copies of a shared corner would move apart and tear the surface open.
-    const geo = new THREE.IcosahedronGeometry(1, 1)
-    const pos = geo.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-      const k = 1 + 0.15 * Math.sin(3.1 * x + 1.7) * Math.cos(2.3 * z - 0.9) + 0.09 * Math.sin(5.1 * y)
-      pos.setXYZ(i, x * k * ROCK_R, Math.min(y * k * ROCK_RY, ROCK_RY * ROCK_FLAT), z * k * ROCK_R)
-    }
-    geo.computeVertexNormals()
-
-    const mesh = new THREE.Mesh(geo,
-      new THREE.MeshStandardMaterial({ color: COL_ROCK, roughness: 1, flatShading: true }))
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    // BURIED: the body sits low enough that only ROCK_PROUD of it stands above the plane. The
-    // plane has no depth to hide the rest in, but it is opaque and the camera never goes below it.
-    mesh.position.set(this._rockSpot.x, ROCK_PROUD - ROCK_RY * ROCK_FLAT, this._rockSpot.z)
-    this.scene.add(mesh)
-
-    this._rockBody = this._engine.createBody({
-      type: 'static',
-      position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
-      userData: { kind: 'stage-rock' },
-    })
-    // UNIQUE vertices only. The geometry is non-indexed, so pos.array carries every corner once per
-    // face it belongs to — 240 points for 80 faces, where the shape has 42. Handing all 240 to
-    // b3CreateHull produced a hull that only reported contacts once a query sphere was deep inside
-    // it: shallow overlaps, which is every overlap a tire rolling onto a rock has, came back empty
-    // and the truck settled straight through it. Deduped it is the same solid, described honestly.
-    this._engine.addHull(this._rockBody, _uniquePoints(pos.array), { friction: 0.95, group: GROUP_STATIC })
+    this._rockBody = buildLiftRock(this._engine, this.scene, this._rockSpot.x, 0, this._rockSpot.z).body
   }
 
   _buildTruck () {
@@ -367,7 +398,7 @@ export class MenuStage {
     // spots throw a large soft pool across the foreground — which is what that gray arc in front of
     // the truck was — and the tail running lights put a red patch under the rear wheel.
     this._model.setHeadlightMode(0)
-    this._model.setNightFactor(0)   // the stage is a lit void, not a time of day — never night
+    this._model.setNightFactor(0)   // the stage is a sheet of paper, not a time of day — never night
 
     // Ground query: the flat plane, PLUS the static rock.
     //
@@ -407,9 +438,9 @@ export class MenuStage {
     const left = new THREE.Vector3(-1, 0, 0).applyQuaternion(q)
     this._camTarget.set(this._rockSpot.x, p.wheelRadius * 1.25 + CAM_RISE_M, this._rockSpot.z)
     this._camBase.copy(this._camTarget)
-      .addScaledVector(fwd, 5.9)
-      .addScaledVector(left, 3.1)
-      .add(new THREE.Vector3(0, 1.45, 0))
+      .addScaledVector(fwd, MENU_CAM.ahead)
+      .addScaledVector(left, MENU_CAM.aside)
+      .add(new THREE.Vector3(0, MENU_CAM.up, 0))
     this._camOff.copy(this._camBase).sub(this._camTarget)
     // Key light aimed at the shot, so the tight shadow frustum is spent where it is seen.
     this._key.target.position.copy(this._camTarget)
@@ -505,20 +536,7 @@ export class MenuStage {
   _maybeDropRock () {
     if (this._rocksDone >= ROCK_N) return
     if (this._simT < ROCKS_AT + this._rocksDone * ROCK_GAP) return
-    // Bed floor, in the truck's CURRENT pose (it has settled by now, possibly tilted on the mound).
-    // Spread across the well: a three-column zigzag inside the wheelhouse walls (±0.545), walking
-    // evenly down the floor from 0.3 m behind the front wall to 0.3 m short of the tail. Same-column
-    // neighbors land ~0.4 m apart — about one rock — so the pile spreads rather than towers.
-    const i = this._rocksDone
-    const span = RANGER_BED.tailZ - RANGER_BED.frontZ - 0.6
-    this._bedWorld.set([-0.3, 0.3, 0][i % 3], RANGER_BED.floorY,
-      RANGER_BED.frontZ + 0.3 + span * i / Math.max(1, ROCK_N - 1))
-      .applyQuaternion(this._vs.quaternion).add(this._vs.position)
-    const ok = this._debris.spawn('rock',
-      { x: this._bedWorld.x, y: this._bedWorld.y + ROCK_DROP_H, z: this._bedWorld.z },
-      { x: 0, y: -1.2, z: 0 },
-      { pinned: true })   // outside DEBRIS_CAP (12) so all ROCK_N stay; reset's clear() still removes them
-    if (ok) this._rocksDone++
+    if (dropBedRock(this._debris, this._vs, this._rocksDone)) this._rocksDone++   // reset's clear() removes them
   }
 
   /**

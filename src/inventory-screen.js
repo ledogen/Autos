@@ -35,54 +35,57 @@ const CSS = `
 #inv-screen { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(6,8,10,0.45);
   align-items: center; justify-content: center; font-family: var(--font); color: var(--text); }
 #inv-screen.open { display: flex; }
-#inv-screen .is-card { background: rgba(14,17,20,0.92); border: 1px solid var(--line); border-radius: 8px;
-  padding: 12px 16px 14px; width: 320px; }
-#inv-screen .is-head { margin-bottom: 10px; }
-#inv-screen .is-title { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); }
-#inv-screen .is-pending { padding: 7px 9px; margin-bottom: 10px; border-radius: 4px;
-  border: 1px solid #c9a24a; background: rgba(201,162,74,0.10); font-size: 12px; line-height: 1.5; }
+/* FEAT-342 (DEC-567 W6): the Roamer palette: a paper card with an ink border, an olive band for the title, the double rule under it
+   (as shadows, the band's own width), bordered square buttons. Its rarity tints (inline) stay. */
+#inv-screen .is-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0;
+  padding: 0 0 14px; width: 320px; color: var(--r-ink); }
+#inv-screen .is-head { margin: 0 0 calc(var(--r-dr-gap) + 7px + 14px); padding: 8px 16px; background: var(--r-olive);
+  box-shadow: 0 3px 0 var(--r-paper), 0 6px 0 var(--r-ink), 0 calc(6px + var(--r-dr-gap)) 0 var(--r-paper), 0 calc(7px + var(--r-dr-gap)) 0 var(--r-ink); }
+#inv-screen .is-title { font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--r-white); }
+#inv-screen .is-pending { padding: 7px 9px; margin-bottom: 10px; border-radius: 0;
+  border: 2px solid var(--r-ink); background: none; font-size: 12px; line-height: 1.5; }
 #inv-screen .is-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.inv-slot { position: relative; aspect-ratio: 1; border-radius: 6px; box-sizing: border-box;
-  background: rgba(255,255,255,0.04); border: 1px dashed var(--line); }
-.inv-slot.full { border: 1px solid var(--line-control); background: rgba(255,255,255,0.07); cursor: pointer; }
-.inv-slot.full:hover { border-color: var(--text-body); }
-.inv-slot.sel { border-color: var(--text); box-shadow: 0 0 0 2px rgba(230,236,242,0.35); }
-.inv-slot.worn { border-color: #c9a24a; }
-.inv-slot.drop { border-color: var(--accept); box-shadow: 0 0 0 2px var(--accept); }
+.inv-slot { position: relative; aspect-ratio: 1; border-radius: 0; box-sizing: border-box;
+  background: none; border: 1px dashed var(--r-dim); }
+.inv-slot.full { border: 2px solid var(--r-ink); background: color-mix(in srgb, var(--r-ink) 6%, transparent); cursor: pointer; }
+.inv-slot.full:hover { border-color: var(--r-olive); }
+.inv-slot.sel { border-color: var(--r-ink); box-shadow: 0 0 0 3px var(--r-olive); }
+.inv-slot.worn { border-color: var(--r-mustard); }
+.inv-slot.drop { border-color: var(--r-olive); box-shadow: 0 0 0 3px var(--r-olive); }
 .inv-slot img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; pointer-events: none; }
 .inv-slot .sl-name { display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
-  text-align: center; font-size: 12px; line-height: 1.2; color: var(--text-body); padding: 3px; pointer-events: none; }
+  text-align: center; font-size: 12px; line-height: 1.2; color: var(--r-ink); padding: 3px; pointer-events: none; }
 .inv-slot.noimg .sl-name { display: flex; }
-.inv-slot .sl-n { position: absolute; right: 3px; bottom: 1px; font-size: 12px; color: var(--text);
-  text-shadow: 0 1px 2px #000; pointer-events: none; }
-.inv-slot .keycap { position: absolute; left: -5px; top: -6px; margin: 0; font-size: 12px; background: #1b2026; }
+.inv-slot .sl-n { position: absolute; right: 3px; bottom: 1px; font-size: 12px; color: var(--r-ink);
+  pointer-events: none; }
+.inv-slot .keycap { position: absolute; left: -5px; top: -6px; margin: 0; font-size: 12px; }
 /* FEAT-310 (DEC-479): food shows the time until its soonest unit spoils, as text along the thumbnail's bottom edge, no bar */
-.inv-slot .sl-spoil { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 12px; color: var(--text);
-  white-space: nowrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.inv-slot .sl-spoil { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 12px; color: var(--r-ink);
+  white-space: nowrap; pointer-events: none; }
 .inv-slot .sl-spoil + .sl-n { bottom: 14px; }   /* the count sits above the time, clear of the key badge at the top left */
 /* FEAT-230 (DEC-338): a cooler's ice bar at 6 o'clock over the thumbnail, full when fresh, empty when gone */
 .inv-slot .sl-fresh { position: absolute; left: 30%; width: 40%; bottom: 4px; height: 5px; box-sizing: border-box;
-  border: 1px solid var(--line-control); border-radius: 2px; background: var(--hud-bg); pointer-events: none; }
-.inv-slot .sl-fresh i { display: block; height: 100%; background: var(--text-body); }
-#inv-screen .is-sub { display: block; margin: 12px 0 6px; }
-#inv-screen .is-strip { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); min-height: 52px; }
-#inv-screen .st-name { font-size: 14px; }
-#inv-screen .st-tag { font-size: 12px; color: #c9a24a; margin-left: 6px; }
-#inv-screen .st-cond, #inv-tip .tp-cond { font-size: 12px; color: var(--text-body); margin-top: 2px; }
-#inv-screen .st-desc { font-size: 12px; line-height: 1.4; color: var(--text-dim); margin: 3px 0 7px; }
+  border: 1px solid var(--r-ink); border-radius: 2px; background: var(--r-paper); pointer-events: none; }
+.inv-slot .sl-fresh i { display: block; height: 100%; background: var(--r-ink); }
+#inv-screen .is-sub { display: block; margin: 12px 0 6px; color: var(--r-dim); }
+#inv-screen .is-strip { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--r-ink); min-height: 52px; }
+#inv-screen .st-name { font-size: 14px; font-weight: 700; }
+#inv-screen .st-tag { font-size: 12px; color: var(--r-mustard); margin-left: 6px; }
+#inv-screen .st-cond, #inv-tip .tp-cond { font-size: 12px; color: var(--r-dim); margin-top: 2px; }
+#inv-screen .st-desc { font-size: 12px; line-height: 1.4; color: var(--r-dim); margin: 3px 0 7px; }
 #inv-screen .st-pack { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
-#inv-screen .st-hint { font-size: 12px; color: var(--text-faint); }
-#inv-screen .is-btn { font: 12px var(--font); color: var(--text-body); background: transparent; border: 1px solid var(--line-control);
-  border-radius: 3px; padding: 2px 8px; cursor: pointer; margin-right: 4px; }
-#inv-screen .is-btn:hover:not(:disabled) { border-color: var(--text-body); }
+#inv-screen .st-hint { font-size: 12px; color: var(--r-dim); }
+#inv-screen .is-btn { font: 700 12px var(--font); color: var(--r-ink); background: var(--r-paper); border: 2px solid var(--r-ink);
+  border-radius: 0; padding: 2px 8px; cursor: pointer; margin-right: 4px; }
+#inv-screen .is-btn:hover:not(:disabled) { background: var(--r-olive); border-color: var(--r-ink); color: var(--r-white); }
 #inv-screen .is-btn:disabled { opacity: 0.35; cursor: default; }
 #inv-screen .st-acts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #inv-screen .st-acts .is-btn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; margin: 0; }
 #inv-screen .st-acts img { width: 28px; height: 28px; object-fit: contain; }
 #inv-tip { display: none; position: fixed; z-index: 96; pointer-events: none; width: 210px;
-  background: rgba(10,12,14,0.95); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px;
-  font: 12px/1.45 var(--font); color: var(--text); }
-#inv-tip .tp-desc { color: var(--text-dim); font-size: 12px; }
+  background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0; padding: 6px 9px;
+  font: 12px/1.45 var(--font); color: var(--r-ink); }
+#inv-tip .tp-desc { color: var(--r-dim); font-size: 12px; }
 #inv-tip .tp-pack { display: grid; grid-template-columns: repeat(4, 44px); gap: 5px; margin-top: 6px; }
 `
 

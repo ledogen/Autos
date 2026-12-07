@@ -137,17 +137,12 @@ const PORTAL_LEN    = 8           // px — portal bar length, square across the
 const CAMP_CASING   = 'rgba(248,226,54,0.55)'
 const CAMP_CASING_W = 10          // px — BUG-208 (owner pick, 2026-11-24: 'wider yellow casing, about 10 px, both lines'): wider than the 7 px job halo, so yellow shows either side
 const MAP_INK       = '#1a1a1a'   // rules — neatline, collar ticks, scale bar
-// FEAT-210: the legend's title band, in the Forest Service's own green and gold (the agency's
-// branding — the legend copies that real object, UI-STYLE §2).
-const LEGEND_GREEN  = '#2c5234'
-const LEGEND_GOLD   = '#ffc72c'
 const LEGEND_CTL_ROW = 22   // FEAT-327: one controls row in the legend
 /**
- * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here), or null outside a story run. The
- * map is free roam's too, and free roam keeps the Forest Service legend and chips; only `body.roamer` takes the paper-label style.
+ * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here). The paper look is on always (DEC-637),
+ * so this never returns null.
  */
 function roamerInk() {
-    if (!document.body.classList.contains('roamer')) return null
     const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim()
     return { paper: v('--r-paper'), ink: v('--r-ink'), olive: v('--r-olive'), white: v('--r-white'), gap: parseFloat(v('--r-dr-gap')) || 1.5 }
 }
@@ -1637,7 +1632,7 @@ export class Map2D {
     // transform/network changed, then blits it and draws the (moving) car marker + legend on top.
     render() {
         if (!this._open) return
-        if (pad.active !== this._legendPad || document.body.classList.contains('roamer') !== this._legendRoamer) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
+        if (pad.active !== this._legendPad) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
         // Live road-param tracking: show() only checks the signature on OPEN, so a road-slider change
         // made WHILE the map is open would otherwise leave the map's own read-only RoadSystem stale
         // (the play network rebuilds via main.js debouncedRoadRebuild; the map is decoupled). Re-check
@@ -1715,11 +1710,11 @@ export class Map2D {
         ctx.font = `12px ${MAP_LABEL_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
         const w = ctx.measureText(txt).width + 22
         const cx = (s.x0 + s.x1) / 2
-        const R = roamerInk()   // FEAT-342 (DEC-566): the paper-label style in a story run
-        ctx.fillStyle = R ? R.paper : 'rgba(242,239,228,0.92)'; ctx.fillRect(cx - w / 2, s.y0 + 10, w, 24)
-        ctx.strokeStyle = R ? R.ink : MAP_INK; ctx.lineWidth = R ? 2 : 1
-        ctx.strokeRect(cx - w / 2 + (R ? 1 : 0.5), s.y0 + (R ? 11 : 10.5), w - (R ? 2 : 1), R ? 22 : 23)
-        ctx.fillStyle = R ? R.ink : MAP_TEXT; ctx.fillText(txt, cx, s.y0 + 22)
+        const R = roamerInk()   // FEAT-342 (DEC-566): the paper-label style
+        ctx.fillStyle = R.paper; ctx.fillRect(cx - w / 2, s.y0 + 10, w, 24)
+        ctx.strokeStyle = R.ink; ctx.lineWidth = 2
+        ctx.strokeRect(cx - w / 2 + 1, s.y0 + 11, w - 2, 22)
+        ctx.fillStyle = R.ink; ctx.fillText(txt, cx, s.y0 + 22)
         ctx.textAlign = 'left'
     }
 
@@ -3443,7 +3438,7 @@ export class Map2D {
         const subH = Math.ceil(fams / 2) * SUB
         const ctlH = this._controlRows().length * LEGEND_CTL_ROW + 22   // FEAT-327: the CONTROLS rows under their own rule + title
         // Roamer: 3 px paper, then the double rule (3 px ink, the token's gap, 1 px ink) under the band
-        const R = roamerInk(), DR = R ? 3 + 3 + R.gap + 1 : 0
+        const R = roamerInk(), DR = 3 + 3 + R.gap + 1
         // collapsed (click the green band): the band alone
         return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
     }
@@ -3456,7 +3451,6 @@ export class Map2D {
         const el = this._legendEl
         if (!el) return
         this._legendPad = pad.active
-        this._legendRoamer = document.body.classList.contains('roamer')   // FEAT-342: repainted when a story run starts or ends
         const W = el.clientWidth, H = this._legendBox().H, dpr = this._dpr || 1
         if (!W) return
         el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); el.style.height = H + 'px'
@@ -3478,11 +3472,11 @@ export class Map2D {
         for (const [f, c] of Object.entries(FAMILY_COLOR)) groups.set(c, [...(groups.get(c) ?? []), FAMILY_LABEL[f]])
         const fams = [...groups].map(([c, l]) => [c, l.join(' / ')]).concat([[EMPTY_DIAMOND_COLOR, 'NO WORK NOW']])
         const { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H } = this._legendBox()
-        const bandInk = R ? R.olive : LEGEND_GREEN, titleInk = R ? R.white : LEGEND_GOLD, ink = R ? R.ink : MAP_INK
-        ctx.fillStyle = R ? R.paper : 'rgba(242,239,228,0.95)'; ctx.fillRect(x, y, W, H)
+        const bandInk = R.olive, titleInk = R.white, ink = R.ink
+        ctx.fillStyle = R.paper; ctx.fillRect(x, y, W, H)
         ctx.fillStyle = bandInk; ctx.fillRect(x, y, W, HEAD)
-        ctx.strokeStyle = ink; ctx.lineWidth = R ? 2 : 1; ctx.strokeRect(x + (R ? 1 : 0.5), y + (R ? 1 : 0.5), W - (R ? 2 : 1), H - (R ? 2 : 1))
-        if (R && this._legendOpen) {   // the double rule
+        ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, W - 2, H - 2)
+        if (this._legendOpen) {   // the double rule
             ctx.fillStyle = ink; ctx.fillRect(x, y + HEAD + 3, W, 3); ctx.fillRect(x, y + HEAD + 6 + R.gap, W, 1)
         }
         ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'
@@ -3529,8 +3523,8 @@ export class Map2D {
             cy += ROW
         }
         // FEAT-327: the controls, under their own small title (the owner's "controls hint in the legend")
-        ctx.strokeStyle = R ? R.ink : 'rgba(26,26,26,0.35)'; ctx.beginPath(); ctx.moveTo(x + PAD, cy + 3.5); ctx.lineTo(x + W - PAD, cy + 3.5); ctx.stroke()
-        ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'; ctx.fillStyle = R ? R.ink : LEGEND_GREEN; ctx.textBaseline = 'middle'
+        ctx.strokeStyle = R.ink; ctx.beginPath(); ctx.moveTo(x + PAD, cy + 3.5); ctx.lineTo(x + W - PAD, cy + 3.5); ctx.stroke()
+        ctx.font = `700 12px ${MAP_LABEL_FONT}`; ctx.letterSpacing = '2px'; ctx.fillStyle = R.ink; ctx.textBaseline = 'middle'
         ctx.fillText('CONTROLS', x + PAD, cy + 14); ctx.letterSpacing = '0px'
         this._drawControlRows(ctx, x + PAD, cy + 22, W)
         ctx.textBaseline = 'alphabetic'
