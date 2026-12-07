@@ -393,6 +393,8 @@ export function initDebug (params, callbacks = {}, options = {}) {
   driveFolder.add(params, 'starterAudioLevel', 0, 1, 0.05).name('Starter Volume')
   driveFolder.add(STARTER_TRIM, 'chugLeadS', 0, 0.079, 0.001).name('Starter chug skip (s)')    // BUG-294: where the chug loop starts
   driveFolder.add(STARTER_TRIM, 'catchLeadS', 0, 0.4, 0.005).name('Starter catch skip (s)')  // BUG-294: how much of the catch take's head is cut
+  driveFolder.add(STARTER_TRIM, 'chugShiftS', -0.06, 0.3, 0.005).name('Starter chug shift (s, + later)')    // BUG-294: delay/advance
+  driveFolder.add(STARTER_TRIM, 'catchShiftS', -0.25, 0.3, 0.005).name('Starter catch shift (s, + later)')  // BUG-294: delay/advance
   driveFolder.add(params, 'engineAudioCompRatio', 1, 8, 0.5).name('Engine Compression (ratio)')
   // Tire-slip audio (src/tire-audio.js) — read live every frame, no rebuild needed.
   driveFolder.add(params, 'tireAudioEnabled').name('Tire Audio')

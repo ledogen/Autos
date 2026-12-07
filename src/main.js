@@ -41,7 +41,7 @@ import { DamageScreen, bandColor } from './damage-screen.js'   // FEAT-90: the p
 import { parkPrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
 import { PARK_SPEED } from './park-brake.js'
-import { makeIgnitionState, keyPosition, seized, OFF as IGN_OFF, RUNNING as IGN_RUNNING } from './ignition.js'
+import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
 import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles } from './camera.js'
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
@@ -55,7 +55,7 @@ window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase he
 import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
-import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, playKeyOffAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb, setExhaustIr } from './engine-audio.js'
+import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, STARTER_TRIM, playKeyOffAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb, setExhaustIr } from './engine-audio.js'
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem } from './terrain.js'
@@ -10832,6 +10832,7 @@ document.addEventListener('keydown', e => {
 // PHYSICS_DT = 1/60s; MAX_FRAME_TIME = 0.25s (T-01-04: spiral-of-death mitigation)
 let _handbrakeWas = false   // FEAT-344: the handbrake lever's last state, for its pull / release takes
 let _ignEdge = null   // S-61: the ignition catch edge, latched per step, played once per frame
+let _catchEarly = false   // BUG-294: the catch take already started ahead of the sim's catch (STARTER_TRIM.catchShiftS < 0)
 // PERF-48 (DEC-185): the frame cap. rAF (requestAnimationFrame, the browser's once-per-display-refresh
 // callback) fires at the display's rate: 120 on a ProMotion screen. A capped frame that is not yet due
 // returns before doing anything, so the whole frame (physics, streaming, render) waits for the next due
@@ -11487,7 +11488,12 @@ function loop (t) {
   const ign = vehicleState.ignition
   if (ign) {
     if (_starterEngaged(ign)) startCrankAudio(Math.min(dtrain?.engineRPM ?? 0, RANGER_PARAMS.starterFreeRPM ?? 280)); else stopCrankAudio()   // the overrunning clutch: the starter never turns faster than its free speed
-    if (_ignEdge === 'catch') playCatchAudio()   // key-off has no one-shot: the coast-down is the motoring rows (engine-audio.js)
+    // BUG-294: a negative catch shift plays the take that long before the catch, read off the crank clock. ponytail: an
+    // abort after it has started leaves it playing; fine for a tuning dial, gate the take on the catch if it ships negative.
+    const adv = -STARTER_TRIM.catchShiftS
+    if (adv > 0 && !_catchEarly && ign.state === IGN_CRANKING && ign.crank >= catchTime(vehicleState, RANGER_PARAMS) - adv) { playCatchAudio(); _catchEarly = true }
+    if (ign.state !== IGN_CRANKING && _ignEdge !== 'catch') _catchEarly = false
+    if (_ignEdge === 'catch') { if (!_catchEarly) playCatchAudio(); _catchEarly = false }   // key-off has no one-shot: the coast-down is the motoring rows (engine-audio.js)
     if (_ignEdge === 'seize') playSeizeBang()
     if (_ignEdge === 'keyoff') playKeyOffAudio()
     ign.event = null
