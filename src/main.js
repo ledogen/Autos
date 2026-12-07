@@ -1762,6 +1762,10 @@ const SELECTORS = {
   truck:        { name: 'truck', get opts () { return [['stock', 'stock'], ...loadTrucks().map((_, i) => [i, truckName(i).toLowerCase()])] }, show: () => _setupMode === 'freeroam' && loadTrucks().length > 0,
                   get: () => _setupTruck, set: (t) => { _setupTruck = t } },
   gearbox:      { name: 'gearbox',         opts: [['auto', 'automatic'], ['manual', 'manual']] },
+  // FEAT-366: the paper scenario's route size, on its options page only (page state, never saved). Larry's card then shows no size picker.
+  customers:    { name: 'customers', get opts () { return PAPER_PARAMS.tiers.map((n, i) => [i, `${n} papers`]) },
+                  show: () => SCENARIOS.find(d => d.id === document.getElementById('mm-setup-panel')?.dataset.opt)?.kind === 'paper',
+                  get: () => _scnSize, set: (i) => { _scnSize = i } },
   steerAssist:  { name: 'steering assist', opts: [[true, 'on'], [false, 'off']] },
   oversteerAssist: { name: 'oversteer assist', opts: [[true, 'on'], [false, 'off']] },   // FEAT-338 (DEC-537)
   // A slider: 0 % linear … 100 % parabolic … 150 % (gamepad.js steerCurve), with a tiny plot of the map.
@@ -1794,6 +1798,7 @@ _applyUiScale(_settings.uiScale)
 window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
+let _scnSize = 0   // FEAT-366: the customers row's rung (an index into PAPER_PARAMS.tiers); _startStory hands it to _paperSizeIdx
 let _setupMode = 'story'   // FEAT-156: the new-game page's mode — 'story' | 'scenarios' | 'freeroam' | 'lab'
 function _fitGearbox (gearbox = _settings.gearbox) {
   fitTransmission(RANGER_PARAMS, vehicleState, gearbox === 'manual' ? 'm5odr1' : _STOCK_BOX)
@@ -1860,6 +1865,7 @@ function _setSetupMode (mode) {
   _setupMode = mode
   _setupTruck = 'stock'
   const panel = document.getElementById('mm-setup-panel')
+  delete panel?.dataset.opt
   if (panel) panel.dataset.mode = mode
   if (mode === 'scenarios') _renderScenarioList()
 }
@@ -1981,7 +1987,7 @@ async function _enterLabFromMenu () {
 // dependencies, and the list shows each scenario's best time, so it must exist before the module
 // body below has finished building the world. Best times persist in localStorage, outside the run
 // slot (src/leaderboard.js header).
-const scenarioLeaderboard = new Leaderboard({ store: localStore() })
+const scenarioLeaderboard = new Leaderboard({ store: localStore(), gearbox: () => _runGearbox })
 // The lab's barrel cube (see _buildBarrelCube) — up here because the scenario list names its size.
 const BARREL_CUBE_RUNUP = 400 * 0.3048        // m — truck CG to the cube's near face
 const BARREL_CUBE_X = -150, BARREL_CUBE_Z = 40
@@ -1999,7 +2005,7 @@ function _renderScenarioList () {
       : (t => t != null ? formatTime(t) : null)(scenarioLeaderboard.best(def.id))
     b.innerHTML = `${def.name}<span class="mm-sub">${def.blurb}`
       + `${best != null ? ` &middot; best ${best}` : ''}</span>`
-    b.addEventListener('click', () => { if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def) })
+    b.addEventListener('click', () => _openScenarioOptions(def))
     list.appendChild(b)
   }
   // Not a timed run, so not in SCENARIOS (no seed, no gates, no board): the lab's barrel cube.
@@ -2008,6 +2014,28 @@ function _renderScenarioList () {
   cube.addEventListener('click', () => { void _startBarrelCube() })
   list.appendChild(cube)
 }
+/** FEAT-366: a scenario click opens its options page (a sub-state of scenarios mode: data-opt on the setup panel). */
+function _openScenarioOptions (def) {
+  // The whole kept board, not one time (owner, 2026-12-06): top 5 with their gearbox; the paper round's best per tier.
+  const rows = (def.kind === 'paper'
+    ? PAPER_PARAMS.tiers.map(n => [`${n} papers`, scenarioLeaderboard.entries(`${def.id}:${n}`)[0]])
+    : scenarioLeaderboard.entries(def.id).slice(0, 5).map((e, i) => [i + 1, e])).filter(([, e]) => e)
+  document.getElementById('so-name').textContent = def.name
+  document.getElementById('so-blurb').textContent = def.blurb
+  document.getElementById('so-board').innerHTML = rows.length
+    ? rows.map(([k, e]) => `<tr><td>${k}</td><td>${formatTime(e.elapsed)}</td><td class="mp-dim">${e.gearbox ?? ''}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td></tr>`).join('')
+    : '<tr><td class="mp-dim">no times yet</td></tr>'
+  _scnSize = 0
+  document.getElementById('mm-setup-panel').dataset.opt = def.id
+  _renderSelectors()
+}
+function _closeScenarioOptions () { delete document.getElementById('mm-setup-panel').dataset.opt }
+document.getElementById('so-back')?.addEventListener('click', _closeScenarioOptions)
+document.getElementById('so-start')?.addEventListener('click', () => {
+  const def = SCENARIOS.find(d => d.id === document.getElementById('mm-setup-panel').dataset.opt)
+  if (!def) return
+  if (def.kind === 'paper') _startPaperScenario(def); else void _startScenario(def)
+})
 document.getElementById('mm-settings')?.addEventListener('click', () => _openSettings(false))
 document.getElementById('mm-settings-back')?.addEventListener('click', _closeSettings)
 document.getElementById('mm-bindings')?.addEventListener('click', () => document.getElementById('mm-settings-panel')?.classList.add('bindings'))
@@ -8507,8 +8535,8 @@ function _renderPaperUI () {
   const sizesEl = document.getElementById('pp-sizes')
   if (sizesEl) {
     const sizes = p.state === 'offer' ? p.sizes() : []
-    sizesEl.style.display = sizes.length > 1 ? 'flex' : 'none'
-    if (sizes.length > 1) sizesEl.innerHTML = '<span class="mp-dim">route size</span>'
+    sizesEl.style.display = sizes.length > 1 && !_paperScenario ? 'flex' : 'none'
+    if (sizes.length > 1 && !_paperScenario) sizesEl.innerHTML = '<span class="mp-dim">route size</span>'
       + sizes.map((n, i) => `<button data-size="${i}" class="${i === p.sizeIdx ? 'on' : ''}">${n}</button>`).join('')
   }
   _syncJobCancel(hud, storySystem.isActive() && p.isCarrying())
@@ -9420,6 +9448,8 @@ function _nextFrame () { return new Promise(res => requestAnimationFrame(() => r
 
 /** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. */
 async function _startScenario (def) {
+  _fitGearbox(_settings.gearbox)   // FEAT-366: the options page's box (timed scenarios used to drive whatever was fitted)
+  _runGearbox = _settings.gearbox
   _enterStageLoad(`loading ${def.name}\u2026`)
   await _worldReady
   if (scenarioSystem.isActive()) _exitScenario()
@@ -10011,7 +10041,7 @@ async function _startStory (seed, world = _world(), gearbox = _settings.gearbox,
   if (!rerolls) _seedSwap = null
   _pendingResume = resume   // every entry sets it: a resume that never went live cannot leak into the next run
   _paperScenario = scenario   // FEAT-62: every entry sets it too — a scenario never outlives its own entry
-  if (scenario) _paperSizeIdx = 0   // a scenario re-opens on the owner's rated rung (BUG-231: reset here, after _worldReady)
+  if (scenario) _paperSizeIdx = _scnSize   // FEAT-366: the rung picked on the options page (default 0 = the owner's rated 4); BUG-231: set here, after _worldReady
   if (!rerolls && !returnSeed) _runPaint = resume?.paint ?? null   // FEAT-241: a new run / a resume; a reroll or a tutorial round trip keeps the run's paint
   _returnSeed = resume?.returnSeed ?? returnSeed   // FEAT-184 (DEC-158): likewise; a resume carries its own
   _runEnded = false

@@ -354,6 +354,12 @@
     #mm-setup-panel:not([data-mode="story"]) #su-rules { display: none; }
     /* BUG-296: the rows above the mode row keep their lines in every mode, so the mode row never moves (scenarios have no start;
        the save warning shows in story only). Hidden, not display:none; menu-nav skips what checkVisibility() calls hidden. */
+    #mm-setup-panel:not([data-opt]) #mm-scn-opts,
+    #mm-setup-panel[data-opt] > :not(#mm-scn-opts) { display: none !important; }   /* FEAT-366: the options page replaces the whole setup page */
+    #so-board { margin: 0 0 10px 18px; font-size: 12px; border-spacing: 12px 1px; }
+    #so-board .mp-dim { color: var(--text-faint); }
+    #mm-scn-opts { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+    #so-blurb { color: var(--text-faint); font-size: 12px; margin: 6px 0 10px 18px; max-width: 380px; }
     #mm-setup-panel[data-mode="scenarios"] #su-start,
     #mm-setup-panel:not([data-mode="story"]) #mm-save-note { visibility: hidden !important; }
     .mm-group { color: var(--text-faint); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin: 14px 0 4px 18px; }
@@ -1780,6 +1786,16 @@
       <button id="su-back">back</button>
       <button class="mm-sel" data-key="gameMode"></button>
       <div id="mm-scenario-list"></div>
+      <!-- FEAT-366: a scenario's options page (data-opt on the panel swaps it in); start leads, like the page it came from. -->
+      <div id="mm-scn-opts">
+        <div class="mm-title" id="so-name"></div>
+        <button id="so-start">start</button>
+        <button id="so-back">back</button>
+        <div id="so-blurb"></div>
+        <table id="so-board"></table>
+        <button class="mm-sel" data-key="customers"></button>
+        <button class="mm-sel" data-key="gearbox"></button>
+      </div>
       <div id="su-run">
       <div class="mm-group">world</div>
       <input id="su-seed" type="text" maxlength="24" spellcheck="false" placeholder="seed or world code — blank for random">

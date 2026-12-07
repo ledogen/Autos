@@ -88,6 +88,10 @@ check('5 fastest first', b2.entries('s').map(e => e.elapsed).join() === '50,60,7
 const junkStore = memoryStore()
 junkStore.save(STORE_PREFIX + 'j', [{ elapsed: 40, at: 'x' }, null, { elapsed: 'fast' }, { elapsed: -1 }, { elapsed: NaN }])
 check('5 junk from the store is dropped', new Leaderboard({ store: junkStore }).entries('j').length === 1)
+// FEAT-366: each entry carries the gearbox the run was driven with; an old entry (none stored) reads without the field.
+{ const g = new Leaderboard({ gearbox: () => 'manual' }); g.submit('g', 5)
+  check('5b entry carries its gearbox', g.entries('g')[0].gearbox === 'manual')
+  check('5c an old entry shows no tag', !('gearbox' in new Leaderboard({ store: { load: () => [{ elapsed: 3, at: 'x' }], save () {} } }).entries('o')[0])) }
 // localStore: a reload sees the times (a fresh board on the same storage), junk text reads as empty,
 // and a storage that throws on every call neither throws nor loses the session's submit result.
 const fakeLS = (() => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) } })()

@@ -297,7 +297,7 @@ const STEPS = [
       if (!mm.classList.contains('setup')) { document.getElementById('mm-new')?.click(); if (!mm.classList.contains('setup')) return false }
       const p = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))   // by name: the list's order moves when a scenario is added
       if (!p) { for (let i = 0; i < 4 && document.getElementById('mm-setup-panel').dataset.mode !== 'scenarios'; i++) document.querySelector('button[data-key=gameMode]').click(); return false }
-      p.click(); return /paper/.test(p.textContent) })()`).catch(() => false)
+      p.click(); document.getElementById('so-start')?.click(); return /paper/.test(p.textContent) })()`).catch(() => false)
     check(await until(click, 30000, 2), 'the paper route button never came up on the menu')
     check(await until(() => js('!!window.__paper?.system?.state && window.__paper.system.state !== "idle" && document.getElementById("main-menu").style.display === "none"'), 120000, 250),
       'a paper-route click at first paint started no run (state ' + await js('window.__paper?.system?.state') + ')')
@@ -2414,7 +2414,7 @@ const STEPS = [
     await js('document.getElementById("mm-new").click()')
     await js('document.querySelector(\'button.mm-sel[data-key="gameMode"]\').click()')
     const pick = await js(`(() => { const b = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith('the paper route'))
-      if (b) b.click(); return !!b })()`)
+      if (b) { b.click(); document.querySelector('#mm-scn-opts button[data-key="customers"]').click(); document.getElementById('so-start').click() } return !!b })()`)   // FEAT-366: customers 4 -> 7
     check(pick, 'paper scenario: not on the scenarios page')
     const state = () => js('window.__paper.system.state')
     const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
@@ -2425,10 +2425,10 @@ const STEPS = [
     }
     await offered('entry', 60000)
     const at = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'larrysHouse'), c = window.__car()
-      return { d: Math.hypot(c.x - q.x, c.z - q.z), sizes: [...document.querySelectorAll('#pp-sizes button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '),
+      return { d: Math.hypot(c.x - q.x, c.z - q.z), sizes: getComputedStyle(document.getElementById('pp-sizes')).display, size: window.__paper.system.sizeIdx,
                deadline: /time limit/.test(document.getElementById('pp-body').textContent), decline: document.getElementById('pp-decline').style.display } })()`)
     check(at.d < 40, `paper scenario: seated ${at.d.toFixed(0)} m from Larry's`)
-    check(at.sizes === '4* 7 9 11' && !at.deadline && at.decline === 'none', `paper scenario offer: ${JSON.stringify(at)} — want "4* 7 9 11" (BUG-134), no time limit, no decline`)
+    check(at.sizes === 'none' && at.size === 1 && !at.deadline && at.decline === 'none', `paper scenario offer: ${JSON.stringify(at)} — want the options page's 7 customers (rung 1) and no size picker (FEAT-366), no time limit, no decline`)
     check(await js('window.__autosave()') === false, 'paper scenario: the autosave wrote')
     check(await slot() === before, 'paper scenario: the run save changed on entry')
     // A fatal crash: the scenario's card, never the run's end.
