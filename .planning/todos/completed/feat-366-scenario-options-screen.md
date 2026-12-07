@@ -1,7 +1,7 @@
 ---
 id: FEAT-366
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-06
 source: owner, 2026-12-06 (tracker inbox) — "When you click on a mission in the scenarios page, it should take you to a mission option screen where you set the gearbox. There may be other settings, I can't think of any right now."
@@ -12,7 +12,7 @@ lane: Spare
 # FEAT-366: Scenario options screen (gearbox)
 
 ## Next steps
-Built: customers row on the paper options page. Left: browser job (cdp-smoke paperScenario + shots, restart keeps size/box), owner look.
+Closed 2026-12-06: landed on main (merge 8ef4cc2a; main-check green at 305b3020). The owner's look: "Good: land it after the paper menu" (card feat366-customers-row-look).
 
 ## Summary
 Clicking a scenario on the new-game page starts it at once, and the player cannot pick a gearbox there: the gearbox row
@@ -67,3 +67,4 @@ that scenario: its name and blurb, a gearbox row, start, back.
 - 2026-12-06: ticket from the owner's inbox note; built on top of FEAT-365 to avoid re-doing its menu CSS fold.
 - 2026-12-06 (s3): slice 2: options page lists the whole board (top 5 with gearbox and date; paper best per tier). bug306/feat365 shots read the list only before a click (data-opt is cleared on mode change), so unaffected. Next: browser job (cdp-smoke + shots), restart-keeps-box check, owner look.
 - 2026-12-06 (s3): merged main (DEC-644). `customers` row (SELECTORS.customers, `_scnSize`) on the paper options page; `_startStory` seeds `_paperSizeIdx` from it, restart already reads the run's rung; `#pp-sizes` hidden under `_paperScenario`. cdp-smoke paperScenario now clicks the row once (7 customers, rung 1) and wants no picker. Browser job pending.
+- 2026-12-06: landed with FEAT-365 and FEAT-363 (merges 664e94b7, 8ef4cc2a, 305b3020). FEAT-363's laps and layout rows moved from the scenario list onto this options page (circuits only, `show`), and the board follows them (`boardKey`). Main-check: gates 61/61, cdp-smoke 48 steps (the opening step flaked once, green alone), pad-e2e ALL OK.
