@@ -385,6 +385,8 @@ export const GATES = [
     desc: 'BUG-92: a full-pedal ABS stop commands a non-zero pad rumble (and none with vibration off)' },
   { file: 'pad-rumble.mjs', subsystem: 'input', cost: 'fast', extraDeps: [],
     desc: 'FEAT-247: controller vibration mixer is silent at rest, clamped to 0..1, monotone in impact' },
+  { file: 'hit-feedback.mjs', subsystem: 'input', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-367: hit shake + edge flash scale with severity, are capped, decay to 0, shake obeys the setting' },
   { file: 'rumble-cruise.mjs', subsystem: 'input', cost: 'heavy', extraDeps: [],
     desc: 'BUG-206: smooth cruise produces zero controller vibration' },
   { file: 'run-log.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
