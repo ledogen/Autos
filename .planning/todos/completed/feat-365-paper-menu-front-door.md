@@ -1,7 +1,7 @@
 ---
 id: FEAT-365
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-04
 source: owner, 2026-12-04 — DEC-635 "switch things to a paper UI style"; DEC-637 "Everything should be paper", the menu scene a pinned seed; DEC-638 a menu bake allowed
@@ -12,12 +12,7 @@ lane: unplaced
 # FEAT-365: The main menu becomes the story game's paper front door
 
 ## Next steps
-1. Orchestrator re-runs `node test/feat365-wash-shots.mjs` for B's pass 2 (opaque toned page, 4-facet knife cut, 5 px
-   thickness band) and reviews it against its 8 rules (Decisions below).
-2. Owner looks at :3930: `?menuwash=a` (default) vs `?menuwash=b`, and picks. The camera: a big drag slides to the bed, plain mouse
-   movement turns the view ±5°.
-3. Still owed from the last round: `node test/feat365-menu-load.mjs` (the load split) and `node test/feat365-shots.mjs`.
-4. Owner names the game (card `brand-story-game-name`).
+Closed 2026-12-07: landed on main (664e94b7; wash B + window-following lens 7bb11edc); main-check green at c3d0308b. Menu place = the owner's capture (DEC-646), wash B (DEC-647). Follow-up: a menu-world cache to cut the ~5 s cold load (DEC-638 allows it), not yet minted.
 
 ## Summary
 DEC-635: the dark "AUTOS" title card goes, every menu screen is paper, "AUTOS" leaves everything a player sees, the layout stays.
@@ -216,3 +211,4 @@ DEC-635, DEC-637, DEC-638, DEC-634, DEC-057, DEC-058. BUG-306 (the branch this b
 - 2026-12-06 (lane c, B pass 2): opaque page (70 % paper + 30 % rule), 4 facets 45-68 px, inner point 535 px (>= 40 px clear of
   type), 5 px `--r-dim` thickness via `::before`. Contrast computed (WCAG formula, sRGB mix): ink 11.2, dim 4.6, olive 4.5.
   Unverified: the pictures (BROWSER JOB), the title's right edge (~488 px, read off the pass-1 pictures by eye).
+- 2026-12-07: wash B the only wash (DEC-647, A and ?menuwash retired); the lens shift follows the window (data/menu-places.js menuLensShiftMm) so the cut page clears the truck at 1280x720 (pictures wip/feat-365/wash-b-*). Menu place row 0 = the owner's capture by the hillside short circuit (DEC-646). Landed; main-check green at c3d0308b. Closed.

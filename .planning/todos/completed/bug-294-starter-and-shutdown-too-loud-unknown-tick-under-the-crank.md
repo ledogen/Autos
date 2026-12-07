@@ -1,7 +1,7 @@
 ---
 id: BUG-294
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-02
 source: owner, tracker inbox 2026-12-02 — "On the new sounds: the starter motor is too loud. The shutdown is way too loud. While cranking there's another ticking sound that I can still hear behind the Tacoma crank audio. I don't know what that is."
@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-294: Starter and shutdown sounds too loud, and an unknown tick under the crank
 
 ## Next steps
-Landing on main 2026-12-06 (owner: \"then put it on main\"), DEC-649. Close once main-check is green; the shutdown level (-21.5 dB) had no complaint since.
+Closed 2026-12-07: landed on main (merge c3d0308b, DEC-649); main-check green (gates 61/61, cdp-smoke 48, pad-e2e ALL OK). The owner tuned it by ear: "it sounds fine as is".
 
 ## Summary
 After the sound pass the starter motor and the shutdown are too loud. During cranking a second ticking sound plays behind the Tacoma crank take, and the owner does not know what it is.
@@ -47,3 +47,4 @@ The owner's words are in the source line. Three separate items: starter level, s
   Measured (1 ms rms, `starter-3-catch.flac`): the catch take is not silence-then-fire: 0-99 ms is the starter's last chugs (-30 dB), the fire jumps -33 -> -14 dB at 100 ms. `playCatchAudio` runs on the sim's catch (the 400 -> 900 jump), so the chug was heard at the catch and the fire 100 ms after it. Fix: `playSample` gained `from`; `CATCH_LEAD_S` = 100 ms in `src/engine-audio.js`; the fire now lands on the catch (was +100 ms, now ~0).
   Not 250 ms: the 100 % truck's crank (`ignitionCatchTime` 0.25 s) is already spent before the take starts (the chug loop covers it from the press), and the take was cut at 125 ms of the original so only its own 100 ms lead needed skipping. Skipping 250 would eat 150 ms of the fire. Crank time varies with health (0.25 -> 2.0 s) but the take starts at the catch either way, so the trim is constant and follows nothing. Unverified: the ear. Gate green (affected 6).
 - 2026-12-06 (owner, live by ear on :3928): "start from bare bones and just bring in one sound". Every layer became a debug switch (`STARTER_LAYERS`), bare bones = the crank recording alone at its own speed. Owner: "the looped portion is so early in the recording that it isnt even cranking". Measured the whole take (5 ms rms): faint lead-in to 230 ms, the starter bites at 235 ms (-13 dB), periodic chugs ~110 ms apart from ~520 ms (peaks 590/700/810), steady from ~880 ms (the catch). The old three cuts took their loop from the lead-in. Now ONE asset, `starter-take.flac` (the whole 1.75 s take), with `loopSample` loop points: crank from 0.585, loop 0.585-0.805, catch from 0.880; all points and the delay/advance shifts are sliders (Vehicle > Drivetrain & Brakes > Ignition & Starter). Owner: "it sounds fine as is. the starter is loud when you hold it after catch. make it cut in volume like 50% after catch" -> `afterCatchGain` 0.5 on the catch edge. The three old cuts are deleted. DEC-649.
+- 2026-12-07: landed (c3d0308b), main-check green. Closed.

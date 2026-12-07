@@ -1,7 +1,7 @@
 ---
 id: FEAT-363
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-04
 source: owner in chat 2026-12-04
@@ -12,10 +12,7 @@ lane: unplaced
 # FEAT-363: Scenario: a lap circuit on seed 3536081374, with laps and a reverse layout
 
 ## Next steps
-Built on `land/feat-363-lap-circuit`: renamed (DEC-645) and the GPS now guides to the next gate and the one after (DEC-648,
-branch `land/feat-363-gps-two-gates`, headless proof in test/scenario-route.mjs). Next: the browser chain
-(cdp-smoke + pad-e2e + `test/feat363-shots.mjs`, chevrons at the junctions both ways), then the owner drives
-`hillside-short-circuit` (new game → mode: scenarios → hillside short circuit; laps and layout on the rows under it).
+Closed 2026-12-07: landed on main (305b3020; chevrons through the next two gates 08257eac, DEC-648); main-check green at c3d0308b. Owner: "land it" (card feat363-hillside-gps-drive).
 
 ## Summary
 Owner, 2026-12-04: "Build me a scenario that goes around the tiny circuit on a 3536081374 that encircles the point 1324 - 570.
@@ -69,3 +66,4 @@ that runs it the other way round, and a start/finish line on a wide part of the 
   from the road ends; _planFromTruck now passes `nearerEnd`, which counts both (mission.js tailM). Shots script f9683743.
   Affected gates 57/57 green (serial, two halves). Unverified: anything in the browser (the chain + the pictures).
 - 2026-12-06 (lane f363): shots script made honest. Each shot now waits for a GPS route to the expected gate, chevrons placed (new read-only window.__gpsChevrons), the spawn toast gone and the timer running; the map shot waits for streaming done and the GPS line. Any miss throws (non-zero exit) and prints route length / next gate / chevron count. Unverified in browser (DEC-630).
+- 2026-12-07: the two-gate chevrons landed (08257eac); pictures wip/feat363/shots-two-gates (route ends 0 m from the gate after next, both layouts). FEAT-366's options page now carries the laps and layout rows. Main-check green at c3d0308b. Closed.
