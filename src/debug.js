@@ -274,6 +274,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   ignFolder.add(STARTER_TRIM, 'loopStartS', 0, 1.7, 0.005).name('Take: crank loop start (s)')
   ignFolder.add(STARTER_TRIM, 'loopEndS', 0.01, 1.75, 0.005).name('Take: crank loop end (s)')
   ignFolder.add(STARTER_TRIM, 'catchFromS', 0, 1.7, 0.005).name('Take: catch plays from (s)')
+  ignFolder.add(STARTER_TRIM, 'afterCatchGain', 0, 1, 0.05).name('Starter level after catch (x)')
   ignFolder.add(STARTER_TRIM, 'chugShiftS', -0.06, 0.3, 0.005).name('Starter chug shift (s, + later)')    // BUG-294: delay/advance
   ignFolder.add(STARTER_TRIM, 'catchShiftS', -0.25, 0.3, 0.005).name('Starter catch shift (s, + later)')  // BUG-294: delay/advance
   ignFolder.add(params, 'ignitionCatchTime', 0.05, 2.0, 0.05).name('Catch Time — healthy (s)')

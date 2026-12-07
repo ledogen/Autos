@@ -630,7 +630,8 @@ export function setEngineAudioTuning (dyn, outside, brightDb, boomDb, starter = 
 // it while the key is held; the catch plays the take from catchFromS. The shifts move each in time, + later, − earlier: the
 // crank cannot start before the press, so its advance skips further in; the catch's advance plays it that long before the
 // sim's catch (main.js, from the crank clock), its delay that long after.
-export const STARTER_TRIM = { crankFromS: 0.585, loopStartS: 0.585, loopEndS: 0.805, catchFromS: 0.880, chugShiftS: 0, catchShiftS: 0 }
+export const STARTER_TRIM = { crankFromS: 0.585, loopStartS: 0.585, loopEndS: 0.805, catchFromS: 0.880, chugShiftS: 0, catchShiftS: 0,
+  afterCatchGain: 0.5 }   // owner 2026-12-06: "the starter is loud when you hold it after catch. make it cut in volume like 50% after catch"
 // BUG-294 (owner 2026-12-06: "something seriously aint right with the starter sounds. start from bare bones and just bring in
 // one sound. i can help time it"): every layer of a start, switchable in the debug panel. Bare bones = the chug loop alone,
 // at its recorded speed; the others come back one at a time as the owner times them. The running engine is not a layer here.
@@ -709,6 +710,8 @@ function _noiseHit (at, dur, type, freq, Q, peak) {
  * be what tells them they can let go. The idle drone fades in behind it on its own.
  */
 export function playCatchAudio () {
+  // The starter held against a running engine drops to afterCatchGain (linear, 0.5 = -6 dB) over ~50 ms; the next crank starts full.
+  if (starterLoop && ctx) setT(starterLoop.gain.gain, starterGain() * STARTER_TRIM.afterCatchGain, ctx.currentTime, 0.05)
   if (enabled && STARTER_LAYERS.catchTake) playSample('engine/starter-take', { gain: starterGain(), jitter: false, at: Math.max(0, STARTER_TRIM.catchShiftS), from: STARTER_TRIM.catchFromS })
 }
 
