@@ -65,7 +65,7 @@ border).
 | `--hud-bg` | `--r-paper` | Readouts: mission HUD, wallet, energy, GPS | 0.55, 0.62, 0.66 |
 | `--card-bg` | `--r-paper` | Things you *read*: mission, paper, dialogue and scenario cards | 0.72 |
 | `--menu-bg` | `--r-paper` | Menus: pause, seed prompt, camp card, the boot splash | 0.82 |
-| (wash) | `--r-paper` mixed toward transparent | The gradient over the menu scene (main menu, load caption) | the old `rgba(4,7,10,α)` scrim |
+| (wash) | `--r-paper` 70 % + `--r-rule` 30 %, opaque; `--r-dim` 5 px edge band | The main menu's cut page (FEAT-365, DEC-647; rules in index.html). The load caption keeps `--r-paper` toward transparent | the old `rgba(4,7,10,α)` scrim |
 | `--line` | `--r-rule` | HUD box border, dividers | `#3b4753`, `#3a4650`, `#2c343d` |
 | `--line-card` | `--r-ink` | Card / modal border | `#444` |
 | `--line-control` | `--r-ink` | Button border, bar outline | `#555` |

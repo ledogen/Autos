@@ -38,6 +38,24 @@ export const MENU_PLACES = [
  * CAM_RISE (FEAT-281: "slide the main menu camera up a little bit") lifts target and eye together.
  */
 export const MENU_CAM = { fov: 38, lensShiftMm: -4.5, rise: 0.35, ahead: 5.9, aside: 3.1, up: 1.45 }
+/**
+ * The lens shift [mm of 35 mm film] for a W x H px window at UI zoom z (FEAT-365, DEC-647). The cut page (index.html
+ * --wash-cut, 604 px at its widest, zoomed with the UI) is fixed in px, so a fixed shift let it cover the truck's nose at
+ * 1280 x 720. This keeps the truck's centre the reference frame's clearance right of the page: the reference is
+ * MENU_CAM.lensShiftMm at 1600 x 900, zoom 1, and the clearance scales with the window height (the truck does: the fov is
+ * vertical). three.js shifts the frustum by filmOffset / 35 of the near plane, so a fraction f of the frame width is
+ * -f * 35 * 2 tan(fov / 2) * aspect mm. A wide window, where that would pull the truck left of the reference framing, keeps
+ * the reference's fraction of the frame.
+ */
+const WASH_W_PX = 604
+export function menuLensShiftMm (w, h, z = 1) {
+  const k = 35 * 2 * Math.tan(MENU_CAM.fov * Math.PI / 360)
+  const clear0 = (0.5 - MENU_CAM.lensShiftMm / (k * 1600 / 900)) * 1600 - WASH_W_PX
+  const f = (WASH_W_PX * z + clear0 * h / 900) / w - 0.5
+  return Math.min(MENU_CAM.lensShiftMm * (w / h) / (1600 / 900), -f * k * (w / h))   // never left of the reference framing (a wide window)
+}
+export const uiZoom = () => parseFloat(document.documentElement.style.getPropertyValue('--ui-zoom')) || 1
+
 export function menuCamLocal (p) {
   const target = { x: -p.trackFront / 2, y: p.wheelRadius * 1.25 + MENU_CAM.rise, z: -(p.wheelbase * p.weightRear) }
   return { target, eye: { x: target.x - MENU_CAM.aside, y: target.y + MENU_CAM.up, z: target.z - MENU_CAM.ahead } }

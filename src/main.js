@@ -70,7 +70,7 @@ import { TireSmokeSystem } from './smoke.js'
 import { DirtSpraySystem } from './dirt-spray.js'
 import { CloudSystem, CLOUD_PARAMS } from './clouds.js'   // FEAT-335: instanced low-poly cumulus to the horizon
 import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its sun/moon/stars, the daylight and the sky fog — one atmosphere
-import { MENU_PLACES, MENU_CAM, menuCamLocal } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
+import { MENU_PLACES, MENU_CAM, menuCamLocal, menuLensShiftMm, uiZoom } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
@@ -201,7 +201,6 @@ if (_HITCH) perfEnableHitchLog(Number(_hitchArg) > 1 ? Number(_hitchArg) : 24)
 // ?seed= keeps its own world (DEC-483: the setup page reuses it), and ?nomenu=1 boots a random one as before.
 const MENU_PLACE = MENU_PLACES[Number(_urlParams.get('menuplace')) || 0] ?? MENU_PLACES[0]
 const _menuPinned = !_urlSeed && !_urlParams.has('nomenu')
-document.getElementById('main-menu').dataset.wash = _urlParams.get('menuwash') === 'b' ? 'b' : 'a'   // FEAT-365: the menu wash option (index.html), A until the owner picks
 let _seedString = _resolveSeed(_urlSeed ?? (_menuPinned ? MENU_PLACE.seed : null))   // current seed STRING (reference for captures; numeric worldSeed drives repro)
 let worldSeed = parseWorldSeed(_seedString)
 
@@ -11028,7 +11027,7 @@ function _menuShow (on, dt) {
     const eye = at(_mcLocal.eye), target = at(_mcLocal.target), fl = at({ ..._mcLocal.target, y: _mcBodyY })
     const rock = buildLiftRock(physicsEngine, scene, fl.x, terrainSystem.analyticHeight(fl.x, fl.z, _qcHintAt(fl.x, fl.z)), fl.z)
     _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0 }
-    camera.fov = MENU_CAM.fov; camera.filmOffset = MENU_CAM.lensShiftMm; camera.updateProjectionMatrix()
+    camera.fov = MENU_CAM.fov
     skySystem.setTimeOfDay(MENU_PLACE.hour)
     p.y += SHOW.dropH
     vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
@@ -11045,6 +11044,8 @@ function _menuShow (on, dt) {
     if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
+  const lens = menuLensShiftMm(window.innerWidth, window.innerHeight, uiZoom())   // follows a resize and the UI size
+  if (camera.filmOffset !== lens) { camera.filmOffset = lens; camera.updateProjectionMatrix() }
   const k = Math.min(1, dt * 4)   // ~250 ms EMA: the parallax follows the cursor without snapping to it
   _drag.mxS += (_drag.mx - _drag.mxS) * k; _drag.myS += (_drag.my - _drag.myS) * k
   _drag.yaw -= pad.lookX * STICK_RAD_PER_S * dt; _drag.pitch += pad.lookY * STICK_RAD_PER_S * dt
