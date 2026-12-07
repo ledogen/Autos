@@ -9489,11 +9489,14 @@ function _nextFrame () { return new Promise(res => requestAnimationFrame(() => r
 /** One-click entry from the main menu: build/keep the seed, seat at the crest, count down. `opts` = a circuit's
  *  { laps, reverse } (FEAT-363); a reversed circuit seats on its own grid, `spawnReverse`. */
 async function _startScenario (def, opts = {}) {
-  _fitGearbox(_settings.gearbox)   // FEAT-366: the options page's box (timed scenarios used to drive whatever was fitted)
-  _runGearbox = _settings.gearbox
   const sp = opts.reverse && def.kind === 'circuit' ? def.spawnReverse : def.spawn
   _enterStageLoad(`loading ${def.name}\u2026`)
   await _worldReady
+  // FEAT-366: the options page's box (timed scenarios used to drive whatever was fitted). After the await (BUG-231): the
+  // button is live while main.js is still evaluating, and `_runGearbox` is declared far below, so touching it before the
+  // world is ready threw in its temporal dead zone and the click did nothing.
+  _fitGearbox(_settings.gearbox)
+  _runGearbox = _settings.gearbox
   if (scenarioSystem.isActive()) _exitScenario()
   if (missionSystem?.isActive()) missionSystem.exit()
   if (storySystem.isActive()) storySystem.exit()
