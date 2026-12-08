@@ -1,7 +1,7 @@
 ---
 id: BUG-310
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-08
 source: owner, 2026-12-08 — "The map legend looks a little bit blurry. I'm noticing this particularly while camping and viewing the map. In case it matters."
@@ -27,3 +27,4 @@ _paintLegend sized the bitmap from the integer clientWidth and this._dpr (unset 
 
 ## Files
 src/map2d.js (_paintLegend)
+- 2026-12-08: landed 67a1e47c; checked in the browser (test/bug309-shots.mjs: camp panel none under the map, back on close; legend bitmap 658 = 658 device px at 120 % UI size, was 548); main-check green (4 gates, smoke 48, pad). Closed.
