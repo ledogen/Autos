@@ -3451,11 +3451,17 @@ export class Map2D {
         const el = this._legendEl
         if (!el) return
         this._legendPad = pad.active
-        const W = el.clientWidth, H = this._legendBox().H, dpr = this._dpr || 1
+        const W = el.clientWidth, H = this._legendBox().H
         if (!W) return
-        el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); el.style.height = H + 'px'
+        el.style.height = H + 'px'
+        // BUG-310: size the backing store to the DEVICE pixels the canvas really covers (rendered rect x the live ratio),
+        // never clientWidth x a cached ratio: clientWidth is an integer in unzoomed CSS px, so under the UI-size zoom or a
+        // fractional layout the browser resampled the bitmap (blur), and _dpr is unset on the first open (_syncGiver runs before _resize).
+        const dpr = window.devicePixelRatio || 1, r = el.getBoundingClientRect()
+        const bw = Math.max(1, Math.round(r.width * dpr)), bh = Math.max(1, Math.round(r.height * dpr))
+        el.width = bw; el.height = bh
         const c = el.getContext('2d')
-        c.setTransform(dpr, 0, 0, dpr, 0, 0)
+        c.setTransform(bw / W, 0, 0, bh / H, 0, 0)
         this._drawLegend(c, 0, 0, W)
     }
 
