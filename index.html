@@ -1515,6 +1515,8 @@
     /* FEAT-356: the map (z 90) covers most of the block and would leave a cut strip of it; the block hides while the map is open, the side menu stays on top for Back. */
     body.map-open :is(#run-hud, #energy-meter) { visibility: hidden; }
     body.map-open #hud-dock { z-index: 96; }
+    /* BUG-309: the camp card (z 95) sat over the open map (z 90); the map shows alone and the card comes back on close. !important beats _renderCampUI's inline display. */
+    body.map-open #camp-panel { display: none !important; }
     /* DEC-568/570 + FEAT-356 (DEC-629): the action symbols are a COLUMN in the top-right dock, under the status block, framed in ink on paper.
        EVERY row (the "hold B" row between the symbols, the symbols, the abandon cross) is one box, 36 px tall, symbol 32 px wide at x = 5: a symbol
        with its key UNDER it (the .keycap rule below is the ONE rule that places it; the corner-tag variant is in its comment). Opening
