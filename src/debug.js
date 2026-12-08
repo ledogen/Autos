@@ -195,6 +195,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   padFolder.add(PAD_PARAMS, 'orbitRate', 0.5, 6, 0.1).name('Right-stick orbit rate (rad/s)')
   padFolder.add(PAD_PARAMS, 'orbitHold', 0, 6, 0.25).name('Orbit re-center time (s, 6 = never)')
   padFolder.add(PAD_PARAMS, 'orbitReturnSpeed', 30, 600, 30).name('Orbit re-center speed (deg/s)')
+  padFolder.add(PAD_PARAMS, 'scrollRate', 200, 1500, 50).name('Menu scroll speed (px/s)')
   padFolder.add(PAD_PARAMS, 'mapPanRate', 200, 1500, 50).name('Map pan speed (px/s)')
   padFolder.add(PAD_PARAMS, 'mapZoomRate', 0.5, 5, 0.1).name('Map stick zoom rate (e-folds/s)')
   padFolder.add(PAD_PARAMS, 'throwTapMs', 80, 400, 10).name('RB throw tap, max (ms)')

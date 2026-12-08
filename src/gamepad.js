@@ -59,6 +59,7 @@ export const PAD_PARAMS = {
   reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed center cursor (map2d.js), and
   // the right stick's vertical zooms about it.
+  scrollRate:    600,     // FEAT-369: CSS px/s a menu's list scrolls at full right-stick deflection
   mapPanRate:    600,     // CSS px/s of sheet slide at full deflection
   mapZoomRate:   2.0,     // e-folds/s at full deflection (up in, down out): ×7.4 per second
   // FEAT-133 pad throw: while aiming on a paper route an RB press shorter than throwTapMs throws;
@@ -115,7 +116,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 // mouseLive (FEAT-255): false from any pad button / stick input until the mouse actually MOVES (or a real key is
 // pressed). While false, hover is ignored — menu-nav.js's pointer highlight, map2d.js's list rows and its mouse cursor —
 // so a mouse left resting on the UI cannot hold a highlight or the map's center while the pad drives.
-export const pad = { active: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0,
+export const pad = { active: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
   abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
@@ -159,6 +160,7 @@ export const BINDINGS = [
   { action: 'map: back on the truck', key: 'c',        pad: 'left stick click (map open)' },
   { action: 'map: drop / clear the waypoint', key: 'N (mouse: click)', pad: 'Y (map open)' },
   { action: 'tabs (service shop)',   key: 'Q / E',    pad: 'LB / RB (shop open)' },
+  { action: 'scroll a menu / card list', key: 'wheel', pad: 'right stick ↑ / ↓ (menu or card open)' },
   { action: 'map: zoom in / out',    key: 'wheel',     pad: 'right stick ↑ / ↓ (map open)' },
   { action: 'cards: pick / press',   key: 'arrows / Enter', pad: 'D-pad / A (card up)' },
   { action: 'reset truck',           key: 'r',         pad: 'D-pad → (hold 1 s)' },
@@ -354,6 +356,10 @@ function poll () {
   pad.brake = ltPump ? 0 : brk
   if ((ltPump && brk > 0.2) !== ltF) { ltF = !ltF; sendKey(ltF ? 'keydown' : 'keyup', 'f'); if (ltF) pad.active = true }
   pad.steer = steerCurve(steer, PAD_PARAMS.steerAssist ? 0 : PAD_PARAMS.steerShape)
+  // FEAT-369: with a menu or card open (the map keeps the right stick for zoom) a scrolling panel takes it, and the camera does not orbit.
+  const scrolls = (menu || card) && !map && (lookX || lookY) && !!pad.scrollBox()
+  pad.scrollY = scrolls ? lookY : 0
+  if (scrolls) lookX = lookY = 0
   pad.lookX = lookX   // camera.js reads these; looking around never takes the driving away from
   pad.lookY = lookY   // the keyboard, so they do not set pad.active
 

@@ -22,7 +22,7 @@
 // (gamepad.js CARD_KEYS). A dialogue card on top owns every key ("press any key"), so no card
 // counts while one is showing — unless it waits for an action (DEC-359): that one owns no key.
 
-import { pad } from './gamepad.js'
+import { pad, PAD_PARAMS } from './gamepad.js'
 import { allowsEl } from './tut-gate.js'
 
 const $ = (id) => document.getElementById(id)
@@ -76,6 +76,28 @@ let curIdx = -1, curBox = null
 let restTimer = 0
 const REST_MS = 500
 
+/** The nearest ancestor of `el` that really scrolls (taller inside than showing, overflow-y not visible), or null. */
+function scrollParent (el) {
+  for (let b = el?.parentElement; b; b = b.parentElement) {
+    if (b.scrollHeight > b.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(b).overflowY)) return b
+  }
+  return null
+}
+
+/** BUG-312: bring the highlighted item into view with ONE row of lookahead on the side it moves toward, and the
+ *  list's own top / bottom edge when it is the first / last item (so the header above the first row shows again). */
+function scrollToItem (el) {
+  const box = scrollParent(el)
+  if (!box) return el.scrollIntoView?.({ block: 'nearest' })
+  const items = live(box)
+  const i = items.indexOf(el)
+  if (i === 0) return void (box.scrollTop = 0)
+  if (i === items.length - 1) return void (box.scrollTop = box.scrollHeight)
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = r.height
+  if (r.top - pad < b.top) box.scrollTop -= b.top - (r.top - pad)
+  else if (r.bottom + pad > b.bottom) box.scrollTop += r.bottom + pad - b.bottom
+}
+
 /** Move the highlight. `focus` (keys) also hands typing to an input; the mouse only moves the class. `scroll`: bring it into view. */
 function highlight (el, focus = true, scroll = focus) {
   cur?.classList.remove('nav-focus', 'nav-rest')
@@ -86,7 +108,7 @@ function highlight (el, focus = true, scroll = focus) {
   el.classList.add('nav-focus')
   if (el.hasAttribute('data-expand')) restTimer = setTimeout(() => el.classList.add('nav-rest'), REST_MS)
   if (focus && el.tagName === 'INPUT') el.focus()
-  if (scroll) el.scrollIntoView?.({ block: 'nearest' })
+  if (scroll) scrollToItem(el)
   // BUG-109: a screen that answers HOVER (the damage screen's part info card) gets the hover the
   // mouse would give it, at the item's center — one code path, so the pad needs no screen of its own.
   if (focus) {
@@ -251,6 +273,21 @@ export function initMenuNav () {
     if (c && el && c.contains(el)) highlight(el, false)
   })
   pad.menuActive = () => menuContainer() !== null
+  // FEAT-369: the right stick scrolls the panel under the pad's focus (else the open panel's own scroller) — the view only,
+  // never the selection. gamepad.js asks for the box only while the stick is off its deadzone.
+  pad.scrollBox = () => {
+    const c = menuContainer() ?? cardContainer()
+    if (!c) return null
+    if (cur?.isConnected && c.contains(cur)) { const b = scrollParent(cur); if (b) return b }
+    return [c, ...c.querySelectorAll('*')].find(b => b.scrollHeight > b.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(b).overflowY)) ?? null
+  }
+  let lastT = 0
+  const scrollFrame = (t) => {
+    const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t
+    if (pad.scrollY) pad.scrollBox()?.scrollBy(0, pad.scrollY * PAD_PARAMS.scrollRate * dt)
+    requestAnimationFrame(scrollFrame)
+  }
+  requestAnimationFrame(scrollFrame)
   // FEAT-319 (DEC-477): the pause menu, its settings page and the give-up card hold nothing — the truck still drives.
   pad.menuDrives = () => { const c = menuContainer(); return !!c && (c.id === 'towel-card' || !!c.closest('#pause-menu')) }
   pad.cardActive = () => cardContainer() !== null

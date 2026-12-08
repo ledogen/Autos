@@ -24,6 +24,15 @@
        The FEAT-342 rules are the base rules (the old body.roamer class, always on, is gone), so they apply in every mode. A rule that
        switches a story FEATURE on (the run HUD, the camp and tow rows) keys on body.story-run instead (main.js onRegionLive ..
        onRegionExit), as does the job block's layout (_mountRoamerHud). Developer chrome keeps its own green (--dev). */
+    /* BUG-311: ONE scrollbar look for every scrolling panel (Roamer tokens): a thin ink thumb on a rule-coloured track, inset 2 px from the edge. */
+    * { scrollbar-width: thin; scrollbar-color: var(--r-ink) var(--r-rule); }
+    @supports selector(::-webkit-scrollbar) {
+      * { scrollbar-width: auto; scrollbar-color: auto; }
+      *::-webkit-scrollbar { width: 10px; height: 10px; }
+      *::-webkit-scrollbar-track { background: var(--r-rule); background-clip: padding-box; border: 2px solid transparent; border-radius: 6px; }
+      *::-webkit-scrollbar-thumb { background: var(--r-ink); background-clip: padding-box; border: 2px solid transparent; border-radius: 6px; }
+      *::-webkit-scrollbar-corner { background: transparent; }
+    }
     :root {
       --r-paper: #F4ECD6;  --r-ink: #2B2620;   --r-olive: #556B1C;  --r-brown: #5C3E26;
       --r-blue: #2F6FA8;   --r-red: #C4302A;   --r-money: #1F5F3A;  --r-dim: #6B604F;
