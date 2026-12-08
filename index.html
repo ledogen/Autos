@@ -245,35 +245,64 @@
       font-family: var(--font);
     }
     /* FEAT-365 the menu wash, "the cut page" (owner 12-06: B, card feat365-wash-pick, DEC-647; the light fade A is retired).
-       BUG-306: full-screen (the scroll box is 48 px shorter than the window); z-index -1 sits behind the content, inside
-       #main-menu's own stacking context. Its rules (pass 2, after the orchestrator's review of the pass-1 pictures):
+       FEAT-368 (owner 12-07, DEC-652): the page is now creased, grained, torn paper, "low poly but textured faceted creased paper".
+       Main menu only. BUG-306: full-screen (the scroll box is 48 px shorter than the window); z-index -1/-2 sit behind the content,
+       inside #main-menu's own stacking context. Its rules:
        1. The wash exists for ONE job: ink menu type legible over a live 3D scene. It is a page of the brochure laid over the photo.
        2. Hard edge, no fade, fully opaque: a fade is neither paper nor scene, and any see-through lets the scene ghost onto the
-          page (pass 1's 94 % showed the tree as a grey smudge). Flat colour, no texture, no gradient.
+          page. AMENDED by FEAT-368: the old "flat colour, no texture, no gradient" is now "flat FACETS (each a flat tone, hard
+          crease lines, no gradient across a facet) under a very faint fibre grain". The page stays opaque (the grain is drawn
+          over an opaque base).
        3. It covers only the menu's column: sky and ground on the left, never the truck or the lift rock. Width is set by the widest
           type (THE ROAMER, 68 px pad + ~420 px of 48 px spaced caps) plus rule 5's clearance; width is in px, so the UI size zoom
-          (FEAT-248) widens it with the type.
-       4. Contrast (measured, WCAG): the page is 70 % --r-paper + 30 % --r-rule; ink on it 11.2:1 (AAA >= 7), --r-dim hint text
-          4.6:1 (AA >= 4.5), --r-olive title 4.5:1 (48 px large text, AA-large >= 3). Opaque, so these hold over ANY scene.
-       5. The edge is geometry, not a picture: a knife cut, four straight facets of irregular length, 45-68 px of sideways travel
-          each, the screen-side twin of ART-STYLE's "faceted, never smooth". Its innermost point (535 px) keeps >= 40 px clear of
-          the widest type (the title's last letter ends near 488 px; the settings rows near 422 px) at every screen size.
-       6. Less glare: the page is toned down from --r-paper (luminance 0.74 vs 0.84, -12 %) and unlit, so the picture keeps the
-          light (A's "blinding" note). Narrower is blocked by rule 5.
-       7. A sheet lying on the scene: a flat 5 px "thickness" band in --r-dim (the same cut, shifted right) under the edge. Flat
-          colour, no blur, no shadow filter.
-       8. Tokens only (UI-STYLE §3, §7): --r-paper, --r-rule, --r-dim, nothing new. */
-    #main-menu { --wash-cut: polygon(0 0, 604px 0, 541px 31%, 603px 56%, 535px 82%, 580px 100%, 0 100%); }
+          (FEAT-248) widens it with the type. The tear's widest x is 590 px (<= data/menu-places.js WASH_W_PX = 604).
+       4. Contrast (measured, WCAG): the facets run from 88 % to 70 % --r-paper (rest --r-rule). On the darkest facet (70 %, the old
+          flat page): ink 11.2:1 (AAA >= 7), --r-dim hint text 4.6:1 (AA >= 4.5), --r-olive title 4.5:1 (48 px large text, AA-large
+          >= 3). The grain peaks at ~6 % alpha (mean ~3 %), which costs ink < 0.7:1 of that. Opaque, so these hold over ANY scene.
+          Never darken a facet below 70 %.
+       5. The edge is a TEAR, not a cut (FEAT-368; was four straight facets): an 80-vertex polygon with uneven spacing and amplitude,
+          five bites, no period, and a +-17 px large-scale wander down the screen. Its innermost point (534 px) keeps >= 40 px clear of the widest type (the title's last letter ends
+          near 488 px; the settings rows near 422 px) at every screen size.
+       6. Less glare: the page is toned down from --r-paper (luminance 0.74 vs 0.84, -12 %) and unlit, so the picture keeps the light.
+       7. REPLACED (was the bold 5 px --r-dim band): the paper's own torn fibre. The ::after layer is the same tear in plain
+          --r-paper, the ::before body is pulled in 2.2-4.6 px (uneven) from it, so an irregular light rim (paper thickness) shows along the
+          tear. No stroke, no shadow, no blur.
+       8. Tokens only (UI-STYLE §3, §7): --r-paper, --r-rule, nothing new. The grain svg carries its tint as plain rgb fractions
+          of --r-ink, since a data URI cannot read a CSS variable; no hex. Facets are four opaque half-plane hard-stop gradients (one light, upper right; fold lines at 118/38/200/75 deg, 4-7 % luminance between neighbours) with a sheen on three folds (owner 12-07: "no stroke … just a light catching that edge": brightest at the fold, fading ~10 px into the LIT face only, so the fold has no line),
+          over a 604 px wide box, so their % are of the page, not the screen. */
+    #main-menu {
+      --wash-tear: polygon(0 0, 575.8px 0%, 578.2px 1.17%, 579.3px 3.25%, 581px 3.96%, 584.8px 4.61%, 584.1px 5.39%, 584.9px 7.33%, 581.9px 8.57%, 587.5px 10.39%, 585.5px 11.84%, 561.7px 13.49%, 576.1px 14.54%, 589.7px 15.32%, 585.8px 16.7%, 562.8px 17.76%, 573.1px 18.5%, 585.6px 19.23%, 587.1px 20.01%, 584.2px 20.78%, 585.7px 22.84%, 578.2px 23.85%, 582.8px 24.74%, 579.2px 26.29%, 584px 27.02%, 578.4px 29.04%, 574.3px 30.62%, 580.1px 31.44%, 578.5px 32.65%, 575.9px 34%, 575.3px 34.8%, 568.9px 35.4%, 573.9px 37.37%, 577.5px 38.17%, 573.3px 40.47%, 572px 41.46%, 577.4px 43.44%, 570.3px 44.67%, 566.7px 47.23%, 570.7px 48.58%, 575.5px 49.33%, 573.9px 51.7%, 575px 52.33%, 570.4px 53.56%, 570.5px 54.58%, 572.8px 56.18%, 569.4px 57.14%, 552.2px 57.93%, 548.3px 58.99%, 568.5px 60.83%, 565px 61.74%, 561.8px 62.8%, 563.2px 63.5%, 562.3px 65.01%, 562.8px 67.34%, 557.9px 68.35%, 557.5px 69.07%, 550px 71.26%, 550.4px 73.11%, 546.7px 73.82%, 548.4px 75.55%, 547.4px 76.62%, 547px 77.84%, 544px 80.52%, 542px 81.19%, 534px 82.34%, 534px 83.55%, 548.2px 86.15%, 546.3px 87.7%, 544.5px 88.48%, 534px 89.08%, 534px 89.95%, 549.7px 90.63%, 546.5px 92.5%, 552.3px 93.37%, 551px 94.51%, 551.2px 95.19%, 551.3px 96.2%, 554.4px 97.01%, 552px 99.06%, 554.6px 100%, 0 100%);
+      --wash-body: polygon(0 0, 571.7px 0%, 574.5px 1.17%, 575.8px 3.25%, 579.4px 3.96%, 580.4px 4.61%, 581.6px 5.39%, 582px 7.33%, 577.7px 8.57%, 585.9px 10.39%, 582.6px 11.84%, 558.9px 13.49%, 573px 14.54%, 588.1px 15.32%, 582.1px 16.7%, 558.3px 17.76%, 570.4px 18.5%, 583.3px 19.23%, 582.8px 20.01%, 581.3px 20.78%, 581.2px 22.84%, 575.4px 23.85%, 578.9px 24.74%, 575.8px 26.29%, 580.6px 27.02%, 575.6px 29.04%, 570.4px 30.62%, 577.5px 31.44%, 575.1px 32.65%, 572.6px 34%, 572.3px 34.8%, 566.6px 35.4%, 570.3px 37.37%, 573.8px 38.17%, 570.7px 40.47%, 568.8px 41.46%, 574.2px 43.44%, 566.8px 44.67%, 564.2px 47.23%, 567.6px 48.58%, 572.9px 49.33%, 570.6px 51.7%, 571.6px 52.33%, 566.5px 53.56%, 567.1px 54.58%, 569.8px 56.18%, 565.6px 57.14%, 548.1px 57.93%, 546.7px 58.99%, 565.3px 60.83%, 563.4px 61.74%, 560.2px 62.8%, 560.8px 63.5%, 558.3px 65.01%, 559.2px 67.34%, 555.2px 68.35%, 553.8px 69.07%, 547.6px 71.26%, 546.7px 73.11%, 545.1px 73.82%, 545.4px 75.55%, 543.2px 76.62%, 543.2px 77.84%, 540.2px 80.52%, 537.4px 81.19%, 530px 82.34%, 531.5px 83.55%, 546.6px 86.15%, 541.9px 87.7%, 540.5px 88.48%, 529.6px 89.08%, 530.8px 89.95%, 546.5px 90.63%, 542.3px 92.5%, 547.8px 93.37%, 546.5px 94.51%, 548px 95.19%, 547.3px 96.2%, 550.8px 97.01%, 547.7px 99.06%, 550.7px 100%, 0 100%);
+      --facet-a: color-mix(in srgb, var(--r-paper) 70%, var(--r-rule));   /* darkest: the shaded fold, by the tear, away from the hint */
+      --facet-b: color-mix(in srgb, var(--r-paper) 88%, var(--r-rule));   /* lightest: faces the light (upper right) */
+      --facet-c: color-mix(in srgb, var(--r-paper) 73%, var(--r-rule));
+      --facet-d: color-mix(in srgb, var(--r-paper) 83%, var(--r-rule));
+      --ridge: color-mix(in srgb, var(--r-paper) 45%, transparent);       /* the crease catching light: a sheen, brightest at the fold */
+      --sheen: 10px;                                                       /* how far the sheen fades into the lit face */
+    }
     #main-menu::after, #main-menu::before {
       content: '';
       position: fixed;
       inset: 0;
-      z-index: -1;
       pointer-events: none;
-      clip-path: var(--wash-cut);
     }
-    #main-menu::after { background: color-mix(in srgb, var(--r-paper) 70%, var(--r-rule)); }
-    #main-menu::before { background: var(--r-dim); translate: 5px 0; }
+    #main-menu::after { z-index: -2; clip-path: var(--wash-tear); background: var(--r-paper); }
+    #main-menu::before {
+      z-index: -1;
+      clip-path: var(--wash-body);
+      background-color: color-mix(in srgb, var(--r-paper) 79%, var(--r-rule));
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85 0.05' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.17  0 0 0 0 0.15  0 0 0 0 0.13  0 0 0 0.12 -0.03'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E"),
+        linear-gradient(118deg, transparent 0 calc(74% - var(--sheen)), var(--ridge) 74%, transparent 74%),
+        linear-gradient(38deg, transparent 0 60%, var(--ridge) 60%, transparent calc(60% + var(--sheen))),
+        linear-gradient(200deg, transparent 0 calc(66% - var(--sheen)), var(--ridge) 66%, transparent 66%),
+        linear-gradient(118deg, transparent 0 74%, var(--facet-a) 74% 100%),
+        linear-gradient(38deg, transparent 0 60%, var(--facet-b) 60% 100%),
+        linear-gradient(200deg, transparent 0 66%, var(--facet-c) 66% 100%),
+        linear-gradient(75deg, transparent 0 42%, var(--facet-d) 42% 100%);
+      background-size: 240px 240px, 604px 100%, 604px 100%, 604px 100%, 604px 100%, 604px 100%, 604px 100%, 604px 100%;
+      background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+    }
     #mm-root { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     #mm-save-note { color: var(--warn-text); font-size: 12px; margin: 0 0 4px 20px; }   /* caution, not failure (UI-STYLE); 20 px = a button's label */
     /* The stage behind the menu orbits on click-drag (src/stage.js) — say so with the cursor. */
