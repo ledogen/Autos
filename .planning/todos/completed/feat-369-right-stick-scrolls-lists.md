@@ -1,7 +1,7 @@
 ---
 id: FEAT-369
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-08
 source: owner, 2026-12-08 — "I also instinctively reach for right stick to try to scroll the list. It would be nice if that worked too"
@@ -26,3 +26,4 @@ gamepad.js poll sets pad.scrollY from the right stick (stick deadzone) when a me
 
 ## Files
 src/gamepad.js, src/menu-nav.js, src/debug.js
+- 2026-12-08: landed 6023a20a; checked in the browser (test/bug312-shots.mjs: one spare row past the selection both ways, first item scrollTop 0, last at max, right stick scrolls 0→164 with the selection held); main-check green (10 gates, pad; smoke on rerun, the menuRace hang a one-off). Closed.

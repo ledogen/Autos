@@ -1,7 +1,7 @@
 ---
 id: BUG-312
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-08
 source: owner, 2026-12-08 — "Going to the top of the auto shop parts list didn't show me the header again. When you get to the top item in the parts list it should just snap to the top or maybe it should scroll before it even gets to the top of the list that way you can see what the next item is."
@@ -26,3 +26,4 @@ Callers: every menu-nav highlight with scroll (pad/keyboard): shop/service list,
 
 ## Files
 src/menu-nav.js
+- 2026-12-08: landed 6023a20a; checked in the browser (test/bug312-shots.mjs: one spare row past the selection both ways, first item scrollTop 0, last at max, right stick scrolls 0→164 with the selection held); main-check green (10 gates, pad; smoke on rerun, the menuRace hang a one-off). Closed.

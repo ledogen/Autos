@@ -1,7 +1,7 @@
 ---
 id: BUG-311
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-08
 source: owner, 2026-12-08 — "Can we wrap the UI scroll bar for example in the auto shop parts list? Nicely."
@@ -26,3 +26,4 @@ Reaches every overflow:auto element: shop/service list, damage-screen lists and 
 
 ## Files
 index.html
+- 2026-12-08: landed 6023a20a; checked in the browser (test/bug312-shots.mjs: one spare row past the selection both ways, first item scrollTop 0, last at max, right stick scrolls 0→164 with the selection held); main-check green (10 gates, pad; smoke on rerun, the menuRace hang a one-off). Closed.
