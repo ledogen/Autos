@@ -1,7 +1,7 @@
 ---
 id: FEAT-368
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-07
 source: owner, 2026-12-07 — "add a slight faceted appearance to the paper card on the main menu. It should look like the paper has creases."
@@ -33,3 +33,4 @@ The main menu's paper page gets flat creased facets, a very faint fibre grain, a
 
 ## Log
 - 2026-12-07: built by CSS only; not yet seen in a browser (DEC-630).
+- 2026-12-07/08: owner asked for the crease stroke to become a light catch (4d1b4057), then "push latest everything to main" = land it; merged 55b881dc; main-check green (3 gates, pad; smoke green on rerun, the papers step a one-off). Closed.
