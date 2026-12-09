@@ -60,6 +60,7 @@ import { TILT_HI } from './tire-contact.js'
 // for a resting contact — so changing this no longer rescales the damage.js rim thresholds, but
 // re-check them with a sustained core contact if it ever moves.
 const ENGINE_SUBSTEPS = 8
+const CHASSIS_SWEEP_V = 9   // m/s — BUG-317: above it the chassis sweeps against loose bodies (see the engine step)
 
 /**
  * Read the per-wheel drive torque computed once per step by stepDrivetrain (FEAT-23).
@@ -348,7 +349,7 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
     position: vehicleState.position,
     quaternion: vehicleState.quaternion,
     canSleep: false,               // the player's body — never let the engine idle it out
-    bullet: true,                  // continuous collision: no tunneling through thin debris at speed
+    bullet: true,                  // continuous collision vs debris; stepPhysics turns it off below CHASSIS_SWEEP_V (BUG-317)
     userData: { kind: 'vehicle' },
   })
   const mat = {
@@ -1520,6 +1521,18 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // flat bare-frame slam into rocking rebound when under-substepped. 8 halves that phantom
   // bounce (measured: e_eff 0.30 → 0.21 on a worst-case flat slam) and costs microseconds at
   // this body count. See test/body-contact-energy.mjs for the measured envelope.
+  // BUG-317: the chassis sweeps against loose bodies (it is a bullet) only when it is fast enough to pass through one.
+  // The sweep parks the truck at the moment of impact and drops the rest of its step, and against a prop it parks
+  // it again on the next steps until the engine has a contact between them: the truck stood still for 1–3 steps
+  // per prop hit at every speed (test/prop-park.mjs), the owner's "micro stutter". It ran at every speed because
+  // the 2 cm flank hulls (BUG-116) and the 6 cm bed walls make the body's thinnest shape so thin that the engine
+  // counts the truck as fast from ~1 m/s. Without the sweep, ordinary contact stops every yard prop up to 10 m/s
+  // (a full 216 kg drum included); from 11 m/s a drum leaves at 0.7–0.8× the truck's speed instead of 1.2×, i.e.
+  // the truck runs into it. APPROXIMATION: the CG's speed, not the hull's fastest point. A hit itself spins the truck
+  // (a crate at 8 m/s: 1.4 rad/s of pitch as the nose rides up it), and counting that at the nose put the sweep back on
+  // mid-push and parked the truck against the crate it was pushing. A truck spinning hard into a prop below 9 m/s can
+  // still run into it.
+  engine.setBullet(chassis, vehicleState.velocity.length() > CHASSIS_SWEEP_V)
   engine.step(dt, ENGINE_SUBSTEPS)
   readWheelCores(engine, chassis, vehicleState, params)   // what rocks did to the rims (BUG-99)
 

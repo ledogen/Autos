@@ -614,8 +614,8 @@ export class DebrisSystem {
    *    latest step sits up to one step AHEAD of it — 0.45 m at 60 mph — and the lead changes every
    *    frame, which read as cargo stuttering forward and snapping back (owner, 2026-09-29).
    *
-   * 2. FLAG CARGO as bullets. The chassis is a Box3D bullet (continuous collision, so it cannot
-   *    tunnel through a barrel it hits at speed). A bullet's sweep stops at the first dynamic body it
+   * 2. FLAG CARGO as bullets. Above 9 m/s the chassis is a Box3D bullet (continuous collision, so it cannot
+   *    tunnel through a barrel it hits at speed; BUG-317 turns it off below, physics.js CHASSIS_SWEEP_V). A bullet's sweep stops at the first dynamic body it
    *    would touch, and a rock resting in the bed touches it at t = 0 — so above ~21 m/s (where the
    *    chassis counts as "fast") every step froze the truck at its start pose while the rocks flew
    *    on, and they left through the cab or the tailgate. Measured headless: escape at 22 m/s and
