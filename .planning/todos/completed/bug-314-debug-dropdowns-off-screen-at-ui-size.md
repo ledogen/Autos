@@ -1,7 +1,7 @@
 ---
 id: BUG-314
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-09
 source: owner, 2026-12-09 — "The part selector isn't working in story mode on 8002." … "on windows" … "it does not open at all"
@@ -29,3 +29,4 @@ the same fault. Story mode was where the owner tried it; the fault follows the U
 
 ## Log
 - 2026-12-09: found and fixed by the orchestrator; repro test/part-selector-story.mjs (story run, backtick, real press on Front springs, --ui=<pct>).
+- 2026-12-09: LANDED 06aafe83 (3ede75b0): the option list and the tips are placed through the UI size zoom. Main-check green (gate, smoke 48 steps, pad-e2e); 8002 rebuilt.
