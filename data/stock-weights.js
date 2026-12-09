@@ -3,9 +3,9 @@
 // ONE flat table, per item (owner, 2026-10-22). Hand-edited: the owner sets these through the items
 // session's setup page and they are folded in here.
 //
-//   • The shelf (src/shop-stock.js): a slot that fills picks its item by these weights. An id that
-//     is not here is NEVER stocked, so every id here must be sellable — a part (data/parts.js) or an
-//     item with an ITEM_PRICE (data/shop-stock.js); test/shop-stock.mjs checks.
+//   • The auto shop's random slots (src/shop-stock.js): a slot that fills picks among the auto shop's POOL rows
+//     (data/shop-stock.js STOCK, FEAT-378) by these weights. What a vendor sells at all, and in which role, is
+//     that table, not this one; test/shop-stock.mjs checks.
 //   • Mission rewards (src/offer-board.js): a bonus picks among the source's eligible REWARDS by these
 //     weights. A reward with no entry here weighs 1 there [DEFAULT].
 //
@@ -66,12 +66,12 @@ export const STOCK_WEIGHT = {
     axle355:          2,
     axle345:          2,
     axle410:          0.5,
-    // FEAT-325 (arc trial): the V6 is an ALWAYS row of every auto shop (data/shop-stock.js), never a rolled slot or a
+    // FEAT-325 (arc trial): the V6 is a staple of every auto shop (data/shop-stock.js), never a rolled slot or a
     // reward (weight 0: pickReward never draws it); the I4 is the jalopy's and is neither.
     engineStock:      0,
     engineI4:         0,
     // FEAT-325 power mods: intake, exhaust, flywheel, cams and chip "should come up infrequently" in the shop = Rarely;
-    // turbo and supercharger "only very rarely … as an S-rank only reward" = Hardly ever, and REWARD_ONLY below.
+    // turbo and supercharger "only very rarely … as an S-rank only reward" = Hardly ever, and on no shelf (DEC-653: data/shop-stock.js STOCK has no row for them).
     intakeMod:        1,
     exhaustMod:       1,
     flywheelLight:    1,
@@ -103,13 +103,13 @@ export const STOCK_WEIGHT = {
     awning:           1,
     cookingKit:       1,
 
-    // Rewards only: never on the auto shop's shelf (REWARD_ONLY below)
+    // Rewards here; what sells them is data/shop-stock.js STOCK
     emergencyGas:     4,
     coffee:           10,
     chiliDog:         4,
     groceries:        4,     // FEAT-230 [DEFAULT]: a chili dog's weight; a farm / general-store reward (B–A) and sold there
     potato:           4,     // FEAT-230 [DEFAULT]: a chili dog's weight; sold at the general store, a farm reward (C–B)
-    ductTape:         4,     // sold at the general store (FEAT-104, data/shop-stock.js STOREFRONT), not the auto shop
+    ductTape:         4,     // sold at the general store (FEAT-104, data/shop-stock.js STOCK), not the auto shop
     energyDrink:      10,
     bagOfPeanuts:     4,     // FEAT-232 [DEFAULT]: a chili dog's weight, for the snacks, the burger and the packed lunch
     gummyWorms:       4,
@@ -126,8 +126,3 @@ export const STOCK_WEIGHT = {
     deluxeSleepingPad: 0.25,
 }
 
-/** Weighted for mission rewards but never stocked on an AUTO SHOP's shelf (the owner's reward-only rows). Some
- *  are storefront lines: data/shop-stock.js STOREFRONT, which these weights don't touch. */
-export const REWARD_ONLY = new Set(['emergencyGas', 'coffee', 'chiliDog', 'potato', 'groceries', 'ductTape', 'energyDrink', 'dinnerMeal',
-    'bagOfPeanuts', 'gummyWorms', 'spicyChips', 'candyBar', 'burger', 'packedLunch', 'tireOld',
-    'heavyDutyPad', 'blanket', 'airMattress', 'sleepingPad', 'quilt', 'sleepingBag', 'deluxeSleepingPad', 'turbo', 'supercharger'])
