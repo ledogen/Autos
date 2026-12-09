@@ -2629,6 +2629,32 @@ const STEPS = [
       await js('document.querySelector("#recovery-card [data-act=towBack]").click()')
       check(await until(() => js('!!document.querySelector("#recovery-card [data-act=tireService]")'), 2000), 'DEC-479: back did not return to the list')
       await js('window.__damage.flat[0] = false') }
+    // FEAT-370 (DEC-654): dry, the card also offers the fuel delivery, cheaper than both tows; asked for twice, it fills the
+    // tank where the truck stands. FEAT370_SHOTS=<dir> writes the list, the confirm and the card after.
+    { const shots = process.env.FEAT370_SHOTS, snap = async f => { if (!shots) return; mkdirSync(shots, { recursive: true }); await sleep(400)
+        writeFileSync(`${shots}/${f}.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+      const price = a => js(`(() => { const t = document.querySelector('#recovery-card [data-act=${a}]')?.textContent ?? ''; const m = t.match(/\\$([\\d,.]+)/); return m ? +m[1].replace(/,/g, '') : null })()`)
+      check(await until(() => js('!!document.querySelector("#recovery-card [data-act=fuelDelivery]:not([disabled])")'), 3000),
+        `FEAT-370: no fuel delivery on the Recovery card: "${await js('document.getElementById("recovery-card").textContent')}"`)
+      const pd = await price('fuelDelivery'), pf = await price('towFuel'), ps = await price('towShop')
+      check(pd > 0 && pd < pf && (ps === null || pd < ps), `FEAT-370: the delivery ($${pd}) is not under both tows ($${pf}, $${ps})`)
+      await snap('card-dry')
+      const m0 = await js('window.__econ.money'), p0 = await js('window.__car()')
+      await js('document.querySelector("#recovery-card [data-act=fuelDelivery]").click()')
+      check(await until(() => js('/call the fuel delivery/.test(document.querySelector("#recovery-card [data-act=towGo]")?.textContent ?? "")'), 2000),
+        `FEAT-370: the delivery button showed no confirm: "${await js('document.getElementById("recovery-card").textContent')}"`)
+      check(await js('window.__econ.money') === m0, 'FEAT-370: asking for the delivery already spent the money')
+      await snap('confirm')
+      await js('document.querySelector("#recovery-card [data-act=towGo]").click()')
+      check(await until(() => js(`window.__vs.fuel.gal > 16 && !window.__vs.fuel.dry && window.__econ.money < ${m0}`), 3000),
+        `FEAT-370: the delivery did not fill the tank or charge: ${await js('JSON.stringify({ gal: window.__vs.fuel.gal, dry: window.__vs.fuel.dry, money: window.__econ.money })')}`)
+      const p1 = await js('window.__car()'), moved = Math.hypot(p1.x - p0.x, p1.z - p0.z)
+      check(moved < 1, `FEAT-370: the delivery moved the truck ${moved.toFixed(1)} m`)
+      console.log(`  endings: fuel delivery $${pd} (tows $${pf} / $${ps}), paid $${(m0 - await js('window.__econ.money')).toFixed(2)}, tank ${(await js('window.__vs.fuel.gal')).toFixed(1)} gal, moved ${moved.toFixed(2)} m`)
+      if (shots) { await tap('x'); await sleep(600); await snap('card-after'); await tap('x') }
+      await js('window.__vs.fuel.gal = 0; window.__vs.fuel.dry = true')   // dry again for the rest of the step
+      await tap('x')
+      check(await until(() => js('!!document.querySelector("#recovery-card [data-act=towFuel]")'), 3000), 'FEAT-370: dry again, the card did not reopen') }
     // BUG-113: pad B is the general back on the Recovery card too — it closes the card, it does not pause.
     await padOn(); await btn(1); await padOff()
     check(await until(() => js('document.getElementById("recovery-card").style.display === "none"'), 2000), 'pad B left the Recovery card open (BUG-113)')
@@ -2637,7 +2663,7 @@ const STEPS = [
     check(await until(() => js('!!document.querySelector("#recovery-card [data-act=towFuel]")'), 3000), 'X did not reopen the Recovery card after B closed it')
     check(!await card(), 'a dry truck with money for a tow ended the run')
     await js('window.__econ.money = 0')
-    await ended(/broke down/, /out of fuel — (the tow was \$[\d,.]+|no tow could reach you), you had \$0\b/)
+    await ended(/broke down/, /out of fuel — (the (fuel delivery|tow) was \$[\d,.]+|no tow could reach you), you had \$0\b/)
     // FEAT-172: giving up while stranded is breaking down — a seized engine, then the towel.
     await newRun()
     await js("window.__damage.set('engine', 0); window.__econ.money = 1000")   // stuck, and the tow is affordable
