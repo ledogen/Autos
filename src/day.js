@@ -595,6 +595,7 @@ export class DaySystem {
         f.add(DAY_PARAMS, 'blinkMeanExhaustedH', 0.1, 4, 0.05).name('exhausted gap (h)')
         f.add(DAY_PARAMS, 'sleepyBlinkMs', 80, 800, 10).name('sleepy blink (ms)')
         f.add(DAY_PARAMS, 'signalBlinkMs', 200, 2000, 10).name('signal blink (ms)')
+        f.add(DAY_PARAMS, 'dozeRollS', 0.1, 2, 0.05).name('doze throttle roll-off (s)')
         f.add(DAY_PARAMS, 'lidTravelMs', 20, 300, 5).name('lid travel (ms)')
         f.add(DAY_PARAMS, 'tiredMinMs', 50, 2000, 10).name('tired doze min (ms)')
         f.add(DAY_PARAMS, 'tiredMaxMs', 50, 2000, 10).name('tired doze max (ms)')

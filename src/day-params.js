@@ -92,9 +92,16 @@ export const DAY_PARAMS = {
     // Blink shapes, REAL milliseconds (a blink is a real-time event, not a game-time one).
     sleepyBlinkMs:  250,   // total close→open envelope of the harmless sleepy blink
     signalBlinkMs:  800,   // the one long "it's about to get worse" blink on entering TIRED
+    dozeRollS:      0.5,   // FEAT-374 (DEC-660): a doze rolls the throttle off linearly over this long, not at once
     lidTravelMs:    90,    // lid close (and open) time either side of a doze hold
     tiredMinMs:     300,   // doze hold range, TIRED      — control loss lasts exactly the hold
     tiredMaxMs:     900,   //   FEAT-151: 200–600 → 300–900, and EXHAUSTED 400–1000 → 700–1600
     exhaustedMinMs: 700,   // doze hold range, EXHAUSTED
     exhaustedMaxMs: 1600,
+}
+
+// FEAT-374 (DEC-660): one step of the doze throttle factor. Falls toward `target` (the doze attenuation, 1 or 0) at 1/dozeRollS
+// per second, rises at once. A doze shorter than dozeRollS ends mid-ramp: the foot never got all the way off.
+export function dozeRollStep (cur, target, dt) {
+  return target >= cur ? target : Math.max(target, cur - dt / Math.max(1e-3, DAY_PARAMS.dozeRollS))
 }

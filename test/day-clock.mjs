@@ -23,6 +23,7 @@
 //
 // Pure node: DaySystem's deps adapter is a counting stub — no THREE, no worldgen, no DOM.
 import { DaySystem, DAY_PARAMS, runState } from '../src/day.js'
+import { dozeRollStep } from '../src/day-params.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -159,6 +160,16 @@ const mkDay = () => {
   check('a tired doze drops controls (attenuation 0 during hold)', minAtten === 0)
   ;[DAY_PARAMS.blinkMeanSleepyH, DAY_PARAMS.blinkMeanTiredH, DAY_PARAMS.blinkMeanExhaustedH] = means
   DAY_PARAMS.dayLengthSec = 1440
+}
+
+// ── 5b. FEAT-374 (DEC-660): the throttle rolls off linearly over dozeRollS, rises at once ──────────
+{
+  let a = 1
+  for (let i = 0; i < 25; i++) a = dozeRollStep(a, 0, 0.01)       // 0.25 s of a doze
+  check('doze throttle is half off at 0.25 s', Math.abs(a - 0.5) < 1e-9, `a=${a}`)
+  for (let i = 0; i < 40; i++) a = dozeRollStep(a, 0, 0.01)
+  check('doze throttle holds 0 after dozeRollS', a === 0)
+  check('doze throttle returns at once', dozeRollStep(0, 1, 0.01) === 1)
 }
 
 // ── 6. Coffee arithmetic ────────────────────────────────────────────────────────────────────────
