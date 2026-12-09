@@ -1212,6 +1212,8 @@
       background: #000000;
       will-change: transform;
     }
+    /* FEAT-375 / DEC-661: the doze premonition, a faint edge darkening. Opacity only, written per frame. */
+    #doze-overlay .vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #000000 120%); }
     #doze-overlay .lid-top    { top: 0;    transform: translateY(-100%); }
     #doze-overlay .lid-bottom { bottom: 0; transform: translateY(100%); }
 
@@ -1701,6 +1703,7 @@
 
   <!-- FEAT-47: story-mode eyelids (blink / doze). Inert until main.js writes the transforms. -->
   <div id="doze-overlay">
+    <div class="vignette"></div>
     <div class="lid lid-top"></div>
     <div class="lid lid-bottom"></div>
   </div>

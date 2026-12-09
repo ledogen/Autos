@@ -4841,6 +4841,8 @@ document.addEventListener('mousedown', e => {
 const _dozeTopLid = document.querySelector('#doze-overlay .lid-top')
 const _dozeBotLid = document.querySelector('#doze-overlay .lid-bottom')
 let _dozeLastF = -1
+const _dozeVig = document.querySelector('#doze-overlay .vignette')
+let _dozeLastV = -1
 function _updateDozeOverlay (f) {
   if (!_dozeTopLid || f === _dozeLastF) return   // skip the DOM write when nothing moved
   _dozeLastF = f
@@ -11412,6 +11414,8 @@ function loop (t) {
   setControlAttenuation(daySystem.attenuation())   // identically 1 outside a doze
   setSteerRateScale(daySystem.steerRateScale())    // 1 when rested
   _updateDozeOverlay(daySystem.eyelidFactor())
+  const _v = daySystem.premonition() * DAY_PARAMS.premonitionStrength   // FEAT-375: 0 unless a doze is pending
+  if (_dozeVig && _v !== _dozeLastV) { _dozeLastV = _v; _dozeVig.style.opacity = _v }
   // FEAT-55: the Energy meter scrolls on the same per-frame cadence — the creep is the display.
   _updateEnergyMeter()
   // FEAT-87: the rank timer scrolls on the mission clock, per frame for the same reason (and its

@@ -157,6 +157,18 @@ const mkDay = () => {
   }
   check('a tired doze closes the lids fully', maxEyelid === 1)
   check('a tired doze drops controls (attenuation 0 during hold)', minAtten === 0)
+  // FEAT-375: a scheduled doze is announced 1-3 s ahead; the vignette pulses, controls stay, then the doze lands.
+  DAY_PARAMS.blinkMeanTiredH = DAY_PARAMS.blinkMeanExhaustedH = 1e-3
+  sys.update(0.5)   // let any running blink end
+  while (sys._blink) sys.update(0.004)
+  let warned = false, peak = 0, lostEarly = false, warnS = 0
+  for (let t = 0; t < 10 && !sys._blink; t += 0.004) {
+    sys.update(0.004)
+    if (sys._warn) { warned = true; warnS += 0.004; peak = Math.max(peak, sys.premonition()); if (sys.attenuation() !== 1) lostEarly = true }
+  }
+  check('a doze is preceded by a 1-3 s premonition', warned && warnS >= 0.99 && warnS <= 3.01 && sys._blink && sys._blink.loss, `warn=${warnS.toFixed(2)}s`)
+  check('the premonition pulses to ~1 and never drops controls', peak > 0.95 && !lostEarly, `peak=${peak.toFixed(2)}`)
+  check('no premonition outside a pending doze', (sys._blink = null, sys._warn = null, sys.premonition() === 0))
   ;[DAY_PARAMS.blinkMeanSleepyH, DAY_PARAMS.blinkMeanTiredH, DAY_PARAMS.blinkMeanExhaustedH] = means
   DAY_PARAMS.dayLengthSec = 1440
 }
