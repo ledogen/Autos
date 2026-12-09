@@ -12,7 +12,9 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-An Opus lane agent (world-gen, DEC-193).
+Fixed on `land/bug-315-station-driveway` (CarGame-feat365): the roster takes set-back pads before lay-bys. Next: the orchestrator's
+before/after pictures (old site (-918, 122), new site (1594, 479)), then landing. Open: the coverage-sited gas pumps and auto shops
+still take lay-bys (see Open questions).
 
 ## Summary
 On the owner's run (seed 3536081374, world settings terrain 100 / POI 100 / roads 180) the gas station is not set back with a
@@ -27,12 +29,28 @@ is for the lane to find. Then fix the fallback's cause so this station gets its 
 test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water) on its seeds plus this one.
 
 ## Tracker
-- [ ] The station found; why it fell back, in the Log
-- [ ] The cause fixed; this station set back with a driveway
-- [ ] poi-driveway green on its seeds and this one; fingerprint diff explained
+- [x] The station found; why it fell back, in the Log
+- [x] The cause fixed; this seed's gas station set back with a driveway (it moved to a set-back site)
+- [x] poi-driveway green on its seeds and this one; fingerprint diff explained
+
+## Open questions
+- The coverage-sited slots (4 gas pumps, 2 auto shops) still pick by position alone, so 15 of the 20 remaining lay-bys on the 4
+  seeds are theirs (a pump on this seed sits on a 9.7 % road, no driveway). Auto shops have BUG-243's bay driveway. Prefer set-back
+  pads there too, at some cost to coverage (owner ruling 2026-08-05: "never too far from a station")? Owner's call.
+- This site itself cannot set back under the 3 m earthwork cap (3.46 m). Raising `poiSetbackMaxCutFill` is FEAT-302's open
+  question, and DEC-602 keeps the cap for every pad but the lay-by auto shop; not touched.
 
 ## Files
 `src/poi.js` · `test/poi-driveway.mjs`
 
 ## Log
 - 2026-12-09: minted.
+- 2026-12-09 (lane c): the station is the farm-pad gasStation at (-917.5, 117.2), road (-927, 127), on a 13.6 % grade (7 % at
+  -11 m, 17 % at +11 m): a lay-by. Its set-back tier fails the 3 m earthwork cap (3.46 m one side, 8.91 m the other): on a road
+  steeper than 2 x 0.45 m / 24 m the pad's height is pinned to the road's mean, and the ground falls 3.3 m under the downhill end.
+  The CAUSE of its being there: `_pickStable` drew by hash alone, so the lay-by fallback ranked equal with set-back pads: 19 of 26
+  POIs were lay-bys with 30 set-back pads free. Fix: set-back pads first (one comparator term). Lay-bys on poi-driveway's 3 seeds +
+  this one: 70 of 104 before, 20 after (15 of them coverage-sited pumps / shops); every gas station sets back. This seed's station
+  now at (1594.2, 479.4), lot driveway, grade 7.5 %, tilt 16.1 % beside a 16.1 % road. fingerprint-world: poi / surface / carve
+  differ in the 2 story windows, water in seed6 story (the stream bed samples the carved ground); network, profiles, junctions,
+  tiles, props and every play window identical.
