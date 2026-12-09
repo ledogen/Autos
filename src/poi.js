@@ -1765,13 +1765,16 @@ export class PoiSystem {
      * 30 set-back pads stood free, the gas station on a 13.6 % road among them (no driveway; the truck nearly rolled
      * entering from the uphill side). A lay-by is taken only when the set-back pads are spent. Still keyed per pad, so
      * the choice depends on WHICH pads exist (a pad's tier is a pure function of its site), never on how many.
+     * `setbackFirst` false: the near-spawn ring (mom's, Larry's) keeps the plain hash pick. Its objective is the distance
+     * from spawn, and moving Larry 1.3 km on seed 90 left the paper scenario's 11-house round over maxRouteM (BUG-134).
      */
-    _pickStable (cands, n, salt) {
+    _pickStable (cands, n, salt, setbackFirst = true) {
         if (!(n > 0) || !cands.length) return []
         const seed = this._d.getSeed()
+        const tier = q => setbackFirst && q.setback > 0 ? 1 : 0
         return cands
             .map(q => ({ q, k: hash32(`poi-pick:${seed}:${salt}:${q.id}`) }))
-            .sort((a, b) => ((b.q.setback > 0) - (a.q.setback > 0)) || (a.k - b.k) || (a.q.id < b.q.id ? -1 : 1))
+            .sort((a, b) => (tier(b.q) - tier(a.q)) || (a.k - b.k) || (a.q.id < b.q.id ? -1 : 1))
             .slice(0, n)
             .map(e => e.q)
     }
@@ -1788,8 +1791,8 @@ export class PoiSystem {
     _pickNearSpawn (free, center, n, salt, P) {
         for (let r = P.poiNearSpawnR; ; r += P.poiNearSpawnStep) {
             const ring = free.filter(q => Math.hypot(q.x - center.x, q.z - center.z) <= r)
-            if (ring.length >= n) return this._pickStable(ring, n, salt)
-            if (ring.length === free.length) return this._pickStable(free, n, salt)  // ring is the pool
+            if (ring.length >= n) return this._pickStable(ring, n, salt, false)
+            if (ring.length === free.length) return this._pickStable(free, n, salt, false)  // ring is the pool
         }
     }
 
