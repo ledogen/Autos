@@ -12,7 +12,9 @@ lane: unplaced
 # FEAT-381: Scenario: the long downhill left-hander (seed 2549792254)
 
 ## Next steps
-Lane extracts the poses headless, then the owner names it (the id is the leaderboard key, DEC-645) and looks.
+BLOCKED (2026-12-09): the captured road is not in the headless world for this seed, free roam or story (Log). Either find
+why the owner's game built a different road here (a determinism / window bug in road.js, its own ticket), or the owner
+picks a road the free-roam world does build. No scenario entry added.
 
 ## Summary
 A trial from the owner's capture on the final mission: start at the top of the hill, down a long left-hand corner, and on as
@@ -37,3 +39,8 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
 
 ## Log
 - 2026-12-09: minted from chat.
+- 2026-12-09 (lane): BLOCKED at the first box. The captured run `g:-2172223,4201217,-2:-3149372,4970498,-2` joins two BUG-105 bend
+  nodes (k = -2). Headless free roam at the mark (built as test/scenario-route.mjs) gives `g:-6,7,0:-3329611,4490605,-1` instead,
+  mark 8.1 m off its centerline; the drive trace sits a median 109 m, max 356 m from the free-roam road (it is another road).
+  Headless story (buildRoadRegion, then streamed along the trace) and a 320 m window streamed along the trace give the same
+  free-roam road. src is identical to the :8002 play build (06aafe83). Probes: main's `wip/feat-381/{explore,story-check,window-check}.mjs`.
