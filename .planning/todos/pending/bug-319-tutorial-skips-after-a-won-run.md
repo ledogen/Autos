@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-319: After a won run, a new tutorial skips straight to free play
 
 ## Next steps
-A lane reads why, from the code; the orchestrator runs the repro in the browser.
+Fix on `land/bug-319-tutorial-after-win`; the orchestrator runs `SMOKE_STEPS=boot,menuWin,skipMenus node test/cdp-smoke.mjs`, then the full smoke.
 
 ## Summary
 After a won run (the boss complete), back at the menu, a new game on the tutorial seed (2557780911) goes live with the
@@ -28,8 +28,8 @@ next game. Not known whether it predates tonight's merges (the menuWin step is n
 seat), FEAT-376 (re-menu/re-end handlers), FEAT-326's win path.
 
 ## Tracker
-- [ ] Cause found (which flag/system survives the win)
-- [ ] Fixed at the root (the run reset), not in the test
+- [x] Cause found: no run state survives the win. menuWin leaves the page on the pinned menu (plain URL); boot's `?nomenu=1&seed=6` is not pinned
+- [x] Fixed at the root (`_isWorldLoaded`, main.js), not in the test
 - [ ] `SMOKE_STEPS=boot,menuWin,skipMenus` and the full smoke green
 
 ## Files
@@ -37,3 +37,8 @@ seat), FEAT-376 (re-menu/re-end handlers), FEAT-326's win path.
 
 ## Log
 - 2026-12-09: minted; reproduced 3 times (full smoke ×2, boot+menuWin+skipMenus ×2). Failure snapshot wip/smoke/fail-skipMenus-*.
+- 2026-12-09 (lane): cause. Pinned menu: `_showMainMenu` reseeds to the menu seed (worldSeed/_seedString move at once, the
+  rebuild is debounced). skipMenus starts the SAME tutorial seed at once; `_isWorldLoaded` read only `_builtWorldKey` (still the
+  tutorial's) → no reseed → the run went live on the menu world under the menu seed, and "play" took DEC-157's other-seed path
+  (exit + load the tutorial seed: offerBoard null → phase 'free'). The 'clean' case passed (different seed before it). Fix:
+  loaded also requires `parseWorldSeed(s) === worldSeed`. Browser repro not yet re-run.
