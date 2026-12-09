@@ -1,7 +1,7 @@
 ---
 id: FEAT-373
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — inbox "food should be 20% cheaper"; chat after a long run (seed 3536081374, days 6-9)
@@ -49,3 +49,4 @@ moved with it (its order kept).
   burger $4.40 -> $3.17 (day 1), $7.26 -> $5.24 (day 9) · standard tire ($8) fitted on a corner $11.00 -> $9.00, $18.15 -> $14.90 ·
   oil change $4.00 -> $2.70, $6.60 -> $4.47 · air filter $2.50 -> $1.69, $4.13 -> $2.79 · rucksack $20.00 -> $13.50, $33.00 -> $22.35 ·
   a gallon of gas ($0.50 base, before the station factor) $0.50 -> $0.45, $0.83 -> $0.75.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

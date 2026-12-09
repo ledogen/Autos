@@ -1,7 +1,7 @@
 ---
 id: FEAT-377
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "I definitely want the 40% tire warning"
@@ -32,3 +32,4 @@ that is not critical (re-reports at each further 10 % lost, DEC-327), and stays 
 ## Log
 - 2026-12-09: minted from chat (the owner's day-9 run: rears at 45 %, no alert).
 - 2026-12-09: built on land/feat-377-tire-worn: slots 19-22 (worn, non-critical, level tireWornLevel in alerts.js); flat/failed untouched.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

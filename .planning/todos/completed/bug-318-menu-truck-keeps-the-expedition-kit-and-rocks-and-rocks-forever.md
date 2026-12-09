@@ -1,7 +1,7 @@
 ---
 id: BUG-318
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-09
 source: owner, 2026-12-09 inbox — "I beat the game and returned to the main menu and now the main menu truck has expedition supplies in the trunk which is honestly pretty sick. I do actually like that as an easter egg but the rocks are colliding strangely with the truck bed and it seems insanely heavily weighed down and is slowly rolling forward and then backward and then forward and then backward forever. Just a lot of bugginess there. We don't need the rocks if you got the expedition kit already but I would like to keep the kit in the truck at least for the screen after you beat the game. Even if there were rocks interacting with the expedition supplies in the bed it seems like it's producing a weird glitchy physics effect so look into that."
@@ -42,3 +42,4 @@ truck sits very heavy, and it rolls forward and back forever.
 - 2026-12-09: REVERTED from main (f258e4bd..9fcc24ad). In the real browser (smoke step menuWin on main, seed 3536081374) the menu truck MOVED 10.3 m in 10 s with the kit aboard and no rocks, where the headless sim measured mm. So the rocks on the kit were not the owner's rocking; the cause is still open. First read whether the menu show drives or reseats the truck on purpose (then the step's measure is wrong), else find the roll. Also carry the TDZ fix: `let _freight` must be declared above main.js's first top-level await (the physics engine), because the menu's buttons can call _hideMainMenu during the load (smoke step menuRace hit 'Cannot access _freight before initialization'). Patch: wip/bug318-tdz.diff in main's wip/. Failure snapshot: wip/smoke/fail-menuWin-2026-12-09T10-44-15-192Z/.
 - 2026-12-09: take 2, 991b106c on land/bug-318-take2: root is a seat race (Tracker), not the rocks. Carries take 1's rock skip,
   kit removal, __bossLoad and the TDZ fix. Unverified: the smoke (Chrome).
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

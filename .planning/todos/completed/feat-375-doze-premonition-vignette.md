@@ -1,7 +1,7 @@
 ---
 id: FEAT-375
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "a very mild premonition. i think subtle fading in/out vignette 1-3 seconds before it hits would add a skill element to driving tired"
@@ -32,3 +32,4 @@ vignette overlay (edges darkening, very mild) up and down once or twice in that 
 ## Log
 - 2026-12-09: minted.
 - 2026-12-09: built on land/feat-375-doze-vignette. day.js `_warn` (real ms) runs between the scheduler's doze draw and the doze; `premonition()` 0..1 (1 pulse, 2 if lead >= 2 s); `.vignette` in `#doze-overlay` (index.html), opacity written beside the lids in main.js; DAY_PARAMS premonition{Min,Max}Ms/Strength + debug sliders; day-clock gate extended.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

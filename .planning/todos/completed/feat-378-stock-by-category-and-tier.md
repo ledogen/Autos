@@ -1,7 +1,7 @@
 ---
 id: FEAT-378
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 chat (DEC-665)
@@ -109,3 +109,4 @@ FEAT-371 (rotation, superseded by T2), FEAT-137 (the shelf), FEAT-326 (the camp)
   src/shop-stock.js one schedule() (stay anchored at the seeded due hour, so counts don't depend on looks); REWARD_ONLY,
   ALWAYS, STOREFRONT, ROTATION deleted. Camp stay 0.2 (tuned to ~15). Census wip/feat-378/census.mjs (200 seeds × 10 d):
   auto 13.7 / 4.47 upgrades, camp 15.0, GS 22.7, FV 3.5, gas 9.5; 142800/142800 tier windows hit; guardrail: only named moves.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

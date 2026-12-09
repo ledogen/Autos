@@ -1,7 +1,7 @@
 ---
 id: FEAT-376
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "save the story logs with the save file … just one download at the end of a playthrough. I can always hit the save log button manually"
@@ -36,3 +36,4 @@ leftover store from an abandoned run: decide and say (download it first, or keep
 - 2026-12-09: built on land/feat-376-run-log-with-save: save & exit downloads nothing; the save slot carries `runLog` (series key); resume appends; run-end buttons call saveNow(true) (whole run, clears the series); Save log now keeps it; an abandoned series stays under its own key (3 newest kept). Gate test/run-log.mjs + smoke step `runlog` extended (smoke not run: DEC-630).
 - 2026-12-09: minted.
 - 2026-12-09 (orchestrator): "keep playing" after an ending downloads the run so far and KEEPS the series (DEC-659: keep playing continues the playthrough; a player who then quits still has a file). Re-menu / re-end download and clear.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

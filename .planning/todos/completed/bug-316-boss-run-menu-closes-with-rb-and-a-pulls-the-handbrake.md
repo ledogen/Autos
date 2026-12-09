@@ -1,7 +1,7 @@
 ---
 id: BUG-316
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 inbox — "If you select the run past the slides but it's not within the time window that you can start the run and ask you to close that menu with RB which is not the right button, then if you go over to shop and click A it pulls the handbrake on the truck and it starts rolling away. Going back after not being able to do the run should either be B or A. It seems like we're capturing the handbrake pull and it gets triggered on the next input which is a bug"
@@ -30,3 +30,4 @@ captured and fires on the next input.
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209081256-r82s).
 - 2026-12-09: ROOT CAUSE: Professor's CARD_KEYS sent RB as Space on any card. Space is the card's back AND, via keydown, vehicle.js's park-brake tap edge, so closing a card with RB un-latched the park brake (truck rolled). Fix: RB is silent on a plain card in every layout (gamepad.js CARD_KEYS); card prompts say B. A=Enter / B=Escape already close the prep card. Removed dead padRbBrakes. Conflict flagged: DEC-465 'Professor unchanged' (RB = Space back on cards). Keyboard Space back (BUG-95) untouched.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).

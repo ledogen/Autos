@@ -1,7 +1,7 @@
 ---
 id: FEAT-380
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 chat — "I had no idea how much time I had left at the end of that mission. I never saw a timer or anything. I think we should just put some sort of reminder in the mission card."
@@ -30,3 +30,4 @@ card: the time it is due (and/or time left), in the same words other jobs use fo
 ## Log
 - 2026-12-09: minted from chat (the owner's final-mission run, seed 2549792254: difficulty "felt pretty good").
 - 2026-12-09: built (land/feat-380-boss-time-left): _bossRows() in main.js adds `Due` = formatDue(deadlineH) while left > 90 s. Smoke box not run (DEC-630); orchestrator to eyeball on a boss run.
+- 2026-12-09: LANDED on main (8002 rebuilt at eb0752f4). Main-check: gates green, pad-e2e ALL OK, smoke all steps but skipMenus after menuWin (BUG-319, separate).
