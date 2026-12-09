@@ -107,8 +107,9 @@ import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 s
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
-import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
+import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
+import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
@@ -4386,7 +4387,7 @@ const serviceCenter = new ServiceCenter({
   money: () => economySystem.money(), spend: _pay, earn: ($) => economySystem.addSpot($),
   tier: () => economySystem.tierNow(),
   advanceHours: (h) => daySystem.advanceMinutes(h * 60), eat: (h) => daySystem.eat(h),   // FEAT-232: the food vendor's dinner meal
-  stock: () => shelf(_servicePoi.id, daySystem.clockH(), _servicePoi.type), unstock: (i) => takeShelf(_servicePoi.id, i),
+  stock: () => shelf(_servicePoi.id, daySystem.clockH(), _servicePoi.type), unstock: (i) => takeShelf(_servicePoi.id, i, _servicePoi.type),
   nextStock: () => _shelfNext(_servicePoi.id, daySystem.clockH(), _servicePoi.type),   // R-24: "new stock in 3h 10m"
   freeRepairs: () => runEconomy.freeRepairs ?? 0, useFreeRepair: () => { runEconomy.freeRepairs-- },   // expedition-rewards
   // FEAT-184 (DEC-151): on the evening, one tire is on mom — a mounted one or a bare one (the shelf's old tire is always
@@ -5988,10 +5989,11 @@ function _shelfNext (poiId, now, type) {
 }
 
 /** FEAT-137: an auto shop's shelf as its map card lists it — you rang them, the way you know about
- *  the jobs. One line per slot: the item and how long it stays, or null for an empty slot. */
+ *  the jobs. One line per slot: the item and how long it stays, or null for an empty random slot (FEAT-378: an
+ *  upgrade not here now is no line). */
 function _shelfView (poiId, now) {
   if (poiSystem.list().find(q => q.id === poiId)?.type !== 'autoShop') return null
-  return shelf(poiId, now).map(e => e && {
+  return shelf(poiId, now).filter((e, i) => e || i < slotsOf('autoShop')).map(e => e && {
     name: shelfName(e), used: e.cond !== null && e.cond < 1, left: e.expiresAt === Infinity ? 'always' : formatGameDuration(e.expiresAt - now) })
 }
 
@@ -9161,7 +9163,11 @@ cloudSystem.addGui(_gui)   // FEAT-335
 // FEAT-47: story day clock folder (self-contained, same pattern).
 daySystem.addGui(_gui)
 // FEAT-53: economy folder — wallet/deeds/tier read-outs + the PROVISIONAL k and cap tunables.
-economySystem.addGui(_gui)
+{ const f = economySystem.addGui(_gui)   // FEAT-378 (DEC-665): the shelves' tier sliders, in Economy
+  f?.add(TIER, 'stay', 0.05, 1, 0.05).name('shelf: upgrade stay (× window)')
+  f?.add(VENDOR.autoShop, 'slots', 0, 6, 1).name('shelf: auto shop random slots')
+  f?.add(VENDOR.expeditionCamp, 'period', 0.1, 1, 0.05).name('shelf: camp period (× tier)')
+  f?.add(VENDOR.expeditionCamp, 'stay', 0.05, 1, 0.05).name('shelf: camp upgrade stay (× window)') }
 addRulesGui(_gui, () => { _rulesApplied = ''; _syncRules() })   // FEAT-296: the difficulty rows' [DEFAULT] numbers
 // FEAT-122: grant any catalog item without running a mission.
 inventorySystem.addGui(_gui)
