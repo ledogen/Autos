@@ -1086,7 +1086,7 @@ let _spawnOverride = null
 // loop draws it under the fixed menu camera instead of the stage. Any reseed clears it (applyWorldSeed).
 let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
 let _menuWorld = false
-let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rock, rocks, t, acc }
+let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rock, rocks, t, acc, x0, z0 (where it found the truck) }
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
 function _menuSeat () {
   if (!_menuPinned || !_menuOpen || worldSeed !== parseWorldSeed(MENU_PLACE.seed)) return null
@@ -1097,7 +1097,7 @@ function _menuSeat () {
 // timeout. Set this early so it exists even if the boot dies further down (a read past that point throws, which is evidence too).
 window.__menuWorld = () => ({ shown: _menuWorldShown(), menuWorld: _menuWorld, menuOpen: _menuOpen, worldInit: _worldInit,
   pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode,
-  show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length } : null })
+  show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length, x0: _show.x0, z0: _show.z0 } : null })
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
 // setFromAxisAngle(Y, h): body forward is (0,0,-1) → world (-sin h, 0, -cos h) ⇒ h = atan2(-fx, -fz).
@@ -1213,6 +1213,7 @@ const _clearLanding = (x, z, heading) => _labActive ? { x, z, heading, moved: fa
 
 async function _reseatTruckAtSpawnInner () {
   const eq = computeStaticEquilibrium(RANGER_PARAMS)
+  const ov = _spawnOverride   // BUG-318: the override this seat lands on (a reseed swaps _spawnOverride across the awaits below)
   // A teleport (any _spawnOverride) lands somewhere the streamed network may not reach yet. The
   // cold spawn builds its roads BEFORE seating (resolveSpawn); the teleport used to seat at once and
   // let the per-frame dispatcher fetch the network a second or two later — so the truck fell onto
@@ -1298,7 +1299,12 @@ async function _reseatTruckAtSpawnInner () {
   // The alert goes too: it holds until the damage screen is opened, so a repaired truck kept the lit
   // icon and read as still broken (owner, 2026-10-14).
   if (_gameMode !== 'story') { damageModel.setAll(1); damageModel.publish(RANGER_PARAMS); damageScreen.clearAlert() }
-  _menuWorld = !!_spawnOverride?.menu   // FEAT-365: the truck now stands at the menu place
+  // FEAT-365: the truck now stands at the menu place. BUG-318: only if THIS seat was the menu seat. Back from a story run,
+  // story.exit()'s seat (the seed's spawn, no override) is still awaiting its route when the menu rebuild sets the menu
+  // override; read at its end, that flag started the show ~1 km from the menu place, and the menu seat then took the truck
+  // out from under the show's fixed camera and handed it back fresh (engine running, handbrake off: the held show never
+  // runs updateVehicle), so it crept off at ~1 m/s (smoke menuWin, seed 3536081374: 10.3 m in 10 s).
+  _menuWorld = !!ov?.menu && ov === _spawnOverride
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -3053,6 +3059,7 @@ terrainSystem = new TerrainSystem(scene, RANGER_PARAMS, worldSeed)
 // WASM init is ~15 ms (measured, Phase 0); top-level await here matches the
 // existing boot style (route-cache import below also top-level awaits).
 perfMark('init: before physics engine')
+let _freight = null   // { body, joint, key, massKg, mission, health, sound, blink } — the strapped load (mission null = debug), or null; declared before the first await (BUG-318: the menu can reach it during the load)
 const physicsEngine = await createPhysicsEngine()
 const terrainPhysics = new TerrainPhysics(physicsEngine, () => roadSystem)   // road spans → bore slots in the collider
 terrainSystem.setPhysicsHook(terrainPhysics)   // mirrors every chunk build/recarve/dispose
@@ -3127,6 +3134,7 @@ function _buildBossWorld (center, radius) {
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
+  window.__bossLoad = () => _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // dev handle — the load _bossTake straps (BUG-318 smoke)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
@@ -3256,7 +3264,7 @@ function _slideStory () {
 // the truck through the joint, exactly as a loose body's would through contact. Pinned (outside
 // DEBRIS_CAP) and noDamage, as FEAT-88's bundles are. The weld dies with its body (Box3D), so
 // removing the body is the whole teardown — "Clear Debris" included.
-let _freight = null   // { body, joint, key, massKg, mission, health, sound, blink } — the strapped load (mission null = debug), or null
+// _freight is declared above the physics engine's await (BUG-318): the menu's buttons can call _hideMainMenu before then.
 const _fP = new THREE.Vector3(), _fV = new THREE.Vector3()
 // FEAT-97: a debug pick is health-tracked when only fragile things use that load (the large crate is
 // freight too, so a debug crate stays freight).
@@ -10034,6 +10042,9 @@ function _showMainMenu () {
   if (_menuPinned && _worldInit && !_menuWorld) void applyWorldSeed(MENU_PLACE.seed)
 }
 function _hideMainMenu () {
+  // BUG-318: the boss run's load (strapped with no job, so nothing else clears it) rides into the menu after the run,
+  // the owner's easter egg, and leaves with the menu: no game starts with 300 kg of the last run's kit welded in.
+  if (_menuOpen && _freight?.key === BOSS_LOAD) { debrisSystem.remove([_freight.body]); _freight = null }
   _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
@@ -11078,7 +11089,7 @@ function _menuShow (on, dt) {
     const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
     const eye = at(_mcLocal.eye), target = at(_mcLocal.target), fl = at({ ..._mcLocal.target, y: _mcBodyY })
     const rock = buildLiftRock(physicsEngine, scene, fl.x, terrainSystem.analyticHeight(fl.x, fl.z, _qcHintAt(fl.x, fl.z)), fl.z)
-    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0 }
+    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
     camera.fov = MENU_CAM.fov
     skySystem.setTimeOfDay(MENU_PLACE.hour)
     p.y += SHOW.dropH
@@ -11093,7 +11104,9 @@ function _menuShow (on, dt) {
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
     _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
     const i = _show.rocks.length
-    if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
+    // BUG-318: no rocks onto a strapped load (the boss's kit after a win; owner: "We don't need the rocks"). They land on
+    // its bounding box, and a pile on a body welded to the parked truck creeps (mm headless) where either alone holds still.
+    if (!_freight && i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
   const lens = menuLensShiftMm(window.innerWidth, window.innerHeight, uiZoom())   // follows a resize and the UI size
