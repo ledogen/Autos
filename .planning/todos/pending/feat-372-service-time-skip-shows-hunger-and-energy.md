@@ -27,6 +27,9 @@ The default [the orchestrator's proposal; the owner asked for ideas]:
 The projection uses the same day/hunger code the clock runs (no copy of the rates).
 
 ## Tracker
+- [ ] Food that will spoil during the job's hours is named on the same warning line ("your 2 burgers will spoil") — the owner,
+      2026-12-09: "2/3 burgers rotted while i was in the repair station. i didnt notice theyd expire (which is another
+      challenging thing to show)"
 - [ ] Ghost pointers on ENERGY and HUNGER while a service checkout is open, from the real rates
 - [ ] The warning line only in the worst two bands
 - [ ] Pictures: a short job (no warning) and a 10 h job (the warning)
@@ -39,3 +42,4 @@ The projection uses the same day/hunger code the clock runs (no copy of the rate
 
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209072718-90y4).
+- 2026-12-09: the owner's day-9 run: a 15.7 h shop visit left energy -8 h and 25 h hungry, two of three burgers rotted inside it, and the run ended in a crash an hour later. Spoilage added to the scope.

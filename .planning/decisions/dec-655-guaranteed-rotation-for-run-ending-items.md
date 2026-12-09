@@ -1,6 +1,6 @@
 ---
 id: DEC-655
-status: standing
+status: superseded
 decided: 2026-12-09
 area: economy
 governs: FEAT-371, src/shop-stock.js, data/shop-stock.js, shop stock, rotation

@@ -1,0 +1,31 @@
+---
+id: BUG-316
+type: bug
+status: open
+severity: major
+opened: 2026-12-09
+source: owner, 2026-12-09 inbox — "If you select the run past the slides but it's not within the time window that you can start the run and ask you to close that menu with RB which is not the right button, then if you go over to shop and click A it pulls the handbrake on the truck and it starts rolling away. Going back after not being able to do the run should either be B or A. It seems like we're capturing the handbrake pull and it gets triggered on the next input which is a bug"
+relates: FEAT-326, DEC-511, src/main.js, src/gamepad.js
+---
+lane: unplaced
+
+# BUG-316: The boss run's "not now" card closes on RB, and the next A pulls the handbrake
+
+## Next steps
+Queued in the main.js lane.
+
+## Summary
+At the expedition camp, choosing the run past the slides outside its start window shows a card that asks for RB to close it.
+It should close on B (back) or A. After it, pressing A on "shop" pulls the handbrake and the truck rolls: a handbrake press is
+captured and fires on the next input.
+
+## Tracker
+- [ ] The card closes on B or A (the general back / confirm), prompt says so
+- [ ] No handbrake latch leaks from the card to the next input; the truck does not roll
+- [ ] pad-e2e step for it
+
+## Files
+`src/main.js` · `src/gamepad.js`
+
+## Log
+- 2026-12-09: minted from the tracker inbox (20261209081256-r82s).
