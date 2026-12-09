@@ -399,6 +399,8 @@ export const GATES = [
     desc: 'SM-3: one stock part per slot equals RANGER_PARAMS, same keys per slot, none shared across slots' },
   { file: 'service.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'SM-3: service center repairs reach the 80% cap in 5% steps with the intended shelf' },
+  { file: 'outlook-line.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-372: the service checkout warns (starving / exhausted / will spoil) only in the worst bands' },
   { file: 'recovery.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'SM-3: the Recovery card offers options that fit the stuck moment (dry tank, dead engine)' },
   { file: 'jalopy.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],

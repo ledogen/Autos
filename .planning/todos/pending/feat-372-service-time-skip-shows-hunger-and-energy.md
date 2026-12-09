@@ -27,11 +27,11 @@ The default [the orchestrator's proposal; the owner asked for ideas]:
 The projection uses the same day/hunger code the clock runs (no copy of the rates).
 
 ## Tracker
-- [ ] Food that will spoil during the job's hours is named on the same warning line ("your 2 burgers will spoil") — the owner,
+- [x] Food that will spoil during the job's hours is named on the same warning line ("your 2 burgers will spoil") — the owner,
       2026-12-09: "2/3 burgers rotted while i was in the repair station. i didnt notice theyd expire (which is another
       challenging thing to show)"
-- [ ] Ghost pointers on ENERGY and HUNGER while a service checkout is open, from the real rates
-- [ ] The warning line only in the worst two bands
+- [x] Ghost pointers on ENERGY and HUNGER while a service checkout is open, from the real rates
+- [x] The warning line only in the worst two bands
 - [ ] Pictures: a short job (no warning) and a 10 h job (the warning)
 
 ## Open questions
@@ -43,3 +43,4 @@ The projection uses the same day/hunger code the clock runs (no copy of the rate
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209072718-90y4).
 - 2026-12-09: the owner's day-9 run: a 15.7 h shop visit left energy -8 h and 25 h hungry, two of three burgers rotted inside it, and the run ended in a crash an hour later. Spoilage added to the scope.
+- 2026-12-09: built on land/feat-372-service-preview. day.js outlookAfter(h) (advanceMinutes' own path, pure), inventory.js spoilingIn(h) (tick's rule, read-only), service-screen.js outlookLine (words [DEFAULT]: starving/hungry/tired/exhausted, worst two bands) + run-hud.js hollow ▽ ghosts on both scrollers. Gates: day-clock §11, inventory, new outlook-line. Pictures owed (browser job). A meal in the same cart is not in the projection.

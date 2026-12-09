@@ -462,5 +462,21 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('DEC-514: applied pads ride the save and restore', p.applied().length === 0 && (p.applyPad('bubbleWrap'), p.snapshot().applied.join() === 'bubbleWrap'))
 }
 
+// ── FEAT-372: spoilingIn(h) is what tick() would do over h, read-only ────────────────────────────────
+{
+  runInventory.entries.length = 0
+  const f = new InventorySystem({ slotCap: () => 8, onMassChange: () => {}, effects: {} })
+  const n = (id) => runInventory.entries.find(e => e.id === id)?.n ?? 0
+  f.tick(0); f.grant('burger', 3); f.tick(10)
+  check('FEAT-372: nothing spoils in 5 h (16 h food, 10 h old)', f.spoilingIn(5).length === 0)
+  const sp = f.spoilingIn(6.5)
+  check('FEAT-372: in 6.5 h all 3 burgers are named', sp.length === 1 && sp[0].id === 'burger' && sp[0].n === 3, JSON.stringify(sp))
+  check('FEAT-372: …and the read changed nothing', n('burger') === 3)
+  f.tick(16.5)
+  check('FEAT-372: …and tick() then agrees (they rotted)', n('burger') === 0 && sp[0].n === n('rottenBurger'))
+  f.tick(0, true)
+  check('FEAT-372: a held clock (the tutorial) spoils nothing', f.spoilingIn(99).length === 0)
+}
+
 console.log(fails === 0 ? '\ninventory gate: ALL OK' : `\ninventory gate: ${fails} FAILURE(S)`)
 process.exit(fails === 0 ? 0 : 1)

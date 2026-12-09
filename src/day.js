@@ -413,6 +413,16 @@ export class DaySystem {
         while (this._hour >= 24) { this._hour -= 24; runState.day++ }
     }
 
+    /** FEAT-372: where energy and the hunger counter land after `h` hours skipped from now — advanceMinutes' own path
+     *  (_drainAwake, then the crashes it reaches), on locals. Pure. */
+    outlookAfter (h) {
+        const h0 = this.clockH(), floor = -DAY_PARAMS.sleepDebtMaxH
+        let e = Math.max(floor, this._energyH - h - this._hungerCost(h0, h0 + h))
+        for (const c of this._crashes) if (c.atH <= h0 + h) e = Math.max(floor, e - c.h)
+        const left = this.fedLeftH() - h
+        return { energyH: e, fedLeftH: left, energyStage: this.stageFor(e), hungerWord: this.hungerWord(left) }
+    }
+
     /** Close a time skip: no blink survives it, no blink is owed for it, and the sky jumps at once. */
     _endSkip () {
         this._blink = null

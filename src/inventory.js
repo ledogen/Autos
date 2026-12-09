@@ -437,6 +437,22 @@ export class InventorySystem {
         return left <= cold ? left / rate : k.c.iceH + left - cold
     }
 
+    /** FEAT-372: what would spoil if `dH` game hours passed now, as [{id, n}] — tick()'s own rule (a cooler's rate while its
+     *  ice lasts), read-only. Empty on a held clock (the tutorial). */
+    spoilingIn (dH) {
+        if (this._held || !(dH > 0)) return []
+        const { of } = this._chill(), out = []
+        for (const e of runInventory.entries) {
+            const it = ITEMS[e.id]
+            if (!it.rotten || !e.n) continue
+            const k = of.get(e), cold = k ? Math.min(dH, k.c.iceH) : 0
+            const gain = cold * (k ? ITEMS[k.c.id].coolRate : 1) + dH - cold
+            const n = _ages(e).filter(a => a + gain >= it.freshH).length
+            if (n) out.push({ id: e.id, n })
+        }
+        return out
+    }
+
     /**
      * FEAT-230 slice 2 (DEC-338): advance the fresh clock to world time `nowH` (daySystem.clockH(), every fixed step; a
      * sleep's jump lands on the next step). Every unit ages on its own and goes alone at freshH. The iced coolers, best
