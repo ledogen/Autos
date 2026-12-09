@@ -879,6 +879,8 @@ check(r.aim && r.f === 1 && r.sp === 0, `Professor aiming: RB tap still throws (
 r = await threwAfter(() => tapB(0))
 check(!r.aim && r.f === 0, `Professor aiming: A does not throw (F ${r.f}x)`)
 await noThrowInMenus('Professor', 5)
+// The reload above dropped the key spy, the saved cardActive and the Escape eater: re-arm them.
+await js(`window.__vhKeys = []; addEventListener('keydown', e => __vhKeys.push(e.key), true); window.__cA = ${pm}.cardActive; addEventListener('keydown', e => { if (e.key === 'Escape') e.stopImmediatePropagation() }, true)`)
 // BUG-316: Professor too — RB on a plain card sends no Space (it closed the card AND tapped the park brake, so the truck rolled); A / B still select / back.
 await js(`${pm}.cardActive = () => true`)
 await press(5); const pRB = await keysSeen()
