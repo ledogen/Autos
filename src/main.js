@@ -10641,7 +10641,7 @@ function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow(true) }   
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })
 document.getElementById('re-end')?.addEventListener('click', () => { _discardRunSave(); _backToMenu(); _downloadRunLog() })   // DEC-534: "end run sends you to the main menu"
 document.getElementById('re-keep')?.addEventListener('click', () => {   // DEC-534: "keep playing gives you a full gas tank and you stay in the world"
-  _downloadRunLog()
+  if (runLog.enabled) void runLog.saveNow()   // FEAT-376: the run so far downloads but the series stays: keep playing continues the playthrough (DEC-659)
   const f = vehicleState.fuel; f.gal = RANGER_PARAMS.fuelTankGal; f.dry = false
   document.getElementById('run-end').style.display = 'none'
   _runEndOpen = false
