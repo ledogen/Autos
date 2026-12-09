@@ -1761,11 +1761,13 @@ const STEPS = [
     check(await money() === m0 && await day('_fedUntilH') === fed0 && await day('clockH()') === h0, 'a discarded dinner meal charged, ate or ran the clock')
     await js('window.__day()._fedUntilH = window.__day().clockH() - 1')
     await js(`${row('Dinner meal')}.click()`); await sleep(200)
+    // FEAT-373: the price is the shop's (item price x the day tier), so take it from the row, not a pinned $4
+    const dinnerPrice = +(await js(`(${row('Dinner meal')}.textContent.match(/[$]([0-9.]+)/) || [])[1]`))
     await click('#svc-screen .sv-kids [data-act=eat]')
     await click('#svc-screen [data-act=checkout]')
     await sleep(300)
     const dh = (await day('clockH()')) - h0
-    check(Math.abs(m0 - await money() - 4) < 0.005, `the dinner meal took $${(m0 - await money()).toFixed(2)}, not $4`)
+    check(dinnerPrice > 0 && Math.abs(m0 - await money() - dinnerPrice) < 0.005, `the dinner meal took $${(m0 - await money()).toFixed(2)}, not its listed $${dinnerPrice}`)
     check(Math.abs(dh - 0.5) < 0.02, `the dinner meal ran ${(dh * 60).toFixed(1)} min, not 30`)
     check(Math.abs(await held() - 8) < 0.02, `the dinner meal holds hunger ${(await held()).toFixed(2)} h, not 8`)
     check(await js('window.__inv.list().length') === i0, 'the dinner meal was stowed in the inventory')
