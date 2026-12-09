@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-Fixed on `land/bug-315-station-driveway` (CarGame-feat365): the roster takes set-back pads before lay-bys. Next: the orchestrator's
+Fixed on `land/bug-315-station-driveway` (CarGame-feat365): the roster takes set-back pads before lay-bys (not the near-spawn ring). Next: the orchestrator's
 before/after pictures (old site (-918, 122), new site (1594, 479)), then landing. Open: the coverage-sited gas pumps and auto shops
 still take lay-bys (see Open questions).
 
@@ -46,11 +46,12 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 ## Log
 - 2026-12-09: minted.
 - 2026-12-09 (lane c): the station is the farm-pad gasStation at (-917.5, 117.2), road (-927, 127), on a 13.6 % grade (7 % at
-  -11 m, 17 % at +11 m): a lay-by. Its set-back tier fails the 3 m earthwork cap (3.46 m one side, 8.91 m the other): on a road
+  -11 m, 17 % at +11 m): a lay-by. Its set-back tier fails the 3 m earthwork cap (3.46 m; 8.91 m on the other side): on a road
   steeper than 2 x 0.45 m / 24 m the pad's height is pinned to the road's mean, and the ground falls 3.3 m under the downhill end.
-  The CAUSE of its being there: `_pickStable` drew by hash alone, so the lay-by fallback ranked equal with set-back pads: 19 of 26
-  POIs were lay-bys with 30 set-back pads free. Fix: set-back pads first (one comparator term). Lay-bys on poi-driveway's 3 seeds +
-  this one: 70 of 104 before, 20 after (15 of them coverage-sited pumps / shops); every gas station sets back. This seed's station
-  now at (1594.2, 479.4), lot driveway, grade 7.5 %, tilt 16.1 % beside a 16.1 % road. fingerprint-world: poi / surface / carve
-  differ in the 2 story windows, water in seed6 story (the stream bed samples the carved ground); network, profiles, junctions,
-  tiles, props and every play window identical.
+  CAUSE of its being there: `_pickStable` drew by hash alone, so the lay-by fallback ranked equal with set-back pads (19 of 26 POIs
+  lay-bys, 30 set-back pads free). Fix 8cd90849 + db49a20c (test 9aeb540e): set-back pads first; the near-spawn ring (mom's, Larry's) keeps the
+  hash pick (moving Larry 1.3 km broke paper-scenario's 11-house round on seed 90). Lay-bys on poi-driveway's 3 seeds + this one:
+  70 of 104 before, 27 after (20 coverage-sited pumps / shops, 6 near-spawn houses); every gas station sets back. This seed's
+  station now at (1594.2, 479.4), lot driveway, grade 7.5 %, tilt 16.1 % beside a 16.1 % road. story-poi: its shoulder-edge probes
+  moved 1 cm inside the edge (a bend resolved one 1.4 mm past it, into a lay-by's feather: 0.6 µm). fingerprint-world: poi / surface
+  / carve differ in the 2 story windows only; network, profiles, junctions, tiles, water, props and every play window identical.
