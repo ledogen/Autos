@@ -20,12 +20,13 @@
 
 import { PARTS, BEAD } from '../data/parts.js'
 import { ITEMS } from '../data/items.js'
-import { SHELF_SLOTS, P_FILL, LIFE_H, P_NEW, USED_COND, ITEM_PRICE, ALWAYS, STOREFRONT } from '../data/shop-stock.js'
+import { SHELF_SLOTS, P_FILL, LIFE_H, P_NEW, USED_COND, ITEM_PRICE, ALWAYS, STOREFRONT, ROTATION, ROTATION_DAYS } from '../data/shop-stock.js'
 import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
 import { mulberry32, seedFor, hash32 } from './seed.js'
 
 export const runShelves = {
     seed: 0,
+    rot: {},        // FEAT-371: `${item}:${window}` → the shop that took it (one shop per item per window)
     shops: {},      // POI id → { slots: [entry | null × SHELF_SLOTS], rolledTo: whole game hour }
 }
 
@@ -68,6 +69,26 @@ export function rollSlot (poiId, h, slot, type = 'autoShop') {
 export function startShelves (seed) {
     runShelves.seed = seed >>> 0
     runShelves.shops = {}
+    runShelves.rot = {}
+}
+
+/** FEAT-371 / DEC-655: each ROTATION item reaches a shelf once per ROTATION_DAYS window. Shelves build lazily, so the
+ *  shop is the first auto shop looked at once the item's seeded hour in the window's first day has come: that is a
+ *  shelf the player can see, and the item then sits for a normal LIFE_H span from now (so the visitor sees all of it).
+ *  A full shelf gives up its soonest-expiring non-rotation slot. Another seed (or another route) puts it on another shop. */
+function rotate (poiId, s, nowH) {
+    const W = 24 * ROTATION_DAYS, w = Math.floor(nowH / W)
+    for (const id of ROTATION) {
+        const key = `${id}:${w}`
+        if (runShelves.rot[key] !== undefined) continue
+        const rand = mulberry32(seedFor(runShelves.seed, 'rotation', hash32(id), w))
+        if (nowH < w * W + 24 * rand()) continue
+        runShelves.rot[key] = poiId
+        const span = ([lo, hi]) => lo + (hi - lo) * rand()
+        let at = s.slots.findIndex(e => !e || e.expiresAt <= nowH)
+        if (at < 0) at = s.slots.reduce((m, e, i) => !ROTATION.includes(e.id) && (m < 0 || e.expiresAt < s.slots[m].expiresAt) ? i : m, -1)   // never another rotation item
+        s.slots[at] = { id, cond: PARTS[id] ? (rand() < P_NEW ? 1 : span(USED_COND)) : null, expiresAt: nowH + span(LIFE_H) }
+    }
 }
 
 /** Shop `poiId`'s shelf at game time `nowH` (daySystem.clockH): its slots (null = empty; SHELF_SLOTS, or
@@ -83,6 +104,7 @@ export function shelf (poiId, nowH, type = 'autoShop') {
         }
     }
     s.rolledTo = Math.max(s.rolledTo, H)
+    if (type === 'autoShop') rotate(poiId, s, nowH)
     return [...s.slots.map(e => e && e.expiresAt > nowH ? e : null), ...KINDS[type].always]
 }
 

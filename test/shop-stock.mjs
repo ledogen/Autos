@@ -17,7 +17,7 @@
 //
 // Pure node: no THREE, no DOM.
 import { rollSlot, startShelves, shelf, take, shelfPrice, runShelves } from '../src/shop-stock.js'
-import { SHELF_SLOTS, P_FILL, LIFE_H, P_NEW, USED_COND, ITEM_PRICE, ALWAYS, STOREFRONT } from '../data/shop-stock.js'
+import { SHELF_SLOTS, P_FILL, LIFE_H, P_NEW, USED_COND, ITEM_PRICE, ALWAYS, STOREFRONT, ROTATION, ROTATION_DAYS } from '../data/shop-stock.js'
 import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
 import { PARTS } from '../data/parts.js'
 import { ITEMS } from '../data/items.js'
@@ -95,7 +95,7 @@ check(`lifetimes inside ${LIFE_H.join('–')} h`, lifeOk)
 startShelves(777)
 let filled = 0, samples = 0
 for (let h = 0; h < 40000; h++) {
-  filled += shelf('occ', h + 0.5).slice(0, SHELF_SLOTS).filter(Boolean).length
+  filled += shelf('occ', h + 0.5).slice(0, SHELF_SLOTS).filter(e => e && !ROTATION.includes(e.id)).length   // FEAT-371: the weighted fill only
   samples++
 }
 const occ = filled / samples
@@ -236,6 +236,27 @@ check('FEAT-121: the tent is a general-store always-line at $15',
     plays.length === 1 && plays[0] === 'autoShop' && ['farm', 'residence', 'generalStore'].every(t => types.includes(t) && !shopAmbienceAt(t)))
   const mean = SHOP_WAIT_S[0] + SHOP_WAIT_S[1] / 2
   check(`BUG-302: mean tool interval ${mean} s = old 3.25 s x 1.5`, Math.abs(mean - 3.25 * 1.5) < 1e-9)
+}
+
+// 9. FEAT-371 / DEC-655: the rotation. 200 seeds x 9 days, 4 auto shops looked at every 6 h in a seeded order: every
+//    ROTATION item is on some shelf in every ROTATION_DAYS window, and never on one fixed shop every day.
+{
+  const SHOPS = ['s1', 's2', 's3', 's4'], W = 24 * ROTATION_DAYS
+  let missed = 0, fixed = 0
+  const DAYS = 9
+  for (let seed = 1; seed <= 200; seed++) {
+    startShelves(seed)
+    const order = mulberry32(seed * 7 + 1)
+    const seen = {}, hold = {}   // `${id}:${window}` seen; `${id}:${shop}` → days it was on that shop
+    for (let t = 0; t < 9 * 24; t += 6) {
+      for (const p of [...SHOPS].sort(() => order() - 0.5)) {
+        for (const e of shelf(p, t)) if (e && ROTATION.includes(e.id)) { seen[`${e.id}:${Math.floor(t / W)}`] = 1; (hold[`${e.id}:${p}`] ??= new Set()).add(Math.floor(t / 24)) }
+      }
+    }
+    for (const id of ROTATION) { const ws = [...new Set(Object.keys(seen).filter(k => k.startsWith(id + ':')))]; if (ws.length < 3) missed++; if (SHOPS.some(p => hold[`${id}:${p}`]?.size === DAYS)) fixed++ }
+  }
+  check(`FEAT-371: ${ROTATION.length} rotation items on a shelf in every ${ROTATION_DAYS}-day window (200 seeds x 9 days)`, missed === 0, `${missed} misses`)
+  check('FEAT-371: no rotation item always on one fixed shop', fixed === 0, `${fixed} fixed`)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nshop-stock gate: ALL OK')
