@@ -98,6 +98,12 @@ export const DAY_PARAMS = {
     tiredMaxMs:     900,   //   FEAT-151: 200–600 → 300–900, and EXHAUSTED 400–1000 → 700–1600
     exhaustedMinMs: 700,   // doze hold range, EXHAUSTED
     exhaustedMaxMs: 1600,
+
+    // FEAT-375 / DEC-661: a faint vignette pulses in the REAL seconds before a doze lands. The lead is drawn per doze
+    // from [min, max] when the scheduler decides the doze, so the warning is the doze's own schedule, never a guess.
+    premonitionMinMs:   1000,
+    premonitionMaxMs:   3000,
+    premonitionStrength: 0.35,   // peak edge darkening, 0..1 (0 = off: dozes then land at once, as before)
 }
 
 // FEAT-374 (DEC-660): one step of the doze throttle factor. Falls toward `target` (the doze attenuation, 1 or 0) at 1/dozeRollS

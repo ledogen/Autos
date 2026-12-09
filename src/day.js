@@ -436,7 +436,7 @@ export class DaySystem {
     /** SM-INV-12 flag-gate. main.js turns this on for a live story region and off on exit. */
     setBlinksEnabled (on) {
         this._blinksEnabled = !!on
-        if (!on) this._blink = null
+        if (!on) { this._blink = null; this._warn = null }
         this._nextBlinkH = Infinity   // re-drawn on the next update against the current stage
     }
 
@@ -491,7 +491,11 @@ export class DaySystem {
         // Advance any running envelope first, so a blink already in flight finishes cleanly even if
         // the flag flips or the stage changes underneath it.
         this.finishBlink(dtSec)
-        if (!this._blinksEnabled) { this._blink = null; return }
+        if (!this._blinksEnabled) { this._blink = null; this._warn = null; return }
+        if (this._warn) {
+            this._warn.t += dtSec * 1000
+            if (this._warn.t >= this._warn.leadMs) { this._warn = null; this.forceBlink() }   // lands on the stage it lands in
+        }
 
         const stage = this.stage()
 
@@ -513,7 +517,20 @@ export class DaySystem {
         this._nextBlinkH -= dHour
         if (this._nextBlinkH > 0) return
         this._nextBlinkH = this._drawGapH(stage)
-        if (!this._blink) this.forceBlink()   // never stack blinks
+        if (this._blink || this._warn) return   // never stack blinks
+        // FEAT-375: a DOZE (loss stage) is announced first; the lead runs in real ms, like the envelope.
+        if (stage !== 'sleepy' && DAY_PARAMS.premonitionStrength > 0) {
+            const lo = DAY_PARAMS.premonitionMinMs, hi = Math.max(lo, DAY_PARAMS.premonitionMaxMs)
+            this._warn = { t: 0, leadMs: lo + Math.random() * (hi - lo) }
+        } else this.forceBlink()
+    }
+
+    /** FEAT-375: premonition envelope 0..1 (0 when no doze is pending). One pulse, two when the lead is >= 2 s. */
+    premonition () {
+        const w = this._warn
+        if (!w) return 0
+        const n = w.leadMs >= 2000 ? 2 : 1
+        return Math.sin(Math.PI * n * Math.min(1, w.t / w.leadMs)) ** 2
     }
 
     /** Exponential gap (Poisson process) around the current stage's mean, in in-game hours. */
@@ -601,6 +618,9 @@ export class DaySystem {
         f.add(DAY_PARAMS, 'tiredMaxMs', 50, 2000, 10).name('tired doze max (ms)')
         f.add(DAY_PARAMS, 'exhaustedMinMs', 50, 3000, 10).name('exhausted doze min (ms)')
         f.add(DAY_PARAMS, 'exhaustedMaxMs', 50, 3000, 10).name('exhausted doze max (ms)')
+        f.add(DAY_PARAMS, 'premonitionMinMs', 0, 5000, 100).name('doze warning min (ms)')
+        f.add(DAY_PARAMS, 'premonitionMaxMs', 0, 5000, 100).name('doze warning max (ms)')
+        f.add(DAY_PARAMS, 'premonitionStrength', 0, 1, 0.05).name('doze warning strength')
 
         const acts = {
             coffee: () => this.drinkCoffee(),

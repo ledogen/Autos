@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-375: A faint vignette warns of a doze 1-3 s before it
 
 ## Next steps
-Queued behind FEAT-374 (main.js).
+Built; only Pictures (owner) left.
 
 ## Summary
 A subtle vignette fades in and out in the 1-3 s before a doze lands, so a tired driver can react (DEC-661).
@@ -22,8 +22,8 @@ The doze must be known 1-3 s ahead: schedule its start that much early (the lead
 vignette overlay (edges darkening, very mild) up and down once or twice in that window. Strength and lead as sliders.
 
 ## Tracker
-- [ ] The lead window, seeded, 1-3 s
-- [ ] A mild vignette pulse in it
+- [x] The lead window, drawn per doze, 1-3 s (sliders)
+- [x] A mild vignette pulse in it (strength slider)
 - [ ] Pictures
 
 ## Files
@@ -31,3 +31,4 @@ vignette overlay (edges darkening, very mild) up and down once or twice in that 
 
 ## Log
 - 2026-12-09: minted.
+- 2026-12-09: built on land/feat-375-doze-vignette. day.js `_warn` (real ms) runs between the scheduler's doze draw and the doze; `premonition()` 0..1 (1 pulse, 2 if lead >= 2 s); `.vignette` in `#doze-overlay` (index.html), opacity written beside the lids in main.js; DAY_PARAMS premonition{Min,Max}Ms/Strength + debug sliders; day-clock gate extended.
