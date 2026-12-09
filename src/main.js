@@ -645,8 +645,11 @@ const _sessionRouteCache = new Map()   // _worldKey() → exportRouteCache() pay
 /** A world's identity: the seed and the world knobs the params carry (FEAT-41, SM-INV-12). */
 const _worldKey = (seedStr) => `${parseWorldSeed(seedStr)}/${worldTag(activeWorld())}`
 let _builtWorldKey = null   // the key the live RoadSystem was built under (the stash's key on a rebuild)
-/** Is `seedStr` under the active preset the world already standing? Then entering it costs a re-seat. */
-const _isWorldLoaded = (seedStr) => _worldKey(seedStr) === _builtWorldKey
+/** Is `seedStr` under the active preset the world already standing? Then entering it costs a re-seat.
+ *  BUG-319: AND still the world asked for. A reseed (applyWorldSeed) moves worldSeed at once but _builtWorldKey only when its
+ *  debounced rebuild runs, so a run left to the pinned menu (which reseeds to the menu seed) and its seed started again
+ *  inside that window read "loaded", skipped the reseed and went live on the menu world under the menu's seed. */
+const _isWorldLoaded = (seedStr) => _worldKey(seedStr) === _builtWorldKey && parseWorldSeed(seedStr) === worldSeed
 function _importSessionRoutes () {
   if (!roadSystem) return
   const mem = _sessionRouteCache.get(_worldKey(worldSeed))
