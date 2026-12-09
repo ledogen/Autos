@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { ITEMS, foodSatietyH, COOKING_KIT_FOOD_MULT } from '../data/items.js'
 import { REWARD_CATS } from '../data/offers.js'
-import { STOREFRONT, ITEM_PRICE } from '../data/shop-stock.js'
+import { SOLD, VENDOR, ITEM_PRICE } from '../data/shop-stock.js'
 import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
 import { CampSystem, CAMP_PARAMS } from '../src/camp.js'
 
@@ -176,14 +176,14 @@ check('with no pack to ask (headless), the param', new CampSystem({}).reachM() =
   check('DEC-500: slots and reach are the owner\'s', Object.entries(fig).every(([id, [n, r]]) => ITEMS[id].packSlots === n && ITEMS[id].reachM === r))
   check('DEC-503: prices $15 daypack, $20 duffel, $15 rucksack, $35 frame pack', ITEM_PRICE.daypack === 15 && ITEM_PRICE.duffel === 20
     && ITEM_PRICE.rucksack === 15 && ITEM_PRICE.framePack === 35)
-  const sold = id => Object.entries(STOREFRONT).filter(([, v]) => id in (v.weights ?? {}) || (v.always ?? []).includes(id)).map(([k]) => k).join()
-  // DEC-530 (FEAT-326 PROTOTYPE, amends DEC-503): the expedition camp sells all four packs too, more often than the general store.
-  check('DEC-503/530: all four packs are sold at the general store and at the expedition camp, the camp rolling them more often',
+  const sold = id => Object.entries(SOLD).filter(([, v]) => id in v).map(([k]) => k).join()
+  // DEC-530 (FEAT-326 PROTOTYPE, amends DEC-503): the expedition camp sells all four packs too, more often than the general store
+  // (FEAT-378: the same tiers, the camp's a third as long).
+  check('DEC-503/530: all four packs are sold at the general store and at the expedition camp, the camp turning them over faster',
     ['rucksack', 'daypack', 'duffel', 'framePack'].every(id => sold(id) === 'generalStore,expeditionCamp')
-    && ['daypack', 'duffel', 'framePack'].every(id => STOREFRONT.expeditionCamp.weights[id] > STOREFRONT.generalStore.weights[id]))
-  check('DEC-503: the Rucksack is always on the shelf; the Daypack, Duffel and Frame pack are rare rolls (weight 1)',
-    STOREFRONT.generalStore.always.includes('rucksack') && !('rucksack' in STOREFRONT.generalStore.weights)
-    && ['daypack', 'duffel', 'framePack'].every(id => STOREFRONT.generalStore.weights[id] === 1 && !STOREFRONT.generalStore.always.includes(id)))
+    && ['daypack', 'duffel', 'framePack'].every(id => SOLD.expeditionCamp[id] === SOLD.generalStore[id]) && VENDOR.expeditionCamp.period < 1)
+  check('DEC-503: the Rucksack is always on the shelf; the Daypack and Duffel are T1 upgrades, the Frame pack T2 (FEAT-378)',
+    SOLD.generalStore.rucksack === 'staple' && SOLD.generalStore.daypack === 'T1' && SOLD.generalStore.duffel === 'T1' && SOLD.generalStore.framePack === 'T2')
   const gates = id => REWARD_LIST.find(r => r.id === id)?.gates.join('')
   check('DEC-500: reward ranks B-A daypack, A-S duffel, A-S rucksack, S frame pack', gates('daypack') === 'BA' && gates('duffel') === 'AS'
     && gates('rucksack') === 'AS' && gates('framePack') === 'S')
@@ -236,8 +236,8 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('no other giver but Larry hands out a potato', Object.entries(REWARD_CATS).every(([k, v]) =>
     ['farm', 'larrysHouse'].includes(k) || !pool(v.cats, 'C').includes('potato')))
   check('the cooked potato is never a reward, sold or found', !REWARD_LIST.some(r => r.id === 'potatoCooked')
-    && !Object.values(STOREFRONT).some(s => s.always.includes('potatoCooked')))
-  check('the general store sells the potato at a price under $5', STOREFRONT.generalStore.always.includes('potato')
+    && !Object.values(SOLD).some(s => 'potatoCooked' in s))
+  check('the general store sells the potato at a price under $5', ('potato' in SOLD.generalStore)
     && ITEM_PRICE.potato > 0 && ITEM_PRICE.potato < 5)
 }
 
@@ -367,11 +367,11 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('the Ice King: S only, from the tackle shop and residences', pool(REWARD_CATS.residence.cats, 'S').includes('iceKing')
     && pool(REWARD_CATS.tackleShop.cats, 'S').includes('iceKing') && !pool(REWARD_CATS.tackleShop.cats, 'A').includes('iceKing'))
   check('ice is never a reward; $5 at the gas station and the general store', !REWARD_LIST.some(r => r.id === 'ice') && ITEM_PRICE.ice === 5
-    && STOREFRONT.gasStation.always.includes('ice') && STOREFRONT.generalStore.always.includes('ice'))
-  check('the cooler at the general store and the tackle shop, $10–30; the Ice King rarely at both, $30–100',
-    STOREFRONT.generalStore.always.includes('cooler') && STOREFRONT.tackleShop.always.includes('cooler')
-    && ITEM_PRICE.cooler >= 10 && ITEM_PRICE.cooler <= 30 && STOREFRONT.generalStore.weights.iceKing > 0
-    && STOREFRONT.tackleShop.weights.iceKing > 0 && ITEM_PRICE.iceKing >= 30 && ITEM_PRICE.iceKing <= 100)
+    && ('ice' in SOLD.gasStation) && ('ice' in SOLD.generalStore))
+  check('the cooler at the general store and the tackle shop, $10–30; the Ice King a T3 upgrade at both (FEAT-378), $30–100',
+    ('cooler' in SOLD.generalStore) && ('cooler' in SOLD.tackleShop)
+    && ITEM_PRICE.cooler >= 10 && ITEM_PRICE.cooler <= 30 && SOLD.generalStore.iceKing === 'T3'
+    && SOLD.tackleShop.iceKing === 'T3' && ITEM_PRICE.iceKing >= 30 && ITEM_PRICE.iceKing <= 100)
 }
 
 // ── 9. FEAT-232: the snacks, the burger, the packed-lunch reward, the dinner meal ─────────────
@@ -385,17 +385,17 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
     burger: [8, undefined, 'CB', 'foodVendor', 'foodVendor'] }
   for (const [id, [hold, stack, g, who, shop]] of Object.entries(rows)) {
     check(`${id}: edible, ${hold} h of satiety, stack ${stack ?? 'uncapped'}`, ITEMS[id].use === 'eat' && ITEMS[id].satiety === hold && ITEMS[id].stack === stack)
-    check(`${id}: sold at the ${shop} under $5`, STOREFRONT[shop].always.includes(id) && ITEM_PRICE[id] > 0 && ITEM_PRICE[id] < 5)
+    check(`${id}: sold at the ${shop} under $5`, (id in SOLD[shop]) && ITEM_PRICE[id] > 0 && ITEM_PRICE[id] < 5)
     check(`${id}: a ${g} reward from ${who} only`, gates(id) === g && givers(id, g[0]) === who)
-    check(`${id}: not found (no find channel, no other shelf)`, Object.entries(STOREFRONT).every(([k, s]) => k === shop || !s.always.includes(id)))
+    check(`${id}: not found (no find channel, no other shelf)`, Object.entries(SOLD).every(([k, s]) => k === shop || !(id in s)))
   }
   const f = new InventorySystem({ slotCap: () => 8 }); f.start(); const s0 = f.slotsUsed(); f.grant('candyBar', 5); f.grant('gummyWorms', 6)
   check('a capped snack spans slots (candy 4+1, gummy 5+1)', f.slotsUsed() === s0 + 4)
   check('the packed lunch is a B-A reward from residences, farms and the food vendor, never sold',
-    gates('packedLunch') === 'BA' && givers('packedLunch', 'B') === 'farm,foodVendor,residence' && !Object.values(STOREFRONT).some(s => s.always.includes('packedLunch')))
+    gates('packedLunch') === 'BA' && givers('packedLunch', 'B') === 'farm,foodVendor,residence' && !Object.values(SOLD).some(s => 'packedLunch' in s))
   check('the dinner meal: eat-in only, 8 h, 30 min, on the food vendor\'s shelf, never stowed',
     ITEMS.dinnerMeal.eatIn && !ITEMS.dinnerMeal.use && ITEMS.dinnerMeal.satiety === 8 && ITEMS.dinnerMeal.eatH === 0.5
-    && STOREFRONT.foodVendor.always.includes('dinnerMeal'))
+    && ('dinnerMeal' in SOLD.foodVendor))
 }
 
 // ── 10. FEAT-230 slice 3: groceries ───────────────────────────────────────────────────────────
@@ -405,10 +405,10 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('groceries: raw is no meal, cooked gives 12 h', !ITEMS.groceries.use && ITEMS.groceriesCooked.use === 'eat' && ITEMS.groceriesCooked.satiety === 12)
   check('groceries: the kit\'s +20 % does NOT apply on top (12 h with or without), the potato still gets it',
     foodSatietyH('groceriesCooked', true) === 12 && foodSatietyH('groceriesCooked', false) === 12 && Math.abs(foodSatietyH('potatoCooked', true) - 4.8) < 1e-9)
-  check('groceries: on the price line at the general store and the farm', ITEM_PRICE.groceries === 2 && STOREFRONT.generalStore.always.includes('groceries') && STOREFRONT.farm.always.includes('groceries'))
+  check('groceries: on the price line at the general store and the farm', ITEM_PRICE.groceries === 2 && ('groceries' in SOLD.generalStore) && ('groceries' in SOLD.farm))
   check('groceries: a B-A reward from the farm and the general store only', REWARD_LIST.find(r => r.id === 'groceries')?.gates.join('') === 'BA'
     && givers('B') === 'farm,generalStore' && givers('A') === 'farm,generalStore')
-  check('groceries: never a find, no other shelf', Object.entries(STOREFRONT).every(([k, s]) => ['generalStore', 'farm'].includes(k) || !s.always.includes('groceries'))
+  check('groceries: never a find, no other shelf', Object.entries(SOLD).every(([k, s]) => ['generalStore', 'farm'].includes(k) || !('groceries' in s))
     && !REWARD_LIST.some(r => r.id === 'groceriesCooked'))
   const f = new InventorySystem({ slotCap: () => 8 }); f.start(); f.grant('groceries', 2)
   check('groceries: a bag a slot', f.list().filter(r => r.id === 'groceries').length === 2)
@@ -418,8 +418,8 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
 // ── 12. FEAT-250 / FEAT-260 / DEC-407 (owner 2026-11-17): cost per hour of satiety by where a food is sold ─────────────
 {
   const cooksInto = { groceries: 'groceriesCooked', potato: 'potatoCooked', cannedBeans: 'beansHeated' }
-  const sold = [...new Set(Object.values(STOREFRONT).flatMap(s => s.always))].filter(id => ITEMS[id].kind === 'food')
-  const cls = (id) => STOREFRONT.foodVendor.always.includes(id) ? 'vendor' : STOREFRONT.gasStation.always.includes(id) ? 'gas' : cooksInto[id] ? 'cook' : 'staple'
+  const sold = [...new Set(Object.values(SOLD).flatMap(Object.keys))].filter(id => ITEMS[id].kind === 'food')
+  const cls = (id) => (id in SOLD.foodVendor) ? 'vendor' : (id in SOLD.gasStation) ? 'gas' : cooksInto[id] ? 'cook' : 'staple'
   const rows = sold.map(id => { const h = ITEMS[cooksInto[id] ?? id].satiety; return { id, c: cls(id), h, perH: ITEM_PRICE[id] / h } })
   if (process.env.FOOD_TABLE) for (const r of [...rows].sort((a, b) => a.perH - b.perH)) console.log(`${r.id.padEnd(18)} ${r.c.padEnd(7)} $${ITEM_PRICE[r.id].toFixed(2)} ${String(r.h).padStart(4)} h  $${r.perH.toFixed(3)}/h`)
   const of = (c) => rows.filter(r => r.c === c), mn = (c) => Math.min(...of(c).map(r => r.perH)), mx = (c) => Math.max(...of(c).map(r => r.perH))
@@ -435,8 +435,8 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check("DEC-407: the bag of peanuts is in line with the gas station's snacks", cls('bagOfPeanuts') === 'gas' && ITEM_PRICE.bagOfPeanuts <= 2.1)
   const four = ['salad', 'deliSandwich', 'cookies', 'bread']
   check('FEAT-260: the salad, deli sandwich, cookies and bread are edible, spoil, and sell at the general store only',
-    four.every(id => ITEMS[id].use === 'eat' && ITEMS[id].satiety > 0 && ITEMS[id].freshH > 0 && STOREFRONT.generalStore.always.includes(id)
-      && Object.entries(STOREFRONT).every(([k, s]) => k === 'generalStore' || !s.always.includes(id))))
+    four.every(id => ITEMS[id].use === 'eat' && ITEMS[id].satiety > 0 && ITEMS[id].freshH > 0 && (id in SOLD.generalStore)
+      && Object.entries(SOLD).every(([k, s]) => k === 'generalStore' || !(id in s))))
   check('…cheap and short to dear and long: the salad spoils first, the cookies last', ITEMS.salad.freshH < ITEMS.deliSandwich.freshH
     && ITEMS.deliSandwich.freshH < ITEMS.bread.freshH && ITEMS.bread.freshH < ITEMS.cookies.freshH)
 }

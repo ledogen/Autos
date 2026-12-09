@@ -1,20 +1,18 @@
-// ── SM-3 / FEAT-137: what turns up on an auto shop's shelf ──────────────────────────────────────
+// ── SM-3 / FEAT-137 / FEAT-378: what every vendor's shelf sells ─────────────────────────────────────
 //
 // Owner's intent (2026-10-22): a shade-tree mechanic, and you pulled up without an appointment. The
 // selection is very limited and nothing is guaranteed; most of it is used, now and then something is
 // new. You see an LSD on the map and either race over or fund it with a mission or two before it goes.
 //
-// The mechanism (owner picked; src/shop-stock.js runs it): each shop has SHELF_SLOTS slots. Every game
+// The mechanism (owner picked; src/shop-stock.js runs it): each shop has its random slots (VENDOR). Every game
 // hour each EMPTY slot rolls, and most rolls come up empty (P_FILL). A filled slot holds one item for
-// its own LIFE_H; buying it empties the slot. WHAT fills it is data/stock-weights.js (per item, shared
-// with the mission rewards).
+// its own LIFE_H; buying it empties the slot. WHAT fills it is the vendor's pool rows (STOCK below), at the auto
+// shop by data/stock-weights.js (per item, shared with the mission rewards).
 //
 // Owner-approved 2026-10-22 (the setup page): the slots, P_FILL, LIFE_H, USED_COND, P_NEW.
 // FEAT-168 (owner, 2026-11-05: "increase slots to 6 and on average they should carry ~3 items"): 4 → 6
-// slots, and P_FILL 0.06 → 0.037 so a slot is filled half the time — mean life 27 h, mean wait
-// 1/0.037 ≈ 27 h. (4 slots at 0.06 averaged 2.5; 6 at 0.06 would be 3.7.) The ALWAYS rows come on top.
-
-export const SHELF_SLOTS = 6
+// slots, and P_FILL 0.06 → 0.037 so a slot is filled half the time. FEAT-378 (DEC-665): the auto shop's random slots
+// 6 → 3 (VENDOR below), with the upgrades on their own tier schedule on top.
 // FEAT-259 (owner, 2026-11-17: "Increase the frequency at which new stock comes into the store"): P_FILL 0.037 → 0.074.
 // DEC-408 (owner, 2026-11-17: "Set the shelf life of an item a little higher, The goal should be to have 4.5 rotating
 // items"): LIFE_H 3–21 h → 6–68 h (mean 37). A slot is filled a fraction (m+0.5) / (m+0.5 + 1/P_FILL − 1) of the hours
@@ -26,27 +24,6 @@ export const LIFE_H = [6, 68]         // an item's shelf life, uniform
 export const P_NEW = 0.15             // otherwise used:
 export const USED_COND = [0.4, 0.85]  //   condition, uniform
 
-/** FEAT-371 / DEC-655 (owner, 2026-12-09: the run-ending items must come up for sale, never always on the shelf):
- *  each id here lands on SOME auto shop's shelf, for a normal LIFE_H span, at least once in every ROTATION_DAYS
- *  window (src/shop-stock.js). Off-road suspension = its springs and its shocks. The V6 (engineStock) is not listed:
- *  it is an ALWAYS row (FEAT-325), already on every shelf. Power mods: add an id (the turbo and supercharger never, DEC-653). */
-export const ROTATION = ['tireOffroad', 'springsOffroad', 'dampersOffroad', 'liftKit']
-export const ROTATION_DAYS = 3
-
-/** FEAT-165 (owner 2026-11-04, "i keep tearing through tires over the first day and cant find a place to
- *  pick up new ones … make sure shops always offer standard/old tires but increase the price a little"):
- *  what EVERY shop always has, new, listed after the rotating slots. Buying one never empties it.
- *  FEAT-168 (owner, 2026-11-05): the true needs — the old tire, the air filter ("you basically will need
- *  the air filter by day 3 and its not a guaranteed spawn - not fun") and the plug kit [DEFAULT reading
- *  of "patch kit"]. The standard tire went back to the rotating slots.
- *  FEAT-162 (2026-11-06): and the steel wheel — a collapsed wheel is replaced, never straightened, so a
- *  tow to any shop is a way out of one [DEFAULT]. */
-// FEAT-325 (arc trial, owner 2026-11-23: "The shop should always carry the v6 engine"): engineStock is the V6.
-// Arc trial (owner, 2026-11-24: "always stock standard instead of old"): the standard tire is the always-stocked tire;
-// the old tire is now a mission reward only.
-// Owner, 2026-11-24: "the auto shop should stock all basic consumables so stock pads and shoes".
-export const ALWAYS = ['tireStandard', 'airFilterStock', 'brakesFrontStd', 'brakesRearStd', 'tirePlugKit', 'wheelSteel', 'engineStock']
-
 /** Shelf items that aren't parts: no condition, priced here. */
 export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireIron: 30,   // tireIron: FEAT-203 [DEFAULT] = the quick-jack's price
       // owner, 2026-10-22
@@ -57,6 +34,7 @@ export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireI
     // FEAT-168 camp-gear-source (owner, 2026-11-06: "camp + shelf") [DEFAULT]
     shadeTarp: 15,              // owner, 2026-10-24 (the setup page; folded 2026-11-08 — was FEAT-168's $6 [DEFAULT])
     awning: 12, tent: 15, cookingKit: 15,
+    quilt: 8,                   // FEAT-378 [DEFAULT]: its reward worth (was data/offers.js REWARD_VALUE), now that it is a T1 shelf line
     // FEAT-104: the storefronts' lines (items.md). Moved here from data/offers.js REWARD_VALUE, so a reward
     // card still reads the same price. Duct tape and emergency gas are "$5–10": $8 is the reading the
     // reward card already used [DEFAULT].
@@ -85,49 +63,144 @@ export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireI
     daypack: 15, duffel: 20, framePack: 35,   // FEAT-182 (owner, DEC-503): all four packs are on the general store's shelf
     jerryCan: 30 }              // owner, 2026-10-22: "sold at the gas station, rarely, $30" — sold full
 
-/**
- * FEAT-104: what each storefront sells, by POI type (owner, 2026-10-07: buy only, no stock levels). Only
- * items that exist in data/items.js and have a ruled price; items.md says which store sells what.
- *   always   new, never out, listed after any slots (the auto shop's ALWAYS rule).
- *   weights  the few lines items.md sells "rarely". They roll on the auto shop's slots and on its scale:
- *            a fill lands on one of these lines as often as it would on an auto-shop part of the same
- *            weight, and the rest of the scale turns up nothing (src/shop-stock.js).
- * The tackle shop sells the coolers (FEAT-230); its fishing gear isn't an item yet. The auto shop
- * is the rows above (ALWAYS, data/stock-weights.js).
- */
-export const STOREFRONT = {
-    // FEAT-121 [DEFAULT]: the four bed rungs below the top are always there; the deluxe pad and the Rucksack roll
-    // (Hardly ever / Sometimes, the reward weights of data/stock-weights.js). FEAT-230: ice and the cooler always (items.md §1/§2);
-    // the Ice King "very rarely", a quarter of the jerry can's rarely [DEFAULT]
-    // FEAT-260 (owner, 2026-11-17: "This store needs to carry more than just groceries"): the salad, the deli sandwich,
-    // the cookies and the bread.
-    generalStore: { always: ['coffee', 'energyDrink', 'zipTies', 'ductTape', 'potato', 'cannedBeans', 'groceries', 'apple', 'beefJerky', 'salad', 'deliSandwich', 'cookies', 'bread', 'blanket', 'airMattress', 'sleepingPad', 'sleepingBag',
-                             'ice', 'cooler', 'rucksack', 'bubbleWrap', 'furniturePad', 'tent'],   // DEC-503: the Rucksack is always on the shelf; FEAT-121 (owner 2026-12-02): the tent, always, $15 (ITEM_PRICE)
-                    weights: { deluxeSleepingPad: 0.25, iceKing: 0.25,
-                               // FEAT-182 (owner, DEC-503): the Daypack, the Duffel and the Frame pack are rare rolls (Rarely = 1)
-                               daypack: 1, duffel: 1, framePack: 1 } },
-    farm:         { always: ['groceries', 'apple'] },   // FEAT-230 slice 3: a farm sells for the first time (items.md, Groceries)
-    gasStation:   { always: ['coffee', 'energyDrink', 'stopLeak', 'emergencyGas', 'bagOfPeanuts', 'gummyWorms', 'spicyChips', 'candyBar', 'beefJerky', 'breakfastBurrito', 'ice'], weights: { jerryCan: 1 } },   // Rarely; peanuts: items.md §1d, sold at the gas station
-    foodVendor:   { always: ['coffee', 'chiliDog', 'burger', 'dinnerMeal', 'friedChicken'] },
-    tackleShop:   { always: ['cooler'], weights: { iceKing: 0.25 } },   // FEAT-230 (items.md §2)
 
-    // FEAT-326 PROTOTYPE (DEC-511, owner 2026-11-27): the expedition camp's shelf, open before the six deeds. "mainly they
-    // should sell performance upgrades. off road tires and a lift always present. can of beans, coffee and potatoes always
-    // present. more frequent hi lift, compressor, power mods, backpacks, roof rack, lightbar, etc." The always rows are his;
-    // EVERY weight is a [DEFAULT] on the owner's tiers (Often 10 · Sometimes 4 · Rarely 1), the owner works the table.
-    // `own`: the camp rolls on its own scale — every fill lands on one of these lines (the auto shop's way), where the other
-    // storefronts' few lines sit on the auto shop's scale and mostly roll nothing.
-    expeditionCamp: { own: true,
-        always: ['tireOffroad', 'liftKit', 'cannedBeans', 'coffee', 'potato', 'emergencyGas'],   // DEC-530: "always sell emergency gas"
-        weights: {
-            // Often: the owner's "more frequent" list
-            hiLiftJack: 10, compressor: 10, roofRack: 10, lightBar: 10,
-            intakeMod: 10, exhaustMod: 10, flywheelLight: 10, camsMod: 10, chipTune: 10,   // the power mods (turbo/supercharger stay S-rank rewards)
-            exhaustHeaders: 10, exhaustRace: 10, chipRace: 10,                             // FEAT-189's three, the same tier [DEFAULT]
-            daypack: 10, duffel: 10, rucksack: 10, framePack: 10,                         // DEC-530: all four packs, Often ([DEFAULT]; the general store rolls three at Rarely = 1)
-            // Sometimes: the rest of the off-road kit ("etc.")
-            bullBar: 4, springsHD: 4, dampersHD: 4, tireLT: 4, spareTire: 4, quickJack: 4, diffClutchLSD: 4, diffWelded: 4, axle410: 4,
-            // Rarely
-            diffLSD: 1, springsSport: 1, dampersSport: 1, arbFrontSport: 1, arbRearSport: 1,
-        } },
+// ── FEAT-378 / DEC-665 (owner, 2026-12-09): every vendor stocks by CATEGORY and ROLE ──────────────────────────────
+// One rule a player can learn, one place to tune. A row's CATEGORY says which vendor kinds carry it (VENDOR cats); its
+// ROLE says how often:
+//   staple        always on the shelf, new, never emptied by a purchase (FEAT-165's "always" rows)
+//   pool          rolls in the vendor's random slots: the auto shop by data/stock-weights.js; a storefront's food pool
+//                 evenly, so about half its lines are out at any hour (DEC-666)
+//   staple+pool   both: the standard tire is always there new, and used ones roll too ("its extra rolls")
+//   T1 / T2 / T3  an upgrade: some vendor of each kind that carries it has it at least once every TIER.days, for
+//                 TIER.stay of that window (src/shop-stock.js schedule; the camp: its own period and stay)
+// A vendor carries its categories' rows at the row's role; the camp (`tiersOnly`, "endgame focused") only their upgrades.
+// `at` names vendors and the role there, over the category rule: food and supplies sell only where `at` says (each where
+// it was sold before FEAT-378), and the camp's own staples (DEC-511/530) are `at` rows too. A row no vendor sells is not
+// here (the old tire, the I4, the turbo and supercharger (DEC-653), the reward-only food and bedding: mission rewards only).
+export const TIER = { days: { T1: 2, T2: 3, T3: 5 }, stay: 0.25 }   // owner: "2 / 3 / 5 days", "a quarter of its window"
+
+export const VENDOR = {
+    autoShop:       { cats: ['parts', 'mods'], slots: 3, weighted: true },   // owner: random slots 6 → 3
+    generalStore:   { cats: ['gear'], slots: 3 },   // DEC-666: its food pool
+    gasStation:     { slots: 3 },                   // DEC-666: its food pool
+    foodVendor:     {},
+    farm:           {},                             // FEAT-230 slice 3
+    tackleShop:     {},                             // FEAT-230 (items.md §2): the coolers
+    // "Same tiers, camp faster": a third of the period. Its stay fraction is tuned to the census target (~9 upgrades out,
+    // ~15 items): it carries 45 upgrades to the auto shop's 36 (wip/feat-378/census.mjs).
+    expeditionCamp: { cats: ['parts', 'mods', 'gear'], tiersOnly: true, period: 1 / 3, stay: 0.2 },
 }
+
+const CAMP_STAPLE = { expeditionCamp: 'staple' }   // DEC-511: "off road tires and a lift always present"
+export const STOCK = {
+    // ── Truck parts (auto shop, camp)
+    tireStandard:     { cat: 'parts', role: 'staple+pool' },   // arc trial (owner, 2026-11-24): "always stock standard"
+    tireSport:        { cat: 'parts', role: 'T1' },
+    tireLT:           { cat: 'parts', role: 'T1' },
+    tireOffroad:      { cat: 'parts', role: 'T2', at: CAMP_STAPLE },
+    wheelSteel:       { cat: 'parts', role: 'staple' },   // FEAT-162: a collapsed wheel is replaced, never straightened
+    spareTire:        { cat: 'parts', role: 'pool' },
+    tirePlugKit:      { cat: 'parts', role: 'staple' },
+    brakesFrontStd:   { cat: 'parts', role: 'staple' },   // owner, 2026-11-24: "stock pads and shoes"
+    brakesRearStd:    { cat: 'parts', role: 'staple' },
+    brakesFrontSport: { cat: 'parts', role: 'T1' },
+    brakesRearSport:  { cat: 'parts', role: 'T1' },
+    brakesFrontRace:  { cat: 'parts', role: 'T3' },
+    brakesRearRace:   { cat: 'parts', role: 'T3' },
+    springsOEM:       { cat: 'parts', role: 'pool' },     // owner: "suspension can be repaired so it is exempt, though it should still be in the loot pool"
+    dampersOEM:       { cat: 'parts', role: 'pool' },
+    springsSport:     { cat: 'parts', role: 'T1' },
+    dampersSport:     { cat: 'parts', role: 'T1' },
+    springsHD:        { cat: 'parts', role: 'T1' },
+    dampersHD:        { cat: 'parts', role: 'T1' },
+    springsOffroad:   { cat: 'parts', role: 'T2' },
+    dampersOffroad:   { cat: 'parts', role: 'T2' },
+    liftKit:          { cat: 'parts', role: 'T2', at: CAMP_STAPLE },
+    arbFrontStock:    { cat: 'parts', role: 'pool' },
+    arbFrontSport:    { cat: 'parts', role: 'T3' },
+    arbRearSport:     { cat: 'parts', role: 'T3' },
+    airFilterStock:   { cat: 'parts', role: 'staple' },   // FEAT-168: "you basically will need the air filter by day 3"
+    headlightStock:   { cat: 'parts', role: 'pool' },
+    radiatorStock:    { cat: 'parts', role: 'pool' },
+    diffOpen:         { cat: 'parts', role: 'pool' },
+    diffClutchLSD:    { cat: 'parts', role: 'T2' },
+    diffWelded:       { cat: 'parts', role: 'T2' },
+    diffLSD:          { cat: 'parts', role: 'T3' },
+    axle345:          { cat: 'parts', role: 'pool' },
+    axle355:          { cat: 'parts', role: 'pool' },
+    axle373:          { cat: 'parts', role: 'pool' },
+    axle410:          { cat: 'parts', role: 'pool' },     // owner: "4.10 pool"
+    engineStock:      { cat: 'parts', role: 'staple' },   // the V6 (FEAT-325, DEC-663)
+    // ── Mods & kit (auto shop, camp)
+    intakeMod:        { cat: 'mods', role: 'T2' },
+    exhaustMod:       { cat: 'mods', role: 'T2' },
+    exhaustHeaders:   { cat: 'mods', role: 'T2' },
+    flywheelLight:    { cat: 'mods', role: 'T2' },
+    camsMod:          { cat: 'mods', role: 'T2' },
+    chipTune:         { cat: 'mods', role: 'T2' },
+    exhaustRace:      { cat: 'mods', role: 'T3' },
+    chipRace:         { cat: 'mods', role: 'T3' },
+    tireIron:         { cat: 'mods', role: 'T1' },
+    quickJack:        { cat: 'mods', role: 'T1' },
+    compressor:       { cat: 'mods', role: 'T1' },
+    hiLiftJack:       { cat: 'mods', role: 'T2' },
+    rubberBedMat:     { cat: 'mods', role: 'T1' },
+    bedliner:         { cat: 'mods', role: 'T1' },
+    roofRack:         { cat: 'mods', role: 'T2' },
+    bullBar:          { cat: 'mods', role: 'T2' },
+    lightBar:         { cat: 'mods', role: 'T2' },
+    // ── Camp gear (general store, camp)
+    blanket:          { cat: 'gear', role: 'staple' },   // FEAT-121: the bedding ladder below the top
+    airMattress:      { cat: 'gear', role: 'staple' },
+    sleepingPad:      { cat: 'gear', role: 'staple' },
+    sleepingBag:      { cat: 'gear', role: 'staple' },
+    cooler:           { cat: 'gear', role: 'staple', at: { tackleShop: 'staple' } },   // FEAT-230
+    rucksack:         { cat: 'gear', role: 'staple', at: { expeditionCamp: 'T1' } },   // DEC-503 "always on the shelf"; DEC-530 the camp rolls all four packs
+    deluxeSleepingPad: { cat: 'gear', role: 'T1' },
+    tent:             { cat: 'gear', role: 'T1' },       // owner: "tent, T1" (was always at the general store, DEC-594)
+    shadeTarp:        { cat: 'gear', role: 'T1' },
+    awning:           { cat: 'gear', role: 'T1' },
+    quilt:            { cat: 'gear', role: 'T1' },
+    cookingKit:       { cat: 'gear', role: 'T1' },
+    daypack:          { cat: 'gear', role: 'T1' },
+    duffel:           { cat: 'gear', role: 'T1' },
+    framePack:        { cat: 'gear', role: 'T2' },
+    iceKing:          { cat: 'gear', role: 'T3', at: { tackleShop: 'T3' } },
+    // ── Supplies (each where it was sold before)
+    coffee:           { cat: 'supply', at: { generalStore: 'staple', gasStation: 'staple', foodVendor: 'staple', expeditionCamp: 'staple' } },
+    energyDrink:      { cat: 'supply', at: { generalStore: 'staple', gasStation: 'staple' } },
+    zipTies:          { cat: 'supply', at: { generalStore: 'staple', autoShop: 'pool' } },
+    stopLeak:         { cat: 'supply', at: { gasStation: 'staple', autoShop: 'pool' } },
+    ductTape:         { cat: 'supply', at: { generalStore: 'staple' } },
+    bubbleWrap:       { cat: 'supply', at: { generalStore: 'staple' } },   // FEAT-116
+    furniturePad:     { cat: 'supply', at: { generalStore: 'staple' } },
+    ice:              { cat: 'supply', at: { generalStore: 'staple', gasStation: 'staple' } },
+    emergencyGas:     { cat: 'supply', at: { gasStation: 'staple', expeditionCamp: 'staple' } },   // DEC-530: "always sell emergency gas"
+    jerryCan:         { cat: 'supply', at: { gasStation: 'T3' } },   // owner, 2026-10-22: "sold at the gas station, rarely"
+    // ── Food (each where it was sold before; DEC-666 the storefronts' staples and pools)
+    potato:           { cat: 'food', at: { generalStore: 'staple', expeditionCamp: 'staple' } },
+    cannedBeans:      { cat: 'food', at: { generalStore: 'staple', expeditionCamp: 'staple' } },
+    groceries:        { cat: 'food', at: { generalStore: 'staple', farm: 'staple' } },
+    apple:            { cat: 'food', at: { generalStore: 'staple', farm: 'staple' } },
+    bread:            { cat: 'food', at: { generalStore: 'staple' } },
+    salad:            { cat: 'food', at: { generalStore: 'pool' } },
+    deliSandwich:     { cat: 'food', at: { generalStore: 'pool' } },
+    cookies:          { cat: 'food', at: { generalStore: 'pool' } },
+    beefJerky:        { cat: 'food', at: { generalStore: 'pool', gasStation: 'pool' } },
+    bagOfPeanuts:     { cat: 'food', at: { gasStation: 'staple' } },
+    candyBar:         { cat: 'food', at: { gasStation: 'staple' } },
+    gummyWorms:       { cat: 'food', at: { gasStation: 'pool' } },
+    spicyChips:       { cat: 'food', at: { gasStation: 'pool' } },
+    breakfastBurrito: { cat: 'food', at: { gasStation: 'pool' } },
+    burger:           { cat: 'food', at: { foodVendor: 'staple' } },     // owner: "burger and dinner always"
+    dinnerMeal:       { cat: 'food', at: { foodVendor: 'staple' } },
+    chiliDog:         { cat: 'food', at: { foodVendor: 'T1' } },         // "and others every other day"
+    friedChicken:     { cat: 'food', at: { foodVendor: 'T1' } },
+}
+
+/** Derived, the one rule: vendor → { id: role } for everything it sells. */
+export const SOLD = Object.fromEntries(Object.entries(VENDOR).map(([v, { cats = [], tiersOnly = false }]) => [v, Object.fromEntries(
+    Object.entries(STOCK).flatMap(([id, r]) => {
+        const role = r.at?.[v] ?? (cats.includes(r.cat) && (!tiersOnly || r.role in TIER.days) ? r.role : null)
+        return role ? [[id, role]] : []
+    }))]))
