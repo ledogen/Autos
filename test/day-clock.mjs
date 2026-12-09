@@ -161,6 +161,16 @@ const mkDay = () => {
   DAY_PARAMS.dayLengthSec = 1440
 }
 
+// ── 5b. FEAT-374 (DEC-660): the throttle rolls off linearly over dozeRollS, rises at once ──────────
+{
+  let a = 1
+  for (let i = 0; i < 25; i++) a = dozeRollStep(a, 0, 0.01)       // 0.25 s of a doze
+  check('doze throttle is half off at 0.25 s', Math.abs(a - 0.5) < 1e-9, `a=${a}`)
+  for (let i = 0; i < 40; i++) a = dozeRollStep(a, 0, 0.01)
+  check('doze throttle holds 0 after dozeRollS', a === 0)
+  check('doze throttle returns at once', dozeRollStep(0, 1, 0.01) === 1)
+}
+
 // ── 6. Coffee arithmetic ────────────────────────────────────────────────────────────────────────
 {
   const { sys } = mkDay()
