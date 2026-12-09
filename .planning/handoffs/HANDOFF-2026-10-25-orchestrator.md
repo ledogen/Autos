@@ -800,3 +800,4 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
+- 2026-12-09: owner killed the hourly inbox watcher ("I can manually ping or ask for intake"): do NOT re-create it. The ping watcher stays; the :47 night-queue runner (4af2da49) only starts queued lanes and lands green work.
