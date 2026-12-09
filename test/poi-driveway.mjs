@@ -1,6 +1,6 @@
 // GATE (FEAT-302, DEC-440 / DEC-498 / DEC-517): every set-back POI pad is reachable from its road by its gravel driveway.
 //   BUG-243 (DEC-589): so is every auto shop, a lay-by one too (its pad leveled with the road at the bay).
-//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--json=<file>]   (no --seed: the pinned random seeds below)
+//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--json=<file>]   (no --seed: the pinned random seeds + BUG-315's below)
 //
 // On each seed's story region (test/lib/story-region.mjs, built as main.js builds it), for every POI whose pad is set back:
 //   1. it HAS a driveway, and it is the one main.js draws: the gravel ribbon (road-carve.js driveRibbon) sits LIFT over the
@@ -25,7 +25,9 @@ import { driveAt, driveRibbon } from '../src/road-carve.js'
 
 const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
-const seeds = arg('seed', STORY_SEEDS.join(',')).split(',')
+// BUG-315: the owner's run seed (its world 100 / 100 / 180 is Classic, the params' default), whose gas station took a lay-by
+// on a 13.6 % road while set-back farm pads stood free.
+const seeds = arg('seed', [...STORY_SEEDS, '3536081374'].join(',')).split(',')
 const rows = [], fails = []
 const fail = (s, q, what) => { fails.push(`seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}: ${what}`) }
 
