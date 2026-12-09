@@ -106,3 +106,4 @@ The 18 kg crate at the wheel line, 40 mph. Bound 2·m·v/M = 0.473 m/s, the gate
   BROWSER JOB: `node test/playtest-bench.mjs --seeds=1 --drive=300 --split --fake-audio` (02ae5c43).
 - 2026-12-09: run-all 53/55: cargo-bed control (unflagged rocks no longer escape: the split alone holds them, 0.2 vs
   1.4 steps lost) → control runs with the split off (cc1473c7). strike-hitch red at the wheel line: see its section.
+- 2026-12-09: run-all 54/55, strike-hitch red: main breaks the 2mv/M bound too (0.920 m/s over two steps, passes only because the park cuts the arrival step); the nose corner under the blade wedges the crate (BUG-108 class). Owner card bug317-nose-corner. Gate edits cargo-park (708406a1) and cargo-bed control (cc1473c7) to review with it.
