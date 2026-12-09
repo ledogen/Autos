@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-376: The run log stays with the save; one download at the end of the run
 
 ## Next steps
-Queued behind FEAT-375 (main.js).
+Built; waits on the owner-run smoke (`node test/cdp-smoke.mjs`, step runlog).
 
 ## Summary
 Save-and-exit no longer downloads; the log is kept with the run and the run's end downloads one whole file (DEC-659).
@@ -24,13 +24,15 @@ IndexedDB keyed to the run across save-and-exit and resume; the run's end (every
 leftover store from an abandoned run: decide and say (download it first, or keep it under its own key).
 
 ## Tracker
-- [ ] Save-and-exit keeps the log; resume appends
-- [ ] One download at the run's end, whole run
-- [ ] Save log now never truncates the end file
-- [ ] Smoke updated (the endings step counts downloads)
+- [x] Save-and-exit keeps the log; resume appends
+- [x] One download at the run's end, whole run
+- [x] Save log now never truncates the end file
+- [x] Smoke updated (the endings step counts downloads)
 
 ## Files
 `src/run-log.js` · `src/main.js` · `test/cdp-smoke.mjs`
 
 ## Log
+- 2026-12-09: built on land/feat-376-run-log-with-save: save & exit downloads nothing; the save slot carries `runLog` (series key); resume appends; run-end buttons call saveNow(true) (whole run, clears the series); Save log now keeps it; an abandoned series stays under its own key (3 newest kept). Gate test/run-log.mjs + smoke step `runlog` extended (smoke not run: DEC-630).
 - 2026-12-09: minted.
+- 2026-12-09 (orchestrator): "keep playing" after an ending downloads the run so far and KEEPS the series (DEC-659: keep playing continues the playthrough; a player who then quits still has a file). Re-menu / re-end download and clear.

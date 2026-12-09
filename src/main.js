@@ -9913,16 +9913,17 @@ const storySystem = new StorySystem({
     // FEAT-241: roll once per run (not in a scenario or on the tutorial seed); the tutorial and free roam show today's colour.
     if (!_runPaint && !_paperScenario && _seedString !== TUTORIAL.seed) _runPaint = rollPaint(Math.random)
     setBodyColor(_seedString === TUTORIAL.seed ? _bodyColor.color : paintHex(_runPaint) ?? _bodyColor.color)
+    const _logSeries = _pendingResume?.runLog ?? null
     if (_pendingResume) { _restoreRun(_pendingResume); _pendingResume = null }
     else if (_paperScenario) { runPaper.tier = PAPER_PARAMS.tiers.length - 1; _seatAt(_larry()) }   // FEAT-62: every rung open (owner 11-06)
     else _seatAt(_joint())
-    runLog.start(_openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume')   // FEAT-242
+    runLog.start(_openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume', _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
     document.body.classList.remove('story-run'); _mountRoamerHud(false)   // FEAT-342
     setBodyColor(_bodyColor.color)   // FEAT-241: free roam and the menu keep today's colour
-    runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
+    runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a run-end click downloads it: FEAT-376)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
       _paperScenario = null
       document.getElementById('scenario-panel').style.display = 'none'
@@ -10644,11 +10645,11 @@ function _runEndWhy (kind) {
 }
 
 /** FEAT-242 (DEC-481): the run log's ONE download, from inside the click that ends or leaves the run (a click-started download is never blocked). */
-function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow() }
+function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow(true) }   // FEAT-376 (DEC-659): the run's END only; save & exit keeps the log with the save
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })
 document.getElementById('re-end')?.addEventListener('click', () => { _discardRunSave(); _backToMenu(); _downloadRunLog() })   // DEC-534: "end run sends you to the main menu"
 document.getElementById('re-keep')?.addEventListener('click', () => {   // DEC-534: "keep playing gives you a full gas tank and you stay in the world"
-  _downloadRunLog()
+  if (runLog.enabled) void runLog.saveNow()   // FEAT-376: the run so far downloads but the series stays: keep playing continues the playthrough (DEC-659)
   const f = vehicleState.fuel; f.gal = RANGER_PARAMS.fuelTankGal; f.dry = false
   document.getElementById('run-end').style.display = 'none'
   _runEndOpen = false
@@ -10683,6 +10684,7 @@ function _runSnapshot () {
     parts: partsSystem.snapshot(),   // fitted parts, every track's condition + durability, the flats
     damage: { toe: damageModel.toeOffsetDeg, camber: damageModel.camberOffsetDeg, engineTempC: damageModel.engineTempC },
     fuel: vs.fuel, odometer: gaugeCluster.odoMiles,
+    runLog: runLog.series(),   // FEAT-376: the run log's series key (a few characters; the log itself stays in IndexedDB)
     pose: { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] },
     // The truck in motion: a resume picks the drive up mid-stride, crash included.
     motion: { v: vs.velocity.toArray(), w: vs.angularVelocity.toArray(), wheelOmega: vs.wheelOmega,
@@ -10774,8 +10776,7 @@ document.getElementById('pm-save')?.addEventListener('click', () => {
     return
   }
   runLog.on && runLog.event('saveExit', {})
-  _backToMenu()
-  _downloadRunLog()
+  _backToMenu()   // FEAT-376: no download — the log's parts stay stored and the save names their series
 })
 // Story mode is opt-in from this menu ONLY — a first-time visitor lands in free roam and is
 // never thrust into an unfinished mode. Switching the game mode also disables free-roam-only
