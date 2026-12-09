@@ -26,6 +26,13 @@ export const LIFE_H = [6, 68]         // an item's shelf life, uniform
 export const P_NEW = 0.15             // otherwise used:
 export const USED_COND = [0.4, 0.85]  //   condition, uniform
 
+/** FEAT-371 / DEC-655 (owner, 2026-12-09: the run-ending items must come up for sale, never always on the shelf):
+ *  each id here lands on SOME auto shop's shelf, for a normal LIFE_H span, at least once in every ROTATION_DAYS
+ *  window (src/shop-stock.js). Off-road suspension = its springs and its shocks. The V6 (engineStock) is not listed:
+ *  it is an ALWAYS row (FEAT-325), already on every shelf. Power mods: add an id (the turbo and supercharger never, DEC-653). */
+export const ROTATION = ['tireOffroad', 'springsOffroad', 'dampersOffroad', 'liftKit']
+export const ROTATION_DAYS = 3
+
 /** FEAT-165 (owner 2026-11-04, "i keep tearing through tires over the first day and cant find a place to
  *  pick up new ones … make sure shops always offer standard/old tires but increase the price a little"):
  *  what EVERY shop always has, new, listed after the rotating slots. Buying one never empties it.

@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-371: Guaranteed rotation for the run-ending items
 
 ## Next steps
-A lane agent builds it in CarGame-feat363 (:3924). The owner will add more on the balance later.
+Built on land/feat-371-rotation (CarGame-feat363); awaiting landing. Open for the owner: the V6 (see Log). The owner will add more on the balance later.
 
 ## Summary
 A short list of run-ending items must each come up for sale at some auto shop at least once every 3 days. It is never
@@ -35,10 +35,10 @@ Measure it with the stock census (wip/machine-1117/stock-census.mjs in the main 
 days, how often each listed item is on a shelf, before and after.
 
 ## Tracker
-- [ ] `ROTATION` / `ROTATION_DAYS` data; the rotation in shop-stock.js
-- [ ] A pure-node check: over many seeds, every listed item is on some auto shop's shelf in every 3-day window, and never on
+- [x] `ROTATION` / `ROTATION_DAYS` data; the rotation in shop-stock.js
+- [x] A pure-node check: over many seeds, every listed item is on some auto shop's shelf in every 3-day window, and never on
       one fixed shop every day
-- [ ] Census before and after, in the Log
+- [x] Census before and after, in the Log
 
 ## Decisions
 - 2026-12-09, owner: DEC-655.
@@ -51,3 +51,11 @@ days, how often each listed item is on a shelf, before and after.
 
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209073401-4xgm).
+- 2026-12-08: built (6880d0af + gate tweaks). `ROTATION` = tireOffroad, springsOffroad, dampersOffroad, liftKit; `ROTATION_DAYS` 3.
+  Shelves build lazily, so the shop is the FIRST auto shop looked at once the item's seeded hour (first day of the aligned
+  3-day window) has come; it sits LIFE_H from that visit. Another seed or route gives another shop. The ordinary fill and the
+  reward pick are untouched. test/shop-stock.mjs check 9: 200 seeds x 9 days, all four in every window, never on one shop at every sample.
+  Census (200 seeds x 4 shops x 9 days, every 6 h, wip/stock-371/census.mjs): share of shelf-samples 2.5-2.8% before, 16.0-16.3% after
+  per item; items on some shelf in a 3-day window 23-26% before, 100% after. V6 (engineStock) NOT listed: it is an ALWAYS row (FEAT-325),
+  on every shelf at all times, which DEC-655 ("not always in the auto shop") contradicts: owner call whether to move it out of ALWAYS.
+  A shop that rotates in four items holds them ~37 h each, so a single-shop player sees ~2 extra items on average.
