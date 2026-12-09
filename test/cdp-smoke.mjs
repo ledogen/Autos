@@ -1545,6 +1545,32 @@ const STEPS = [
     const p = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'autoShop' && !q.hidden)
       return q ? { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } : null })()`)
     if (!p) { console.log('  service: no auto shop in this region — step skipped'); return }
+    // BUG-313 (DEC-051): a fetch whose pickup is this shop (a stranded motorist's spare, data/offers.js). The one brake pull hands
+    // the item over AND opens the shop; it once ate the pull, and the "get back to" line covered the shop for 4 s.
+    { const plan = await js(`(() => { const M = window.__mission(), P = window.__poi().list()
+        const shop = P.find(q => q.type === 'autoShop' && !q.hidden), giver = P.find(q => q.id !== shop.id && q.type === 'gasStation') ?? P.find(q => q.id !== shop.id)
+        const m = M.planOffer(giver, { rng: Math.random, dest: { kind: 'poi', pick: 0, pois: [shop], fetch: true, strict: true } })
+        if (!m) return null
+        M.enterFromPoi(giver, [{ id: 'bug313' }], () => m); M.accept()
+        return { state: M.state, pickup: m.legs?.[0]?.poiId === shop.id } })()`)
+      if (!plan) console.log('  service: BUG-313 — no fetch route to the shop planned, check skipped')
+      else {
+        check(plan.pickup, `BUG-313: the planned fetch's pickup is not the shop: ${JSON.stringify(plan)}`)
+        await seat(p.x, p.z, p.h)   // far from the giver: out of the start zone, the job runs
+        check(await until(() => js('window.__mission().state === "running"'), 5000), `BUG-313: the fetch never ran: ${await js('window.__mission().state')}`)
+        await frames(10, 300)
+        // The seat's own latch may already be the pull (the truck lands parked in the spot); if not, pull once.
+        if (await js('window.__mission().leg') === 0) await park(true)
+        check(await until(() => js('window.__mission().leg === 1 && document.getElementById("svc-screen").checkVisibility()'), 2000),
+          `BUG-313: one pull at a pickup that is a shop: ${await js(`JSON.stringify({ leg: window.__mission().leg, state: window.__mission().state, shop: document.getElementById('svc-screen').checkVisibility(), prompt: document.getElementById('poi-prompt')?.textContent.trim().slice(0, 60) })`)}`)
+        if (process.env.BUG313_SHOTS) { mkdirSync(process.env.BUG313_SHOTS, { recursive: true }); await sleep(500)
+          writeFileSync(`${process.env.BUG313_SHOTS}/pickup-shop.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+        console.log(`  service: BUG-313 — the pickup at the shop handed over (leg 1, ${await js('window.__mission().state')}) and the shop opened on the same pull`)
+        await tap('Escape'); await sleep(300)
+        await js('window.__mission().cancel(); window.__mission().exit?.()')
+        check(await until(() => js('!window.__mission().isOnJob()'), 3000), 'BUG-313: the test fetch did not cancel')
+        await key(' ', false); await tap(' '); await sleep(300)   // brake off, for the shop's own fresh pull below
+      } }
     await seat(p.x, p.z, p.h)
     await park(true)
     const open = () => js('document.getElementById("svc-screen").checkVisibility()')

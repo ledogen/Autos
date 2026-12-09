@@ -1363,7 +1363,7 @@ const _menu = (name, isOpen, close) => _menus.push({ name, isOpen, close })
 function _closeMenus (except = null) {
   for (const m of _menus) if (m.name !== except && m.isOpen()) m.close()
   if (except) return   // BUG-187: the map opening shuts the cards but is no transition: a tow's owed answer stands
-  _towOwed = _shopAfterCard = false   // BUG-178's owed answer belongs to the seat it was owed at
+  _towOwed = _shopAfterCard = _shopAfterHand = false   // BUG-178's owed answer belongs to the seat it was owed at
 }
 /** THE MAP TOGGLE (all three entry points: the M tap, the M key, the cockpit button). BUG-237 (owner, 2026-11-19): opening
  *  the map shuts every menu through its own close, and the pump's close is the CHECKOUT: so the map does not open over an
@@ -6300,10 +6300,12 @@ let _prevParkedForPoi = true
 // lift with the prompt up and no screen. So the tow's answer is owed until the pump or the shop takes it, or the
 // brake comes off. It answers only those two: an ordinary pull anywhere else is untouched.
 let _towOwed = false
+let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens right after it
 let _shopAfterCard = false   // BUG-195: parked through a result card, the shop owed once it is put away
 
 // FEAT-102: the fetch prompts. "park to acquire mission item" in reach of the pickup; after the
-// latch, "get back to …!" for FETCH_HOME_MSG_S. Returns true when it owns the prompt this poll.
+// latch, "get back to …!" for FETCH_HOME_MSG_S. Returns 'pickup' while the park prompt is up, 'msg' while the message shows
+// (BUG-313: the message only says it; it holds no brake where a pump or shop answers), else false.
 // FEAT-89: a multi-drop's stop short of the last works the same way — "park to hand it over",
 // then "next stop: …!".
 let _fetchHomeMsg = null, _fetchHomeUntil = 0
@@ -6319,17 +6321,18 @@ function _updateFetchPrompt (poiEl, pulled) {
     const near = !!pq
     const j = missionSystem.mission, at = j.atPickup
     if (near && pulled && missionSystem.acquire(pq.id)) {
+      _shopAfterHand = true
       if (at?.min) daySystem.advanceMinutes(at.min)   // the tire change — on the job's timer too; _planOffer put it in par
       _fetchHomeMsg = `${at ? `${at.done} — ` : ''}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
       if (poiEl) { poiEl.style.display = 'block'; _hudHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
-      return true
+      return 'pickup'
     }
   }
   if (_fetchHomeMsg && now < _fetchHomeUntil && missionSystem?.state === 'running') {
     if (poiEl) { poiEl.style.display = 'block'; _hudText(poiEl, _fetchHomeMsg) }
-    return true
+    return 'msg'
   }
   _fetchHomeMsg = null
   // Away from the pickup the fetch has nothing to say, and the brake falls through to the pump,
@@ -7056,12 +7059,17 @@ function _updateParkTriggers (zParked = false) {
   _towOwed &&= parked
   // BUG-195: the shop waits out the result card (_serviceInReach), then opens at once if the truck is still parked.
   _shopAfterCard &&= parked
+  _shopAfterHand &&= parked
   if (parked && (missionSystem?.state === 'done' || paperRouteSystem?.state === 'done')) _shopAfterCard = true
 
   // FEAT-102: a FETCH's pickup outranks everything below — while one is out, parking at the pickup
   // is the only thing the brake means there. The item is acquired the instant the brake latches
   // (owner, 2026-10-08), then the prompt sends you home for a few seconds.
-  if (_updateFetchPrompt(poiEl, pulled)) {
+  // BUG-313: after a hand-over the stop's own pump / shop answers, so the pickup's prompt and its 4 s message step aside.
+  const fetchSays = _updateFetchPrompt(poiEl, pulled)
+  const placeAnswers = fuelStop.isOpen || serviceScreen.isOpen || !!_pumpInReach() || !!_serviceInReach()
+  _shopAfterHand &&= placeAnswers   // no pump or shop at this stop
+  if (fetchSays === 'pickup' || (fetchSays === 'msg' && !placeAnswers)) {
     damageScreen.blocked ||= poiEl?.style.display === 'block'   // at the pickup: the brake is the fetch's
     if (campRow) campRow.style.display = 'none'
     return
@@ -7077,8 +7085,8 @@ function _updateParkTriggers (zParked = false) {
   const pump = fuelStop.isOpen ? null : _pumpInReach()
   if (fuelStop.isOpen || pump) {
     damageScreen.blocked = true
-    if (pump && (pulled || _towOwed)) {
-      _towOwed = false
+    if (pump && (pulled || _towOwed || _shopAfterHand)) {
+      _towOwed = _shopAfterHand = false
       fuelStop.open(pump.id, _pumpPrice(pump), inventorySystem.cans())   // the cans fill on the same counter
       _tut('tut-fuel')   // FEAT-147
     }
@@ -7099,8 +7107,8 @@ function _updateParkTriggers (zParked = false) {
     // BUG-192 (owner, 2026-11-17): only an OPEN storefront blocks them. It used to read `!isOpen ||`, so backing out of
     // the shop left the truck parked in reach with the inventory and the B menu still locked ("park").
     damageScreen.blocked = serviceScreen.isOpen && serviceScreen.store
-    if (shop && (pulled || _towOwed || _shopAfterCard)) {
-      _towOwed = _shopAfterCard = false
+    if (shop && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
+      _towOwed = _shopAfterCard = _shopAfterHand = false
       const store = _openShop(shop)
       if (!store) _tut('tut-service')   // FEAT-147
       if (!store && _firingDay() && damageModel.flat.some(Boolean)) _tut('tut-shopfix')   // FEAT-184 stage 4: towed here
