@@ -1,7 +1,7 @@
 ---
 id: BUG-319
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: orchestrator, 2026-12-09 — found by the smoke (step skipMenus after the new menuWin step)
@@ -42,3 +42,4 @@ seat), FEAT-376 (re-menu/re-end handlers), FEAT-326's win path.
   tutorial's) → no reseed → the run went live on the menu world under the menu seed, and "play" took DEC-157's other-seed path
   (exit + load the tutorial seed: offerBoard null → phase 'free'). The 'clean' case passed (different seed before it). Fix:
   loaded also requires `parseWorldSeed(s) === worldSeed`. Browser repro not yet re-run.
+- 2026-12-09: LANDED cd28252b (fix 6981936f): `_isWorldLoaded` also requires the seed asked for to be the live worldSeed; the pinned menu reseeds at once but rebuilds 150 ms later, so a same-seed restart in that window went live on the menu world. Main-check: 12 gates green, smoke PASS 49 steps, pad-e2e ALL OK. 8002 rebuilt.
