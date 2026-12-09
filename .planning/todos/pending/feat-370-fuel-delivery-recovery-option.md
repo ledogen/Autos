@@ -35,10 +35,10 @@ The delivery [DEFAULTS, the owner tunes them with sliders]:
 - **Run log**: an event like the tows' (FEAT-242).
 
 ## Tracker
-- [ ] `recoveryCard` lists `fuelDelivery` when dry, curing `dry` only; the cure search prefers it when it is the cheapest
-- [ ] Price is below both tows at every distance and day tier (one pure-node check)
-- [ ] Accepting it fills the tank, spends the money and the hours, and leaves the truck where it was
-- [ ] Two-step confirm (DEC-450), run-log event, debug sliders
+- [x] `recoveryCard` lists `fuelDelivery` when dry, curing `dry` only; the cure search prefers it when it is the cheapest
+- [x] Price is below both tows at every distance and day tier (one pure-node check)
+- [x] Accepting it fills the tank, spends the money and the hours, and leaves the truck where it was
+- [x] Two-step confirm (DEC-450), run-log event, debug sliders
 - [ ] Pictures: the card with three options; the tank full after
 
 ## Decisions
@@ -49,3 +49,4 @@ The delivery [DEFAULTS, the owner tunes them with sliders]:
 
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209064002-s2mb).
+- 2026-12-09: built on land/feat-370-fuel-delivery (dd39815d): fuelDeliveryQuote (fuel-stop.js), deliveryFlat $2 / deliveryMarkup 1.25 (economy.js + sliders), card option + two-step confirm + `delivery` run-log event (main.js), gate cases in test/recovery.mjs. Pictures owed to the orchestrator.
