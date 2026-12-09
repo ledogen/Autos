@@ -12,8 +12,10 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-Fixed on `land/bug-315-station-driveway` (CarGame-feat365): the roster takes set-back pads before lay-bys (not the near-spawn ring). Next: the orchestrator's
-before/after pictures (old site (-918, 122), new site (1594, 479)), then landing. Open: the coverage-sited gas pumps and auto shops
+Fixed on `land/bug-315-station-driveway` (CarGame-feat365): the roster takes set-back pads before lay-bys (not the near-spawn ring). **Landing BLOCKED on the
+owner: `tutorial-seed` is red** (the burger joint on the pinned tutorial seed 2557780911, DEC-526, moves from (-807, -188) by mom's
+to (1023, -1816), 4.1 km). The gate says re-pick the seed, never loosen it (Open questions). Then the orchestrator's before/after
+pictures (old site (-918, 122), new site (1594, 479)). Open: the coverage-sited gas pumps and auto shops
 still take lay-bys (see Open questions).
 
 ## Summary
@@ -34,6 +36,8 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - [x] poi-driveway green on its seeds and this one; fingerprint diff explained
 
 ## Open questions
+- tutorial-seed (DEC-526): with set-back pads first, the tutorial seed's joint leaves mom's side. Re-pick the tutorial seed under
+  the new rule (the census tools, wip/feat184/), or hold BUG-315? Recommendation: re-pick; the rule moves 'any' POIs on every seed.
 - The coverage-sited slots (4 gas pumps, 2 auto shops) still pick by position alone, so 15 of the 20 remaining lay-bys on the 4
   seeds are theirs (a pump on this seed sits on a 9.7 % road, no driveway). Auto shops have BUG-243's bay driveway. Prefer set-back
   pads there too, at some cost to coverage (owner ruling 2026-08-05: "never too far from a station")? Owner's call.
@@ -55,3 +59,5 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   station now at (1594.2, 479.4), lot driveway, grade 7.5 %, tilt 16.1 % beside a 16.1 % road. story-poi: its shoulder-edge probes
   moved 1 cm inside the edge (a bend resolved one 1.4 mm past it, into a lay-by's feather: 0.6 µm). fingerprint-world: poi / surface
   / carve differ in the 2 story windows only; network, profiles, junctions, tiles, water, props and every play window identical.
+- 2026-12-09 (lane c): RUN-ALL (affected, serial) 41/43: multi-drop-tour fixed after (bdbaafab: a tour that leaves the wall keeps the
+  greedy order, mission.js _tourOf guard 2, and has no points to brute-force; green alone), tutorial-seed red (Next steps).
