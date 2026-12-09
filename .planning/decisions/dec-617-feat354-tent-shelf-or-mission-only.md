@@ -1,6 +1,6 @@
 ---
 id: DEC-617
-status: standing
+status: superseded
 decided: 2026-12-03
 area: economy
 governs: FEAT-354, FEAT-121
