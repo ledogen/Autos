@@ -74,7 +74,8 @@ console.log('\n§2 on: stamps, the 1 s sample, parts by day')
   const back = parseLines(saved[0].text)
   ok(saved[0].text === held2 && back.bad === 0 && back.events.filter(e => e.e === 'part').length === 2 && back.events.some(e => e.e === 'runEnd'),
     'the file is the stored parts joined in order: JSON Lines round-trip, one part line per stored part')
-  ok((await runLog.store.all()).length === 0 && runLog.stored === 'nothing stored' && await runLog.saveNow() === null && saved.length === 1, 'the save clears the store: a second click downloads nothing (no duplicate file)')
+  ok((await runLog.store.all()).length === 2, 'FEAT-376: "Save log now" keeps the parts, so the end file stays whole')
+  ok(await runLog.saveNow(true) && saved.length === 2 && saved[1].text === saved[0].text && (await runLog.store.all()).length === 0 && runLog.stored === 'nothing stored' && await runLog.saveNow(true) === null && saved.length === 2, 'the run-end save downloads the whole run and clears it: a second click downloads nothing')
   ok(parseLines(saved[0].text + '{"e":"cut').bad === 1, 'a cut-off last line is skipped, the rest still parse')
   runLog.setOn(false); await runLog._pending
   runLog.on = false
@@ -84,10 +85,21 @@ console.log('\n§2 on: stamps, the 1 s sample, parts by day')
   ok(runLog.on && JSON.parse(runLog._buf[0]).e === 'runStart' && JSON.parse(runLog._buf[0]).how === 'new', 'start() with the choice on records from the first line, no toggle')
   runLog.stop(); await runLog._pending
   ok(!runLog.on && (await runLog.store.all()).length === 1 && (await runLog.store.all())[0][1].includes('"e":"exit"'), 'stop() stores the run with an exit line')
+  // FEAT-376 (DEC-659): a save & exit stores and downloads nothing; a resume given the series appends to it, part numbers on
+  runLog.start('new'); const iso1 = runLog.series(); runLog.stop(); await runLog._pending
+  runLog.start('resume', iso1); await runLog._pending
+  ok(runLog.series() === iso1 && runLog.part === 1, 'a resume continues the saved series and numbers on from its stored parts')
+  runLog.stop(); await runLog._pending
+  const keys = (await runLog.store.all()).map(e => e[0])
+  ok(keys.length === 2 && keys.every(k => k.startsWith(iso1 + '|')) && saved.length === 2, 'the resumed run\'s parts sit under the one series key; nothing downloaded')
+  await runLog.saveNow(true)
+  ok(saved.length === 3 && parseLines(saved[2].text).events.filter(e => e.e === 'runStart').length === 2, 'the end file holds the whole run: the start and the resume')
+  runLog.start('new'); runLog.stop(); await runLog._pending
+  ok((await runLog.store.all()).length === 1, 'the store holds the new run again')
   runLog.enabled = false; runLog.start('new')
   ok(!runLog.on, 'with the choice off start() records nothing')
   runLog.enabled = true
-  await runLog.saveNow()   // empty the store for the next sections
+  await runLog.saveNow(true)   // empty the store for the next sections
   runLog.setOn(true)
 }
 
@@ -118,7 +130,7 @@ console.log('\n§3 damage: wear by cause, events with their thresholds')
   ok(b?.fzN === 20000 && b.strutVel === 3 && b.vel.join() === '0,-4,-8', '…with the tire load, the strut closing speed and the truck velocity')
   ok(runLog.count - n0 >= 2, 'one line per event')
   runLog.setOn(false)
-  await runLog.saveNow()
+  await runLog.saveNow(true)
   ok(runLog.on === false && saved.at(-1).text.includes('"e":"bumpStop"'), 'turning it off then saving has the bump stop in the file')
 }
 

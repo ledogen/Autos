@@ -789,6 +789,15 @@ const STEPS = [
     // The real one-file log through tools/run-log-summary.mjs (BUG-199's header handling x FEAT-69's SHOP TIME block).
     const { events, bad } = parseLines(await js('window.__rlText')), rep = report(summarize(events), bad)
     check(!bad && /Oil change/.test(rep) && /SHOP TIME[^\n]*\n  day \d+: maintenance (?!0\.00)/.test(rep), `runlog: the summary of the real log lacks the oil change or its shop time:\n${rep}`)
+    // FEAT-376 (DEC-659): "Save log now" keeps the parts (the end file stays whole), a save & exit downloads nothing (no step leaves the run; main.js has no download call there), the run's end downloads the whole run once and clears it.
+    check(await js('window.__runLog.stored') !== 'nothing stored', 'runlog: "Save log now" emptied the store (FEAT-376: only the run end clears it)')
+    const series = await js('window.__runLog.series()')
+    check(/^[\dT-]+Z\|6$/.test(series), `runlog: the run's series key is ${series}`)
+    await js('window.__autosave(); void 0')
+    check(await js('JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /run/i.test(k) && localStorage.getItem(k).includes("\\"runLog\\""))) ?? "{}")?.data?.runLog') === series, 'runlog: the save does not name the log series')
+    await js('void window.__runLog.saveNow(true)')
+    await until(() => js('window.__rlSaved.length > 1'), 3000)
+    check(await js('window.__runLog.stored') === 'nothing stored', 'runlog: the run-end download did not clear the store')
     await js('HTMLAnchorElement.prototype.click = window.__rlClick; delete window.__rlSaved; delete window.__rlText')
   }],
   ['camp', async () => {
