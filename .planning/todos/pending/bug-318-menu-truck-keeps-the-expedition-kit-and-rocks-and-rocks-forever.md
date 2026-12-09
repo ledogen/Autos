@@ -12,8 +12,7 @@ lane: unplaced
 # BUG-318: After a win, the menu truck keeps the expedition kit and rocks, and rocks back and forth forever
 
 ## Next steps
-Fixed on `land/bug-318-menu-truck-after-win`; the orchestrator runs the smoke step `menuWin`
-(`SMOKE_STEPS=menuWin node test/cdp-smoke.mjs`), then lands it.
+Queued in the main.js lane. Headless first: the menu world after a won run, the truck's pitch and x over 60 s.
 
 ## Summary
 After beating the game, the menu truck (FEAT-365's menu world) still carries the run's bed cargo: the expedition kit plus rocks.
@@ -21,19 +20,14 @@ The owner likes the kit as an easter egg, at least on the screen after the win. 
 truck sits very heavy, and it rolls forward and back forever.
 
 ## Tracker
-- [x] Rocks never ride into the menu world (owner: "We don't need the rocks"): the menu show drops none onto a strapped load
-- [x] The kit stays in the bed on the post-win menu (owner: keep it "at least for the screen after you beat the game"); it
-      leaves when the menu does, so no game starts with it (before, it rode into every later game: nothing cleared it)
-- [x] The rocking explained and fixed: the show's 20 rocks (1 t) landed on the kit's bounding box, and a pile resting on a body
-      welded to the parked truck never settles. Headless (test/menu-truck-still.mjs, 30–60 s): kit + rocks crept 3.5–6.6 mm and
-      0.13–0.26° pitch, |v| up to 6.8 mm/s; kit alone and rocks alone 0.0 mm, 0.000°
-- [ ] Smoke step `menuWin`: menu after a win, kit aboard, no rocks, truck moves < 2 mm in 10 s, kit gone at the next start (written, not yet run)
+- [ ] Rocks never ride into the menu world (owner: "We don't need the rocks")
+- [ ] The kit stays in the bed on the post-win menu (owner: keep it "at least for the screen after you beat the game")
+- [ ] The rocking explained: bed-cargo bodies vs the menu truck (parking brake / sleeping / mass), and fixed; the truck holds
+      still over 60 s with the kit aboard
+- [ ] Smoke step: menu after a win, truck still
 
 ## Files
 `src/main.js` · `src/stage.js` · `src/bed-cargo.js`
 
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209085234-ffzw).
-- 2026-12-09: b909c25b fix (main.js `_menuShow` skips bed rocks when `_freight`; `_hideMainMenu` drops the boss load) + gate
-  `menu-truck-still`; fdbb82a0 smoke step `menuWin` + dev handle `__bossLoad`. Unverified: the smoke (Chrome). Open: why a pile on a
-  welded load creeps at all (the boss run can still put slide rocks on the kit) is not investigated.
