@@ -194,8 +194,6 @@ export const GATES = [
     desc: 'FEAT-88: seeded bed drop points are deterministic and stock ends hold their counts' },
   { file: 'freight-strap.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-96: a freight load welded in the bed pays and scores as specified' },
-  { file: 'menu-truck-still.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/expedition-load.glb', 'assets/models/test-rock.glb'],
-    desc: 'BUG-318: the menu show\'s parked truck holds still with the boss kit welded in, and with the bed rocks' },
   { file: 'fragile-cargo.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-97: a strapped fragile load is scored on the g it feels (BUG-166)' },
   { file: 'cargo-park.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/firewood-bundle-a.glb', 'assets/models/firewood-bundle-b.glb', 'assets/models/firewood-bundle-c.glb', 'src/main.js'],

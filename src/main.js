@@ -10034,9 +10034,6 @@ function _showMainMenu () {
   if (_menuPinned && _worldInit && !_menuWorld) void applyWorldSeed(MENU_PLACE.seed)
 }
 function _hideMainMenu () {
-  // BUG-318: the boss run's load (strapped with no job, so nothing else clears it) rides into the menu after the run,
-  // the owner's easter egg, and leaves with the menu: no game starts with 300 kg of the last run's kit welded in.
-  if (_menuOpen && _freight?.key === BOSS_LOAD) { debrisSystem.remove([_freight.body]); _freight = null }
   _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
@@ -11096,10 +11093,7 @@ function _menuShow (on, dt) {
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
     _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
     const i = _show.rocks.length
-    // BUG-318: no rocks onto a strapped load (the boss's kit after a win). They land on its bounding box, above the
-    // tarp and crates, and a pile resting on a body welded to the parked truck never settles: it crept 13 mm and rocked
-    // 0.26° in pitch over 60 s headless (test/menu-truck-still.mjs), where the kit alone or the rocks alone hold dead still.
-    if (!_freight && i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
+    if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
   const lens = menuLensShiftMm(window.innerWidth, window.innerHeight, uiZoom())   // follows a resize and the UI size
