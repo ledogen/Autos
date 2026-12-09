@@ -41,7 +41,8 @@ export function _updateEnergyMeter () {
   if (!_emEls) {
     const root = document.getElementById('energy-meter')
     if (!root) return
-    _emEls = { root, strip: document.getElementById('em-strip'), hView: document.getElementById('hm-view'), hStrip: document.getElementById('hm-strip') }
+    _emEls = { root, strip: document.getElementById('em-strip'), hView: document.getElementById('hm-view'), hStrip: document.getElementById('hm-strip'),
+      eGhost: document.querySelector('#energy-meter .sc-ghost'), hGhost: document.querySelector('#hm-view .sc-ghost') }
     _paintCells('em-seg', STAGE_COLOR)
     _paintCells('hm-seg', HUNGER_COLOR)
   }
@@ -59,12 +60,26 @@ export function _updateEnergyMeter () {
     }
   }
   if (!on) return
+  _ghost(_emEls.eGhost, _emKnots, daySystem.fullEnergyH() - (_jobAfter?.energyH ?? 0), daySystem.fullEnergyH() - daySystem.energyH(), _jobAfter)
   _tapeTo(_emEls.strip, tapeX(daySystem.fullEnergyH() - daySystem.energyH(), _emKnots, TAPE_CELL_W))
   // FEAT-198 (owner, 2026-11-11): hunger mirrors energy. Hidden with hunger switched off (the debug toggle: hungerWord() is null).
   const hLeft = _hmPreviewH ?? daySystem.fedLeftH()
   const hw = daySystem.hungerWord(hLeft)
   if (hw !== _hmWord) { _hmWord = hw; _emEls.hView.style.display = hw ? '' : 'none' }
+  _ghost(_emEls.hGhost, _hmKnots, _hmTopH() - (_jobAfter?.fedLeftH ?? 0), _hmTopH() - hLeft, _jobAfter)
   if (hw) _tapeTo(_emEls.hStrip, tapeX(_hmTopH() - hLeft, _hmKnots, TAPE_CELL_W))
+}
+/** FEAT-372: while a service checkout is open, the hollow ▽ on each scroller where it will stand after the job's hours
+ *  (DaySystem.outlookAfter: the clock's own rules). `o` null clears. The pointer is the offset from the live arrow, pinned
+ *  inside the window's faded edges. */
+let _jobAfter = null
+export function _previewJob (o) { _jobAfter = o }
+function _ghost (el, knots, after, now, o) {
+  if (!el) return
+  el.style.display = o ? 'block' : 'none'
+  if (!o) return
+  const half = TAPE_VIEW_W / 2 - 40
+  el.style.left = `calc(50% - 7px + ${Math.max(-half, Math.min(half, tapeX(after, knots, TAPE_CELL_W) - tapeX(now, knots, TAPE_CELL_W)))}px)`
 }
 /** FEAT-301 (DEC-438, replacing FEAT-283's green box, which ran off the strip on a big meal): hovering "eat" draws the
  *  hunger strip and its word at the level the meal leaves (DaySystem.leftAfterMeal: the one rule eat() applies). `id` null clears it. */

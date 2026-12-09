@@ -371,5 +371,20 @@ const mkDay = () => {
   check('…and it opens: eyelidFactor() returns to 0 with no update()', sys.eyelidFactor() === 0)
 }
 
+// ── 11. FEAT-372: outlookAfter is advanceMinutes' own result, read without moving anything ──────────
+{
+  Object.assign(DAY_PARAMS, HUNGER)
+  const { sys } = mkDay()
+  sys.start(); sys.setEnergy(10)
+  for (const h of [2, 10]) {
+    const o = sys.outlookAfter(h), e0 = sys.energyH(), f0 = sys.fedLeftH(), c0 = sys.clockH()
+    check(`FEAT-372: outlookAfter(${h}) reads, never moves (clock, energy, hold unchanged)`, sys.energyH() === e0 && sys.fedLeftH() === f0 && sys.clockH() === c0)
+    sys.advanceMinutes(h * 60)
+    check(`FEAT-372: ${h} h skipped lands where outlookAfter said (energy ${o.energyH.toFixed(2)}, hold ${o.fedLeftH.toFixed(2)})`,
+      Math.abs(sys.energyH() - o.energyH) < 1e-9 && Math.abs(sys.fedLeftH() - o.fedLeftH) < 1e-9 && sys.stage() === o.energyStage && sys.hungerWord() === o.hungerWord)
+    sys.setEnergy(10); sys.eat(DAY_PARAMS.mealHoldH)
+  }
+}
+
 console.log(fails === 0 ? '\nPASS day-clock' : `\nFAIL day-clock (${fails})`)
 process.exit(fails === 0 ? 0 : 1)
