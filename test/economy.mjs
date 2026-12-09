@@ -46,10 +46,10 @@ const sumsTo = (base, tip, total) => Math.round((base + tip) * 100) === Math.rou
 // fail loudly HERE, not silently re-tune the gate).
 const P = ECONOMY_PARAMS
 const AVG_PAR = 180 * PAR_SLACK / 1.15   // the average region-1 job's par: 180 s measured at slack 1.15 (section 1), 234 s at FEAT-69's
-check('pinned: tier table has 30 days, tier(1) === 1', P.dayTierTable.length === 30 && dayTier(1) === 1)
+check('pinned: tier table has 30 days, tier(1) === 0.9 (DEC-662 price level)', P.dayTierTable.length === 30 && dayTier(1) === 0.9)
 // DEC-364: the day renumbering (DEC-360, free will opens on day 1) moved no cost. Run-day k read as the OLD main numbering k-1.
 check('DEC-364: run-day 1..8 tiers equal the pre-renumbering ones',
-  [1, 2, 3, 4, 5, 6, 7, 8].every(k => dayTier(econDayOf(k)) === dayTier(k - 1)) && econDayOf(3) === 2 && dayTier(econDayOf(1)) === 1 && dayTier(econDayOf(2)) === 1)
+  [1, 2, 3, 4, 5, 6, 7, 8].every(k => dayTier(econDayOf(k)) === dayTier(k - 1)) && econDayOf(3) === 2 && dayTier(econDayOf(1)) === 0.9 && dayTier(econDayOf(2)) === 0.9)
 check('pinned: baseFrac 0.5, tipZero 1.348, DEC-572 TIP_SHARE S 1 · A .88 · B .72 · C .57 · D .25',
   P.baseFrac === 0.5 && P.tipZero === 1.348 && JSON.stringify(P.TIP_SHARE) === JSON.stringify({ S: 1, A: 0.88, B: 0.72, C: 0.57, D: 0.25 }))
 // FEAT-69 RANK SPREAD (owner, 2026-11-06: "S 10% more forgiving. D 30% more forgiving. interpolate between"):
@@ -124,7 +124,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   // counted), × 1.3 since FEAT-69's slack = 234 s. These are the anchor k is set from; if any of them
   // moves, the currency scale has been retuned and DESIGN.md is stale. Re-measure the average before
   // touching REF.
-  const REF = AVG_PAR, t1 = dayTier(1) * regionTier(1)
+  const REF = AVG_PAR, t1 = regionTier(1)   // pay never rides the cost curve (DEC-662)
   check('day 1: a D completion pays $5', near(payoutFor(REF, 2, t1), 5, 1e-9) && near(basePay(REF, t1), 5, 1e-9))
   check('day 1: the max (an S) pays $10', near(payoutFor(REF, P.RANK_TABLE.time[0].S, t1), 10, 1e-9))
   check('day 1: a bare C at par pays $7.85 (base + the C band\'s 57 % of the tip)', near(payoutFor(REF, 1, t1), 10 * (0.5 + 0.5 * P.TIP_SHARE.C), 1e-9))
@@ -162,11 +162,11 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   check('a day-7 job quotes the same base and max as day 1 (payTier === regionTier)',
     d1.payTier === d7.payTier && d7.payTier === regionTier(1)
       && payRange(180, d7.payTier).base === payRange(180, d1.payTier).base && payRange(180, d7.payTier).max === payRange(180, d1.payTier).max)
-  check('…while costs read the day-7 tier (1.46×) through tierNow and terms().dayTier',
-    eco.tierNow() === 1.46 && d7.dayTier === 1.46)
-  check('the cost curve is 1.065^(d−1) to the cent: day 7 1.46, day 12 2.00, day 20 3.31',
-    P.dayTierTable.every((t, i) => t === Math.round(1.065 ** i * 100) / 100)
-      && dayTier(7) === 1.46 && dayTier(12) === 2 && dayTier(20) === 3.31)
+  check('…while costs read the day-7 tier (1.31×) through tierNow and terms().dayTier',
+    eco.tierNow() === 1.31 && d7.dayTier === 1.31)
+  check('the cost curve is 0.9 × 1.065^(d−1) to the cent (DEC-662): day 7 1.31, day 12 1.80, day 20 2.98',
+    P.dayTierTable.every((t, i) => t === Math.round(0.9 * 1.065 ** i * 100) / 100)
+      && dayTier(7) === 1.31 && dayTier(12) === 1.8 && dayTier(20) === 2.98)
   check('the camp opens at 6 good deeds (DEC-120, owner 2026-11-13)', P.campDeeds === 6)
   // The ticket's check on the curve: a day's costs are 1.5 base pays × dayTier; two average B jobs
   // (at the B line, flat pay) must still clear day 12's.
@@ -339,7 +339,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   check('settle accrues money + points + mission count',
     runEconomy.money === cents(ECONOMY_PARAMS.startCash + r.payout) && eco.points() === 1 && eco.missionCount() === 1)
   check('payout is to the cent', r.payout === cents(r.payout))
-  check('payout keeps its cents (par 235 at par pays $7.53, not $8)', splitPayout(235, 1, dayTier(1) * regionTier(1)).total === 7.88)
+  check('payout keeps its cents (par 235 at par pays $7.53, not $8)', splitPayout(235, 1, regionTier(1)).total === 7.88)
   check('runState stays narrow — no money/points on the day-boundary object',
     !('money' in runState) && !('halfPoints' in runState) && !('points' in runState))
 }
@@ -407,10 +407,10 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   region = 5                                // player drives on into region 5 before settling
   const settled = eco.settle({ par: 180, ratio: P.RANK_TABLE.time[0].S, letter: 'S' }, { terms })
   check('region tier reaches the payout (region 2 pays 1.6× region 1)',
-    settled.payout === cents(ECONOMY_PARAMS.k * 180 * dayTier(1) * regionTier(2)),
+    settled.payout === cents(ECONOMY_PARAMS.k * 180 * regionTier(2)),
     `got ${settled.payout}`)
   check('region locks at ACCEPT, not at settle',
-    settled.payout !== cents(ECONOMY_PARAMS.k * 180 * dayTier(1) * regionTier(5)))
+    settled.payout !== cents(ECONOMY_PARAMS.k * 180 * regionTier(5)))
 }
 
 // ── 9c. FEAT-67: the board's base-pay quote, bonus gates, and the bonus cash multiplier ─────────

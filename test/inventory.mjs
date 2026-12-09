@@ -174,8 +174,8 @@ check('with no pack to ask (headless), the param', new CampSystem({}).reachM() =
 {
   const fig = { daypack: [2, 100], duffel: [6, 30], rucksack: [4, 80], framePack: [6, 120] }
   check('DEC-500: slots and reach are the owner\'s', Object.entries(fig).every(([id, [n, r]]) => ITEMS[id].packSlots === n && ITEMS[id].reachM === r))
-  check('DEC-503: prices $15 daypack, $20 duffel, $20 rucksack, $35 frame pack', ITEM_PRICE.daypack === 15 && ITEM_PRICE.duffel === 20
-    && ITEM_PRICE.rucksack === 20 && ITEM_PRICE.framePack === 35)
+  check('DEC-503: prices $15 daypack, $20 duffel, $15 rucksack, $35 frame pack', ITEM_PRICE.daypack === 15 && ITEM_PRICE.duffel === 20
+    && ITEM_PRICE.rucksack === 15 && ITEM_PRICE.framePack === 35)
   const sold = id => Object.entries(STOREFRONT).filter(([, v]) => id in (v.weights ?? {}) || (v.always ?? []).includes(id)).map(([k]) => k).join()
   // DEC-530 (FEAT-326 PROTOTYPE, amends DEC-503): the expedition camp sells all four packs too, more often than the general store.
   check('DEC-503/530: all four packs are sold at the general store and at the expedition camp, the camp rolling them more often',
@@ -405,7 +405,7 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('groceries: raw is no meal, cooked gives 12 h', !ITEMS.groceries.use && ITEMS.groceriesCooked.use === 'eat' && ITEMS.groceriesCooked.satiety === 12)
   check('groceries: the kit\'s +20 % does NOT apply on top (12 h with or without), the potato still gets it',
     foodSatietyH('groceriesCooked', true) === 12 && foodSatietyH('groceriesCooked', false) === 12 && Math.abs(foodSatietyH('potatoCooked', true) - 4.8) < 1e-9)
-  check('groceries: on the price line at the general store and the farm', ITEM_PRICE.groceries === 2.5 && STOREFRONT.generalStore.always.includes('groceries') && STOREFRONT.farm.always.includes('groceries'))
+  check('groceries: on the price line at the general store and the farm', ITEM_PRICE.groceries === 2 && STOREFRONT.generalStore.always.includes('groceries') && STOREFRONT.farm.always.includes('groceries'))
   check('groceries: a B-A reward from the farm and the general store only', REWARD_LIST.find(r => r.id === 'groceries')?.gates.join('') === 'BA'
     && givers('B') === 'farm,generalStore' && givers('A') === 'farm,generalStore')
   check('groceries: never a find, no other shelf', Object.entries(STOREFRONT).every(([k, s]) => ['generalStore', 'farm'].includes(k) || !s.always.includes('groceries'))
@@ -424,12 +424,12 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   if (process.env.FOOD_TABLE) for (const r of [...rows].sort((a, b) => a.perH - b.perH)) console.log(`${r.id.padEnd(18)} ${r.c.padEnd(7)} $${ITEM_PRICE[r.id].toFixed(2)} ${String(r.h).padStart(4)} h  $${r.perH.toFixed(3)}/h`)
   const of = (c) => rows.filter(r => r.c === c), mn = (c) => Math.min(...of(c).map(r => r.perH)), mx = (c) => Math.max(...of(c).map(r => r.perH))
   const mean = (c) => of(c).reduce((a, r) => a + r.h, 0) / of(c).length
-  const out = rows.filter(r => (r.id !== 'groceries' && r.perH < 0.245 - 1e-9) || r.perH > 0.70 + 1e-9)
-  check("DEC-407: every sold food is inside the band, $0.245-0.70 an hour (DEC-388's $0.35 less 30 % to plus 100 %); arc trial: groceries sit under it at $0.21 (owner, 2026-11-24)", out.length === 0, out.map(r => r.id).join())
+  const out = rows.filter(r => (r.id !== 'groceries' && r.perH < 0.196 - 1e-9) || r.perH > 0.56 + 1e-9)
+  check("DEC-407: every sold food is inside the band, $0.196-0.56 an hour (DEC-407's $0.245-0.70, x 0.8 by DEC-656); arc trial: groceries sit under it at $0.21 (owner, 2026-11-24)", out.length === 0, out.map(r => r.id).join())
   check('DEC-407 rule 1: grocery staples and cookables are cheaper an hour than the food vendor', Math.max(mx('staple'), mx('cook')) < mn('vendor'))
   check('DEC-407 rule 2: a cookable is the cheapest an hour (the cooking act is its price) and holds more than a staple',
     mx('cook') <= mn('staple') && mean('cook') > mean('staple') && of('staple').every(r => r.h <= 5))
-  check('DEC-407 rule 3: the food vendor holds long (8 h and up) at a high price an hour', mn('vendor') >= 0.5 && of('vendor').every(r => r.h >= 8))
+  check('DEC-407 rule 3: the food vendor holds long (8 h and up) at a high price an hour', mn('vendor') >= 0.4 && of('vendor').every(r => r.h >= 8))
   check('DEC-407 rule 4: the gas station is the worst deal an hour, and nothing there holds more than 5 h',
     mn('gas') > mx('vendor') && of('gas').every(r => r.h <= 5))
   check("DEC-407: the bag of peanuts is in line with the gas station's snacks", cls('bagOfPeanuts') === 'gas' && ITEM_PRICE.bagOfPeanuts <= 2.1)

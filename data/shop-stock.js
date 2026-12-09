@@ -63,6 +63,7 @@ export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireI
     coffee: 3, energyDrink: 4, ductTape: 8, emergencyGas: 8,
     // FEAT-231 [DEFAULT]: inside the owner's ranges, the mat $5–10 (the $8 its reward card read), the bedliner $10–30
     rubberBedMat: 8, bedliner: 20,
+    // FEAT-373 (DEC-656, owner 2026-12-09): every food below is x 0.8 (to the cent); the band below is x 0.8 too: $0.196-0.56 an hour, order kept.
     // FEAT-250 / DEC-377 / DEC-407 (owner, 2026-11-17: "allow +100% - 30% on the .35 cost/hr figure" and the order of the
     // places: groceries cheapest, the food vendor dear, the gas station the worst deal): $ per hour of satiety, by where it is sold.
     // Cookable groceries (potato, beans, groceries; priced by the meal they cook into) $0.25; grocery-store staples $0.27–0.33;
@@ -72,15 +73,15 @@ export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireI
     // Arc trial (owner, 2026-11-24: beans nerfed a little, groceries buffed): heated beans 6 → 5 h, cooked groceries 10 → 12 h.
     // Beans 1.5 → 1.25 keeps them at $0.25 an hour. Groceries stay 2.5: $0.21 an hour, UNDER DEC-407's $0.245 floor on purpose
     // (owner, 2026-11-24: "i want groceries at the proposed .21 an hr").
-    potato: 1, cannedBeans: 1.25, groceries: 2.5,
-    apple: 0.4, cookies: 0.6, salad: 1.1, bread: 1.5, deliSandwich: 1.65,
-    dinnerMeal: 4, burger: 4.4, chiliDog: 5.8, friedChicken: 7.2,
-    gummyWorms: 1.4, spicyChips: 2, bagOfPeanuts: 2, candyBar: 2.1, beefJerky: 2.1, breakfastBurrito: 3.35,
+    potato: 0.8, cannedBeans: 1, groceries: 2,
+    apple: 0.32, cookies: 0.48, salad: 0.88, bread: 1.2, deliSandwich: 1.32,
+    dinnerMeal: 3.2, burger: 3.52, chiliDog: 4.64, friedChicken: 5.76,
+    gummyWorms: 1.12, spicyChips: 1.6, bagOfPeanuts: 1.6, candyBar: 1.68, beefJerky: 1.68, breakfastBurrito: 2.68,
     ice: 5,                     // owner, 2026-10-22
     cooler: 20, iceKing: 65,    // FEAT-230 [DEFAULT]: the middles of the owner's $10–30 and $30–100; the owner sets them
     // FEAT-121 camp gear on the general-store shelf [DEFAULT]: the reward worths (data/offers.js REWARD_VALUE) as the
-    // price, the owner sets the numbers; the Rucksack is "mid-priced" (items.md), $20 (owner, DEC-487)
-    blanket: 4, airMattress: 5, sleepingPad: 8, sleepingBag: 10, deluxeSleepingPad: 15, rucksack: 20,
+    // price, the owner sets the numbers; the Rucksack is "mid-priced" (items.md), $15 (DEC-658, was DEC-487 $20)
+    blanket: 4, airMattress: 5, sleepingPad: 8, sleepingBag: 10, deluxeSleepingPad: 15, rucksack: 15,
     daypack: 15, duffel: 20, framePack: 35,   // FEAT-182 (owner, DEC-503): all four packs are on the general store's shelf
     jerryCan: 30 }              // owner, 2026-10-22: "sold at the gas station, rarely, $30" — sold full
 
