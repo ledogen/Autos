@@ -159,6 +159,7 @@ const mkDay = () => {
   check('a tired doze drops controls (attenuation 0 during hold)', minAtten === 0)
   // FEAT-375: a scheduled doze is announced 1-3 s ahead; the vignette pulses, controls stay, then the doze lands.
   DAY_PARAMS.blinkMeanTiredH = DAY_PARAMS.blinkMeanExhaustedH = 1e-3
+  sys._nextBlinkH = 1e-4   // the gap was drawn at 1e9 above; redraw now
   sys.update(0.5)   // let any running blink end
   while (sys._blink) sys.update(0.004)
   let warned = false, peak = 0, lostEarly = false, warnS = 0
