@@ -12,7 +12,8 @@ lane: unplaced
 # FEAT-378: Every vendor stocks by category and role; upgrades come up on a 2 / 3 / 5-day tier
 
 ## Next steps
-Lane builds after FEAT-373 lands (both edit data/shop-stock.js). Census first, then the gate, then the owner's look.
+Built on `land/feat-378-stock-tiers`. Orchestrator: run `node test/cdp-smoke.mjs` (main.js touched: sliders, take, map card),
+then the owner's look on a preview port. Owner calls open below (old tire / I4 in the pool; gas station count).
 
 ## Summary
 Replace the per-item stipulations (ALWAYS rows, STOREFRONT always/weights, the camp's own table, FEAT-371's ROTATION) with
@@ -71,15 +72,15 @@ own windows, tuned to the census targets below). Every one of these is a slider 
 | Gas station | 11 | 11 |
 
 ## Tracker
-- [ ] One data table: every sellable id → category + role (data/shop-stock.js); the old ALWAYS / STOREFRONT / ROTATION /
+- [x] One data table: every sellable id → category + role (data/shop-stock.js); the old ALWAYS / STOREFRONT / ROTATION /
       camp table derived from it or deleted; vendor rule = one small table of (vendor, category, period factor)
-- [ ] src/shop-stock.js: one tier scheduler generalising FEAT-371's rotate() (seeded, region-wide, per vendor kind)
-- [ ] Guardrail census: nothing always stocked today becomes occasional, except the owner's named moves (tent; chili dog
+- [x] src/shop-stock.js: one tier scheduler generalising FEAT-371's rotate() (seeded, region-wide, per vendor kind)
+- [x] Guardrail census: nothing always stocked today becomes occasional, except the owner's named moves (tent; chili dog
       and fried chicken; the camp's packs and kit were never staples)
-- [ ] Census: items per vendor at any hour and upgrades per shop meet the targets; each tier's window is never missed
-- [ ] Mission rewards unchanged (still STOCK_WEIGHT)
-- [ ] test/shop-stock.mjs check 9 generalised to every tier; FEAT-371's census numbers re-run
-- [ ] Sliders: stay fraction, random slots, camp period factor
+- [x] Census: items per vendor at any hour and upgrades per shop meet the targets; each tier's window is never missed
+- [x] Mission rewards unchanged (still STOCK_WEIGHT)
+- [x] test/shop-stock.mjs check 9 generalised to every tier; FEAT-371's census numbers re-run
+- [x] Sliders: stay fraction, random slots, camp period factor (+ the camp's own stay fraction)
 - [ ] Owner's look on a preview port
 
 ## Decisions
@@ -87,7 +88,12 @@ DEC-665 (this ruling), DEC-663 (V6 staple), DEC-653 (no turbo/supercharger), DEC
 staples). Supersedes DEC-655. DEC-666 (storefront food: staples + pool).
 
 ## Open questions
-None open. Storefront food: DEC-666 (general store and gas station: staples plus a pool).
+- The old tire and the I4 are named in the pool, but today the old tire is reward-only (DEC-408 reading, arc trial) and the
+  I4 weighs 0: left OFF the shelf (no change). Recommend: keep off.
+- Gas station measures 9.5 items, not 11: DEC-666's "about half its pool lines out" gives 7 staples + ~2.3 pool + the jerry
+  can. Recommend: accept (11 needs 5 pool slots, i.e. nearly every line always out).
+- DEC-594 / DEC-617 (tent always at the general store) and DEC-408's "4.5 rotating items" are overtaken by DEC-665 but not
+  listed in its `supersedes`: record hygiene for the orchestrator.
 
 ## Links
 FEAT-371 (rotation, superseded by T2), FEAT-137 (the shelf), FEAT-326 (the camp).
@@ -99,3 +105,7 @@ FEAT-371 (rotation, superseded by T2), FEAT-137 (the shelf), FEAT-326 (the camp)
 - 2026-12-09: minted from chat; owner picked the tiers, the regional guarantee, "same tiers, camp faster", food/4.10/tent
   placements and the tuned numbers.
 - 2026-12-09: storefront food settled (DEC-666): potato, apple, beans, bread, groceries staple at the general store; peanuts and candy bar at the gas station; the rest of their food in a pool.
+- 2026-12-09: built (land/feat-378-stock-tiers). data/shop-stock.js STOCK (id → cat, role, at) + VENDOR + derived SOLD;
+  src/shop-stock.js one schedule() (stay anchored at the seeded due hour, so counts don't depend on looks); REWARD_ONLY,
+  ALWAYS, STOREFRONT, ROTATION deleted. Camp stay 0.2 (tuned to ~15). Census wip/feat-378/census.mjs (200 seeds × 10 d):
+  auto 13.7 / 4.47 upgrades, camp 15.0, GS 22.7, FV 3.5, gas 9.5; 142800/142800 tier windows hit; guardrail: only named moves.
