@@ -12,8 +12,8 @@ lane: unplaced
 # BUG-317: A small freeze when a rigid-body prop touches the truck
 
 ## Next steps
-Measured and attributed; NOT fixed. The speed-gated sweep (63df4298) was reverted: it removed the freeze below 9 m/s
-but lets a mid-weight drum wedge under the bumper at 20 km/h (lawn-knock red). Next: an adapter guard (Open questions).
+Two fixes tried and reverted (speed gate 63df4298, sweep guard 89d96fa5): both let a 34–43 kg drum be run over.
+Next: build the split step (Open questions, candidate d), measured best: 0.0–0.8 steps lost per hit, no new wedge.
 
 ## Summary
 A micro-stutter when a loose rigid-body prop touches the truck, even body-to-body with no wheel involved. So the wheel path
@@ -44,19 +44,30 @@ Probe: `node test/prop-park.mjs` (rainy-day: shipped vs a gated sweep); variants
 ## Tracker
 - [x] Reproduced headless: per physics step ms around a prop's first contact with the chassis (p99 / worst)
 - [x] Attributed: the swept-collision park (lost travel), not CPU
-- [ ] Fixed (the speed gate alone wedges drums, reverted)
+- [x] Exempting a touching prop from the sweep ruled out: the contact alone lets the truck sink 4–6 cm into it
+- [ ] Fixed (candidate d: split the world step near loose bodies)
 - [ ] The owner checks on Windows
 
 ## Decisions
 - none yet
 
 ## Open questions
-- The fix that keeps the sweep for the ARRIVAL (no wedge, no running-into) and drops only the repeat parks: in
-  `physics-engine.js`, exempt a debris body from the chassis' sweep (bullet flag, as debris.js does for bed cargo)
-  while it touches the chassis or on the step after the chassis parked, and wake props in the truck's path so the
-  contact forms at once. Measured in the probe (awake + guard): 0.2–0.9 steps lost per hit at 5–30 m/s (shipped
-  1.1–3.3), launch ≥ 1.0× (no running-into). The arrival step's own loss (up to 1 step) stays: Box3D does not resume a
-  parked step. Not yet run against lawn-knock. A lane can build it; no owner call needed unless the residual matters.
+- Why every repeat park is load-bearing (measured, lane c 12-09): after the arrival park the chassis and the drum have
+  a speculative contact at +0.5 cm, yet without the sweep the next step ends 5.5 cm deep, on the SAME shape pair. The
+  drum tips 14° in a step and the engine's contact is linearised at the step start, so the real overlap is missed.
+  Insensitive to contact stiffness (30 → 60 Hz) and solver substeps (4 → 16). The sweep is the only thing holding
+  non-penetration against a spinning light prop, so any rule that exempts one (touching / after a park / below a
+  speed) runs it over. Exempting only slow co-moving props (≤ 1.2 m/s relative incl. spin) is safe but removes nothing.
+- Candidate (d), measured as an env-switch experiment (`wip/bug-317/guard-and-split-experiment.patch`, harness
+  `wip/bug-317/wedge.mjs`): run the world step as 4 collide+solve passes of dt/4 (1 solver substep each), our forces
+  held over the frame as now. Nothing leaves the sweep; a park now costs ≤ dt/4, and the contact geometry is redone
+  4× as often. Lost steps per hit 0.00–0.79 (shipped 1.1–3.3), every prop launched ≥ 1.0×, drums pushed 8–21 m. Only
+  barrelPlastic 34 kg at 20 km/h ends 1.0 m out (main 2.3–2.8 m, already borderline there). Split 2: 0.8–2.2 lost.
+  To build it properly (not yet done): split only while a loose body is in the chassis' swept box (perf, and the
+  physics fingerprint unchanged); replay applied forces at BODY-LOCAL points; union the move events of all passes;
+  carry riders / project welds per pass; SUM contact impulses across passes for contactImpulseOn /
+  maxContactImpulse / staticSupports (damage, rim strikes, BUG-99 read whole-step impulses). Then lawn-knock,
+  cargo-park, fingerprint-physics, PERF budget.
 
 ## Files
 `src/physics-engine.js` · `src/debris.js` · `src/physics.js` · `test/prop-park.mjs` · `test/lawn-knock.mjs`
@@ -64,3 +75,6 @@ Probe: `node test/prop-park.mjs` (rainy-day: shipped vs a gated sweep); variants
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209083828-egal).
 - 2026-12-09: measured + attributed (lane c). 63df4298 speed-gated sweep reverted (lawn-knock red: wedge). Probe test/prop-park.mjs.
+- 2026-12-09: guard (touching / after a park) built 89d96fa5, reverted e27ba189: lost 0.05–0.93/hit but lawn-knock red
+  (barrelPlastic 34 kg 40 km/h worst step 0.822 > 0.689), drum 43 kg run over (pushed 0.8–1.0 m vs 15–19). Split-step
+  experiment best; see Open questions (d). Engine offers no per-shape sweep filter (custom filter also gates contacts).
