@@ -1,0 +1,31 @@
+---
+id: FEAT-380
+type: feature
+status: open
+severity: major
+opened: 2026-12-09
+source: owner, 2026-12-09 chat — "I had no idea how much time I had left at the end of that mission. I never saw a timer or anything. I think we should just put some sort of reminder in the mission card."
+relates: FEAT-326, DEC-511, BUG-316, src/job-card.js, src/main.js
+---
+lane: unplaced
+
+# FEAT-380: The final mission's card says how long is left
+
+## Next steps
+Queued in the main.js lane. First find what limits the blasting run (a deadline hour, a start window, a par?) and where the
+mission card is drawn while it runs.
+
+## Summary
+On the final mission (the blasting run, FEAT-326) the owner never saw how much time was left. Put a reminder on the mission
+card: the time it is due (and/or time left), in the same words other jobs use for due (`formatDue`), shown while the run is on.
+
+## Tracker
+- [ ] The limit found and named (deadline, window or par)
+- [ ] The running mission card shows it ("due 18:00", or time left) [DEFAULT words]
+- [ ] Smoke/pad check that the line is visible on the boss run
+
+## Files
+`src/job-card.js` · `src/main.js`
+
+## Log
+- 2026-12-09: minted from chat (the owner's final-mission run, seed 2549792254: difficulty "felt pretty good").
