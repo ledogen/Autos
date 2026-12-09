@@ -792,7 +792,7 @@ Dirty worktrees seen at the restart, not this session's, left alone: CarGame-bug
 Two lane slots. Each task is one fresh agent; the next starts when a slot frees. Land each green one the usual way (merge, gates,
 smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticket, update the inbox reply).
 - **Running now:** FEAT-373 economy (Sonnet, CarGame-feat363 :3924) · BUG-315 station driveway (Opus, CarGame-feat365 :3930).
-- **Slot A, main.js, serial, Sonnet:** FEAT-372 (time-skip preview + spoilage) → FEAT-377 (tire worn at 40 %) → FEAT-380 (boss run card shows time left) → BUG-316 (camp card
+- **Slot A, main.js, serial, Sonnet:** FEAT-372 (time-skip preview + spoilage) → FEAT-377 (tire worn at 40 %) → FEAT-381 (the scenario's `storyRoads` field in main.js, once the owner answers owed feat381-finish + feat381-story-road-load; design in the ticket, branch land/feat-381-scenario @ 6b516430) → FEAT-380 (boss run card shows time left) → BUG-316 (camp card
   B/A, handbrake leak) → BUG-318 (menu truck after a win) → FEAT-374 (doze throttle roll-off) → FEAT-375 (doze vignette) →
   FEAT-376 (run log with the save). Worktree CarGame-feat363 (:3924) once FEAT-373 lands, a fresh land/<ticket> branch off main each time.
 - **Slot B:** FEAT-378 stock by category and tier (Opus, after FEAT-373 lands: both edit data/shop-stock.js; CarGame-feat363) →
