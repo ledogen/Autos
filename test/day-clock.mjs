@@ -23,6 +23,7 @@
 //
 // Pure node: DaySystem's deps adapter is a counting stub — no THREE, no worldgen, no DOM.
 import { DaySystem, DAY_PARAMS, runState } from '../src/day.js'
+import { dozeRollStep } from '../src/day-params.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
