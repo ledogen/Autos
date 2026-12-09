@@ -12,8 +12,9 @@ lane: unplaced
 # BUG-317: A small freeze when a rigid-body prop touches the truck
 
 ## Next steps
-Two fixes tried and reverted (speed gate 63df4298, sweep guard 89d96fa5): both let a 34–43 kg drum be run over.
-Next: build the split step (Open questions, candidate d), measured best: 0.0–0.8 steps lost per hit, no new wedge.
+Candidate (d) built (lane c, 12-09): the world step runs as 4 passes while a loose body is near the chassis. Lost
+travel per hit 0.0–0.8 steps (main 1.1–3.9). Next: a browser count of how often it splits on a real drive (BROWSER
+JOB in the Log), then land, then the owner checks on Windows.
 
 ## Summary
 A micro-stutter when a loose rigid-body prop touches the truck, even body-to-body with no wheel involved. So the wheel path
@@ -45,7 +46,8 @@ Probe: `node test/prop-park.mjs` (rainy-day: shipped vs a gated sweep); variants
 - [x] Reproduced headless: per physics step ms around a prop's first contact with the chassis (p99 / worst)
 - [x] Attributed: the swept-collision park (lost travel), not CPU
 - [x] Exempting a touching prop from the sweep ruled out: the contact alone lets the truck sink 4–6 cm into it
-- [ ] Fixed (candidate d: split the world step near loose bodies)
+- [x] Fixed (candidate d: split the world step near loose bodies), headless
+- [ ] How often it splits over a real drive (playtest-bench --split, browser)
 - [ ] The owner checks on Windows
 
 ## Decisions
@@ -63,14 +65,21 @@ Probe: `node test/prop-park.mjs` (rainy-day: shipped vs a gated sweep); variants
   held over the frame as now. Nothing leaves the sweep; a park now costs ≤ dt/4, and the contact geometry is redone
   4× as often. Lost steps per hit 0.00–0.79 (shipped 1.1–3.3), every prop launched ≥ 1.0×, drums pushed 8–21 m. Only
   barrelPlastic 34 kg at 20 km/h ends 1.0 m out (main 2.3–2.8 m, already borderline there). Split 2: 0.8–2.2 lost.
-  To build it properly (not yet done): split only while a loose body is in the chassis' swept box (perf, and the
+  Built 12-09 (see Log): split only while a loose body is in the chassis' swept box (perf, and the
   physics fingerprint unchanged); replay applied forces at BODY-LOCAL points; union the move events of all passes;
   carry riders / project welds per pass; SUM contact impulses across passes for contactImpulseOn /
   maxContactImpulse / staticSupports (damage, rim strikes, BUG-99 read whole-step impulses). Then lawn-knock,
   cargo-park, fingerprint-physics, PERF budget.
 
+## Perf budget (headless, 12-09)
+Per step around a prop's first contact (wip/bug-317/probe.mjs, 4 props × 5–30 m/s, 3 reps): median 0.06–0.15 →
+0.08–0.22 ms, worst 0.69 → 0.78 ms; the engine step's own worst 0.03–0.06 → 0.08–0.16 ms. With nothing near: one
+box query per step, the step bit for bit main's (fingerprint-physics identical). Splits fire only with a loose body
+in the chassis' box grown by its travel + 0.25 m: on contact, a near pass, bed cargo dropped in or thrown out, a paper
+leaving the cab. How often on a real drive: the browser job.
+
 ## Files
-`src/physics-engine.js` · `src/debris.js` · `src/physics.js` · `test/prop-park.mjs` · `test/lawn-knock.mjs`
+`src/physics-engine.js` · `src/debris.js` · `src/physics.js` · `test/prop-park.mjs` · `test/lawn-knock.mjs` · `test/cargo-park.mjs` · `test/playtest-bench.mjs`
 
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209083828-egal).
@@ -78,3 +87,8 @@ Probe: `node test/prop-park.mjs` (rainy-day: shipped vs a gated sweep); variants
 - 2026-12-09: guard (touching / after a park) built 89d96fa5, reverted e27ba189: lost 0.05–0.93/hit but lawn-knock red
   (barrelPlastic 34 kg 40 km/h worst step 0.822 > 0.689), drum 43 kg run over (pushed 0.8–1.0 m vs 15–19). Split-step
   experiment best; see Open questions (d). Engine offers no per-shape sweep filter (custom filter also gates contacts).
+- 2026-12-09: (d) built e34b6011 (adapter only: forces replayed per pass at body-local points, move events per pass,
+  riders/welds per pass, contact impulses summed across passes in maxContactImpulse/contactImpulseOn; staticSupports
+  reads the last pass, it is geometry). Lost/hit 0.00–0.65 (main 1.49–3.88); drums pushed 8.5–28.9 m; barrelPlastic 34 kg
+  @20 km/h 1.0 m (main 2.8). lawn-knock green; cargo-park now a rate over 12 pile layouts (708406a1): 78.5 % vs main 81.3 %.
+  BROWSER JOB: `node test/playtest-bench.mjs --seeds=1 --drive=300 --split --fake-audio` (02ae5c43).
