@@ -128,6 +128,9 @@ let _b3 = null            // the loaded engine module — module-private, never 
 const WELD_SLOP = 0.01
 
 // maxContactImpulse's no-contact answer: shared and frozen, so a step with nothing touching allocates nothing.
+// BUG-317: after a swept-collision park, a dynamic body this close to a sweeper's shape (box to box) is the one it
+// parked against. Half B3_SPECULATIVE_DISTANCE (2 cm) beyond it: the sweep stops at the linear slop (5 mm).
+const GUARD_GAP = 0.03
 const NO_CONTACT = Object.freeze({ impulse: 0, point: null, normal: null })
 
 /**
@@ -187,6 +190,8 @@ export class PhysicsEngine {
     this._nextHandle = 1
     this._welds = new Map()                // weld joint → [handleA, handleB, B's position and rotation in A's frame] (destroyBody clears both)
     this._carriers = new Set()             // BUG-279: body records with riders (ride()): step() carries them through a swept-collision park
+    this._sweepers = new Set()             // BUG-317: dynamic bodies created as bullets (the chassis): step() guards their sweeps (_guardSweeps)
+    this._guardNext = new Set()            // _guardSweeps scratch
     this._heightfields = new Map()         // handle → b3HeightFieldData (owned, freed on destroy)
     this._meshDatas = new Map()            // handle → b3MeshData[] (owned, freed on destroy)
     // Hull data and the tire size hint live on the BODY RECORD, indexed by shape slot — they used
@@ -226,13 +231,74 @@ export class PhysicsEngine {
       rec.poseRev++
       // BUG-279: the move event holds the pose the step SOLVED, before the swept-collision park (measured: a parked
       // chassis' event is the full step, its GetTransform the park). A carrier keeps it for _carryRiders.
-      if (rec.riders) { rec.fullP[0] = ev.position[0]; rec.fullP[1] = ev.position[1]; rec.fullP[2] = ev.position[2]
+      if (rec.fullP) { rec.fullP[0] = ev.position[0]; rec.fullP[1] = ev.position[1]; rec.fullP[2] = ev.position[2]
         rec.fullQ[0] = ev.rotation[0]; rec.fullQ[1] = ev.rotation[1]; rec.fullQ[2] = ev.rotation[2]; rec.fullQ[3] = ev.rotation[3]
         rec.fullRev = rec.poseRev }
     }
     if (this._carriers.size) this._carryRiders()
+    if (this._sweepers.size) this._guardSweeps()
     if (this._welds.size) this._projectWelds()
   }
+
+  /**
+   * BUG-317: a bullet sweeps only for the ARRIVAL of a loose body, never against one it already touches.
+   *
+   * The chassis is a bullet so it cannot run into a barrel inside one step (a 34–43 kg drum wedged under the bumper
+   * without it). But the sweep parks the chassis at the moment of impact and drops the rest of its step, and against
+   * a body it touches it parks again every step: the contact solve leaves the two closer than the sweep's target
+   * separation, so the next sweep "hits" at once. Measured: 1.1–3.3 steps of travel lost per prop hit at 5–30 m/s,
+   * the truck standing still on screen (the owner's micro-stutter).
+   *
+   * Once a body is in contact, the engine's ordinary (speculative) contact already stops the two passing through
+   * each other inside the step, so the sweep is only doing harm. After each step, every dynamic body touching a
+   * sweeper is flagged a bullet for the next step (the engine never sweeps a bullet against a bullet, the lever
+   * debris.js pulls for bed cargo), and on a step the sweeper was parked, every dynamic body within GUARD_GAP of
+   * one of its shapes is flagged and woken too: that is the body it parked against, and their contact only begins
+   * next step. The flag drops the step the contact ends, so the next arrival is swept again.
+   *
+   * APPROXIMATION (flagged): the guard is per body, so while one chassis shape touches a prop, a second chassis
+   * shape closing on the same prop at more than one step's depth is not swept. And the arrival step's own park
+   * stays (up to one step of travel): the engine does not resume a parked step.
+   */
+  _guardSweeps () {
+    const next = this._guardNext
+    for (const s of this._sweepers) {
+      next.clear()
+      if (!this._contactsBuf) this._contactsBuf = _b3.createContactsBuffer()
+      const buf = _b3.getBodyContactData(this._contactsBuf, s.id)
+      const contact = this._contactScratch || (this._contactScratch = _b3.createContact())
+      for (let i = 0, n = _b3.getNumContacts(buf); i < n; i++) {
+        _b3.getContactAt(contact, buf, i)
+        const ha = this._shapeToHandle.get(this._shapeKey(contact.shapeIdA)), hb = this._shapeToHandle.get(this._shapeKey(contact.shapeIdB))
+        const o = this._dynamic.get(this._bodies.get(ha) === s ? hb : ha)
+        if (o && o !== s) next.add(o)
+      }
+      if (s.fullRev === s.poseRev) {
+        this._bodyXf(s)
+        const f = s.fullP, p = s.xfP
+        if (f[0] !== p[0] || f[1] !== p[1] || f[2] !== p[2]) {   // parked: the move event holds the solved pose
+          const box = this._qBox, cand = this._cand
+          this._qFilter.maskBits = GROUP_ALL
+          for (const sh of s.shapes) {
+            _b3.b3Shape_GetAABB(box, sh)
+            box[0] -= GUARD_GAP; box[1] -= GUARD_GAP; box[2] -= GUARD_GAP; box[3] += GUARD_GAP; box[4] += GUARD_GAP; box[5] += GUARD_GAP
+            cand.length = 0
+            _b3.b3World_OverlapAABB(this._world, box, this._qFilter, this._candCb)
+            for (const h of cand) {
+              const o = this._dynamic.get(h)
+              if (!o || o === s || next.has(o)) continue
+              next.add(o)
+              if (!_b3.b3Body_IsAwake(o.id)) _b3.b3Body_SetAwake(o.id, true)
+            }
+          }
+        }
+      }
+      for (const o of s.guarded) if (!next.has(o)) { s.guarded.delete(o); if (--o.sweepGuards === 0) this._applyBullet(o) }
+      for (const o of next) if (!s.guarded.has(o)) { s.guarded.add(o); if (o.sweepGuards++ === 0) this._applyBullet(o) }
+    }
+  }
+
+  _applyBullet (rec) { _b3.b3Body_SetBullet(rec.id, rec.bullet || rec.sweepGuards > 0) }
 
   /**
    * BUG-279: bodies riding a carrier lose the time the carrier's swept collision takes from it.
@@ -283,7 +349,7 @@ export class PhysicsEngine {
     if (r.carrier) { r.carrier.riders.delete(r); if (!r.carrier.riders.size) this._carriers.delete(r.carrier) }
     r.carrier = c
     if (!c) return
-    if (!c.riders) { c.riders = new Set(); c.fullP = [0, 0, 0]; c.fullQ = [0, 0, 0, 1]; c.fullRev = -1 }
+    if (!c.riders) { c.riders = new Set(); c.fullP ??= [0, 0, 0]; c.fullQ ??= [0, 0, 0, 1]; c.fullRev ??= -1 }
     c.riders.add(r); this._carriers.add(c)
   }
 
@@ -346,8 +412,13 @@ export class PhysicsEngine {
       isStatic: type === 'static', isDynamic: type !== 'static' && type !== 'kinematic',
       groups: [], reach: [], hulls: [], sizeR: [],
       xfP: [0, 0, 0], xfQ: [0, 0, 0, 1], xfRev: -1, poseRev: 0,   // poseRev: bumped whenever the pose may have changed
-      weldedTo: null, carrier: null, riders: null }   // Set of the handles welded to this one (createWeldJoint) — contactSphere's skipWeldedTo
+      weldedTo: null, carrier: null, riders: null,   // Set of the handles welded to this one (createWeldJoint) — contactSphere's skipWeldedTo
+      bullet, sweepGuards: 0 }                      // BUG-317: the bullet flag asked for, and how many sweepers guard it (_guardSweeps)
     this._bodies.set(handle, rec)
+    if (bullet && rec.isDynamic) {
+      rec.guarded = new Set(); rec.fullP = [0, 0, 0]; rec.fullQ = [0, 0, 0, 1]; rec.fullRev = -1
+      this._sweepers.add(rec)
+    }
     if (rec.isDynamic) this._dynamic.set(handle, rec)
     if (!rec.isStatic) this._movers.set(this._bodyKey(id), rec)
     this._rev++
@@ -376,6 +447,8 @@ export class PhysicsEngine {
     const mds = this._meshDatas.get(handle)
     if (mds) { for (const m of mds) _b3.b3DestroyMesh(m); this._meshDatas.delete(handle) }
     this.ride(handle, null)
+    if (rec.guarded) { for (const o of rec.guarded) if (--o.sweepGuards === 0) this._applyBullet(o); this._sweepers.delete(rec) }
+    if (rec.sweepGuards) for (const sw of this._sweepers) sw.guarded.delete(rec)
     if (rec.riders) { for (const r of rec.riders) r.carrier = null; rec.riders.clear(); this._carriers.delete(rec) }
     this._bodies.delete(handle)
     this._dynamic.delete(handle)
@@ -681,7 +754,7 @@ export class PhysicsEngine {
   isAwake (handle) { return _b3.b3Body_IsAwake(this._bodies.get(handle).id) }
   /** Toggle continuous (swept) collision against other dynamic bodies. A bullet never sweeps
    *  against another bullet — the lever debris.js flagCargo() pulls for cargo riding the truck. */
-  setBullet (handle, flag) { _b3.b3Body_SetBullet(this._bodies.get(handle).id, flag) }
+  setBullet (handle, flag) { const rec = this._bodies.get(handle); rec.bullet = flag; this._applyBullet(rec) }
   sleep (handle) { _b3.b3Body_SetAwake(this._bodies.get(handle).id, false) }
   wake (handle) { _b3.b3Body_SetAwake(this._bodies.get(handle).id, true) }
   /** Take a body out of the world — no contacts, no motion, its pose kept — or put it back. A body far
