@@ -463,7 +463,7 @@ export const OIL_CHANGE = { price: 4, hours: 0.5 }   // arc trial (owner, 2026-1
  *  old part off its partner, the new one on); a mounted tire is 2 hub; split or combine is 1 bead.
  *  The roadside has no bead tools: only the spare's hub swap (src/recovery.js). [DEFAULT] numbers,
  *  owner-approved. */
-export const BEAD = { price: 1, hours: 0.25 }   // arc trial (owner, 2026-11-24: "a tire change is like $3 in labor"): was 2
+export const BEAD = { price: 0.5, hours: 0.25 }   // FEAT-373 (DEC-657, owner 2026-12-09: a tire install is $2 in service fees all told): was 1, so a loose tire onto a corner is 2 HUB + 2 BEAD = $2 (was $3); arc trial (owner, 2026-11-24: "a tire change is like $3 in labor") had cut 2 to 1
 export const HUB = { price: 0.5, hours: 1 / 6 }   // arc trial (owner, 2026-11-24: "swapping corners is like $1"): was 1
 
 /** A part sold back to the shop fetches half its price × its condition (owner, 2026-10-20). */
