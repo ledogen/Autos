@@ -12,8 +12,7 @@ lane: unplaced
 # BUG-318: After a win, the menu truck keeps the expedition kit and rocks, and rocks back and forth forever
 
 ## Next steps
-Fixed on `land/bug-318-menu-truck-after-win`; the orchestrator runs the smoke step `menuWin`
-(`SMOKE_STEPS=menuWin node test/cdp-smoke.mjs`), then lands it.
+Take 2 on `land/bug-318-take2` (991b106c). BROWSER JOB: `SMOKE_STEPS=menuWin node test/cdp-smoke.mjs` from the worktree; green → land.
 
 ## Summary
 After beating the game, the menu truck (FEAT-365's menu world) still carries the run's bed cargo: the expedition kit plus rocks.
@@ -22,12 +21,15 @@ truck sits very heavy, and it rolls forward and back forever.
 
 ## Tracker
 - [x] Rocks never ride into the menu world (owner: "We don't need the rocks"): the menu show drops none onto a strapped load
-- [x] The kit stays in the bed on the post-win menu (owner: keep it "at least for the screen after you beat the game"); it
-      leaves when the menu does, so no game starts with it (before, it rode into every later game: nothing cleared it)
-- [x] The rocking explained and fixed: the show's 20 rocks (1 t) landed on the kit's bounding box, and a pile resting on a body
-      welded to the parked truck never settles. Headless (test/menu-truck-still.mjs, 30–60 s): kit + rocks crept 3.5–6.6 mm and
-      0.13–0.26° pitch, |v| up to 6.8 mm/s; kit alone and rocks alone 0.0 mm, 0.000°
-- [ ] Smoke step `menuWin`: menu after a win, kit aboard, no rocks, truck moves < 2 mm in 10 s, kit gone at the next start (written, not yet run)
+- [x] The kit stays in the bed on the post-win menu; it leaves when the menu does, so no game starts with it
+- [x] The rolling explained (take 2): back from a story run, story.exit()'s seat (no override, resolveSpawn on the menu seed)
+      was still routing when the menu rebuild set the menu override; `_menuWorld` read that override at the seat's END, so
+      the show started at the seed's spawn, ~1 km off. The menu seat then moved the truck out from under the fixed camera and
+      handed it back fresh: engine running, handbrake off (the held show never runs updateVehicle) → it crept, 10.3 m in 10 s
+      in the smoke, the camera left on empty ground (the blank fail screenshot). Fix: the flag comes from the override the
+      seat STARTED with. (Take 1's rocks-on-kit creep was real but mm: not this.)
+- [ ] Smoke step `menuWin`: the truck stands where the show began (< 0.25 m) and within 30 m of the menu place, still
+      (< 2 mm) from 10 to 20 s, no rocks, kit gone at the next start (written, not yet run)
 
 ## Files
 `src/main.js` · `src/stage.js` · `src/bed-cargo.js`
@@ -38,3 +40,5 @@ truck sits very heavy, and it rolls forward and back forever.
   `menu-truck-still`; fdbb82a0 smoke step `menuWin` + dev handle `__bossLoad`. Unverified: the smoke (Chrome). Open: why a pile on a
   welded load creeps at all (the boss run can still put slide rocks on the kit) is not investigated.
 - 2026-12-09: REVERTED from main (f258e4bd..9fcc24ad). In the real browser (smoke step menuWin on main, seed 3536081374) the menu truck MOVED 10.3 m in 10 s with the kit aboard and no rocks, where the headless sim measured mm. So the rocks on the kit were not the owner's rocking; the cause is still open. First read whether the menu show drives or reseats the truck on purpose (then the step's measure is wrong), else find the roll. Also carry the TDZ fix: `let _freight` must be declared above main.js's first top-level await (the physics engine), because the menu's buttons can call _hideMainMenu during the load (smoke step menuRace hit 'Cannot access _freight before initialization'). Patch: wip/bug318-tdz.diff in main's wip/. Failure snapshot: wip/smoke/fail-menuWin-2026-12-09T10-44-15-192Z/.
+- 2026-12-09: take 2, 991b106c on land/bug-318-take2: root is a seat race (Tracker), not the rocks. Carries take 1's rock skip,
+  kit removal, __bossLoad and the TDZ fix. Unverified: the smoke (Chrome).

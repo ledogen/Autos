@@ -2728,6 +2728,47 @@ const STEPS = [
     check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), '"end run": the run log did not download exactly one file (DEC-481)')
     check(await until(() => js('document.getElementById("main-menu").style.display === "flex"'), 3000) && !await saved(), '"end run": no main menu, or the save outlived the run')
   }],
+  ['menuWin', async () => {
+    // BUG-318: after a win the menu world (FEAT-365, the pinned seed: a plain URL) shows the boss's kit in the bed (the owner's
+    // easter egg), drops none of its bed rocks onto it, and the parked truck holds still; the next game starts without the kit.
+    await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
+    const mw = () => js('window.__menuWorld?.()')
+    check(await until(async () => (await mw())?.shown, 120000, 250), 'the menu world never showed')
+    await js(`(() => { const A = HTMLAnchorElement.prototype, click = A.click   // the run log's download at "end run" (as the endings step)
+      A.click = function () { if (!this.download?.startsWith('autos-run-')) click.call(this) } })()`)
+    await js('window.__settings.playedBefore = true')   // one hold skips the tutorial offer
+    await js('document.getElementById("mm-new").click()')
+    await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')
+    const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on")'
+    check(await until(() => js(live), 45000, 250), 'the run never went live (45 s × load)')
+    await skipAndReadLarry()
+    await js('window.__bossLoad()')   // what taking the boss run straps
+    check(await until(() => js('window.__cargo().freight?.key === "expeditionLoad"'), 5000), 'the boss load never strapped')
+    await js('window.__bossComplete()')
+    check(await until(() => js('document.getElementById("run-end").style.display === "block"'), 5000), 'no win card')
+    await js('document.getElementById("re-end").click()')
+    check(await until(async () => (await mw())?.shown, 120000, 250), 'the menu world never came back after the win')
+    check(await js('window.__cargo().freight?.key === "expeditionLoad"'), 'the kit did not ride into the menu after the win (the owner keeps it)')
+    // What the owner saw is the truck moving while the show holds it parked. The show moves it on purpose only in its first
+    // seconds (the 0.46 m drop onto the lift rock, the settle), all vertical; so: the truck must still stand where the show
+    // found it (a seat mid-show moved it ~1 km and handed it back running, BUG-318), and be dead still from 10 s to 20 s.
+    const showT = async () => (await mw())?.show?.t ?? 0
+    check(await until(async () => await showT() > 10, 60000, 250), 'the menu show never ran 10 s')   // past every rock's slot (2.2 + 20 × 0.2 s)
+    const s = await mw()
+    check(s.show.rocks === 0, `the show dropped ${s.show.rocks} rocks onto the kit`)
+    const a = await js('window.__car()')
+    check(await until(async () => await showT() > 20, 60000, 250), 'the menu show stalled')
+    const b = await js('window.__car()'), moved = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 1000
+    const off = Math.hypot(b.x - s.show.x0, b.z - s.show.z0), fromPlace = Math.hypot(b.x - s.place.x, b.z - s.place.z)
+    check(off < 0.25, `the truck stands ${off.toFixed(2)} m (plan) from where the show began with it (want < 0.25: no seat mid-show; the show ${fromPlace.toFixed(0)} m from the place, ${moved.toFixed(1)} mm in 10 s)`)
+    check(fromPlace < 30, `the show runs ${fromPlace.toFixed(0)} m from the menu place (want < 30: the show began on the menu seat)`)
+    check(moved < 2, `the menu truck moved ${moved.toFixed(1)} mm over 10 s of the show with the kit aboard (want < 2)`)
+    await js('document.getElementById("mm-new").click()')
+    await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')
+    check(await until(() => js('document.getElementById("main-menu").style.display === "none"'), 10000), 'the next game never left the menu')
+    check(await js('!window.__cargo().freight'), 'the next game started with the kit strapped in')
+    console.log(`  menuWin: the kit rode into the menu, no rocks on it, the show ${fromPlace.toFixed(1)} m from the place, the truck ${off.toFixed(3)} m off its start, moved ${moved.toFixed(2)} mm in 10 s; gone at the next start`)
+  }],
   ['opening', async () => {
     // FEAT-147: a new run starts PARKED AT THE BURGER JOINT, the firing's cards over a slow orbit of it with the sim held.
     // FEAT-184 (DEC-147): the intro ends on a card, play the tutorial or skip it. A later run (this browser played before,
