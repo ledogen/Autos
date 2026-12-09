@@ -1,6 +1,6 @@
 ---
 id: DEC-481
-status: standing
+status: superseded
 decided: 2026-11-21
 area: process
 governs: FEAT-242, FEAT-324, src/run-log.js, run log, tools/run-log-summary.mjs, BUG-199

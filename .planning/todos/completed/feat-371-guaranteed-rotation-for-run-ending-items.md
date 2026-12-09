@@ -1,7 +1,7 @@
 ---
 id: FEAT-371
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "perhaps certain items must come up once in three days or something. So maybe all-terrain tires, off-road suspension, lift kit, V6 engine."
@@ -59,3 +59,4 @@ days, how often each listed item is on a shelf, before and after.
   per item; items on some shelf in a 3-day window 23-26% before, 100% after. V6 (engineStock) NOT listed: it is an ALWAYS row (FEAT-325),
   on every shelf at all times, which DEC-655 ("not always in the auto shop") contradicts: owner call whether to move it out of ALWAYS.
   A shop that rotates in four items holds them ~37 h each, so a single-shop player sees ~2 extra items on average.
+- 2026-12-09: landed with the main-check (smoke 48 steps + pad-e2e green). The V6 is on the always-stocked list (FEAT-325) and stays out of the rotation until the owner answers card feat371-v6-always-or-rotation. Closed.

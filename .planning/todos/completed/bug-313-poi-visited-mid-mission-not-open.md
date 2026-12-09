@@ -1,7 +1,7 @@
 ---
 id: BUG-313
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "Visiting a POI mid-mission should immediately render that place open so the player can shop while they're there."
@@ -27,7 +27,7 @@ record of a visit. Leave alone any gate that belongs to the job's own destinatio
 ## Tracker
 - [x] The held state found and named (file:line), in the Log
 - [x] Arriving mid-job opens the place exactly as an arrival with no job does; the job is untouched
-- [ ] A check that fails on the old behaviour (a pure-node gate if the state is headless; else a smoke step the orchestrator runs)
+- [x] A check that fails on the old behaviour (a pure-node gate if the state is headless; else a smoke step the orchestrator runs)
 
 ## Files
 `src/main.js` · `src/map2d.js` · `src/poi.js`
@@ -47,3 +47,4 @@ record of a visit. Leave alone any gate that belongs to the job's own destinatio
   untouched. run-all --changed=src/main.js --serial: all 12 gates green. Smoke step (orchestrator, not yet in cdp-smoke): story run, take a
   fetch/pickup job whose pickup POI is a store or gas station, park in its spot; assert mission acquired (item held, state running) AND
   `serviceScreen.isOpen` (or `fuelStop.isOpen` at a pump) with no second brake pull.
+- 2026-12-09: orchestrator: the 'next stop' message no longer holds the brake where a pump or shop answers (ece96c28); smoke check (8cee2ff0) fails on the old main.js, passes on the fix. Landed with the main-check (smoke 48 steps + pad-e2e green). Closed.
