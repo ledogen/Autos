@@ -1,24 +1,20 @@
-// GATE (BUG-317, owner 2026-12-09: "a small freeze slash micro stutter when the truck interacts with a rigid body prop
-// … even when the rigid body just touched the truck body directly, not even when it went through the wheel path"):
+// RAINY-DAY (BUG-317, not a gate; owner 2026-12-09: "a small freeze slash micro stutter when the truck interacts with a
+// rigid body prop … even when the rigid body just touched the truck body directly"):
 //
 // The truck, speed held, drives at a SLEEPING knockable stood dead ahead on its centre line (the bumper hits it, no
-// wheel does), exactly as main.js _updateOrnaments stands one. Per physics step it records the wall time of the whole
-// step (debris pre-step, stepPhysics, rim strikes, damage) and the chassis' TRAVEL as a share of |v|·dt. The engine's
-// swept collision parks a bullet at the moment of impact and KEEPS its velocity, so a park is invisible to every
-// velocity check and shows only as lost travel: the truck stands still on screen.
+// wheel does), as main.js _updateOrnaments stands one. Per physics step it records the wall time of the whole step
+// (debris pre-step, stepPhysics, rim strikes, damage) and the chassis' TRAVEL as a share of |v|·dt. The engine's swept
+// collision parks a bullet at the moment of impact and KEEPS its velocity, so a park is invisible to every velocity
+// check and shows only as lost travel: the truck stands still on screen.
 //
-// Each case runs twice, interleaved: OLD (the chassis swept at every speed, as before the fix) and NEW (shipped:
-// swept only above physics.js CHASSIS_SWEEP_V). Measured 2026-12-09 (5 reps): OLD lost 1.1–3.3 steps of travel per
-// hit at 5–30 m/s on every prop, the worst step travelling 2–9 % of its length; wall time stayed ≤ 1 ms at contact
-// (median 0.1 ms) — the stutter is the park, not CPU.
+// SHIPPED (the chassis swept at every speed) vs GATED (an experiment patched in here: swept only above GATE_V m/s),
+// interleaved. Measured 2026-12-09: SHIPPED loses 1.1–3.3 steps of travel per hit at 5–30 m/s, worst step 2–9 % of
+// its length, while the step's wall time stays ≤ 2 ms (median 0.1 ms): the stutter is the park, not CPU. GATED loses
+// 0.00–0.33 below the gate, BUT without the sweep a mid-weight drum wedges under the bumper at 20 km/h
+// (test/lawn-knock.mjs: barrelPlastic 34 kg, worst step 0.48 m/s > the 0.28 bound; drumClosed 43 kg pushed 1.2 m, not
+// 10.6), so the gate alone is not the fix — see the BUG-317 ticket.
 //
-//   §1 below the sweep speed (5 and 8 m/s): NEW loses ≤ 0.5 steps per hit and is pushed ahead at ≥ 0.75× the truck's
-//      speed (no running into it); OLD is reported beside it.
-//   §2 above it (20 and 30 m/s): NEW is OLD — the sweep still stops the truck running into a 100 kg drum or crate
-//      (they leave at ≥ 1× the truck's speed; without the sweep a crate at 30 m/s left at 0.09×).
-//   §3 wall time per step around the contact: REPORT ONLY (wall clock is flaky on a shared machine).
-//
-// Run: node test/prop-park.mjs
+// Run: node test/prop-park.mjs [GATE_V=9]
 
 import fs from 'node:fs'
 import * as THREE from 'three'
@@ -39,6 +35,7 @@ const { DamageModel } = await import('../src/damage.js')
 const { knockMass } = await import('../src/poi.js')
 
 const DT = 1 / 60
+const GATE_V = +(process.argv.find(a => a.startsWith('GATE_V='))?.slice(7) ?? 9)
 let fails = 0
 const check = (label, ok) => { console.log(`${ok ? '[ ok ]' : '[FAIL]'} ${label}`); if (!ok) fails++ }
 for (const k of ['log', 'warn']) { const f = console[k]; console[k] = (...a) => { if (!String(a[0]).startsWith('Box3D: hull')) f(...a) } }   // the engine's hull-size note, on load
@@ -49,7 +46,7 @@ const flat = (cx, cy, cz, r) => cy < r ? [{ normal: new THREE.Vector3(0, 1, 0), 
 const fwd = new THREE.Vector3()
 const fwdSpeed = (vs) => vs.velocity.dot(fwd.set(0, 0, -1).applyQuaternion(vs.quaternion))
 
-/** One hit: the truck at `speed` into `key` 12 m ahead. old = the chassis swept at every speed (before BUG-317). */
+/** One hit: the truck at `speed` into `key` 12 m ahead. old = shipped; else the sweep gated at GATE_V. */
 async function hit (key, speed, old) {
   const engine = await createPhysicsEngine()
   const ground = engine.createBody({ type: 'static', position: { x: 0, y: -5, z: 0 } })
@@ -61,7 +58,7 @@ async function hit (key, speed, old) {
   vs.position.set(0, eq.bodyY, 0); vs.strutComp = [...eq.strutComp]
   vs.velocity.set(0, 0, -speed); vs.wheelOmega = [0, 1, 2, 3].map(() => speed / P.wheelRadius)
   const chassis = createVehicleChassis(engine, vs, P)
-  if (old) { const set = engine.setBullet.bind(engine); engine.setBullet = (h, f) => set(h, h === chassis ? true : f) }
+  if (!old) { const step = engine.step.bind(engine); engine.step = (...a) => { engine.setBullet(chassis, vs.velocity.length() > GATE_V); step(...a) } }
   const kind = `ornament:${key}`, still = { x: 0, y: 0, z: 0 }
   await debris.load(kind, spec(key))
   const half = debris.halfExtents(kind)
@@ -107,22 +104,22 @@ const pct = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.f
 const row = (key, speed, m, a) => console.log(`    ${key.padEnd(11)} ${String(speed).padStart(2)} m/s ${m}  lost ${a.lost.toFixed(2)} steps  worst step travels ${(100 * a.worst).toFixed(0).padStart(3)} %  launch ${a.launch.toFixed(2)}×v`
   + `  | step ms: before contact p50 ${pct(a.msPre, 0.5).toFixed(2)} max ${Math.max(...a.msPre).toFixed(2)}, contact ±4 p50 ${pct(a.ms, 0.5).toFixed(2)} max ${Math.max(...a.ms).toFixed(2)}`)
 
-console.log('§1 below the sweep speed: no park, still pushed')
+console.log('§1 below the gate: GATED loses no travel, still pushes')
 for (const key of ['campChair', 'bbqGrill', 'gnome', 'drumClosed', 'largeCrate']) for (const speed of [5, 8]) {
   const r = await run(key, speed)
   if (r.new.includes(null) || r.old.includes(null)) { check(`${key} at ${speed} m/s: the truck reached it`, false); continue }
   const o = agg(r.old), n = agg(r.new)
-  row(key, speed, 'OLD', o); row(key, speed, 'NEW', n)
-  check(`${key} at ${speed} m/s: ≤ 0.5 steps of travel lost per hit (${n.lost.toFixed(2)}; before the fix ${o.lost.toFixed(2)})`, n.lost <= 0.5)
+  row(key, speed, 'SHIPPED', o); row(key, speed, 'GATED  ', n)
+  check(`${key} at ${speed} m/s: ≤ 0.5 steps of travel lost per hit (${n.lost.toFixed(2)}; shipped ${o.lost.toFixed(2)})`, n.lost <= 0.5)
   check(`${key} at ${speed} m/s: pushed ahead at ≥ 0.75× the truck's speed (${n.launch.toFixed(2)})`, n.launch >= 0.75)
 }
 
-console.log('\n§2 above it: the sweep still stops the truck running into a drum or a crate')
+console.log('\n§2 above it: GATED is SHIPPED')
 for (const key of ['drumClosed', 'largeCrate']) for (const speed of [20, 30]) {
   const r = await run(key, speed)
   if (r.new.includes(null)) { check(`${key} at ${speed} m/s: the truck reached it`, false); continue }
   const o = agg(r.old), n = agg(r.new)
-  row(key, speed, 'OLD', o); row(key, speed, 'NEW', n)
+  row(key, speed, 'SHIPPED', o); row(key, speed, 'GATED  ', n)
   check(`${key} at ${speed} m/s: leaves at ≥ 1× the truck's speed (${n.launch.toFixed(2)})`, n.launch >= 1)
 }
 
