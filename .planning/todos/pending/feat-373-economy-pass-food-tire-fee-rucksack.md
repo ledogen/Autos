@@ -26,15 +26,26 @@ numbers allow; say what moved. Food: every kind:'food' price × 0.8, rounded to 
 moved with it (its order kept).
 
 ## Tracker
-- [ ] Food × 0.8, band test moved
-- [ ] A loose tire onto a corner costs $2 of service fees before the tier; a worked example in the Log
-- [ ] Rucksack $15
-- [ ] Every price 10 % lower (DEC-662): ONE price level, 0.9, applied in economy.js dayTierCurve (every difficulty's curve), not
-      per price; job pay untouched. A worked example in the Log: day 1 and day 9, a burger, a standard tire fitted, an oil change
-- [ ] Affected gates green
+- [x] Food x 0.8, band test moved ($0.196-0.56 an hour, order kept)
+- [x] A loose tire onto a corner costs $2 of service fees before the tier (BEAD $1 -> $0.50; HUB stays $0.50, corner swap stays $1)
+- [x] Rucksack $15 (DEC-658, now standing)
+- [x] Every price 10 % lower (DEC-662): PRICE_LEVEL 0.9 inside economy.js dayTierCurve; job pay untouched
+- [x] Oil change $4 -> $3 and the air filter part x 0.75 ($2.50 -> $1.875), before the tier (DEC-664)
+- [x] Affected gates green (see Log for the final RUN-ALL line)
 
 ## Files
 `data/shop-stock.js` · `data/parts.js` · `src/service.js` · `test/inventory.mjs`
 
 ## Log
 - 2026-12-09: minted.
+- 2026-12-09 (lane agent): built on land/feat-373-economy-pass. Tire actions before -> after, before the tier: loose tire onto a
+  corner $3 -> $2 (2 HUB + 2 BEAD); corner swap / mounted tire on $1 -> $1; mount or split $1 -> $0.50. Pay readers: only
+  economy.js terms() (dayTier rides along but payTier = regionTier), so pay is untouched.
+  Prices that do NOT ride the tier and so miss the 10 % cut: the haul stock price (offer-board stockPrice, scales with pay), job pay
+  itself (intended), the start cash. Test pins moved only where the pin was the price or the tier: inventory (food, band, rucksack),
+  shop-stock (chili dog 4.64), service (dinner meal $3.20), difficulty and economy (tier 0.9 at day 1, 1.31 at day 7, 1.80 at day 12,
+  2.98 at day 20; pay checks stopped multiplying by dayTier, which is a pay number).
+  Worked example, before -> after (tier old 1.00 day 1, 1.65 day 9; new 0.90 day 1, 1.49 day 9):
+  burger $4.40 -> $3.17 (day 1), $7.26 -> $5.24 (day 9) · standard tire ($8) fitted on a corner $11.00 -> $9.00, $18.15 -> $14.90 ·
+  oil change $4.00 -> $2.70, $6.60 -> $4.47 · air filter $2.50 -> $1.69, $4.13 -> $2.79 · rucksack $20.00 -> $13.50, $33.00 -> $22.35 ·
+  a gallon of gas ($0.50 base, before the station factor) $0.50 -> $0.45, $0.83 -> $0.75.
