@@ -1278,7 +1278,9 @@ const STEPS = [
     const dl0 = await js('window.__rlSaved.length')
     await js('document.getElementById("pm-save").click()')
     check(await until(() => js('document.getElementById("mm-continue").offsetParent !== null'), 5000), 'no continue button after save & exit')
-    check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), 'save & exit did not download exactly one run log (DEC-481)')
+    // FEAT-376 (DEC-659, superseding DEC-481): save & exit keeps the log with the save and downloads nothing
+    await sleep(1500)
+    check(await js(`window.__rlSaved.length === ${dl0}`), `save & exit downloaded a run log (DEC-659: the log stays with the save until the run's end): ${await js('window.__rlSaved.length') - dl0}`)
     await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6` })
     check(await until(() => js('window.__rsReady === true && document.getElementById("mm-continue")?.offsetParent != null'), 30000, 250), 'no continue button after the reload')
     await js('document.getElementById("mm-continue").click()')
