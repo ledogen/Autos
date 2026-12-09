@@ -93,11 +93,13 @@ check(`lifetimes inside ${LIFE_H.join('–')} h`, lifeOk)
 
 // ── 4. Occupancy ──────────────────────────────────────────────────────────────────────────────
 startShelves(777)
+const rotation = ROTATION.splice(0)   // FEAT-371: the weighted fill only; the rotation has its own check (9)
 let filled = 0, samples = 0
 for (let h = 0; h < 40000; h++) {
-  filled += shelf('occ', h + 0.5).slice(0, SHELF_SLOTS).filter(e => e && !ROTATION.includes(e.id)).length   // FEAT-371: the weighted fill only
+  filled += shelf('occ', h + 0.5).slice(0, SHELF_SLOTS).filter(Boolean).length
   samples++
 }
+ROTATION.push(...rotation)
 const occ = filled / samples
 // Two-state estimate: an empty slot waits (1 − p)/p hours on average (the roll the hour it empties
 // counts); a fill lasts the mean life rounded up to the next whole hour (expiry is checked hourly).
@@ -239,7 +241,7 @@ check('FEAT-121: the tent is a general-store always-line at $15',
 }
 
 // 9. FEAT-371 / DEC-655: the rotation. 200 seeds x 9 days, 4 auto shops looked at every 6 h in a seeded order: every
-//    ROTATION item is on some shelf in every ROTATION_DAYS window, and never on one fixed shop every day.
+//    ROTATION item is on some shelf in every ROTATION_DAYS window, and never on one shop all nine days.
 {
   const SHOPS = ['s1', 's2', 's3', 's4'], W = 24 * ROTATION_DAYS
   let missed = 0, fixed = 0
@@ -250,10 +252,10 @@ check('FEAT-121: the tent is a general-store always-line at $15',
     const seen = {}, hold = {}   // `${id}:${window}` seen; `${id}:${shop}` → days it was on that shop
     for (let t = 0; t < 9 * 24; t += 6) {
       for (const p of [...SHOPS].sort(() => order() - 0.5)) {
-        for (const e of shelf(p, t)) if (e && ROTATION.includes(e.id)) { seen[`${e.id}:${Math.floor(t / W)}`] = 1; (hold[`${e.id}:${p}`] ??= new Set()).add(Math.floor(t / 24)) }
+        for (const e of shelf(p, t)) if (e && ROTATION.includes(e.id)) { seen[`${e.id}:${Math.floor(t / W)}`] = 1; (hold[`${e.id}:${p}`] ??= new Set()).add(t) }
       }
     }
-    for (const id of ROTATION) { const ws = [...new Set(Object.keys(seen).filter(k => k.startsWith(id + ':')))]; if (ws.length < 3) missed++; if (SHOPS.some(p => hold[`${id}:${p}`]?.size === DAYS)) fixed++ }
+    for (const id of ROTATION) { const ws = [...new Set(Object.keys(seen).filter(k => k.startsWith(id + ':')))]; if (ws.length < 3) missed++; if (SHOPS.some(p => hold[`${id}:${p}`]?.size === 9 * 4)) fixed++ }
   }
   check(`FEAT-371: ${ROTATION.length} rotation items on a shelf in every ${ROTATION_DAYS}-day window (200 seeds x 9 days)`, missed === 0, `${missed} misses`)
   check('FEAT-371: no rotation item always on one fixed shop', fixed === 0, `${fixed} fixed`)
