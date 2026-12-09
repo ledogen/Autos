@@ -84,12 +84,10 @@ own windows, tuned to the census targets below). Every one of these is a slider 
 
 ## Decisions
 DEC-665 (this ruling), DEC-663 (V6 staple), DEC-653 (no turbo/supercharger), DEC-503 (rucksack always), DEC-511/530 (camp
-staples). Supersedes DEC-655.
+staples). Supersedes DEC-655. DEC-666 (storefront food: staples + pool).
 
 ## Open questions
-- Food at the general store and gas station: the owner's "others every other day" was read for the food vendor's menu only;
-  the general store's and gas station's food stays staple (the owner, earlier: "the can of beans, and the potato, bread, apples,
-  etc can always be available"). Owner to confirm.
+None open. Storefront food: DEC-666 (general store and gas station: staples plus a pool).
 
 ## Links
 FEAT-371 (rotation, superseded by T2), FEAT-137 (the shelf), FEAT-326 (the camp).
@@ -100,3 +98,4 @@ FEAT-371 (rotation, superseded by T2), FEAT-137 (the shelf), FEAT-326 (the camp)
 ## Log
 - 2026-12-09: minted from chat; owner picked the tiers, the regional guarantee, "same tiers, camp faster", food/4.10/tent
   placements and the tuned numbers.
+- 2026-12-09: storefront food settled (DEC-666): potato, apple, beans, bread, groceries staple at the general store; peanuts and candy bar at the gas station; the rest of their food in a pool.
