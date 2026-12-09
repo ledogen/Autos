@@ -20,8 +20,8 @@ On the final mission (the blasting run, FEAT-326) the owner never saw how much t
 card: the time it is due (and/or time left), in the same words other jobs use for due (`formatDue`), shown while the run is on.
 
 ## Tracker
-- [ ] The limit found and named (deadline, window or par)
-- [ ] The running mission card shows it ("due 18:00", or time left) [DEFAULT words]
+- [x] The limit found and named (deadline 21:18, DEC-527; the only readout was the 90 s countdown, DEC-528)
+- [x] The running mission card shows it: a "Due" row, "Day N, 9:18 pm" (formatDue), until the 90 s Clock row replaces it [DEFAULT words]
 - [ ] Smoke/pad check that the line is visible on the boss run
 
 ## Files
@@ -29,3 +29,4 @@ card: the time it is due (and/or time left), in the same words other jobs use fo
 
 ## Log
 - 2026-12-09: minted from chat (the owner's final-mission run, seed 2549792254: difficulty "felt pretty good").
+- 2026-12-09: built (land/feat-380-boss-time-left): _bossRows() in main.js adds `Due` = formatDue(deadlineH) while left > 90 s. Smoke box not run (DEC-630); orchestrator to eyeball on a boss run.

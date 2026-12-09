@@ -95,8 +95,6 @@ export const padOf = (b) => {
   const p = b.padVentura && padBByMotion() ? b.padVentura : b.pad   // DEC-465: a row whose pad half differs where B is by motion (Ventura Highway)
   return b.role == null ? p : p.replace(new RegExp(`\\b${NAMES[b.role]}\\b`, 'g'), NAMES[roleBtn(b.role)])
 }
-/** DEC-465: RB is still the handbrake (Professor). False elsewhere: RB is silent on a plain card. */
-export const padRbBrakes = () => roleBtn(5) === 5
 /** DEC-465: B is not the back / menu button (Ventura Highway: B upshifts, so it is back by motion and closes the pump). */
 export const padBByMotion = () => roleBtn(1) !== 1
 /** The button name of a driving role in the chosen layout — 'menu' (the side menu), 'brake' (handbrake / park tap) or 'throw' (the paper throw). */
@@ -202,7 +200,9 @@ for (const i of [13, 14]) delete MAP_KEYS[i]
 // screens). X goes silent with A. Unlike a menu the truck still drives — triggers, stick, RB, LB.
 // A card over the open map (the offer is shown on it) takes the map's bumpers too.
 const CARD_KEYS = { ...BUTTON_KEYS, 0: 'Enter', 1: 'Escape' }
-for (const i of [2, 12, 13, 14, 15]) delete CARD_KEYS[i]
+// BUG-316 (owner, 2026-12-09): RB is silent on a plain card in EVERY layout — it used to be Space (Professor's back), and that tap
+// also reached vehicle.js as a park-brake tap, so closing a card with RB un-latched the park brake and the truck rolled. A / B close it.
+for (const i of [2, 5, 12, 13, 14, 15]) delete CARD_KEYS[i]
 const CARD_MAP_KEYS = { ...CARD_KEYS, 4: 'q', 5: 'e' }
 // BUG-109 (owner, 2026-11-04): a card with tabs (the service shop) steps them on LB / RB — Q / E,
 // menu-nav.js — like the map's offers. Parked at the shop, the bumpers have no clutch or handbrake to work.
@@ -212,18 +212,17 @@ const CARD_TAB_KEYS = CARD_MAP_KEYS
 // Its D-pad is the card's highlight, never the drive layout's actions. Built per layout below (LAYOUT_KEYS).
 // The pump is open (pad.pumpActive): A is F, held to pump — parked at the pump, A has nothing to shift.
 // DEC-431: each layout's drive table is Professor's (BUTTON_KEYS) through its swap table; the pump and the result card
-// drive through it, so they are built from it. DEC-465: Professor's RB is Space on a card and on the result card; Ventura Highway's is silent.
+// drive through it, so they are built from it. DEC-465: Professor's RB is Space on the result card (BUG-316: not on a plain card); Ventura Highway's is silent on both.
 // The menu, card and map tables above are physical and the same in both layouts.
 const LAYOUT_KEYS = Object.fromEntries(Object.entries(PAD_LAYOUTS).map(([name, s]) => {
   const drive = Object.fromEntries(Object.keys({ ...BUTTON_KEYS, ...s }).map(i => [i, BUTTON_KEYS[s[i] ?? i]]).filter(([, k]) => k != null))
   // DEC-465: where RB no longer plays the handbrake (Ventura Highway) it is silent on a plain card, the result card's B is
   // back or the upshift by motion (poll: pad.atRest), the pump's B closes it (pad.pumpClose, null here) and its A stays the
   // handbrake (DEC-466: LT pumps, read in poll); the drive table's A is already Space.
-  const rbBrakes = (s[5] ?? 5) === 5, bBack = (s[1] ?? 1) === 1   // DEC-582: RB's drive role differs from B's (do not be late: RB upshifts, B is still back)
+  const bBack = (s[1] ?? 1) === 1   // DEC-582: RB's drive role differs from B's (do not be late: RB upshifts, B is still back)
   const result = { ...drive, 1: bBack ? 'Escape' : null }
   for (const i of [12, 13, 14, 15]) delete result[i]
   const card = { ...CARD_KEYS }
-  if (!rbBrakes) delete card[5]
   return [name, { aThrow: name === 'do not be late', drive, pump: { ...drive, ...(bBack ? {} : { 1: null }) }, result, card, byB: !bBack }]
 }))
 const NAV = [['ArrowUp', 12], ['ArrowDown', 13], ['ArrowLeft', 14], ['ArrowRight', 15]]

@@ -79,7 +79,7 @@ import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'
 import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
 import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
-import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padRbBrakes, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
+import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
 import { initTutGate, stepFor, allows, BETWEEN } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
@@ -128,7 +128,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
+import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
@@ -1438,9 +1438,11 @@ const _MACHINE_WORD = [
   [null, 'the rear springs are worn', 'the rear springs are badly worn'],
   [null, 'the front shocks are worn', 'the front shocks are badly worn'],
   [null, 'the rear shocks are worn', 'the rear shocks are badly worn'],
+  // FEAT-377 (owner, 2026-12-09): a tire at 40 % says so, a separate non-critical slot below flat/failed. Words [DEFAULT].
+  ...(_CORNER_NAME.map(c => [null, `the ${c} tire is worn`])),
 ]
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
-// re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks.
+// re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks · 19-22 tire worn (not critical).
 const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) || (i >= 9 && i <= 12 && l > 0)
 // DEC-287: #machine-word is the general alerts area. Every alert opens into `_alerts`, which shows ONE at a time, 2 s
 // each, round-robin. A machine word stays open ALERT_WORD_S (its old 4 s fade) or until its level falls back; "Wrong way.
@@ -1458,11 +1460,12 @@ function _machineWords () {
   const lv = (c) => c <= 0 ? 2 : c < KNOCK_FROM ? 1 : 0
   const cond = [damageModel.get('engine'), ...WHEEL_IDS.map(id => damageModel.get(id)), ...WHEEL_IDS.map(id => damageModel.get(id)),
     ...TIRE_IDS.map(id => damageModel.get(id)), damageModel.get('airFilter'), damageModel.get('oil'),
-    damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear')]
+    damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear'), ...TIRE_IDS.map(id => damageModel.get(id))]
   const now = [engineLevel(cond[0], KNOCK_FROM), ...WHEEL_IDS.map((id, i) => lv(cond[1 + i])),
     ...WHEEL_IDS.map((id, i) => cond[5 + i] <= 0.9 ? 1 : 0),
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
-    wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18])]
+    wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18]),
+    ...TIRE_IDS.map((id, i) => tireWornLevel(cond[19 + i]))]
   const steps = cond.map(stepOf)
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
@@ -3124,6 +3127,7 @@ function _buildBossWorld (center, radius) {
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
+  window.__bossLoad = () => _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // dev handle — the load _bossTake straps (BUG-318 smoke)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
@@ -4587,6 +4591,7 @@ function _bossRows () {
     rows.push({ label: 'Clock', what: `the crew calls it in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` })   // PLACEHOLDER words
   }
   // FEAT-342 (DEC-567): the box is plain text now (no tone, no struck-out row), so the charge's state rides the line itself.
+  if (left != null && left > BOSS_COUNT_S) rows.unshift({ label: 'Due', what: formatDue(_boss.deadlineH) })   // FEAT-380: the cut-off hour on the card all attempt long (the owner never saw a limit before the 90 s countdown); the courier's own words
   const n = bossSlide.charges
   const next = !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : 'ready · F / RB'
   rows.push({ label: 'Charges', what: next ? `${n} · ${next}` : `${n}` })
@@ -7977,7 +7982,7 @@ function _renderCampUI () {
   // (gamepad.js CARD_KEYS), while the drive's handbrake moves (DEC-431: A in Ventura Highway).
   const html = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h }
   // DEC-465: Ventura Highway's RB is silent on a card; its pad half is B (back).
-  const back = padRbBrakes() ? 'RB' : 'B'
+  const back = 'B'   // BUG-316: B on every layout; RB is silent on a card
   html('cp-break', st.moms || st.truck ? `${keycap('Space', back)}leave` : 'break camp')
   html('cp-cancel', `${keycap('Space', back)}abandon`)
   html('cp-sleep-back', `${keycap('Space', back)}back`)
@@ -10030,6 +10035,9 @@ function _showMainMenu () {
   if (_menuPinned && _worldInit && !_menuWorld) void applyWorldSeed(MENU_PLACE.seed)
 }
 function _hideMainMenu () {
+  // BUG-318: the boss run's load (strapped with no job, so nothing else clears it) rides into the menu after the run,
+  // the owner's easter egg, and leaves with the menu: no game starts with 300 kg of the last run's kit welded in.
+  if (_menuOpen && _freight?.key === BOSS_LOAD) { debrisSystem.remove([_freight.body]); _freight = null }
   _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
@@ -11089,7 +11097,10 @@ function _menuShow (on, dt) {
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
     _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
     const i = _show.rocks.length
-    if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
+    // BUG-318: no rocks onto a strapped load (the boss's kit after a win). They land on its bounding box, above the
+    // tarp and crates, and a pile resting on a body welded to the parked truck never settles: it crept 13 mm and rocked
+    // 0.26° in pitch over 60 s headless (test/menu-truck-still.mjs), where the kit alone or the rocks alone hold dead still.
+    if (!_freight && i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
   const lens = menuLensShiftMm(window.innerWidth, window.innerHeight, uiZoom())   // follows a resize and the UI size

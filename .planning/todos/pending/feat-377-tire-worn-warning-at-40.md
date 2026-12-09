@@ -23,11 +23,12 @@ main.js `_MACHINE_WORD`: the tire rows are [null, flat, failed], keyed to flat/f
 that is not critical (re-reports at each further 10 % lost, DEC-327), and stays below flat/failed in priority.
 
 ## Tracker
-- [ ] "the <corner> tire is worn" at 40 %, re-reported per 10 % lost; flat and failed unchanged
-- [ ] Smoke or gate check
+- [x] "the <corner> tire is worn" at 40 %, re-reported per 10 % lost; flat and failed unchanged
+- [x] Smoke or gate check
 
 ## Files
 `src/main.js`
 
 ## Log
 - 2026-12-09: minted from chat (the owner's day-9 run: rears at 45 %, no alert).
+- 2026-12-09: built on land/feat-377-tire-worn: slots 19-22 (worn, non-critical, level tireWornLevel in alerts.js); flat/failed untouched.
