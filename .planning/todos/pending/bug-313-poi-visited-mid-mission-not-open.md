@@ -25,8 +25,8 @@ Find every gate on `missionSystem.isOnJob()` / `missionSystem.state` that touche
 record of a visit. Leave alone any gate that belongs to the job's own destination (loading, delivery).
 
 ## Tracker
-- [ ] The held state found and named (file:line), in the Log
-- [ ] Arriving mid-job opens the place exactly as an arrival with no job does; the job is untouched
+- [x] The held state found and named (file:line), in the Log
+- [x] Arriving mid-job opens the place exactly as an arrival with no job does; the job is untouched
 - [ ] A check that fails on the old behaviour (a pure-node gate if the state is headless; else a smoke step the orchestrator runs)
 
 ## Files
@@ -42,3 +42,8 @@ record of a visit. Leave alone any gate that belongs to the job's own destinatio
   the hand-over and returns true, so a shop at that stop opens only on the next pull. That is the job's destination logic: left alone,
   owner's call. Nothing changed in src/. Needs the owner's exact repro (which place, which job, what showed).
 - 2026-12-09: minted from the tracker inbox (20261209072624-nqre).
+- 2026-12-09: fix ec6c434a (main.js): `_shopAfterHand` set when `_updateFetchPrompt` hands over on the pull; `_updateParkTriggers` then lets the
+  pump/shop branches answer (opening on the flag) and the pickup prompt / 4 s message step aside while a pump or shop is open or owed. Job logic
+  untouched. run-all --changed=src/main.js --serial: all 12 gates green. Smoke step (orchestrator, not yet in cdp-smoke): story run, take a
+  fetch/pickup job whose pickup POI is a store or gas station, park in its spot; assert mission acquired (item held, state running) AND
+  `serviceScreen.isOpen` (or `fuelStop.isOpen` at a pump) with no second brake pull.
