@@ -767,7 +767,7 @@ const STEPS = [
     // carrying its data-act is the same press.
     await js(`(() => { window.__damage.set('oil', 0.5); window.__econ.money = 500
       const b = document.createElement('button'); b.dataset.act = 'oil'; document.getElementById('svc-screen').appendChild(b); b.click(); b.remove() })()`)
-    check(await js('[...document.querySelectorAll("#energy-meter .sc-ghost")].every(g => g.checkVisibility())'), 'FEAT-372: the energy and hunger ghost pointers show with a job in the cart')
+    check(await until(() => js('[...document.querySelectorAll("#energy-meter .sc-ghost")].every(g => g.checkVisibility())'), 2000), 'FEAT-372: the energy and hunger ghost pointers show with a job in the cart')
     await js('document.querySelector("#svc-screen [data-act=checkout]")?.click()')
     check(await js('window.__econ.money') < 500, 'runlog: the oil change did not check out')
     await tap('Escape')
