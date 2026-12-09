@@ -13,8 +13,9 @@ lane: unplaced
 
 ## Next steps
 Candidate (d) built (lane c, 12-09): the world step runs as 4 passes while a loose body is near the chassis. Lost
-travel per hit 0.0–0.8 steps (main 1.1–3.9). Next: a browser count of how often it splits on a real drive (BROWSER
-JOB in the Log), then land, then the owner checks on Windows.
+travel per hit 0.0–0.8 steps (main 1.1–3.9). strike-hitch is RED at the wheel line (Open questions): main already loses
+2× the momentum bound there, and the park was spreading it over two steps. Orchestrator's call; then the browser
+split count (Log), land, and the owner checks on Windows.
 
 ## Summary
 A micro-stutter when a loose rigid-body prop touches the truck, even body-to-body with no wheel involved. So the wheel path
@@ -78,6 +79,17 @@ box query per step, the step bit for bit main's (fingerprint-physics identical).
 in the chassis' box grown by its travel + 0.25 m: on contact, a near pass, bed cargo dropped in or thrown out, a paper
 leaving the cab. How often on a real drive: the browser job.
 
+## strike-hitch at the wheel line (12-09, lane c, for the orchestrator)
+The 18 kg crate at the wheel line, 40 mph. Bound 2·m·v/M = 0.473 m/s, the gate allows 1.25× in ONE step.
+- main: 0.456 + 0.344 m/s over two steps; 0.920 m/s over the whole strike = 1.95× the bound. The step the nose meets it
+  is a park (it travels part of the step), so the crate stays ahead, and the tire punts it to 22 m/s.
+- split: 0.592 + 0.465 m/s; 0.956 m/s over the whole strike = 2.02× the bound. No park, so the truck travels the full
+  step and the front tire reaches the crate (crate left at 1.2 m/s, run over).
+- On both, the step the nose arrives the crate takes 2.6–3.6 kN·s against the ground in one step: the blade's bottom edge
+  is 0.49 m up, the crate 0.45 m, and at the wheel line the corner below the blade presses it into the road (BUG-108's
+  wedge, which the blade fixed at dead centre only: 0.89× there). The bound is right. Main passes because the park
+  smears the wedge over two steps. The fix is the nose corner (a collider shape, BUG-108 class), not the split.
+
 ## Files
 `src/physics-engine.js` · `src/debris.js` · `src/physics.js` · `test/prop-park.mjs` · `test/lawn-knock.mjs` · `test/cargo-park.mjs` · `test/playtest-bench.mjs`
 
@@ -92,3 +104,5 @@ leaving the cab. How often on a real drive: the browser job.
   reads the last pass, it is geometry). Lost/hit 0.00–0.65 (main 1.49–3.88); drums pushed 8.5–28.9 m; barrelPlastic 34 kg
   @20 km/h 1.0 m (main 2.8). lawn-knock green; cargo-park now a rate over 12 pile layouts (708406a1): 78.5 % vs main 81.3 %.
   BROWSER JOB: `node test/playtest-bench.mjs --seeds=1 --drive=300 --split --fake-audio` (02ae5c43).
+- 2026-12-09: run-all 53/55: cargo-bed control (unflagged rocks no longer escape: the split alone holds them, 0.2 vs
+  1.4 steps lost) → control runs with the split off (cc1473c7). strike-hitch red at the wheel line: see its section.
