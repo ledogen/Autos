@@ -55,6 +55,8 @@ let slipCtx = null
 // locked, the backtick toggle is inert and the panel + its canvases are force-hidden. StorySystem
 // flips this via setDebugLockout() on enter/exit. Assigned inside initDebug once the panel exists.
 let _debugLockout = false
+// BUG-314: the UI size's CSS zoom (FEAT-355), which every <body> child takes — the panel and the lists and tips it adds there.
+const _uiZoom = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1
 let _forceHideDebug = () => {}
 export function setDebugLockout (locked) {
   _debugLockout = locked
@@ -1070,11 +1072,11 @@ export function initDebug (params, callbacks = {}, options = {}) {
     }
     _tip.textContent = text
     _tip.style.display = 'block'
-    const w = _tip.offsetWidth, h = _tip.offsetHeight
+    const z = _uiZoom(), w = _tip.offsetWidth * z, h = _tip.offsetHeight * z   // BUG-314: placed in screen px, written in its own (zoomed) px
     let x = e.clientX - w - 14; if (x < 8) x = e.clientX + 14
     let y = e.clientY + 6;      if (y + h > window.innerHeight - 8) y = window.innerHeight - h - 8
-    _tip.style.left = x + 'px'
-    _tip.style.top  = y + 'px'
+    _tip.style.left = x / z + 'px'
+    _tip.style.top  = y / z + 'px'
   }
   const _hideTip = () => { if (_tip) _tip.style.display = 'none' }
   const addInfo = (ctrl, text) => {
@@ -1268,12 +1270,14 @@ export function initDebug (params, callbacks = {}, options = {}) {
     const reopening = optionMenu?._select === sel
     closeOptionMenu()
     if (reopening || sel.disabled) return
-    const r = sel.getBoundingClientRect()
+    // BUG-314: the list is a <body> child, so the UI size zooms it (index.html, FEAT-355) — its left/top are multiplied by the zoom.
+    // The select's rect is screen px: divide, or at 140 % the list opened off the right edge.
+    const r = sel.getBoundingClientRect(), z = _uiZoom()
     const menu = document.createElement('div')
     menu._select = sel
     Object.assign(menu.style, {
-      position: 'fixed', left: `${r.left}px`, top: `${r.bottom}px`, minWidth: `${r.width}px`,
-      maxHeight: `${Math.max(120, window.innerHeight - r.bottom - 8)}px`, overflowY: 'auto',
+      position: 'fixed', left: `${r.left / z}px`, top: `${r.bottom / z}px`, minWidth: `${r.width / z}px`,
+      maxHeight: `${Math.max(120, (window.innerHeight - r.bottom - 8) / z)}px`, overflowY: 'auto',
       zIndex: 10000, background: '#1f1f1f', border: '1px solid #555', borderRadius: '2px',
       font: '11px -apple-system, system-ui, sans-serif', color: '#ebebeb', userSelect: 'none',
     })
