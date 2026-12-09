@@ -4590,6 +4590,7 @@ function _bossRows () {
     rows.push({ label: 'Clock', what: `the crew calls it in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` })   // PLACEHOLDER words
   }
   // FEAT-342 (DEC-567): the box is plain text now (no tone, no struck-out row), so the charge's state rides the line itself.
+  if (left != null && left > BOSS_COUNT_S) rows.unshift({ label: 'Due', what: formatDue(_boss.deadlineH) })   // FEAT-380: the cut-off hour on the card all attempt long (the owner never saw a limit before the 90 s countdown); the courier's own words
   const n = bossSlide.charges
   const next = !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : 'ready · F / RB'
   rows.push({ label: 'Charges', what: next ? `${n} · ${next}` : `${n}` })
