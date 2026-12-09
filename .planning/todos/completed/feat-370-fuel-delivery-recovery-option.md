@@ -1,7 +1,7 @@
 ---
 id: FEAT-370
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "Let's add a third recover option that's cheaper than the other two that just fills your tank with gas"
@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-370: Fuel delivery, a third Recovery option
 
 ## Next steps
-A lane agent builds it in CarGame-feat366 (:3887); then the orchestrator runs the pictures and lands it.
+Landed 83a3401f; on 8002. The owner tunes deliveryFlat / deliveryMarkup on the debug sliders if wanted.
 
 ## Summary
 Out of fuel, the Recovery card offers a fuel delivery next to the two tows. A truck comes out, fills the tank where you
@@ -39,7 +39,7 @@ The delivery [DEFAULTS, the owner tunes them with sliders]:
 - [x] Price is below both tows at every distance and day tier (one pure-node check)
 - [x] Accepting it fills the tank, spends the money and the hours, and leaves the truck where it was
 - [x] Two-step confirm (DEC-450), run-log event, debug sliders
-- [ ] Pictures: the card with three options; the tank full after
+- [x] Pictures: the card with three options; the tank full after
 
 ## Decisions
 - 2026-12-09, owner: "Let's add a third recover option that's cheaper than the other two that just fills your tank with gas" (DEC-654).
@@ -50,3 +50,4 @@ The delivery [DEFAULTS, the owner tunes them with sliders]:
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209064002-s2mb).
 - 2026-12-09: built on land/feat-370-fuel-delivery (dd39815d): fuelDeliveryQuote (fuel-stop.js), deliveryFlat $2 / deliveryMarkup 1.25 (economy.js + sliders), card option + two-step confirm + `delivery` run-log event (main.js), gate cases in test/recovery.mjs. Pictures owed to the orchestrator.
+- 2026-12-09: smoke check added (ad92da03): offered dry, $12.74 vs tows $17.06 / $17.99, asked twice, paid, tank 16.5 gal, moved 0.00 m; the broke-down ending now names the delivery. Branch: affected gates 67/67 green, full smoke PASS 48 steps. Merged 83a3401f (tree identical to the branch), pad-e2e ALL OK, 8002 rebuilt. Pictures wip/feat-370/ (card-dry, confirm, card-after). Not wired: the tutorial drive's allow-list still offers only the shop tow. Closed.
