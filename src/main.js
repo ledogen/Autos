@@ -135,7 +135,7 @@ import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatt
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
-import { FuelStop, towPrice, towHours, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
+import { FuelStop, towPrice, towHours, fuelDeliveryQuote, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
 import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience, shopAmbienceAt } from './sample-audio.js'   // FEAT-344: the recorded takes
 import { makeBirdsFade, stepBirdsFade } from './birds-fade.js'
@@ -6707,6 +6707,15 @@ function _towTo (t, seat) {
 }
 // BUG-114: the seat is poi.js towSeat — a pump zone, a park box (FEAT-178: the shop's lift), or a keyless pad's
 // road-side strip, never the marker.
+/** FEAT-370 (DEC-654): the fuel delivery to the nearest seller's spot: free in the tutorial drive like the tows, never free
+ *  off a free tow (it does not use one up), and capped under the tows' full prices. */
+function _deliveryQuote (fuelTow, shopTow) {
+  const tier = economySystem.tierNow(), gal = RANGER_PARAMS.fuelTankGal - (vehicleState.fuel?.gal ?? 0)
+  const unit = RANGER_PARAMS.fuelPricePerGal * stationPriceFactor(worldSeed, fuelTow.q.id, econDay())   // the pump's price before the tier
+  const caps = [fuelTow, shopTow].filter(Boolean).map(t => towPrice(t.km, tier, ECONOMY_PARAMS))
+  const q = fuelDeliveryQuote(gal, unit, fuelTow, caps, tier, ECONOMY_PARAMS)
+  return _tutDrive() ? { ...q, price: 0 } : q
+}
 function _towToFuel () {
   const t = _towQuote(_FUEL_SELLER)
   if (t) _towTo(t, towSeat(t.q))
@@ -6844,6 +6853,7 @@ function _partActions (row) {
 }
 
 const _RC_LABEL = {
+  fuelDelivery: (o) => `fuel delivery, a full tank — $${formatMoney(o.tow.price)}`,
   towFuel: (o) => `tow to gas station · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
   towShop: (o) => `tow to service center · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
   tireService: (o) => `call a tire service — $${formatMoney(o.tow.price)}`,
@@ -6851,7 +6861,16 @@ const _RC_LABEL = {
 // FEAT-307 (DEC-450): a tow is asked for twice. The card's tow buttons only name the tow (`_rcAsk`); the card then shows its
 // price and time with "tow" and "back", and only "tow" calls it. Closing the card forgets the ask.
 let _rcAsk = null
+const _RC_WAIT = { tireService: 'to come out and fit it', fuelDelivery: 'for the truck to reach you' }   // FEAT-370 [DEFAULT] wording
 const _RC_GO = {
+  fuelDelivery: () => {   // FEAT-370 (DEC-654): the tank filled where it stands; the wait on the clock, the truck does not move
+    const q = _recoveryState().fuelDelivery, f = vehicleState.fuel
+    if (!q || !_pay(q.price)) return
+    runLog.on && runLog.event('delivery', { poiId: _nearestPoi(_FUEL_SELLER)?.q.id, km: q.km, gal: q.gal, price: q.price, hours: q.hours, wallet: economySystem.money() })
+    f.gal = RANGER_PARAMS.fuelTankGal; f.dry = false
+    _recoveryOpen = false
+    daySystem.advanceMinutes(q.hours * 60)
+  },
   towFuel: _towToFuel, towShop: _towToShop,
   tireService: () => {   // FEAT-162 amendment 5: fixed where it stands; the wait and the fitting on the clock
     const q = _recoveryState().tireService
@@ -6862,6 +6881,7 @@ const _RC_GO = {
   },
 }
 const _RC_ACT = {
+  fuelDelivery: () => { _rcAsk = 'fuelDelivery'; _updateRecovery() },
   towFuel: () => { _rcAsk = 'towFuel'; _updateRecovery() }, towShop: () => { _rcAsk = 'towShop'; _updateRecovery() },
   tireService: () => { _rcAsk = 'tireService'; _updateRecovery() },   // DEC-479: the tire service is asked for twice too
   towGo: () => { const go = _RC_GO[_rcAsk]; _rcAsk = null; go?.() },
@@ -6873,7 +6893,7 @@ function _recoveryState () {
   const fuel = vehicleState.fuel
   const owned = inventorySystem.list()
   const kit = owned.some(r => r.id === 'tirePlugKit')
-  const shopTow = _towQuote(_SERVICE_CENTER)
+  const shopTow = _towQuote(_SERVICE_CENTER), fuelTow = _towQuote(_FUEL_SELLER)
   return {
     dry: !!fuel?.dry && fuel.gal <= 0,
     gasCan: owned.some(r => r.id === 'emergencyGas' || r.gal > 0.05),
@@ -6884,7 +6904,8 @@ function _recoveryState () {
     collapsed: [0, 1, 2, 3].filter(i => damageModel.collapsed(i)),
     spares: owned.filter(r => r.id === 'spareTire' && (r.wheelCond ?? 1) > 0 && (!r.flat || kit)).length,
     money: economySystem.money(),
-    fuelTow: _towQuote(_FUEL_SELLER),
+    fuelDelivery: fuelTow && _deliveryQuote(fuelTow, shopTow),
+    fuelTow,
     shopTow,
     tireService: tireServiceQuote(damageModel, shopTow, economySystem.tierNow(), ECONOMY_PARAMS),
     atShop: _shopCures(),
@@ -6946,12 +6967,12 @@ function _updateRecovery () {
   if (!ask) _rcAsk = null
   const html = ask   // FEAT-307 [DEFAULT] wording
     ? `<div class="rc-head">${c.head}</div><div class="rc-dim">${_RC_LABEL[ask.act](ask)}</div>`
-      + `<div class="rc-dim">${formatGameDuration(ask.tow.hours)} ${ask.act === 'tireService' ? 'to come out and fit it' : 'on the hook'}</div>`   // DEC-479 [DEFAULT] wording
-      + `<button class="rc-opt" data-act="towGo">call the ${ask.act === 'tireService' ? 'tire service' : 'tow'} &mdash; $${formatMoney(ask.tow.price)}</button>`
+      + `<div class="rc-dim">${formatGameDuration(ask.tow.hours)} ${_RC_WAIT[ask.act] ?? 'on the hook'}</div>`   // DEC-479 [DEFAULT] wording
+      + `<button class="rc-opt" data-act="towGo">call the ${{ tireService: 'tire service', fuelDelivery: 'fuel delivery' }[ask.act] ?? 'tow'} &mdash; $${formatMoney(ask.tow.price)}</button>`
       + `<button class="rc-opt" data-act="towBack">back</button><div class="rc-dim">you have $${formatMoney(money)}</div>`
     : `<div class="rc-head">${c.head}</div>`
     + c.opts.filter(o => _RC_LABEL[o.act]).map(o => `<button class="rc-opt" data-act="${o.act}"${o.enabled ? '' : ' disabled'}>${_RC_LABEL[o.act](o)}</button>`
-      + `<div class="rc-dim">${formatGameDuration(o.tow.hours)} ${o.act === 'tireService' ? 'to come out and fit it' : 'on the hook'}</div>`).join('')
+      + `<div class="rc-dim">${formatGameDuration(o.tow.hours)} ${_RC_WAIT[o.act] ?? 'on the hook'}</div>`).join('')
     + (c.opts.length ? '' : '<div class="rc-dim">no tow can reach you here</div>')
     + `<div class="rc-dim">you have $${formatMoney(money)}</div>`
   if (card.dataset.html !== html) {   // repaint only on change: the poll is 10 Hz and buttons must stay clickable
@@ -10585,7 +10606,7 @@ function _runEndWhy (kind) {
   // What stranded it, and the cheapest of the Recovery card's cures: what the wallet fell short of — or, given up
   // on while the wallet covered it (FEAT-172), that it was there.
   const c = recoveryCard(_recoveryState()), o = c.cure
-  const words = { towFuel: 'the tow', towShop: 'the tow', tireService: 'the tire service', shopFix: 'the repair' }
+  const words = { fuelDelivery: 'the fuel delivery', towFuel: 'the tow', towShop: 'the tow', tireService: 'the tire service', shopFix: 'the repair' }
   return `<div class="re-why">${c.head} &mdash; ${o ? `${o.acts.map(a => words[a]).join(' and ')} ${o.acts.length > 1 ? 'came to' : 'was'} $${formatMoney(o.price)}`
     : 'no tow could reach you'}${o && runEconomy.money + 1e-9 >= o.price ? ', and you gave up' : `, you had $${formatMoney(runEconomy.money)}`}</div>`
 }

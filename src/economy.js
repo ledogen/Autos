@@ -203,6 +203,10 @@ export const ECONOMY_PARAMS = {
     // FEAT-162 amendment 5 (owner, 2026-11-05): the mobile tire service is the shop's parts + labor ×
     // this, plus towFlat, × dayTier; it waits as the tow from the nearest shop would (src/recovery.js).
     roadsideMarkup: 1.5,  // [DEFAULT]
+    // FEAT-370 (DEC-654): the fuel delivery: (call-out + a full tank at the nearest pump's price x markup) x dayTier,
+    // always a cent under the cheaper tow; waits as the fuel tow does. Day 1, a 16.5 gal fill is $2 + $8.25 x 1.25 = $12.31 [DEFAULT].
+    deliveryFlat:   2,    // $ call-out fee
+    deliveryMarkup: 1.25, // x the pump price of the gallons poured
 }
 
 // ── Pure functions ─────────────────────────────────────────────────────────────────────────
@@ -629,6 +633,8 @@ export class EconomySystem {
         f.add(ECONOMY_PARAMS, 'towBaseHours', 0, 6, 0.25).name('tow: base hours')
         f.add(ECONOMY_PARAMS, 'towHoursPerKm', 0, 3, 0.05).name('tow: hours per km')
         f.add(ECONOMY_PARAMS, 'roadsideMarkup', 1, 4, 0.05).name('tire service: × shop price')
+        f.add(ECONOMY_PARAMS, 'deliveryFlat', 0, 50, 0.5).name('fuel delivery: call-out $')
+        f.add(ECONOMY_PARAMS, 'deliveryMarkup', 1, 4, 0.05).name('fuel delivery: × pump price')
         f.close()
         return f
     }

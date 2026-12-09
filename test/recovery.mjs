@@ -32,6 +32,7 @@
 // Pure node: no THREE, no DOM.
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, plugTire, plugMethods, spareFitHours, swapCorners, swapCornerHours, fitRoadside, fieldRepair, pourCan } from '../src/recovery.js'
 import { REPAIR_CAP, PARTS, PATCH, HUB, BEAD } from '../data/parts.js'
+import { towPrice, towHours, fuelDeliveryQuote } from '../src/fuel-stop.js'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { InventorySystem } from '../src/inventory.js'
 import { PartsSystem } from '../src/parts.js'
@@ -235,6 +236,30 @@ check('into a full tank, nothing moves', pourCan(tank, 16.5, jc, can().index) ==
 const dry = { gal: 0, dry: true }
 check('a dry tank takes the rest', pourCan(dry, 16.5, jc, can().index) === 3 && !dry.dry && can().gal === 0)
 check('an empty can pours nothing', pourCan({ gal: 0, dry: true }, 16.5, jc, can().index) === 0)
+
+// ── 9. FEAT-370 (DEC-654): the fuel delivery — fills the tank in place, cures only 'dry', under both tows ──
+const dlv = { price: 12.3, km: 2, hours: 1, gal: 16.5 }
+c = recoveryCard({ ...base, dry: true, fuelDelivery: dlv })
+check('dry: the delivery is offered beside both tows, and is the cheapest cure', acts(c) === 'fuelDelivery,towFuel,towShop' && c.cure.acts.join() === 'fuelDelivery' && near(c.cure.price, 12.3))
+c = recoveryCard({ ...base, fuelDelivery: dlv })
+check('not dry: no delivery', !acts(c).includes('fuelDelivery'))
+c = recoveryCard({ ...base, dry: true, fuelDelivery: null })
+check('no seller known: no delivery', !acts(c).includes('fuelDelivery'))
+c = recoveryCard({ ...base, dry: true, seized: true, fuelDelivery: dlv })
+check('dry AND seized: the delivery cures dry only, the shop tow is the cure', c.cure.acts.join() === 'towShop')
+c = recoveryCard({ ...base, dry: true, rolled: 2, fuelDelivery: dlv })
+check('dry on its roof: the delivery does not set it up, the fuel tow does', c.cure.acts.join() === 'towFuel')
+c = recoveryCard({ ...base, dry: true, money: 12.3, fuelDelivery: dlv })
+check('the wallet covers only the delivery: it is the way out', !c.canEnd && c.opts[0].enabled && !c.opts[1].enabled)
+let worst = Infinity, n = 0, bad = 0
+for (let tier = 1; tier <= 5; tier++) for (const d of [0.5, 1, 2, 5, 10, 20, 30]) for (const shopKm of [0.5, 3, 30]) for (const f of [0.95, 1.05]) {
+  const ft = { km: d, hours: towHours(d, ECONOMY_PARAMS) }, caps = [towPrice(d, tier, ECONOMY_PARAMS), towPrice(shopKm, tier, ECONOMY_PARAMS)]
+  const q = fuelDeliveryQuote(16.5, RANGER_PARAMS.fuelPricePerGal * f, ft, caps, tier, ECONOMY_PARAMS)
+  worst = Math.min(worst, Math.min(...caps) - q.price); n++
+  if (!(q.price < Math.min(...caps) && q.price > 0 && q.hours === ft.hours)) bad++
+}
+check(`delivery price < both tows over ${n} cases (km 0.5-30, tiers 1-5); closest margin $${worst.toFixed(2)}`, !bad && worst > 0)
+check('day 1, 2 km, a full 16.5 gal tank: $12.31 against the $14 tow', fuelDeliveryQuote(16.5, 0.5, { km: 2, hours: 4 }, [14, 16], 1, ECONOMY_PARAMS).price === 12.31)
 
 console.log(fails ? `\n${fails} FAILED` : '\nrecovery gate: ALL OK')
 process.exit(fails ? 1 : 0)

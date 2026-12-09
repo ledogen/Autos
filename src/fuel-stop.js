@@ -131,6 +131,17 @@ export function towPrice (km, dayTier, params) {
     return Math.round((params.towFlat + params.towPerKm * km) * dayTier * 100) / 100
 }
 
+/**
+ * FEAT-370 (DEC-654): a fuel delivery fills the tank in place. (call-out + `gal` x the nearest seller's pump price,
+ * before the day tier, x a markup) x dayTier, held strictly below every price in `caps` (the tows' prices for the
+ * same spot) by a cent; `hours` and `km` are the fuel tow's, the truck drives the same distance and does not haul back.
+ */
+export function fuelDeliveryQuote (gal, unitPrice, fuelTow, caps, dayTier, params) {
+    const raw = Math.round((params.deliveryFlat + gal * unitPrice * params.deliveryMarkup) * dayTier * 100) / 100
+    const price = Math.max(0, Math.min(raw, ...caps.map(c => Math.round((c - 0.01) * 100) / 100)))
+    return { price, km: fuelTow.km, hours: fuelTow.hours, gal }
+}
+
 /** Hours on the clock a tow of `km` costs. */
 export function towHours (km, params) {
     return params.towBaseHours + params.towHoursPerKm * km

@@ -60,6 +60,7 @@ export const PLUG_H = { pump: 2, compressor: 0.5 }          // the whole stop, b
  *   flats, collapsed          corner indices (0=FL 1=FR 2=RL 3=RR): the flat tires, the collapsed wheels
  *   spares                    mounted tires aboard that can go on (a sound wheel; air, or a plug kit for it)
  *   money                     the wallet
+ *   fuelDelivery              { price, km, hours } of a fill-in-place, cheaper than both tows, or null
  *   fuelTow, shopTow          { price, km, hours } to the nearest gas station / service center, or null
  *   tireService               tireServiceQuote(), or null
  *   atShop                    parked at a service center: { seized, wheel }, the least its bench or shelf
@@ -81,6 +82,7 @@ export function recoveryCard (s) {
   // only the wheels — and a tow truck sets a rolled truck back on its wheels wherever it takes it.
   const opts = []
   const opt = (act, tow, cures) => opts.push({ act, tow, cures, enabled: s.money + 1e-9 >= tow.price })
+  if (s.dry && s.fuelDelivery) opt('fuelDelivery', s.fuelDelivery, ['dry'])   // FEAT-370 (DEC-654): the tank only, the truck stays
   if (s.dry && s.fuelTow) opt('towFuel', s.fuelTow, ['dry', 'rolled'])
   // Parked at the shop already, the "tow" there is 0 km and cures nothing but a roll; its own bench and
   // shelf are the cure [DEFAULT — the orchestrator's reading of the owner's rule, 2026-11-06; the owner can
