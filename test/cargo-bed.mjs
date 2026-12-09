@@ -15,7 +15,9 @@
 // the bed stays a plain body, so the truck still sweeps against anything on the road ahead.
 //
 // Three checks:
-//   (1) CONTROL — without beforeStep the rocks DO escape at 60 mph (the gate can see the bug).
+//   (1) CONTROL — without beforeStep, and without the BUG-317 split step, the rocks DO escape at 60 mph (the gate
+//       can see the bug). The split step alone also holds them (measured: no escape in 6 s, 0.2 steps of travel lost
+//       vs 1.4), since a park then costs a quarter step: the control turns it off to keep seeing the park.
 //   (2) STRAIGHT — 60 mph, straight line, six rocks: none leaves the bed.
 //   (3) SLALOM — 60 mph with a steering wiggle (the owner's repro), and 78 mph: none leaves the bed.
 //
@@ -72,6 +74,7 @@ async function drive ({ speed, amp = 0, period = 1.2, seconds = 6, rocks = 6, fl
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]
   P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
   const engine = await createPhysicsEngine()
+  if (!flagCargo) engine._looseNearSweeper = () => false   // the control: the bare park (see the header)
   const ground = engine.createBody({ type: 'static', position: { x: 0, y: -5, z: 0 } })
   engine.addBox(ground, { x: 3000, y: 5, z: 3000 }, { friction: 0.9, group: GROUP_TERRAIN })
 
