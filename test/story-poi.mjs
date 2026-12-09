@@ -106,7 +106,11 @@ const W = makeWorld(C.x, C.z, R)
 {
     const p = RANGER_PARAMS
     const edgeLat = (p.roadHalfWidth ?? 5) + (p.roadShoulderWidth ?? 2.5)
-    const lats = [-edgeLat, -edgeLat * 0.6, 0, edgeLat * 0.6, edgeLat]
+    // BUG-315: the outer probes sit 1 cm INSIDE the shoulder edge. Offset along the polyline's chord normal, a probe ON the
+    // edge resolves up to a few mm past it on a bend (seed 6 (3193.6, 109.8): 7.5014 m), where a lay-by pad's feather
+    // already starts (dom 1.4e-6, 0.6 µm): the shoulder unmoved, the probe off it.
+    const edgeIn = edgeLat - 0.01
+    const lats = [-edgeIn, -edgeLat * 0.6, 0, edgeLat * 0.6, edgeIn]
     const probes = []
     const mouthR = PAD_RIM_HOLD + (p.roadShoulderWidth ?? 2.5)
     const inMouth = (x, z) => W.poi.list().some(q => q.drive && driveAt(q, x - q.x, z - q.z, false).sd <= mouthR)
@@ -121,7 +125,7 @@ const W = makeWorld(C.x, C.z, R)
             const tx = dx / L, tz = dz / L
             for (const lat of lats) {
                 const x = b.x + tz * lat, z = b.z - tx * lat
-                probes.push([x, z]); shoulder.push(Math.abs(lat) === edgeLat && inMouth(x, z))
+                probes.push([x, z]); shoulder.push(Math.abs(lat) === edgeIn && inMouth(x, z))
             }
         }
     }
