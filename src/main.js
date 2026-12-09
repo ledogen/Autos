@@ -6304,7 +6304,8 @@ let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just t
 let _shopAfterCard = false   // BUG-195: parked through a result card, the shop owed once it is put away
 
 // FEAT-102: the fetch prompts. "park to acquire mission item" in reach of the pickup; after the
-// latch, "get back to …!" for FETCH_HOME_MSG_S. Returns true when it owns the prompt this poll.
+// latch, "get back to …!" for FETCH_HOME_MSG_S. Returns 'pickup' while the park prompt is up, 'msg' while the message shows
+// (BUG-313: the message only says it; it holds no brake where a pump or shop answers), else false.
 // FEAT-89: a multi-drop's stop short of the last works the same way — "park to hand it over",
 // then "next stop: …!".
 let _fetchHomeMsg = null, _fetchHomeUntil = 0
@@ -6326,12 +6327,12 @@ function _updateFetchPrompt (poiEl, pulled) {
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
       if (poiEl) { poiEl.style.display = 'block'; _hudHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
-      return true
+      return 'pickup'
     }
   }
   if (_fetchHomeMsg && now < _fetchHomeUntil && missionSystem?.state === 'running') {
     if (poiEl) { poiEl.style.display = 'block'; _hudText(poiEl, _fetchHomeMsg) }
-    return true
+    return 'msg'
   }
   _fetchHomeMsg = null
   // Away from the pickup the fetch has nothing to say, and the brake falls through to the pump,
@@ -7065,9 +7066,10 @@ function _updateParkTriggers (zParked = false) {
   // is the only thing the brake means there. The item is acquired the instant the brake latches
   // (owner, 2026-10-08), then the prompt sends you home for a few seconds.
   // BUG-313: after a hand-over the stop's own pump / shop answers, so the pickup's prompt and its 4 s message step aside.
-  const _fetchHeld = _updateFetchPrompt(poiEl, pulled)
-  if (_shopAfterHand && !_pumpInReach() && !_serviceInReach()) _shopAfterHand = false   // no shop at this stop
-  if (_fetchHeld && !_shopAfterHand && !fuelStop.isOpen && !serviceScreen.isOpen) {
+  const fetchSays = _updateFetchPrompt(poiEl, pulled)
+  const placeAnswers = fuelStop.isOpen || serviceScreen.isOpen || !!_pumpInReach() || !!_serviceInReach()
+  _shopAfterHand &&= placeAnswers   // no pump or shop at this stop
+  if (fetchSays === 'pickup' || (fetchSays === 'msg' && !placeAnswers)) {
     damageScreen.blocked ||= poiEl?.style.display === 'block'   // at the pickup: the brake is the fetch's
     if (campRow) campRow.style.display = 'none'
     return

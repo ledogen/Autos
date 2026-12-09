@@ -1558,7 +1558,9 @@ const STEPS = [
         check(plan.pickup, `BUG-313: the planned fetch's pickup is not the shop: ${JSON.stringify(plan)}`)
         await seat(p.x, p.z, p.h)   // far from the giver: out of the start zone, the job runs
         check(await until(() => js('window.__mission().state === "running"'), 5000), `BUG-313: the fetch never ran: ${await js('window.__mission().state')}`)
-        await park(true)
+        await frames(10, 300)
+        // The seat's own latch may already be the pull (the truck lands parked in the spot); if not, pull once.
+        if (await js('window.__mission().leg') === 0) await park(true)
         check(await until(() => js('window.__mission().leg === 1 && document.getElementById("svc-screen").checkVisibility()'), 2000),
           `BUG-313: one pull at a pickup that is a shop: ${await js(`JSON.stringify({ leg: window.__mission().leg, state: window.__mission().state, shop: document.getElementById('svc-screen').checkVisibility(), prompt: document.getElementById('poi-prompt')?.textContent.trim().slice(0, 60) })`)}`)
         if (process.env.BUG313_SHOTS) { mkdirSync(process.env.BUG313_SHOTS, { recursive: true }); await sleep(500)
