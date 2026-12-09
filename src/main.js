@@ -3127,7 +3127,6 @@ function _buildBossWorld (center, radius) {
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
-  window.__bossLoad = () => _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // dev handle — the load _bossTake straps (BUG-318 smoke)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
