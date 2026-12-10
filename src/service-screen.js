@@ -396,7 +396,7 @@ export class ServiceScreen {
     switch (b.dataset.act) {
       case 'close': this.leave(); return
       case 'jobs': this.leave(() => this.openJobs()); return
-      case 'checkout': if (s.checkout()) this._left(); break
+      case 'checkout': if (s.checkout()) { this.paths.shop = []; this._left() } break   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
       case 'discard': s.discard(); this.paths.shop = []; this._left(); break
       case 'unqueue': this.note = s.remove(+b.dataset.line); if (/^\d+$/.test(this.paths.shop?.[0] ?? '') && !s.stock()[+this.paths.shop[0]]) this.paths.shop = []; break   // FEAT-384: the list's open row stays (× is the cart's); only a shelf slot that is gone has no row to keep
       case 'tab': this.tab = b.dataset.tab; break
