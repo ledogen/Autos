@@ -11472,7 +11472,6 @@ function loop (t) {
   // near-boundary pulse runs at a rate a 10 Hz poll would stutter).
   _updateRankTimer()
   _updateJobDue()
-  _updateJobPromise()   // R-17: the reward / deed lines, colored live
 
   // FEAT-22: water submersion flag — CG vs the local water surface (pond plane). Once per render
   // frame (not per physics substep): v1 only SETS the flag; nothing in stepPhysics consumes it yet.
@@ -11946,6 +11945,7 @@ function loop (t) {
     // or the current job, so the SM-INV-3 running surface above stays clean.
     _syncRules()   // FEAT-296: the rules in play follow the run (Classic outside it and in its tutorial)
     _renderRunHud()
+    _updateJobPromise()   // R-17: the reward / deed lines (PERF-56 MAIN-04: the line changes once a second; 10 Hz)
     _checkEdge()   // FEAT-154: past the barricades, fade and come back in
     _updateBarricades()   // …and the rows near the truck are loose bodies
     _updateOrnaments()    // FEAT-149: so are the lawn ornaments
