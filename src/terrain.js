@@ -653,7 +653,7 @@ export class TerrainSystem {
      * Used by RoadMeshSystem.syncToChunkRing() to co-locate road tile lifetime with
      * terrain chunk lifetime (SURF-01 streaming lifecycle).
      *
-     * @returns {Set<string>}
+     * @returns {Map<string, {cx:number, cz:number}>} the live chunk map — read-only for the caller
      */
     /** BUG-164: is the ground under (wx, wz) a built chunk mesh? What stands on it draws only then. */
     hasChunkAt(wx, wz) {
@@ -661,7 +661,7 @@ export class TerrainSystem {
     }
 
     getActiveChunkKeys() {
-        return new Set(this._chunkMap.keys())
+        return this._chunkMap   // PERF-56 WORLD-03: the live Map itself (has / size / values().cx,cz), not a per-frame copy of its keys
     }
 
     /**
