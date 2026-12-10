@@ -89,6 +89,11 @@ The 18 kg crate at the wheel line, 40 mph. Bound 2·m·v/M = 0.473 m/s, the gate
   is 0.49 m up, the crate 0.45 m, and at the wheel line the corner below the blade presses it into the road (BUG-108's
   wedge, which the blade fixed at dead centre only: 0.89× there). The bound is right. Main passes because the park
   smears the wedge over two steps. The fix is the nose corner (a collider shape, BUG-108 class), not the split.
+- Owner 12-10 ("Yes, extend the blade to the corners, then land"), built and measured (4540c4c8, reverted 450ece09):
+  the collider blade already spans the full width at 0.49 m; the drawn corners only drop 3.5 cm (ranger.py BUMP_FLARE),
+  to 0.455 m at the tip, still above a 0.45 m crate. Result unchanged: 0.592 m/s. Corners dropped 7 cm (0.42 m):
+  0.513. Whole blade edge at 0.455 m (3.5 cm below the drawn centre): 0.359 (0.76×), all four cases green. So
+  matching the drawn bumper does not fix it; any fix puts the collider below the drawn bumper. Back to the owner.
 
 ## Files
 `src/physics-engine.js` · `src/debris.js` · `src/physics.js` · `test/prop-park.mjs` · `test/lawn-knock.mjs` · `test/cargo-park.mjs` · `test/playtest-bench.mjs`
