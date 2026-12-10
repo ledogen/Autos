@@ -56,3 +56,7 @@ BUG-320 (the ribbon this draws), BUG-315 (`test/bug315-shots.mjs`, the jank site
 
 ## Log
 - 2026-12-09: minted from the owner's request.
+- 2026-12-10: dither built (97ed5853): driveRibbon returns per-vertex `edge`, main.js draws with `terrain.driveMaterial`.
+  Physics fingerprint ALL IDENTICAL to main; driveway collider positions+indices hash identical (27 ribbons). Affected gates
+  (163, serial) log: CarGame/wip/feat-383/run-all.log. Shots: `tools/chrome-slot.sh node test/bug315-shots.mjs --only=jank
+  --seed=3743571790 --port=<p> --out=CarGame/wip/feat-383/<before|after>` from main / this branch. Look unverified.
