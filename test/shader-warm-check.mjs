@@ -40,9 +40,11 @@ const tap = async k => { await key(k, true); await sleep(150); await key(k, fals
 const hold = async (k, ms) => { await key(k, true); await sleep(ms); await key(k, false) }
 
 // Programs seen so far, by name|cacheKey (a variant is a new key under the same name).
-const PROGS = `(() => (window.__renderer().info.programs ?? []).map(p => (p.name || '?') + '|' + p.cacheKey))()`
+// Most materials are unnamed, so the label falls back to the key's shader id and its customProgramCacheKey (its last field).
+const PROGS = `(() => (window.__renderer().info.programs ?? []).map(p => { const k = p.cacheKey.split(',')
+  return [p.name || k[0] + (k.at(-1) ? ':' + k.at(-1).slice(0, 40) : ''), p.cacheKey] }))()`
 const seen = new Set()
-const fresh = async () => { const n = []; for (const k of await js(PROGS)) if (!seen.has(k)) { seen.add(k); n.push(k.split('|')[0]) } return n }
+const fresh = async () => { const n = []; for (const [label, k] of await js(PROGS)) if (!seen.has(k)) { seen.add(k); n.push(label) } return n }
 const byName = a => Object.entries(a.reduce((m, k) => (m[k] = (m[k] ?? 0) + 1, m), {})).map(([k, v]) => `${k}×${v}`).join(', ')
 const streamed = () => until(() => js('(T => T._pendingWorker.size === 0 && T._pendingQueue.length === 0)(window.__terrain())'), 30000, 500)
 
