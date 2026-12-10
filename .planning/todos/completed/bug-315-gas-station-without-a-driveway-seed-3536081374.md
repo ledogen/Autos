@@ -1,7 +1,7 @@
 ---
 id: BUG-315
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "the large station that also sells food, has a really messed up driveway. I wish that POI was set back from the road and had a driveway connecting it in because it's really hard to use that gas pump, especially if you're coming in from the uphill side. I almost flipped my truck. That's the main type of bug that driveways are supposed to fix."
@@ -88,3 +88,4 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   re-baselined (AT / KM / CROW from its --free walk; PASS). Its joint is set back 8 m and angled -30°, Larry's 4.67 m / -30°:
   bee5ccea the firing smoke checks the truck is IN the joint's strip (was: within 8 m of the pad's centre). Browser unrun.
 - 2026-12-09 (lane c): RUN-ALL (everything vs main, serial): all 50 gates green ✓. Browser (smoke + pad-e2e) unrun: the orchestrator's.
+- 2026-12-09: LANDED c1496b59 (DEC-673: set-backs as a siting option everywhere, POIs re-pick; local search over set-back 3-8 m, slide ±4 m, pad yaw 0/±15/±30°; lay-by kept on roads under 3.5 % grade; cap 3 m). Lay-bys 207 → 155 of 312 (12 seeds), pool 928 → 1025, 53 pads angled; POI build 0.37 → 1.66 s per region at story entry. Tutorial seed provisionally 3086786342 (DEC-674 draft, owner drives it). Main-check: 50 gates green, smoke PASS 49 steps (after 8b425012, a runlog race), pad-e2e ALL OK. 8002 rebuilt.
