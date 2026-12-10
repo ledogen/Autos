@@ -61,8 +61,9 @@ export const POI_PARAMS = {
     // actually build a driveway". The SET-BACK moves every lay-by pad (each kind) this much further from the road, past
     // poiPadGap. The GROWTH adds to every kind's full length (along the road) and depth (across it). The pad's height is
     // then free within ± poiDriveGrade × set-back of the road's shoulder edge, so the bench sits where the ground is
-    // instead of at the road's height; the DRIVEWAY (road-carve.js driveAt) ramps between the two. 0 / 0 / 0 is the
-    // pre-FEAT-302 lay-by exactly (no driveway, the pad at the road's height). Set B, the owner's 3 m (DEC-517).
+    // instead of at the road's height; the DRIVEWAY (road-carve.js driveAt) ramps between the two. Set B, the owner's 3 m
+    // (DEC-517). BUG-315 (DEC-672): these knobs and poiSetbackMaxCutFill set back the PICKED pads only, in place (a pad
+    // they cannot set back keeps the one it was sited with); the pool itself is sited with SITE_SETBACK's.
     poiPadSetback:    3.0,    // m
     poiPadGrowLen:    2.0,    // m added to every pad kind's length
     poiPadGrowWid:    1.0,    // m added to every pad kind's depth
@@ -691,6 +692,16 @@ const padsClash = (a, b, spacing) => a.edge === b.edge && Math.abs(a.s - b.s) < 
 /** Region population (23 in R1), derived from the roster so the two can never drift apart. */
 export const POI_COUNT = POI_ROSTER.reduce((n, s) => n + s.count, 0)
 
+// BUG-315 (DEC-672): the set-back the POI POOL is sited with, pinned at FEAT-302's as built (DEC-440 / DEC-517: 3 m back,
+// grown 2 x 1 m, a 15 % driveway, the 3 m earthwork cap). Which pads exist, their ids and so the roster's picks are a
+// function of these, never of the live knobs in POI_PARAMS: raising those only sets more PICKED pads back in place
+// (PoiSystem._upgradeSetback), and moves no POI (a pool that grew with the cap renumbered its pads and redrew the picks:
+// 50 of 312 POIs moved at 3.5 m). Equal to the live defaults today, so the pool is FEAT-302's exactly.
+const SITE_SETBACK = { poiPadSetback: 3.0, poiPadGrowLen: 2.0, poiPadGrowWid: 1.0, poiDriveGrade: 0.15, poiSetbackMaxCutFill: 3.0 }
+
+/** BUG-315: a roster pad → the [slot, kind, models] it was dressed with, so build() can dress it again once set back. */
+const DRESSED = new WeakMap()
+
 // Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the center.
 const CUTFILL_NU = 5, CUTFILL_NV = 3
 
@@ -999,6 +1010,9 @@ export class PoiSystem {
         const first = crossings.next().value ?? null
         const out = this._assignRoster(pool, center, seed, P, first, offWall)
         const camp = first && this._evenRequisition(out, crossings, { x: center.x, z: center.z, r: radius, nodes }, seed, P)
+        // BUG-315 (DEC-672): the roster and the camp are picked; NOW each picked pad sets back where the live knobs let it
+        // (after every pick, because the coverage picks read the pool's positions), and is dressed again on its new ground.
+        for (const q of out) if (DRESSED.has(q) && this._upgradeSetback(road, q, P)) this._dress(q, ...DRESSED.get(q), seed, P)
         out.forEach((q, i) => { q.index = i })
         // FEAT-154: the barricade rows (the camp's at its pad, then one at every road out) and the
         // edge fade's return spots. Deterministic in (seed, network, center), like the camp.
@@ -1679,6 +1693,7 @@ export class PoiSystem {
     /** Dress pad `q` as a POI of roster `slot` (pads of `kind`; `models` its model pool, or null): type, tags, model,
      *  collision, seat, yard. In place; returns q. _assignRoster's per-pick step, and the camp's (_evenRequisition). */
     _dress (q, slot, kind, models, seed, P) {
+        if (slot !== CAMP_SLOT && slot !== PARTY_SLOT) DRESSED.set(q, [slot, kind, models])   // BUG-315: _upgradeSetback re-dresses
         q.type = slot.type
         // FEAT-61 — see the TAGS note above. The type leads the list, so every POI carries
         // its own class tag (Places and Missions); a fixture adds its class (mom's is a
@@ -2310,24 +2325,12 @@ export class PoiSystem {
         const clear = P.poiEndClearM
         if (!(L > 2 * clear + 40)) return []      // too short to hold a pad clear of both ends
 
-        const halfWidth     = P.roadHalfWidth     ?? 5
-        const shoulderWidth = P.roadShoulderWidth ?? 2.5
-        // The pad's own geometry, for _evaluate / _footprint (they read it off P).
-        // Lateral offset from the CENTERLINE to the pad centre: past the shoulder, past the gap (and FEAT-302's
-        // set-back), then half the pad. The pad's near edge therefore sits `poiPadGap + poiPadSetback` beyond the shoulder.
-        // FEAT-302 TIERS: the set-back, grown pad first; where neither side of the road takes one, today's lay-by
-        // (its size, at the road's height, no driveway), so the pool never loses a site to the rework. padRise is how far
-        // the pad's height may stray from the road's (the driveway's climb over the set-back); only a set-back pad has it,
-        // so a camp pad (which shares _evaluate) stays at the road's height.
-        const tier = (setback, hl, hwid) => ({ setback, lat: halfWidth + shoulderWidth + P.poiPadGap + setback + hwid,
-            K: { ...P, poiPadHalfLen: hl, poiPadHalfWid: hwid, padRise: setback * (P.poiDriveGrade ?? 0),
-                 poiMaxCutFill: setback > 0 ? P.poiSetbackMaxCutFill ?? P.poiMaxCutFill : P.poiMaxCutFill } })
-        const setback = P.poiPadSetback ?? 0
-        const tiers = [tier(setback, kind.halfLen + (P.poiPadGrowLen ?? 0) / 2, kind.halfWid + (P.poiPadGrowWid ?? 0) / 2)]
-        if (setback > 0) tiers.push(tier(0, kind.halfLen, kind.halfWid))
         const ek = `${e.ka}|${e.kb}`
         const tag = kind.key === 'std' ? '' : `:${kind.key}`
         const rnd = mulberry32(hash32(`poi:${seed}:${ek}${tag}`))
+        // BUG-315 (DEC-672): the POOL is sited with the set-back PINNED (SITE_SETBACK), so which pads exist, their ids and
+        // the roster's picks never move when the set-back's knobs do; _upgradeSetback re-sites the picked ones live.
+        const siteP = { ...P, ...SITE_SETBACK }
 
         const stations = []
         for (let k = 0; k < P.poiCandidates; k++) stations.push(off + clear + rnd() * (L - 2 * clear))
@@ -2336,24 +2339,60 @@ export class PoiSystem {
         let last = -Infinity
         for (const s of stations) {
             if (s - last < P.poiPadSpacing) continue
-            // WHICH SIDE is decided by the ground, not by the hash: try both and take the one that
-            // needs less earthwork. On a mountain road the two sides are wildly asymmetric — one is
-            // a 1:1 cut bank, the other a 3:1 fill slope — so letting the terrain choose is both the
-            // cheaper bench and the more believable siting. Emergent, not injected.
-            let best = null
-            for (const k of tiers) {
-                for (const side of [1, -1]) {
-                    const cand = this._evaluate(road, ed, s, side, k.lat, k.K)
-                    if (cand && (!best || cand.cut < best.cut)) best = cand
-                }
-                if (best) { best.setback = k.setback; break }
-            }
+            const best = this._siteAt(road, ed, s, kind, siteP)
             if (!best) continue
             out.push({ id: `poi:${ek}${tag}@${out.length}`, index: -1, aId: e.a, bId: e.b, edge: ek,
                        padKind: kind.key, s, runKey: ed.key, ...best })
             last = s
         }
         return out
+    }
+
+    /**
+     * The pad of kind `kind` at arc `s` of edge `ed`, or null: FEAT-302's TIERS. The set-back, grown pad first; where neither
+     * side of the road takes one, today's lay-by (its size, at the road's height, no driveway), so the pool never loses a
+     * site to the rework (`setbackOnly`: the set-back tier alone, for _upgradeSetback). Lateral offset from the CENTERLINE to
+     * the pad centre: past the shoulder, past the gap and the set-back, then half the pad. padRise is how far the pad's
+     * height may stray from the road's (the driveway's climb over the set-back); only a set-back pad has it, so a camp pad
+     * (which shares _evaluate) stays at the road's height. WHICH SIDE is decided by the ground, not by the hash: try both
+     * and take the one that needs less earthwork. On a mountain road the two sides are wildly asymmetric (a 1:1 cut bank,
+     * a 3:1 fill slope), so letting the terrain choose is both the cheaper bench and the more believable siting.
+     */
+    _siteAt (road, ed, s, kind, P, setbackOnly = false) {
+        const lat0 = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + P.poiPadGap
+        const tier = (setback, hl, hwid) => ({ setback, lat: lat0 + setback + hwid,
+            K: { ...P, poiPadHalfLen: hl, poiPadHalfWid: hwid, padRise: setback * (P.poiDriveGrade ?? 0),
+                 poiMaxCutFill: setback > 0 ? P.poiSetbackMaxCutFill ?? P.poiMaxCutFill : P.poiMaxCutFill } })
+        const setback = P.poiPadSetback ?? 0
+        const tiers = [tier(setback, kind.halfLen + (P.poiPadGrowLen ?? 0) / 2, kind.halfWid + (P.poiPadGrowWid ?? 0) / 2)]
+        if (setback > 0 && !setbackOnly) tiers.push(tier(0, kind.halfLen, kind.halfWid))
+        else if (!(setback > 0) && setbackOnly) return null
+        for (const k of tiers) {
+            let best = null
+            for (const side of [1, -1]) {
+                const cand = this._evaluate(road, ed, s, side, k.lat, k.K)
+                if (cand && (!best || cand.cut < best.cut)) best = cand
+            }
+            if (best) { best.setback = k.setback; return best }
+        }
+        return null
+    }
+
+    /**
+     * BUG-315 (DEC-672, owner 2026-12-09: "driveways should expand the number of location options"): a PICKED pad set back
+     * under the LIVE set-back knobs (poiPadSetback, poiPadGrow*, poiDriveGrade, poiSetbackMaxCutFill) where its checks pass
+     * at its station, either side; otherwise it keeps the pad it was sited with. Its station, edge, kind and id stay, so
+     * nothing else in the region moves. With the knobs at SITE_SETBACK this re-sites every pad exactly as it was. In place;
+     * true when the pad changed (the caller re-dresses it).
+     */
+    _upgradeSetback (road, q, P) {
+        const ed = road.edgeParData(q.aId, q.bId)
+        const kind = padKinds(P).find(k => k.key === (q.padKind ?? 'std'))
+        if (!ed?.centerline || !kind) return false
+        const up = this._siteAt(road, ed, q.s, kind, P, true)
+        if (!up || (up.x === q.x && up.z === q.z && up.y === q.y && up.setback === q.setback && up.halfLen === q.halfLen)) return false
+        Object.assign(q, up)
+        return true
     }
 
     /**
