@@ -798,6 +798,7 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
 - **Slot B:** FEAT-378 stock by category and tier (Opus, after FEAT-373 lands: both edit data/shop-stock.js; CarGame-feat363) →
   BUG-317 prop-contact stutter (Opus, measure first; CarGame-feat365).
 - **Started 12-09 (owner's direct ask):** FEAT-381 scenario, the long downhill left-hander (Opus, CarGame-feat366, land/feat-381-scenario); the owner names it before landing.
+- 18:00 12-09: running: slot A BUG-315 census (Opus, CarGame-feat366, land/bug-315-station-driveway: owner 12-09 'coverage first; let set-backs pass at more sites', ranking reverted, census + screenshot sheets per earthwork cap) · slot B BUG-317 nose-corner blade (Opus, CarGame-feat365; owner said extend + land). NEXT free slot: FEAT-381 (owner answered: end at the valley 1.8 km; slower story-road load OK) on land/feat-381-scenario @ 6b516430. Landed since 11:00: FEAT-373/374/375/376/377/378/380, BUG-316/318/319 (8002 rebuilt).
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
