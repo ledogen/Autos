@@ -37,7 +37,7 @@ import { DamageModel, TIRE_IDS } from '../src/damage.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { buildWorld } from './lib/world-rig.mjs'
 import { ackermann } from './lib/physics-replay.mjs'
-import { makeRoute, createAutopilot } from '../src/autopilot.js'
+import { makeRoute, createAutopilot, deckOf } from '../src/autopilot.js'
 import { makeClutchAssist, stepClutchAssist } from '../src/clutch-assist.js'
 import { fitTransmission } from '../src/drivetrain.js'
 
@@ -87,7 +87,8 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const damage = new DamageModel({ params: P }); damage.setAll(1); damage.publish(P)
   const keep = (x, z) => Math.hypot(x, z) < RADIUS - 150
   const clutch = makeClutchAssist()
-  const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep })
+  const deck = deckOf(w.road, P.roadHalfWidth ?? 5)   // BUG-323: the real deck, junction pads included (the off-deck test)
+  const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep, ...(prof && { onDeck: deck }) })   // a profile crosses pads on an arc
   let boreNow = false   // the driver's own 4 Hz bore query, recorded (no extra road queries)
   const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return (boreNow = !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20)) }
   const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
@@ -107,7 +108,6 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   let spinning = false
   let t = 0, lastStream = 0, settle = 1.5, prevState = 'drive'
   const simCap = KM * 1000 / 3 + 120
-  const halfW = P.roadHalfWidth ?? 5
   const tire0 = TIRE_IDS.reduce((a, id) => a + damage.condition[id], 0)
   while (ap.dist < KM * 1000 && t < simCap) {
     const t1 = performance.now(), j0 = route.junctions
@@ -159,8 +159,11 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       if (rec.n % 6 === 0) rec.lat.push(Math.abs(ap.lat))
       if (Math.abs(ap.lat) > rec.latWorst.lat) rec.latWorst = { lat: +Math.abs(ap.lat).toFixed(2), at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), R: Math.round(ap.dbg?.rNear ?? 0), grade: +(grade * 100).toFixed(1), t: Math.round(t) }
     }
-    if (Math.abs(ap.lat + ap.offset) > halfW) rec.offDeckS += DT
-    if (process.env.SOAK_OFFDECK && Math.abs(ap.lat + ap.offset) > halfW && Math.round(t * 60) % 15 === 0) console.log(`  off deck t ${t.toFixed(1)} ${c.state} v ${v.toFixed(1)} latC ${(ap.lat + ap.offset).toFixed(2)} lane ${ap.offset.toFixed(2)} R ${ap.dbg?.rNear?.toFixed(0)} steer ${vs.steerAngle.toFixed(2)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
+    // BUG-323: off the deck = off the pavement, a junction pad included (it was |lateral from the route| > halfWidth, which
+    // counted a truck crossing a 23 m pad as off). The default's number changes, its driving does not.
+    const off = !deck(vs.position.x, vs.position.z)
+    if (off) rec.offDeckS += DT
+    if (process.env.SOAK_OFFDECK && off && Math.round(t * 60) % 15 === 0) console.log(`  off deck t ${t.toFixed(1)} ${c.state} v ${v.toFixed(1)} latC ${(ap.lat + ap.offset).toFixed(2)} lane ${ap.offset.toFixed(2)} R ${ap.dbg?.rNear?.toFixed(0)} steer ${vs.steerAngle.toFixed(2)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
     // FEAT-386: error from the lane centre (not from the line it chose: a cut bend counts), spins, lateral g
     if (c.state === 'drive' && !ap.detouring && rec.n % 6 === 0) {
       const e = Math.abs(ap.lat + ap.offset - ap.lane)

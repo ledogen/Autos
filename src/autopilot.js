@@ -13,6 +13,8 @@
 //                                it came on, never a > 150° switchback), so it drives for ever. A dead end (or the edge of
 //                                the fence) ends the route: the driver stops there, three-point-turns and the route comes
 //                                back down the same road. The bench may ask for the old teleport instead (deadEnd 'jump').
+//                                With onDeck (the profiled drivers, BUG-323) a sharp junction turn crosses the pad on the
+//                                widest arc the deck holds, not at the node point (the back of a pulled-back pad).
 //   speed plan                   HOW FAST — stations 8 m apart over the stopping distance (90–260 m): each bend's speed
 //                                √(aLat·R), aLat a share of the tire's own μ (worn tires lower it), then a backward pass
 //                                v_i = min(v_bend, √(v_{i+1}² + 2·a_dec·Δs)) with a_dec the braking budget less the grade's
@@ -79,8 +81,15 @@ const TODAY = { look: 0.8, react: 0, wander: 0, judge: 0, bias: 1, lat: 1, brake
  *  roads that streamed in since are seen and roads not built yet are never planned through. Junctions are edge ENDS within
  *  JOIN_M of each other. `keep(x, z)` fences it: an edge with a point outside is not taken (a story region's wall).
  *  deadEnd 'stop': at a dead end extend() returns false (the driver stops and turns round, then turnAround()).
- *  deadEnd 'jump' (the bench): it jumps to a random edge elsewhere, the point carrying `jump: true`. */
-export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'stop' } = {}) {
+ *  deadEnd 'jump' (the bench): it jumps to a random edge elsewhere, the point carrying `jump: true`.
+ *  onDeck(x, z) → bool (BUG-323; deckOf(road) below): the edges meet at the node point, which on a pulled-back pad is its
+ *  BACK edge, 17–22 m behind where the legs join it, so a 146° exit turned there in zero radius and the truck ran off the
+ *  back of the pad. Given the deck, a turn of 45° or more leaves the arriving leg and joins the next on the widest arc
+ *  (≤ 30 m) whose whole path keeps 1 m of deck either side: the entry up to 40 m back on the arriving leg, the exit up to
+ *  40 m out on the next, the arc tangent to both. An exit no arc of minR (the truck's full-lock radius, 5 m on the
+ *  Ranger) fits is not taken; with none left it is a dead end, and the driver turns round there. Without onDeck: today's
+ *  route, bit for bit. `route.hold` (the driver's index) is never cut back past. */
+export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'stop', onDeck = null, minR = 5 } = {}) {
   const list = typeof edges === 'function' ? edges : () => edges
   const ok = e => e.points?.length >= 2 && e.points.every(q => keep(q.x, q.z))
   const path = []
@@ -107,8 +116,82 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
   if (from.dir) { const p = be.points, a = p[Math.max(0, bi - 1)], b = p[Math.min(p.length - 1, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
   push(be, end)
 
+  // BUG-323: the arc across a junction pad for candidate c, or null (under 45°: the plain join), or false (nothing fits).
+  const padArc = (c) => {
+    const memo = new Map(), deck = (x, z) => {
+      const k = Math.round(x * 4) * 1e6 + Math.round(z * 4)
+      let v = memo.get(k); if (v === undefined) memo.set(k, v = onDeck(x, z)); return v
+    }
+    const ob = c.end === 0 ? c.e.points : [...c.e.points].reverse()
+    const samples = (pts, back) => {   // every 2.5 m up to 40 m: { p, h (travel heading), i (index before p) }
+      const out = []
+      let acc = 0, want = 0
+      const n = pts.length, lo = back ? Math.max(1, route.hold ?? 1) : 0
+      for (let k = 0; k < n - 1 && want <= 40; k++) {
+        const ia = back ? n - 1 - k : k, ib = back ? ia - 1 : ia + 1
+        if (back && ib < lo) break
+        const a = pts[ia], b = pts[ib], l = hyp(a.x, a.z, b.x, b.z)
+        if (back && k > 0 && (a.turn !== undefined || a.jump || a.uturn)) break   // never back through the junction before
+        while (want <= acc + l && want <= 40) {
+          const f = l > 1e-6 ? (want - acc) / l : 0, hx = (back ? a.x - b.x : b.x - a.x) / (l || 1), hz = (back ? a.z - b.z : b.z - a.z) / (l || 1)
+          out.push({ x: a.x + (b.x - a.x) * f, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * f, z: a.z + (b.z - a.z) * f, hx, hz, i: back ? ib : ia })
+          want += 2.5
+        }
+        acc += l
+      }
+      return out
+    }
+    const A = samples(path, true), B = samples(ob, false)
+    if (!A.length || !B.length) return null
+    const turn0 = Math.atan2(A[0].hx * B[0].hz - A[0].hz * B[0].hx, A[0].hx * B[0].hx + A[0].hz * B[0].hz)
+    if (Math.abs(turn0) < 45 * DEG) return null
+    const tries = []
+    for (const a of A) for (const b of B) {
+      const cr = a.hx * b.hz - a.hz * b.hx, ph = Math.atan2(cr, a.hx * b.hx + a.hz * b.hz)
+      if (Math.abs(ph) < 20 * DEG || Math.abs(ph) > 178 * DEG) continue
+      const Dx = b.x - a.x, Dz = b.z - a.z, t = (Dx * b.hz - Dz * b.hx) / cr, u = (a.hx * Dz - a.hz * Dx) / cr   // a + t·hA + u·hB = b
+      if (t <= 0 || u <= 0) continue
+      const tn = Math.tan(Math.abs(ph) / 2), R = Math.min(30, Math.min(t, u) / tn)
+      if (R >= minR) tries.push({ a, b, ph, t, R, d: R * tn })
+    }
+    tries.sort((p, q) => q.R - p.R)
+    for (const { a, b, ph, t, R, d } of tries) {
+      const sg = Math.sign(ph), Xx = a.x + t * a.hx, Xz = a.z + t * a.hz
+      const TA = { x: Xx - d * a.hx, z: Xz - d * a.hz }, TB = { x: Xx + d * b.hx, z: Xz + d * b.hz }
+      const Cx = TA.x - sg * R * a.hz, Cz = TA.z + sg * R * a.hx, a0 = Math.atan2(TA.z - Cz, TA.x - Cx)
+      const nArc = Math.max(2, Math.ceil(Math.abs(ph) * R / 2))
+      const arc = Array.from({ length: nArc + 1 }, (_, k) => { const an = a0 + ph * k / nArc; return { x: Cx + R * Math.cos(an), z: Cz + R * Math.sin(an) } })
+      // the whole line, 0.5 m apart, with 1 m of deck either side
+      const line = [a, TA, ...arc.slice(1, -1), TB, b]
+      let ok = true
+      for (let k = 0; k < line.length - 1 && ok; k++) {
+        const p = line[k], q = line[k + 1], l = hyp(p.x, p.z, q.x, q.z), m = Math.max(1, Math.ceil(l / 0.5)), nx = -(q.z - p.z) / (l || 1), nz = (q.x - p.x) / (l || 1)
+        for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx, z + nz) && deck(x - nx, z - nz) }
+      }
+      if (ok) return { a, b, pts: [TA, ...arc.slice(1, -1), TB], R }
+    }
+    return false
+  }
+  // Join across the pad: the path cut back to the entry, the arc, then the next edge from the exit on.
+  const joinArc = (c, J, mark) => {
+    path.length = J.a.i + 1
+    const yA = J.a.y, yB = J.b.y, all = [J.a, ...J.pts, J.b], ob = c.end === 0 ? c.e.points : [...c.e.points].reverse()
+    all.forEach((q, k) => {
+      const last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
+      if (dd < 0.5) return
+      const p = { x: q.x, y: yA + (yB - yA) * k / (all.length - 1), z: q.z, s: last.s + dd }
+      if (mark && k > 0) { Object.assign(p, mark); mark = null }
+      path.push(p)
+    })
+    for (let i = J.b.i + 1; i < ob.length; i++) {
+      const q = ob[i], last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
+      if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd })
+    }
+    cur = { e: c.e, end: c.end }
+  }
+
   const route = {
-    path, junctions: 0,
+    path, junctions: 0, hold: 0,
     /** Append the next edge. Returns true if it grew, false at a dead end (deadEnd 'stop'). */
     extend () {
       const E = path[path.length - 1], P = path[Math.max(0, path.length - 2)], A = path[Math.max(0, path.length - 4)]
@@ -128,11 +211,13 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
           cands.push({ e, end, turn })
         }
       }
-      if (cands.length) {
-        const c = cands[Math.floor(rng() * cands.length)]
+      const pool = onDeck ? cands.filter(c => (c.arc = padArc(c)) !== false) : cands
+      if (pool.length) {
+        const c = pool[Math.floor(rng() * pool.length)]
         route.junctions++
         // turn: + = LEFT, degrees (the atan2(z, x) frame turns the other way: a left is negative there)
-        push(c.e, c.end, { turn: Math.round(-c.turn / DEG), exits: cands.length })
+        const mark = { turn: Math.round(-c.turn / DEG), exits: pool.length }
+        if (c.arc) joinArc(c, c.arc, { ...mark, arcR: Math.round(c.arc.R) }); else push(c.e, c.end, mark)
         return true
       }
       if (deadEnd !== 'jump') return false
@@ -155,6 +240,14 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     get edges () { let n = 0; for (const e of list()) if (ok(e)) n++; return n },
   }
   return route
+}
+
+/** BUG-323: the paved deck at (x, z) from a RoadSystem: inside a junction pad (the pad query the physics' road top uses,
+ *  _junctionPadCarve) or within halfWidth of a run's centreline. ~11 µs a call. */
+export const deckOf = (road, halfW = 5) => (x, z) => {
+  if (road._junctionPadCarve(x, z, 0, -Infinity)?.padTopY != null) return true
+  const q = road.queryNearest(x, z, halfW + 1)
+  return !!q?.point && hyp(q.point.x, q.point.z, x, z) <= halfW
 }
 
 /**
@@ -341,6 +434,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
         hyp(path[idx + 1].x, path[idx + 1].z, p.x, p.z) <= hyp(path[idx].x, path[idx].z, p.x, p.z)) idx++
       if (idx > 1500) { path.splice(0, 1000); idx -= 1000; if (detour) detour.back = Math.max(0, detour.back - 1000) }
       retryT -= dt
+      route.hold = idx + 2   // BUG-323: a pad arc never cuts the path back past the car
       if (!ended || retryT <= 0) {
         ended = false
         while (path.length - idx < 150) if (!route.extend()) { ended = true; retryT = 2; break }
@@ -577,6 +671,18 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const far = { points: Array.from({ length: 51 }, (_, i) => ({ x: 500, y: 0, z: -4 * i })) }
   const d = sim([street[0], far], { x: 0, z: -20, dir: { x: 0, z: -1 } }, 0, 60, { deadEnd: 'jump', recover: false })
   const dSeat = d.ap.resume()   // the bench's re-seat: on the street jumped to, not again at the dead end
+  // (6) BUG-323: a 146° junction exit on a round pad (22 m) at the back of which both roads end: with onDeck the route
+  // crosses the pad on an arc, every point of it on the deck; without, it turns at the node point.
+  const legA = { points: Array.from({ length: 31 }, (_, i) => ({ x: 0, y: 0, z: -4 * i })) }   // arrives from z −120 to 0
+  const hB = { x: Math.sin(146 * DEG), z: Math.cos(146 * DEG) }   // 146° from the way it arrives (+z)
+  const legB = { points: Array.from({ length: 31 }, (_, i) => ({ x: hB.x * 4 * i, y: 0, z: hB.z * 4 * i })) }
+  const segD = (e, x, z) => { let b = Infinity; const q = e.points; for (let i = 0; i < q.length - 1; i++) { const dx = q[i + 1].x - q[i].x, dz = q[i + 1].z - q[i].z, u = clamp(((x - q[i].x) * dx + (z - q[i].z) * dz) / (dx * dx + dz * dz), 0, 1); b = Math.min(b, Math.hypot(q[i].x + dx * u - x, q[i].z + dz * u - z)) } return b }
+  const padC = { x: 0.5 * (0 + hB.x * 16), z: 0.5 * (-16 + hB.z * 16) }
+  const onDeck = (x, z) => segD(legA, x, z) <= 5 || segD(legB, x, z) <= 5 || Math.hypot(x - padC.x, z - padC.z) <= 16
+  const rA = makeRoute([legA, legB], rng, { x: 0, z: -100, dir: { x: 0, z: 1 } }, { onDeck }); rA.extend()
+  const arcPt = rA.path.find(q => q.arcR), offDeck = rA.path.filter(q => !onDeck(q.x, q.z)).length
+  const rP = makeRoute([legA, legB], rng, { x: 0, z: -100, dir: { x: 0, z: 1 } }); rP.extend()
+  console.log(`pad arc (BUG-323): R ${arcPt?.arcR} m, ${offDeck} route points off the deck; plain route ${rP.path.some(q => q.arcR) ? 'has an arc (wrong)' : 'turns at the node'}`)
   // (5) FEAT-386: on the ring, a careful driver corners slower than a reckless one, and a good one holds its lane tighter
   // than a bad one (same seed).
   const pr = Object.fromEntries([['good', 'careful'], ['good', 'reckless'], ['bad', 'careful']].map(([sk, di]) =>
@@ -589,6 +695,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const ok = a.maxLat < 1.5 && a.maxV > 15 && a.maxV < 20 && !a.trouble &&
     b.states.has('turn') && b.maxDeck < 5.5 && b.km > 0.35 && !b.trouble &&
     c.states.has('reverse') && c.trouble === 'stuck' && d.trouble === 'route jump' && dSeat.x === 500 &&
-    pr['good/reckless'].maxV > pr['good/careful'].maxV + 2 && pr['bad/careful'].maxLat > pr['good/careful'].maxLat && !pr['bad/careful'].trouble
+    pr['good/reckless'].maxV > pr['good/careful'].maxV + 2 && pr['bad/careful'].maxLat > pr['good/careful'].maxLat && !pr['bad/careful'].trouble &&
+    arcPt?.arcR >= 5 && offDeck === 0 && !rP.path.some(q => q.arcR)
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
