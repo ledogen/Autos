@@ -45,6 +45,8 @@
 //                  the render at 1200 lines, High/Ultra render device-native, so the pixel count is the window's.
 //        --probe   count road resolves per second (PERF-42) and list the CSS animations running (PERF-48) — wraps a hot
 //                  path, so its ms are not for comparing
+//        --split   BUG-317: count the world steps the engine ran split (a loose body near the chassis) over the drive
+//                  phase — wraps PhysicsEngine.step, so its ms are not for comparing either
 //        --cool=S  PERF-56: idle S seconds before each session after the first (heat soak carries over otherwise)
 //        --hour=H  PERF-56: push the run clock to hour H (0-24) before the drive, e.g. --hour=21 for night
 //        --fake-audio  Chrome's --disable-audio-output (a fake sink whose clock runs at 1.0 s/s): for a host whose
@@ -453,6 +455,12 @@ async function session (build, seed, rep) {
     for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
     await js(`window.__seed = ${seed}`)
     if (has('probe')) await js('window.__benchProbe = true')
+    // BUG-317 --split: Vite serves the app's own module at this URL, so the prototype patch reaches the live engine.
+    if (has('split')) await js(`import('/src/physics-engine.js').then(({ PhysicsEngine: { prototype: P } }) => {
+      const s = P.step, f = P._looseNearSweeper, c = window.__split = { steps: 0, split: 0, runs: 0, run: 0, longest: 0 }
+      P.step = function (...a) { c.steps++; return s.apply(this, a) }
+      P._looseNearSweeper = function (dt) { const r = f.call(this, dt); if (r) { c.split++; if (!c.run++) c.runs++; c.longest = Math.max(c.longest, c.run) } else c.run = 0; return r }
+    })`)
     const info = await js(PAGE)
     const rpid = rendererPid()
     thr = []; tc = rpid && spawn('python3', ['-I', join(HERE, 'lib/threadcounts.py'), String(rpid), '0.25'])
@@ -470,7 +478,9 @@ async function session (build, seed, rep) {
       return [t0, t1]
     }
     const win = {}
+    if (has('split')) await js('Object.assign(window.__split, { steps: 0, split: 0, runs: 0, run: 0, longest: 0 })')
     win.drive = await phase('drive', DRIVE_S)
+    const split = has('split') && await js('({ ...window.__split })')
     // Stop where the drive STARTED, not where it ended: at rest, physics costs 0 (asleep) to 140 ms/s (on a road carve)
     // by spot, so map and park only compare at the same one. A seat is parked; the page cranks the engine to idle.
     await js(`window.__bench.phase = 'home'`); await until(() => js('window.__bench.home === "done"'), 25000)
@@ -494,6 +504,7 @@ async function session (build, seed, rep) {
     Object.assign(r, { quality: QUALITY, canvas, build: build.name, dir: build.dir, commit: build.commit, branch: build.branch, dirty: build.dirty, seed, rep, load })
     console.log(`${tag}: ${r.valid ? 'ok' : 'INVALID'} — ${r.drive.km} km, ${r.drive.newChunks} new chunks, ${r.drive.recoveries.length} recoveries, ${r.drive.dialogues} dialogues closed · ${QUALITY} ${canvas.join(' × ')} px · load ${load}/core`)
     for (const ph of ['drive', 'map', 'park']) console.log('   ' + line(ph, r.phases[ph]))
+    if (split) console.log(`   split (BUG-317): ${split.split} of ${split.steps} drive steps (${(100 * split.split / Math.max(1, split.steps)).toFixed(2)} %) in ${split.runs} runs, longest ${split.longest} steps`)
     return r
   } catch (e) {
     console.log(`${tag}: FAILED — ${e.message}`)
