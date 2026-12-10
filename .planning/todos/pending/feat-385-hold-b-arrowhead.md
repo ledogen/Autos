@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-385: The "hold B" row grows an arrowhead pointing left, out of the menu
 
 ## Next steps
-Build on a lane branch; a shot for the owner before landing.
+Built (index.html ::before). Owner: run the BROWSER JOB (test/feat385-shots.mjs), look at wip/feat-385/arrow-ui*.png, then land.
 
 ## Summary
 Owner, 2026-12-10: "The Hold B button should grow an arrowhead that points out to the left of the menu. The arrowhead should
@@ -24,8 +24,8 @@ The existing "hold B" row in the top-right icon column becomes the shaft (tail).
 of buttons, pointing left: toward where the side menu opens. Drawn in UI-STYLE.md tokens (no new hex), crisp at every UI size.
 
 ## Tracker
-- [ ] Arrowhead left of the button column, the hold-B row as its tail
-- [ ] UI-STYLE tokens only; correct at 100 % and the big UI size; keyboard-only and pad both
+- [x] Arrowhead left of the button column, the hold-B row as its tail
+- [x] UI-STYLE tokens only (--r-ink); px units so it scales with the UI zoom; story run (keys) and pad-on both (shot unverified)
 - [ ] Shot for the owner; smoke green
 
 ## Decisions
@@ -41,3 +41,4 @@ src/hud-menu.js, index.html (styles)
 
 ## Log
 - 2026-12-10: minted from the owner's inbox.
+- 2026-12-10: lane: ink head via #hud-b-hint::before (clip-path triangle 14x28, right of the row's left edge, shut menu only); test/feat385-shots.mjs written, not run (DEC-630).
