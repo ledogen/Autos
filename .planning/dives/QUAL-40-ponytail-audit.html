@@ -1,0 +1,247 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>QUAL-40: the ponytail audit, what to cut and what to speed up</title>
+<h1>QUAL-40: the ponytail audit</h1>
+<p>Six auditors read all of <code>src/</code>, <code>data/</code>, <code>test/</code> and <code>tools/</code>, one slice each: road, main, world, game, physics and tests. They list <b>59 findings</b>: 16 perf, 40 tidy-ups and 3 that touch feel. Taking every tidy-up removes about <b>4,600 lines</b>. About 3,500 of those are one item, the dead scripts in <code>test/</code> (TEST-01). The game code itself gives up only about 700 lines. The verdict in all six reports is the same: the code is already lean, so most of the value is in the perf levers, not the line count. <b>Nothing was measured in the audit.</b> It was read-only, so every cost below is an estimate from reading the code.</p>
+<p>The detail for each id is in <code>.planning/audits/QUAL-40/&lt;slice&gt;.md</code>.</p>
+
+<h2>1. Perf findings</h2>
+<p>These 16 are being measured and built today under the frame-hitch hunt (PERF-50 / PERF-56). The bench decides each one, not a ruling. One that turns out to change what you see comes back to you as its own card.</p>
+<table>
+<tr><th>id</th><th>Where</th><th>Cost (auditor's estimate, unmeasured)</th><th>Fix</th></tr>
+<tr><td>ROAD-01</td><td>road.js, network adopt</td><td>About 4 ms at the 320 m play radius and 42 ms at the 2800 m story region, once per adopted network. These are the code's own old FEAT-43 numbers. A spike on the adopt frame.</td><td>The road Worker (a background thread) already runs the mid-span crossing scan. Ship its result with the network, so the main thread stops running the same scan again. The answer is an empty set on shipped worlds.</td></tr>
+<tr><td>WORLD-01</td><td>water-render.js</td><td>1–4 ms per stream in view, on every 64 m chunk crossing.</td><td>Today every stream ribbon and cobble bed is thrown away and rebuilt on each crossing. Rebuild a stream only when the set of its points inside the window changed.</td></tr>
+<tr><td>WORLD-02</td><td>terrain.js, chunk build</td><td>Up to one full 3 ms budget stacked on each chunk-commit frame.</td><td>When the carve has used the frame's budget, run the finishing stage on the next frame. The chunk appears 16 ms later.</td></tr>
+<tr><td>WORLD-03</td><td>terrain.js, road-mesh.js</td><td>400 (Normal) to 1,800 (Ultra) short-lived objects per frame, parked included.</td><td>Stop building a fresh Set (a list of unique keys) of every chunk key each frame and re-parsing each key from text. Read the chunk coordinates the records already hold.</td></tr>
+<tr><td>MAIN-01</td><td>main.js, physics step</td><td>One road-surface lookup per physics step for a keyboard player. The same kind of lookup measured up to 8.5 ms in a bad spot under PERF-32, usually far less.</td><td>Skip the controller-rumble signal when no controller is connected.</td></tr>
+<tr><td>MAIN-02</td><td>gamepad.js, menu-nav.js</td><td>1–2 ms of main-thread time per second at 120 Hz, plus about 500 small objects a second.</td><td>The gamepad poll runs on every display refresh, outside the 60 fps cap. Return early when no pad is plugged in, and fold the menu's separate scroll loop into the poll.</td></tr>
+<tr><td>WORLD-05</td><td>cluster.js</td><td>0.1–0.4 ms per frame, plus GPU work, whenever the truck moves.</td><td>The gauge cluster repaints its whole canvas every frame. Repaint only when a needle moves a quarter pixel or the odometer drum steps.</td></tr>
+<tr><td>GAME-02</td><td>run-log.js</td><td>Late in a 5-hour run, 5–7 MB of log text re-read from the browser's database (IndexedDB) about once a minute.</td><td>The re-read only feeds one debug label ("N parts, X MB"). Keep two running counters instead. The log and its file format do not change.</td></tr>
+<tr><td>GAME-03</td><td>map2d.js</td><td>Well under 1 ms per frame while the map is open.</td><td>Tunnel and exit-road outlines are rebuilt every frame. Build them once per network and re-stroke them, as the camp zones already do (PERF-38). The auditor would do it only when PERF-46 is next in this file.</td></tr>
+<tr><td>MAIN-04</td><td>main.js, run-hud.js</td><td>About 8 small objects and 1–2 page lookups per frame on a timed job.</td><td>The "S rank - 02:56" line changes once a second. Move its update into the existing 10 Hz HUD block.</td></tr>
+<tr><td>MAIN-06</td><td>main.js, inventory.js</td><td>A few µs per physics step.</td><td>Food ageing and the carried-mass sum both walk the whole inventory every step. Age food at 10 Hz and update the tire cap only when the load changes.</td></tr>
+<tr><td>WORLD-06</td><td>props/prop-system.js</td><td>20–40 µs per frame at Ultra, plus garbage.</td><td>The prop ring re-scans its whole square every frame. Skip the scan until the centre chunk changes, as terrain already does.</td></tr>
+<tr><td>ROAD-05</td><td>road.js, network adopt</td><td>Well under 1 ms, but it is garbage on the adopt frame.</td><td>Two arrays per road run are copied a second time on adopt. They are already private copies. Use them as they arrive.</td></tr>
+<tr><td>WORLD-07</td><td>terrain.js</td><td>Negligible. Two allocations and a sort per frame.</td><td>One line: skip the re-carve pass when nothing is stale.</td></tr>
+<tr><td>MAIN-10</td><td>main.js, frame loop</td><td>Under 1 µs each. Three allocations and two page lookups per frame.</td><td>Five one-line fixes, listed (a) to (e) in the report.</td></tr>
+<tr><td>GAME-08</td><td>service-screen.js</td><td>Small. One page query per frame while a shop is open and the truck is parked.</td><td>Ask the browser to report when the pointer enters a new element, instead of searching for the hovered element every frame.</td></tr>
+</table>
+<p>Three have a visible edge the build will hold to. WORLD-02: a chunk shows one frame later. MAIN-04: the seconds digit can land up to 100 ms late, as every other text readout does. WORLD-05: the needles stay smooth only while the step stays below a pixel. If the bench wants a coarser step, that is a ruling and it comes to you.</p>
+<dive-q id="perf" options="build and measure them (recommended) | list only, I'll pick"></dive-q>
+
+<h2>2. Tidy-ups, no change to gameplay or feel</h2>
+<p>Each of these is marked "gameplay/feel: no" in its report. Physics items are proven with the physics fingerprint (a hash of the full state over 900 steps, same on main and on the branch).</p>
+
+<h3>Road</h3>
+
+<h4>ROAD-02: the play-area gate's extras ship inside the game</h4>
+<p><code>world-validate.js</code> carries a square 3×3 grid, per-tile kilometres and a grade histogram. Only one gate, <code>test/play-area.mjs</code>, reads them. The game only ever passes a disc. They move into the gate. The checks the game relies on stay where they are. Saves about 60 lines and a few ms of histogram work at every story entry (unmeasured). Risk: low.</p>
+<dive-q id="road-02" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>ROAD-03: the "Show Road Splines" debug overlay lives inside the road system</h4>
+<p>The overlay is three methods and a scene reference on <code>RoadSystem</code>, and <code>update()</code> tests its flag every frame. It is the only reason the road system holds a Three.js scene, even when it runs headless or in a Worker. It becomes one function of about 30 lines beside the toggle. Saves about 60 lines net. Risk: low, the toggle looks the same.</p>
+<dive-q id="road-03" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>ROAD-04: a BUG-12 dump tool ships in road.js</h4>
+<p><code>debugDumpNearestRun</code> is 38 lines that no game code calls. One gate calls it. It becomes a local function in that gate. <code>debugSampleAt</code> stays. Risk: none.</p>
+<dive-q id="road-04" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>ROAD-06: a flag nobody can turn off</h4>
+<p><code>roadJunctionFootprints</code> gates the whole junction-pad mesh. It is always true, has no slider and no test overrides it. Remove the flag and its <code>if</code>. Pads are still always built. Saves about 9 lines. Risk: none.</p>
+<dive-q id="road-06" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>ROAD-07: the same lookup loop is written about 14 times</h4>
+<p>"Find the two table entries that bracket arc length s" is a binary search (halve the range until two neighbours remain). It is re-typed at about 14 sites. One shared helper replaces the loop, and the interpolation stays at each site. Saves about 25 lines and removes the chance of one copy picking a different tie rule. Risk: low. <code>fingerprint-world</code> must come back identical.</p>
+<dive-q id="road-07" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>ROAD-08: 115 fallback numbers that repeat data/ranger.js</h4>
+<p>Road code reads its tuning as <code>roadHalfWidth ?? 5</code>. The <code>??</code> operator means "use the right side when the left is missing". All 22 keys checked are defined in <code>data/ranger.js</code> with the same value, so the fallback never fires in the game. It is a second copy of the tune that a retune would silently not reach. Replace with plain reads. Saves no lines, removes 115 duplicate numbers. Risk: low to medium. A gate that hand-builds partial params would get NaN, so the full suite runs before it lands. One fallback stays on purpose: <code>camberRoundM ?? 0</code>.</p>
+<dive-q id="road-08" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>ROAD-09: a counter nothing reads</h4>
+<p><code>_storyPinDropped</code> is written in one place and read nowhere. One statement. Risk: none.</p>
+<dive-q id="road-09" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h3>Main</h3>
+
+<h4>MAIN-03: the menu camera and the truck show exist twice</h4>
+<p>FEAT-365 re-typed the menu stage's drag, parallax camera and rock-drop show inside <code>main.js</code>. Both copies are live, and both sets of pointer handlers fire on every pointer event. One shared function in <code>stage.js</code> serves both. Saves about 45 lines and 5 event listeners, and the two cameras can no longer drift apart. Risk: low to medium. The drag has no gate, only the browser smoke covers it.</p>
+<dive-q id="main-03" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>MAIN-05: the build stamp asks the server for its own file date</h4>
+<p><code>version.js</code> is 53 lines that send a network request at page load to read the build date off the response headers. Vite can write the date into the bundle at build time with one config line (<code>define</code>: a named constant replaced by a literal). Saves about 50 lines, one file and one request per load. Risk: low. Under <code>npm run dev</code> the debug panel would show "dev" instead of a file time.</p>
+<dive-q id="main-05" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>MAIN-07 and MAIN-09: unused names in main.js</h4>
+<p>MAIN-07: eight imported names are never used. Six are leftovers of QUAL-38 step 2. MAIN-09: two dev handles, <code>window.__legSlides</code> and <code>window.__roadSigns</code>, have no reader in <code>test/</code> or <code>tools/</code>. The other 66 handles each have one and stay. Saves 2 lines and 8 names. Risk: none.</p>
+<dive-q id="main-07-09" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>MAIN-08: three dead pieces in logger.js</h4>
+<p>(a) A "legacy" download fallback that cannot run, because the capture context is always registered first. (b) A "not yet supported" stub for a feature never built. (c) A log column, <code>rd_minr</code>, that is the constant 9999 and that nothing reads by name. Saves about 15 lines. Risk: none for (a) and (b). Low for (c): the column count of new captures changes, and old captures still load because each carries its own header.</p>
+<dive-q id="main-08" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>MAIN-11: small duplicates across six files</h4>
+<p>An exported constant nobody imports (<code>MPS_TO_MPH</code>). Two "write the HTML only when it changed" helpers in <code>main.js</code>, folded into one. Two second names for one thing. A repeated parse in <code>save.js</code>. Nineteen long-form callback checks in <code>debug.js</code>, switched to the short form the file already uses 15 times. Saves about 8 lines. Risk: none.</p>
+<dive-q id="main-11" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h3>World</h3>
+
+<h4>WORLD-04: three particle systems carry the same pool code</h4>
+<p>Dust, tire smoke and dirt spray already share their mesh builder. Four more pieces are copied word for word in all three: the pool-slot allocator, the light setter, the upload tail and the wheel-corner geometry. They move into <code>dust.js</code> as plain functions. No base class. Saves about 70 lines. Risk: low, these are pure moves.</p>
+<dive-q id="world-04" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>WORLD-08: two rotated-rectangle overlap tests</h4>
+<p><code>poi.js</code> and <code>landing.js</code> each have the same separating-axis test with different field names. <code>landing.js</code> already imports from <code>poi.js</code>, so it keeps one. Saves about 10 lines. Risk: low.</p>
+<dive-q id="world-08" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>WORLD-09: prop scatter bookkeeping written out several times</h4>
+<p>The scatter key is spelled five times, "finish a job" is written twice, and two branches of <code>queryProps</code> are the same two lines. A past bug came from exactly this hand-copied handling. Saves about 15 lines. Risk: none.</p>
+<dive-q id="world-09" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h3>Game</h3>
+
+<h4>GAME-01: one route sampler instead of five</h4>
+<p>"Sample a centerline every 25 m between two arc lengths" is the same 4-line loop four times in <code>mission.js</code> and a fifth time in <code>paper-route.js</code>. One function replaces them, and the 25 m step then lives in one place. Saves about 20 lines. Risk: low. It is route geometry, so the output must be bit-identical, and four gates cover it.</p>
+<dive-q id="game-01" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>GAME-04: three small copy-pastes</h4>
+<p>The debug damage readout builds the same row twice. The two scenario result cards build the same top-five table. The offer card and the requisition line build the same overload warning. Each becomes one builder with identical output. Saves about 14 lines. Risk: none to low.</p>
+<dive-q id="game-04" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>GAME-05: two HTML escapers</h4>
+<p>An escaper makes text safe to insert into the page as HTML. <code>job-card.js</code> and <code>map2d.js</code> each have one, and the map's is rebuilt four times a second. Keep the stricter one and share it. Saves 1 line, leaves one escaper to trust. Risk: none.</p>
+<dive-q id="game-05" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>GAME-06: three names that exist only for a test</h4>
+<p><code>facingFromHeading</code>, <code>missionCount()</code> and the leaderboard's <code>size</code> option are each used by one test and by no game code. They move into the tests. Saves about 5 lines. Risk: none. The auditor hedged here. DEC-561 keeps test-only instruments in the road build. It does not name these files, but the same preference may apply, and the item is cheap to skip.</p>
+<dive-q id="game-06" options="ask me | do it | skip"></dive-q>
+
+<h3>Physics, vehicle, audio, data</h3>
+
+<h4>PHYS-01: two forwarding functions with an unused parameter</h4>
+<p><code>computeNormalForce</code> and <code>getDriveTorque</code> each return one array entry and ignore one of their arguments. The three call sites read the array directly instead. Saves about 30 lines, mostly comment block. Risk: low, fingerprint expected identical.</p>
+<dive-q id="phys-01" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-02: eight alias variables in the wheel-spin solve</h4>
+<p>Eight <code>last*</code> variables are each assigned once from another variable and read later. They date from when an airborne wheel could reach that block. It no longer can. Read the originals instead. Saves about 18 lines in the hardest function in the repo. Risk: low. Same values in the same order, fingerprint expected identical.</p>
+<dive-q id="phys-02" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-03: about 80 tuned constants written twice</h4>
+<p>Same pattern as ROAD-08, in the drivetrain, ABS, traction, clutch, suspension and tire code: <code>params.finalDrive || 3.73</code> repeats the number in <code>data/ranger.js</code>. The fallback never runs in the game. Of 84 checked, 81 agree with the data today. Three in <code>tire.js</code> already disagree (friction 1.0 against 0.8, slip velocity reference 1.0 against 0.3333, load sensitivity 0 against 0.12). QUAL-37 deleted the 47 that disagreed elsewhere and left these. Replace all with plain reads. Saves no lines, removes about 80 duplicate numbers. Risk: low in the game (bit-identical), medium in <code>test/</code>. A gate with hand-built params would get NaN, so the fallback probe, the full suite and the fingerprint run first.</p>
+<dive-q id="phys-03" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-04: the engine adapter reads vectors two ways, one is dead</h4>
+<p>Eight lines read a Box3D vector as <code>v[0] ?? v.x</code>. The vendored binding always returns an array of three numbers, so the <code>.x</code> half can never run. Read the index only. Saves about 3 lines and about 20 dead sub-expressions on the contact-read path. Risk: none.</p>
+<dive-q id="phys-04" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-05: leftovers of the retired wheel-core rebuild</h4>
+<p>Four stored fields per wheel core are never read. Two comment blocks still describe a per-step rebuild that ended with BUG-99, so they misdescribe the running game. One public method has a single caller in its own class. The BUG-60/61 tags and the lesson stay, rewritten in the past tense. Saves about 10 lines. Risk: none.</p>
+<dive-q id="phys-05" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-06: two shape-size functions repeat each other</h4>
+<p><code>_specSizeR</code> carries the same hull loop and cylinder formula as <code>_specReach</code>. It calls the other for those two cases instead. The values do not change. Saves about 9 lines. Risk: none.</p>
+<dive-q id="phys-06" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-07: suspension.js repeats one test six times and zeroes arrays by hand</h4>
+<p>"Is there a rotation helper?" is asked six times. Take it once per function. Five hand-written four-element resets become <code>.fill(0)</code>. Saves about 12 lines. Risk: none. Same calls in the same order.</p>
+<dive-q id="phys-07" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-08: a warning about an integrator the tire damper no longer uses</h4>
+<p>A console warning says "tireDamping too high for explicit Euler" above 6480 N·s/m. The tire damper has been integrated implicitly since 2026-10-03, and BUG-140 raises it to about 5.8 kN·s/m on purpose. The slider tops out at 4000, so the warning cannot fire, and its advice would be wrong if it did. Delete it. Also read the substep count from its constant, not a hard-coded 4. Saves about 8 lines. Risk: none.</p>
+<dive-q id="phys-08" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-09: the steer angle and the driven-wheel inertia are each spelled three times</h4>
+<p>Each of the two expressions appears at three sites, with a comment asking the next editor to keep them matched. Two one-line functions make the match structural. Saves about 4 lines. Risk: low, fingerprint expected identical.</p>
+<dive-q id="phys-09" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-10: four small audio helpers copied between modules</h4>
+<p>"The audio context, if it is running" is written five times. A ±% jitter is written three times. Four modules each keep their own cached white-noise buffer. All of these files already import <code>engine-audio.js</code>, so the helpers live there once. Saves about 15 lines and three audio buffers of 100–190 KB. Risk: low, audio only. Checked by ear and by the browser smoke. Each buffer is random at creation today, so the sound class is the same.</p>
+<dive-q id="phys-10" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>PHYS-11: two inert data fields</h4>
+<p><code>bodyHeight</code> in <code>data/ranger.js</code> is read nowhere. It is the only one of 399 keys like that. The beach ball's <code>mass_kg</code> and <code>restitution</code> were parked for a prop-physics system that was then built differently. Saves about 4 lines. Risk: none.</p>
+<dive-q id="phys-11" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h3>Tests and tools</h3>
+
+<h4>TEST-01: 35 one-off scripts whose tickets are closed</h4>
+<p>Each is a repro, census, measurement or screenshot driver written for one ticket. No gate imports them and no doc, source comment or pending ticket names them. Git history keeps them. Saves about 3,520 lines with one follow-on file, <code>part-selector-story.mjs</code>. That file also holds your Tailscale host name in a public repo, so it goes either way. Risk: low. The loss is convenience: a returning bug's repro is a <code>git show</code> away, not on disk.</p>
+<ul>
+<li><b>Screenshot drivers (12):</b> ab-shots, bug306-shots, bug309-shots, bug312-shots, feat-356-shots, feat365-menu-load, feat365-style-diff, feat365-wash-shots, feat367-shots, feat381-shots, feat384-shots, feat385-shots.</li>
+<li><b>Repros and probes (5):</b> bug176-sidewall-rock, bug321-nearest-repro, bug76-browser-probe, chunk-audit, prop-park.</li>
+<li><b>Censuses and measurements (18):</b> calibrate-overload-puncture, chained-forks, deg2-apex-decomp, deg2-launch-metric, feat302-pad-census, junction-dirt-census, ladder-pieces, lab-wear-drive, measure-route-demand, measure-start-stop-levels, measure-starter-timing, perf25-pad-jitter, poi-draw-census, scratch-bore-clearance, scratch-bore-prevalence, smoke-region-plan, story-entry-time, vertex-step-census.</li>
+</ul>
+<p>The auditor would ask about two before deleting: <b>poi-draw-census</b> (BUG-164, POIs through fog) and <b>perf25-pad-jitter</b> (PERF-25). Both tickets are closed, but their subjects are still named as open perf-lane work.</p>
+<dive-q id="test-01" options="delete 33, keep those two | delete all 35 | skip | ask me"></dive-q>
+
+<h4>TEST-02: 25 files re-type the story-region road build</h4>
+<p>20 gates and 5 scripts write the same six-step sequence by hand. <code>buildRoadRegion</code> in <code>test/lib/story-region.mjs</code> is exactly that sequence. Each copy becomes one call. Saves about 175 lines. It also stops the next gate from forgetting the pond no-go wiring, which makes its network differ from the game's near a pond. Risk: low, but it touches 20 gates. Each must print the same numbers before and after.</p>
+<dive-q id="test-02" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>TEST-03: every browser script re-types the same four helpers</h4>
+<p>"Start Vite and wait for it", "poll until true", "screenshot to a file" and "evaluate and throw on error" are copied into 6 to 19 scripts each. They go into <code>test/lib/cdp.mjs</code> once. Saves 60 to 80 lines after TEST-01. The next picture job then starts at 10 lines, not 30. Risk: low. The two browser gates change last and run once.</p>
+<dive-q id="test-03" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>TEST-04: the page-scripts gate guards a page family that was deleted</h4>
+<p>The gate checks that the inline scripts in <code>.planning/pages/*.html</code> parse. It was written after a missing comma shipped the old tracker page dead. Those pages were removed on 2026-11-13, and one untouched file is left. The hand-edited pages that are live today are the dashboard's <code>app.html</code> and the 64 dives, and the gate reads neither. The auditor recommends pointing it at those two places, a 2-line change. The other option deletes the gate and the leftover page, 22 lines.</p>
+<dive-q id="test-04" options="repoint the gate (recommended) | delete the gate and the page | skip"></dive-q>
+
+<h4>TEST-05: three CSS rules style classes nothing creates</h4>
+<p>Of 224 class names in <code>index.html</code>, three have no markup and no code that could build the name: <code>.mm-note</code>, <code>.rc-end</code> and <code>.mp-traits</code>. Saves about 9 lines. Risk: none.</p>
+<dive-q id="test-05" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>TEST-06: the pond no-go wiring is typed three times in test/lib</h4>
+<p><code>wirePondNoGo</code> exists as a helper. Two other libs write the same two callbacks inline. Both call the helper instead. Saves about 10 lines. These callbacks are what the worker-parity gate exists to keep from drifting, so one copy matters more than its size. Risk: low. The physics fingerprint and the replay self-test run after.</p>
+<dive-q id="test-06" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>TEST-07: a bundler alias that three.js already declares itself</h4>
+<p>An alias is a bundler rule that rewrites one import path to another. <code>vite.config.js</code> maps <code>three/addons/</code> to <code>three/examples/jsm/</code>. The three package already publishes that mapping, and two node gates import through it with no alias. Delete the block and the matching sentence in CLAUDE.md. Saves 7 lines. Risk: low, but unverified. The auditor could not run a build, so <code>npm run build</code> and one dev page load prove it first.</p>
+<dive-q id="test-07" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h4>TEST-08: 46 gates carry the same 4-line pass/fail printer</h4>
+<p>About 80 more carry a one-line variant, in roughly eight spellings. One shared <code>test/lib/check.mjs</code> would replace them, about 140 lines. The auditor ranks this low and advises against a sweep. It touches about 130 gate files for no change in what is tested. The advice: new gates import the shared one, and an old gate converts only when it is being edited anyway.</p>
+<dive-q id="test-08" options="new gates import it, old ones convert when touched (recommended) | sweep all of them | skip"></dive-q>
+
+<h4>TEST-09: three "fast" labels that are not fast</h4>
+<p>The <code>cost</code> label in <code>gates.mjs</code> is typed by hand. <code>shop-stock</code> is labelled fast and takes 37.8 s. <code>bug281-rubble-pop-lab</code> takes 16.3 s and <code>tire-contact</code> 9.3 s. Correct the three, so "this change runs only fast gates" stops under-reporting by about a minute. No lines saved. Risk: none.</p>
+<dive-q id="test-09" options="do it (recommended) | skip | ask me"></dive-q>
+
+<h2>3. These touch gameplay or feel</h2>
+
+<h4>PHYS-12: the old synth engine drone still runs under the sampled engine</h4>
+<p>Both engines have recorded loop sets now. The four-oscillator synth drone is heard only in the moment before the loops finish loading, and if that load fails. Its oscillators run silently for the whole session. <b>What you would notice:</b> at first start the engine is silent until the loops land, where today the drone covers the gap. Saves about 55 lines. Risk: low. DEC-571 points the same way: you dropped the drone's row from the Sounds tab.</p>
+<dive-q id="phys-12" options="do it | skip (recommended) | ask me"></dive-q>
+
+<h4>PHYS-13: the box-primitive truck kept as a fallback</h4>
+<p>The game first builds a truck out of about 25 boxes, then loads <code>ranger.glb</code> and hides the boxes. The boxes show for the frames before the model arrives and stay if the load fails. <b>What you would notice:</b> on a cold load, four wheels and no body until the model arrives, where today there is a blue box truck. On a failed load, no body at all. Saves about 100 lines. Risk: medium. The menu stage builds its truck through the same function, and the lamp code has two branches to collapse.</p>
+<dive-q id="phys-13" options="do it | skip (recommended) | ask me"></dive-q>
+
+<h4>GAME-07: the six-region pay table is wired to a constant 1</h4>
+<p><code>regionMult</code> is the per-region pay multiplier, 1.0 to 12.0 over six regions. The region index it reads is pinned to 1, so pay is ×1.0 today either way. The file calls the table inert until SM-4, and the economy test says it must be re-cut when regions arrive. <b>What you would notice:</b> nothing in play today. What you lose is in the file you read: your stated targets and their derivation (a day-20 region-6 job at about $1000) leave <code>economy.js</code> and live only in git. Saves about 30 lines in <code>src/</code> and 25 in the test. The auditor marks it your call.</p>
+<dive-q id="game-07" options="do it | skip (recommended) | ask me"></dive-q>
+
+<h2>4. Conflicts with standing decisions (for the record)</h2>
+<p>The auditors dropped these. Nothing here is proposed.</p>
+<ul>
+<li>Delete the mid-span crossing machinery, about 330 lines that process an empty set on shipped worlds: <b>DEC-471</b> keeps it as the backstop. ROAD-01 takes the cost without touching it.</li>
+<li>Split <code>main.js</code> further: <b>DEC-601</b>, "steps 1 to 7, then stop and look".</li>
+<li>Make <code>window.__setGameMode</code> a local function: <b>DEC-044</b>, modes fork through that seam.</li>
+<li>Load the dev tooling lazily or cut it from the player build (debug, lab, logger, perf, capture, physics-debug): <b>DEC-563</b>, it ships until the beta cut.</li>
+<li>Delete <code>damage-hud.js</code> (260 lines) and its per-frame call: <b>DEC-563</b> again. It belongs on the beta-cut list.</li>
+<li>Delete the 240sx preset and the "Vehicle (WIP)" dropdown, about 75 lines: <b>DEC-563</b>.</li>
+<li>Cut <code>autopilot.js</code> and <code>auto-drive.js</code>: <b>DEC-563</b>, and the autopilot is meant to grow into AI cars.</li>
+<li>Remove the timing probes from the frame loop: <b>DEC-601</b> left the block in place, and the PERF-40 bench reads those buckets.</li>
+<li>Make the run logger lighter by sampling less or turning it off: <b>DEC-481, DEC-484, DEC-659</b>.</li>
+<li>Remove the test-only engine methods <code>addSphere</code>, <code>addCylinder</code> and <code>counters</code>: <b>DEC-561</b>, test-only instruments stay.</li>
+<li>Collapse the exhaustive two-shop search in <code>_pickCoverage</code>, about 25 lines: your 2026-08-05 coverage ruling. It would re-pick the auto shops on every seed, and <b>DEC-673</b> allows a re-pick for a generator win, which a line saving is not.</li>
+</ul>
+
+<h2>5. Outside the audit</h2>
+<h4>Unused Box3D builds in vendor/</h4>
+<p>The auditors were told never to touch <code>vendor/</code>, so this is a note, not a finding. <code>vendor/box3d/dist/</code> holds four builds of the engine that nothing loads: <code>box3d.inline.mjs</code>, <code>box3d.mt.mjs</code>, <code>box3d.mt.inline.mjs</code> and <code>box3d.mt.wasm</code>. Together they are about 2.9 MB of the 3.8 MB folder. Checked again for this page: no file in <code>src/</code>, <code>test/</code>, <code>tools/</code>, <code>vite.config.js</code>, <code>index.html</code> or <code>package.json</code> names them. The game imports <code>box3d.mjs</code>, which fetches <code>box3d.wasm</code>, and Vite copies only those two into the deploy. So the extras cost repo size, not download size. The one place that still names them is the vendored package's own <code>package.json</code>.</p>
+<dive-q id="box3d-builds" options="delete the unused builds | keep"></dive-q>
+
+<h2>6. Anything this misses</h2>
+<dive-q id="misses"></dive-q>
+
+<script src="/dive.js"></script>
