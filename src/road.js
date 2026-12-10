@@ -2669,7 +2669,7 @@ export class RoadSystem {
             }
             const entry = {
                 points, arcOrigin: r.arcOrigin, centerline: cl,
-                polyCum: Float64Array.from(r.polyCum), clArc: Float64Array.from(r.clArc),
+                polyCum: r.polyCum, clArc: r.clArc,   // PERF-56 ROAD-05: exportNetwork's arrays are already private copies (transferred across the Worker)
                 cellA: r.cellA, cellB: r.cellB, tunnelSpans: r.tunnelSpans || null,
             }
             // Optional fields mirror the registration sites: absent on a plain run, present on a
