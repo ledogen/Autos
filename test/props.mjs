@@ -286,6 +286,34 @@ console.log('8b. an owed pass (one visit per live chunk, 2 per call) clears EVER
   sys.dispose()
 }
 
+console.log('8c. BUG-322: a seat\'s pass (near) clears the road round the seat now, and only there')
+{
+  // A reseed scatters round the old truck before the new network arrives, so the chunk under the new spawn holds rocks
+  // on its road and the seat slid 3.5 m off them (seed 2196035950 from 6). main.js _clearLanding passes near = the
+  // ground the landing reads; the frame loop's owed pass still covers the rest.
+  const scene = new THREE.Scene()
+  let roadOn = false
+  const roadClear = (x, z, keepOut) => !roadOn || Math.abs(z - 32) >= keepOut
+  const samplers = {
+    heightAt: () => 20, normalAt: () => ({ x: 0, y: 0.995, z: 0 }),
+    roadBlocked: (x, z) => !roadClear(x, z, 9), roadClear, roadDist: (x, z) => roadOn ? Math.abs(z - 32) : Infinity,
+    groundAt: () => ({ green: 0, rock: 0 }), padBlocked: () => false,
+  }
+  const sys = new PropSystem({ scene, worldSeed: 5, samplers })
+  sys.update(0, 0, 2)
+  sys.drainScatter()
+  roadOn = true
+  const intruded = (inside) => { let k = 0; for (const c of sys._chunks.values()) for (const p of c.places)
+    if (!/^(smallRock|medRock|grass|rye|sage)#/.test(p.key) && !roadClear(p.x, p.z, 9) && inside(p)) k++; return k }
+  const near = { x: 32, z: 32, r: 40 }, within = p => Math.hypot(p.x - near.x, p.z - near.z) < near.r
+  const preIn = intruded(within), preOut = intruded(p => !within(p))
+  sys.invalidateRoadIntrusions(roadClear, 9, Infinity, near)
+  ok(preIn > 0 && preOut > 0, `fixture: props in the road near the seat (${preIn}) and away from it (${preOut})`)
+  ok(intruded(within) === 0, `the seat's pass leaves no prop in the road within ${near.r} m (${intruded(within)} left)`)
+  ok(intruded(p => !within(p)) > 0, 'and leaves the far chunks to the owed pass (it examined only the seat\'s)')
+  sys.dispose()
+}
+
 console.log('9. litter deferral: scatter without litter + litter alone == the inline scatter')
 {
   // The bbonly ring scatters { litter: false } and runs scatterLitterGen on promotion; the two

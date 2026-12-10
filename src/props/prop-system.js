@@ -880,9 +880,11 @@ export class PropSystem {
    * @param {(x, z, keepOut) => boolean} roadClear - true when NO road centerline is within keepOut.
    * @param {number} exclusion - FLORA_PARAMS.scatter.roadExclusion.
    * @param {number} budget - chunks to examine this call; Infinity = the whole live ring.
+   * @param {{x, z, r}|null} near - BUG-322: examine only the chunks within r (m, plan) of (x, z) — a seat's
+   *   synchronous pass over the ground it is about to read (main.js _clearLanding).
    * @returns {number} chunks dropped (0 on the overwhelmingly common no-change adopt).
    */
-  invalidateRoadIntrusions(roadClear, exclusion, budget = 10) {
+  invalidateRoadIntrusions(roadClear, exclusion, budget = 10, near = null) {
     if (!roadClear || !(exclusion > 0) || this._chunks.size === 0) return 0
     const keys = [...this._chunks.keys()]
     const n = keys.length
@@ -897,6 +899,7 @@ export class PropSystem {
       const chunk = this._chunks.get(ck)
       if (!chunk) continue
       const { cx, cz } = chunk
+      if (near && Math.max(Math.abs(cx * CH + CH / 2 - near.x), Math.abs(cz * CH + CH / 2 - near.z)) > near.r + CH / 2) continue
       // Whole-chunk reject: no road anywhere near it ⇒ no placement in it can be intruded.
       if (roadClear(cx * CH + CH / 2, cz * CH + CH / 2, reach)) continue
       for (const p of chunk.places || []) {

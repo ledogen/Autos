@@ -501,14 +501,15 @@ function _setGenWarning (on) {
 /**
  * Re-test live placements against the roads that exist NOW. `budget` is chunks to examine;
  * Infinity means the whole ring in one pass (~2–25 ms — only ever behind a loading screen; play
- * pays the owed pass per frame instead, see owePropSweep).
+ * pays the owed pass per frame instead, see owePropSweep). `near` limits it to the chunks round a
+ * seat (BUG-322, _clearLanding: ≤ 9 chunks, so a pass at every put-down).
  * The predicate is makePropSamplers()' own roadClear, so it can never drift from the scatter's.
  */
 const _sweepRoadClear = makePropSamplers().roadClear   // reads the live systems at call time
-function sweepPropIntrusions (budget) {
+function sweepPropIntrusions (budget, near = null) {
   if (!propSystem) return 0
   const dropped = propSystem.invalidateRoadIntrusions(
-    _sweepRoadClear, FLORA_PARAMS.scatter.roadExclusion, budget)
+    _sweepRoadClear, FLORA_PARAMS.scatter.roadExclusion, budget, near)
   if (dropped) perfEvent('props.roadIntrusion')   // re-scatter lands via the normal ensure path
   return dropped
 }
@@ -1216,9 +1217,16 @@ function _landingBlockers (x, z) {
   if (propSystem) propRects(propSystem.collidablesNear(x, z, LANDING_SCAN_M), FLORA_PARAMS.collision.trunkRadiusScale, out)
   return out
 }
-/** The seat at (x, z) facing `heading`, slid clear (landing.js clearLanding). Not in the lab: its slab is its own world. */
-const _clearLanding = (x, z, heading) => _labActive ? { x, z, heading, moved: false }
-  : clearLanding({ x, z, heading }, _landingBlockers(x, z), CHASSIS_PROFILE)
+/** The seat at (x, z) facing `heading`, slid clear (landing.js clearLanding). Not in the lab: its slab is its own world.
+ *  BUG-322: first drop the props that stand on the roads as they are NOW. A reseed's fresh PropSystem scatters round the
+ *  old truck before the new seed's network arrives, so the chunk under the new spawn can hold rocks on its road (seed
+ *  2196035950 from seed 6: two, r 2.7 and 2.4 m). The owed sweep (owePropSweep) drops them a few frames later — after the
+ *  seat had already slid 3.5 m off them. A pass over the chunks the landing reads, ≤ 9 at LANDING_SCAN_M. */
+const _clearLanding = (x, z, heading) => {
+  if (_labActive) return { x, z, heading, moved: false }
+  sweepPropIntrusions(Infinity, { x, z, r: LANDING_SCAN_M })
+  return clearLanding({ x, z, heading }, _landingBlockers(x, z), CHASSIS_PROFILE)
+}
 
 async function _reseatTruckAtSpawnInner () {
   const eq = computeStaticEquilibrium(RANGER_PARAMS)
