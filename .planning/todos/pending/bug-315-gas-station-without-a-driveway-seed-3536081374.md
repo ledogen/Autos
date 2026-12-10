@@ -67,3 +67,4 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   road's top at its middle AND both ends, so beside a graded road it is pinned to the road's mean), 50 earthwork even at a free height,
   1 water; junction/other road 0; cross slope and tunnels never (shared with the lay-by tier). Converted at cap 3.5/4/5/6: 26/47/79/74
   real (36/79/161/197 predicted; the gap is the reshuffle). Results: wip/bug-315/census.{log,json}.
+- 2026-12-09 (lane c): RUN-ALL (affected by src/poi.js, serial): all 43 gates green, tutorial-seed included.
