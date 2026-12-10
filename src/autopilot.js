@@ -59,15 +59,17 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  DISPOSITION   lat, brake, cruise  × the corner budget (kLat), the braking budget (kBrake) and cruise (vMax)
  *          sight   m it plans to be able to stop inside on what it cannot see yet (crests, steep descents)
  *          foot    throttle rise /s
- *          cut     bend radius (m) under which it leaves its lane for the centre to straighten the bend (0 = never) */
+ *          cut     bend radius (m) under which it leaves its lane for the centre: 24 m is a switchback it cannot turn in its
+ *                  lane (the Ranger's circle at a crawl is ~6.5 m), so it swings wide as a driver would; reckless straightens
+ *                  any bend under 80 m. The lane tapers from full above `cut` to the centre at a third of it. */
 export const SKILL = {
   good:   { look: 0.8,  react: 0,    wander: 0,     judge: 0,    bias: 1 },
   normal: { look: 0.8,  react: 0.15, wander: 0.004, judge: 0.06, bias: 1 },
   bad:    { look: 1.0,  react: 0.4,  wander: 0.012, judge: 0.15, bias: 1.08 },
 }
 export const DISPOSITION = {
-  careful:  { lat: 1,    brake: 1,    cruise: 1,    sight: 90, foot: 1.5, cut: 0 },
-  normal:   { lat: 1.3,  brake: 1.25, cruise: 1.15, sight: 75, foot: 2.2, cut: 0 },
+  careful:  { lat: 1,    brake: 1,    cruise: 1,    sight: 90, foot: 1.5, cut: 24 },
+  normal:   { lat: 1.3,  brake: 1.25, cruise: 1.15, sight: 75, foot: 2.2, cut: 24 },
   reckless: { lat: 1.65, brake: 1.5,  cruise: 1.3,  sight: 55, foot: 3.0, cut: 80 },
 }
 const TODAY = { look: 0.8, react: 0, wander: 0, judge: 0, bias: 1, lat: 1, brake: 1, cruise: 1, sight: 90, foot: 1.5, cut: 60, fixes: false }
@@ -447,8 +449,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let vT = Math.min(bore ? 10 : vMax, sv[0])
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
     // Lane: a quarter deck right, tapered to the center where the bend is tighter than 60 m (it would cut the inside).
-    // A profile keeps its lane in a bore and in a bend, unless its disposition cuts the bend (cut); today's driver does neither.
-    const off = bore && !D.fixes ? 0 : D.cut ? ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1) : ap.lane
+    // A profile keeps its lane in a bore, and in a bend down to its `cut`; today's driver takes the centre in a bore and below 60 m.
+    const off = bore && !D.fixes ? 0 : ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
     const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
