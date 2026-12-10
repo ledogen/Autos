@@ -48,7 +48,7 @@ seeded generator, so a run repeats exactly.
 | cruise | 86 km/h | 99 km/h | 112 km/h | Top speed on a straight, open road. |
 | sight | 90 m | 75 m | 55 m | It plans to stop inside this on what it cannot see yet. Shorter = carries more speed over crests and down steep grades. |
 | foot | 1.5 /s | 2.2 /s | 3.0 /s | How fast the throttle comes up (full pedal in 0.7, 0.45, 0.33 s). |
-| cut | never | never | R < 80 m | Line choice: in a bend tighter than this it leaves its lane for the centre to straighten the bend (today's driver does this below 60 m). |
+| cut | 24 m | 24 m | 80 m | Line choice: in a bend tighter than this it eases from its lane to the centre (fully at a third of it). 24 m is a switchback it cannot turn in its lane, so it swings wide as a driver would; reckless straightens any bend under 80 m. Today's driver: 60 m. |
 
 **The lane fixes** (owner, 2026-12-10, "splitting the lanes for tunnels and drifting out of their lane for turns").
 Three causes, all in today's driver:
@@ -58,7 +58,8 @@ Three causes, all in today's driver:
 3. Its speed loop brakes on the speed error alone (brake = 0.18 × error, full pedal only at 5.5 m/s over). So through a
    braking zone it trails its own plan by 2–5 m/s and reaches a junction hairpin too fast: on seed 1385724447 it met a
    97° junction at 10 m/s against a plan of 5 and left the deck every lap (33.6 s off the deck in 6 km).
-Every profile keeps its lane in a bore, keeps it in bends unless its disposition cuts (reckless only), and brakes by
+Every profile keeps its lane in a bore, keeps it in bends down to 24 m (a switchback is tighter in its lane than the
+Ranger's 6.5 m turning circle at a crawl, so there it swings wide; reckless cuts from 80 m), and brakes by
 feed-forward: from the braking point on, the pedal is set for the deceleration the plan needs to make each station's speed
 half a second early, (v² − v_station²) / 2d, less what the climb gives (g·sinθ), over full pedal's deceleration (the four
 service brakes' torque at the tire over the mass, 7.7 m/s² on the Ranger). Today's no-profile driver keeps both habits so the bench and the gates do not move;
@@ -83,6 +84,11 @@ switching the default too is an owner call (Open questions).
 - Should today's no-profile driver (the bench, the drive-ai gates) also drop its two lane habits (centreline in a bore,
   drift to the centre in a bend)? It moves the drive-ai gate's numbers and the bench's drive. Recommendation: yes, as its
   own change after the owner has watched the profiles, so the gate's re-baseline is one deliberate step.
+
+- Follow-up (not a profile fault, today's driver has it too): on seed 1385724447 two junction turns (97° and 146°, corner
+  radius about 5–8 m) are tighter than the truck can turn even from the centre at full lock, and every driver runs off the
+  deck there. makeRoute allows junction exits up to 150°. Fix in the route, not the driver: a wide entry or a three-point
+  turn for a switchback exit, or a lower MAX_TURN. Recommendation: its own ticket.
 
 ## Links
 - FEAT-293 (the driving AI)
