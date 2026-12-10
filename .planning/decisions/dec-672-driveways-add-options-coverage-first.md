@@ -1,6 +1,6 @@
 ---
 id: DEC-672
-status: standing
+status: superseded
 decided: 2026-12-09
 area: world
 governs: BUG-315, FEAT-302, src/poi.js, poiPadSetback, poiDriveGrade, poiSetbackMaxCutFill, SITE_SETBACK, _upgradeSetback
