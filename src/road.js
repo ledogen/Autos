@@ -363,6 +363,12 @@ function _solveDense(A, b, N) {
 // Bicubic (Catmull-Rom) read of a solved pad grid — C1, so wheel normals do not facet at cell lines.
 // Module-scope helpers (no per-call closures: this is on the carve/physics path).
 const _catmullRom = (p0, p1, p2, p3, t) => p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
+/** Element-wise === of two equal-length number (or boolean) arrays: the PERF-50 pad-surface reuse key. */
+function _sameNums(a, b) {
+    if (a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+    return true
+}
 function _padGridCell(ps, jc, ii) {
     const W = ps.W, g = ps.grid
     const ic = Math.min(W - 1, Math.max(0, ii)), k = jc * W + ic
@@ -1916,6 +1922,9 @@ export class RoadSystem {
         // (replaces the old eager BUG-14 clear-on-restream band-aid). Distinct from _generation, which
         // still drives ribbon/carve MESH rebuilds.
         this._networkRev = 0
+        // PERF-50: last built junction-pad surface per node key, reused across adopts while its samples are identical
+        // (_buildPadSurface); pruned to the live nodes in _detectNodeJunctions.
+        this._padSurfCache = new Map()
         this._lastBandSig = null   // signature of the last built network window (for the rebuild skip)
 
         // Canonical valley-trunk network store — built ONLY by _streamNetwork.
@@ -10392,6 +10401,7 @@ export class RoadSystem {
             }
         }
         this._nodeJunctions = nodes
+        for (const k of this._padSurfCache.keys()) if (!nodes.has(k)) this._padSurfCache.delete(k)
         this._junctionCarveArcs = carveArcs
         this._deg2ArcTiles = deg2ArcTiles
         this._nodeJunctionsRev = this._networkRev
@@ -11221,6 +11231,14 @@ export class RoadSystem {
         }
         const n = xs.length
         if (n < 6) return null
+        // PERF-50: the solve below is ~90 % of a pad's build (2–6 ms) and every pad is rebuilt after each network
+        // adopt. Its result is a pure function of the samples (xs, zs, ys), the centre, r1, through and cut — so a pad
+        // whose samples came out bit-identical reuses the last surface built at this node. The key IS the samples:
+        // a moved leg, a regraded run, a connector or a param that changes any sample's height forces a rebuild.
+        const ckey = `${Math.round(cx)},${Math.round(cz)}`
+        const hit = this._padSurfCache.get(ckey)
+        if (hit && hit.ps.cx === cx && hit.ps.cz === cz && hit.r1 === r1 && _sameNums(hit.xs, xs) && _sameNums(hit.zs, zs)
+            && _sameNums(hit.ys, ys) && _sameNums(hit.ps.through, through) && _sameNums(hit.ps.cut, cut)) return hit.ps
         // TPS system [K P; Pᵀ 0][w; a] = [y; 0], K_ij = φ(|p_i − p_j|), φ(r) = r² ln r, P = [1 x z]
         // (coordinates node-relative for conditioning). Dense Gaussian elimination: n ≈ 100–250.
         const N = n + 3, A = new Float64Array(N * N), b = new Float64Array(N)
@@ -11245,7 +11263,9 @@ export class RoadSystem {
         const grid = new Float64Array(W * W).fill(NaN)
         const kx = new Float64Array(n), kz = new Float64Array(n)
         for (let k = 0; k < n; k++) { kx[k] = xs[k] - cx; kz[k] = zs[k] - cz }
-        return { cx, cz, H, M, W, grid, sol, kx, kz, n, r0: r1 - PAD_GRID_PAST + 1, r1: r1 - 1, through, cut, anyThrough }
+        const ps = { cx, cz, H, M, W, grid, sol, kx, kz, n, r0: r1 - PAD_GRID_PAST + 1, r1: r1 - 1, through, cut, anyThrough }
+        this._padSurfCache.set(ckey, { ps, xs, zs, ys, r1 })
+        return ps
     }
 
     _legSurfaceTop(node, wx, wz) {
