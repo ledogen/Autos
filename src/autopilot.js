@@ -452,12 +452,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
-    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed, (vF² − v_k²) / 2d, less what the grade
+    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
+    // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration.
     let ff = 0
     if (D.fixes) {
       let aNeed = 0
-      for (let k = 1; k < n; k++) { const d = ss[k] - projS; if (d > 1 && sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * d)) }
+      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
       const aPedal = 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || mu * G
