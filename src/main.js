@@ -9903,7 +9903,7 @@ const storySystem = new StorySystem({
     if (propSystem) {
       const S = CHUNK_SIZE
       for (const q of [...poiSystem.list(), ...poiSystem.routeHouses().map(r => r.pad)]) {   // FEAT-295: house pads too
-        const e = Math.max(q.halfLen, q.halfWid, q.drive?.reach ?? 0)   // FEAT-302: and its driveway
+        const e = Math.max(Math.hypot(q.halfLen, q.halfWid), q.drive?.reach ?? 0)   // FEAT-302: and its driveway; BUG-315: a corner, any angle
         const c0x = Math.floor((q.x - e) / S), c1x = Math.floor((q.x + e) / S)
         const c0z = Math.floor((q.z - e) / S), c1z = Math.floor((q.z + e) / S)
         for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) propSystem.releaseChunk(cx, cz)
