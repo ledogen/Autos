@@ -797,7 +797,7 @@ const STEPS = [
     check(await js('JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /run/i.test(k) && localStorage.getItem(k).includes("\\"runLog\\""))) ?? "{}")?.data?.runLog') === series, 'runlog: the save does not name the log series')
     await js('void window.__runLog.saveNow(true)')
     await until(() => js('window.__rlSaved.length > 1'), 3000)
-    check(await js('window.__runLog.stored') === 'nothing stored', 'runlog: the run-end download did not clear the store')
+    check(await until(() => js("window.__runLog.stored === 'nothing stored'"), 5000), 'runlog: the run-end download did not clear the store')   // the clear is async (IndexedDB)
     await js('HTMLAnchorElement.prototype.click = window.__rlClick; delete window.__rlSaved; delete window.__rlText')
   }],
   ['camp', async () => {
