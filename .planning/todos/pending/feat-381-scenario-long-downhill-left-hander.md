@@ -68,3 +68,7 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
 - 2026-12-10 (lane): built d6d98ac6. `storyRoads` → _startScenario builds the region at resolveSpawn (worker buildNow at the warm
   radius) + buildBossWorld(pois null); `_scnRoadsHeld` gates the frame-loop stream, the spawn warm and _groundReadyAt; _exitScenario
   sets 320 m back. Gate: storyRoads poses checked on buildRoadRegion + buildBossWorld (+~17 s). Browser unverified (DEC-630).
+- 2026-12-10 (lane): browser job: load to GO 19.5 s, seated on the boss road, exit hands the window back; GPS had no route.
+  Cause: free roam's planner wall is the streamed band (mission.js _planRegion: centre 129,8, r 2800 − margin); the boss road
+  is ~5 km out. Fix 77b4ff43: while held, missionSystem's getRegion is { centre, r: Infinity } (the held network is the
+  whole world). Gate: every leg start → gates → finish plans along the boss road. Re-run the browser job.
