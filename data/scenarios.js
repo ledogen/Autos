@@ -21,6 +21,8 @@
 //   start             — the white start columns (decoration: the clock starts on the countdown's GO)
 //   gates             — cyan checkpoints, crossed in any order; all are required for a valid time
 //   finish            — the red finish columns; crossing them ends the run
+//   storyRoads        — FEAT-381: the road is one only story mode builds (the boss road), so the trial builds it from the seed:
+//                       the story region at the seed's spawn + buildBossWorld, roads only (main.js _holdStoryRoads)
 //   gateHalfWidth     — m from the centerline to each column (road half-width 5 + most of the 2.5 m
 //                       shoulder). The crossing test is gateHalfWidth + GATE_SLACK_M (src/scenario.js).
 // A circuit has no start or finish: gates[0] IS the start/finish line, the gates run in order round the loop and
@@ -95,6 +97,30 @@ export const SCENARIOS = [
       { x:  347.83, z:  136.59, heading:  1.7805 },   // the run in to the tackle shop
     ],
     finish: { x:  229.92, z:  120.28, heading:  1.0549 },   // the tackle shop's frontage
+  },
+  {
+    // FEAT-381 (owner 2026-12-09, capture aaed4123-autos-capture-1796805208089.json: "start the run at the top of the hill. It
+    // should be a long downhill left-hand corner"; DEC-670: "End at the valley: 1.8 km, 156 m of drop, the tight left in the
+    // middle"). The FINAL MISSION's boss road (FEAT-326), which free roam never builds, so `storyRoads` builds it from the seed
+    // (main.js _holdStoryRoads: the story region + buildBossWorld, roads only). Crest (S 472 from the camp, y 186) to the
+    // valley (y 30): 1760 m on one boss run, the tight left (R 42 m) at 1050 m. Poses extracted headless from the boss road.
+    storyRoads: true,
+    id: 'crest-to-valley',   // owner 2026-12-10 (card feat381-name); the board key, permanent from here
+    name: 'crest to valley',
+    blurb: '1.1 mi downhill, 510 ft of drop, a tight left in the middle, six gates',
+    seed: '2549792254',
+    gateHalfWidth: 7,
+    spawn:  { x: -2361.04, z: 4446.33, heading:  1.9732 },
+    start:  { x: -2368.30, z: 4449.68, heading:  2.0132 },   // the crest
+    gates: [
+      { x: -2635.19, z: 4549.87, heading:  1.0568 },
+      { x: -2922.00, z: 4475.82, heading:  1.2158 },
+      { x: -3190.93, z: 4351.85, heading:  1.4464 },
+      { x: -3333.29, z: 4354.15, heading:  2.4175 },   // the tight left, R 42 m
+      { x: -3332.92, z: 4600.21, heading: -2.7359 },
+      { x: -3168.52, z: 4835.44, heading:  2.6412 },
+    ],
+    finish: { x: -3154.88, z: 4964.69, heading: -2.4032 },   // the valley floor
   },
   {
     // FEAT-363 (owner 2026-12-04: "the tiny circuit on 3536081374 that encircles the point 1324 - 570"). The shortest

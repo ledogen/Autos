@@ -88,7 +88,7 @@ import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
 import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM, joinLegs } from './mission.js'  // story mode (beta)
 import { LabSystem, initLabUi, _renderLabUI, _gridGroundPlane } from './lab.js'                     // FEAT-31: isolated flat testing lab + timing gates
-import { StorySystem } from './story.js'                 // FEAT-43: sandboxed Story Mode gamemode (seed entry + frozen region)
+import { StorySystem, REGION_RADIUS_M, REGION_WARM_RADIUS_M } from './story.js'   // FEAT-43: sandboxed Story Mode gamemode (seed entry + frozen region)
 import { validateArea, discArea, unplayableReason } from './world-validate.js'   // BUG-56 C: is this seed playable at all?
 import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGround, satSolid, knockMass, towSeat, startSeat } from './poi.js'         // FEAT-46: story-mode POIs on lay-by pads
 import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
@@ -438,13 +438,18 @@ const HOLD_MIN_SPEED = 1.0     // m/s — below this there is no "ahead"
 const HOLD_STEP_M = 16         // lookahead sample spacing (quarter chunk)
 let _genHold = false
 let _genWarnEl = null
+// FEAT-381: a `storyRoads` trial holds the story region + boss road (_holdStoryRoads) the way story mode's freeze does:
+// no road stream, no spawn warm, until _exitScenario hands play its window back. Null, or the planners' area while held:
+// { region centre, r: Infinity }. The held network is the whole world (storyTrim cut it, nothing streams), so the GPS plans
+// with no wall; free roam's wall, the streamed band (mission.js _planRegion), fenced out the boss road 5 km from its centre.
+let _scnRoadsHeld = null
 /** Is the ground at world (x, z) ready to drive on? */
 function _groundReadyAt (x, z) {
   const cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE)
   if (!terrainSystem.isChunkDrivable(cx, cz)) return false   // built, not necessarily current — see there
   if (roadMeshSystem && !roadMeshSystem.isTileBuilt(cx, cz)) return false
   // Story mode freezes the road stream on a pre-built region — coverage there is the region, not a window.
-  if (roadSystem && !storySystem.isRoadStreamSuspended() && !roadSystem.networkCoversXZ(x, z)) return false
+  if (roadSystem && !_scnRoadsHeld && !storySystem.isRoadStreamSuspended() && !roadSystem.networkCoversXZ(x, z)) return false
   return true
 }
 /** Seconds of travel before the truck reaches ground that is not ready, looking `lookS` ahead
@@ -1234,7 +1239,7 @@ async function _reseatTruckAtSpawnInner () {
   // _worldInit guards the read.
   // NOT in the lab either (S-62): the lab never streams roads, so the build is pure waste — and the
   // truck free-falls over the lab slab while it runs.
-  if (_spawnOverride && !_labActive && netClient && roadSystem && !(_worldInit && storySystem.isRoadStreamSuspended())) {
+  if (_spawnOverride && !_labActive && netClient && roadSystem && !_scnRoadsHeld && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
@@ -3108,13 +3113,17 @@ let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slide
 const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
 const BOSS_END_M = 20   // [DEFAULT] the end pad's reach
+/** The boss world's roads on the play network (boss-slide.js buildBossWorld); `pois` null = roads only (FEAT-381's trial). */
+function _bossRoads (center, radius, pois) {
+  const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
+  return buildBossWorld({ road: roadSystem, pois, center, R: radius, isWet,
+    rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
+}
 function _buildBossWorld (center, radius) {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
   _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
-  const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
   const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
-  const bw = buildBossWorld({ road: roadSystem, pois: poiSystem, center, R: radius, isWet,
-    rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt })
+  const bw = _bossRoads(center, radius, poiSystem)
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
   _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
@@ -4963,7 +4972,7 @@ missionSystem = new MissionSystem({
   // FEAT-43: the story region, when one is live. Confines the whole mission inside the wall and
   // anchors the planner window on the region center instead of letting it follow the car. Null in
   // free roam, which leaves Quick Job's original player-centered behavior exactly as it was.
-  getRegion: () => storySystem?.region() || null,
+  getRegion: () => storySystem?.region() || _scnRoadsHeld,   // FEAT-381: a storyRoads trial's GPS plans past the band
   teleport: (x, z, heading) => teleportToGround(x, z, heading, 0.5),
   // FEAT-46: accepting a job moves the spawn to where the run begins — the POI pad you're parked on,
   // or the start pin you were just seated at. Taking the job is the commitment, so it is also the
@@ -9573,6 +9582,7 @@ async function _startScenario (def, opts = {}) {
   try {
     applyWorld(WORLD_PRESETS.classic)   // FEAT-41: a scenario is authored on (and timed against) Classic
     if (!_isWorldLoaded(def.seed)) await applyWorldSeed(def.seed)
+    if (def.storyRoads) await _holdStoryRoads()
     // AFTER the reseed: applyWorldSeed clears the override, and the rebuild's own reseat runs first.
     _spawnOverride = { align: true, x: sp.x, z: sp.z, heading: sp.heading, drop: 0 }
     await _seatOnStreamedGround()
@@ -9625,8 +9635,29 @@ async function _restartScenario () {
   scenarioSystem.restart()
 }
 
+/**
+ * FEAT-381: a `storyRoads` trial is on the final mission's boss road, which only story mode builds. Build it as story
+ * go-live does, from the seed: the region network at the seed's spawn (pumpRegionWarm's worker build), then the boss
+ * world with no POIs, so roads only: no camp, slides, barricade or signs (owner, DEC-670: a slower load is fine).
+ */
+async function _holdStoryRoads () {
+  const { position: c } = await resolveSpawn(worldSeed, RANGER_PARAMS)   // the region centre (story's spawnCentre)
+  _scnRoadsHeld = { x: c.x, z: c.z, r: Infinity }
+  _regionRoadR = REGION_WARM_RADIUS_M
+  roadSystem.setRadius(REGION_WARM_RADIUS_M)
+  if (netClient) await netClient.buildNow('play', c.x, c.z, REGION_WARM_RADIUS_M)
+  else roadSystem.update(c)
+  if (!_bossRoads(c, REGION_RADIUS_M, null)?.boss) console.warn('[FEAT-381] no boss road for this seed')
+}
+
 /** Leave the scenario. Does not reseat — whatever comes next (menu, story, lab) seats the truck. */
 function _exitScenario () {
+  if (_scnRoadsHeld) {   // FEAT-381: hand play its window back (story's releaseRegion)
+    _scnRoadsHeld = null
+    _regionRoadR = 0
+    roadSystem.setRadius(320)
+    roadSystem.update(roadStreamCenter())
+  }
   if (!scenarioSystem.isActive()) return
   scenarioSystem.exit()
   _clearScenarioColumns()
@@ -11635,7 +11666,7 @@ function loop (t) {
   // region warm holds the enlarged radius a re-stream here would synchronously route the whole
   // region every frame; and once frozen, a re-stream would narrow the network back to a 320 m
   // window and undo the freeze. This skip IS the mode's perf win.
-  if (roadSystem && !_spawnWarmActive && !_labActive && !storySystem.isRoadStreamSuspended()) roadSystem.update(streamCenter)
+  if (roadSystem && !_spawnWarmActive && !_labActive && !_scnRoadsHeld && !storySystem.isRoadStreamSuspended()) roadSystem.update(streamCenter)
   perfAdd('frame.road.update', performance.now() - _pt)
   // Phase 9 (SURF-01): sync road ribbon tiles with the active terrain chunk ring.
   // syncToChunkRing enqueues new tiles and disposes evicted ones co-located with chunk lifetime.

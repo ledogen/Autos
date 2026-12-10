@@ -15,6 +15,8 @@
 //      (debugSampleAt hit), within POSE_LAT_M of the centerline, and facing along it. The poses are
 //      plain world coordinates; a router or param change that moves the road fails here instead of
 //      leaving gates standing in a field. Fix by re-extracting the poses, never by loosening this.
+//      A `storyRoads` trial (FEAT-381) is checked on the road main.js _holdStoryRoads builds: the story region at the seed's
+//      spawn + buildBossWorld with no POIs, and every pose must sit on the boss road itself.
 //   C. CIRCUITS (FEAT-363, inside B's world). The loop is stitched from the road graph through the gates in order
 //      and must close; every gate and both grids face the lap direction (signed, not |cos|) in BOTH directions, each
 //      grid sits just behind the line; laps are driven along that centerline: 3, 5 and 7 laps in both directions end
@@ -34,6 +36,9 @@ import { parseWorldSeed } from '../src/seed.js'
 import { RoadSystem } from '../src/road.js'
 import { WaterSystem } from '../src/water.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
+import { buildBossWorld } from '../src/boss-slide.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -142,6 +147,7 @@ for (const s of SCENARIOS) {
     if (s.kind === 'paper') continue   // FEAT-62: no authored poses — the world's own POIs place it (test/paper-scenario.mjs)
     const seed = parseWorldSeed(s.seed)
     const params = RANGER_PARAMS
+    if (s.storyRoads) { checkStoryRoads(s); continue }
     const { rawHeightWorld } = makeTerrainHeadless(seed, params, null)
     const water = new WaterSystem(seed, params, rawHeightWorld)
     const road = new RoadSystem(seed, params)
@@ -155,15 +161,47 @@ for (const s of SCENARIOS) {
         : [['spawn', s.spawn], ['start', s.start], ...s.gates.map((g, i) => [`gate ${i + 1}`, g]), ['finish', s.finish]]
     for (const [label, p] of poses) {
         road.update(new THREE.Vector3(p.x, 0, p.z))
-        const hit = road.debugSampleAt(p.x, p.z)
-        const fx = -Math.sin(p.heading), fz = -Math.cos(p.heading)
-        const tan = hit.hit ? road.runProfile(hit.arcS, hit.runKey) : null
-        const dot = tan ? Math.abs(fx * tan.tx + fz * tan.tz) : 0
-        check(`B ${s.id} ${label}: on the road, centred, aligned`,
-            hit.hit === 1 && Math.abs(hit.lat) <= POSE_LAT_M && dot >= POSE_DOT,
-            `hit ${hit.hit} lat ${hit.lat?.toFixed(2)} m |cos| ${dot.toFixed(3)}`)
+        checkPose(s, label, p, road)
     }
     if (s.kind === 'circuit') checkCircuit(s, road)
+}
+
+function checkPose (s, label, p, road, runs = null) {
+    const hit = road.debugSampleAt(p.x, p.z)
+    const fx = -Math.sin(p.heading), fz = -Math.cos(p.heading)
+    const tan = hit.hit ? road.runProfile(hit.arcS, hit.runKey) : null
+    const dot = tan ? Math.abs(fx * tan.tx + fz * tan.tz) : 0
+    check(`B ${s.id} ${label}: on the ${runs ? 'boss ' : ''}road, centred, aligned`,
+        hit.hit === 1 && Math.abs(hit.lat) <= POSE_LAT_M && dot >= POSE_DOT && (!runs || runs.includes(hit.runKey)),
+        `hit ${hit.hit} lat ${hit.lat?.toFixed(2)} m |cos| ${dot.toFixed(3)} run ${hit.runKey}`)
+}
+
+function checkStoryRoads (s) {
+    const { seed, C, road } = buildRoadRegion(s.seed)
+    const terr = makeTerrainHeadless(seed, RANGER_PARAMS, road)
+    const water = new WaterSystem(seed, RANGER_PARAMS, (x, z) => terr.rawHeightWorld(x, z))
+    const isWet = (x, z) => { const h = water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!water.isRoadNoGo(x, z) }
+    const bw = buildBossWorld({ road, pois: null, center: C, R: REGION_RADIUS_M, isWet,
+        rawH: (x, z) => terr.rawHeightWorld(x, z), heightAt: (x, z) => terr.analyticHeight(x, z) })
+    check(`B ${s.id}: the seed builds a boss road`, !!bw?.boss)
+    if (!bw?.boss) return
+    const poses = [['spawn', s.spawn], ['start', s.start], ...s.gates.map((g, i) => [`gate ${i + 1}`, g]), ['finish', s.finish]]
+    for (const [label, p] of poses) checkPose(s, label, p, road, bw.boss.keys)
+    // GPS: main.js hands the planner the held region with no wall ({ centre, r: Infinity }, _scnRoadsHeld); the free-roam
+    // band's wall fenced the boss road out. Every leg (start → gate 1 → … → finish) plans, as long as the road between.
+    const ms = new MissionSystem({ getRoad: () => road, getCar: () => s.start, getSeed: () => seed, getRegion: () => ({ x: C.x, z: C.z, r: Infinity }),
+        teleport () {}, setMapOpen () {}, onChange () {} })
+    const { points: bp, polyCum } = bw.boss.path
+    const arcOf = (p) => polyCum[bp.reduce((b, q, i) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(bp[b].x - p.x, bp[b].z - p.z) ? i : b, 0)]
+    const legs = [s.start, ...s.gates, s.finish]
+    let worst = 0, detail = ''
+    for (let k = 0; k + 1 < legs.length; k++) {
+        const from = roadOrigin(road, legs[k]), to = roadOrigin(road, legs[k + 1])
+        const r = from && to && ms.planOffer(from, { rng: () => 0.2, dest: { kind: 'poi', pois: [{ ...to, id: 'scenario-gate' }], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
+        const m = r?.segments?.reduce((t, g) => t + Math.abs(g.s1 - g.s0), 0) ?? Infinity, want = arcOf(legs[k + 1]) - arcOf(legs[k])
+        if (!(Math.abs(m - want) < worst)) { worst = Math.abs(m - want); detail = `leg ${k}: line ${m.toFixed(0)} m, road ${want.toFixed(0)} m` }
+    }
+    check(`B ${s.id} GPS: every leg plans along the boss road`, worst < 10, detail)
 }
 
 // ── C. circuits ──────────────────────────────────────────────────────────────────────────────────
