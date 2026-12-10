@@ -31,7 +31,9 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 
 ## Tracker
 - [x] The station found; why it fell back, in the Log
-- [x] The cause fixed; this seed's gas station set back with a driveway (it moved to a set-back site)
+- [ ] The cause fixed; this seed's gas station set back with a driveway (the set-back-first ranking is dropped: owner 2026-12-09)
+- [x] Census of fallback reasons and caps (owner 2026-12-09)
+- [ ] The owner's cap pick from the sheets, and the reshuffle rule
 - [x] poi-driveway green on its seeds and this one; fingerprint diff explained
 
 ## Open questions
