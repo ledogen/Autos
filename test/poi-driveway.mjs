@@ -17,18 +17,24 @@
 //   4. EVERY PARKING SPACE OPENS ONTO IT: each of the model's park boxes, pump zones and lot lies, along the road, inside a
 //      straight mouth's span; that mouth reaches the pad, and a PAVED lot's road-side edge (the pad itself is flat ground).
 //   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc.
+//   6. IT REACHES THE ROAD (BUG-320): across every mouth (flare included), from the asphalt's real edge (stepped to from the
+//      builder's own, road.queryNearest) along the pad normal, the first point the ribbon covers (its triangles, plan view)
+//      lies within GAP_MAX of that edge. The max gap over every driveway is printed.
 // Reports the grade / tilt distribution by shape and road grade at the mouth. Exit 1 on any failure.
 import { writeFileSync } from 'node:fs'
 import { buildStoryRegion, STORY_SEEDS } from './lib/story-region.mjs'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { driveAt, driveRibbon } from '../src/road-carve.js'
 
-const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02
+const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02, GAP_MAX = 0.15
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
 // BUG-315: the owner's run seed (its world 100 / 100 / 180 is Classic, the params' default), whose gas station is a lay-by
-// on a 13.6 % road (its set-back needs 3.46 m of earthwork, over poiSetbackMaxCutFill).
-const seeds = arg('seed', [...STORY_SEEDS, '3536081374'].join(',')).split(',')
+// on a 13.6 % road (its set-back needs 3.46 m of earthwork, over poiSetbackMaxCutFill). BUG-320: BUG-315's census seeds
+// (test/bug315-setback-census.mjs), 3743571790's winnebago the angled pad whose driveway stopped short of the road.
+const CENSUS = ['1821680533', '2577010915', '992809375', '3382025844', '3268461744', '2297611115', '3743571790', '1967110319']
+const seeds = arg('seed', [...STORY_SEEDS, '3536081374', ...CENSUS].join(',')).split(',')
 const rows = [], fails = []
+let gapMax = 0, gapAt = ''
 const fail = (s, q, what) => { fails.push(`seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}: ${what}`) }
 
 for (const s of seeds) {
@@ -112,10 +118,34 @@ for (const s of seeds) {
         }
         if (wet) fail(s, q, `${wet} driveway points on water`)
 
-        const row = { seed: s, model: q.modelKey, type: q.type, fit: d.fit, grade, tilt, roadGrade, stepRoad, stepPad, stepLot, spaces, wet,
+        // 6. the ribbon reaches the asphalt edge (BUG-320)
+        const P = rib.positions, I = rib.indices, halfW = road._params.roadHalfWidth ?? 5
+        const covered = (x, z) => {
+            for (let k = 0; k < I.length; k += 3) {
+                const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3
+                const d1 = (x - P[b]) * (P[a + 2] - P[b + 2]) - (P[a] - P[b]) * (z - P[b + 2])
+                const d2 = (x - P[c]) * (P[b + 2] - P[c + 2]) - (P[b] - P[c]) * (z - P[c + 2])
+                const d3 = (x - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (z - P[a + 2])
+                if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true
+            }
+            return false
+        }
+        let gap = 0
+        for (const p of mouths) for (let k = -0.95; k <= 0.951; k += 0.1) {
+            const u = p.u + k * (p.hw + p.flare)
+            let v = edgeV(u)
+            for (let it = 0; it < 3; it++) { const nr = road.queryNearest(...at(u, v), halfW + 8); if (nr?.point) v += halfW - Math.hypot(nr.point.x - at(u, v)[0], nr.point.z - at(u, v)[1]) }
+            let g = 0
+            while (g < 6 && !covered(...at(u, v + g))) g += 0.02
+            gap = Math.max(gap, g)
+        }
+        if (gap > gapMax) { gapMax = gap; gapAt = `seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(1)},${q.z.toFixed(1)}` }
+        if (gap > GAP_MAX) fail(s, q, `the driveway stops ${gap.toFixed(2)} m short of the asphalt edge`)
+
+        const row = { seed: s, model: q.modelKey, type: q.type, fit: d.fit, grade, tilt, roadGrade, stepRoad, stepPad, stepLot, spaces, wet, gap,
             residence: !!spec?.tags?.includes('residence'), x: q.x, z: q.z }
         rows.push(row)
-        console.log(`seed ${s} ${(q.modelKey ?? q.type).padEnd(16)} ${d.fit.padEnd(8)} grade ${(100 * grade).toFixed(1).padStart(5)}% tilt ${(100 * tilt).toFixed(1).padStart(5)}% road ${(100 * roadGrade).toFixed(1).padStart(5)}% steps ${stepRoad.toFixed(3)} ${stepPad.toFixed(3)} ${stepLot.toFixed(3)} spaces ${spaces} wet ${wet} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}`)
+        console.log(`seed ${s} ${(q.modelKey ?? q.type).padEnd(16)} ${d.fit.padEnd(8)} grade ${(100 * grade).toFixed(1).padStart(5)}% tilt ${(100 * tilt).toFixed(1).padStart(5)}% road ${(100 * roadGrade).toFixed(1).padStart(5)}% steps ${stepRoad.toFixed(3)} ${stepPad.toFixed(3)} ${stepLot.toFixed(3)} spaces ${spaces} wet ${wet} gap ${gap.toFixed(2)} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}`)
     }
     console.log(`seed ${s}: ${setBack} set-back pads and auto shops of ${r.poi.list().length} POIs`)
 }
@@ -127,6 +157,7 @@ for (const r of rows) (byFit[r.fit] ??= []).push(r)
 console.log(`\n${rows.length} driveways on ${seeds.length} seeds`)
 for (const [fit, rs] of Object.entries(byFit)) console.log(`  ${fit.padEnd(8)} ${String(rs.length).padStart(4)}  grade ${dist(rs, 'grade')} · tilt ${dist(rs, 'tilt')} · road ${dist(rs, 'roadGrade')}`)
 console.log(`  tilt over 10 %: ${rows.filter(r => r.tilt > 0.10).length}, over 15 %: ${rows.filter(r => r.tilt > 0.15).length}, over 20 %: ${rows.filter(r => r.tilt > 0.20).length} · grade over 15 %: ${rows.filter(r => r.grade > 0.15).length}, over 20 %: ${rows.filter(r => r.grade > 0.20).length} · on water: ${rows.filter(r => r.wet).length}`)
+console.log(`  road-edge gap (BUG-320): max ${gapMax.toFixed(2)} m (${gapAt || 'none'})`)
 if (arg('json')) writeFileSync(arg('json'), JSON.stringify(rows, null, 1))
 for (const f of fails) console.log(`FAIL ${f}`)
 console.log(fails.length ? `FAIL ${fails.length}` : 'PASS')
