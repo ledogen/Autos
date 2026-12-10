@@ -48,7 +48,9 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
 /** FEAT-386: who is driving. SKILL is how well it does what it means to; DISPOSITION is what it means to do. Pass either
  *  (createAutopilot({ skill, disposition, seed })) and the other defaults to 'normal'. Pass neither and it is TODAY's driver
  *  bit for bit (the bench, the gates): the owner reads that one as normal skill × careful (2026-12-10), and it keeps the two
- *  lane habits he flagged, which every profile drops: the centreline in a bore, and drifting to the centre in a bend.
+ *  lane habits he flagged, which every profile drops: the centreline in a bore, and drifting to the centre in a bend; and it
+ *  brakes on its speed ERROR alone, so it runs 2–5 m/s over its own plan into a hairpin and wide: a profile also brakes for
+ *  the deceleration its plan needs (brake feed-forward).
  *  SKILL   look    pure pursuit's look-ahead, s of travel: shorter tracks tighter, longer is a lazy, late correction
  *          react   s between what it sees and what its hands and feet do (steer and target speed, delayed together)
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
@@ -59,7 +61,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          foot    throttle rise /s
  *          cut     bend radius (m) under which it leaves its lane for the centre to straighten the bend (0 = never) */
 export const SKILL = {
-  good:   { look: 0.65, react: 0,    wander: 0,     judge: 0,    bias: 1 },
+  good:   { look: 0.8,  react: 0,    wander: 0,     judge: 0,    bias: 1 },
   normal: { look: 0.8,  react: 0.15, wander: 0.004, judge: 0.06, bias: 1 },
   bad:    { look: 1.0,  react: 0.4,  wander: 0.012, judge: 0.15, bias: 1.08 },
 }
@@ -68,7 +70,7 @@ export const DISPOSITION = {
   normal:   { lat: 1.3,  brake: 1.25, cruise: 1.15, sight: 75, foot: 2.2, cut: 0 },
   reckless: { lat: 1.65, brake: 1.5,  cruise: 1.3,  sight: 55, foot: 3.0, cut: 80 },
 }
-const TODAY = { look: 0.8, react: 0, wander: 0, judge: 0, bias: 1, lat: 1, brake: 1, cruise: 1, sight: 90, foot: 1.5, cut: 60, boreLane: false }
+const TODAY = { look: 0.8, react: 0, wander: 0, judge: 0, bias: 1, lat: 1, brake: 1, cruise: 1, sight: 90, foot: 1.5, cut: 60, fixes: false }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
  *  `edges` is the LIVE network — a function returning an iterable of edges (or an array), read again at every junction, so
@@ -168,7 +170,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
 export function createAutopilot ({ car, route, inBore = () => false, flat = () => false, vMax = 24, kLat = 0.42, kBrake = 0.38,
   keepRight = true, recover = true, skill, disposition, seed = 1 } = {}) {
   const { path } = route
-  const D = skill || disposition ? { ...SKILL[skill ?? 'normal'], ...DISPOSITION[disposition ?? 'normal'], boreLane: true } : TODAY
+  const D = skill || disposition ? { ...SKILL[skill ?? 'normal'], ...DISPOSITION[disposition ?? 'normal'], fixes: true } : TODAY
   vMax *= D.cruise; kLat *= D.lat; kBrake *= D.brake
   let rs = (seed >>> 0) || 1
   const rng = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 2 ** 32)
@@ -229,8 +231,9 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return g
   }
 
-  // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill).
-  const pedals = (vT, vF, gr, dt) => {
+  // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill). ff: a brake
+  // pedal the plan's deceleration needs (driveStep, profiles only), on top of what the speed error asks for.
+  const pedals = (vT, vF, gr, dt, ff = 0) => {
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
     const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
@@ -245,7 +248,10 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     thrLast = out.throttle
     // Below 1 m/s the brake pedal is not used: on the automatic it is the reverse pedal there. The handbrake holds instead.
     if (vF < 1 && vT < 0.3) { out.brake = 0; out.throttle = 0; out.hand = true; integ = 0 }
-    else out.brake = u < -0.08 ? clamp(-0.6 * u, 0, 1) : 0
+    else {
+      out.brake = u < -0.08 ? clamp(-0.6 * u, 0, 1) : 0
+      if (ff > 0.05) out.brake = Math.max(out.brake, ff)
+    }
     if (out.brake > 0) out.throttle = 0
   }
   // Creep at signed speed vT (− = backwards) with the steer given, for the manoeuvres. On the automatic backwards is the
@@ -442,20 +448,28 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
     // Lane: a quarter deck right, tapered to the center where the bend is tighter than 60 m (it would cut the inside).
     // A profile keeps its lane in a bore and in a bend, unless its disposition cuts the bend (cut); today's driver does neither.
-    const off = bore && !D.boreLane ? 0 : D.cut ? ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1) : ap.lane
+    const off = bore && !D.fixes ? 0 : D.cut ? ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1) : ap.lane
     const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
+    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed, (vF² − v_k²) / 2d, less what the grade
+    // gives (g·sinθ uphill), as a share of the tire's μ·g on the pedal.
+    let ff = 0
+    if (D.fixes) {
+      let aNeed = 0
+      for (let k = 1; k < n; k++) { const d = ss[k] - projS; if (d > 1 && sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * d)) }
+      if (aNeed > 0.7 * aBrk) ff = clamp((aNeed - G * grNow / Math.sqrt(1 + grNow * grNow)) / (mu * G), 0, 1)   // at the braking point, not before
+    }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
     if (D.react) {   // it acts on what it saw D.react seconds ago
-      seen.push([clock, want, vT])
+      seen.push([clock, want, vT, ff])
       while (seen.length > 1 && seen[1][0] <= clock - D.react) seen.shift()
-      want = seen[0][1]; vT = seen[0][2]
+      want = seen[0][1]; vT = seen[0][2]; ff = seen[0][3]
     }
     if (Math.abs(want) > 0.95 * out.steerLimit) vT = Math.min(vT, Math.max(3, 0.7 * v))   // at full lock: ease off, never to a stall
     out.steer = clamp(want, -out.steerLimit, out.steerLimit)
     vTlast = vT
-    pedals(vT, vF, grNow, dt)
+    pedals(vT, vF, grNow, dt, ff)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
     ap.dbg = { vT, rNear, grade: grNow }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
