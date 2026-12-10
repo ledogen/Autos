@@ -1,7 +1,7 @@
 ---
 id: BUG-320
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 — "this one the driveway doesnt connect to the roads" (wip/bug-315/shots/jank/jank6-3743571790-high.png)
@@ -39,3 +39,4 @@ the join on a bend uses the chord, not the road edge. Check every set-back pad: 
   `--census` (166 driveways, 12 seeds): gap before ≥ 2.1 m (flare tips never reached: 6.02 cap) → 0.08 m; uncovered 0.00 m²; grade 34.9 → 19.5 %,
   cross slope 58.1 → 20.9 % (beside a 20.8 % road). Fit labels unchanged; both trailer homes (3382025844 @ 288,619; 3268461744 @ -1860,655) fell to a
   gentler parallel variant; one barn re-sited 2 m. jank6's U is the designed straight-across parallel shape, not a hole.
+- 2026-12-10: LANDED (merge 32f9308a). Main: 105 gates green, smoke 49 steps, pad-e2e ALL OK. jank6 shot: both legs reach the asphalt.
