@@ -340,17 +340,21 @@ export class GaugeCluster {
     this._tempShown += (this._tempFrac - this._tempShown) * ks
     this._keyAngle += (this._keyTarget - this._keyAngle) * (1 - Math.exp(-dt / 0.045))
 
-    // Nothing drawn has moved → the canvas already shows this frame; skip the repaint. EXACT
-    // equality on every drawn input (not a tolerance), so a skipped frame is pixel-identical to the
-    // one it replaces. Hits when everything has settled: engine off and parked, or a paused game.
+    // Nothing drawn has moved → the canvas already shows this frame; skip the repaint. PERF-56 WORLD-05: the needles and the
+    // odometer are compared QUANTISED to a quarter pixel of what they draw (needle tip travel, drum roll), so a steady cruise —
+    // whose exponential needle ease never lands on exactly the same float — settles to a few repaints a second. Everything
+    // else stays EXACT equality. Hits when nothing has moved a quarter pixel: engine off and parked, a paused game, a cruise.
     const d = this._drawn
-    if (d.speed === this._speedMph && d.rpm === this._rpm && d.temp === this._tempShown
-        && d.fuel === this._fuelShown && d.odo === this._odoMiles
+    const qs = Math.round(gaugeAngle(SPEEDO, this._speedMph / SPEEDO.max) * 69 * 4), qr = Math.round(gaugeAngle(TACH, this._rpm / (this._tachMax * 1000)) * 58 * 4)
+    const qt = Math.round(gaugeAngle(TEMP, this._tempShown) * 22 * 4), qf = Math.round(gaugeAngle(FUEL, this._fuelShown) * 22 * 4)
+    const qo = Math.round(this._odoMiles * ODO.h * 4)
+    if (d.speed === qs && d.rpm === qr && d.temp === qt
+        && d.fuel === qf && d.odo === qo
         && d.key === this._keyAngle && d.keyPos === this._keyPos && d.low === this._lowLit() && d.flat === this._flatLit() && d.gear === this._gear
         && d.brake === this._brakeLit() && d.lamp === this._headlampState()
         && d.ce === this._checkEngineLit() && d.hot === this._overheatLit()) return
-    d.speed = this._speedMph; d.rpm = this._rpm; d.temp = this._tempShown
-    d.fuel = this._fuelShown; d.odo = this._odoMiles; d.key = this._keyAngle; d.keyPos = this._keyPos
+    d.speed = qs; d.rpm = qr; d.temp = qt
+    d.fuel = qf; d.odo = qo; d.key = this._keyAngle; d.keyPos = this._keyPos
     d.low = this._lowLit()
     d.flat = this._flatLit()
     d.gear = this._gear
