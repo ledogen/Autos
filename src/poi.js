@@ -1182,7 +1182,11 @@ export class PoiSystem {
             for (let it = 0; it < 2; it++) {
                 const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
                 nr = road.queryNearest(x, z, halfW + q.setback + 8)
-                if (nr?.point) v += halfW - Math.hypot(nr.point.x - x, nr.point.z - z)
+                if (!nr?.point) continue
+                // BUG-320: a step along the PAD's normal moves off the road by cos(its angle to the road's normal): on a 30°
+                // pad, divide by it (a Newton step), or two steps leave the edge up to 0.12 m short (a 30° pad on a bend).
+                const ex = x - nr.point.x, ez = z - nr.point.z, dist = Math.hypot(ex, ez)
+                v += (halfW - dist) / Math.max(0.5, (q.nx * ex + q.nz * ez) / Math.max(dist, 1e-6))
             }
             const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
             const y = at(v), yIn = at(v - 0.5), good = y != null && isFinite(y)
