@@ -77,3 +77,7 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
 - 2026-12-10 (lane): named crest to valley (74f42b95). Owner: no 3-2-1, no timer. Static read: _renderScenarioUI is the only
   writer that shows #mission-hud and nothing storyRoads-specific hides it; the 12-10 start.png shows the "hold B" row, which only
   shows with body.story-run or a pad, and story-run moves #mission-hud into #job-block (FEAT-342). Unconfirmed: a3a9318e's job reports it.
+- 2026-12-10 (lane): orchestrator's diagnostic run (a3a9318e) passed: countdown + ticking timer on the descent and crest to valley.
+  Every leave-story path goes through storySystem.exit → onRegionExit, which removes story-run and unmounts first. The one code
+  difference between the failing run (no HUD, fresh page, 12-10 00:xx) and the passing one is the GPS fix 77b4ff43 (+ unrelated
+  poi/physics from main). Owner's build likely predates it. 4a803285 replays his path (story → menu → both trials) to settle it.
