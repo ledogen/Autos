@@ -1,7 +1,7 @@
 ---
 id: BUG-322
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-10
 source: main smoke, pad step (BUG-321's main-check), seed 2196035950
@@ -44,3 +44,4 @@ Found by the smoke's pad step, which starts a new run from the menu with the see
   3.48 m forward off them (headless: (-3.479, -0.387) vs measured (-3.449, -0.383), the rest is the lift), then the owed
   BUG-71 sweep dropped them. Fix cfcbdcab: _clearLanding first runs that sweep over the chunks it reads
   (invalidateRoadIntrusions `near`, ≤ 9 chunks). props.mjs 8c pins it. Browser smoke unverified.
+- 2026-12-10: LANDED on main 795890a7. Seed 2196035950 pad step passes on the branch; main-check: 21 affected gates green, smoke 49 steps zero console errors, pad-e2e ALL OK.
