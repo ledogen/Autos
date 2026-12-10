@@ -87,4 +87,4 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - 2026-12-09 (lane c, orchestrator: land provisionally): f637925d tutorial seed 3086786342 (DEC-674 draft), tutorial-seed gate
   re-baselined (AT / KM / CROW from its --free walk; PASS). Its joint is set back 8 m and angled -30°, Larry's 4.67 m / -30°:
   bee5ccea the firing smoke checks the truck is IN the joint's strip (was: within 8 m of the pad's centre). Browser unrun.
-
+- 2026-12-09 (lane c): RUN-ALL (everything vs main, serial): all 50 gates green ✓. Browser (smoke + pad-e2e) unrun: the orchestrator's.
