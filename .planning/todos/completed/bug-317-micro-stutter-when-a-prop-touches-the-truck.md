@@ -1,7 +1,7 @@
 ---
 id: BUG-317
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-09
 source: owner, 2026-12-09 inbox — "There's still definitely a small freeze slash micro stutter when the truck interacts with a rigid body prop. It was even happening when the rigid body just touched the truck body directly, not even when it went through the wheel path. Maybe that helps narrow it down."
@@ -112,3 +112,4 @@ The 18 kg crate at the wheel line, 40 mph. Bound 2·m·v/M = 0.473 m/s, the gate
 - 2026-12-09: run-all 53/55: cargo-bed control (unflagged rocks no longer escape: the split alone holds them, 0.2 vs
   1.4 steps lost) → control runs with the split off (cc1473c7). strike-hitch red at the wheel line: see its section.
 - 2026-12-09: run-all 54/55, strike-hitch red: main breaks the 2mv/M bound too (0.920 m/s over two steps, passes only because the park cuts the arrival step); the nose corner under the blade wedges the crate (BUG-108 class). Owner card bug317-nose-corner. Gate edits cargo-park (708406a1) and cargo-bed control (cc1473c7) to review with it.
+- 2026-12-09: LANDED 71035c4e + 085c1495 (strike-hitch wheel-line cases add road friction on a pinned target, DEC-671, owner "Land it"). Main-check: 55 gates green, smoke PASS 49 steps, pad-e2e ALL OK, playtest-bench --split: 5 of 18048 drive steps split (0.03 %), drive 60 fps. 8002 rebuilt. Owner checks on Windows.
