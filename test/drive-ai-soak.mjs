@@ -19,7 +19,7 @@
 // speeds, lateral error from its intended line, error from its LANE CENTRE in bends (R < 60 m) and in bores, time off the
 // deck, trouble (interventions, spins, rejoins, reverse-outs) and lateral g used.
 //
-//   node test/drive-ai-soak.mjs --profiles [--seed=909892992,1385724447] [--km=3]
+//   node test/drive-ai-soak.mjs --profiles [--seed=909892992,1385724447] [--km=3] [--rows=bad,good/careful]
 //
 // --gate, or run as test/drive-ai.mjs (the gate registered in test/gates.mjs): ONE fixed short drive on a gentle stretch (seed and start below),
 // 600 m: it must finish with no trouble, never off the deck, the lateral error from its lane under 3.5 m p99 (the
@@ -203,6 +203,7 @@ if (PROFILES) {
   console.log(`profiles over seeds ${seeds.join(', ')}, ${KM} km each`)
   console.log('profile          mean  max km/h | line p50/p99 m | lane bend p50/p99 | lane bore p50/p99 | off-deck s | trouble (int/spin/rejoin/rev) | lat g p99/max')
   for (const [name, prof] of runs) {
+    if (arg('rows') && !arg('rows').split(',').some(r => name.startsWith(r))) continue   // --rows=bad,today: only those
     const rs = []
     for (const seed of seeds) rs.push(await soakSeed(seed, { prof }))
     const cat = k => rs.flatMap(r => r[k]), n = rs.reduce((a, r) => a + r.n, 0), vS = rs.reduce((a, r) => a + r.vSum, 0)
