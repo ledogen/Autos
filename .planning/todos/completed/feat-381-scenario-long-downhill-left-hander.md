@@ -1,7 +1,7 @@
 ---
 id: FEAT-381
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-09
 source: owner, 2026-12-09 chat — "Make a new scenario from the capture. Start the run at the top of the hill. It should be a long downhill left-hand corner. Take it as long as it seems like you could maintain 40 mph. I'm guessing total length should be around 1 to 2 miles."
@@ -81,3 +81,4 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
   Every leave-story path goes through storySystem.exit → onRegionExit, which removes story-run and unmounts first. The one code
   difference between the failing run (no HUD, fresh page, 12-10 00:xx) and the passing one is the GPS fix 77b4ff43 (+ unrelated
   poi/physics from main). Owner's build likely predates it. 4a803285 replays his path (story → menu → both trials) to settle it.
+- 2026-12-10: LANDED (merge bb179fa7): "crest to valley". Main check: 14 gates green, smoke 49 steps, pad-e2e ALL OK. HUD report (inbox 20261210074931-5kxd): the countdown and timer pass in the browser job both fresh and after story → menu; the owner's 8002 build predated the GPS fix 77b4ff43. 8002 rebuilt.
