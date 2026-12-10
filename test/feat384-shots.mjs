@@ -73,6 +73,7 @@ try {
   check(/×4/.test((await lines())[0] ?? ''), `a real mouse click makes it x4 (${JSON.stringify(await lines())})`)
   await js('document.querySelector("#svc-screen [data-act=unqueue]").click()'); await sleep(300)
   check(/×3/.test((await lines())[0] ?? '') && await cartN() === 1, `x takes ONE out: x3 (${JSON.stringify(await lines())})`)
+  check(await js(`!!document.querySelector('${ADD}')`), 'x in the cart keeps the list row open')
   await js(`document.querySelector('${ADD}').click()`); await sleep(300)   // back to x4
   // (b) the cart column and Check out are on screen, nothing scrolled.
   const onScreen = (ui) => js(`(() => { const q = (s) => document.querySelector('#svc-screen ' + s)?.getBoundingClientRect()

@@ -398,7 +398,7 @@ export class ServiceScreen {
       case 'jobs': this.leave(() => this.openJobs()); return
       case 'checkout': if (s.checkout()) this._left(); break
       case 'discard': s.discard(); this.paths.shop = []; this._left(); break
-      case 'unqueue': this.note = s.remove(+b.dataset.line); this.paths.shop = []; break
+      case 'unqueue': this.note = s.remove(+b.dataset.line); if (/^\d+$/.test(this.paths.shop?.[0] ?? '') && !s.stock()[+this.paths.shop[0]]) this.paths.shop = []; break   // FEAT-384: the list's open row stays (× is the cart's); only a shelf slot that is gone has no row to keep
       case 'tab': this.tab = b.dataset.tab; break
       case 'node': { const d = +b.dataset.d; this.path = this.path[d] === b.dataset.id ? this.path.slice(0, d) : [...this.path.slice(0, d), b.dataset.id]; break }
       case 'diag': this.openDiagnostics(); return
