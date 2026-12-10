@@ -937,11 +937,13 @@ export class TerrainSystem {
         const job = this._activeBuild
         if (job && touches(job.cx, job.cz)) {
             job.gen = this._carveTableGen(job.cx, job.cz, job.heights)
+            job.carveData = undefined   // PERF-50: a finished carve waiting on its stage 2 is stale too
             job.covered = this._roadCoversChunk(job.cx, job.cz)   // S-40: coverage at the carve's (re)start
         }
         const rj = this._activeRecarve   // PERF-33: same for a re-carve in flight
         if (rj && touches(rj.cx, rj.cz)) {
             rj.gen = this._carveTableGen(rj.cx, rj.cz, this._chunkMap.get(rj.key).heights)
+            rj.carveData = undefined
             rj.covered = this._roadCoversChunk(rj.cx, rj.cz)
         }
         // Behind a loading screen nobody sees a hitch, so spend the burst budget on these (the same
@@ -1271,17 +1273,25 @@ export class TerrainSystem {
                     // A re-route landing mid-carve would splice two road generations into one table.
                     if (job.roadGen !== currentRoadGen) {
                         job.gen = this._carveTableGen(job.cx, job.cz, this._chunkMap.get(job.key).heights)
+                        job.carveData = undefined
                         job.roadGen = currentRoadGen
                         job.covered = this._roadCoversChunk(job.cx, job.cz)
                     }
                 }
-                let r = job.gen.next(); first = false            // always advance one slice
-                while (!r.done && performance.now() < recarveDeadline) r = job.gen.next()
-                if (!r.done) { anyStale = true; break }          // budget spent mid-chunk — resume next frame
+                first = false
+                if (job.carveData === undefined) {
+                    let r = job.gen.next()                       // always advance one slice
+                    while (!r.done && performance.now() < recarveDeadline) r = job.gen.next()
+                    if (!r.done) { anyStale = true; break }      // budget spent mid-chunk — resume next frame
+                    job.carveData = r.value
+                    // PERF-50 (QUAL-40 WORLD-02): the slice that finished the carve usually lands AT the deadline —
+                    // the finishing writes below wait a frame instead of stacking on it (burst: straight through).
+                    if (!burst && performance.now() >= recarveDeadline) { anyStale = true; break }
+                }
                 this._activeRecarve = null
                 const { key, cx, cz, covered } = job
                 const chunk = this._chunkMap.get(key)
-                const newCarveData = r.value
+                const newCarveData = job.carveData
                 // Re-apply heights + carve blend to the mesh Y positions (same formula as _flushPendingQueue).
                 // FEAT-18: chunk.streamData is reused as-is — streams are a pure fn of (seed, water
                 // params), independent of the road generation this pass reconciles.
@@ -2131,19 +2141,23 @@ export class TerrainSystem {
             const roadGenNow = this._roadSystem?.roadGeneration() ?? -1
             if (job.roadGen !== roadGenNow) {
                 job.gen = this._carveTableGen(job.cx, job.cz, job.heights)
+                job.carveData = undefined
                 job.roadGen = roadGenNow
                 job.covered = this._roadCoversChunk(job.cx, job.cz)
             }
-            {
+            if (job.carveData === undefined) {   // (a finished carve is null or a table, never undefined)
                 const _pt = performance.now()
                 let r = job.gen.next()                                    // always advance one slice
                 while (!r.done && performance.now() < deadline) r = job.gen.next()
                 perfAdd('flush.buildCarveTable', performance.now() - _pt)
                 if (!r.done) return          // budget spent mid-chunk — resume this same chunk next frame
                 job.carveData = r.value
+                // PERF-50 (QUAL-40 WORLD-02): the slice that finished the carve usually lands AT the deadline, and
+                // stage 2 is several ms of its own — start it next frame instead of stacking it (burst: straight through).
+                if (!burst && performance.now() >= deadline) return
             }
 
-            // ── stage 2: the rest of the build (~1 ms) runs to completion once carve is done ──
+            // ── stage 2: the rest of the build runs to completion once carve is done ──
             const { key, cx, cz, heights } = job
             const carveData = job.carveData
             this._activeBuild = null
