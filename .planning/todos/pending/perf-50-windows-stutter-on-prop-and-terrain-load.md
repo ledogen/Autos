@@ -12,7 +12,9 @@ lane: Perf
 # PERF-50: Light stutter on Windows when props or terrain load in, or props change LOD
 
 ## Next steps
-Perf lane measures on the Windows machine with the frame rate on display rate. Note the readout still shows 60 (BUG-169).
+Bench the four QUAL-40 hitch fixes on `perf/50-hitch-suspects` (CarGame-feat363), from the main checkout:
+`node test/playtest-bench.mjs '--a=.?hitch=33' '--b=../CarGame-feat363?hitch=33' --vmax=33 --drive=600 --reps=2 --fake-audio`
+(one `--b` only: the bench takes the first match). Then the Windows check (frame rate on display rate; the readout still shows 60, BUG-169).
 
 ## Summary
 A light stutter on the owner's Windows machine, only at the moments props or terrain load in or props change level of detail.
@@ -30,3 +32,8 @@ Inbox j6to:
 
 ## Log
 - 2026-11-14: minted from the owner's inbox by the scribe. Nothing built.
+- 2026-12-10 (perf/50-hitch-suspects, base 58065451): the QUAL-40 suspects, one commit each. World fingerprint ALL IDENTICAL to main (54/54, after `0a86f6e9` ignores the new `crossings` export field).
+  - ROAD-01 `90e13cad`: adopt re-ran the crossing scan the worker had just run. Now shipped in exportNetwork. Node, seed 6, R 2800: adopt median 17.1 → 6.4 ms. New `road.adopt` bucket + tag.
+  - GAME-02 `cab2fc98`: every flush re-read the whole stored log from IndexedDB for a debug label. Now running counters, recount only at bind / saveNow / prune. Log content unchanged (run-log gate + counter check). Tag `runlog.flush`. Unmeasured (IndexedDB is browser-only).
+  - WORLD-01 `f2b66c70`: stream ribbons now rebuild only when their in/out-of-window signature changes. Identity: stream-bed-drape DRIVE-REUSE (byte-equal to the old wipe-every-crossing renderer over a 760 m drive). Small: builds 62 → 50 at Normal, 82 → 46 at Ultra, ~1 ms per crossing either way. Tag `water.ribbon`. Drop it if the bench shows nothing.
+  - WORLD-02 `1a115f9d`: a chunk's finishing stage (and a re-carve's) waits a frame when the carve slice ended at the deadline. Identity: `wip/perf-50/chunk-sched.mjs` drives the real scheduler headless, same 63-chunk hash on main and branch. Stage 2 is ~1 ms in node (no water carve or collider there); frames > 4 ms were too noisy under load to call. Next lever seen there: one 20–23 ms single carve slice per run (`flush.buildCarveTable`), cause not yet split.
