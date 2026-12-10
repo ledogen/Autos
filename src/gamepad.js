@@ -114,7 +114,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 // mouseLive (FEAT-255): false from any pad button / stick input until the mouse actually MOVES (or a real key is
 // pressed). While false, hover is ignored — menu-nav.js's pointer highlight, map2d.js's list rows and its mouse cursor —
 // so a mouse left resting on the UI cannot hold a highlight or the map's center while the pad drives.
-export const pad = { active: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
+export const pad = { active: false, present: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
   abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
@@ -443,6 +443,7 @@ function poll () {
     else if (any) { sendKey('keydown', 'm'); sendKey('keyup', 'm') }   // not on an unplug mid-press
     viewDownAt = -1; viewSkip = false
   }
+  pad.present = any   // PERF-56 MAIN-01: a standard pad is connected (main.js skips the rumble signal without one)
   if (!any) pad.active = false   // unplugged: the keyboard drives again with no keypress needed
   // Key hints show the device that last drove (park-badge.js keycap: body.pad-on swaps the labels).
   if (pad.active !== padShown) { padShown = pad.active; document.body.classList.toggle('pad-on', padShown) }

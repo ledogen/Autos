@@ -11378,7 +11378,7 @@ function loop (t) {
     if (damageModel.popped.length) { damageModel.drainPops(); playTireBlowout(); padHit('blowout'); noteHit(0.8) }
     // FEAT-120: the contact one-shots read the same per-step peaks the damage step just priced.
     stepContactAudio(vehicleState, RANGER_PARAMS._tireFz, PHYSICS_DT)
-    stepPadRumble(vehicleState, RANGER_PARAMS, damageModel.flat, _looseSurfaceFactorAt(vehicleState.position.x, vehicleState.position.z), PHYSICS_DT)   // FEAT-247 / BUG-206: slip, a jolt, loose-surface texture, a flat, a bent wheel
+    if (pad.present) stepPadRumble(vehicleState, RANGER_PARAMS, damageModel.flat, _looseSurfaceFactorAt(vehicleState.position.x, vehicleState.position.z), PHYSICS_DT)   // FEAT-247 / BUG-206: slip, a jolt, loose-surface texture, a flat, a bent wheel
     // FEAT-126: a shift forced with the clutch in grinds, and is a damage event in its own right. Its
     // 2 % wear is under the damage screen's per-sample drop threshold, so it raises the alert here,
     // like a landed impact does below.
