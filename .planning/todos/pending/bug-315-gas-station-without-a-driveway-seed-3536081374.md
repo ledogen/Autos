@@ -35,7 +35,8 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - [x] Set-back as a siting option everywhere, with the local search and angled pads (DEC-673)
 - [x] Census of fallback reasons and caps (owner 2026-12-09); census3 (search vs before) + jank top 8
 - [ ] The owner's look at the jank sheet; the earthwork cap pick (kept at 3 m)
-- [ ] The owner's tutorial seed pick (3086786342 / 3260616168 / 3887975896); data/tutorial.js + tutorial-seed's census pins re-baselined
+- [x] Tutorial seed 3086786342 PROVISIONAL (DEC-674 draft); data/tutorial.js + tutorial-seed's census pins re-baselined
+- [ ] The owner confirms or swaps the tutorial seed after a drive on 8002 (DEC-674 → standing, DEC-526 superseded)
 - [x] poi-driveway green on its seeds and this one
 
 ## Open questions
@@ -83,4 +84,7 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   (`node test/tutorial-seed.mjs --seed=<s> --free`, 120 random seeds, wip/bug-315/tutseed/ranking.txt): 73 play; candidates
   3086786342 (7.06 km day, longest leg 2.53 km, 870 hard m, climb 23.6 %), 3260616168 (12.69 km, 3.14 km, 560 hard m, 121 m
   mean height), 3887975896 (10.37 km, 2.26 km, 1590 hard m). The owner picks; then data/tutorial.js and the gate's census pins.
+- 2026-12-09 (lane c, orchestrator: land provisionally): f637925d tutorial seed 3086786342 (DEC-674 draft), tutorial-seed gate
+  re-baselined (AT / KM / CROW from its --free walk; PASS). Its joint is set back 8 m and angled -30°, Larry's 4.67 m / -30°:
+  bee5ccea the firing smoke checks the truck is IN the joint's strip (was: within 8 m of the pad's centre). Browser unrun.
 
