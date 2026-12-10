@@ -184,6 +184,7 @@ export class PropSystem {
     // synchronously (collision correctness beats a rare hitch); everything else drips in.
     this._scatterQueue = []        // [{ ck, cx, cz, score }] near-then-ahead (PERF-33 streamScore)
     this._scatterSet = new Set()   // cks queued or active (dedup)
+    this._scanKey = ''             // PERF-56 WORLD-06: centre chunk + ring of the last wanted-square scan; '' = rescan (a release opened a hole)
     this._activeScatter = null     // { ck, cx, cz, gen } — the generator being stepped
     this._scatterFillDone = false  // false → burst budget until the first queue drain (PERF-13 spirit)
 
@@ -830,6 +831,7 @@ export class PropSystem {
     const ck = cx + ',' + cz
     const chunk = this._chunks.get(ck)
     if (!chunk) return
+    this._scanKey = ''   // PERF-56 WORLD-06: a hole in the ring — the next update() rescans the square
     if (this._scatterSet.has(ck + '#L')) {      // a pending litter job for a chunk that is going away
       this._scatterSet.delete(ck + '#L')
       const i = this._scatterQueue.findIndex(j => j.ck === ck && j.litter)
@@ -972,15 +974,20 @@ export class PropSystem {
     const outer = (this._impMeshes && bbRingChunks != null) ? Math.max(ringChunks, bbRingChunks) : ringChunks
     // QUAL-34: the wanted ring is a Chebyshev square — test integers, not a per-frame Set of key strings.
     const inRing = (cx, cz) => Math.abs(cx - ccx) <= outer && Math.abs(cz - ccz) <= outer
-    for (let dz = -outer; dz <= outer; dz++)
-      for (let dx = -outer; dx <= outer; dx++) {
-        const cx = ccx + dx, cz = ccz + dz
-        const ck = cx + ',' + cz
-        if (!this._chunks.has(ck) && !this._scatterSet.has(ck)) {
-          this._scatterQueue.push({ ck, cx, cz, score: 0 })
-          this._scatterSet.add(ck)
+    // PERF-56 WORLD-06: the square only needs a rescan when the centre chunk or the ring changes, or a release opened a hole.
+    const scanKey = ccx + ',' + ccz + ',' + outer
+    if (scanKey !== this._scanKey) {
+      this._scanKey = scanKey
+      for (let dz = -outer; dz <= outer; dz++)
+        for (let dx = -outer; dx <= outer; dx++) {
+          const cx = ccx + dx, cz = ccz + dz
+          const ck = cx + ',' + cz
+          if (!this._chunks.has(ck) && !this._scatterSet.has(ck)) {
+            this._scatterQueue.push({ ck, cx, cz, score: 0 })
+            this._scatterSet.add(ck)
+          }
         }
-      }
+    }
     // PERF-33: re-score EVERY frame against the current center + travel direction. The score used to
     // be frozen at enqueue time and re-sorted only when something new arrived, so after moving, the
     // queue served chunks by where the player USED to be. ≤ a few dozen entries — trivial.
