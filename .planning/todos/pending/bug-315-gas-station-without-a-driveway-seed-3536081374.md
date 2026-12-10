@@ -12,11 +12,10 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-Fixed on `land/bug-315-station-driveway` (CarGame-feat365): the roster takes set-back pads before lay-bys (not the near-spawn ring). **Landing BLOCKED on the
-owner: `tutorial-seed` is red** (the burger joint on the pinned tutorial seed 2557780911, DEC-526, moves from (-807, -188) by mom's
-to (1023, -1816), 4.1 km). The gate says re-pick the seed, never loosen it (Open questions). Then the orchestrator's before/after
-pictures (old site (-918, 122), new site (1594, 479)). Open: the coverage-sited gas pumps and auto shops
-still take lay-bys (see Open questions).
+New direction (owner 2026-12-09): POIs keep main's coverage/hash picks (the set-back-first ranking is dropped, 9f02a0af);
+the question is what earthwork still looks in place. Census done (`node test/bug315-setback-census.mjs`, Log). BROWSER JOB for the
+owner's sheets: `tools/chrome-slot.sh node test/bug315-shots.mjs` (one folder per cap under wip/bug-315/shots/). Then the owner picks a
+cap AND rules on the reshuffle (Open questions): raising the cap as built today MOVES POIs.
 
 ## Summary
 On the owner's run (seed 3536081374, world settings terrain 100 / POI 100 / roads 180) the gas station is not set back with a
@@ -36,13 +35,12 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - [x] poi-driveway green on its seeds and this one; fingerprint diff explained
 
 ## Open questions
-- tutorial-seed (DEC-526): with set-back pads first, the tutorial seed's joint leaves mom's side. Re-pick the tutorial seed under
-  the new rule (the census tools, wip/feat184/), or hold BUG-315? Recommendation: re-pick; the rule moves 'any' POIs on every seed.
-- The coverage-sited slots (4 gas pumps, 2 auto shops) still pick by position alone, so 15 of the 20 remaining lay-bys on the 4
-  seeds are theirs (a pump on this seed sits on a 9.7 % road, no driveway). Auto shops have BUG-243's bay driveway. Prefer set-back
-  pads there too, at some cost to coverage (owner ruling 2026-08-05: "never too far from a station")? Owner's call.
-- This site itself cannot set back under the 3 m earthwork cap (3.46 m). Raising `poiSetbackMaxCutFill` is FEAT-302's open
-  question, and DEC-602 keeps the cap for every pad but the lay-by auto shop; not touched.
+- Raising `poiSetbackMaxCutFill` as the code stands reshuffles POIs: at 3.5 m 50 of 312 POIs move (12 seeds), at 4 m 87. New stations
+  pass the set-back tier and join the pool, and pad ids are numbered by order on their edge (`@out.length`), so the hash picks redraw.
+  Recommendation: before any cap change, make pool membership and ids independent of the set-back tier (ids by station, the roster
+  picked as on main), and upgrade a picked site to a set-back in place. Owner's call (it is the "add options, never reshuffle" rule).
+- Which cap (3 / 3.5 / 4 / 5 / 6 m): the owner's pick from the sheets. 75 % of lay-bys are the GRADE PIN, not the cap (Log).
+- tutorial-seed is moot with the ranking dropped.
 
 ## Files
 `src/poi.js` · `test/poi-driveway.mjs`
@@ -61,3 +59,9 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   / carve differ in the 2 story windows only; network, profiles, junctions, tiles, water, props and every play window identical.
 - 2026-12-09 (lane c): RUN-ALL (affected, serial) 41/43: multi-drop-tour fixed after (bdbaafab: a tour that leaves the wall keeps the
   greedy order, mission.js _tourOf guard 2, and has no points to brute-force; green alone), tutorial-seed red (Next steps).
+- 2026-12-09 (lane c, owner's new direction): ranking dropped, 9f02a0af (src/poi.js = main). Census (test/bug315-setback-census.mjs,
+  12 seeds: 3 poi-driveway + 3536081374 + 8 random; Classic 100/100/180 IS the default world): 207 lay-bys of 312 POIs. Reasons:
+  156 GRADE PIN (a pad at a free height needs <= 3 m, but it must sit within padRise = poiPadSetback x poiDriveGrade = 0.45 m of the
+  road's top at its middle AND both ends, so beside a graded road it is pinned to the road's mean), 50 earthwork even at a free height,
+  1 water; junction/other road 0; cross slope and tunnels never (shared with the lay-by tier). Converted at cap 3.5/4/5/6: 26/47/79/74
+  real (36/79/161/197 predicted; the gap is the reshuffle). Results: wip/bug-315/census.{log,json}.
