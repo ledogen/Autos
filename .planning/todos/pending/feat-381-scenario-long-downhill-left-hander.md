@@ -33,7 +33,7 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
 - [x] Start at the crest; end at the valley (DEC-670): 1760 m, 155 m of drop, the tight left (R 42 m) at 1050 m, six gates
 - [x] Poses (spawn, start, gates, finish) extracted from the boss road; test/scenario-route.mjs green (every pose on the boss run)
 - [ ] Browser: the trial loads, seats on the boss road, and exit hands the window back (test/feat381-shots.mjs)
-- [ ] Name and blurb: owner's (DEC-645); a placeholder id until then
+- [x] Name and blurb: owner's (DEC-645): "crest to valley", id `crest-to-valley`
 - [ ] Screenshots of the start, the corner and the finish for the owner
 
 ## Decisions
@@ -50,6 +50,7 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
   Cost: the story loading screen's region build, plus about 5 s for buildBossWorld headless, on the main thread.
 
 - DEC-670 (owner, 2026-12-10): end at the valley; a slower load is fine.
+- Name (owner, 2026-12-10, card feat381-name, DEC-645's rule): "crest to valley", id `crest-to-valley`.
 
 ## Files
 `data/scenarios.js` · `src/main.js` (_holdStoryRoads, _bossRoads, _scnRoadsHeld) · `test/scenario-route.mjs` · `test/feat381-shots.mjs`

@@ -105,9 +105,9 @@ export const SCENARIOS = [
     // (main.js _holdStoryRoads: the story region + buildBossWorld, roads only). Crest (S 472 from the camp, y 186) to the
     // valley (y 30): 1760 m on one boss run, the tight left (R 42 m) at 1050 m. Poses extracted headless from the boss road.
     storyRoads: true,
-    id: 'feat381-placeholder',   // DEC-645: the owner names it before landing; the id is the board key, permanent once landed
-    name: 'the long left (placeholder)',
-    blurb: '1.1 mi downhill to the valley, 510 ft of drop, the tight left in the middle, six gates',
+    id: 'crest-to-valley',   // owner 2026-12-10 (card feat381-name); the board key, permanent from here
+    name: 'crest to valley',
+    blurb: '1.1 mi downhill, 510 ft of drop, a tight left in the middle, six gates',
     seed: '2549792254',
     gateHalfWidth: 7,
     spawn:  { x: -2361.04, z: 4446.33, heading:  1.9732 },
