@@ -12,9 +12,10 @@ lane: unplaced
 # FEAT-381: Scenario: the long downhill left-hander (seed 2549792254)
 
 ## Next steps
-The road is the FINAL MISSION's boss road (FEAT-326), which free roam never builds. A trial needs a way to build it:
-design below (Decisions), it touches src/main.js, so it waits for main.js to be free. Then extract the poses, and the
-owner names it (DEC-645).
+Built on land/feat-381-scenario (worktree CarGame-feat365): `storyRoads` + the trial, placeholder id `feat381-placeholder`.
+1. Browser job: `node test/feat381-shots.mjs --out=/Users/ledogen/CodeShit/CarGame/wip/feat-381/shots` (own Vite): load, seat
+   on the boss road, GPS, three pictures (start, tight left, finish), the window handed back on exit.
+2. The owner names it (DEC-645): set id, name, blurb in data/scenarios.js, then land.
 
 ## Summary
 A trial from the owner's capture on the final mission: start at the top of the hill, down a long left-hand corner, and on as
@@ -27,10 +28,11 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
 (`23a7ff80-…jsonl`) is the same drive.
 
 ## Tracker
-- [ ] The road the scenario needs exists for seed 2549792254 in free roam (trials run there) at the same place as the story world
-- [ ] Start at the crest; the descent is a long left-hander; end where the road stops holding 40 mph (curvature: lateral accel at
-      17.9 m/s; grade; a junction), 1.6–3.2 km
-- [ ] Poses (spawn, start, gates, finish) extracted from the routed road; test/scenario-route.mjs green
+- [x] The road the scenario needs exists in the trial: `storyRoads: true` builds the story region + the boss road from the seed
+      (main.js _holdStoryRoads, roads only), the stream held until exit
+- [x] Start at the crest; end at the valley (DEC-670): 1760 m, 155 m of drop, the tight left (R 42 m) at 1050 m, six gates
+- [x] Poses (spawn, start, gates, finish) extracted from the boss road; test/scenario-route.mjs green (every pose on the boss run)
+- [ ] Browser: the trial loads, seats on the boss road, and exit hands the window back (test/feat381-shots.mjs)
 - [ ] Name and blurb: owner's (DEC-645); a placeholder id until then
 - [ ] Screenshots of the start, the corner and the finish for the owner
 
@@ -47,8 +49,10 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
   - `data/scenarios.js` gets the field and the entry.
   Cost: the story loading screen's region build, plus about 5 s for buildBossWorld headless, on the main thread.
 
+- DEC-670 (owner, 2026-12-10): end at the valley; a slower load is fine.
+
 ## Files
-`data/scenarios.js`
+`data/scenarios.js` · `src/main.js` (_holdStoryRoads, _bossRoads, _scnRoadsHeld) · `test/scenario-route.mjs` · `test/feat381-shots.mjs`
 
 ## Log
 - 2026-12-09: minted from chat.
@@ -61,3 +65,6 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
   matches the capture exactly (run key, arcS 1725.4, gradeY 72.72). The trace is all on it. The camp is at (-2172, 4201), and the road is 10.3 km to its end.
   Profile from the camp: crest at S 472 (y 186). Tight left at S ~1490 (R ~45-48 m; the owner slowed to 14 m/s there). Valley at S ~2250
   (y 30), crest to valley 1.78 km and 156 m of drop. Then R 42 m right at 2050, R 64 m left at 2150, and 20-25 % up out of the valley.
+- 2026-12-10 (lane): built d6d98ac6. `storyRoads` → _startScenario builds the region at resolveSpawn (worker buildNow at the warm
+  radius) + buildBossWorld(pois null); `_scnRoadsHeld` gates the frame-loop stream, the spawn warm and _groundReadyAt; _exitScenario
+  sets 320 m back. Gate: storyRoads poses checked on buildRoadRegion + buildBossWorld (+~17 s). Browser unverified (DEC-630).
