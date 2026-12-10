@@ -55,6 +55,7 @@ const DT = 1 / 60, SLEW = 4.8   // rad/s — PAD_PARAMS.steerSlewRate
 // of it under 8 %, two junctions (one a near-hairpin turn taken at full lock), a short 15 % descent.
 const KM = GATE ? 0.6 : MGATE ? MKM : +arg('km', 5), RADIUS = GATE ? 800 : +arg('radius', 1500), OUT = arg('out', GATE ? null : 'wip/feat-293/soak.jsonl')
 const PROFILES = process.argv.includes('--profiles')
+const PROF = arg('skill') || arg('disposition') ? { skill: arg('skill'), disposition: arg('disposition') } : null   // --skill=bad --disposition=reckless: one profile
 const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
 const band = g => BANDS.findIndex(b => Math.abs(g) < b)
@@ -74,7 +75,7 @@ function freshState (P, x, y, z, heading) {
 }
 const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
 
-async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = null } = {}) {
+async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {}) {
   const P = { ...RANGER_PARAMS, clutchAssist: assist }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]; P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
   let s = seed >>> 0
@@ -159,6 +160,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = null } = {})
       if (Math.abs(ap.lat) > rec.latWorst.lat) rec.latWorst = { lat: +Math.abs(ap.lat).toFixed(2), at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), R: Math.round(ap.dbg?.rNear ?? 0), grade: +(grade * 100).toFixed(1), t: Math.round(t) }
     }
     if (Math.abs(ap.lat + ap.offset) > halfW) rec.offDeckS += DT
+    if (process.env.SOAK_OFFDECK && Math.abs(ap.lat + ap.offset) > halfW && Math.round(t * 60) % 15 === 0) console.log(`  off deck t ${t.toFixed(1)} ${c.state} v ${v.toFixed(1)} latC ${(ap.lat + ap.offset).toFixed(2)} lane ${ap.offset.toFixed(2)} R ${ap.dbg?.rNear?.toFixed(0)} steer ${vs.steerAngle.toFixed(2)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
     // FEAT-386: error from the lane centre (not from the line it chose: a cut bend counts), spins, lateral g
     if (c.state === 'drive' && !ap.detouring && rec.n % 6 === 0) {
       const e = Math.abs(ap.lat + ap.offset - ap.lane)
