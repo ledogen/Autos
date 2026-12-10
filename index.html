@@ -1580,6 +1580,9 @@
     /* The top row: "hold" over the B glyph; in the list it reads Close menu and is the default cursor (DEC-570). */
     #hud-icons > #hud-b-hint { height: 40px; }   /* "hold" over the glyph needs its 4 px of air; the symbol rows are 36 */
     body.story-run #hud-b-hint { display: flex; }   /* the Close menu row is a story run's (hud-menu.js); elsewhere it shows with a pad (body.pad-on) */
+    /* FEAT-385: shut, the "hold B" row is the TAIL of an arrow: an ink head left of the column, pointing where the list opens (it draws no words then; the list's frame replaces it). */
+    body.story-run:not(.hud-menu-on, .hud-list) #hud-b-hint::before, body.pad-on:not(.hud-menu-on, .hud-list) #hud-b-hint::before { content: ''; position: absolute; right: calc(100% + 2px); top: 50%; width: 14px; height: 28px; margin-top: -14px;
+      background: var(--r-ink); clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
     #hud-b-hint { color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
     #hud-b-hint #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
     #close-icon :is(.kc-round, .cl-key) { box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--r-ink); color: var(--r-paper);
