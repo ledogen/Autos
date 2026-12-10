@@ -25,7 +25,7 @@ import { TerrainSystem } from '../src/terrain.js'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { WaterSystem } from '../src/water.js'
-import { buildStreamBedMesh, buildStreamMesh, computeStreamSpans, streamSpans } from '../src/water-render.js'
+import { buildStreamBedMesh, buildStreamMesh, computeStreamSpans, streamSpans, WaterRenderer } from '../src/water-render.js'
 import { makeTerrainHeadless, makeNoise } from './lib/terrain-headless.mjs'
 
 const SEED = 6
@@ -55,9 +55,9 @@ function buildWorld(seed, center, radius) {
     }
     // main.js's surfaceAt: the real analyticHeight, its road-carve blend read back through `out`.
     const surfaceAt = (x, z) => { const s = { h: 0, blendW: 0 }; s.h = TerrainSystem.prototype.analyticHeight.call(T, x, z, undefined, undefined, s); return s }
-    return { water, surfaceAt }
+    return { water, surfaceAt, rawHeightWorld }
 }
-const { water, surfaceAt } = buildWorld(SEED, CENTER, R)
+const { water, surfaceAt, rawHeightWorld } = buildWorld(SEED, CENTER, R)
 
 const bbox = { minX: CENTER.x - 512, minZ: CENTER.z - 512, maxX: CENTER.x + 512, maxZ: CENTER.z + 512 }
 const streams = water.streamsInBBox(bbox.minX, bbox.minZ, bbox.maxX, bbox.maxZ)
@@ -106,6 +106,44 @@ log(wetPct >= 85, 'WET-BED', `${wetPct.toFixed(1)}% of rows keep the ribbon cent
     let same = a.length === b.length
     for (let i = 0; same && i < a.length; i++) if (a[i] !== b[i]) same = false
     log(same, 'DETERMINISM', 'same stream + window → byte-identical bed geometry')
+}
+
+// ── PERF-50 (QUAL-40 WORLD-01): a driven renderer keeps a stream across chunk crossings only when that is exact ──
+// One WaterRenderer synced along a 760 m drive (Normal's 192 m window), compared after EVERY sync with a reference
+// renderer driven the same way but handed the quantized window as its road revision, so it wipes and rebuilds every
+// stream at every chunk crossing (the pre-PERF-50 behaviour): same mesh keys, byte-identical geometry. The kept
+// count is what the per-stream window signature saves. Each renderer enumerates its own WaterSystem, discovered over
+// the whole drive up front: lazy discovery mid-drive would fire one renderer's content-change sync (PERF-19.1) and
+// not the other's.
+{
+    const geo = (m) => [...m.geometry.attributes.position.array, ...(m.geometry.index?.array ?? [])]
+    globalThis.ImageData ??= class { constructor (w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4) } }   // the cobble texture's pixels; node has no ImageData
+    const drive = new WaterRenderer(water, { surfaceAt }), refWater = new WaterSystem(SEED, RANGER_PARAMS, rawHeightWorld)
+    const ref = new WaterRenderer(refWater, { surfaceAt }), wr = +(process.env.WR || 192)   // WR=320: Ultra
+    for (const w of [water, refWater]) {   // discover the whole drive first: every sync is then a window move, none a content one
+        w.streamsInBBox(CENTER.x - 1000, CENTER.z - 700, CENTER.x + 700, CENTER.z + 1000)
+        w.pondsInBBox(CENTER.x - 1000, CENTER.z - 700, CENTER.x + 700, CENTER.z + 1000)
+    }
+    let syncs = 0, bad = 0, kept = 0, built = 0, refBuilt = 0, prev = new Map(), refPrev = new Map(), msD = 0, msR = 0, mxD = 0, mxR = 0
+    for (let s = 0; s <= 38; s++) {
+        const cx = CENTER.x - 380 + 20 * s, cz = CENTER.z + 7 * s
+        let t = performance.now(); drive.sync(cx - wr, cz - wr, cx + wr, cz + wr, 1); msD += performance.now() - t; mxD = Math.max(mxD, performance.now() - t)
+        t = performance.now()
+        ref.sync(cx - wr, cz - wr, cx + wr, cz + wr, [cx - wr, cz - wr, cx + wr, cz + wr].map(v => Math.floor(v / 64)).join())
+        msR += performance.now() - t; mxR = Math.max(mxR, performance.now() - t)
+        syncs++
+        const ka = [...drive._meshes.keys()].sort().join(), kb = [...ref._meshes.keys()].sort().join()
+        if (ka !== kb) bad++
+        else for (const [k, m] of drive._meshes) {
+            const a = geo(m), b = geo(ref._meshes.get(k))
+            if (a.length !== b.length || a.some((v, i) => v !== b[i])) { bad++; break }
+        }
+        for (const [k, m] of drive._meshes) if (m.userData.water.kind !== 'pond') prev.get(k) === m ? kept++ : built++
+        prev = new Map(drive._meshes)
+        for (const [k, m] of ref._meshes) if (m.userData.water.kind !== 'pond' && refPrev.get(k) !== m) refBuilt++
+        refPrev = new Map(ref._meshes)
+    }
+    log(bad === 0 && kept > 0, 'DRIVE-REUSE', `${syncs} syncs: ${bad} differ from the wipe-at-every-crossing reference; ${built} stream meshes built vs ${refBuilt} (sync ms total ${msD.toFixed(0)} vs ${msR.toFixed(0)}, worst ${mxD.toFixed(1)} vs ${mxR.toFixed(1)})`)
 }
 
 // ── BUG-159: nothing of the stream is drawn above a road deck ───────────────────────────────────
