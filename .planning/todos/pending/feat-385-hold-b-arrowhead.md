@@ -42,3 +42,4 @@ src/hud-menu.js, index.html (styles)
 ## Log
 - 2026-12-10: minted from the owner's inbox.
 - 2026-12-10: lane: ink head via #hud-b-hint::before (clip-path triangle 14x28, right of the row's left edge, shut menu only); test/feat385-shots.mjs written, not run (DEC-630).
+- 2026-12-10: coordinator fix: the ink-only head vanished on dark ground (no ancestor clips: no overflow/contain on #hud-dock, #hud-icons or the rows). Redrawn as an ink triangle (::before, 44 tall) behind a paper triangle (::after, 40 tall) that covers the column border; the shots script now compares the head's box against a head-hidden shot (pixel diff) and the 140 % crop takes the whole column. Not run (DEC-630).
