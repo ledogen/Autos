@@ -317,7 +317,7 @@ export const PARTS = {
                      patch: {}, desc: 'The factory radiator. Keeps the engine cool when it isn’t leaking.' },
     // items.md's ratified "Spare air filter" is this part: 15 min to fit at the roadside (`roadside`: src/recovery.js
     // fitRoadside) or at the shop, carries its own condition. $10 → $7 (owner, 2026-11-06 playtest: "reduced by 30%"); $7 → $3.50 (DEC-482: "air filter cost should be halved").
-    airFilterStock:{ name: 'Air filter',           slot: 'airFilter', family: 'oem', rarity: 'common', price: 2.5, massKg: 0.5, stock: true,
+    airFilterStock:{ name: 'Air filter',           slot: 'airFilter', family: 'oem', rarity: 'common', price: 1.875, massKg: 0.5, stock: true,
                      roadside: true, patch: {}, desc: 'A paper filter. A clean one lets the engine breathe. Swaps in by hand, no shop needed.' },
     headlightStock:{ name: 'Headlight',            slot: 'headlight', family: 'oem', rarity: 'common', price: 6, massKg: 1.5, stock: true,
                      patch: {}, desc: 'A sealed beam lamp, either side.' },
@@ -455,7 +455,7 @@ export const REPAIR_STEP = 0.05
 export const PATCH = { price: 5, hours: 0.5 }
 /** FEAT-202 (owner, 2026-11-13): the oil change — every auto shop, always; a flat job straight back to
  *  new oil, never a part on the shelf. owner $6 (FEAT-69, 2026-11-17) / 30 min. */
-export const OIL_CHANGE = { price: 4, hours: 0.5 }   // arc trial (owner, 2026-11-24): was 6
+export const OIL_CHANGE = { price: 3, hours: 0.5 }   // FEAT-373 (DEC-664, owner 2026-12-09: 25 % cheaper; the air filter's price is x 0.75 too, 2.5 to 1.875): was 4; arc trial (owner, 2026-11-24) had cut 6 to 4
 
 /** Tire work at the shop is two jobs, and every corner action is a count of them (owner, 2026-10-23):
  *  a BEAD job mounts or unmounts a tire on a wheel; a HUB swap takes a mounted tire off a corner or
@@ -463,7 +463,7 @@ export const OIL_CHANGE = { price: 4, hours: 0.5 }   // arc trial (owner, 2026-1
  *  old part off its partner, the new one on); a mounted tire is 2 hub; split or combine is 1 bead.
  *  The roadside has no bead tools: only the spare's hub swap (src/recovery.js). [DEFAULT] numbers,
  *  owner-approved. */
-export const BEAD = { price: 1, hours: 0.25 }   // arc trial (owner, 2026-11-24: "a tire change is like $3 in labor"): was 2
+export const BEAD = { price: 0.5, hours: 0.25 }   // FEAT-373 (DEC-657, owner 2026-12-09: a tire install is $2 in service fees all told): was 1, so a loose tire onto a corner is 2 HUB + 2 BEAD = $2 (was $3); arc trial (owner, 2026-11-24: "a tire change is like $3 in labor") had cut 2 to 1
 export const HUB = { price: 0.5, hours: 1 / 6 }   // arc trial (owner, 2026-11-24: "swapping corners is like $1"): was 1
 
 /** A part sold back to the shop fetches half its price × its condition (owner, 2026-10-20). */

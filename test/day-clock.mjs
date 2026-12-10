@@ -23,6 +23,7 @@
 //
 // Pure node: DaySystem's deps adapter is a counting stub — no THREE, no worldgen, no DOM.
 import { DaySystem, DAY_PARAMS, runState } from '../src/day.js'
+import { dozeRollStep } from '../src/day-params.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -157,8 +158,31 @@ const mkDay = () => {
   }
   check('a tired doze closes the lids fully', maxEyelid === 1)
   check('a tired doze drops controls (attenuation 0 during hold)', minAtten === 0)
+  // FEAT-375: a scheduled doze is announced 1-3 s ahead; the vignette pulses, controls stay, then the doze lands.
+  DAY_PARAMS.blinkMeanTiredH = DAY_PARAMS.blinkMeanExhaustedH = 1e-3
+  sys._nextBlinkH = 1e-4   // the gap was drawn at 1e9 above; redraw now
+  sys.update(0.5)   // let any running blink end
+  while (sys._blink) sys.update(0.004)
+  let warned = false, peak = 0, lostEarly = false, warnS = 0
+  for (let t = 0; t < 10 && !sys._blink; t += 0.004) {
+    sys.update(0.004)
+    if (sys._warn) { warned = true; warnS += 0.004; peak = Math.max(peak, sys.premonition()); if (sys.attenuation() !== 1) lostEarly = true }
+  }
+  check('a doze is preceded by a 1-3 s premonition', warned && warnS >= 0.99 && warnS <= 3.01 && sys._blink && sys._blink.loss, `warn=${warnS.toFixed(2)}s`)
+  check('the premonition pulses to ~1 and never drops controls', peak > 0.95 && !lostEarly, `peak=${peak.toFixed(2)}`)
+  check('no premonition outside a pending doze', (sys._blink = null, sys._warn = null, sys.premonition() === 0))
   ;[DAY_PARAMS.blinkMeanSleepyH, DAY_PARAMS.blinkMeanTiredH, DAY_PARAMS.blinkMeanExhaustedH] = means
   DAY_PARAMS.dayLengthSec = 1440
+}
+
+// ── 5b. FEAT-374 (DEC-660): the throttle rolls off linearly over dozeRollS, rises at once ──────────
+{
+  let a = 1
+  for (let i = 0; i < 25; i++) a = dozeRollStep(a, 0, 0.01)       // 0.25 s of a doze
+  check('doze throttle is half off at 0.25 s', Math.abs(a - 0.5) < 1e-9, `a=${a}`)
+  for (let i = 0; i < 40; i++) a = dozeRollStep(a, 0, 0.01)
+  check('doze throttle holds 0 after dozeRollS', a === 0)
+  check('doze throttle returns at once', dozeRollStep(0, 1, 0.01) === 1)
 }
 
 // ── 6. Coffee arithmetic ────────────────────────────────────────────────────────────────────────
@@ -369,6 +393,21 @@ const mkDay = () => {
   check('a held clock steps the lid: mid-blink it is neither shut-for-good nor reset', sys.eyelidFactor() > 0)
   for (let i = 0; i < 10; i++) sys.finishBlink(0.1)
   check('…and it opens: eyelidFactor() returns to 0 with no update()', sys.eyelidFactor() === 0)
+}
+
+// ── 11. FEAT-372: outlookAfter is advanceMinutes' own result, read without moving anything ──────────
+{
+  Object.assign(DAY_PARAMS, HUNGER)
+  const { sys } = mkDay()
+  sys.start(); sys.setEnergy(10)
+  for (const h of [2, 10]) {
+    const o = sys.outlookAfter(h), e0 = sys.energyH(), f0 = sys.fedLeftH(), c0 = sys.clockH()
+    check(`FEAT-372: outlookAfter(${h}) reads, never moves (clock, energy, hold unchanged)`, sys.energyH() === e0 && sys.fedLeftH() === f0 && sys.clockH() === c0)
+    sys.advanceMinutes(h * 60)
+    check(`FEAT-372: ${h} h skipped lands where outlookAfter said (energy ${o.energyH.toFixed(2)}, hold ${o.fedLeftH.toFixed(2)})`,
+      Math.abs(sys.energyH() - o.energyH) < 1e-9 && Math.abs(sys.fedLeftH() - o.fedLeftH) < 1e-9 && sys.stage() === o.energyStage && sys.hungerWord() === o.hungerWord)
+    sys.setEnergy(10); sys.eat(DAY_PARAMS.mealHoldH)
+  }
 }
 
 console.log(fails === 0 ? '\nPASS day-clock' : `\nFAIL day-clock (${fails})`)

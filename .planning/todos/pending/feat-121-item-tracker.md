@@ -84,20 +84,23 @@ job those givers post, as with every reward (owner); the result card asks "stay 
 "decline" (owner, 2026-10-23). Being fed waits on hunger.
 
 ### Burger
-status: wip · design: ratified · build: effect · needs: hunger · where: foodVendor, reward
+status: shipped · design: ratified · build: effect · needs: hunger · where: foodVendor, reward
+Audit 2026-12-09: built, shelf and reward ship (data/items.js, data/shop-stock.js, data/offers.js; FEAT-232/FEAT-230).
 Audit 2026-11-16: FEAT-232 built the item, $5 vendor shelf and C–B reward. **Spoils in 16 h and chills in a cooler (FEAT-230 slice 2, DEC-338).** The row says C–B; the proposal list said B–A, the row built.
 The standard meal, its own item (owner, 2026-10-21): holds hunger ~8 h, so two cover a waking day.
 Spoils in 16 h; $5; a C–B reward from the food vendor; never found (2026-10-21). Flavor: "The
 classic" (owner, 2026-10-22).
 
 ### Packed lunch
-status: wip · design: ratified · build: effect · needs: hunger · where: reward
+status: shipped · design: ratified · build: effect · needs: hunger · where: reward
+Audit 2026-12-09: built, reward ships (FEAT-232, FEAT-230).
 Audit 2026-11-16: FEAT-232 built the B–A reward row (residence, farm, vendor, worth $6). **Fresh 24 h built and chilled in a cooler (FEAT-230 slice 2, DEC-338).**
 Never sold (owner, 2026-10-21): a bonus item from residences, farms and the food vendor (B–A), worth
 $6. Holds hunger 8 h; fresh 24 h. Never found. Flavor: "Homemade!" (owner, 2026-10-22).
 
 ### Groceries
-status: wip · design: ratified · build: effect · needs: camp render · where: generalStore, farm, reward
+status: shipped · design: ratified · build: effect · needs: camp render · where: generalStore, farm, reward
+Audit 2026-12-09: built end to end (FEAT-230 slice 3); the open timing line is an owner call, not a build gap.
 Audit 2026-11-17: re-checked on main (items batch 2): landed; only "evening or morning" and the cooked-meal fresh time stay open (owner).
 **In the game 2026-11-16 (FEAT-230 slice 3, `land/feat-230-groceries`):** `groceries` + `groceriesCooked` (hold 10 h, no kit +20 %); the camp card's "cook groceries · 30 min" shows only with the cooking kit deployed; $5 at the general store and the farm; a B–A reward from both. [DEFAULT] mass 2 kg, one bag a slot, reward weight 4. The bag keeps 24 h and chills ×1/6 (slice 2, DEC-338); the cooked meal has no fresh time ruled, so it keeps (DEC-338's reading). Not built: "evening or morning".
 A delayed meal (owner, 2026-10-20): bought, carried, cooked into a meal at camp — only with the
@@ -115,28 +118,32 @@ holds hunger 4 h; +30 min to cook; raw never spoils, cooked keeps 24 h; the cook
 applies; stacks 5. Under $5; C–B; never found. Fish cooks on the campfire too. Flavor: "Potato".
 
 ### Bag of peanuts
-status: wip · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+status: shipped · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+Audit 2026-12-09: only the roadside find is missing; find is post alpha (DEC-504) and this table counts a find-only gap as shipped.
 Audit 2026-11-16: FEAT-232 built the item, shelf, C–B reward and stack cap. Missing: the roadside find (the find system does not exist).
 A gas-station snack (split from one row, owner 2026-10-21). Holds hunger 3 h, stacks 3. Under $5;
 a C–B reward from the gas station and general store; less rare as a find than the others; found roadside near gas stations, rarely. All food can be
 eaten while driving. Flavor: "Mmm, salty" (owner, 2026-10-22).
 
 ### Gummy worms
-status: wip · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+status: shipped · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+Audit 2026-12-09: only the roadside find is missing; find is post alpha (DEC-504).
 Audit 2026-11-16: FEAT-232 built the item, shelf, C–B reward and stack cap. Missing: the roadside find (the find system does not exist).
 A gas-station snack (split from one row, owner 2026-10-21). Holds hunger 2 h, stacks 5. Under $5;
 a C–B reward from the gas station and general store; found roadside near gas stations, rarely. All food can be
 eaten while driving. Flavor: "Only a couple blue ones" (owner, 2026-10-22).
 
 ### Spicy chips
-status: wip · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+status: shipped · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+Audit 2026-12-09: only the roadside find is missing; find is post alpha (DEC-504).
 Audit 2026-11-16: FEAT-232 built the item, shelf, C–B reward and stack cap. Missing: the roadside find (the find system does not exist).
 A gas-station snack (split from one row, owner 2026-10-21). Holds hunger 3 h, stacks 3. Under $5;
 a C–B reward from the gas station; found roadside near gas stations, rarely. All food can be
 eaten while driving. Flavor: "Almost too hot" (owner, 2026-10-22).
 
 ### Candy bar
-status: wip · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+status: shipped · design: ratified · build: effect · needs: hunger · where: gasStation, reward, found
+Audit 2026-12-09: only the roadside find is missing; find is post alpha (DEC-504).
 Audit 2026-11-16: FEAT-232 built the item, shelf, C–B reward and stack cap. Missing: the roadside find (the find system does not exist).
 A gas-station snack (split from one row, owner 2026-10-21). Holds hunger 3 h, stacks 4. Under $5;
 a C–B reward from the gas station; found roadside near gas stations, rarely. All food can be
@@ -248,18 +255,18 @@ poured parked in 10 min, the can stays; the pump fills it after the tank on one 
 reward. Not built: the gas-station sale (no shelf there) and the roadside find (no find system).
 
 ### Bubble wrap
-status: partial · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+status: shipped · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+Audit 2026-12-09: FEAT-116 closed 2026-11-27 (completed/feat-116-cargo-protection.md; DEC-514, DEC-522): `protect` in data/items.js, shelf, reward, applied from the inventory.
 **In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `bubbleWrap` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
-status: todo · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
 **Scope: alpha** (owner 2026-11-25, DEC-504).
 1 use, any fragile item: thresholds ×2 (FEAT-116). Spent by the job it protects; how it is put on is open
 (the job card, or on the load in the bed). A reward from work sites and fragile jobs (A–S) (2026-10-21).
 Under $5; never found (2026-10-22). Flavor: "Pop, pop, pop" (owner, 2026-10-22).
 
 ### Furniture pad
-status: partial · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+status: shipped · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
+Audit 2026-12-09: FEAT-116 closed 2026-11-27 (DEC-514, DEC-522): built, applied from the inventory.
 **In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `furniturePad` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
-status: todo · design: ratified · build: effect · needs: cargo protection · where: generalStore, reward
 **Scope: alpha** (owner 2026-11-25, DEC-504).
 3 uses, `furniture`-tagged items: thresholds ×1.3 and 25% less damage (FEAT-116; owner, 2026-10-22).
 A use is spent when you take the job. $10 at the general store; a B–A reward from farms, work sites,
@@ -267,9 +274,9 @@ the general store, gas stations, the auto shop, and freight jobs; never found. F
 fiberglass for some reason".
 
 ### Heavy-duty pad
-status: partial · design: ratified · build: effect · needs: cargo protection · where: reward
+status: shipped · design: ratified · build: effect · needs: cargo protection · where: reward
+Audit 2026-12-09: FEAT-116 closed 2026-11-27 (DEC-514, DEC-522): built, applied from the inventory; never sold, rewards only.
 **In the game as an item (FEAT-116, land/feat-116-cargo-protection, 2026-11-26):** `heavyDutyPad` in data/items.js, shelf, reward row and thumbnail are live and the effect function is gated; the pad is not yet applied to a job: the owner owes how (card wip/feat-116/card.json).
-status: todo · design: ratified · build: effect · needs: cargo protection · where: reward
 **Scope: alpha** (owner 2026-11-25, DEC-504).
 3 uses, any fragile item: 50% less damage (FEAT-116; owner, 2026-10-22). A use is spent when you take
 the job. **Never sold:** an A–S reward from farms, work sites, gas stations, the auto shop, the general
@@ -345,7 +352,8 @@ Required for the fishing minigame (FEAT-37). Proposed by the owner (2026-10-22, 
 Basic, Advanced and Professional.
 
 ### Rubber bed mat
-status: wip · design: ratified · build: param, model · where: autoShop, reward
+status: shipped · design: ratified · build: param, model · where: autoShop, reward
+Audit 2026-12-09: bed visual built (src/vehicle-model.js, FEAT-231/DEC-352).
 Audit 2026-11-16: in ITEMS and REWARDS (bed, B–A). FEAT-231 (2026-11-16): μ 0.30 built (owned = on the bed floor; data/items.js bedMu), auto shelf $8 [DEFAULT] at Sometimes [DEFAULT]. Missing: the in-game visual.
 Raises cargo-to-floor friction in the bed: stops sliding, not bouncing. The lesser bedliner: it grips
 less, μ 0.30 (owner, 2026-10-22). $5–10 at the auto shop; a B–A reward from the firewood yard; never
@@ -401,35 +409,40 @@ In the inventory, packed in the starter Pack, with its thumbnail (FEAT-122). The
 The baseline sleeping item, no bonus. Fills one of the starter Pack's 2 slots.
 
 ### Air mattress
-status: done · design: ratified · build: effect, model · needs: camp render · where: generalStore
+status: shipped · design: ratified · build: effect, model · needs: camp render · where: generalStore
+Audit 2026-12-09: status word `done` normalised to `shipped`.
 Audit 2026-11-16: item, rest bonus, model and reward ship. Missing: the general-store shelf (STOREFRONT.generalStore has no camp lines).
 Audit 2026-11-17: on the general-store shelf, always stocked, $5 [DEFAULT] (= its reward worth), land/camp-gear-shelf.
 Sleeping item: +5% recovery rate. Swaps for the bedroll in its slot and in the render.
 **In the game 2026-10-23**: the row and its `rest` bonus on camp sleep (day.js `recoveryRate` × (1 + the packed gear's rest), summed [DEFAULT]; not in the cab or at mom's). No way to get it yet: the general store has no shelf and no reward is ruled. Mass [DEFAULT]. The camp model is still owed.
 
 ### Sleeping pad
-status: done · design: ratified · build: effect, model · needs: camp render · where: generalStore
+status: shipped · design: ratified · build: effect, model · needs: camp render · where: generalStore
+Audit 2026-12-09: status word `done` normalised to `shipped`.
 Audit 2026-11-16: item, rest bonus, model and reward ship. Missing: the general-store shelf.
 Audit 2026-11-17: on the general-store shelf, always stocked, $8 [DEFAULT] (= its reward worth), land/camp-gear-shelf.
 Sleeping item: +10% recovery rate. Swaps for the bedroll.
 **In the game 2026-10-23**: the row and its `rest` bonus on camp sleep (day.js `recoveryRate` × (1 + the packed gear's rest), summed [DEFAULT]; not in the cab or at mom's). No way to get it yet: the general store has no shelf and no reward is ruled. Mass [DEFAULT]. The camp model is still owed.
 
 ### Deluxe sleeping pad
-status: done · design: ratified · build: effect, model · needs: camp render · where: generalStore
+status: shipped · design: ratified · build: effect, model · needs: camp render · where: generalStore
+Audit 2026-12-09: status word `done` normalised to `shipped`.
 Audit 2026-11-16: item, rest bonus, model and reward (S) ship. Missing: the general-store shelf.
 Audit 2026-11-17: on the general-store shelf, rolled (Hardly ever), $15 [DEFAULT] (= its reward worth), land/camp-gear-shelf.
 Sleeping item: +15% recovery rate, the best bed. Swaps for the bedroll.
 **In the game 2026-10-23**: the row and its `rest` bonus on camp sleep (day.js `recoveryRate` × (1 + the packed gear's rest), summed [DEFAULT]; not in the cab or at mom's). No way to get it yet: the general store has no shelf and no reward is ruled. Mass [DEFAULT]. The camp model is still owed.
 
 ### Blanket
-status: done · design: ratified · build: effect, model · needs: camp render · where: generalStore
+status: shipped · design: ratified · build: effect, model · needs: camp render · where: generalStore
+Audit 2026-12-09: status word `done` normalised to `shipped`.
 Audit 2026-11-16: item, rest bonus, model and reward ship. Missing: the general-store shelf.
 Audit 2026-11-17: on the general-store shelf, always stocked, $4 [DEFAULT] (= its reward worth), land/camp-gear-shelf.
 Add-on, own slot, not required to sleep: +5% recovery rate, adding to the bed and the sleeping bag.
 **In the game 2026-10-23**: the row and its `rest` bonus on camp sleep (day.js `recoveryRate` × (1 + the packed gear's rest), summed [DEFAULT]; not in the cab or at mom's). No way to get it yet: the general store has no shelf and no reward is ruled. Mass [DEFAULT]. The camp model is still owed.
 
 ### Sleeping bag
-status: done · design: ratified · build: effect, model · needs: camp render · where: generalStore
+status: shipped · design: ratified · build: effect, model · needs: camp render · where: generalStore
+Audit 2026-12-09: status word `done` normalised to `shipped`.
 Audit 2026-11-16: item, rest bonus, model and reward ship. Missing: the general-store shelf.
 Audit 2026-11-17: on the general-store shelf, always stocked, $10 [DEFAULT] (= its reward worth), land/camp-gear-shelf.
 Add-on, own slot, not required to sleep: +10% recovery rate, adding to the bed and the blanket.
@@ -440,7 +453,8 @@ unrolled, which is why their thumbnails are unrolled inflatables.
 **In the game 2026-10-23**: the row and its `rest` bonus on camp sleep (day.js `recoveryRate` × (1 + the packed gear's rest), summed [DEFAULT]; not in the cab or at mom's). No way to get it yet: the general store has no shelf and no reward is ruled. Mass [DEFAULT]. The camp model is still owed.
 
 ### Tent
-status: todo · design: idea · build: effect · needs: camp render · where: generalStore
+status: shipped · design: idea · build: effect · needs: camp render · where: generalStore
+Audit 2026-12-09: item, model, rest bonus and general-store shelf ship (6baf6e5b, DEC-594); design stays `idea` (the owner has not ratified the multiplier).
 Audit 2026-11-16: item, rest bonus, model, $15 auto-shop shelf and A–S reward ship. General-store shelf: always, $15 (owner, 2026-12-02); design still `idea`.
 A multiplier on the night (open: flat like the bag and blanket?). Model done (ASSET-23); placement is FEAT-66.
 
@@ -474,7 +488,8 @@ Raises it to ~2.2 m (≈20°). Both shovels can be carried, no extra effect (202
 general store; an A–S reward from farms, work sites and the general store; never found.
 
 ### Cooking kit
-status: wip · design: ratified · build: effect · needs: none · where: generalStore, reward
+status: shipped · design: ratified · build: effect · needs: none · where: generalStore, reward
+Audit 2026-12-09: assets/models/cooking-kit.glb ships and items.js names the model; nothing left to build.
 Audit 2026-11-17: re-checked on main (items batch 2): item, $15 general-store shelf, A–S reward (farm, firewood yard, general store, tackle shop), the 20 % food bonus and the groceries cook all ship. Left: the ASSET-25 model, and the farm-reward line reads as a camp-cat pull (no dedicated row). Nothing data-only remains.
 **Audit 2026-11-16:** the groceries half is built (FEAT-230 slice 3): the card offers "cook groceries" only with the kit deployed, and groceries skip the +20 %.
 **DEC-310 / FEAT-230 (2026-11-16):** deployed at camp it makes any food hold hunger 20 % longer (`COOKING_KIT_FOOD_MULT`); groceries are cooked with it, without the 20 % on top (slice 3).
@@ -489,27 +504,31 @@ In the inventory (FEAT-122): equipped at run start with the bedroll, pack/unpack
 The starter pack: 2 slots, the bedroll in one, one open. Reach 40 m (today's tether). The equipped pack must always hold a sleeping item.
 
 ### Daypack
-status: wip · design: idea · build: effect · needs: camp render · where: generalStore
+status: shipped · design: idea · build: effect · needs: camp render · where: generalStore
+Audit 2026-12-09: FEAT-182 closed; shelf and rewards ship (DEC-503).
 **Scope: in the game** (DEC-503, owner 2026-11-25): a rolled (rare) General store shelf item, $15; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] slots/reach/mass). Missing: every source (no shelf, no reward; debug grant only).
 Few slots, far reach (cap 120 m). Holds the camp gear you bring, one item per slot, shovels included; sets `campRoadEdgeM` for the
 night (items.md §2c). The walk is inside the 30 min make-camp chore.
 
 ### Duffel
-status: wip · design: idea · build: effect · needs: camp render · where: generalStore
+status: shipped · design: idea · build: effect · needs: camp render · where: generalStore
+Audit 2026-12-09: FEAT-182 closed; shelf and rewards ship (DEC-503).
 **Scope: in the game** (DEC-503, owner 2026-11-25): a rolled (epic) General store shelf item, $20; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] numbers). Missing: every source (no shelf, no reward).
 Many slots, barely past the shoulder. More kit on near ground.
 
 ### Rucksack
-status: wip · design: ratified · build: effect · needs: camp render · where: generalStore
+status: shipped · design: ratified · build: effect · needs: camp render · where: generalStore
+Audit 2026-12-09: FEAT-182 closed; shelf and rewards ship (DEC-503).
 **Scope: in the game** (DEC-503, owner 2026-11-25): always on the General store shelf, $20; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] numbers). Missing: every source (no shelf, no reward).
 Audit 2026-11-17: on the general-store shelf, rolled (weight 1), $25 [DEFAULT] ("mid-priced"); still no reward row, land/camp-gear-shelf.
 Between the Duffel and the Frame pack: fewer slots than the Duffel, less reach than the Frame pack.
 
 ### Frame pack
-status: wip · design: idea · build: effect · needs: camp render · where: generalStore
+status: shipped · design: idea · build: effect · needs: camp render · where: generalStore
+Audit 2026-12-09: FEAT-182 closed; shelf and rewards ship (DEC-503).
 **Scope: in the game** (DEC-503, owner 2026-11-25): a rolled (legendary) General store shelf item, $35; no roadside find in alpha (post alpha).
 Audit 2026-11-16: in ITEMS (FEAT-182, [DEFAULT] numbers). Missing: every source (no shelf, no reward).
 Many slots and far reach — the "good at both" pack, priced to match.
@@ -640,7 +659,8 @@ Killed as items (owner, 2026-10-22): "these are assists available in the setting
 FEAT-57 still frames them as parts.
 
 ### Bedliner
-status: wip · design: ratified · build: param, model · where: autoShop, reward
+status: shipped · design: ratified · build: param, model · where: autoShop, reward
+Audit 2026-12-09: bed visual built (src/vehicle-model.js, DEC-352); its own thumbnail still reuses the mat's.
 Audit 2026-11-16: not in parts or ITEMS; no `bedliner.png` thumbnail. FEAT-231 (2026-11-16): an ITEMS tool like the mat, μ 0.60 (wins over the mat), auto shelf $20 [DEFAULT] at Hardly ever, REWARDS A–S (bed); the mat's thumbnail. Missing: its own thumbnail, the in-game visual.
 The mat's friction, done properly; never wears out. μ 0.60 (owner, 2026-10-22). $10–30 at the auto
 shop, very rarely; an A–S reward from the firewood yard (haul jobs); never found. Still needs an
@@ -665,13 +685,15 @@ Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 Bigger deck, stakes keep most of a loose load in (FEAT-115).
 
 ### Roof rack
-status: todo · design: ratified · build: effect, model · needs: bed parts · where: autoShop, reward
+status: shipped · design: ratified · build: effect, model · needs: bed parts · where: autoShop, reward
+Audit 2026-12-09: built as a part: data/parts.js `roofRack` (4 slots) + assets/models/mod-roof-rack.glb. FEAT-115 bed parts still open for the bed variants (post alpha, DEC-504).
 **Scope: post alpha** (owner 2026-11-25, DEC-504).
 Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 A second space for long, light loads (FEAT-115).
 
 ### Light bar
-status: todo · design: proposed · build: effect, model · where: autoShop, reward
+status: shipped · design: proposed · build: effect, model · where: autoShop, reward
+Audit 2026-12-09: built as a part: data/parts.js `lightBar` + mod-light-bar-solo/-rack.glb (DEC-504 records it as built).
 Audit 2026-11-16: not built. Ticket: FEAT-115 (open).
 See further at night (FEAT-115).
 
@@ -837,3 +859,4 @@ ruling found). Only open ruling: whether the arc trial's cheaper power-mod price
 - 2026-12-02: owner ruled the tent: general store, always on the shelf, $15 (DEC-594). Not built: add the shelf row to the general store data, update the tent row in this table.
 - 2026-12-02: owner: tent sold at the general store, always on the shelf, $15. `data/shop-stock.js` generalStore.always gains 'tent' (ITEM_PRICE.tent was already 15); `test/shop-stock.mjs` pins it.
 - 2026-12-02: tent shelf row + data/shop-stock.js landed on main (6baf6e5b, DEC-594).
+- 2026-12-09 - bookkeeping audit (lane agent): 25 rows set to shipped against main (food/snacks, protection pads, packs, camp gear `done` normalised, mat/bedliner, cooking kit, tent, roof rack, light bar); each carries an `Audit 2026-12-09` line. Left unchanged: Cooler, Ice King (no model), Power mods, Stock engine, Sport/Off-road tires. Docs only.

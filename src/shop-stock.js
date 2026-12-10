@@ -1,18 +1,16 @@
-// ── SM-3 / FEAT-137: the rotating shelf — what each auto shop has in stock right now ─────────────
+// ── SM-3 / FEAT-137 / FEAT-378: the shelves — what each vendor has in stock right now ─────────────────
 //
-// The numbers and the intent are data/shop-stock.js; what turns up, data/stock-weights.js. This runs them:
-//   • Each shop has SHELF_SLOTS slots, `{ id, cond, expiresAt } | null`. Every whole game hour each
-//     EMPTY slot rolls (an expired item empties its slot first, the same hour).
-//   • A roll is a pure function of (run seed, shop POI id, game hour, slot) — mulberry32 over seedFor —
-//     so a revisit agrees and the gate is reproducible.
-//   • Lazy: a query rolls every hour from the shop's last rolled hour up to now. The catch-up is capped
-//     at the longest shelf life: anything older would have expired anyway. A shop looked at for the
-//     first time starts that far back, so it is already stocked as if it had been open all along.
-//   • Buying empties the slot (take()).
-//   • FEAT-165/168: after the slots, the ALWAYS rows (data/shop-stock.js) — new, never expiring, never
-//     emptied — so a shop is never out of an old tire, an air filter or a plug kit.
-//   • FEAT-104: the storefronts (general store, gas station, food vendor) run the same shelf with their own
-//     lines (data/shop-stock.js STOREFRONT). Each takes its POI type; the auto shop is the default.
+// The numbers and the intent are data/shop-stock.js (what each vendor sells and in which role: STOCK, VENDOR, SOLD);
+// the auto shop's pool weights, data/stock-weights.js. This runs them. A shelf is, in order:
+//   • its random slots (VENDOR slots), `{ id, cond, expiresAt } | null`. Every whole game hour each EMPTY slot rolls
+//     its vendor's pool (an expired item empties its slot first, the same hour). A roll is a pure function of (run seed,
+//     shop POI id, game hour, slot) — mulberry32 over seedFor — so a revisit agrees and the gate is reproducible.
+//     Lazy: a query rolls every hour from the shop's last rolled hour up to now, capped at the longest shelf life
+//     (anything older would have expired anyway); a shop looked at for the first time is already stocked.
+//   • its upgrades (FEAT-378 / DEC-665, generalising FEAT-371's rotation): one place per T1/T2/T3 row it sells, null
+//     unless the tier schedule has put that row here (schedule below).
+//   • its staples — new, never expiring, never emptied.
+// Buying empties a slot or an upgrade's place (take()). Fixed positions keep a cart's indices good while it is open.
 //
 // Run-layer state (SM-INV-12: run-layer randomness stays free) is a plain module object beside
 // runEconomy / runInventory, so it follows them into any save. main.js rolls the run seed at run start
@@ -20,49 +18,45 @@
 
 import { PARTS, BEAD } from '../data/parts.js'
 import { ITEMS } from '../data/items.js'
-import { SHELF_SLOTS, P_FILL, LIFE_H, P_NEW, USED_COND, ITEM_PRICE, ALWAYS, STOREFRONT, ROTATION, ROTATION_DAYS } from '../data/shop-stock.js'
-import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
+import { P_FILL, LIFE_H, P_NEW, USED_COND, ITEM_PRICE, TIER, VENDOR, SOLD } from '../data/shop-stock.js'
+import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { mulberry32, seedFor, hash32 } from './seed.js'
 
 export const runShelves = {
     seed: 0,
-    rot: {},        // FEAT-371: `${item}:${window}` → the shop that took it (one shop per item per window)
-    shops: {},      // POI id → { slots: [entry | null × SHELF_SLOTS], rolledTo: whole game hour }
+    rot: {},        // FEAT-378: `${vendor kind}:${item}:${window}` → the shop that took it (one shop per kind, item and window)
+    shops: {},      // POI id → { slots: [entry | null], tier: { id: entry | null }, rolledTo: whole game hour }
 }
 
 const CATCH_UP_H = LIFE_H[1]
 const row = (id) => Object.freeze({ id, cond: PARTS[id] ? 1 : null, expiresAt: Infinity })   // an item has no condition (rollSlot)
 
-/** What can fill a slot: every id the stock table weighs above nothing. */
-const STOCK = Object.entries(STOCK_WEIGHT).filter(([id, w]) => w > 0 && !REWARD_ONLY.has(id))
-
-/** FEAT-104: per shop type, what a slot rolls and what is always there. A storefront's rolled lines sit on
- *  the auto shop's scale: the rest of STOCK's weight is a roll that turns up nothing (null). A storefront
- *  with no rolled lines has no slots at all. */
-const SCALE = STOCK.reduce((a, [, w]) => a + w, 0)
-const KINDS = { autoShop: { stock: STOCK, always: ALWAYS.map(row) } }
-for (const [type, { always, weights = {}, own = false }] of Object.entries(STOREFRONT)) {
-    const lines = Object.entries(weights)   // `own` (the expedition camp): its own scale, no roll that turns up nothing
-    KINDS[type] = { stock: lines.length ? [...lines, ...(own ? [] : [[null, SCALE - lines.reduce((a, [, w]) => a + w, 0)]])] : [], always: always.map(row) }
-}
+/** Per vendor kind: its staples (rows), its pool ([id, weight]) and its upgrades ([id, tier]), from data/shop-stock.js SOLD.
+ *  The auto shop's pool rolls at data/stock-weights.js; a storefront's evenly (DEC-666). */
+const KINDS = Object.fromEntries(Object.entries(SOLD).map(([v, sold]) => {
+    const rows = Object.entries(sold)
+    return [v, { staples: rows.filter(([, r]) => r.includes('staple')).map(([id]) => row(id)),
+                 pool: rows.filter(([, r]) => r.includes('pool')).map(([id]) => [id, VENDOR[v].weighted ? STOCK_WEIGHT[id] : 1]),
+                 tiers: rows.filter(([, r]) => r in TIER.days) }]
+}))
 /** The POI types that sell: the auto shop and the storefronts. */
 export const SHOP_TYPES = new Set(Object.keys(KINDS))
-const slotsOf = (type) => KINDS[type].stock.length ? SHELF_SLOTS : 0
+/** How many random slots a shelf of `type` has (the auto shop's is a debug slider). */
+export const slotsOf = (type) => KINDS[type].pool.length ? VENDOR[type].slots ?? 0 : 0
 
 const pick = (pairs, r) => {
     r *= pairs.reduce((a, [, w]) => a + w, 0)
     return pairs.find(([, w]) => (r -= w) < 0)?.[0] ?? pairs.at(-1)[0]
 }
+const span = ([lo, hi], rand) => lo + (hi - lo) * rand()
+const condOf = (id, rand) => PARTS[id] ? (rand() < P_NEW ? 1 : span(USED_COND, rand)) : null
 
 /** One slot's roll at whole hour `h` at a shop of `type`: what turns up, or null (most hours). */
 export function rollSlot (poiId, h, slot, type = 'autoShop') {
     const rand = mulberry32(seedFor(runShelves.seed, 'shelf', hash32(String(poiId)), h, slot))
     if (rand() >= P_FILL) return null
-    const span = ([lo, hi]) => lo + (hi - lo) * rand()
-    const id = pick(KINDS[type].stock, rand())
-    if (!id) return null   // FEAT-104: a storefront's roll that lands on nothing it sells
-    const cond = PARTS[id] ? (rand() < P_NEW ? 1 : span(USED_COND)) : null
-    return { id, cond, expiresAt: h + span(LIFE_H) }
+    const id = pick(KINDS[type].pool, rand())
+    return { id, cond: condOf(id, rand), expiresAt: h + span(LIFE_H, rand) }
 }
 
 /** A new run: a new seed, every shelf unseen. */
@@ -72,40 +66,46 @@ export function startShelves (seed) {
     runShelves.rot = {}
 }
 
-/** FEAT-371 / DEC-655: each ROTATION item reaches a shelf once per ROTATION_DAYS window. Shelves build lazily, so the
- *  shop is the first auto shop looked at once the item's seeded hour in the window's first day has come: that is a
- *  shelf the player can see, and the item then sits for a normal LIFE_H span from now (so the visitor sees all of it).
- *  A full shelf gives up its soonest-expiring non-rotation slot. Another seed (or another route) puts it on another shop. */
-function rotate (poiId, s, nowH) {
-    const W = 24 * ROTATION_DAYS, w = Math.floor(nowH / W)
-    for (const id of ROTATION) {
-        const key = `${id}:${w}`
-        if (runShelves.rot[key] !== undefined) continue
-        const rand = mulberry32(seedFor(runShelves.seed, 'rotation', hash32(id), w))
-        if (nowH < w * W + 24 * rand()) continue
+/** FEAT-378's tier clock for an upgrade `id` of `tier` at vendor kind `type`: its window length W (h), how long it stays,
+ *  and the seeded hour it comes due in window `w` — inside the window's first (1 − stay), so its stay ends in the window. */
+const tierClock = (type, id, tier) => {
+    const v = VENDOR[type], W = 24 * TIER.days[tier] * (v.period ?? 1), stay = (v.stay ?? TIER.stay) * W
+    return { W, stay, due: (w) => w * W + (W - stay) * mulberry32(seedFor(runShelves.seed, 'tier', hash32(type), hash32(id), w))() }
+}
+
+/** FEAT-378 / DEC-665 (generalises FEAT-371's rotation): each upgrade a vendor kind sells is on SOME shop of that kind
+ *  from its seeded due hour for its stay, once per window, at a seeded condition. Shelves build lazily, so the shop is the
+ *  first of its kind looked at during that stay: a shelf the player can see. Another seed (or another route) puts it on
+ *  another shop. Anchored at the due hour, not at the look, so what is out at any hour does not depend on how often
+ *  anyone looks (the census counts hold for a visitor too). */
+function schedule (poiId, s, nowH, type) {
+    for (const [id, tier] of KINDS[type].tiers) {
+        const { W, stay, due } = tierClock(type, id, tier), w = Math.floor(nowH / W), key = `${type}:${id}:${w}`, at = due(w)
+        if (runShelves.rot[key] !== undefined || nowH < at || nowH >= at + stay) continue
         runShelves.rot[key] = poiId
-        const span = ([lo, hi]) => lo + (hi - lo) * rand()
-        let at = s.slots.findIndex(e => !e || e.expiresAt <= nowH)
-        if (at < 0) at = s.slots.reduce((m, e, i) => !ROTATION.includes(e.id) && (m < 0 || e.expiresAt < s.slots[m].expiresAt) ? i : m, -1)   // never another rotation item
-        s.slots[at] = { id, cond: PARTS[id] ? (rand() < P_NEW ? 1 : span(USED_COND)) : null, expiresAt: nowH + span(LIFE_H) }
+        s.tier[id] = { id, cond: condOf(id, mulberry32(seedFor(runShelves.seed, 'tierCond', hash32(key)))), expiresAt: at + stay }
     }
 }
 
-/** Shop `poiId`'s shelf at game time `nowH` (daySystem.clockH): its slots (null = empty; SHELF_SLOTS, or
- *  none at a storefront that rolls nothing), then its always rows (expiresAt Infinity). */
+/** Shop `poiId`'s shelf at game time `nowH` (daySystem.clockH): its random slots, its upgrades' places (null = empty or
+ *  not here now), then its staples (expiresAt Infinity). */
 export function shelf (poiId, nowH, type = 'autoShop') {
-    const H = Math.floor(nowH)
+    const H = Math.floor(nowH), n = slotsOf(type)
     let s = runShelves.shops[poiId]
-    if (!s || s.rolledTo < H - CATCH_UP_H) s = runShelves.shops[poiId] = { slots: new Array(slotsOf(type)).fill(null), rolledTo: H - CATCH_UP_H }
+    if (!s || s.rolledTo < H - CATCH_UP_H) s = runShelves.shops[poiId] = { slots: [], tier: {}, rolledTo: H - CATCH_UP_H }
+    s.tier ??= {}   // a save from before FEAT-378
+    while (s.slots.length < n) s.slots.push(null)
+    s.slots.length = n   // the random-slots slider
     for (let h = s.rolledTo + 1; h <= H; h++) {
-        for (let i = 0; i < s.slots.length; i++) {
+        for (let i = 0; i < n; i++) {
             if (s.slots[i]?.expiresAt <= h) s.slots[i] = null
             s.slots[i] ??= rollSlot(poiId, h, i, type)
         }
     }
     s.rolledTo = Math.max(s.rolledTo, H)
-    if (type === 'autoShop') rotate(poiId, s, nowH)
-    return [...s.slots.map(e => e && e.expiresAt > nowH ? e : null), ...KINDS[type].always]
+    schedule(poiId, s, nowH, type)
+    const live = (e) => e && e.expiresAt > nowH ? e : null
+    return [...s.slots.map(live), ...KINDS[type].tiers.map(([id]) => live(s.tier[id])), ...KINDS[type].staples]
 }
 
 /**
@@ -125,13 +125,22 @@ export function nextStockH (poiId, nowH, type = 'autoShop') {
             if (rollSlot(poiId, h, i, type)) { best = h; break }
         }
     }
+    // FEAT-378: an upgrade comes due — this window's if it is still ahead (shelf() just placed any that were out), else
+    // the next window's. The first shop of the kind looked at then gets it.
+    for (const [id, tier] of KINDS[type].tiers) {
+        const { W, due } = tierClock(type, id, tier), w = Math.floor(nowH / W)
+        const h = Math.ceil(due(w) > nowH ? due(w) : due(w + 1))
+        if (h <= H + CATCH_UP_H && (best === null || h < best)) best = h
+    }
     return best
 }
 
-/** Bought: the slot empties (and rolls again from the next hour). An always row stays. */
-export function take (poiId, slot) {
-    const s = runShelves.shops[poiId]
-    if (s && slot < s.slots.length) s.slots[slot] = null
+/** Bought: a slot empties (and rolls again from the next hour), an upgrade is gone. A staple stays. */
+export function take (poiId, i, type = 'autoShop') {
+    const s = runShelves.shops[poiId], up = KINDS[type].tiers[i - (s?.slots.length ?? 0)]
+    if (!s) return
+    if (i < s.slots.length) s.slots[i] = null
+    else if (up) s.tier[up[0]] = null
 }
 
 /** A shelf item's price before the day tier: a part's price × its condition (new = 1), or the item's. */

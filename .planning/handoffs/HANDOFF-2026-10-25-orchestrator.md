@@ -792,12 +792,15 @@ Dirty worktrees seen at the restart, not this session's, left alone: CarGame-bug
 Two lane slots. Each task is one fresh agent; the next starts when a slot frees. Land each green one the usual way (merge, gates,
 smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticket, update the inbox reply).
 - **Running now:** FEAT-373 economy (Sonnet, CarGame-feat363 :3924) · BUG-315 station driveway (Opus, CarGame-feat365 :3930).
-- **Slot A, main.js, serial, Sonnet:** FEAT-372 (time-skip preview + spoilage) → FEAT-377 (tire worn at 40 %) → BUG-316 (camp card
+- **Slot A, main.js, serial, Sonnet:** FEAT-372 (time-skip preview + spoilage) → FEAT-377 (tire worn at 40 %) → FEAT-381 (the scenario's `storyRoads` field in main.js, once the owner answers owed feat381-finish + feat381-story-road-load; design in the ticket, branch land/feat-381-scenario @ 6b516430) → FEAT-380 (boss run card shows time left) → BUG-316 (camp card
   B/A, handbrake leak) → BUG-318 (menu truck after a win) → FEAT-374 (doze throttle roll-off) → FEAT-375 (doze vignette) →
-  FEAT-376 (run log with the save). Worktree CarGame-feat366 (:3887), a fresh land/<ticket> branch off main each time.
+  FEAT-376 (run log with the save). Worktree CarGame-feat363 (:3924) once FEAT-373 lands, a fresh land/<ticket> branch off main each time.
 - **Slot B:** FEAT-378 stock by category and tier (Opus, after FEAT-373 lands: both edit data/shop-stock.js; CarGame-feat363) →
   BUG-317 prop-contact stutter (Opus, measure first; CarGame-feat365).
+- **Started 12-09 (owner's direct ask):** FEAT-381 scenario, the long downhill left-hander (Opus, CarGame-feat366, land/feat-381-scenario); the owner names it before landing.
+- 18:00 12-09: running: slot A BUG-315 census (Opus, CarGame-feat366, land/bug-315-station-driveway: owner 12-09 'coverage first; let set-backs pass at more sites', ranking reverted, census + screenshot sheets per earthwork cap) · slot B BUG-317 nose-corner blade (Opus, CarGame-feat365; owner said extend + land). NEXT free slot: FEAT-381 (owner answered: end at the valley 1.8 km; slower story-road load OK) on land/feat-381-scenario @ 6b516430. Landed since 11:00: FEAT-373/374/375/376/377/378/380, BUG-316/318/319 (8002 rebuilt).
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
 - 2026-12-09: owner killed the hourly inbox watcher ("I can manually ping or ask for intake"): do NOT re-create it. The ping watcher stays; the :47 night-queue runner (4af2da49) only starts queued lanes and lands green work.
+- 11:00 12-09 state: LANDED on main FEAT-372 (8002 rebuilt). Merged, in main-check: FEAT-377, FEAT-380, BUG-316 (+ pad-e2e re-arm fix 746fb9b6), FEAT-373 (df5b903d). BUG-318 REVERTED (browser shows a 10 m roll; ticket Log has the evidence) → back in slot A after FEAT-374, on Opus. FEAT-374 built on land/feat-374-doze-throttle but stacked on the BUG-318 commits: rebase its 2 commits onto main (`git rebase --onto main bbe1233b`) once its run-all ends. Then slot A: BUG-318 → FEAT-375 → FEAT-376 (FEAT-381 waits on the owner's two cards). Slot B: FEAT-378 (FEAT-373 now merged) → BUG-317.

@@ -1,8 +1,9 @@
 // FEAT-216 / DEC-327: the machine-word rules in src/alerts.js — criticals persist, oil/filter words at 50/40/30, 10 % re-reports.
 import assert from 'node:assert/strict'
-import { wordAction, stepOf, wearLevel, engineLevel, AlertCycle, pollWords } from '../src/alerts.js'
+import { wordAction, stepOf, wearLevel, engineLevel, tireWornLevel, AlertCycle, pollWords } from '../src/alerts.js'
 
 // oil / air filter: dirty at 50 %, again at 40 %, very dirty at 30 % and every 10 % below
+assert.deepEqual([0.45, 0.4, 0.1, 0].map(tireWornLevel), [0, 1, 1, 0])   // FEAT-377
 assert.deepEqual([0.6, 0.5, 0.4, 0.31, 0.3, 0.2, 0.1].map(wearLevel), [0, 1, 1, 1, 2, 2, 2])
 const reports = []   // walk the condition down in 1 % steps, collect (percent, level) at each 'show'
 let prev = 0, prevStep = stepOf(1)

@@ -14,11 +14,12 @@
  * Chrome blocks the second automatic download from a page, so the log is NOT downloaded per game day. The buffer
  * is written into IndexedDB (the browser's built-in database: it survives a reload or a crash) as a numbered part
  * at each new game day, once a minute of sim time, on `pagehide`, when logging goes off and at the run's end, then
- * emptied so memory stays flat. ONE file, `autos-run-<seed>-<startISO>.jsonl`, is downloaded from main.js's click
- * handlers (save & exit, the run-end card's button) and from the debug button "Save log now" (a click-started
- * download is never blocked). It joins every stored part in order, then clears them, so a run saved twice and won
- * leaves three files, each self-contained (its own runStart header); `tools/run-log-summary.mjs` stitches several.
- * Parts of a run left without a save stay stored across a reload and ride in the next download.
+ * emptied so memory stays flat. FEAT-376 (DEC-659): the parts stay with the run. A save & exit stores them and downloads
+ * nothing; the save slot carries the series key (`series()`), and a resume appends to that series (`start(how, iso)`).
+ * ONE file, `autos-run-<seed>-<startISO>.jsonl`, is downloaded from main.js's click handlers at the run's end (the
+ * run-end card's buttons: `saveNow(true)` also clears the series). The debug button "Save log now" downloads the current
+ * series too (a click-started download is never blocked) but keeps it, so the end file stays whole. A run abandoned
+ * without a save or an end (closed tab, crash) stays stored under its own key; the three newest series are kept.
  * Nothing else is kept in localStorage/IndexedDB besides the on/off choice, and nothing is uploaded anywhere.
  *
  * The run's state is read through handles main.js binds once (`runLog.bind`). Its one import is the build marker.
@@ -154,11 +155,15 @@ export const runLog = {
 
   /** A run went live (onRegionLive): close the last series, start a new one, write the run's opening state (DEC-481:
    *  the jalopy as rolled, wallet, fuel, inventory), then record until stop(). */
-  start (how) {
+  start (how, iso = null) {
     this._inRun = true
     if (!this.enabled) return
     this.flush('newRun')
-    this._newSeries()
+    this._newSeries(iso)
+    if (iso) this._pending = this._pending.then(async () => {   // FEAT-376: a resume appends: number on from the series' stored parts
+      const n = (await this.store.all()).filter(e => e[0].startsWith(iso + '|')).length
+      this.part = Math.max(this.part, n)
+    })
     this.on = true
     this.count = 0
     this.event('runStart', this._header(how))
@@ -175,14 +180,16 @@ export const runLog = {
     this.on = false
   },
 
-  _newSeries () {
+  /** `id`: a resumed run's series ('<iso>|<seed>', see `series()`) (FEAT-376, DEC-659), kept instead of starting a new file. */
+  _newSeries (id = null) {
     this.part = 0
     this._n = 0
     this._acc = 0
     this._day = null
-    this._prune()
     this._seed = String(this._ctx?.seed?.() ?? 'noseed').replace(/[^\w.-]+/g, '_')
     this._iso = new Date().toISOString().replace(/[:.]/g, '-')
+    if (id) [this._iso, this._seed] = id.split('|')
+    this._prune()
     this._hSeed = String(this._ctx?.seed?.() ?? 'noseed')
     this._hMode = this._ctx?.mode?.()
   },
@@ -297,17 +304,20 @@ export const runLog = {
     return key
   },
 
-  /** Download every stored part (after storing what is held) as ONE file named for the newest series, then empty the
-   *  store. Call it from a click handler (a click-started download is never blocked: BUG-199). */
-  async saveNow () {
+  /** Download the current series (the newest stored one when no run is live) as ONE file, after storing what is held.
+   *  `end` (the run is over: main.js's run-end clicks) then empties that series; "Save log now" leaves it, so the
+   *  end file stays whole (DEC-659). Call it from a click handler (a click-started download is never blocked: BUG-199). */
+  async saveNow (end = false) {
     this.flush('save')
     await this._pending
     const all = await this.store.all()
-    if (!all.length) return null
-    const [iso, seed] = all.at(-1)[0].split('|')
+    const cur = `${this._iso}|${this._seed}|`, id = all.some(e => e[0].startsWith(cur)) ? cur : all.at(-1)?.[0].split('|').slice(0, 2).join('|') + '|'
+    const mine = all.filter(e => e[0].startsWith(id))
+    if (!mine.length) return null
+    const [iso, seed] = id.split('|')
     const name = `autos-run-${seed}-${iso}.jsonl`
-    try { this.save(name, all.map(e => e[1]).join('')) } catch (e) { console.warn('[run-log] download failed', e); return null }
-    await this.store.del(all.map(e => e[0]))
+    try { this.save(name, mine.map(e => e[1]).join('')) } catch (e) { console.warn('[run-log] download failed', e); return null }
+    if (end) await this.store.del(mine.map(e => e[0]))
     await this._refresh()
     return name
   },
@@ -318,12 +328,15 @@ export const runLog = {
     this.stored = all.length ? `${all.length} parts, ${(bytes / 1048576).toFixed(1)} MB` : 'nothing stored'
   },
 
+  /** The key the save slot carries so a resume appends to this run's log (null: not logging). */
+  series () { return this.on ? `${this._iso}|${this._seed}` : null },
+
   /** Keep the three newest series; older ones are dropped when a new one begins. */
   async _prune () {
     await this._pending
     const all = await this.store.all()
     const series = [...new Set(all.map(e => e[0].split('|').slice(0, 2).join('|')))]
-    const drop = new Set(series.slice(0, -3))
+    const drop = new Set(series.slice(0, -3).filter(k => k !== `${this._iso}|${this._seed}`))
     if (drop.size) await this.store.del(all.map(e => e[0]).filter(k => drop.has(k.split('|').slice(0, 2).join('|'))))
   },
 }

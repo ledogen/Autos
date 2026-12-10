@@ -76,8 +76,12 @@ import { rankBand } from './par.js'
  *     re-anchor). The day ramp that once tightened S/A/B by day (rankDayLate, −0.02 by day 20)
  *     retired 2026-10-21 (FEAT-138); thresholds step by region instead (RANK_TABLE).
  */
-/** The cost curve for a per-day growth g: g^(day − 1) for days 1..30, to the cent. */
-export const dayTierCurve = (g) => Array.from({ length: 30 }, (_, i) => Math.round(g ** i * 100) / 100)
+/** FEAT-373 (DEC-662, owner 2026-12-09: "cut all prices by 10%"): the ONE price level, applied to every difficulty's cost curve.
+ *  It rides dayTierTable only, so job pay (regionTier) does not move. */
+export const PRICE_LEVEL = 0.9
+
+/** The cost curve for a per-day growth g: PRICE_LEVEL × g^(day − 1) for days 1..30, to the cent. */
+export const dayTierCurve = (g) => Array.from({ length: 30 }, (_, i) => Math.round(PRICE_LEVEL * g ** i * 100) / 100)
 
 export const ECONOMY_PARAMS = {
     // THE MAX RATE [owner, 2026-09-30]: $ per second of par a job pays at its ceiling (an S drive),

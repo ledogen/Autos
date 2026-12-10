@@ -99,9 +99,9 @@ check(!hOff.late.hungry && hOff.late.word === null && hOff.cost === 0, 'hunger o
 console.log('cost')
 const tier = (r, day) => { applyRules(r); const t = dayTier(day); applyRules(CLASSIC_RULES); return t }
 const CL = { ...CLASSIC_RULES, cost: 'low' }
-check(tier(CLASSIC_RULES, 12) === 2 && tier(CL, 12) < 1.5 && tier(CL, 12) > 1, `day 12 costs ×${tier(CLASSIC_RULES, 12)} today, ×${tier(CL, 12)} on low`)
-check(tier(CL, 1) === 1 && tier(CLASSIC_RULES, 1) === 1, 'day 1 is the authored price on both')
-check(tier({ ...CLASSIC_RULES, cost: 'off' }, 20) === 1, 'cost off: day 20 still pays day-1 prices (DEC-475)')
+check(tier(CLASSIC_RULES, 12) === 1.8 && tier(CL, 12) < 1.35 && tier(CL, 12) > 0.9, `day 12 costs ×${tier(CLASSIC_RULES, 12)} today, ×${tier(CL, 12)} on low`)
+check(tier(CL, 1) === 0.9 && tier(CLASSIC_RULES, 1) === 0.9, 'day 1 is the authored price x PRICE_LEVEL 0.9 (DEC-662) on both')
+check(tier({ ...CLASSIC_RULES, cost: 'off' }, 20) === 0.9, 'cost off: day 20 still pays day-1 prices, x 0.9 (DEC-475, DEC-662)')
 
 console.log('fuel, tows, death (DEC-475)')
 const burn = (lv) => { applyRules({ ...CLASSIC_RULES, fuel: lv }); const b = RANGER_PARAMS.fuelBurnScale; applyRules(CLASSIC_RULES); return b }
