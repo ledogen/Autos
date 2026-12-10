@@ -29,7 +29,7 @@ distance-to-road with queryNearest near a vertex (prop clearance, POI siting, th
 - [x] Headless repro: the distance-5 m contour near 52,1219 (seed 4194356868) jumps 6 cm (`test/bug321-nearest-repro.mjs`: −0.093 m)
 - [x] Fix: at a slice's end sample, also refine the run's adjoining slice and keep the nearer projection
 - [x] Gate: `test/query-nearest.mjs` walks every slice seam (fails on the old code, 0.193 m kink)
-- [ ] Affected gates green; the fingerprint moves only if callers read a different nearest point (generator fix, not a refactor)
+- [x] Affected gates green (RUN-ALL: all 103 gates green, 105/219 affected, browser gates skipped); the fingerprint moves only if callers read a different nearest point (generator fix, not a refactor)
 
 ## Decisions
 
@@ -47,3 +47,4 @@ src/road.js
   forward segment collapsed and the answer stuck to the shared end point (here the x=64 tile seam, arcS 346.68). FIX d6b912ae:
   refine the adjoining slice too. Repro worst 5 cm step −0.093 → −0.0013 m. Gate 8965bb66 seam walk. Fingerprint: poi + carve
   moved on the seed-6 and seed-11 story windows; network/profiles/junctions/surface/tiles/water/props identical.
+  RUN-ALL --serial: all 103 gates green (tutorial-seed gate included).
