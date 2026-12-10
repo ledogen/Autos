@@ -73,6 +73,7 @@ const has = k => process.argv.includes(`--${k}`)
 // the autopilot's known-hard seed, kept for debugging it (PERF-40 ticket), not for measuring. 759313244 drawn 2026-11-12.
 const PINNED = [1768572700, 17535907, 759313244]
 const SEEDS = arg('seed') ? [+arg('seed')] : PINNED.slice(0, +arg('seeds', PINNED.length))
+const VMAX = +arg('vmax', 24)   // PERF-58 --vmax=M/S: the autopilot's cruise (24 = 86 km/h; the owner drives faster)
 const REPS = +arg('reps', 1), DRIVE_S = +arg('drive', 300), MAP_S = +arg('map', 30), PARK_S = +arg('park', 30)
 // 2.5 km (8.3 m/s average) and 38 chunks at the default 300 s. The bar was 3 km until 2026-11-12: seed 17535907's roads are
 // slow (2.6–3.5 km over six sessions), and the owner kept the seed and lowered the bar.
@@ -182,7 +183,7 @@ const PAGE = String.raw`(async () => {
   const keep = reg ? (x, z) => Math.hypot(x - reg.x, z - reg.z) < reg.r - 150 : undefined
   const route = makeRoute([...road._network.values()], rng, window.__vs.position, { keep, deadEnd: 'jump' })
   const inBore = (x, z) => { const nr = road.queryNearest(x, z, 15); return !!nr && !!road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-  const ap = B.ap = createAutopilot({ car: P, route, inBore, keepRight: false, recover: false })
+  const ap = B.ap = createAutopilot({ car: P, route, inBore, keepRight: false, recover: false, vMax: ${VMAX} })
   const D = window.__damage, cond0 = D?.condition ? { ...D.condition } : null
   const kit0 = D ? Object.fromEntries(['flat', 'toeOffsetDeg', 'camberOffsetDeg'].map(f => [f, D[f] && [...D[f]]])) : {}
   ap.locate(window.__vs.position)
@@ -479,6 +480,7 @@ async function session (build, seed, rep) {
     }
     const win = {}
     if (has('split')) await js('Object.assign(window.__split, { steps: 0, split: 0, runs: 0, run: 0, longest: 0 })')
+    await js('window.__hitchReset?.()')   // PERF-58: the hitch log (?prof's, threshold via --a=.?hitch=MS) covers the drive and after, not the boot
     win.drive = await phase('drive', DRIVE_S)
     const split = has('split') && await js('({ ...window.__split })')
     // Stop where the drive STARTED, not where it ended: at rest, physics costs 0 (asleep) to 140 ms/s (on a road carve)
@@ -494,9 +496,9 @@ async function session (build, seed, rep) {
     const B = await js(`(() => { const B = window.__bench, nodes = []
       for (const e of window.__roadSys()._network.values()) for (const p of [e.points?.[0], e.points?.at(-1)]) {
         if (!p) continue; const n = nodes.find(m => Math.hypot(m[0] - p.x, m[1] - p.z) < 6); if (n) n[2]++; else nodes.push([Math.round(p.x), Math.round(p.z), 1]) }
-      return { dialogues: B.dialogues, dist: B.ap.dist, recov: B.recov, chunks: B.chunks.size, samples: B.samples, frames: B.frames, prof: B.prof, measures: performance.getEntriesByType('measure').length, nodes } })()`)
+      return { hitches: window.__hitches?.(), dialogues: B.dialogues, dist: B.ap.dist, recov: B.recov, chunks: B.chunks.size, samples: B.samples, frames: B.frames, prof: B.prof, measures: performance.getEntriesByType('measure').length, nodes } })()`)
     work(B.samples)
-    writeFileSync(join(OUT, `${build.name}-${seed}-${rep + 1}.json`), JSON.stringify({ win, recov: B.recov, samples: B.samples, census, recalc, prof: B.prof, measures: B.measures, nodes: B.nodes }))
+    writeFileSync(join(OUT, `${build.name}-${seed}-${rep + 1}.json`), JSON.stringify({ hitches: B.hitches, win, recov: B.recov, samples: B.samples, census, recalc, prof: B.prof, measures: B.measures, nodes: B.nodes }))
     const r = summarise(B, win, recalc)
     r.drive = { km: +(B.dist / 1000).toFixed(2), newChunks: B.chunks, recoveries: B.recov, dialogues: B.dialogues, edges: info.edges, region: info.region }
     r.valid = r.drive.km >= MIN_KM && r.drive.newChunks >= MIN_CHUNKS
