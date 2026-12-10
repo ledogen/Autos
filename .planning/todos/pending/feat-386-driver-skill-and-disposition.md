@@ -65,6 +65,33 @@ half a second early, (v² − v_station²) / 2d, less what the climb gives (g·s
 service brakes' torque at the tire over the mass, 7.7 m/s² on the Ranger). Today's no-profile driver keeps both habits so the bench and the gates do not move;
 switching the default too is an owner call (Open questions).
 
+### Measured: the nine profiles on the real physics (2026-12-10)
+`node test/drive-ai-soak.mjs --profiles --km=3`: seeds 909892992 (the drive-ai gate's) and 1385724447, 3 km each, the
+same route for every profile, the automatic. Lane error is from the lane CENTRE (a cut bend counts against it); "bend" is
+road under 60 m radius. Trouble = interventions (the driver gave up) / spins (> 30° slip) / rejoins (drove back onto the
+deck) / reverse-outs (stuck). Only 6 km per row: a difference of one or two trouble events is noise.
+
+| profile | mean / max km/h | lane error in bends p50 / p99 m | in bores p50 / p99 m | off the deck s | trouble | lateral g p99 |
+|---|---|---|---|---|---|---|
+| today (no profile) | 50.1 / 87 | 1.57 / 3.92 | 2.63 / 3.05 | 33.6 | 0 / 0 / 2 / 1 | 0.65 |
+| good / careful | 48.9 / 87 | 0.54 / 3.20 | 0.14 / 0.45 | 17.6 | 0 / 0 / 2 / 1 | 0.46 |
+| good / normal | 50.1 / 93 | 0.61 / 3.17 | 0.15 / 1.22 | 42.3 | 0 / 0 / 2 / 1 | 0.58 |
+| good / reckless | 54.2 / 89 | 1.88 / 3.84 | 0.15 / 2.89 | 53.4 | 0 / 0 / 4 / 1 | 0.70 |
+| normal / careful | 48.6 / 87 | 0.49 / 3.17 | 0.10 / 0.41 | 11.9 | 0 / 0 / 2 / 0 | 0.50 |
+| normal / normal | 52.5 / 93 | 0.59 / 3.13 | 0.10 / 0.94 | 17.9 | 0 / 0 / 2 / 0 | 0.61 |
+| normal / reckless | 48.2 / 89 | 2.03 / 3.51 | 0.10 / 1.21 | 75.9 | 4 / 2 / 6 / 0 (one on its roof) | 0.69 |
+| bad / careful | 44.3 / 81 | 1.03 / 4.69 | 0.88 / 3.33 | 56.3 | 1 / 0 / 4 / 0 | 0.80 |
+| bad / normal | 40.1 / 86 | 1.62 / 10.74 | 0.85 / 2.94 | 171.5 | 5 / 4 / 15 / 7 | 1.05 |
+| bad / reckless | 42.5 / 84 | 2.03 / 5.66 | 0.28 / 1.02 | 157.3 | 2 / 3 / 7 / 3 | 1.04 |
+
+Reading it: every profile holds its lane in bores (0.1–0.15 m against today's 2.6 m) and, unless it cuts, in bends
+(about 0.5 m against today's 1.6 m). Disposition moves the grip used (lateral g p99 0.46 → 0.58 → 0.70 for good) and the
+pace. Reckless cuts bends (2 m off its lane centre there, by design). Bad wanders (0.9 m off its lane even in a straight
+bore) and gets into trouble; its mean speed is low because the trouble costs time. A good reckless driver is the fastest
+and clean; a normal or bad reckless one goes off and flips. Bad / careful is slow and wobbly with some trouble, more than
+"rarely". One tuning step was taken from this table: normal skill was 0.15 s / 0.004 rad / ±6 %, which put normal /
+normal off the road 3 times (once on its side); the levels above are the re-tuned ones and the normal rows were re-run.
+
 ## Tracker
 - [x] skill and disposition parameters in src/autopilot.js; default = today's behaviour bit for bit
 - [x] headless proof: the nine profiles on the same stretches, measured (speed, lateral error, trouble, braking margin)
@@ -99,3 +126,5 @@ switching the default too is an owner call (Open questions).
 ## Log
 - 2026-12-10: minted from the owner's chat; lane started.
 - 2026-12-10: owner feedback on today's driver (quoted in Decisions): recalibrated the levels around it, lane fixes in every profile.
+- 2026-12-10: built on land/feat-386-driver-profiles. No profile = today bit for bit (soak JSON identical to main, 2 seeds ×
+  2 km). Affected gates green (wip/feat-386/gates-final.log). Not yet seen in the browser (cdp-smoke is the orchestrator's).
