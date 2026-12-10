@@ -26,6 +26,7 @@
  */
 
 import { resolveBuild } from './version.js'
+import { perfEvent } from './perf.js'
 
 const PREF_KEY = 'autos-runlog/1'   // the on/off choice only — never the log itself (size)
 const SAMPLE_S = 1                  // route sample period [s of sim time]
@@ -116,6 +117,7 @@ export const runLog = {
   part: 0,           // parts stored in this series
   store: _makeStore(),
   stored: 'nothing stored',   // the debug line: what "Save log now" would download
+  _parts: 0, _bytes: 0,       // what is stored, every kept series (the debug line): counted on by flush, recounted by _refresh
   _pending: Promise.resolve(),   // the store writes, in order
   save: _download,   // (name, text) — swapped by the node gate; the smoke stubs the anchor click instead
   _buf: [],          // JSON lines not yet stored
@@ -300,7 +302,8 @@ export const runLog = {
     const key = `${this._iso ?? 'nostart'}|${this._seed}|${String(++this.part).padStart(KEY_W, '0')}`
     const text = this._buf.join('\n') + '\n'
     this._buf = []
-    this._pending = this._pending.then(() => this.store.put(key, text)).then(() => this._refresh()).catch(e => console.warn('[run-log] store failed', e))
+    perfEvent('runlog.flush')   // PERF-50: a part goes to IndexedDB (its write lands a few frames on)
+    this._pending = this._pending.then(() => this.store.put(key, text)).then(() => this._count(1, text.length)).catch(e => console.warn('[run-log] store failed', e))
     return key
   },
 
@@ -322,10 +325,17 @@ export const runLog = {
     return name
   },
 
+  /** PERF-50 (QUAL-40 GAME-02): a full recount reads every stored part, so it runs only where the store changes
+   *  shape (bind, saveNow, _prune); a flush adds its one part to the running count instead. */
   async _refresh () {
     const all = await this.store.all()
-    const bytes = all.reduce((n, e) => n + e[1].length, 0)
-    this.stored = all.length ? `${all.length} parts, ${(bytes / 1048576).toFixed(1)} MB` : 'nothing stored'
+    this._parts = 0; this._bytes = 0
+    this._count(all.length, all.reduce((n, e) => n + e[1].length, 0))
+  },
+
+  _count (parts, bytes) {
+    this._parts += parts; this._bytes += bytes
+    this.stored = this._parts ? `${this._parts} parts, ${(this._bytes / 1048576).toFixed(1)} MB` : 'nothing stored'
   },
 
   /** The key the save slot carries so a resume appends to this run's log (null: not logging). */
@@ -337,6 +347,9 @@ export const runLog = {
     const all = await this.store.all()
     const series = [...new Set(all.map(e => e[0].split('|').slice(0, 2).join('|')))]
     const drop = new Set(series.slice(0, -3).filter(k => k !== `${this._iso}|${this._seed}`))
-    if (drop.size) await this.store.del(all.map(e => e[0]).filter(k => drop.has(k.split('|').slice(0, 2).join('|'))))
+    if (drop.size) {
+      await this.store.del(all.map(e => e[0]).filter(k => drop.has(k.split('|').slice(0, 2).join('|'))))
+      await this._refresh()
+    }
   },
 }
