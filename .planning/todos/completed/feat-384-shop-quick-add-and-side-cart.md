@@ -1,7 +1,7 @@
 ---
 id: FEAT-384
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-10
 source: owner inbox 20261210082607-0av3
@@ -30,7 +30,7 @@ Applies to every storefront that uses the cart (DEC-244), not only the auto shop
 - [x] Cart + Checkout in a side column, visible without scrolling (built; browser job unrun)
 - [x] Left / Right moves between list and cart on pad and keyboard; DEC-246's linear up/down still holds (built; browser job unrun)
 - [x] Over-budget cart still blocks checkout, never adding (DEC-165) (built; browser job unrun)
-- [ ] Shots at 100 % and the big UI size; smoke + pad-e2e green
+- [x] Shots at 100 % and the big UI size; smoke + pad-e2e green
 
 ## Decisions
 DEC-165, DEC-166, DEC-244, DEC-245, DEC-246 govern this screen; none conflicts.
@@ -48,3 +48,4 @@ src/service-screen.js, src/menu-nav.js, index.html (styles)
 - 2026-12-10: built. Card is now two columns (.sv-main list + .sv-side cart lines, subtotal, check out; always shown, "Nothing yet." when empty); stacks under 700 px wide. buy/eat/stow no longer clear the open path (a sold-out one-off still does). navStep: ←/→ hop columns (remembers the list stop), ↑/↓ linear within a column. test/feat384-shots.mjs written, not run (DEC-630).
 - 2026-12-10: cart lines merged for display (same label+price+hours -> one line with ×N, × removes the newest one; the cart data stays one entry per press, so checkout/money see N units); plain "Buy" verb dropped, names ellipsized to one row; side column 310 px, card 860 px. Browser job extended (one line ×3, × -> ×2).
 - 2026-12-10: × in the cart no longer collapses the list's open shelf row (it cleared paths.shop); only a sold-out slot's path is dropped. Browser job checks 'x keeps the row open'.
+- 2026-12-10: LANDED (merge 58192b30 + fix d1f7a588: checking out closes the open row; the smoke caught the tutorial send-off shelf showing an open locked row). Main: gates green, smoke 49 steps, pad-e2e ALL OK. Browser job all ok at 100 % and 140 %.
