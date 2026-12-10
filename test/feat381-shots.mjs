@@ -53,8 +53,8 @@ const HUD_STATE = `(() => { const h = document.getElementById('mission-hud'), r 
   return { state: window.__scenario.state, inline: h.style.display, computed: getComputedStyle(h).display, visible: h.checkVisibility(),
     rect: [r.left, r.top, r.width, r.height].map(Math.round), text: h.textContent.trim(), parents: chain.join('<'), body: document.body.className, story: window.__story?.().isActive() ?? null } })()`
 // From a fresh page: new game → scenarios → `name` → start; watch the HUD through the countdown and 2 s of running.
-async function startTrial (name) {
-  await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
+async function startTrial (name, fresh = true) {
+  if (fresh) await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
   const pick = () => js(`(() => { const mm = document.getElementById('main-menu'); if (!mm) return false
     if (!mm.classList.contains('setup')) { document.getElementById('mm-new')?.click(); if (!mm.classList.contains('setup')) return false }
     const p = [...document.querySelectorAll('#mm-scenario-list button')].find(b => b.textContent.startsWith(${JSON.stringify(name)}))
@@ -90,6 +90,30 @@ try {
   await js(`document.getElementById('sp-menu').click()`)
   const back = await until(() => js(`(() => { const r = window.__roadSys(); return r._proto.radius === 320 && !r._network.has(${JSON.stringify(BOSS_RUN)}) })()`), 60000)
   check(back, 'after the menu: play radius 320 m and the boss road dropped')
+
+  // After a story run (the owner's path, 2026-12-10): story on seed 6, live, the opening skipped (test/part-selector-story.mjs),
+  // pause menu → main menu, then both trials in the same page. The run HUD must be back home (not in #job-block).
+  await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
+  if (!await until(() => js('!!document.getElementById("mm-new") && typeof window.__settings === "object"'), 60000)) throw new Error('no menu')
+  await js('window.__settings.playedBefore = true; document.getElementById("mm-new").click()')
+  await sleep(500)
+  for (let i = 0; i < 4 && await js('document.getElementById("mm-setup-panel").dataset.mode !== "story"'); i++) await js('document.querySelector("button[data-key=gameMode]").click()')
+  await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')
+  if (!await until(() => js('getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on")'), 120000)) throw new Error('story never went live')
+  await sleep(1500)
+  const key = (k, type) => client.cmd('Input.dispatchKeyEvent', { type, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k })
+  await key('m', 'keyDown'); await sleep(1400); await key('m', 'keyUp')   // hold M: skip the opening
+  await until(() => js('window.__tutorial?.().phase === "free"'), 8000)
+  for (let i = 0; i < 24 && await js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"'); i++) { await key('Enter', 'keyDown'); await sleep(80); await key('Enter', 'keyUp'); await sleep(300) }
+  step(`story live: ${JSON.stringify(await js(HUD_STATE))}`)
+  await key('Escape', 'keyDown'); await sleep(80); await key('Escape', 'keyUp'); await sleep(500)
+  await js(`document.getElementById('pm-menu').click()`)
+  await until(() => js(`document.getElementById('main-menu').style.display !== 'none'`), 10000)
+  const home = await js(HUD_STATE)
+  check(!home.body.includes('story-run') && home.parents === '', `after story → menu: no story-run, the run HUD back in <body> ${JSON.stringify(home)}`)
+  await startTrial('the descent', false)
+  await js(`document.getElementById('sp-menu').click()`)
+  await startTrial(def.name, false)
 } catch (e) {
   console.error('FAIL:', e.message); fails++
 } finally {
