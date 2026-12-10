@@ -12,9 +12,9 @@ lane: Perf
 # PERF-50: Light stutter on Windows when props or terrain load in, or props change LOD
 
 ## Next steps
-Bench the four QUAL-40 hitch fixes on `perf/50-hitch-suspects` (CarGame-feat363), from the main checkout:
-`node test/playtest-bench.mjs '--a=.?hitch=33' '--b=../CarGame-feat363?hitch=33' --vmax=33 --drive=600 --reps=2 --fake-audio`
-(one `--b` only: the bench takes the first match). Then the Windows check (frame rate on display rate; the readout still shows 60, BUG-169).
+Bench the stack (`perf/50-stream-slices`, CarGame-feat366, three slicing fixes on top of the four QUAL-40 fixes) against `perf/50-hitch-suspects` (CarGame-feat363 @ 30636212), from the main checkout:
+`node test/playtest-bench.mjs '--a=../CarGame-feat363?hitch=33' '--b=../CarGame-feat366?hitch=33' --vmax=33 --reps=2 --fake-audio`
+Read the per-frame `flush.buildCarveTable`, `props.commit.build` and `sampler.heightAt` in NON-fill frames (the burst frames after a re-seat are the FILL budget, see Log 2026-12-10 b). Then the Windows check (frame rate on display rate; the readout still shows 60, BUG-169).
 
 ## Summary
 A light stutter on the owner's Windows machine, only at the moments props or terrain load in or props change level of detail.
@@ -37,3 +37,9 @@ Inbox j6to:
   - GAME-02 `cab2fc98`: every flush re-read the whole stored log from IndexedDB for a debug label. Now running counters, recount only at bind / saveNow / prune. Log content unchanged (run-log gate + counter check). Tag `runlog.flush`. Unmeasured (IndexedDB is browser-only).
   - WORLD-01 `f2b66c70`: stream ribbons now rebuild only when their in/out-of-window signature changes. Identity: stream-bed-drape DRIVE-REUSE (byte-equal to the old wipe-every-crossing renderer over a 760 m drive). Small: builds 62 → 50 at Normal, 82 → 46 at Ultra, ~1 ms per crossing either way. Tag `water.ribbon`. Drop it if the bench shows nothing.
   - WORLD-02 `1a115f9d`: a chunk's finishing stage (and a re-carve's) waits a frame when the carve slice ended at the deadline. Identity: `wip/perf-50/chunk-sched.mjs` drives the real scheduler headless, same 63-chunk hash on main and branch. Stage 2 is ~1 ms in node (no water carve or collider there); frames > 4 ms were too noisy under load to call. Next lever seen there: one 20–23 ms single carve slice per run (`flush.buildCarveTable`), cause not yet split.
+- 2026-12-10 b (perf/50-stream-slices, on 30636212). The browser hitch frames (p58-base-v33: carve 12–15 ms + props 13–26 ms) are ALL the FILL burst after a teleport (bench 'route jump' re-seat at 252 s, 'home' re-seat at 936/940 s): terrain is capped at 16 ms and 2–4 chunks commit per frame, props spend the rest of FILL_MS = 30. No single carve slice is 12–15 ms. Real atomic units, measured headless on seeds 6 / 48213 / 90517 (`wip/perf-50/carve-slices.mjs`, `props-units.mjs`):
+  - `f24fb54a` litter ground grid (361 `heightAt` in one slice, the page's 12–13 ms `sampler.heightAt`): now one row per slice. Worst litter slice 44 / 41 / 103 → 15 / 9 / 10 ms (first chunk, cold), placements hash identical.
+  - `d5686509` carve slices 4 → 2 rows: warm worst 2.6 / 2.2 / 3.2 → 1.5 / 1.2 / 1.5 ms, table hash identical.
+  - `f7aa6408` the PERF-07 shadow-fit marches (229 heightAt per commit median, 509 worst) moved out of the atomic commit into the scatter's slices: commit 21.1 → 0.74 ms median, 43.8 → 3.9 worst (seed 6, 30° sun), every k equal.
+  - Left: `_buildPadSurface` (junction pad thin-plate spline, rebuilt for every pad after each network adopt, paid by the first consumer: carve, road tile or physics step) 2–6 ms warm, 11–17 cold, atomic. Not touched.
+
