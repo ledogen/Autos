@@ -797,7 +797,7 @@ const STEPS = [
     check(await js('JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /run/i.test(k) && localStorage.getItem(k).includes("\\"runLog\\""))) ?? "{}")?.data?.runLog') === series, 'runlog: the save does not name the log series')
     await js('void window.__runLog.saveNow(true)')
     await until(() => js('window.__rlSaved.length > 1'), 3000)
-    check(await js('window.__runLog.stored') === 'nothing stored', 'runlog: the run-end download did not clear the store')
+    check(await until(() => js("window.__runLog.stored === 'nothing stored'"), 5000), 'runlog: the run-end download did not clear the store')   // the clear is async (IndexedDB)
     await js('HTMLAnchorElement.prototype.click = window.__rlClick; delete window.__rlSaved; delete window.__rlText')
   }],
   ['camp', async () => {
@@ -2858,7 +2858,11 @@ const STEPS = [
       // aim point (the model, FIRING_CAM.lift up), not off the truck.
       return { truck: Math.hypot(v.x - q.x, v.z - q.z), cam: Math.hypot(c.x - v.x, c.z - v.z), orbit: Math.hypot(c.x - q.modelX, c.y - q.baseY - ${FIRING_CAM.lift}, c.z - q.modelZ), h: window.__day().clockH() } })()`)
     const a = await at(); await sleep(1000); const b = await at()
-    check(a.truck < 8, `the truck is ${a.truck.toFixed(1)} m from the burger joint's pad, want < 8`)
+    // BUG-315 (DEC-673): the joint's pad may be set back (up to 8 m) and angled, so its strip is no longer within 8 m of the
+    // pad's centre: the truck must stand in the strip itself (FEAT-318's park box, 1 m slack), wherever the pad is.
+    const inStrip = (await client.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => { const { overDropZone } = await import('/src/poi.js'), q = window.__poi().list().find(q => q.type === 'foodVendor'), v = window.__vs.position
+      return !!q.park && overDropZone(q, v.x, v.z, 1, q.park) })()` })).result?.result?.value
+    check(inStrip, `the truck is not in the burger joint's parking strip (${a.truck.toFixed(1)} m from its pad's centre)`)
     check(Math.abs(b.orbit - FIRING_CAM.radius) < 2, `the camera is ${b.orbit.toFixed(1)} m from the joint's aim point, want ${FIRING_CAM.radius} — not on its orbit`)
     check(b.h === a.h, `the day clock ran under the firing (${a.h} → ${b.h})`)
     await watchWrongWay()   // BUG-203: counted from here to the pedals card

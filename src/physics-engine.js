@@ -130,6 +130,14 @@ const WELD_SLOP = 0.01
 // maxContactImpulse's no-contact answer: shared and frozen, so a step with nothing touching allocates nothing.
 const NO_CONTACT = Object.freeze({ impulse: 0, point: null, normal: null })
 
+// BUG-317: the step runs as this many collide+solve passes of dt/SPLIT_PASSES while a loose body is near a sweeper
+// (step()). Measured on the wedge harness: 4 passes lose 0.0–0.8 steps of travel per prop hit, 2 passes 0.8–2.2,
+// one pass (no split) 1.1–3.9. [DEFAULT]
+const SPLIT_PASSES = 4
+// How far beyond its own travel this step a sweeper looks for a loose body [m]: one step of a prop closing at
+// 15 m/s. A body arriving faster than this costs at most one unsplit step's park, as before the split. [DEFAULT]
+const SPLIT_MARGIN = 0.25
+
 /**
  * Rotate a plain {x,y,z} by a quaternion given as [x,y,z,w]. Local to this module so the adapter
  * stays dependency-free (it imports nothing but the engine); the standard v' = q·v·q* expanded.
@@ -187,6 +195,13 @@ export class PhysicsEngine {
     this._nextHandle = 1
     this._welds = new Map()                // weld joint → [handleA, handleB, B's position and rotation in A's frame] (destroyBody clears both)
     this._carriers = new Set()             // BUG-279: body records with riders (ride()): step() carries them through a swept-collision park
+    this._sweepers = new Set()             // BUG-317: dynamic bodies created as bullets (the chassis): step() splits near them
+    this._forces = []                      // BUG-317: this step's applied forces and torques, replayed on each split pass
+    this._passMoved = []                   // BUG-317: the bodies one split pass moved (its move events)
+    this._passPts = new Map()              // BUG-317: body record → Map(point key → contact point) of the earlier passes
+    this._split = false                    // BUG-317: the last step ran in passes: the contact readers add _passPts
+    this._ptPool = []; this._pts = []      // _contactPoints' reused point objects and its answer
+    this._sFilter = _b3.b3DefaultQueryFilter()   // _looseNearSweeper's broad phase (its own: _qFilter's bits stay put)
     this._heightfields = new Map()         // handle → b3HeightFieldData (owned, freed on destroy)
     this._meshDatas = new Map()            // handle → b3MeshData[] (owned, freed on destroy)
     // Hull data and the tire size hint live on the BODY RECORD, indexed by shape slot — they used
@@ -213,25 +228,153 @@ export class PhysicsEngine {
     }
   }
 
-  /** Advance the world by dt with the given solver substep count. Synchronous. */
+  /**
+   * Advance the world by dt with the given solver substep count. Synchronous.
+   *
+   * BUG-317: while a loose body is near a sweeper (the chassis, a bullet), the step runs as SPLIT_PASSES
+   * collide+solve passes of dt/SPLIT_PASSES, the substeps shared out between them. The sweeper's swept collision
+   * parks it at the moment it would hit a loose body and drops the rest of the step; against a prop it parks
+   * again on each of the next 1–3 steps (measured: 1.1–3.9 steps of travel lost per hit, the truck standing still
+   * on screen, the owner's micro-stutter). The sweep stays on for every body (exempting a touching prop lets the
+   * truck sink 4–6 cm into a tipping drum and run it over), so a park now costs at most one pass, and the contact
+   * between the two is re-detected four times as often.
+   * Per pass: the forces applied since the last step are applied again (the engine clears them after each step),
+   * each pass's move events bump poseRev, riders are carried and welds projected, and each earlier pass's contact
+   * impulses are kept so maxContactImpulse / contactImpulseOn report the whole step (_contactPoints).
+   * Our vehicle model (tires, struts) still runs once per step, its forces held over the step as before.
+   * Nothing near: one pass, bit for bit the engine's step.
+   */
   step (dt, substeps = 4) {
-    _b3.b3World_Step(this._world, dt, substeps)
-    // FEAT-326: the engine lists every body that moved this step (each awake body, plus the step one falls asleep in).
-    // Only those poses are stale (see _bodyXf), so a resting pile costs no per-body work here or in debris.js.
-    _b3.getEvents(this._events, this._world)
-    for (let i = 0, n = _b3.getNumBodyMoveEvents(this._events); i < n; i++) {
-      const ev = _b3.getBodyMoveEventAt(this._moveEv, this._events, i)
-      const rec = this._movers.get(this._bodyKey(ev.bodyId))
-      if (!rec) continue
-      rec.poseRev++
-      // BUG-279: the move event holds the pose the step SOLVED, before the swept-collision park (measured: a parked
-      // chassis' event is the full step, its GetTransform the park). A carrier keeps it for _carryRiders.
-      if (rec.riders) { rec.fullP[0] = ev.position[0]; rec.fullP[1] = ev.position[1]; rec.fullP[2] = ev.position[2]
-        rec.fullQ[0] = ev.rotation[0]; rec.fullQ[1] = ev.rotation[1]; rec.fullQ[2] = ev.rotation[2]; rec.fullQ[3] = ev.rotation[3]
-        rec.fullRev = rec.poseRev }
+    const n = this._sweepers.size && this._looseNearSweeper(dt) ? SPLIT_PASSES : 1
+    this._split = n > 1
+    this._passPts.clear()
+    for (let pass = 0; pass < n; pass++) {
+      if (pass) this._replayForces()
+      if (n === 1) _b3.b3World_Step(this._world, dt, substeps)
+      else _b3.b3World_Step(this._world, dt / n, Math.max(1, Math.round(substeps / n)))
+      // FEAT-326: the engine lists every body that moved this step (each awake body, plus the step one falls asleep in).
+      // Only those poses are stale (see _bodyXf), so a resting pile costs no per-body work here or in debris.js.
+      _b3.getEvents(this._events, this._world)
+      const keep = pass < n - 1
+      if (keep) this._passMoved.length = 0
+      for (let i = 0, m = _b3.getNumBodyMoveEvents(this._events); i < m; i++) {
+        const ev = _b3.getBodyMoveEventAt(this._moveEv, this._events, i)
+        const rec = this._movers.get(this._bodyKey(ev.bodyId))
+        if (!rec) continue
+        rec.poseRev++
+        if (keep) this._passMoved.push(rec)
+        // BUG-279: the move event holds the pose the step SOLVED, before the swept-collision park (measured: a parked
+        // chassis' event is the full step, its GetTransform the park). A carrier keeps it for _carryRiders.
+        if (rec.riders) { rec.fullP[0] = ev.position[0]; rec.fullP[1] = ev.position[1]; rec.fullP[2] = ev.position[2]
+          rec.fullQ[0] = ev.rotation[0]; rec.fullQ[1] = ev.rotation[1]; rec.fullQ[2] = ev.rotation[2]; rec.fullQ[3] = ev.rotation[3]
+          rec.fullRev = rec.poseRev }
+      }
+      if (this._carriers.size) this._carryRiders()
+      if (this._welds.size) this._projectWelds()
+      if (keep) for (const rec of this._passMoved) this._keepPassPoints(rec)
     }
-    if (this._carriers.size) this._carryRiders()
-    if (this._welds.size) this._projectWelds()
+    this._forces.length = 0
+  }
+
+  /**
+   * BUG-317: is a loose body (dynamic, not a bullet, not welded to it, and colliding with it by filter) inside a
+   * sweeper's box grown by its travel this step plus SPLIT_MARGIN? Read-only: the engine state is untouched, so an
+   * unsplit step stays bit for bit. Bed cargo is a bullet (debris.js flagCargo) and a bullet never sweeps a bullet,
+   * so it never splits the step; the wheel cores' filter does not see the chassis.
+   */
+  _looseNearSweeper (dt) {
+    const box = this._qBox, f = this._sFilter, cand = this._cand
+    for (const s of this._sweepers) {
+      if (!s.bullet) continue
+      _b3.b3Body_ComputeAABB(box, s.id)
+      _b3.b3Body_GetLinearVelocity(this._v, s.id); _b3.b3Body_GetAngularVelocity(this._w, s.id)
+      const r = 0.5 * Math.hypot(box[3] - box[0], box[4] - box[1], box[5] - box[2])
+      const g = (Math.hypot(this._v[0], this._v[1], this._v[2]) + Math.hypot(this._w[0], this._w[1], this._w[2]) * r) * dt + SPLIT_MARGIN
+      box[0] -= g; box[1] -= g; box[2] -= g; box[3] += g; box[4] += g; box[5] += g
+      f.categoryBits = s.cat; f.maskBits = s.mask
+      cand.length = 0
+      _b3.b3World_OverlapAABB(this._world, box, f, this._candCb)
+      for (const h of cand) {
+        const o = this._dynamic.get(h)
+        if (o && o !== s && !o.bullet && !s.weldedTo?.has(h)) return true
+      }
+    }
+    return false
+  }
+
+  /** BUG-317: apply this step's recorded forces and torques again for the next split pass (step()). A force at a
+   *  point goes on at the same BODY-LOCAL point, wherever the pass left the body. Asleep: left asleep, as the engine
+   *  would have it. */
+  _replayForces () {
+    const q = this._forces
+    for (let i = 0; i < q.length; i += 3) {
+      const id = q[i].id, f = q[i + 1], p = q[i + 2]
+      if (p === null) _b3.b3Body_ApplyForceToCenter(id, f, false)
+      else if (p === 'torque') _b3.b3Body_ApplyTorque(id, f, false)
+      else _b3.b3Body_ApplyForce(id, f, _b3.b3Body_GetWorldPoint(this._w, id, p), false)
+    }
+  }
+
+  /** BUG-317: add one split pass's contact points of `rec` to _passPts, summing a point's impulse across passes
+   *  (keyed by its shape pair and feature) and keeping its latest geometry. */
+  _keepPassPoints (rec) {
+    let kept = this._passPts.get(rec)
+    for (const p of this._contactPoints(rec, true)) {
+      if (!kept) this._passPts.set(rec, kept = new Map())
+      const k = kept.get(p.key)
+      const e = k ? Object.assign(k, p, { J: k.J + p.J }) : { ...p }
+      e.mf = NaN   // its own manifold group in contactImpulseOn (NaN equals nothing)
+      if (!k) kept.set(p.key, e)
+    }
+  }
+
+  /**
+   * Every manifold point of `rec`'s contacts, as reused objects: `mf` (which manifold), `other` (handle), `si` (our shape slot), `sg`
+   * (−1 when we are shape A: the manifold normal points A→B), `nx..nz` the manifold normal, `ax..az` our anchor
+   * (an offset from our centre, world axes), `J` the point's normal impulse this step. BUG-317: after a split step
+   * each point's impulse is the sum over the passes and a point only an earlier pass saw is listed too, so the
+   * readers see the whole step's impulses (a drum launched in pass 1 still lands its hit). `raw`: the engine's
+   * last pass only, with a `key` per point (_keepPassPoints).
+   */
+  _contactPoints (rec, raw = false) {
+    const out = this._pts, pool = this._ptPool
+    out.length = 0
+    if (!this._contactsBuf) this._contactsBuf = _b3.createContactsBuffer()
+    const buf = _b3.getBodyContactData(this._contactsBuf, rec.id)
+    const kept = raw || !this._split ? null : this._passPts.get(rec)
+    const keyed = raw || kept
+    const contact  = this._contactScratch  || (this._contactScratch  = _b3.createContact())
+    const manifold = this._manifoldScratch || (this._manifoldScratch = _b3.createManifold())
+    let mf = 0
+    for (let i = 0, n = _b3.getNumContacts(buf); i < n; i++) {
+      _b3.getContactAt(contact, buf, i)
+      const kA = this._shapeKey(contact.shapeIdA), kB = this._shapeKey(contact.shapeIdB)
+      // Which side of the pair is US: anchors are measured from that body, so the wrong one would offset
+      // every point by the gap between the two bodies' centres.
+      const aIsSelf = this._bodies.get(this._shapeToHandle.get(kA)) === rec
+      const selfKey = aIsSelf ? kA : kB
+      const other = this._shapeToHandle.get(aIsSelf ? kB : kA)
+      let si = -1
+      for (let s = 0; s < rec.shapes.length; s++) if (this._shapeKey(rec.shapes[s]) === selfKey) { si = s; break }
+      for (let m = 0; m < contact.manifoldCount; m++) {
+        _b3.getManifoldAt(manifold, contact, m)
+        const nv = manifold.normal
+        mf++
+        for (let k = 0; k < manifold.pointCount; k++) {
+          const pt = manifold.points[k], a = aIsSelf ? pt.anchorA : pt.anchorB
+          const p = pool[out.length] || (pool[out.length] = {})
+          p.mf = mf; p.other = other; p.si = si; p.sg = aIsSelf ? -1 : 1
+          p.nx = nv[0] ?? nv.x; p.ny = nv[1] ?? nv.y; p.nz = nv[2] ?? nv.z
+          p.ax = a[0] ?? a.x; p.ay = a[1] ?? a.y; p.az = a[2] ?? a.z
+          p.J = pt.totalNormalImpulse
+          p.key = keyed ? `${kA}:${kB}:${pt.featureId}:${pt.triangleIndex}` : null
+          if (kept) { const e = kept.get(p.key); if (e) { p.J += e.J; e.used = true } }
+          out.push(p)
+        }
+      }
+    }
+    if (kept) for (const e of kept.values()) { if (e.used) e.used = false; else out.push(e) }
+    return out
   }
 
   /**
@@ -346,8 +489,10 @@ export class PhysicsEngine {
       isStatic: type === 'static', isDynamic: type !== 'static' && type !== 'kinematic',
       groups: [], reach: [], hulls: [], sizeR: [],
       xfP: [0, 0, 0], xfQ: [0, 0, 0, 1], xfRev: -1, poseRev: 0,   // poseRev: bumped whenever the pose may have changed
-      weldedTo: null, carrier: null, riders: null }   // Set of the handles welded to this one (createWeldJoint) — contactSphere's skipWeldedTo
+      weldedTo: null, carrier: null, riders: null,   // Set of the handles welded to this one (createWeldJoint) — contactSphere's skipWeldedTo
+      bullet, cat: 0n, mask: 0n }                   // BUG-317: the bullet flag, and the OR of its shapes' filter bits (_looseNearSweeper)
     this._bodies.set(handle, rec)
+    if (bullet && rec.isDynamic) this._sweepers.add(rec)
     if (rec.isDynamic) this._dynamic.set(handle, rec)
     if (!rec.isStatic) this._movers.set(this._bodyKey(id), rec)
     this._rev++
@@ -379,6 +524,7 @@ export class PhysicsEngine {
     if (rec.riders) { for (const r of rec.riders) r.carrier = null; rec.riders.clear(); this._carriers.delete(rec) }
     this._bodies.delete(handle)
     this._dynamic.delete(handle)
+    this._sweepers.delete(rec)
     this._movers.delete(this._bodyKey(rec.id))
   }
 
@@ -422,6 +568,7 @@ export class PhysicsEngine {
     rec.shapes.push(shapeId)
     rec.specs.push(spec)
     rec.groups.push(_group32(material.group))
+    rec.cat |= material.group ?? GROUP_STATIC; rec.mask |= material.collidesWith ?? GROUP_ALL   // _shapeDef's defaults
     rec.reach.push(_specReach(spec))
     rec.hulls.push(hull)                   // BUG-62: this body owns it; freed with the slot
     rec.sizeR.push(_specSizeR(spec))
@@ -638,13 +785,17 @@ export class PhysicsEngine {
 
   applyForce (handle, force, worldPoint = null) {
     const rec = this._bodies.get(handle)
-    if (worldPoint) _b3.b3Body_ApplyForce(rec.id, [force.x, force.y, force.z], [worldPoint.x, worldPoint.y, worldPoint.z], true)
-    else _b3.b3Body_ApplyForceToCenter(rec.id, [force.x, force.y, force.z], true)
+    const f = [force.x, force.y, force.z], p = worldPoint && [worldPoint.x, worldPoint.y, worldPoint.z]
+    if (p) _b3.b3Body_ApplyForce(rec.id, f, p, true)
+    else _b3.b3Body_ApplyForceToCenter(rec.id, f, true)
+    this._forces.push(rec, f, p && _b3.b3Body_GetLocalPoint([0, 0, 0], rec.id, p))   // BUG-317: replayed per split pass
   }
 
   applyTorque (handle, torque) {
     const rec = this._bodies.get(handle)
-    _b3.b3Body_ApplyTorque(rec.id, [torque.x, torque.y, torque.z], true)
+    const t = [torque.x, torque.y, torque.z]
+    _b3.b3Body_ApplyTorque(rec.id, t, true)
+    this._forces.push(rec, t, 'torque')   // BUG-317: replayed per split pass
   }
 
   /**
@@ -681,7 +832,7 @@ export class PhysicsEngine {
   isAwake (handle) { return _b3.b3Body_IsAwake(this._bodies.get(handle).id) }
   /** Toggle continuous (swept) collision against other dynamic bodies. A bullet never sweeps
    *  against another bullet — the lever debris.js flagCargo() pulls for cargo riding the truck. */
-  setBullet (handle, flag) { _b3.b3Body_SetBullet(this._bodies.get(handle).id, flag) }
+  setBullet (handle, flag) { const rec = this._bodies.get(handle); rec.bullet = flag; _b3.b3Body_SetBullet(rec.id, flag) }
   sleep (handle) { _b3.b3Body_SetAwake(this._bodies.get(handle).id, false) }
   wake (handle) { _b3.b3Body_SetAwake(this._bodies.get(handle).id, true) }
   /** Take a body out of the world — no contacts, no motion, its pose kept — or put it back. A body far
@@ -925,51 +1076,27 @@ export class PhysicsEngine {
     const rec = this._bodies.get(handle)
     if (outByShape) outByShape.fill(0)
     if (hazardByShape) hazardByShape.fill(0)
-    if (!this._contactsBuf) this._contactsBuf = _b3.createContactsBuffer()
-    const buf = _b3.getBodyContactData(this._contactsBuf, rec.id)
-    const n = _b3.getNumContacts(buf)
-    if (n === 0) return NO_CONTACT
-    // Reused across steps: this runs every physics step, and createContact/createManifold each
-    // allocate a wasm-backed struct.
-    const contact  = this._contactScratch  || (this._contactScratch  = _b3.createContact())
-    const manifold = this._manifoldScratch || (this._manifoldScratch = _b3.createManifold())
+    const pts = this._contactPoints(rec)
+    if (pts.length === 0) return NO_CONTACT
     let max = 0, anchor = null, worldN = null
-    for (let i = 0; i < n; i++) {
-      _b3.getContactAt(contact, buf, i)
-      // Which side of the pair is US: the anchor is measured from that body, so picking the wrong
-      // one would offset every impact by the gap between the two bodies' centers.
-      const aIsSelf = this._shapeToHandle.get(this._shapeKey(contact.shapeIdA)) === handle
+    for (const pt of pts) {
       // A body flagged `noDamage` (haul cargo riding in the bed, FEAT-88) is invisible to this
       // readout: its contacts are real, but it is not something the truck collides WITH — a
       // bundle sliding into the bedside is not a side impact. The REPORT is gated, never the contact.
-      const other = this._shapeToHandle.get(this._shapeKey(aIsSelf ? contact.shapeIdB : contact.shapeIdA))
-      const otherData = other !== undefined ? this._bodies.get(other)?.userData : null
+      const otherData = pt.other !== undefined ? this._bodies.get(pt.other)?.userData : null
       if (otherData?.noDamage) continue
       const hazard = hazardByShape && otherData?.hazard
-      // Which of OUR shapes this contact is on — once per contact, not once per manifold point.
-      let si = -1
-      if (outByShape) {
-        const selfKey = this._shapeKey(aIsSelf ? contact.shapeIdA : contact.shapeIdB)
-        for (let k = 0; k < rec.shapes.length; k++) if (this._shapeKey(rec.shapes[k]) === selfKey) { si = k; break }
-      }
-      for (let m = 0; m < contact.manifoldCount; m++) {
-        _b3.getManifoldAt(manifold, contact, m)
-        for (let k = 0; k < manifold.pointCount; k++) {
-          const pt = manifold.points[k]
-          // Per-SHAPE peak, when the caller wants attribution. The chassis is a QUAL-25 compound —
-          // four body hulls plus four wheel hard cores — and which shape took a hit is the whole
-          // difference between "the bumper hit a tree" and "the rim hit a rock".
-          // The whole step's impulse (see the docstring for what each field holds).
-          if (si >= 0 && pt.totalNormalImpulse > outByShape[si]) outByShape[si] = pt.totalNormalImpulse
-          if (hazard && si >= 0 && pt.totalNormalImpulse > hazardByShape[si]) hazardByShape[si] = pt.totalNormalImpulse
-          if (pt.totalNormalImpulse <= max) continue
-          max = pt.totalNormalImpulse
-          const a = aIsSelf ? pt.anchorA : pt.anchorB
-          anchor = { x: a[0] ?? a.x, y: a[1] ?? a.y, z: a[2] ?? a.z }
-          const nv = manifold.normal
-          worldN = { x: nv[0] ?? nv.x, y: nv[1] ?? nv.y, z: nv[2] ?? nv.z }
-        }
-      }
+      // Per-SHAPE peak, when the caller wants attribution. The chassis is a QUAL-25 compound —
+      // four body hulls plus four wheel hard cores — and which shape took a hit is the whole
+      // difference between "the bumper hit a tree" and "the rim hit a rock".
+      // The whole step's impulse (see the docstring for what each field holds).
+      const si = pt.si
+      if (outByShape && si >= 0 && pt.J > outByShape[si]) outByShape[si] = pt.J
+      if (hazard && si >= 0 && pt.J > hazardByShape[si]) hazardByShape[si] = pt.J
+      if (pt.J <= max) continue
+      max = pt.J
+      anchor = { x: pt.ax, y: pt.ay, z: pt.az }
+      worldN = { x: pt.nx, y: pt.ny, z: pt.nz }
     }
     if (max === 0 || !anchor) return NO_CONTACT
     // World → body frame. b3Body_GetLocalPoint would add the body TRANSLATION, which the anchor
@@ -1045,29 +1172,17 @@ export class PhysicsEngine {
    */
   contactImpulseOn (handle, out, only = GROUP_ALL) {
     out.x = 0; out.y = 0; out.z = 0
-    const rec = this._bodies.get(handle)
-    if (!this._contactsBuf) this._contactsBuf = _b3.createContactsBuffer()
-    const buf = _b3.getBodyContactData(this._contactsBuf, rec.id)
-    const n = _b3.getNumContacts(buf)
-    if (n === 0) return out
+    const pts = this._contactPoints(this._bodies.get(handle))
     const mask = _group32(only)
-    const contact  = this._contactScratch  || (this._contactScratch  = _b3.createContact())
-    const manifold = this._manifoldScratch || (this._manifoldScratch = _b3.createManifold())
-    for (let i = 0; i < n; i++) {
-      _b3.getContactAt(contact, buf, i)
-      const aIsSelf = this._shapeToHandle.get(this._shapeKey(contact.shapeIdA)) === handle
-      const other = this._shapeToHandle.get(this._shapeKey(aIsSelf ? contact.shapeIdB : contact.shapeIdA))
-      const orec = other !== undefined ? this._bodies.get(other) : null
+    // Per manifold: its points' impulses summed, then along its normal. The manifold normal points A→B: it
+    // pushes B along +n and A along −n.
+    for (let i = 0; i < pts.length;) {
+      const p0 = pts[i]
+      let J = 0
+      do J += pts[i++].J; while (i < pts.length && pts[i].mf === p0.mf)
+      const orec = p0.other !== undefined ? this._bodies.get(p0.other) : null
       if (only !== GROUP_ALL && !(orec && orec.groups.some(g => (g & mask) !== 0))) continue
-      // The manifold normal points A→B: it pushes B along +n and A along −n.
-      const sg = aIsSelf ? -1 : 1
-      for (let m = 0; m < contact.manifoldCount; m++) {
-        _b3.getManifoldAt(manifold, contact, m)
-        const nv = manifold.normal
-        let J = 0
-        for (let k = 0; k < manifold.pointCount; k++) J += manifold.points[k].totalNormalImpulse
-        out.x += sg * J * (nv[0] ?? nv.x); out.y += sg * J * (nv[1] ?? nv.y); out.z += sg * J * (nv[2] ?? nv.z)
-      }
+      out.x += p0.sg * J * p0.nx; out.y += p0.sg * J * p0.ny; out.z += p0.sg * J * p0.nz
     }
     return out
   }

@@ -82,7 +82,7 @@ for (const s of SEEDS) {
     })
     const plan = planWith(ms), planOld = planWith(old)
     const seen = new Set(), bad = { set: [], longer: [], brute: [], par: [] }
-    let found = null, n = 0
+    let found = null, n = 0, walled = 0
     for (let t = 6; t < 6 + 72; t += 2) for (const id of board.sources()) for (const o of board.offers(id, t)) {
         const sp = board.spec(o)
         if (sp?.shape !== 'multi' || seen.has(o.id)) continue
@@ -94,7 +94,10 @@ for (const s of SEEDS) {
         if (!g?.stopIds || [...g.stopIds].sort().join() !== [...m.stopIds].sort().join()) bad.set.push(o.id)
         const tourM = lenOf(m.segments), greedyM = g?.segments ? lenOf(g.segments) : NaN
         if (!(tourM <= greedyM + 1)) bad.longer.push(`${o.id} ${tourM.toFixed(0)}>${greedyM.toFixed(0)}`)
-        const best = stops.every(Boolean) ? bruteM(W, giver, stops) : NaN
+        // BUG-315: a tour whose line leaves the wall falls back to the greedy order (mission.js _tourOf, FEAT-43 guard 2), and
+        // its legs carry no point: the brute-force check is the planner's, so it skips those (counted, and still never longer).
+        if (!stops.every(Boolean)) walled++
+        const best = stops.every(Boolean) ? bruteM(W, giver, stops) : tourM
         if (!(Math.abs(tourM - best) <= 1)) bad.brute.push(`${o.id} ${tourM.toFixed(0)} vs ${best.toFixed(0)}`)
         if (Math.abs(m.par - computePar(m.segments).time) > 1e-9) bad.par.push(o.id)
         const tier = regionTier(1), mult = m.payMult ?? 1
@@ -103,7 +106,7 @@ for (const s of SEEDS) {
                     deadlineH: board.deadlineH(o, m.par) })
         if (!found && m.stopIds.length >= 3) found = { o, giver }
     }
-    console.log(`seed ${s}: ${((Date.now() - t0) / 1000).toFixed(0)} s, ${n}/${seen.size} multi-drop offers plan a tour`)
+    console.log(`seed ${s}: ${((Date.now() - t0) / 1000).toFixed(0)} s, ${n}/${seen.size} multi-drop offers plan a tour (${walled} kept the greedy order: the tour left the wall)`)
     if (census) continue
     check(`${s}: multi-drop offers are posted and plan a tour`, n > 0, `${n}/${seen.size}`)
     check(`${s}: the tour keeps the board's stops (the greedy order's set)`, !bad.set.length, bad.set.slice(0, 4).join(' '))

@@ -61,9 +61,17 @@ export const POI_PARAMS = {
     // actually build a driveway". The SET-BACK moves every lay-by pad (each kind) this much further from the road, past
     // poiPadGap. The GROWTH adds to every kind's full length (along the road) and depth (across it). The pad's height is
     // then free within ± poiDriveGrade × set-back of the road's shoulder edge, so the bench sits where the ground is
-    // instead of at the road's height; the DRIVEWAY (road-carve.js driveAt) ramps between the two. 0 / 0 / 0 is the
-    // pre-FEAT-302 lay-by exactly (no driveway, the pad at the road's height). Set B, the owner's 3 m (DEC-517).
-    poiPadSetback:    3.0,    // m
+    // instead of at the road's height; the DRIVEWAY (road-carve.js driveAt) ramps between the two. Set B, the owner's 3 m
+    // (DEC-517). BUG-315 (DEC-673): the set-back is a siting OPTION at every candidate site, found by a local SEARCH
+    // (PoiSystem._siteAt): set-back poiPadSetback..poiPadSetbackMax, a slide of 0 / ± poiPadSlide along the road, the pad
+    // angled 0 / ± half / ± poiPadYawMax off square. A site where only a set-back fits joins the pool.
+    poiPadSetback:    3.0,    // m — the shortest set-back the search tries (0: no set-back, every pad a lay-by)
+    poiPadSetbackMax: 8.0,    // m — the longest (four steps, evenly spaced)
+    poiPadSlide:      4.0,    // m — the slide along the road either way
+    poiPadYawMax:     30,     // deg — the most a pad is angled off square to its road
+    // The road grade at or under which a gas station or general store keeps its lay-by (owner 2026-12-09: lay-bys are
+    // fine for those when the road is flat and level), measured over the pad's length at the shoulder edge.
+    poiLaybyFlatGrade: 0.035,
     poiPadGrowLen:    2.0,    // m added to every pad kind's length
     poiPadGrowWid:    1.0,    // m added to every pad kind's depth
     poiDriveGrade:    0.15,   // the steepest the driveway may climb or fall (15 %, 8.5°)
@@ -342,7 +350,8 @@ export function dropZoneWorld (q, box = q?.drop) {
     const yaw = q.modelYaw ?? q.yaw ?? 0
     const cs = Math.cos(yaw), sn = Math.sin(yaw)
     const ox = q.modelX ?? q.x, oz = q.modelZ ?? q.z
-    return { x: ox + b.x * cs + b.z * sn, y: q.y, z: oz - b.x * sn + b.z * cs, yaw, halfX: b.halfX, halfZ: b.halfZ }
+    // BUG-315: a box may turn off the model frame by `dyaw` (an angled pad's shoulder strip lies along the road)
+    return { x: ox + b.x * cs + b.z * sn, y: q.y, z: oz - b.x * sn + b.z * cs, yaw: yaw + (b.dyaw ?? 0), halfX: b.halfX, halfZ: b.halfZ }
 }
 
 /**
@@ -406,11 +415,11 @@ export function onPoiGround (q, x, z, slack = 0) {
  * strip. Either way it faces along the road: forward (−sin h, −cos h) is q.tx/tz.
  */
 export function startSeat (q, roadWidth) {
-    const heading = Math.atan2(-q.tx, -q.tz)
+    const heading = Math.atan2(-(q.rtx ?? q.tx), -(q.rtz ?? q.tz))   // BUG-315: along the ROAD, even beside an angled pad
     if (q.park) { const b = dropZoneWorld(q, q.park); return { x: b.x, z: b.z, heading } }   // FEAT-318: its parking spot
     if (PROP_MODELS[q.modelKey]?.yard) {
         const lane = roadWidth / 4   // the near lane's centre: a quarter of the paved width off the centerline
-        return { x: q.roadX + q.nx * lane, z: q.roadZ + q.nz * lane, heading }
+        return { x: q.roadX + (q.rnx ?? q.nx) * lane, z: q.roadZ + (q.rnz ?? q.nz) * lane, heading }
     }
     return { x: q.x - q.nx * SEAT_STRIP_M, z: q.z - q.nz * SEAT_STRIP_M, heading }
 }
@@ -427,8 +436,9 @@ export function overDropZone (q, x, z, slack = 0, box = q?.drop) {
     const yaw = q.modelYaw ?? q.yaw ?? 0
     const cs = Math.cos(yaw), sn = Math.sin(yaw)
     const wx = x - (q.modelX ?? q.x), wz = z - (q.modelZ ?? q.z)
-    const dx = cs * wx - sn * wz, dz = sn * wx + cs * wz
-    return Math.abs(dx - b.x) <= b.halfX + slack && Math.abs(dz - b.z) <= b.halfZ + slack
+    let dx = cs * wx - sn * wz - b.x, dz = sn * wx + cs * wz - b.z
+    if (b.dyaw) { const c = Math.cos(b.dyaw), s = Math.sin(b.dyaw); [dx, dz] = [c * dx - s * dz, s * dx + c * dz] }   // BUG-315: a turned box
+    return Math.abs(dx) <= b.halfX + slack && Math.abs(dz) <= b.halfZ + slack
 }
 
 /**
@@ -690,6 +700,11 @@ const padsClash = (a, b, spacing) => a.edge === b.edge && Math.abs(a.s - b.s) < 
 
 /** Region population (23 in R1), derived from the roster so the two can never drift apart. */
 export const POI_COUNT = POI_ROSTER.reduce((n, s) => n + s.count, 0)
+
+// BUG-315 (DEC-673): the POI types that keep a lay-by where the road is flat (poiLaybyFlatGrade): the pad's `layBy`.
+const LAYBY_TYPES = new Set(['gasStation', 'generalStore'])
+// BUG-315: _siteAt skips a side's slides and angles when its square pads all need more than this x the earthwork cap.
+const SEARCH_HOPE = 1.5
 
 // Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the center.
 const CUTFILL_NU = 5, CUTFILL_NV = 3
@@ -1094,7 +1109,7 @@ export class PoiSystem {
             return { lo: u - hu, hi: u + hu, v: v - hv, far: v + hv }
         }
         const w = P.poiDriveW / 2, flare = P.poiDriveFlare ?? 0, v1 = -q.halfWid
-        const D = P.poiPadGap + setback + (P.roadShoulderWidth ?? 2.5)   // the pad's near side to the asphalt edge
+        const D = v1 - this._edgeV(q, P, 0)   // the pad's near side to the asphalt edge, at its middle
         const middle = () => {
             let lo = Infinity, hi = -Infinity, vEnd = v1
             for (const b of [q.park, ...(q.pumpZones ?? []), spec?.lot]) if (b) { const s = box(b); lo = Math.min(lo, s.lo); hi = Math.max(hi, s.hi) }
@@ -1151,19 +1166,19 @@ export class PoiSystem {
      * reach, clear of junction ground. `reach`: the farthest driveway point from the pad centre (road.js bounds).
      */
     _driveEdges (road, q, P, parts, junctions) {
-        const halfW = P.roadHalfWidth ?? 5, v1 = -q.halfWid
-        const vN = v1 - (P.poiPadGap + q.setback + (P.roadShoulderWidth ?? 2.5))
+        const halfW = P.roadHalfWidth ?? 5, vN = u => this._edgeV(q, P, u)
         const own = road.queryNearest(q.roadX ?? q.x, q.roadZ ?? q.z, halfW + 2)?.runKey
         let lo = Infinity, hi = -Infinity, reach = 0, ok = true
         for (const p of parts) {
             if (p.run) { reach = Math.max(reach, Math.hypot(Math.max(-p.u0, p.u1), p.v1)); continue }
             const a = Math.min(p.u, p.u + p.shear) - p.hw - p.flare, b = Math.max(p.u, p.u + p.shear) + p.hw + p.flare
-            lo = Math.min(lo, a); hi = Math.max(hi, b); reach = Math.max(reach, Math.hypot(Math.max(-a, b), vN))
+            lo = Math.min(lo, a); hi = Math.max(hi, b); reach = Math.max(reach, Math.hypot(Math.max(-a, b), Math.min(vN(a), vN(b))))
         }
         const n = Math.max(2, Math.ceil(hi - lo)), us = [], vs = [], ys = [], gs = []
         for (let i = 0; i <= n; i++) {
             const uu = lo + (hi - lo) * i / n
-            let v = vN, nr = null
+            const v0 = vN(uu)
+            let v = v0, nr = null
             for (let it = 0; it < 2; it++) {
                 const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
                 nr = road.queryNearest(x, z, halfW + q.setback + 8)
@@ -1172,11 +1187,22 @@ export class PoiSystem {
             const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
             const y = at(v), yIn = at(v - 0.5), good = y != null && isFinite(y)
             const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
-            if (!good || !nr?.point || (own && nr.runKey !== own) || Math.abs(v - vN) > 3
+            if (!good || !nr?.point || (own && nr.runKey !== own) || Math.abs(v - v0) > 3
                 || junctions.some(nd => Math.hypot(nd.x - x, nd.z - z) <= nd.reach)) ok = false
             us.push(uu); vs.push(v); ys.push(good ? y : q.roadY); gs.push(good && yIn != null && isFinite(yIn) ? (y - yIn) / 0.5 : 0)
         }
         return { us, vs, ys, gs, reach, ok }
+    }
+
+    /**
+     * BUG-315 (DEC-673): where the pad-normal line at pad coordinate `u` meets the asphalt edge, as a v in the pad's frame,
+     * taking the road straight at the pad (_driveEdges then steps to the real edge). An angled pad's edge runs diagonally
+     * across its frame; a square one's is v1 − (poiPadGap + set-back + shoulder) at every u.
+     */
+    _edgeV (q, P, u) {
+        const rnx = q.rnx ?? q.nx, rnz = q.rnz ?? q.nz
+        const lat = (q.x - (q.roadX ?? q.x)) * rnx + (q.z - (q.roadZ ?? q.z)) * rnz
+        return ((P.roadHalfWidth ?? 5) - lat - u * (q.tx * rnx + q.tz * rnz)) / (q.nx * rnx + q.nz * rnz)
     }
 
     /**
@@ -1188,7 +1214,7 @@ export class PoiSystem {
      */
     /**
      * FEAT-318 (DEC-474): POI `q`'s shoulder strip, SPOT_LEN along the road by SPOT_DEPTH across, its inner edge
-     * SPOT_CLEAR off the paved edge, in front of the pad. It is straight along the pad's tangent, so on a bend its inner
+     * SPOT_CLEAR off the paved edge, in front of the pad. It is straight along the road's tangent at the pad, so on a bend its inner
      * corners swing toward the lane: it steps out by however far the nearest road comes inside that edge. The shoulder
      * is 3.1 m to the pad's near edge, so the strip reaches ~0.5 m onto the pad; where the model stands on that edge
      * (a barn on its farm pad), the strip slides along the road, 0.5 m at a time, to the first place clear of it.
@@ -1198,7 +1224,11 @@ export class PoiSystem {
     _shoulderStrip (road, q) {
         const edge = (RANGER_PARAMS.roadHalfWidth ?? 5) + SPOT_CLEAR, hl = SPOT_LEN / 2, hd = SPOT_DEPTH / 2
         const yaw = q.modelYaw ?? q.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw)
-        const along = Math.abs(q.tx * cs - q.tz * sn) >= Math.SQRT1_2   // the road runs along the model's X
+        // BUG-315 (DEC-673): the strip lies along the ROAD (rtx..), which an angled pad's model does not: it then carries
+        // `dyaw`, its turn off the model frame (dropZoneWorld / overDropZone read it), and is tested as a turned box.
+        const tx = q.rtx ?? q.tx, tz = q.rtz ?? q.tz, nx = q.rnx ?? q.nx, nz = q.rnz ?? q.nz
+        const dyaw = q.padYaw ? Math.atan2(-tz, tx) - yaw : 0
+        const along = Math.abs(tx * cs - tz * sn) >= Math.SQRT1_2   // the road runs along the model's X
         const c = q.collision, cube = POI_PARAMS.poiCubeSize
         const solids = c?.boxes ?? [{ c: null, s: c?.size ?? [cube, cube, cube] }]
         // The slide may carry the strip past the pad's end, onto plain shoulder, but always keeps it beside the pad (a
@@ -1212,7 +1242,7 @@ export class PoiSystem {
             for (let k = 0; k < 3; k++) {
                 let need = 0
                 for (const u of [a - hl, a, a + hl]) {
-                    const x = q.roadX + q.tx * u + q.nx * (lat - hd), z = q.roadZ + q.tz * u + q.nz * (lat - hd)
+                    const x = q.roadX + tx * u + nx * (lat - hd), z = q.roadZ + tz * u + nz * (lat - hd)
                     const nr = road.queryNearest(x, z, edge + 1)
                     if (nr?.point) need = Math.max(need, edge - Math.hypot(nr.point.x - x, nr.point.z - z))
                 }
@@ -1220,11 +1250,15 @@ export class PoiSystem {
                 lat += need + 0.05
             }
             // world center → the model frame: local x along (cos y, −sin y), local z along (sin y, cos y)
-            const wx = q.roadX + q.tx * a + q.nx * lat - (q.modelX ?? q.x), wz = q.roadZ + q.tz * a + q.nz * lat - (q.modelZ ?? q.z)
-            const box = { x: wx * cs - wz * sn, z: wx * sn + wz * cs, halfX: along ? hl : hd, halfZ: along ? hd : hl, strip: true }
+            const wx = q.roadX + tx * a + nx * lat - (q.modelX ?? q.x), wz = q.roadZ + tz * a + nz * lat - (q.modelZ ?? q.z)
+            const box = dyaw ? { x: wx * cs - wz * sn, z: wx * sn + wz * cs, halfX: hl, halfZ: hd, dyaw, strip: true }
+                : { x: wx * cs - wz * sn, z: wx * sn + wz * cs, halfX: along ? hl : hd, halfZ: along ? hd : hl, strip: true }
             first ??= box
-            const hits = solids.some(b => Math.abs((b.c?.[0] ?? 0) - box.x) < b.s[0] / 2 + box.halfX + SOLID_SPOT_CLEAR
-                                       && Math.abs((b.c?.[2] ?? 0) - box.z) < b.s[2] / 2 + box.halfZ + SOLID_SPOT_CLEAR)
+            const hits = dyaw
+                ? solids.some(b => _rectsOverlap({ x: box.x, z: box.z, hw: hl, hd, cs: Math.cos(dyaw), sn: Math.sin(dyaw) },
+                    { x: b.c?.[0] ?? 0, z: b.c?.[2] ?? 0, hw: b.s[0] / 2 + SOLID_SPOT_CLEAR, hd: b.s[2] / 2 + SOLID_SPOT_CLEAR, cs: 1, sn: 0 }))
+                : solids.some(b => Math.abs((b.c?.[0] ?? 0) - box.x) < b.s[0] / 2 + box.halfX + SOLID_SPOT_CLEAR
+                                && Math.abs((b.c?.[2] ?? 0) - box.z) < b.s[2] / 2 + box.halfZ + SOLID_SPOT_CLEAR)
             if (!hits) return box
         }
         return first   // nowhere clear along the pad: test/story-start-clear.mjs names it
@@ -1679,6 +1713,9 @@ export class PoiSystem {
     /** Dress pad `q` as a POI of roster `slot` (pads of `kind`; `models` its model pool, or null): type, tags, model,
      *  collision, seat, yard. In place; returns q. _assignRoster's per-pick step, and the camp's (_evenRequisition). */
     _dress (q, slot, kind, models, seed, P) {
+        // BUG-315 (DEC-673): a gas station or store on a flat road takes the lay-by its site also offers, not the set-back.
+        if (q.layBy && LAYBY_TYPES.has(slot.type)) Object.assign(q, q.layBy)
+        delete q.layBy
         q.type = slot.type
         // FEAT-61 — see the TAGS note above. The type leads the list, so every POI carries
         // its own class tag (Places and Missions); a fixture adds its class (mom's is a
@@ -2310,21 +2347,6 @@ export class PoiSystem {
         const clear = P.poiEndClearM
         if (!(L > 2 * clear + 40)) return []      // too short to hold a pad clear of both ends
 
-        const halfWidth     = P.roadHalfWidth     ?? 5
-        const shoulderWidth = P.roadShoulderWidth ?? 2.5
-        // The pad's own geometry, for _evaluate / _footprint (they read it off P).
-        // Lateral offset from the CENTERLINE to the pad centre: past the shoulder, past the gap (and FEAT-302's
-        // set-back), then half the pad. The pad's near edge therefore sits `poiPadGap + poiPadSetback` beyond the shoulder.
-        // FEAT-302 TIERS: the set-back, grown pad first; where neither side of the road takes one, today's lay-by
-        // (its size, at the road's height, no driveway), so the pool never loses a site to the rework. padRise is how far
-        // the pad's height may stray from the road's (the driveway's climb over the set-back); only a set-back pad has it,
-        // so a camp pad (which shares _evaluate) stays at the road's height.
-        const tier = (setback, hl, hwid) => ({ setback, lat: halfWidth + shoulderWidth + P.poiPadGap + setback + hwid,
-            K: { ...P, poiPadHalfLen: hl, poiPadHalfWid: hwid, padRise: setback * (P.poiDriveGrade ?? 0),
-                 poiMaxCutFill: setback > 0 ? P.poiSetbackMaxCutFill ?? P.poiMaxCutFill : P.poiMaxCutFill } })
-        const setback = P.poiPadSetback ?? 0
-        const tiers = [tier(setback, kind.halfLen + (P.poiPadGrowLen ?? 0) / 2, kind.halfWid + (P.poiPadGrowWid ?? 0) / 2)]
-        if (setback > 0) tiers.push(tier(0, kind.halfLen, kind.halfWid))
         const ek = `${e.ka}|${e.kb}`
         const tag = kind.key === 'std' ? '' : `:${kind.key}`
         const rnd = mulberry32(hash32(`poi:${seed}:${ek}${tag}`))
@@ -2336,24 +2358,89 @@ export class PoiSystem {
         let last = -Infinity
         for (const s of stations) {
             if (s - last < P.poiPadSpacing) continue
-            // WHICH SIDE is decided by the ground, not by the hash: try both and take the one that
-            // needs less earthwork. On a mountain road the two sides are wildly asymmetric — one is
-            // a 1:1 cut bank, the other a 3:1 fill slope — so letting the terrain choose is both the
-            // cheaper bench and the more believable siting. Emergent, not injected.
-            let best = null
-            for (const k of tiers) {
-                for (const side of [1, -1]) {
-                    const cand = this._evaluate(road, ed, s, side, k.lat, k.K)
-                    if (cand && (!best || cand.cut < best.cut)) best = cand
-                }
-                if (best) { best.setback = k.setback; break }
-            }
+            const best = this._siteAt(road, ed, s, kind, P)
             if (!best) continue
             out.push({ id: `poi:${ek}${tag}@${out.length}`, index: -1, aId: e.a, bId: e.b, edge: ek,
-                       padKind: kind.key, s, runKey: ed.key, ...best })
-            last = s
+                       padKind: kind.key, s, runKey: ed.key, ...best })   // best.s: a slid pad's own arc
+            last = out.at(-1).s
         }
         return out
+    }
+
+    /**
+     * The pad of kind `kind` at arc `s` of edge `ed`, or null. BUG-315 (DEC-673): a local SEARCH over set-back pads first,
+     * then today's lay-by (its size, at the road's height, no driveway) where no set-back passes, so the pool never loses a
+     * site to the set-back. The search tries both sides, a slide of 0 / ± poiPadSlide along the road, four set-backs from
+     * poiPadSetback to poiPadSetbackMax, and the pad angled 0 / ± half / ± poiPadYawMax off square (rural America: a
+     * building need not face its road square). Every try passes _evaluate's cheap tests; the survivors are ranked by
+     * _setbackScore (earthwork, driveway grade, driveway cross tilt, then a small lean to square, near and unslid, so a flat
+     * site stays a plain 3 m set-back) and the water test, the dear one, runs down that ranking until one is dry. Variety
+     * comes from the terrain alone: nothing here is random. Where the road is flat (grade <= poiLaybyFlatGrade over the
+     * pad), the site ALSO carries its lay-by as `layBy`, which a gas station or store takes when dressed (LAYBY_TYPES).
+     * Lateral offset from the CENTERLINE to the pad centre: past the shoulder, the gap and the set-back, then the pad's
+     * half depth, plus what an angled pad's near corner swings toward the road, so that corner keeps the set-back. padRise is
+     * how far the pad's height may stray from the road's (the set-back x poiDriveGrade); only a set-back pad has it, so a
+     * camp pad (which shares _evaluate) stays at the road's height.
+     */
+    _siteAt (road, ed, s, kind, P) {
+        const lat0 = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5) + P.poiPadGap
+        const layK = { ...P, poiPadHalfLen: kind.halfLen, poiPadHalfWid: kind.halfWid }
+        const layBy = () => this._bestSide(road, ed, s, lat0 + kind.halfWid, layK)
+        const sb0 = P.poiPadSetback ?? 0
+        if (!(sb0 > 0)) return layBy()
+        const hl = kind.halfLen + (P.poiPadGrowLen ?? 0) / 2, hw = kind.halfWid + (P.poiPadGrowWid ?? 0) / 2
+        const sb1 = Math.max(sb0, P.poiPadSetbackMax ?? sb0), slide = P.poiPadSlide ?? 0, yawMax = (P.poiPadYawMax ?? 0) * Math.PI / 180
+        const Ks = [0, 1, 2, 3].map(i => sb0 + (sb1 - sb0) * i / 3).filter((sb, i, a) => a.indexOf(sb) === i).map(sb => [sb,
+            { ...P, poiPadHalfLen: hl, poiPadHalfWid: hw, padRise: sb * (P.poiDriveGrade ?? 0), poiMaxCutFill: P.poiSetbackMaxCutFill ?? P.poiMaxCutFill }])
+        const cands = [], memo = new Map()
+        const tryAt = (ds, side, sb, K, d, probe) => {
+            const yaw = d * yawMax, lat = lat0 + sb + hw * Math.cos(yaw) + hl * Math.abs(Math.sin(yaw))
+            const c = this._evaluate(road, ed, s + ds, side, lat, K, { yaw, dry: false, probe, memo })
+            if (!c) return
+            c.s = s + ds; c.setback = sb
+            c.score = this._setbackScore(c, K) + 0.1 * Math.abs(d) + 0.05 * (sb1 > sb0 ? (sb - sb0) / (sb1 - sb0) : 0) + 0.05 * (ds ? 1 : 0)
+            cands.push([c, K])
+        }
+        for (const side of [1, -1]) {
+            // Square and unslid first, every set-back. Where none passes and even the best of them needs more than
+            // SEARCH_HOPE x the cap of earthwork, the side is a hillside the slide and the angle cannot save (they move the
+            // footprint a few metres, and leave the pad's height bound to the road's): skip them. ponytail: a cheap bound, not a proof; the census
+            // (test/bug315-setback-census.mjs) measures what it loses against the full grid.
+            const probe = {}, n = cands.length
+            for (const [sb, K] of Ks) tryAt(0, side, sb, K, 0, probe)
+            if (cands.length === n && !(probe.cut <= SEARCH_HOPE * Ks[0][1].poiMaxCutFill)) continue
+            for (const ds of slide > 0 ? [0, -slide, slide] : [0]) for (const [sb, K] of Ks)
+                for (const d of yawMax > 0 ? [0, 0.5, -0.5, 1, -1] : [0]) if (ds || d) tryAt(ds, side, sb, K, d, null)
+        }
+        cands.sort((a, b) => a[0].score - b[0].score)
+        let best = cands.find(([c, K]) => !this._wet(road, c, K))?.[0] ?? null
+        if (!best || best.flat) {
+            const lay = layBy()
+            if (!best) return lay
+            if (lay) best.layBy = lay
+        }
+        return best
+    }
+
+    /** The lay-by tier: the side of the road that needs less earthwork, or null. Its `s` is the station's own. */
+    _bestSide (road, ed, s, lat, K) {
+        let best = null
+        for (const side of [1, -1]) {
+            const c = this._evaluate(road, ed, s, side, lat, K)
+            if (c && (!best || c.cut < best.cut)) best = c
+        }
+        if (best) { best.s = s; best.setback = 0 }
+        return best
+    }
+
+    /**
+     * BUG-315 (DEC-673): a set-back try's cost, each term against its own limit: the earthwork (cut / the cap), the
+     * driveway's grade (pad over road top, over the driveway's length at its middle, / poiDriveGrade) and its cross tilt
+     * (the road's grade along the pad, which the mouth inherits and an angled pad's mouth stretches by 1 / cos, / the same).
+     */
+    _setbackScore (c, K) {
+        const g = K.poiDriveGrade || 0.15
+        return c.cut / K.poiMaxCutFill + c.driveGrade / g + c.driveTilt / g
     }
 
     /**
@@ -2363,30 +2450,22 @@ export class PoiSystem {
      * FEAT-45's camp scoring wants water proximity as a POSITIVE. The earthwork cap is how "flat
      * open ground bordering a road" is expressed: it bounds the visible scar directly, which is the
      * thing that actually looks wrong, rather than proxying it through an abstract slope threshold.
+     *
+     * BUG-315 (DEC-673): `yaw` angles the pad off square (radians; its frame tx/nx turns, its centre stays `lat` out along
+     * the ROAD's normal, which the record keeps as rtx/rtz/rnx/rnz for whatever stands on the road: the shoulder strip, the
+     * road seat). `dry` false skips the water test (_wet), so _siteAt runs it only down its ranking.
      */
-    _evaluate (road, ed, s, side, lat, P) {
-        const cl = ed.centerline
-        const cp = cl.pointAt(s)
-        const ct = cl.tangentAt(s)
-        const tl = Math.hypot(ct.x, ct.z) || 1
-        const tx = ct.x / tl, tz = ct.z / tl
-        // Right-hand normal (matches the signedLat convention: positive = right of road heading).
-        const nx = tz * side, nz = -tx * side
+    _evaluate (road, ed, s, side, lat, P, { yaw = 0, dry = true, probe = null, memo = null } = {}) {
+        const key = memo && `${s}|${side}`
+        let r = memo?.get(key)
+        if (r === undefined) { r = this._roadAt(road, ed, s, side, P); memo?.set(key, r) }
+        if (!r) return null
+        const { cp, tx, tz, nx, nz, topY, ends, roadGrade } = r
+        // The pad's own frame: the road's turned by yaw (both axes, so it stays right-handed).
+        const cy = Math.cos(yaw), sy = Math.sin(yaw)
+        const ptx = tx * cy + nx * sy, ptz = tz * cy + nz * sy, pnx = nx * cy - tx * sy, pnz = nz * cy - tz * sy
 
         const cx = cp.x + nx * lat, cz = cp.z + nz * lat
-
-        // Every test below reads only the edge and its immediate surroundings — nothing about the
-        // window or the region. That is what keeps placement window-invariant (the region clip is
-        // a post-filter in build()).
-
-        // 1. Inside a tunnel bore, or close enough to a portal that the pad would hang off the
-        //    headwall. The bore owns its own earthwork (FEAT-40) and a pullout there is nonsense.
-        if (road.tunnelSpanAt) {
-            for (const ds of [-40, 0, 40]) {
-                const sa = Math.min(cl.length, Math.max(0, s + ds))
-                if (road.tunnelSpanAt(ed.key, sa)) return null
-            }
-        }
 
         // 2. Junction pads / connector fillets already own their ground — never stack on one.
         for (const nd of road.padReachNodes()) {
@@ -2394,18 +2473,6 @@ export class PoiSystem {
         }
         // 2b. OTHER roads (owner, 2026-09-07): see _otherRoadNear.
         if (this._otherRoadNear(road, ed.key, cx, cz, lat)) return null
-
-        // 3. The road's own surface at the shoulder edge on the pad side IS the pad's design top:
-        //    carve the pad flush with the carved shoulder dirt and the lay-by is driveable-onto with
-        //    no step. Null means the resolver found no road here — nothing to hang a pullout off.
-        const edgeLat = P.roadHalfWidth + P.roadShoulderWidth
-        const topY = road.sampleRoadTopY(cp.x + nx * edgeLat, cp.z + nz * edgeLat)
-        if (topY == null || !isFinite(topY)) return null
-
-        // 4. Cross-slope: a pullout on a superelevated corner reads wrong (and drains into the road).
-        const yL = road.sampleRoadTopY(cp.x + tz * edgeLat, cp.z - tx * edgeLat)
-        const yR = road.sampleRoadTopY(cp.x - tz * edgeLat, cp.z + tx * edgeLat)
-        if (yL != null && yR != null && Math.abs(yL - yR) / (2 * edgeLat) > P.poiMaxCrossSlope) return null
 
         // 5. EARTHWORK CAP — the "flat open ground" test, measured against the ROAD-CARVED surface
         //    (analyticHeight), not raw terrain. Raw would bill the pad for the ROAD's cut/fill,
@@ -2419,7 +2486,7 @@ export class PoiSystem {
         let cut = 0, y = topY
         if (groundAt) {
             const gs = []
-            for (const [px, pz] of this._footprint(cx, cz, tx, tz, nx, nz, P, CUTFILL_NU, CUTFILL_NV)) {
+            for (const [px, pz] of this._footprint(cx, cz, ptx, ptz, pnx, pnz, P, CUTFILL_NU, CUTFILL_NV)) {
                 const gy = groundAt(px, pz)
                 if (!isFinite(gy)) return null
                 gs.push(gy)
@@ -2428,56 +2495,107 @@ export class PoiSystem {
             if (rise > 0) {
                 // within rise of the road's top at the pad's middle AND both its ends, so a driveway as long as the pad
                 // (a lot's) keeps its grade on a graded road too; where the road climbs more than that, the ends' middle
-                const ends = [-1, 1].map(k => road.sampleRoadTopY(cp.x + tx * k * P.poiPadHalfLen + nx * edgeLat, cp.z + tz * k * P.poiPadHalfLen + nz * edgeLat))
                 const tops = [topY, ...ends.filter(e => e != null && isFinite(e))]
                 let lo = Math.max(...tops) - rise, hi = Math.min(...tops) + rise
                 if (lo > hi) lo = hi = (Math.max(...tops) + Math.min(...tops)) / 2
                 y = Math.min(hi, Math.max(lo, (Math.min(...gs) + Math.max(...gs)) / 2))
             }
             for (const gy of gs) cut = Math.max(cut, Math.abs(gy - y))
-            if (cut > P.poiMaxCutFill) return null
-        }
-
-        // 6. ON water — pond no-go (radius + skirt) or a stream channel under the footprint. LAST, not
-        //    fifth (FEAT-105, measured): the water probes cost ~15x the earthwork lattice and the cap
-        //    rejects most candidates, so testing it first skips them on doomed sites. Every test here
-        //    is a pure reject, so the order changes the cost and never the accepted set.
-        const water = this._d.getWater?.()
-        if (water) {
-            for (const [px, pz] of this._footprint(cx, cz, tx, tz, nx, nz, P, 3, 2)) {
-                if (water.isRoadNoGo(px, pz)) return null
-                // NB: streamChannelAt ALWAYS returns a record — {inChannel:false,inBank:false,
-                // stream:null} away from any stream — so it must be READ, not truth-tested.
-                // Only inChannel rejects: the BANK is exactly the waterside pullout we want.
-                if (water.streamChannelAt?.(px, pz)?.inChannel) return null
-            }
-            // FEAT-302 (DEC-069: where a road crosses water it is a causeway; a driveway is not one): a SET-BACK pad's
-            // driveway crosses the ground between the asphalt and the pad, so that band is dry too, every meter over
-            // the pad's length and the mouth's flare (where every middle and lot mouth lands; a residence's ramps reach
-            // further and are tested in _driveway). Wet: this tier fails, and the site tries the other side, then
-            // today's lay-by at the road (no driveway).
-            if (P.padRise > 0) {
-                const hl = P.poiPadHalfLen + (P.poiDriveFlare ?? 0), v0 = P.roadHalfWidth, v1 = lat - P.poiPadHalfWid
-                for (let a = -hl; a <= hl; a += 1) for (let b = v0; b <= v1; b += 1) {
-                    const px = cp.x + tx * a + nx * b, pz = cp.z + tz * a + nz * b
-                    if (water.isRoadNoGo(px, pz) || water.streamChannelAt?.(px, pz)?.inChannel) return null
-                }
+            if (cut > P.poiMaxCutFill) {
+                if (probe) probe.cut = Math.min(probe.cut ?? Infinity, cut)
+                return null
             }
         }
 
-        return {
+        // The driveway at the pad's middle runs along the pad's normal from its near side to the asphalt edge.
+        const driveLen = Math.max(0.5, (lat - P.poiPadHalfWid * cy - P.roadHalfWidth) / cy)
+        const rec = {
             x: cx, z: cz, y, cut, roadY: topY,
-            tx, tz, nx, nz, side,
+            tx: ptx, tz: ptz, nx: pnx, nz: pnz, side,
+            // BUG-315 (DEC-673): the road's frame at the pad (== the pad's unless it is angled) and the pad's angle off it.
+            rtx: tx, rtz: tz, rnx: nx, rnz: nz, padYaw: yaw,
+            driveGrade: Math.abs(y - topY) / driveLen, driveTilt: roadGrade / cy, flat: roadGrade <= (P.poiLaybyFlatGrade ?? 0),
             // FEAT-60: the yaw a marker MODEL stands at. Model forward is −Z (ASSETS.md), and a
             // building on a lay-by faces the road it was built for — so −Z maps to −n (the pad
             // normal points away from the centerline). An object at rotation.y = θ aims its −Z at
             // (−sinθ, −cosθ), hence θ = atan2(nx, nz). Its +X then runs along the road, which is
-            // also the only orientation a 12 m trailer fits a 14 × 8 m pad in.
-            yaw: Math.atan2(nx, nz),
+            // also the only orientation a 12 m trailer fits a 14 × 8 m pad in. An angled pad's model turns with it.
+            yaw: Math.atan2(pnx, pnz),
             halfLen: P.poiPadHalfLen, halfWid: P.poiPadHalfWid, cornerR: P.poiPadCornerR,
             // The mission start point: ON the road at this arc position, facing along the edge.
             roadX: cp.x, roadZ: cp.z,
         }
+        return dry && this._wet(road, rec, P) ? null : rec
+    }
+
+    /**
+     * _evaluate's tests that read the road alone at arc `s`, side `side` (the same for every set-back, slide-free pad
+     * there, so _siteAt's search memoizes them): its frame, then 1, 3, 4 below; null when one rejects. Every test reads
+     * only the edge and its immediate surroundings — nothing about the window or the region. That is what keeps
+     * placement window-invariant (the region clip is a post-filter in build()). Each is a pure reject, so their order
+     * against _evaluate's changes the cost and never the accepted set.
+     */
+    _roadAt (road, ed, s, side, P) {
+        const cl = ed.centerline
+        const cp = cl.pointAt(s)
+        const ct = cl.tangentAt(s)
+        const tl = Math.hypot(ct.x, ct.z) || 1
+        const tx = ct.x / tl, tz = ct.z / tl
+        // Right-hand normal (matches the signedLat convention: positive = right of road heading).
+        const nx = tz * side, nz = -tx * side
+
+        // 1. Inside a tunnel bore, or close enough to a portal that the pad would hang off the
+        //    headwall. The bore owns its own earthwork (FEAT-40) and a pullout there is nonsense.
+        if (road.tunnelSpanAt) {
+            for (const ds of [-40, 0, 40]) {
+                const sa = Math.min(cl.length, Math.max(0, s + ds))
+                if (road.tunnelSpanAt(ed.key, sa)) return null
+            }
+        }
+
+        // 3. The road's own surface at the shoulder edge on the pad side IS the pad's design top:
+        //    carve the pad flush with the carved shoulder dirt and the lay-by is driveable-onto with
+        //    no step. Null means the resolver found no road here — nothing to hang a pullout off.
+        const edgeLat = P.roadHalfWidth + P.roadShoulderWidth
+        const topY = road.sampleRoadTopY(cp.x + nx * edgeLat, cp.z + nz * edgeLat)
+        if (topY == null || !isFinite(topY)) return null
+
+        // 4. Cross-slope: a pullout on a superelevated corner reads wrong (and drains into the road).
+        const yL = road.sampleRoadTopY(cp.x + tz * edgeLat, cp.z - tx * edgeLat)
+        const yR = road.sampleRoadTopY(cp.x - tz * edgeLat, cp.z + tx * edgeLat)
+        if (yL != null && yR != null && Math.abs(yL - yR) / (2 * edgeLat) > P.poiMaxCrossSlope) return null
+
+        // The road's tops at the pad's ends: a set-back pad's height is held near them (_evaluate), and they give the
+        // road's grade along the pad (BUG-315: the driveway's cross tilt, the lay-by's flat test).
+        const ends = [-1, 1].map(k => road.sampleRoadTopY(cp.x + tx * k * P.poiPadHalfLen + nx * edgeLat, cp.z + tz * k * P.poiPadHalfLen + nz * edgeLat))
+        const roadGrade = ends.every(e => e != null && isFinite(e)) ? Math.abs(ends[1] - ends[0]) / (2 * P.poiPadHalfLen) : 0
+        return { cp, tx, tz, nx, nz, topY, ends, roadGrade }
+    }
+
+    /**
+     * 6. ON water — pond no-go (radius + skirt) or a stream channel under pad `c`'s footprint. LAST (FEAT-105, measured):
+     * the water probes cost ~15x the earthwork lattice and the cap rejects most candidates, so testing it first skips them
+     * on doomed sites; BUG-315's search runs it only down its ranking. A pure reject, so the order changes the cost and never
+     * the accepted set.
+     */
+    _wet (road, c, P) {
+        const water = this._d.getWater?.()
+        if (!water) return false
+        const wet = (x, z) => water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel
+        // NB: streamChannelAt ALWAYS returns a record — {inChannel:false,inBank:false, stream:null} away from any
+        // stream — so it must be READ, not truth-tested. Only inChannel rejects: the BANK is the waterside pullout we want.
+        for (const [px, pz] of this._footprint(c.x, c.z, c.tx, c.tz, c.nx, c.nz, P, 3, 2)) if (wet(px, pz)) return true
+        // FEAT-302 (DEC-069: where a road crosses water it is a causeway; a driveway is not one): a SET-BACK pad's
+        // driveway crosses the ground between the asphalt and the pad, so that band is dry too, every meter over the
+        // pad's length along the road and the mouth's flare (where every middle and lot mouth lands; a residence's ramps
+        // reach further and are tested in _driveway), out to the pad's near side at its middle. Wet: this try fails.
+        if (P.padRise > 0) {
+            const lat = (c.x - c.roadX) * c.rnx + (c.z - c.roadZ) * c.rnz, cy = Math.cos(c.padYaw ?? 0), sy = Math.abs(Math.sin(c.padYaw ?? 0))
+            const hl = P.poiPadHalfLen * cy + P.poiPadHalfWid * sy + (P.poiDriveFlare ?? 0), v0 = P.roadHalfWidth, v1 = lat - P.poiPadHalfWid * cy
+            for (let a = -hl; a <= hl; a += 1) for (let b = v0; b <= v1; b += 1)
+                if (wet(c.roadX + c.rtx * a + c.rnx * b, c.roadZ + c.rtz * a + c.rnz * b)) return true
+        }
+        return false
     }
 
     /** Lattice of world points covering the pad footprint (inclusive of the rim). */
