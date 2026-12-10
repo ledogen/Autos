@@ -55,6 +55,7 @@ const DT = 1 / 60, SLEW = 4.8   // rad/s — PAD_PARAMS.steerSlewRate
 // of it under 8 %, two junctions (one a near-hairpin turn taken at full lock), a short 15 % descent.
 const KM = GATE ? 0.6 : MGATE ? MKM : +arg('km', 5), RADIUS = GATE ? 800 : +arg('radius', 1500), OUT = arg('out', GATE ? null : 'wip/feat-293/soak.jsonl')
 const PROFILES = process.argv.includes('--profiles')
+const AT = arg('at', PROFILES ? '296,-101' : null)?.split(',').map(Number)   // --at=x,z: off-deck seconds within 30 m of it (BUG-323's junction)
 const PROF = arg('skill') || arg('disposition') ? { skill: arg('skill'), disposition: arg('disposition') } : null   // --skill=bad --disposition=reckless: one profile
 const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
@@ -104,7 +105,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   }
   seat(0)
   const rec = { seed, km: 0, buildS: +buildS.toFixed(1), bandKm: [0, 0, 0, 0], bandInt: [0, 0, 0, 0], interventions: [], manoeuvres: {}, junctions: 0,
-    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], laneBend: [], laneBore: [], spins: 0, gLat: [], vMaxSeen: 0 }
+    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], spins: 0, gLat: [], vMaxSeen: 0 }
   let spinning = false
   let t = 0, lastStream = 0, settle = 1.5, prevState = 'drive'
   const simCap = KM * 1000 / 3 + 120
@@ -163,6 +164,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     // counted a truck crossing a 23 m pad as off). The default's number changes, its driving does not.
     const off = !deck(vs.position.x, vs.position.z)
     if (off) rec.offDeckS += DT
+    if (off && AT && Math.hypot(vs.position.x - AT[0], vs.position.z - AT[1]) < 30) rec.offDeckAtS += DT
     if (process.env.SOAK_OFFDECK && off && Math.round(t * 60) % 15 === 0) console.log(`  off deck t ${t.toFixed(1)} ${c.state} v ${v.toFixed(1)} latC ${(ap.lat + ap.offset).toFixed(2)} lane ${ap.offset.toFixed(2)} R ${ap.dbg?.rNear?.toFixed(0)} steer ${vs.steerAngle.toFixed(2)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
     // FEAT-386: error from the lane centre (not from the line it chose: a cut bend counts), spins, lateral g
     if (c.state === 'drive' && !ap.detouring && rec.n % 6 === 0) {
@@ -204,7 +206,7 @@ if (PROFILES) {
   const runs = [['today', null], ...['good', 'normal', 'bad'].flatMap(sk => ['careful', 'normal', 'reckless'].map(di => [`${sk}/${di}`, { skill: sk, disposition: di }]))]
   const f = (x, d = 1) => x.toFixed(d)
   console.log(`profiles over seeds ${seeds.join(', ')}, ${KM} km each`)
-  console.log('profile          mean  max km/h | line p50/p99 m | lane bend p50/p99 | lane bore p50/p99 | off-deck s | trouble (int/spin/rejoin/rev) | lat g p99/max')
+  console.log('profile          mean  max km/h | line p50/p99 m | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max')
   for (const [name, prof] of runs) {
     if (arg('rows') && !arg('rows').split(',').some(r => name.startsWith(r))) continue   // --rows=bad,today: only those
     const rs = []
@@ -214,7 +216,7 @@ if (PROFILES) {
     const int = rs.reduce((a, r) => a + r.interventions.length, 0), spins = rs.reduce((a, r) => a + r.spins, 0)
     const rej = rs.reduce((a, r) => a + (r.manoeuvres.rejoin ?? 0), 0), rev = rs.reduce((a, r) => a + (r.manoeuvres.reverse ?? 0), 0)
     const why = rs.flatMap(r => r.interventions.map(i => i.why))
-    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)}     | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)}  ${rs.map(r => r.km).join('+')} km`)
+    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)} (${f(rs.reduce((a, r) => a + r.offDeckAtS, 0))})  | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)}  ${rs.map(r => r.km).join('+')} km`)
   }
   process.exit(0)
 }
