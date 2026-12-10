@@ -23,6 +23,7 @@ const DRIVE_KEYS = new Set(['w', 'a', 's', 'd', ' ', 'shift', 'e', 'q', 'i'])
 export const autoDrive = {
   on: false,
   resetWhenStuck: false,
+  skill: 'normal', disposition: 'normal',   // FEAT-386: the driver profile (src/autopilot.js SKILL / DISPOSITION)
   status: 'off',
   _h: null, _ap: null, _route: null, _n: 0, _x: 0, _z: 0, _statusT: 0, _last: '', _settle: 0,
 
@@ -47,7 +48,7 @@ export const autoDrive = {
     const d = Math.min(Infinity, ...this._route.path.slice(0, 400).map(q => Math.hypot(q.x - vs.position.x, q.z - vs.position.z)))
     if (!(d < 40)) { this._off('stopped: no road within 40 m (drive onto one first)'); return }
     const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-    this._ap = createAutopilot({ car: params, route: this._route, inBore, flat: this._h.flat })
+    this._ap = createAutopilot({ car: params, route: this._route, inBore, flat: this._h.flat, skill: this.skill, disposition: this.disposition, seed: st })
     this._ap.locate(vs.position)
     this._x = vs.position.x; this._z = vs.position.z
     setAutoDriver(null)
