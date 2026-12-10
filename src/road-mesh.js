@@ -75,6 +75,33 @@ const MARK_EDGE_DASH_ON       = 8   // m: painted length per Mid-tier edge cycle
 
 // ── RoadMeshSystem ────────────────────────────────────────────────────────────
 
+// PERF-50: the bore lining and the portal ring, ONE of each per page, never disposed. Each is a shader program no
+// other material shares, so built lazily they compiled in the frame the first tunnel streamed in (prog 2 hitches of
+// 44–53 ms on a Mac; D3D's shader compiler on Windows is several times slower). main.js compiles both at boot. A
+// per-system copy also died with its RoadMeshSystem on every reseed, taking the compiled programs with it.
+let _boreMats = null
+export function boreMaterials () {
+    if (_boreMats) return _boreMats
+    // Bore lining: matte concrete, double-sided (seen from inside; outside is buried except at
+    // the portal rim), vertex-colored for the interior darkness ramp.
+    const lining = new THREE.MeshStandardMaterial({
+        color: 0xaaa7a0, roughness: 0.95, metalness: 0,
+        side: THREE.DoubleSide, vertexColors: true,
+    })
+    // BUG-259: the arch's vertex color IS the bore shade (the foot's apron tint reads it 20 % low, so darker)
+    lining.onBeforeCompile = (sh) => { sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'vColor.r') }
+    lining.customProgramCacheKey = () => 'bug259-bore-lining'
+    // Portal ring: procedural running-bond masonry (stone blocks + recessed mortar joints).
+    const tex = makeMasonryTextures(7130)
+    const portal = new THREE.MeshStandardMaterial({
+        map: tex.map, normalMap: tex.normalMap,
+        // Slight lift + a whisper of emissive: the ring usually sits in the cut's shade.
+        color: 0xd6d0c2, emissive: 0x1c1b19, roughness: 1.0, metalness: 0,
+        side: THREE.DoubleSide,
+    })
+    return (_boreMats = [lining, portal])
+}
+
 export class RoadMeshSystem {
     /**
      * @param {THREE.Scene}     scene      — Three.js scene to add/remove road meshes
@@ -795,20 +822,14 @@ export class RoadMeshSystem {
     }
 
     /**
-     * Tear the whole system down: every tile, plus the per-instance materials and the portal's two
-     * masonry textures. main.js builds a fresh RoadMeshSystem on every reseed; without this each
-     * reseed stranded four materials and two 256² textures on the GPU.
+     * Tear the whole system down: every tile, plus the per-instance materials. main.js builds a fresh
+     * RoadMeshSystem on every reseed; without this each reseed stranded two materials on the GPU.
+     * The bore lining and portal ring are NOT disposed: they are page singletons (PERF-50, boreMaterials).
      */
     dispose() {
         this.clearAll()
         this._material.dispose()
         this._junctionMaterial?.dispose()
-        this._tunnelMaterial?.dispose()
-        if (this._portalMaterial) {
-            this._portalMaterial.map?.dispose()
-            this._portalMaterial.normalMap?.dispose()
-            this._portalMaterial.dispose()
-        }
     }
 
     // ── Private ───────────────────────────────────────────────────────────────
@@ -1418,34 +1439,10 @@ export class RoadMeshSystem {
         return geo
     }
 
-    // Bore lining: matte concrete, double-sided (seen from inside; outside is buried except at
-    // the portal rim), vertex-colored for the interior darkness ramp.
-    _getTunnelMaterial() {
-        if (!this._tunnelMaterial) {
-            this._tunnelMaterial = new THREE.MeshStandardMaterial({
-                color: 0xaaa7a0, roughness: 0.95, metalness: 0,
-                side: THREE.DoubleSide, vertexColors: true,
-            })
-            // BUG-259: the arch's vertex color IS the bore shade (the foot's apron tint reads it 20 % low, so darker)
-            this._tunnelMaterial.onBeforeCompile = (sh) => { sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'vColor.r') }
-            this._tunnelMaterial.customProgramCacheKey = () => 'bug259-bore-lining'
-        }
-        return this._tunnelMaterial
-    }
-
-    // Portal ring: procedural running-bond masonry (stone blocks + recessed mortar joints).
-    _getPortalMaterial() {
-        if (!this._portalMaterial) {
-            const tex = makeMasonryTextures(7130)
-            this._portalMaterial = new THREE.MeshStandardMaterial({
-                map: tex.map, normalMap: tex.normalMap,
-                // Slight lift + a whisper of emissive: the ring usually sits in the cut's shade.
-                color: 0xd6d0c2, emissive: 0x1c1b19, roughness: 1.0, metalness: 0,
-                side: THREE.DoubleSide,
-            })
-        }
-        return this._portalMaterial
-    }
+    // PERF-50: the bore lining and the portal ring are module singletons (boreMaterials, below), shared by every
+    // RoadMeshSystem. These methods stay the seam the headless gates stub (canvas textures are browser-only).
+    _getTunnelMaterial() { return boreMaterials()[0] }
+    _getPortalMaterial() { return boreMaterials()[1] }
 
     // ── Junction footprint helpers ────────────────────────────────────────────
 
