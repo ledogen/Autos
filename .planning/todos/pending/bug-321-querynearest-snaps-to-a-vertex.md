@@ -12,7 +12,7 @@ lane: unplaced
 # BUG-321: road.queryNearest sticks to one centreline vertex, then steps back ~6 cm
 
 ## Next steps
-Reproduce headless at the site below, fix the projection in road.js, check the gates that read queryNearest.
+Fixed on land/bug-321-querynearest; land it, then close.
 
 ## Summary
 Over about 0.5 m of travel, `road.queryNearest` (the nearest-point-on-road lookup in src/road.js) keeps returning one
@@ -26,9 +26,10 @@ queryNearest. BUG-320's check now measures from the builder's samples, so nothin
 distance-to-road with queryNearest near a vertex (prop clearance, POI siting, the GPS?) may carry the same few-cm error.
 
 ## Tracker
-- [ ] Headless repro: the distance-5 m contour near 52,1219 (seed 4194356868) jumps 6 cm
-- [ ] Fix: project onto both segments at a vertex and keep the nearer, or whatever the cause turns out to be
-- [ ] Affected gates green; the fingerprint moves only if callers read a different nearest point (generator fix, not a refactor)
+- [x] Headless repro: the distance-5 m contour near 52,1219 (seed 4194356868) jumps 6 cm (`test/bug321-nearest-repro.mjs`: −0.093 m)
+- [x] Fix: at a slice's end sample, also refine the run's adjoining slice and keep the nearer projection
+- [x] Gate: `test/query-nearest.mjs` walks every slice seam (fails on the old code, 0.193 m kink)
+- [x] Affected gates green (RUN-ALL: all 103 gates green, 105/219 affected, browser gates skipped); the fingerprint moves only if callers read a different nearest point (generator fix, not a refactor)
 
 ## Decisions
 
@@ -42,3 +43,8 @@ src/road.js
 
 ## Log
 - 2026-12-10: minted from BUG-320's lane report.
+- 2026-12-10: CAUSE: runs are sliced per tile; the refine projected only within the winning slice, so at its END sample the
+  forward segment collapsed and the answer stuck to the shared end point (here the x=64 tile seam, arcS 346.68). FIX d6b912ae:
+  refine the adjoining slice too. Repro worst 5 cm step −0.093 → −0.0013 m. Gate 8965bb66 seam walk. Fingerprint: poi + carve
+  moved on the seed-6 and seed-11 story windows; network/profiles/junctions/surface/tiles/water/props identical.
+  RUN-ALL --serial: all 103 gates green (tutorial-seed gate included).
