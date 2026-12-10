@@ -453,12 +453,15 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     offNow = ap.lane && !keepRight ? ap.lane : off
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed, (vF² − v_k²) / 2d, less what the grade
-    // gives (g·sinθ uphill), as a share of the tire's μ·g on the pedal.
+    // gives (g·sinθ uphill), as a share of full pedal's deceleration.
     let ff = 0
     if (D.fixes) {
       let aNeed = 0
       for (let k = 1; k < n; k++) { const d = ss[k] - projS; if (d > 1 && sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * d)) }
-      if (aNeed > 0.7 * aBrk) ff = clamp((aNeed - G * grNow / Math.sqrt(1 + grNow * grNow)) / (mu * G), 0, 1)   // at the braking point, not before
+      const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
+      // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
+      const aPedal = 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || mu * G
+      if (aNeed > 0.7 * Math.max(0.3, aBrk + gSin)) ff = clamp((aNeed - gSin) / aPedal, 0, 1)   // from the braking point, not before
     }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
     if (D.react) {   // it acts on what it saw D.react seconds ago
