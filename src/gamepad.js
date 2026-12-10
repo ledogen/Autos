@@ -286,7 +286,12 @@ function sendKey (type, key) {
   ;(document.activeElement || document.body).dispatchEvent(new KeyboardEvent(type, { key, code, shiftKey, bubbles: true, cancelable: true }))
 }
 
+const _down = new Set(), _nav = new Set()   // PERF-56 MAIN-02: reused each poll, not allocated
+const hasStdPad = () => { for (const gp of navigator.getGamepads()) if (gp && gp.mapping === 'standard') return true; return false }
+
 function poll () {
+  // PERF-56 MAIN-02: no pad now and none last poll (the last full poll ran the unplugged cleanup): nothing to do.
+  if (!pad.present && !hasStdPad()) { requestAnimationFrame(poll); return }
   // ponytail: every connected pad is merged (max trigger, largest stick, buttons OR'd) rather than
   // picking one — two pads on the desk both work. Per-player pads would need a real assignment.
   let thr = 0, brk = 0, steer = 0, lookX = 0, lookY = 0, panX = 0, panY = 0, any = false, viewDown = false, rbDown = false
@@ -309,7 +314,8 @@ function poll () {
   // a shift, the ignition or the lights nobody asked for — and never A or B (DEC-431: Ventura Highway's handbrake is A),
   // which select and back on every screen, so their presses are always the screen's.
   if (drive) for (const i of [roleBtn(4), roleBtn(5)]) if (i > 1 && held.has(i) && held.get(i) !== keys[i]) { if (held.get(i) != null) sendKey('keyup', held.get(i)); held.delete(i) }
-  const down = new Set(), nav = new Set()
+  const down = _down, nav = _nav
+  down.clear(); nav.clear()
   let bDown = false, dpad = 0, rightDown = false   // bDown: the layout's menu button is physically down
   // A press keeps the meaning it went down with until it is let go (as `held` does for every other button).
   // RB is the drive layout's own (Space, or a held-back throw) when it went down there — rbOwned — and
