@@ -12,10 +12,11 @@ lane: unplaced
 # FEAT-381: Scenario: the long downhill left-hander (seed 2549792254)
 
 ## Next steps
-Built on land/feat-381-scenario (worktree CarGame-feat365): `storyRoads` + the trial, placeholder id `feat381-placeholder`.
+Built on land/feat-381-scenario (worktree CarGame-feat365): `storyRoads` + the trial `crest-to-valley`.
 1. Browser job: `node test/feat381-shots.mjs --out=/Users/ledogen/CodeShit/CarGame/wip/feat-381/shots` (own Vite): load, seat
    on the boss road, GPS, three pictures (start, tight left, finish), the window handed back on exit.
-2. The owner names it (DEC-645): set id, name, blurb in data/scenarios.js, then land.
+2. BUG (owner's run 12-10): no countdown, no timer HUD. Cause not found statically; the browser job now checks both on a
+   control (the descent) and this trial and dumps the HUD's DOM state. Fix, then land.
 
 ## Summary
 A trial from the owner's capture on the final mission: start at the top of the hill, down a long left-hand corner, and on as
@@ -73,3 +74,6 @@ The streamCenterHistory shows the approach from the east (-2099, 4187) through (
   Cause: free roam's planner wall is the streamed band (mission.js _planRegion: centre 129,8, r 2800 − margin); the boss road
   is ~5 km out. Fix 77b4ff43: while held, missionSystem's getRegion is { centre, r: Infinity } (the held network is the
   whole world). Gate: every leg start → gates → finish plans along the boss road. Re-run the browser job.
+- 2026-12-10 (lane): named crest to valley (74f42b95). Owner: no 3-2-1, no timer. Static read: _renderScenarioUI is the only
+  writer that shows #mission-hud and nothing storyRoads-specific hides it; the 12-10 start.png shows the "hold B" row, which only
+  shows with body.story-run or a pad, and story-run moves #mission-hud into #job-block (FEAT-342). Unconfirmed: a3a9318e's job reports it.
