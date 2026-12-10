@@ -204,6 +204,8 @@ const BED_SHAPE_MU      = bedShapeMu(BED_CARGO_MU)                              
 export const CHASSIS_PROFILE = {
   noseZ: -2.053,       // front bumper face (the chrome blade)
   bumperLowY: -0.06,   // the blade's bottom edge (ranger.py Z_BUMP0: 0.49 m above the ground at ride height)
+  bumperFlareX: 0.52,  // BUG-317: where the blade's bottom edge starts sweeping down to the corners (ranger.py BUMP_FLARE_X)
+  bumperFlare: 0.035,  // ...and how far it has dropped at the corners (ranger.py BUMP_FLARE: 0.455 m above the ground)
   tailZ: 2.651,        // rear bumper face
   cowlZ: -0.689,       // windshield base
   roofFrontZ: -0.17,   // roof leading edge (windshield top)
@@ -494,6 +496,24 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
       engine.addHull(chassis, pts, { ...mat, friction: flankShapeMu(params.bodyGripOffroad, TERRAIN_FRICTION_REF), restitution: 0, collidesWith: FLANK_OFFROAD_SEES })
       rims.flankRoad.push(engine.shapeCount(chassis))
       engine.addHull(chassis, pts, { ...mat, friction: flankShapeMu(params.bodyGripRoad, ROAD_FRICTION_REF), restitution: 0, collidesWith: FLANK_ROAD_SEES })
+    }
+  }
+  // 7. BUG-317: the blade's CORNERS, as drawn: its bottom edge sweeps from bumperLowY at bumperFlareX down by
+  // bumperFlare at the slab's side, where the slab's own blade (one convex hull, so one straight edge) stays at
+  // bumperLowY. One hull per corner, from the blade back to where its bottom meets the approach chamfer, plastic like
+  // the slab. Without it a 45 cm crate at the wheel line slid under the blade onto the chamfer and was pressed into the
+  // road: 2.6–3.6 kN·s against the ground in one step, 0.92 m/s off the truck at 40 mph (2× the momentum bound;
+  // test/strike-hitch.mjs). APPROXIMATION: the drawn edge is a parabola (ranger.py bump_lo), the hull's a straight
+  // chord, at most 7 mm below it.
+  rims.bumperCorners = []
+  {
+    const fy = P.bumperLowY - P.bumperFlare, chamferRun = (slabBottomNoseZ - P.noseZ) / (P.bumperLowY - undY)
+    const back = P.noseZ + P.bumperFlare * chamferRun     // where the chamfer is down at the corner's bottom edge
+    for (const s of [-1, 1]) {
+      const pts = []
+      for (const z of [P.noseZ, back]) pts.push(s * P.bumperFlareX, P.bumperLowY, z, s * sw, fy, z, s * P.bumperFlareX, 0, z, s * sw, 0, z)
+      rims.bumperCorners.push(engine.shapeCount(chassis))
+      engine.addHull(chassis, pts, { ...mat, restitution: 0 })
     }
   }
   const q = vehicleState.quaternion
