@@ -1,5 +1,5 @@
 // Part selector in story mode (rainy-day script, not a gate): node test/part-selector-story.mjs [base] [--cdp=<port>] [--out=<dir>]
-// Starts a story run on <base> (default the play build, http://m4air.tail74c75d.ts.net:8002), skips the opening, opens the debug
+// Starts a story run on <base> (default the play build, http://localhost:8002), skips the opening, opens the debug
 // panel (backtick), and fits the off-road springs through the Part selector's own <select> (a real change event). Prints what the
 // panel, the fitted map and the spring rate say before and after, and screenshots the panel.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { launchChrome, connect, sleep } from './lib/cdp.mjs'
 
 const args = process.argv.slice(2)
-const base = args.find(a => !a.startsWith('--')) ?? 'http://m4air.tail74c75d.ts.net:8002'
+const base = args.find(a => !a.startsWith('--')) ?? 'http://localhost:8002'
 const CDP = +(args.find(a => a.startsWith('--cdp='))?.slice(6) ?? 9397)
 const out = args.find(a => a.startsWith('--out='))?.slice(6) ?? '/Users/ledogen/CodeShit/CarGame/wip/part-selector'
 mkdirSync(out, { recursive: true })
