@@ -2598,6 +2598,10 @@ export class RoadSystem {
                 id: r.id, x: r.pos.x, y: r.pos.y, z: r.pos.z, gx: r.gx, gz: r.gz, ...(r.axis ? { axis: r.axis } : {}),
             }]),
             promotedAway: [...this._promotedAway],
+            // PERF-50 (QUAL-40 ROAD-01): the AT_GRADE flatten index the build's _detectJunctions already filled
+            // (runKey → [{ arc, nodeY, slope }], [] on shipped worlds since BUG-57 / DEC-471), so the adopter
+            // never re-runs that O(runs × segs) scan on the main thread (~42 ms per adopt at story radius).
+            crossings: [...this._crossingsByRun],
             // FEAT-265: restored Urquhart sides, which _graphDegreeOf adds (absent when none, so such a world exports as before)
             ...(this._v2Restored?.size ? { restored: [...this._v2Restored] } : {}),
             tallies: {
@@ -2612,7 +2616,7 @@ export class RoadSystem {
      * other instance). Replaces this instance's registered network ATOMICALLY within this call:
      * fills _network, restores the planner state consumers read (frozen deletes, band graph,
      * condemned marks), and performs the SAME post-rebuild bookkeeping _streamNetwork does — rev
-     * bump (every rev-keyed cache invalidates in the same swap), slice reset, junction re-detect.
+     * bump (every rev-keyed cache invalidates in the same swap), slice reset, crossing index (shipped).
      * After adopting, _streamNetwork with the same (center, radius, params) short-circuits at the
      * band-sig guard, so play keeps driving this network until the next real window change.
      */
@@ -2713,9 +2717,11 @@ export class RoadSystem {
                 a.push(runKey)
             }
         }
-        // Same eager ordering as _streamNetwork: the crossing classifier is populated before any
-        // run profile is built (the AT_GRADE mid-span flatten reads it), then slices.
-        this._detectJunctions()
+        // Same eager ordering as _streamNetwork: the crossing flatten index is in place before any
+        // run profile is built (the AT_GRADE mid-span flatten reads it), then slices. PERF-50: it is the
+        // builder's, shipped in the export — not re-scanned here. _junctionsRev stays -1, so the
+        // test-only crossingList() still computes the full classifier lazily, to the same index.
+        this._crossingsByRun = new Map(data.crossings)
         if (keepProfiles) this._restampRunProfiles(keepProfiles, diffOld.runs)
         this._sliceNetwork()
         this._lastAdoptDirty = diffOld ? this._adoptDirtyRegions(diffOld) : null
