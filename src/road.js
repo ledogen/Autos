@@ -1520,23 +1520,20 @@ export class RoadSystem {
             // Project (wx,wz) onto the two XZ segments bracketing bestU to find a continuous
             // refinedU. This eliminates the ~2 m Y staircase that causes the physics bounce.
             // All work is done in scalars or by reusing _scratchPt — no new Vector3 per call.
-            const du = 1 / bestN
-            const uPrev = Math.max(0, bestU - du)
-            const uNext = Math.min(1, bestU + du)
+            let refinedU = 0, refinedD2 = Infinity
+            const refine = (spline, u0, n) => {
+                const du = 1 / n
+                const uPrev = Math.max(0, u0 - du)
+                const uNext = Math.min(1, u0 + du)
+                // Evaluate the three bracket points into scalars (reuse _scratchPt repeatedly).
+                spline.getPointAt(uPrev, _scratchPt)
+                const prevX = _scratchPt.x, prevZ = _scratchPt.z
+                spline.getPointAt(u0, _scratchPt)
+                const midX = _scratchPt.x, midZ = _scratchPt.z
+                spline.getPointAt(uNext, _scratchPt)
+                const nextX = _scratchPt.x, nextZ = _scratchPt.z
 
-            // Evaluate the three bracket points into scalars (reuse _scratchPt repeatedly).
-            bestSpline.getPointAt(uPrev, _scratchPt)
-            const prevX = _scratchPt.x, prevZ = _scratchPt.z
-
-            bestSpline.getPointAt(bestU, _scratchPt)
-            const midX = _scratchPt.x, midZ = _scratchPt.z
-
-            bestSpline.getPointAt(uNext, _scratchPt)
-            const nextX = _scratchPt.x, nextZ = _scratchPt.z
-
-            // Project query (wx,wz) onto segment [prev→mid].
-            let refinedU
-            {
+                // Project query (wx,wz) onto segment [prev→mid].
                 const abX = midX - prevX, abZ = midZ - prevZ
                 const lenSq = abX * abX + abZ * abZ
                 const tA = lenSq < 1e-12 ? 0
@@ -1553,13 +1550,35 @@ export class RoadSystem {
                 const dB2 = (wx - pxB) ** 2 + (wz - pzB) ** 2
 
                 // Pick the closer segment and map its projection fraction to a u value.
-                if (dA2 <= dB2) {
-                    refinedU = uPrev + tA * (bestU - uPrev)
-                } else {
-                    refinedU = bestU + tB * (uNext - bestU)
-                }
+                if (dA2 <= dB2) { refinedU = uPrev + tA * (u0 - uPrev); refinedD2 = dA2 }
+                else            { refinedU = u0 + tB * (uNext - u0);    refinedD2 = dB2 }
             }
-            refinedU = Math.max(0, Math.min(1, refinedU))
+            refine(bestSpline, bestU, bestN)
+            // BUG-321: a run is sliced per tile, so at a slice's END sample the bracket above has only one
+            // segment, and a query over the NEXT slice's first segment stuck to the shared end point until
+            // that slice's second sample won (~0.5 m of travel, then a 6–9 cm step in the distance). At an
+            // end sample, also refine the run's adjoining slice (same runKey, sharing that end's run arc; it
+            // sits in a tile around the end point) and keep the nearer projection.
+            if (bestRunKey && (bestU === 0 || bestU === 1)) {
+                const sEnd = bestU === 1 ? bestArcS1 : bestArcS0
+                bestSpline.getPointAt(bestU, _scratchPt)
+                const eTileX = Math.floor(_scratchPt.x / CHUNK_SIZE), eTileZ = Math.floor(_scratchPt.z / CHUNK_SIZE)
+                let keepU = refinedU, keepD2 = refinedD2
+                for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+                    for (const sl of this._tiles.get(`${eTileX + dx},${eTileZ + dz}`) ?? []) {
+                        if (sl.runKey !== bestRunKey || sl.spline === bestSpline) continue
+                        const u0 = Math.abs((sl.arcS0 ?? 0) - sEnd) < 1e-3 ? 0 : Math.abs((sl.arcS1 ?? 0) - sEnd) < 1e-3 ? 1 : -1
+                        if (u0 < 0) continue
+                        const len = sl.spline.getLength ? sl.spline.getLength() : 0
+                        refine(sl.spline, u0, Math.max(16, Math.min(256, Math.ceil((len || 64) / 2))))   // probeSlice's n
+                        if (refinedD2 < keepD2) {
+                            keepU = refinedU; keepD2 = refinedD2
+                            bestSpline = sl.spline; bestArcS0 = sl.arcS0 ?? 0; bestArcS1 = sl.arcS1 ?? 0
+                        }
+                    }
+                }
+                refinedU = keepU
+            }
 
             // Two allocations (the returned vectors): point + unit tangent at the refined position.
             const point = bestSpline.getPointAt(refinedU)
