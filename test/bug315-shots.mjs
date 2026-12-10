@@ -1,7 +1,8 @@
 // BUG-315 look (rainy-day script, not a gate): the picks test/bug315-setback-census.mjs wrote (--json): since DEC-673 the
 // set 'jank', the 8 worst set-back pads by its combined score (bank, ground over the roofline, driveway grade and tilt, a
 // bend, the pad's angle), each captioned with its numbers. Older census files carry per-SETTING picks (cut / fill).
-//   tools/chrome-slot.sh node test/bug315-shots.mjs [--census=<census.json>] [--out=<dir>] [--port=<vite port>] [--only=<set>]
+//   tools/chrome-slot.sh node test/bug315-shots.mjs [--census=<census.json>] [--out=<dir>] [--port=<vite port>] [--only=<set>] [--seed=<s>]
+//   (BUG-320, one site: --only=jank --seed=3743571790 --out=/Users/ledogen/CodeShit/CarGame/wip/bug-320/shots)
 // Starts its own Vite on --port (this checkout) unless one already answers there. Per (setting, seed) it boots a story run
 // on the seed with the setting's knobs in the live params (RANGER_PARAMS, what the debug panel's sliders write) BEFORE the
 // run's POIs build, skips the tutorial card, holds the clock at 13:00, hides every DOM overlay and the POI halos, and frames
@@ -17,7 +18,8 @@ const CENSUS = arg('census', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/census
 const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/shots'), PORT = +arg('port', 8315), CDP = +arg('cdp', 9315)
 const { shots } = JSON.parse(readFileSync(CENSUS, 'utf8'))
 const only = arg('only', null)
-const todo = shots.filter(s => !only || s.set === only)
+const seedOnly = arg('seed', null)
+const todo = shots.filter(s => (!only || s.set === only) && (!seedOnly || s.seed === seedOnly))
 const slug = name => name.replace(/[^0-9a-z.]+/gi, '-').replace(/-+$/, '')
 mkdirSync(OUT, { recursive: true })
 const until = async (fn, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn().catch(() => null); if (v) return v; await sleep(every) } return null }

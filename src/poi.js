@@ -705,6 +705,10 @@ export const POI_COUNT = POI_ROSTER.reduce((n, s) => n + s.count, 0)
 const LAYBY_TYPES = new Set(['gasStation', 'generalStore'])
 // BUG-315: _siteAt skips a side's slides and angles when its square pads all need more than this x the earthwork cap.
 const SEARCH_HOPE = 1.5
+// BUG-320: a driveway shape stands only where every mouth's road end is this far off the pad front, its surface no steeper
+// than DRIVE_GRADE_MAX (test/poi-driveway.mjs: the drivetrain-climb gate has the truck climb 30 % from a stop) and no
+// cross slope over DRIVE_TILT_MAX (or the road's own grade + 2.5 %).
+const DRIVE_END_MIN = 1.0, DRIVE_GRADE_MAX = 0.25, DRIVE_TILT_MAX = 0.15
 
 // Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the center.
 const CUTFILL_NU = 5, CUTFILL_NV = 3
@@ -1093,8 +1097,10 @@ export class PoiSystem {
      *     pad (the general store's stalls: the driveway IS the lot), so every stall opens straight onto it.
      *   Any other POI: one poiDriveW mouth at the pad's middle (or across its park box and pump zones).
      * Every mouth flares by poiDriveFlare at the road. A residence whose ramps would land on a junction, another road or
-     * no road, or climb steeper than poiRampGrade (a level home beside a steep road), falls back to the middle mouth (`fit` says which shape stood; 'none' when even that mouth is not on its own
-     * road clear of a junction — the driveway stays, as before this rework, and the census counts it).
+     * no road, or climb steeper than poiRampGrade (a level home beside a steep road), falls back to the middle mouth. BUG-320:
+     * every shape must also land DRIVE_END_MIN off the pad front and keep DRIVE_GRADE_MAX / DRIVE_TILT_MAX. `fit` says which
+     * shape stood; 'none' when not even the last did (the set-back search, _siteAt, rejects such a candidate, so only a
+     * junction the search did not see leaves one, and test/poi-driveway.mjs fails on it).
      */
     _driveway (road, q, P, junctions = []) {
         const setback = q.setback ?? 0
@@ -1132,21 +1138,31 @@ export class PoiSystem {
         shapes.push([spec?.lot ? 'lot' : 'middle', middle()])
         for (const [fit, parts] of shapes) {
             const d = this._driveEdges(road, q, P, parts, junctions)
-            // A ramp climbs from the road's height at its mouth to the level home over its length; smoothstep's
-            // steepest is 1.5x the mean. Past poiRampGrade (a level home beside a steep road), the middle mouth.
-            if (fit === 'parallel' && d.ok) {
-                const t = { ...q, drive: { ...d, parts } }
-                for (const p of parts) {
-                    if (p.run) continue
-                    let prev = null
-                    for (let i = 0; i <= 16 && d.ok; i++) {   // the carved dirt (road.js: top − clearance·s) along the centerline
-                        const f = i / 16, u = p.u + p.shear * f, v = d.vs[Math.round((u - d.us[0]) / (d.us.at(-1) - d.us[0]) * (d.us.length - 1))]
-                        const vv = v + (v1 - v) * f, dr = driveAt(t, q.tx * u + q.nx * vv, q.tz * u + q.nz * vv, false)
-                        const y = dr.y - P.roadClearanceMargin * dr.s
-                        if (prev != null && Math.abs(y - prev) / (Math.hypot(v1 - v, p.shear) / 16) > (P.poiRampGrade ?? 0.15)) d.ok = false
-                        prev = y
-                    }
+            const t = { ...q, drive: { ...d, parts } }
+            const edgeAt = u => d.vs[Math.max(0, Math.min(d.vs.length - 1, Math.round((u - d.us[0]) / ((d.us.at(-1) - d.us[0]) || 1) * (d.vs.length - 1))))]
+            for (const p of parts) {
+                if (p.run || !d.ok) continue
+                // BUG-320: the mouth's road end stands DRIVE_END_MIN off the pad front across its whole width. On an angled
+                // pad the edge swings toward the pad at one end: a ramp sized from the middle's set-back landed on a sliver
+                // there (0.1 m deep), its gravel short of the asphalt and its surface 35 % steep, 58 % across.
+                for (let u = p.u - p.hw - p.flare; u <= p.u + p.hw + p.flare + 1e-6 && d.ok; u += 0.5) if (v1 - edgeAt(u) < DRIVE_END_MIN) d.ok = false
+                // The design surface (driveAt, the carve) along the mouth's centerline: a 1/16 step no steeper than the
+                // shape's grade (a residence's ramp poiRampGrade: smoothstep's steepest is 1.5x its mean; any other mouth
+                // DRIVE_GRADE_MAX), and no cross slope over DRIVE_TILT_MAX or the road's own grade at the mouth + 2.5 %
+                // (test/poi-driveway.mjs reads the same limits on the carved ground).
+                const v0 = edgeAt(p.u), L = Math.hypot(v1 - v0, p.shear), ex = p.shear / L, ev = (v1 - v0) / L
+                const y = (u, v) => { const dr = driveAt(t, q.tx * u + q.nx * v, q.tz * u + q.nz * v, false); return dr.y - P.roadClearanceMargin * dr.s }
+                const gMax = fit === 'parallel' ? (P.poiRampGrade ?? 0.15) : DRIVE_GRADE_MAX
+                const roadG = Math.abs(d.ys.at(-1) - d.ys[0]) / ((d.us.at(-1) - d.us[0]) || 1)
+                let prev = null
+                for (let i = 0; i <= 16 && d.ok; i++) {
+                    const f = i / 16, u = p.u + p.shear * f, v = v0 + (v1 - v0) * f, h = y(u, v)
+                    if (prev != null && Math.abs(h - prev) / (L / 16) > gMax) d.ok = false
+                    if (Math.abs(y(u + ev, v - ex) - y(u - ev, v + ex)) / 2 > Math.max(DRIVE_TILT_MAX, roadG + 0.025)) d.ok = false
+                    prev = h
                 }
+            }
+            if (fit === 'parallel' && d.ok) {
                 // Its ramps reach past the band _evaluate keeps dry (DEC-069): a wet ramp, the next shape.
                 const water = this._d.getWater?.()
                 for (let a = -d.reach; a <= d.reach && d.ok && water; a += 0.5) for (let b = -d.reach; b <= 0 && d.ok; b += 0.5) {
@@ -1154,7 +1170,10 @@ export class PoiSystem {
                     if (driveAt(t, x - q.x, z - q.z).sd <= 0 && (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel)) d.ok = false
                 }
             }
-            if (d.ok || fit !== 'parallel') return { ...d, parts, fit: d.ok ? fit : 'none' }
+            // BUG-320: a shape that fails is never kept; the last one failing too is 'none' (the set-back search,
+            // _siteAt, tries the middle mouth on every candidate, so a sited pad does not reach it).
+            if (d.ok) return { ...d, parts, fit }
+            if (fit !== 'parallel') return { ...d, parts, fit: 'none' }
         }
     }
 
@@ -1182,7 +1201,11 @@ export class PoiSystem {
             for (let it = 0; it < 2; it++) {
                 const x = q.x + q.tx * uu + q.nx * v, z = q.z + q.tz * uu + q.nz * v
                 nr = road.queryNearest(x, z, halfW + q.setback + 8)
-                if (nr?.point) v += halfW - Math.hypot(nr.point.x - x, nr.point.z - z)
+                if (!nr?.point) continue
+                // BUG-320: a step along the PAD's normal moves off the road by cos(its angle to the road's normal): on a 30°
+                // pad, divide by it (a Newton step), or two steps leave the edge up to 0.12 m short (a 30° pad on a bend).
+                const ex = x - nr.point.x, ez = z - nr.point.z, dist = Math.hypot(ex, ez)
+                v += (halfW - dist) / Math.max(0.5, (q.nx * ex + q.nz * ez) / Math.max(dist, 1e-6))
             }
             const at = vv => road.sampleRoadTopY(q.x + q.tx * uu + q.nx * vv, q.z + q.tz * uu + q.nz * vv)
             const y = at(v), yIn = at(v - 0.5), good = y != null && isFinite(y)
@@ -2413,7 +2436,9 @@ export class PoiSystem {
                 for (const d of yawMax > 0 ? [0, 0.5, -0.5, 1, -1] : [0]) if (ds || d) tryAt(ds, side, sb, K, d, null)
         }
         cands.sort((a, b) => a[0].score - b[0].score)
-        let best = cands.find(([c, K]) => !this._wet(road, c, K))?.[0] ?? null
+        // BUG-320: and its driveway stands (the middle mouth every POI falls back to, _driveway): a candidate whose
+        // mouth breaks the limits fails here, so the search moves on (or the site stays a lay-by), never keeps it.
+        let best = cands.find(([c, K]) => !this._wet(road, c, K) && this._driveway(road, c, K)?.fit !== 'none')?.[0] ?? null
         if (!best || best.flat) {
             const lay = layBy()
             if (!best) return lay

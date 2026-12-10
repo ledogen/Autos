@@ -1,6 +1,7 @@
 // GATE (FEAT-302, DEC-440 / DEC-498 / DEC-517): every set-back POI pad is reachable from its road by its gravel driveway.
 //   BUG-243 (DEC-589): so is every auto shop, a lay-by one too (its pad leveled with the road at the bay).
-//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--json=<file>]   (no --seed: the pinned random seeds + BUG-315's below)
+//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--census] [--json=<file>]   (no --seed: the pinned random seeds + BUG-315's
+//   and BUG-320's below; --census adds BUG-315's eight census seeds, a sweep for a driveway change, not the gate)
 //
 // On each seed's story region (test/lib/story-region.mjs, built as main.js builds it), for every POI whose pad is set back:
 //   1. it HAS a driveway, and it is the one main.js draws: the gravel ribbon (road-carve.js driveRibbon) sits LIFT over the
@@ -17,18 +18,25 @@
 //   4. EVERY PARKING SPACE OPENS ONTO IT: each of the model's park boxes, pump zones and lot lies, along the road, inside a
 //      straight mouth's span; that mouth reaches the pad, and a PAVED lot's road-side edge (the pad itself is flat ground).
 //   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc.
+//   6. IT REACHES THE ROAD AND HAS NO HOLE (BUG-320): the builder's road-end samples lie on the asphalt edge (road.queryNearest,
+//      within 3 cm); across every mouth (flare included), from that edge along the pad normal, the first point the ribbon
+//      covers (its triangles, plan view) lies within GAP_MAX; and every point of the footprint driveAt carves (0.25 m lattice,
+//      0.1 m inside) lies under a ribbon triangle. The max gap and the max uncovered area are printed.
 // Reports the grade / tilt distribution by shape and road grade at the mouth. Exit 1 on any failure.
 import { writeFileSync } from 'node:fs'
 import { buildStoryRegion, STORY_SEEDS } from './lib/story-region.mjs'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { driveAt, driveRibbon } from '../src/road-carve.js'
 
-const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02
+const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02, GAP_MAX = 0.15
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
 // BUG-315: the owner's run seed (its world 100 / 100 / 180 is Classic, the params' default), whose gas station is a lay-by
-// on a 13.6 % road (its set-back needs 3.46 m of earthwork, over poiSetbackMaxCutFill).
-const seeds = arg('seed', [...STORY_SEEDS, '3536081374'].join(',')).split(',')
+// on a 13.6 % road (its set-back needs 3.46 m of earthwork, over poiSetbackMaxCutFill). BUG-320: BUG-315's census seeds
+// (test/bug315-setback-census.mjs): 3743571790's winnebago is the 30° pad whose driveway stopped 2.1 m short of the road.
+const CENSUS = ['1821680533', '2577010915', '992809375', '3382025844', '3268461744', '2297611115', '3743571790', '1967110319']
+const seeds = arg('seed', [...STORY_SEEDS, '3536081374', ...(process.argv.includes('--census') ? CENSUS : ['3743571790'])].join(',')).split(',')
 const rows = [], fails = []
+let gapMax = 0, gapAt = '', holeMax = 0, holeAt = ''
 const fail = (s, q, what) => { fails.push(`seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}: ${what}`) }
 
 for (const s of seeds) {
@@ -40,6 +48,7 @@ for (const s of seeds) {
         setBack++
         const d = q.drive
         if (!d) { fail(s, q, 'set back (or an auto shop) with no driveway'); continue }
+        if (d.fit === 'none') fail(s, q, 'no driveway shape stands (BUG-320: the search must not keep this site)')
         const at = (u, v) => [q.x + q.tx * u + q.nx * v, q.z + q.tz * u + q.nz * v]
         const H = (u, v) => terrain.analyticHeight(...at(u, v)), R = (u, v) => road.sampleRoadTopY(...at(u, v))
         const edgeV = (u) => {   // the ribbon edge's v at u, linear between samples (as driveAt reads it)
@@ -112,10 +121,51 @@ for (const s of seeds) {
         }
         if (wet) fail(s, q, `${wet} driveway points on water`)
 
-        const row = { seed: s, model: q.modelKey, type: q.type, fit: d.fit, grade, tilt, roadGrade, stepRoad, stepPad, stepLot, spaces, wet,
+        // 6. the ribbon reaches the asphalt edge (BUG-320)
+        const P = rib.positions, I = rib.indices, halfW = road._params.roadHalfWidth ?? 5
+        const covered = (x, z) => {
+            for (let k = 0; k < I.length; k += 3) {
+                const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3
+                const d1 = (x - P[b]) * (P[a + 2] - P[b + 2]) - (P[a] - P[b]) * (z - P[b + 2])
+                const d2 = (x - P[c]) * (P[b + 2] - P[c + 2]) - (P[b] - P[c]) * (z - P[c + 2])
+                const d3 = (x - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (z - P[a + 2])
+                if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true
+            }
+            return false
+        }
+        // The builder's edge samples (1 m apart) must lie ON the asphalt edge; between them the gap is read from that edge,
+        // not from a fresh road.queryNearest: its nearest point can snap to a centerline vertex over half a meter and step
+        // back, a contour jump of up to 0.09 m (seed 4194356868's service station) that a polyline's distance cannot have.
+        let gap = 0, edgeOff = 0
+        for (let i = 0; i < d.us.length; i++) {
+            const [x, z] = at(d.us[i], d.vs[i]), nr = road.queryNearest(x, z, halfW + 8)
+            if (nr?.point) edgeOff = Math.max(edgeOff, Math.abs(Math.hypot(nr.point.x - x, nr.point.z - z) - halfW))
+        }
+        for (const p of mouths) for (let k = -0.95; k <= 0.951; k += 0.1) {
+            const u = p.u + k * (p.hw + p.flare), v = edgeV(u)
+            let g = 0
+            while (g < 6 && !covered(...at(u, v + g))) g += 0.02
+            gap = Math.max(gap, g)
+        }
+        // And NO HOLE: every point of the driveway's footprint (driveAt, the carve's own shape: mouths, flares, a
+        // residence's run), 0.1 m inside its outline, on a 0.25 m lattice, lies under a ribbon triangle.
+        let holes = 0
+        const vLo = Math.min(...d.vs) - 0.5, vHi = Math.max(v1, ...d.parts.map(p => p.run ? p.v1 : p.vEnd)) + 0.5
+        for (let u = -d.reach - 1; u <= d.reach + 1; u += 0.25) for (let v = vLo; v <= vHi; v += 0.25) {
+            const dr = driveAt(q, q.tx * u + q.nx * v, q.tz * u + q.nz * v)
+            if (dr && dr.sd <= -0.1 && !covered(...at(u, v))) holes++
+        }
+        if (gap > gapMax) { gapMax = gap; gapAt = `seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(1)},${q.z.toFixed(1)}` }
+        const hole = holes * 0.0625
+        if (hole > holeMax) { holeMax = hole; holeAt = `seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(1)},${q.z.toFixed(1)}` }
+        if (hole > 0) fail(s, q, `${hole.toFixed(2)} m² of the driveway's footprint has no ribbon over it`)
+        if (edgeOff > 0.03) fail(s, q, `the driveway's road end is ${edgeOff.toFixed(3)} m off the asphalt edge`)
+        if (gap > GAP_MAX) fail(s, q, `the driveway stops ${gap.toFixed(2)} m short of the asphalt edge`)
+
+        const row = { seed: s, model: q.modelKey, type: q.type, fit: d.fit, grade, tilt, roadGrade, stepRoad, stepPad, stepLot, spaces, wet, gap, hole,
             residence: !!spec?.tags?.includes('residence'), x: q.x, z: q.z }
         rows.push(row)
-        console.log(`seed ${s} ${(q.modelKey ?? q.type).padEnd(16)} ${d.fit.padEnd(8)} grade ${(100 * grade).toFixed(1).padStart(5)}% tilt ${(100 * tilt).toFixed(1).padStart(5)}% road ${(100 * roadGrade).toFixed(1).padStart(5)}% steps ${stepRoad.toFixed(3)} ${stepPad.toFixed(3)} ${stepLot.toFixed(3)} spaces ${spaces} wet ${wet} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}`)
+        console.log(`seed ${s} ${(q.modelKey ?? q.type).padEnd(16)} ${d.fit.padEnd(8)} grade ${(100 * grade).toFixed(1).padStart(5)}% tilt ${(100 * tilt).toFixed(1).padStart(5)}% road ${(100 * roadGrade).toFixed(1).padStart(5)}% steps ${stepRoad.toFixed(3)} ${stepPad.toFixed(3)} ${stepLot.toFixed(3)} spaces ${spaces} wet ${wet} gap ${gap.toFixed(2)} hole ${hole.toFixed(2)} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}`)
     }
     console.log(`seed ${s}: ${setBack} set-back pads and auto shops of ${r.poi.list().length} POIs`)
 }
@@ -127,6 +177,7 @@ for (const r of rows) (byFit[r.fit] ??= []).push(r)
 console.log(`\n${rows.length} driveways on ${seeds.length} seeds`)
 for (const [fit, rs] of Object.entries(byFit)) console.log(`  ${fit.padEnd(8)} ${String(rs.length).padStart(4)}  grade ${dist(rs, 'grade')} · tilt ${dist(rs, 'tilt')} · road ${dist(rs, 'roadGrade')}`)
 console.log(`  tilt over 10 %: ${rows.filter(r => r.tilt > 0.10).length}, over 15 %: ${rows.filter(r => r.tilt > 0.15).length}, over 20 %: ${rows.filter(r => r.tilt > 0.20).length} · grade over 15 %: ${rows.filter(r => r.grade > 0.15).length}, over 20 %: ${rows.filter(r => r.grade > 0.20).length} · on water: ${rows.filter(r => r.wet).length}`)
+console.log(`  road-edge gap (BUG-320): max ${gapMax.toFixed(2)} m (${gapAt || 'none'}) · uncovered footprint: max ${holeMax.toFixed(2)} m² (${holeAt || 'none'})`)
 if (arg('json')) writeFileSync(arg('json'), JSON.stringify(rows, null, 1))
 for (const f of fails) console.log(`FAIL ${f}`)
 console.log(fails.length ? `FAIL ${fails.length}` : 'PASS')

@@ -134,10 +134,17 @@ export function driveRibbon(q, heightAt, lift = 0.01) {
     }
     for (const p of d.parts) {
         if (p.run) { grid(Math.ceil(p.u1 - p.u0), Math.ceil(p.v1 - p.v0), (a, b) => [p.u0 + a * (p.u1 - p.u0), p.v0 + b * (p.v1 - p.v0)]); continue }
-        const r0 = _driveEdge(d, p.u), nv = Math.ceil(p.vEnd - r0.v), nu = Math.max(2, Math.ceil(2 * (p.hw + p.flare)))
+        // BUG-320: every column starts 5 cm off the asphalt at ITS OWN u, and reads t from that edge as driveAt does. An
+        // angled pad's (or a bend's) edge runs diagonally across the mouth; rows laid from the edge at the mouth's middle
+        // stopped up to (hw + flare)·tan(yaw) short of the road on one side (2.1 m on a 30° pad) and pinched the flare on the other.
+        const nv = Math.ceil(p.vEnd - Math.min(...d.vs)), nu = Math.max(2, Math.ceil(2 * (p.hw + p.flare)))
         grid(nu, nv, (a, b) => {
-            const vv = r0.v + 0.05 + b * (p.vEnd - r0.v - 0.05), t = Math.min(1, (vv - r0.v) / (v1 - r0.v))   // 5 cm off the asphalt
-            const hwT = p.hw + p.flare * (1 - t) * (1 - t), u = p.u + p.shear * t - hwT + 2 * hwT * a, r = _driveEdge(d, u)
+            let r = _driveEdge(d, p.u), u = p.u, vv = 0
+            for (let it = 0; it < 3; it++) {   // u depends on t (shear, flare), t on the edge at u: settle in a few steps
+                vv = r.v + 0.05 + b * (p.vEnd - r.v - 0.05)
+                const t = Math.min(1, Math.max(0, (vv - r.v) / Math.max(0.5, v1 - r.v))), hwT = p.hw + p.flare * (1 - t) * (1 - t)
+                u = p.u + p.shear * t - hwT + 2 * hwT * a; r = _driveEdge(d, u)
+            }
             return [u, Math.max(vv, r.v + 0.05)]
         })
     }
