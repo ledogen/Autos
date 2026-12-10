@@ -12,10 +12,10 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-New direction (owner 2026-12-09): POIs keep main's coverage/hash picks (the set-back-first ranking is dropped, 9f02a0af);
-the question is what earthwork still looks in place. Census done (`node test/bug315-setback-census.mjs`, Log). BROWSER JOB for the
-owner's sheets: `tools/chrome-slot.sh node test/bug315-shots.mjs` (one folder per cap under wip/bug-315/shots/). Then the owner picks a
-cap AND rules on the reshuffle (Open questions): raising the cap as built today MOVES POIs.
+Upgrade-in-place built (DEC-672, 56baba30): the pool is sited with the set-back pinned (SITE_SETBACK), the live knobs set the
+PICKED pads back in place; at today's knobs fingerprint-world is identical to main, and no setting moves a POI (census2). BROWSER
+JOB: `tools/chrome-slot.sh node test/bug315-shots.mjs` (one folder per setting under wip/bug-315/shots/). Then the owner picks
+which knob and value; a default change re-runs poi-driveway on the converted pads.
 
 ## Summary
 On the owner's run (seed 3536081374, world settings terrain 100 / POI 100 / roads 180) the gas station is not set back with a
@@ -37,12 +37,9 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - [x] poi-driveway green on its seeds and this one; fingerprint diff explained
 
 ## Open questions
-- Raising `poiSetbackMaxCutFill` as the code stands reshuffles POIs: at 3.5 m 50 of 312 POIs move (12 seeds), at 4 m 87. New stations
-  pass the set-back tier and join the pool, and pad ids are numbered by order on their edge (`@out.length`), so the hash picks redraw.
-  Recommendation: before any cap change, make pool membership and ids independent of the set-back tier (ids by station, the roster
-  picked as on main), and upgrade a picked site to a set-back in place. Owner's call (it is the "add options, never reshuffle" rule).
-- Which cap (3 / 3.5 / 4 / 5 / 6 m): the owner's pick from the sheets. 75 % of lay-bys are the GRADE PIN, not the cap (Log).
-- tutorial-seed is moot with the ranking dropped.
+- Which setting (owner, from the sheets): the earthwork cap converts the most (36 / 77 / 160 / 197 of 207 lay-bys at 3.5 / 4 /
+  5 / 6 m); a steeper driveway 3 / 11 / 18 / 38 at 20 / 25 / 30 / 40 %; a longer set-back 3 / 6 at 4.5 / 6 m. The owner's station
+  (3536081374) sets back at cap 3.5 (3.46 m fill) or set-back 4.5 m.
 
 ## Files
 `src/poi.js` · `test/poi-driveway.mjs`
@@ -68,3 +65,6 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   1 water; junction/other road 0; cross slope and tunnels never (shared with the lay-by tier). Converted at cap 3.5/4/5/6: 26/47/79/74
   real (36/79/161/197 predicted; the gap is the reshuffle). Results: wip/bug-315/census.{log,json}.
 - 2026-12-09 (lane c): RUN-ALL (affected by src/poi.js, serial): all 43 gates green, tutorial-seed included.
+- 2026-12-09 (lane c): upgrade-in-place 56baba30 (DEC-672): SITE_SETBACK pins the pool's set-back; _upgradeSetback re-sites the
+  picked pads after the roster and camp picks, and they are re-dressed. fingerprint-world vs main 039c73ab: ALL IDENTICAL. census2
+  (wip/bug-315/census2.{log,json}): 0 POIs moved under every setting; conversions in Open questions. Shots: 556e49c2.
