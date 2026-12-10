@@ -11,8 +11,8 @@ relates: src/autopilot.js, FEAT-293, DEC-084, DEC-428
 # FEAT-386: driver profiles for the autopilot — skill (good / normal / bad) × disposition (careful / normal / reckless)
 
 ## Next steps
-- Lane (Opus, CarGame-feat365, land/feat-386-driver-profiles): build the two axes into src/autopilot.js, prove them headless
-  on the real physics, expose them in the debug panel's Driving AI folder; the owner tunes by watching.
+- Owner: watch the profiles in the debug panel (Driving AI → Skill / Disposition) and rule on the levels and on the
+  default's lane fixes (Open questions). Branch land/feat-386-driver-profiles, ready to land.
 
 ## Summary
 Two independent axes. SKILL is how well the driver executes what it intends (reaction, precision, judgement of speed and
@@ -33,7 +33,7 @@ seeded generator, so a run repeats exactly.
 
 | Parameter | good | normal | bad | What it does |
 |---|---|---|---|---|
-| look | 0.65 s | 0.8 s (today) | 1.0 s | Steering look-ahead, in seconds of travel. Shorter tracks the line tighter; longer is a lazy, late correction that cuts the inside. |
+| look | 0.8 s | 0.8 s | 1.0 s | Steering look-ahead, in seconds of travel (today's is 0.8 s). Longer is a lazy, late correction that cuts the inside. (0.65 s for good was tried: it turned in later and ran 3 m wider at a junction hairpin.) |
 | react | 0 s | 0.15 s | 0.4 s | Delay between what it sees and what its hands and feet do (steer and target speed delayed together). Late braking, overshoot out of a bend. |
 | wander | 0 | 0.004 rad | 0.012 rad | Slow drift of its hands off the line it means (a random walk at the road wheel, 1.5 s memory). Wobble inside the lane. |
 | judge | ±0 | ±6 % | ±15 % | How far it misjudges the grip of each 40 m stretch, for corner speed and braking point (a fresh guess per stretch). |
@@ -50,16 +50,25 @@ seeded generator, so a run repeats exactly.
 | foot | 1.5 /s | 2.2 /s | 3.0 /s | How fast the throttle comes up (full pedal in 0.7, 0.45, 0.33 s). |
 | cut | never | never | R < 80 m | Line choice: in a bend tighter than this it leaves its lane for the centre to straighten the bend (today's driver does this below 60 m). |
 
-**The two lane fixes** (owner, 2026-12-10, "splitting the lanes for tunnels and drifting out of their lane for turns"):
-today's driver drives the centreline through a bore, and in a bend under 60 m it slides from its lane to the centreline
-(a deliberate taper, so it would not cut the inside). Every profile keeps its lane in a bore, and keeps it in bends unless
-its disposition cuts (reckless only). Today's no-profile driver keeps both habits so the bench and the gates do not move;
+**The lane fixes** (owner, 2026-12-10, "splitting the lanes for tunnels and drifting out of their lane for turns").
+Three causes, all in today's driver:
+1. In a bore it drives the centreline on purpose (`off = bore ? 0`). Measured: 2.6 m from its lane centre, median, in bores.
+2. In a bend under 60 m it slides from its lane to the centreline on purpose (a taper, so it would not cut the inside).
+   That taper is also the swerve it makes at a junction: the lane offset moves 2.5 m in a few metres.
+3. Its speed loop brakes on the speed error alone (brake = 0.18 × error, full pedal only at 5.5 m/s over). So through a
+   braking zone it trails its own plan by 2–5 m/s and reaches a junction hairpin too fast: on seed 1385724447 it met a
+   97° junction at 10 m/s against a plan of 5 and left the deck every lap (33.6 s off the deck in 6 km).
+Every profile keeps its lane in a bore, keeps it in bends unless its disposition cuts (reckless only), and brakes by
+feed-forward: from the braking point on, the pedal is set for the deceleration the plan needs to make each station's speed
+half a second early, (v² − v_station²) / 2d, less what the climb gives (g·sinθ), over full pedal's deceleration (the four
+service brakes' torque at the tire over the mass, 7.7 m/s² on the Ranger). Today's no-profile driver keeps both habits so the bench and the gates do not move;
 switching the default too is an owner call (Open questions).
 
 ## Tracker
-- [ ] skill and disposition parameters in src/autopilot.js; default = today's behaviour bit for bit
-- [ ] headless proof: the nine profiles on the same stretches, measured (speed, lateral error, trouble, braking margin)
-- [ ] debug panel: pick skill and disposition for the Driving AI
+- [x] skill and disposition parameters in src/autopilot.js; default = today's behaviour bit for bit
+- [x] headless proof: the nine profiles on the same stretches, measured (speed, lateral error, trouble, braking margin)
+- [x] debug panel: pick skill and disposition for the Driving AI
+- [x] lane fixes (bore, bend, brake feed-forward) in every profile
 - [ ] owner watches and tunes
 
 ## Decisions
