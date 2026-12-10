@@ -12,7 +12,8 @@ lane: unplaced
 # FEAT-383: Blend the driveway's edges into the ground
 
 ## Next steps
-After BUG-320 (same code). A lane tries the options on the jank sites and puts before/after pictures to the owner.
+Dither built on `land/feat-383-driveway-blend` (worktree CarGame-feat363). The orchestrator shoots the jank sites before
+(main) / after (branch) — commands in the Log — and puts the pair to the owner. Crossfade / paint-into-terrain not built.
 
 ## Summary
 The gravel driveway (a ribbon 2 cm over the carved ground, in the terrain's own shader) has hard edges and stands out. Soften
@@ -30,8 +31,25 @@ Options, cheapest first:
 ART-STYLE.md: flat colours, faceted. Check the edge treatment keeps the faceted look. Physics is untouched (the collider is the ribbon).
 
 ## Tracker
-- [ ] Options tried on 3 sites (jank sheet), before/after pictures to the owner
-- [ ] The pick built; perf unchanged (draw calls, shader cost)
+- [ ] Options tried on 3 sites (jank sheet), before/after pictures to the owner — dither built; shots are a browser job
+- [x] The pick built; perf unchanged (draw calls, shader cost) — 0 new draw calls, 0 new programs (see Decisions)
+
+## Decisions
+- 2026-12-10 (lane): the **dither**, in WORLD cells (0.1 m, a stone each) rather than screen pixels: a screen pattern is
+  pinned to the screen and swims as the camera moves; ground cells hold still and stay hard-edged (ART-STYLE faceted). The
+  cell is a slider: 0 = screen pixels. Band 0.5 m. Sides and pad end only; the road end stays solid (it butts the asphalt).
+- Cost: the driveway is drawn by `terrain.driveMaterial`, a sibling of the bore floor on the SAME program (no compile, no
+  draw call). Every terrain fragment pays one uniform compare (branch never taken) + one float varying; driveway fragments
+  ~15 ALU ops + a discard (the program already discards at tunnel mouths, so no early-Z change). Collider untouched:
+  `aEdge` is a drawing attribute; positions + indices hash identical to main on 27 ribbons.
+- Crossfade (not built): would need the ground's colour/surface weights at each edge vertex; the dither needs nothing.
+
+## Open questions
+- Owner's look: band width (0.5 m) and cell (0.1 m stones vs 0 = screen-pixel fade) — both live sliders under the debug
+  panel's terrain look folder ("Driveway edge dither", "Driveway dither cell").
+
+## Links
+BUG-320 (the ribbon this draws), BUG-315 (`test/bug315-shots.mjs`, the jank sites), DEC-517, DEC-498.
 
 ## Files
 `src/main.js` · `src/road-carve.js` · the terrain shader
