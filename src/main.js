@@ -79,7 +79,7 @@ import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'
 import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
 import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
-import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padRbBrakes, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
+import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
 import { initTutGate, stepFor, allows, BETWEEN } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
@@ -106,9 +106,10 @@ import { FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-ico
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
-import { ServiceScreen } from './service-screen.js'
-import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
+import { ServiceScreen, outlookLine } from './service-screen.js'
+import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
+import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
@@ -117,7 +118,7 @@ import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPri
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
-import { initRunHud, _previewEat, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
+import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
@@ -128,7 +129,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { AlertCycle, pollWords, stepOf, wearLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
+import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
@@ -644,8 +645,11 @@ const _sessionRouteCache = new Map()   // _worldKey() → exportRouteCache() pay
 /** A world's identity: the seed and the world knobs the params carry (FEAT-41, SM-INV-12). */
 const _worldKey = (seedStr) => `${parseWorldSeed(seedStr)}/${worldTag(activeWorld())}`
 let _builtWorldKey = null   // the key the live RoadSystem was built under (the stash's key on a rebuild)
-/** Is `seedStr` under the active preset the world already standing? Then entering it costs a re-seat. */
-const _isWorldLoaded = (seedStr) => _worldKey(seedStr) === _builtWorldKey
+/** Is `seedStr` under the active preset the world already standing? Then entering it costs a re-seat.
+ *  BUG-319: AND still the world asked for. A reseed (applyWorldSeed) moves worldSeed at once but _builtWorldKey only when its
+ *  debounced rebuild runs, so a run left to the pinned menu (which reseeds to the menu seed) and its seed started again
+ *  inside that window read "loaded", skipped the reseed and went live on the menu world under the menu's seed. */
+const _isWorldLoaded = (seedStr) => _worldKey(seedStr) === _builtWorldKey && parseWorldSeed(seedStr) === worldSeed
 function _importSessionRoutes () {
   if (!roadSystem) return
   const mem = _sessionRouteCache.get(_worldKey(worldSeed))
@@ -1086,7 +1090,7 @@ let _spawnOverride = null
 // loop draws it under the fixed menu camera instead of the stage. Any reseed clears it (applyWorldSeed).
 let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
 let _menuWorld = false
-let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rock, rocks, t, acc }
+let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rock, rocks, t, acc, x0, z0 (where it found the truck) }
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
 function _menuSeat () {
   if (!_menuPinned || !_menuOpen || worldSeed !== parseWorldSeed(MENU_PLACE.seed)) return null
@@ -1097,7 +1101,7 @@ function _menuSeat () {
 // timeout. Set this early so it exists even if the boot dies further down (a read past that point throws, which is evidence too).
 window.__menuWorld = () => ({ shown: _menuWorldShown(), menuWorld: _menuWorld, menuOpen: _menuOpen, worldInit: _worldInit,
   pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode,
-  show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length } : null })
+  show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length, x0: _show.x0, z0: _show.z0 } : null })
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
 // setFromAxisAngle(Y, h): body forward is (0,0,-1) → world (-sin h, 0, -cos h) ⇒ h = atan2(-fx, -fz).
@@ -1213,6 +1217,7 @@ const _clearLanding = (x, z, heading) => _labActive ? { x, z, heading, moved: fa
 
 async function _reseatTruckAtSpawnInner () {
   const eq = computeStaticEquilibrium(RANGER_PARAMS)
+  const ov = _spawnOverride   // BUG-318: the override this seat lands on (a reseed swaps _spawnOverride across the awaits below)
   // A teleport (any _spawnOverride) lands somewhere the streamed network may not reach yet. The
   // cold spawn builds its roads BEFORE seating (resolveSpawn); the teleport used to seat at once and
   // let the per-frame dispatcher fetch the network a second or two later — so the truck fell onto
@@ -1298,7 +1303,12 @@ async function _reseatTruckAtSpawnInner () {
   // The alert goes too: it holds until the damage screen is opened, so a repaired truck kept the lit
   // icon and read as still broken (owner, 2026-10-14).
   if (_gameMode !== 'story') { damageModel.setAll(1); damageModel.publish(RANGER_PARAMS); damageScreen.clearAlert() }
-  _menuWorld = !!_spawnOverride?.menu   // FEAT-365: the truck now stands at the menu place
+  // FEAT-365: the truck now stands at the menu place. BUG-318: only if THIS seat was the menu seat. Back from a story run,
+  // story.exit()'s seat (the seed's spawn, no override) is still awaiting its route when the menu rebuild sets the menu
+  // override; read at its end, that flag started the show ~1 km from the menu place, and the menu seat then took the truck
+  // out from under the show's fixed camera and handed it back fresh (engine running, handbrake off: the held show never
+  // runs updateVehicle), so it crept off at ~1 m/s (smoke menuWin, seed 3536081374: 10.3 m in 10 s).
+  _menuWorld = !!ov?.menu && ov === _spawnOverride
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -1438,9 +1448,11 @@ const _MACHINE_WORD = [
   [null, 'the rear springs are worn', 'the rear springs are badly worn'],
   [null, 'the front shocks are worn', 'the front shocks are badly worn'],
   [null, 'the rear shocks are worn', 'the rear shocks are badly worn'],
+  // FEAT-377 (owner, 2026-12-09): a tire at 40 % says so, a separate non-critical slot below flat/failed. Words [DEFAULT].
+  ...(_CORNER_NAME.map(c => [null, `the ${c} tire is worn`])),
 ]
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
-// re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks.
+// re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks · 19-22 tire worn (not critical).
 const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) || (i >= 9 && i <= 12 && l > 0)
 // DEC-287: #machine-word is the general alerts area. Every alert opens into `_alerts`, which shows ONE at a time, 2 s
 // each, round-robin. A machine word stays open ALERT_WORD_S (its old 4 s fade) or until its level falls back; "Wrong way.
@@ -1458,11 +1470,12 @@ function _machineWords () {
   const lv = (c) => c <= 0 ? 2 : c < KNOCK_FROM ? 1 : 0
   const cond = [damageModel.get('engine'), ...WHEEL_IDS.map(id => damageModel.get(id)), ...WHEEL_IDS.map(id => damageModel.get(id)),
     ...TIRE_IDS.map(id => damageModel.get(id)), damageModel.get('airFilter'), damageModel.get('oil'),
-    damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear')]
+    damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear'), ...TIRE_IDS.map(id => damageModel.get(id))]
   const now = [engineLevel(cond[0], KNOCK_FROM), ...WHEEL_IDS.map((id, i) => lv(cond[1 + i])),
     ...WHEEL_IDS.map((id, i) => cond[5 + i] <= 0.9 ? 1 : 0),
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
-    wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18])]
+    wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18]),
+    ...TIRE_IDS.map((id, i) => tireWornLevel(cond[19 + i]))]
   const steps = cond.map(stepOf)
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
@@ -3050,6 +3063,7 @@ terrainSystem = new TerrainSystem(scene, RANGER_PARAMS, worldSeed)
 // WASM init is ~15 ms (measured, Phase 0); top-level await here matches the
 // existing boot style (route-cache import below also top-level awaits).
 perfMark('init: before physics engine')
+let _freight = null   // { body, joint, key, massKg, mission, health, sound, blink } — the strapped load (mission null = debug), or null; declared before the first await (BUG-318: the menu can reach it during the load)
 const physicsEngine = await createPhysicsEngine()
 const terrainPhysics = new TerrainPhysics(physicsEngine, () => roadSystem)   // road spans → bore slots in the collider
 terrainSystem.setPhysicsHook(terrainPhysics)   // mirrors every chunk build/recarve/dispose
@@ -3124,6 +3138,7 @@ function _buildBossWorld (center, radius) {
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
+  window.__bossLoad = () => _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // dev handle — the load _bossTake straps (BUG-318 smoke)
   const ck = _boss.clock
   console.info(`[FEAT-326] boss world ${bw.ms.toFixed(0)} ms: camp (${_boss.camp.x.toFixed(0)}, ${_boss.camp.z.toFixed(0)}), boss road ${(e.polyCum.at(-1) / 1000).toFixed(1)} km, ` +
     `${bw.boss.sites.length} sites (${bw.holds.filter(h => h.ok).length} hold as built), end (${last.x.toFixed(0)}, ${last.z.toFixed(0)})` +
@@ -3253,7 +3268,7 @@ function _slideStory () {
 // the truck through the joint, exactly as a loose body's would through contact. Pinned (outside
 // DEBRIS_CAP) and noDamage, as FEAT-88's bundles are. The weld dies with its body (Box3D), so
 // removing the body is the whole teardown — "Clear Debris" included.
-let _freight = null   // { body, joint, key, massKg, mission, health, sound, blink } — the strapped load (mission null = debug), or null
+// _freight is declared above the physics engine's await (BUG-318): the menu's buttons can call _hideMainMenu before then.
 const _fP = new THREE.Vector3(), _fV = new THREE.Vector3()
 // FEAT-97: a debug pick is health-tracked when only fragile things use that load (the large crate is
 // freight too, so a debug crate stays freight).
@@ -4383,7 +4398,7 @@ const serviceCenter = new ServiceCenter({
   money: () => economySystem.money(), spend: _pay, earn: ($) => economySystem.addSpot($),
   tier: () => economySystem.tierNow(),
   advanceHours: (h) => daySystem.advanceMinutes(h * 60), eat: (h) => daySystem.eat(h),   // FEAT-232: the food vendor's dinner meal
-  stock: () => shelf(_servicePoi.id, daySystem.clockH(), _servicePoi.type), unstock: (i) => takeShelf(_servicePoi.id, i),
+  stock: () => shelf(_servicePoi.id, daySystem.clockH(), _servicePoi.type), unstock: (i) => takeShelf(_servicePoi.id, i, _servicePoi.type),
   nextStock: () => _shelfNext(_servicePoi.id, daySystem.clockH(), _servicePoi.type),   // R-24: "new stock in 3h 10m"
   freeRepairs: () => runEconomy.freeRepairs ?? 0, useFreeRepair: () => { runEconomy.freeRepairs-- },   // expedition-rewards
   // FEAT-184 (DEC-151): on the evening, one tire is on mom — a mounted one or a bare one (the shelf's old tire is always
@@ -4456,6 +4471,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
   },
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
+  outlook: (h) => { const o = h > 0 ? daySystem.outlookAfter(h) : null; _previewJob(o); return o && outlookLine(o, inventorySystem.spoilingIn(h)) },   // FEAT-372
   eatPreview: _previewEat,   // FEAT-362: hovering / highlighting a food on the shelf draws the post-meal hunger, as the inventory's eat does
   // A front three-quarter view of the parked truck while the screen is open (owner, 2026-10-22): the
   // orbit's bearing is the nose turned 40° aside, far enough back to hold the whole truck. A drag still
@@ -4586,6 +4602,7 @@ function _bossRows () {
     rows.push({ label: 'Clock', what: `the crew calls it in ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` })   // PLACEHOLDER words
   }
   // FEAT-342 (DEC-567): the box is plain text now (no tone, no struck-out row), so the charge's state rides the line itself.
+  if (left != null && left > BOSS_COUNT_S) rows.unshift({ label: 'Due', what: formatDue(_boss.deadlineH) })   // FEAT-380: the cut-off hour on the card all attempt long (the owner never saw a limit before the 90 s countdown); the courier's own words
   const n = bossSlide.charges
   const next = !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : 'ready · F / RB'
   rows.push({ label: 'Charges', what: next ? `${n} · ${next}` : `${n}` })
@@ -4828,6 +4845,8 @@ document.addEventListener('mousedown', e => {
 const _dozeTopLid = document.querySelector('#doze-overlay .lid-top')
 const _dozeBotLid = document.querySelector('#doze-overlay .lid-bottom')
 let _dozeLastF = -1
+const _dozeVig = document.querySelector('#doze-overlay .vignette')
+let _dozeLastV = -1
 function _updateDozeOverlay (f) {
   if (!_dozeTopLid || f === _dozeLastF) return   // skip the DOM write when nothing moved
   _dozeLastF = f
@@ -5983,10 +6002,11 @@ function _shelfNext (poiId, now, type) {
 }
 
 /** FEAT-137: an auto shop's shelf as its map card lists it — you rang them, the way you know about
- *  the jobs. One line per slot: the item and how long it stays, or null for an empty slot. */
+ *  the jobs. One line per slot: the item and how long it stays, or null for an empty random slot (FEAT-378: an
+ *  upgrade not here now is no line). */
 function _shelfView (poiId, now) {
   if (poiSystem.list().find(q => q.id === poiId)?.type !== 'autoShop') return null
-  return shelf(poiId, now).map(e => e && {
+  return shelf(poiId, now).filter((e, i) => e || i < slotsOf('autoShop')).map(e => e && {
     name: shelfName(e), used: e.cond !== null && e.cond < 1, left: e.expiresAt === Infinity ? 'always' : formatGameDuration(e.expiresAt - now) })
 }
 
@@ -7976,7 +7996,7 @@ function _renderCampUI () {
   // (gamepad.js CARD_KEYS), while the drive's handbrake moves (DEC-431: A in Ventura Highway).
   const html = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h }
   // DEC-465: Ventura Highway's RB is silent on a card; its pad half is B (back).
-  const back = padRbBrakes() ? 'RB' : 'B'
+  const back = 'B'   // BUG-316: B on every layout; RB is silent on a card
   html('cp-break', st.moms || st.truck ? `${keycap('Space', back)}leave` : 'break camp')
   html('cp-cancel', `${keycap('Space', back)}abandon`)
   html('cp-sleep-back', `${keycap('Space', back)}back`)
@@ -9156,7 +9176,11 @@ cloudSystem.addGui(_gui)   // FEAT-335
 // FEAT-47: story day clock folder (self-contained, same pattern).
 daySystem.addGui(_gui)
 // FEAT-53: economy folder — wallet/deeds/tier read-outs + the PROVISIONAL k and cap tunables.
-economySystem.addGui(_gui)
+{ const f = economySystem.addGui(_gui)   // FEAT-378 (DEC-665): the shelves' tier sliders, in Economy
+  f?.add(TIER, 'stay', 0.05, 1, 0.05).name('shelf: upgrade stay (× window)')
+  f?.add(VENDOR.autoShop, 'slots', 0, 6, 1).name('shelf: auto shop random slots')
+  f?.add(VENDOR.expeditionCamp, 'period', 0.1, 1, 0.05).name('shelf: camp period (× tier)')
+  f?.add(VENDOR.expeditionCamp, 'stay', 0.05, 1, 0.05).name('shelf: camp upgrade stay (× window)') }
 addRulesGui(_gui, () => { _rulesApplied = ''; _syncRules() })   // FEAT-296: the difficulty rows' [DEFAULT] numbers
 // FEAT-122: grant any catalog item without running a mission.
 inventorySystem.addGui(_gui)
@@ -9892,16 +9916,17 @@ const storySystem = new StorySystem({
     // FEAT-241: roll once per run (not in a scenario or on the tutorial seed); the tutorial and free roam show today's colour.
     if (!_runPaint && !_paperScenario && _seedString !== TUTORIAL.seed) _runPaint = rollPaint(Math.random)
     setBodyColor(_seedString === TUTORIAL.seed ? _bodyColor.color : paintHex(_runPaint) ?? _bodyColor.color)
+    const _logSeries = _pendingResume?.runLog ?? null
     if (_pendingResume) { _restoreRun(_pendingResume); _pendingResume = null }
     else if (_paperScenario) { runPaper.tier = PAPER_PARAMS.tiers.length - 1; _seatAt(_larry()) }   // FEAT-62: every rung open (owner 11-06)
     else _seatAt(_joint())
-    runLog.start(_openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume')   // FEAT-242
+    runLog.start(_openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume', _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
     document.body.classList.remove('story-run'); _mountRoamerHud(false)   // FEAT-342
     setBodyColor(_bodyColor.color)   // FEAT-241: free roam and the menu keep today's colour
-    runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a save & exit / run-end click downloads it)
+    runLog.stop()   // FEAT-242 (DEC-481): the run is left; what is held is stored (a run-end click downloads it: FEAT-376)
     if (_paperScenario) {   // FEAT-62: leaving the scenario's region ends the scenario (nothing carries out)
       _paperScenario = null
       document.getElementById('scenario-panel').style.display = 'none'
@@ -10029,6 +10054,9 @@ function _showMainMenu () {
   if (_menuPinned && _worldInit && !_menuWorld) void applyWorldSeed(MENU_PLACE.seed)
 }
 function _hideMainMenu () {
+  // BUG-318: the boss run's load (strapped with no job, so nothing else clears it) rides into the menu after the run,
+  // the owner's easter egg, and leaves with the menu: no game starts with 300 kg of the last run's kit welded in.
+  if (_menuOpen && _freight?.key === BOSS_LOAD) { debrisSystem.remove([_freight.body]); _freight = null }
   _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
@@ -10620,11 +10648,11 @@ function _runEndWhy (kind) {
 }
 
 /** FEAT-242 (DEC-481): the run log's ONE download, from inside the click that ends or leaves the run (a click-started download is never blocked). */
-function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow() }
+function _downloadRunLog () { if (runLog.enabled) void runLog.saveNow(true) }   // FEAT-376 (DEC-659): the run's END only; save & exit keeps the log with the save
 document.getElementById('re-menu')?.addEventListener('click', () => { _backToMenu(); _downloadRunLog() })
 document.getElementById('re-end')?.addEventListener('click', () => { _discardRunSave(); _backToMenu(); _downloadRunLog() })   // DEC-534: "end run sends you to the main menu"
 document.getElementById('re-keep')?.addEventListener('click', () => {   // DEC-534: "keep playing gives you a full gas tank and you stay in the world"
-  _downloadRunLog()
+  if (runLog.enabled) void runLog.saveNow()   // FEAT-376: the run so far downloads but the series stays: keep playing continues the playthrough (DEC-659)
   const f = vehicleState.fuel; f.gal = RANGER_PARAMS.fuelTankGal; f.dry = false
   document.getElementById('run-end').style.display = 'none'
   _runEndOpen = false
@@ -10659,6 +10687,7 @@ function _runSnapshot () {
     parts: partsSystem.snapshot(),   // fitted parts, every track's condition + durability, the flats
     damage: { toe: damageModel.toeOffsetDeg, camber: damageModel.camberOffsetDeg, engineTempC: damageModel.engineTempC },
     fuel: vs.fuel, odometer: gaugeCluster.odoMiles,
+    runLog: runLog.series(),   // FEAT-376: the run log's series key (a few characters; the log itself stays in IndexedDB)
     pose: { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] },
     // The truck in motion: a resume picks the drive up mid-stride, crash included.
     motion: { v: vs.velocity.toArray(), w: vs.angularVelocity.toArray(), wheelOmega: vs.wheelOmega,
@@ -10750,8 +10779,7 @@ document.getElementById('pm-save')?.addEventListener('click', () => {
     return
   }
   runLog.on && runLog.event('saveExit', {})
-  _backToMenu()
-  _downloadRunLog()
+  _backToMenu()   // FEAT-376: no download — the log's parts stay stored and the save names their series
 })
 // Story mode is opt-in from this menu ONLY — a first-time visitor lands in free roam and is
 // never thrust into an unfinished mode. Switching the game mode also disables free-roam-only
@@ -11073,7 +11101,7 @@ function _menuShow (on, dt) {
     const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
     const eye = at(_mcLocal.eye), target = at(_mcLocal.target), fl = at({ ..._mcLocal.target, y: _mcBodyY })
     const rock = buildLiftRock(physicsEngine, scene, fl.x, terrainSystem.analyticHeight(fl.x, fl.z, _qcHintAt(fl.x, fl.z)), fl.z)
-    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0 }
+    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rock, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
     camera.fov = MENU_CAM.fov
     skySystem.setTimeOfDay(MENU_PLACE.hour)
     p.y += SHOW.dropH
@@ -11088,7 +11116,9 @@ function _menuShow (on, dt) {
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
     _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
     const i = _show.rocks.length
-    if (i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
+    // BUG-318: no rocks onto a strapped load (the boss's kit after a win; owner: "We don't need the rocks"). They land on
+    // its bounding box, and a pile on a body welded to the parked truck creeps (mm headless) where either alone holds still.
+    if (!_freight && i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
   }
   if (_show.acc >= PHYSICS_DT) _show.acc = 0
   const lens = menuLensShiftMm(window.innerWidth, window.innerHeight, uiZoom())   // follows a resize and the UI size
@@ -11394,6 +11424,8 @@ function loop (t) {
   setControlAttenuation(daySystem.attenuation())   // identically 1 outside a doze
   setSteerRateScale(daySystem.steerRateScale())    // 1 when rested
   _updateDozeOverlay(daySystem.eyelidFactor())
+  const _v = daySystem.premonition() * DAY_PARAMS.premonitionStrength   // FEAT-375: 0 unless a doze is pending
+  if (_dozeVig && _v !== _dozeLastV) { _dozeLastV = _v; _dozeVig.style.opacity = _v }
   // FEAT-55: the Energy meter scrolls on the same per-frame cadence — the creep is the display.
   _updateEnergyMeter()
   // FEAT-87: the rank timer scrolls on the mission clock, per frame for the same reason (and its

@@ -339,7 +339,7 @@ if (ROUTE) {
     const { bossClock, slideAllowS, takeSkipH, failSkipH, BypassGuard, failRun, CLOCK, sparedOnWay } = await import('../src/boss-slide.js')
     const { DaySystem, DAY_PARAMS } = await import('../src/day.js')
     const { startShelves, shelf } = await import('../src/shop-stock.js')
-    const { STOREFRONT } = await import('../data/shop-stock.js')
+    const { SOLD } = await import('../data/shop-stock.js')
     const hm = h => { const m = ((Math.round(h * 60) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
     const ck = bossClock(w.road, boss)
     check(!!ck && ck.parS > 0 && ck.allowS.length === 5, `clock: par ${ck?.parS.toFixed(0)} s over ${ck?.km.toFixed(2)} km, allowances ${ck?.allowS.map(a => a.toFixed(1)).join(' ')} s`)
@@ -370,10 +370,10 @@ if (ROUTE) {
     check(warn > 0 && reset === 0 && r === -1 && !BypassGuard.off(bw, near.x, near.z) && sparedOnWay(bw, true, far.x, far.z, true) && !sparedOnWay(bw, true, far.x, far.z),
       `bypass guard: 45 m off for 4.5 s warns (${warn.toFixed(1)} s left), 20 m off resets, 5 s at 45 m calls it off; 45 m off spared while live (no teleport), not after`)
     // The camp's shelf: its always rows on 50 rolls (50 run seeds, a random hour each).
-    const camps = STOREFRONT.expeditionCamp.always, rng = mulberry32(SEED ^ 0x5e1f)
+    const camps = Object.keys(SOLD.expeditionCamp).filter(id => SOLD.expeditionCamp[id] === 'staple'), rng = mulberry32(SEED ^ 0x5e1f)
     let miss = 0, rot = 0
-    for (let k = 0; k < 50; k++) { startShelves((rng() * 2 ** 32) >>> 0); const sh = shelf('camp', 24 + rng() * 200, 'expeditionCamp'); const ids = sh.filter(Boolean).map(e => e.id); rot += sh.slice(0, 6).filter(Boolean).length; if (!camps.every(id => ids.includes(id))) miss++ }
-    check(miss === 0, `camp shelf: always rows on ${50 - miss}/50 rolls; rotating items ${(rot / 50).toFixed(2)} on average`)
+    for (let k = 0; k < 50; k++) { startShelves((rng() * 2 ** 32) >>> 0); const sh = shelf('camp', 24 + rng() * 200, 'expeditionCamp'); const ids = sh.filter(Boolean).map(e => e.id); rot += sh.filter(e => e && e.expiresAt !== Infinity).length; if (!camps.every(id => ids.includes(id))) miss++ }
+    check(miss === 0, `camp shelf: staples on ${50 - miss}/50 rolls; upgrades out ${(rot / 50).toFixed(2)} on average`)
     console.log(`RESULT ${JSON.stringify({ seed: ROUTE, parS: +ck.parS.toFixed(0), km: +ck.km.toFixed(2), allowS: ck.allowS.map(x => +x.toFixed(1)), startH: +ck.startH.toFixed(3), start: hm(ck.startH), lengthH: +gameH(ck.totalS).toFixed(2), fails })}`)
     process.exit(fails ? 1 : 0)
   }

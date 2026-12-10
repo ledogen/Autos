@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url'
 import { CHROME, launchChrome, connect, sleep } from './lib/cdp.mjs'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { SHOP_TYPES } from '../src/shop-stock.js'   // FEAT-104: the brake at any of these opens its shop screen
-import { STOREFRONT } from '../data/shop-stock.js'
+import { SOLD } from '../data/shop-stock.js'
 import { ITEMS } from '../data/items.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -57,7 +57,7 @@ const MPG = 17            // a teleport burns no fuel, a drive does: the 2002 Ra
 // EATING (the header): what counts as food, which stores sell it, and the careful player's numbers [DEFAULT]s.
 const FOOD_IDS = Object.keys(ITEMS).filter(id => ITEMS[id].use === 'eat')
 const FOOD_NAMES = FOOD_IDS.map(id => ITEMS[id].name)
-const FOOD_STORES = new Set(Object.entries(STOREFRONT).filter(([, s]) => s.always.some(id => FOOD_IDS.includes(id))).map(([t]) => t))
+const FOOD_STORES = new Set(Object.entries(SOLD).filter(([, s]) => Object.keys(s).some(id => FOOD_IDS.includes(id))).map(([t]) => t))
 const PACK_MEALS = 2, FOOD_FLOOR = 10, FOOD_DETOUR_M = 2000
 const EAT_AT = new Set(['peckish', 'hungry'])
 const BED_EAT_AT = new Set(['content', 'peckish', 'hungry'])   // also: stay for dinner

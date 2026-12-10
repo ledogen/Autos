@@ -207,14 +207,16 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
   (≥ 2.5 km at the default 300 s, new chunks) is INVALID, never a number. `--b` alternates A-B-A-B to cancel heat drift; `--record` appends to
   `.planning/perf/history.jsonl` (the health check). About 7 min a session; wants a quiet machine. Not in `npm test`.
   The driver is `src/autopilot.js` (FEAT-293, also the debug panel's Driving AI): pure, state in → controls out, meant to grow into in-game AI cars.
-- **Run logger (FEAT-242, DEC-481 — the one diagnostic that ships in `src/`, ON by default):** a story run logs from its go-live
+- **Run logger (FEAT-242, DEC-481, DEC-659 — the one diagnostic that ships in `src/`, ON by default):** a story run logs from its go-live
   (tutorial included) with nothing to tick; the debug panel (backtick) → *Run logging (FEAT-242)* → *Run logging* switches it off.
   `src/run-log.js` records the run's events (the start state as rolled, missions with their terms and rank, every damage event with its
   measured force/speed and the threshold it was read against, wear by cause, purchases, every item grant with its SOURCE, fuel, eating,
-  sleep, camp, tows, resets, alerts, the exit/run-end state) plus a 1 s route sample, keeps the log as JSON Lines parts in IndexedDB
-  (BUG-199: Chrome blocks a second automatic download) and downloads ONE file, `autos-run-<seed>-<start>.jsonl`, inside the click of
-  save & exit and of the run-end card's button (win and the other endings), and from the debug panel's *Save log now*; a download
-  clears the store, so a run saved twice and won leaves three self-contained files. Read it with
+  sleep, camp, tows, resets, alerts, the exit/run-end state) plus a 1 s route sample, and keeps the log as JSON Lines parts in IndexedDB.
+  **The log stays with the save (FEAT-376):** save & exit stores the held lines and downloads NOTHING; the save slot carries the series key
+  (`runLog`, `<start>|<seed>`) and a resume appends to that series. ONE file, `autos-run-<seed>-<start>.jsonl`, downloads at the run's END
+  (the run-end card's buttons, inside the click: BUG-199) and clears that series. The debug panel's *Save log now* downloads the current
+  series on demand and keeps it, so the end file stays whole. A run abandoned without a save or an end (crash, closed tab) stays stored
+  under its own key (three newest series kept). Read it with
   `node tools/run-log-summary.mjs <file…>` (several files of one run are stitched by first timestamp; a log that does not start at the
   run's start gets a WARNING); for one event, `grep`/`jq` it.
 - **Save from a run log:** `node tools/save-from-log.mjs <log.jsonl> --base=<save.json> --out=<file>` rebuilds the one save slot at the log's end (EXACT/DERIVED/BASE table on stdout); header explains the base.

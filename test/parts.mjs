@@ -23,7 +23,7 @@ import { stepDrivetrain, engineTorqueAt, revLimiterCut } from '../src/drivetrain
 import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices, stockPart } from '../data/parts.js'
 import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
 import { REWARD_CATS } from '../data/offers.js'
-import { STOCK_WEIGHT, REWARD_ONLY } from '../data/stock-weights.js'
+import { SOLD, TIER } from '../data/shop-stock.js'   // FEAT-378: what the auto shop sells, and how
 import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
@@ -289,7 +289,7 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
     check(`${id}: in the ${s.slot} socket, $${s.price}`, p?.slot === s.slot && p.price === s.price && SLOTS[s.slot].mod)
     const w = REWARD_LIST.find(r => r.id === id)
     check(`${id}: a reward at ${s.gates}, power-mod category`, w?.gates.join() === s.gates && w.cat === 'powerMod', JSON.stringify(w))
-    check(`${id}: on the auto shop's shelf`, STOCK_WEIGHT[id] > 0 && !REWARD_ONLY.has(id))
+    check(`${id}: on the auto shop's shelf (FEAT-378: an upgrade)`, SOLD.autoShop[id] in TIER.days)
   }
   // DEC-595 (owner 2026-12-02): "office should not provide power mods. gas station auto shop residence motorist and larry yes".
   // Every power mod (a part with a torque gain or an inertia factor) is given by exactly those five, the residence as its garage pull.

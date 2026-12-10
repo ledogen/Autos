@@ -16,6 +16,7 @@
 import { getCameraMode } from './camera.js'
 import { stepIgnition, seized } from './ignition.js'
 import { pad, PAD_PARAMS } from './gamepad.js'
+import { dozeRollStep } from './day-params.js'
 import { padHit } from './pad-rumble.js'   // FEAT-247
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { REV_THRESHOLD } from './drivetrain.js'
@@ -79,6 +80,8 @@ export function setThrottleCut (on) { _throttleCut = on }
 // Same module-flag shape as _launchHold above. Default 1 ⇒ provably inert: every use below is a
 // multiply by 1, so headless gates (which never construct DaySystem) see identical vehicle input.
 let _controlAtten = 1
+// FEAT-374 (DEC-660): the throttle alone follows the attenuation down over DAY_PARAMS.dozeRollS (dozeRollStep), 1 when no doze.
+let _throttleAtten = 1
 export function setControlAttenuation (f) { _controlAtten = Math.max(0, Math.min(1, Number(f) || 0)) }
 // Drowsy steering (owner 2026-10-21): from the sleepy band down, the wheel turns slower — the key
 // accumulation rate and the pad slew both scale by this. Unlike _controlAtten it never drops an
@@ -182,8 +185,9 @@ export function updateVehicle (vehicleState, params, dt) {
   // _controlAtten is 1 except during a story-mode doze, when it is 0 (see setControlAttenuation).
   // FEAT-125: while the pad drives (gamepad.js, last-moved wins) the triggers ARE the pedals.
   const ai          = _auto
+  _throttleAtten = dozeRollStep(_throttleAtten, _controlAtten, dt)
   const padDrives   = !ai && !freecamActive && pad.active
-  const rawThrottle = _throttleCut ? 0 : (ai ? ai.throttle : padDrives ? pad.throttle : (!freecamActive && keys.w) ? 1 : 0) * _controlAtten
+  const rawThrottle = _throttleCut ? 0 : (ai ? ai.throttle : padDrives ? pad.throttle : (!freecamActive && keys.w) ? 1 : 0) * _throttleAtten
   const rawBrake    = (ai ? ai.brake : padDrives ? pad.brake    : (!freecamActive && keys.s) ? 1 : 0) * _controlAtten
   // FEAT-33: asking for throttle on a dead engine raises a one-shot the HUD turns into "hold I to
   // start the truck" (story mode seats you in a dead truck; free roam hands you a running one, so

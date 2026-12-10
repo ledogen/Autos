@@ -1,6 +1,6 @@
 ---
 id: DEC-487
-status: standing
+status: superseded
 decided: 2026-11-24
 area: economy
 governs: FEAT-230, data/shop-stock.js, Rucksack, shop price

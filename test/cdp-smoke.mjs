@@ -767,6 +767,7 @@ const STEPS = [
     // carrying its data-act is the same press.
     await js(`(() => { window.__damage.set('oil', 0.5); window.__econ.money = 500
       const b = document.createElement('button'); b.dataset.act = 'oil'; document.getElementById('svc-screen').appendChild(b); b.click(); b.remove() })()`)
+    check(await until(() => js('[...document.querySelectorAll("#energy-meter .sc-ghost")].every(g => g.checkVisibility())'), 2000), 'FEAT-372: the energy and hunger ghost pointers show with a job in the cart')
     await js('document.querySelector("#svc-screen [data-act=checkout]")?.click()')
     check(await js('window.__econ.money') < 500, 'runlog: the oil change did not check out')
     await tap('Escape')
@@ -788,6 +789,15 @@ const STEPS = [
     // The real one-file log through tools/run-log-summary.mjs (BUG-199's header handling x FEAT-69's SHOP TIME block).
     const { events, bad } = parseLines(await js('window.__rlText')), rep = report(summarize(events), bad)
     check(!bad && /Oil change/.test(rep) && /SHOP TIME[^\n]*\n  day \d+: maintenance (?!0\.00)/.test(rep), `runlog: the summary of the real log lacks the oil change or its shop time:\n${rep}`)
+    // FEAT-376 (DEC-659): "Save log now" keeps the parts (the end file stays whole), a save & exit downloads nothing (no step leaves the run; main.js has no download call there), the run's end downloads the whole run once and clears it.
+    check(await js('window.__runLog.stored') !== 'nothing stored', 'runlog: "Save log now" emptied the store (FEAT-376: only the run end clears it)')
+    const series = await js('window.__runLog.series()')
+    check(/^[\dT-]+Z\|6$/.test(series), `runlog: the run's series key is ${series}`)
+    await js('window.__autosave(); void 0')
+    check(await js('JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /run/i.test(k) && localStorage.getItem(k).includes("\\"runLog\\""))) ?? "{}")?.data?.runLog') === series, 'runlog: the save does not name the log series')
+    await js('void window.__runLog.saveNow(true)')
+    await until(() => js('window.__rlSaved.length > 1'), 3000)
+    check(await js('window.__runLog.stored') === 'nothing stored', 'runlog: the run-end download did not clear the store')
     await js('HTMLAnchorElement.prototype.click = window.__rlClick; delete window.__rlSaved; delete window.__rlText')
   }],
   ['camp', async () => {
@@ -1268,7 +1278,9 @@ const STEPS = [
     const dl0 = await js('window.__rlSaved.length')
     await js('document.getElementById("pm-save").click()')
     check(await until(() => js('document.getElementById("mm-continue").offsetParent !== null'), 5000), 'no continue button after save & exit')
-    check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), 'save & exit did not download exactly one run log (DEC-481)')
+    // FEAT-376 (DEC-659, superseding DEC-481): save & exit keeps the log with the save and downloads nothing
+    await sleep(1500)
+    check(await js(`window.__rlSaved.length === ${dl0}`), `save & exit downloaded a run log (DEC-659: the log stays with the save until the run's end): ${await js('window.__rlSaved.length') - dl0}`)
     await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6` })
     check(await until(() => js('window.__rsReady === true && document.getElementById("mm-continue")?.offsetParent != null'), 30000, 250), 'no continue button after the reload')
     await js('document.getElementById("mm-continue").click()')
@@ -1760,11 +1772,13 @@ const STEPS = [
     check(await money() === m0 && await day('_fedUntilH') === fed0 && await day('clockH()') === h0, 'a discarded dinner meal charged, ate or ran the clock')
     await js('window.__day()._fedUntilH = window.__day().clockH() - 1')
     await js(`${row('Dinner meal')}.click()`); await sleep(200)
+    // FEAT-373: the price is the shop's (item price x the day tier), so take it from the row, not a pinned $4
+    const dinnerPrice = +(await js(`(${row('Dinner meal')}.textContent.match(/[$]([0-9.]+)/) || [])[1]`))
     await click('#svc-screen .sv-kids [data-act=eat]')
     await click('#svc-screen [data-act=checkout]')
     await sleep(300)
     const dh = (await day('clockH()')) - h0
-    check(Math.abs(m0 - await money() - 4) < 0.005, `the dinner meal took $${(m0 - await money()).toFixed(2)}, not $4`)
+    check(dinnerPrice > 0 && Math.abs(m0 - await money() - dinnerPrice) < 0.005, `the dinner meal took $${(m0 - await money()).toFixed(2)}, not its listed $${dinnerPrice}`)
     check(Math.abs(dh - 0.5) < 0.02, `the dinner meal ran ${(dh * 60).toFixed(1)} min, not 30`)
     check(Math.abs(await held() - 8) < 0.02, `the dinner meal holds hunger ${(await held()).toFixed(2)} h, not 8`)
     check(await js('window.__inv.list().length') === i0, 'the dinner meal was stowed in the inventory')
@@ -2727,6 +2741,47 @@ const STEPS = [
     check(await until(() => js(`window.__rlSaved.length === ${dl0 + 1}`), 4000), '"end run": the run log did not download exactly one file (DEC-481)')
     check(await until(() => js('document.getElementById("main-menu").style.display === "flex"'), 3000) && !await saved(), '"end run": no main menu, or the save outlived the run')
   }],
+  ['menuWin', async () => {
+    // BUG-318: after a win the menu world (FEAT-365, the pinned seed: a plain URL) shows the boss's kit in the bed (the owner's
+    // easter egg), drops none of its bed rocks onto it, and the parked truck holds still; the next game starts without the kit.
+    await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html` })
+    const mw = () => js('window.__menuWorld?.()')
+    check(await until(async () => (await mw())?.shown, 120000, 250), 'the menu world never showed')
+    await js(`(() => { const A = HTMLAnchorElement.prototype, click = A.click   // the run log's download at "end run" (as the endings step)
+      A.click = function () { if (!this.download?.startsWith('autos-run-')) click.call(this) } })()`)
+    await js('window.__settings.playedBefore = true')   // one hold skips the tutorial offer
+    await js('document.getElementById("mm-new").click()')
+    await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')
+    const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on")'
+    check(await until(() => js(live), 45000, 250), 'the run never went live (45 s × load)')
+    await skipAndReadLarry()
+    await js('window.__bossLoad()')   // what taking the boss run straps
+    check(await until(() => js('window.__cargo().freight?.key === "expeditionLoad"'), 5000), 'the boss load never strapped')
+    await js('window.__bossComplete()')
+    check(await until(() => js('document.getElementById("run-end").style.display === "block"'), 5000), 'no win card')
+    await js('document.getElementById("re-end").click()')
+    check(await until(async () => (await mw())?.shown, 120000, 250), 'the menu world never came back after the win')
+    check(await js('window.__cargo().freight?.key === "expeditionLoad"'), 'the kit did not ride into the menu after the win (the owner keeps it)')
+    // What the owner saw is the truck moving while the show holds it parked. The show moves it on purpose only in its first
+    // seconds (the 0.46 m drop onto the lift rock, the settle), all vertical; so: the truck must still stand where the show
+    // found it (a seat mid-show moved it ~1 km and handed it back running, BUG-318), and be dead still from 10 s to 20 s.
+    const showT = async () => (await mw())?.show?.t ?? 0
+    check(await until(async () => await showT() > 10, 60000, 250), 'the menu show never ran 10 s')   // past every rock's slot (2.2 + 20 × 0.2 s)
+    const s = await mw()
+    check(s.show.rocks === 0, `the show dropped ${s.show.rocks} rocks onto the kit`)
+    const a = await js('window.__car()')
+    check(await until(async () => await showT() > 20, 60000, 250), 'the menu show stalled')
+    const b = await js('window.__car()'), moved = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 1000
+    const off = Math.hypot(b.x - s.show.x0, b.z - s.show.z0), fromPlace = Math.hypot(b.x - s.place.x, b.z - s.place.z)
+    check(off < 0.25, `the truck stands ${off.toFixed(2)} m (plan) from where the show began with it (want < 0.25: no seat mid-show; the show ${fromPlace.toFixed(0)} m from the place, ${moved.toFixed(1)} mm in 10 s)`)
+    check(fromPlace < 30, `the show runs ${fromPlace.toFixed(0)} m from the menu place (want < 30: the show began on the menu seat)`)
+    check(moved < 2, `the menu truck moved ${moved.toFixed(1)} mm over 10 s of the show with the kit aboard (want < 2)`)
+    await js('document.getElementById("mm-new").click()')
+    await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')
+    check(await until(() => js('document.getElementById("main-menu").style.display === "none"'), 10000), 'the next game never left the menu')
+    check(await js('!window.__cargo().freight'), 'the next game started with the kit strapped in')
+    console.log(`  menuWin: the kit rode into the menu, no rocks on it, the show ${fromPlace.toFixed(1)} m from the place, the truck ${off.toFixed(3)} m off its start, moved ${moved.toFixed(2)} mm in 10 s; gone at the next start`)
+  }],
   ['opening', async () => {
     // FEAT-147: a new run starts PARKED AT THE BURGER JOINT, the firing's cards over a slow orbit of it with the sim held.
     // FEAT-184 (DEC-147): the intro ends on a card, play the tutorial or skip it. A later run (this browser played before,
@@ -3161,7 +3216,8 @@ const STEPS = [
     check(saidAny(/^Mom: .*plumb outta gas/) && saidAny(/^Mom: .*pull up at a pump/), `mom's call did not go on to the gas lesson: ${JSON.stringify(said.slice(-3))}`)
     { const g = said.findLastIndex(t => /pull up at a pump/.test(t))
       check(said[g + 1] !== 'Mom: <click>', `mom hung up before the fill-up (DEC-354: she stays on the line): ${JSON.stringify(said.slice(g - 2, g + 2))}`) }
-    check(await js('window.__econ.money') === 3, `the peanuts did not leave mom's $3 of gas money: $${await js('window.__econ.money')}`)
+    // DEC-306: mom tops up the bag's price in WHOLE dollars plus $3 of gas money, so the change from the bag rides on top (FEAT-373 made it $1.44)
+    { const m = await js('window.__econ.money'); check(m >= 3 && m < 4, `the peanuts did not leave mom's $3 of gas money (plus the bag's change): $${m}`) }
     const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
     await tp(pz.x, pz.z, pz.heading); await park(true)
     check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), "the station: parking at its pump opened no pump")

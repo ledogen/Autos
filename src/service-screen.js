@@ -186,6 +186,19 @@ const chip = (id) => `<span class="sv-chip" style="background-color:${rarity(id)
   + `background-image:url(assets/items/${ITEMS[id]?.thumb ?? id}.png)"></span>`
 const btn = (act, label, enabled = true, data = '', cls = '') =>
   `<button class="sv-btn${cls}" data-act="${act}" ${data}${enabled ? '' : ' disabled'}>${label}</button>`
+/** FEAT-372 [DEFAULT]: the one warning line under the cart's subtotal, only when a job leaves energy tired/exhausted or hunger
+ *  peckish/hungry (the worst two bands of each), plus any food that will spoil in its hours. `o` is DaySystem.outlookAfter,
+ *  `spoil` InventorySystem.spoilingIn. Null when nothing is bad. */
+export function outlookLine (o, spoil = []) {
+  const bad = []
+  if (o.hungerWord === 'hungry') bad.push('starving'); else if (o.hungerWord === 'peckish') bad.push('hungry')
+  if (o.energyStage === 'exhausted' || o.energyStage === 'tired') bad.push(o.energyStage)
+  const parts = []
+  if (bad.length) parts.push(`you'll come out ${bad.join(' and ')}`)
+  const n = spoil.reduce((a, s) => a + s.n, 0)
+  if (n) parts.push(`${spoil.length === 1 ? `your ${spoil[0].n > 1 ? spoil[0].n + ' ' : ''}${ITEMS[spoil[0].id].name.toLowerCase()}${spoil[0].n > 1 ? 's' : ''}` : `${n} of your foods`} will spoil`)
+  return parts.length ? parts.join(' · ') : null
+}
 const cost = (price, hours) => `${price < 0 ? '−' : ''}$${formatMoney(Math.abs(price))} · ${formatGameDuration(hours)}`   // a sale reads −$
 /** A many-socket part's button names where it goes: a corner (FL…RR) or a side (left / right). */
 const where = (sk) => /[FR][LR]$/.test(sk) ? sk.slice(-2) : { L: 'left', R: 'right' }[sk.slice(-1)]
@@ -221,11 +234,13 @@ export class ServiceScreen {
    * @param {() => void} o.openDiagnostics - Maintenance's "Vehicle Diagnostics": the V-key damage screen over this one
    * @param {(id: string|null) => void} [o.eatPreview] - FEAT-362: the shelf item under the pointer / pad highlight, or null (main.js:
    *   the hunger strip shows the post-meal level for a food, the inventory's eat hover rule, DEC-438)
+   * @param {(hours:number) => string|null} [o.outlook] - FEAT-372: the cart's hours → the hunger/energy ghosts on the run HUD and the
+   *   warning line (outlookLine) or null; called with 0 to clear them
    */
-  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {} }) {
+  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {}, outlook = () => null }) {
     this.service = service
     this.vehicleState = vehicleState
-    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview })
+    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview, outlook })
     this.isOpen = false
     this.tab = 'maint'
     this.name = ''
@@ -291,6 +306,7 @@ export class ServiceScreen {
     this.service.close()   // a cart still full here (the truck towed off) is discarded
     this.screen.classList.remove('open')
     this.eatPreview(this._eatId = null)
+    this.outlook(0)
     if (!this.store) this.onView(false)
   }
 
@@ -450,13 +466,14 @@ export class ServiceScreen {
    *  the two ways out of it. Short of the wallet, checkout waits (adding never does). Returns [the lines, the foot]. */
   _cart () {
     const s = this.service
-    if (!s.cart.length) return ['', '']
-    const t = s.total(), short = s.short()
+    if (!s.cart.length) { this.outlook(0); return ['', ''] }
+    const t = s.total(), short = s.short(), warn = this.outlook(t.hours)
     return [`<div class="sv-slot"><div class="sv-slothead">Cart <span class="sv-desc">· paid and done at checkout</span></div>`
       + s.cart.map((l, j) => `<div class="sv-row"><span class="sv-name">${l.label}</span><span class="sv-cost">${cost(l.price - l.earn, l.hours)}</span>`
         + btn('unqueue', '×', true, `data-line="${j}" title="take it out"`) + `</div>`).join('')
       + (this.note ? dim(`${this.note} more came out with it: ${this.note > 1 ? 'they' : 'it'} needed it.`) : '') + `</div>`,
       `<div class="sv-foot"><div class="sv-row"><span class="sv-name">Subtotal</span><span class="sv-cost sv-total">${cost(t.price, t.hours)}</span></div>`
+      + (warn ? `<div class="sv-flat">${warn}</div>` : '')
       + (short > 0 ? `<div class="sv-flat">$${formatMoney(short)} short</div>` : '')
       + (this.leaving && this.msg ? `<div class="sv-desc">Check out or discard before you leave.</div>` : '')
       + `<div class="sv-row"><span class="sv-acts">${btn('discard', 'discard', true, '', ' bad')}${btn('checkout', 'check out', short <= 0, '', ' ok')}</span></div></div>`]

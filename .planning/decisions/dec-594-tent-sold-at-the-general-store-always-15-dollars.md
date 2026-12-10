@@ -1,6 +1,6 @@
 ---
 id: DEC-594
-status: standing
+status: superseded
 decided: 2026-12-02
 area: economy
 governs: FEAT-121, general store, tent, camp gear, shop shelf
