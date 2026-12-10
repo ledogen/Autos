@@ -76,7 +76,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-dock { z-index: 96; }
 /* …only the readouts: the icon column (park badge, hold-B hint) and the start-the-truck hint are off; the card has its own Back. */
 body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen.open.store) #ignition-hint { display: none !important; }
 #svc-screen .sv-card { pointer-events: auto; background: var(--card-bg); border: 1px solid var(--line-card);
-  padding: 12px 16px 14px; width: min(800px, calc(100vw - 32px)); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
+  padding: 12px 16px 14px; width: min(860px, calc(100vw - 32px)); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
   display: flex; flex-direction: column; }
 /* FEAT-288 P3b: max-height in %, not vh — under Big's zoom (FEAT-248) a vh is zoomed with the card, so 100vh ran 1.5 screens
    tall and the wallet, the cart's check out and back fell off a short screen; % of the full-height screen box stays one. */
@@ -89,7 +89,9 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 /* FEAT-384: the cart is a column beside the list, always in view (its lines scroll, its subtotal and checkout stay on its foot). */
 #svc-screen .sv-cols { display: flex; gap: 14px; min-height: 0; flex: 1 1 auto; }
 #svc-screen .sv-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-#svc-screen .sv-side { flex: 0 0 250px; display: flex; flex-direction: column; min-height: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+#svc-screen .sv-side { flex: 0 0 310px; display: flex; flex-direction: column; min-height: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+#svc-screen .sv-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#svc-screen .sv-side .sv-cost { width: auto; }
 #svc-screen .sv-cartlines { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; flex: 1 1 auto; }
 @media (max-width: 700px) { #svc-screen .sv-cols { flex-direction: column; } #svc-screen .sv-side { flex: 0 0 auto; max-height: 40%; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
@@ -433,6 +435,19 @@ export class ServiceScreen {
     this.render()
   }
 
+  /** FEAT-384: the cart's lines for DISPLAY, identical ones merged (same label, price and hours) with a count; the cart itself
+   *  stays one entry per press, so checkout and the money see every unit. `last`: the newest entry's index (× takes that one out).
+   *  A plain "Buy <item>" drops its verb: the cart is what you are buying. */
+  _cartGroups () {
+    const out = new Map()
+    this.service.cart.forEach((l, j) => {
+      const k = `${l.label}|${l.price - l.earn}|${l.hours}`, g = out.get(k) ?? { label: l.label, name: l.label.replace(/^Buy (?!.* · )/, ''), n: 0, price: 0, hours: 0 }
+      g.n++; g.price += l.price - l.earn; g.hours += l.hours; g.last = j
+      out.set(k, g)
+    })
+    return [...out.values()]
+  }
+
   /** FEAT-384 (quick add): after Add to cart the row stays open, so the next press adds another. A one-off item that sold
    *  out (the shelf slot is empty now) has no row left to hold open: the open path is dropped, never left to re-open on a new roll. */
   _keepOpen (b) { if (!this.service.stock()[+b.dataset.slot]) this.path = [] }
@@ -491,8 +506,9 @@ export class ServiceScreen {
     if (!s.cart.length) { this.outlook(0); return [`<div class="sv-slot"><div class="sv-slothead">Cart</div>${dim('Nothing yet.')}</div>`, ''] }
     const t = s.total(), short = s.short(), warn = this.outlook(t.hours)
     return [`<div class="sv-slot"><div class="sv-slothead">Cart <span class="sv-desc">· paid and done at checkout</span></div>`
-      + s.cart.map((l, j) => `<div class="sv-row"><span class="sv-name">${l.label}</span><span class="sv-cost">${cost(l.price - l.earn, l.hours)}</span>`
-        + btn('unqueue', '×', true, `data-line="${j}" title="take it out"`) + `</div>`).join('')
+      + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name sv-clip" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
+        + `<span class="sv-cost">${cost(g.price, g.hours)}</span>`
+        + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`).join('')
       + (this.note ? dim(`${this.note} more came out with it: ${this.note > 1 ? 'they' : 'it'} needed it.`) : '') + `</div>`,
       `<div class="sv-foot"><div class="sv-row"><span class="sv-name">Subtotal</span><span class="sv-cost sv-total">${cost(t.price, t.hours)}</span></div>`
       + (warn ? `<div class="sv-flat">${warn}</div>` : '')

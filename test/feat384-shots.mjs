@@ -62,13 +62,18 @@ try {
   // (a) three Enter presses.
   for (let i = 0; i < 3; i++) await tap('Enter')
   await sleep(300)
-  check(await cartN() === 3, `three Enter presses put 3 lines in the cart (${await cartN()})`)
+  const lines = () => js('[...document.querySelectorAll("#svc-screen .sv-cartlines .sv-row .sv-name")].map(n => n.textContent)')
+  check(JSON.stringify(await lines()).includes('×3') && await cartN() === 1, `three Enter presses show ONE cart line x3 (${JSON.stringify(await lines())})`)
+  check(await js('document.querySelector("#svc-screen .sv-cartlines .sv-row").offsetHeight < 30'), 'the cart line is one row tall')
   check(await js(`!!document.querySelector('${ADD}')`), 'the row is still open after Add')
   f = await focus(); check(f && /stow|eat/.test(f.act ?? ''), `the highlight is still on Add: ${JSON.stringify(f)}`)
   const at = await js(`(() => { const r = document.querySelector('${ADD}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
   for (const type of ['mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
   await sleep(300)
-  check(await cartN() === 4, `a real mouse click adds a 4th (${await cartN()})`)
+  check(/×4/.test((await lines())[0] ?? ''), `a real mouse click makes it x4 (${JSON.stringify(await lines())})`)
+  await js('document.querySelector("#svc-screen [data-act=unqueue]").click()'); await sleep(300)
+  check(/×3/.test((await lines())[0] ?? '') && await cartN() === 1, `x takes ONE out: x3 (${JSON.stringify(await lines())})`)
+  await js(`document.querySelector('${ADD}').click()`); await sleep(300)   // back to x4
   // (b) the cart column and Check out are on screen, nothing scrolled.
   const onScreen = (ui) => js(`(() => { const q = (s) => document.querySelector('#svc-screen ' + s)?.getBoundingClientRect()
     const rs = { side: q('.sv-side'), checkout: q('[data-act=checkout]'), back: q('.card-back') }
@@ -86,7 +91,7 @@ try {
   await tap('ArrowLeft')
   // (d) over budget: adding never blocks, checkout does (DEC-165).
   await js('window.__econ.money = 0'); await tap('Enter'); await sleep(300)
-  check(await cartN() === 5, `over budget, Add still adds (${await cartN()})`)
+  check(/×5/.test((await lines())[0] ?? ''), `over budget, Add still adds (${JSON.stringify(await lines())})`)
   check(await js('document.querySelector("#svc-screen [data-act=checkout]").disabled'), 'over budget, Check out is disabled')
   await js('window.__econ.money = 500')
   await js('__applyUiScale(140)'); await sleep(600)
