@@ -65,6 +65,10 @@ for (const s of seeds) {
             ribOff = Math.max(ribOff, Math.abs(p[i + 1] - LIFT - terrain.analyticHeight(p[i], p[i + 2])))
         }
         if (ribOff > 1e-3) fail(s, q, `ribbon off the carved ground by ${ribOff.toFixed(4)} m`)   // 1 mm: Float32 positions
+        // FEAT-383: one edge distance per vertex, ≥ 0, zero on the outline and wider than the 0.5 m dither band inside
+        const e = rib.edge
+        if (e.length * 3 !== rib.positions.length || !e.every(x => x >= 0) || Math.min(...e) !== 0 || Math.max(...e) < 0.5)
+            fail(s, q, `edge distances wrong (n ${e.length}, min ${Math.min(...e)}, max ${Math.max(...e)})`)
 
         // 2 + 3. steps, grade, tilt per mouth
         let stepRoad = 0, stepPad = 0, stepLot = 0, grade = 0, tilt = 0, roadGrade = 0

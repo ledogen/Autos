@@ -3830,10 +3830,11 @@ function _rebuildPoiMarkers () {
       g.setAttribute('position', new THREE.BufferAttribute(rib.positions, 3))
       g.setAttribute('color', new THREE.BufferAttribute(col, 3))
       g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
+      g.setAttribute('aEdge', new THREE.BufferAttribute(rib.edge, 1))   // FEAT-383: drawing only, the collider reads position + index
       g.setIndex(new THREE.BufferAttribute(rib.indices, 1))
       g.computeVertexNormals()
       g.userData.colliderSurfaceOnly = true
-      const m = new THREE.Mesh(g, terrainSystem.boreFloorMaterial)
+      const m = new THREE.Mesh(g, terrainSystem.driveMaterial)   // FEAT-383: the bore floor's gravel + the edge dither
       m.receiveShadow = true
       yard.add(m)
       _driveGeos.push(g)

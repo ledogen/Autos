@@ -768,6 +768,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   lookFolder.add(params, 'terrainUnderRockGreen', 0, 1, 0.05).name('Under-rock green amount').onChange(v => _setU('uUnderRockGreen', v))
   lookFolder.add(params, 'terrainBiomeDither', 0, 1, 0.05).name('Biome dither').onChange(v => _setU('uBiomeDither.x', v))
   lookFolder.add(params, 'terrainBiomeDitherFreq', 0.02, 0.5, 0.01).name('Biome dither freq (1/m)').onChange(v => _setU('uBiomeDither.y', v))
+  // FEAT-383: the driveway's edge dither lives on its own material (terrain.js driveMaterial), not the shared uniforms.
+  const _driveEdge = () => window.__terrain?.()?.driveEdge?.value
+  lookFolder.add(params, 'driveEdgeBand', 0, 1.5, 0.05).name('Driveway edge dither (m)').onChange(v => { const e = _driveEdge(); if (e) e.x = v })
+  lookFolder.add(params, 'driveEdgeCell', 0, 0.3, 0.01).name('Driveway dither cell (m, 0=px)').onChange(v => { const e = _driveEdge(); if (e) e.y = v })
   lookFolder.add(params, 'terrainRockGreenSlopeLo', 0, 1, 0.01).name('Rock green: bare from slope').onChange(v => _setU('uRockGreenSlope.x', v))
   lookFolder.add(params, 'terrainRockGreenSlopeHi', 0, 1, 0.01).name('Rock green: bare by slope').onChange(v => _setU('uRockGreenSlope.y', v))
   lookFolder.add(params, 'terrainTexBlendDepth', 0.02, 1.0, 0.02).name('Surface blend depth').onChange(v => _setU('uSurfDepth', v))

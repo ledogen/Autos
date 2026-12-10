@@ -237,23 +237,27 @@ export class TerrainSystem {
             // A/B lever (owner 2026-09-24): 0 skips the whole FEAT-84 block — six texture taps,
             // the blend, the splotch lattices — leaving the FEAT-05 flat palette + fbm mottle.
             uSurfOn:          { value: params.terrainTexEnabled === false ? 0 : 1 },
+            // FEAT-383: the driveway's edge dither (x = band m, y = cell m; 0 = screen pixels). OFF here: only
+            // driveMaterial (below) carries a live one, so the terrain and the bore floor never discard by it.
+            uDriveEdge:       { value: new THREE.Vector2() },
         }
         this._syncSurfacePalette()
         this._material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, this._terrainUniforms)
             addWorldVaryings(shader)
             // FEAT-84: the per-vertex surface weights ride to the fragment as a varying.
-            shader.vertexShader = 'attribute vec4 aSurf;\nvarying vec4 vSurf;\n' + shader.vertexShader
+            // FEAT-383: aEdge, the driveway's distance to its outline (main.js); the terrain has none and never reads it.
+            shader.vertexShader = 'attribute vec4 aSurf;\nvarying vec4 vSurf;\nattribute float aEdge;\nvarying float vEdge;\n' + shader.vertexShader
             shader.vertexShader = shader.vertexShader.replace(
                 '#include <begin_vertex>',
-                '#include <begin_vertex>\n  vSurf = aSurf;'
+                '#include <begin_vertex>\n  vSurf = aSurf;\n  vEdge = aEdge;'
             )
             shader.fragmentShader = 'uniform float uDetailScale, uNoiseScale, uMottle, uBump, uCliffLo, uCliffHi, uTreeLo, uTreeHi;\n' +
                 'uniform sampler2D uSurfAlbG, uSurfNrmG, uSurfAlbD, uSurfNrmD, uSurfAlbR, uSurfNrmR;\n' +
                 'uniform vec3 uSurfScale, uSurfAlbW; uniform float uSurfDepth, uSurfNormal;\n' +
                 'uniform float uUnderRockGreen, uSurfOn, uRockSparsity, uDirtRockFloor, uDirtPebbleGrey; uniform vec2 uRockGreenSlope, uBiomeDither;\n' +
                 'uniform vec3 uColGrass, uColDirt, uColRock, uRockGapGreen;\n' +
-                'varying vec4 vSurf;\n' +
+                'varying vec4 vSurf;\nvarying float vEdge;\nuniform vec2 uDriveEdge;\n' +
                 // FEAT-84: blended tangent-space normal (xy), written at <color_fragment> where the
                 // blend weights are computed, consumed at <normal_fragment_begin> (separate scope).
                 'vec2 tsNrm = vec2(0.0); vec3 tsNrmSide = vec3(0.0);\n' +
@@ -291,6 +295,15 @@ export class TerrainSystem {
                     // the two showed as a ragged gravel shelf over it inside the mouth. The cap
                     // above (ta < −1.2) is what keeps the ground just outside the mouth now.
                     if (tq.y > ${(-TUNNEL_CUT_FLOOR).toFixed(3)} && dot(tq, tq) < tr * tr) discard;
+                }
+                // FEAT-383: the driveway's outer band dissolves into the ground under it — each cell (uDriveEdge.y m of
+                // ground, so a whole stone stays or goes and the pattern holds still as the camera moves; 0 = screen
+                // pixels) is cut while its hash is above the distance's share of the band. Opaque: no sorting.
+                if (uDriveEdge.x > 0.0) {
+                    vec2 de_c = uDriveEdge.y > 0.0 ? floor(vWorldPos.xz / uDriveEdge.y) : floor(gl_FragCoord.xy);
+                    vec3 de_p = fract(de_c.xyx * 0.1031);
+                    de_p += dot(de_p, de_p.yzx + 33.33);
+                    if (vEdge < uDriveEdge.x * fract((de_p.x + de_p.y) * de_p.z)) discard;
                 }`
             )
             // Albedo mottle (after vColor is folded into diffuseColor).
@@ -538,6 +551,15 @@ export class TerrainSystem {
             shader.uniforms.uBoreSunGate = { value: 1 }   // BUG-259: no sun deep in the bore
         }
         this.boreFloorMaterial.customProgramCacheKey = this._material.customProgramCacheKey
+        // FEAT-383: the POI driveway's sibling — the bore floor's (it wears the same cut gravel, BUG-112) plus a live edge
+        // dither. Same program, so no compile and no draw call of its own; driveEdge is the live uniform (debug panel).
+        this.driveEdge = { value: new THREE.Vector2(params.driveEdgeBand ?? 0.5, params.driveEdgeCell ?? 0.1) }
+        this.driveMaterial = this._material.clone()
+        this.driveMaterial.onBeforeCompile = (shader, renderer) => {
+            this.boreFloorMaterial.onBeforeCompile(shader, renderer)
+            shader.uniforms.uDriveEdge = this.driveEdge
+        }
+        this.driveMaterial.customProgramCacheKey = this._material.customProgramCacheKey
 
         // PERF-19.2: spawn a small POOL of identical workers (was a single worker). The
         // ready→ring-complete fill is bound by the SERIAL per-chunk `generate` cadence, not the
