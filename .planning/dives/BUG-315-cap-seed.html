@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BUG-315: the earthwork cap and the tutorial seed</title>
+<h1>BUG-315: how deep a set-back may dig, and which seed the tutorial uses</h1>
+<p>The set-back rebuild is live on 8002 (DEC-673). Every candidate site now searches for a set-back: 3 to 8 m back, a slide of
+up to 4 m along the road, and the pad angled 0, ±15 or ±30°. POIs then re-pick from the bigger pool. Two calls are left. The
+first is how much earthwork a set-back may use: the cap is still 3 m. The second is the tutorial seed: the re-pick moved the old
+one's POIs, so it runs provisionally on 3086786342.</p>
+
+<h2>1. The earthwork cap</h2>
+<p>The cap is the deepest cut or fill a pad may need. Past it, the site keeps a lay-by. The numbers below are over the same 12
+seeds and 312 POIs, measured with the search on. "Coverage lay-bys" counts the gas pumps and auto shops, which are placed for
+map coverage, so they cannot simply move to a better site.</p>
+<table>
+<tr><th>cap</th><th>lay-bys left</th><th>valid sites in the pool</th><th>pads angled</th><th>coverage lay-bys</th><th>POI build, median per region</th></tr>
+<tr><td>3 m (today)</td><td>155</td><td>1025</td><td>53</td><td>38 of 72</td><td>1.74 s</td></tr>
+<tr><td>3.5 m</td><td>124</td><td>1092</td><td>58</td><td>30 of 72</td><td>2.16 s</td></tr>
+<tr><td>4 m</td><td>91</td><td>1170</td><td>59</td><td>16 of 72</td><td>2.56 s</td></tr>
+<tr><td>5 m</td><td>25</td><td>1366</td><td>58</td><td>4 of 72</td><td>3.20 s</td></tr>
+</table>
+<p>The build time is a one-off at story entry, behind the loading screen. It never hitches play. The cap always binds: the worst
+cut and the worst fill each cap adds sit right at that cap. So the pictures below are the worst case at each step, not a typical
+site.</p>
+
+<h3>Today, 3 m: two of the worst pads now (from the jank census)</h3>
+<p><img src="BUG-315-cap-seed-c3-jank1.png" alt="Bait shop on a 2.8 m cut, bank 47 degrees"> <img src="BUG-315-cap-seed-c3-jank2.png" alt="Clinic on a 2.9 m cut, pad angled -15 degrees"></p>
+
+<h3>3.5 m: the worst fill it adds (3.49 m, a trailer home)</h3>
+<p><img src="BUG-315-cap-seed-c35-fill1.png" alt="Trailer home on a 3.49 m fill, from above"> <img src="BUG-315-cap-seed-c35-fill1-road.png" alt="The same, from the road"></p>
+<p>The 3.5 m sheet has only this one site. The other three worst sites at this cap are on seed 992809375, and they did not come
+up in the browser's world for that seed.</p>
+
+<h3>4 m: the worst it adds (a 3.97 m cut at a school, a 4.00 m fill at a general store angled 15°, a 3.99 m fill at an auto shop)</h3>
+<p><img src="BUG-315-cap-seed-c4-cut2.png" alt="School on a 3.97 m cut"> <img src="BUG-315-cap-seed-c4-fill1.png" alt="General store on a 4.00 m fill, angled 15 degrees"> <img src="BUG-315-cap-seed-c4-fill2.png" alt="Auto shop on a 3.99 m fill"></p>
+
+<h3>5 m: the worst it adds (5.00 m cuts at a trailer and a winnebago, 5.00 m fills at a broken car and the same winnebago)</h3>
+<p><img src="BUG-315-cap-seed-c5-cut1.png" alt="Trailer on a 5.00 m cut"> <img src="BUG-315-cap-seed-c5-cut2.png" alt="Winnebago on a 5.00 m cut"> <img src="BUG-315-cap-seed-c5-fill1.png" alt="Broken car on a 5.00 m fill"> <img src="BUG-315-cap-seed-c5-fill2.png" alt="Winnebago on a 5.00 m fill"></p>
+<p>My read: to me, even the worst 4 m and 5 m sites still read as a dug-in lot, so looks do not decide this. Load time and
+lay-bys do. 4 m cuts the coverage lay-bys from 38 to 16 for 0.8 s more load. 5 m takes them to 4 for 1.5 s more. Lay-bys are not
+a fault: you said they suit flat stores and gas stations. So 4 m is the knee: it gets most of the gain for about half the
+load-time cost.</p>
+<dive-q id="cap" options="4 m (recommended) | 3.5 m | 5 m | keep 3 m"></dive-q>
+
+<h2>2. The tutorial seed</h2>
+<p>All three candidates play the whole tutorial. The route numbers are measured along the driven tutorial. "Green" uses the
+game's own green-ground rule, read 30 m either side of the road, the same way DEC-351's search measured it. DEC-344 asked for
+lower, greener, more open ground for the first impression.</p>
+<table>
+<tr><th>seed</th><th>mean height</th><th>green (mean / share ≥ 0.5)</th><th>trees per km</th><th>day</th><th>longest leg</th><th>hard driving</th><th>steepest climb</th><th>sun at 7 am (joint / mom's)</th></tr>
+<tr><td>3086786342 (provisional)</td><td>131 m</td><td>19 % / 16 %</td><td>139</td><td>7.06 km</td><td>2.53 km</td><td>870 m</td><td>23.6 %</td><td>behind a ridge / behind a ridge</td></tr>
+<tr><td>3260616168</td><td>121 m</td><td>21 % / 21 %</td><td>106</td><td>12.69 km</td><td>3.14 km</td><td>560 m</td><td>23.8 %</td><td>behind a ridge / behind a ridge</td></tr>
+<tr><td>3887975896</td><td>165 m</td><td>10 % / 7 %</td><td>141</td><td>10.37 km</td><td>2.26 km</td><td>1590 m</td><td>26.2 %</td><td>clear / behind a ridge</td></tr>
+<tr><td>2557780911 (the old one, no longer plays)</td><td>137 m</td><td>15 % / 11 %</td><td>140</td><td></td><td></td><td></td><td></td><td>clear / clear</td></tr>
+</table>
+<p>None of the three shows the sunrise from mom's door. All three are less green than DEC-351's 35 %, but that was measured
+before the ridges were rounded (DEC-513).</p>
+
+<h3>The burger joint at the firing (the game's first view)</h3>
+<p><img src="BUG-315-cap-seed-s3086786342-firing.png" alt="3086786342: the joint in shade on a gravelly hillside"> <img src="BUG-315-cap-seed-s3260616168-firing.png" alt="3260616168: the joint lit, birch trees and grass behind"> <img src="BUG-315-cap-seed-s3887975896-firing.png" alt="3887975896: the joint on a bare rise, fog behind"></p>
+<p>Left to right: 3086786342, 3260616168, 3887975896. The provisional seed's first view is the joint in shade on a gravelly
+slope, which is what DEC-344 complained about. 3260616168 is the greenest and best lit. 3887975896 is high, bare and foggy.</p>
+
+<h3>Above mom's house and the road out</h3>
+<p><img src="BUG-315-cap-seed-s3086786342-mom-high.png" alt="3086786342 from above mom's"> <img src="BUG-315-cap-seed-s3260616168-mom-high.png" alt="3260616168 from above mom's"> <img src="BUG-315-cap-seed-s3887975896-mom-high.png" alt="3887975896 from above mom's"></p>
+<p>My read: 3260616168 makes the best first impression: lowest ground, greenest, and the least hard driving. Its cost is a
+longer day: 12.7 km against 7.1 km, with a 3.1 km longest leg. If the long day bothers you, the alternative is a fresh search
+that weights greenness and morning sun, not only distance.</p>
+<dive-q id="seed" options="3260616168 (recommended) | keep 3086786342 | 3887975896 | search again, weighting green ground and the sunrise"></dive-q>
+
+<h2>3. Anything this misses</h2>
+<dive-q id="misses"></dive-q>
+
+<script src="/dive.js"></script>
