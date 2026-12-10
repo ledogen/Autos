@@ -1580,6 +1580,13 @@
     /* The top row: "hold" over the B glyph; in the list it reads Close menu and is the default cursor (DEC-570). */
     #hud-icons > #hud-b-hint { height: 40px; }   /* "hold" over the glyph needs its 4 px of air; the symbol rows are 36 */
     body.story-run #hud-b-hint { display: flex; }   /* the Close menu row is a story run's (hud-menu.js); elsewhere it shows with a pad (body.pad-on) */
+    /* FEAT-385: shut, the "hold B" row is the TAIL of an arrow: a head left of the column, pointing where the list opens. Drawn like the column (paper fill, ink edge) so it reads on any
+       ground: an ink triangle (44 tall) behind a paper one (40 tall, the row's height) whose base covers the column's 2 px left border, so head and row are one shape.
+       Both pseudo-elements are free while the list is shut (the words' ::after only exists open). Nothing between here and the body clips (no overflow/contain on the dock). */
+    :is(body.story-run, body.pad-on):not(.hud-menu-on, .hud-list) #hud-b-hint::before { content: ''; position: absolute; right: calc(100% + 2px); top: 50%; width: 22px; height: 44px; margin-top: -22px;
+      background: var(--r-ink); clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
+    :is(body.story-run, body.pad-on):not(.hud-menu-on, .hud-list) #hud-b-hint::after { content: ''; position: absolute; right: 100%; top: 50%; width: 21px; height: 40px; margin-top: -20px;
+      background: var(--r-paper); clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
     #hud-b-hint { color: var(--r-ink); font: 700 13px var(--font); letter-spacing: 0; text-transform: none; text-shadow: none; }
     #hud-b-hint #close-icon { flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 32px; height: 32px; color: var(--r-dim); font: 12px/12px var(--font); text-transform: lowercase; letter-spacing: 0; text-shadow: none; opacity: 1; }
     #close-icon :is(.kc-round, .cl-key) { box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--r-ink); color: var(--r-paper);
