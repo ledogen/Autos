@@ -113,17 +113,20 @@ function _driveEdge(d, u) {
  * FEAT-302 (DEC-498 "otherwise maybe gravel"): the driveway as a drawn ribbon, one grid per part, every vertex at
  * heightAt(x, z) + lift. heightAt is the terrain's carved height (TerrainSystem.analyticHeight), the surface the wheels
  * read, and main.js hands the SAME arrays to the physics (RoadPhysics), so what is drawn is what the truck drives on.
- * Grid ≤ 1 m (the terrain's own cell). Returns { positions: Float32Array, indices: Uint32Array } in world space, or null.
+ * Grid ≤ 1 m (the terrain's own cell). Returns { positions: Float32Array, indices: Uint32Array, edge: Float32Array } in world
+ * space, or null. FEAT-383: edge[i] is vertex i's distance (m) to the ribbon's outline, the road end excepted (the gravel butts
+ * the asphalt there): the terrain shader's dither eats the outer band of it (terrain.js uDriveEdge). Drawing only: the
+ * collider is positions + indices, untouched.
  */
 export function driveRibbon(q, heightAt, lift = 0.01) {
     const d = q.drive
     if (!d) return null
-    const v1 = -q.halfWid, pos = [], idx = []
-    const grid = (nu, nv, at) => {   // at(i/nu, j/nv) → [u, v] in the pad frame
+    const v1 = -q.halfWid, pos = [], idx = [], edge = []
+    const grid = (nu, nv, at) => {   // at(i/nu, j/nv) → [u, v, edge distance] in the pad frame
         const base = pos.length / 3, i0 = idx.length
         for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-            const [u, v] = at(i / nu, j / nv), x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v, y = heightAt(x, z)
-            pos.push(x, (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift, z)
+            const [u, v, e] = at(i / nu, j / nv), x = q.x + q.tx * u + q.nx * v, z = q.z + q.tz * u + q.nz * v, y = heightAt(x, z)
+            pos.push(x, (isFinite(y) ? y : driveAt(q, x - q.x, z - q.z).y) + lift, z); edge.push(e)
             if (i < nu && j < nv) { const k = base + j * (nu + 1) + i, k2 = k + nu + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1) }
         }
         // Face UP: the terrain material culls back faces and a Box3D mesh triangle collides from its front only. The
@@ -133,22 +136,29 @@ export function driveRibbon(q, heightAt, lift = 0.01) {
             for (let k = i0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t }
     }
     for (const p of d.parts) {
-        if (p.run) { grid(Math.ceil(p.u1 - p.u0), Math.ceil(p.v1 - p.v0), (a, b) => [p.u0 + a * (p.u1 - p.u0), p.v0 + b * (p.v1 - p.v0)]); continue }
+        if (p.run) {
+            grid(Math.ceil(p.u1 - p.u0), Math.ceil(p.v1 - p.v0), (a, b) => [p.u0 + a * (p.u1 - p.u0), p.v0 + b * (p.v1 - p.v0),
+                Math.min(Math.min(a, 1 - a) * (p.u1 - p.u0), Math.min(b, 1 - b) * (p.v1 - p.v0))])
+            continue
+        }
         // BUG-320: every column starts 5 cm off the asphalt at ITS OWN u, and reads t from that edge as driveAt does. An
         // angled pad's (or a bend's) edge runs diagonally across the mouth; rows laid from the edge at the mouth's middle
         // stopped up to (hw + flare)·tan(yaw) short of the road on one side (2.1 m on a 30° pad) and pinched the flare on the other.
         const nv = Math.ceil(p.vEnd - Math.min(...d.vs)), nu = Math.max(2, Math.ceil(2 * (p.hw + p.flare)))
         grid(nu, nv, (a, b) => {
-            let r = _driveEdge(d, p.u), u = p.u, vv = 0
+            let r = _driveEdge(d, p.u), u = p.u, vv = 0, hwT = p.hw
             for (let it = 0; it < 3; it++) {   // u depends on t (shear, flare), t on the edge at u: settle in a few steps
                 vv = r.v + 0.05 + b * (p.vEnd - r.v - 0.05)
-                const t = Math.min(1, Math.max(0, (vv - r.v) / Math.max(0.5, v1 - r.v))), hwT = p.hw + p.flare * (1 - t) * (1 - t)
+                const t = Math.min(1, Math.max(0, (vv - r.v) / Math.max(0.5, v1 - r.v)))
+                hwT = p.hw + p.flare * (1 - t) * (1 - t)
                 u = p.u + p.shear * t - hwT + 2 * hwT * a; r = _driveEdge(d, u)
             }
-            return [u, Math.max(vv, r.v + 0.05)]
+            // edge: the sides (measured along u: a 45° ramp's band is 1/√2 as wide — ponytail) and the pad end, never the road end
+            const v = Math.max(vv, r.v + 0.05)
+            return [u, v, Math.max(0, Math.min(Math.min(a, 1 - a) * 2 * hwT, p.vEnd - v))]
         })
     }
-    return { positions: Float32Array.from(pos), indices: Uint32Array.from(idx) }
+    return { positions: Float32Array.from(pos), indices: Uint32Array.from(idx), edge: Float32Array.from(edge) }
 }
 
 /**

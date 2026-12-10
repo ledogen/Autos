@@ -942,6 +942,8 @@ export const RANGER_PARAMS = {
   terrainMeadowColor: 0x034502, // owner 2026-11-28, was 0x1c270c. lush green — MEADOW basins (local lows where water collects)
   terrainCutoutColor: 0x757066,
   terrainFillColor:   0x6b5740, // dirt fill embankment / road foundation
+  driveEdgeBand: 0.5,  // m — FEAT-383: a POI driveway's outer band that dithers into the ground (0 = a hard edge)
+  driveEdgeCell: 0.1,  // m — FEAT-383: the dither's cell on the ground (a stone); 0 = screen pixels
 
   // Biome split (slope + altitude). slope = 1 - vertexNormal.y. Altitude = raw terrain world Y.
   terrainGrassSlopeMax: 0.16,  // [-] above this slope, no grass (too steep to hold meadow)
