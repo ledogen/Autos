@@ -12,10 +12,11 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-Upgrade-in-place built (DEC-672, 56baba30): the pool is sited with the set-back pinned (SITE_SETBACK), the live knobs set the
-PICKED pads back in place; at today's knobs fingerprint-world is identical to main, and no setting moves a POI (census2). BROWSER
-JOB: `tools/chrome-slot.sh node test/bug315-shots.mjs` (one folder per setting under wip/bug-315/shots/). Then the owner picks
-which knob and value; a default change re-runs poi-driveway on the converted pads.
+DEC-673 (supersedes DEC-672): the set-back is a siting OPTION at every candidate site, found by a local search (set-back
+3 / 4.67 / 6.33 / 8 m, slide 0 / ±4 m, pad angled 0 / ±15 / ±30°), ranked by earthwork + driveway grade + driveway tilt;
+POIs re-pick from the larger pool. A gas station / store on a road at or under 3.5 % grade keeps the lay-by. BROWSER JOB:
+`tools/chrome-slot.sh node test/bug315-shots.mjs --only=jank` (the census's 8 worst set-back pads). Then the owner picks the
+earthwork cap from new sheets, and the tutorial seed from the candidates (the tutorial-seed gate is red until then).
 
 ## Summary
 On the owner's run (seed 3536081374, world settings terrain 100 / POI 100 / roads 180) the gas station is not set back with a
@@ -31,15 +32,16 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 
 ## Tracker
 - [x] The station found; why it fell back, in the Log
-- [ ] The cause fixed; this seed's gas station set back with a driveway (the set-back-first ranking is dropped: owner 2026-12-09)
-- [x] Census of fallback reasons and caps (owner 2026-12-09)
-- [ ] The owner's cap pick from the sheets, and the reshuffle rule
-- [x] poi-driveway green on its seeds and this one; fingerprint diff explained
+- [x] Set-back as a siting option everywhere, with the local search and angled pads (DEC-673)
+- [x] Census of fallback reasons and caps (owner 2026-12-09); census3 (search vs before) + jank top 8
+- [ ] The owner's look at the jank sheet; the earthwork cap pick (kept at 3 m)
+- [ ] The owner's tutorial seed pick (3086786342 / 3260616168 / 3887975896); data/tutorial.js + tutorial-seed's census pins re-baselined
+- [x] poi-driveway green on its seeds and this one
 
 ## Open questions
-- Which setting (owner, from the sheets): the earthwork cap converts the most (36 / 77 / 160 / 197 of 207 lay-bys at 3.5 / 4 /
-  5 / 6 m); a steeper driveway 3 / 11 / 18 / 38 at 20 / 25 / 30 / 40 %; a longer set-back 3 / 6 at 4.5 / 6 m. The owner's station
-  (3536081374) sets back at cap 3.5 (3.46 m fill) or set-back 4.5 m.
+- The earthwork cap (owner, from new sheets): kept at 3 m. The search alone converts 207 → 155 lay-bys on 12 seeds.
+- Perf: the search makes the POI build ~4.5x dearer (median 372 → 1661 ms per region, headless). Dropping the slide or the
+  angle halves it (see the Log); the owner's call whether the yield is worth it.
 
 ## Files
 `src/poi.js` · `test/poi-driveway.mjs`
@@ -69,3 +71,16 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   picked pads after the roster and camp picks, and they are re-dressed. fingerprint-world vs main 039c73ab: ALL IDENTICAL. census2
   (wip/bug-315/census2.{log,json}): 0 POIs moved under every setting; conversions in Open questions. Shots: 556e49c2.
 - 2026-12-09 (lane c): RUN-ALL (affected by src/poi.js, serial) after 56baba30: all 43 gates green.
+
+- 2026-12-09 (lane c, DEC-673): 3ad3ae09 search + angled pad frame (driveway edges, shoulder strip `dyaw`, start seat on the
+  road frame); SITE_SETBACK / _upgradeSetback dropped. census3 (12 seeds, wip/bug-315/census3.{log,json}): lay-bys 207 → 155 of
+  312, pool 928 → 1025 sites (std 676 → 714, farm 252 → 311), 53 pads angled, 9 stations / stores kept on a flat road. Build
+  372 → 1661 ms median. 3 seeds by dimension (lay-bys 56, pool 233, 351 ms): distance only 51 / 238 / 689 ms; + slide 45 / 247 /
+  843; + angle 49 / 248 / 957; all 43 / 256 / 1537.
+- 2026-12-09 (lane c): RUN-ALL (src/poi.js, src/main.js, the two bug315 tools; serial): 49/50 gates green — FAILED: tutorial-seed.mjs
+  (the intended re-pick: the station moved, mom's pad set back so the pack lands 18.2 m off the road). story-poi, paper-scenario,
+  story-region-gates (poi-driveway, poi-headroom), poi-yard, story-start-clear green unchanged. Tutorial seed search
+  (`node test/tutorial-seed.mjs --seed=<s> --free`, 120 random seeds, wip/bug-315/tutseed/ranking.txt): 73 play; candidates
+  3086786342 (7.06 km day, longest leg 2.53 km, 870 hard m, climb 23.6 %), 3260616168 (12.69 km, 3.14 km, 560 hard m, 121 m
+  mean height), 3887975896 (10.37 km, 2.26 km, 1590 hard m). The owner picks; then data/tutorial.js and the gate's census pins.
+
