@@ -14,6 +14,13 @@
 // road under the truck: < 8 %, 8–15 %, 15–24 %, > 24 %), speeds, lateral error from its lane, time off the deck, tire
 // wear per km, the cost of one autopilot step (µs, median / worst).
 //
+// --profiles (FEAT-386): the nine driver profiles (skill × disposition, src/autopilot.js) plus today's driver (no profile)
+// over the same stretches (the seeds given, default the gate's seed and one pinned random one, --km each), then one table:
+// speeds, lateral error from its intended line, error from its LANE CENTRE in bends (R < 60 m) and in bores, time off the
+// deck, trouble (interventions, spins, rejoins, reverse-outs) and lateral g used.
+//
+//   node test/drive-ai-soak.mjs --profiles [--seed=909892992,1385724447] [--km=3]
+//
 // --gate, or run as test/drive-ai.mjs (the gate registered in test/gates.mjs): ONE fixed short drive on a gentle stretch (seed and start below),
 // 600 m: it must finish with no trouble, never off the deck, the lateral error from its lane under 3.5 m p99 (the
 // near-hairpin junction runs ~3 m wide of its lane at full lock, on the deck); then the autopilot's own
@@ -47,7 +54,8 @@ const DT = 1 / 60, SLEW = 4.8   // rad/s — PAD_PARAMS.steerSlewRate
 // The gate's stretch: seed 909892992 [DEFAULT], 600 m from the network edge nearest the origin in an 800 m region: 480 m
 // of it under 8 %, two junctions (one a near-hairpin turn taken at full lock), a short 15 % descent.
 const KM = GATE ? 0.6 : MGATE ? MKM : +arg('km', 5), RADIUS = GATE ? 800 : +arg('radius', 1500), OUT = arg('out', GATE ? null : 'wip/feat-293/soak.jsonl')
-const seeds = GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
+const PROFILES = process.argv.includes('--profiles')
+const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
 const band = g => BANDS.findIndex(b => Math.abs(g) < b)
 
@@ -66,7 +74,7 @@ function freshState (P, x, y, z, heading) {
 }
 const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
 
-async function soakSeed (seed, { box = BOX, assist = ASSIST } = {}) {
+async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = null } = {}) {
   const P = { ...RANGER_PARAMS, clutchAssist: assist }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]; P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
   let s = seed >>> 0
@@ -79,8 +87,9 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST } = {}) {
   const keep = (x, z) => Math.hypot(x, z) < RADIUS - 150
   const clutch = makeClutchAssist()
   const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep })
-  const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-  const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean) })
+  let boreNow = false   // the driver's own 4 Hz bore query, recorded (no extra road queries)
+  const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return (boreNow = !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20)) }
+  const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
   const seat = (i) => {
     const a = route.path[i], b = route.path[Math.min(i + 3, route.path.length - 1)]
     const top = w.road.sampleRoadTopY(a.x, a.z) ?? w.terr.analyticHeight(a.x, a.z)
@@ -93,7 +102,8 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST } = {}) {
   }
   seat(0)
   const rec = { seed, km: 0, buildS: +buildS.toFixed(1), bandKm: [0, 0, 0, 0], bandInt: [0, 0, 0, 0], interventions: [], manoeuvres: {}, junctions: 0,
-    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [] }
+    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], laneBend: [], laneBore: [], spins: 0, gLat: [], vMaxSeen: 0 }
+  let spinning = false
   let t = 0, lastStream = 0, settle = 1.5, prevState = 'drive'
   const simCap = KM * 1000 / 3 + 120
   const halfW = P.roadHalfWidth ?? 5
@@ -149,6 +159,16 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST } = {}) {
       if (Math.abs(ap.lat) > rec.latWorst.lat) rec.latWorst = { lat: +Math.abs(ap.lat).toFixed(2), at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), R: Math.round(ap.dbg?.rNear ?? 0), grade: +(grade * 100).toFixed(1), t: Math.round(t) }
     }
     if (Math.abs(ap.lat + ap.offset) > halfW) rec.offDeckS += DT
+    // FEAT-386: error from the lane centre (not from the line it chose: a cut bend counts), spins, lateral g
+    if (c.state === 'drive' && !ap.detouring && rec.n % 6 === 0) {
+      const e = Math.abs(ap.lat + ap.offset - ap.lane)
+      if (boreNow) rec.laneBore.push(e); else if ((ap.dbg?.rNear ?? Infinity) < 60) rec.laneBend.push(e)
+      rec.gLat.push(Math.abs(vs.angularVelocity.y * v) / 9.81)
+    }
+    const q = vs.quaternion, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+    const slip = v > 4 ? Math.acos(Math.min(1, Math.abs(vs.velocity.x * fx + vs.velocity.z * fz) / (v * Math.hypot(fx, fz)))) : 0
+    if (slip > 30 * Math.PI / 180 && !spinning) rec.spins++
+    spinning = slip > 20 * Math.PI / 180
     if (rec.n % 600 === 1) { const top = w.road.sampleRoadTopY(path[i].x, path[i].z); if (top != null) rec.yErr.push(Math.abs(top - path[i].y)) }
   }
   rec.km = +(ap.dist / 1000).toFixed(2); rec.simS = +t.toFixed(0); rec.junctions = route.junctions
@@ -174,6 +194,23 @@ if (MGATE) {
   }
   console.log(`drive-ai-manual gate: ${bad ? `${bad} FAILURE(S)` : 'PASS'}`)
   process.exit(bad ? 1 : 0)
+}
+if (PROFILES) {
+  const runs = [['today', null], ...['good', 'normal', 'bad'].flatMap(sk => ['careful', 'normal', 'reckless'].map(di => [`${sk}/${di}`, { skill: sk, disposition: di }]))]
+  const f = (x, d = 1) => x.toFixed(d)
+  console.log(`profiles over seeds ${seeds.join(', ')}, ${KM} km each`)
+  console.log('profile          mean  max km/h | line p50/p99 m | lane bend p50/p99 | lane bore p50/p99 | off-deck s | trouble (int/spin/rejoin/rev) | lat g p99/max')
+  for (const [name, prof] of runs) {
+    const rs = []
+    for (const seed of seeds) rs.push(await soakSeed(seed, { prof }))
+    const cat = k => rs.flatMap(r => r[k]), n = rs.reduce((a, r) => a + r.n, 0), vS = rs.reduce((a, r) => a + r.vSum, 0)
+    const lat = cat('lat'), bend = cat('laneBend'), bore = cat('laneBore'), g = cat('gLat')
+    const int = rs.reduce((a, r) => a + r.interventions.length, 0), spins = rs.reduce((a, r) => a + r.spins, 0)
+    const rej = rs.reduce((a, r) => a + (r.manoeuvres.rejoin ?? 0), 0), rev = rs.reduce((a, r) => a + (r.manoeuvres.reverse ?? 0), 0)
+    const why = rs.flatMap(r => r.interventions.map(i => i.why))
+    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)}     | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)}  ${rs.map(r => r.km).join('+')} km`)
+  }
+  process.exit(0)
 }
 const all = []
 for (const seed of seeds) {
