@@ -1,7 +1,7 @@
 ---
 id: FEAT-383
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-09
 source: owner, 2026-12-09 — "start some additional work to do better edge blending on the driveway they do stick out a little too much. maybe dither the edges? maybe just a crossfade is fine too."
@@ -60,3 +60,4 @@ BUG-320 (the ribbon this draws), BUG-315 (`test/bug315-shots.mjs`, the jank site
   Physics fingerprint ALL IDENTICAL to main; driveway collider positions+indices hash identical (27 ribbons). Affected gates
   (163, serial) log: CarGame/wip/feat-383/run-all.log. Shots: `tools/chrome-slot.sh node test/bug315-shots.mjs --only=jank
   --seed=3743571790 --port=<p> --out=CarGame/wip/feat-383/<before|after>` from main / this branch. Look unverified.
+- 2026-12-10: LANDED (merge 31faa7b3): dithered edge, 0.5 m band, 0.1 m ground cells. 161 gates green, physics fingerprint identical, smoke 49 steps, pad-e2e ALL OK. Before/after crop sent to the owner (wip/feat-383/edge-before-after.png); band width is a live slider, owner card feat383-band.
