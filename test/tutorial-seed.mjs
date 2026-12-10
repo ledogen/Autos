@@ -1,8 +1,8 @@
 // GATE (FEAT-184, DEC-149; FEAT-229 box 3, DEC-304..308 + DEC-320..326): THE TUTORIAL SEED STILL PLAYS ITS BEATS.
 //
-// data/tutorial.js pins one world (2557780911, the owner's pick 2026-11-28, DEC-526; criteria DEC-344, study in
-// wip/tut-r5/ of the BUG-258 worktree) for the first playthrough ever and every played tutorial (DEC-111, DEC-157). It
-// replaced 1872706826 (DEC-402: the rounded ridges, DEC-513, moved its places), which replaced 3590618618 (DEC-351:
+// data/tutorial.js pins one world (3086786342, PROVISIONAL, DEC-674 draft: BUG-315's re-pick, DEC-673, moved
+// 2557780911's places; the owner confirms or swaps it after a drive) for the first playthrough ever and every played
+// tutorial (DEC-111, DEC-157). 2557780911 (DEC-526) replaced 1872706826 (DEC-402: the rounded ridges, DEC-513, moved its places), which replaced 3590618618 (DEC-351:
 // too steep over the whole tutorial), which replaced 822480141
 // (the census pick of 2026-11-14): that route sat at the median height of 144 m, the joint at 169 m among 46 trees with the
 // 07:00 sun behind a hill, and the day ran 12.5 km. Its beats were picked off the census line, so a world-generation
@@ -43,11 +43,11 @@ import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
-// The census line for 2557780911 (wip/tut-r5/postmerge.jsonl in the BUG-258 worktree, its search.mjs walk PASS
-// 2026-11-28 on the rounded ridges with FEAT-302's driveways): places (m), road legs (km), crow distances (km).
-const AT = { joint: [-807, -188], mom: [-902, -314], larry: [371, 63], station: [273, 856], shop: [82, 697] }
-const KM = { jointMom: 0.19, momLarry: 1.67, larryStation: 1.34, stationCamp: 1.63, campMom: 2.79, campFlat: 0.27, shopMom: 1.75, momJoint: 0.19 }
-const CROW = { stationCamp: 0.98, tow: 0.81 }   // from the camp's road door
+// The census line for 3086786342 (BUG-315's search, wip/bug-315/tutseed/ in the main checkout: `--seed=3086786342 --free`
+// walked PASS 2026-12-09 after DEC-673's set-back search): places (m), road legs (km), crow distances (km).
+const AT = { joint: [62, -555], mom: [-231, -283], larry: [994, 409], station: [216, 347], shop: [-194, 290] }
+const KM = { jointMom: 0.48, momLarry: 2.48, larryStation: 0.83, stationCamp: 0.88, campMom: 2.53, campFlat: 0.27, shopMom: 1.63, momJoint: 0.48 }
+const CROW = { stationCamp: 0.82, tow: 0.98 }   // from the camp's road door
 const KMH = 50   // the wheel-time speed (§ 7)
 // main.js's own stamps and firing hour, read from its source so the gate can never hold a stale copy.
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
