@@ -64,7 +64,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *                  any bend under 80 m. The lane tapers from full above `cut` to the centre at a third of it. */
 export const SKILL = {
   good:   { look: 0.8,  react: 0,    wander: 0,     judge: 0,    bias: 1 },
-  normal: { look: 0.8,  react: 0.15, wander: 0.004, judge: 0.06, bias: 1 },
+  normal: { look: 0.8,  react: 0.08, wander: 0.003, judge: 0.05, bias: 1 },
   bad:    { look: 1.0,  react: 0.4,  wander: 0.012, judge: 0.15, bias: 1.08 },
 }
 export const DISPOSITION = {

@@ -34,9 +34,9 @@ seeded generator, so a run repeats exactly.
 | Parameter | good | normal | bad | What it does |
 |---|---|---|---|---|
 | look | 0.8 s | 0.8 s | 1.0 s | Steering look-ahead, in seconds of travel (today's is 0.8 s). Longer is a lazy, late correction that cuts the inside. (0.65 s for good was tried: it turned in later and ran 3 m wider at a junction hairpin.) |
-| react | 0 s | 0.15 s | 0.4 s | Delay between what it sees and what its hands and feet do (steer and target speed delayed together). Late braking, overshoot out of a bend. |
-| wander | 0 | 0.004 rad | 0.012 rad | Slow drift of its hands off the line it means (a random walk at the road wheel, 1.5 s memory). Wobble inside the lane. |
-| judge | ±0 | ±6 % | ±15 % | How far it misjudges the grip of each 40 m stretch, for corner speed and braking point (a fresh guess per stretch). |
+| react | 0 s | 0.08 s | 0.4 s | Delay between what it sees and what its hands and feet do (steer and target speed delayed together). Late braking, overshoot out of a bend. |
+| wander | 0 | 0.003 rad | 0.012 rad | Slow drift of its hands off the line it means (a random walk at the road wheel, 1.5 s memory). Wobble inside the lane. |
+| judge | ±0 | ±5 % | ±15 % | How far it misjudges the grip of each 40 m stretch, for corner speed and braking point (a fresh guess per stretch). |
 | bias | 1.00 | 1.00 | 1.08 | The grip it believes in over the grip it has. Bad thinks the truck grips 8 % better than it does: in too fast, brakes late. |
 
 **Disposition** (what it means to do). The budgets multiply the caller's (default kLat 0.42, kBrake 0.38 of μ·g, cruise 24 m/s):
