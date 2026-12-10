@@ -74,6 +74,8 @@ const _sameCarve = (a, b) => a === b || (!!a && !!b && a.length === b.length && 
 
 // ── TerrainSystem class ────────────────────────────────────────────────────
 
+const _NO_STALE = new Map()   // PERF-56 WORLD-07: shared empty lookup for the re-carve pass when nothing is stale (never written)
+
 export class TerrainSystem {
     /**
      * Create and start the TerrainSystem.
@@ -1255,7 +1257,7 @@ export class TerrainSystem {
             // the main thread: 25–42 ms per chunk at cpu×4, fired on every adopt that moved coverage.
             // One chunk is carried across frames in _activeRecarve; the first slice each frame is free
             // (so it always progresses), the rest runs to the shared deadline.
-            const byKey = new Map(stale.map((e) => [e.key, e]))
+            const byKey = stale.length || this._activeRecarve ? new Map(stale.map((e) => [e.key, e])) : _NO_STALE   // PERF-56 WORLD-07: nothing stale, nothing in flight → no Map (the loop breaks at once)
             let first = true
             while (recarved < maxRecarves) {
                 let job = this._activeRecarve
