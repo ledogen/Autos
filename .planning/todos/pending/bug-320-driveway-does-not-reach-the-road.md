@@ -28,7 +28,7 @@ the join on a bend uses the chord, not the road edge. Check every set-back pad: 
 - [x] Cause found on jank6: driveRibbon laid every row from the edge at the mouth's MIDDLE; on a 30° pad the edge runs diagonally, so one side stopped (hw + flare)·tan 30° = 2.1 m short and the other's flare pinched
 - [x] Fixed: ribbon columns start at their own edge (road-carve.js); edge search takes a Newton step (poi.js _driveEdges); every shape must land ≥ 1 m off the pad front and keep grade 25 % (ramps 15 %) / cross slope 15 % (or road + 2.5 %), else the next shape; _siteAt rejects a candidate whose middle mouth fails
 - [x] Headless check (poi-driveway 6): road end on the edge, gap from it, no uncovered footprint; `--census` = the 12-seed sweep
-- [ ] poi-driveway and the affected gates green (census PASS; run-all pending at the time of writing)
+- [x] poi-driveway and the affected gates green (census PASS; RUN-ALL: all 103 gates green)
 
 ## Files
 `src/poi.js` · `src/road-carve.js` · `src/road.js` · `test/poi-driveway.mjs`
