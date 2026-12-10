@@ -1,7 +1,7 @@
 ---
 id: BUG-321
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-10
 source: BUG-320 lane finding (seed 4194356868, service station @ 52,1219)
@@ -48,3 +48,4 @@ src/road.js
   refine the adjoining slice too. Repro worst 5 cm step −0.093 → −0.0013 m. Gate 8965bb66 seam walk. Fingerprint: poi + carve
   moved on the seed-6 and seed-11 story windows; network/profiles/junctions/surface/tiles/water/props identical.
   RUN-ALL --serial: all 103 gates green (tutorial-seed gate included).
+- 2026-12-10: LANDED on main ae316df9 + c9730eff. Main-check: 103 affected gates green, pad-e2e green. The smoke's one error (story: the truck is not at the seed's spawn, pad step, seed 2196035950) reproduces on main BEFORE the merge too, so it is not this change: BUG-322.
