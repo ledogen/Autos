@@ -68,3 +68,4 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - 2026-12-09 (lane c): upgrade-in-place 56baba30 (DEC-672): SITE_SETBACK pins the pool's set-back; _upgradeSetback re-sites the
   picked pads after the roster and camp picks, and they are re-dressed. fingerprint-world vs main 039c73ab: ALL IDENTICAL. census2
   (wip/bug-315/census2.{log,json}): 0 POIs moved under every setting; conversions in Open questions. Shots: 556e49c2.
+- 2026-12-09 (lane c): RUN-ALL (affected by src/poi.js, serial) after 56baba30: all 43 gates green.
