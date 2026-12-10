@@ -1,19 +1,19 @@
-// BUG-315 look (rainy-day script, not a gate): per set-back SETTING (an earthwork cap, a driveway grade, a longer set-back),
-// the worst cut and the worst fill it adds to the world, for the owner to judge whether the bank looks in place (DEC-672).
-// Reads the picks test/bug315-setback-census.mjs wrote (--json).
-//   tools/chrome-slot.sh node test/bug315-shots.mjs [--census=<census.json>] [--out=<dir>] [--port=<vite port>] [--only=<setting>]
+// BUG-315 look (rainy-day script, not a gate): the picks test/bug315-setback-census.mjs wrote (--json): since DEC-673 the
+// set 'jank', the 8 worst set-back pads by its combined score (bank, ground over the roofline, driveway grade and tilt, a
+// bend, the pad's angle), each captioned with its numbers. Older census files carry per-SETTING picks (cut / fill).
+//   tools/chrome-slot.sh node test/bug315-shots.mjs [--census=<census.json>] [--out=<dir>] [--port=<vite port>] [--only=<set>]
 // Starts its own Vite on --port (this checkout) unless one already answers there. Per (setting, seed) it boots a story run
 // on the seed with the setting's knobs in the live params (RANGER_PARAMS, what the debug panel's sliders write) BEFORE the
 // run's POIs build, skips the tutorial card, holds the clock at 13:00, hides every DOM overlay and the POI halos, and frames
 // each pick twice: ROAD, a driver's eye 25 m back along the road in the pad's lane; HIGH, 35 deg down from the road side at
 // 40 deg off square, near enough that the pad is a third of the frame. Files: <out>/<setting>/<cut|fill>-<seed>-<road|high>.png,
-// a contact sheet <out>/<setting>.png (2 x 2, captioned), and shots.json.
+// a contact sheet <out>/<setting>.png (two per row, captioned), and shots.json.
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { launchChrome, connect, sleep } from './lib/cdp.mjs'
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
-const CENSUS = arg('census', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/census2.json')
+const CENSUS = arg('census', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/census3.json')
 const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/shots'), PORT = +arg('port', 8315), CDP = +arg('cdp', 9315)
 const { shots } = JSON.parse(readFileSync(CENSUS, 'utf8'))
 const only = arg('only', null)
@@ -70,7 +70,7 @@ try {
       const q = await js(`(() => { const q = window.__poi().list().find(q => Math.hypot(q.x - ${p.x}, q.z - ${p.z}) < 3); if (!q) return null
         return { type: q.type, x: q.x, z: q.z, y: q.y, tx: q.tx, tz: q.tz, nx: q.nx, nz: q.nz, roadX: q.roadX, roadZ: q.roadZ,
                  halfLen: q.halfLen, halfWid: q.halfWid, setback: q.setback, drive: !!q.drive } })()`)
-      const name = `${p.what}-${seed}`, depth = p.what === 'cut' ? p.cutUp : p.fillDn
+      const name = `${p.what}-${seed}`, cap = p.cap ?? `${p.what} ${(p.what === 'cut' ? p.cutUp : p.fillDn).toFixed(2)} m`
       if (!q) { console.log(`${dir}/${name}: NO POI at ${p.x},${p.z} (${set})`); report.push({ ...p, found: false }); continue }
       await js(`window.__teleport(${q.roadX - q.tx * 70}, ${q.roadZ - q.tz * 70}, 0)`)   // the truck 70 m back along the road, behind both cameras
       await js(HIDE)
@@ -95,19 +95,19 @@ try {
         await sleep(3000)
         const shot = await client.cmd('Page.captureScreenshot', { format: 'png' })
         writeFileSync(`${dir}/${name}-${view}.png`, Buffer.from(shot.result.data, 'base64'))
-        shots.push({ b64: shot.result.data, cap: `${p.what} ${depth.toFixed(2)} m · ${q.type} · seed ${seed} · ${view}` })
+        shots.push({ b64: shot.result.data, cap: `${cap} · ${q.type} · seed ${seed} · ${view}` })
       }
       if (!sheets.has(set)) sheets.set(set, [])
       sheets.get(set).push(...shots)
       report.push({ ...p, found: true, setback: q.setback, drive: q.drive })
-      console.log(`${dir}/${name}: ${p.what} ${depth.toFixed(2)} m, ${q.type}, setback ${q.setback}, driveway ${q.drive}`)
+      console.log(`${dir}/${name}: ${cap}, ${q.type}, setback ${q.setback}, driveway ${q.drive}`)
     }
   }
-  // the contact sheets: 2 x 2 at half size under a caption bar (the setting), each image captioned (what, depth, type, seed, view)
+  // the contact sheets: two per row at half size under a caption bar (the setting), each image captioned (its numbers, type, seed, view)
   for (const [set, imgs] of sheets) {
     const png = await js(`(async () => {
       const imgs = ${JSON.stringify(imgs)}, W = 800, H = 450, BAR = 44
-      const c = document.createElement('canvas'); c.width = 2 * W; c.height = 2 * H + BAR
+      const c = document.createElement('canvas'); c.width = 2 * W; c.height = Math.ceil(imgs.length / 2) * H + BAR
       const g = c.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, c.width, c.height)
       g.fillStyle = '#eee'; g.font = '22px monospace'; g.fillText(${JSON.stringify(`BUG-315 · ${set} · ${JSON.stringify(todo.find(s => s.set === set)?.params ?? {})}`)}, 14, 30)
       for (const [i, im] of imgs.entries()) {
@@ -115,7 +115,7 @@ try {
         const x = (i % 2) * W, y = BAR + Math.floor(i / 2) * H
         g.drawImage(el, x, y, W, H)
         g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x, y + H - 30, W, 30)
-        g.fillStyle = '#fff'; g.font = '16px monospace'; g.fillText(im.cap, x + 10, y + H - 10)
+        g.fillStyle = '#fff'; g.font = '14px monospace'; g.fillText(im.cap, x + 10, y + H - 10)
       }
       return c.toDataURL('image/png').split(',')[1]
     })()`)

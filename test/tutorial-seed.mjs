@@ -19,6 +19,9 @@
 // A failure means re-pick the seed (the census tools: wip/feat184/), never loosen this.
 //
 // Heavy: routes one full region (~25 s).
+// SEARCH (BUG-315, a world-generation change re-picks): `--seed=<s> --free` walks another seed with the census pins (the
+// places, the ± 10 % legs) report-only, and ends with one `SEARCH {json}` line: plays (every other check passed), the legs,
+// the day's km, the longest leg, the route's mean height, its steepest climb and descent and its metres over 15 %.
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
@@ -51,14 +54,17 @@ const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const S = Function(`return ${MAIN.match(/const TUT_STAMPS = (\{[^}]*\})/)[1]}`)()
 const FIRED_H = +MAIN.match(/const OPENING_START = \{ day: -?\d+, hour: (\d+(?:\.\d+)?) \}/)[1]
 
-let fails = 0
+let fails = 0, pinned = false
+const arg = (k) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
+const FREE = process.argv.includes('--free'), SEED = arg('seed') ?? TUTORIAL.seed
 const check = (label, ok, detail = '') => {
-    console.log(`  ${ok ? '[ ok ]' : '[FAIL]'} ${label}${ok ? '' : '  ' + detail}`)
-    if (!ok) fails++
+    console.log(`  ${ok ? '[ ok ]' : pinned && FREE ? '[note]' : '[FAIL]'} ${label}${ok ? '' : '  ' + detail}`)
+    if (!ok && !(pinned && FREE)) fails++
 }
+const pin = (fn) => (...a) => { pinned = true; try { return fn(...a) } finally { pinned = false } }   // a census pin: report-only under --free
 
 const t0 = Date.now()
-const seed = parseWorldSeed(TUTORIAL.seed), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
+const seed = parseWorldSeed(SEED), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
 const road = new RoadSystem(seed, P); wirePondNoGo(road, seed, P)
 road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
 const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
@@ -78,15 +84,15 @@ const to = (from, stop) => from && stop ? ms.planOffer(from, { rng: OfferBoard.p
     dest: { kind: 'poi', pois: [stop], strict: true, anyLeg: true, nearest: true } }) : null
 const km = (m) => m ? m.distance / 1000 : NaN
 const crow = (a, b) => a && b ? Math.hypot(a.x - b.x, a.z - b.z) / 1000 : NaN
-const near = (k, v, want) => check(`${k}: ${v.toFixed(2)} km, the census's ${want} ± 10 %`, Math.abs(v - want) <= 0.1 * want)
-console.log(`seed ${TUTORIAL.seed}: region routed in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+const near = pin((k, v, want) => check(`${k}: ${v.toFixed(2)} km, the census's ${want} ± 10 %`, Math.abs(v - want) <= 0.1 * want))
+console.log(`seed ${SEED}: region routed in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 
 // 1. The roster: every stop exists, each where the census put it.
 check('one burger joint, mom\'s and Larry\'s; a gas station and an auto shop; a camp zone', of('foodVendor').length === 1 && !!mom && !!larry
     && of('gasStation').length >= 1 && of('autoShop').length >= 1 && camp.zones().length >= 1,
     JSON.stringify({ ...Object.fromEntries(['foodVendor', 'momsHouse', 'larrysHouse', 'gasStation', 'autoShop'].map(t => [t, of(t).length])), zones: camp.zones().length }))
-const at = (k, q) => check(`${k} where the census put it (${AT[k]})`, !!q && Math.hypot(q.x - AT[k][0], q.z - AT[k][1]) <= 5,
-    q ? `at (${q.x.toFixed(0)}, ${q.z.toFixed(0)})` : 'missing')
+const at = pin((k, q) => check(`${k} where the census put it (${AT[k]})`, !!q && Math.hypot(q.x - AT[k][0], q.z - AT[k][1]) <= 5,
+    q ? `at (${q.x.toFixed(0)}, ${q.z.toFixed(0)})` : 'missing'))
 at('joint', joint); at('mom', mom); at('larry', larry)
 // _snackShop: the gas station nearest Larry's by crow.
 const station = larry && of('gasStation').sort((a, b) => crow(a, larry) - crow(b, larry))[0]
@@ -160,5 +166,26 @@ for (const [k, kmv, h] of spans) check(`${k}: ${(wheelH(kmv) * 60).toFixed(1)} m
 const dayKm = spans.reduce((a, [, kmv]) => a + kmv, 0) + km(plan.momJoint)
 console.log(`  the tow ${towH.toFixed(2)} h lands at ${(S.home + towH).toFixed(2)} h; the whole tutorial ${dayKm.toFixed(2)} km, ${(wheelH(dayKm) * 60).toFixed(0)} min of wheel time`)
 
+if (FREE) {   // the search line: grades from the road's top along every driven leg (the flat's drive home, then the shop's)
+    let hM = 0, n = 0, up = 0, dn = 0, hard = 0
+    const polys = [...['jointMom', 'momLarry', 'larryStation', 'stationCamp'].map(k => plan[k]?.poly ?? []), poly.slice(0, poly.indexOf(flatAt) + 1), shopMom?.poly ?? []]
+    for (const pl of polys) {
+        const pts = []
+        for (let i = 1; i < pl.length; i++) {
+            const L = Math.hypot(pl[i].x - pl[i - 1].x, pl[i].z - pl[i - 1].z)
+            for (let t = 0; t < L; t += 10) pts.push({ x: pl[i - 1].x + (pl[i].x - pl[i - 1].x) * t / L, z: pl[i - 1].z + (pl[i].z - pl[i - 1].z) * t / L })
+        }
+        const ys = pts.map(p => road.sampleRoadTopY(p.x, p.z))
+        for (let i = 2; i < ys.length; i++) {
+            if (ys[i] == null || ys[i - 2] == null) continue
+            const g = (ys[i] - ys[i - 2]) / 20
+            up = Math.max(up, g); dn = Math.max(dn, -g); if (Math.abs(g) > 0.15) hard += 10
+            hM += ys[i]; n++
+        }
+    }
+    const legKm = { ...Object.fromEntries(Object.keys(legs).map(k => [k, +km(plan[k]).toFixed(2)])), campFlat: +(campFlatM / 1000).toFixed(2), shopMom: +km(shopMom).toFixed(2) }
+    console.log('SEARCH ' + JSON.stringify({ seed: SEED, plays: !fails, dayKm: +dayKm.toFixed(2), longest: Math.max(...Object.values(legKm).filter(isFinite)),
+        legKm, meanH: n ? +(hM / n).toFixed(0) : null, climb: +(up * 100).toFixed(1), descent: +(dn * 100).toFixed(1), hardM: hard }))
+}
 console.log(fails ? `\n${fails} TUTORIAL-SEED CHECK(S) FAILED` : '\nALL TUTORIAL-SEED CHECKS PASSED')
 process.exit(fails ? 1 : 0)

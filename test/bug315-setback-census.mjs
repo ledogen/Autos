@@ -102,6 +102,6 @@ const top = [...jank].sort((a, b) => b.score - a.score).slice(0, 8)
 console.log('\nJANK TOP 8 (score = bank/45° + over-roof/2 m + grade/0.15 + tilt/0.15 + bend/45° + yaw/30°):')
 for (const [i, j] of top.entries()) console.log(`${i + 1}. ${f(j.score)} seed ${j.seed} ${j.type} (${j.modelKey}) @${j.x},${j.z}: set-back ${j.setback} m, yaw ${j.yawDeg}°, `
     + `cut ${j.cut} m, bank ${j.bankDeg}°, over roof ${j.overRoof} m, grade ${f(j.grade * 100, 1)} %, tilt ${f(j.tilt * 100, 1)} %, bend ${j.bendDeg}°, ${j.fit}`)
-const shots = top.map((j, i) => ({ set: 'jank', params: {}, what: `jank${i + 1}`, cap: `#${i + 1} score ${f(j.score)} · bank ${j.bankDeg}° · over roof ${j.overRoof} m · `
-    + `grade ${f(j.grade * 100, 0)} % · tilt ${f(j.tilt * 100, 0)} % · bend ${j.bendDeg}° · yaw ${j.yawDeg}°`, ...j }))
+const shots = top.map((j, i) => ({ set: 'jank', params: {}, what: `jank${i + 1}`, cap: `#${i + 1} bank ${f(j.bankDeg, 0)}° roof${j.overRoof >= 0 ? '+' : ''}${f(j.overRoof, 1)} m `
+    + `grade ${f(j.grade * 100, 0)}% tilt ${f(j.tilt * 100, 0)}% bend ${f(j.bendDeg, 0)}° yaw ${j.yawDeg}°`, ...j }))
 if (json) writeFileSync(json, JSON.stringify({ seeds, rows, jank, shots }, null, 1))
