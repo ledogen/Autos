@@ -48,6 +48,7 @@ for (const s of seeds) {
         setBack++
         const d = q.drive
         if (!d) { fail(s, q, 'set back (or an auto shop) with no driveway'); continue }
+        if (d.fit === 'none') fail(s, q, 'no driveway shape stands (BUG-320: the search must not keep this site)')
         const at = (u, v) => [q.x + q.tx * u + q.nx * v, q.z + q.tz * u + q.nz * v]
         const H = (u, v) => terrain.analyticHeight(...at(u, v)), R = (u, v) => road.sampleRoadTopY(...at(u, v))
         const edgeV = (u) => {   // the ribbon edge's v at u, linear between samples (as driveAt reads it)
