@@ -439,8 +439,10 @@ const HOLD_STEP_M = 16         // lookahead sample spacing (quarter chunk)
 let _genHold = false
 let _genWarnEl = null
 // FEAT-381: a `storyRoads` trial holds the story region + boss road (_holdStoryRoads) the way story mode's freeze does:
-// no road stream, no spawn warm, until _exitScenario hands play its window back.
-let _scnRoadsHeld = false
+// no road stream, no spawn warm, until _exitScenario hands play its window back. Null, or the planners' area while held:
+// { region centre, r: Infinity }. The held network is the whole world (storyTrim cut it, nothing streams), so the GPS plans
+// with no wall; free roam's wall, the streamed band (mission.js _planRegion), fenced out the boss road 5 km from its centre.
+let _scnRoadsHeld = null
 /** Is the ground at world (x, z) ready to drive on? */
 function _groundReadyAt (x, z) {
   const cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE)
@@ -4970,7 +4972,7 @@ missionSystem = new MissionSystem({
   // FEAT-43: the story region, when one is live. Confines the whole mission inside the wall and
   // anchors the planner window on the region center instead of letting it follow the car. Null in
   // free roam, which leaves Quick Job's original player-centered behavior exactly as it was.
-  getRegion: () => storySystem?.region() || null,
+  getRegion: () => storySystem?.region() || _scnRoadsHeld,   // FEAT-381: a storyRoads trial's GPS plans past the band
   teleport: (x, z, heading) => teleportToGround(x, z, heading, 0.5),
   // FEAT-46: accepting a job moves the spawn to where the run begins — the POI pad you're parked on,
   // or the start pin you were just seated at. Taking the job is the commitment, so it is also the
@@ -9640,7 +9642,7 @@ async function _restartScenario () {
  */
 async function _holdStoryRoads () {
   const { position: c } = await resolveSpawn(worldSeed, RANGER_PARAMS)   // the region centre (story's spawnCentre)
-  _scnRoadsHeld = true
+  _scnRoadsHeld = { x: c.x, z: c.z, r: Infinity }
   _regionRoadR = REGION_WARM_RADIUS_M
   roadSystem.setRadius(REGION_WARM_RADIUS_M)
   if (netClient) await netClient.buildNow('play', c.x, c.z, REGION_WARM_RADIUS_M)
@@ -9651,7 +9653,7 @@ async function _holdStoryRoads () {
 /** Leave the scenario. Does not reseat — whatever comes next (menu, story, lab) seats the truck. */
 function _exitScenario () {
   if (_scnRoadsHeld) {   // FEAT-381: hand play its window back (story's releaseRegion)
-    _scnRoadsHeld = false
+    _scnRoadsHeld = null
     _regionRoadR = 0
     roadSystem.setRadius(320)
     roadSystem.update(roadStreamCenter())

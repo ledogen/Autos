@@ -187,6 +187,21 @@ function checkStoryRoads (s) {
     if (!bw?.boss) return
     const poses = [['spawn', s.spawn], ['start', s.start], ...s.gates.map((g, i) => [`gate ${i + 1}`, g]), ['finish', s.finish]]
     for (const [label, p] of poses) checkPose(s, label, p, road, bw.boss.keys)
+    // GPS: main.js hands the planner the held region with no wall ({ centre, r: Infinity }, _scnRoadsHeld); the free-roam
+    // band's wall fenced the boss road out. Every leg (start → gate 1 → … → finish) plans, as long as the road between.
+    const ms = new MissionSystem({ getRoad: () => road, getCar: () => s.start, getSeed: () => seed, getRegion: () => ({ x: C.x, z: C.z, r: Infinity }),
+        teleport () {}, setMapOpen () {}, onChange () {} })
+    const { points: bp, polyCum } = bw.boss.path
+    const arcOf = (p) => polyCum[bp.reduce((b, q, i) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(bp[b].x - p.x, bp[b].z - p.z) ? i : b, 0)]
+    const legs = [s.start, ...s.gates, s.finish]
+    let worst = 0, detail = ''
+    for (let k = 0; k + 1 < legs.length; k++) {
+        const from = roadOrigin(road, legs[k]), to = roadOrigin(road, legs[k + 1])
+        const r = from && to && ms.planOffer(from, { rng: () => 0.2, dest: { kind: 'poi', pois: [{ ...to, id: 'scenario-gate' }], strict: true, anyLeg: true, nearest: true, nearerEnd: true } })
+        const m = r?.segments?.reduce((t, g) => t + Math.abs(g.s1 - g.s0), 0) ?? Infinity, want = arcOf(legs[k + 1]) - arcOf(legs[k])
+        if (!(Math.abs(m - want) < worst)) { worst = Math.abs(m - want); detail = `leg ${k}: line ${m.toFixed(0)} m, road ${want.toFixed(0)} m` }
+    }
+    check(`B ${s.id} GPS: every leg plans along the boss road`, worst < 10, detail)
 }
 
 // ── C. circuits ──────────────────────────────────────────────────────────────────────────────────
