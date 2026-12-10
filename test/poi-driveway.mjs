@@ -138,8 +138,7 @@ for (const s of seeds) {
             return false
         }
         // The builder's edge samples (1 m apart) must lie ON the asphalt edge; between them the gap is read from that edge,
-        // not from a fresh road.queryNearest: its nearest point can snap to a centerline vertex over half a meter and step
-        // back, a contour jump of up to 0.09 m (seed 4194356868's service station) that a polyline's distance cannot have.
+        // not from a fresh road.queryNearest (it stuck to a tile-seam point until BUG-321; the builder's own edge is the truth).
         let gap = 0, edgeOff = 0
         for (let i = 0; i < d.us.length; i++) {
             const [x, z] = at(d.us[i], d.vs[i]), nr = road.queryNearest(x, z, halfW + 8)
