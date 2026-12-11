@@ -244,7 +244,7 @@ export const ITEMS = {
 // 0.3 kg a unit [DEFAULT]: the foods' median (0.1 to 0.9 kg), so a bag of rot weighs about what it did fresh.
 // Stand-in thumbnail (no art yet). Every food with a `freshH` names it in `rotten`; InventorySystem.tick swaps a unit
 // for it at freshH. Desc is a [DEFAULT].
-ITEMS.rottenFood = { name: 'Rotten food', kind: 'consumable', massKg: 0.3, thumb: 'groceries', desc: 'It sat too long.' }
+ITEMS.rottenFood = { name: 'Rotten food', kind: 'consumable', massKg: 0.3, desc: 'It sat too long.' }
 for (const it of Object.values(ITEMS)) if (it.kind === 'food' && it.freshH) it.rotten = 'rottenFood'
 /** FEAT-387: an item id as it reads now. Saves and world drops from before DEC-680 hold per-food twins (`rottenBurger`). */
 export const itemIdNow = (id) => /^rotten[A-Z]/.test(id) ? 'rottenFood' : id

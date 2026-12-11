@@ -1540,6 +1540,7 @@ export const PROP_MODELS = {
   largeCratePallet: { url: 'assets/models/large-crate-pallet.glb', collision: { shape: 'hull-from-mesh', size: [1.00, 0.96, 1.20] } },   // 580 tris, the 0.81 m crate on the full pallet; no recolor hook
   // FEAT-143: every other inventory item as it lies on the ground once dropped (src/world-items.js; main.js
   // _groundHandle keys it by ITEMS[id].thumb ?? id). items.py export_glb, laid in its rest pose, base-seated.
+  rottenFood: { url: 'assets/models/item-rotten-food.glb', collision: { shape: 'hull-from-mesh', size: [0.25, 0.27, 0.24] } },   // 486 tris (ASSET-96)
   coffee: { url: 'assets/models/item-coffee.glb', collision: { shape: 'hull-from-mesh', size: [0.10, 0.15, 0.09] } },   // 346 tris
   chiliDog: { url: 'assets/models/item-chili-dog.glb', collision: { shape: 'hull-from-mesh', size: [0.21, 0.06, 0.09] } },   // 1246 tris
   emergencyGas: { url: 'assets/models/item-emergency-gas.glb', collision: { shape: 'hull-from-mesh', size: [0.38, 0.37, 0.12] } },   // 1090 tris
