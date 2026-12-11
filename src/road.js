@@ -319,13 +319,19 @@ function _segCrossParam(ax, az, bx, bz, cx, cz, dx, dz) {
     return null
 }
 
+// QUAL-40 ROAD-07: THE bracket search over a monotone arc table — the last lo in [0, n−2] with
+// a[lo] <= s (s strictly inside the table), so [lo, lo + 1] holds s. Every site shares this one `<=`
+// tie rule; callers clamp s / return early at the ends. (The hinted callers try their hint first.)
+function _bracket(a, s) {
+    let lo = 0, hi = a.length - 1
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= s) lo = m; else hi = m }
+    return lo
+}
+
 // Position + unit XZ tangent at chord arc `a` along a polyline (clamped to its ends).
 function _polyAtArc(pts, cum, a) {
     const n = pts.length
-    let lo = 0, hi = n - 1
-    if (a <= 0) hi = 1
-    else if (a >= cum[n - 1]) lo = n - 2
-    else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= a) lo = m; else hi = m }
+    const lo = a <= 0 ? 0 : a >= cum[n - 1] ? n - 2 : _bracket(cum, a)
     const A = pts[lo], B = pts[lo + 1]
     const seg = cum[lo + 1] - cum[lo] || 1e-9
     const t = Math.max(0, Math.min(1, (a - cum[lo]) / seg))
@@ -491,8 +497,7 @@ function _polyAtCum(pts, polyCum, cum) {
     const n = polyCum.length
     if (cum <= polyCum[0]) return { x: pts[0].x, y: pts[0].y, z: pts[0].z }
     if (cum >= polyCum[n - 1]) return { x: pts[n - 1].x, y: pts[n - 1].y, z: pts[n - 1].z }
-    let lo = 0, hi = n - 1
-    while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (polyCum[mid] <= cum) lo = mid; else hi = mid }
+    const lo = _bracket(polyCum, cum)
     const span = polyCum[lo + 1] - polyCum[lo] || 1
     const t = (cum - polyCum[lo]) / span
     return { x: pts[lo].x + (pts[lo + 1].x - pts[lo].x) * t,
@@ -592,9 +597,7 @@ const _idKey = (id) => `${id[0]},${id[1]},${id[2]}`
 // between two, so the promoted node names a point that exists in the geometry — the id, the pad
 // plane, the junction cluster and both trunk halves then agree exactly instead of to within a lerp.
 function _nearestVertexAtCum(polyCum, cum) {
-    const n = polyCum.length
-    let lo = 0, hi = n - 1
-    while (lo + 1 < hi) { const m = (lo + hi) >> 1; if (polyCum[m] <= cum) lo = m; else hi = m }
+    const lo = _bracket(polyCum, cum), hi = lo + 1
     return (cum - polyCum[lo] <= polyCum[hi] - cum) ? lo : hi
 }
 
@@ -763,11 +766,7 @@ function _interpolateCamber(arcPos, camberRad, s) {
     if (N === 0) return 0
     if (s <= arcPos[0])     return camberRad[0]
     if (s >= arcPos[N - 1]) return camberRad[N - 1]
-    let lo = 0, hi = N - 1
-    while (lo < hi - 1) {
-        const mid = (lo + hi) >> 1
-        if (arcPos[mid] <= s) lo = mid; else hi = mid
-    }
+    const lo = _bracket(arcPos, s), hi = lo + 1
     const span = arcPos[hi] - arcPos[lo]
     if (span < 1e-9) return camberRad[lo]
     const t = (s - arcPos[lo]) / span
@@ -808,11 +807,7 @@ function _interpolateRunProfile(arcPos, gradeY, gradeM, tx, tz, s, out, hint) {
     // s IS that answer and the result is bit-identical.
     let lo = hint ? hint.lo : 0, hi = lo + 1
     if (!(hi < N && arcPos[lo] <= s && arcPos[hi] > s)) {
-        lo = 0; hi = N - 1
-        while (lo < hi - 1) {
-            const mid = (lo + hi) >> 1
-            if (arcPos[mid] <= s) lo = mid; else hi = mid
-        }
+        lo = _bracket(arcPos, s); hi = lo + 1
         if (hint) hint.lo = lo
     }
     const span = arcPos[hi] - arcPos[lo]
@@ -870,8 +865,7 @@ function _interpArcTable(key, val, k, hint) {
     if (k >= key[n - 1]) return val[n - 1]
     let lo = hint ? hint.lo : 0, hi = lo + 1
     if (!(hi < n && key[lo] <= k && key[hi] > k)) {
-        lo = 0; hi = n - 1
-        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (key[m] <= k) lo = m; else hi = m }
+        lo = _bracket(key, k); hi = lo + 1
         if (hint) hint.lo = lo
     }
     const span = key[hi] - key[lo] || 1
@@ -1152,8 +1146,7 @@ function _pointSampler(points, arc) {
         pointAt(s) {
             if (s <= arc[0]) return { x: points[0].x, z: points[0].z }
             if (s >= arc[n - 1]) return { x: points[n - 1].x, z: points[n - 1].z }
-            let lo = 0, hi = n - 1
-            while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (arc[mid] <= s) lo = mid; else hi = mid }
+            const lo = _bracket(arc, s), hi = lo + 1
             const span = arc[hi] - arc[lo]
             const t = span > 1e-9 ? (s - arc[lo]) / span : 0
             return { x: points[lo].x + (points[hi].x - points[lo].x) * t, z: points[lo].z + (points[hi].z - points[lo].z) * t }
@@ -1181,8 +1174,7 @@ function _gradeSampler(points, arc) {
         if (n === 0) return 0
         if (s <= arc[0]) return points[0].y
         if (s >= arc[n - 1]) return points[n - 1].y
-        let lo = 0, hi = n - 1
-        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (arc[mid] <= s) lo = mid; else hi = mid }
+        const lo = _bracket(arc, s), hi = lo + 1
         const span = arc[hi] - arc[lo]
         const t = span > 1e-9 ? (s - arc[lo]) / span : 0
         return points[lo].y + (points[hi].y - points[lo].y) * t
@@ -1208,8 +1200,7 @@ function spansOnPolyCum (spans, clArc, polyCum) {
     if (!spans) return spans
     const n = clArc.length
     const map = (a) => {
-        let lo = 0, hi = n - 1
-        while (lo + 1 < hi) { const m = (lo + hi) >> 1; if (clArc[m] <= a) lo = m; else hi = m }
+        const lo = _bracket(clArc, a), hi = lo + 1
         const t = Math.max(0, Math.min(1, (a - clArc[lo]) / ((clArc[hi] - clArc[lo]) || 1)))
         return polyCum[lo] + t * (polyCum[hi] - polyCum[lo])
     }
@@ -8976,11 +8967,7 @@ export class RoadSystem {
         return false
     }
 
-    _bandSeg(pc, cum) {
-        let lo = 0, hi = pc.length - 1
-        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pc[m] <= cum) lo = m; else hi = m }
-        return lo
-    }
+    _bandSeg(pc, cum) { return _bracket(pc, cum) }
 
     _bandFrameAt(e, cum, out) {
         const pts = e.points, pc = e.polyCum, i = this._bandSeg(pc, cum)
@@ -12180,8 +12167,7 @@ export class RoadSystem {
         const h = e._ptHint ?? _hintOn(e, '_ptHint')
         let lo = h.lo
         if (!(lo <= n - 2 && cum[lo] <= s && (lo === n - 2 || cum[lo + 1] > s))) {
-            lo = 0; let hi = n - 1
-            while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (cum[mid] <= s) lo = mid; else hi = mid }
+            lo = _bracket(cum, s)
             h.lo = lo
         }
         const span = cum[lo + 1] - cum[lo] || 1
@@ -12778,8 +12764,7 @@ export class RoadSystem {
         // Polyline tangent at arc-length s (binary search) — spacing-invariant curvature over windowM.
         const tangentAtArcS = (s) => {
             s = Math.max(arc0, Math.min(totalArc, s))
-            let lo = 0, hi = N - 1
-            while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (arcPos[mid] <= s) lo = mid; else hi = mid }
+            const lo = _bracket(arcPos, s), hi = lo + 1
             const span = arcPos[hi] - arcPos[lo]
             if (span < 1e-9) {
                 for (let k = lo; k < N - 1; k++) {
@@ -12828,8 +12813,7 @@ export class RoadSystem {
             const cum = new Float64Array(N)   // ∫ bank ds from arc0 to arcPos[i]
             for (let i = 1; i < N; i++) cum[i] = cum[i - 1] + 0.5 * (camberRad[i - 1] + camberRad[i]) * (arcPos[i] - arcPos[i - 1])
             const intTo = (s) => {
-                let lo = 0, hi = N - 1
-                while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (arcPos[mid] <= s) lo = mid; else hi = mid }
+                const lo = _bracket(arcPos, s), hi = lo + 1
                 const len = arcPos[hi] - arcPos[lo], u = s - arcPos[lo]
                 if (len < 1e-9) return cum[lo]
                 return cum[lo] + u * (camberRad[lo] + 0.5 * (camberRad[hi] - camberRad[lo]) * u / len)
