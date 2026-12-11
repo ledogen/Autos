@@ -1153,20 +1153,24 @@ const STEPS = [
     if (process.env.NOTES1119_SHOTS) { mkdirSync('wip/notes-1119b', { recursive: true }); await sleep(300)
       writeFileSync('wip/notes-1119b/timer.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
     await tap('Escape')
-    // FEAT-306 (DEC-448): past its 16 h the chili dog is not deleted: it stays as "Rotten chili dog", and cannot be eaten.
+    // FEAT-306 / FEAT-387 (DEC-680): past its 16 h the chili dog is not deleted: it becomes one more "Rotten food", which cannot be eaten.
+    const rotN = () => js(`window.__inv.list().filter(r => r.id === 'rottenFood').reduce((k, r) => k + r.n, 0)`)
+    const r0 = await rotN()
     await js(`window.__inv.amend(window.__inv.list().findIndex(r => r.id === 'chiliDog'), { ages: [15.9] })`)   // 0.1 h from its 16
     await js('window.__day().advanceMinutes(30)'); await sleep(200)
-    check(await js(`window.__inv.list().some(r => r.id === 'rottenChiliDog' && r.name === 'Rotten chili dog' && !r.usable) && !window.__inv.list().some(r => r.id === 'chiliDog')`),
-      'FEAT-306: the spoiled chili dog is not a rotten chili dog in the inventory')
+    check(await rotN() >= r0 + 1 && await js(`window.__inv.list().some(r => r.id === 'rottenFood' && r.name === 'Rotten food' && !r.usable) && !window.__inv.list().some(r => r.id === 'chiliDog')`),
+      'FEAT-387: the spoiled chili dog did not become one more Rotten food in the inventory')
     await tap('Tab'); await until(open, 1000)
-    const ri = await js(`window.__inv.list().findIndex(r => r.id === 'rottenChiliDog')`)
+    const ri = await js(`window.__inv.list().findIndex(r => r.id === 'rottenFood')`)
     await js(`document.querySelector('#inv-screen .inv-slot[data-slot="${ri}"]').click()`); await sleep(300)
     await js(`document.getElementById('inv-tip').style.display = 'none'`)   // the pack's hover tip, left by the click
     if (process.env.NOTES1119_SHOTS) writeFileSync('wip/notes-1119b/rotten.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
     await tap('Escape')
     check(await until(async () => !await open(), 1000), 'Esc left the inventory open')
-    await js(`(() => { window.__inv.remove(window.__inv.list().findIndex(r => r.id === 'rottenChiliDog')); window.__day().setEnergy(${e0}) })()`)
-    check(!await js(`window.__inv.list().some(r => /chiliDog/i.test(r.id))`), 'the chili dog row is left behind')
+    const r1 = await rotN()   // take back the chili dog's one unit of rot; any other food that rotted in the 30 min stays
+    await js(`(() => { const i = window.__inv.list().findIndex(r => r.id === 'rottenFood'), n = window.__inv.list()[i].n
+      if (n > 1) window.__inv.amend(i, { n: n - 1 }); else window.__inv.remove(i); window.__day().setEnergy(${e0}) })()`)
+    check(!await js(`window.__inv.list().some(r => /chiliDog/i.test(r.id))`) && await rotN() === r1 - 1, 'the chili dog row (or its rot) is left behind')
     if (!wasParked) await tap(' ')
     const camp = () => js('getComputedStyle(document.getElementById("camp-panel")).display !== "none"')
     if (await camp()) { await tap('r'); check(await until(async () => !await camp(), 2000), 'R left the camp panel up') }

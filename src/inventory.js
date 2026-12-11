@@ -28,7 +28,7 @@
 // Run-layer state is a plain module object (the economy.js `runEconomy` pattern). Imports only the
 // catalog, so the headless gate runs it in pure node.
 
-import { ITEMS, STACKING_KINDS } from '../data/items.js'
+import { ITEMS, STACKING_KINDS, itemIdNow } from '../data/items.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
 
 export const QUICK_SLOTS = 4
@@ -99,7 +99,12 @@ export class InventorySystem {
     /** FEAT-42: put a saved runInventory back (the run save) and push its mass onto the chassis. */
     restore (s) {
         this._lastH = null
-        runInventory.entries = s.entries
+        // FEAT-387 (DEC-680): a save from before holds per-food rotten twins; they load as the one rottenFood stack.
+        runInventory.entries = []
+        for (const e of s.entries) {
+            const id = itemIdNow(e.id), r = id !== e.id && runInventory.entries.find(x => x.id === id)
+            if (r) r.n += e.n; else runInventory.entries.push(id === e.id ? e : { id, n: e.n })
+        }
         runInventory.pending = s.pending
         runInventory.quick.splice(0, QUICK_SLOTS, ...s.quick)
         runInventory.applied = s.applied ?? []
@@ -468,7 +473,7 @@ export class InventorySystem {
         const E = runInventory.entries
         const { of, coolers } = this._chill()
         let gone = false
-        const rotted = []   // FEAT-306 (DEC-448): a spoiled unit stays, as its `rotten` twin (data/items.js)
+        const rotted = []   // FEAT-306 / FEAT-387 (DEC-680): a spoiled unit stays, as rottenFood (data/items.js)
         for (const e of E) {
             const it = ITEMS[e.id]
             if (!it.freshH) continue

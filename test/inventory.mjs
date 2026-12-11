@@ -258,9 +258,21 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('DEC-339: held hours (the tutorial) age nothing — a packed lunch survives 100 held hours', n('packedLunch') === 1)
   f.tick(123.9); check('…and ages from the hold\'s end: fresh at 23.9 h after it', n('packedLunch') === 1)
   f.tick(124.1); check('…gone at 24 h after it', n('packedLunch') === 0)
-  check('FEAT-306 (DEC-448): …but not deleted: it is "Rotten packed lunch", cannot be eaten, and can be dropped',
-    n('rottenPackedLunch') === 1 && ITEMS.rottenPackedLunch.name === 'Rotten packed lunch' && !f.usable('rottenPackedLunch')
-    && f.drop(f.list().findIndex(r => r.id === 'rottenPackedLunch')) && n('rottenPackedLunch') === 0)
+  check('FEAT-387 (DEC-680): …but not deleted: it is "Rotten food", cannot be eaten (DEC-478), and can be dropped',
+    n('rottenFood') === 1 && ITEMS.rottenFood.name === 'Rotten food' && !f.usable('rottenFood')
+    && f.drop(f.list().findIndex(r => r.id === 'rottenFood')) && n('rottenFood') === 0)
+  check('FEAT-387 (DEC-680): every spoiling food rots into rottenFood and no per-food twin is left; ice (not food) has none',
+    Object.values(ITEMS).every(it => it.kind !== 'food' || !it.freshH || it.rotten === 'rottenFood')
+    && !Object.keys(ITEMS).some(id => /^rotten[A-Z]/.test(id) && id !== 'rottenFood') && !ITEMS.ice.rotten)
+  {   // FEAT-387: different foods rot into ONE slot; a pre-DEC-680 save's twins load merged into it
+    const g = mk()
+    g.tick(0); g.grant('burger', 2); g.grant('chiliDog'); g.grant('apple', 2); g.tick(80)
+    const rows = g.list().filter(r => r.id === 'rottenFood')
+    check('FEAT-387: 2 burgers + a chili dog + 2 apples rot into one rottenFood slot of 5', rows.length === 1 && rows[0].n === 5, JSON.stringify(rows))
+    g.restore({ entries: [{ id: 'rottenBurger', n: 2 }, { id: 'potato', n: 1 }, { id: 'rottenChiliDog', n: 1 }], pending: null, quick: [null, null, null, null] })
+    check('FEAT-387: a save holding rottenBurger ×2 + rottenChiliDog loads as rottenFood ×3, one entry',
+      runInventory.entries.length === 2 && runInventory.entries.filter(e => e.id === 'rottenFood').length === 1 && ent('rottenFood').n === 3)
+  }
   {   // BUG-289: a skip's clock jump (day 0 -> free will's day-1 07:00) ages a lunch granted BEFORE it 24 h into rot, so the later top-up doubled to six
     const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
     const skip = src.slice(src.indexOf('function _skipOpening'), src.indexOf('function _playOpening'))
@@ -274,7 +286,7 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   f.grant('cooler'); ent('cooler').iceH = 2
   const cl = f.list().find(r => r.id === 'packedLunch').spoilH
   check('…and it runs by the spoil rule: with 2 h of ice at x1/4 the 14 h left is 2 h cold (0.5 h of life) + 13.5 h open = 15.5 h, and tick agrees',
-    near(cl, 15.5) && (f.tick(10 + cl - 0.01), n('packedLunch') === 1) && (f.tick(10 + cl + 0.01), n('packedLunch') === 0 && n('rottenPackedLunch') === 1), String(cl))
+    near(cl, 15.5) && (f.tick(10 + cl - 0.01), n('packedLunch') === 1) && (f.tick(10 + cl + 0.01), n('packedLunch') === 0 && n('rottenFood') === 1), String(cl))
   f = mk()
   f.tick(100); f.grant('chiliDog', 2); f.grant('potato', 3); f.grant('potatoCooked')
   f.tick(115.9)
@@ -473,7 +485,7 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('FEAT-372: in 6.5 h all 3 burgers are named', sp.length === 1 && sp[0].id === 'burger' && sp[0].n === 3, JSON.stringify(sp))
   check('FEAT-372: …and the read changed nothing', n('burger') === 3)
   f.tick(16.5)
-  check('FEAT-372: …and tick() then agrees (they rotted)', n('burger') === 0 && sp[0].n === n('rottenBurger'))
+  check('FEAT-372: …and tick() then agrees (they rotted)', n('burger') === 0 && sp[0].n === n('rottenFood'))
   f.tick(0, true)
   check('FEAT-372: a held clock (the tutorial) spoils nothing', f.spoilingIn(99).length === 0)
 }

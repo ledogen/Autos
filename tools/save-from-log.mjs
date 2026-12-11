@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PARTS, SLOTS, FAMILY_DURABILITY } from '../data/parts.js'
-import { ITEMS } from '../data/items.js'
+import { ITEMS, itemIdNow } from '../data/items.js'
 import { DAY_PARAMS } from '../src/day.js'
 
 const arg = (k) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
@@ -113,6 +113,7 @@ note('motion', 'DERIVED', 'at rest, parked, handbrake on; engine OFF (the base\'
 
 // ── inventory: the base kit (the game's own post-skip kit) with the log's changes applied ──
 const inv = d.inventory.entries
+for (const e of inv) e.id = itemIdNow(e.id)   // FEAT-387: a pre-DEC-680 base holds per-food rotten twins (restore() merges them)
 const spare = inv.find(e => e.id === 'spareTire'), ls = start.inv.find(e => e.id === 'spareTire')
 if (spare && ls) spare.cond = ls.cond
 const kitH = clockH(of('item').find(r => r.src === 'tutorial' && r.day >= 1) ?? start)   // the skip's lunches: grant clock
@@ -125,10 +126,14 @@ for (const it of of('item')) {
 }
 const sold = of('purchase').flatMap(p => p.lines).filter(l => l.m === 'sellOwned').length, swapped = of('fit').filter(f => f.act === 'service' && f.off !== f.id).length / 2
 need(sold === 0 || sold === of('fit').filter(f => f.act === 'service' && f.id === 'tireStandard').length / 2, 'swapped-off tires and sales do not balance')
-for (const e of [...inv]) {   // the fresh clock (inventory.js tick): a unit at freshH is its rotten twin
+for (const e of [...inv]) {   // the fresh clock (inventory.js tick): a unit at freshH is rottenFood (FEAT-387), ice just goes
   const it = ITEMS[e.id]; if (!it.freshH || !e.n) continue
   const age = clockEnd - kitH
-  if (age >= it.freshH) { inv.splice(inv.indexOf(e), 1); inv.push({ id: it.rotten, n: e.n }); note(`inventory ${e.id}`, 'DERIVED', `${e.n} left, ${age.toFixed(1)} h old >= freshH ${it.freshH}: now ${it.rotten}`) }
+  if (age >= it.freshH) {
+    inv.splice(inv.indexOf(e), 1)
+    const r = it.rotten && inv.find(x => x.id === it.rotten)
+    if (r) r.n += e.n; else if (it.rotten) inv.push({ id: it.rotten, n: e.n })
+    note(`inventory ${e.id}`, 'DERIVED', `${e.n} left, ${age.toFixed(1)} h old >= freshH ${it.freshH}: now ${it.rotten ?? 'gone'}`) }
   else e.ages = e.ages.map(() => age)
 }
 note('inventory', 'DERIVED', 'base kit (pack+bedroll, spare tire, 3 lunches) minus the 2 lunches eaten; spare tire cond from runStart; the 4 swapped-off tires were sold in the same visit; no other item event')
