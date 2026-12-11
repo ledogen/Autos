@@ -10,16 +10,11 @@
 //      515997046 (2918, 517): the hill 15-25 m under raw, 5.5 m into the lane's arch; 2311041641 (-1583, 436): 7.1 m);
 //   2. a join inside the hill is dark like the rest of the bore (shade < 0.5 at the join; main 1.0, daylight).
 // A 20-seed census (BUG-259's Log) found 21 sites, every one at a node in a bore; plain bores were clean.
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RoadMeshSystem } from '../src/road-mesh.js'
 import { TerrainSystem } from '../src/terrain.js'
 import { GRID_SAMPLES as N, CHUNK_SIZE as S } from '../src/terrain-height.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
-import { REGION_WARM_RADIUS_M } from '../src/story.js'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 
 const SEEDS = process.env.SEEDS ? process.env.SEEDS.split(',') : ['515997046', '2311041641', '675325687', '2781682411']
@@ -76,8 +71,7 @@ function floorIndex(road, seed) {   // every span's floor triangles on a 4 m has
 }
 
 for (const s of SEEDS) {
-    const seed = parseWorldSeed(s), road = new RoadSystem(seed, P), C = spawnDecision(seed, P)
-    wirePondNoGo(road, seed, P); road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
+    const { seed, road } = buildRoadRegion(s)
     const T = makeTerrainHeadless(seed, P, road), mesh = meshSampler(T), fl = floorIndex(road, s), ug = road._undergroundNodes()
     let n = 0, terr = 0, flo = 0, wT = -Infinity, wF = -Infinity, atT = '', atF = '', spans = 0
     for (const [runKey, e] of road._network) {

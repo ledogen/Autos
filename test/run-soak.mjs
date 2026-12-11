@@ -33,12 +33,10 @@
 //   --gate-at-start: the deeds gate open from the first morning (the camp's five lines, straight away)
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
 import { cpus, loadavg } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHROME, launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freePort, startVite } from './lib/cdp.mjs'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { SHOP_TYPES } from '../src/shop-stock.js'   // FEAT-104: the brake at any of these opens its shop screen
 import { SOLD } from '../data/shop-stock.js'
@@ -63,17 +61,14 @@ const EAT_AT = new Set(['peckish', 'hungry'])
 const BED_EAT_AT = new Set(['content', 'peckish', 'hungry'])   // also: stay for dinner
 
 // ── boot (cdp-smoke's) ───────────────────────────────────────────────────────────────────────────
-const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const [HTTP, CDP] = [await freePort(), await freePort()]
-const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(HTTP), '--strictPort'], { cwd: ROOT, stdio: 'ignore' })
-process.on('exit', () => { try { vite.kill() } catch {} })
 const stretch = () => Math.max(1, loadavg()[0] / cpus().length)
 async function until (fn, ms, every = 100) {
   const t0 = performance.now()
   while (performance.now() - t0 < ms * stretch()) { const v = await fn(); if (v) return v; await sleep(every) }
   return null
 }
-if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => false), 15000, 200)) { console.error('FAIL: vite never served'); process.exit(1) }
+await startVite(ROOT, HTTP, 15000 * stretch())
 const { cleanup } = launchChrome('about:blank', { port: CDP, headed: process.argv.includes('--headed') })
 const client = await connect({ port: CDP, cmdTimeoutMs: 120000 })
 process.on('exit', () => { try { cleanup() } catch {} })

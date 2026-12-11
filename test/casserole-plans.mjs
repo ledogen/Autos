@@ -18,18 +18,13 @@
 //      a junction, no loop.
 //
 // Heavy: routes a full region per seed (~25 s each).
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem, POI_PARAMS } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { MissionSystem } from '../src/mission.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -72,13 +67,8 @@ const P = RANGER_PARAMS
 const rand = () => { let s; do s = String((Math.random() * 2 ** 32) >>> 0); while (s === '6'); return s }
 const SEEDS = ['2646203056', rand(), rand()]
 for (const s of SEEDS) {
-    const seed = parseWorldSeed(s), t0 = Date.now()
-    const sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const t0 = Date.now()
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))

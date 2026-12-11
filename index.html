@@ -439,13 +439,6 @@
        data/scenarios.js by main.js (_renderScenarioList); each carries a dim blurb line. */
     #mm-scenario-list { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
     #main-menu button .mm-sub { display: block; font-size: 12px; color: var(--text-faint); margin-top: 3px; letter-spacing: 0; }
-    #mm-settings-panel .mm-note {
-      color: var(--text-faint);
-      font-size: 12px;
-      line-height: 1.7;
-      max-width: 380px;
-      margin-bottom: 10px;
-    }
 
     /* FEAT-41: while the stage owns the screen, the in-world chrome must be off it — the menu's
        wash is deliberately transparent on the right, so anything left standing (the gauge cluster,
@@ -838,7 +831,6 @@
     }
     #recovery-card .rc-opt:hover { background: rgba(255, 159, 67, 0.3); }
     #recovery-card .rc-opt:disabled { opacity: 0.4; cursor: default; background: transparent; }
-    #recovery-card .rc-end { border-color: var(--bad); color: var(--bad-text); background: rgba(255, 90, 78, 0.12); }
     /* FEAT-46: POI interaction prompt (bottom-center) — shown while stopped within range of a
        marker cube. Orange, to match the cubes and their map icons. */
     #poi-prompt {
@@ -1069,8 +1061,7 @@
     #mp-pick-note { flex-basis: 100%; min-height: 1.5em; font-size: 12px; color: var(--bad-text); }
     /* an abandoned job's headline, its $0 and a lost or destroyed load (owner, 2026-10-15) */
     #mission-panel .mp-bad, #paper-panel .mp-bad { color: var(--bad-text); }
-    #mission-panel .mp-deed, #paper-panel .mp-deed { color: var(--accent-story); }
-    #mission-panel .mp-traits { color: var(--text-dim); font-style: italic; }   /* FEAT-142: the giver's traits, bottom-left */   /* R-21: deeds in the story blue */
+    #mission-panel .mp-deed, #paper-panel .mp-deed { color: var(--accent-story); }   /* R-21: deeds in the story blue */
     /* N-04 / FEAT-131: the result card's rows land one beat apart (delay set inline per row); the
        tally flashes bright when it ticks to the new total. */
     #mp-body .mp-reveal, #pp-body .mp-reveal { position: relative; opacity: 0; animation: mp-in 0.35s ease-out forwards; }

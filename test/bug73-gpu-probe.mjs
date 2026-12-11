@@ -2,12 +2,11 @@
 // BOUND VAO that the attribute array is enabled and has a buffer. Then churn the terrain pool with fast
 // teleport hops along the owner's route on seed "w", auditing every resident chunk's aSurf + geometry
 // identity per hop. Needs a running dev server.  Usage: node test/bug73-gpu-probe.mjs [hops=40] [port=3885]
-import { launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { launchChrome, connect, sleep, until, jsOrThrow } from './lib/cdp.mjs'
 const HOPS = +(process.argv[2] ?? 40), PORT = +(process.argv[3] ?? 3885)
 const { cleanup } = launchChrome('about:blank', { port: 9336 })
 const client = await connect({ port: 9336 })
-const js = async (e) => { const r = await client.evalJS(e); if (r.err) throw new Error(r.err); return r.val }
-const until = async (fn, ms) => { const t = Date.now() + ms; while (Date.now() < t) { if (await fn().catch(() => false)) return true; await sleep(250) } return false }
+const js = e => jsOrThrow(client, e)
 await client.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__b73 = { draws: 0, terrainDraws: 0, bad: [], progs: new WeakMap() }
   for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) {

@@ -44,6 +44,7 @@ import { MissionSystem, buildGraphAdj, REGION_MARGIN } from '../src/mission.js'
 import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { spawnDecision } from './lib/spawn-decision.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const PINNED = ['1', '6', '2167923713', '3109505264', '3873008110', '398411380', '660454599', '2611481022']
@@ -62,14 +63,8 @@ const check = (label, ok, detail = '') => {
 }
 
 for (const s of SEEDS) {
-    const seed = parseWorldSeed(s), t0 = Date.now()
-    const sp = spawnDecision(seed, P)
-    const C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)   // BUG-111: the game's pond no-go, before the first stream
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const t0 = Date.now()
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))

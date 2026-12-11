@@ -41,13 +41,10 @@
 //      terrain before BUG-258 (B) rounded the ridges, which left those two seeds with no underground junction; the gate
 //      now carries 663486240 and 413272869, the two of a 24-seed random census that have one);
 //  12. its pad is the exact weld, never the convex-hull fallback (DEC-068).
-import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { REGION_WARM_RADIUS_M } from '../src/story.js'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { RoadMeshSystem } from '../src/road-mesh.js'
 
@@ -59,8 +56,7 @@ const R = P.tunnelBoreRadius ?? 8, FUNNEL = 1.2, CEIL = 0.38
 let fail = 0
 const ok = (c, msg) => { console.log(`[${c ? 'PASS' : 'FAIL'}] ${c ? '✓' : '✗'} ${msg}`); if (!c) fail++ }
 for (const [s, wantUg, wantX] of SEEDS) {
-    const seed = parseWorldSeed(s), road = new RoadSystem(seed, P), C = spawnDecision(seed, P)
-    wirePondNoGo(road, seed, P); road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
+    const { seed, C, road } = buildRoadRegion(s)
     const T = makeTerrainHeadless(seed, P, road)
     road._undergroundNodes()
     const nodes = [...road._detectNodeJunctions().values()].filter((n) => n.underground)

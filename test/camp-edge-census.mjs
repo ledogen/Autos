@@ -22,19 +22,15 @@
 //           fade's line (a junction just inside the wall pushes a leg's row out).
 //
 //   node test/camp-edge-census.mjs --seeds=1-100 [--out=file.jsonl]
-import * as THREE from 'three'
 import { appendFileSync } from 'node:fs'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem, POI_PARAMS } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
+import { validateArea } from '../src/world-validate.js'
 import { buildGraphAdj, graphDijkstra, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1]
 const [lo, hi] = (arg('seeds') || '1-10').split('-').map(Number)
@@ -43,17 +39,11 @@ const R_CUT = REGION_RADIUS_M - REGION_MARGIN
 const PAD_BAND = 400, PAD_STEP = 15
 
 for (let s = lo; s <= (hi ?? lo); s++) {
-    const seed = parseWorldSeed(String(s)), t0 = Date.now()
+    const t0 = Date.now()
     const P = RANGER_PARAMS
-    const sp = spawnDecision(seed, P)
-    const C = { x: sp.x, z: sp.z }
+    const { seed, C, road, rep } = buildRoadRegion(String(s))
     const r = (p) => Math.hypot(p.x - C.x, p.z - C.z)
     const bear = (p) => Math.round((Math.atan2(p.x - C.x, -(p.z - C.z)) * 180 / Math.PI + 360) % 360)
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)   // BUG-111: the game's pond no-go, before the first stream
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
     const g = road.networkGraph()
     const posK = (k) => g.pos(g.idOf.get(k))
     const { adj } = buildGraphAdj(g, (p) => r(p) <= R_CUT, rep.mainNodes)
