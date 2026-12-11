@@ -20,6 +20,9 @@ ok(/done: _endlessWon/.test(body('function _buildBossWorld (')), 'LIFE-02: a won
 const clear = body('function _clearBossWorld (')
 ok(/_legSigns\.clear\(\)/.test(clear) && /bossSlide\.clear\(\)/.test(clear) && /scene\.remove\(_boss\.marker\)/.test(clear)
     && /_clearBossWorld\(\)/.test(body('onRegionExit: () => {', '\n  },\n')), 'LIFE-03: onRegionExit drops the boss world')
+const hop = body('function _playTutorial (')
+ok(/_tutHopLog = runLog\.series\(\)/.test(hop) && hop.indexOf('_tutHopLog =') < hop.indexOf('storySystem.exit()')
+    && /_pendingResume\?\.runLog \?\? _tutHopLog/.test(body('onRegionLive: (', '\n  },\n')), 'LIFE-05: the tutorial hop carries the run\'s log series')
 
 console.log(fails ? `\nrun-lifecycle: ${fails} FAIL` : '\nrun-lifecycle: all ok')
 process.exit(fails ? 1 : 0)

@@ -5120,6 +5120,7 @@ let _openingRun = false   // onRegionLive → go-live: this new run plays the op
 // FEAT-184 (DEC-157/158): while a run plays its tutorial on the tutorial seed, the run's own world to load back at the
 // tutorial's end (the run save carries it); null otherwise.
 let _returnSeed = null
+let _tutHopLog = null   // QUAL-41 LIFE-05: the run's log series across the hop to the tutorial seed (onRegionLive appends to it)
 // FEAT-241: the run's factory paint id (null = today's colour: free roam, the menu, the tutorial). Rolled at a new story
 // run's go-live, saved in the run save; a seed reroll and a tutorial round trip keep it (see _startStory).
 let _runPaint = null
@@ -5720,6 +5721,7 @@ function _playTutorial () {
   if (!_returnSeed && _seedString !== TUTORIAL.seed) {
     // The save is left as it stands (the card up) until the tutorial's world writes over it, its return seed in it.
     const back = _seedString
+    _tutHopLog = runLog.series()   // QUAL-41 LIFE-05: the run's log carries over the hop (read before exit stops it)
     storySystem.exit()   // hides the card (onRegionExit)
     void _startStory(TUTORIAL.seed, _runWorld, _runGearbox, null, 0, null, back)
     return
@@ -9982,11 +9984,12 @@ const storySystem = new StorySystem({
     // FEAT-241: roll once per run (not in a scenario or on the tutorial seed); the tutorial and free roam show today's colour.
     if (!_runPaint && !_paperScenario && _seedString !== TUTORIAL.seed) _runPaint = rollPaint(Math.random)
     setBodyColor(_seedString === TUTORIAL.seed ? _bodyColor.color : paintHex(_runPaint) ?? _bodyColor.color)
-    const _logSeries = _pendingResume?.runLog ?? null
+    const _logSeries = _pendingResume?.runLog ?? _tutHopLog, _logHow = _tutHopLog ? 'tutorial' : _openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume'
+    _tutHopLog = null
     if (_pendingResume) { _restoreRun(_pendingResume); _pendingResume = null }
     else if (_paperScenario) { runPaper.tier = PAPER_PARAMS.tiers.length - 1; _seatAt(_larry()) }   // FEAT-62: every rung open (owner 11-06)
     else _seatAt(_joint())
-    runLog.start(_openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume', _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
+    runLog.start(_logHow, _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
