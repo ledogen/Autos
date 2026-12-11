@@ -44,22 +44,18 @@ import { carcassRadialOffset, wheelRunoutOf, runoutAtContact, wheelRadiusOf } fr
 import { REV_THRESHOLD } from './drivetrain.js'
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore
 
-// The imported GLB (described by a spec from data/vehicle-models.js) replaces the primitive truck.
-// The primitives stay as an automatic fallback if the load fails (offline, 404, parse error).
+// The body is the imported GLB (described by a spec from data/vehicle-models.js). Until it loads there is
+// no body, only the procedural wheels, and a failed load leaves it that way (QUAL-40 PHYS-13, DEC-683).
 
 // ── Palette ────────────────────────────────────────────────────────────────
 const COLOR_BODY    = 0x2f6da4   // body panels (medium blue)
-const COLOR_TRIM    = 0x1a1a1a   // bumpers, grille, seams (near-black)
-const COLOR_GLASS   = 0x0a1018   // greenhouse / windows (dark)
 const COLOR_TIRE    = 0x111111
 const COLOR_RIM     = 0x8d9297   // steelie wheel disc (plain steel gray, no chrome)
 
 // Emissive light colors
 const TAIL_DIM  = 0x7a0000   // running-light red — bright enough to read against daylight (was 0x330000)
-const TAIL_OFF  = 0x110000
 const TAIL_BRK  = 0xff1111
 const REV_ON    = 0xffffff
-const REV_OFF   = 0x222222
 
 // ── Cast-light tunables (FEAT-14) ────────────────────────────────────────────
 // SpotLight units are physical (candela) with distance falloff `decay`; values are authored against
@@ -124,8 +120,6 @@ const TAIL_RED = 0xff1a1a
 // in full daylight and ramp to full strength at night, so headlights read as subtle by day and bright
 // at night. nightFactor (0=day, 1=night) is supplied from the sky system each frame (setNightFactor).
 const LIGHT_ENV = { dayScale: 0.1 }
-
-const _box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
 
 // Split a mesh's triangles into front-left, front-right and rear geometry groups by triangle
 // centroid (model-local: Z for front/rear, X sign for the side, forward = −Z so left = −X), each
@@ -283,87 +277,6 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // syncMeshesToState drives carGroup.position and carGroup.quaternion; children follow automatically.
   const carGroup = new THREE.Object3D()
   scene.add(carGroup)
-
-  // ── Body shell ───────────────────────────────────────────────────────────
-  // Low-poly pickup silhouette built from flat boxes, centered on the CG.
-  // Envelope ≈ 1.66 m wide × 4.5 m long, matching the original single-box hull
-  // so the physics contact model (bodyContactRadius / contact points) is unchanged.
-  const bodyGroup = new THREE.Group()
-  carGroup.add(bodyGroup)
-
-  const bodyMat  = new THREE.MeshStandardMaterial({ color: COLOR_BODY, roughness: 0.6, metalness: 0.2 })
-  const trimMat  = new THREE.MeshStandardMaterial({ color: COLOR_TRIM, roughness: 0.8 })
-  const glassMat = new THREE.MeshStandardMaterial({ color: COLOR_GLASS, roughness: 0.2, metalness: 0.1 })
-
-  // part(geom, mat, x, y, z) — adds a shadow-casting child to bodyGroup.
-  const part = (geom, mat, x, y, z) => {
-    const m = new THREE.Mesh(geom, mat)
-    m.position.set(x, y, z)
-    m.castShadow = true
-    bodyGroup.add(m)
-    return m
-  }
-
-  // Main hull (full length lower body).
-  // Spans y ∈ [-0.35, 0.07]; the original hull was 0.8 tall centered on CG —
-  // this lower, longer hull plus cab/bed above preserves the same overall mass box.
-  part(_box(1.66, 0.42, 4.40), bodyMat, 0, -0.14, 0)
-
-  // Hood (front deck, lower than the cab).
-  part(_box(1.50, 0.14, 1.25), bodyMat, 0, 0.14, -1.575)
-
-  // Cab (passenger box, tall, narrower than the body) — front face at z≈-0.95, back at z≈0.45.
-  part(_box(1.46, 0.55, 1.40), bodyMat, 0, 0.345, -0.25)
-  // Greenhouse / glass band (inset, darker) — suggests windshield + side glass.
-  part(_box(1.34, 0.26, 1.22), glassMat, 0, 0.46, -0.27)
-
-  // Bed: open box behind the cab (floor is the hull top). Taller walls = deeper bed well.
-  part(_box(0.12, 0.34, 1.75), bodyMat,  0.77, 0.24,  1.325)   // right bed rail
-  part(_box(0.12, 0.34, 1.75), bodyMat, -0.77, 0.24,  1.325)   // left bed rail
-  part(_box(1.66, 0.34, 0.08), bodyMat,  0,    0.24,  2.20)    // tailgate
-  part(_box(1.50, 0.34, 0.08), bodyMat,  0,    0.24,  0.47)    // bed front wall (behind cab)
-
-  // Bumpers (dark trim).
-  part(_box(1.72, 0.18, 0.14), trimMat, 0, -0.18, -2.24)       // front bumper
-  part(_box(1.72, 0.16, 0.14), trimMat, 0, -0.20,  2.27)       // rear bumper
-
-  // Grille (front face, between headlights).
-  part(_box(1.02, 0.18, 0.06), trimMat, 0, 0.02, -2.21)
-
-  // Side door seams + beltline trim (a hint of doors, both sides).
-  for (const sx of [-1, 1]) {
-    part(_box(0.04, 0.34, 0.04), trimMat, sx * 0.74, 0.20, -0.55)   // door front seam (on narrower cab)
-    part(_box(0.05, 0.05, 1.30), trimMat, sx * 0.745, 0.10, -0.30)  // beltline strip along cab
-  }
-
-  // ── Functional lights (emissive panels) ────────────────────────────────────
-  const lightMat = (color) => new THREE.MeshStandardMaterial({
-    color, emissive: color, emissiveIntensity: 1, roughness: 0.4
-  })
-
-  const headlightMats = []
-  const taillightMats = []
-  const reverseMats   = []
-
-  // Headlights — flank the grille on the front face.
-  for (const sx of [-1, 1]) {
-    const mat = lightMat(HEAD_TUNE.color)
-    mat.userData.lamp = sx < 0 ? 0 : 1     // left, right — indexes the damage flicker
-    headlightMats.push(mat)
-    part(_box(0.30, 0.16, 0.05), mat, sx * 0.60, 0.04, -2.22)
-  }
-  // Taillights — outboard on the tailgate face.
-  for (const sx of [-1, 1]) {
-    const mat = lightMat(TAIL_DIM)
-    taillightMats.push(mat)
-    part(_box(0.18, 0.24, 0.05), mat, sx * 0.66, -0.02, 2.25)
-  }
-  // Reverse lights — inboard white panels, default off.
-  for (const sx of [-1, 1]) {
-    const mat = lightMat(REV_OFF)
-    reverseMats.push(mat)
-    part(_box(0.14, 0.12, 0.05), mat, sx * 0.40, -0.10, 2.25)
-  }
 
   // ── Headlight beam cookies (SpotLight.map) ─────────────────────────────────
   // A projected grayscale texture multiplies the spot's output, so the cookie IS the beam's intensity
@@ -529,12 +442,6 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     const high = headlightMode === 2
     const lensHex = HEAD_TUNE.color
     const lensIntensity = on ? (high ? HEAD_TUNE.lensHigh : HEAD_TUNE.lensLow) : 0
-    // Primitive-truck headlight lens panels.
-    for (const m of headlightMats) {
-      m.emissive.setHex(on ? lensHex : 0x000000)
-      m.emissiveIntensity = lensIntensity
-      m.color.setHex(on ? lensHex : 0x555555)
-    }
     // Imported-model headlight lens (front split of the shared white-lens material).
     for (const m of modelHeadMats) {
       m.emissive.setHex(on ? lensHex : 0x000000)
@@ -795,10 +702,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const _spinQ = new THREE.Quaternion(), _steerQ = new THREE.Quaternion(), _camberQ = new THREE.Quaternion()
   const _AXIS_X = new THREE.Vector3(1, 0, 0), _AXIS_Y = new THREE.Vector3(0, 1, 0), _AXIS_NEG_Z = new THREE.Vector3(0, 0, -1)
 
-  // Imported-model state. While modelActive, the GLB owns the look: the procedural
-  // body/wheels/lights are hidden and their per-frame updates are skipped (carGroup
-  // transform still drives the model). paintMaterials are the GLB's recolorable coats.
-  let modelActive = false
+  // Imported-model state (carGroup's transform drives the model). paintMaterials are the GLB's recolorable coats.
   const paintMaterials = []
   const modelTailMats = []          // GLB rear-lamp materials, driven as tail/brake lights
   const modelReverseMats = []       // split-out rear white-lens materials, driven on reverse
@@ -888,7 +792,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
 
     // Cast intensities (FEAT-14): scaled by the day/night factor so the pools are subtle by day and
     // bright at night. Driven here (not in applyHeadlights) so headlights pick up the live factor too.
-    // Runs for both the primitive and GLB paths (the spots are carGroup children, model-independent).
+    // The spots are carGroup children, so they light before the GLB has loaded.
     const castScale = LIGHT_ENV.dayScale + (1 - LIGHT_ENV.dayScale) * nightFactor
     const headCast = headlightMode === 0 ? 0 : (headlightMode === 2 ? HEAD_TUNE.highIntensity : HEAD_TUNE.lowIntensity)
     stepLampFlicker(state)
@@ -907,7 +811,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     }
     // The lens glow follows its lamp's flicker (applyHeadlights sets color; intensity is per frame).
     const lensBase = headlightMode === 0 ? 0 : (headlightMode === 2 ? HEAD_TUNE.lensHigh : HEAD_TUNE.lensLow)
-    for (const m of modelActive ? modelHeadMats : headlightMats) m.emissiveIntensity = lensBase * lampGain(m.userData.lamp)
+    for (const m of modelHeadMats) m.emissiveIntensity = lensBase * lampGain(m.userData.lamp)
     const tailCast = braking ? REAR_TUNE.tailBrakeIntensity : (lightsRunning ? REAR_TUNE.tailRunIntensity : 0)
     for (const s of tailSpots) s.intensity = tailCast * castScale
     for (const s of reverseSpots) s.intensity = (reversing ? REAR_TUNE.reverseIntensity : 0) * castScale
@@ -921,37 +825,18 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     for (const s of tailSpots) s.visible = s.intensity > 1e-4
     for (const s of reverseSpots) s.visible = s.intensity > 1e-4
 
-    if (modelActive) {
-      // Imported model: drive the GLB rear-lamp material's emissive. Bright red on brake,
-      // a dim glow as a running light when headlights are on, otherwise dark (the lens base
-      // color stays red, so it still reads as a taillight when unlit).
-      const tailEmis = braking ? TAIL_BRK : (lightsRunning ? TAIL_DIM : 0x000000)
-      for (const m of modelTailMats) {
-        m.emissive.setHex(tailEmis)
-        m.emissiveIntensity = braking ? REAR_TUNE.lensBrake : (lightsRunning ? REAR_TUNE.lensRun : 0)
-      }
-      // Reverse lights: white lens glows when actually moving backward.
-      for (const m of modelReverseMats) {
-        m.emissive.setHex(reversing ? REV_ON : 0x000000)
-        m.emissiveIntensity = reversing ? REAR_TUNE.lensReverse : 0
-      }
-      return
+    // Imported model: drive the GLB rear-lamp material's emissive. Bright red on brake,
+    // a dim glow as a running light when headlights are on, otherwise dark (the lens base
+    // color stays red, so it still reads as a taillight when unlit).
+    const tailEmis = braking ? TAIL_BRK : (lightsRunning ? TAIL_DIM : 0x000000)
+    for (const m of modelTailMats) {
+      m.emissive.setHex(tailEmis)
+      m.emissiveIntensity = braking ? REAR_TUNE.lensBrake : (lightsRunning ? REAR_TUNE.lensRun : 0)
     }
-
-    // Primitive-truck fallback: emissive panels reflect state through BOTH color and brightness —
-    // off (near-black, faint) → running (dim red) → brake (bright red). Reverse: off → bright white.
-    const tailHex = braking ? TAIL_BRK : (lightsRunning ? TAIL_DIM : TAIL_OFF)
-    const tailLensIntensity = braking ? REAR_TUNE.lensBrake : (lightsRunning ? REAR_TUNE.lensRun : 0.25)
-    for (const m of taillightMats) {
-      m.emissive.setHex(tailHex)
-      m.color.setHex(tailHex)
-      m.emissiveIntensity = tailLensIntensity
-    }
-    const revHex = reversing ? REV_ON : REV_OFF
-    for (const m of reverseMats) {
+    // Reverse lights: white lens glows when actually moving backward.
+    for (const m of modelReverseMats) {
       m.emissive.setHex(reversing ? REV_ON : 0x000000)
-      m.color.setHex(revHex)
-      m.emissiveIntensity = reversing ? REAR_TUNE.lensReverse : 0.25
+      m.emissiveIntensity = reversing ? REAR_TUNE.lensReverse : 0
     }
   }
 
@@ -1100,8 +985,8 @@ float rsBakedShade () {
     for (const m of paintMaterials) m.color.set(color)
   }
 
-  // ── Load the imported GLB (replaces the primitive truck on success) ─────────
-  // Async + fault-tolerant: any failure leaves the primitive truck visible.
+  // ── Load the imported GLB: the body ──────────────────────────────────────
+  // Async: until it lands (or if it fails) the truck is its procedural wheels alone.
   new GLTFLoader().load(spec.url, (gltf) => {
     const root = gltf.scene
     // Orient first (game forward = -Z), then measure for auto scale + ground plant.
@@ -1148,7 +1033,6 @@ float rsBakedShade () {
     carGroup.add(root)
     if (antennaMat) { antenna = createAntenna(spec.antenna, antennaMat); carGroup.add(antenna.mesh) }
     shadeInBore(carGroup)                   // BUG-112: the GLB's materials (and the antenna's)
-    bodyGroup.visible = false               // hide primitive shell (body + emissive light panels)
 
     // Strip the model's own wheels so the procedural wheels (which spin/steer/show suspension
     // travel) show through. Wheels are separate nodes sitting low under the body (Mesh2–5).
@@ -1172,16 +1056,14 @@ float rsBakedShade () {
       }
     }
     for (const w of wheelMeshes) w.visible = stripped > 0   // show procedural wheels only if we removed the model's
-    modelActive = true
     modBody = root   // FEAT-204: AFTER the strip above, which would hide a small root child
     setMods(modWant)
     setBedLook(...bedWant)   // FEAT-231
-  }, undefined, (err) => console.warn('[vehicle-model] GLB load failed; keeping primitive truck:', err))
+  }, undefined, (err) => console.warn('[vehicle-model] GLB load failed; the truck has no body:', err))
 
   // ── FEAT-204: bolt-on models (data/parts.js `model`; src/parts.js modModels picks the stems) ─────────
   // Each .glb is authored in ranger.glb's frame (ASSET-85..89), so it is a child of the loaded body at identity.
-  // Loaded once, on the first fit, then only shown or hidden. Nothing before the body loads (and nothing on the
-  // primitive fallback truck).
+  // Loaded once, on the first fit, then only shown or hidden. Nothing before the body loads.
   const mods = new Map()   // stem → its scene, or null while it loads
   let modBody = null, modWant = []
   function setMods (stems) {
@@ -1313,7 +1195,7 @@ float rsBakedShade () {
     restore()
   }
 
-  shadeInBore(carGroup)   // BUG-112: the procedural parts (wheels, the primitive shell)
+  shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
   return { carGroup, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
     prewarmLightPrograms, compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook }   // BUG-133: the billboards read the head spots
 }
