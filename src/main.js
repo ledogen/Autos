@@ -5740,7 +5740,9 @@ document.getElementById('tc-skip')?.addEventListener('click', () => {
 function _returnToRunWorld () {
   const seed = _returnSeed
   _returnSeed = null
-  const s = { ..._runSnapshot(), seed, board: null, job: null, paper: null, worldItems: [], campPads: [], pose: null, waypoint: null }
+  // QUAL-41 LIFE-01: frozen as data, as putRun freezes a save. _runSnapshot hands out LIVE objects (the wallet, the bag, the
+  // alignment) that onRegionLive resets before _restoreRun reads them back, so an unfrozen copy restored the fresh run onto itself.
+  const s = JSON.parse(JSON.stringify({ ..._runSnapshot(), seed, board: null, job: null, paper: null, worldItems: [], campPads: [], pose: null, waypoint: null }))
   storySystem.exit()
   void _startStory(seed, s.world, s.gearbox, s)
 }
