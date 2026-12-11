@@ -22,9 +22,9 @@
 //   node test/drive-ai-soak.mjs --profiles [--seed=909892992,1385724447] [--km=3] [--rows=bad,good/careful]
 //
 // --gate, or run as test/drive-ai.mjs (the gate registered in test/gates.mjs): ONE fixed short drive on a gentle stretch (seed and start below),
-// 600 m: it must finish with no trouble, never off the deck, the lateral error from its lane under 3.5 m p99 (the
-// near-hairpin junction runs ~3 m wide of its lane at full lock, on the deck); then the autopilot's own
-// kinematic self-check must pass.
+// 600 m: it must finish with no trouble, never off the deck, the lateral error from its lane under 3.5 m p99; then the
+// autopilot's own kinematic self-check must pass. Baseline (DEC-678's default, 2026-12-10): p99 2.48 m, worst 2.50 m (it
+// was 2.86 / 2.92 before the default got the lane fixes, when the near-hairpin junction ran ~3 m wide at full lock).
 
 import * as THREE from 'three'
 import { mkdirSync, appendFileSync } from 'node:fs'

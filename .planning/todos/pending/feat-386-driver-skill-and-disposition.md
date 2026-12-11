@@ -116,6 +116,19 @@ normal drivers have no trouble at all in 6 km. Speed now orders by disposition (
 Lane error orders by skill (bores: 0.1 good/normal → 0.9 bad). Reckless cuts bends (1.7 m). Bad wanders and is the only
 skill that gets into trouble: bad / reckless overcooks bends and flips, bad / careful is slow and wobbly with none.
 
+### The default driver gets the fixes (DEC-678, e3ffddd8)
+No profile is now good × careful: the old driver's numbers with the lane fixes and the pad arc (its row in the second table
+is good / careful's, the same driver). The bench and the soak pass the deck (`deckOf`). Old → new, for reading bench history
+across the change:
+
+| measure | old default (≤ c5ca9d93) | new default (e3ffddd8) |
+|---|---|---|
+| drive-ai gate (seed 909892992, 0.6 km) lateral p99 / worst | 2.86 / 2.92 m | 2.48 / 2.50 m |
+| drive-ai-manual, seed 220671609, 2 km auto / manual | 146 s, 50.1 / 50.6 km/h | 143 s, 50.3 / 50.7 km/h |
+| drive-ai-manual-2, seed 1385724447, 2 km auto / manual | 186 s, 44.0 / 44.3 km/h | 153 s, 47.0 / 47.4 km/h |
+| soak, 2 seeds × 3 km: mean km/h, off the deck, trouble | 50.1, 33.6 s, 0/0/2/1 | 51.5, 0 s, 0/0/0/0 |
+| lane error in bores p50 (soak) | 2.63 m | 0.14 m |
+
 ## Tracker
 - [x] skill and disposition parameters in src/autopilot.js; default = today's behaviour bit for bit
 - [x] headless proof: the nine profiles on the same stretches, measured (speed, lateral error, trouble, braking margin)
@@ -133,9 +146,7 @@ skill that gets into trouble: bad / reckless overcooks bends and flips, bad / ca
 ## Open questions
 - Do these read right when you watch them? Debug panel (backtick) → Driving AI (FEAT-293) → Skill / Disposition. The
   tables are in the Description; the owner rules on the levels.
-- Should today's no-profile driver (the bench, the drive-ai gates) also drop its two lane habits (centreline in a bore,
-  drift to the centre in a bend)? It moves the drive-ai gate's numbers and the bench's drive. Recommendation: yes, as its
-  own change after the owner has watched the profiles, so the gate's re-baseline is one deliberate step.
+- (Answered, DEC-678: yes, the default gets the lane fixes. Done in e3ffddd8, see the Description.)
 
 - (Done as BUG-323 option 1, see the second table.) Follow-up (not a profile fault, today's driver has it too): on seed 1385724447 two junction turns (97° and 146°, corner
   radius about 5–8 m) are tighter than the truck can turn even from the centre at full lock, and every driver runs off the
@@ -155,3 +166,5 @@ skill that gets into trouble: bad / reckless overcooks bends and flips, bad / ca
   2 km). Affected gates green (wip/feat-386/gates-final.log). Not yet seen in the browser (cdp-smoke is the orchestrator's).
 - 2026-12-10: BUG-323 option 1 built (bbbdabfa, a336d40b); main 9286b972 merged, default still identical. Nine-profile
   table re-run (second table): no time off the deck at (296, −101) for any profile. Gates: wip/feat-386/gates-final2.log.
+- 2026-12-10: DEC-678 — the default is good × careful with the fixes (e3ffddd8); bench + soak pass the deck. Gates 5/5 green,
+  drive-ai p99 2.86 → 2.48 m (wip/feat-386/gates-default.log). The bench is unrun (Chrome): BROWSER JOB in the report.
