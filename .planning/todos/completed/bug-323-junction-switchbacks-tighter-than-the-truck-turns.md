@@ -1,7 +1,7 @@
 ---
 id: BUG-323
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-10
 source: FEAT-386 lane (driver profiles), seed 1385724447
@@ -159,3 +159,4 @@ promotions, and the pad's mouth pullback (up to 37.5 m) is what gives them room.
   The soak's off-deck test reads the deck (`deckOf`: the pad query + halfWidth of a run). Over 2 seeds × 3 km, all nine
   profiles spend 0 s off the deck within 30 m of (296, −101); today's driver, which still turns at the node, spends 33.6 s
   there. Full table in FEAT-386's Description. Not measured: the 5 hugging-leg junctions (none on these seeds).
+- 2026-12-10: closed. The junctions hold the truck (5 of 1196 below 7 m, all BUG-274 side-by-side legs); the AI turned at the pad's back edge. Fixed in the driver (FEAT-386: mouth to mouth on the widest arc), landed with FEAT-386.

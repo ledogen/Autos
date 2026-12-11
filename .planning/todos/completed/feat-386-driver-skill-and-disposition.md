@@ -1,7 +1,7 @@
 ---
 id: FEAT-386
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-10
 source: owner chat 2026-12-10 ("Fun side task … improve the autopilot. Eventually I'd like to implement drivers in the game that have a variety of skill levels (good, normal and bad drivers) and dispositions (careful, normal and reckless)")
@@ -168,3 +168,4 @@ across the change:
   table re-run (second table): no time off the deck at (296, −101) for any profile. Gates: wip/feat-386/gates-final2.log.
 - 2026-12-10: DEC-678 — the default is good × careful with the fixes (e3ffddd8); bench + soak pass the deck. Gates 5/5 green,
   drive-ai p99 2.86 → 2.48 m (wip/feat-386/gates-default.log). The bench is unrun (Chrome): BROWSER JOB in the report.
+- 2026-12-10: LANDED on main (merge after 7478c0d7; main-check 5/5 gates, smoke, pad). Default = good/careful with the lane fixes (DEC-678). Owed: the owner watches the profiles (card feat386-watch).
