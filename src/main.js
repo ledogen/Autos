@@ -11329,6 +11329,7 @@ function loop (t) {
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
     // whole tutorial, as wear does (DEC-151) — mom's packed lunches (fresh 24 h) must still be there at the next
     // morning's breakfast, 24 h after the firing.
+    inventorySystem.tick(daySystem.clockH(), _inTutorial())
     if (!vehicleState.parked && !_mapHold && _parkSpend.size) _flushParkSpend()
     if (missionSystem?.isActive()) {
       missionSystem.update(PHYSICS_DT)
@@ -11896,7 +11897,6 @@ function loop (t) {
   const _hudNow = performance.now()
   if (_hudNow - _lastHudWrite >= 100) {
     _lastHudWrite = _hudNow
-    inventorySystem.tick(daySystem.clockH(), _inTutorial())   // PERF-56 MAIN-06: delta-based, so 10 Hz ages the same hours (was per physics step)
 
     if (_labActive) _renderLabUI()
     // FEAT-62: the countdown digit and the clock are live values; the far columns settle onto the
