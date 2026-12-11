@@ -11,8 +11,11 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Read the soak table (`/private/tmp/claude-501/s/776535502374/scratchpad/f388/prof1.log`, or re-run
-  `nice node test/drive-ai-soak.mjs --profiles --km=3`, ~50 min); check lane order drunk > touge > grandma and touge's g; tune PRESETS.
+- Touge is not yet faster than drunk (58.1 vs 57.6 km/h): pure pursuit cannot hold its line past ~0.45 g (it drifts wide by
+  the tires' slip), so a skilled driver's corner budget is capped at 0.55 μ. A lateral controller that compensates slip
+  (an integral trim was tried: it rolled the truck) is the next step before touge can corner at the limit.
+- "could not turn round" at a dead end for both fast presets (pace ≥ 0.8): look at the stop-short at speed.
+- Owner watches the four presets (Debug → Driving AI).
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -33,7 +36,7 @@ Owner rulings (DEC-681):
 ## Tracker
 - [x] skill and pace continuous; FEAT-386's named levels map onto them (driverOf in src/autopilot.js)
 - [ ] four presets; the owner watches each
-- [ ] drive-ai soak table per preset (speed, lane error on straights and bends, off-pavement, spins), lane violations in the
+- [x] drive-ai soak table per preset (speed, lane error on straights and bends, off-pavement, spins), lane violations in the
       ruled order
 - [ ] touge measured against the truck's limit (lateral g used, braking g used, lap time on a fixed stretch)
 
@@ -53,3 +56,6 @@ Owner rulings (DEC-681):
 - 2026-12-11: built on land/feat-388-skill-pace: driverOf(skill, pace), K = 0.7 + 0.75·pace (cruise ×K, kLat/kBrake/foot ×K²,
   cut 24→78 m above K 1), PRESETS, debug sliders + 4 buttons, soak columns (straight lane, brake g, countersteer s).
   drive-ai gate PASS unchanged (p99 2.48, worst 2.5: default = skill 1, pace 0.4 = DEC-678). Preset soak was mid-run at stop.
+- 2026-12-11: soak round 1: touge 25.5 s off-deck, on its side, 1.05 g p99 (kLat 0.88 μ). Fixes: corner budget capped by skill
+  (latMax 1.3 precise … 1.69 sloppy), cut stops at 60 m, throttle travel ≤ K², brake pedal ≤ 1.5·K² × budget. Round 2: touge
+  2.9 s off, grandma brake g p99 0.26. Affected gates 5/5 green (cdp-smoke, pad-e2e need --browser).
