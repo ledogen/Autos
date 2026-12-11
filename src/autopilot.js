@@ -285,7 +285,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS)
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, bore = false, boreT = 0, thrLast = 0, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 0, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -303,7 +303,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     projS = a.s + clamp(t, -2, l + 2)
     return ((p.x - a.x) * -dz + (p.z - a.z) * dx) / l   // (−dz, dx) is right of travel
   }
-  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0 } }
+  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0; brakeOn = false } }
   const giveUp = (why) => { trouble = why; go('stopped') }
   const muNow = () => {
     const m = car._tireMuScale
@@ -340,14 +340,20 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, 1), cap, thrLast + D.foot * dt)
-    thrLast = out.throttle
-    // Below 1 m/s the brake pedal is not used: on the automatic it is the reverse pedal there. The handbrake holds instead.
-    if (vF < 1 && vT < 0.3) { out.brake = 0; out.throttle = 0; out.hand = true; integ = 0 }
-    else {
-      out.brake = u < -0.08 ? clamp(-0.6 * u, 0, 1) : 0
-      if (ff > 0.05) out.brake = Math.max(out.brake, ff)
+    // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
+    // past −0.12 or the plan's feed-forward past 0.08, and leaves it only once both have fallen back (−0.03 / 0.03) AND it
+    // has been there 0.5 s (a foot does not leave the brake for one frame); the gap between is a coast. While braking the
+    // throttle is 0 and afterwards comes back from 0 at the foot's rate.
+    if (vF < 1 && vT < 0.3) {   // below 1 m/s the brake pedal is not used: on the automatic it is the reverse pedal there
+      out.brake = 0; out.throttle = 0; out.hand = true; integ = 0; brakeOn = false
+    } else {
+      brakeT += dt
+      if (!brakeOn && (u < -0.12 || ff > 0.08)) { brakeOn = true; brakeT = 0 }
+      else if (brakeOn && u > -0.03 && ff < 0.03 && brakeT > 0.5) brakeOn = false
+      out.brake = brakeOn ? Math.max(0.05, clamp(-0.6 * u, 0, 1), ff) : 0
     }
     if (out.brake > 0) out.throttle = 0
+    thrLast = out.throttle
   }
   // Creep at signed speed vT (− = backwards) with the steer given, for the manoeuvres. On the automatic backwards is the
   // brake pedal at rest (drivetrain.js autoReverse); on the manual it is R and the throttle.
