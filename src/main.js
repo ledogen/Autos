@@ -11745,7 +11745,7 @@ function loop (t) {
     waterRenderer.sync(
       streamCenter.x - wr, streamCenter.z - wr,
       streamCenter.x + wr, streamCenter.z + wr,
-      roadSystem ? roadSystem._networkRev : 0   // ribbons are suppressed against the road surface
+      roadSystem ? roadSystem.surfaceRev() : 0   // ribbons are suppressed against the road surface, pads included (WORLD-01)
     )
   }
   perfAdd('frame.water.sync', performance.now() - _pt)   // D-arc

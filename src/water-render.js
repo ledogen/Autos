@@ -347,10 +347,11 @@ export class WaterRenderer {
     // strips per crossing, same cadence as terrain chunk streaming). Ponds are compact
     // discs — built whole, reused across windows.
     /**
-     * @param {number} [surfaceRev] a revision of the ROAD surface the ribbons are suppressed
-     *   against (BUG-33). Which spans draw is decided by surfaceAt, so a network that
-     *   lands after the ribbon was built (the async adopt) must rebuild it — otherwise the old
-     *   ribbon paints water over the new causeway, or stays cut where a road has gone.
+     * @param {number|string} [surfaceRev] a revision of the ROAD surface the ribbons are suppressed
+     *   against (BUG-33) — RoadSystem.surfaceRev(), the network AND the pad carve. Which spans draw is
+     *   decided by surfaceAt, so a network that lands after the ribbon was built (the async adopt), or a
+     *   POI / camp pad dug or removed (QUAL-41 WORLD-01), must rebuild it — otherwise the old ribbon paints
+     *   water over the new causeway or bench, or stays cut where a road or bench has gone.
      */
     sync(minX, minZ, maxX, maxZ, surfaceRev = 0) {
         const winKey = `${Math.floor(minX / 64)},${Math.floor(minZ / 64)},${Math.floor(maxX / 64)},${Math.floor(maxZ / 64)}|${surfaceRev}`
