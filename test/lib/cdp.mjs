@@ -8,15 +8,20 @@
 // WebGL renders headless via --use-angle=metal on macOS (CDP_ANGLE overrides; CHROME_BIN the binary). Callers own the HTTP server prereq
 // (`npx serve .` on :8000 — file:// breaks ES modules). Not a gate — never run by `npm test`.
 
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 
 // INFRA-07: both are env-overridable so the INFRA-01 Windows runner can point at its own Chrome and
 // use `CDP_ANGLE=d3d11`. Defaults are the macOS ones every existing script assumed.
-export const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const ANGLE = process.env.CDP_ANGLE || 'metal'
+// FEAT-390: on Windows the binary is looked for where Chrome installs (machine-wide, then per user) and ANGLE defaults to
+// d3d11; macOS is unchanged.
+const WIN_CHROME = ['PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'].filter(k => process.env[k]).map(k => join(process.env[k], 'Google', 'Chrome', 'Application', 'chrome.exe'))
+export const CHROME = process.env.CHROME_BIN || (process.platform === 'win32'
+  ? WIN_CHROME.find(p => existsSync(p)) ?? WIN_CHROME[0] ?? 'chrome.exe'
+  : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+const ANGLE = process.env.CDP_ANGLE || (process.platform === 'win32' ? 'd3d11' : 'metal')
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 // Launch Chrome at `url` with a throwaway profile dir. `headed: true` opens a real window —
@@ -24,7 +29,8 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms))
 // unless `audio: true`.
 // Returns { chrome, cleanup }; cleanup kills the process and removes the profile dir
 // (also wired to process exit/SIGINT so orphans don't accumulate).
-export function launchChrome (url, { port = 9222, headed = false, audio = false, windowSize = '1400,900', extraArgs = [] } = {}) {
+// `bin` overrides the binary for this launch (test/autoplay.mjs --chrome=<path>).
+export function launchChrome (url, { port = 9222, headed = false, audio = false, windowSize = '1400,900', extraArgs = [], bin = CHROME } = {}) {
   const userDir = mkdtempSync(join(tmpdir(), 'autos-cdp-'))
   const args = [
     // --mute-audio is the DEFAULT on every harness launch, headed or not: CDP-synthesized keydowns
@@ -40,17 +46,27 @@ export function launchChrome (url, { port = 9222, headed = false, audio = false,
     ...extraArgs,
     url,
   ]
-  const chrome = spawn(CHROME, args, { stdio: 'ignore' })
+  const chrome = spawn(bin, args, { stdio: 'ignore' })
+  chrome.on('error', () => {})   // a missing binary: the connect that follows fails and says so; do not crash the process
   // INFRA-15: chrome.kill() returns at once and Chrome (plus its helper processes) is still writing into the profile, so a bare
   // rmSync lost the race and left the directory behind (374 piled up). SIGKILL, then retry the removal while it drains.
-  const cleanup = () => { try { chrome.kill('SIGKILL') } catch {} try { rmSync(userDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) } catch {} }
+  // FEAT-390: cleanup also takes its process listeners off again, so a harness that launches Chrome hundreds of times in a
+  // night (autoplay's reboots) does not pile them up.
+  const onSig = () => { cleanup(); process.exit(1) }
+  const cleanup = () => {
+    try { chrome.kill('SIGKILL') } catch {}
+    try { rmSync(userDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) } catch {}
+    process.off('exit', cleanup); for (const sig of SIGS) process.off(sig, onSig)
+  }
   process.on('exit', cleanup)
   // SIGTERM (pkill's default, TaskStop) and SIGHUP (a closed terminal) too: unhandled, node dies without its 'exit'
   // handlers and the headless Chrome lives on, orphaned, rendering on the shared GPU for hours (2026-11-05: two of
   // them skewed another lane's frame traces). SIGKILL can't be caught.
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { cleanup(); process.exit(1) })
+  for (const sig of SIGS) process.on(sig, onSig)
   return { chrome, cleanup }
 }
+
+const SIGS = ['SIGINT', 'SIGTERM', 'SIGHUP']
 
 // Poll the CDP HTTP endpoint until the page target appears (Chrome takes a moment to boot).
 async function pageWs (port) {
@@ -84,6 +100,7 @@ export async function connect ({ port = 9222, cmdTimeoutMs = 60000 } = {}) {
   ws.onerror = () => failAll('CDP socket error')
   ws.onmessage = e => {
     const m = JSON.parse(e.data)
+    if (m.method === 'Inspector.targetCrashed') { failAll('the renderer crashed'); return }   // FEAT-390: fail fast, do not wait out timeouts
     if (m.id && pend.has(m.id)) { const p = pend.get(m.id); clearTimeout(p.timer); pend.delete(m.id); p.res(m); return }
     if (m.method && listeners.has(m.method)) for (const cb of listeners.get(m.method)) cb(m.params)
   }

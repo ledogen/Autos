@@ -184,7 +184,7 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
 }
 
 // ── self-check: a synthetic drive that must trip each detector once and add up its distance and grade ─────────────────
-if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {   // Windows too
   const ev = []
   const R = createRecorders({ emit: e => ev.push(e), plan: { vMax: 30, aLat: 4, aBrk: 3.7, sight: 90 } })
   let t = 0, x = 0, y = 0

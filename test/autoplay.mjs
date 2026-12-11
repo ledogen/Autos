@@ -57,19 +57,37 @@ const PACE = +arg('pace', 1.25), HITCH = +arg('hitch', 33), WINDOW = arg('window
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
-if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
+const BIN = arg('chrome', CHROME)
+if (!existsSync(BIN)) { console.error(`no Chrome at ${BIN}: pass --chrome=<path to chrome(.exe)>`); process.exit(1) }
+const WIN = process.platform === 'win32'
 
-const vite = await startVite(ROOT)
+// Vite, restarted if it stops serving (a night is long). Spawned as node + vite's own script: no shell, so cmd, PowerShell
+// and zsh start it the same way.
+let vite = await startVite(ROOT)
 if (!vite) { console.error('vite never served this checkout'); process.exit(1) }
+const viteUp = async () => {
+  if (await fetch(`http://localhost:${vite.port}/`).then(r => r.ok, () => false)) return true
+  try { vite.proc.kill() } catch {}
+  vite = await startVite(ROOT) ?? vite
+  return !!vite.proc && vite.proc.exitCode === null
+}
 let chromeCleanup = null
 const shutdown = () => { try { chromeCleanup?.() } catch {} try { vite.proc.kill() } catch {} }
+// An unattended night must not die of one stray rejection (a CDP reply after its socket closed, say): log it and go on.
+process.on('unhandledRejection', e => console.log(`   (unhandled rejection, ignored: ${String(e?.message ?? e).slice(0, 200)})`))
 process.on('exit', shutdown)
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { shutdown(); process.exit(1) })
 const build = { commit: git(ROOT, 'rev-parse', '--short', 'HEAD'), branch: git(ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'), dirty: git(ROOT, 'status', '--porcelain', '--', 'src', 'data') !== '' }
 
 // Another autoplay or bench on this machine makes the perf numbers shared, not solo (the event data stays good).
-// This process and its ancestors (a wrapper shell's command line names this script too) do not count.
-const others = () => {
+// This process and its ancestors (a wrapper shell's command line names this script too) do not count. On Windows the
+// process list comes from PowerShell (node.exe only, so a wrapper shell never counts); null when it cannot be read.
+const others = () => { try { return WIN ? othersWin() : othersPs() } catch { return null } }
+const othersWin = () => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+  // no double quotes in the command: Windows' argument quoting and PowerShell's parsing disagree about them
+  "Get-CimInstance Win32_Process | Where-Object Name -eq 'node.exe' | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }"]).toString()
+  .split(/\r?\n/).filter(l => /(autoplay|playtest-bench)\.mjs/.test(l) && +l.trim().split(' ')[0] !== process.pid).length
+const othersPs = () => {
   const rows = execFileSync('ps', ['-Ao', 'pid=,ppid=,command=']).toString().trim().split('\n').map(l => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean)
   const up = new Set(); for (let p = process.pid; p > 1 && !up.has(p);) { up.add(p); p = +(rows.find(r => +r[1] === p)?.[2] ?? 0) }
   return rows.filter(r => !up.has(+r[1]) && /node\S*\s+\S*(autoplay|playtest-bench)\.mjs/.test(r[3])).length
@@ -324,9 +342,11 @@ function artboard (dir, seed, events) {
 async function world (seed, seconds) {
   const dir = join(OUT, String(seed))
   for (const d of ['captures', 'shots']) mkdirSync(join(dir, d), { recursive: true })
-  const meta = { seed, startedAt: new Date().toISOString(), others: others(), load: +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
-  meta.solo = meta.others === 0
-  console.log(`world ${seed}: ${Math.round(seconds / 60)} min · ${meta.solo ? 'solo' : `SHARED (${meta.others} other harness processes)`} · load ${meta.load}/core → ${dir}`)
+  // Windows has no load average (node reports 0): null there, and the summary lists it under `off`.
+  const meta = { seed, startedAt: new Date().toISOString(), platform: process.platform, others: others(), load: WIN ? null : +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
+  meta.solo = meta.others === null ? null : meta.others === 0
+  meta.off = [...(WIN ? ['load average (none on Windows)'] : []), ...(meta.others === null ? ['solo check (process list unreadable)'] : [])]
+  console.log(`world ${seed}: ${Math.round(seconds / 60)} min · ${meta.solo === null ? 'solo unknown' : meta.solo ? 'solo' : `SHARED (${meta.others} other harness processes)`} · load ${meta.load ?? '–'}/core → ${dir}`)
   const t0 = Date.now(), end = t0 + seconds * 1000
   const evLines = [], pending = []
   let rec = null, captures = 0, lastCap = 0, boots = 0
@@ -339,17 +359,24 @@ async function world (seed, seconds) {
   const emit = e => pending.push(e)
   rec = createRecorders({ emit })
   const status = { tows: 0, reseats: 0, ended: 0, hung: 0 }
+  // A boot that fails (the CDP socket dropped — the machine slept —, the renderer crashed, the page hung, Chrome would not
+  // start) is logged as a bootFailed event and the SAME world boots again; only the world's time running out ends it.
+  // After a failure it waits 30 s (Vite checked, restarted if down), so a broken host cannot spin.
+  let failed = 0
   while (Date.now() < end - 60000) {
     boots++
-    const cdp = await freePort()
-    const { chrome, cleanup } = launchChrome('about:blank', { port: cdp, headed: has('headed'), windowSize: WINDOW, extraArgs: ['--force-device-scale-factor=2', ...(has('fake-audio') ? ['--disable-audio-output'] : [])] })
-    chromeCleanup = cleanup
-    const client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
-    const ctl = pageCtl(client), { js } = ctl
+    if (failed) { await sleep(30000); if (!await viteUp()) console.log('   vite is down and would not restart') }
+    let client = null, cleanup = () => {}, js = async () => null
     const errors = []
-    client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text))
     let why = 'time'
     try {
+      const cdp = await freePort()
+      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed'), windowSize: WINDOW, extraArgs: ['--force-device-scale-factor=2', ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
+      chromeCleanup = cleanup
+      client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
+      const ctl = pageCtl(client); js = ctl.js
+      client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text))
+      await client.cmd('Inspector.enable')   // its targetCrashed event fails every pending command at once (lib/cdp.mjs)
       await client.cmd('Runtime.enable')
       await goLive(client, ctl, { port: vite.port, seed, query: `&hitch=${HITCH}` })
       await skipOpening(ctl)
@@ -404,16 +431,18 @@ async function world (seed, seconds) {
       }
       status.tows += tows; status.reseats += reseats
       if (why === 'the run ended') status.ended++
+      failed = 0
     } catch (e) {
       why = `failed: ${e.message}`
-      status.hung++
-      if (/CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
+      status.hung++; failed++
+      if (client && /CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
       writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), capture: null })
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
     try { const text = await js('window.__ap?.saveLog()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
     console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
-    client.close(); cleanup(); chromeCleanup = null
+    try { client?.close() } catch {}
+    cleanup(); chromeCleanup = null
     if (Date.now() >= end) break
   }
   // the summary
@@ -439,6 +468,7 @@ let first = true
 while (Date.now() < tEnd - 120000) {
   const seed = first && arg('seed') ? +arg('seed') : randomInt(1, 2 ** 31)   // CLAUDE.md § Seeds: every world random unless pinned
   first = false
-  await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000))
+  // a world that throws outside its boots (a full disk, say) is reported, and the night goes on with the next one
+  try { await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)) } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
 }
 process.exit(0)

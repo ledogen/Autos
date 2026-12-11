@@ -34,7 +34,7 @@ for (const { s, ev } of rows) {
   const n = {}; for (const e of ev) n[`${e.rec}.${e.kind}`] = (n[`${e.rec}.${e.kind}`] ?? 0) + 1
   for (const k in n) tot.n[k] = (tot.n[k] ?? 0) + n[k]
   tot.km += s.km; tot.driveS += s.driveS ?? 0; tot.tows += s.tows ?? 0; tot.reseats += s.reseats ?? 0
-  console.log(String(s.seed).padEnd(11) + f(s.km) + f(s.meanKmh) + f(s.solo ? 'yes' : 'no', 6) + f(s.tows, 6) + f(s.reseats, 7) + f(s.perf?.fps) + f(s.perf?.p99) + f(s.perf?.hitch100)
+  console.log(String(s.seed).padEnd(11) + f(s.km) + f(s.meanKmh) + f(s.solo == null ? '?' : s.solo ? 'yes' : 'no', 6) + f(s.tows, 6) + f(s.reseats, 7) + f(s.perf?.fps) + f(s.perf?.p99) + f(s.perf?.hitch100)
     + '  ' + kinds.map(k => `${k.split('.')[1]} ${per10(n[k] ?? 0, s.km) ?? '–'}`).join(' · '))
 }
 const solo = rows.filter(r => r.s.solo && r.s.perf), mean = a => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : null
@@ -49,6 +49,8 @@ const merged = {
   surprises: { unfairPer10km: per10(rows.reduce((a, r) => a + (r.s.surprises?.unfair ?? 0), 0), tot.km), assessed: rows.reduce((a, r) => a + (r.s.surprises?.assessed ?? 0), 0), worstG: Math.max(0, ...rows.map(r => r.s.surprises?.worstG ?? 0)) },
   workload: { reversalsPerKm: mean(rows.map(r => r.s.workload?.reversalsPerKm).filter(x => x != null)), brakesPerKm: mean(rows.map(r => r.s.workload?.brakesPerKm).filter(x => x != null)), nearLimitPct: mean(rows.map(r => r.s.workload?.nearLimitPct).filter(x => x != null)) },
 }
+const off = [...new Set(rows.flatMap(r => r.s.off ?? []))]
+if (off.length) console.log(`\nrecorders off on some worlds: ${off.join(' · ')}`)
 console.log(`\nall: ${merged.km} km at ${merged.meanKmh} km/h · per 10 km: ${Object.entries(merged.per10km).map(([k, v]) => `${k} ${v}`).join(' · ')} · world-signal damage ${merged.worldDamagePer10km} · tows ${merged.towsPer10km} · reseats ${merged.reseatsPer10km}`)
 console.log(`perf (${solo.length} solo worlds): ${merged.perfSolo.fps} fps, p99 ${merged.perfSolo.p99} ms, ${merged.perfSolo.hitch100PerH} hitches ≥ 100 ms per hour`)
 console.log(`grade: ${merged.grade.over12sPerKm} s/km over 12 %, steepest 200 m ${merged.grade.steepest200m} % · workload: ${merged.workload.reversalsPerKm} reversals/km, ${merged.workload.brakesPerKm} brakes/km, ${merged.workload.nearLimitPct} % near the grip limit`)
