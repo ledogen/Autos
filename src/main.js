@@ -64,7 +64,7 @@ import { perfAdd, perfMark, perfDump, perfReset, perfSnapshot, perfEnableUserTim
          perfEnableHitchLog, perfFrameBegin, perfFrameEnd, perfHitchReport, perfHitchDump, perfHitchReset, perfEvent } from './perf.js'  // ?prof / ?hitch profiler (D-arc / PERF-08 / PERF-26)
 let _perfFrame = 0  // frame counter for the ?hitch/?prof auto-dump at load
 let _firstFrameMarked = false  // first animate frame: perf mark (init vs loop time) + one-time hand-offs
-import { RoadMeshSystem } from './road-mesh.js'
+import { RoadMeshSystem, boreMaterials } from './road-mesh.js'
 import { DustSystem, SUN_SHADE_UNIFORMS } from './dust.js'
 import { TireSmokeSystem } from './smoke.js'
 import { DirtSpraySystem } from './dirt-spray.js'
@@ -3097,8 +3097,17 @@ const debrisSystem = new DebrisSystem(physicsEngine, scene)   // FEAT-36: thrown
 const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roadSystem,
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0, hasGround: (x, z) => terrainPhysics.hasChunkAt(x, z),
   clockH: () => daySystem.clockH(), freeze: (bodies, on) => debrisSystem.setEnabled(bodies, !on) })
-// The fade shader compiles at boot, not on the first slide: compiled lazily it was one 267 ms frame at the spawn.
-renderer.compile(new THREE.Mesh(rockslides._geos[0], rockslides.fadeMaterial()), camera, scene)
+// PERF-50: materials whose first mesh enters the scene mid-play (a rock slide, the first tunnel) are warmed at boot, in
+// every light state, by the light prewarm below (prewarmLightPrograms). Each rides in as one mesh scaled to zero: drawn,
+// so compiled, but no pixel. In the scene only until the prewarm ends. Lazily, the slide's fade shader was one 267 ms
+// frame at the spawn, and the bore lining + portal ring the 44–53 ms "prog 2" frames when the first tunnel streamed in.
+const _bootWarm = new THREE.Group()
+for (const [geo, mat] of [[rockslides._geos[0], rockslides.fadeMaterial()], ...boreMaterials().map(m => [new THREE.PlaneGeometry(), m])]) {
+  const m = new THREE.Mesh(geo, mat)
+  m.scale.setScalar(0); m.frustumCulled = false
+  _bootWarm.add(m)
+}
+scene.add(_bootWarm)
 window.__rockslide = rockslides   // dev handle — the debug panel's "Rock slide now" and test/cdp-smoke.mjs
 // FEAT-326 PROTOTYPE: one boss slide on the road ahead (debug panel), broken with thrown charges (F while it stands).
 // DEC-496: its static shoulder rocks are an engine body it builds through the handed engine, and the wheels' `extra` contacts.
@@ -12193,6 +12202,7 @@ requestAnimationFrame(loop)
 prewarmLightPrograms(renderer, scene, camera, [campfire.light, _poiLight])
   .then(() => campfire.prewarm(renderer, scene, camera))
   .finally(() => {
+    scene.remove(_bootWarm)   // PERF-50: its materials stay alive, so their programs do too
     _worldInit = true
     _resolveWorldReady()   // release any menu pick the player made while this was still building
   })
