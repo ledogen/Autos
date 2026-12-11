@@ -453,7 +453,9 @@ const MAILBOX_BASE_TOL = 0.045   // m — the shoulder under a mailbox's base ma
 export const ROUTE_HOUSE_POOL = 'routeHouse'
 
 /** FEAT-295: do two yawed rectangles ({ x, z, hw, hd, sn, cs }, local +X = (cs, −sn)) overlap? Separating axes. */
-function _rectsOverlap (a, b) {
+/** Plan rectangle `{ x, z, hw, hd, sn, cs }` (half extents along its local x, z; local x → (cs, −sn), local z →
+ *  (sn, cs), cs/sn = cos/sin of its yaw). Do two overlap? Separating axes. Also landing.js's test. */
+export function rectsOverlap (a, b) {
     for (const r of [a, b]) for (const [ux, uz] of [[r.cs, -r.sn], [r.sn, r.cs]]) {
         const proj = (q) => Math.abs(q.hw * (q.cs * ux - q.sn * uz)) + Math.abs(q.hd * (q.sn * ux + q.cs * uz))
         if (Math.abs((b.x - a.x) * ux + (b.z - a.z) * uz) > proj(a) + proj(b)) return false
@@ -1278,7 +1280,7 @@ export class PoiSystem {
                 : { x: wx * cs - wz * sn, z: wx * sn + wz * cs, halfX: along ? hl : hd, halfZ: along ? hd : hl, strip: true }
             first ??= box
             const hits = dyaw
-                ? solids.some(b => _rectsOverlap({ x: box.x, z: box.z, hw: hl, hd, cs: Math.cos(dyaw), sn: Math.sin(dyaw) },
+                ? solids.some(b => rectsOverlap({ x: box.x, z: box.z, hw: hl, hd, cs: Math.cos(dyaw), sn: Math.sin(dyaw) },
                     { x: b.c?.[0] ?? 0, z: b.c?.[2] ?? 0, hw: b.s[0] / 2 + SOLID_SPOT_CLEAR, hd: b.s[2] / 2 + SOLID_SPOT_CLEAR, cs: 1, sn: 0 }))
                 : solids.some(b => Math.abs((b.c?.[0] ?? 0) - box.x) < b.s[0] / 2 + box.halfX + SOLID_SPOT_CLEAR
                                 && Math.abs((b.c?.[2] ?? 0) - box.z) < b.s[2] / 2 + box.halfZ + SOLID_SPOT_CLEAR)
@@ -1498,7 +1500,7 @@ export class PoiSystem {
             const [cx, cz] = world((px0 + px1) / 2, (pz0 + z1) / 2)
             const pad = { x: cx, z: cz, y: topY, tx: cs, tz: -sn, halfLen: (px1 - px0) / 2, halfWid: (z1 - pz0) / 2, cornerR: P.poiPadCornerR }
             const rect = { x: cx, z: cz, hw: pad.halfLen, hd: pad.halfWid, sn, cs }
-            if (this._routeHouses.some(o => _rectsOverlap(o.rect, { ...rect, hw: rect.hw + 1, hd: rect.hd + 1 }))) continue
+            if (this._routeHouses.some(o => rectsOverlap(o.rect, { ...rect, hw: rect.hw + 1, hd: rect.hd + 1 }))) continue
             const nu = Math.ceil((px1 - px0) / 1.5), nv = Math.ceil((z1 - pz0) / 1.5)
             let ok = true
             for (let a = 0; a <= nu && ok; a++) for (let b = 0; b <= nv; b++) {
