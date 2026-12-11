@@ -62,6 +62,8 @@ try {
     await js(`document.getElementById("su-seed").value = "${seed}"; document.getElementById("su-start").click()`)
     const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
     if (!await until(() => js(live), 240000)) throw new Error(`story never went live on seed ${seed}`)
+    // FEAT-383: the driveway edge band is a shader uniform built at boot, so a knob for it is written to the uniform too
+    if (params.driveEdgeBand != null) await js(`window.__terrain().driveEdge.value.x = ${+params.driveEdgeBand}`)
     // the tutorial card: skip (the first click arms "are you sure", the second skips), then the dialogue lines that follow
     for (let n = 0, quiet = 0; n < 120 && quiet < 8; n++) {
       if (await js(vis('tut-card'))) { await js('document.getElementById("tc-skip").click()'); quiet = 0; await sleep(400) }
