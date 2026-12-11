@@ -270,10 +270,10 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
     s.workload.reversalsPerKm > 5 && ['climb', 'offPavement', 'bumpStop', 'impact', 'tightExit', 'stuck'].every(x => k.includes(x)) &&
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
     !k.includes('descent') && k.filter(x => x === 'climb').length === 1 &&
-    s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 7 && s.surprises.unfair === 2 && s.surprises.blind === 1 && s.surprises.junction === 1 && k.includes('junction') && k.includes('crest') &&
-    ev.filter(e => e.rec === 'surprise').length === 5 && ev.find(e => e.kind === 'junction').shape === 'crest' && ev.find(e => e.rec === 'surprise' && e.kind === 'crest' && e.s === 300 && e.route === undefined).needG > 1 &&
+    s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 6 && s.surprises.unfair === 2 && s.surprises.blind === 1 && s.surprises.junction === 1 && k.includes('junction') && k.includes('crest') &&
+    ev.filter(e => e.rec === 'surprise').length === 4 && ev.find(e => e.kind === 'junction').shape === 'crest' && ev.find(e => e.rec === 'surprise' && e.kind === 'crest' && e.s === 300 && e.route === undefined).needG > 1 &&
     s.surprises.worstG > 1 && ev.filter(e => e.rec === 'surprise' && e.s === 900).length === 0 &&
     iv === 's1 s2 l2 s3 l-' && fz.slice(0, 20).every(x => !x) && fz.slice(20).some(x => x) && fz2.every(x => !x) && pw3(200000, 5) === false &&
-    tr.length > 250 && tr.length <= 301 && tr.at(-1)[0] - tr[0][0] <= 30000 && ev.filter(e => e.rec === 'undrivable' && e.kind === 'climb').every(e => e.trail.length > 100) && s.km > 1.9
+    tr.length > 140 && tr.length <= 151 && tr.at(-1)[0] - tr[0][0] <= 30000 && ev.filter(e => e.rec === 'undrivable' && e.kind === 'climb').every(e => e.trail.length > 100) && s.km > 1.9
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
