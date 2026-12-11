@@ -102,7 +102,7 @@ import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD 
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
-import { FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
+import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
@@ -112,7 +112,7 @@ import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entri
 import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
-import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
+import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
 import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
@@ -128,10 +128,10 @@ import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM } from '../data/tutorial.js
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
-         planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
+         planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
-import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
@@ -146,7 +146,7 @@ import { setShakeOn, noteHit, stepHitFeedback } from './hit-feedback.js'   // FE
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
-import { playStinger, playClack, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
+import { playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
