@@ -8,8 +8,8 @@
 //
 // The fields here are the human- + agent-readable layer:
 //   subsystem  coarse label for the selection report + for hand-picking `--only` sets.
-//   cost       'fast' = no network worldgen (physics / props / isolated primitive math);
-//              'heavy' = full road/terrain/water generation. Advisory only (rough, not measured);
+//   cost       'fast' = no network worldgen (physics / props / isolated primitive math) and under ~5 s;
+//              'heavy' = full road/terrain/water generation, or slower than that. Advisory only;
 //              it warns when an affected set will be slow. Neither selection nor run order uses cost.
 //   manual     true = never AFFECTED-selected, however much of its closure changed. For proofs that
 //              cost minutes and answer a settings-level question rather than a per-commit one.
@@ -254,7 +254,7 @@ export const GATES = [
     desc: 'FEAT-138: the hi-lift jack (src/hilift.js) heaves a truck on its side toward upright on real stepPhysics' },
   { file: 'abs-stop.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'ABS (src/abs.js): full-pedal stops never lock above cut-out and front cycles at 3-15 Hz' },
-  { file: 'tire-contact.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
+  { file: 'tire-contact.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-70: tire cylinder contact (src/tire-contact.js) rolls onto kerbs correctly' },
   { file: 'tri-contact.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'QUAL-38: sphere-vs-triangle contact (src/world-contacts.js; lab ramp, kick ramp) for face, edge, vertex and miss' },
@@ -314,7 +314,7 @@ export const GATES = [
     desc: 'SM-3: rim bending is plastic deformation past yield from two priced sources' },
   { file: 'damage-hazard-puncture.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/test-rock.glb'],
     desc: 'FEAT-93: a hard rock hit pops a tire at any condition' },
-  { file: 'bug281-rubble-pop-lab.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
+  { file: 'bug281-rubble-pop-lab.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
     desc: 'BUG-281: crawling into boss rubble pops no tire' },
   { file: 'damage-filter-puncture.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'SM-3: the air filter clogs on engine intake air and tire punctures behave as specified' },
@@ -417,7 +417,7 @@ export const GATES = [
     extraDeps: ['assets/models/campfire.glb', 'assets/models/tent.glb', 'assets/models/awning.glb', 'assets/models/shade-tarp.glb', 'assets/models/cooking-kit.glb',
       'assets/models/bedroll.glb', 'assets/models/blanket.glb', 'assets/models/sleeping-bag.glb', 'assets/models/air-mattress.glb', 'assets/models/sleeping-pad.glb', 'assets/models/deluxe-sleeping-pad.glb', 'assets/models/quilt.glb'],
     desc: 'FEAT-66: every camp item names a pad slot and a registered model' },
-  { file: 'shop-stock.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+  { file: 'shop-stock.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
     desc: 'SM-3 / FEAT-137: the rotating shop shelf fill rate and item shares converge over many hours' },
   { file: 'paper-route.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js', 'index.html'],
     desc: 'FEAT-61: paper route scoring accuracy law q(0)=1 to q(R)=0.30 holds' },
