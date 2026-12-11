@@ -46,7 +46,7 @@ import { randomInt } from 'node:crypto'
 import { loadavg, cpus } from 'node:os'
 import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
 import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'
-import { createRecorders, isDamage } from './lib/autoplay-rec.mjs'
+import { createRecorders, progressWatch } from './lib/autoplay-rec.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
@@ -82,16 +82,27 @@ const build = { commit: git(ROOT, 'rev-parse', '--short', 'HEAD'), branch: git(R
 // Another autoplay or bench on this machine makes the perf numbers shared, not solo (the event data stays good).
 // This process and its ancestors (a wrapper shell's command line names this script too) do not count. On Windows the
 // process list comes from PowerShell (node.exe only, so a wrapper shell never counts); null when it cannot be read.
-const others = () => { try { return WIN ? othersWin() : othersPs() } catch { return null } }
+// §4.7: the harness's "solo" read false on all five worlds of the first night: `caffeinate -i node test/autoplay.mjs` is a CHILD of
+// this process and its command line matches, and only ancestors were excluded. Now this process's whole tree (ancestors and
+// descendants) is its own, and a harness is a process whose command STARTS with node (a wrapper never counts).
+// machine() is read each poll: { harness: other autoplay/bench processes, chrome: other Chrome browsers, node: other node
+// processes, load: 1-min load average per core }. On Windows only the harness count (PowerShell, node.exe) and no load.
+const HARNESS = /^(\S*[\\/])?node(\.exe)?\s.*\b(autoplay|playtest-bench)\.mjs/, NODE = /^(\S*[\\/])?node(\.exe)?\s/, CHROMEB = /chrom/i
+const machine = () => {
+  try {
+    const load = WIN ? null : +(loadavg()[0] / cpus().length).toFixed(2)
+    if (WIN) return { harness: othersWin(), chrome: null, node: null, load }
+    const rows = execFileSync('ps', ['-Ao', 'pid=,ppid=,command=']).toString().trim().split('\n').map(l => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map(r => ({ pid: +r[1], ppid: +r[2], cmd: r[3] }))
+    const own = new Set(); for (let p = process.pid; p > 1 && !own.has(p);) { own.add(p); p = rows.find(r => r.pid === p)?.ppid ?? 0 }
+    for (let grew = true; grew;) { grew = false; for (const r of rows) if (!own.has(r.pid) && own.has(r.ppid)) { own.add(r.pid); grew = true } }
+    const other = rows.filter(r => !own.has(r.pid))
+    return { harness: other.filter(r => HARNESS.test(r.cmd)).length, chrome: other.filter(r => !/--type=/.test(r.cmd) && !NODE.test(r.cmd) && CHROMEB.test(r.cmd.slice(0, 120))).length, node: other.filter(r => NODE.test(r.cmd)).length, load }
+  } catch { return { harness: null, chrome: null, node: null, load: null } }
+}
 const othersWin = () => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
   // no double quotes in the command: Windows' argument quoting and PowerShell's parsing disagree about them
   "Get-CimInstance Win32_Process | Where-Object Name -eq 'node.exe' | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }"]).toString()
   .split(/\r?\n/).filter(l => /(autoplay|playtest-bench)\.mjs/.test(l) && +l.trim().split(' ')[0] !== process.pid).length
-const othersPs = () => {
-  const rows = execFileSync('ps', ['-Ao', 'pid=,ppid=,command=']).toString().trim().split('\n').map(l => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean)
-  const up = new Set(); for (let p = process.pid; p > 1 && !up.has(p);) { up.add(p); p = +(rows.find(r => +r[1] === p)?.[2] ?? 0) }
-  return rows.filter(r => !up.has(+r[1]) && /node\S*\s+\S*(autoplay|playtest-bench)\.mjs/.test(r[3])).length
-}
 
 // ── the page side ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // window.__ap: the driver swap, the needs held full, the trouble handler (tow / reseat), the 10 Hz sampler, the run-log
@@ -103,6 +114,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const { parseWorldSeed } = await import('/src/seed.js')
   const { DAY_PARAMS } = await import('/src/day-params.js')
   const { exitFreecam } = await import('/src/camera.js')
+  const { SKY_CYCLE, nightWeight } = await import('/src/sky.js')
   const SEED = ${seed}, PACE = ${PACE}
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
@@ -120,7 +132,7 @@ const PAGE = (seed) => String.raw`(async () => {
     this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE, seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
   }
-  AD._off = function (why) { A.lastAp = this._ap; off0.call(this, why) }   // keep the driver that gave up: its resume() is the reseat pose
+  AD._off = function (why) { A.lastAp = this._ap; A.lastRoute = this._route; off0.call(this, why) }   // keep the driver that gave up (its resume() is the reseat pose) and its route
 
   // DEC-682: hunger and energy held full; and (no shopping) the tank and the wallet never run out.
   const E0 = DAY_PARAMS.fullEnergyH
@@ -179,10 +191,18 @@ const PAGE = (seed) => String.raw`(async () => {
     reseatTimes = reseatTimes.filter(x => t - x < 300000)
     const disabled = document.getElementById('stranded-hint')?.style.opacity === '1' || /roof|side|seized|flat|start|fuel/.test(why) || reseatTimes.length >= 3
     let action = 'reseat', fail = null
-    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; restore() } }
+    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; restore(); await nearestRoad() } }   // A6: the tow seats the truck in the shop's lot, which has a building in it; the nearest road is the driveway's mouth
     if (action !== 'tow') {
       A.mode = 'reseat'
-      const pose = A.lastAp?.resume(40)
+      // §4.4: at a dead end resume(40) clamps at the route's end and seats the truck back at it (three reseats = a tow). Grow the
+      // route; if it cannot grow 50 m past the driver's place, turn it round first so the 40 m lands back down the road.
+      const ap = A.lastAp, rt = A.lastRoute
+      if (ap && rt) {
+        const end = () => rt.path[rt.path.length - 1].s - (rt.path[ap.idx]?.s ?? 0)
+        for (let i = 0; i < 20 && end() < 50 && rt.extend(); i++) { /* grow */ }
+        if (end() < 50) rt.turnAround()
+      }
+      const pose = ap?.resume(40)
       if (pose) { await window.__teleport(pose.x, pose.z, pose.heading); await wait(2500) }
       A.reseats++; reseatTimes.push(t)
     }
@@ -206,16 +226,17 @@ const PAGE = (seed) => String.raw`(async () => {
 
   // Recorder 4: unfair surprises. Each bend on the route ahead is assessed once. Its corner speed vc = √(0.4 g · R) (R from
   // the route ±15 m about the point), capped at 100 km/h like the road before it; the speed the road before it invites, v0,
-  // is the lowest vc over the 30–120 m before it. A bend is a hazard where vc < v0 − 2 m/s at its apex (the lowest vc within
+  // is the lowest vc over the 30–120 m before it (the recorder then takes the lower of that and the truck's real top speed over
+  // the last 30 s). A bend is a hazard where vc < v0 − 2 m/s at its apex (the lowest vc within
   // ±30 m). It is seen from the farthest point back along the route (10 m steps, up to 300 m) from which a line from an eye
   // 1.2 m over the road to 0.5 m over the apex clears the carved ground continuously. The deceleration it needs:
   // (v0² − vc²) / 2 (seen − 1 s of reaction at v0), in g; over 0.5 g is unfair. Crest = the line was first cut by the road's
   // own ground (within 8 m of the deck): a bend hidden over a hill; hairpin = R < 20 m. Spread over frames (one sight line a
   // timer turn), so it never costs a frame more than ~1 ms.
-  const AG = 0.4 * 9.81, VCAP = 27.8, seenKeys = new Set()
+  const AG = 0.4 * 9.81, VCAP = 27.8, seenKeys = new Set(), vh = []   // vh: [wall ms, m/s] for the last 30 s: the truck's real speed
   let assessing = false
   const los = (a, b) => {   // null when b is seen from a, else the cutting point
-    const T = window.__terrain(), ya = a.y + 1.2, yb = b.y + 0.5, d = Math.hypot(b.x - a.x, b.z - a.z), k = Math.max(2, Math.ceil(d / 3))
+    const T = window.__terrain(), ya = T.analyticHeight(a.x, a.z) + 1.2, yb = T.analyticHeight(b.x, b.z) + 0.5, d = Math.hypot(b.x - a.x, b.z - a.z), k = Math.max(2, Math.ceil(d / 3))
     for (let i = 1; i < k; i++) { const f = i / k, x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f; if (T.analyticHeight(x, z) > ya + (yb - ya) * f) return { x, z } }
     return null
   }
@@ -227,6 +248,7 @@ const PAGE = (seed) => String.raw`(async () => {
       const pts = []   // the route from 300 m behind the car to its end, one point per ≥ 5 m
       const s0 = path[ap.idx]?.s ?? 0
       for (let i = 0; i < path.length; i++) { const q = path[i]; if (q.jump || q.uturn) { if (q.s > s0) break; pts.length = 0; continue } if (q.s < s0 - 300) continue; if (!pts.length || q.s - pts[pts.length - 1].s >= 5) pts.push(q) }
+      const jS = path.filter(q => q.turn !== undefined).map(q => q.s)   // arcs of the route's junctions
       const at = s => { let j = 0; while (j < pts.length - 1 && pts[j + 1].s <= s) j++; return j }
       const vc = pts.map((q, k) => {
         const a = pts[at(q.s - 15)], c = pts[at(q.s + 15)], ab = Math.hypot(q.x - a.x, q.z - a.z), bc = Math.hypot(c.x - q.x, c.z - q.z), ca = Math.hypot(c.x - a.x, c.z - a.z)
@@ -243,7 +265,7 @@ const PAGE = (seed) => String.raw`(async () => {
         let v0 = VCAP
         for (let j = at(h.s - 120); j <= at(h.s - 30); j++) v0 = Math.min(v0, vc[j].v)
         if (vc[k].v >= v0 - 2) continue
-        const key = Math.round(h.x / 15) + ',' + Math.round(h.z / 15)
+        const key = A.k + ':' + Math.round(h.s / 25)   // only so a bend is not re-assessed every poll: the recorder drops same-site repeats by route arc
         if (seenKeys.has(key)) continue
         seenKeys.add(key)
         let seen = 0, cut = null
@@ -256,14 +278,12 @@ const PAGE = (seed) => String.raw`(async () => {
         // crest: the line was cut by the deck itself (≤ 4 m off the centre line), not by the bank beside it
         const nr = cut && road().queryNearest(cut.x, cut.z, 4)
         const crest = !!nr?.point && Math.hypot(nr.point.x - cut.x, nr.point.z - cut.z) <= 4
-        // blind: seen less than 5 m beyond the 1 s of reaction, so (v0² − vc²) / 2d has no distance to divide by: flagged
-        // as its own kind with no g, never counted unfair (round-2 trial: the 37 g "worst" was this)
-        const blind = seen - v0 < 5
-        const kind = blind ? 'blind' : crest ? 'crest' : vc[k].R < 20 ? 'hairpin' : 'bend'
-        const needG = blind ? null : (v0 * v0 - vc[k].v * vc[k].v) / (2 * (seen - v0)) / 9.81
+        const kind = crest ? 'crest' : vc[k].R < 20 ? 'hairpin' : 'bend'
         const b = pts[Math.max(0, k - 1)]
+        // the raw assessment: autoplay-rec.mjs surprise() chooses v0 (invited speed vs the truck's real one), blind/unfair, junction, dedup
         A.sur.push({ t: Date.now(), x: Math.round(h.x), z: Math.round(h.z), yaw: Math.atan2(h.x - b.x, h.z - b.z), kind, R: Math.round(vc[k].R),
-          vcKmh: Math.round(vc[k].v * 3.6), v0Kmh: Math.round(v0 * 3.6), seenM: seen, needG: needG === null ? null : +needG.toFixed(2), blocked: !!cut, crest })
+          vcM: vc[k].v, v0InvM: v0, vRealM: Math.max(5, ...vh.map(q => q[1])), seenM: seen, route: A.k, s: Math.round(h.s),
+          junc: jS.some(q => Math.abs(q - h.s) <= 20), blocked: !!cut })
       }
     } finally { assessing = false }
   }
@@ -283,7 +303,8 @@ const PAGE = (seed) => String.raw`(async () => {
       st: +Math.max(-1, Math.min(1, (vs.steerAngle ?? 0) / lock)).toFixed(3), th: +(vs.throttle ?? 0).toFixed(2), br: +(vs.brake ?? 0).toFixed(2),
       w: pad ? 1 : onDeck(p.x, p.z) ? 0 : 2, vl: +((v.x * -fz + v.z * fx) / fl).toFixed(2),
       ap: A.mode !== 'drive' ? A.mode : AD.on ? (AD._ap?.state ?? 'drive') : 'stopped',
-      sim: +window.__simT().toFixed(3), vT: AD._ap?.dbg ? +AD._ap.dbg.vT.toFixed(2) : null, rN: AD._ap?.dbg ? Math.min(999, Math.round(AD._ap.dbg.rNear)) : null })
+      sim: +window.__simT().toFixed(3), rs: A.mode === 'drive' && AD.on && AD._route ? Math.round(AD._route.path[AD._ap?.idx]?.s ?? -1) : null, vT: AD._ap?.dbg ? +AD._ap.dbg.vT.toFixed(2) : null, rN: AD._ap?.dbg ? Math.min(999, Math.round(AD._ap.dbg.rNear)) : null })
+    vh.push([Date.now(), Math.hypot(v.x, v.z)]); while (vh[0][0] < Date.now() - 30000) vh.shift()
     if (n % 10 === 5 && A.mode === 'drive' && AD.on) assess()
     if (A.mode === 'drive' && !AD.on && !A.ended) { A.mode = 'trouble'; handle(AD.status.replace(/^stopped: /, '')).catch(e => { A.out.push({ t: Date.now(), why: 'handler threw: ' + e.message, action: 'none' }); A.mode = 'drive' }) }
   }, 100)
@@ -293,6 +314,14 @@ const PAGE = (seed) => String.raw`(async () => {
   const P0 = window.__perfData()
   let fN = P0.buckets['frame.render']?.n ?? 0, bms = Object.fromEntries(Object.entries(P0.buckets).map(([k, b]) => [k, b.ms]))
   window.__hitchReset?.()
+  // §1.3: the harness's own look → screenshot → unlook costs frames of 33–100 ms and the odd hitch (83 % of the quiet band last
+  // night). quiet() drops everything since the last drain: the frame count, the bucket ms and the hitch log start over.
+  A.quiet = () => {
+    const Pd = window.__perfData(); fN = Pd.buckets['frame.render']?.n ?? 0
+    for (const k in Pd.buckets) bms[k] = Pd.buckets[k].ms
+    window.__hitchReset?.(); performance.clearMeasures(); performance.clearMarks()
+  }
+  A.night = () => nightWeight(SKY_CYCLE.hour) > 0.5   // §4.3: the shot's exposure does not follow the dark (black frames): no night shots
   A.drain = () => {
     const Pd = window.__perfData(), n1 = Pd.buckets['frame.render']?.n ?? 0, dn = n1 - fN; fN = n1
     const cpu = {}; for (const k in Pd.buckets) { const d = Pd.buckets[k].ms - (bms[k] ?? 0); bms[k] = Pd.buckets[k].ms; if (k.startsWith('frame.') && d > 0.5) cpu[k.slice(6)] = Math.round(d) }
@@ -300,7 +329,7 @@ const PAGE = (seed) => String.raw`(async () => {
     performance.clearMeasures(); performance.clearMarks()
     const T = window.__terrain(), ri = window.__ri?.()
     const perf = { frames: Pd.frames.slice(-Math.max(0, Math.min(dn, Pd.frames.length))).map(f => +f.toFixed(1)), cpu,
-      hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, top: x.top })),   // t: the hitch's own wall time
+      hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, prog: x.prog, ev: x.ev, top: x.top })),   // t: the hitch's own wall time
       heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
       tris: ri?.triangles, calls: ri?.calls }
     const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
@@ -347,9 +376,9 @@ function artboard (dir, seed, events) {
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function world (seed, seconds) {
   const dir = join(OUT, String(seed))
-  for (const d of ['captures', 'shots']) mkdirSync(join(dir, d), { recursive: true })
+  for (const d of ['captures', 'shots', 'trails']) mkdirSync(join(dir, d), { recursive: true })
   // Windows has no load average (node reports 0): null there, and the summary lists it under `off`.
-  const meta = { seed, startedAt: new Date().toISOString(), platform: process.platform, others: others(), load: WIN ? null : +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
+  const meta = { seed, startedAt: new Date().toISOString(), platform: process.platform, others: machine().harness, load: WIN ? null : +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
   meta.solo = meta.others === null ? null : meta.others === 0
   meta.off = [...(WIN ? ['load average (none on Windows)'] : []), ...(meta.others === null ? ['solo check (process list unreadable)'] : [])]
   console.log(`world ${seed}: ${Math.round(seconds / 60)} min · ${meta.solo === null ? 'solo unknown' : meta.solo ? 'solo' : `SHARED (${meta.others} other harness processes)`} · load ${meta.load ?? '–'}/core → ${dir}`)
@@ -357,9 +386,15 @@ async function world (seed, seconds) {
   const evLines = [], pending = []
   let rec = null, captures = 0, lastCap = 0, boots = 0
   const frameHist = new Array(501).fill(0)   // 1 ms bins, the last ≥ 500 ms
+  const mach = { loadMax: 0, harnessMax: 0, chromeMax: 0, nodeMax: 0 }, watch = progressWatch({ windowS: FROZEN_S })
+  let trails = 0
   const perfTot = { frames: 0, s: 0, hitches: 0, hitch100: 0, heap0: null, heapMax: 0, heapEnd: 0, cpu: {} }
   const writeEvent = e => {
     e.ts = Math.round((e.t - t0) / 1000); e.km ??= +(rec.m / 1000).toFixed(2)
+    if (e.trail) {   // the last 30 s of 10 Hz samples go to their own file, the event keeps its name
+      const f = `trails/${String(++trails).padStart(3, '0')}-${e.kind}.json`
+      writeFileSync(join(dir, f), JSON.stringify({ cols: ['t', 'x', 'z', 'v', 'st', 'th', 'br', 'gr', 'w', 'ap'], rows: e.trail })); e.trail = f
+    }
     evLines.push(e); appendFileSync(join(dir, 'events.jsonl'), JSON.stringify({ ...e, t: new Date(e.t).toISOString(), seed }) + '\n')
   }
   const emit = e => pending.push(e)
@@ -390,29 +425,35 @@ async function world (seed, seconds) {
       const info = await js(PAGE(seed))
       if (boots === 1) { meta.region = info.region; meta.plan = info.plan; rec = createRecorders({ mu: info.mu, emit, plan: info.plan }) }
       console.log(`   boot ${boots}: driving (${info.status})`)
-      let still = { t: Date.now(), x: null, z: null }, tows = 0, reseats = 0
+      let tows = 0, reseats = 0, tPrev = Date.now(), frozen = false
       while (Date.now() < end) {
         await sleep(POLL_MS)
+        const tDrain = Date.now()
         const d = await js('window.__ap.drain()')
-        for (const s of d.s) rec.sample(s)
-        for (const l of d.logs) { try { const e = JSON.parse(l); rec.logLine(e); if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') pending.push({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, towKm: e.km } : {}), capture: false }) } catch {} }
+        const m = machine()   // this poll's machine context
+        const lines = d.logs.flatMap(l => { try { return [JSON.parse(l)] } catch { return [] } })
+        rec.feed(d.s, lines)   // samples and run-log lines in the order they happened (§4.1)
+        for (const s of d.s) if (watch(s.t, s.rs)) frozen = true
+        for (const e of lines) { if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') pending.push({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, towKm: e.km } : {}), capture: false }) }
         for (const r of d.out) rec.trouble(r)
         for (const r of d.sur) rec.surprise(r)
         tows = d.tows; reseats = d.reseats
         // recorder 1: one perf line per poll
         const p = d.perf, fr = p.frames
+        const span = Math.max(0.5, (tDrain - tPrev) / 1000)   // the time the frames cover: since the last drain, or the last quiet() after a screenshot
         for (const f of fr) frameHist[Math.min(500, Math.round(f))]++
-        perfTot.frames += fr.length; perfTot.s += POLL_MS / 1000; perfTot.hitches += p.hitches.length; perfTot.hitch100 += p.hitches.filter(h => h.ms >= 100).length
+        perfTot.frames += fr.length; perfTot.s += span; perfTot.hitches += p.hitches.length; perfTot.hitch100 += p.hitches.filter(h => h.ms >= 100).length
         perfTot.heap0 ??= p.heapMB; perfTot.heapMax = Math.max(perfTot.heapMax, p.heapMB); perfTot.heapEnd = p.heapMB
         for (const [k, v] of Object.entries(p.cpu)) perfTot.cpu[k] = (perfTot.cpu[k] ?? 0) + v
         const last = d.s.at(-1)
+        mach.loadMax = Math.max(mach.loadMax, m.load ?? 0); mach.harnessMax = Math.max(mach.harnessMax, m.harness ?? 0); mach.chromeMax = Math.max(mach.chromeMax, m.chrome ?? 0); mach.nodeMax = Math.max(mach.nodeMax, m.node ?? 0)
         const sorted = [...fr].sort((a, b) => a - b)
-        appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / (POLL_MS / 1000)).toFixed(1), p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: sorted.at(-1) ?? null,
-          cpu: p.cpu, hitches: p.hitches.length, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
+        appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / span).toFixed(1), span: +span.toFixed(1), load: m.load, harness: m.harness, chrome: m.chrome, node: m.node, p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: sorted.at(-1) ?? null,
+          cpu: p.cpu, hitches: p.hitches.length, hitchEv: p.hitches.length ? p.hitches.map(h => [h.ms, h.prog, h.ev]) : undefined, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
         for (const h of p.hitches) {   // at its own time: the sample nearest it places it on the route
           if (h.ms < 100 || !d.s.length) continue
           const at = d.s.reduce((a, b) => Math.abs(b.t - h.t) < Math.abs(a.t - h.t) ? b : a)
-          pending.push({ t: h.t, x: Math.round(at.x), z: Math.round(at.z), v: +(at.v * 3.6).toFixed(1), rec: 'perf', kind: 'hitch', ms: h.ms, cpu: h.cpu, unattr: h.unattr, top: h.top, capture: false })
+          pending.push({ t: h.t, x: Math.round(at.x), z: Math.round(at.z), v: +(at.v * 3.6).toFixed(1), rec: 'perf', kind: 'hitch', ms: h.ms, cpu: h.cpu, unattr: h.unattr, prog: h.prog, ev: h.ev, top: h.top, capture: false })
         }
         // the events: a place capture and a shot each, worst first, at most one per CAPTURE_GAP_S and CAPTURES_MAX per world
         const batch = pending.splice(0)
@@ -422,7 +463,8 @@ async function world (seed, seconds) {
             const f = `captures/${String(++captures).padStart(3, '0')}-${e.kind}.json`
             writeFileSync(join(dir, f), JSON.stringify(c)); lastCap = e.t; e.capture = f
             // recorder 7: the place, from the freecam (the chase camera comes back after the shot)
-            try {
+            if (await js('window.__ap.night()')) e.shotSkipped = 'night'   // the freecam's exposure does not follow the dark: black frames
+            else try {
               await js(`window.__ap.look(${e.x}, ${e.z}, ${e.yaw ?? 0})`); await sleep(1500)
               const { result } = await client.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 70 })
               e.shot = f.replace('captures/', 'shots/').replace('.json', '.jpg'); writeFileSync(join(dir, e.shot), Buffer.from(result.data, 'base64'))
@@ -430,10 +472,11 @@ async function world (seed, seconds) {
           } else e.capture = null
         }
         for (const e of batch.sort((a, b) => a.t - b.t)) writeEvent(e)
+        tPrev = tDrain
+        if (batch.some(e => e.capture)) { await js('window.__ap.quiet()'); tPrev = Date.now() }   // §1.3: the look and the captures are not the game's frames
         if (d.ended) { why = 'the run ended'; break }
-        // a truck that has not moved 5 m in FROZEN_S while the harness thinks it drives: something the handler cannot see
-        if (last && (still.x === null || Math.hypot(last.x - still.x, last.z - still.z) > 5)) still = { t: Date.now(), x: last.x, z: last.z }
-        else if (Date.now() - still.t > FROZEN_S * 1000) { why = 'frozen'; writeEvent({ t: Date.now(), x: Math.round(still.x), z: Math.round(still.z), v: 0, rec: 'undrivable', kind: 'frozen', mode: d.mode, capture: null }); break }
+        // FROZEN (§4.5): the driver drives and its route arc has not gained 30 m in FROZEN_S (rolling back and forth is not progress)
+        if (frozen) { why = 'frozen'; writeEvent({ t: Date.now(), x: Math.round(last?.x ?? 0), z: Math.round(last?.z ?? 0), v: 0, rec: 'undrivable', kind: 'frozen', mode: d.mode, trail: rec.trailRows(), capture: null }); break }
       }
       status.tows += tows; status.reseats += reseats
       if (why === 'the run ended') status.ended++
@@ -455,7 +498,7 @@ async function world (seed, seconds) {
   const pct = q => { const n = frameHist.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < frameHist.length; i++) { c += frameHist[i]; if (c >= q * n) return i } return null }
   const r = rec.summary()
   const by = {}; for (const e of evLines) by[`${e.rec}.${e.kind}`] = (by[`${e.rec}.${e.kind}`] ?? 0) + 1
-  const sum = { ...meta, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
+  const sum = { ...meta, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
     events: by, worldDamage: evLines.filter(e => e.rec === 'damage' && e.world).length,
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
