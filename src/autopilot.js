@@ -59,16 +59,19 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
+ *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.55 μ (it knows where the
+ *                  truck lets go: pure pursuit holds its line to ~0.45 g, and the soak's skill-1 driver at 0.71 μ ran
+ *                  wide onto the deck edge in every R 95–190 m bend at 23–27 m/s); a sloppy one goes to 0.71 μ
  *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
  *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
  *  too; the throttle's rise 1.5 /s × K² and its travel to K² of the pedal (a gentle foot at the bottom), and the brake
  *  pedal to the one that brakes 1.5·K² × its braking budget (only a low pace ever reaches that ceiling); and above K = 1 the bend
  *  radius under which it takes the centre, `cut`, grows from 24 m (a switchback it cannot turn in its lane), on straights
- *  never. The corner budget and the cut stop growing at K = 1.3 (kLat 0.71 μ, cut 60 m): the soak's touge at 0.88 μ and a
- *  78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so above 1.3 pace buys cruise and
- *  braking (kBrake 0.80 μ at full pace; the Ranger's full pedal is ~0.98 g), not a tighter corner. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1 }      // FEAT-386 'good'
-const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08 }   // FEAT-386 'bad'
+ *  never. The cut stops growing at K = 1.3 (60 m) and the corner budget at the skill's latMax (above): the soak's touge at
+ *  0.88 μ and a 78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so past that pace
+ *  buys cruise and braking (kBrake 0.80 μ at full pace; the Ranger's full pedal is ~0.98 g), not a tighter corner. */
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.3 }    // FEAT-386 'good'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.69 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
 export const PRESETS = {
@@ -81,7 +84,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, K = 0.7 + 0.75 * clamp(pace, 0, 1), Kc = Math.min(K, 1.3), D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Kc * Kc, brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: Math.min(1, K * K), brkMax: 1.5 * K * K, cut: 24 + 120 * Math.max(0, Kc - 1) })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: Math.min(1, K * K), brkMax: 1.5 * K * K, cut: 24 + 120 * Math.max(0, Kc - 1) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
