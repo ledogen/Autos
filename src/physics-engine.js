@@ -364,8 +364,8 @@ export class PhysicsEngine {
           const pt = manifold.points[k], a = aIsSelf ? pt.anchorA : pt.anchorB
           const p = pool[out.length] || (pool[out.length] = {})
           p.mf = mf; p.other = other; p.si = si; p.sg = aIsSelf ? -1 : 1
-          p.nx = nv[0] ?? nv.x; p.ny = nv[1] ?? nv.y; p.nz = nv[2] ?? nv.z
-          p.ax = a[0] ?? a.x; p.ay = a[1] ?? a.y; p.az = a[2] ?? a.z
+          p.nx = nv[0]; p.ny = nv[1]; p.nz = nv[2]
+          p.ax = a[0]; p.ay = a[1]; p.az = a[2]
           p.J = pt.totalNormalImpulse
           p.key = keyed ? `${kA}:${kB}:${pt.featureId}:${pt.triangleIndex}` : null
           if (kept) { const e = kept.get(p.key); if (e) { p.J += e.J; e.used = true } }
@@ -1103,7 +1103,7 @@ export class PhysicsEngine {
     // does not carry (it is already an offset), so rotate by the inverse rotation instead.
     const q = [0, 0, 0, 1]
     _b3.b3Body_GetRotation(q, rec.id)
-    const inv = [-(q[0] ?? q.x), -(q[1] ?? q.y), -(q[2] ?? q.z), (q[3] ?? q.w)]
+    const inv = [-q[0], -q[1], -q[2], q[3]]
     return { impulse: max, point: _rotateByQuat(anchor, inv), normal: _rotateByQuat(worldN, inv) }
   }
 
@@ -1139,8 +1139,8 @@ export class PhysicsEngine {
         const nv = manifold.normal, sg = aIsSelf ? -1 : 1
         for (let k = 0; k < manifold.pointCount; k++) {
           const pt = manifold.points[k], a = aIsSelf ? pt.anchorA : pt.anchorB
-          out.push({ nx: sg * (nv[0] ?? nv.x), ny: sg * (nv[1] ?? nv.y), nz: sg * (nv[2] ?? nv.z),
-            rx: a[0] ?? a.x, ry: a[1] ?? a.y, rz: a[2] ?? a.z, mu })
+          out.push({ nx: sg * nv[0], ny: sg * nv[1], nz: sg * nv[2],
+            rx: a[0], ry: a[1], rz: a[2], mu })
         }
       }
     }
@@ -1156,9 +1156,8 @@ export class PhysicsEngine {
     const id = this._bodies.get(handle).id
     const c = _b3.b3Body_GetWorldCenterOfMass([0, 0, 0], id)
     const M = _b3.b3Body_GetWorldInverseRotationalInertia(id)
-    const col = (v) => [v[0] ?? v.x, v[1] ?? v.y, v[2] ?? v.z]
-    const x = col(M.cx), y = col(M.cy), z = col(M.cz)
-    return { com: { x: c[0] ?? c.x, y: c[1] ?? c.y, z: c[2] ?? c.z },
+    const x = M.cx, y = M.cy, z = M.cz
+    return { com: { x: c[0], y: c[1], z: c[2] },
       invI: [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]] }
   }
 
@@ -1200,7 +1199,7 @@ export class PhysicsEngine {
       _b3.b3Body_GetLocalPoint(lp, id, [worldAnchor.x, worldAnchor.y, worldAnchor.z])
       _b3.b3Body_GetRotation(q, id)
       // Frame rotation = the body's inverse, so both frames line up with the world axes now.
-      return { position: lp, quaternion: [-(q[0] ?? q.x), -(q[1] ?? q.y), -(q[2] ?? q.z), (q[3] ?? q.w)] }
+      return { position: lp, quaternion: [-q[0], -q[1], -q[2], q[3]] }
     }
     const jd = _b3.b3DefaultWeldJointDef()
     jd.base.bodyIdA = this._bodies.get(handleA).id
