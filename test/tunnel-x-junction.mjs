@@ -193,6 +193,18 @@ for (const [s, wantUg, wantX] of SEEDS) {
         }
         ok(orphan === 0, `${tag}: miter: ${orphan} of ${rays} rays from inside see a leg's lining past its miter plane (worst ${worstPast.toFixed(2)} m past; ${plane.filter(Boolean).length} legs paired)`)
     }
+    // 13 (PERF-50): boreShadeAt's _nearBoreRun skip is exact — every 10 m over the region, under every deck (y far down,
+    // so the apex test never answers first), the shade with the skip equals the shade with it forced off.
+    let pts = 0, skipped = 0, dark = 0, diff = 0
+    const RW = REGION_WARM_RADIUS_M, near = road._nearBoreRun
+    for (let gx = -RW; gx <= RW; gx += 10) for (let gz = -RW; gz <= RW; gz += 10) {
+        const px = C.x + gx, pz = C.z + gz, a = road.boreShadeAt(px, -1e9, pz)
+        road._nearBoreRun = () => true
+        const b = road.boreShadeAt(px, -1e9, pz)
+        road._nearBoreRun = near
+        pts++; if (!near.call(road, px, pz)) skipped++; if (b < 1) dark++; if (!Object.is(a, b)) diff++
+    }
+    ok(diff === 0 && dark > 0 && skipped > 0, `seed ${s}: bore-shade skip exact at ${pts} points (${skipped} skipped, ${dark} in a bore, ${diff} differ)`)
 }
 console.log(fail ? `FAIL: ${fail}` : 'PASS')
 process.exit(fail ? 1 : 0)
