@@ -1016,7 +1016,9 @@ export class PoiSystem {
         const { posOf, adj } = buildGraphAdj(g, (q) => r(q) <= wall, nodes)
         const crossings = this._campCrossings(road, canon, r, wall, posOf, adj, P)
         const first = crossings.next().value ?? null
-        const out = this._assignRoster(pool, center, seed, P, first, offWall)
+        // padReachNodes() BEFORE the pads are handed over: the junction ground _evaluate sited against, not these pads.
+        const junctions = road.padReachNodes()
+        const out = this._assignRoster(pool, center, seed, P, first, offWall, { road, junctions })
         const camp = first && this._evenRequisition(out, crossings, { x: center.x, z: center.z, r: radius, nodes }, seed, P)
         out.forEach((q, i) => { q.index = i })
         // FEAT-154: the barricade rows (the camp's at its pad, then one at every road out) and the
@@ -1034,10 +1036,8 @@ export class PoiSystem {
         this._list = out
         this._pool = pool
         this._built = { x: center.x, z: center.z, r: radius, seed }
-        // FEAT-275 (DEC-429): each residence's mailbox, out on the shoulder. BEFORE the pads are handed over, so
-        // padReachNodes() is the junction ground _evaluate sited against, not these pads themselves; the shoulder's
+        // FEAT-275 (DEC-429): each residence's mailbox, out on the shoulder, against `junctions` (above); the shoulder's
         // height is the road's and no pad reaches inside the shoulder edge (road.js POI_ROAD_FEATHER).
-        const junctions = road.padReachNodes()
         for (const q of out) {
             // BUG-243 (DEC-589): a lay-by auto shop's pad is leveled with the road at its bay, then gets a driveway too.
             if (layByBay(q)) this._levelBay(road, q, P)
@@ -1693,7 +1693,7 @@ export class PoiSystem {
      * substituted; the roster above it is already placed, which is what makes the order a priority
      * order and not just a listing.
      */
-    _assignRoster (pool, center, seed, P, camp = null, offWall = null) {
+    _assignRoster (pool, center, seed, P, camp = null, offWall = null, drive = null) {
         let free = offWall?.size ? pool.filter(q => !offWall.has(q)) : pool.slice()   // BUG-128: no POI on a road that leaves the wall
         const out = []
         // The coverage objective's sample of "where the player will be": the lay-bys alone, so adding a
@@ -1708,14 +1708,15 @@ export class PoiSystem {
         // store's lot-wide mouth may not stand there (seed 2468999461 at the 4 m cap: 13.6 m wide on a 14 % road, it left
         // its road's reach). So a set-back pick is dressed on a copy first, and one whose driveway stands in no shape
         // (_driveway's 'none') is passed over for this slot and the slot re-picked; the pad stays free for the next one.
-        const road = this._d.getRoad(), junctions = road.padReachNodes()   // the same list the driveways are built against
+        // `drive` ({ road, junctions }, build's own) is the ground the driveways are built against; without it (a gate
+        // handing in a pool of its own) no pick is checked.
         const pick = (cands, n, salt, slot) => {
-            if (slot.siting === 'camp') return pickAny(cands, n, salt, slot)
+            if (slot.siting === 'camp' || !drive) return pickAny(cands, n, salt, slot)
             const kind = slotPadKind(slot), models = slot.modelPool ? modelsTagged(slot.modelPool) : null
             for (;;) {
                 const picks = pickAny(cands, n, salt, slot)
                 const bad = picks.filter(q => (q.setback ?? 0) > 0
-                    && this._driveway(road, this._dress({ ...q }, slot, kind, models, seed, P), P, junctions)?.fit === 'none')
+                    && this._driveway(drive.road, this._dress({ ...q }, slot, kind, models, seed, P), P, drive.junctions)?.fit === 'none')
                 if (!bad.length) return picks
                 cands = cands.filter(q => !bad.includes(q))
             }
