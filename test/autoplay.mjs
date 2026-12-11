@@ -11,7 +11,7 @@
 //
 // THE DRIVER is the game's own Driving AI (src/auto-drive.js: the autopilot's controls go through the player's input path,
 // vehicle.js setAutoDriver) with its autopilot swapped for the baseline: the default driver (DEC-678: no profile = good,
-// careful) made --pace times faster (default 1.25: the owner's "20 to 30 percent faster"): cruise × pace, and the corner
+// careful) made --pace times faster (default 1.3: the owner's "20 to 30 percent faster"; 1.25 measured +20 %): cruise × pace, and the corner
 // and braking budgets × pace² (a corner's speed and a stop-inside-sight speed go as the root of the budget, so pace² is
 // what moves them by pace). Climbs are the engine's and do not scale. It becomes the FEAT-388 "baseline" preset when that
 // lands. summary.json's `pace` says which cap held the speed down (power, cruise, corner, sight, braking for one ahead).
@@ -53,7 +53,7 @@ const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)
 const has = k => process.argv.includes(`--${k}`)
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
 const WORLD_S = +arg('world-h', 2) * 3600
-const PACE = +arg('pace', 1.25), HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')
+const PACE = +arg('pace', 1.3)   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %, HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
@@ -253,11 +253,17 @@ const PAGE = (seed) => String.raw`(async () => {
           if (cut) break
           seen = d
         }
-        const kind = cut && road().queryNearest(cut.x, cut.z, 8)?.point ? 'crest' : vc[k].R < 20 ? 'hairpin' : 'bend'
-        const needG = (v0 * v0 - vc[k].v * vc[k].v) / (2 * Math.max(1, seen - v0)) / 9.81
+        // crest: the line was cut by the deck itself (≤ 4 m off the centre line), not by the bank beside it
+        const nr = cut && road().queryNearest(cut.x, cut.z, 4)
+        const crest = !!nr?.point && Math.hypot(nr.point.x - cut.x, nr.point.z - cut.z) <= 4
+        // blind: seen less than 5 m beyond the 1 s of reaction, so (v0² − vc²) / 2d has no distance to divide by: flagged
+        // as its own kind with no g, never counted unfair (round-2 trial: the 37 g "worst" was this)
+        const blind = seen - v0 < 5
+        const kind = blind ? 'blind' : crest ? 'crest' : vc[k].R < 20 ? 'hairpin' : 'bend'
+        const needG = blind ? null : (v0 * v0 - vc[k].v * vc[k].v) / (2 * (seen - v0)) / 9.81
         const b = pts[Math.max(0, k - 1)]
         A.sur.push({ t: Date.now(), x: Math.round(h.x), z: Math.round(h.z), yaw: Math.atan2(h.x - b.x, h.z - b.z), kind, R: Math.round(vc[k].R),
-          vcKmh: Math.round(vc[k].v * 3.6), v0Kmh: Math.round(v0 * 3.6), seenM: seen, needG: +needG.toFixed(2), blocked: !!cut })
+          vcKmh: Math.round(vc[k].v * 3.6), v0Kmh: Math.round(v0 * 3.6), seenM: seen, needG: needG === null ? null : +needG.toFixed(2), blocked: !!cut, crest })
       }
     } finally { assessing = false }
   }

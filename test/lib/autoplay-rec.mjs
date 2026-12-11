@@ -55,7 +55,7 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
   let climb = [], steep = { pct: 0, x: 0, z: 0 }
   let ext = null, dir = 0, reversals = 0, brakes = 0, brakeOn = false, brakeOffT = 1, nearLimitS = 0
   const limitS = { power: 0, cruise: 0, corner: 0, sight: 0, ahead: 0 }
-  const sur = { assessed: 0, unfair: 0, worstG: 0 }
+  const sur = { assessed: 0, unfair: 0, blind: 0, worstG: 0 }
   const latHist = new Array(11).fill(0)   // seconds per 0.1 g bin, the last ≥ 1.0 g
   let lockT = 0, offT = 0, slowFrom = null
 
@@ -156,10 +156,11 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
   /** Recorder 4: one bend the page assessed — { t, x, z, yaw, kind, R, vcKmh, v0Kmh, seenM, needG, blockedAt }. */
   function surprise (r) {
     sur.assessed++
+    const { t, x, z, yaw, kind, ...nums } = r
+    if (kind === 'blind') { sur.blind++; out({ t, x, z, yaw, v: (r.v0Kmh ?? 0) / 3.6 }, 'surprise', 'blind', nums); return }   // flagged, never unfair
     sur.worstG = Math.max(sur.worstG, r.needG)
     if (r.needG <= UNFAIR_G) return
     sur.unfair++
-    const { t, x, z, yaw, kind, ...nums } = r
     out({ t, x, z, yaw, v: (r.v0Kmh ?? 0) / 3.6 }, 'surprise', kind, nums)
   }
 
@@ -173,7 +174,7 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
       meanKmh: driveS > 0 ? +(m / driveS * 3.6).toFixed(1) : null, movingKmh: moveS > 0 ? +(m / moveS * 3.6).toFixed(1) : null,
       counts,
       pace: driveS > 0 ? Object.fromEntries(Object.entries(limitS).map(([k, v]) => [k, +(v / driveS * 100).toFixed(1)])) : null,
-      surprises: { assessed: sur.assessed, unfair: sur.unfair, unfairPer10km: km > 0 ? +(sur.unfair / km * 10).toFixed(2) : null, worstG: +sur.worstG.toFixed(2) },
+      surprises: { assessed: sur.assessed, unfair: sur.unfair, blind: sur.blind, unfairPer10km: km > 0 ? +(sur.unfair / km * 10).toFixed(2) : null, worstG: +sur.worstG.toFixed(2) },
       grade: { sPerKm: Object.fromEntries(GRADE_BINS.map(b => [`over${b}`, per(gradeS[b])])), steepest200m: steep },
       workload: { reversalsPerKm: per(reversals), brakesPerKm: per(brakes), nearLimitS: Math.round(nearLimitS), nearLimitPct: moveS > 0 ? +(nearLimitS / moveS * 100).toFixed(2) : null,
         latG: latHist.map(x => Math.round(x)), latGBins: '0.1 g bins from 0, the last ≥ 1.0 g; seconds' },
@@ -199,13 +200,13 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
   R.logLine({ e: 'impact', mph: 12, triggerMph: 5, dmg: { body: [1, 0.9] } })   // on the deck after 4 s of it: world signal
   drive(20, () => ({ v: 15, gr: 0, w: 1, st: 1 }))                            // a pad at full lock 2 s
   R.trouble({ t, x, z: 0, v: 0, why: 'stuck', action: 'reseat' })
-  R.surprise({ t, x, z: 0, yaw: 0, kind: 'bend', needG: 0.3 }); R.surprise({ t, x, z: 0, yaw: 0, kind: 'crest', R: 40, needG: 0.7 })
+  R.surprise({ t, x, z: 0, yaw: 0, kind: 'bend', needG: 0.3 }); R.surprise({ t, x, z: 0, yaw: 0, kind: 'crest', R: 40, needG: 0.7 }); R.surprise({ t, x, z: 0, yaw: 0, kind: 'blind', needG: null })
   const s = R.summary(), k = ev.map(e => e.kind)
   console.log(JSON.stringify(s), '\n', ev.map(e => `${e.rec}.${e.kind}${e.cause ? `(${e.cause}, ${e.where}${e.world ? ', world' : ''})` : ''}`).join(' '))
   const ok = s.km > 1.9 && s.km < 2.1 && s.grade.sPerKm.over12 > 10 && s.grade.steepest200m.pct >= 12.9 && s.grade.steepest200m.pct <= 14 &&
     s.workload.reversalsPerKm > 5 && ['climb', 'offPavement', 'bumpStop', 'impact', 'tightExit', 'stuck'].every(x => k.includes(x)) &&
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
     !k.includes('descent') && k.filter(x => x === 'climb').length === 1 &&
-    s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 2 && s.surprises.unfair === 1 && k.includes('crest') && s.km > 1.9
+    s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 3 && s.surprises.unfair === 1 && s.surprises.blind === 1 && s.surprises.worstG === 0.7 && k.includes('crest') && s.km > 1.9
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }

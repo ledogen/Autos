@@ -53,7 +53,7 @@ Useful flags:
 | `--hours=N` / `--minutes=N` | how long the whole run lasts (default 8 h) |
 | `--world-h=N` | hours per world before a new random one (default 2) |
 | `--seed=N` | pin the first world (the rest stay random) |
-| `--pace=K` | the driver's pace (default 1.25: about 25 % faster than the debug panel's default driver) |
+| `--pace=K` | the driver's pace (default 1.3: about 25 % faster than the debug panel's default driver; 1.25 measured +20 %) |
 | `--chrome=<path>` | the Chrome binary, if it is not found on its own |
 | `--out=<folder>` | where the output goes (default below) |
 | `--headed` | show the Chrome window (for watching; perf numbers are then not comparable) |
