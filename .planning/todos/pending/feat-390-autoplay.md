@@ -11,9 +11,9 @@ relates: PERF-40, FEAT-386, FEAT-388, FEAT-242, DEC-682, DEC-630
 # FEAT-390: autoplay — the game drives itself for hours and records what a driver experiences
 
 ## Next steps
-- Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): v1 built (round 1); the orchestrator runs the 10-min trial
-  (`node test/autoplay.mjs --minutes=10 --fake-audio --out=…`), the lane fixes what it shows and measures the pace (aim
-  63–67 km/h). Then recorders 4 and 7.
+- Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): round 2 built (recorders 4 and 7, pace redefined); the
+  orchestrator runs the pace A/B (--pace=1 vs 1.25 on one world) and the 240 s bench check; then set --pace's default
+  from the A/B and run the 5-world baseline.
 
 ## Summary
 Story mode, one baseline driver, infinite hunger and energy, no shopping or parts. Drive a random story world for hours,
@@ -43,8 +43,8 @@ per-10-km rates.
 
 ## Tracker
 - [ ] v1 harness: story, baseline driver, infinite needs, reseed, tow on disable, runs for hours unattended (built, untried in Chrome)
-- [ ] recorders 1–6 (1, 2, 3, 5, 6 built; 4 next)
-- [ ] summary tool and the incident art board (7)
+- [ ] recorders 1–6 (all built; 4 and 7 untried in Chrome)
+- [ ] summary tool and the incident art board (7) (built)
 - [ ] the baseline: events per world, over at least 5 worlds
 
 ## Decisions
@@ -63,3 +63,6 @@ per-10-km rates.
 - 2026-12-10 round 1 (7c7d0605): harness + recorders (self-check PASS) + summary tool; the bench's boot moved to
   test/lib/story-boot.mjs. Driver = the game's Driving AI with the default profile's budgets × 1.25. Infinite fuel and
   wallet too (no shopping). Unverified in Chrome.
+- 2026-12-11 round 2 (9ca1b298): trial-1 ran (8.1 km, 52.8 km/h, pace ×1.25 on the budgets bought ~2.5 %). --pace now
+  scales speed: vMax × K, corner/brake budgets × K²; summary `pace` = what held the speed. Rates in sim time; hitches at
+  their own time; a brake application needs 0.3 s off first; recorder 4 (page-side sight lines) and 7 (shots, artboard.html).
