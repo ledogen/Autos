@@ -2921,7 +2921,7 @@ export class RoadSystem {
                     const gS = i === 1 ? gA : (ends[i - 1].W ? ends[i - 1].B.g : undefined), gE = ends[i].W ? ends[i].A.g : undefined
                     let ts = this._v2GradePts(P, A, { yA: yS, yB: yE, gA: gS, gB: gE, pinM: ends[i - 1].W || ends[i].W ? STORY_PIN_M : 0 })
                     // the grades give way before the route does (slice 10: 3717546984's leg had no profile from its cut's grade)
-                    if ((this._v2Infeasible || 0) > inf0 && (gS != null || gE != null)) { this._v2Infeasible = inf0; this._storyPinDropped = (this._storyPinDropped || 0) + 1; ts = this._v2GradePts(P, A, { yA: yS, yB: yE }) }
+                    if ((this._v2Infeasible || 0) > inf0 && (gS != null || gE != null)) { this._v2Infeasible = inf0; ts = this._v2GradePts(P, A, { yA: yS, yB: yE }) }
                     if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
                     best = { c, P, A, ts }
                     break
