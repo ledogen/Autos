@@ -12,11 +12,8 @@ lane: unplaced
 # BUG-315: The big gas station on seed 3536081374 sits on the road with no driveway
 
 ## Next steps
-DEC-673 (supersedes DEC-672): the set-back is a siting OPTION at every candidate site, found by a local search (set-back
-3 / 4.67 / 6.33 / 8 m, slide 0 / ±4 m, pad angled 0 / ±15 / ±30°), ranked by earthwork + driveway grade + driveway tilt;
-POIs re-pick from the larger pool. A gas station / store on a road at or under 3.5 % grade keeps the lay-by. BROWSER JOB:
-`tools/chrome-slot.sh node test/bug315-shots.mjs --only=jank` (the census's 8 worst set-back pads). Then the owner picks the
-earthwork cap from new sheets, and the tutorial seed from the candidates (the tutorial-seed gate is red until then).
+Closed 2026-12-10: the owner took the 4 m earthwork cap (DEC-675) and the tutorial seed 3260616168 (DEC-676); both on
+land/bug-315-cap4-seed, the seed re-walked at 4 m and still playing. Browser left: the smoke's opening and tutorial steps.
 
 ## Summary
 On the owner's run (seed 3536081374, world settings terrain 100 / POI 100 / roads 180) the gas station is not set back with a
@@ -34,13 +31,13 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
 - [x] The station found; why it fell back, in the Log
 - [x] Set-back as a siting option everywhere, with the local search and angled pads (DEC-673)
 - [x] Census of fallback reasons and caps (owner 2026-12-09); census3 (search vs before) + jank top 8
-- [ ] The owner's look at the jank sheet; the earthwork cap pick (kept at 3 m)
+- [x] The owner's earthwork cap pick: 4 m (DEC-675)
 - [x] Tutorial seed 3086786342 PROVISIONAL (DEC-674 draft); data/tutorial.js + tutorial-seed's census pins re-baselined
-- [ ] The owner confirms or swaps the tutorial seed after a drive on 8002 (DEC-674 → standing, DEC-526 superseded)
+- [x] The owner's tutorial seed: 3260616168 (DEC-676), re-walked at 4 m, plays; gate pins re-baselined
 - [x] poi-driveway green on its seeds and this one
 
 ## Open questions
-- The earthwork cap (owner, from new sheets): kept at 3 m. The search alone converts 207 → 155 lay-bys on 12 seeds.
+- The earthwork cap: answered 4 m (DEC-675). Lay-bys 155 → 91 of 312 on 12 seeds (coverage 38 → 16 of 72).
 - Perf: the search makes the POI build ~4.5x dearer (median 372 → 1661 ms per region, headless). Dropping the slide or the
   angle halves it (see the Log); the owner's call whether the yield is worth it.
 
@@ -89,3 +86,9 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   bee5ccea the firing smoke checks the truck is IN the joint's strip (was: within 8 m of the pad's centre). Browser unrun.
 - 2026-12-09 (lane c): RUN-ALL (everything vs main, serial): all 50 gates green ✓. Browser (smoke + pad-e2e) unrun: the orchestrator's.
 - 2026-12-09: LANDED c1496b59 (DEC-673: set-backs as a siting option everywhere, POIs re-pick; local search over set-back 3-8 m, slide ±4 m, pad yaw 0/±15/±30°; lay-by kept on roads under 3.5 % grade; cap 3 m). Lay-bys 207 → 155 of 312 (12 seeds), pool 928 → 1025, 53 pads angled; POI build 0.37 → 1.66 s per region at story entry. Tutorial seed provisionally 3086786342 (DEC-674 draft, owner drives it). Main-check: 50 gates green, smoke PASS 49 steps (after 8b425012, a runlog race), pad-e2e ALL OK. 8002 rebuilt.
+- 2026-12-10 (lane f363, DEC-675 + DEC-676): eec2cf1b cap 3 → 4 m; d104b843 seed 3260616168, tutorial-seed pins re-walked at
+  4 m: PLAYS. Row vs the dive (3 m): mean 121 m, green 21 % / 21 %, 106 trees/km, day 12.70 km (12.69), longest 3.14 km,
+  560 hard m, climb 23.8 %, sun behind a ridge at both (mom's skyline 16.4 → 15.4°); mom's pad 4 m further back (pack 8.2 →
+  11.7 m off the road, ≤ 15), Larry's 5 m. 4 m exposed a BUG-320 hole: seed 2468999461's store lot mouth (13.6 m, 14 % road)
+  stood in no shape; 1944ef27 dresses each set-back pick on a copy and re-picks one whose driveway is 'none'. story-poi: each
+  pad held to its own cap (set-back 4 m, lay-by 3 m).
