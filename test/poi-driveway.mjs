@@ -31,7 +31,7 @@ import { driveAt, driveRibbon } from '../src/road-carve.js'
 const STEP_MAX = 0.03, STEP_ROAD_MAX = 0.05, GRADE_MAX = 0.25, TILT_MAX = 0.15, TILT_ROAD_EXTRA = 0.025, LIFT = 0.02, GAP_MAX = 0.15
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1] || d
 // BUG-315: the owner's run seed (its world 100 / 100 / 180 is Classic, the params' default), whose gas station is a lay-by
-// on a 13.6 % road (its set-back needs 3.46 m of earthwork, over poiSetbackMaxCutFill). BUG-320: BUG-315's census seeds
+// on a 13.6 % road (its set-back needed 3.46 m of earthwork, over the 3 m cap of the day; DEC-675 raised it to 4 m). BUG-320: BUG-315's census seeds
 // (test/bug315-setback-census.mjs): 3743571790's winnebago is the 30° pad whose driveway stopped 2.1 m short of the road.
 const CENSUS = ['1821680533', '2577010915', '992809375', '3382025844', '3268461744', '2297611115', '3743571790', '1967110319']
 const seeds = arg('seed', [...STORY_SEEDS, '3536081374', ...(process.argv.includes('--census') ? CENSUS : ['3743571790'])].join(',')).split(',')
