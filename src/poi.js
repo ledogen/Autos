@@ -79,7 +79,7 @@ export const POI_PARAMS = {
     poiDriveFlare:    2.0,    // m — the mouth widens this much each side at the road, like a junction's fillet (owner 2026-11-24)
     poiRampGrade:     0.15,   // a residence's ramp may climb or fall this steeply at most (smoothstep's peak), else the middle mouth
     poiDriveRunW:     3.0,    // m — a residence's parallel driveway: its depth along the pad's front edge (DEC-498)
-    poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
+    poiSetbackMaxCutFill: 4.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by (DEC-675: 3 → 4 m)
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
     // building could only stand dead center with its yard split front and back. Square-ish corners
