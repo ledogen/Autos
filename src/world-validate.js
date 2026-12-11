@@ -52,15 +52,11 @@
 //                      ships draped over raw terrain with no grade bound — the 108 % class.
 //   unpinned === 0     GATING. A run that ends away from the node it shares costs that node the
 //                      leg AND its junction pad (BUG-56 B2).
-//   grade histogram    REPORT ONLY. The ceiling (gMaxRoad + gradeTol) is legal by fiat — a grade
-//   ceiling rungs      failure is cheaper than a connectivity violation — so these keep the
-//                      24-38 % population visible without failing on it.
+//   grade histogram    REPORT ONLY, and computed by test/play-area.mjs itself (QUAL-40 ROAD-02):
+//   ceiling rungs      the game never read them. The ceiling (gMaxRoad + gradeTol) is legal by fiat.
 //
 // The caller owns STREAMING: the gate streams synchronously, the game pumps its warm loop behind a
 // loading screen. Only the CHECKS live here, because only the checks must be identical.
-
-export const STORY_TILE_M = 4000    // m — one tile of the play-area GATE's grid, square
-export const STORY_GRID   = 3       // 3x3 tiles => 12 km x 12 km, 144 km2
 
 // ── THE RIM-ISLAND RULE (owner ruling 2026-08-28) ────────────────────────────────────────────
 //
@@ -81,8 +77,8 @@ export const STORY_GRID   = 3       // 3x3 tiles => 12 km x 12 km, 144 km2
 // near the player: a component confined to the last 500 m before the wall cannot strand anyone,
 // whatever the graph says about it.
 //
-// So the count runs over the CORE — the area inset by this margin — while the run SET, the grade
-// histogram and the node-pin check stay over the whole area. Sweep result at 2000 m of core radius
+// So the count runs over the CORE — the area inset by this margin — while the run SET and the
+// node-pin check stay over the whole area. Sweep result at 2000 m of core radius
 // (2500 - 500): 0 / 50 seeds split. The band 1500-2000 m all give 0 / 50, and the nearest orphan
 // ever seen was 2010 m out, so 500 m of inset is the middle of the working range, not its edge.
 export const COMPONENT_REACH_MARGIN_M = 500   // m — a component must reach this far inside the wall to count
@@ -100,17 +96,18 @@ export const COMPONENT_REACH_MARGIN_M = 500   // m — a component must reach th
 // planners saw 3 (a 0.5 km piece hanging off the 100 m band), BUG-80's seed 2 where they saw 1. The
 // piece the planners are handed has to be the piece the planners would find.
 
-/** The play-area grid's half-extent in meters — the radius a caller must stream to cover it. */
-export const playAreaHalfExtent = () => STORY_TILE_M * STORY_GRID / 2
-
-/** The disc radius that contains the whole square (its circumradius). */
-export const playAreaStreamRadius = () => playAreaHalfExtent() * Math.SQRT2
-
-/** The GATE's area: the owner-specified 3x3 grid of 4000 m tiles. */
-export const gridArea = () => ({ kind: 'grid', tile: STORY_TILE_M, grid: STORY_GRID })
-
-/** The GAME's area: whatever disc story mode actually built. `pieceInset` — see THE STRICT CUT. */
-export const discArea = (radius, pieceInset = 0) => ({ kind: 'disc', radius, pieceInset })
+/**
+ * The GAME's area: whatever disc story mode actually built. `pieceInset` — see THE STRICT CUT.
+ * An area is `within(centre, inset)` → a point predicate for the area shrunk by `inset` m (clamped
+ * at 0), plus its `pieceInset`. test/play-area.mjs builds its own square one of the same shape.
+ */
+export const discArea = (radius, pieceInset = 0) => ({
+    pieceInset,
+    within(centre, inset) {
+        const r = Math.max(0, radius - inset), r2 = r * r
+        return (p) => (p.x - centre.x) ** 2 + (p.z - centre.z) ** 2 <= r2
+    },
+})
 
 /**
  * The connected PIECES of a region's road graph, roads cut at the wall (see THE STRICT CUT).
@@ -161,31 +158,20 @@ export function regionPieces(runs, inPiece, inCore, anchor) {
  *
  * @param {object} road   a streamed RoadSystem (the caller has already covered the area)
  * @param {{x:number,z:number}} center  the area's center in world XZ
- * @param {object} area   gridArea() for the gate, discArea(r) for the game
+ * @param {object} area   discArea(r) for the game; the gate passes its own square (same shape)
  * @param {object} [params] RANGER_PARAMS, for the node-pin radius
  * @returns {{playable:boolean, ok:boolean, components:number, rimIslands:number,
  *             mainNodes:Set<string>, stranded:{km:number,nearest:number}[],
- *             condemned:string[], unpinned:object[], runs:number, km:number, grade:object,
- *             tiles:object[]}}  `components` counts only pieces reaching the inset core;
+ *             condemned:string[], unpinned:object[], runs:number, km:number}}  `components` counts only pieces reaching the inset core;
  *             `rimIslands` is how many boundary-only fragments that discarded. `mainNodes` is the
  *             main piece's node keys (`"x,z,k"`, road.networkGraph's key) — the planners' filter.
  */
 export function validateArea(road, centre, area, params = {}) {
-    const isDisc = area?.kind === 'disc'
-    const half = isDisc ? 0 : (area.tile * area.grid) / 2
-    const r2 = isDisc ? area.radius * area.radius : 0
-    const inArea = isDisc
-        ? (p) => (p.x - centre.x) ** 2 + (p.z - centre.z) ** 2 <= r2
-        : (p) => Math.abs(p.x - centre.x) <= half && Math.abs(p.z - centre.z) <= half
+    const inArea = area.within(centre, 0)
     // The CORE: the same area inset by COMPONENT_REACH_MARGIN_M. Only components that reach into it
     // are counted (see the rim-island rule above). Clamped at 0 so a tiny area degenerates to the
     // center point rather than inverting.
-    const coreR = Math.max(0, (isDisc ? area.radius : 0) - COMPONENT_REACH_MARGIN_M)
-    const coreHalf = Math.max(0, half - COMPONENT_REACH_MARGIN_M)
-    const coreR2 = coreR * coreR
-    const inCore = isDisc
-        ? (p) => (p.x - centre.x) ** 2 + (p.z - centre.z) ** 2 <= coreR2
-        : (p) => Math.abs(p.x - centre.x) <= coreHalf && Math.abs(p.z - centre.z) <= coreHalf
+    const inCore = area.within(centre, COMPONENT_REACH_MARGIN_M)
 
     // ── the runs that are actually in the play area ───────────────────────────────────────────
     const runs = []
@@ -196,12 +182,7 @@ export function validateArea(road, centre, area, params = {}) {
     }
 
     // ── 1. CONNECTIVITY: the pieces, and which one is the region's network ───────────────────
-    const inset = area.pieceInset ?? 0
-    const pr2 = isDisc ? Math.max(0, area.radius - inset) ** 2 : 0
-    const pHalf = Math.max(0, half - inset)
-    const inPiece = isDisc
-        ? (p) => (p.x - centre.x) ** 2 + (p.z - centre.z) ** 2 <= pr2
-        : (p) => Math.abs(p.x - centre.x) <= pHalf && Math.abs(p.z - centre.z) <= pHalf
+    const inPiece = area.within(centre, area.pieceInset ?? 0)
     const pc = regionPieces(runs.map(([, e]) => e), inPiece, inCore, centre)
     const components = pc.pieces.length
     const rimIslands = pc.rimIslands
@@ -230,49 +211,8 @@ export function validateArea(road, centre, area, params = {}) {
         if (spread > EPS) unpinned.push({ node: id, spread })
     }
 
-    // ── 4. GRADE, reported not gated ─────────────────────────────────────────────────────────
-    const STEP = 4, HALF = 10
-    const g = { n: 0, over20: 0, over24: 0, over30: 0, worst: 0, km: 0 }
-    for (const [, e] of runs) {
-        const cum = e.polyCum, pts = e.points, L = cum[cum.length - 1]
-        g.km += L / 1000
-        const yAt = (s) => {
-            if (s <= 0) return pts[0].y
-            if (s >= L) return pts[pts.length - 1].y
-            let lo = 0, hi = cum.length - 1
-            while (lo + 1 < hi) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m }
-            const u = (s - cum[lo]) / Math.max(1e-9, cum[lo + 1] - cum[lo])
-            return pts[lo].y + (pts[lo + 1].y - pts[lo].y) * u
-        }
-        for (let s = 0; s <= L; s += STEP) {
-            const a = Math.max(0, s - HALF), b = Math.min(L, s + HALF)
-            if (b - a < 1e-6) continue
-            const gr = Math.abs(yAt(b) - yAt(a)) / (b - a)
-            g.n++
-            if (gr > 0.20) g.over20++
-            if (gr > 0.24) g.over24++
-            if (gr > 0.30) g.over30++
-            if (gr > g.worst) g.worst = gr
-        }
-    }
-    const rung = road._v2Rung || [0, 0, 0, 0]
-
-    // ── per-tile road presence: a region with no road in it is a region with no missions ──────
-    const tiles = []
-    for (let tz = 0; !isDisc && tz < area.grid; tz++) for (let tx = 0; tx < area.grid; tx++) {
-        const cx = centre.x + (tx - (area.grid - 1) / 2) * area.tile
-        const cz = centre.z + (tz - (area.grid - 1) / 2) * area.tile
-        const h = area.tile / 2
-        let km = 0
-        for (const [, e] of runs) {
-            const cum = e.polyCum
-            for (let i = 1; i < e.points.length; i++) {
-                const p = e.points[i]
-                if (Math.abs(p.x - cx) <= h && Math.abs(p.z - cz) <= h) km += (cum[i] - cum[i - 1]) / 1000
-            }
-        }
-        tiles.push({ tx, tz, cx, cz, km })
-    }
+    let km = 0
+    for (const [, e] of runs) km += e.polyCum[e.polyCum.length - 1] / 1000
 
     // THE PLAYER BAR vs THE DEV BAR — see the header. `playable` is what story mode's disclaimer
     // reads: the world is severed, or an edge exists that nothing could give a profile to. `ok`
@@ -284,12 +224,7 @@ export function validateArea(road, centre, area, params = {}) {
         components, rimIslands, condemned, unpinned,
         mainNodes: pc.main?.nodes ?? new Set(),
         stranded: pc.pieces.filter((q) => q !== pc.main).map(({ km, nearest }) => ({ km, nearest })),
-        runs: runs.length, km: g.km,
-        grade: { over20: g.over20 / Math.max(1, g.n), over24: g.over24 / Math.max(1, g.n),
-                 over30: g.over30 / Math.max(1, g.n), worst: g.worst,
-                 rungCap: rung[0], rungFine: rung[1], rungRelief: rung[2], rungCeiling: rung[3],
-                 reroutes: road._v2Reroutes || 0 },
-        tiles,
+        runs: runs.length, km,
     }
 }
 
