@@ -1,0 +1,336 @@
+// test/autoplay.mjs — FEAT-390 (DEC-682): the game drives itself for hours and records what a driver experiences. NOT a gate.
+//
+// One baseline driver drives a random STORY world in headless Chrome (its own Vite on this checkout), then a new random
+// world every --world-h hours, until --hours (or --minutes) run out. Story systems run as for a player, with four
+// simplifications the owner set (DEC-682): hunger and energy never run down, the tank never runs dry, the wallet never
+// runs out, and nothing is bought or fitted. Damage applies; a truck the game calls disabled takes the game's own tow (the
+// Recovery card, X → tow to the shop → confirm), and at the shop its condition goes back to how the run started (the
+// shop's repair, without the shopping). A driver that gives up on a truck that still runs (stuck three times, lost the
+// road) is re-seated 40 m on along its route, and that is counted. A run that ends (a fatal crash) is booted again on the
+// same world.
+//
+// THE DRIVER is the game's own Driving AI (src/auto-drive.js: the autopilot's controls go through the player's input path,
+// vehicle.js setAutoDriver) with its autopilot swapped for the baseline: the default driver (DEC-678: no profile = good,
+// careful) with its cruise, cornering and braking budgets × --pace (default 1.25: the owner's "20 to 30 percent faster").
+// It becomes the FEAT-388 "baseline" preset when that lands.
+//
+// RECORDERS (FEAT-390 ticket): 1 perf (frame times, hitches with their attribution from ?hitch=33, streaming, heap),
+// 2 damage by where and cause, 3 undrivable places, 5 grade exposure, 6 driver workload — 2/3/5/6 in
+// test/lib/autoplay-rec.mjs (pure, self-checked). The page is sampled at 10 Hz by a timer; nothing runs per frame
+// beyond what ?prof / ?hitch already add (?prof's user-timing entries are cleared every poll so the heap stays honest).
+// Damage is read from the run log (src/run-log.js, FEAT-242), never re-derived; the whole log is kept per boot.
+// Every event gets a place capture (src/capture.js, the 'p' key's file; `node test/replay.mjs <capture>` reads it).
+//
+// OUTPUT: perf-runs/autoplay-<stamp>/<seed>/ per world: events.jsonl (one event per line: t, seed, x/z, km/h, rec, kind,
+// the numbers, capture), perf.jsonl (one line per 5 s poll), summary.json, runlog-<boot>.jsonl, captures/.
+// `node tools/autoplay-summary.mjs perf-runs/autoplay-*` merges sessions into per-world and per-10-km rates.
+// Perf numbers are valid only from a session running alone: each world's summary says solo or shared (another
+// autoplay or bench process seen at its start).
+//
+//   node test/autoplay.mjs --minutes=10                       a short trial: one random world
+//   node test/autoplay.mjs --hours=8                          a night: a new world every 2 h
+//   node test/autoplay.mjs --hours=8 --world-h=1 --seed=123   the first world pinned, then random ones
+// Flags: --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33)
+import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { randomInt } from 'node:crypto'
+import { loadavg, cpus } from 'node:os'
+import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
+import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'
+import { createRecorders, isDamage } from './lib/autoplay-rec.mjs'
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
+const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
+const has = k => process.argv.includes(`--${k}`)
+const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
+const WORLD_S = +arg('world-h', 2) * 3600
+const PACE = +arg('pace', 1.25), HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')
+const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
+if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
+
+const vite = await startVite(ROOT)
+if (!vite) { console.error('vite never served this checkout'); process.exit(1) }
+let chromeCleanup = null
+const shutdown = () => { try { chromeCleanup?.() } catch {} try { vite.proc.kill() } catch {} }
+process.on('exit', shutdown)
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { shutdown(); process.exit(1) })
+const build = { commit: git(ROOT, 'rev-parse', '--short', 'HEAD'), branch: git(ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'), dirty: git(ROOT, 'status', '--porcelain', '--', 'src', 'data') !== '' }
+
+// Another autoplay or bench on this machine makes the perf numbers shared, not solo (the event data stays good).
+// This process and its ancestors (a wrapper shell's command line names this script too) do not count.
+const others = () => {
+  const rows = execFileSync('ps', ['-Ao', 'pid=,ppid=,command=']).toString().trim().split('\n').map(l => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean)
+  const up = new Set(); for (let p = process.pid; p > 1 && !up.has(p);) { up.add(p); p = +(rows.find(r => +r[1] === p)?.[2] ?? 0) }
+  return rows.filter(r => !up.has(+r[1]) && /node\S*\s+\S*(autoplay|playtest-bench)\.mjs/.test(r[3])).length
+}
+
+// ── the page side ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// window.__ap: the driver swap, the needs held full, the trouble handler (tow / reseat), the 10 Hz sampler, the run-log
+// tap, the place capture, and drain() — everything the harness reads, emptied each poll.
+const PAGE = (seed) => String.raw`(async () => {
+  const { RANGER_PARAMS: P } = await import('/data/ranger.js')
+  const { createAutopilot, deckOf } = await import('data:text/javascript;base64,${autopilotB64()}')
+  const { buildPlaceCapture } = await import('/src/capture.js')
+  const { parseWorldSeed } = await import('/src/seed.js')
+  const { DAY_PARAMS } = await import('/src/day-params.js')
+  const SEED = ${seed}, PACE = ${PACE}
+  const wait = ms => new Promise(r => setTimeout(r, ms))
+  const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
+  const road = () => window.__roadSys()
+  const A = window.__ap = { q: [], logs: [], out: [], mode: 'seat', ended: false, tows: 0, reseats: 0, k: 0, lastAp: null }
+
+  // The baseline driver: the Driving AI's route and input path, its autopilot rebuilt with the default profile's budgets ×
+  // PACE. 24 m/s, 0.42 and 0.38 are createAutopilot's own defaults (src/autopilot.js); the profile (good, careful) scales them.
+  AD.skill = undefined; AD.disposition = undefined
+  const start0 = AD._start, off0 = AD._off
+  AD._start = function () {
+    start0.call(this)
+    if (!this._ap) return
+    const r = road(), inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
+    this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, vMax: 24 * PACE, kLat: 0.42 * PACE, kBrake: 0.38 * PACE, seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
+    this._ap.locate(vs.position)
+  }
+  AD._off = function (why) { A.lastAp = this._ap; off0.call(this, why) }   // keep the driver that gave up: its resume() is the reseat pose
+
+  // DEC-682: hunger and energy held full; and (no shopping) the tank and the wallet never run out.
+  const E0 = DAY_PARAMS.fullEnergyH
+  const needs = () => {
+    const d = window.__day(); d._energyH = E0; d._fedUntilH = d.clockH() + 4
+    if (vs.fuel) { vs.fuel.gal = P.fuelTankGal; vs.fuel.dry = false }
+    if (window.__econ && window.__econ.money < 1e5) window.__econ.money = 1e5
+  }
+  // The truck as the run started it: what a tow to the shop gives back (the bench's restore, BUG-240's lesson).
+  const cond0 = { ...D.condition }, kit0 = Object.fromEntries(['flat', 'toeOffsetDeg', 'camberOffsetDeg'].map(f => [f, D[f] && [...D[f]]]))
+  const restore = () => {
+    for (const k in cond0) D.set(k, cond0[k])
+    for (const f of ['flat', 'toeOffsetDeg', 'camberOffsetDeg']) if (D[f] && kit0[f]) kit0[f].forEach((x, i) => { D[f][i] = x })
+    D.publish()
+  }
+  const key = (k, code) => { for (const t of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(t, { key: k, code, bubbles: true, cancelable: true })) }
+  const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' }
+  const until = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100) } return false }
+  // Dialogues close with Enter; a screen the game opened on its own (the shop on a tow's arrival, a pump) with Escape.
+  const tidy = () => {
+    if (shown('dialogue-panel')) key('Enter', 'Enter')
+    const open = (window.__openMenus?.() ?? []).filter(m => !(A.mode === 'tow' && m === 'recovery'))
+    if (open.length || document.getElementById('pause-menu')?.style.display === 'flex') key('Escape', 'Escape')
+  }
+
+  // The game's tow: parked, the Recovery card (X), the shop (else the pump), confirm, and the seat lands there.
+  const tow = async () => {
+    if (!await until(() => document.getElementById('recovery-row')?.style.display === 'flex', 5000)) return 'no recovery row'
+    vs.parked = true
+    key('x', 'KeyX')
+    if (!await until(() => shown('recovery-card'), 3000)) return 'no card'
+    const card = document.getElementById('recovery-card'), pick = a => card.querySelector('[data-act="' + a + '"]:not([disabled])')
+    const b = pick('towShop') ?? pick('towFuel')
+    if (!b) { key('x', 'KeyX'); return 'no tow offered' }
+    const p0 = { x: vs.position.x, z: vs.position.z }
+    b.click()
+    if (!await until(() => pick('towGo'), 2000)) return 'no confirm'
+    pick('towGo').click()
+    if (!await until(() => Math.hypot(vs.position.x - p0.x, vs.position.z - p0.z) > 30, 15000)) return 'never moved'
+    await wait(2500)
+    return null
+  }
+  const nearestRoad = async () => {   // no road within the Driving AI's 40 m: onto the nearest one
+    const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
+    if (!nr?.point) return false
+    const t = nr.tangent ?? { x: 0, z: -1 }
+    await window.__teleport(nr.point.x, nr.point.z, Math.atan2(-t.x, -t.z))
+    await wait(2500)
+    return true
+  }
+  let reseatTimes = []
+  const handle = async (why) => {
+    const t = Date.now(), p = { x: Math.round(vs.position.x), z: Math.round(vs.position.z) }, v = Math.hypot(vs.velocity.x, vs.velocity.z)
+    await wait(600)
+    // Disabled: the game's own verdict (the stranded hint: stuck and able to pay), or a trouble only a tow cures.
+    reseatTimes = reseatTimes.filter(x => t - x < 300000)
+    const disabled = document.getElementById('stranded-hint')?.style.opacity === '1' || /roof|side|seized|flat|start|fuel/.test(why) || reseatTimes.length >= 3
+    let action = 'reseat', fail = null
+    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; restore() } }
+    if (action !== 'tow') {
+      A.mode = 'reseat'
+      const pose = A.lastAp?.resume(40)
+      if (pose) { await window.__teleport(pose.x, pose.z, pose.heading); await wait(2500) }
+      A.reseats++; reseatTimes.push(t)
+    }
+    A.out.push({ t, ...p, v, why, action: fail ? action + ' (tow failed: ' + fail + ')' : action })
+    A.mode = 'seat'
+    for (let i = 0; i < 20 && (window.__openMenus?.() ?? []).length; i++) { tidy(); await wait(300) }
+    AD.setOn(true)
+    if (!AD.on && await nearestRoad()) AD.setOn(true)
+    A.mode = 'drive'
+  }
+
+  // The run log's events (not its 1 s route lines) as they are written: damage, tows, resets, the run's end.
+  const ev0 = RL.event
+  RL.event = function (type, data) {
+    const n = this._buf.length
+    ev0.call(this, type, data)
+    if (type === 'route' || !this.on) return
+    A.logs.push(this._buf.length > n ? this._buf[this._buf.length - 1] : JSON.stringify({ e: type, real: Date.now() }))   // runEnd flushes the buffer
+    if (type === 'runEnd' || type === 'campWon') A.ended = true
+  }
+
+  // 10 Hz: the sample, the needs, the tidy-up, the trouble watch. Steer is the wheel angle over the lock the speed allows.
+  const onDeck = deckOf(road(), P.roadHalfWidth ?? 5)
+  let n = 0
+  const timer = setInterval(() => {
+    if (++n % 10 === 0) { needs(); if (A.mode === 'drive') tidy() }
+    const p = vs.position, q = vs.quaternion, v = vs.velocity
+    const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), fl = Math.hypot(fx, fz) || 1
+    const fy = 2 * (q.w * q.x - q.y * q.z)
+    const r = road(), pad = r._junctionPadCarve(p.x, p.z, 0, -Infinity)?.padTopY != null
+    const lock = P.maxSteerAngle / (1 + Math.hypot(v.x, v.z) / P.speedSteerRef)
+    A.q.push({ t: Date.now(), x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), v: +Math.hypot(v.x, v.z).toFixed(2), vy: +v.y.toFixed(2),
+      yaw: +Math.atan2(fx, fz).toFixed(4), up: +(1 - 2 * (q.x * q.x + q.z * q.z)).toFixed(2), gr: +(fy / Math.sqrt(Math.max(1e-6, 1 - fy * fy)) * 100).toFixed(1),
+      st: +Math.max(-1, Math.min(1, (vs.steerAngle ?? 0) / lock)).toFixed(3), th: +(vs.throttle ?? 0).toFixed(2), br: +(vs.brake ?? 0).toFixed(2),
+      w: pad ? 1 : onDeck(p.x, p.z) ? 0 : 2, vl: +((v.x * -fz + v.z * fx) / fl).toFixed(2),
+      ap: A.mode !== 'drive' ? A.mode : AD.on ? (AD._ap?.state ?? 'drive') : 'stopped' })
+    if (A.mode === 'drive' && !AD.on && !A.ended) { A.mode = 'trouble'; handle(AD.status.replace(/^stopped: /, '')).catch(e => { A.out.push({ t: Date.now(), why: 'handler threw: ' + e.message, action: 'none' }); A.mode = 'drive' }) }
+  }, 100)
+
+  // Recorder 1: per poll, the frames since the last one (their dt), main-thread ms by bucket, hitches (then reset), heap,
+  // terrain streaming. ?prof's user-timing entries are cleared here, or they would pile up for hours.
+  const P0 = window.__perfData()
+  let fN = P0.buckets['frame.render']?.n ?? 0, bms = Object.fromEntries(Object.entries(P0.buckets).map(([k, b]) => [k, b.ms]))
+  window.__hitchReset?.()
+  A.drain = () => {
+    const Pd = window.__perfData(), n1 = Pd.buckets['frame.render']?.n ?? 0, dn = n1 - fN; fN = n1
+    const cpu = {}; for (const k in Pd.buckets) { const d = Pd.buckets[k].ms - (bms[k] ?? 0); bms[k] = Pd.buckets[k].ms; if (k.startsWith('frame.') && d > 0.5) cpu[k.slice(6)] = Math.round(d) }
+    const h = window.__hitches?.(); window.__hitchReset?.()
+    performance.clearMeasures(); performance.clearMarks()
+    const T = window.__terrain(), ri = window.__ri?.()
+    const perf = { frames: Pd.frames.slice(-Math.max(0, Math.min(dn, Pd.frames.length))).map(f => +f.toFixed(1)), cpu,
+      hitches: (h?.hitches ?? []).map(x => ({ ms: x.ms, cpu: x.cpu, unattr: x.unattr, top: x.top })),
+      heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
+      tris: ri?.triangles, calls: ri?.calls }
+    const o = { s: A.q, logs: A.logs, out: A.out, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
+    A.q = []; A.logs = []; A.out = []
+    return o
+  }
+  A.capture = (x, z, complaint) => {
+    const T = window.__terrain()
+    return buildPlaceCapture({ roadSystem: road(), worldSeed: parseWorldSeed(String(SEED)), seedString: String(SEED), params: P,
+      mark: { x, z }, complaint, terrainSample: { groundY: T.analyticHeight(x, z), wheelGroundY: null } })
+  }
+  A.saveLog = async () => { let text = null; const s0 = RL.save; RL.save = (name, t) => { text = t }; try { await RL.saveNow(false) } finally { RL.save = s0 } return text }
+  needs()
+  AD.setOn(true)
+  if (!AD.on && await nearestRoad()) AD.setOn(true)
+  A.mode = 'drive'   // the trouble watch starts here (a driver that would not start is the first trouble)
+  return { on: AD.on, status: AD.status, region: window.__story?.()?.region?.() && (r => [Math.round(r.x), Math.round(r.z), r.r])(window.__story().region()), mu: (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1) }
+})()`
+
+// ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+async function world (seed, seconds) {
+  const dir = join(OUT, String(seed)), capDir = join(dir, 'captures')
+  mkdirSync(capDir, { recursive: true })
+  const meta = { seed, startedAt: new Date().toISOString(), others: others(), load: +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
+  meta.solo = meta.others === 0
+  console.log(`world ${seed}: ${Math.round(seconds / 60)} min · ${meta.solo ? 'solo' : `SHARED (${meta.others} other harness processes)`} · load ${meta.load}/core → ${dir}`)
+  const t0 = Date.now(), end = t0 + seconds * 1000
+  const evLines = [], pending = []
+  let mu = 0.8, rec = null, captures = 0, lastCap = 0, boots = 0
+  const frameHist = new Array(501).fill(0)   // 1 ms bins, the last ≥ 500 ms
+  const perfTot = { frames: 0, s: 0, hitches: 0, hitch100: 0, heap0: null, heapMax: 0, heapEnd: 0, cpu: {} }
+  const writeEvent = e => { const line = JSON.stringify({ ...e, t: new Date(e.t).toISOString(), seed }); evLines.push(e); appendFileSync(join(dir, 'events.jsonl'), line + '\n') }
+  const emit = e => pending.push(e)
+  rec = createRecorders({ mu, emit })
+  const status = { tows: 0, reseats: 0, ended: 0, hung: 0 }
+  while (Date.now() < end - 60000) {
+    boots++
+    const cdp = await freePort()
+    const { chrome, cleanup } = launchChrome('about:blank', { port: cdp, headed: has('headed'), windowSize: WINDOW, extraArgs: ['--force-device-scale-factor=2', ...(has('fake-audio') ? ['--disable-audio-output'] : [])] })
+    chromeCleanup = cleanup
+    const client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
+    const ctl = pageCtl(client), { js } = ctl
+    const errors = []
+    client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text))
+    let why = 'time'
+    try {
+      await client.cmd('Runtime.enable')
+      await goLive(client, ctl, { port: vite.port, seed, query: `&hitch=${HITCH}` })
+      await skipOpening(ctl)
+      await closeDialogues(ctl)
+      const info = await js(PAGE(seed))
+      mu = info.mu
+      if (boots === 1) { meta.region = info.region; rec = createRecorders({ mu, emit }) }
+      console.log(`   boot ${boots}: driving (${info.status})`)
+      let still = { t: Date.now(), x: null, z: null }, tows = 0, reseats = 0
+      while (Date.now() < end) {
+        await sleep(POLL_MS)
+        const d = await js('window.__ap.drain()')
+        for (const s of d.s) rec.sample(s)
+        for (const l of d.logs) { try { const e = JSON.parse(l); rec.logLine(e); if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') writeEvent({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, km: e.km } : {}) }) } catch {} }
+        for (const r of d.out) rec.trouble(r)
+        tows = d.tows; reseats = d.reseats
+        // recorder 1: one perf line per poll
+        const p = d.perf, fr = p.frames
+        for (const f of fr) frameHist[Math.min(500, Math.round(f))]++
+        perfTot.frames += fr.length; perfTot.s += POLL_MS / 1000; perfTot.hitches += p.hitches.length; perfTot.hitch100 += p.hitches.filter(h => h.ms >= 100).length
+        perfTot.heap0 ??= p.heapMB; perfTot.heapMax = Math.max(perfTot.heapMax, p.heapMB); perfTot.heapEnd = p.heapMB
+        for (const [k, v] of Object.entries(p.cpu)) perfTot.cpu[k] = (perfTot.cpu[k] ?? 0) + v
+        const last = d.s.at(-1)
+        const sorted = [...fr].sort((a, b) => a - b)
+        appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / (POLL_MS / 1000)).toFixed(1), p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: sorted.at(-1) ?? null,
+          cpu: p.cpu, hitches: p.hitches.length, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
+        for (const h of p.hitches) if (h.ms >= 100 && last) pending.push({ t: Date.now(), x: Math.round(last.x), z: Math.round(last.z), v: +(last.v * 3.6).toFixed(1), rec: 'perf', kind: 'hitch', ms: h.ms, cpu: h.cpu, unattr: h.unattr, top: h.top, capture: false })
+        // the events: a place capture each, at most one per CAPTURE_GAP_S and CAPTURES_MAX per world
+        for (const e of pending.splice(0)) {
+          if (e.capture && captures < CAPTURES_MAX && e.t - lastCap >= CAPTURE_GAP_S * 1000) {
+            const c = await js(`window.__ap.capture(${e.x}, ${e.z}, ${JSON.stringify(`${e.rec}.${e.kind}`)})`)
+            const f = `captures/${String(++captures).padStart(3, '0')}-${e.kind}.json`
+            writeFileSync(join(dir, f), JSON.stringify(c)); lastCap = e.t; e.capture = f
+          } else e.capture = null
+          writeEvent(e)
+        }
+        if (d.ended) { why = 'the run ended'; break }
+        // a truck that has not moved 5 m in FROZEN_S while the harness thinks it drives: something the handler cannot see
+        if (last && (still.x === null || Math.hypot(last.x - still.x, last.z - still.z) > 5)) still = { t: Date.now(), x: last.x, z: last.z }
+        else if (Date.now() - still.t > FROZEN_S * 1000) { why = 'frozen'; writeEvent({ t: Date.now(), x: Math.round(still.x), z: Math.round(still.z), v: 0, rec: 'undrivable', kind: 'frozen', mode: d.mode, capture: null }); break }
+      }
+      status.tows += tows; status.reseats += reseats
+      if (why === 'the run ended') status.ended++
+    } catch (e) {
+      why = `failed: ${e.message}`
+      status.hung++
+      if (/CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
+      writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), capture: null })
+    }
+    // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
+    try { const text = await js('window.__ap?.saveLog()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
+    console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
+    client.close(); cleanup(); chromeCleanup = null
+    if (Date.now() >= end) break
+  }
+  // the summary
+  const pct = q => { const n = frameHist.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < frameHist.length; i++) { c += frameHist[i]; if (c >= q * n) return i } return null }
+  const r = rec.summary()
+  const by = {}; for (const e of evLines) by[`${e.rec}.${e.kind}`] = (by[`${e.rec}.${e.kind}`] ?? 0) + 1
+  const sum = { ...meta, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
+    events: by, worldDamage: evLines.filter(e => e.rec === 'damage' && e.world).length,
+    perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
+      hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
+      cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
+  writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
+  console.log(`world ${seed} done: ${r.km} km at ${r.meanKmh} km/h (driving) · ${sum.tows} tows, ${sum.reseats} reseats, ${sum.ended} run ends · ${evLines.length} events (${sum.worldDamage} world-signal damage) · ${sum.perf.fps} fps, p99 ${sum.perf.p99} ms, ${sum.perf.hitch100} hitches ≥ 100 ms`)
+  return sum
+}
+
+console.log(`FEAT-390 autoplay → ${OUT} · ${build.branch}@${build.commit}${build.dirty ? ' (uncommitted src/data)' : ''} · ${Math.round(TOTAL_S / 60)} min, a new world every ${Math.round(WORLD_S / 60)} min · pace ×${PACE}`)
+mkdirSync(OUT, { recursive: true })
+const tEnd = Date.now() + TOTAL_S * 1000
+let first = true
+while (Date.now() < tEnd - 120000) {
+  const seed = first && arg('seed') ? +arg('seed') : randomInt(1, 2 ** 31)   // CLAUDE.md § Seeds: every world random unless pinned
+  first = false
+  await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000))
+}
+process.exit(0)
