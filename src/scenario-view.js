@@ -109,10 +109,7 @@ export function _renderScenarioUI () {
         : r.newBest ? '<span class="sp-best">NEW BEST</span>'
         : r.rank ? `<span class="mp-dim">#${r.rank} on the board</span>`
         : '<span class="mp-dim">off the board</span>'
-      const rows = scenarioLeaderboard.entries(sc.boardKey).slice(0, 5)
-        .map((e, i) => `<tr class="${r.valid && r.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
-          + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td><td class="mp-dim">${e.gearbox ?? ''}</td></tr>`)
-        .join('')
+      const rows = boardRows(sc.boardKey, r.valid && r.rank)
       // FEAT-363: a circuit lists its laps, the best one marked.
       const laps = r.lapTimes ? '<br>' + r.lapTimes.map((t, i) => `<span class="${t === r.bestLap ? 'sp-best' : 'mp-dim'}">lap ${i + 1} ${formatTime(t)}</span>`).join(' &nbsp;') : ''
       document.getElementById('sp-body').innerHTML =
@@ -123,6 +120,14 @@ export function _renderScenarioUI () {
     default:
       show(hud, false); show(panel, false)
   }
+}
+
+/** The top-five leaderboard rows for a board key; `yourRank` (1-based, or falsy) is highlighted. */
+function boardRows (key, yourRank) {
+  return scenarioLeaderboard.entries(key).slice(0, 5)
+    .map((e, i) => `<tr class="${yourRank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
+      + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td><td class="mp-dim">${e.gearbox ?? ''}</td></tr>`)
+    .join('')
 }
 
 /** The scenario's result card (#scenario-panel), from the paper round's result or a run-ender. */
@@ -142,10 +147,7 @@ export function _renderPaperScenarioCard ({ over = null } = {}) {
     status = `<b>${r.letter}</b> &nbsp;<span class="mp-dim">par ${formatTime(r.par)}</span> &nbsp;`
       + (sub.newBest ? '<span class="sp-best">NEW BEST</span>' : sub.rank ? `<span class="mp-dim">#${sub.rank} on the board</span>` : '<span class="mp-dim">off the board</span>')
   }
-  const rows = scenarioLeaderboard.entries(board).slice(0, 5)
-    .map((e, i) => `<tr class="${valid && r._sub?.rank === i + 1 ? 'sp-you' : ''}"><td>${i + 1}</td>`
-      + `<td>${formatTime(e.elapsed)}</td><td class="mp-dim">${new Date(e.at).toLocaleDateString()}</td><td class="mp-dim">${e.gearbox ?? ''}</td></tr>`)
-    .join('')
+  const rows = boardRows(board, valid && r._sub?.rank)
   document.getElementById('sp-title').textContent = `scenario · ${getPaperScenario().name} · ${n} customers`
   document.getElementById('sp-body').innerHTML = (valid ? `<span class="mp-big">${formatTime(r.elapsed)}</span><br>` : '') + status
     + (rows ? `<table class="sp-board">${rows}</table>` : '')

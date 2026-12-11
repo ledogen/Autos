@@ -4333,10 +4333,6 @@ const daySystem = new DaySystem({
 const econDay = () => econDayOf(daySystem.day())   // DEC-364 (economy.js econDayOf)
 const economySystem = new EconomySystem({
   getDay: () => econDay(),
-  // getRegion: the per-region payout multiplier's index (FEAT-53, owner 2026-08-17). Pinned to 1
-  // because multi-region progression is FEAT-28 / SM-4 and does not exist yet — story.js builds
-  // exactly ONE bounded region. When SM-4 lands, this is the single line that has to change.
-  getRegion: () => 1,
 })
 
 // FEAT-50: the Emergency gas can — 2 gal straight into the tank, any time there is room for it. A

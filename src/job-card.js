@@ -15,7 +15,9 @@ import { runParts } from './parts.js'
 import { PARTS } from '../data/parts.js'
 import { jalopyStart } from './jalopy.js'
 
-export const _esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
+/** GAME-05: the one innerHTML escaper (also safe inside a `data-key="…"` attribute). */
+export const _esc = (t) => String(t).replace(/[&<>"]/g, c => ESC[c])
 /** FEAT-274: the job type's map diamond (family color, its letters inside), set on the job card's band (FEAT-342, DEC-421). */
 export function _familyDiamond (family, badge) {
   return `<svg class="mp-diamond" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1L39 20L20 39L1 20Z" fill="${FAMILY_COLOR[family] ?? EMPTY_DIAMOND_COLOR}" stroke="rgba(0,0,0,0.85)" stroke-width="1.5"/>`

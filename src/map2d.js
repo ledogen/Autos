@@ -33,6 +33,7 @@ import { REGION_MARGIN } from './mission.js'   // BUG-103: the map's edge is the
 import { POI_PARAMS } from './poi.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { pad, PAD_PARAMS } from './gamepad.js'   // FEAT-133: the right stick drives a virtual cursor
+import { _esc } from './job-card.js'
 
 // Streamed radius of the map's own RoadSystem around the pan cursor. Sized by the AREA it covers,
 // not the radius: the streamed band carries a wide margin, so 2200 actually built a 6.3 × 6.2 km
@@ -1095,7 +1096,6 @@ export class Map2D {
         if (now - this._listT < 250 || !this._list) return
         this._listT = now
         const board = this._getBoard(), car = this._getCar(), shopping = this._tab === 'shopping'
-        const esc = (v) => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
         const rows = []
         for (const q of (board && this._getPois()) || []) {
             if (q.hidden) continue
@@ -1122,21 +1122,21 @@ export class Map2D {
         const clock = board?.clock?.() ?? ''
         if (this._clockEl && this._clockEl.textContent !== clock) this._clockEl.textContent = clock
         if (this._listId && !rows.some(r => r.id === this._listId)) this._listId = null   // its work (or the item) went
-        const cls = (r, more) => `<div class="ml-row${more}${r.id === this._listId ? ' on' : ''}" data-key="${esc(r.id)}">`
+        const cls = (r, more) => `<div class="ml-row${more}${r.id === this._listId ? ' on' : ''}" data-key="${_esc(r.id)}">`
         const dist = (r) => `<span class="ml-dist">${formatDistance(r.d)}</span>`
         const shopRow = (r) => {
             const sh = r.shop, it = r.item
-            if (it) return cls(r, ' ml-item') + `<span class="ml-name">${esc(it.name)}</span><span class="ml-price">${esc(it.price)}</span>`
-                + `<span class="ml-sub">${it.cond != null ? `<span class="ml-bar"><i style="width:${Math.round(it.cond * 100)}%;background:${it.color}"></i></span>${it.cond < 1 ? 'used' : 'new'} · ` : ''}${esc(it.left)}</span>`
-                + `<span class="ml-desc">${esc(it.desc)}</span></div>`
+            if (it) return cls(r, ' ml-item') + `<span class="ml-name">${_esc(it.name)}</span><span class="ml-price">${_esc(it.price)}</span>`
+                + `<span class="ml-sub">${it.cond != null ? `<span class="ml-bar"><i style="width:${Math.round(it.cond * 100)}%;background:${it.color}"></i></span>${it.cond < 1 ? 'used' : 'new'} · ` : ''}${_esc(it.left)}</span>`
+                + `<span class="ml-desc">${_esc(it.desc)}</span></div>`
             const sub = [sh.price, sh.next].filter(Boolean).join(' · ')
             return cls(r, ' ml-shop') + `<span class="ml-open">${sh.opens ? (r.id === this._openShop ? '▾' : '▸') : ''}</span>`
-                + `<span class="ml-name">${esc(r.name)}</span>${dist(r)}${sub ? `<span class="ml-sub">${esc(sub)}</span>` : ''}</div>`
+                + `<span class="ml-name">${_esc(r.name)}</span>${dist(r)}${sub ? `<span class="ml-sub">${_esc(sub)}</span>` : ''}</div>`
                 + (r.id === this._openShop && sh.opens && !sh.items?.length ? '<div class="ml-none ml-in">Nothing on the shelf.</div>' : '')   // [DEFAULT] words
         }
         const html = rows.length ? rows.map(r => shopping ? shopRow(r)
             : cls(r, '') + `<span class="ml-fams">${r.fams.map(f => `<i style="background:${FAMILY_COLOR[f] ?? EMPTY_DIAMOND_COLOR}"></i>`).join('')}</span>`
-              + `<span class="ml-name">${esc(r.name)}</span>${dist(r)}</div>`).join('')
+              + `<span class="ml-name">${_esc(r.name)}</span>${dist(r)}</div>`).join('')
             : `<div class="ml-none">${shopping ? 'No shops on the map.' : 'No work on offer right now.'}</div>`   // [DEFAULT] words
         const head = this._tab
         if (this._headTab !== head) {

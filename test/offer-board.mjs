@@ -45,7 +45,7 @@ import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
 import { formatDistance } from '../src/units.js'
-import { basePay, payRange, regionTier, formatMoney, rankTable } from '../src/economy.js'
+import { basePay, payRange, formatMoney, rankTable } from '../src/economy.js'
 import { NAME_FORMS, HOUSEHOLDS, BUSINESS_TYPES, POI_ADJECTIVES, PLACE_NOUNS } from '../data/offer-names.js'
 
 // Could POI `q`'s rolled name have come from one of its class's forms? Each form becomes a regex
@@ -971,7 +971,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             const sp = b.spec(o)
             if (!m || !sp.bonus) continue
             n++
-            const top = payRange(par, regionTier(1), sp.payMult, sp.tipMult ?? 1).max
+            const top = payRange(par, 1, sp.payMult, sp.tipMult ?? 1).max
             const cost = itemCost(sp.bonus.rewardId), lo = top * REWARD_WINDOW_LO, hi = top * REWARD_WINDOW_HI
             const cat = REWARD_LIST.find(w => w.id === sp.bonus.rewardId).cat   // fallback is the cheapest of the pool it was drawn from: at least no dearer than its own category's cheapest at the gate
             const pool = REWARD_LIST.filter(w => w.cat === cat && w.gates.includes(sp.bonus.gate)).map(w => itemCost(w.id))

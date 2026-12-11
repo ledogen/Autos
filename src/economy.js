@@ -3,7 +3,7 @@
 // Implements the RATIFIED performance model (DESIGN.md "The performance model", 2026-08-01):
 //
 //     ratio  = elapsed / par                    (par = referenceTime × PAR_SLACK — see par.js)
-//     max    = k × par × payTier                the most a job can pay (payTier = regionTier — FEAT-168)
+//     max    = k × par × payTier                the most a job can pay (payTier = 1 until regions price pay — FEAT-168, DEC-683)
 //     tip    = TIP_SHARE[rank band of ratio], 0 past tipZero          share of the tip pool (DEC-572)
 //     payout = max × (BASE_FRAC + (1 − BASE_FRAC) × tip)
 //
@@ -77,7 +77,7 @@ import { rankBand } from './par.js'
  *     retired 2026-10-21 (FEAT-138); thresholds step by region instead (RANK_TABLE).
  */
 /** FEAT-373 (DEC-662, owner 2026-12-09: "cut all prices by 10%"): the ONE price level, applied to every difficulty's cost curve.
- *  It rides dayTierTable only, so job pay (regionTier) does not move. */
+ *  It rides dayTierTable only, so job pay does not move. */
 export const PRICE_LEVEL = 0.9
 
 /** The cost curve for a per-day growth g: PRICE_LEVEL × g^(day − 1) for days 1..30, to the cent. */
@@ -116,7 +116,7 @@ export const ECONOMY_PARAMS = {
     // ── FEAT-138 RANK THRESHOLDS, BY TYPE AND REGION [owner, 2026-10-21] ──────────────────────
     // Every type ranks on its own axis (design-amendments-2026-10-21-mission-recut.md §1–2, §11b).
     // Each list is indexed by region (1-based → [0]); past the list holds the last entry, the
-    // regionTier clamp. Keyed by region, NEVER by the day and NEVER by the player's truck (FEAT-112:
+    // region clamp. Keyed by region, NEVER by the day and NEVER by the player's truck (FEAT-112:
     // offers are the same for every vehicle). Read through rankTable().
     RANK_TABLE: {
         // A RATIO (elapsed/par), lower is better — courier, papers, the one-piece fetch (FEAT-132).
@@ -167,28 +167,6 @@ export const ECONOMY_PARAMS = {
         },
     },
 
-    // ── PER-REGION PAYOUT MULTIPLIER [owner, 2026-08-17] ──────────────────────────────────────
-    // 1-based by region index; region 7+ holds the last entry. THE reason to push into new country.
-    //
-    // Why this exists and dayTier does not cover it (owner's reasoning, recorded because it is the
-    // whole point): dayTier rises to keep pace with escalating maintenance, so reward and cost climb
-    // together and a run that merely survives longer nets nothing. Progression has to come from
-    // somewhere the treadmill cannot follow — and that is the region. Moving to harder country is a
-    // CHOICE the player earns with mission points, and the payout step is what makes it worth
-    // making. (Region and day do correlate through the run schedule, but the step is earned, not
-    // accrued.)
-    //
-    // Geometric, ×~1.64 per region, 1 → 12 across the ratified six. Solved from the owner's stated
-    // end targets: a day-20 region-6 mission (par ~720 s, tier 4.58, a B drive) pays ~$1000 at
-    // regionMult 12, against ~$9 for a day-1 region-1 job — the ~100× spread k alone could not
-    // reach (see the ceiling note above, now resolved by this dial).
-    //
-    // ⚠ NOT YET FED A REAL INDEX. Multi-region progression is FEAT-28 / milestone SM-4 and does not
-    // exist — story.js builds exactly ONE bounded region. `EconomySystem` takes the index through
-    // its deps adapter (`getRegion`), which currently returns 1 everywhere, so this table is inert
-    // until SM-4 lands. It is built now so the economy is not the thing blocking that milestone.
-    regionMult: [1.0, 1.6, 2.7, 4.4, 7.3, 12.0],
-
     // COST multiplier per run day, 1-based; day 31+ holds the last entry. tier(1) === 1 is the anchor:
     // day-1 prices are the authored ones. Parts, repairs, the tow and fuel ride it; pay does not
     // (FEAT-168). 1.065^(d−1), to the cent [DEFAULT] (derivation in the docblock above).
@@ -215,16 +193,6 @@ export const ECONOMY_PARAMS = {
 
 // ── Pure functions ─────────────────────────────────────────────────────────────────────────
 
-/**
- * Payout multiplier for a REGION (1-based). Clamps both ends: region <1 reads as 1, past the table
- * holds the last entry. Pure step function, exactly like dayTier — the two multiply.
- */
-export function regionTier (region) {
-    const t = ECONOMY_PARAMS.regionMult
-    const i = Math.min(Math.max(1, Math.floor(region || 1)), t.length) - 1
-    return t[i]
-}
-
 /** DEC-364: the day number every ECONOMY reader (dayTier, expeditionGrade, fuel jitter, moon) counts in. DEC-360 renumbered the
  *  run for the player's eyes (free will opens on day 1, was day 0); for the same time since free will opened this returns the
  *  old number, so no cost, gate or grade moved. Anything new keyed on the day number takes `econDayOf(daySystem.day())`. */
@@ -239,7 +207,7 @@ export function dayTier(day) {
 
 /**
  * FEAT-138: a type's rank thresholds in a region — `kind` 'time' | 'freight', or 'haul' / 'fragile' with the
- * cargo id. Region clamps like regionTier: <1 reads as 1, past the list holds the last entry.
+ * cargo id. Region clamps: <1 reads as 1, past the list holds the last entry.
  */
 export function rankTable (kind, region, cargoId) {
     const T = ECONOMY_PARAMS.RANK_TABLE
@@ -414,7 +382,7 @@ export const runEconomy = {
 /** Round to whole cents. Money is added a paper at a time now, so drift is a real hazard. */
 const _cents = (v) => Math.round(v * 100) / 100
 /** The pay terms frozen on `mission` at accept: its tier (no terms → day 1's) and its payMult (none → 1). */
-const _payTerms = (mission) => ({ tier: (mission?.terms ?? { payTier: regionTier(1) }).payTier ?? 1,
+const _payTerms = (mission) => ({ tier: (mission?.terms ?? { payTier: 1 }).payTier ?? 1,
     mult: isFinite(mission?.payMult) ? mission.payMult : 1 })
 
 /**
@@ -437,9 +405,6 @@ export class EconomySystem {
      */
     constructor (deps = {}) {
         this._getDay = deps.getDay ?? (() => 1)
-        // getRegion() — 1-based region index. Defaults to 1: multi-region progression is FEAT-28 /
-        // SM-4 and unbuilt, so nothing supplies a real index yet. Wired now so the economy is ready.
-        this._getRegion = deps.getRegion ?? (() => 1)
         this._read = null
         this._ctrls = []
     }
@@ -481,14 +446,12 @@ export class EconomySystem {
      */
     terms () {
         const day = this._getDay()
-        const region = this._getRegion()
-        const dt = dayTier(day), rt = regionTier(region)
-        // payTier is the ONE number consumers should multiply by: the earned region step alone
-        // (FEAT-168: the day no longer moves pay). dayTier rides along for costs and the readout.
-        // Frozen at accept with everything else — a job accepted in region 2 pays region 2's rate
-        // even if it is settled after moving on.
+        const region = 1   // one region exists (FEAT-28 / SM-4 add more); the pay-per-region table was deleted (DEC-683), its targets live in git
+        const dt = dayTier(day)
+        // payTier is the ONE number consumers multiply pay by: 1 (FEAT-168: the day no longer moves pay).
+        // dayTier rides along for costs and the readout. Frozen at accept with everything else.
         return Object.freeze({
-            day, region, dayTier: dt, regionTier: rt, payTier: rt,
+            day, region, dayTier: dt, payTier: 1,
             thresholds: Object.freeze({ ...rankTable('time', region) }),
         })
     }
