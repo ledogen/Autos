@@ -61,9 +61,12 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
  *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
  *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
- *  too; the throttle's rise 1.5 /s × K² (a gentle foot at the bottom); and above K = 1 the bend radius under which it
- *  takes the centre, `cut`, grows from 24 m (a switchback it cannot turn in its lane) to 78 m at full pace: a fast driver
- *  straightens the bend. Full pace is the truck's limit: kLat 0.88, kBrake 0.80 of μ (the Ranger's full pedal is ~0.98 g). */
+ *  too; the throttle's rise 1.5 /s × K² and its travel to K² of the pedal (a gentle foot at the bottom), and the brake
+ *  pedal to the one that brakes 1.5 × its braking budget (only a low pace ever reaches that ceiling); and above K = 1 the bend
+ *  radius under which it takes the centre, `cut`, grows from 24 m (a switchback it cannot turn in its lane), on straights
+ *  never. The corner budget and the cut stop growing at K = 1.3 (kLat 0.71 μ, cut 60 m): the soak's touge at 0.88 μ and a
+ *  78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so above 1.3 pace buys cruise and
+ *  braking (kBrake 0.80 μ at full pace; the Ranger's full pedal is ~0.98 g), not a tighter corner. */
 const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1 }      // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
@@ -76,9 +79,9 @@ export const PRESETS = {
 }
 /** The driver's numbers for a point on the sliders. */
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
-  const x = (1 - clamp(skill, 0, 1)) ** 2, K = 0.7 + 0.75 * clamp(pace, 0, 1), D = {}
+  const x = (1 - clamp(skill, 0, 1)) ** 2, K = 0.7 + 0.75 * clamp(pace, 0, 1), Kc = Math.min(K, 1.3), D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: K * K, brake: K * K, sight: 90, foot: 1.5 * K * K, cut: 24 + 120 * Math.max(0, K - 1) })
+  return Object.assign(D, { cruise: K, lat: Kc * Kc, brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: Math.min(1, K * K), brkMax: 1.5, cut: 24 + 120 * Math.max(0, Kc - 1) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
@@ -315,6 +318,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return (car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * (m ? Math.min(m[0], m[1], m[2], m[3]) : 1)
   }
   const manual = () => car.transmissionType === 'manual'
+  // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
+  const aPedalOf = () => 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || muNow() * G
   const reset = () => { stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
@@ -351,7 +356,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const aLatNow = Math.abs(r * vF), circle = clamp(1.3 - aLatNow / (kLat * muNow() * G), 0.2, 1)
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
-    out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, 1), cap, thrLast + D.foot * dt)
+    out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, D.thrMax), cap, thrLast + D.foot * dt)
     // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
     // past −0.12 or the plan's feed-forward past 0.08, and leaves it only once both have fallen back (−0.03 / 0.03) AND it
     // has been there 0.5 s (a foot does not leave the brake for one frame); the gap between is a coast. Off the brake it
@@ -362,7 +367,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       brakeT += dt   // time since the foot last moved onto or off the brake
       if (!brakeOn && (u < -0.12 || ff > 0.08)) { brakeOn = true; brakeT = 0 }
       else if (brakeOn && u > -0.03 && ff < 0.03 && brakeT > 0.5) { brakeOn = false; brakeT = 0 }
-      out.brake = brakeOn ? Math.max(0.05, clamp(-0.6 * u, 0, 1), ff) : 0
+      // FEAT-388: never past the pedal that brakes D.brkMax × its budget (the default's ceiling is 0.58 of the pedal)
+      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), D.brkMax * kBrake * muNow() * G / aPedalOf()) : 0
     }
     if (brakeOn || brakeT < 0.3) out.throttle = 0
     thrLast = out.throttle
@@ -576,8 +582,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       let aNeed = 0
       for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
-      // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
-      const aPedal = 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || mu * G
+      const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.3 of the budget
       // (BUG-324: a single 0.7 line was a bang-bang loop, the brake taking the need under it and letting go at ~2 Hz).
       const budget = Math.max(0.3, aBrk + gSin)

@@ -113,7 +113,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   }
   seat(0)
   const rec = { seed, km: 0, buildS: +buildS.toFixed(1), bandKm: [0, 0, 0, 0], bandInt: [0, 0, 0, 0], interventions: [], manoeuvres: {}, junctions: 0,
-    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], laneStraight: [], gBrake: [], counterS: 0, spins: 0, gLat: [], vMaxSeen: 0,
+    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], laneStraight: [], gBrake: [], gAcc: [], counterS: 0, spins: 0, gLat: [], vMaxSeen: 0,
     ped: { swap: 0, fast: 0, brkOn: 0, thrOn: 0, nearS: 0, nearFlipS: 0 } }
   let spinning = false, vPrev = 0, pedLast = null, swapT = -1e9, brkWas = false, thrWas = false
   let t = 0, lastStream = 0, settle = 1.5, prevState = 'drive'
@@ -199,6 +199,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (slip > 30 * Math.PI / 180 && !spinning) rec.spins++
     // FEAT-388: braking g (the speed's fall per step while braking), countersteer (the wheel against the yaw)
     if (c.brake > PED_ON && v > 3 && vPrev > v) rec.gBrake.push((vPrev - v) / DT / 9.81)
+    if (c.throttle > PED_ON && v > 1 && v > vPrev) rec.gAcc.push((v - vPrev) / DT / 9.81)
     if (v > 8 && Math.abs(vs.angularVelocity.y) > 0.15 && vs.steerAngle * vs.angularVelocity.y < 0 && Math.abs(vs.steerAngle) > 0.01) rec.counterS += DT
     vPrev = v
     spinning = slip > 20 * Math.PI / 180
@@ -232,17 +233,17 @@ if (PROFILES) {
   const runs = [['today', null], ...Object.entries(PRESETS), ...(PROF ? [[`s${PROF.skill}/p${PROF.pace}`, PROF]] : [])]
   const f = (x, d = 1) => x.toFixed(d)
   console.log(`profiles over seeds ${seeds.join(', ')}, ${KM} km each`)
-  console.log('profile          mean  max km/h | line p50/p99 m | lane straight p99 | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max | brake g p99 | counter s | pedals /km swap/fast/brk/thr near-flip')
+  console.log('profile          mean  max km/h | line p50/p99 m | lane straight p99 | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max | brake/accel g p99 | counter s | pedals /km swap/fast/brk/thr near-flip')
   for (const [name, prof] of runs) {
     if (arg('rows') && !arg('rows').split(',').some(r => name.startsWith(r))) continue   // --rows=bad,today: only those
     const rs = []
     for (const seed of seeds) rs.push(await soakSeed(seed, { prof }))
     const cat = k => rs.flatMap(r => r[k]), n = rs.reduce((a, r) => a + r.n, 0), vS = rs.reduce((a, r) => a + r.vSum, 0)
-    const lat = cat('lat'), bend = cat('laneBend'), bore = cat('laneBore'), g = cat('gLat'), str = cat('laneStraight'), gb = cat('gBrake')
+    const lat = cat('lat'), bend = cat('laneBend'), bore = cat('laneBore'), g = cat('gLat'), str = cat('laneStraight'), gb = cat('gBrake'), ga = cat('gAcc')
     const int = rs.reduce((a, r) => a + r.interventions.length, 0), spins = rs.reduce((a, r) => a + r.spins, 0)
     const rej = rs.reduce((a, r) => a + (r.manoeuvres.rejoin ?? 0), 0), rev = rs.reduce((a, r) => a + (r.manoeuvres.reverse ?? 0), 0)
     const why = rs.flatMap(r => r.interventions.map(i => i.why))
-    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(str, 0.99), 2)} (${str.length}) | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)} (${f(rs.reduce((a, r) => a + r.offDeckAtS, 0))})  | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)} | ${f(pct(gb, 0.99), 2)} | ${f(rs.reduce((a, r) => a + r.counterS, 0))} | ${pedStr(rs)}  ${rs.map(r => r.km).join('+')} km`)
+    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(str, 0.99), 2)} (${str.length}) | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)} (${f(rs.reduce((a, r) => a + r.offDeckAtS, 0))})  | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)} | ${f(pct(gb, 0.99), 2)}/${f(pct(ga, 0.99), 2)} | ${f(rs.reduce((a, r) => a + r.counterS, 0))} | ${pedStr(rs)}  ${rs.map(r => r.km).join('+')} km`)
   }
   process.exit(0)
 }
