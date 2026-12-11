@@ -868,7 +868,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const vs = vehicleState, n = h.normal
     // The wheel's spin axis: ω·â with â = −(steered right), so a wheel rolling forward turns its
     // contact patch backward (the Step 3 frame; camber ignored — a few degrees on a lever of 0.37 m).
-    const steer = (i < 2 ? (vs.wheelSteerAngles ? vs.wheelSteerAngles[i] : vs.steerAngle) : 0) + toeOffset(i, params)
+    const steer = wheelSteer(i, vs, params)
     const a = _gripAx.copy(_right).applyAxisAngle(_up, steer).negate()
     const om = (vs.wheelOmega?.[i] ?? 0) + rockSpin[i]
     const cx = h.contactPoint.x - hub.x, cy = h.contactPoint.y - hub.y, cz = h.contactPoint.z - hub.z
@@ -882,7 +882,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const slide = Math.hypot(sx, sy, sz)
     if (slide < 1e-6) return null
     const tx = sx / slide, ty = sy / slide, tz = sz / slide
-    const I = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, as the ω solve
+    const I = spinInertia(i, params)
     const lever = a.x * (cy * tz - cz * ty) + a.y * (cz * tx - cx * tz) + a.z * (cx * ty - cy * tx)   // â·(r × t)
     const mu = params.frictionCoeff * (params.pacejkaD ?? 1) * (params._tireMuScale?.[i] ?? 1)
     const J = Math.min(slide / (proxyYield(p, rx, ry, rz, tx, ty, tz) + lever * lever / I), mu * Fn * dts)
@@ -922,7 +922,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // FEAT-70: the wheel's spin axle — the body's right axis steered (steer + static toe) about its
       // up — for the ground query's tire cylinder (src/tire-contact.js). Camber is left out (a few mm
       // at the tread's edge lines). Fixed for the step: qcPlus hands the same axle to every substep.
-      const steer    = (i < 2 ? (vehicleState.wheelSteerAngles ? vehicleState.wheelSteerAngles[i] : vehicleState.steerAngle) : 0) + toeOffset(i, params)
+      const steer    = wheelSteer(i, vehicleState, params)
       _axle[i].set(1, 0, 0).applyAxisAngle(_bodyY, steer).applyQuaternion(vehicleState.quaternion)
       const R = wheelRadiusOf(i, params)
       const contacts = queryContacts(hub.x, hub.y, hub.z, R, true, _axle[i])
@@ -1114,11 +1114,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     )
 
     // Wheel-frame axes (steered for front wheels)
-    const steerInput = (i < 2 && vehicleState.wheelSteerAngles)
-      ? vehicleState.wheelSteerAngles[i]
-      : (i < 2 ? vehicleState.steerAngle : 0)
-    // Static toe rides on top of the steer angle (rear wheels get it too, from toeRear).
-    const steer = steerInput + toeOffset(i, params)
+    const steer = wheelSteer(i, vehicleState, params)
     const steerQ     = _steerQ.setFromAxisAngle(up, steer)
     const wheelFwd   = _wheelFwd.copy(forward).applyQuaternion(steerQ)
     const wheelRight = _wheelRight.copy(right).applyQuaternion(steerQ)
@@ -1302,10 +1298,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     // Newton converges in 1-3 iterations at 60Hz; the loop caps at 4 with a tight residual
     // tolerance. Only a grounded wheel (Fn > 0) gets here; airborne ones took stepAirborneWheel.
     {
-      // FEAT-126: a manual with its clutch LOCKED drags the engine's inertia through the gearbox —
-      // published per rear wheel by stepManual (Je·(gear·final)²/2, ~17 kg·m² each in 1st vs the wheel's
-      // own 1.22). Absent/0 for the automatic, whose converter decouples the engine.
-      const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)
+      const wheelInertia = spinInertia(i, params)
       const driveTorque  = params._driveTorque?.[i] || 0
       const brakeTorque  = getBrakeTorque(i, vehicleState, params, longVelCur)
       if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
@@ -1515,6 +1508,21 @@ export function resetStepCarry (params) {
 const _readP = new THREE.Vector3(), _readQ = new THREE.Quaternion(), _readV = new THREE.Vector3(), _readW = new THREE.Vector3()
 let _nanReported = false
 
+/** A wheel's steer angle about the body's up [rad]: the per-wheel Ackermann angle (or the plain
+ *  steer angle) on the fronts, plus static toe on all four (rear toe from toeRear). The ONE
+ *  definition rockGrip, the tire-contact axle and the Step 3 wheel frame share. */
+function wheelSteer (i, vs, params) {
+  return (i < 2 ? (vs.wheelSteerAngles ? vs.wheelSteerAngles[i] : vs.steerAngle) : 0) + toeOffset(i, params)
+}
+
+/** The inertia the ω solve spins [kg·m²]: the wheel's own, plus on the driven (rear) wheels what the
+ *  drivetrain drags. FEAT-126: a manual with its clutch LOCKED drags the engine's inertia through the
+ *  gearbox — published per rear wheel by stepManual (Je·(gear·final)²/2, ~17 kg·m² each in 1st vs the
+ *  wheel's own 1.22). Absent/0 for the automatic, whose converter decouples the engine. */
+function spinInertia (i, params) {
+  return wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)
+}
+
 /**
  * ω and slip for a wheel with no road reaction this step: off the ground at the start of the step
  * (_tireFz ≤ 0, D-14), or loaded during the substeps but with no support under the post-substep hub
@@ -1524,7 +1532,7 @@ let _nanReported = false
  * taken out, rolling at the wheel's own speed — so a take-off does not land on its old deflection.
  */
 function stepAirborneWheel (i, vehicleState, params, dt, longVel) {
-  const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, see the grounded solve
+  const wheelInertia = spinInertia(i, params)
   const driveTorque  = params._driveTorque?.[i] || 0
   const brakeTorque  = getBrakeTorque(i, vehicleState, params, longVel)
   if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
