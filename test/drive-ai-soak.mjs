@@ -89,7 +89,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const keep = (x, z) => Math.hypot(x, z) < RADIUS - 150
   const clutch = makeClutchAssist()
   const deck = deckOf(w.road, P.roadHalfWidth ?? 5)   // BUG-323: the real deck, junction pads included (the off-deck test)
-  const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep, ...(prof && { onDeck: deck }) })   // a profile crosses pads on an arc
+  const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
   let boreNow = false   // the driver's own 4 Hz bore query, recorded (no extra road queries)
   const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return (boreNow = !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20)) }
   const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })

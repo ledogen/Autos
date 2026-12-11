@@ -31,7 +31,7 @@
 //                                onto it; dead end → three-point turn. What a driver cannot fix — on its side or roof, a
 //                                flat, an empty tank, a dead engine, three failed tries — stops it with `trouble` set,
 //                                handbrake on. The consumer decides what then (hand back, a tow, a re-seat).
-//   driver profile (FEAT-386)    WHO — skill × disposition, the tables below. No profile = today's driver, bit for bit.
+//   driver profile (FEAT-386)    WHO — skill × disposition, the tables below. No profile = good × careful (DEC-678).
 // Not here yet (an AI car needs them, the player's truck does not): other cars, right of way at junctions, obstacles.
 
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
@@ -48,11 +48,11 @@ const JOIN_M = 6           // m — edge ends this close are one junction (road.
 const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switchback back the way it came: not taken
 
 /** FEAT-386: who is driving. SKILL is how well it does what it means to; DISPOSITION is what it means to do. Pass either
- *  (createAutopilot({ skill, disposition, seed })) and the other defaults to 'normal'. Pass neither and it is TODAY's driver
- *  bit for bit (the bench, the gates): the owner reads that one as normal skill × careful (2026-12-10), and it keeps the two
- *  lane habits he flagged, which every profile drops: the centreline in a bore, and drifting to the centre in a bend; and it
- *  brakes on its speed ERROR alone, so it runs 2–5 m/s over its own plan into a hairpin and wide: a profile also brakes for
- *  the deceleration its plan needs (brake feed-forward).
+ *  (createAutopilot({ skill, disposition, seed })) and the other defaults to 'normal'. Pass neither and it is good × careful:
+ *  the pre-FEAT-386 driver's own numbers (the bench, the gates) with the lane fixes (DEC-678, owner 2026-12-10: "Yes def
+ *  update the default driver"). Every driver keeps its lane in a bore and in a bend down to its `cut` (the old driver took
+ *  the centre in a bore and below 60 m), and brakes for the deceleration its plan needs (brake feed-forward: braking on the
+ *  speed error alone ran 2–5 m/s over its own plan into a hairpin, and wide).
  *  SKILL   look    pure pursuit's look-ahead, s of travel: shorter tracks tighter, longer is a lazy, late correction
  *          react   s between what it sees and what its hands and feet do (steer and target speed, delayed together)
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
@@ -74,7 +74,6 @@ export const DISPOSITION = {
   normal:   { lat: 1.3,  brake: 1.25, cruise: 1.15, sight: 75, foot: 2.2, cut: 24 },
   reckless: { lat: 1.65, brake: 1.5,  cruise: 1.3,  sight: 55, foot: 3.0, cut: 80 },
 }
-const TODAY = { look: 0.8, react: 0, wander: 0, judge: 0, bias: 1, lat: 1, brake: 1, cruise: 1, sight: 90, foot: 1.5, cut: 60, fixes: false }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
  *  `edges` is the LIVE network — a function returning an iterable of edges (or an array), read again at every junction, so
@@ -88,7 +87,7 @@ const TODAY = { look: 0.8, react: 0, wander: 0, judge: 0, bias: 1, lat: 1, brake
  *  (≤ 30 m) whose whole path keeps 1 m of deck either side: the entry up to 40 m back on the arriving leg, the exit up to
  *  40 m out on the next, the arc tangent to both. An exit no arc of minR (the truck's full-lock radius, 5 m on the
  *  Ranger) fits is not taken; with none left it is a dead end, and the driver turns round there. Without onDeck: today's
- *  route, bit for bit. `route.hold` (the driver's index) is never cut back past. */
+ *  route (edge to edge at the node point). `route.hold` (the driver's index) is never cut back past. */
 export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'stop', onDeck = null, minR = 5 } = {}) {
   const list = typeof edges === 'function' ? edges : () => edges
   const ok = e => e.points?.length >= 2 && e.points.every(q => keep(q.x, q.z))
@@ -265,7 +264,8 @@ export const deckOf = (road, halfW = 5) => (x, z) => {
 export function createAutopilot ({ car, route, inBore = () => false, flat = () => false, vMax = 24, kLat = 0.42, kBrake = 0.38,
   keepRight = true, recover = true, skill, disposition, seed = 1 } = {}) {
   const { path } = route
-  const D = skill || disposition ? { ...SKILL[skill ?? 'normal'], ...DISPOSITION[disposition ?? 'normal'], fixes: true } : TODAY
+  const none = !skill && !disposition
+  const D = { ...SKILL[skill ?? (none ? 'good' : 'normal')], ...DISPOSITION[disposition ?? (none ? 'careful' : 'normal')] }
   vMax *= D.cruise; kLat *= D.lat; kBrake *= D.brake
   let rs = (seed >>> 0) || 1
   const rng = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 2 ** 32)
@@ -542,9 +542,9 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     }
     let vT = Math.min(bore ? 10 : vMax, sv[0])
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
-    // Lane: a quarter deck right, tapered to the center where the bend is tighter than 60 m (it would cut the inside).
-    // A profile keeps its lane in a bore, and in a bend down to its `cut`; today's driver takes the centre in a bore and below 60 m.
-    const off = bore && !D.fixes ? 0 : ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
+    // Lane: a quarter deck right, in a bore too, tapered to the centre in a bend tighter than its `cut` (a switchback, or
+    // reckless straightening a bend).
+    const off = ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
     const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
@@ -552,7 +552,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration.
     let ff = 0
-    if (D.fixes) {
+    {
       let aNeed = 0
       for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
