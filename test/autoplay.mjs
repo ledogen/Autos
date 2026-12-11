@@ -53,7 +53,7 @@ const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)
 const has = k => process.argv.includes(`--${k}`)
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
 const WORLD_S = +arg('world-h', 2) * 3600
-const PACE = +arg('pace', 1.3)   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %, HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')
+const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
