@@ -106,7 +106,7 @@ not the enemy — unexplained compression is. If a summary has to choose, choose
 ## Technology Stack
 
 Three.js r184 (ESM from npm, bundled by Vite) · vanilla JS · lil-gui + stats.js (from `three/addons`,
-aliased to `three/examples/jsm/` in vite.config.js). Physics: Box3D WASM rigid-body core behind the
+which three's own package `exports` maps to `examples/jsm/`). Physics: Box3D WASM rigid-body core behind the
 `src/physics-engine.js` adapter (FEAT-48) + our own Pacejka tires and spring-damper suspension
 (Three.js math primitives). Local dev: `npm run dev` (Vite on :8000).
 Deploy: `npm run build` → `dist/` shipped to GitHub Pages by `.github/workflows/deploy.yml` (Pages

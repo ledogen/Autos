@@ -78,13 +78,6 @@ function copyRuntimeAssets () {
 
 export default defineConfig({
   base: './',                       // GitHub Pages subpath-safe (relative asset URLs)
-  resolve: {
-    alias: {
-      // sky / debug / physics-debug / vehicle-model / model-service import three/addons/* (the old importmap path);
-      // npm three ships those under examples/jsm — map one to the other so both dev and build resolve.
-      'three/addons/': 'three/examples/jsm/',
-    },
-  },
   // allowedHosts: Vite refuses a Host header it does not know; 'm4air' is this Mac's Tailscale name (the Windows machine).
   server: { port: 8000, allowedHosts: ['m4air'] },  // keep harness --port default + query-string passthrough
   // The dependency pre-bundle cache lives in THIS checkout, not node_modules/.vite. Every lane worktree's
