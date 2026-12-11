@@ -974,6 +974,7 @@ function applyWorldSeed (v) {
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
+  rockslides.clear()   // QUAL-41 MAIN-01: a slide's rocks sit at the OLD world's coordinates; the director owns them alone
   return debouncedRebuildFull()
 }
 
@@ -9991,6 +9992,7 @@ const storySystem = new StorySystem({
     setSteerRateScale(1)
     offerBoard?.clearRoutes()           // FEAT-67: routes hold live centerlines — never keep them across a region
     offerBoard = null                   // …and the board belongs to the run that just ended
+    rockslides.clear()                  // QUAL-41 MAIN-01: a slide is the run's (DEC-425); its h0 is on the run's clock
     _dropLarryTour()
     _setRunHudVisible(false)
     _resetRunLocals()                   // FEAT-217: giving up (or any exit) resets the tutorial, the pump and the camera
