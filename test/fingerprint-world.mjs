@@ -56,7 +56,7 @@ const replacer = (k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v
 const hashJSON = (x) => digest(JSON.stringify(x, replacer))
 // Keys review-2 deleted from the network / profiles / debugSampleAt shapes (no geometry in any of them),
 // dropped so a hash taken on a pre-review tree compares meaningfully against this one.
-const DELETED_KEYS = new Set(['camberRad', 'condemnedKeys', 'merges', 'dirFallbacks', 'lrk', 'type', 'dirsSpec'])
+const DELETED_KEYS = new Set(['camberRad', 'condemnedKeys', 'merges', 'dirFallbacks', 'lrk', 'type', 'dirsSpec', 'crossings'])   // crossings: PERF-50 export field, empty on these worlds; the flatten it feeds is in 'profiles'
 const hashShape = (x) => digest(JSON.stringify(x, (k, v) => DELETED_KEYS.has(k) ? undefined : replacer(k, v)))
 const geoFloats = (g) => {
   const out = []

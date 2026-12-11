@@ -469,33 +469,44 @@ function* litterPasses(out, cx, cz, worldSeed, samplers, P, h) {
   // groundAt is a step function interpolate across the step — the gates allow for that.
   const GC = 4, GN = size / GC + 1
   let gridG = null
-  const groundAt = !samplers.groundAt ? null : (x, z) => {
-    if (!gridG) {
-      gridG = new Float32Array(GN * GN * 4)
-      if (samplers.groundClassify && samplers.heightAt) {
-        // PERF-34: ONE carved-height query per node (+ a one-node apron) and the slope from
-        // central differences over this grid, then the terrain's own green/rock rule on
-        // (slope, h). groundAt per node was five queries (analyticNormal's four + the height):
-        // 1,445 per chunk against the full road network — the bulk of the 55 ms a chunk's
-        // scatter cost in play at 200 mph. 361 queries now.
-        const AN = GN + 2, H = new Float32Array(AN * AN)
-        for (let az = 0; az < AN; az++) for (let ax = 0; ax < AN; ax++) H[az * AN + ax] = samplers.heightAt(ox + (ax - 1) * GC, oz + (az - 1) * GC)
-        for (let gz = 0; gz < GN; gz++) for (let gx = 0; gx < GN; gx++) {
-          const a = (gz + 1) * AN + (gx + 1)
-          const dhx = (H[a + 1] - H[a - 1]) / (2 * GC), dhz = (H[a + AN] - H[a - AN]) / (2 * GC)
-          const slope = 1 - 1 / Math.sqrt(1 + dhx * dhx + dhz * dhz)     // 1 − n.y of normalize(−dh/dx, 1, −dh/dz)
-          const g = samplers.groundClassify(slope, H[a])
+  // PERF-50: the grid fill is a generator that yields every row. 361 carved-height queries in one
+  // slice measured 12–13 ms in the page (sampler.heightAt), 4× a frame's 3 ms prop budget, on every
+  // litter chunk; a row is 19 queries. It runs up front (below) so the yields land in the scatter's
+  // slices; the values and their order are the same as the old lazy fill on first groundAt.
+  function* fillGrid () {
+    const g = new Float32Array(GN * GN * 4)
+    if (samplers.groundClassify && samplers.heightAt) {
+      // PERF-34: ONE carved-height query per node (+ a one-node apron) and the slope from
+      // central differences over this grid, then the terrain's own green/rock rule on
+      // (slope, h). groundAt per node was five queries (analyticNormal's four + the height):
+      // 1,445 per chunk against the full road network — the bulk of the 55 ms a chunk's
+      // scatter cost in play at 200 mph. 361 queries now.
+      const AN = GN + 2, H = new Float32Array(AN * AN)
+      for (let az = 0; az < AN; az++) {
+        for (let ax = 0; ax < AN; ax++) H[az * AN + ax] = samplers.heightAt(ox + (ax - 1) * GC, oz + (az - 1) * GC)
+        yield
+      }
+      for (let gz = 0; gz < GN; gz++) for (let gx = 0; gx < GN; gx++) {
+        const a = (gz + 1) * AN + (gx + 1)
+        const dhx = (H[a + 1] - H[a - 1]) / (2 * GC), dhz = (H[a + AN] - H[a - AN]) / (2 * GC)
+        const slope = 1 - 1 / Math.sqrt(1 + dhx * dhx + dhz * dhz)     // 1 − n.y of normalize(−dh/dx, 1, −dh/dz)
+        const c = samplers.groundClassify(slope, H[a])
+        const i = (gz * GN + gx) * 4
+        g[i] = c.green; g[i + 1] = c.rock; g[i + 2] = slope; g[i + 3] = 0
+      }
+    } else {
+      for (let gz = 0; gz < GN; gz++) {
+        for (let gx = 0; gx < GN; gx++) {
+          const c = samplers.groundAt(ox + gx * GC, oz + gz * GC)
           const i = (gz * GN + gx) * 4
-          gridG[i] = g.green; gridG[i + 1] = g.rock; gridG[i + 2] = slope; gridG[i + 3] = 0
+          g[i] = c.green; g[i + 1] = c.rock; g[i + 2] = c.slope ?? NaN; g[i + 3] = 0
         }
-      } else {
-        for (let gz = 0; gz < GN; gz++) for (let gx = 0; gx < GN; gx++) {
-          const g = samplers.groundAt(ox + gx * GC, oz + gz * GC)
-          const i = (gz * GN + gx) * 4
-          gridG[i] = g.green; gridG[i + 1] = g.rock; gridG[i + 2] = g.slope ?? NaN; gridG[i + 3] = 0
-        }
+        yield
       }
     }
+    gridG = g
+  }
+  const groundAt = !samplers.groundAt ? null : (x, z) => {
     const fx = Math.min(GN - 1.0001, Math.max(0, (x - ox) / GC)), fz = Math.min(GN - 1.0001, Math.max(0, (z - oz) / GC))
     const gx = Math.floor(fx), gz = Math.floor(fz), tx = fx - gx, tz = fz - gz
     const i00 = (gz * GN + gx) * 4, i10 = i00 + 4, i01 = i00 + GN * 4, i11 = i01 + 4
@@ -503,6 +514,7 @@ function* litterPasses(out, cx, cz, worldSeed, samplers, P, h) {
     const slope = bl(2)
     return { green: bl(0), rock: bl(1), slope: Number.isNaN(slope) ? undefined : slope }
   }
+  if (groundAt) yield* fillGrid()
   const gs = groundAt ? { ...samplers, groundAt } : samplers
   // ── Zone rocks — small / medium / large rocks following the ground texture ────────────
   // Additive, on its own seeded stream (the streamRocks discipline), gated by the terrain's

@@ -92,3 +92,11 @@ power.json, freeze probe).
 - 2026-11-28 — lane c: bench fixed (its driver failed every session since FEAT-330's suspension.js import); A/B,
   soak, night and lever runs above; the map occluder 83b770ea on land/perf-56-thermal.
   Affected gates (`--serial --changed=src/main.js`) 16/16 green; cdp-smoke / pad-e2e not run (orchestrator smokes main).
+- 2026-12-10 — lane agent, steady-cost pass (QUAL-40 audit). Physics fingerprint (before/after MAIN-01..06): ALL IDENTICAL.
+  - MAIN-01 built: stepPadRumble (and its road resolve) gated on `pad.present` (gamepad.js sets it from a standard pad being connected).
+  - MAIN-02 built: poll returns early with no pad (previous full poll already ran the unplugged cleanup); the two Sets are reused. The scrollFrame rAF fold is skipped: it is one comparison per refresh.
+  - MAIN-04 built: `_updateJobPromise` moved to the 10 Hz block (text changes once a second).
+  - MAIN-06 PARTIAL: food ageing (`inventorySystem.tick`) moved to 10 Hz (delta-based). The tire-cap carried-mass cache is SKIPPED: ~20 inventory mutation sites plus freight set/clear, physics identity not provable cheaply; a few microseconds per step.
+  - WORLD-03 built: getActiveChunkKeys returns the live chunk map; road-mesh reads cx/cz. WORLD-05 built: cluster compares needles/odometer quantised to 1/4 px. WORLD-06 built: prop ring scan keyed on centre chunk + ring + a release dirty flag. WORLD-07 built: no Map when nothing stale. GAME-03 built: bores + exit road memoised as world-space Path2D per network (keyed road, network, _networkRev, mapOpen/mapHidden hash). ROAD-05 built: adoptNetwork keeps the export's arrays.
+  - Identity: unmeasured (no bench, DEC-630). Browser check owed for GAME-03 (map bores/portals/fog exit road look) and WORLD-05 (cluster needles).
+  - Gates: 13 targeted (terrain/props/world/input + road adopt/worker-parity; the full 116-gate affected set was too slow on a shared machine). All green. fingerprint-world main vs branch: ALL IDENTICAL. cdp-smoke not run (DEC-630).

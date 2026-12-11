@@ -24,7 +24,7 @@
 //   - The swap is atomic between frames: onmessage runs as its own macrotask, never mid-frame.
 
 import { snapshotRoadParams, pondDiscPad } from './road-network-worker.js'
-import { perfAdd } from './perf.js'   // PERF-34: dispatch-cost buckets
+import { perfAdd, perfEvent } from './perf.js'   // PERF-34: dispatch-cost buckets
 
 export class RoadNetworkClient {
     /**
@@ -199,7 +199,10 @@ export class RoadNetworkClient {
         const fresh = !!rec && !msg.error && rec.road === entry.road
             && msg.seed === this._getSeed() && msg.epoch === rec.road.routeEpoch()
         if (fresh) {
+            const _ta = performance.now()
             rec.road.adoptNetwork(msg.data, { regen: entry.reason === 'params' })
+            perfAdd('road.adopt', performance.now() - _ta)
+            perfEvent('road.adopt')   // PERF-50: commit point — a new road network swaps in on this frame
             rec.onAdopted?.(entry.reason)
         }
         // Resolve waiters either way — a stale or failed reply means the awaited build will never

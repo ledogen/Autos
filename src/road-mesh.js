@@ -677,7 +677,7 @@ export class RoadMeshSystem {
      * the expanded keep ring also contracts past it.
      * Build (enqueue) still uses the original activeKeys — keep-radius > build-radius.
      *
-     * @param {Set<string>} activeKeys — set of "X,Z" keys currently in the terrain ring
+     * @param {Map<string, {cx:number, cz:number}>} activeKeys — the terrain ring's chunk map (keys "X,Z")
      */
     syncToChunkRing(activeKeys) {
         // Enqueue any active tile that does not have a road mesh yet (build-radius unchanged), and
@@ -685,8 +685,7 @@ export class RoadMeshSystem {
         // expanded by roadTileKeepMargin tiles.
         const margin = (this._params.roadTileKeepMargin ?? 1) | 0   // integer tiles
         let minCX = Infinity, maxCX = -Infinity, minCZ = Infinity, maxCZ = -Infinity
-        for (const key of activeKeys) {
-            const [cx, cz] = key.split(',').map(Number)
+        for (const { cx, cz } of activeKeys.values()) {   // S-38: chunk records carry cx, cz (no key re-parse)
             this.ensureRoadTile(cx, cz)
             if (cx < minCX) minCX = cx
             if (cx > maxCX) maxCX = cx

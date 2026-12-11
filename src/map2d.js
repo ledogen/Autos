@@ -951,6 +951,7 @@ export class Map2D {
         this.hide()
         this._road = null
         this._campRunsMemo = null   // holds the old network's points — let them go with it
+        this._mapGeo = null
     }
 
     /**
@@ -2617,45 +2618,73 @@ export class Map2D {
     // out underneath it — a tunnel inside a camping area simply vanished. Running the pass up here
     // also means it rides the LIVE transform instead of the background bitmap's blit delta, so the
     // portals stay pinned to their bores mid-pan rather than sliding with the stale bitmap.
-    _drawTunnels(ctx, keep = null) {
-        const road = this._road
-        if (!road || !road._network) return
+    _drawTunnels (ctx, open = false) {
+        const m = this._mapRoadGeometry()
+        if (!m) return
+        const set = open ? m.open : m.all
         ctx.lineJoin = 'round'
+        // PERF-56 GAME-03: the bores are ONE world-space Path2D per set (memoised on the network), stroked through the view
+        // transform with their pixel weight divided by the zoom, as _drawCampZones does. Only the portal bars re-project.
+        ctx.save()
+        this._worldXf(ctx)
+        ctx.strokeStyle = TUNNEL_INK
+        ctx.lineWidth = TUNNEL_W / this._zoom
+        ctx.lineCap = 'butt'
+        ctx.stroke(set.bores)
+        ctx.restore()
+        // The portals. Full-strength black, square across the road — the bar is what marks
+        // the mouth, so it must hold the weight the surface road has, not the bore's.
+        ctx.strokeStyle = ROAD_INK
+        ctx.lineWidth = PORTAL_W
+        ctx.lineCap = 'round'
+        const half = PORTAL_LEN / 2
+        for (const p of set.portals) {
+            // Perpendicular to the roadway, in SCREEN space — the tangent is a world
+            // direction and the two axes share a scale here, so rotating it 90° is enough.
+            const px = -p.tz, pz = p.tx
+            const sx = this._sx(p.x), sy = this._sy(p.z)
+            ctx.beginPath()
+            ctx.moveTo(sx - px * half, sy - pz * half)
+            ctx.lineTo(sx + px * half, sy + pz * half)
+            ctx.stroke()
+        }
+        ctx.lineCap = 'butt'
+    }
+
+    // PERF-56 GAME-03: the map's bore and exit-road geometry, built once per network (road object + its swap counter +
+    // the boss road's mapOpen / mapHidden flags) instead of every frame the map is open. `all`: every bore not hidden;
+    // `open`: the exit road's own (mapOpen) bores; `exitSurf`: its surface road (bores cut out). World metres.
+    _mapRoadGeometry () {
+        const road = this._road
+        if (!road || !road._network) return null
+        let h = 0
+        for (const e of road._network.values()) h = (h * 3 + (e.mapOpen ? 1 : 0) + (e.mapHidden ? 2 : 0)) | 0
+        const k = this._mapGeo
+        if (k && k.road === road && k.net === road._network && k.rev === road._networkRev && k.h === h) return k
+        const mk = () => ({ bores: new Path2D(), portals: [] })
+        const geo = { road, net: road._network, rev: road._networkRev, h, all: mk(), open: mk(), exitSurf: new Path2D() }
         for (const e of road._network.values()) {
-            if (!e.tunnelSpans || !e.points || !e.polyCum || e.mapHidden || (keep && !keep(e))) continue
-            for (const sp of e.tunnelSpans) {
-                // The bore itself: same centerline, lighter ink and a shade thinner, so it reads as
-                // road-under-ground without competing with the surface network.
-                const seg = this._arcSlice(e.points, e.polyCum, sp.s0, sp.s1)
-                if (seg) {
-                    ctx.strokeStyle = TUNNEL_INK
-                    ctx.lineWidth = TUNNEL_W
-                    ctx.lineCap = 'butt'
-                    ctx.beginPath()
-                    ctx.moveTo(this._sx(seg[0].x), this._sy(seg[0].z))
-                    for (let i = 1; i < seg.length; i++) ctx.lineTo(this._sx(seg[i].x), this._sy(seg[i].z))
-                    ctx.stroke()
+            if (e.mapOpen && e.points && e.points.length >= 2) {
+                for (const seg of this._surfaceSlices(e)) {
+                    geo.exitSurf.moveTo(seg[0].x, seg[0].z)
+                    for (let i = 1; i < seg.length; i++) geo.exitSurf.lineTo(seg[i].x, seg[i].z)
                 }
-                // The portals. Full-strength black, square across the road — the bar is what marks
-                // the mouth, so it must hold the weight the surface road has, not the bore's.
-                ctx.strokeStyle = ROAD_INK
-                ctx.lineWidth = PORTAL_W
-                ctx.lineCap = 'round'
-                for (const s of [sp.s0, sp.s1]) {
-                    const p = this._atArc(e.points, e.polyCum, s)
-                    // Perpendicular to the roadway, in SCREEN space — the tangent is a world
-                    // direction and the two axes share a scale here, so rotating it 90° is enough.
-                    const px = -p.tz, pz = p.tx
-                    const half = PORTAL_LEN / 2
-                    const sx = this._sx(p.x), sy = this._sy(p.z)
-                    ctx.beginPath()
-                    ctx.moveTo(sx - px * half, sy - pz * half)
-                    ctx.lineTo(sx + px * half, sy + pz * half)
-                    ctx.stroke()
+            }
+            if (!e.tunnelSpans || !e.points || !e.polyCum || e.mapHidden) continue
+            for (const set of e.mapOpen ? [geo.all, geo.open] : [geo.all]) {
+                for (const sp of e.tunnelSpans) {
+                    // The bore itself: same centerline, lighter ink and a shade thinner, so it reads as
+                    // road-under-ground without competing with the surface network.
+                    const seg = this._arcSlice(e.points, e.polyCum, sp.s0, sp.s1)
+                    if (seg) {
+                        set.bores.moveTo(seg[0].x, seg[0].z)
+                        for (let i = 1; i < seg.length; i++) set.bores.lineTo(seg[i].x, seg[i].z)
+                    }
+                    for (const s of [sp.s0, sp.s1]) set.portals.push(this._atArc(e.points, e.polyCum, s))
                 }
             }
         }
-        ctx.lineCap = 'butt'
+        return this._mapGeo = geo
     }
 
     // FEAT-43: story-mode region edge — the map is where the player reads where the region ends.
@@ -2686,18 +2715,14 @@ export class Map2D {
         // The way out, drawn back over the fog: its surface road in road ink, its bores as _drawTunnels draws them.
         const road = this._road
         if (road?._network) {
+            ctx.save()
+            this._worldXf(ctx)
             ctx.lineJoin = 'round'; ctx.lineCap = 'round'
-            ctx.strokeStyle = ROAD_INK; ctx.lineWidth = ROAD_W
-            ctx.beginPath()
-            for (const e of road._network.values()) {
-                if (!e.mapOpen || !e.points || e.points.length < 2) continue
-                for (const seg of this._surfaceSlices(e)) {
-                    ctx.moveTo(this._sx(seg[0].x), this._sy(seg[0].z))
-                    for (let i = 1; i < seg.length; i++) ctx.lineTo(this._sx(seg[i].x), this._sy(seg[i].z))
-                }
-            }
-            ctx.stroke()
-            this._drawTunnels(ctx, e => e.mapOpen)
+            ctx.strokeStyle = ROAD_INK; ctx.lineWidth = ROAD_W / this._zoom
+            ctx.stroke(this._mapRoadGeometry().exitSurf)   // PERF-56 GAME-03: memoised world-space path
+            ctx.restore()
+            ctx.lineJoin = 'round'; ctx.lineCap = 'round'
+            this._drawTunnels(ctx, true)
         }
         // DEC-509: a bar across each closed road where it meets the fog, along its barricade row (main.js _barricadeRows).
         // Only rows within FOG_BAR_M of the edge: the boss road's own row stands kilometers out, on a road the map never draws.

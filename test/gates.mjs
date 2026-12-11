@@ -153,6 +153,8 @@ export const GATES = [
     desc: 'BUG-236: a degree-2 connector bend is one road through the node, no bump' },
   { file: 'pad-top.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-233: inside every ringed pad sampleRoadTopY is the surface physics and the mesh ride' },
+  { file: 'pad-surface-reuse.mjs', subsystem: 'road', cost: 'medium', extraDeps: [],
+    desc: 'PERF-50: a junction pad surface is reused across an adopt only when its samples are unchanged; a moved leg rebuilds it' },
   { file: 'ribbon-frame.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-153: the drawn ribbon is the surface the wheel rides across its width' },
   { file: 'graph-topology.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],

@@ -184,6 +184,7 @@ export class PropSystem {
     // synchronously (collision correctness beats a rare hitch); everything else drips in.
     this._scatterQueue = []        // [{ ck, cx, cz, score }] near-then-ahead (PERF-33 streamScore)
     this._scatterSet = new Set()   // cks queued or active (dedup)
+    this._scanKey = ''             // PERF-56 WORLD-06: centre chunk + ring of the last wanted-square scan; '' = rescan (a release opened a hole)
     this._activeScatter = null     // { ck, cx, cz, gen } — the generator being stepped
     this._scatterFillDone = false  // false → burst budget until the first queue drain (PERF-13 spirit)
 
@@ -429,11 +430,12 @@ export class PropSystem {
     // chunk in the page (its litter alone makes ~1,450 carved-height queries), 2–3 chunks per
     // crossing → 120–180 ms frames, 47 hitches / 40 s; main's base-only cost is ~7 ms. The
     // cover and pebbles then land a few frames after the ground, which nobody at 89 m/s can see.
-    let placements
+    let placements, shearK = null
     if (this._activeScatter && this._activeScatter.ck === ck && !this._activeScatter.litter && !this._activeScatter.withLitter) {
-      const gen = this._activeScatter.gen          // a base-only job already in flight: finish it
-      let r; do { r = gen.next() } while (!r.done)
+      const job = this._activeScatter              // a base-only job already in flight: finish it
+      let r; do { r = job.gen.next() } while (!r.done)
       placements = r.value
+      shearK = job.shearK
       this._activeScatter = null
       this._scatterSet.delete(ck)
     } else {
@@ -448,7 +450,7 @@ export class PropSystem {
     }
     const _t1 = performance.now()
     perfAdd('props.hard.scatter', _t1 - _t0)
-    this._commitChunk(ck, placements, false)
+    this._commitChunk(ck, placements, false, shearK)
     if (!this._scatterSet.has(ck + '#L')) {
       this._scatterQueue.unshift({ ck, cx, cz, score: 0, litter: true })
       this._scatterSet.add(ck + '#L')
@@ -481,12 +483,15 @@ export class PropSystem {
    *   none is added). The litter (zone rocks, then cover) is always the TAIL of a chunk's places and
    *   none of it bakes, so _fillBakeScene stops there (S-49) — the per-record check still skips
    *   anything unbaked inside the range.
+   * @param {Float64Array|null} shearK — per-placement k from _shearKGen, marched in the scatter's slices;
+   *   null → marched here, against the sun now.
    */
-  _buildPlaces(placements, places, collidables, bakeEnd = 0) {
+  _buildPlaces(placements, places, collidables, bakeEnd = 0, shearK = null) {
     // sunShear is absent headless (no sky); the sun does not move inside one commit.
-    const shear = this._samplers.sunShear ? this._samplers.sunShear() : null
+    const shear = shearK ? null : this._samplers.sunShear ? this._samplers.sunShear() : null
     const sheared = shear !== null && shear.lengthSq() > 1e-6
-    for (const pl of placements) {
+    for (let pi = 0; pi < placements.length; pi++) {
+      const pl = placements[pi]
       const key = pl.cat + '#' + pl.variant
       const rec = this._meshes.get(key)
       if (!rec) continue
@@ -505,14 +510,7 @@ export class PropSystem {
       // centre (0.65 × geometry height × scale); flat ground → k = 1, which is also the headless
       // default (no sunShear) and matches the old flat projection. Computed ONCE here and kept on
       // the placement record — LOD re-places never re-march.
-      let k = 1
-      if (sheared) {
-        const h0 = rec.geoMaxY * 0.65 * pl.scale
-        // March only the props whose shadows are long enough for slope error to show (trees,
-        // boulders); small rocks/bushes keep the flat default — ~17 height samples each would
-        // dominate the commit for zero visible gain.
-        if (h0 > 2) k = shadowShearScale(pl.x, pl.y, pl.z, h0, shear.x, shear.y, this._samplers.heightAt)
-      }
+      const k = shearK ? shearK[pi] : sheared ? this._shearK(pl, rec, shear.x, shear.y) : 1
       places.push({
         key, mat: Float32Array.from(_m.elements), k,
         x: pl.x, y: pl.y, z: pl.z, scale: pl.scale, tint: pl.tint,
@@ -567,12 +565,48 @@ export class PropSystem {
     return bakeEnd
   }
 
-  _commitChunk(ck, placements, withLitter = true) {
+  /** PERF-07 shadow ground fit of one placement (1 = flat). March only the props whose shadows are long
+   *  enough for slope error to show (trees, boulders); small rocks/bushes keep the flat default — ~17
+   *  height samples each would dominate the commit for zero visible gain. */
+  _shearK(pl, rec, sx, sz) {
+    const h0 = rec.geoMaxY * 0.65 * pl.scale
+    return h0 > 2 ? shadowShearScale(pl.x, pl.y, pl.z, h0, sx, sz, this._samplers.heightAt) : 1
+  }
+
+  /**
+   * PERF-50: the shadow-fit marches of a finished scatter, one yield per march, so they run in the
+   * scatter's budgeted slices instead of inside the atomic commit (~15 height samples per tree, 229 per
+   * chunk median, 509 worst: 2–5 ms per commit in the page). The sun is read once, here — the commit
+   * then bakes against the sun of a few frames earlier, which is the same fit a commit on that frame made.
+   * Returns null when there is no shear (headless, sun overhead): the commit then takes k = 1 as before.
+   */
+  *_shearKGen(placements) {
+    const shear = this._samplers.sunShear ? this._samplers.sunShear() : null
+    if (shear === null || shear.lengthSq() <= 1e-6) return null
+    const sx = shear.x, sz = shear.y   // copied: sunShear hands out a shared scratch vector
+    const ks = new Float64Array(placements.length).fill(1)
+    for (let i = 0; i < placements.length; i++) {
+      const pl = placements[i], rec = this._meshes.get(pl.cat + '#' + pl.variant)
+      if (!rec || rec.geoMaxY * 0.65 * pl.scale <= 2) continue
+      ks[i] = this._shearK(pl, rec, sx, sz)
+      yield
+    }
+    return ks
+  }
+
+  /** A scatter job's generator with its shear marches appended (job.shearK holds them when it is done). */
+  *_scatterWithShear(gen, job) {
+    const placements = yield* gen
+    job.shearK = yield* this._shearKGen(placements)
+    return placements
+  }
+
+  _commitChunk(ck, placements, withLitter = true, shearK = null) {
     perfEvent('props.chunk')   // PERF-26: commit point — instance slots fill + shadow tile marks dirty
     const _c0 = performance.now()
     const places = []
     const collidables = []
-    const bakeEnd = this._buildPlaces(placements, places, collidables)
+    const bakeEnd = this._buildPlaces(placements, places, collidables, 0, shearK)
     const _c1 = performance.now(); perfAdd('props.commit.build', _c1 - _c0)
     const comma = ck.indexOf(',')
     const cx = parseInt(ck.slice(0, comma), 10), cz = parseInt(ck.slice(comma + 1), 10)
@@ -621,14 +655,14 @@ export class PropSystem {
   }
 
   /** The deferred litter of a promoted chunk: append its records and place only those. */
-  _commitLitter(ck, placements) {
+  _commitLitter(ck, placements, shearK = null) {
     const chunk = this._chunks.get(ck)
     if (!chunk || chunk.litter) return          // released meanwhile, or already carried
     perfEvent('props.litter')
     const from = chunk.places.length
     const collidables = chunk.cols
     const nCol = collidables.length
-    chunk.bakeEnd = this._buildPlaces(placements, chunk.places, collidables, chunk.bakeEnd)
+    chunk.bakeEnd = this._buildPlaces(placements, chunk.places, collidables, chunk.bakeEnd, shearK)
     chunk.litter = true
     this._placeChunk(chunk, chunk.mode, from)
     if (collidables.length !== nCol) {          // zone rocks' large class is collidable
@@ -797,6 +831,7 @@ export class PropSystem {
     const ck = cx + ',' + cz
     const chunk = this._chunks.get(ck)
     if (!chunk) return
+    this._scanKey = ''   // PERF-56 WORLD-06: a hole in the ring — the next update() rescans the square
     if (this._scatterSet.has(ck + '#L')) {      // a pending litter job for a chunk that is going away
       this._scatterSet.delete(ck + '#L')
       const i = this._scatterQueue.findIndex(j => j.ck === ck && j.litter)
@@ -939,15 +974,20 @@ export class PropSystem {
     const outer = (this._impMeshes && bbRingChunks != null) ? Math.max(ringChunks, bbRingChunks) : ringChunks
     // QUAL-34: the wanted ring is a Chebyshev square — test integers, not a per-frame Set of key strings.
     const inRing = (cx, cz) => Math.abs(cx - ccx) <= outer && Math.abs(cz - ccz) <= outer
-    for (let dz = -outer; dz <= outer; dz++)
-      for (let dx = -outer; dx <= outer; dx++) {
-        const cx = ccx + dx, cz = ccz + dz
-        const ck = cx + ',' + cz
-        if (!this._chunks.has(ck) && !this._scatterSet.has(ck)) {
-          this._scatterQueue.push({ ck, cx, cz, score: 0 })
-          this._scatterSet.add(ck)
+    // PERF-56 WORLD-06: the square only needs a rescan when the centre chunk or the ring changes, or a release opened a hole.
+    const scanKey = ccx + ',' + ccz + ',' + outer
+    if (scanKey !== this._scanKey) {
+      this._scanKey = scanKey
+      for (let dz = -outer; dz <= outer; dz++)
+        for (let dx = -outer; dx <= outer; dx++) {
+          const cx = ccx + dx, cz = ccz + dz
+          const ck = cx + ',' + cz
+          if (!this._chunks.has(ck) && !this._scatterSet.has(ck)) {
+            this._scatterQueue.push({ ck, cx, cz, score: 0 })
+            this._scatterSet.add(ck)
+          }
         }
-      }
+    }
     // PERF-33: re-score EVERY frame against the current center + travel direction. The score used to
     // be frozen at enqueue time and re-sorted only when something new arrived, so after moving, the
     // queue served chunks by where the player USED to be. ≤ a few dozen entries — trivial.
@@ -1015,7 +1055,9 @@ export class PropSystem {
         const gen = litterOnly
           ? scatterLitterGen(next.cx, next.cz, this._seed, this._samplers, this._params)
           : scatterChunkGen(next.cx, next.cz, this._seed, this._samplers, this._params, { litter: withLitter })
-        this._activeScatter = { ...next, gen, withLitter }
+        const job = { ...next, withLitter, shearK: null }
+        job.gen = this._scatterWithShear(gen, job)
+        this._activeScatter = job
       }
       const job = this._activeScatter
       let r = null
@@ -1023,8 +1065,8 @@ export class PropSystem {
       if (r && r.done) {
         this._activeScatter = null
         this._scatterSet.delete(job.litter ? job.ck + '#L' : job.ck)
-        if (job.litter) this._commitLitter(job.ck, r.value)
-        else this._commitChunk(job.ck, r.value, job.withLitter)
+        if (job.litter) this._commitLitter(job.ck, r.value, job.shearK)
+        else this._commitChunk(job.ck, r.value, job.withLitter, job.shearK)
       }
     }
     if (!this._scatterFillDone && !this._activeScatter && this._scatterQueue.length === 0) this._scatterFillDone = true
@@ -1064,8 +1106,8 @@ export class PropSystem {
       let r; do { r = job.gen.next() } while (!r.done)
       this._activeScatter = null
       this._scatterSet.delete(job.litter ? job.ck + '#L' : job.ck)
-      if (job.litter) this._commitLitter(job.ck, r.value)
-      else this._commitChunk(job.ck, r.value, job.withLitter)
+      if (job.litter) this._commitLitter(job.ck, r.value, job.shearK)
+      else this._commitChunk(job.ck, r.value, job.withLitter, job.shearK)
     }
     while (this._scatterQueue.length) {
       const { ck, cx, cz, litter } = this._scatterQueue.shift()

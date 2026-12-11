@@ -67,6 +67,9 @@ console.log('\n§2 on: stamps, the 1 s sample, parts by day')
   runLog.event('runEnd', { kind: 'towel' })
   await runLog._pending
   ok(saved.length === 0 && runLog._buf.length === 0 && (await runLog.store.all()).length === 2, 'the run end stores its part and downloads nothing by itself (the card\'s click does, DEC-481)')
+  { const all = await runLog.store.all()
+    ok(runLog._parts === all.length && runLog._bytes === all.reduce((n, e) => n + e[1].length, 0) && runLog.stored.startsWith('2 parts'),
+      `PERF-50: the debug line counts each flush on without re-reading the store, and matches a full recount (${runLog.stored})`) }
   const e0 = JSON.parse((await runLog.store.all()).at(-1)[1].split('\n').find(l => l.includes('"runEnd"')))
   ok(e0.wallet === 100 && e0.cond.engine === 1 && e0.inv.length === 1, 'the run-end line carries the END state (wallet, conditions, inventory)')
   const held2 = (await runLog.store.all()).map(e => e[1]).join('')
