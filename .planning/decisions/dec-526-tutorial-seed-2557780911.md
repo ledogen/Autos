@@ -1,6 +1,6 @@
 ---
 id: DEC-526
-status: standing
+status: superseded
 decided: 2026-11-28
 area: world
 governs: BUG-258, FEAT-229, FEAT-184, DEC-344, DEC-513, data/tutorial.js, test/tutorial-seed.mjs, tutorial seed

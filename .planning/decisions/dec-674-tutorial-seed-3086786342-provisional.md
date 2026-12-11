@@ -1,10 +1,10 @@
 ---
 id: DEC-674
-status: draft
+status: superseded
 decided: 2026-12-09
 area: story
 governs: FEAT-184, FEAT-229, BUG-315, DEC-344, data/tutorial.js, test/tutorial-seed.mjs, tutorial seed
-supersedes:
+supersedes: DEC-526
 ---
 
 # DEC-674: The tutorial seed is 3086786342 (provisional)
