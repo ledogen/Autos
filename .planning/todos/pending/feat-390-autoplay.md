@@ -70,3 +70,6 @@ per-10-km rates.
 - 2026-12-11 (35b901b6): Windows support (owner: "a windows harness, then i can leave that on too"): Chrome discovery +
   --chrome, d3d11, PowerShell solo check, load average marked off; a dropped world (sleep, renderer crash) reboots with 30 s
   backoff and a Vite check; test/AUTOPLAY.md. Untested on Windows; cdp-smoke/pad-e2e affected by lib/cdp.mjs (browser job).
+- 2026-12-11 round 2 results: pace 1 → 47.9 km/h, 1.25 → 57.5 (+20 %, same world, shared); bench 240 s valid. --pace
+  default 1.3. Surprise: 'blind' (seen < reaction + 5 m) flagged apart, never unfair; 4 of 8 / 5 of 9 unfair survive.
+  Overnight baseline: one session, 5 worlds (owner).
