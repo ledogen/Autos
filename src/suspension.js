@@ -17,16 +17,6 @@
  */
 
 /**
- * The tire's normal load on one corner [N] — params._tireFz[corner], as written by the last
- * stepSuspensionSubsteps. 0 before the first step and for an airborne wheel.
- */
-export function computeNormalForce (corner, vehicleState, params) {
-  return (params._tireFz && typeof params._tireFz[corner] === 'number')
-    ? params._tireFz[corner]
-    : 0
-}
-
-/**
  * A corner's strut MOUNT point in body space (forward = −Z): the hub's rest offset from the CG,
  * (cgHeight − wheelRadius) below it, plus the ride-height body offset (D-08). BUG-05: every site
  * that needs the mount — getWheelPosition, stepSuspensionSubsteps, physics.js's Step 3 torque arm
@@ -319,7 +309,7 @@ export function carcassRadialOffset (corner, psi, runout) {
  * Called once per outer physics step by physics.js BEFORE the per-wheel Pacejka contacts loop.
  * Mutates vehicleState.strutComp[i] and vehicleState.strutCompVel[i] in place.
  * Writes params._tireFz[i] (averaged across N substeps) — the Pacejka normal force physics.js
- * Step 3 reads through computeNormalForce (D-03).
+ * Step 3 reads (D-03).
  * Writes params._suspForceAccum[i] (averaged across N substeps) — applied as body force along
  * body_up in physics.js Step 3 totalForce accumulation.
  * Writes params._hubNormalXZ[i] (averaged across N substeps) — X/Z residual contact normal force

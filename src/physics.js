@@ -33,7 +33,6 @@
  *   createVehicleChassis(engine, vehicleState, params, {bed}) — build the chassis body
  *   readRimStrikes / classifyImpactRegion — the damage model's contact readout
  *   setBodyRestitution / setBodyGrip / setBedGrip / syncChassisMass — debug-panel edits that must reach the engine body
- *   getDriveTorque(wheelIndex, vehicleState, params)
  *
  * Conventions: see docs/GLOSSARY.md
  * Forbidden: body rotation must always use THREE.Quaternion, never bodyMesh.rotation
@@ -41,7 +40,7 @@
 
 import * as THREE from 'three'
 import { computeTireForces } from './tire.js'
-import { computeNormalForce, effectiveWheelRadius, getWheelPosition, mountLocal, stepSuspensionSubsteps, SUSPENSION_SUBSTEPS, WHEEL_SOFT_BAND, wheelInertiaOf, wheelMassOf, wheelRadiusOf } from './suspension.js'
+import { effectiveWheelRadius, getWheelPosition, mountLocal, stepSuspensionSubsteps, SUSPENSION_SUBSTEPS, WHEEL_SOFT_BAND, wheelInertiaOf, wheelMassOf, wheelRadiusOf } from './suspension.js'
 import { REV_THRESHOLD, autoReverse, stepDrivetrain } from './drivetrain.js'
 import { stepFuel } from './fuel.js'
 import { stepAbs } from './abs.js'
@@ -60,22 +59,6 @@ import { TILT_HI } from './tire-contact.js'
 // for a resting contact — so changing this no longer rescales the damage.js rim thresholds, but
 // re-check them with a sustained core contact if it ever moves.
 const ENGINE_SUBSTEPS = 8
-
-/**
- * Read the per-wheel drive torque computed once per step by stepDrivetrain (FEAT-23).
- * The engine → torque-converter → automatic-gearbox → final-drive chain (drivetrain.js) runs once
- * before the per-wheel loop and writes params._driveTorque[4]; this is just the accessor so the
- * ω integrator (grounded + airborne branches) reads a consistent value for every wheel.
- *
- * @param {number} wheelIndex - 0-3 per GLOSSARY.md §Wheel Index (0=FL, 1=FR, 2=RL, 3=RR).
- * @param {object} vehicleState - unused (kept for signature stability with getBrakeTorque).
- * @param {object} params - RANGER_PARAMS; reads params._driveTorque (set by stepDrivetrain).
- * @returns {number} Torque [N·m]. Positive = drive forward, negative = reverse.
- */
-export function getDriveTorque (wheelIndex, vehicleState, params) {
-  const dt = params._driveTorque
-  return dt ? (dt[wheelIndex] || 0) : 0
-}
 
 /**
  * Compute resistive brake torque for a single wheel (always >= 0, subtracted in integrator).
@@ -975,7 +958,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // ── Step 2.1: Drivetrain (FEAT-23) ─────────────────────────────────────────
   // Engine → torque converter → automatic gearbox → final drive, stepped ONCE per physics step from
   // the start-of-step rear-axle ω (consistent with the operator-splitting the ω integrator already
-  // uses). Writes params._driveTorque[4]; getDriveTorque (grounded + airborne branches) reads it.
+  // uses). Writes params._driveTorque[4]; the ω solve (grounded + airborne branches) reads it.
   // vForward is the CG longitudinal speed (velocity · forward), which decides forward-vs-reverse.
   const vForward = vehicleState.velocity.x * forward.x +
                    vehicleState.velocity.y * forward.y +
@@ -1201,9 +1184,9 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     }
 
     // Phase 4: Fn for Pacejka comes from params._tireFz[i] (computed by stepSuspensionSubsteps, per
-    // D-03); computeNormalForce reads it back. Body normal force is applied via
+    // D-03), read back here. Body normal force is applied via
     // suspBodyForce above, NOT here. totalGroundFn (rolling-resistance gating) is accrued once per wheel.
-    const Fn = computeNormalForce(i, vehicleState, params)
+    const Fn = params._tireFz[i] || 0
     if (ground && Fn > 0) {
       totalGroundFn += Fn
 
@@ -1345,7 +1328,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // published per rear wheel by stepManual (Je·(gear·final)²/2, ~17 kg·m² each in 1st vs the wheel's
       // own 1.22). Absent/0 for the automatic, whose converter decouples the engine.
       const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)
-      const driveTorque  = getDriveTorque(i, vehicleState, params)
+      const driveTorque  = params._driveTorque?.[i] || 0
       const brakeTorque  = getBrakeTorque(i, vehicleState, params, lastLongVelCur)
       if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
       const dsdo         = dt * rW / lastRelaxDen  // ∂sLong_new/∂ω_new
@@ -1564,7 +1547,7 @@ let _nanReported = false
  */
 function stepAirborneWheel (i, vehicleState, params, dt, longVel) {
   const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)   // FEAT-126, see the grounded solve
-  const driveTorque  = getDriveTorque(i, vehicleState, params)
+  const driveTorque  = params._driveTorque?.[i] || 0
   const brakeTorque  = getBrakeTorque(i, vehicleState, params, longVel)
   if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
   if (vehicleState.slipVel)  vehicleState.slipVel[i]  = 0   // airborne: no contact, no abrasion

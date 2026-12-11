@@ -18,7 +18,7 @@
  * Later FEAT-23 phases add LSD/locked diffs, 4WD, and a manual transmission.
  *
  * Pure math — no Three.js import (matches module conventions). Called once per physics step from
- * stepPhysics BEFORE the per-wheel loop; writes params._driveTorque[4] which getDriveTorque reads.
+ * stepPhysics BEFORE the per-wheel loop; writes params._driveTorque[4], which physics.js's ω solve reads.
  *
  * State lives on vehicleState.drivetrain = { engineRPM, gear, shiftTimer, activeGear }
  * (persists across steps for shift hysteresis + HUD). gear: 0 = reverse, 1..N = forward gear index.
