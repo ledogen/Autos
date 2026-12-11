@@ -310,7 +310,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return (car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * (m ? Math.min(m[0], m[1], m[2], m[3]) : 1)
   }
   const manual = () => car.transmissionType === 'manual'
-  const reset = () => { stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; go('drive') }
+  const reset = () => { stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
