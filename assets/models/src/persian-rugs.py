@@ -5,6 +5,7 @@ Built for: Blender 5.2  |  Target: assets/models/persian-rugs.glb  ·  source: a
 Style brief: .planning/research/ART-STYLE.md  ·  Mechanics: .planning/research/ASSETS.md
 Run headless:  blender -b --python-exit-code 1 --python assets/models/src/persian-rugs.py
 
+Last build (2026-12-10): 2244 tris (RugWool 2028, RugFringe 216), 0 textures, 0.663 x 0.547 x 2.902 m (glTF x,y,z).
 Budget: the ticket's <=200 tris predates DEC-114 (~1000 floor for anything in the bed); this
 follows DEC-114.  Evaluated count is printed per run and recorded in the ticket.
 
@@ -49,7 +50,7 @@ TIE_W, TIE_OUT = 0.022, 0.005
 C = {
     "red":    (0.40, 0.035, 0.025),
     "navy":   (0.016, 0.026, 0.095),
-    "ivory":  (0.78, 0.66, 0.46),
+    "ivory":  (0.68, 0.53, 0.30),       # ANTIQUE ivory: a clean white guard read red-white-navy, a flag
     "camel":  (0.46, 0.31, 0.14),       # Hamadan camel ground: a cream field rendered as paper
     "madder": (0.20, 0.018, 0.020),     # the motifs: LOW contrast on their field, so the allover
     "wine":   (0.13, 0.020, 0.035),     # pattern reads as pattern, never as stripes or dashes
