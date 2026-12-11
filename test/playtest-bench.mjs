@@ -172,6 +172,14 @@ const PAGE = String.raw`(async () => {
   let nRes = 0
   if (window.__benchProbe) road._resolveRoadSurface = (...a) => { nRes++; return resolve(...a) }
   const B = window.__bench = { phase: 'idle', dialogues: 0, recov: [], samples: [], frames: [], chunks0: null, chunks: new Set() }
+  // PERF-58: Chrome's long-animation-frame entries over 100 ms (script time outside the game loop shows here too: handlers,
+  // GC inside a script, style/layout), so an off-loop stall the hitch log sees as "ms >> cpu" gets a name.
+  B.loaf = []
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration > 100 && B.loaf.length < 200) B.loaf.push({
+    t: Math.round(e.startTime), dur: Math.round(e.duration), block: Math.round(e.blockingDuration ?? 0), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0),
+    style: Math.round(e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0),
+    scripts: (e.scripts ?? []).map(x => ({ dur: Math.round(x.duration), inv: x.invoker, fn: x.sourceFunctionName, src: (x.sourceURL || '').split('/').pop(), pos: x.sourceCharPosition })) }) })
+    .observe({ type: 'long-animation-frame', buffered: false }) } catch {}
   const setPad = (steer, thr, brk, panY = 0, zoom = 0) => {   // left stick = steer / map pan, right stick Y = map zoom
     axes[0] = steer; axes[1] = panY; axes[2] = 0; axes[3] = zoom
     buttons[7].value = thr; buttons[7].pressed = thr > 0.05; buttons[6].value = brk; buttons[6].pressed = brk > 0.05
@@ -290,6 +298,10 @@ const PAGE = String.raw`(async () => {
     const lat = nr ? +((P0.x - nr.point.x) * nr.tangent.z - (P0.z - nr.point.z) * nr.tangent.x).toFixed(1) : null
     B.samples.push({ t: Date.now(), phase: B.phase, frames: dn, cpu, tris: ri.triangles, calls: ri.calls, progs: ri.programs, map: window.__map2d().isOpen(), v: +Math.hypot(window.__vs.velocity.x, window.__vs.velocity.z).toFixed(1),
       x: Math.round(P0.x), z: Math.round(P0.z), lat,
+      // PERF-58: the JS heap (a drop between samples = a major GC) and the shader programs first compiled this second, by name
+      heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576),
+      newProgs: (() => { const R = window.__renderer(), all = R.info.programs ?? [], seen = B.progSeen ??= new Set(), n = []
+        for (const pr of all) { const k = pr.name + '|' + pr.cacheKey; if (!seen.has(k)) { seen.add(k); n.push(pr.name || '?') } } return n.length ? n : undefined })(),
       // --probe: the CSS animations and transitions running at the sample (PERF-48: each one restyles every frame)
       ...(window.__benchProbe ? { res, anim: document.getAnimations().filter(a => a.playState === 'running').map(a => (a.effect?.target?.id || '?') + ':' + (a.animationName || a.transitionProperty)) } : {}),
       thr: buttons[7].value, idx: ap.idx, dbg: ap.dbg,
@@ -496,9 +508,9 @@ async function session (build, seed, rep) {
     const B = await js(`(() => { const B = window.__bench, nodes = []
       for (const e of window.__roadSys()._network.values()) for (const p of [e.points?.[0], e.points?.at(-1)]) {
         if (!p) continue; const n = nodes.find(m => Math.hypot(m[0] - p.x, m[1] - p.z) < 6); if (n) n[2]++; else nodes.push([Math.round(p.x), Math.round(p.z), 1]) }
-      return { hitches: window.__hitches?.(), dialogues: B.dialogues, dist: B.ap.dist, recov: B.recov, chunks: B.chunks.size, samples: B.samples, frames: B.frames, prof: B.prof, measures: performance.getEntriesByType('measure').length, nodes } })()`)
+      return { hitches: window.__hitches?.(), loaf: B.loaf, dialogues: B.dialogues, dist: B.ap.dist, recov: B.recov, chunks: B.chunks.size, samples: B.samples, frames: B.frames, prof: B.prof, measures: performance.getEntriesByType('measure').length, nodes } })()`)
     work(B.samples)
-    writeFileSync(join(OUT, `${build.name}-${seed}-${rep + 1}.json`), JSON.stringify({ hitches: B.hitches, win, recov: B.recov, samples: B.samples, census, recalc, prof: B.prof, measures: B.measures, nodes: B.nodes }))
+    writeFileSync(join(OUT, `${build.name}-${seed}-${rep + 1}.json`), JSON.stringify({ hitches: B.hitches, loaf: B.loaf, win, recov: B.recov, samples: B.samples, census, recalc, prof: B.prof, measures: B.measures, nodes: B.nodes }))
     const r = summarise(B, win, recalc)
     r.drive = { km: +(B.dist / 1000).toFixed(2), newChunks: B.chunks, recoveries: B.recov, dialogues: B.dialogues, edges: info.edges, region: info.region }
     r.valid = r.drive.km >= MIN_KM && r.drive.newChunks >= MIN_CHUNKS
