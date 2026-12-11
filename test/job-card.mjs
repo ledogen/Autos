@@ -19,7 +19,7 @@ const card = {
 }
 const html = _jobCardHtml(card, '<i id="notes"></i>')
 check(inOrder(html, ['jc-flavor', 'jc-sentence', 'jc-table', 'Base pay', 'Par', 'Bonus', 'id="notes"', 'jc-mod']), 'job card: flavor, sentence, table rows in order, notes, modifier')
-check(html.includes('Mind &lt;the> bridge') && html.includes('<b>firewood</b>') && html.includes('jc-lead'), 'job card: escaped flavor, bold sentence run, lead row')
+check(html.includes('Mind &lt;the&gt; bridge') && html.includes('<b>firewood</b>') && html.includes('jc-lead'), 'job card: escaped flavor, bold sentence run, lead row')
 check(html.includes('FRAGILE') && html.includes('the load breaks'), 'job card: modifier name upper-cased, detail kept')
 
 const band = _jobBand('papers', 'PR')
