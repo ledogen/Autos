@@ -42,18 +42,9 @@ function _group32 (group) { return Number(BigInt.asUintN(32, group ?? GROUP_STAT
  *  body-local offset, and shapes with no pair test wired report nothing (contactSphere falls back
  *  to 0.3). Changing these values changes how the tire climbs obstacles. */
 function _specSizeR (spec) {
-  if (!spec) return undefined
-  switch (spec.shape) {
-    case 'sphere': return spec.radius
-    case 'cylinder': return Math.hypot(spec.radius, spec.height / 2 + Math.abs(spec.yOffset))
-    case 'hull': {
-      let m = 0
-      const p = spec.positions
-      for (let i = 0; i < p.length; i += 3) m = Math.max(m, Math.hypot(p[i], p[i + 1], p[i + 2]))
-      return m
-    }
-    default: return undefined
-  }
+  const shape = spec?.shape
+  if (shape === 'sphere') return spec.radius
+  return shape === 'cylinder' || shape === 'hull' ? _specReach(spec) : undefined
 }
 
 /** Bounding radius of a collider about its BODY origin — the cheap reject in contactSphere. */
