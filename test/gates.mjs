@@ -21,7 +21,8 @@
 //              selected when that file changes. Treated as exact-file triggers (their own imports
 //              are NOT followed — the coupling is to the file's literal content).
 //
-// Adding a gate: add an entry here AND write test/<file>. Run order is longest-first from each gate's last
+// Adding a gate: add an entry here AND write test/<file>. Report with `check` / `done` from test/lib/check.mjs, never a
+// private copy (QUAL-40 TEST-08; old gates convert when next edited). Run order is longest-first from each gate's last
 // recorded seconds (run-all.mjs, INFRA-19); this list's order only breaks ties among gates never timed.
 
 export const GATES = [
