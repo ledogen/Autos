@@ -4,7 +4,7 @@ ASSET-10 - Airstream travel trailer, parametric generator.
     blender -b --python-exit-code 1 --python build.py              build + checks, save .blend
     blender -b --python-exit-code 1 --python build.py -- --export  also write the .glb
 
-Built for Blender 5.2 LTS.  Style brief: .planning/research/ART-STYLE.md (flat colour, no
+Built for Blender 5.2 LTS.  Ships at 1786 tris (budget 1800), 6 materials, 0 images, 95 kB.  Style brief: .planning/research/ART-STYLE.md (flat colour, no
 textures, faceted).  Mechanics: .planning/research/ASSETS.md.
 
 REFERENCE (proportions, not detail): Airstream Flying Cloud 25FB, 2026 brochure

@@ -1,6 +1,6 @@
 """Headless 4-angle renders of a .glb (ASSET-10 quality loop).
 
-    blender -b --python render.py -- <out_prefix> <model.glb> [<other.glb> <x offset>]
+    blender -b --python render.py -- <out_prefix> <model.glb> [<other.glb> <dx,dy>]
 
 Writes <out_prefix>-front34.png, -rear34.png, -side.png, -top.png at 1200 px.  With a second
 model it is placed beside the first at its true scale (for a scale comparison) and only
@@ -20,19 +20,21 @@ for d in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.camera
 sc = bpy.context.scene
 
 
-def load(path, dx=0.0):
+def load(path, off="0,0"):
+    dx, dy = (float(v) for v in off.split(","))
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
     for o in new:
         if o.parent is None:
             o.location.x += dx
+            o.location.y += dy
     return new
 
 
 objs = load(glb)
 if other:
-    objs += load(other[0], float(other[1]))
+    objs += load(other[0], other[1])
 bpy.context.view_layer.update()
 pts = [o.matrix_world @ Vector(c) for o in objs if o.type == "MESH" for c in o.bound_box]
 lo = Vector([min(p[i] for p in pts) for i in range(3)])
