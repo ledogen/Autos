@@ -50,6 +50,7 @@ const MGATE = process.argv[1]?.match(/drive-ai-manual(-2)?\.mjs$/)
 const MSEEDS = MGATE ? [MGATE[1] ? 1385724447 : 220671609] : [], MKM = 2, MTOL = 0.10   // mean-speed tolerance, manual vs automatic
 const BOX = arg('box', null)   // --box=m5odr1: the manual (data/transmissions.js), driven through the clutch assistant as vehicle.js does
 const ASSIST = arg('assist', 'on') !== 'off'   // --assist=off: the manual with the clutch assistant off (the player's setting), the AI's own clutch foot
+const PED_ON = 0.02   // BUG-324: a pedal counts as pressed above this
 const DT = 1 / 60, SLEW = 4.8   // rad/s — PAD_PARAMS.steerSlewRate
 // The gate's stretch: seed 909892992 [DEFAULT], 600 m from the network edge nearest the origin in an 800 m region: 480 m
 // of it under 8 %, two junctions (one a near-hairpin turn taken at full lock), a short 15 % descent.
@@ -73,6 +74,11 @@ function freshState (P, x, y, z, heading) {
     drivetrain: { engineRPM: 750, gear: 1, shiftTimer: 0, activeGear: 1, SR: 0, TR: 2 },
     rimForce: [0, 0, 0, 0], rimHazard: [0, 0, 0, 0], slipVel: [0, 0, 0, 0], tireFlat: [0, 0, 0, 0], bumpForce: [0, 0, 0, 0], brakeTorque: [0, 0, 0, 0],   // the damage model reads these (wear)
   }
+}
+// BUG-324: pedal switching per km over runs rs — swaps / fast swaps / brake presses / throttle presses, near-target flip share
+const pedStr = (rs) => {
+  const km = Math.max(0.01, rs.reduce((a, r) => a + r.km, 0)), S = k => rs.reduce((a, r) => a + r.ped[k], 0)
+  return `${(S('swap') / km).toFixed(0)}/${(S('fast') / km).toFixed(0)}/${(S('brkOn') / km).toFixed(0)}/${(S('thrOn') / km).toFixed(0)} ${(S('nearFlipS') / Math.max(1e-9, S('nearS')) * 100).toFixed(0)}%`
 }
 const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
 
@@ -105,8 +111,9 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   }
   seat(0)
   const rec = { seed, km: 0, buildS: +buildS.toFixed(1), bandKm: [0, 0, 0, 0], bandInt: [0, 0, 0, 0], interventions: [], manoeuvres: {}, junctions: 0,
-    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], spins: 0, gLat: [], vMaxSeen: 0 }
-  let spinning = false
+    reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], spins: 0, gLat: [], vMaxSeen: 0,
+    ped: { swap: 0, fast: 0, brkOn: 0, thrOn: 0, nearS: 0, nearFlipS: 0 } }
+  let spinning = false, pedLast = null, swapT = -1e9, brkWas = false, thrWas = false
   let t = 0, lastStream = 0, settle = 1.5, prevState = 'drive'
   const simCap = KM * 1000 / 3 + 120
   const tire0 = TIRE_IDS.reduce((a, id) => a + damage.condition[id], 0)
@@ -153,6 +160,18 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (!Number.isFinite(vs.position.x + vs.position.y + vs.position.z)) { rec.interventions.push({ why: 'nan', at: null, t }); ap.resume(40); seat(ap.idx); continue }
     if (t - lastStream > 1) { w.stream(vs.position.x, vs.position.z); lastStream = t }
     // book-keeping
+    // BUG-324: the pedals' switching while driving. A pedal is ON above PED_ON. A swap = the pressed pedal changes from
+    // throttle to brake or back (a coast between them included); fast = a swap within 0.5 s of the one before (the strobe);
+    // near-flip = the share of the time within 1.5 m/s of its target speed that falls within 1 s of a swap.
+    if (c.state === 'drive' && !ap.detouring) {
+      const P2 = rec.ped, thr = c.throttle > PED_ON, brk = c.brake > PED_ON, ped = brk ? 'b' : thr ? 't' : null
+      if (brk && !brkWas) P2.brkOn++
+      if (thr && !thrWas) P2.thrOn++
+      if (ped && pedLast && ped !== pedLast) { P2.swap++; if (t - swapT < 0.5) P2.fast++; swapT = t }
+      if (ped) pedLast = ped
+      brkWas = brk; thrWas = thr
+      if (Math.abs(ap.vT - v) < 1.5) { P2.nearS += DT; if (t - swapT < 1) P2.nearFlipS += DT }
+    }
     rec.bandKm[band(grade)] += v * DT / 1000
     rec.topV = Math.max(rec.topV, v)
     if (c.state === 'drive' && !ap.detouring) {
@@ -206,7 +225,7 @@ if (PROFILES) {
   const runs = [['today', null], ...['good', 'normal', 'bad'].flatMap(sk => ['careful', 'normal', 'reckless'].map(di => [`${sk}/${di}`, { skill: sk, disposition: di }]))]
   const f = (x, d = 1) => x.toFixed(d)
   console.log(`profiles over seeds ${seeds.join(', ')}, ${KM} km each`)
-  console.log('profile          mean  max km/h | line p50/p99 m | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max')
+  console.log('profile          mean  max km/h | line p50/p99 m | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max | pedals /km swap/fast/brk/thr near-flip')
   for (const [name, prof] of runs) {
     if (arg('rows') && !arg('rows').split(',').some(r => name.startsWith(r))) continue   // --rows=bad,today: only those
     const rs = []
@@ -216,7 +235,7 @@ if (PROFILES) {
     const int = rs.reduce((a, r) => a + r.interventions.length, 0), spins = rs.reduce((a, r) => a + r.spins, 0)
     const rej = rs.reduce((a, r) => a + (r.manoeuvres.rejoin ?? 0), 0), rev = rs.reduce((a, r) => a + (r.manoeuvres.reverse ?? 0), 0)
     const why = rs.flatMap(r => r.interventions.map(i => i.why))
-    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)} (${f(rs.reduce((a, r) => a + r.offDeckAtS, 0))})  | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)}  ${rs.map(r => r.km).join('+')} km`)
+    console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)} (${f(rs.reduce((a, r) => a + r.offDeckAtS, 0))})  | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)} | ${pedStr(rs)}  ${rs.map(r => r.km).join('+')} km`)
   }
   process.exit(0)
 }
@@ -228,7 +247,7 @@ for (const seed of seeds) {
     interventions: r.interventions, manoeuvres: r.manoeuvres, reseats: r.reseats, reseatWhy: r.reseatWhy, missShift: r.missShift, stalls: r.stalls, topV: +r.topV.toFixed(1), meanV: +(r.vSum / Math.max(1, r.n)).toFixed(1), meanPlan: +(r.vTSum / Math.max(1, r.n)).toFixed(1),
     lat: { med: +pct(lat, 0.5).toFixed(2), p99: +pct(lat, 0.99).toFixed(2), worst: +Math.max(0, ...lat).toFixed(2) }, offDeckS: +r.offDeckS.toFixed(1), latWorst: r.latWorst,
     tireWearPctPerKm: r.tireWear, stepUs: { med: +pct(us, 0.5).toFixed(1), p99: +pct(us, 0.99).toFixed(1), worst: r.worstStep },
-    pathYErr: +pct(r.yErr, 0.5).toFixed(2) }
+    pathYErr: +pct(r.yErr, 0.5).toFixed(2), pedals: pedStr([r]) }
   all.push(line)
   console.log(JSON.stringify(line))
   if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); appendFileSync(OUT, JSON.stringify(line) + '\n') }
