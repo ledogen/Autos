@@ -14,7 +14,7 @@
 //
 // Story systems run as for a player: the clock, fuel, energy and hunger go on; a doze drops its hands (SM-INV-1).
 
-import { makeRoute, createAutopilot } from './autopilot.js'
+import { makeRoute, createAutopilot, deckOf } from './autopilot.js'
 import { setAutoDriver } from './vehicle.js'
 import { pad } from './gamepad.js'
 
@@ -23,6 +23,7 @@ const DRIVE_KEYS = new Set(['w', 'a', 's', 'd', ' ', 'shift', 'e', 'q', 'i'])
 export const autoDrive = {
   on: false,
   resetWhenStuck: false,
+  skill: 'normal', disposition: 'normal',   // FEAT-386: the driver profile (src/autopilot.js SKILL / DISPOSITION)
   status: 'off',
   _h: null, _ap: null, _route: null, _n: 0, _x: 0, _z: 0, _statusT: 0, _last: '', _settle: 0,
 
@@ -43,11 +44,11 @@ export const autoDrive = {
     const rng = () => ((st = (st * 1664525 + 1013904223) >>> 0) / 2 ** 32)
     const q = vs.quaternion, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
     const keep = reg ? (x, z) => Math.hypot(x - reg.x, z - reg.z) < reg.r - 150 : undefined
-    this._route = makeRoute(() => r._network.values(), rng, { x: vs.position.x, z: vs.position.z, dir: { x: fx, z: fz } }, { keep })
+    this._route = makeRoute(() => r._network.values(), rng, { x: vs.position.x, z: vs.position.z, dir: { x: fx, z: fz } }, { keep, onDeck: deckOf(r, params.roadHalfWidth ?? 5) })   // BUG-323: across pads on an arc
     const d = Math.min(Infinity, ...this._route.path.slice(0, 400).map(q => Math.hypot(q.x - vs.position.x, q.z - vs.position.z)))
     if (!(d < 40)) { this._off('stopped: no road within 40 m (drive onto one first)'); return }
     const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-    this._ap = createAutopilot({ car: params, route: this._route, inBore, flat: this._h.flat })
+    this._ap = createAutopilot({ car: params, route: this._route, inBore, flat: this._h.flat, skill: this.skill, disposition: this.disposition, seed: st })
     this._ap.locate(vs.position)
     this._x = vs.position.x; this._z = vs.position.z
     setAutoDriver(null)

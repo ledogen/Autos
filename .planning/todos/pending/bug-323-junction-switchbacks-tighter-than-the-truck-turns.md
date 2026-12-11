@@ -120,7 +120,7 @@ promotions, and the pad's mouth pullback (up to 37.5 m) is what gives them room.
 ## Tracker
 - [x] census: count and worst cases (21 seeds, 1196 junctions)
 - [ ] owner call on the fix (card `bug323-switchback-fix`)
-- [ ] if option 1: the line across the pad in `makeRoute` + the soak reads the real deck (FEAT-386 lane)
+- [x] if option 1: the line across the pad in `makeRoute` + the soak reads the real deck (FEAT-386 lane)
 
 ## Decisions
 - DEC-068: junction pads weld to ribbons; no round or flared rung, no bulb (rules out a bigger pad drawn as a disc).
@@ -153,3 +153,9 @@ promotions, and the pad's mouth pullback (up to 37.5 m) is what gives them room.
 - 2026-12-10: census on 21 seeds (test/bug323-switchback-census.mjs). The decks hold ≥ 10.75 m at every sharp junction
   except 5 of 1196, all hugging legs. The AI's route corners at the node point at the back of the pad, and that is the
   fault. Options and card drafted; nothing built.
+- 2026-12-10: option 1 built on land/feat-386-driver-profiles (bbbdabfa). makeRoute's `onDeck` (profiled drivers only; the
+  default route is bit for bit) joins a ≥ 45° junction turn on the widest arc (≤ 30 m) whose path keeps 1 m of deck either
+  side, entry ≤ 40 m back on the arriving leg, exit ≤ 40 m out on the next; an exit below 5 m (full lock) is not taken.
+  The soak's off-deck test reads the deck (`deckOf`: the pad query + halfWidth of a run). Over 2 seeds × 3 km, all nine
+  profiles spend 0 s off the deck within 30 m of (296, −101); today's driver, which still turns at the node, spends 33.6 s
+  there. Full table in FEAT-386's Description. Not measured: the 5 hugging-leg junctions (none on these seeds).

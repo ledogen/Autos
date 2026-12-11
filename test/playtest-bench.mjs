@@ -160,7 +160,7 @@ const PAGE = String.raw`(async () => {
   // (every trouble is a re-seat), a dead end jumps. This is its consumer: the controls go onto
   // a virtual pad, and its trouble reports become re-seats.
   const { RANGER_PARAMS: P } = await import('/data/ranger.js')
-  const { makeRoute, createAutopilot } = await import('data:text/javascript;base64,${AUTOPILOT}')   // the bench's own copy, so an A/B drives both builds the same
+  const { makeRoute, createAutopilot, deckOf } = await import('data:text/javascript;base64,${AUTOPILOT}')   // the bench's own copy, so an A/B drives both builds the same
   const road = window.__roadSys(), seed = window.__seed ?? 1
   const axes = [0, 0, 0, 0], buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
   const gp = { id: 'perf-40 bench', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes, buttons, vibrationActuator: null }
@@ -189,7 +189,7 @@ const PAGE = String.raw`(async () => {
   // Story's region is walled (REGION_RADIUS_M); a route out past it drives into the wall for good — keep 150 m clear.
   const reg = window.__story?.()?.region?.()
   const keep = reg ? (x, z) => Math.hypot(x - reg.x, z - reg.z) < reg.r - 150 : undefined
-  const route = makeRoute([...road._network.values()], rng, window.__vs.position, { keep, deadEnd: 'jump' })
+  const route = makeRoute([...road._network.values()], rng, window.__vs.position, { keep, deadEnd: 'jump', onDeck: deckOf(road, P.roadHalfWidth ?? 5) })   // junction pads crossed on an arc (BUG-323, DEC-678)
   const inBore = (x, z) => { const nr = road.queryNearest(x, z, 15); return !!nr && !!road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
   const ap = B.ap = createAutopilot({ car: P, route, inBore, keepRight: false, recover: false, vMax: ${VMAX} })
   const D = window.__damage, cond0 = D?.condition ? { ...D.condition } : null

@@ -32,6 +32,7 @@ import { VEHICLES } from '../data/vehicles.js'
 import { resolveBuild } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
+import { SKILL, DISPOSITION } from './autopilot.js'   // FEAT-386: the driver profiles the folder offers
 import { THROW_PARAMS } from './throw.js'                      // FEAT-61 Phase F: throw feel
 import { STARTER_TRIM, STARTER_LAYERS } from './engine-audio.js'   // BUG-294: the starter takes' start trims, tuned by ear
 import { BOSS } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the charge's starting values, tuned live
@@ -1164,8 +1165,13 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // FEAT-293 (DEC-428): the driving AI takes the truck until any driving input (src/auto-drive.js).
   const aiFolder = gui.addFolder('Driving AI (FEAT-293)')
   const _ai = { get on () { return autoDrive.on }, set on (v) { autoDrive.setOn(v) },
-    get reset () { return autoDrive.resetWhenStuck }, set reset (v) { autoDrive.resetWhenStuck = v }, get status () { return autoDrive.status } }
+    get reset () { return autoDrive.resetWhenStuck }, set reset (v) { autoDrive.resetWhenStuck = v }, get status () { return autoDrive.status },
+    // FEAT-386: a new profile takes the wheel at once (the drive restarts from where the truck is)
+    get skill () { return autoDrive.skill }, set skill (v) { autoDrive.skill = v; if (autoDrive.on) autoDrive._start() },
+    get disposition () { return autoDrive.disposition }, set disposition (v) { autoDrive.disposition = v; if (autoDrive.on) autoDrive._start() } }
   aiFolder.add(_ai, 'on').name('AI drives (any input: yours)').listen()
+  aiFolder.add(_ai, 'skill', Object.keys(SKILL)).name('Skill (FEAT-386)')
+  aiFolder.add(_ai, 'disposition', Object.keys(DISPOSITION)).name('Disposition (FEAT-386)')
   aiFolder.add(_ai, 'reset').name('Reset when stuck')
   aiFolder.add(_ai, 'status').name('Status').disable().listen()
   aiFolder.close()
