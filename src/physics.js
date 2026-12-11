@@ -481,14 +481,13 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
   }
   const q = vehicleState.quaternion
   for (let c = 0; c < 4; c++) {
-    const { x, y: mountY, z } = mountLocal(c, params), front = c < 2
     const hub = getWheelPosition(c, vehicleState, params)
     const core = engine.createBody({ type: 'dynamic', position: hub, quaternion: q, gravityScale: 0,
       canSleep: false, userData: { kind: 'wheelCore', corner: c } })
     const R = wheelRadiusOf(c, params), m = wheelMassOf(c, params)
     engine.addHull(core, wheelCorePoints(0, 0, 0, R, params), RIM_MATERIAL)
     engine.setMassData(core, m, wheelCoreInertia(R, m, params))
-    rims.push({ core, x, z, mountY, front, R, m })
+    rims.push({ core, R, m })
   }
 
   // INERTIA AXES — PHYSICALLY CORRECT MAPPING (owner-approved fix, 2026-08-15). Body frame,

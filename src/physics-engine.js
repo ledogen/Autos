@@ -530,9 +530,6 @@ export class PhysicsEngine {
 
   getUserData (handle) { return this._bodies.get(handle)?.userData ?? null }
 
-  /** True if the handle refers to a dynamic body. */
-  isDynamic (handle) { return !!this._bodies.get(handle)?.isDynamic }
-
   // ── Colliders ─────────────────────────────────────────────────────────────
 
   _shapeDef ({ friction = 0.6, restitution = 0, density = 1000, group = GROUP_STATIC, collidesWith = GROUP_ALL,
@@ -553,10 +550,11 @@ export class PhysicsEngine {
   }
 
   /** Shape identity for _shapeToHandle. The multiplier MUST exceed any reachable `generation`:
-   *  Box3D recycles shape slots and bumps the generation each time, and updateWheelRims rebuilds
-   *  a wheel-core hull whenever its strut has moved ≥ 4 mm (RIM_REBUILD_M; ~55/s per wheel while
-   *  the suspension works), so a slot passed
-   *  the old 0x10000 multiplier in ~20 minutes of driving and slot n aliased slot n+1 (BUG-61).
+   *  Box3D recycles shape slots and bumps the generation each time, and the retired updateWheelRims
+   *  rebuilt a wheel-core hull whenever its strut had moved ≥ 4 mm (~55/s per wheel while the
+   *  suspension worked), so a slot passed the old 0x10000 multiplier in ~20 minutes of driving and
+   *  slot n aliased slot n+1 (BUG-61). Since BUG-99 a core is its own body and its hull is replaced
+   *  only on a tire swap (replaceHullLocal), but any long session still churns slots.
    *  2**32 keeps the product exact for index1 up to ~2M slots, well inside Number.MAX_SAFE_INTEGER. */
   _shapeKey (shapeId) { return shapeId.index1 * 4294967296 + shapeId.generation }
   _bodyKey (bodyId) { return bodyId.index1 * 4294967296 + bodyId.generation }
@@ -876,10 +874,10 @@ export class PhysicsEngine {
    *
    * CANDIDATES ARE ENUMERATED HERE, NOT BY b3World_OverlapShape (BUG-60, 2026-09-07).
    * The engine's world query intermittently stops reporting a perfectly healthy shape while
-   * shapes are being created and destroyed near it — and updateWheelRims does exactly that,
-   * rebuilding a wheel-core hull whenever its strut moves ≥ 4 mm (a hull has no setter): up to
-   * four create/destroy pairs a step while the suspension works. (At the time of BUG-60 it rebuilt
-   * all four every step, ~500 pairs a second.) On the FEAT-41 menu stage that dropped the static rock out of
+   * shapes are being created and destroyed near it — and the retired updateWheelRims did exactly
+   * that, rebuilding a wheel-core hull whenever its strut moved ≥ 4 mm (a hull has no setter): up to
+   * four create/destroy pairs a step while the suspension worked. (At the time of BUG-60 it rebuilt
+   * all four every step, ~500 pairs a second; since BUG-99 nothing rebuilds per step.) On the FEAT-41 menu stage that dropped the static rock out of
    * this query for whole runs at a time and the wheel settled INSIDE it, at ground height, with
    * the rock still drawn around it. Measured at every failing sample: the rock's body transform,
    * shape id, hull data, a per-body b3Body_OverlapShape and the raw b3CollideHullAndSphere were
@@ -1228,7 +1226,7 @@ export class PhysicsEngine {
   debugBodies () {
     const out = []
     for (const [handle, rec] of this._bodies) {
-      out.push({ handle, userData: rec.userData, dynamic: this.isDynamic(handle), specs: rec.specs })
+      out.push({ handle, userData: rec.userData, dynamic: rec.isDynamic, specs: rec.specs })
     }
     return out
   }
