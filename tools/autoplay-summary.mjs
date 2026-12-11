@@ -45,9 +45,12 @@ const merged = {
   towsPer10km: per10(tot.tows, tot.km), reseatsPer10km: per10(tot.reseats, tot.km),
   perfSolo: { worlds: solo.length, fps: mean(solo.map(r => r.s.perf.fps)), p99: mean(solo.map(r => r.s.perf.p99)), hitch100PerH: mean(solo.map(r => r.s.perf.hitch100 / (r.s.wallS / 3600))) },
   grade: { over12sPerKm: mean(rows.map(r => r.s.grade?.sPerKm?.over12).filter(x => x != null)), steepest200m: rows.map(r => r.s.grade?.steepest200m?.pct).reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a, 0) },
+  pace: Object.fromEntries(['power', 'cruise', 'corner', 'sight', 'ahead'].map(k => [k, mean(rows.map(r => r.s.pace?.[k]).filter(x => x != null))])),
+  surprises: { unfairPer10km: per10(rows.reduce((a, r) => a + (r.s.surprises?.unfair ?? 0), 0), tot.km), assessed: rows.reduce((a, r) => a + (r.s.surprises?.assessed ?? 0), 0), worstG: Math.max(0, ...rows.map(r => r.s.surprises?.worstG ?? 0)) },
   workload: { reversalsPerKm: mean(rows.map(r => r.s.workload?.reversalsPerKm).filter(x => x != null)), brakesPerKm: mean(rows.map(r => r.s.workload?.brakesPerKm).filter(x => x != null)), nearLimitPct: mean(rows.map(r => r.s.workload?.nearLimitPct).filter(x => x != null)) },
 }
 console.log(`\nall: ${merged.km} km at ${merged.meanKmh} km/h · per 10 km: ${Object.entries(merged.per10km).map(([k, v]) => `${k} ${v}`).join(' · ')} · world-signal damage ${merged.worldDamagePer10km} · tows ${merged.towsPer10km} · reseats ${merged.reseatsPer10km}`)
 console.log(`perf (${solo.length} solo worlds): ${merged.perfSolo.fps} fps, p99 ${merged.perfSolo.p99} ms, ${merged.perfSolo.hitch100PerH} hitches ≥ 100 ms per hour`)
 console.log(`grade: ${merged.grade.over12sPerKm} s/km over 12 %, steepest 200 m ${merged.grade.steepest200m} % · workload: ${merged.workload.reversalsPerKm} reversals/km, ${merged.workload.brakesPerKm} brakes/km, ${merged.workload.nearLimitPct} % near the grip limit`)
+console.log(`pace, % of driving time held by: ${Object.entries(merged.pace).map(([k, v]) => `${k} ${v}`).join(' · ')} · surprises: ${merged.surprises.unfairPer10km} unfair per 10 km (of ${merged.surprises.assessed} bends), worst ${merged.surprises.worstG} g`)
 if (args.includes('--json')) console.log(JSON.stringify(merged, null, 1))

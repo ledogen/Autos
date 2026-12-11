@@ -11,18 +11,25 @@
 //
 // THE DRIVER is the game's own Driving AI (src/auto-drive.js: the autopilot's controls go through the player's input path,
 // vehicle.js setAutoDriver) with its autopilot swapped for the baseline: the default driver (DEC-678: no profile = good,
-// careful) with its cruise, cornering and braking budgets × --pace (default 1.25: the owner's "20 to 30 percent faster").
-// It becomes the FEAT-388 "baseline" preset when that lands.
+// careful) made --pace times faster (default 1.25: the owner's "20 to 30 percent faster"): cruise × pace, and the corner
+// and braking budgets × pace² (a corner's speed and a stop-inside-sight speed go as the root of the budget, so pace² is
+// what moves them by pace). Climbs are the engine's and do not scale. It becomes the FEAT-388 "baseline" preset when that
+// lands. summary.json's `pace` says which cap held the speed down (power, cruise, corner, sight, braking for one ahead).
 //
-// RECORDERS (FEAT-390 ticket): 1 perf (frame times, hitches with their attribution from ?hitch=33, streaming, heap),
-// 2 damage by where and cause, 3 undrivable places, 5 grade exposure, 6 driver workload — 2/3/5/6 in
-// test/lib/autoplay-rec.mjs (pure, self-checked). The page is sampled at 10 Hz by a timer; nothing runs per frame
+// RECORDERS (FEAT-390 ticket): 1 perf (frame times, hitches with their attribution from ?hitch=33 placed at their own
+// time, streaming, heap), 2 damage by where and cause, 3 undrivable places, 4 unfair surprises, 5 grade exposure,
+// 6 driver workload — in test/lib/autoplay-rec.mjs (pure, self-checked) — and 7 the incident art board: a screenshot of
+// each event's place (the freecam 30 m behind and 12 m up, a moment after the event), worst first, artboard.html per world.
+// Recorder 4 runs in the page (it needs the carved terrain): each bend on the route ahead is assessed once, its invited
+// speed against the distance from which its apex can be seen (line of sight over the carved ground; trees and props are
+// not in it), spread over frames. The page is sampled at 10 Hz by a timer; nothing runs per frame
 // beyond what ?prof / ?hitch already add (?prof's user-timing entries are cleared every poll so the heap stays honest).
 // Damage is read from the run log (src/run-log.js, FEAT-242), never re-derived; the whole log is kept per boot.
 // Every event gets a place capture (src/capture.js, the 'p' key's file; `node test/replay.mjs <capture>` reads it).
 //
-// OUTPUT: perf-runs/autoplay-<stamp>/<seed>/ per world: events.jsonl (one event per line: t, seed, x/z, km/h, rec, kind,
-// the numbers, capture), perf.jsonl (one line per 5 s poll), summary.json, runlog-<boot>.jsonl, captures/.
+// OUTPUT: perf-runs/autoplay-<stamp>/<seed>/ per world: events.jsonl (one event per line: t, ts (s since the world began),
+// km (odometer), seed, x/z, km/h, rec, kind, the numbers, capture, shot), perf.jsonl (one line per 5 s poll),
+// summary.json, runlog-<boot>.jsonl, captures/, shots/, artboard.html.
 // `node tools/autoplay-summary.mjs perf-runs/autoplay-*` merges sessions into per-world and per-10-km rates.
 // Perf numbers are valid only from a session running alone: each world's summary says solo or shared (another
 // autoplay or bench process seen at its start).
@@ -77,11 +84,12 @@ const PAGE = (seed) => String.raw`(async () => {
   const { buildPlaceCapture } = await import('/src/capture.js')
   const { parseWorldSeed } = await import('/src/seed.js')
   const { DAY_PARAMS } = await import('/src/day-params.js')
+  const { exitFreecam } = await import('/src/camera.js')
   const SEED = ${seed}, PACE = ${PACE}
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
   const road = () => window.__roadSys()
-  const A = window.__ap = { q: [], logs: [], out: [], mode: 'seat', ended: false, tows: 0, reseats: 0, k: 0, lastAp: null }
+  const A = window.__ap = { q: [], logs: [], out: [], sur: [], mode: 'seat', ended: false, tows: 0, reseats: 0, k: 0, lastAp: null }
 
   // The baseline driver: the Driving AI's route and input path, its autopilot rebuilt with the default profile's budgets ×
   // PACE. 24 m/s, 0.42 and 0.38 are createAutopilot's own defaults (src/autopilot.js); the profile (good, careful) scales them.
@@ -91,7 +99,7 @@ const PAGE = (seed) => String.raw`(async () => {
     start0.call(this)
     if (!this._ap) return
     const r = road(), inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-    this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, vMax: 24 * PACE, kLat: 0.42 * PACE, kBrake: 0.38 * PACE, seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
+    this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE, seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
   }
   AD._off = function (why) { A.lastAp = this._ap; off0.call(this, why) }   // keep the driver that gave up: its resume() is the reseat pose
@@ -178,6 +186,64 @@ const PAGE = (seed) => String.raw`(async () => {
     if (type === 'runEnd' || type === 'campWon') A.ended = true
   }
 
+  // Recorder 4: unfair surprises. Each bend on the route ahead is assessed once. Its corner speed vc = √(0.4 g · R) (R from
+  // the route ±15 m about the point), capped at 100 km/h like the road before it; the speed the road before it invites, v0,
+  // is the lowest vc over the 30–120 m before it. A bend is a hazard where vc < v0 − 2 m/s at its apex (the lowest vc within
+  // ±30 m). It is seen from the farthest point back along the route (10 m steps, up to 300 m) from which a line from an eye
+  // 1.2 m over the road to 0.5 m over the apex clears the carved ground continuously. The deceleration it needs:
+  // (v0² − vc²) / 2 (seen − 1 s of reaction at v0), in g; over 0.5 g is unfair. Crest = the line was first cut by the road's
+  // own ground (within 8 m of the deck): a bend hidden over a hill; hairpin = R < 20 m. Spread over frames (one sight line a
+  // timer turn), so it never costs a frame more than ~1 ms.
+  const AG = 0.4 * 9.81, VCAP = 27.8, seenKeys = new Set()
+  let assessing = false
+  const los = (a, b) => {   // null when b is seen from a, else the cutting point
+    const T = window.__terrain(), ya = a.y + 1.2, yb = b.y + 0.5, d = Math.hypot(b.x - a.x, b.z - a.z), k = Math.max(2, Math.ceil(d / 3))
+    for (let i = 1; i < k; i++) { const f = i / k, x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f; if (T.analyticHeight(x, z) > ya + (yb - ya) * f) return { x, z } }
+    return null
+  }
+  const assess = async () => {
+    const ap = AD._ap, path = AD._route?.path
+    if (assessing || !ap || !path) return
+    assessing = true
+    try {
+      const pts = []   // the route from 300 m behind the car to its end, one point per ≥ 5 m
+      const s0 = path[ap.idx]?.s ?? 0
+      for (let i = 0; i < path.length; i++) { const q = path[i]; if (q.jump || q.uturn) { if (q.s > s0) break; pts.length = 0; continue } if (q.s < s0 - 300) continue; if (!pts.length || q.s - pts[pts.length - 1].s >= 5) pts.push(q) }
+      const at = s => { let j = 0; while (j < pts.length - 1 && pts[j + 1].s <= s) j++; return j }
+      const vc = pts.map((q, k) => {
+        const a = pts[at(q.s - 15)], c = pts[at(q.s + 15)], ab = Math.hypot(q.x - a.x, q.z - a.z), bc = Math.hypot(c.x - q.x, c.z - q.z), ca = Math.hypot(c.x - a.x, c.z - a.z)
+        const cr = Math.abs((q.x - a.x) * (c.z - a.z) - (q.z - a.z) * (c.x - a.x)), R = cr > 1e-6 ? ab * bc * ca / (2 * cr) : Infinity
+        return { R, v: Math.min(VCAP, Math.sqrt(AG * R)) }
+      })
+      const end = pts.length ? pts[pts.length - 1].s - 20 : 0
+      for (let k = 0; k < pts.length; k++) {
+        const h = pts[k]
+        if (h.s < s0 + 60 || h.s > end) continue
+        let apex = true
+        for (let j = at(h.s - 30); j <= at(h.s + 30); j++) if (vc[j].v < vc[k].v) { apex = false; break }
+        if (!apex) continue
+        let v0 = VCAP
+        for (let j = at(h.s - 120); j <= at(h.s - 30); j++) v0 = Math.min(v0, vc[j].v)
+        if (vc[k].v >= v0 - 2) continue
+        const key = Math.round(h.x / 15) + ',' + Math.round(h.z / 15)
+        if (seenKeys.has(key)) continue
+        seenKeys.add(key)
+        let seen = 0, cut = null
+        for (let d = 10; d <= 300 && h.s - d >= pts[0].s; d += 10) {
+          cut = los(pts[at(h.s - d)], h)
+          await wait(0)
+          if (cut) break
+          seen = d
+        }
+        const kind = cut && road().queryNearest(cut.x, cut.z, 8)?.point ? 'crest' : vc[k].R < 20 ? 'hairpin' : 'bend'
+        const needG = (v0 * v0 - vc[k].v * vc[k].v) / (2 * Math.max(1, seen - v0)) / 9.81
+        const b = pts[Math.max(0, k - 1)]
+        A.sur.push({ t: Date.now(), x: Math.round(h.x), z: Math.round(h.z), yaw: Math.atan2(h.x - b.x, h.z - b.z), kind, R: Math.round(vc[k].R),
+          vcKmh: Math.round(vc[k].v * 3.6), v0Kmh: Math.round(v0 * 3.6), seenM: seen, needG: +needG.toFixed(2), blocked: !!cut })
+      }
+    } finally { assessing = false }
+  }
+
   // 10 Hz: the sample, the needs, the tidy-up, the trouble watch. Steer is the wheel angle over the lock the speed allows.
   const onDeck = deckOf(road(), P.roadHalfWidth ?? 5)
   let n = 0
@@ -192,7 +258,9 @@ const PAGE = (seed) => String.raw`(async () => {
       yaw: +Math.atan2(fx, fz).toFixed(4), up: +(1 - 2 * (q.x * q.x + q.z * q.z)).toFixed(2), gr: +(fy / Math.sqrt(Math.max(1e-6, 1 - fy * fy)) * 100).toFixed(1),
       st: +Math.max(-1, Math.min(1, (vs.steerAngle ?? 0) / lock)).toFixed(3), th: +(vs.throttle ?? 0).toFixed(2), br: +(vs.brake ?? 0).toFixed(2),
       w: pad ? 1 : onDeck(p.x, p.z) ? 0 : 2, vl: +((v.x * -fz + v.z * fx) / fl).toFixed(2),
-      ap: A.mode !== 'drive' ? A.mode : AD.on ? (AD._ap?.state ?? 'drive') : 'stopped' })
+      ap: A.mode !== 'drive' ? A.mode : AD.on ? (AD._ap?.state ?? 'drive') : 'stopped',
+      sim: +window.__simT().toFixed(3), vT: AD._ap?.dbg ? +AD._ap.dbg.vT.toFixed(2) : null, rN: AD._ap?.dbg ? Math.min(999, Math.round(AD._ap.dbg.rNear)) : null })
+    if (n % 10 === 5 && A.mode === 'drive' && AD.on) assess()
     if (A.mode === 'drive' && !AD.on && !A.ended) { A.mode = 'trouble'; handle(AD.status.replace(/^stopped: /, '')).catch(e => { A.out.push({ t: Date.now(), why: 'handler threw: ' + e.message, action: 'none' }); A.mode = 'drive' }) }
   }, 100)
 
@@ -208,13 +276,21 @@ const PAGE = (seed) => String.raw`(async () => {
     performance.clearMeasures(); performance.clearMarks()
     const T = window.__terrain(), ri = window.__ri?.()
     const perf = { frames: Pd.frames.slice(-Math.max(0, Math.min(dn, Pd.frames.length))).map(f => +f.toFixed(1)), cpu,
-      hitches: (h?.hitches ?? []).map(x => ({ ms: x.ms, cpu: x.cpu, unattr: x.unattr, top: x.top })),
+      hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, top: x.top })),   // t: the hitch's own wall time
       heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
       tris: ri?.triangles, calls: ri?.calls }
-    const o = { s: A.q, logs: A.logs, out: A.out, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
-    A.q = []; A.logs = []; A.out = []
+    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
+    A.q = []; A.logs = []; A.out = []; A.sur = []
     return o
   }
+  // Recorder 7: the freecam 30 m behind the place along the truck's heading there and 12 m up, looking at it; unlook() gives
+  // the chase camera back.
+  A.look = (x, z, yaw) => {
+    const T = window.__terrain(), fx = Math.sin(yaw), fz = Math.cos(yaw), cx = x - fx * 30, cz = z - fz * 30
+    const gy = T.analyticHeight(x, z), cy = Math.max(T.analyticHeight(cx, cz), gy) + 12
+    window.__view(cx, cy, cz, Math.atan2(-(x - cx), -(z - cz)), Math.atan2(gy + 1 - cy, 30))
+  }
+  A.unlook = () => exitFreecam()
   A.capture = (x, z, complaint) => {
     const T = window.__terrain()
     return buildPlaceCapture({ roadSystem: road(), worldSeed: parseWorldSeed(String(SEED)), seedString: String(SEED), params: P,
@@ -225,24 +301,43 @@ const PAGE = (seed) => String.raw`(async () => {
   AD.setOn(true)
   if (!AD.on && await nearestRoad()) AD.setOn(true)
   A.mode = 'drive'   // the trouble watch starts here (a driver that would not start is the first trouble)
-  return { on: AD.on, status: AD.status, region: window.__story?.()?.region?.() && (r => [Math.round(r.x), Math.round(r.z), r.r])(window.__story().region()), mu: (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1) }
+  const g = 9.81, mu = (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1)
+  return { plan: { vMax: 24 * PACE, aLat: 0.42 * PACE * PACE * mu * g, aBrk: 0.38 * PACE * PACE * mu * g, sight: 90 }, on: AD.on, status: AD.status, region: window.__story?.()?.region?.() && (r => [Math.round(r.x), Math.round(r.z), r.r])(window.__story().region()), mu: (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1) }
 })()`
+
+// How bad an event is: the capture order within a poll and the art board's order (worst first).
+const severity = e => e.rec === 'damage' ? 20 + (e.world ? 30 : 0) + (e.cause === 'rollover' ? 30 : 0) + 100 * (e.dmg ?? 0)
+  : e.rec === 'undrivable' ? (/stuck|trouble|frozen/.test(e.kind) ? 25 : 15)
+  : e.rec === 'surprise' ? 40 * (e.needG ?? 0) : 0
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const NUMS = ['where', 'cause', 'dmg', 'why', 'action', 'grade', 'R', 'vcKmh', 'v0Kmh', 'seenM', 'needG', 'steer']
+/** Recorder 7: the world's incident art board (.planning/dives/TEMPLATE-artboard.html's form), every shot, worst first. */
+function artboard (dir, seed, events) {
+  const shots = events.filter(e => e.shot).sort((a, b) => severity(b) - severity(a))
+  const fig = e => `  <figure><a href="${e.shot}"><img src="${e.shot}"></a><figcaption>${esc(`${e.rec}.${e.kind}${e.world ? ' (world)' : ''} · ${e.v} km/h · km ${e.km} · ${NUMS.filter(k => e[k] != null).map(k => `${k} ${e[k]}`).join(', ')} · ${e.capture}`)}</figcaption></figure>`
+  writeFileSync(join(dir, 'artboard.html'), `<!doctype html>\n<meta charset="utf-8">\n<title>FEAT-390 incidents, world ${seed}</title>\n`
+    + `<h1>FEAT-390: autoplay incidents, world ${seed}</h1>\n<p>${shots.length} flagged events, worst first: each place seen from 30 m behind and 12 m up, a moment after the event. The capture under each replays with <code>node test/replay.mjs</code>.</p>\n\n`
+    + `<h2>1. World ${seed}</h2>\n<div class="board small">\n${shots.map(fig).join('\n')}\n</div>\n<dive-q id="w${seed}" options="nothing wrong | worth a ticket"></dive-q>\n\n<script src="/dive.js"></script>\n`)
+}
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function world (seed, seconds) {
-  const dir = join(OUT, String(seed)), capDir = join(dir, 'captures')
-  mkdirSync(capDir, { recursive: true })
+  const dir = join(OUT, String(seed))
+  for (const d of ['captures', 'shots']) mkdirSync(join(dir, d), { recursive: true })
   const meta = { seed, startedAt: new Date().toISOString(), others: others(), load: +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
   meta.solo = meta.others === 0
   console.log(`world ${seed}: ${Math.round(seconds / 60)} min · ${meta.solo ? 'solo' : `SHARED (${meta.others} other harness processes)`} · load ${meta.load}/core → ${dir}`)
   const t0 = Date.now(), end = t0 + seconds * 1000
   const evLines = [], pending = []
-  let mu = 0.8, rec = null, captures = 0, lastCap = 0, boots = 0
+  let rec = null, captures = 0, lastCap = 0, boots = 0
   const frameHist = new Array(501).fill(0)   // 1 ms bins, the last ≥ 500 ms
   const perfTot = { frames: 0, s: 0, hitches: 0, hitch100: 0, heap0: null, heapMax: 0, heapEnd: 0, cpu: {} }
-  const writeEvent = e => { const line = JSON.stringify({ ...e, t: new Date(e.t).toISOString(), seed }); evLines.push(e); appendFileSync(join(dir, 'events.jsonl'), line + '\n') }
+  const writeEvent = e => {
+    e.ts = Math.round((e.t - t0) / 1000); e.km ??= +(rec.m / 1000).toFixed(2)
+    evLines.push(e); appendFileSync(join(dir, 'events.jsonl'), JSON.stringify({ ...e, t: new Date(e.t).toISOString(), seed }) + '\n')
+  }
   const emit = e => pending.push(e)
-  rec = createRecorders({ mu, emit })
+  rec = createRecorders({ emit })
   const status = { tows: 0, reseats: 0, ended: 0, hung: 0 }
   while (Date.now() < end - 60000) {
     boots++
@@ -260,16 +355,16 @@ async function world (seed, seconds) {
       await skipOpening(ctl)
       await closeDialogues(ctl)
       const info = await js(PAGE(seed))
-      mu = info.mu
-      if (boots === 1) { meta.region = info.region; rec = createRecorders({ mu, emit }) }
+      if (boots === 1) { meta.region = info.region; meta.plan = info.plan; rec = createRecorders({ mu: info.mu, emit, plan: info.plan }) }
       console.log(`   boot ${boots}: driving (${info.status})`)
       let still = { t: Date.now(), x: null, z: null }, tows = 0, reseats = 0
       while (Date.now() < end) {
         await sleep(POLL_MS)
         const d = await js('window.__ap.drain()')
         for (const s of d.s) rec.sample(s)
-        for (const l of d.logs) { try { const e = JSON.parse(l); rec.logLine(e); if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') writeEvent({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, km: e.km } : {}) }) } catch {} }
+        for (const l of d.logs) { try { const e = JSON.parse(l); rec.logLine(e); if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') pending.push({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, towKm: e.km } : {}), capture: false }) } catch {} }
         for (const r of d.out) rec.trouble(r)
+        for (const r of d.sur) rec.surprise(r)
         tows = d.tows; reseats = d.reseats
         // recorder 1: one perf line per poll
         const p = d.perf, fr = p.frames
@@ -281,16 +376,27 @@ async function world (seed, seconds) {
         const sorted = [...fr].sort((a, b) => a - b)
         appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / (POLL_MS / 1000)).toFixed(1), p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: sorted.at(-1) ?? null,
           cpu: p.cpu, hitches: p.hitches.length, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
-        for (const h of p.hitches) if (h.ms >= 100 && last) pending.push({ t: Date.now(), x: Math.round(last.x), z: Math.round(last.z), v: +(last.v * 3.6).toFixed(1), rec: 'perf', kind: 'hitch', ms: h.ms, cpu: h.cpu, unattr: h.unattr, top: h.top, capture: false })
-        // the events: a place capture each, at most one per CAPTURE_GAP_S and CAPTURES_MAX per world
-        for (const e of pending.splice(0)) {
+        for (const h of p.hitches) {   // at its own time: the sample nearest it places it on the route
+          if (h.ms < 100 || !d.s.length) continue
+          const at = d.s.reduce((a, b) => Math.abs(b.t - h.t) < Math.abs(a.t - h.t) ? b : a)
+          pending.push({ t: h.t, x: Math.round(at.x), z: Math.round(at.z), v: +(at.v * 3.6).toFixed(1), rec: 'perf', kind: 'hitch', ms: h.ms, cpu: h.cpu, unattr: h.unattr, top: h.top, capture: false })
+        }
+        // the events: a place capture and a shot each, worst first, at most one per CAPTURE_GAP_S and CAPTURES_MAX per world
+        const batch = pending.splice(0)
+        for (const e of [...batch].sort((a, b) => severity(b) - severity(a))) {
           if (e.capture && captures < CAPTURES_MAX && e.t - lastCap >= CAPTURE_GAP_S * 1000) {
             const c = await js(`window.__ap.capture(${e.x}, ${e.z}, ${JSON.stringify(`${e.rec}.${e.kind}`)})`)
             const f = `captures/${String(++captures).padStart(3, '0')}-${e.kind}.json`
             writeFileSync(join(dir, f), JSON.stringify(c)); lastCap = e.t; e.capture = f
+            // recorder 7: the place, from the freecam (the chase camera comes back after the shot)
+            try {
+              await js(`window.__ap.look(${e.x}, ${e.z}, ${e.yaw ?? 0})`); await sleep(1500)
+              const { result } = await client.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 70 })
+              e.shot = f.replace('captures/', 'shots/').replace('.json', '.jpg'); writeFileSync(join(dir, e.shot), Buffer.from(result.data, 'base64'))
+            } finally { await js('window.__ap.unlook()') }
           } else e.capture = null
-          writeEvent(e)
         }
+        for (const e of batch.sort((a, b) => a.t - b.t)) writeEvent(e)
         if (d.ended) { why = 'the run ended'; break }
         // a truck that has not moved 5 m in FROZEN_S while the harness thinks it drives: something the handler cannot see
         if (last && (still.x === null || Math.hypot(last.x - still.x, last.z - still.z) > 5)) still = { t: Date.now(), x: last.x, z: last.z }
@@ -320,6 +426,8 @@ async function world (seed, seconds) {
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
       cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
+  artboard(dir, seed, evLines)
+  console.log(`   pace (share of driving time held by): ${Object.entries(r.pace ?? {}).map(([k, v]) => `${k} ${v} %`).join(' · ')} · surprises ${r.surprises.unfair} unfair of ${r.surprises.assessed}, worst ${r.surprises.worstG} g`)
   console.log(`world ${seed} done: ${r.km} km at ${r.meanKmh} km/h (driving) · ${sum.tows} tows, ${sum.reseats} reseats, ${sum.ended} run ends · ${evLines.length} events (${sum.worldDamage} world-signal damage) · ${sum.perf.fps} fps, p99 ${sum.perf.p99} ms, ${sum.perf.hitch100} hitches ≥ 100 ms`)
   return sum
 }
