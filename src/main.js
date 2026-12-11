@@ -10108,6 +10108,9 @@ function _hideMainMenu () {
   // BUG-318: the boss run's load (strapped with no job, so nothing else clears it) rides into the menu after the run,
   // the owner's easter egg, and leaves with the menu: no game starts with 300 kg of the last run's kit welded in.
   if (_menuOpen && _freight?.key === BOSS_LOAD) { debrisSystem.remove([_freight.body]); _freight = null }
+  // QUAL-41 MAIN-02: the menu seat belongs to the menu. Left set, the lab saved it and put it back on exit (free roam
+  // at the menu hillside, R back there, and _menuWorld stuck on so the next menu showed round the truck where it was).
+  if (_spawnOverride?.menu) _spawnOverride = null
   _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
