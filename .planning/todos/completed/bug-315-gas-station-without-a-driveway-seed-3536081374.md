@@ -92,3 +92,6 @@ test/poi-driveway.mjs's checks (reachability, grade, cross slope, stalls, water)
   11.7 m off the road, ≤ 15), Larry's 5 m. 4 m exposed a BUG-320 hole: seed 2468999461's store lot mouth (13.6 m, 14 % road)
   stood in no shape; 1944ef27 dresses each set-back pick on a copy and re-picks one whose driveway is 'none'. story-poi: each
   pad held to its own cap (set-back 4 m, lay-by 3 m).
+- 2026-12-10 (lane f363): a57a05aa the check takes build's road + junctions (gates that hand _assignRoster a pool of their own
+  are not checked). RUN-ALL (affected, serial, runall2 @ 1944ef27): 41/44, then story-poi, casserole-plans, poi-yard green after
+  a57a05aa, tutorial-seed re-run PASS; poi-driveway --census 12 seeds, 225 driveways, green. Browser (smoke opening + tutorial) unrun.
