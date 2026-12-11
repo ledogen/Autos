@@ -66,6 +66,7 @@ MATS = {
     "PadOrange":  ((0.82, 0.30, 0.02, 1), 0.55),
     "PadNavy":    ((0.03, 0.07, 0.20, 1), 0.55),
     "BagGreen":   ((0.05, 0.13, 0.06, 1), 0.65),
+    "BinBag":     ((0.012, 0.022, 0.015, 1), 0.35),   # ASSET-96: a glossy black-green bin bag
     "Flannel":    ((0.55, 0.38, 0.18, 1), 0.95),
     "FlannelShade": ((0.33, 0.21, 0.09, 1), 0.95),
     "PlugBrown":  ((0.13, 0.05, 0.02, 1), 0.7),
@@ -2439,6 +2440,54 @@ def build_packedLunch():
     return b.finish("packedLunch")
 
 
+def build_rottenFood():
+    """ASSET-96 (owner 12-10: "its just a small round garbage bag tied at the top"): a black bin bag
+    stood on its flat base, slumped wide low down, lumpy with what is in it. It gathers into pleats
+    up to a neck, a knot sits on top, and two tied ears flop out on either side."""
+    b = Builder(); rnd = random.Random(96)
+    SEG, NF = 16, 8                      # sides around; pleats (each pleat is two sides: out, in)
+    # (z, radius, pleat depth as a share of the radius); the widest ring sits low (the sag).
+    prof = [(0.000, 0.094, 0.00), (0.014, 0.114, 0.00), (0.040, 0.126, 0.03), (0.078, 0.126, 0.05),
+            (0.118, 0.114, 0.09), (0.156, 0.090, 0.16), (0.188, 0.056, 0.26), (0.210, 0.031, 0.38), (0.226, 0.017, 0.45)]
+    deep = [rnd.uniform(0.55, 1.45) for _ in range(SEG)]   # no two pleats alike: some crease deep, some barely
+    rings = []
+    for i, (z, r, a) in enumerate(prof):
+        lump = 0.0 if i in (0, len(prof) - 1) else 0.05 * (1 - i / len(prof))   # the contents push the skin out
+        tw = 0.10 * i                                                            # the pleats twist a little as they gather
+        lean = 0.006 * math.sin(math.pi * z / 0.226)                             # slumped a touch to one side
+        ring = []
+        for k in range(SEG):
+            t = 2 * math.pi * k / SEG + tw
+            rk = r * (1 - a * deep[k] * (k % 2)) * (1 + rnd.uniform(-lump, lump))
+            ring.append((lean + rk * math.cos(t), rk * math.sin(t), z))
+        rings.append(ring)
+    b.loft(rings, "BinBag")              # capped both ends: the neck's top cap hides inside the knot
+    zk = 0.240                           # the knot: a lumpy wad of twisted plastic, no two sides alike
+    b.hull([(rx * math.cos(t), ry * math.sin(t), zk + dz) for dz, n, s in ((-0.015, 7, 0.80), (-0.004, 7, 1.0), (0.008, 6, 0.95), (0.016, 4, 0.55))
+            for t, rx, ry in [(2 * math.pi * (k + rnd.random() * 0.6) / n, 0.026 * s * rnd.uniform(0.75, 1.15), 0.022 * s * rnd.uniform(0.75, 1.15))
+                              for k in range(n)]], "BinBag")
+    # The two tied ears: wide flat lobes of doubled plastic, up out of the knot and flopping over, each
+    # rolled about its own length so one face turns up; not quite a mirror pair.
+    for az, rise, roll in ((math.radians(25), 1.0, 0.45), (math.radians(212), 0.8, -0.35)):
+        rad = Vector((math.cos(az), math.sin(az), 0))
+        side0 = Vector((-math.sin(az), math.cos(az), 0))
+        # (out, up, width): from inside the knot, up and out, the tip hanging down
+        path = [(0.004, 0.000, 0.026), (0.020, 0.016 * rise, 0.046), (0.038, 0.024 * rise, 0.058), (0.056, 0.020 * rise, 0.056),
+                (0.070, 0.006 * rise, 0.044), (0.078, -0.012, 0.026), (0.081, -0.024, 0.008)]
+        P = [rad * o + Vector((0, 0, zk + u)) for o, u, _ in path]
+        er = []
+        for i, (o, u, w) in enumerate(path):
+            d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+            side = Matrix.Rotation(roll * i / (len(path) - 1), 3, d) @ side0
+            side = (side - d * side.dot(d)).normalized()
+            n = d.cross(side).normalized()           # the ear's face normal
+            c, th = 0.14 * w, 0.003                  # the crease down its middle; the doubled ply
+            er.append([P[i] - side * w / 2, P[i] + n * c, P[i] + side * w / 2,
+                       P[i] + side * w / 2 - n * th, P[i] + n * (c - th), P[i] - side * w / 2 - n * th])
+        b.loft(er, "BinBag")
+    return b.finish("rottenFood", closed=True)
+
+
 def build_groceries():
     """Groceries (owner: "Fresh and goes together easy"): an open kraft grocery bag with a baguette, a
     head of greens and three carrots standing out of it. Owner 10-24: nothing may cut a wall — every
@@ -2929,7 +2978,7 @@ BUILDERS = {
     "spicyChips": build_spicyChips, "candyBar": build_candyBar, "gummyWorms": build_gummyWorms, "energyDrink": build_energyDrink, "ice": build_ice,
     "cooler": build_cooler, "iceKing": build_iceKing, "quickJack": build_quickJack, "hiLiftJack": build_hiLiftJack, "shovel": build_shovel,
     "longHandledShovel": build_longHandledShovel, "gpsUnit": build_gpsUnit, "furniturePad": build_furniturePad, "heavyDutyPad": build_heavyDutyPad,
-    "rubberBedMat": build_rubberBedMat,
+    "rubberBedMat": build_rubberBedMat, "rottenFood": build_rottenFood,
     # FEAT-66 camp gear whose world model already ships: the thumbnail is that .glb (from_glb).
     "tent": lambda: from_glb("tent"), "awning": lambda: from_glb("awning"),
     "shadeTarp": lambda: from_glb("shade-tarp"), "cookingKit": lambda: from_glb("cooking-kit"),
@@ -3070,7 +3119,7 @@ def export_glb(item_id):
 WORLD.update({k: ("item-" + "".join("-" + c.lower() if c.isupper() else c for c in k), Matrix.Identity(4)) for k in (
     "coffee", "chiliDog", "emergencyGas", "tirePlugKit", "rubberBedMat", "compressor", "energyDrink", "stopLeak",
     "zipTies", "ductTape", "jerryCan", "quickJack", "pack", "springs", "dampers", "pads", "shoes", "arb", "diff",
-    "lift", "engine", "headlight", "packedLunch", "daypack", "duffel", "rucksack")})
+    "lift", "engine", "headlight", "packedLunch", "daypack", "duffel", "rucksack", "rottenFood")})
 WORLD.update({
     "tire":       ("item-tire",        Matrix.Rotation(math.pi / 2, 4, "Y")),                                   # axis X → Z: lying flat
     "wheel":      ("item-wheel",       Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Rotation(math.radians(25), 4, "Z")),   # un-yawed, then flat
