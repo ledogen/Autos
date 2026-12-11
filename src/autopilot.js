@@ -62,7 +62,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
  *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
  *  too; the throttle's rise 1.5 /s × K² and its travel to K² of the pedal (a gentle foot at the bottom), and the brake
- *  pedal to the one that brakes 1.5 × its braking budget (only a low pace ever reaches that ceiling); and above K = 1 the bend
+ *  pedal to the one that brakes 1.5·K² × its braking budget (only a low pace ever reaches that ceiling); and above K = 1 the bend
  *  radius under which it takes the centre, `cut`, grows from 24 m (a switchback it cannot turn in its lane), on straights
  *  never. The corner budget and the cut stop growing at K = 1.3 (kLat 0.71 μ, cut 60 m): the soak's touge at 0.88 μ and a
  *  78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so above 1.3 pace buys cruise and
@@ -81,7 +81,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, K = 0.7 + 0.75 * clamp(pace, 0, 1), Kc = Math.min(K, 1.3), D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Kc * Kc, brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: Math.min(1, K * K), brkMax: 1.5, cut: 24 + 120 * Math.max(0, Kc - 1) })
+  return Object.assign(D, { cruise: K, lat: Kc * Kc, brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: Math.min(1, K * K), brkMax: 1.5 * K * K, cut: 24 + 120 * Math.max(0, Kc - 1) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
