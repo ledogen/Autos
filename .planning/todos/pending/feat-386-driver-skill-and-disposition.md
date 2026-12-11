@@ -92,11 +92,36 @@ and clean; a normal or bad reckless one goes off and flips. Bad / careful is slo
 "rarely". One tuning step was taken from this table: normal skill was 0.15 s / 0.004 rad / ±6 %, which put normal /
 normal off the road 3 times (once on its side); the levels above are the re-tuned ones and the normal rows were re-run.
 
+### Measured again with the pad-crossing line (BUG-323 option 1, 2026-12-10)
+Profiled routes now cross a junction pad mouth to mouth on the widest arc the deck holds (makeRoute `onDeck`). Off the deck
+now means off the pavement, junction pads included (`deckOf`, the pad query the physics' road top uses), for every row;
+the default's driving is unchanged (soak JSON identical to main 9286b972 apart from that number). The second figure in
+brackets is the off-deck time within 30 m of BUG-323's junction at (296, −101).
+
+| profile | mean / max km/h | lane error in bends p50 / p99 m | in bores p50 / p99 m | off the deck s (at the junction) | trouble | lateral g p99 |
+|---|---|---|---|---|---|---|
+| today (no profile) | 50.1 / 87 | 1.57 / 3.92 | 2.63 / 3.05 | 33.6 (33.6) | 0 / 0 / 2 / 1 | 0.65 |
+| good / careful | 51.5 / 87 | 0.31 / 2.59 | 0.14 / 0.45 | 0 (0) | 0 / 0 / 0 / 0 | 0.48 |
+| good / normal | 55.7 / 93 | 0.39 / 2.52 | 0.15 / 1.22 | 0 (0) | 0 / 0 / 0 / 0 | 0.60 |
+| good / reckless | 57.1 / 89 | 1.65 / 3.92 | 0.15 / 2.89 | 3.5 (0) | 0 / 0 / 0 / 0 | 0.72 |
+| normal / careful | 51.2 / 87 | 0.32 / 2.45 | 0.10 / 0.41 | 0 (0) | 0 / 0 / 0 / 0 | 0.48 |
+| normal / normal | 55.4 / 93 | 0.45 / 2.44 | 0.10 / 0.94 | 0 (0) | 0 / 0 / 0 / 0 | 0.61 |
+| normal / reckless | 56.8 / 89 | 1.73 / 3.93 | 0.10 / 1.21 | 2.5 (0) | 0 / 0 / 0 / 0 | 0.71 |
+| bad / careful | 47.1 / 77 | 0.91 / 3.87 | 0.88 / 3.33 | 22.2 (0) | 0 / 0 / 0 / 0 | 0.86 |
+| bad / normal | 48.8 / 83 | 1.23 / 18.92 | 0.85 / 2.94 | 66.8 (0) | 1 / 0 / 5 / 2 | 1.03 |
+| bad / reckless | 44.0 / 85 | 1.70 / 5.56 | 0.28 / 1.02 | 182.7 (0.7) | 5 / 4 / 13 / 6 (one on its roof) | 1.09 |
+
+Most of the earlier trouble was the junction: every profile now takes it with no time off the deck, and the good and
+normal drivers have no trouble at all in 6 km. Speed now orders by disposition (51 → 55 → 57 km/h for good and normal).
+Lane error orders by skill (bores: 0.1 good/normal → 0.9 bad). Reckless cuts bends (1.7 m). Bad wanders and is the only
+skill that gets into trouble: bad / reckless overcooks bends and flips, bad / careful is slow and wobbly with none.
+
 ## Tracker
 - [x] skill and disposition parameters in src/autopilot.js; default = today's behaviour bit for bit
 - [x] headless proof: the nine profiles on the same stretches, measured (speed, lateral error, trouble, braking margin)
 - [x] debug panel: pick skill and disposition for the Driving AI
 - [x] lane fixes (bore, bend, brake feed-forward) in every profile
+- [x] BUG-323 option 1: profiled routes cross junction pads on an arc; the soak's off-deck test reads the real deck
 - [ ] owner watches and tunes
 
 ## Decisions
@@ -112,7 +137,7 @@ normal off the road 3 times (once on its side); the levels above are the re-tune
   drift to the centre in a bend)? It moves the drive-ai gate's numbers and the bench's drive. Recommendation: yes, as its
   own change after the owner has watched the profiles, so the gate's re-baseline is one deliberate step.
 
-- Follow-up (not a profile fault, today's driver has it too): on seed 1385724447 two junction turns (97° and 146°, corner
+- (Done as BUG-323 option 1, see the second table.) Follow-up (not a profile fault, today's driver has it too): on seed 1385724447 two junction turns (97° and 146°, corner
   radius about 5–8 m) are tighter than the truck can turn even from the centre at full lock, and every driver runs off the
   deck there. makeRoute allows junction exits up to 150°. Fix in the route, not the driver: a wide entry or a three-point
   turn for a switchback exit, or a lower MAX_TURN. Recommendation: its own ticket.
@@ -128,3 +153,5 @@ normal off the road 3 times (once on its side); the levels above are the re-tune
 - 2026-12-10: owner feedback on today's driver (quoted in Decisions): recalibrated the levels around it, lane fixes in every profile.
 - 2026-12-10: built on land/feat-386-driver-profiles. No profile = today bit for bit (soak JSON identical to main, 2 seeds ×
   2 km). Affected gates green (wip/feat-386/gates-final.log). Not yet seen in the browser (cdp-smoke is the orchestrator's).
+- 2026-12-10: BUG-323 option 1 built (bbbdabfa, a336d40b); main 9286b972 merged, default still identical. Nine-profile
+  table re-run (second table): no time off the deck at (296, −101) for any profile. Gates: wip/feat-386/gates-final2.log.
