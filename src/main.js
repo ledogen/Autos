@@ -3162,8 +3162,11 @@ function _buildBossWorld (center, radius) {
     marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
   }
   _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
-    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
+    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: _endlessWon, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss), route: { poly: e.points, polyCum: e.polyCum } }   // DEC-527: starts at 21:18 − par − five slide allowances
+  // QUAL-41 LIFE-02: done = the run is already won (a reload after "keep playing"), so the camp offers it no more, and the
+  // gate stays open as it did after the win (_bossComplete's [DEFAULT]: shutting it would trap the truck on the far side).
+  if (_boss.done) poiSystem.openBossGate(_boss.gate)   // onRegionLive's _placeBarricades lays the rows after this
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
@@ -10606,6 +10609,7 @@ function _loseLife (kind) {
 function _endRun (kind) {
   if (_paperScenario) { _paperScenarioOver(kind); return }   // FEAT-62: never _discardRunSave — the save is the player's
   if (_runEnded) return
+  if (kind === 'win' && _endlessWon) return   // QUAL-41 LIFE-02: a run is won once (one card, one winning truck, DEC-575)
   // DEC-475: death off — a fatal crash or a breakdown (DEC-001's two deaths) is a lost life; winning and giving up still end.
   if ((kind === 'crash' || kind === 'broke') && !DIFFICULTY_ROWS.death[_rulesNow().death].on) { _loseLife(kind); return }
   if (kind === 'win') putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox })   // FEAT-205: free roam can fit it
