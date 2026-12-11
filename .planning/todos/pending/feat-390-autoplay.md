@@ -13,7 +13,8 @@ relates: PERF-40, FEAT-386, FEAT-388, FEAT-242, DEC-682, DEC-630
 ## Next steps
 - Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): round 2 built (recorders 4 and 7, pace redefined); the
   orchestrator runs the pace A/B (--pace=1 vs 1.25 on one world) and the 240 s bench check; then set --pace's default
-  from the A/B and run the 5-world baseline.
+  from the A/B and run the 5-world baseline. Owner: autoplay runs wait until after midnight. Windows: test/AUTOPLAY.md (untested
+  there).
 
 ## Summary
 Story mode, one baseline driver, infinite hunger and energy, no shopping or parts. Drive a random story world for hours,
@@ -66,3 +67,6 @@ per-10-km rates.
 - 2026-12-11 round 2 (9ca1b298): trial-1 ran (8.1 km, 52.8 km/h, pace ×1.25 on the budgets bought ~2.5 %). --pace now
   scales speed: vMax × K, corner/brake budgets × K²; summary `pace` = what held the speed. Rates in sim time; hitches at
   their own time; a brake application needs 0.3 s off first; recorder 4 (page-side sight lines) and 7 (shots, artboard.html).
+- 2026-12-11 (35b901b6): Windows support (owner: "a windows harness, then i can leave that on too"): Chrome discovery +
+  --chrome, d3d11, PowerShell solo check, load average marked off; a dropped world (sleep, renderer crash) reboots with 30 s
+  backoff and a Vite check; test/AUTOPLAY.md. Untested on Windows; cdp-smoke/pad-e2e affected by lib/cdp.mjs (browser job).
