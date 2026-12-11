@@ -4,7 +4,7 @@ ASSET-10 - Airstream travel trailer, parametric generator.
     blender -b --python-exit-code 1 --python build.py              build + checks, save .blend
     blender -b --python-exit-code 1 --python build.py -- --export  also write the .glb
 
-Built for Blender 5.2 LTS.  Ships at 1786 tris (budget 1800), 6 materials, 0 images, 95 kB.  Style brief: .planning/research/ART-STYLE.md (flat colour, no
+Built for Blender 5.2 LTS.  Ships at 2378 tris (budget 2400), 7 materials, 0 images.  Style brief: .planning/research/ART-STYLE.md (flat colour, no
 textures, faceted).  Mechanics: .planning/research/ASSETS.md.
 
 REFERENCE (proportions, not detail): Airstream Flying Cloud 25FB, 2026 brochure
@@ -22,21 +22,22 @@ CONSTRUCTION
     big-radius roof).  Its ends are domes: each end station is the section scaled about an
     end centre, s(u) a superellipse in u, closed by a fan to a tip vertex.  Facets ARE the
     orange-peel end panels of a real Airstream; the highlight walks across them.
-  * The wrap-around front window and the rear window are PROUD shells laid on the domes by
-    ray-casting a (bearing x height) grid onto the hull: a horizontal band, as on the real
-    thing.  (Bands of dome faces were tried first: the domes' rings are concentric about a low
+  * The split end glass (owner 12-10: a centre pane between two curved corner panes, bare skin
+    mullions between, front and rear) is PROUD panes laid on the domes by ray-casting a
+    (bearing x height) grid onto the hull: horizontal, as on the real thing.  (Bands of dome faces were tried first: the domes' rings are concentric about a low
     tip, so any face band reads as a horseshoe around the nose.)
   * Side windows, the door and the awning arms are PROUD shells that follow the midsection
     profile exactly (it is a prism there), with edge faces that start 3 cm inside the hull,
     so no grazing slot can open under an edge.
   * Wheel well = the skirt rows between two arch stations are left out of the loft and a dark
     box (back wall, roof, end walls, open underneath) closes the hole.
+  * The propane tanks are the shipped propane-tank.glb (ASSET-05), imported at its own size.
   * Rivets and panel seams would be texture: dropped (DEC-081).  The metal is flat light
     grey, metalness 0, low roughness (ART-STYLE rule 5) - the ticket's fallback (2).
 """
 
 import bpy, bmesh, math, os, sys
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 # ---------------------------------------------------------------------------
 # PARAMS (metres)
@@ -46,7 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT_GLB = os.path.join(REPO, "assets", "models", f"{NAME}.glb")
 OUT_BLEND = os.path.join(HERE, "airstream.blend")
-TRI_BUDGET = 1800
+TRI_BUDGET = 2400   # 1800 (ticket) + the two shipped propane tanks, 2 x 330 (owner 12-10: use the model)
 
 W = 1.22                  # body half-width (2.44 m)
 ZB, ZM, ZT = 0.58, 1.00, 2.68   # belly, widest point, roof crown
@@ -54,12 +55,12 @@ WELL_X, WELL_Z = 0.86, 0.86     # wheel-well back wall and roof
 # below the widest point the section is a hand list: flat belly out to the well wall, a tight
 # chine, then a skirt that comes down past the tyre tops (the wheel well is cut through it)
 LOW = [(0.0, ZB), (WELL_X, ZB), (1.12, 0.60), (1.19, 0.70), (1.215, WELL_Z)]
-N_UP, SEG_UP = 2.5, 8     # roof superellipse exponent and segments per side
+N_UP, SEG_UP = 3.6, 8     # roof superellipse exponent and segments per side
 
 Y_REAR, Y_FRONT = -3.76, 2.62   # dome tips
 END_R, END_F = 1.70, 1.55       # dome lengths (long sweeps, short straight)
 ZE_R, ZE_F = 1.18, 1.02         # dome centre heights (tail sweeps up, nose sits low)
-P_END = 2.2                     # dome superellipse exponent (plan + elevation)
+P_END = 3.2                     # dome superellipse exponent (plan + elevation)
 END_STEPS = 6
 
 ARCH = (-1.78, 0.08)            # wheel-well stations
@@ -71,12 +72,13 @@ COUPLER_Y = 3.84                # front tip of the coupler (overall length = 3.8
 
 # materials: name -> (linear rgb, roughness).  Names are the runtime API; keep them stable.
 MATS = {
-    "AirstreamSkin":   ((0.46, 0.48, 0.50), 0.25),   # polished aluminium, read by its facets
+    "AirstreamSkin":   ((0.40, 0.42, 0.44), 0.25),   # polished aluminium, read by its facets
     "AirstreamGlass":  ((0.020, 0.032, 0.045), 0.10),
     "AirstreamDark":   ((0.022, 0.022, 0.024), 0.80),   # belly, well, tyres, gaskets, frame
-    "AirstreamWhite":  ((0.78, 0.78, 0.76), 0.55),   # A/C shroud, vents, propane tanks
+    "AirstreamWhite":  ((0.70, 0.70, 0.67), 0.55),   # A/C shroud, vents, propane tank paint
     "AirstreamAwning": ((0.42, 0.10, 0.05), 0.90),   # rolled awning: the warm accent
     "AirstreamLamp":   ((0.55, 0.02, 0.02), 0.40),
+    "AirstreamBrass":  ((0.42, 0.27, 0.07), 0.45),   # propane valves (propane-tank.glb's ValveBrass)
 }
 MI = {n: i for i, n in enumerate(MATS)}
 
@@ -296,40 +298,55 @@ def hull():
             face(pts, mat, cen - c)
 
 
-FRONT_WIN = (62.0, (1.40, 1.56, 1.72, 1.88), 13)   # half-bearing deg, row heights, columns of verts
-REAR_WIN = (26.0, (1.78, 1.94, 2.10), 6)
+# Split end glass, as on the real ends: a centre pane flanked by two curved corner panes, the
+# bare skin between them reading as the mullion.  (bearing0, bearing1, columns of verts) per pane,
+# bearings in degrees about the dome axis; one row-height list per end.
+FRONT_ROWS = (1.40, 1.56, 1.72, 1.88)
+FRONT_PANES = ((-20.0, 20.0, 5), (24.0, 62.0, 6), (-62.0, -24.0, 6))
+REAR_ROWS = (1.78, 1.94, 2.10)
+REAR_PANES = ((-13.0, 13.0, 3), (17.0, 40.0, 4), (-40.0, -17.0, 4))
 WIN_OFF = 0.04                  # glass stand-off: clears the hull ridges between grid points
 
 
+def ends():
+    """(sign, rows, panes, dome-axis y) for the front and rear end glass."""
+    return ((1, FRONT_ROWS, FRONT_PANES, Y_FRONT - END_F), (-1, REAR_ROWS, REAR_PANES, Y_REAR + END_R))
+
+
+def bearing_ray(sgn, y_axis, ph_deg, z):
+    d = Vector((-math.sin(math.radians(ph_deg)), -sgn * math.cos(math.radians(ph_deg)), 0))
+    return Vector((0, y_axis, z)) - d * 6, d
+
+
 def dome_windows():
-    """Proud glass bands on the domes: a grid of (bearing about the dome axis, height) points
+    """Proud glass panes on the domes: a grid of (bearing about the dome axis, height) points
     ray-cast onto the hull, pushed out along the hull normal; dark edge faces from inside."""
     from mathutils.bvhtree import BVHTree
     tree = BVHTree.FromPolygons([Vector(v) for v in V], [f for f, _ in F])
-    for sgn, (half, rows, ncol), y_axis in ((1, FRONT_WIN, Y_FRONT - END_F), (-1, REAR_WIN, Y_REAR + END_R)):
-        grid = []
-        for z in rows:
-            row = []
-            for c in range(ncol):
-                ph = math.radians(-half + 2 * half * c / (ncol - 1))
-                d = Vector((-math.sin(ph), -sgn * math.cos(ph), 0))
-                loc, nrm, _, _ = tree.ray_cast(Vector((0, y_axis, z)) - d * 6, d)
-                row.append((loc, nrm))
-            grid.append(row)
-        P = [[l + n * WIN_OFF for l, n in r] for r in grid]
-        Q = [[l - n * 0.03 for l, n in r] for r in grid]
-        N = [[n for _, n in r] for r in grid]
-        R, C = len(rows), ncol
-        for r in range(R - 1):
-            for c in range(C - 1):
-                face([P[r][c], P[r][c + 1], P[r + 1][c + 1], P[r + 1][c]], "AirstreamGlass", N[r][c] + N[r + 1][c + 1])
-        for r, o in ((0, -1), (R - 1, 1)):                 # sill and head
-            for c in range(C - 1):
-                face([Q[r][c], Q[r][c + 1], P[r][c + 1], P[r][c]], "AirstreamDark", (0, 0, o))
-        for c, o in ((0, -1), (C - 1, 1)):                 # the two wrap ends
-            side = (P[0][c] - P[0][C - 1 - c]).normalized()
+    for sgn, rows, panes, y_axis in ends():
+        for b0, b1, ncol in panes:
+            grid = []
+            for z in rows:
+                row = []
+                for c in range(ncol):
+                    loc, nrm, _, _ = tree.ray_cast(*bearing_ray(sgn, y_axis, b0 + (b1 - b0) * c / (ncol - 1), z))
+                    row.append((loc, nrm))
+                grid.append(row)
+            P = [[l + n * WIN_OFF for l, n in r] for r in grid]
+            Q = [[l - n * 0.03 for l, n in r] for r in grid]
+            N = [[n for _, n in r] for r in grid]
+            R, C = len(rows), ncol
             for r in range(R - 1):
-                face([Q[r][c], Q[r + 1][c], P[r + 1][c], P[r][c]], "AirstreamDark", side)
+                for c in range(C - 1):
+                    face([P[r][c], P[r][c + 1], P[r + 1][c + 1], P[r + 1][c]], "AirstreamGlass",
+                         N[r][c] + N[r + 1][c + 1])
+            for r, o in ((0, -1), (R - 1, 1)):                 # sill and head
+                for c in range(C - 1):
+                    face([Q[r][c], Q[r][c + 1], P[r][c + 1], P[r][c]], "AirstreamDark", (0, 0, o))
+            for c, o in ((0, -1), (C - 1, 1)):                 # the two jambs (mullion sides)
+                side = (P[0][c] - P[0][C - 1 - c]).normalized()
+                for r in range(R - 1):
+                    face([Q[r][c], Q[r + 1][c], P[r + 1][c], P[r][c]], "AirstreamDark", side)
 
 
 def well():
@@ -366,6 +383,31 @@ def wheels():
             face(inner, "AirstreamDark", (-side, 0, 0))
 
 
+TANK_GLB = os.path.join(REPO, "assets", "models", "propane-tank.glb")   # ASSET-05, 20 lb, 0.31 x 0.46 m
+TANK_MATS = {"TankPaint": "AirstreamWhite", "TankDark": "AirstreamDark", "ValveBrass": "AirstreamBrass"}
+
+
+def propane_tanks(z_plate):
+    """Two of the shipped propane-tank.glb (owner 12-10: the real model, not drawn bottles), at its
+    own real size, standing on the tank plate, outlets turned outboard.  Its materials fold into
+    ours (TANK_MATS) so the tanks add one draw call (brass), not three."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=TANK_GLB)
+    new = [o for o in bpy.data.objects if o not in before]
+    for x, yaw in ((0.2, -math.pi / 2), (-0.2, math.pi / 2)):        # outlet (+Y) -> +X / -X
+        rot = Matrix.Rotation(yaw, 4, "Z")
+        for o in new:
+            if o.type != "MESH":
+                continue
+            me = o.data
+            m = Matrix.Translation((x, 3.08, z_plate)) @ rot @ o.matrix_world
+            for p in me.polygons:
+                F.append(([vid(m @ me.vertices[v].co) for v in p.vertices],
+                          MI[TANK_MATS[me.materials[p.material_index].name]]))
+    for o in new:
+        bpy.data.objects.remove(o)
+
+
 def tongue():
     zr = ZB + 0.01 - 0.06 * math.sqrt(0.5)   # square rail (corners on the diagonals): top 1 cm into the belly
     # A-frame rails: from under the floor to the coupler
@@ -374,12 +416,9 @@ def tongue():
     box((-0.09, COUPLER_Y - 0.34, zr - 0.08), (0.09, COUPLER_Y, zr + 0.05), "AirstreamDark")   # coupler
     box((-0.10, COUPLER_Y - 0.30, zr + 0.05), (0.10, COUPLER_Y - 0.16, zr + 0.10), "AirstreamDark")   # latch
     # tank plate across the rails
-    box((-0.44, 2.86, zr + 0.04), (0.44, 3.30, zr + 0.07), "AirstreamDark")
-    for x in (-0.2, 0.2):
-        cylinder((x, 3.08, zr + 0.07 + 0.29), "z", 0.155, 0.58, 10, "AirstreamWhite", caps=(False, False))
-        top = zr + 0.07 + 0.58
-        cylinder((x, 3.08, top + 0.04), "z", 0.155, 0.08, 10, "AirstreamWhite", r2=0.09, caps=(False, True))
-        cylinder((x, 3.08, top + 0.12), "z", 0.04, 0.10, 6, "AirstreamDark", caps=(False, True))   # valve
+    box((-0.39, 2.90, zr + 0.04), (0.39, 3.26, zr + 0.07), "AirstreamDark")   # sized to the two tanks
+    box((-0.39, 2.90, zr + 0.07), (0.39, 2.93, zr + 0.20), "AirstreamDark")   # tray lip behind them
+    propane_tanks(zr + 0.07)
     # tongue jack: post through the tongue, crank on top, caster wheel on the ground
     jy = 3.48
     cylinder((0, jy, 0.62), "z", 0.045, 0.62, 6, "AirstreamDark")
@@ -536,22 +575,31 @@ def check_facing(ob, n=24):
 
 
 def check_glass(ob, shift):
-    """Rays aimed into the inner 90 % of each dome window band must hit glass first."""
+    """Rays into the inner 80 % of every end pane must hit glass first; rays down the centre of
+    every mullion must hit the skin (the split is real, not glass)."""
     from mathutils.bvhtree import BVHTree
     tree = BVHTree.FromObject(ob, bpy.context.evaluated_depsgraph_get())
     me = ob.data
-    bad = n = 0
-    for sgn, (half, rows, _), y_axis in ((1, FRONT_WIN, Y_FRONT - END_F), (-1, REAR_WIN, Y_REAR + END_R)):
-        for a in range(21):
-            ph = math.radians(-half * 0.9 + 1.8 * half * a / 20)
-            for b in range(7):
-                z = rows[0] + (rows[-1] - rows[0]) * (0.05 + 0.9 * b / 6)
-                d = Vector((-math.sin(ph), -sgn * math.cos(ph), 0))
-                o = Vector((0, y_axis, z)) + shift
-                loc, nrm, i, _ = tree.ray_cast(o - d * 6, d)
-                n += 1
-                bad += loc is None or me.materials[me.polygons[i].material_index].name != "AirstreamGlass"
-    return bad, n
+    name = lambda i: me.materials[me.polygons[i].material_index].name
+    bad = n = mull_bad = mull_n = 0
+    for sgn, rows, panes, y_axis in ends():
+        zs = [rows[0] + (rows[-1] - rows[0]) * (0.1 + 0.8 * b / 4) for b in range(5)]
+        for b0, b1, _ in panes:
+            for a in range(9):
+                ph = b0 + (b1 - b0) * (0.1 + 0.8 * a / 8)
+                for z in zs:
+                    o, d = bearing_ray(sgn, y_axis + shift.y, ph, z + shift.z)
+                    loc, nrm, i, _ = tree.ray_cast(o + Vector((shift.x, 0, 0)), d)
+                    n += 1
+                    bad += loc is None or name(i) != "AirstreamGlass"
+        edges = sorted(b for p in panes for b in p[:2])
+        for lo, hi in zip(edges[1::2], edges[2::2]):         # the gaps between neighbouring panes
+            for z in zs:
+                o, d = bearing_ray(sgn, y_axis + shift.y, (lo + hi) / 2, z + shift.z)
+                loc, nrm, i, _ = tree.ray_cast(o + Vector((shift.x, 0, 0)), d)
+                mull_n += 1
+                mull_bad += loc is None or name(i) != "AirstreamSkin"
+    return bad, n, mull_bad, mull_n
 
 
 def report(ob, shift):
@@ -572,7 +620,7 @@ def report(ob, shift):
     print(f"  size  x {hi[0]-lo[0]:.3f}  y {hi[1]-lo[1]:.3f}  z {hi[2]-lo[2]:.3f}   (blender; y = length)")
     print(f"  shift applied {tuple(round(c, 3) for c in shift)}  -> tyre contact z = {TYRE_R - TYRE_R + shift.z:.3f}")
     print(f"  facing: {bad} inverted first-hits of {hits}")
-    print(f"  dome glass: {poke[0]} of {poke[1]} rays into the window bands hit the hull first")
+    print(f"  end glass: {poke[0]} of {poke[1]} pane rays miss the glass; {poke[2]} of {poke[3]} mullion rays miss the skin")
     print("=" * 60)
 
 
