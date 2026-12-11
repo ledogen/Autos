@@ -30,7 +30,7 @@ upmarket counterpart to the Winnebago: the same "someone is camped here" read, b
 
 | Field | Value |
 |---|---|
-| File | `assets/models/airstream-trailer.glb` · generator `wip/airstream/build.py` + `airstream.blend` |
+| File | `assets/models/airstream-trailer.glb` · generator `assets/models/src/airstream-trailer.py` + `.blend` |
 | Tris | **2378** (ticket budget 1800; the two tank models are 660 of it, owner call open): Dark 892 · Skin 694 · White 544 · Glass 132 · Brass 64 · Awning 28 · Lamp 24 |
 | Materials | 7, **0 images**: `AirstreamSkin` `AirstreamGlass` `AirstreamDark` `AirstreamWhite` `AirstreamAwning` `AirstreamLamp` `AirstreamBrass`. The tank model's TankPaint/TankDark fold into White/Dark; its ValveBrass becomes `AirstreamBrass`. Recolourable: `AirstreamAwning` only; the rest fixed |
 | Real size | **7.61 m long** (coupler to bumper) × **2.53 m wide** (2.44 m body + awning roll) × **2.92 m tall** (over the A/C) |
@@ -53,9 +53,7 @@ a slightly short 25-footer.
   is the facets catching the sun, not an env map (environment map: a sky image the material
   reflects). Option (1), the baked sky as `envMap`, is left for the owner.
 - **Size and path.** 7.6 × 2.5 × 2.9 m (the old spec said 7.0 × 2.4 × 2.7) and
-  `airstream-trailer.glb` in place of `airstream.glb`, both per the lane brief. Sources stay in
-  `wip/airstream/` until promotion (the owner's call, ASSETS.md); promotion moves them to
-  `assets/models/src/`.
+  `airstream-trailer.glb` in place of `airstream.glb`, both per the lane brief. Sources live in `assets/models/src/` (repo convention); renders and scratch stay in `wip/`.
 
 ## Tracker
 - [x] `.glb` exported under ASSETS.md settings (GLB, no Draco/KTX2, 0 images); node `GLTFLoader.parse` loads it
@@ -65,7 +63,8 @@ a slightly short 25-footer.
 - [x] Round 2 built (9 passes total), art board refreshed
 - [ ] Owner look, round 2; budget and tank-size calls
 - [ ] The metal reads as metal in-game (FEAT-74 placement; needs a browser)
-- [ ] Promotion: sources to `assets/models/src/`, `data/prop-models.js` entry (owner's call)
+- [x] Sources in `assets/models/src/` (generator re-run headless: .glb byte-identical)
+- [ ] `data/prop-models.js` entry (with FEAT-74 placement)
 
 ## Decisions
 - 2026-12-10, lane: rivets and seams dropped, not textured (DEC-081 over the ticket's old spec).
@@ -80,12 +79,12 @@ a slightly short 25-footer.
 - Tanks: keep the 20 lb model at its true 0.46 m, or a 30 lb variant (0.6 m, what Airstreams carry)?
 
 ## Links
-Art board: `.planning/dives/ASSET-10-airstream.html` (six views, before/after, pass strip). Round-1 sheet: `wip/airstream/sheet.png`.
+Art board: `.planning/dives/ASSET-10-airstream.html` (six views, before/after, pass strip). Render/sheet/load-check scripts and renders live uncommitted in `wip/airstream/`.
 Split-glass source: vintage three-piece Airstream front (1966–80), wandrlymagazine.com/replacing-1970s-airstream-window and airforums.com wraparound threads.
 
 ## Files
-`assets/models/airstream-trailer.glb` · `wip/airstream/build.py` (generator + checks) ·
-`wip/airstream/render.py` (headless 4-angle renders) · `wip/airstream/sheet.py` · `wip/airstream/load-check.mjs`
+`assets/models/airstream-trailer.glb` · `assets/models/src/airstream-trailer.py` (generator + checks) · `.blend` ·
+(scratch, uncommitted: `wip/airstream/render.py`, `sheet.py`, `load-check.mjs`)
 
 ## Log
 - 2026-12-10: built headless in 6 render passes. P1: base loft. Wheels sat under a flat belly, the front window read as a visor, the rear window as a frown.

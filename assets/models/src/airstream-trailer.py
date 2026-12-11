@@ -1,8 +1,8 @@
 """
 ASSET-10 - Airstream travel trailer, parametric generator.
 
-    blender -b --python-exit-code 1 --python build.py              build + checks, save .blend
-    blender -b --python-exit-code 1 --python build.py -- --export  also write the .glb
+    blender -b --python-exit-code 1 --python airstream-trailer.py              build + checks, save .blend
+    blender -b --python-exit-code 1 --python airstream-trailer.py -- --export  also write the .glb
 
 Built for Blender 5.2 LTS.  Ships at 2378 tris (budget 2400), 7 materials, 0 images.  Style brief: .planning/research/ART-STYLE.md (flat colour, no
 textures, faceted).  Mechanics: .planning/research/ASSETS.md.
@@ -43,10 +43,9 @@ from mathutils import Vector, Matrix
 # PARAMS (metres)
 # ---------------------------------------------------------------------------
 NAME = "airstream-trailer"
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-OUT_GLB = os.path.join(REPO, "assets", "models", f"{NAME}.glb")
-OUT_BLEND = os.path.join(HERE, "airstream.blend")
+MODELS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # this checkout's assets/models
+OUT_GLB = os.path.join(MODELS_DIR, f"{NAME}.glb")
+OUT_BLEND = os.path.join(MODELS_DIR, "src", f"{NAME}.blend")
 TRI_BUDGET = 2400   # 1800 (ticket) + the two shipped propane tanks, 2 x 330 (owner 12-10: use the model)
 
 W = 1.22                  # body half-width (2.44 m)
@@ -383,7 +382,7 @@ def wheels():
             face(inner, "AirstreamDark", (-side, 0, 0))
 
 
-TANK_GLB = os.path.join(REPO, "assets", "models", "propane-tank.glb")   # ASSET-05, 20 lb, 0.31 x 0.46 m
+TANK_GLB = os.path.join(MODELS_DIR, "propane-tank.glb")   # ASSET-05, 20 lb, 0.31 x 0.46 m
 TANK_MATS = {"TankPaint": "AirstreamWhite", "TankDark": "AirstreamDark", "ValveBrass": "AirstreamBrass"}
 
 
