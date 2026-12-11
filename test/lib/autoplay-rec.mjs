@@ -28,6 +28,8 @@
 //               ahead (braking for something farther: a bend, a crest, a dead end). From `plan` = the driver's budgets.
 //   4 surprise  the page assesses each bend on the route ahead (test/autoplay.mjs); surprise() takes the result and an
 //               unfair one (> 0.5 g needed) becomes an event.
+//   trail       every undrivable event carries the last 30 s of samples (TRAIL_S) as `trail` rows [t, x, z, v, st, th, br, gr, w, ap];
+//               the harness moves them to trails/NNN-<kind>.json.
 // Recorder 1 (perf) and 7 (the art board) live in the harness.
 
 const G = 9.81
@@ -35,6 +37,28 @@ export const REV_GAP = 0.05          // a steering reversal: a swing of 5 % of t
 export const GRADE_BINS = [8, 12, 15]   // %
 const JUMP_M = 20                      // farther than this between two 10 Hz samples is a teleport (tow, reseat), not travel
 const COOL_S = 30                      // one event per kind per 30 s: a long climb is one climb
+export const TRAIL_S = 30              // seconds of 10 Hz samples kept with each undrivable event
+export const DEDUP_M = 25              // two surprises on one route within 25 m of arc are one site
+const JUNC_M = 20                      // a bend with its apex this near a junction node is the route's own junction turn
+
+/** FROZEN: the driver drives but its route arc has not gained `needM` in `windowS`. Rolling back and forth on a climb is not progress;
+ *  a new route (the arc restarts, > 100 m back) or a pause (s = null: reseat, tow, the driver off) starts it afresh.
+ *  Returns step(t ms, s m | null) → true once frozen. */
+export function progressWatch ({ needM = 30, windowS = 180 } = {}) {
+  let mark = null, markT = 0
+  return (t, s) => {
+    if (s == null) { mark = null; return false }
+    if (mark === null || s < mark - 100 || s >= mark + needM) { mark = s; markT = t; return false }
+    return t - markT > windowS * 1000
+  }
+}
+
+/** Samples and run-log lines in the order they happened: by wall time (a sample's `t`, a line's `real`), a sample first on a tie.
+ *  A line with no `real` goes last. Returns [{ s } | { l }]. */
+export function interleave (samples, lines) {
+  const items = [...samples.map(s => ({ t: s.t, k: 0, s })), ...lines.map(l => ({ t: l.real ?? Infinity, k: 1, l }))]
+  return items.sort((a, b) => a.t - b.t || a.k - b.k)
+}
 
 const DAMAGE = new Set(['impact', 'rimStrike', 'bumpStop', 'puncture', 'lifeLost'])
 export const isDamage = e => DAMAGE.has(e)
@@ -55,22 +79,26 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
   let climb = [], steep = { pct: 0, x: 0, z: 0 }
   let ext = null, dir = 0, reversals = 0, brakes = 0, brakeOn = false, brakeOffT = 1, nearLimitS = 0
   const limitS = { power: 0, cruise: 0, corner: 0, sight: 0, ahead: 0 }
-  const sur = { assessed: 0, unfair: 0, blind: 0, worstG: 0 }
+  const sur = { assessed: 0, unfair: 0, blind: 0, junction: 0, worstG: 0 }
   const latHist = new Array(11).fill(0)   // seconds per 0.1 g bin, the last ≥ 1.0 g
   let lockT = 0, offT = 0, slowFrom = null
+  const trail = []         // the last TRAIL_S of samples, kept across teleports (what led up to a trouble)
+  const sites = new Map()  // route id → arcs (m) of the surprises already recorded on it
 
   const out = (s, rec, kind, nums = {}, capture = true) => {
     const k = `${rec}.${kind}`
     counts[k] = (counts[k] ?? 0) + 1
     emit({ t: s.t, x: Math.round(s.x), z: Math.round(s.z), yaw: s.yaw, km: +(m / 1000).toFixed(2), v: +(s.v * 3.6).toFixed(1), rec, kind, ...nums, capture })
   }
+  const trailRows = () => trail.map(h => [h.t, h.x, h.z, h.v, h.st, h.th, h.br, h.gr, h.w, h.ap])
   const once = (s, kind, nums) => {
     if ((coolUntil[kind] ?? 0) > s.t) return
     coolUntil[kind] = s.t + COOL_S * 1000
-    out(s, 'undrivable', kind, nums)
+    out(s, 'undrivable', kind, { ...nums, trail: trailRows() })
   }
 
   function sample (s) {
+    trail.push(s); while (trail.length && s.t - trail[0].t > TRAIL_S * 1000) trail.shift()
     const dt = last ? (s.sim != null && last.sim != null ? s.sim - last.sim : (s.t - last.t) / 1000) : 0
     const ds = last ? Math.hypot(s.x - last.x, s.z - last.z) : 0
     if (!last || ds > JUMP_M || dt <= 0 || dt > 1) {   // first sample, a teleport, or a gap: restart the continuous measures
@@ -133,6 +161,10 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
     last = s
   }
 
+  /** One poll: its samples and its run-log lines (parsed), replayed in the order they happened, so a damage line is
+   *  classified from the sample that was current when it was written, not the poll's last. */
+  function feed (samples, lines) { for (const i of interleave(samples, lines)) { if (i.s) sample(i.s); else logLine(i.l) } }
+
   /** A run-log line (parsed). Damage lines become events; the rest are ignored here. */
   function logLine (e) {
     if (!isDamage(e.e) || !last) return
@@ -153,19 +185,35 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
     out({ ...s, x: e.pos?.[0] ?? s.x, z: e.pos?.[2] ?? s.z, v: e.spd ?? s.v }, 'damage', e.e, nums)
   }
 
-  /** Recorder 4: one bend the page assessed — { t, x, z, yaw, kind, R, vcKmh, v0Kmh, seenM, needG, blockedAt }. */
+  /** Recorder 4: one bend the page assessed — { t, x, z, yaw, kind ('blind' | 'crest' | 'hairpin' | 'bend'), R, vcM (corner speed m/s),
+   *  v0InvM (the speed the road before it invites, capped like the curvature rule), vRealM (the truck's own speed, its top over
+   *  the last 30 s), seenM, route (id), s (arc on it, m), junc (apex within JUNC_M of a junction node) }.
+   *  v0 = the lower of the two: a truck that never goes the 100 km/h cap is not surprised by what is only fast at 100.
+   *  Needs the sight distance: (v0² − vc²) / 2 (seen − 1 s of reaction at v0), in g; over UNFAIR_G is unfair; seen less than
+   *  5 m beyond the reaction is 'blind' (flagged, no g). A junction turn is its own kind, `junction`, never unfair. A site
+   *  within DEDUP_M of arc of one already recorded on the same route is dropped. */
   function surprise (r) {
+    const { t, x, z, yaw, kind, route, s: arc, junc, vcM, v0InvM, vRealM, seenM, ...rest } = r
+    if (route != null && arc != null) {
+      const seen = sites.get(route) ?? []
+      if (seen.some(a => Math.abs(a - arc) < DEDUP_M)) return
+      seen.push(arc); sites.set(route, seen)
+    }
     sur.assessed++
-    const { t, x, z, yaw, kind, ...nums } = r
-    if (kind === 'blind') { sur.blind++; out({ t, x, z, yaw, v: (r.v0Kmh ?? 0) / 3.6 }, 'surprise', 'blind', nums); return }   // flagged, never unfair
-    sur.worstG = Math.max(sur.worstG, r.needG)
-    if (r.needG <= UNFAIR_G) return
+    const v0 = Math.min(v0InvM, vRealM ?? Infinity), blind = seenM - v0 < 5
+    const needG = blind ? null : (v0 * v0 - vcM * vcM) / (2 * (seenM - v0)) / G
+    const nums = { ...rest, shape: kind, vcKmh: Math.round(vcM * 3.6), v0Kmh: Math.round(v0 * 3.6), v0InvKmh: Math.round(v0InvM * 3.6), seenM, needG: needG === null ? null : +needG.toFixed(2), s: arc }
+    const at = { t, x, z, yaw, v: v0 }
+    if (junc) { sur.junction++; out(at, 'surprise', 'junction', nums, false); return }
+    if (blind) { sur.blind++; out(at, 'surprise', 'blind', nums); return }   // flagged, never unfair
+    sur.worstG = Math.max(sur.worstG, needG)
+    if (needG <= UNFAIR_G) return
     sur.unfair++
-    out({ t, x, z, yaw, v: (r.v0Kmh ?? 0) / 3.6 }, 'surprise', kind, nums)
+    out(at, 'surprise', kind, nums)
   }
 
   /** The page's trouble report: the driver gave up (stuck, on its side, …) and what the harness did about it. */
-  function trouble (r) { out({ t: r.t, x: r.x, z: r.z, v: r.v ?? 0 }, 'undrivable', /stuck/.test(r.why) ? 'stuck' : 'trouble', { why: r.why, action: r.action }) }
+  function trouble (r) { out({ t: r.t, x: r.x, z: r.z, v: r.v ?? 0 }, 'undrivable', /stuck/.test(r.why) ? 'stuck' : 'trouble', { why: r.why, action: r.action, trail: trailRows() }) }
 
   function summary () {
     const km = m / 1000, per = n => km > 0 ? +(n / km).toFixed(2) : null
@@ -174,14 +222,14 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
       meanKmh: driveS > 0 ? +(m / driveS * 3.6).toFixed(1) : null, movingKmh: moveS > 0 ? +(m / moveS * 3.6).toFixed(1) : null,
       counts,
       pace: driveS > 0 ? Object.fromEntries(Object.entries(limitS).map(([k, v]) => [k, +(v / driveS * 100).toFixed(1)])) : null,
-      surprises: { assessed: sur.assessed, unfair: sur.unfair, blind: sur.blind, unfairPer10km: km > 0 ? +(sur.unfair / km * 10).toFixed(2) : null, worstG: +sur.worstG.toFixed(2) },
+      surprises: { assessed: sur.assessed, unfair: sur.unfair, blind: sur.blind, junction: sur.junction, unfairPer10km: km > 0 ? +(sur.unfair / km * 10).toFixed(2) : null, worstG: +sur.worstG.toFixed(2) },
       grade: { sPerKm: Object.fromEntries(GRADE_BINS.map(b => [`over${b}`, per(gradeS[b])])), steepest200m: steep },
       workload: { reversalsPerKm: per(reversals), brakesPerKm: per(brakes), nearLimitS: Math.round(nearLimitS), nearLimitPct: moveS > 0 ? +(nearLimitS / moveS * 100).toFixed(2) : null,
         latG: latHist.map(x => Math.round(x)), latGBins: '0.1 g bins from 0, the last ≥ 1.0 g; seconds' },
     }
   }
 
-  return { sample, logLine, trouble, surprise, summary, get m () { return m } }
+  return { sample, feed, logLine, trouble, surprise, summary, trailRows, get m () { return m } }
 }
 
 // ── self-check: a synthetic drive that must trip each detector once and add up its distance and grade ─────────────────
@@ -200,13 +248,32 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
   R.logLine({ e: 'impact', mph: 12, triggerMph: 5, dmg: { body: [1, 0.9] } })   // on the deck after 4 s of it: world signal
   drive(20, () => ({ v: 15, gr: 0, w: 1, st: 1 }))                            // a pad at full lock 2 s
   R.trouble({ t, x, z: 0, v: 0, why: 'stuck', action: 'reseat' })
-  R.surprise({ t, x, z: 0, yaw: 0, kind: 'bend', needG: 0.3 }); R.surprise({ t, x, z: 0, yaw: 0, kind: 'crest', R: 40, needG: 0.7 }); R.surprise({ t, x, z: 0, yaw: 0, kind: 'blind', needG: null })
+  const sp = (o) => R.surprise({ t, x, z: 0, yaw: 0, kind: 'crest', R: 40, vcM: 10, v0InvM: 27.8, vRealM: 27.8, seenM: 60, route: 1, s: 100, ...o })
+  sp({ kind: 'bend', vcM: 25, s: 100 })                    // 27.8 → 25 over 33 m: 0.33 g, fair
+  sp({ s: 300 })                                           // 27.8 → 10 over 33 m: 1.1 g, unfair
+  sp({ s: 310 })                                           // 10 m of arc from the one before: the same site, dropped
+  sp({ s: 600, seenM: 30 })                                // seen 2 m beyond the reaction: blind
+  sp({ s: 700, junc: true })                               // the route's own junction turn: its own kind, never unfair
+  sp({ s: 900, vRealM: 15, vcM: 12 })                      // the same crest at the truck's 15 m/s: 0.2 g, fair (v0 = the real speed)
+  sp({ s: 300, route: 2 })                                 // another route: counts again
+  // interleave: a damage line written between two samples is classified from the sample before it, not the poll's last
+  const iv = interleave([{ t: 3 }, { t: 1 }, { t: 2 }], [{ real: 2 }, { e: 'x' }]).map(i => i.s ? `s${i.s.t}` : `l${i.l.real ?? '-'}`).join(' ')
+  const pw = progressWatch({ needM: 30, windowS: 180 }), fz = []
+  for (let i = 0; i <= 40; i++) fz.push(pw(i * 10000, i % 2 ? 40 : 0))                // 400 s rolling 40 m forth and back: frozen once 180 s pass after the first +40
+  const pw2 = progressWatch(), fz2 = []
+  for (let i = 0; i <= 40; i++) fz2.push(pw2(i * 10000, i * 10))                      // 10 m per 10 s: never frozen
+  const pw3 = progressWatch(); pw3(0, 5); pw3(100000, null)
   const s = R.summary(), k = ev.map(e => e.kind)
+  const tr = ev.find(e => e.kind === 'stuck').trail
   console.log(JSON.stringify(s), '\n', ev.map(e => `${e.rec}.${e.kind}${e.cause ? `(${e.cause}, ${e.where}${e.world ? ', world' : ''})` : ''}`).join(' '))
   const ok = s.km > 1.9 && s.km < 2.1 && s.grade.sPerKm.over12 > 10 && s.grade.steepest200m.pct >= 12.9 && s.grade.steepest200m.pct <= 14 &&
     s.workload.reversalsPerKm > 5 && ['climb', 'offPavement', 'bumpStop', 'impact', 'tightExit', 'stuck'].every(x => k.includes(x)) &&
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
     !k.includes('descent') && k.filter(x => x === 'climb').length === 1 &&
-    s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 3 && s.surprises.unfair === 1 && s.surprises.blind === 1 && s.surprises.worstG === 0.7 && k.includes('crest') && s.km > 1.9
+    s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 7 && s.surprises.unfair === 2 && s.surprises.blind === 1 && s.surprises.junction === 1 && k.includes('junction') && k.includes('crest') &&
+    ev.filter(e => e.rec === 'surprise').length === 5 && ev.find(e => e.kind === 'junction').shape === 'crest' && ev.find(e => e.rec === 'surprise' && e.kind === 'crest' && e.s === 300 && e.route === undefined).needG > 1 &&
+    s.surprises.worstG > 1 && ev.filter(e => e.rec === 'surprise' && e.s === 900).length === 0 &&
+    iv === 's1 s2 l2 s3 l-' && fz.slice(0, 20).every(x => !x) && fz.slice(20).some(x => x) && fz2.every(x => !x) && pw3(200000, 5) === false &&
+    tr.length > 250 && tr.length <= 301 && tr.at(-1)[0] - tr[0][0] <= 30000 && ev.filter(e => e.rec === 'undrivable' && e.kind === 'climb').every(e => e.trail.length > 100) && s.km > 1.9
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
