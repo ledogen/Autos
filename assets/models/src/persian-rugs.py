@@ -50,7 +50,10 @@ C = {
     "red":    (0.40, 0.035, 0.025),
     "navy":   (0.016, 0.026, 0.095),
     "ivory":  (0.78, 0.66, 0.46),
-    "cream":  (0.62, 0.50, 0.32),
+    "camel":  (0.46, 0.31, 0.14),       # Hamadan camel ground: a cream field rendered as paper
+    "madder": (0.20, 0.018, 0.020),     # the motifs: LOW contrast on their field, so the allover
+    "wine":   (0.13, 0.020, 0.035),     # pattern reads as pattern, never as stripes or dashes
+    "tan":    (0.28, 0.16, 0.065),
     "gold":   (0.60, 0.34, 0.055),
     "rust":   (0.48, 0.11, 0.035),
     "teal":   (0.030, 0.12, 0.24),
@@ -63,9 +66,9 @@ AUTHOR = C["ivory"]                        # RugWool's own colour = the lightest
 # One rug per roll: field, main border, guard; seam = angle of the outer flap's lip (deg, from +X
 # round toward +Z in the section), set so each lip faces out where the chase camera sees it.
 ROLLS = [
-    dict(L=2.70, r=0.170, y=0.00,  field="red",   border="navy", guard="ivory", motif="ivory", seam=205, tel=(0.0, 0.05)),   # bottom left: Heriz
-    dict(L=2.62, r=0.165, y=0.05,  field="navy",  border="red",  guard="gold",  motif="gold",  seam=-25, tel=(0.04, 0.0)),   # bottom right: Kashan
-    dict(L=2.76, r=0.150, y=-0.03, field="cream", border="navy", guard="red",   motif="teal",  seam=120, tel=(0.0, 0.0)),   # top: Tabriz
+    dict(L=2.70, r=0.170, y=0.00,  field="red",   border="navy", guard="ivory", motif="madder", seam=205, tel=(0.0, 0.05)),   # bottom left: Heriz
+    dict(L=2.62, r=0.165, y=0.05,  field="navy",  border="red",  guard="gold",  motif="wine",  seam=-25, tel=(0.04, 0.0)),   # bottom right: Kashan
+    dict(L=2.76, r=0.150, y=-0.03, field="camel", border="navy", guard="red",   motif="tan",   seam=120, tel=(0.0, 0.0)),   # top: Hamadan
 ]
 
 MATS = {"RugWool": (AUTHOR, 0.95), "RugFringe": ((0.70, 0.62, 0.46), 1.0)}
@@ -182,14 +185,13 @@ def roll(b, cx, cz, R):
                colour="gap", out=tan0)
 
     # --- end caps: the spiral of layers, each a colour band + a dark gap line; dark hollow core ----
-    layer_cols = [R["border"], R["field"], R["guard"]]
     for end in ends:
         d = end[1]
         for i in range(N):
             p, q = i * step, (i + 1) * step
             b.face([(cx, Ye(end, 0), cz), S(p, y=Ye(end, p)), S(q, y=Ye(end, q))], colour="core", out=(0, d, 0))
         for n in range(TURNS - 1):
-            colour = layer_cols[(TURNS - 2 - n) % 3]      # outermost layer = the border colour
+            colour = R["field"]                   # one rug, so one colour; the dark gap draws the spiral
             for i in range(N):
                 p, q = 2 * math.pi * n + i * step, 2 * math.pi * n + (i + 1) * step
                 mid = GAP * pitch
@@ -208,7 +210,7 @@ def roll(b, cx, cz, R):
             p, q = outer[i], outer[i + 1]
             a, bb = S(p, y=Ye(end, p)), S(q, y=Ye(end, q))
             a2, b2 = S(p, y=Ye(end, p) + d * run, scale=1.03), S(q, y=Ye(end, q) + d * run, scale=1.03)
-            t = S((p + q) / 2, y=Ye(end, (p + q) / 2) + d * tip, scale=1.05)
+            t = S((p + q) / 2, y=Ye(end, (p + q) / 2) + d * tip * (1.0, 0.7, 0.85)[i % 3], scale=1.05)
             a2, b2, t = ((v[0], v[1], max(0.004, v[2] - s)) for v, s in ((a2, sag1), (b2, sag1), (t, sag2)))  # lies on the floor
             b.face([a, bb, b2, a2], "RugFringe", out=rad((p + q) / 2)); b.face([a2, b2, t], "RugFringe", out=rad((p + q) / 2))
 
