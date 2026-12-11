@@ -1464,6 +1464,10 @@ export class RoadMeshSystem {
             // carrying the centerline across a kink (junction-flow stage 3) and simply never drew.
             // Re-attach the parent's hook; pads keep their all-zero aMark and stay unmarked.
             m.onBeforeCompile = this._material.onBeforeCompile
+            // PERF-50: and its cache key. Without it the key was three's default (the hook's source text), so the
+            // same shader compiled as a second program set: 10 programs in one frame at the first junction tile.
+            // polygonOffset is render state, not shader, so the pads share the ribbon's programs.
+            m.customProgramCacheKey = this._material.customProgramCacheKey
             this._junctionMaterial = m
         }
         return this._junctionMaterial

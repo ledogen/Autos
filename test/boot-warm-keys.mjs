@@ -42,6 +42,10 @@ const a = new RoadMeshSystem(sink, null, null, P, 1), b = new RoadMeshSystem(sin
 let disposed = 0
 for (const m of boreMaterials()) m.addEventListener('dispose', () => disposed++)
 check(a._getTunnelMaterial() === b._getTunnelMaterial() && a._getPortalMaterial() === b._getPortalMaterial(), 'bore materials are shared by every RoadMeshSystem')
+// The junction pads' clone of the ribbon material shares the ribbon's programs (it compiled 10 of its own at the
+// first junction tile while its key fell back to three's default, the hook's source text).
+const pl = new THREE.PlaneGeometry()
+check(key(new THREE.Mesh(pl, a._getJunctionMaterial())) === key(new THREE.Mesh(pl, a._material)), 'junction pad material draws the ribbon\'s program')
 a._material = b._material = { dispose () {} }; a.clearAll = b.clearAll = () => {}
 a.dispose(); b.dispose()
 check(disposed === 0, 'RoadMeshSystem.dispose leaves the bore materials alive')
