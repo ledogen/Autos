@@ -15,35 +15,25 @@
 // THREE.Box3 in modelHalf.
 import * as THREE from 'three'
 import { PROP_MODELS } from '../data/prop-models.js'
-import { satSolid } from './poi.js'
+import { satSolid, rectsOverlap } from './poi.js'
 
 export const LANDING_MARGIN_M = 0.3   // m round the chassis: the mirrors, and a body's settle on the seat's 0.3–0.5 m drop
 export const LANDING_REACH_M = 15     // m along the heading the seat may slide (2.5 truck lengths: a road seat stays on its road)
 const LANDING_SIDE_M = 3              // m across it (a lane, not into the ditch)
 const LANDING_STEP_M = 0.5
 
-/** Plan rectangle `{ x, z, hx, hz, yaw }` in the model frame: local x → (cos yaw, −sin yaw), local z → (sin yaw, cos yaw).
- *  Do two overlap? Separating axes. */
-export function rectsOverlap (a, b) {
-  for (const r of [a, b]) {
-    const c = Math.cos(r.yaw), s = Math.sin(r.yaw)
-    for (const [ux, uz] of [[c, -s], [s, c]]) {
-      const reach = (q) => {
-        const qc = Math.cos(q.yaw), qs = Math.sin(q.yaw)
-        return q.hx * Math.abs(qc * ux - qs * uz) + q.hz * Math.abs(qs * ux + qc * uz)
-      }
-      if (Math.abs((a.x - b.x) * ux + (a.z - b.z) * uz) > reach(a) + reach(b)) return false
-    }
-  }
-  return true
-}
+// Plan rectangles here are poi.js's `{ x, z, hw, hd, sn, cs }`, tested by its rectsOverlap (re-exported for the gate).
+export { rectsOverlap }
+
+/** `{ x, z, hw, hd }` at `yaw` → a plan rectangle. */
+const planRect = (x, z, hw, hd, yaw) => ({ x, z, hw, hd, cs: Math.cos(yaw), sn: Math.sin(yaw) })
 
 /** The truck's plan box at a seat. `plan` = physics.js CHASSIS_PROFILE (slabHalfW, noseZ, tailZ: the widest body
  *  point and the bumper faces, body frame, +Z backward); the seat's forward is (−sin h, −cos h), so yaw = heading. */
 export function truckRect (x, z, heading, plan, margin = 0) {
   const cz = (plan.noseZ + plan.tailZ) / 2
-  return { x: x + Math.sin(heading) * cz, z: z + Math.cos(heading) * cz,
-    hx: plan.slabHalfW + margin, hz: (plan.tailZ - plan.noseZ) / 2 + margin, yaw: heading }
+  return planRect(x + Math.sin(heading) * cz, z + Math.cos(heading) * cz,
+    plan.slabHalfW + margin, (plan.tailZ - plan.noseZ) / 2 + margin, heading)
 }
 
 /** The boxes terrain-physics.js PoiPhysics.sync builds for each entry of `list` (markers, their yards' solid things,
@@ -54,7 +44,7 @@ export function solidRects (list, cube, out = []) {
     const ox = q.modelX ?? q.x, oz = q.modelZ ?? q.z
     for (const b of c?.boxes ?? [{ s: c?.size ?? [cube, cube, cube] }]) {
       const bx = b.c?.[0] ?? 0, bz = b.c?.[2] ?? 0
-      out.push({ x: ox + bx * cs + bz * sn, z: oz - bx * sn + bz * cs, hx: b.s[0] / 2, hz: b.s[2] / 2, yaw })
+      out.push({ x: ox + bx * cs + bz * sn, z: oz - bx * sn + bz * cs, hw: b.s[0] / 2, hd: b.s[2] / 2, cs, sn })
     }
   }
   return out
@@ -68,7 +58,7 @@ export function modelHalf (template) {
 }
 
 /** A placed model ({ x, z, yaw }) with plan half extents `half` → its plan rectangle. */
-export const placedRect = (p, half) => ({ x: p.x, z: p.z, hx: half.hx, hz: half.hz, yaw: p.yaw ?? 0 })
+export const placedRect = (p, half) => planRect(p.x, p.z, half.hx, half.hz, p.yaw ?? 0)
 
 /** Placed models (yard satellites, mailboxes, road signs; `yaw`, `key`): a knockable one by its mesh's reach
  *  `halfOf(key)` (it turns into a body right there), a solid one by its collider (poi.js satSolid, what PoiPhysics
@@ -86,10 +76,10 @@ export function propRects (cols, trunkScale = 1, out = []) {
   for (const c of cols) {
     if (c.kind === 'capsule' || c.kind === 'logCapsule') {
       const r = c.radius * c.scale * trunkScale, dx = c.bx - c.ax, dz = c.bz - c.az
-      out.push({ x: (c.ax + c.bx) / 2, z: (c.az + c.bz) / 2, hx: r, hz: Math.hypot(dx, dz) / 2 + r, yaw: Math.atan2(dx, dz) })
+      out.push(planRect((c.ax + c.bx) / 2, (c.az + c.bz) / 2, r, Math.hypot(dx, dz) / 2 + r, Math.atan2(dx, dz)))
     } else if (c.kind === 'mesh') {
       const r = c.radius * c.scale
-      out.push({ x: c.x, z: c.z, hx: r, hz: r, yaw: 0 })
+      out.push({ x: c.x, z: c.z, hw: r, hd: r, cs: 1, sn: 0 })
     }
   }
   return out
@@ -104,7 +94,7 @@ export function propRects (cols, trunkScale = 1, out = []) {
  */
 export function clearLanding (seat, blockers, plan) {
   const { x, z, heading } = seat
-  const near = blockers.filter(b => Math.hypot(b.x - x, b.z - z) < LANDING_REACH_M + 2 * LANDING_SIDE_M + Math.hypot(b.hx, b.hz))
+  const near = blockers.filter(b => Math.hypot(b.x - x, b.z - z) < LANDING_REACH_M + 2 * LANDING_SIDE_M + Math.hypot(b.hw, b.hd))
   const clear = (px, pz) => { const t = truckRect(px, pz, heading, plan, LANDING_MARGIN_M); return !near.some(b => rectsOverlap(t, b)) }
   if (clear(x, z)) return { x, z, heading, moved: false }
   const fx = -Math.sin(heading), fz = -Math.cos(heading)   // forward; right is (−fz, fx)
