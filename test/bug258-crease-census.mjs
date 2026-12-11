@@ -29,6 +29,7 @@ import { RoadSystem } from '../src/road.js'
 import { PoiSystem } from '../src/poi.js'
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const T_DEG = +(process.env.T_DEG ?? 12), EW_N = +(process.env.EW_N ?? 40), NAT_N = +(process.env.NAT_N ?? 12)
 const S = 64, REACH = 50   // earthwork reach from a centerline (FEAT-77 foot 18 m + DEEP_BANK_TOE_EXTRA 18 m, plus slack)
