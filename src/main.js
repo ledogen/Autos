@@ -970,6 +970,7 @@ function applyWorldSeed (v) {
   cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
   _spawnOverride = null
+  _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
