@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Template: an art board</title>
+<!-- An ART BOARD (owner 2026-12-10) is a short deep dive for looking at pictures: an asset, a world shot, a before/after.
+     One to five boards, each a collage of images, with a question under each. Same rules as TEMPLATE.html: name it
+     <TICKET-ID>-<slug>.html, point an owed card at it with "dive": "<TICKET-ID>-<slug>", put images beside it by bare name
+     (JPEG at ~1600 px, a few hundred kB each: this repo is public and the images are committed with git add -f).
+     A board is <div class="board"> of <figure><a href><img></a><figcaption>; class "board small" for many small tiles.
+     The image links open it full size. Keep the prose to a line per board. -->
+<h1>Template: ASSET-NN, the thing</h1>
+<p>One line: what you are looking at and the numbers that matter (tris, size, the reference it was built from).</p>
+
+<h2>1. The model</h2>
+<div class="board">
+  <figure><a href="x-front34.jpg"><img src="x-front34.jpg"></a><figcaption>front three-quarter</figcaption></figure>
+  <figure><a href="x-side.jpg"><img src="x-side.jpg"></a><figcaption>side</figcaption></figure>
+</div>
+<dive-q id="look" options="ships as is | needs changes"></dive-q>
+
+<script src="/dive.js"></script>

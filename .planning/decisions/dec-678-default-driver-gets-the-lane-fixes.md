@@ -1,6 +1,6 @@
 ---
 id: DEC-678
-status: standing
+status: superseded
 decided: 2026-12-10
 area: process
 governs: FEAT-386, BUG-323, src/autopilot.js, test/playtest-bench.mjs, drive-ai, autopilot

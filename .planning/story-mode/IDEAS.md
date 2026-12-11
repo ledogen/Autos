@@ -463,3 +463,18 @@ seeing the list: "keep in scratchpad. not pursuing now". Six candidates, cheapes
 
 Avoid: floating pickups with a glow or a beam; nothing else in the world is marked that way. If found items are ever
 tried, number 1 is small enough to build and delete.
+
+## Story through the gameplay, and the dark morning (owner, 2026-12-10)
+
+Story today lives almost entirely in the tutorial. The owner wants it **sprinkled through the gameplay**, where it
+could really complement the driving, and sees it (with fishing, FEAT-37) as what broadens the appeal past people who
+love driving: "a fun game but really only if you're a driver."
+
+**The dream beat, a surprise:** Billy goes to sleep one night and it is premonitionally spooky. He wakes at 8 a.m.
+and it is still dark. The player is not allowed to go back to sleep. They have to drive somewhere, and arriving plays
+a cool cutscene: Billy talks to a spirit, or to himself from the past, or similar.
+
+Open: how to keep it "not too annoying on replays" if the roguelike stays (a one-time beat per profile? a shorter
+version on later runs?). Touches SM-INV-11 (authored beats only at threshold moments, staged in-world), the doze
+visitations, the Roamer, and the spirits (`spirits-and-pacts.md`). Whether the roguelike stays at all is DESIGN.md
+Open question 11.
