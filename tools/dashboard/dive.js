@@ -19,6 +19,9 @@
     a { color:var(--accent); } code { font:13.5px var(--mono); background:var(--panel2); border-radius:4px; padding:1px 5px; }
     table { border-collapse:collapse; display:block; overflow-x:auto; max-width:100%; } th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
     th { background:var(--panel); } img, svg { max-width:100%; height:auto; } figure { margin:1em 0; } figcaption { color:var(--dim); font-size:13.5px; }
+    .board { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:6px; width:min(96vw,1500px); position:relative; left:50%; transform:translateX(-50%); margin:10px 0; }
+    .board.small { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+    .board figure { margin:0; } .board img { display:block; width:100%; border-radius:4px; } .board figcaption { padding:2px 2px 0; }
     .dive-top { color:var(--dim); font-size:13.5px; display:flex; gap:14px; flex-wrap:wrap; }
     dive-q { display:block; margin:14px 0 22px; padding:12px 14px; background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; }
     dive-q.has { border-left-color:var(--good); }
