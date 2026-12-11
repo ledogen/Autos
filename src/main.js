@@ -52,7 +52,7 @@ window.__props = () => propSystem
 window.__renderer = () => renderer
 import { makeBoomProbe } from './camera-boom.js'
 window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase heading after a freecam exit (R-11)
-import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, syncDebugLive } from './debug.js'
+import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, setDebugSeed, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
 import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, STARTER_TRIM, playKeyOffAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb, setExhaustIr } from './engine-audio.js'
@@ -969,6 +969,7 @@ function applyWorldSeed (v) {
   worldSeed = parseWorldSeed(v)
   cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
+  setDebugSeed(_seedString)   // QUAL-41 MAIN-04: the panel's field names the world being built, not the boot seed
   _spawnOverride = null
   _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
