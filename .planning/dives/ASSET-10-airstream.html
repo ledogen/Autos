@@ -1,42 +1,58 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>ASSET-10: the Airstream trailer</title>
-<h1>ASSET-10: the Airstream trailer</h1>
-<p>1786 tris (budget 1800), 6 flat materials, no textures, 7.6 × 2.5 × 2.9 m from the 2026 Flying Cloud 25FB brochure.
-Blender, headless, six render-and-fix passes. Click any picture for full size.</p>
+<h1>ASSET-10: the Airstream trailer, round 2</h1>
+<p>2378 tris, 7 flat materials, no textures, 7.6 × 2.5 × 2.9 m (sizes from the 2026 Flying Cloud 25FB brochure).
+Built in Blender, headless, with three more render-and-fix passes after your notes. Click any picture for full size.</p>
 
-<h2>1. The model</h2>
+<h2>1. What changed from your notes</h2>
+<ul>
+  <li><b>Split end windows.</b> Each end now has a centre pane between two curved corner panes, with bare aluminium
+  strips (mullions) between them. The rear end is split the same way, smaller. Source: the vintage Airstream three-piece front
+  (1966–80), where an aluminium strip holds each curved corner pane to the centre one
+  (wandrlymagazine.com/replacing-1970s-airstream-window, and the airforums.com threads on front and rear wraparounds).</li>
+  <li><b>Flatter, less pill.</b> The roof crown is flatter, the sides are squarer, and the ends are blunter in plan and in side view.
+  The overall size is unchanged.</li>
+  <li><b>The real propane tanks.</b> The drawn bottles are gone. Two copies of <code>propane-tank.glb</code> stand on a tray on the
+  A-frame, at their own real size (0.31 × 0.46 m, a 20 lb tank), with valves facing outboard.</li>
+  <li><b>Metal a tiny bit darker</b> (0.46 → 0.40 linear grey). The red awning and the door are unchanged, as you asked.</li>
+</ul>
 <div class="board">
-  <figure><a href="ASSET-10-airstream-front34.jpg"><img src="ASSET-10-airstream-front34.jpg"></a><figcaption>front three-quarter: wrap-around glass band, A-frame, two propane tanks</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-rear34.jpg"><img src="ASSET-10-airstream-rear34.jpg"></a><figcaption>rear three-quarter: bumper, tail lights</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-beforeafter.jpg"><img src="ASSET-10-airstream-beforeafter.jpg"></a><figcaption>before (left) and after (right)</figcaption></figure>
+</div>
+
+<h2>2. The model</h2>
+<div class="board">
+  <figure><a href="ASSET-10-airstream-front34.jpg"><img src="ASSET-10-airstream-front34.jpg"></a><figcaption>front three-quarter: split wrap glass, A-frame, two propane-tank models</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-rear34.jpg"><img src="ASSET-10-airstream-rear34.jpg"></a><figcaption>rear three-quarter: split rear glass, bumper, tail lights</figcaption></figure>
   <figure><a href="ASSET-10-airstream-side.jpg"><img src="ASSET-10-airstream-side.jpg"></a><figcaption>curb side: door, rolled awning, tandem axle in a cut-out skirt</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-front.jpg"><img src="ASSET-10-airstream-front.jpg"></a><figcaption>nose on</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-top.jpg"><img src="ASSET-10-airstream-top.jpg"></a><figcaption>top: A/C and vents</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-front.jpg"><img src="ASSET-10-airstream-front.jpg"></a><figcaption>nose on: the centre pane and the two corner panes</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-top.jpg"><img src="ASSET-10-airstream-top.jpg"></a><figcaption>top: the flatter crown, A/C and vents</figcaption></figure>
   <figure><a href="ASSET-10-airstream-scale.jpg"><img src="ASSET-10-airstream-scale.jpg"></a><figcaption>beside trailer-home-a, for scale</figcaption></figure>
 </div>
-<dive-q id="look" options="ships as is | needs changes (say what below)"></dive-q>
+<dive-q id="look2" options="ships as is | needs changes (say what below)"></dive-q>
 
-<h2>2. The polished aluminium</h2>
-<p>The art style allows no textures, so the polish is a light grey with sharp facets that catch the sun. It has no reflection
-map (a sky image the metal would mirror); adding one is a change to the game's renderer, not to the model.</p>
-<dive-q id="metal" options="the flat grey is enough | try a reflection map"></dive-q>
+<h2>3. The triangle budget</h2>
+<p>The ticket's budget is 1800 triangles. The two tank models cost 660 of the new 2378 (330 each), and the split glass
+cost about 20 more. The art style allows 1200–4000 for POI buildings and vehicles. Getting back under 1800 would mean
+a coarser hull, which works against "flatter but still smooth".</p>
+<dive-q id="budget" options="accept 2378 | trim back to 1800"></dive-q>
 
-<h2>3. Two details</h2>
-<p>The rolled awning is a rust-red accent, the only saturated colour on it. The door sits forward of the axles; on a real
-25FB it is aft of them.</p>
-<dive-q id="awning" options="keep the red awning | make it grey | another colour (say which)"></dive-q>
-<dive-q id="door" options="move the door aft, like the real one | leave it"></dive-q>
+<h2>4. The tank size</h2>
+<p>The tank model is a 20 lb exchange tank, 0.46 m tall: your size ruling for ASSET-05. Real Airstreams usually carry two
+30 lb tanks, which are the same diameter but about 0.6 m tall. Stretching the model would distort its collar and valve,
+so it is used as is.</p>
+<dive-q id="tanks" options="keep the 20 lb tanks | want 30 lb tanks (a taller variant of the tank model)"></dive-q>
 
-<h2>4. How it got here</h2>
-<p>The same view after each pass: a seated A-frame, longer domed ends, then the front glass rebuilt as a band laid on the dome.</p>
+<h2>5. How it got here</h2>
+<p>The same view before and after each pass of round 2: split glass, the real tanks, darker metal and a squarer section;
+then blunter ends and a flatter crown; then a tank tray sized to the two tanks.</p>
 <div class="board small">
-  <figure><a href="ASSET-10-airstream-p1.jpg"><img src="ASSET-10-airstream-p1.jpg"></a><figcaption>pass 1</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-p2.jpg"><img src="ASSET-10-airstream-p2.jpg"></a><figcaption>pass 2</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-p3.jpg"><img src="ASSET-10-airstream-p3.jpg"></a><figcaption>pass 3</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-p4.jpg"><img src="ASSET-10-airstream-p4.jpg"></a><figcaption>pass 4</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-p5.jpg"><img src="ASSET-10-airstream-p5.jpg"></a><figcaption>pass 5</figcaption></figure>
-  <figure><a href="ASSET-10-airstream-front34.jpg"><img src="ASSET-10-airstream-front34.jpg"></a><figcaption>final</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-p1.jpg"><img src="ASSET-10-airstream-p1.jpg"></a><figcaption>round 1 final</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-p2.jpg"><img src="ASSET-10-airstream-p2.jpg"></a><figcaption>pass 7</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-p3.jpg"><img src="ASSET-10-airstream-p3.jpg"></a><figcaption>pass 8</figcaption></figure>
+  <figure><a href="ASSET-10-airstream-p4.jpg"><img src="ASSET-10-airstream-p4.jpg"></a><figcaption>pass 9 (final)</figcaption></figure>
 </div>
-<dive-q id="notes"></dive-q>
+<dive-q id="notes2"></dive-q>
 
 <script src="/dive.js"></script>
