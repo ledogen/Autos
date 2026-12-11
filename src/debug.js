@@ -126,7 +126,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // every non-gameplay GPU cost (shadows off, props thinned, fbm off, 720p) for weak machines.
   const _qualityState = { quality: 'Normal' }
   gui.add(_qualityState, 'quality', ['Low', 'Normal', 'High', 'Ultra']).name('Quality').onChange(v => {
-    if (typeof callbacks.applyQuality === 'function') callbacks.applyQuality(v)
+    callbacks.applyQuality?.(v)
     // The tier also sets params.terrainDetailScale (Low = 0 kill-switch), so refresh controllers to
     // reflect the new Detail-scale value wherever it is bound in the panel.
     gui.controllersRecursive().forEach(c => c.updateDisplay())
@@ -671,10 +671,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
     _worldScale.lastK = k
     if (_coarseAmpCtrl) _coarseAmpCtrl.updateDisplay()
     if (_fineAmpCtrl) _fineAmpCtrl.updateDisplay()
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
   terrainFolder.add(params, 'rampEnabled').name('Ramp Visible').onChange(v => {
-    if (typeof callbacks.setRampVisible === 'function') callbacks.setRampVisible(v)
+    callbacks.setRampVisible?.(v)
   })
 
   // World Seed text field (D-13 / SEED-04) — lil-gui renders a plain <input type="text">
@@ -686,14 +686,14 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // setDebugSeed, so it keeps naming the loaded world after boot too.
   const _seedState = { seed: options.initialSeed ?? '' }
   _seedCtrl = terrainFolder.add(_seedState, 'seed').name('World Seed').onFinishChange(v => {
-    if (typeof callbacks.changeSeed === 'function') callbacks.changeSeed(v)
+    callbacks.changeSeed?.(v)
   })
 
   // ── Coarse Layer sub-folder (ridged-multifractal — TERR-01, D-08 ranges) ────────────────
   // All sliders fire rebuildTerrainFull (Path B) — shape changes require Worker re-init.
   const coarseFolder = terrainFolder.addFolder('Coarse Layer')
   _coarseAmpCtrl = coarseFolder.add(params, 'coarseAmplitude', 50, 500, 10).name('Amplitude (m)').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
   // Coarse frequency exposed in cycles per kilometer (friendlier than the raw 1/m param).
   // Display value = coarseFreq * 1000; converted back to the 1/m value the height math uses.
@@ -701,31 +701,31 @@ export function initDebug (params, callbacks = {}, options = {}) {
   const _coarseFreqKm = { freq: params.coarseFreq * 1000 }
   coarseFolder.add(_coarseFreqKm, 'freq', 0.1, 1.0, 0.05).name('Frequency (1/km)').onChange(v => {
     params.coarseFreq = v / 1000
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
   coarseFolder.add(params, 'coarseOctaves', 1, 6, 1).name('Octaves').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
   coarseFolder.add(params, 'ridgeSharpness', 1.0, 4.0, 0.1).name('Ridge Sharpness').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
 
   // ── Fine Layer sub-folder (FBM suspension texture — TERR-02, D-10) ────────────────────
   const fineFolder = terrainFolder.addFolder('Fine Layer')
   _fineAmpCtrl = fineFolder.add(params, 'fineAmplitude', 0, 10, 0.1).name('Amplitude (m)').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
   fineFolder.add(params, 'fineFreq', 0.01, 0.2, 0.005).name('Frequency (1/m)').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
 
   // ── Regional Modulator sub-folder (valley/hillside roughness — TERR-03) ──────────────
   const regionalFolder = terrainFolder.addFolder('Regional Modulator')
   regionalFolder.add(params, 'regionalStrength', 0, 2, 0.05).name('Strength (0=uniform, 1=full)').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
   regionalFolder.add(params, 'regionalScale', 250, 2500, 50).name('Scale (m)').onChange(() => {
-    if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull()
+    callbacks.rebuildTerrainFull?.()
   })
 
   // ── Terrain Look (FEAT-05) — alpine biome palette + procedural fbm detail ──────
@@ -736,8 +736,8 @@ export function initDebug (params, callbacks = {}, options = {}) {
   //    updates the shared terrain + road materials live, no rebuild.
   // terrainDetailScale=0 is the PERF-05 GPU kill-switch (disables all per-pixel fbm).
   const lookFolder = terrainFolder.addFolder('Terrain Look (alpine)')
-  const _recolor = () => { if (typeof callbacks.rebuildTerrain === 'function') callbacks.rebuildTerrain() }
-  const _setU = (n, v) => { if (typeof callbacks.setTerrainUniform === 'function') callbacks.setTerrainUniform(n, v) }
+  const _recolor = () => { callbacks.rebuildTerrain?.() }
+  const _setU = (n, v) => { callbacks.setTerrainUniform?.(n, v) }
   lookFolder.addColor(params, 'terrainGrassColor').name('Fertile color').onChange(_recolor)
   lookFolder.addColor(params, 'terrainMeadowColor').name('Meadow color').onChange(_recolor)
   lookFolder.addColor(params, 'terrainDirtColor').name('Dirt color').onChange(_recolor)
@@ -790,7 +790,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // fire the FULL Path-B rebuild (Worker re-init + water + chunks) — same contract as the
   // Coarse Layer sliders. onFinishChange (not onChange): a full rebuild per keystroke hurts.
   const waterFolder = gui.addFolder('Water')
-  const _waterRebuild = () => { if (typeof callbacks.rebuildTerrainFull === 'function') callbacks.rebuildTerrainFull() }
+  const _waterRebuild = () => { callbacks.rebuildTerrainFull?.() }
   waterFolder.add(params.water, 'streamKeepFraction', 0, 1, 0.05).name('Stream keep fraction').onFinishChange(_waterRebuild)
   waterFolder.add(params.water, 'saddleMinDrop', 5, 60, 1).name('Stream min drop (m)').onFinishChange(_waterRebuild)
   waterFolder.add(params.water, 'meanderStrength', 0, 2, 0.05).name('Meander strength').onFinishChange(_waterRebuild)
@@ -819,7 +819,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Every road slider binds directly to the live `params` object and fires onRoadParamChange, so
   // main.js invalidates + re-streams the network against the edited value (D-03 deterministic
   // re-route). There is ONE road system. (The Show Road Splines toggle was deleted, QUAL-40 ROAD-03.)
-  const fireRoadParam = () => { if (typeof callbacks.onRoadParamChange === 'function') callbacks.onRoadParamChange() }
+  const fireRoadParam = () => { callbacks.onRoadParamChange?.() }
   // ── Topology (which nodes exist, which pairs connect) — SURVIVES router v2 ────────────────
   // Blue-noise sites + Urquhart + the degree cap. FEAT-68 deleted the crossing/clearance culls
   // (they removed 11-21 good edges per seed while preventing zero real crossings), so what is
@@ -928,7 +928,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   //   roadFillSlope:       1.5–5 H:V (default 3.0, step 0.1 — D-08)
   //   roadShoulderWidth:   1–6 m (default 2.5, step 0.5 — D-05)
   //   roadCliffSlopeLo/Hi: slope thresholds for cliff shading (D-11)
-  const fireSurface = () => { if (typeof callbacks.onRoadSurfaceChange === 'function') callbacks.onRoadSurfaceChange() }
+  const fireSurface = () => { callbacks.onRoadSurfaceChange?.() }
   const surfaceFolder = roadFolder.addFolder('Road Surface')
   surfaceFolder.add(params, 'roadWidth',          6,   14,    0.5).name('Road Width (m)').onChange(() => {
     // Keep roadHalfWidth derived field in sync (hot path avoids division)

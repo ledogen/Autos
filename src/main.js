@@ -8190,9 +8190,6 @@ document.getElementById('cp-item')?.addEventListener('click', (e) => { inventory
 document.getElementById('cp-hours')?.addEventListener('input', _syncSleepRow)
 document.getElementById('mp-count')?.addEventListener('input', () => _renderMissionUI())   // FEAT-114
 
-/** Write `html` into `el` only when it differs from what this call last wrote, so a 10 Hz repaint of unchanged content keeps
- *  the hover / focus on the nodes inside (FEAT-342: the job card's expand boxes). A caller that writes `el` another way resets `el._h`. */
-function _setHtml (el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html } }
 
 /** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
 const _STORY_BAND = 'story mode'
@@ -8269,9 +8266,9 @@ function _renderMissionUI () {
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-map', false)   // DEC-573: the offer shows it (below)
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
-  // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _setHtml).
-  if (m.state !== 'offer') { body._h = null; _setHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
-  _setHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
+  // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _hudHtml).
+  if (m.state !== 'offer') { body._html = null; _hudHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
+  _hudHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
 
   // FEAT-113: a job past its deadline reads the same in every on-job state — park and sign it off.
   const expired = m.isOnJob() && !!m.mission?.expired
@@ -8307,8 +8304,8 @@ function _renderMissionUI () {
       // FEAT-342: the Roamer job card (DEC-554). Written only when it changed: the 10 Hz poll re-runs this, and a rewrite drops hover.
       const notes = card ? (card.verdict ? `<div class="mp-verdict mp-${card.verdict.level}">${_esc(card.verdict.text)}</div>` : '')
           + (_padWarning(m.offer) ? `<div class="mp-verdict mp-warning">${_esc(_padWarning(m.offer))}</div>` : '') : ''   // FEAT-116 (DEC-514)
-      _setHtml(panel.querySelector('.mp-title'), card ? _jobBand(card.family, card.badge) : _STORY_BAND)
-      _setHtml(body, card ? _jobCardHtml(card, notes)
+      _hudHtml(panel.querySelector('.mp-title'), card ? _jobBand(card.family, card.badge) : _STORY_BAND)
+      _hudHtml(body, card ? _jobCardHtml(card, notes)
         : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`
         // FEAT-46: a POI job does NOT move you — you are already parked at the marker, and claiming
         // otherwise would have the panel lying about the one thing the player is about to feel. The
@@ -8391,7 +8388,7 @@ function _renderMissionUI () {
         break
       }
       if (r.abandoned) {
-        _setHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
+        _hudHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
         const site = m.mission?.targets ? _siteCount(m.mission) : null   // DEC-403: the count its shares paid for
         body.innerHTML = _abandonedCard(r, site ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>` : '')
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', !m.mission?.fromPoi)
@@ -8525,7 +8522,7 @@ function _renderPaperUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const p = paperRouteSystem
   const show = (el, on, disp = 'block') => { if (el) el.style.display = on ? disp : 'none' }
-  if (p.state !== 'offer') _setHtml(panel.querySelector('.mp-title'), 'the paper route')   // FEAT-342: the offer's band is set below
+  if (p.state !== 'offer') _hudHtml(panel.querySelector('.mp-title'), 'the paper route')   // FEAT-342: the offer's band is set below
   const km = formatDistance
 
   // FEAT-113: past Larry's deadline the round reads the same in staging and running.
@@ -8562,7 +8559,7 @@ function _renderPaperUI () {
         card.rows.push({ label: 'Deed', value: '1 if B or better · 1/2 at C' })
         // BUG-163 (owner, 2026-11-14, "keep the ladder, say it on the card"): FEAT-141's climb, in his words, while a
         // bigger route is still locked.
-        _setHtml(panel.querySelector('.mp-title'), _jobBand('papers', 'P'))
+        _hudHtml(panel.querySelector('.mp-title'), _jobBand('papers', 'P'))
         body.innerHTML = _jobCardHtml(card, p.sizes().length < PAPER_PARAMS.tiers.length
           ? '<div class="jc-flavor">&ldquo;I&rsquo;ll expand the route if you finish with a rank of B or better&rdquo;</div>' : '')
       }
@@ -8654,7 +8651,7 @@ function _renderPaperUI () {
   if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
   const pm = document.getElementById('pp-map')
   if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
-  if (dec) { _setHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
+  if (dec) { _hudHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
 }
 
 document.getElementById('pp-accept')?.addEventListener('click', () => {
@@ -8783,7 +8780,7 @@ function _updateJobBlock () {
   // rewrite of the whole sheet would drop the hover on its expand boxes).
   const sheet = document.getElementById('jb-sheet')
   const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
-  _setHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
+  _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)}</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job</span></div>`)
   _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
 }
