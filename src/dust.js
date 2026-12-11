@@ -316,25 +316,13 @@ export class DustSystem {
   /** Show/hide the dust sheet (FEAT-31 testing-lab teardown — visibility only). */
   setVisible (visible) { this._mesh.visible = visible }
 
-  /** Grab the next pool slot (oldest is overwritten when the pool is saturated). */
-  _alloc () {
-    for (let n = 0; n < POOL_SIZE; n++) {
-      const idx = (this._cursor + n) % POOL_SIZE
-      if (!this._p[idx].active) { this._cursor = (idx + 1) % POOL_SIZE; return this._p[idx] }
-    }
-    // Saturated — steal the round-robin slot so heavy emission still cycles.
-    const idx = this._cursor
-    this._cursor = (idx + 1) % POOL_SIZE
-    return this._p[idx]
-  }
-
   /**
    * Spawn one opaque grain lifted (not flung) by the rolling tire. Ballistic and short-lived:
    * a small hop up and a small drift out the back, then it lands and is gone.
    * @param {number} rgtX,rgtZ  world-space unit vector along the wheel's lateral (body +X) axis
    */
   _spawnGrit (x, groundY, z, intensity, backX, backZ, rgtX, rgtZ, opacityScale) {
-    const part = this._alloc()
+    const part = allocSlot(this)
     const p = this._params
 
     this._dustColor.set(p.dustColor ?? 0xc9b79a)
@@ -371,7 +359,7 @@ export class DustSystem {
   }
 
   _spawn (x, y, z, intensity, slipV, backX, backZ, opacityScale) {
-    const part = this._alloc()
+    const part = allocSlot(this)
     const p = this._params
 
     part.kind = KIND_PUFF
@@ -460,29 +448,11 @@ export class DustSystem {
       col[j3] = part.r; col[j3 + 1] = part.g; col[j3 + 2] = part.b
       n++
     }
-    this._mesh.geometry.instanceCount = n
-    // Hidden (testing lab) → no upload: three clears updateRanges only when it uploads, and it never
-    // uploads an invisible mesh, so the ranges would pile up until the lab exits. The first visible
-    // frame re-packs every live particle from scratch anyway.
-    if (n > 0 && this._mesh.visible) {
-      for (const a of this._attrs) {
-        a.addUpdateRange(0, n * a.itemSize)
-        a.needsUpdate = true
-      }
-    }
+    uploadPacked(this._mesh, this._attrs, n)
   }
 
-  /**
-   * Push the day/night irradiance multiplier (SkySystem.particleLight) into the shader. Called once
-   * per render frame from main.js — these billboards are unlit, so this is their only light source.
-   * @param {THREE.Color} c — linear RGB multiplier; 1,1,1 is the authored daylight look.
-   * @param {number} alpha — opacity multiplier for the same reason (see the shader note).
-   */
-  setLight (c, alpha) {
-    const u = this._mesh.material.uniforms
-    u.uLight.value.copy(c)
-    u.uLightA.value = alpha
-  }
+  /** Day/night light (see setParticleLight). */
+  setLight (c, alpha) { setParticleLight(this._mesh, c, alpha) }
 
   /**
    * Advance + emit. Call once per render frame, after syncMeshesToState so vehicleState
@@ -546,22 +516,9 @@ export class DustSystem {
     const rgtX = 1 - 2 * (q.y * q.y + q.z * q.z)
     const rgtZ = 2 * (q.x * q.z - q.y * q.w)
 
-    // Wheel local offsets (body space) — same geometry as main.js wheelLocalOffsets,
-    // recomputed here so dust.js stays import-light. Y uses the level-stance hub height;
-    // the body quaternion rotates it for pitch/roll, which is plenty for a stylized spawn.
-    const L = params.wheelbase
-    const wF = params.weightFront, wR = params.weightRear
-    const tF = params.trackFront / 2, tR = params.trackRear / 2
-    const hubY = params.wheelRadius - params.cgHeight
-
     for (let i = 0; i < 4; i++) {
       const isFront = i < 2
-      const isLeft = i === 0 || i === 2
-      const lx = isLeft ? -(isFront ? tF : tR) : (isFront ? tF : tR)
-      const lz = isFront ? -(L * wR) : (L * wF)
-
-      // Rotate (lx, hubY, lz) by body quaternion into world.
-      const r = rotateByQuat(lx, hubY, lz, vehicleState.quaternion)
+      const r = wheelHubOffset(i, params, q)
       const wx = px + r.x, wy = py + r.y, wz = pz + r.z
 
       const groundY = groundYAt ? groundYAt(wx, wz) : 0
@@ -628,6 +585,59 @@ export function rotateByQuat (x, y, z, q) {
   _qv.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z
   _qv.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x
   return _qv
+}
+
+// ── Shared by dust, smoke and dirt-spray (QUAL-40 WORLD-04) ──────────────────────────────────
+
+// Wheel i's hub (0 FL, 1 FR, 2 RL, 3 RR), body-local → rotated into world, relative to the body
+// origin: add vehicleState.position for the world point. Same geometry as main.js
+// wheelLocalOffsets, recomputed here so the particle modules stay import-light. Y is the
+// level-stance hub height; the quaternion carries pitch/roll, plenty for a stylized spawn.
+// Returns rotateByQuat's scratch object: read it before rotating again.
+export function wheelHubOffset (i, params, q) {
+  const isFront = i < 2
+  const isLeft = i === 0 || i === 2
+  const tF = params.trackFront / 2, tR = params.trackRear / 2
+  const lx = isLeft ? -(isFront ? tF : tR) : (isFront ? tF : tR)
+  const lz = isFront ? -(params.wheelbase * params.weightRear) : (params.wheelbase * params.weightFront)
+  return rotateByQuat(lx, params.wheelRadius - params.cgHeight, lz, q)
+}
+
+// Grab the next pool slot after `sys._cursor` (round-robin over `sys._p`). Saturated: steal the
+// cursor's slot (the oldest is overwritten) so heavy emission still cycles.
+export function allocSlot (sys) {
+  const p = sys._p, N = p.length
+  for (let n = 0; n < N; n++) {
+    const idx = (sys._cursor + n) % N
+    if (!p[idx].active) { sys._cursor = (idx + 1) % N; return p[idx] }
+  }
+  const idx = sys._cursor
+  sys._cursor = (idx + 1) % N
+  return p[idx]
+}
+
+// Tail of every _pack(): draw the first n packed instances and upload only that prefix.
+// Hidden (testing lab) → no upload: three clears updateRanges only when it uploads, and it never
+// uploads an invisible mesh, so the ranges would pile up until the lab exits. The first visible
+// frame re-packs every live particle from scratch anyway.
+export function uploadPacked (mesh, attrs, n) {
+  mesh.geometry.instanceCount = n
+  if (n > 0 && mesh.visible) {
+    for (const a of attrs) {
+      a.addUpdateRange(0, n * a.itemSize)
+      a.needsUpdate = true
+    }
+  }
+}
+
+// Push the day/night irradiance multiplier (SkySystem.particleLight) into a billboard shader. Called
+// once per render frame from main.js — these billboards are unlit, so this is their only light source.
+// c: linear RGB multiplier (1,1,1 = the authored daylight look); alpha: opacity multiplier for the
+// same reason (see the shader note).
+export function setParticleLight (mesh, c, alpha) {
+  const u = mesh.material.uniforms
+  u.uLight.value.copy(c)
+  u.uLightA.value = alpha
 }
 
 // Any wheel sliding fast enough to kick dust even at a standstill (e.g. brake-stand wheelspin).
