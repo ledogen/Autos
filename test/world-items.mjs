@@ -73,6 +73,8 @@ restoreWorldItems(null)
 check('a new run starts with nothing on the ground', runWorldItems.items.length === 0)
 restoreWorldItems(saved.worldItems)
 check('a save brings the drop back where it lay', runWorldItems.items.length === 1 && runWorldItems.items[0].entry.cond === 0.9 && runWorldItems.items[0].q[2] === 0.3826834)
+restoreWorldItems([{ entry: { id: 'rottenBurger', n: 2 }, x: 0, y: 0, z: 0 }])
+check('FEAT-387 (DEC-680): a pre-DEC-680 drop of a rotten twin loads as rottenFood', runWorldItems.items[0].entry.id === 'rottenFood' && runWorldItems.items[0].entry.n === 2)
 
 // 5. reach from the outline: a truck at the origin facing −Z, tail 2.54 m back, nose 2.17 m on, 0.83 m half width
 restoreWorldItems(null)
