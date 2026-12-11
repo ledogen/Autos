@@ -19,6 +19,7 @@
 
 import * as THREE from 'three'
 import { makeCobbleTextures } from './stone-texture.js'   // FEAT-25: procedural riverbed cobble
+import { perfEvent } from './perf.js'
 
 // The cobble maps are world-independent (fixed seed) — baked once per page and shared by every
 // WaterRenderer a reseed builds, so they are never disposed (S-39: was a re-bake per reseed).
@@ -80,6 +81,21 @@ export function buildPondMesh(pond, material, segments = 48) {
 // Returns { spans, ground, roadW } or null. `ground` holds the three probe heights h per centerline
 // point (−w, 0, +w; NaN where a point was not probed) and `roadW` their road-carve blends, so the bed
 // reuses them instead of re-sampling.
+// The ONLY way the window reaches a ribbon: a point outside the bbox grown by the stream's widest half-width.
+const outOfWindow = (p, bbox, pad) => p.x < bbox.minX - pad || p.x > bbox.maxX + pad || p.z < bbox.minZ - pad || p.z > bbox.maxZ + pad
+
+/** PERF-50 (QUAL-40 WORLD-01): the stream's in/out-of-window pattern (the indices where outOfWindow flips). A ribbon is a
+ *  pure function of it (plus the road surface), so two windows with the same signature build identical geometry. */
+export function streamWindowSig(stream, bbox) {
+    const pad = stream.maxWidth ?? stream.width, pts = stream.points
+    let sig = '', prev = null
+    for (let i = 0; i < pts.length; i++) {
+        const out = outOfWindow(pts[i], bbox, pad)
+        if (out !== prev) { sig += (out ? 'o' : 'i') + i; prev = out }
+    }
+    return sig
+}
+
 export function computeStreamSpans(stream, surfaceLift, bbox, surfaceAt) {
     const pts = stream.points
     if (pts.length < 2) return null
@@ -95,8 +111,7 @@ export function computeStreamSpans(stream, surfaceLift, bbox, surfaceAt) {
     const STAND_SLACK = 0.25   // m — composition tolerance above the honest waterDepth stand
     const ACTIVE = 0, OUT_WINDOW = 1, OVER_ROAD = 2
     const classify = (p, i) => {
-        if (bbox && (p.x < bbox.minX - pad || p.x > bbox.maxX + pad ||
-                     p.z < bbox.minZ - pad || p.z > bbox.maxZ + pad)) return OUT_WINDOW
+        if (bbox && outOfWindow(p, bbox, pad)) return OUT_WINDOW
         if (surfaceAt) {
             const waterY = p.y + surfaceLift
             const ceiling = stream.waterDepth + STAND_SLACK
@@ -319,6 +334,7 @@ export class WaterRenderer {
         })
         this._meshes = new Map()   // feature key -> mesh (dedup / reuse); bed ribbons keyed "<key>|bed"
         this._winKey = ''          // BUG-32: chunk-quantized clip window of the current stream meshes
+        this._surfaceRev = null    // the road-surface revision the stream meshes were built against
         this._contentGen = -1      // PERF-19.1: water content-generation stamp at the last sync
         this._surfaceAt = opts.surfaceAt ?? null   // BUG-33: (x, z) → { h: composed surface, blendW: road-carve blend }
     }
@@ -338,17 +354,20 @@ export class WaterRenderer {
      */
     sync(minX, minZ, maxX, maxZ, surfaceRev = 0) {
         const winKey = `${Math.floor(minX / 64)},${Math.floor(minZ / 64)},${Math.floor(maxX / 64)},${Math.floor(maxZ / 64)}|${surfaceRev}`
+        const moved = winKey !== this._winKey
         // PERF-19.1: early-out when neither the quantized window (+ road revision) nor the water
         // system's discovered content changed since the last sync — the pond/stream enumeration
         // and mesh reconciliation below would reproduce exactly the meshes already present.
         const contentGen = this.water.contentGeneration()
         if (winKey === this._winKey && contentGen === this._contentGen) return
         this._contentGen = contentGen
-        if (winKey !== this._winKey) {
-            this._winKey = winKey
-            for (const [key, mesh] of this._meshes) {
-                // BUG-32: both the water ribbon ('stream') and the FEAT-25 cobble bed ('bed') are
-                // window-CLIPPED, so both rebuild on a window-key change. Ponds are window-invariant.
+        if (moved) {
+            // BUG-32: both the water ribbon ('stream') and the FEAT-25 cobble bed ('bed') are window-CLIPPED. A new
+            // road surface rebuilds them all; a window move only those whose window signature changed (PERF-50: a
+            // stream wholly inside the window is never rebuilt while driving). Ponds are window-invariant.
+            const revChanged = surfaceRev !== this._surfaceRev
+            this._winKey = winKey; this._surfaceRev = surfaceRev
+            if (revChanged) for (const [key, mesh] of this._meshes) {
                 const kind = mesh.userData.water.kind
                 if (kind === 'stream' || kind === 'bed') {
                     this.group.remove(mesh); mesh.geometry.dispose(); this._meshes.delete(key)
@@ -370,16 +389,22 @@ export class WaterRenderer {
             // dispose/reuse lifecycle. Same spans as the water → never shows where water is suppressed.
             const bedKey = st.key + '|bed'
             wanted.add(bedKey)
+            const win = streamWindowSig(st, bbox)
+            if (moved) for (const k of [st.key, bedKey]) {
+                const m = this._meshes.get(k)
+                if (m && m.userData.water.win !== win) { this.group.remove(m); m.geometry.dispose(); this._meshes.delete(k) }
+            }
             const needWater = !this._meshes.has(st.key), needBed = !this._meshes.has(bedKey)
             if (!needWater && !needBed) continue
+            perfEvent('water.ribbon')   // PERF-50: commit point — a stream's ribbon/bed (re)builds on this frame
             const sp = streamSpans(st, bbox, this._surfaceAt)   // once, for both
             if (needWater) {
                 const m = buildStreamMesh(st, this.material, bbox, this._surfaceAt, sp)
-                if (m) { this._meshes.set(st.key, m); this.group.add(m) }
+                if (m) { m.userData.water.win = win; this._meshes.set(st.key, m); this.group.add(m) }
             }
             if (needBed) {
                 const bm = buildStreamBedMesh(st, this.bedMaterial, bbox, this._surfaceAt, sp)
-                if (bm) { this._meshes.set(bedKey, bm); this.group.add(bm) }
+                if (bm) { bm.userData.water.win = win; this._meshes.set(bedKey, bm); this.group.add(bm) }
             }
         }
         for (const [key, mesh] of this._meshes) {

@@ -11320,7 +11320,6 @@ function loop (t) {
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
     // whole tutorial, as wear does (DEC-151) — mom's packed lunches (fresh 24 h) must still be there at the next
     // morning's breakfast, 24 h after the firing.
-    inventorySystem.tick(daySystem.clockH(), _inTutorial())
     if (!vehicleState.parked && !_mapHold && _parkSpend.size) _flushParkSpend()
     if (missionSystem?.isActive()) {
       missionSystem.update(PHYSICS_DT)
@@ -11378,7 +11377,7 @@ function loop (t) {
     if (damageModel.popped.length) { damageModel.drainPops(); playTireBlowout(); padHit('blowout'); noteHit(0.8) }
     // FEAT-120: the contact one-shots read the same per-step peaks the damage step just priced.
     stepContactAudio(vehicleState, RANGER_PARAMS._tireFz, PHYSICS_DT)
-    stepPadRumble(vehicleState, RANGER_PARAMS, damageModel.flat, _looseSurfaceFactorAt(vehicleState.position.x, vehicleState.position.z), PHYSICS_DT)   // FEAT-247 / BUG-206: slip, a jolt, loose-surface texture, a flat, a bent wheel
+    if (pad.present) stepPadRumble(vehicleState, RANGER_PARAMS, damageModel.flat, _looseSurfaceFactorAt(vehicleState.position.x, vehicleState.position.z), PHYSICS_DT)   // FEAT-247 / BUG-206: slip, a jolt, loose-surface texture, a flat, a bent wheel
     // FEAT-126: a shift forced with the clutch in grinds, and is a damage event in its own right. Its
     // 2 % wear is under the damage screen's per-sample drop threshold, so it raises the alert here,
     // like a landed impact does below.
@@ -11472,7 +11471,6 @@ function loop (t) {
   // near-boundary pulse runs at a rate a 10 Hz poll would stutter).
   _updateRankTimer()
   _updateJobDue()
-  _updateJobPromise()   // R-17: the reward / deed lines, colored live
 
   // FEAT-22: water submersion flag — CG vs the local water surface (pond plane). Once per render
   // frame (not per physics substep): v1 only SETS the flag; nothing in stepPhysics consumes it yet.
@@ -11889,6 +11887,7 @@ function loop (t) {
   const _hudNow = performance.now()
   if (_hudNow - _lastHudWrite >= 100) {
     _lastHudWrite = _hudNow
+    inventorySystem.tick(daySystem.clockH(), _inTutorial())   // PERF-56 MAIN-06: delta-based, so 10 Hz ages the same hours (was per physics step)
 
     if (_labActive) _renderLabUI()
     // FEAT-62: the countdown digit and the clock are live values; the far columns settle onto the
@@ -11946,6 +11945,7 @@ function loop (t) {
     // or the current job, so the SM-INV-3 running surface above stays clean.
     _syncRules()   // FEAT-296: the rules in play follow the run (Classic outside it and in its tutorial)
     _renderRunHud()
+    _updateJobPromise()   // R-17: the reward / deed lines (PERF-56 MAIN-04: the line changes once a second; 10 Hz)
     _checkEdge()   // FEAT-154: past the barricades, fade and come back in
     _updateBarricades()   // …and the rows near the truck are loose bodies
     _updateOrnaments()    // FEAT-149: so are the lawn ornaments
