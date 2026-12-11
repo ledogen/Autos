@@ -1,7 +1,7 @@
 ---
 id: FEAT-387
 type: feature
-status: open
+status: done
 severity: minor
 opened: 2026-12-10
 source: owner inbox 20261211051424-12ry
@@ -43,3 +43,6 @@ Today (FEAT-306 / DEC-448) each food has a twin `rotten<Id>` with its own thumbn
   Mass: one fixed 0.3 kg a unit, the foods' median (0.1 to 0.9 kg; the 2 kg groceries bag is the outlier, 1.7 kg off on a ~1.7 t truck).
   Migration: `itemIdNow()` maps any `rotten<Id>` to rottenFood in inventory restore (merged into one entry), world drops, and save-from-log's base; run-log-summary's /^rotten/ already reads both.
   Thumbnail: borrows `groceries.png` (dist-assets wants a file). Gates: inventory + world-items carry new checks; smoke freshBar edited, not run (DEC-630).
+
+## Resolution
+2026-12-11: landed on main 1bf47a09 (merge of land/feat-387-rotten-food); the bin-bag model and thumbnail wired c7230669. Main-check: 75 gates green, pad ALL OK; smoke's only failure is BUG-325 (pre-existing).

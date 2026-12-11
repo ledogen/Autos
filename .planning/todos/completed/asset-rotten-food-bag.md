@@ -1,7 +1,7 @@
 ---
 id: ASSET-96
 type: asset
-status: open
+status: done
 severity: minor
 opened: 2026-12-10
 source: owner, owed card feat387-thumb (2026-12-11 06:50 UTC)
@@ -53,3 +53,6 @@ Owner: "model a "rotten food" item its just a small round garbage bag tied at th
 - 2026-12-10: built in items.py, headless Blender. 486 tris, 1 material (BinBag), 0.254 x 0.243 x 0.272 m (H), base-seated.
   3 passes: ears from thin horns to wide floppy lobes, a lumpy knot not a hex nut, uneven pleats + sag. Load check
   (node GLTFLoader.parse) PASS, windings 296/296 rays front-face; gates dist-assets + model-palette green.
+
+## Resolution
+2026-12-11: the .glb shipped 23d973d3; wired into data/items.js + data/prop-models.js c7230669.

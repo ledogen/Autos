@@ -1,7 +1,7 @@
 ---
 id: FEAT-389
 type: feature
-status: open
+status: done
 severity: minor
 opened: 2026-12-10
 source: owner inbox 20261211055045-ehza, 20261211055143-24d0
@@ -35,3 +35,6 @@ starts hidden and shows only while the debug panel is open, in free roam as in s
 
 ## Log
 - 2026-12-10: built by the orchestrator.
+
+## Resolution
+2026-12-11: landed on main adaa05b2. Smoke PASS, pad ALL OK.
