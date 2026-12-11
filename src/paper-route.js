@@ -185,7 +185,7 @@ export function tipPerPaper (par, customers, payTier = 1, P = PAPER_PARAMS) {
  * @param {number}   customers   how many people were on the route
  * @param {number}   elapsed     seconds taken
  * @param {number}   par         seconds the tour is worth (computePar over the whole tour — ONE par)
- * @param {number}   payTier     economy.js terms().payTier — dayTier × regionTier, frozen at accept
+ * @param {number}   payTier     economy.js terms().payTier — frozen at accept
  *                               with the rest of the terms (renamed from `dayTier` 2026-08-17 when
  *                               the region multiplier landed; it is no longer the day alone)
  * @returns {{coverage,meanAccuracy,effDeliveries,score,letter,perPaper,timeMoney,base,tip,spot,payout,total,complete}}

@@ -51,7 +51,7 @@ import {
 import { rngFor, routeRngFor, lineSource, lineDest } from './requisition.js'   // INFRA-19: shared with poi.js's camp choice
 import { rolledCount } from './demolition-count.js'   // FEAT-256: the count a demolition card names
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
-import { basePay, payRange, regionTier, formatMoney, rankTable, fragileLines } from './economy.js'
+import { basePay, payRange, formatMoney, rankTable, fragileLines } from './economy.js'
 import { DAY_PARAMS } from './day-params.js'
 import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
 
@@ -839,7 +839,7 @@ export class OfferBoard {
         const sp = offer._spec
         if (!sp?.bonus) return
         sp.rawBonus ??= sp.bonus   // idempotent: a re-plan of a kept spec starts from the giver's rolled item
-        const top = m?.par > 0 ? payRange(m.par, regionTier(this._region), sp.payMult, (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)).max : 0
+        const top = m?.par > 0 ? payRange(m.par, 1, sp.payMult, (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)).max : 0
         const give = (pick) => {   // DEC-204: the same draw, re-picked inside the price window; the gate never moves
             const reward = windowPick(pick.at, pick.u, top)
             return { rewardId: reward.id, name: reward.name, gate: sp.rawBonus.gate, ...(reward.dineIn && { dineIn: true }) }

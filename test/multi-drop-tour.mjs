@@ -24,7 +24,7 @@ import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
 import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
 import { planTourJob, roadOrigin, RR_PARAMS } from '../src/paper-route.js'
 import { computePar } from '../src/par.js'
-import { basePay, splitPayout, regionTier } from '../src/economy.js'
+import { basePay, splitPayout } from '../src/economy.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
@@ -70,7 +70,7 @@ for (const s of SEEDS) {
     const car = { x: 0, z: 0, speed: 0 }
     let settles = 0
     const mk = () => new MissionSystem({ getRoad: () => W.road, getCar: () => car, getSeed: () => W.seed, getRegion: () => W.region,
-        getTerms: () => ({ day: 1, dayTier: 1, payTier: regionTier(1), thresholds: undefined }),
+        getTerms: () => ({ day: 1, dayTier: 1, payTier: 1, thresholds: undefined }),
         teleport () {}, setMapOpen () {}, onChange () {}, onSettle: () => { settles++; return null } })
     const ms = mk(), old = mk()
     old._tourOf = () => null   // the order before FEAT-291: greedy nearest-next from the giver (joinLegs)
@@ -100,7 +100,7 @@ for (const s of SEEDS) {
         const best = stops.every(Boolean) ? bruteM(W, giver, stops) : tourM
         if (!(Math.abs(tourM - best) <= 1)) bad.brute.push(`${o.id} ${tourM.toFixed(0)} vs ${best.toFixed(0)}`)
         if (Math.abs(m.par - computePar(m.segments).time) > 1e-9) bad.par.push(o.id)
-        const tier = regionTier(1), mult = m.payMult ?? 1
+        const tier = 1, mult = m.payMult ?? 1
         rows.push({ seed: s, offer: o.id, thing: sp.thingId, drops: m.stopIds.length, tourKm: tourM / 1000, greedyKm: greedyM / 1000,
                     parMin: m.par / 60, greedyParMin: (g?.par ?? NaN) / 60, base: basePay(m.par, tier, mult), atPar: splitPayout(m.par, 1, tier, mult).total ?? null,
                     deadlineH: board.deadlineH(o, m.par) })
