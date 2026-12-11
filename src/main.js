@@ -3142,7 +3142,6 @@ function _buildBossWorld (center, radius) {
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
   _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
-  window.__legSlides = _legSlides   // dev handle — the in-game proof counts its drives and slides
   // ponytail: a bare model, no collider (FEAT-72's knockable sign path is not on this branch)
   for (const sp of legSignSpots(roadSystem, bw.leg)) {
     const m = spawnModel('signRockslide', { castShadow: true }); m.position.set(sp.x, heightAt(sp.x, sp.z), sp.z); m.rotation.y = sp.yaw; _legSigns.add(m)
@@ -10549,7 +10548,6 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
                           site: _site && _site.targets.map(t => ({ x: t.pos.x, z: t.pos.z, body: t.body, smashed: t.smashed })) })   // FEAT-65
 // dev handle — test/cdp-smoke.mjs fells a demolition site's targets and reads the GPS's pick (FEAT-65 slice 2)
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
-window.__roadSigns = () => _roadSigns   // dev handle — FEAT-72's sheet reads where the region's signs stand
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
 window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed
