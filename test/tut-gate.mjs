@@ -189,7 +189,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/PICK_ITEMS = '\.ds-pick button:not\(:disabled\)'/.test(nav), 'FEAT-336: a tire pick lets the arrows reach only the picker column')
   ok(/data-act="pick-do" data-primary/.test(readFileSync(new URL('../src/damage-screen.js', import.meta.url), 'utf8')), 'FEAT-336: the pick\'s confirm is the primary, so pick + confirm is two presses')
   ok(/if \(!allowsEl\(cur\)\) return/.test(nav), "DEC-443: a locked slider takes no arrow step")
-  ok(/^const items = usable$/m.test(hud) && !/refuse\(/.test(hud), 'DEC-443: the B menu walks every usable icon, and a wrong pick is silent')
+  ok(/const list = usable\(\)/.test(hud) && !/\bitems\(\)/.test(hud) && !/refuse\(/.test(hud), 'DEC-443: the B menu walks every usable icon, and a wrong pick is silent')
   ok(/ \.tut-locked \{ opacity: 0\.35 !important; \}/.test(html) && /input\.tut-locked \{ pointer-events: none/.test(html),
     'DEC-443: a locked element keeps the pointer and the highlight (only a locked slider takes no drag)')
   // DEC-442: no tip after the tutorial — every non-story card is gated on _inTutorial(), and the three that only ever came after it are gone
