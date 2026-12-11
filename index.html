@@ -1688,6 +1688,8 @@
     #map-legend { flex: 0 0 auto; display: block; width: calc(100% - 24px); margin: auto 12px 12px; }   /* FEAT-327: auto top margin pins it to the column's bottom */
     /* FEAT-67: the offer card docks in the map's corners — nothing may sit on top of it. */
     body.map-open #quickjob-btn { visibility: hidden; }
+    /* FEAT-389 (owner 2026-12-10: "add hide ui on f2"): F2 hides every 2D layer over the world (the first <canvas>). */
+    body.ui-hidden > :not(canvas:first-of-type) { visibility: hidden !important; }
   </style>
   <!-- Bare specifiers ('three', 'three/addons/*', 'simplex-noise') are resolved by Vite from
        node_modules (PERF-04/PERF-20.5) — the old CDN importmap is retired. See vite.config.js. -->
@@ -1717,7 +1719,7 @@
 
   <!-- Debug HUD overlay. Speed/gear/RPM readouts moved to the gauge cluster (FEAT-49) —
        this panel keeps only the diagnostics the cluster can't show. -->
-  <div id="hud">
+  <div id="hud" style="display:none">
     SPIN: <span id="spinVal">0.0</span><br>
     SLIP: <span id="slipVal">0.00 m/s</span><br>
     THR: <span id="thrVal">0</span>% &nbsp; BRK: <span id="brkVal">0</span>%<br>
