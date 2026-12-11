@@ -167,7 +167,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       const P2 = rec.ped, thr = c.throttle > PED_ON, brk = c.brake > PED_ON, ped = brk ? 'b' : thr ? 't' : null
       if (brk && !brkWas) P2.brkOn++
       if (thr && !thrWas) P2.thrOn++
-      if (ped && pedLast && ped !== pedLast) { P2.swap++; if (t - swapT < 0.5) P2.fast++; swapT = t }
+      if (ped && pedLast && ped !== pedLast) { P2.swap++; if (t - swapT < 0.5) P2.fast++; if (process.env.SOAK_SWAPS) console.log(`  swap t ${t.toFixed(2)} ${pedLast}>${ped} after ${(t - swapT).toFixed(2)} s v ${v.toFixed(1)}/${ap.vT.toFixed(1)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} grade ${(grade * 100).toFixed(1)} R ${ap.dbg?.rNear?.toFixed(0)}`); swapT = t }
       if (ped) pedLast = ped
       brkWas = brk; thrWas = thr
       if (Math.abs(ap.vT - v) < 1.5) { P2.nearS += DT; if (t - swapT < 1) P2.nearFlipS += DT }

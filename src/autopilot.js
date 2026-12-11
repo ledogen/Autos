@@ -285,7 +285,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS)
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 0, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 0, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -303,7 +303,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     projS = a.s + clamp(t, -2, l + 2)
     return ((p.x - a.x) * -dz + (p.z - a.z) * dx) / l   // (−dz, dx) is right of travel
   }
-  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0; brakeOn = false; vTf = grF = null } }
+  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0; brakeOn = ffOn = false; vTf = grF = null } }
   const giveUp = (why) => { trouble = why; go('stopped') }
   const muNow = () => {
     const m = car._tireMuScale
@@ -570,7 +570,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
       const aPedal = 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || mu * G
-      if (aNeed > 0.7 * Math.max(0.3, aBrk + gSin)) ff = clamp((aNeed - gSin) / aPedal, 0, 1)   // from the braking point, not before
+      // From the braking point, not before; and once braking, on until the plan's need falls under 0.3 of the budget
+      // (BUG-324: a single 0.7 line was a bang-bang loop, the brake taking the need under it and letting go at ~2 Hz).
+      const budget = Math.max(0.3, aBrk + gSin)
+      ffOn = aNeed > (ffOn ? 0.3 : 0.7) * budget
+      if (ffOn) ff = clamp((aNeed - gSin) / aPedal, 0, 1)
     }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
     if (D.react) {   // it acts on what it saw D.react seconds ago
