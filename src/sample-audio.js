@@ -14,7 +14,7 @@
  * no Web Audio. The small world events with no module of their own (strap, handbrake, shop) live here.
  */
 
-import { getAudioContext, getWorldBus } from './engine-audio.js'
+import { getAudioContext, getWorldBus, jit, liveContext } from './engine-audio.js'
 
 const DIR = 'assets/audio/'
 const SET = {
@@ -48,8 +48,6 @@ export async function ensureSamples () {
   }))
 }
 
-const live = () => { const c = getAudioContext(false); return c && c.state === 'running' ? c : null }
-const jit = (pct) => 1 + (Math.random() * 2 - 1) * pct
 const db = (d) => Math.pow(10, (Math.random() * 2 - 1) * d / 20)
 
 function pickName (pick) {
@@ -67,7 +65,7 @@ function pickName (pick) {
  * @returns {{src:AudioBufferSourceNode, gain:GainNode, dur:number}|null}
  */
 export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0, from = 0 } = {}) {
-  const ctx = live(), buf = ctx && bufs.get(pickName(pick))
+  const ctx = liveContext(), buf = ctx && bufs.get(pickName(pick))
   if (!buf) return null
   const t = ctx.currentTime + at
   const src = ctx.createBufferSource()
@@ -84,7 +82,7 @@ export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0,
 /** A looping take starting `at` s from now, `from` s into the take (no jitter: the caller drives the rate). `loopStart`..`loopEnd`
  *  (s, both > 0) loop a window of it: a `from` before the window plays into it once (Web Audio's own loop points). */
 export function loopSample (name, { gain = 1, at = 0, from = 0, loopStart = 0, loopEnd = 0 } = {}) {
-  const ctx = live(), buf = ctx && bufs.get(name)
+  const ctx = liveContext(), buf = ctx && bufs.get(name)
   if (!buf) return null
   const src = ctx.createBufferSource()
   src.buffer = buf; src.loop = true
@@ -103,7 +101,7 @@ const beds = new Map()   // name → { src, gain }: the loops setBed keeps alive
  * first above zero, stops once it has faded to silence. Call every frame (or every few) with the level you want.
  */
 export function setBed (name, level, tau = 0.6) {
-  const ctx = live(); if (!ctx) return
+  const ctx = liveContext(); if (!ctx) return
   let b = beds.get(name)
   if (!b) {
     if (!(level > 0.001) || !(b = loopSample(name, { gain: 0 }))) return

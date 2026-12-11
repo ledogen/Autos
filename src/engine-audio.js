@@ -198,6 +198,18 @@ export function whiteNoiseBuffer (ac, seconds) {
   return buf
 }
 
+let _noise1s = null
+/** One second of white noise, built once (there is one AudioContext) and shared by every one-shot
+ *  module: each plays a slice of it (a random start offset and a stop), never the whole buffer. */
+export function noiseBuffer (ac) { return (_noise1s ??= whiteNoiseBuffer(ac, 1)) }
+
+/** The audio context if it exists and is running, else null: the one-shot modules' gate (their own
+ *  `enabled` flag stays at the call site). Never creates the context. */
+export function liveContext () { const c = getAudioContext(false); return c && c.state === 'running' ? c : null }
+
+/** 1 ± pct, uniform: playback variety for pitch and gain. */
+export const jit = pct => 1 + (Math.random() * 2 - 1) * pct
+
 /**
  * Loop a noise buffer from a RANDOM offset. Several taps share one buffer (cheap), so each source
  * starts at its own offset — otherwise two taps of the same buffer are sample-identical and
@@ -746,7 +758,7 @@ function _exhaustPop (t, k) {
   out.gain.value = volume * 0.9 * k
   out.connect(getWorldBus())
   const src = ctx.createBufferSource()
-  src.buffer = (_popNoise ??= whiteNoiseBuffer(ctx, 0.5))
+  src.buffer = noiseBuffer(ctx)
   const crack = ctx.createBiquadFilter(); crack.type = 'lowpass'; crack.frequency.value = 2500
   const cg = ctx.createGain()
   cg.gain.setValueAtTime(0.9, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.018)
@@ -764,4 +776,3 @@ function _exhaustPop (t, k) {
   o.connect(og); og.connect(out)
   o.start(t); o.stop(t + 0.07)
 }
-let _popNoise = null

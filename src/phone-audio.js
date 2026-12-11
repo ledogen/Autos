@@ -16,11 +16,10 @@
  * Silent unless the context is already running (first user gesture, engine-audio.js); never throws.
  */
 
-import { getAudioContext, getMasterBus, whiteNoiseBuffer } from './engine-audio.js'
+import { getMasterBus, liveContext, noiseBuffer } from './engine-audio.js'
 
 let enabled = true
 let volume = 0.6
-let noise = null
 let ringer = null   // { gain, osc } of the ringer sounding now
 
 /** Debug-menu controls, read every frame by main.js alongside result-audio's. */
@@ -29,7 +28,6 @@ export function setPhoneAudio (on, vol) {
   volume = vol
 }
 
-const live = () => { const c = getAudioContext(false); return enabled && c && c.state === 'running' ? c : null }
 
 /** Stop the ringer at once (the card advanced, the sequence was dropped, the run ended). */
 export function stopRing () {
@@ -43,7 +41,7 @@ export function stopRing () {
 
 export function playRing () {
   stopRing()
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t0 = ctx.currentTime + 0.15
   const osc = ctx.createOscillator(); osc.type = 'square'
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200
@@ -65,11 +63,11 @@ export function playRing () {
 }
 
 export function playPhoneShut () {
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t = ctx.currentTime
   const out = ctx.createGain(); out.gain.value = 0.5 * volume; out.connect(getMasterBus())
   const tick = (at, f, g, dur) => {
-    const s = ctx.createBufferSource(); s.buffer = (noise ??= whiteNoiseBuffer(ctx, 1))
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(ctx)
     const h = ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = f
     const e = ctx.createGain()
     e.gain.setValueAtTime(g, at); e.gain.exponentialRampToValueAtTime(0.0001, at + dur)

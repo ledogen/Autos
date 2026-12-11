@@ -16,15 +16,13 @@
  * reverse idler, a sustained voice.
  */
 
-import { getAudioContext, getWorldBus, whiteNoiseBuffer, audioClockLive } from './engine-audio.js'
+import { getAudioContext, getWorldBus, noiseBuffer, audioClockLive } from './engine-audio.js'
 import { REVERSE_WHINE } from '../data/audio.js'
 
 const LEVEL = 0.09     // overall peak gain — 20 % of the first cut (owner, 2026-10-19)
 const DUR_S = 0.42     // s — the whole grind
 const TEETH = 8        // tooth passes per engine revolution, for the rasp rate (rpm/60 × TEETH)
 
-let _noise = null
-const _noiseBuf = (ctx) => (_noise ??= whiteNoiseBuffer(ctx, 0.5))
 
 /** The grind. `rpm` (engine speed at the miss) sets the rasp rate. Silent unless audio is running. */
 export function playGearGrind (rpm = 2000) {
@@ -47,7 +45,7 @@ export function playGearGrind (rpm = 2000) {
 
   // RASP — noise gated by the pulse: a gain node whose gain is 0.5 ± 0.5 at the tooth rate.
   const noise = ctx.createBufferSource()
-  noise.buffer = _noiseBuf(ctx)
+  noise.buffer = noiseBuffer(ctx)
   noise.loop = true
   const nf = ctx.createBiquadFilter()
   nf.type = 'bandpass'; nf.frequency.value = 2600; nf.Q.value = 1.2
@@ -67,7 +65,7 @@ export function playGearGrind (rpm = 2000) {
 
   // CLASH — the first contact.
   const clash = ctx.createBufferSource()
-  clash.buffer = _noiseBuf(ctx)
+  clash.buffer = noiseBuffer(ctx)
   const cf = ctx.createBiquadFilter()
   cf.type = 'highpass'; cf.frequency.value = 1200
   const cg = ctx.createGain()
