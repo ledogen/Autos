@@ -71,8 +71,8 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  never. The cut stops growing at K = 1.3 (60 m) and the corner budget at the skill's latMax (above): the soak's touge at
  *  0.88 μ and a 78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so past that pace
  *  buys cruise and braking (kBrake 0.80 μ at full pace; the Ranger's full pedal is ~0.98 g), not a tighter corner. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.3 }    // FEAT-386 'good'
-const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.69 }   // FEAT-386 'bad'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.55 }    // FEAT-386 'good'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
 export const PRESETS = {
@@ -294,7 +294,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const seen = []   // [clock, steer, vT]: what it decided, waiting out its reaction time
   let wander = 0
   const halfW = car.roadHalfWidth ?? 5
-  const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS)
+  const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS), sr = new Float64Array(NS)
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
   let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
@@ -581,6 +581,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const ab = hyp(sx[k - 1], sz[k - 1], sx[k], sz[k]), bc = hyp(sx[k], sz[k], sx[k + 1], sz[k + 1]), ca = hyp(sx[k + 1], sz[k + 1], sx[k - 1], sz[k - 1])
       const cross = Math.abs((sx[k] - sx[k - 1]) * (sz[k + 1] - sz[k - 1]) - (sz[k] - sz[k - 1]) * (sx[k + 1] - sx[k - 1]))
       const R = cross > 1e-6 ? ab * bc * ca / (2 * cross) : Infinity
+      sr[k] = R
       if (ss[k] - projS < 35) rNear = Math.min(rNear, R)
       // FEAT-390 A4: over a crest (vertical curvature κv = −y'' > 0) the tires carry m·(g − v²·κv), so the grip a bend
       // has shrinks with speed: v²/R ≤ (aLat/g)·(g − v²·κv) → v² ≤ aLat / (1/R + aLat·κv/g). A sag earns no credit.
@@ -603,10 +604,16 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
     // Lane: a quarter deck right, in a bore too, tapered to the centre in a bend tighter than its `cut` (a switchback, or
     // a fast driver straightening a bend).
-    const off = ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
-    const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
-    offNow = ap.lane && !keepRight ? ap.lane : off
-    let want = steerFor(p, hx, hz, vF, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
+    // The offset is read where it is aimed (FEAT-388): the pursuit point's own bend (the tightest station within 8 m before
+    // and 16 m past it), so the truck sets up for a cut bend as the point enters it and is back in its lane by the exit.
+    // Read at the car (it was), the point jumped back to the lane only once the bend was behind, and every exit of a cut
+    // bend ran 2.5 m off its lane into the straight.
+    const taper = (R) => ap.lane * clamp((R - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
+    const Lp = Math.min(clamp(D.look * v + 3, 5, bore ? 10 : 22), Math.max(4, 0.8 * rNear))
+    let rAim = Infinity
+    for (let k = 1; k + 1 < n; k++) if (ss[k] - projS > Lp - 8 && ss[k] - projS < Lp + 16) rAim = Math.min(rAim, sr[k])
+    offNow = ap.lane && !keepRight ? ap.lane : taper(rNear)
+    let want = steerFor(p, hx, hz, vF, Lp, ap.lane && !keepRight ? ap.lane : taper(rAim))
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
