@@ -31,7 +31,7 @@ from mathutils import Vector
 OUT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # this checkout's assets/models
 OUT_BLEND = f"{OUT_DIR}/src/persian-rugs.blend"
 NAME = "persian-rugs"
-BUDGET = 2200
+BUDGET = 2300
 
 N = 12              # facets round a roll
 TURNS = 4           # spiral turns drawn (a real 3.6 m rug makes ~4-5 round a loose core)
@@ -39,9 +39,10 @@ CORE = 0.22         # hollow core radius as a fraction of the roll radius
 GAP = 0.80          # fraction of each layer drawn in its colour; the rest is the dark gap line
 SQUASH = 0.93       # rolls sag under their own weight: section height / width
 BANDS = (0.04, 0.20, 0.04)      # end border from the roll end inward: outer guard, main border, inner guard
-FRINGE = (0.045, 0.085)         # fringe collar: straight run, zigzag tip (m past the roll end)
+FRINGE = (0.030, 0.065, 0.012, 0.030)   # fringe collar: straight run, zigzag tip (m past the roll end), droop of each
+FIELD_DIV = 6       # field sections along the roll; the allover motif is a stagger of quads on them
 TIE_AT = 0.50       # twine ties this far in from each roll end
-TIE_W, TIE_OUT, TIE_IN = 0.022, 0.008, 0.006
+TIE_W, TIE_OUT = 0.022, 0.005
 
 # Linear colours (ART-STYLE rule 5: judge them rendered).  Persian palette: madder red, indigo,
 # ivory, saffron, a madder rust, a teal-blue.
@@ -49,6 +50,7 @@ C = {
     "red":    (0.40, 0.035, 0.025),
     "navy":   (0.016, 0.026, 0.095),
     "ivory":  (0.78, 0.66, 0.46),
+    "cream":  (0.62, 0.50, 0.32),
     "gold":   (0.60, 0.34, 0.055),
     "rust":   (0.48, 0.11, 0.035),
     "teal":   (0.030, 0.12, 0.24),
@@ -61,12 +63,12 @@ AUTHOR = C["ivory"]                        # RugWool's own colour = the lightest
 # One rug per roll: field, main border, guard; seam = angle of the outer flap's lip (deg, from +X
 # round toward +Z in the section), set so each lip faces out where the chase camera sees it.
 ROLLS = [
-    dict(L=2.70, r=0.170, y=0.00,  field="red",   border="navy", guard="ivory", seam=205),   # bottom left: Heriz
-    dict(L=2.62, r=0.165, y=0.05,  field="navy",  border="red",  guard="gold",  seam=-25),   # bottom right: Kashan
-    dict(L=2.76, r=0.150, y=-0.03, field="ivory", border="teal", guard="rust",  seam=120),   # top: Tabriz
+    dict(L=2.70, r=0.170, y=0.00,  field="red",   border="navy", guard="ivory", motif="ivory", seam=205, tel=(0.0, 0.05)),   # bottom left: Heriz
+    dict(L=2.62, r=0.165, y=0.05,  field="navy",  border="red",  guard="gold",  motif="gold",  seam=-25, tel=(0.04, 0.0)),   # bottom right: Kashan
+    dict(L=2.76, r=0.150, y=-0.03, field="cream", border="navy", guard="red",   motif="teal",  seam=120, tel=(0.0, 0.0)),   # top: Tabriz
 ]
 
-MATS = {"RugWool": (AUTHOR, 0.95), "RugFringe": ((0.80, 0.74, 0.60), 1.0)}
+MATS = {"RugWool": (AUTHOR, 0.95), "RugFringe": ((0.70, 0.62, 0.46), 1.0)}
 
 
 def tint(name):
@@ -146,46 +148,71 @@ def roll(b, cx, cz, R):
     tan0 = (-math.sin(th0), 0.0, math.cos(th0))  # the lip looks along +phi, over the lower skin
     step = 2 * math.pi / N
     outer = [2 * math.pi * (TURNS - 1) + i * step for i in range(N + 1)]   # the last turn: skin profile
+    ends = ((y0, -1, R["tel"][0]), (y1, 1, R["tel"][1]))
+
+    def Ye(end, phi):
+        """The end face, TELESCOPED: rolled rugs creep, each inner layer standing proud of the one
+        round it, so the end is a shallow spiral cone (tel = how far the core stands out)."""
+        y, d, tel = end
+        return y + d * tel * (1 - phi / (2 * math.pi * TURNS))
 
     # --- skin: stations at the end-border bands; the side border runs beside the lip -------------
     g0, b0, g1 = BANDS
-    ys = [y0, y0 + g0, y0 + g0 + b0, y0 + g0 + b0 + g1, y1 - g0 - b0 - g1, y1 - g0 - b0, y1 - g0, y1]
-    sec = [R["guard"], R["border"], R["guard"], None, R["guard"], R["border"], R["guard"]]
+    f0, f1 = y0 + g0 + b0 + g1, y1 - g0 - b0 - g1
+    ys = ([y0, y0 + g0, y0 + g0 + b0] + [f0 + (f1 - f0) * k / FIELD_DIV for k in range(FIELD_DIV + 1)]
+          + [y1 - g0 - b0, y1 - g0, y1])
+    sec = [R["guard"], R["border"], R["guard"]] + [None] * FIELD_DIV + [R["guard"], R["border"], R["guard"]]
+
+    def Ys(j, phi):                              # station j's y at spiral angle phi (ends telescope)
+        return Ye(ends[0], phi) if j == 0 else Ye(ends[1], phi) if j == len(ys) - 1 else ys[j]
+
     for j in range(len(ys) - 1):
         for i in range(N):
             colour = sec[j]
-            if colour is None:                   # the field, with the side border at the flap edge
-                colour = R["border"] if i == N - 1 else R["guard"] if i == N - 2 else R["field"]
+            if colour is None:                   # the field: side border at the flap edge, a stagger of motifs
+                k = j - 3
+                colour = (R["border"] if i == N - 1 else R["guard"] if i == N - 2
+                          else R["motif"] if (i + 2 * k) % 4 == 0 else R["field"])
             p, q = outer[i], outer[i + 1]
-            b.face([S(p, y=ys[j]), S(q, y=ys[j]), S(q, y=ys[j + 1]), S(p, y=ys[j + 1])], colour=colour, out=rad((p + q) / 2))
+            b.face([S(p, y=Ys(j, p)), S(q, y=Ys(j, q)), S(q, y=Ys(j + 1, q)), S(p, y=Ys(j + 1, p))],
+                   colour=colour, out=rad((p + q) / 2))
         # the lip: the flap's edge, one pitch high, the rug's dark selvage
-        b.face([S(outer[0], y=ys[j]), S(outer[-1], y=ys[j]), S(outer[-1], y=ys[j + 1]), S(outer[0], y=ys[j + 1])],
+        o0, oN = outer[0], outer[-1]
+        b.face([S(o0, y=Ys(j, o0)), S(oN, y=Ys(j, oN)), S(oN, y=Ys(j + 1, oN)), S(o0, y=Ys(j + 1, o0))],
                colour="gap", out=tan0)
 
     # --- end caps: the spiral of layers, each a colour band + a dark gap line; dark hollow core ----
     layer_cols = [R["border"], R["field"], R["guard"]]
-    for y, d in ((y0, -1), (y1, 1)):
+    for end in ends:
+        d = end[1]
         for i in range(N):
-            b.face([(cx, y, cz), S(i * step, y=y), S((i + 1) * step, y=y)], colour="core", out=(0, d, 0))
+            p, q = i * step, (i + 1) * step
+            b.face([(cx, Ye(end, 0), cz), S(p, y=Ye(end, p)), S(q, y=Ye(end, q))], colour="core", out=(0, d, 0))
         for n in range(TURNS - 1):
             colour = layer_cols[(TURNS - 2 - n) % 3]      # outermost layer = the border colour
             for i in range(N):
                 p, q = 2 * math.pi * n + i * step, 2 * math.pi * n + (i + 1) * step
                 mid = GAP * pitch
-                b.face([S(p, y=y), S(q, y=y), S(q, mid, y=y), S(p, mid, y=y)], colour=colour, out=(0, d, 0))
-                b.face([S(p, mid, y=y), S(q, mid, y=y), S(q + 2 * math.pi, y=y), S(p + 2 * math.pi, y=y)], colour="gap", out=(0, d, 0))
+                pm, qm = p + GAP * 2 * math.pi, q + GAP * 2 * math.pi   # the gap line's y follows its radius
+                P2, Q2 = p + 2 * math.pi, q + 2 * math.pi
+                b.face([S(p, y=Ye(end, p)), S(q, y=Ye(end, q)), S(q, mid, y=Ye(end, qm)), S(p, mid, y=Ye(end, pm))],
+                       colour=colour, out=(0, d, 0))
+                b.face([S(p, mid, y=Ye(end, pm)), S(q, mid, y=Ye(end, qm)), S(Q2, y=Ye(end, Q2)), S(P2, y=Ye(end, P2))],
+                       colour="gap", out=(0, d, 0))
 
-    # --- fringe: a zigzag collar of warp ends standing off each roll end -------------------------
-    run, tip = FRINGE
-    for y, d in ((y0, -1), (y1, 1)):
+    # --- fringe: a zigzag collar of warp ends off each roll end, drooping under its own weight -----
+    run, tip, sag1, sag2 = FRINGE
+    for end in ends:
+        d = end[1]
         for i in range(N):
             p, q = outer[i], outer[i + 1]
-            a, bb = S(p, y=y), S(q, y=y)
-            a2, b2 = S(p, y=y + d * run, scale=1.04), S(q, y=y + d * run, scale=1.04)
-            t = S((p + q) / 2, y=y + d * tip, scale=1.07)
+            a, bb = S(p, y=Ye(end, p)), S(q, y=Ye(end, q))
+            a2, b2 = S(p, y=Ye(end, p) + d * run, scale=1.03), S(q, y=Ye(end, q) + d * run, scale=1.03)
+            t = S((p + q) / 2, y=Ye(end, (p + q) / 2) + d * tip, scale=1.05)
+            a2, b2, t = ((v[0], v[1], max(0.004, v[2] - s)) for v, s in ((a2, sag1), (b2, sag1), (t, sag2)))  # lies on the floor
             b.face([a, bb, b2, a2], "RugFringe", out=rad((p + q) / 2)); b.face([a2, b2, t], "RugFringe", out=rad((p + q) / 2))
 
-    # --- twine: two ties per roll, a flat band bridging the lip ----------------------------------
+    # --- twine: two ties per roll, a flat band standing just proud, bridging the lip --------------
     for yc in (y0 + TIE_AT, y1 - TIE_AT):
         ya, yb = yc - TIE_W / 2, yc + TIE_W / 2
         ring = outer + [outer[0]]
@@ -193,8 +220,6 @@ def roll(b, cx, cz, R):
             p, q = ring[i], ring[i + 1]
             b.face([S(p, TIE_OUT, y=ya), S(q, TIE_OUT, y=ya), S(q, TIE_OUT, y=yb), S(p, TIE_OUT, y=yb)], colour="twine",
                    out=rad((p + q) / 2) if i < N else tan0)
-            for y in ((ya, yb) if i < N else ()):    # across the lip the band is radial: no sides
-                b.face([S(p, -TIE_IN, y=y), S(q, -TIE_IN, y=y), S(q, TIE_OUT, y=y), S(p, TIE_OUT, y=y)], colour="twine", out=(0, y - yc, 0))
     return (cx, cz, r_out, y0, y1)
 
 
