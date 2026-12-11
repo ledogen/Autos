@@ -49,7 +49,6 @@ export const RANGER_PARAMS = {
                         // assets/models/src/ranger.py and mirrored by targetLength in
                         // data/vehicle-models.js, which IS read.  Keep all three in step.
   bodyWidth:    1.66,   // m — original track(1.46) + wheel width(0.25) - 0.05 margin so wheels visible from side
-  bodyHeight:   1.60,   // m — approximate exterior height (2002 Ford Ranger)
 
   // ── Mass & Inertia ────────────────────────────────────────────────────────
   // Box model formula: I = (1/12) * mass * (a² + b²) where a,b are the two

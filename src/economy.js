@@ -303,9 +303,9 @@ export function basePay (par, payTier, payMult = 1) {
  * toward; one they can't is a surprise, which is nice once and then just hidden information.
  */
 export function payRange (par, payTier, payMult = 1, tipMult = 1) {
-    const base = basePay(par, payTier, payMult)
-    const line = _cents(payoutFor(par, 0, payTier) * payMult)   // ratio 0: an S, the whole tip
-    return { base, max: _cents(base + (line - base) * tipMult) }
+    // QUAL-41 GAME-03: the max IS an S drive's settle (ratio 0, the whole tip), through splitPayout's integer-cent
+    // rounding. Its own float-dollar sum rounded a half cent of a × 0.5 freight tip down: the card said $3.97, S paid $3.98.
+    return { base: basePay(par, payTier, payMult), max: splitPayout(par, 0, payTier, payMult, tipMult).total }
 }
 
 /**

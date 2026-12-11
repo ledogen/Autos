@@ -16,11 +16,10 @@
  *             a 70 ms triangle at the speaker's pitch with a faint square an octave up. Not owner-heard yet.
  */
 
-import { getAudioContext, getMasterBus, getWorldBus, whiteNoiseBuffer } from './engine-audio.js'
+import { getMasterBus, getWorldBus, jit, liveContext, noiseBuffer } from './engine-audio.js'
 
 let enabled = true
 let volume = 0.6
-let noise = null
 
 /** Debug-menu controls, read every frame by main.js. */
 export function setResultAudio (on, vol) {
@@ -28,8 +27,6 @@ export function setResultAudio (on, vol) {
   volume = vol
 }
 
-const jit = pct => 1 + (Math.random() * 2 - 1) * pct
-const live = () => { const c = getAudioContext(false); return enabled && c && c.state === 'running' ? c : null }
 function out (ctx, g) { const o = ctx.createGain(); o.gain.value = g; o.connect(getMasterBus()); return o }
 
 function tone (ctx, dest, t, f, g, decay, fEnd = f, type = 'sine') {
@@ -46,7 +43,7 @@ function tone (ctx, dest, t, f, g, decay, fEnd = f, type = 'sine') {
 
 /** `dur` s of filtered noise at `t`, dying from `g`: a click, a tick, a scuff. */
 function hit (ctx, dest, t, type, f, g, dur) {
-  const s = ctx.createBufferSource(); s.buffer = (noise ??= whiteNoiseBuffer(ctx, 1))
+  const s = ctx.createBufferSource(); s.buffer = noiseBuffer(ctx)
   const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f
   const e = ctx.createGain()
   e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(0.0001, t + dur)
@@ -67,7 +64,7 @@ export const STINGER_LEVEL = { D: 0, C: 1, B: 2, A: 3, S: 4 }
 
 /** The grade stinger for `letter` ('D' … 'S'); anything else is silent. */
 export function playStinger (letter) {
-  const ctx = live(), level = STINGER_LEVEL[letter]
+  const ctx = (enabled && liveContext()), level = STINGER_LEVEL[letter]
   if (!ctx || level === undefined) return
   const t = ctx.currentTime, o = out(ctx, 0.28 * volume)
   for (const [dt, n, d] of FIGURES[level]) {
@@ -79,7 +76,7 @@ export function playStinger (letter) {
 
 /** The deed tally flipping. */
 export function playClack () {
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t = ctx.currentTime, o = out(ctx, 0.30 * volume * jit(0.1)), p = jit(0.03)
   tone(ctx, o, t, 980 * p, 0.5, 0.06)
   tone(ctx, o, t, 2650 * p, 0.2, 0.03)
@@ -91,7 +88,7 @@ const BLIP_HZ = { 'Mom': 740, 'Uncle Larry': 494, 'The manager': 392 }
 
 /** A dialogue card has filled. */
 export function playBlip (speaker) {
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t = ctx.currentTime, o = out(ctx, 0.22 * volume), f = BLIP_HZ[speaker] ?? 587
   tone(ctx, o, t, f, 0.6, 0.07, f, 'triangle')
   tone(ctx, o, t, 2 * f, 0.08, 0.04, 2 * f, 'square')
@@ -99,10 +96,10 @@ export function playBlip (speaker) {
 
 /** A paper roll leaving the hand: a whoosh, bandpassed noise sweeping down as it slows. */
 export function playPaperThrow () {
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t = ctx.currentTime, o = ctx.createGain(), p = jit(0.08)
   o.gain.value = 0.35 * volume * jit(0.15); o.connect(getWorldBus())
-  const s = ctx.createBufferSource(); s.buffer = (noise ??= whiteNoiseBuffer(ctx, 1))
+  const s = ctx.createBufferSource(); s.buffer = noiseBuffer(ctx)
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.5
   f.frequency.setValueAtTime(2200 * p, t); f.frequency.exponentialRampToValueAtTime(700 * p, t + 0.3)
   const e = ctx.createGain()
@@ -114,7 +111,7 @@ export function playPaperThrow () {
 
 /** The roll landing: a short low thump and a highpassed noise slap, the paper on the ground. */
 export function playPaperSlap () {
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t = ctx.currentTime, o = ctx.createGain(), p = jit(0.06)
   o.gain.value = 0.4 * volume * jit(0.15); o.connect(getWorldBus())
   tone(ctx, o, t, 140 * p, 0.7, 0.07, 80 * p)

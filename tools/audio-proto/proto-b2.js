@@ -271,7 +271,7 @@ export function demoTunnel () {     // engine at part throttle + a bump-stop clu
     for (const at of [0.8, 3.0, 5.2, 7.0]) playBumpStop(0.9, at)
     _drive(ctx, 8, t => {
         const thr = lerpKeys([[0, 0.4], [3.4, 0.4], [3.5, 1], [3.9, 1], [4.0, 0], [4.6, 0], [4.7, 0.4], [8, 0.4]], t)
-        updateEngineAudio(lerpKeys([[0, 2000], [3.4, 2000], [3.9, 3600], [4.6, 1500], [5.2, 2000]], t), thr)
+        updateEngineAudio(lerpKeys([[0, 2000], [3.4, 2000], [3.9, 3600], [4.6, 1500], [5.2, 2000]], t), thr, true, 'vulcan30')
         tn.set(t > 2 && t < 6)
     })
 }
@@ -322,7 +322,7 @@ export function demoCameraMix () {
     const lp = _filt(ctx, 'lowpass', 20000, 0.5, dest); bus.connect(lp)
     ensureEngineAudio(); ensureWindAudio()
     _drive(ctx, 7.5, t => {
-        updateEngineAudio(3000, 0.6)
+        updateEngineAudio(3000, 0.6, true, 'vulcan30')
         updateWindAudio({ velocity: { x: 25, y: 0, z: 0 } })
         _set(lp.frequency, t > 2.5 && t < 5 ? 2000 : 20000, ctx, 0.08)
     })

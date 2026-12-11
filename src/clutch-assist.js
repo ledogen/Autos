@@ -43,17 +43,17 @@ export function stepClutchAssist (a, input, sim, params, dt) {
     }
 
     // Anti-stall / launch engagement off engine speed.
-    const lo = (params.engineIdleRPM || 750) + (params.assistEngageRPM ?? 100)
-    const hi = Math.max(lo + 1, (params.assistLaunchRPM ?? 1400) + (params.assistLaunchThrottleRPM ?? 1200) * (input.throttle || 0))
+    const lo = params.engineIdleRPM + params.assistEngageRPM
+    const hi = Math.max(lo + 1, params.assistLaunchRPM + params.assistLaunchThrottleRPM * (input.throttle || 0))
     const engage = Math.max(0, Math.min(1, ((sim.rpm || 0) - lo) / (hi - lo)))
 
     // Shift sequencing: a request opens the clutch; it is forwarded once the command is open.
     // FEAT-185: a press during a shift is forwarded too (the clutch is already open) — it moves the shift's target.
     if (input.shift && !a.pending) a.pending = Math.sign(input.shift)
     const target = (a.pending || sim.shifting) ? 0 : engage
-    a.cmd = target < a.cmd ? target : Math.min(target, a.cmd + (params.assistReengageRate ?? 5) * dt)
+    a.cmd = target < a.cmd ? target : Math.min(target, a.cmd + params.assistReengageRate * dt)
     let shiftRequest = 0
-    if (a.pending && a.cmd <= (params.clutchShiftMax ?? 0.15)) { shiftRequest = a.pending; a.pending = 0 }
+    if (a.pending && a.cmd <= params.clutchShiftMax) { shiftRequest = a.pending; a.pending = 0 }
 
     return { clutch: Math.min(a.cmd, 1 - pedal), shiftRequest }
 }

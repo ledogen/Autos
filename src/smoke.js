@@ -27,7 +27,7 @@
  */
 
 import * as THREE from 'three'
-import { makeBillboardMesh, rotateByQuat, SUN_SHADE_VERT } from './dust.js'
+import { makeBillboardMesh, rotateByQuat, SUN_SHADE_VERT, allocSlot, uploadPacked, setParticleLight, wheelHubOffset } from './dust.js'
 
 // ── Pool / tuning constants ──────────────────────────────────────────────────
 const POOL_SIZE      = 200     // max simultaneous puffs across all four wheels
@@ -165,18 +165,8 @@ export class TireSmokeSystem {
   /** Show/hide the smoke sheet (testing-lab teardown parity with dust — visibility only). */
   setVisible (visible) { this._mesh.visible = visible }
 
-  _alloc () {
-    for (let n = 0; n < POOL_SIZE; n++) {
-      const idx = (this._cursor + n) % POOL_SIZE
-      if (!this._p[idx].active) { this._cursor = (idx + 1) % POOL_SIZE; return this._p[idx] }
-    }
-    const idx = this._cursor
-    this._cursor = (idx + 1) % POOL_SIZE
-    return this._p[idx]
-  }
-
   _spawn (x, y, z, intensity, slipV, backX, backZ, steam = false) {
-    const part = this._alloc()
+    const part = allocSlot(this)
     const p = this._params
 
     this._smokeColor.set(steam ? STEAM_COLOR : (p.smokeColor ?? 0xcfcfcf))
@@ -207,7 +197,7 @@ export class TireSmokeSystem {
   }
 
   _spawnWisp (at) {
-    const F = FIRE_SMOKE, part = this._alloc(), j = 0.9 + Math.random() * 0.2
+    const F = FIRE_SMOKE, part = allocSlot(this), j = 0.9 + Math.random() * 0.2
     this._tmpColor.set(F.color).multiplyScalar(j)
     part.r = this._tmpColor.r; part.g = this._tmpColor.g; part.b = this._tmpColor.b
     part.rot = Math.random() * Math.PI * 2
@@ -243,29 +233,11 @@ export class TireSmokeSystem {
       col[j3] = part.r; col[j3 + 1] = part.g; col[j3 + 2] = part.b
       n++
     }
-    this._mesh.geometry.instanceCount = n
-    // Hidden (testing lab) → no upload: three clears updateRanges only when it uploads, and it never
-    // uploads an invisible mesh, so the ranges would pile up until the lab exits. The first visible
-    // frame re-packs every live particle from scratch anyway.
-    if (n > 0 && this._mesh.visible) {
-      for (const a of this._attrs) {
-        a.addUpdateRange(0, n * a.itemSize)
-        a.needsUpdate = true
-      }
-    }
+    uploadPacked(this._mesh, this._attrs, n)
   }
 
-  /**
-   * Push the day/night irradiance multiplier (SkySystem.particleLight) into the shader. Called once
-   * per render frame from main.js — these billboards are unlit, so this is their only light source.
-   * @param {THREE.Color} c — linear RGB multiplier; 1,1,1 is the authored daylight look.
-   * @param {number} alpha — opacity multiplier for the same reason (see the shader note).
-   */
-  setLight (c, alpha) {
-    const u = this._mesh.material.uniforms
-    u.uLight.value.copy(c)
-    u.uLightA.value = alpha
-  }
+  /** Day/night light (see setParticleLight in dust.js). */
+  setLight (c, alpha) { setParticleLight(this._mesh, c, alpha) }
 
   /**
    * Advance + emit. Call once per render frame, after syncMeshesToState (same convention as
@@ -317,21 +289,11 @@ export class TireSmokeSystem {
     const backX = 2 * (q.x * q.z + q.y * q.w)
     const backZ = 1 - 2 * (q.x * q.x + q.y * q.y)
 
-    const L = params.wheelbase
-    const wF = params.weightFront, wR = params.weightRear
-    const tF = params.trackFront / 2, tR = params.trackRear / 2
-    const hubY = params.wheelRadius - params.cgHeight
-
     // Nominal static per-wheel load — the normal-force half of the slip×load emission model.
     const fzRef = (params.mass * LOAD_REF_G) / 4
 
     for (let i = 0; i < 4; i++) {
-      const isFront = i < 2
-      const isLeft = i === 0 || i === 2
-      const lx = isLeft ? -(isFront ? tF : tR) : (isFront ? tF : tR)
-      const lz = isFront ? -(L * wR) : (L * wF)
-
-      const r = rotateByQuat(lx, hubY, lz, vehicleState.quaternion)
+      const r = wheelHubOffset(i, params, q)
       const wx = px + r.x, wy = py + r.y, wz = pz + r.z
 
       const groundY = groundYAt ? groundYAt(wx, wz) : 0
@@ -391,7 +353,7 @@ export class TireSmokeSystem {
       while (this._emitAccum[4] >= 1 && budget-- > 0) {
         this._emitAccum[4] -= 1
         const r = rotateByQuat((Math.random() * 2 - 1) * HOOD_HALF_W, HOOD_Y - params.cgHeight,
-          HOOD_BACK - L * wR, q)
+          HOOD_BACK - params.wheelbase * params.weightRear, q)
         this._spawn(px + r.x, py + r.y, pz + r.z, steam, 0, 0, 0, true)
       }
     } else this._emitAccum[4] = 0

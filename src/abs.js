@@ -67,7 +67,7 @@ export function stepAbs (a, pedal, omega, vel, fwd, params, dt) {
   const pv = a.vel ??= { x: vel.x, y: vel.y, z: vel.z }
   const f = ((vel.x - pv.x) * fwd.x + (vel.y - pv.y) * fwd.y + (vel.z - pv.z) * fwd.z) / dt + 9.81 * fwd.y
   pv.x = vel.x; pv.y = vel.y; pv.z = vel.z
-  a.accel += (f - a.accel) * Math.min(1, dt / (params.absAccelTau ?? 0.1))
+  a.accel += (f - a.accel) * Math.min(1, dt / params.absAccelTau)
 
   const v = a.vPrev, vPrev = a.v                  // swap: last loop's speeds become vPrev
   a.v = v; a.vPrev = vPrev
@@ -85,12 +85,12 @@ export function stepAbs (a, pedal, omega, vel, fwd, params, dt) {
   // (13 m/s with the truck at 4), every wheel read 70 % slip, all four valves dumped to zero, and with
   // nothing braking the decel sensor read ~0, so ref crept down at only the 1 m/s² margin: the truck
   // coasted 20–75 m where locked wheels stop in 1–5 m.
-  const margin = params.absRefMargin ?? 1
-  const down = Math.min(params.absRefDecel ?? 11.8, Math.max(0, -a.accel) + margin)
+  const margin = params.absRefMargin
+  const down = Math.min(params.absRefDecel, Math.max(0, -a.accel) + margin)
   const up = Math.max(0, a.accel) + margin
   a.ref = pedal > 0 ? Math.min(a.ref + up * dt, Math.max(vMax, a.ref - down * dt)) : Math.max(v[0], v[1])
   a.pulse = false
-  a.active = !!params.abs && pedal > 0 && a.ref > (params.absMinSpeed ?? 2.2)
+  a.active = !!params.abs && pedal > 0 && a.ref > params.absMinSpeed
 
   for (let i = 0; i < 4; i++) {
     if (!a.active) {
@@ -101,14 +101,14 @@ export function stepAbs (a, pedal, omega, vel, fwd, params, dt) {
     const decel = (vPrev[i] - v[i]) / dt
     const slipping = slip > params.absSlipDump
     const mode = slipping && decel > 0 ? DUMP
-               : slipping || decel > (params.absDecelHold ?? 15.7) || -decel > (params.absAccelHold ?? 10) ? HOLD : BUILD
+               : slipping || decel > params.absDecelHold || -decel > params.absAccelHold ? HOLD : BUILD
     if (mode === DUMP) {
       if (a.mode[i] !== DUMP) { a.pulse = true; a.pLock[i] = a.p[i] }   // a fresh dump: the pedal kicks back
       a.cycled[i] = true
-      a.p[i] = Math.max(0, a.p[i] - (params.absDumpRate ?? 15) * dt)
+      a.p[i] = Math.max(0, a.p[i] - params.absDumpRate * dt)
     } else if (mode === BUILD) {
-      const fast = a.p[i] < (params.absReapplyFrac ?? 0.8) * a.pLock[i]
-      a.p[i] = a.cycled[i] ? a.p[i] + (fast ? params.absBuildRate ?? 15 : params.absReapplyRate ?? 3) * dt : pedal
+      const fast = a.p[i] < params.absReapplyFrac * a.pLock[i]
+      a.p[i] = a.cycled[i] ? a.p[i] + (fast ? params.absBuildRate : params.absReapplyRate) * dt : pedal
     }
     a.p[i] = Math.min(a.p[i], pedal)              // the pump can only vent, never boost
     a.mode[i] = mode

@@ -1979,3 +1979,9 @@ parameter states come from hard tooling, not realtime slider manipulation).
 | `SM-INV-11` "never scripted events" (absolute) | The Roamer through-line wants authored beats (cutscenes, dialogue-over-gameplay, doze visitations) | **RATIFIED 2026-07-20**: wall relaxed — authored beats permitted at deliberate threshold moments (e.g. region-gating main missions), **staged in-world** (carved world-space, not a separate cutscene layer); ambient world-story stays emergent. See "The Roamer" and amended SM-INV-11 |
 | Meta-progression = breadth, not floor (SM-INV-9) | New **class system** (RPG-style roles unlocked by spirits/achievements/story/regions) | **RATIFIED 2026-07-20** in principle: classes are breadth (more shapes a run can take), never a power floor; first class keeps run 1 winnable (SM-INV-7). *How* a class stays strictly breadth is Open Question 10 |
 | Region unlock = abstract gate (FEAT-28/SM-INV-13) | Story wants motivated, diegetic expansion | **RATIFIED 2026-07-20**: region barriers are the Roamer's **old trails**; expansion gated by authored **main missions**; FEAT-28 mechanism unchanged, story frame added |
+11. **Keep the roguelike, or a polished story experience instead?** (owner, 2026-12-10, *considering*, not ruled.)
+    "I am considering ditching the roguelike to deliver a more polished story experience. I think this would be
+    cool as a botw-type experience." BotW = *Breath of the Wild*: one open world, story found along the way. Dropping
+    the roguelike would reopen SM-INV-1 (permanent death), SM-INV-9 (breadth-not-floor meta-progression) and the
+    run/save model. Related: the arc trial (FEAT-325) is already trialling a different run shape, and IDEAS.md
+    "Story through the gameplay, and the dark morning" asks whether authored beats survive replays. Owner-only.

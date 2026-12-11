@@ -19,7 +19,7 @@
  * stopped and left for GC, as engine-audio.js _blip does.
  */
 
-import { getAudioContext, getMasterBus, whiteNoiseBuffer } from './engine-audio.js'
+import { getAudioContext, getMasterBus, noiseBuffer } from './engine-audio.js'
 
 const KICK_F0 = 150      // Hz — body pitch at the hit
 const KICK_F1 = 45       // Hz — …where it settles
@@ -31,11 +31,6 @@ const CLICK_LEVEL = 0.35 // click peak relative to the body
 const DUB_DELAY = 0.14   // s — lub → dub. Fits inside the shortest period (0.43 s at 140 bpm).
 const DUB_LEVEL = 0.7    // dub peak relative to lub
 const PEAK = 0.6         // lub body peak gain at level 1
-
-let _noise = null        // a short white-noise buffer for the click, built once (there is one AudioContext)
-function _noiseBuf (ctx) {
-  return (_noise ??= whiteNoiseBuffer(ctx, CLICK_S))
-}
 
 function _kick (ctx, t0, peak) {
   // Body: the pitch-dropping sine.
@@ -52,7 +47,7 @@ function _kick (ctx, t0, peak) {
   osc.stop(t0 + BODY_S + 0.02)
   // Click: a highpassed noise tick on the attack.
   const src = ctx.createBufferSource()
-  src.buffer = _noiseBuf(ctx)
+  src.buffer = noiseBuffer(ctx)
   const hp = ctx.createBiquadFilter()
   hp.type = 'highpass'
   hp.frequency.value = CLICK_HP

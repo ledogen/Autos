@@ -27,6 +27,7 @@
 
 import { resolveBuild } from './version.js'
 import { perfEvent } from './perf.js'
+import { loadRun } from './save.js'
 
 const PREF_KEY = 'autos-runlog/1'   // the on/off choice only — never the log itself (size)
 const SAMPLE_S = 1                  // route sample period [s of sim time]
@@ -341,12 +342,14 @@ export const runLog = {
   /** The key the save slot carries so a resume appends to this run's log (null: not logging). */
   series () { return this.on ? `${this._iso}|${this._seed}` : null },
 
-  /** Keep the three newest series; older ones are dropped when a new one begins. */
+  /** Keep the three newest series; older ones are dropped when a new one begins. Never the one being recorded, nor the
+   *  one the saved run names (QUAL-41 LIFE-04: its resume appends to it, DEC-659's one whole file at the end). */
   async _prune () {
     await this._pending
     const all = await this.store.all()
     const series = [...new Set(all.map(e => e[0].split('|').slice(0, 2).join('|')))]
-    const drop = new Set(series.slice(0, -3).filter(k => k !== `${this._iso}|${this._seed}`))
+    const keep = [`${this._iso}|${this._seed}`, loadRun()?.runLog]
+    const drop = new Set(series.slice(0, -3).filter(k => !keep.includes(k)))
     if (drop.size) {
       await this.store.del(all.map(e => e[0]).filter(k => drop.has(k.split('|').slice(0, 2).join('|'))))
       await this._refresh()

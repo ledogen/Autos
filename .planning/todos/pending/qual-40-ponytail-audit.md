@@ -38,3 +38,12 @@ Slices: road · main+debug · world (terrain/water/props/sky/poi/fx) · game+UI 
 
 ## Log
 - 2026-12-10: minted from the owner's chat ask; auditors started.
+- 2026-12-10 physics slice (land/qual-40-phys): PHYS-01 23608d90 · 02 4207a082 · 04 18e47bf4 · 05 85693b0a · 06 16e82f41 ·
+  07 3677901e · 08 4def8956 · 09 0176051d · 10 3e28e8e3 · 11 0cff89de · 03 8009b7c7 (100 fallbacks; probe over 66 gates: 0 hits;
+  gripLoad defaults + `|| 0` guards kept) — physics fingerprint PASS after each. PHYS-12 e96aadec (drone gone; updateEngineAudio
+  lost its cylinders arg, one-line main.js edit) · PHYS-13 1fd47642 (box truck gone). Unverified: engine sound at first start,
+  the menu truck, a cold story load (browser).
+- 2026-12-10 (world slice, land/qual-40-world): WORLD-04 36115a73 (−66 lines; old-vs-new particle buffers bit-identical,
+  seeded), WORLD-08 bde0ce74 (−8), WORLD-09 d49cbfeb (−1); fingerprint-world + fingerprint-physics ALL IDENTICAL.
+  Perf items already on main: WORLD-01 f2b66c70, 02 1a115f9d (PERF-50); 03 c76bf9a7, 05 169fad42, 06 e468273c,
+  07 f5f712be (PERF-56). Unverified in a browser: dust/smoke/spray look (only cdp-smoke covers those files).

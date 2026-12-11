@@ -79,7 +79,7 @@ export const POI_PARAMS = {
     poiDriveFlare:    2.0,    // m — the mouth widens this much each side at the road, like a junction's fillet (owner 2026-11-24)
     poiRampGrade:     0.15,   // a residence's ramp may climb or fall this steeply at most (smoothstep's peak), else the middle mouth
     poiDriveRunW:     3.0,    // m — a residence's parallel driveway: its depth along the pad's front edge (DEC-498)
-    poiSetbackMaxCutFill: 3.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by
+    poiSetbackMaxCutFill: 4.0, // m — the earthwork cap (poiMaxCutFill) a SET-BACK pad is held to; past it the site keeps today's lay-by (DEC-675: 3 → 4 m)
     // FEAT-71: corner radius of the carved pad (src/road-carve.js padSd). It was a stadium — round
     // ends of radius poiPadHalfWid — which left no room behind a 12 m trailer's corners, so a
     // building could only stand dead center with its yard split front and back. Square-ish corners
@@ -453,7 +453,9 @@ const MAILBOX_BASE_TOL = 0.045   // m — the shoulder under a mailbox's base ma
 export const ROUTE_HOUSE_POOL = 'routeHouse'
 
 /** FEAT-295: do two yawed rectangles ({ x, z, hw, hd, sn, cs }, local +X = (cs, −sn)) overlap? Separating axes. */
-function _rectsOverlap (a, b) {
+/** Plan rectangle `{ x, z, hw, hd, sn, cs }` (half extents along its local x, z; local x → (cs, −sn), local z →
+ *  (sn, cs), cs/sn = cos/sin of its yaw). Do two overlap? Separating axes. Also landing.js's test. */
+export function rectsOverlap (a, b) {
     for (const r of [a, b]) for (const [ux, uz] of [[r.cs, -r.sn], [r.sn, r.cs]]) {
         const proj = (q) => Math.abs(q.hw * (q.cs * ux - q.sn * uz)) + Math.abs(q.hd * (q.sn * ux + q.cs * uz))
         if (Math.abs((b.x - a.x) * ux + (b.z - a.z) * uz) > proj(a) + proj(b)) return false
@@ -1016,7 +1018,9 @@ export class PoiSystem {
         const { posOf, adj } = buildGraphAdj(g, (q) => r(q) <= wall, nodes)
         const crossings = this._campCrossings(road, canon, r, wall, posOf, adj, P)
         const first = crossings.next().value ?? null
-        const out = this._assignRoster(pool, center, seed, P, first, offWall)
+        // padReachNodes() BEFORE the pads are handed over: the junction ground _evaluate sited against, not these pads.
+        const junctions = road.padReachNodes()
+        const out = this._assignRoster(pool, center, seed, P, first, offWall, { road, junctions })
         const camp = first && this._evenRequisition(out, crossings, { x: center.x, z: center.z, r: radius, nodes }, seed, P)
         out.forEach((q, i) => { q.index = i })
         // FEAT-154: the barricade rows (the camp's at its pad, then one at every road out) and the
@@ -1034,10 +1038,8 @@ export class PoiSystem {
         this._list = out
         this._pool = pool
         this._built = { x: center.x, z: center.z, r: radius, seed }
-        // FEAT-275 (DEC-429): each residence's mailbox, out on the shoulder. BEFORE the pads are handed over, so
-        // padReachNodes() is the junction ground _evaluate sited against, not these pads themselves; the shoulder's
+        // FEAT-275 (DEC-429): each residence's mailbox, out on the shoulder, against `junctions` (above); the shoulder's
         // height is the road's and no pad reaches inside the shoulder edge (road.js POI_ROAD_FEATHER).
-        const junctions = road.padReachNodes()
         for (const q of out) {
             // BUG-243 (DEC-589): a lay-by auto shop's pad is leveled with the road at its bay, then gets a driveway too.
             if (layByBay(q)) this._levelBay(road, q, P)
@@ -1278,7 +1280,7 @@ export class PoiSystem {
                 : { x: wx * cs - wz * sn, z: wx * sn + wz * cs, halfX: along ? hl : hd, halfZ: along ? hd : hl, strip: true }
             first ??= box
             const hits = dyaw
-                ? solids.some(b => _rectsOverlap({ x: box.x, z: box.z, hw: hl, hd, cs: Math.cos(dyaw), sn: Math.sin(dyaw) },
+                ? solids.some(b => rectsOverlap({ x: box.x, z: box.z, hw: hl, hd, cs: Math.cos(dyaw), sn: Math.sin(dyaw) },
                     { x: b.c?.[0] ?? 0, z: b.c?.[2] ?? 0, hw: b.s[0] / 2 + SOLID_SPOT_CLEAR, hd: b.s[2] / 2 + SOLID_SPOT_CLEAR, cs: 1, sn: 0 }))
                 : solids.some(b => Math.abs((b.c?.[0] ?? 0) - box.x) < b.s[0] / 2 + box.halfX + SOLID_SPOT_CLEAR
                                 && Math.abs((b.c?.[2] ?? 0) - box.z) < b.s[2] / 2 + box.halfZ + SOLID_SPOT_CLEAR)
@@ -1498,7 +1500,7 @@ export class PoiSystem {
             const [cx, cz] = world((px0 + px1) / 2, (pz0 + z1) / 2)
             const pad = { x: cx, z: cz, y: topY, tx: cs, tz: -sn, halfLen: (px1 - px0) / 2, halfWid: (z1 - pz0) / 2, cornerR: P.poiPadCornerR }
             const rect = { x: cx, z: cz, hw: pad.halfLen, hd: pad.halfWid, sn, cs }
-            if (this._routeHouses.some(o => _rectsOverlap(o.rect, { ...rect, hw: rect.hw + 1, hd: rect.hd + 1 }))) continue
+            if (this._routeHouses.some(o => rectsOverlap(o.rect, { ...rect, hw: rect.hw + 1, hd: rect.hd + 1 }))) continue
             const nu = Math.ceil((px1 - px0) / 1.5), nv = Math.ceil((z1 - pz0) / 1.5)
             let ok = true
             for (let a = 0; a <= nu && ok; a++) for (let b = 0; b <= nv; b++) {
@@ -1693,17 +1695,34 @@ export class PoiSystem {
      * substituted; the roster above it is already placed, which is what makes the order a priority
      * order and not just a listing.
      */
-    _assignRoster (pool, center, seed, P, camp = null, offWall = null) {
+    _assignRoster (pool, center, seed, P, camp = null, offWall = null, drive = null) {
         let free = offWall?.size ? pool.filter(q => !offWall.has(q)) : pool.slice()   // BUG-128: no POI on a road that leaves the wall
         const out = []
         // The coverage objective's sample of "where the player will be": the lay-bys alone, so adding a
         // big-pad kind does not re-weight where the gas stations go.
         const stdPool = pool.filter(q => (q.padKind ?? 'std') === 'std')
-        const pick = (cands, n, salt, slot) =>
+        const pickAny = (cands, n, salt, slot) =>
             slot.siting === 'camp'      ? [camp]
           : slot.siting === 'nearSpawn' ? this._pickNearSpawn(cands, center, n, salt, P)
           : slot.siting === 'coverage'  ? this._pickCoverage(cands, stdPool, n, P[slot.sepParam ?? 'poiStationMinSep'])
           :                               this._pickStable(cands, n, salt)
+        // BUG-315 (DEC-675): the set-back search (_siteAt) proves only the plain middle mouth, before any model is drawn; a
+        // store's lot-wide mouth may not stand there (seed 2468999461 at the 4 m cap: 13.6 m wide on a 14 % road, it left
+        // its road's reach). So a set-back pick is dressed on a copy first, and one whose driveway stands in no shape
+        // (_driveway's 'none') is passed over for this slot and the slot re-picked; the pad stays free for the next one.
+        // `drive` ({ road, junctions }, build's own) is the ground the driveways are built against; without it (a gate
+        // handing in a pool of its own) no pick is checked.
+        const pick = (cands, n, salt, slot) => {
+            if (slot.siting === 'camp' || !drive) return pickAny(cands, n, salt, slot)
+            const kind = slotPadKind(slot), models = slot.modelPool ? modelsTagged(slot.modelPool) : null
+            for (;;) {
+                const picks = pickAny(cands, n, salt, slot)
+                const bad = picks.filter(q => (q.setback ?? 0) > 0
+                    && this._driveway(drive.road, this._dress({ ...q }, slot, kind, models, seed, P), P, drive.junctions)?.fit === 'none')
+                if (!bad.length) return picks
+                cands = cands.filter(q => !bad.includes(q))
+            }
+        }
         for (const slot of camp ? [...POI_ROSTER, CAMP_SLOT] : POI_ROSTER) {
             // FEAT-105: a slot draws only from pads of its own kind. A big-pad slot that comes up short
             // (a region with no spot for a farm pad) falls back to lay-bys wearing its fallbackModel —

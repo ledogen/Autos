@@ -66,6 +66,18 @@ const snap = JSON.stringify(runInventory)
 check('no room: refused, the inventory unchanged', full.restoreEntry({ id: part, n: 1, cond: 0.5 }) === false && JSON.stringify(runInventory) === snap)
 runInventory.entries.splice(runInventory.entries.findIndex(e => e.id === roll), 1)
 
+// 3c. QUAL-41 GAME-02: a pickup that fits only when split across the open stacks fills them, as fits() counted it
+const keep = runInventory.entries
+const tight = new InventorySystem({ slotCap: () => 3 })
+tight.start()   // [pack]
+tight.grant('candyBar', 7); tight.consume('candyBar')   // [pack, candy 3, candy 3]: the truck is full
+const tightFits = tight.fits('candyBar', 2)
+tight.restoreEntry({ id: 'candyBar', n: 2 })
+check('a 2-bar pickup onto [3, 3] candy bars fills both stacks and stays inside the slot cap',
+    tightFits && tight.slotsUsed() <= 3 && same(runInventory.entries.filter(e => e.id === 'candyBar').map(e => e.n), [4, 4]),
+    `${tight.slotsUsed()}/3 ${JSON.stringify(runInventory.entries)}`)
+runInventory.entries = keep
+
 // 4. save round trip
 place({ id: part, n: 1, cond: 0.9 }, { x: 1, y: 2, z: 3, q: [0, 0, 0.3826834, 0.9238795] })
 const saved = JSON.parse(JSON.stringify({ worldItems: runWorldItems.items }))
@@ -73,6 +85,8 @@ restoreWorldItems(null)
 check('a new run starts with nothing on the ground', runWorldItems.items.length === 0)
 restoreWorldItems(saved.worldItems)
 check('a save brings the drop back where it lay', runWorldItems.items.length === 1 && runWorldItems.items[0].entry.cond === 0.9 && runWorldItems.items[0].q[2] === 0.3826834)
+restoreWorldItems([{ entry: { id: 'rottenBurger', n: 2 }, x: 0, y: 0, z: 0 }])
+check('FEAT-387 (DEC-680): a pre-DEC-680 drop of a rotten twin loads as rottenFood', runWorldItems.items[0].entry.id === 'rottenFood' && runWorldItems.items[0].entry.n === 2)
 
 // 5. reach from the outline: a truck at the origin facing −Z, tail 2.54 m back, nose 2.17 m on, 0.83 m half width
 restoreWorldItems(null)

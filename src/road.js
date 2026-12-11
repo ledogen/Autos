@@ -1964,6 +1964,7 @@ export class RoadSystem {
         // one pad mechanism and a camp bench is a lay-by that happens to have been dug at runtime.
         this._campPads = null
         this._padsAll = null
+        this._padsRev = 0   // QUAL-41 WORLD-01: bumped by every pad change; see surfaceRev()
 
         // ── Off-thread route pre-warming (PERF-03 Workstream A) ──────────────────
         // warmBandComplete() asks a Worker to route the connections the streamer will soon need and
@@ -11478,7 +11479,16 @@ export class RoadSystem {
         const all = [...(this._poiPads || []), ...(this._campPads || [])]
         this._padsAll = all.length ? all : null
         this._hintCache = null
+        this._padsRev++
     }
+
+    /**
+     * QUAL-41 WORLD-01: a revision of the COMPOSED road surface — the network AND the pad carve. Consumers that
+     * cache against surfaceAt (the water ribbons' BUG-33 suppression) key on this, not on _networkRev alone: a pad
+     * changes the ground without bumping _networkRev (by design, above), and a ribbon kept across it drew water over
+     * a bench dug below the stream, or left a gap where a broken camp's bench had been.
+     */
+    surfaceRev() { return `${this._networkRev}|${this._padsRev}` }
 
     /**
      * FEAT-85: is (wx,wz) within `keepOut` of a junction's graded pad? The roadside cover must not

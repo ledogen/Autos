@@ -253,7 +253,7 @@ const W = makeWorld(C.x, C.z, R)
 
 // ── 5. the reject rules bite ────────────────────────────────────────────────────────────────────
 {
-    let onWater = 0, onJunction = 0, overCut = 0, worstCut = 0
+    let onWater = 0, onJunction = 0, overCut = 0, worstCut = 0, worstCap = 0
     // padReachNodes() now lists the POI pads too — drop those, or every POI trivially "overlaps".
     const poiXZ = new Set(W.poi.list().map(q => `${q.x},${q.z}`))
     const junctions = W.road.padReachNodes().filter(nd => !poiXZ.has(`${nd.x},${nd.z}`))
@@ -264,13 +264,15 @@ const W = makeWorld(C.x, C.z, R)
         for (const nd of junctions) if (Math.hypot(nd.x - q.x, nd.z - q.z) <= nd.reach) { onJunction++; break }
         // q.cut is the earthwork measured at placement time, against the road-carved ground and
         // BEFORE this pad existed — re-measuring it now would read the pad's own finished bench.
-        if (q.cut > worstCut) worstCut = q.cut
-        if (q.cut > POI_PARAMS.poiMaxCutFill + 1e-9) overCut++
+        // A set-back pad is held to poiSetbackMaxCutFill (DEC-675), a lay-by to poiMaxCutFill.
+        const cap = (q.setback ?? 0) > 0 ? POI_PARAMS.poiSetbackMaxCutFill : POI_PARAMS.poiMaxCutFill
+        if (q.cut - cap > worstCut - worstCap) { worstCut = q.cut; worstCap = cap }
+        if (q.cut > cap + 1e-9) overCut++
     }
     check('no POI sits on water', onWater === 0, `${onWater} on water`)
     check('no POI stacks on a junction pad / connector footprint', onJunction === 0, `${onJunction} overlapping`)
     check('every pad is inside the earthwork cap', overCut === 0,
-        `worst cut/fill ${worstCut.toFixed(2)} m vs cap ${POI_PARAMS.poiMaxCutFill} m`)
+        `worst cut/fill ${worstCut.toFixed(2)} m vs its cap ${worstCap} m`)
 }
 
 // ── 6. a job taken from a POI STARTS at that POI — on every offer ────────────────────────────────

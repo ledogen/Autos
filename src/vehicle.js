@@ -248,7 +248,7 @@ export function updateVehicle (vehicleState, params, dt) {
   const gearIn = running && manual && _prevShifting && !shifting && (vehicleState.drivetrain?.mGear ?? 0) !== 0
   _prevShifting = shifting
   const drives = running && (!manual || ((vehicleState.drivetrain?.mGear ?? 0) !== 0 && !shifting
-    && (vehicleState.clutch ?? 1) > (params.clutchShiftMax ?? 0.15)))
+    && (vehicleState.clutch ?? 1) > params.clutchShiftMax))
   // DEC-255: on the AUTOMATIC, S / LT at rest IS the reverse pedal (drivetrain.js autoReverse), so it is gas, not brake, and
   // releases the latch. On the manual it is only a brake and never does. ponytail: speed magnitude stands in for forward
   // speed — the latch only holds near rest, so the two agree where it matters.

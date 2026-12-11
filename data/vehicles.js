@@ -21,7 +21,6 @@ export const VEHICLES = {
     wheelRadius:  0.320,   // 205/55R16
     bodyLength:   4.44,
     bodyWidth:    1.61,    // track(1.46) + tireWidth(0.20) - 0.05 margin
-    bodyHeight:   1.28,
 
     // ── Mass & Inertia ───────────────────────────────────────────────────────
     mass:         1190,

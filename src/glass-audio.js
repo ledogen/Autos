@@ -18,22 +18,17 @@
  * is stopped on a schedule and left for GC.
  */
 
-import { getAudioContext, getWorldBus, getMasterBus, whiteNoiseBuffer } from './engine-audio.js'
+import { getAudioContext, getWorldBus, getMasterBus, noiseBuffer } from './engine-audio.js'
 
 const LEVEL = 0.5          // overall peak gain
 const TAIL_S = 0.3         // s — the crumble and tinkles land inside this window after the pop
 const GRAINS = 34          // crumble grains
 const PINGS = 9            // tinkle pings
 
-let _noise = null          // 0.5 s of white noise, built once (there is one AudioContext), sliced by every layer
-function _noiseBuf (ctx) {
-  return (_noise ??= whiteNoiseBuffer(ctx, 0.5))
-}
-
 /** One slice of filtered noise: `type` filter at `freq`/`q`, peak `g`, decaying over `dur`. */
 function _noiseHit (ctx, out, t0, dur, type, freq, q, g) {
   const src = ctx.createBufferSource()
-  src.buffer = _noiseBuf(ctx)
+  src.buffer = noiseBuffer(ctx)
   const f = ctx.createBiquadFilter()
   f.type = type; f.frequency.value = freq; f.Q.value = q
   const e = ctx.createGain()

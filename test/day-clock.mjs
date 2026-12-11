@@ -393,6 +393,20 @@ const mkDay = () => {
   check('a held clock steps the lid: mid-blink it is neither shut-for-good nor reset', sys.eyelidFactor() > 0)
   for (let i = 0; i < 10; i++) sys.finishBlink(0.1)
   check('…and it opens: eyelidFactor() returns to 0 with no update()', sys.eyelidFactor() === 0)
+  // QUAL-41 GAME-01: a doze's premonition (FEAT-375) caught mid-pulse on a held clock plays out and LAPSES — it froze
+  // near full before — and no doze is delivered for it when the clock runs again.
+  const warn = () => ({ t: 0, leadMs: 2500 })
+  sys.setEnergy(1); sys._blink = null; sys._warn = warn(); sys._nextBlinkH = 1e9; sys._signalArmed = false   // no tired-signal blink
+  sys.finishBlink(0.6)
+  const mid = sys.premonition()
+  for (let i = 0; i < 300; i++) sys.finishBlink(0.1)   // 30 s parked
+  sys.update(0.004)
+  check('GAME-01: a held clock plays the premonition out and drops it (no frozen vignette, no doze owed)',
+    mid > 0.5 && sys.premonition() === 0 && sys._warn === null && !sys._blink, `mid=${mid.toFixed(2)} after=${sys.premonition()}`)
+  sys._warn = warn(); sys.advanceMinutes(30)
+  check('GAME-01: a time skip drops a pending doze', sys._warn === null && sys.premonition() === 0)
+  sys._warn = warn(); sys.start()
+  check('GAME-01: start() drops a pending doze', sys._warn === null)
 }
 
 // ── 11. FEAT-372: outlookAfter is advanceMinutes' own result, read without moving anything ──────────
