@@ -2,7 +2,7 @@
 //
 // PERMANENT, DUMP-FREE REPLACEMENT for the retired test/seam-grade.mjs. Same three validated checks
 // and thresholds, but the road geometry comes from the headless harness (a real RoadSystem built over
-// synthetic deterministic terrain) via the real `road.debugDumpNearestRun()` — NOT from a press-'p'
+// synthetic deterministic terrain) via the gate-local `dumpNearestRun()` (formerly RoadSystem.debugDumpNearestRun) — NOT from a press-'p'
 // dump file. So it runs in CI with no game and no fixture, and can never go stale.
 //
 // What it proves:
@@ -21,7 +21,7 @@
 //                            left uniform-u → the truck would sink through the visual road.
 //
 // The arcS→gradeY model below is byte-identical to test/seam-grade.mjs (which was validated against
-// real dumps). road.debugDumpNearestRun returns exactly the {networkPoints, slices[{samples, arcS0,
+// real dumps). dumpNearestRun returns exactly the {networkPoints, slices[{samples, arcS0,
 // arcS1, tileKey}]} shape seam-grade consumed — so feeding it harness geometry is a true drop-in.
 //
 // Run: node test/ribbon-carve.mjs   (exit 0 = agreement holds)
@@ -104,12 +104,56 @@ function ribbonVsCarve(dump, carveUseXZ) {
     return worst
 }
 
+/**
+ * Export the centerline geometry of the run nearest (wx, wz) so the constructive
+ * min-radius fix can be developed + verified against REAL seeded geometry (not just
+ * synthetic harness fixtures). Returns:
+ *   - networkPoints: the raw routed run polyline (road._network points — what runProfile
+ *     and the slicer consume; the post-fillet "design grade" centerline).
+ *   - slices: for each per-tile slice of this run, the Catmull-Rom spline DENSELY sampled
+ *     (~1 pt/2 m) — this is the actual curve the ribbon sweeps, so its curvature reveals
+ *     CR overshoot relative to networkPoints.
+ * Pure read; no mutation. Moved out of RoadSystem (QUAL-40 ROAD-04): this gate is its only consumer.
+ * @returns {{ runKey:string, minTurnRadius:number, networkPoints:Array, slices:Array } | null}
+ */
+function dumpNearestRun(road, wx, wz) {
+    const p = road._params
+    const maxExt = (p.roadHalfWidth ?? 5) + (p.roadShoulderWidth ?? 2.5) + 4
+    const nr = road.queryNearest(wx, wz, Math.max(maxExt, 50))
+    if (!nr || !nr.runKey) return null
+    const runKey = nr.runKey
+    const netEntry = road._network?.get(runKey)
+    const networkPoints = netEntry?.points
+        ? netEntry.points.map(q => ({ x: +q.x.toFixed(3), y: +q.y.toFixed(3), z: +q.z.toFixed(3) }))
+        : []
+    const slices = []
+    if (road._tiles) {
+        for (const [tileKey, segs] of road._tiles) {
+            for (const s of segs) {
+                if ((s.runKey ?? '') !== runKey || !s.spline) continue
+                const len = s.spline.getLength ? s.spline.getLength() : 64
+                const n = Math.max(8, Math.min(256, Math.ceil(len / 2)))
+                const pts = s.spline.getPoints(n).map(q => ({ x: +q.x.toFixed(3), y: +q.y.toFixed(3), z: +q.z.toFixed(3) }))
+                slices.push({ tileKey, arcS0: s.arcS0 ?? 0, arcS1: s.arcS1 ?? 0, length: +len.toFixed(2), samples: pts })
+            }
+        }
+    }
+    return {
+        runKey,
+        query: { wx: +wx.toFixed(2), wz: +wz.toFixed(2) },
+        minTurnRadius: p.roadMinTurnRadius,
+        roadHalfWidth: p.roadHalfWidth ?? 5,
+        networkPoints,
+        slices,
+    }
+}
+
 // Build the harness network and pick the run with the MOST slices (most tile seams → strongest test)
 // by probing a coarse world grid with the real nearest-run dumper.
 const road = buildNetwork({ x: 0, z: 0 })
 let dump = null
 for (let x = -360; x <= 360; x += 60) for (let z = -360; z <= 360; z += 60) {
-    const d = road.debugDumpNearestRun(x, z)
+    const d = dumpNearestRun(road, x, z)
     if (d && d.slices.length > (dump?.slices.length || 0)) dump = d
 }
 if (!dump || dump.slices.length < 3) {
@@ -123,7 +167,7 @@ const old = seamWorst(dump, false)
 const fix = seamWorst(dump, true)
 const gapBad = ribbonVsCarve(dump, false)
 const gapGood = ribbonVsCarve(dump, true)
-console.log(`(harness run ${dump.runKey}, ${dump.slices.length} slices — geometry from debugDumpNearestRun, no dump file)`)
+console.log(`(harness run ${dump.runKey}, ${dump.slices.length} slices — geometry from dumpNearestRun, no dump file)`)
 log(fix < 0.35, 'SEAM-BOUNDED',
     `cumulative-XZ worst tile-seam step = ${fix.toFixed(3)} m (<0.35 m; residual = hairpin-apex geometry)`)
 log(old < 0.35 && fix < 0.35, 'SEAM-PARAM-ROBUST',
