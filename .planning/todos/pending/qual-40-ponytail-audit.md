@@ -38,3 +38,7 @@ Slices: road · main+debug · world (terrain/water/props/sky/poi/fx) · game+UI 
 
 ## Log
 - 2026-12-10: minted from the owner's chat ask; auditors started.
+- 2026-12-10 (world slice, land/qual-40-world): WORLD-04 36115a73 (−66 lines; old-vs-new particle buffers bit-identical,
+  seeded), WORLD-08 bde0ce74 (−8), WORLD-09 d49cbfeb (−1); fingerprint-world + fingerprint-physics ALL IDENTICAL.
+  Perf items already on main: WORLD-01 f2b66c70, 02 1a115f9d (PERF-50); 03 c76bf9a7, 05 169fad42, 06 e468273c,
+  07 f5f712be (PERF-56). Unverified in a browser: dust/smoke/spray look (only cdp-smoke covers those files).
