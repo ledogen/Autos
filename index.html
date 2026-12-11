@@ -1357,6 +1357,9 @@
        Quick Job and the export row take the same chrome and keep their DOM. */
     :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(100vw - 32px); }
     :is(#mission-panel, #paper-panel):not([data-result]) { width: 620px; }
+    /* BUG-325: a tall card never leaves the screen: cap it to the viewport and scroll it. 100vh is zoomed with the panel (FEAT-248), so
+       divide by --ui-zoom; 26 px = the panel's bottom gap, 12 px = the clearance kept above it. */
+    :is(#mission-panel, #paper-panel) { max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto; }
     :is(#mission-panel, #paper-panel) .mp-title { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 18px;
       background: var(--r-olive); color: var(--r-white); font-size: 18px; font-weight: 800; letter-spacing: 1px; }
     :is(#mission-panel, #paper-panel)[data-trouble] .mp-title { background: var(--r-red); }   /* DEC-560: failed / expired (main.js sets it); abandoned stays olive */
