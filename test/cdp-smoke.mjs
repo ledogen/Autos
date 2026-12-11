@@ -1530,7 +1530,20 @@ const STEPS = [
       await seat(live.x, live.z, live.h); await park(true)
       if (await until(() => vis('svc-screen'), 2000)) {
         await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
-        if (await until(() => vis('mp-accept'), 2000)) await each('offer')
+        if (await until(() => vis('mp-accept'), 2000)) {
+          // BUG-325: shoot the LONGEST offer (largest natural height at Big, 1280x720), not whichever is up, so the old code fails every run
+          await js('__applyUiScale(140)'); await sleep(300)
+          const pager = () => js('(/job (\\d+) of (\\d+)/.exec(document.getElementById("mp-pager").textContent) ?? [0, 1, 1]).slice(1).map(Number)')
+          const [, n] = await pager(), hs = []
+          for (let i = 0; i < n; i++) {   // one full lap: record each offer's natural height; the lap ends back on the first
+            hs.push(await js('document.getElementById("mission-panel").scrollHeight'))
+            if (n > 1) { await js('document.getElementById("mp-next").click()'); await sleep(150) }
+          }
+          const best = hs.indexOf(Math.max(...hs))
+          for (let i = 0; i < best; i++) { await js('document.getElementById("mp-next").click()'); await sleep(150) }
+          console.log('  uiscale: offer heights ' + hs.join(',') + ' — shooting offer ' + (best + 1) + ' of ' + n)
+          await each('offer')
+        }
         await tap('Escape'); await sleep(300); await tap(' '); await sleep(300)
       }
     } else console.log('  uiscale: no farm with an offer — the offer card skipped')
