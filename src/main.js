@@ -10388,7 +10388,9 @@ function _backToMenu () {
   if (_labActive) exitLab()
   _showMainMenu()
 }
-document.getElementById('pm-menu')?.addEventListener('click', _backToMenu)
+// QUAL-41 LIFE-06: left during the crash's beat, before the card: the run's end file downloads in this click (BUG-199) as re-menu's does.
+// Read before leaving: _runEnded holds until the next run starts, and only the click that leaves the ended run downloads it.
+document.getElementById('pm-menu')?.addEventListener('click', () => { const ended = _runEnded && storySystem.isActive(); _backToMenu(); if (ended) _downloadRunLog() })
 
 // ── FEAT-42: the rolling run save ───────────────────────────────────────────────────────────────
 // ONE record, overwritten about once a second while a run is live and again the instant the tab is
@@ -10877,6 +10879,7 @@ document.getElementById('pm-story')?.addEventListener('click', () => {
     if (missionSystem?.isActive()) missionSystem.exit()
     _hidePauseMenu()
     storySystem.exit()
+    if (_runEnded) _downloadRunLog()   // QUAL-41 LIFE-06: as pm-menu
     return
   }
   if (_labActive) exitLab()

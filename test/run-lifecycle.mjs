@@ -23,6 +23,9 @@ ok(/_legSigns\.clear\(\)/.test(clear) && /bossSlide\.clear\(\)/.test(clear) && /
 const hop = body('function _playTutorial (')
 ok(/_tutHopLog = runLog\.series\(\)/.test(hop) && hop.indexOf('_tutHopLog =') < hop.indexOf('storySystem.exit()')
     && /_pendingResume\?\.runLog \?\? _tutHopLog/.test(body('onRegionLive: (', '\n  },\n')), 'LIFE-05: the tutorial hop carries the run\'s log series')
+ok(/'pm-menu'\)\?\.addEventListener\('click', \(\) => \{[^\n]*_downloadRunLog\(\)/.test(src)
+    && /_downloadRunLog\(\)/.test(body("document.getElementById('pm-story')?.addEventListener('click'", '\n  }\n')),
+    'LIFE-06: pause menu "main menu" / "free roam" out of an ended run download its log')
 
 console.log(fails ? `\nrun-lifecycle: ${fails} FAIL` : '\nrun-lifecycle: all ok')
 process.exit(fails ? 1 : 0)
