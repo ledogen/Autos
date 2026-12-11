@@ -47,7 +47,7 @@ const LIVE_MIN = 5
 // One frame of main.js's audio block (the frame loop's per-frame calls), then the wall moves on.
 function frame (clockRuns) {
   const before = events
-  E.updateEngineAudio(1500, 0.3, true, 6, null)
+  E.updateEngineAudio(1500, 0.3, true, null)
   K.updateKnockAudio(0.1, 1500, 0.3, true)
   G.updateReverseWhine(true, -1, 40, 3.4, 3.73, 600, 4)
   E.startCrankAudio(200)
