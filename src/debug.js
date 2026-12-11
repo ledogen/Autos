@@ -804,30 +804,23 @@ export function initDebug (params, callbacks = {}, options = {}) {
   waterFolder.add(params.water, 'streamDepth', 0.5, 5, 0.1).name('Bed depth (m)').onFinishChange(_waterRebuild)
 
   // ── Roads folder (Phase 8 / D-03 / D-05 / D-04 / D-07 / D-09) ─────────────────
-  // Road viz checkbox + max-grade slider + cost-weight sliders + surface tuning sliders.
+  // Max-grade slider + cost-weight sliders + surface tuning sliders.
   // Placed AFTER the Terrain folder — do not reorder existing sliders.
   //
   // Callback contract (callbacks = {} default — never throws if not provided):
-  //   callbacks.onRoadVizToggle(v: boolean)  — show/hide road splines (setDebugVisible)
   //   callbacks.onRoadParamChange()           — debounced re-route (invalidateCache + rebuild)
   //   callbacks.onRoadSurfaceChange()         — debounced re-bake carve + road mesh + terrain
   //                                            (roadWidth/crown/camber/carve geometry changes)
   //
-  // D-05: _roadState.roadViz is UI-only state (not a params field) — mirrors the _seedState
-  //   pattern above. Default false = clean (no lines on load).
   // D-03: road routing sliders → onRoadParamChange → debouncedRoadRebuild() in main.js (same 150ms
   //   pattern as terrainFolder sliders). debug.js fires callbacks unconditionally on onChange;
   //   debounce lives in main.js (consistent with D-09 / rebuildTerrainFull convention).
   // D-04/D-07: surface geometry sliders fire onRoadSurfaceChange → main.js debounced rebuild
   //   (re-bake carve tables + rebuildAllChunksFromWorker + re-sweep road mesh tiles).
   const roadFolder = gui.addFolder('Roads')
-  const _roadState = { roadViz: false }
-  roadFolder.add(_roadState, 'roadViz').name('Show Road Splines').onChange(v => {
-    if (typeof callbacks.onRoadVizToggle === 'function') callbacks.onRoadVizToggle(v)
-  })
   // Every road slider binds directly to the live `params` object and fires onRoadParamChange, so
   // main.js invalidates + re-streams the network against the edited value (D-03 deterministic
-  // re-route). There is ONE road system and ONE viz (Show Road Splines above).
+  // re-route). There is ONE road system. (The Show Road Splines toggle was deleted, QUAL-40 ROAD-03.)
   const fireRoadParam = () => { if (typeof callbacks.onRoadParamChange === 'function') callbacks.onRoadParamChange() }
   // ── Topology (which nodes exist, which pairs connect) — SURVIVES router v2 ────────────────
   // Blue-noise sites + Urquhart + the degree cap. FEAT-68 deleted the crossing/clearance culls
@@ -1029,7 +1022,6 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // native title tooltip. Keyed by the bound property so the blurbs survive label renames. Applied to
   // the three Road folders below (their subfolders' controllers are listed on each folder separately).
   const ROAD_INFO = {
-    roadViz:               'Draws the road centerline splines in the 3D scene (debug overlay). Visual only — no effect on the road itself.',
     roadSiteCandidates:    'How many node placements the graph tries per cell before picking one. Higher = denser, more varied junctions.',
     roadSiteSpacing:       'Target spacing between graph nodes (cell size, m). Larger = sparser network with fewer intersections.',
     roadSiteMinDist:       'Minimum distance allowed between two graph nodes — stops junctions from clustering too tightly.',

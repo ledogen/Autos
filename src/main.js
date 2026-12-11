@@ -222,8 +222,8 @@ function _trackStreamCenter (t, x, z) {
 // can access it by reference. Initialized after scene exists (below initDebug).
 let terrainSystem = null
 
-// RoadSystem instance — declared at module scope so the lil-gui callbacks (onRoadVizToggle,
-// onRoadParamChange) can access it. Initialized after TerrainSystem exists (requires scene).
+// RoadSystem instance — declared at module scope so the lil-gui callbacks (onRoadParamChange)
+// can access it. Initialized after TerrainSystem exists (requires scene).
 let roadSystem = null
 
 // RoadMeshSystem instance — declared at module scope so re-stream callbacks can clear it.
@@ -887,26 +887,20 @@ async function _rebuildFullNow () {
     _streamCenterRing.length = 0
     // (rebuildAllChunksFromWorker moved BELOW the reseat — see the ORDER MATTERS note there.)
     // Phase 8: re-init RoadSystem with new seed — roads are pure fns of (worldSeed, coords, params)
-    // so a new seed produces a different deterministic road network. Preserve viz state.
+    // so a new seed produces a different deterministic road network.
     if (roadSystem && scene) {
-      const wasVisible = roadSystem._debugVisible
       // QUAL-14 perf: stash the outgoing instance's routes so toggling back to this seed later
       // in the session is instant (in-session only — nothing persists to disk).
       if (roadSystem._proto?.cls?.size) {
         _sessionRouteCache.set(_builtWorldKey, roadSystem.exportRouteCache())
       }
-      roadSystem.disposeDebugLines()   // the old seed's centerline viz must not outlive its network
       roadSystem = new RoadSystem(worldSeed, RANGER_PARAMS)
       _builtWorldKey = _worldKey(worldSeed)
-      roadSystem.init(scene)
       roadSystem.setRadius(320)   // PERF (Tier 1): match the terrain ring, not 640 m — see initial setup
       // PERF-30: re-register the new instance with the network-Worker client (opts persist from
       // the boot register). The worker notices the seed change on the next build request and
       // rebuilds its own RoadSystem from scratch; any in-flight reply is dropped by the seed guard.
       if (netClient) netClient.register('play', roadSystem)
-      // Restore viz state — the next roadSystem.update(streamCenter) re-streams the new seed's
-      // network and (because _debugVisible is set) rebuilds the centerline lines.
-      roadSystem.setDebugVisible(wasVisible)
       // Phase 9 (SURF-01): clear + re-create RoadMeshSystem with the new road system so
       // ribbon tiles rebuild from the new network. Road is a pure fn of (seed, coords, params).
       if (roadMeshSystem) roadMeshSystem.dispose()   // tiles AND the per-instance materials/textures
@@ -1036,11 +1030,9 @@ function debouncedRoadRebuild () {
     // ORDER MATTERS (in-sim fix): re-stream the NEW road BEFORE rebuilding the ribbon/carve so
     // both build against the new geometry. Previously the carve rebuilt here while _network was
     // still empty/dirty (invalidateCache cleared it but had not re-streamed), so _buildCarveTable
-    // read a stale/empty road → the cuts + foundations lagged the new road position. The re-stream
-    // was also gated on _debugVisible, so with the centerline viz OFF the road never re-streamed on
-    // a slider change at all. Re-stream first, unconditionally; update() rebuilds viz lines only if
-    // visible (internal _debugVisible check), so this is safe regardless of viz state.
-    roadSystem.update(roadStreamCenter())   // re-streams (dirty) + re-slices; rebuilds viz lines only if visible
+    // read a stale/empty road → the cuts + foundations lagged the new road position. Re-stream
+    // first, unconditionally.
+    roadSystem.update(roadStreamCenter())   // re-streams (dirty) + re-slices
     // D3 (plan 09-22): the carve footprint bound reads roadMinTurnRadius directly from
     // _roadSystem._params, so a re-route (min-radius change) must also re-bake the carve. Now that
     // the road is re-streamed above, _buildCarveTable reads the NEW road geometry.
@@ -3002,9 +2994,8 @@ const _gui = initDebug(RANGER_PARAMS, {
   rebuildTerrain:      ()  => { if (terrainSystem) terrainSystem.rebuildAllChunks() },
   rebuildTerrainFull:  ()  => debouncedRebuildFull(),
   changeSeed:          (v) => applyWorldSeed(v),
-  // Phase 8 (D-03 / D-05): road viz toggle + D-09 cost-weight param-change debounce.
-  // (08-07: proto wiring retired — there is ONE road system + ONE viz now.)
-  onRoadVizToggle:     (v) => { if (roadSystem) roadSystem.setDebugVisible(v) },
+  // Phase 8 (D-03): D-09 cost-weight param-change debounce. (The road-spline viz toggle was
+  // deleted, QUAL-40 ROAD-03.)
   onRoadParamChange:   ()  => debouncedRoadRebuild(),
   // Plan 09-05 (D-04/D-07): surface geometry sliders fire a debounced carve+mesh rebuild.
   onRoadSurfaceChange: ()  => debouncedRoadSurfaceRebuild(),
@@ -3560,12 +3551,10 @@ window.__debris = debrisSystem                 // dev handle — debug.js projec
 perfMark('init: physics engine ready')
 
 // Phase 8 (D-05 / D-07): RoadSystem — instantiated after scene exists.
-// init(scene) attaches the scene reference so buildDebugLines() can add debug lines.
 // RoadSystem is pure-function-of-(worldSeed, coords, params) — the tile cache is memoization
 // only; same seed always produces the same roads.
 roadSystem = new RoadSystem(worldSeed, RANGER_PARAMS)
 _builtWorldKey = _worldKey(worldSeed)
-roadSystem.init(scene)
 // Stream the road network at roughly the terrain view radius.
 // PERF (Tier 1): road stream radius ~matches the terrain ring (5×5 chunks ≈ 160–226 m), not 640 m.
 // Routing/slicing cost scales with this area; 640 m routed ~16× the terrain footprint. 320 m covers
