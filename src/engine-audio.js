@@ -1,42 +1,23 @@
 /**
  * src/engine-audio.js — FEAT-23 / FEAT-120: engine sound tied to engine RPM.
  *
- * FEAT-120: an engine with a baked sample set (assets/audio/engine/manifest-<engine>.json: the Vulcan
- * V6 and the Duratec I4) plays recorded engine-sim loops — see "FEAT-120: baked engine loops" below. Every other
- * engine, and the Vulcan until its loops have loaded, falls back to the FEAT-23 drone:
- *
- * Not a sample-based engine sim — just a small oscillator stack that sounds "engine-ish" without much
- * cost or code. Firing frequency for a 4-stroke V6 is 3 firings/rev (cylinders/2), so the fundamental is
- * f0 = rpm/60 · 3. We stack a sawtooth at f0, a slightly detuned twin (beating → mechanical roughness),
- * a half-octave sub (the lumpy off-beat of a V engine) and an upper harmonic, run them through a lowpass
- * that opens with revs + throttle, and keep the master gain modest so it never turns into a harsh buzz.
+ * FEAT-120: every engine has a baked sample set (assets/audio/engine/manifest-<engine>.json: the Vulcan
+ * V6 and the Duratec I4) and plays recorded engine-sim loops — see "FEAT-120: baked engine loops" below.
+ * QUAL-40 PHYS-12 (owner, DEC-683): the FEAT-23 oscillator drone that covered the load is gone, so the
+ * engine is silent until its loops have loaded, and stays silent if that load fails.
  *
  * The AudioContext can only start after a user gesture (browser autoplay policy), so ensureEngineAudio()
- * is called from main.js on any keydown / pointerdown / pad input; updateEngineAudio(rpm, throttle) is called each render frame.
+ * is called from main.js on any keydown / pointerdown / pad input; updateEngineAudio(rpm, throttle, …) is called each render frame.
  */
 
 import { playSample, loopSample, fadeOut } from './sample-audio.js'   // FEAT-344 (a cycle: only used at call time)
 import { exhaustIr } from './exhaust-ir.js'
 
 let ctx = null
-let master = null        // GainNode — overall volume
-let lp = null            // BiquadFilterNode — lowpass, cutoff tracks revs
-let oscs = []            // { osc, gain, mult, detune }
 let started = false
 let enabled = true
 let volume = 0.5         // 0..1 user volume (scales the modest internal gains)
 let pageActive = true    // false while the tab is hidden — see setAudioPageActive()
-
-const RPM_MIN = 500      // idle-ish floor for frequency mapping
-const F_MIN = 22         // Hz — don't let the fundamental sink into sub-audible mud
-
-// Oscillator recipe: [frequency multiple of f0, relative gain, detune cents, waveform].
-const RECIPE = [
-  { mult: 1.0,  gain: 0.55, detune: 0,   type: 'sawtooth' },
-  { mult: 1.0,  gain: 0.45, detune: 9,   type: 'sawtooth' }, // detuned twin → beating/roughness
-  { mult: 0.5,  gain: 0.50, detune: 0,   type: 'sawtooth' }, // half-octave sub → V-engine lump
-  { mult: 2.0,  gain: 0.18, detune: 0,   type: 'square'   }, // upper harmonic → bite at high revs
-]
 
 /**
  * The single shared AudioContext for the whole game (created lazily, on a user gesture). Other audio
@@ -198,6 +179,18 @@ export function whiteNoiseBuffer (ac, seconds) {
   return buf
 }
 
+let _noise1s = null
+/** One second of white noise, built once (there is one AudioContext) and shared by every one-shot
+ *  module: each plays a slice of it (a random start offset and a stop), never the whole buffer. */
+export function noiseBuffer (ac) { return (_noise1s ??= whiteNoiseBuffer(ac, 1)) }
+
+/** The audio context if it exists and is running, else null: the one-shot modules' gate (their own
+ *  `enabled` flag stays at the call site). Never creates the context. */
+export function liveContext () { const c = getAudioContext(false); return c && c.state === 'running' ? c : null }
+
+/** 1 ± pct, uniform: playback variety for pitch and gain. */
+export const jit = pct => 1 + (Math.random() * 2 - 1) * pct
+
 /**
  * Loop a noise buffer from a RANDOM offset. Several taps share one buffer (cheap), so each source
  * starts at its own offset — otherwise two taps of the same buffer are sample-identical and
@@ -211,81 +204,32 @@ export function loopNoise (ac, buf) {
   return src
 }
 
-/** Create + start the audio graph (idempotent). Must be called from a user gesture. */
+/** Open the audio context (idempotent). Must be called from a user gesture. */
 export function ensureEngineAudio () {
   if (started) { if (pageActive && ctx && ctx.state === 'suspended') ctx.resume(); return }
   if (!getAudioContext()) return
-
-  lp = ctx.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = 400
-  lp.Q.value = 0.9
-
-  master = ctx.createGain()
-  master.gain.value = 0
-
-  lp.connect(master)
-  master.connect(getWorldBus())
-
-  for (const r of RECIPE) {
-    const osc = ctx.createOscillator()
-    osc.type = r.type
-    osc.frequency.value = 60
-    osc.detune.value = r.detune
-    const g = ctx.createGain()
-    g.gain.value = r.gain
-    osc.connect(g)
-    g.connect(lp)
-    osc.start()
-    oscs.push({ osc, gain: g, mult: r.mult })
-  }
   started = true
 }
 
 /**
- * Per-frame update: map engine RPM → fundamental, open the filter with revs/throttle, and set volume.
- * Ramps every param with setTargetAtTime (~50 ms) so nothing zippers.
+ * Per-frame update: drive the engine's baked loops (FEAT-120) from RPM, throttle and ignition.
  */
-export function updateEngineAudio (rpm, throttle, firing = true, cylinders = 6, engine = null, keyOff = false) {
+export function updateEngineAudio (rpm, throttle, firing = true, engine = null, keyOff = false) {
   if (!started || !audioClockLive()) return
   const now = ctx.currentTime
-  const tc = 0.05
 
-  // FEAT-120: an engine with baked loops plays them and the drone mutes; the first frame asking for
-  // an engine starts its load, and the drone covers until it lands.
+  // FEAT-120: the first frame asking for an engine starts its load; it is silent until the loops land.
   if (engine && !(engine in bakes)) loadBake(engine)
   if (activeEngine !== engine && bakes[activeEngine]) silence(bakes[activeEngine], now)
   activeEngine = engine
   const bake = bakes[engine]
   if (bake) updateBake(bake, rpm, throttle, enabled && firing, enabled && !firing && ((crankOn && STARTER_LAYERS.crankRows) || keyOff), now)   // BUG-294: the crank rows play under the Tacoma take again (owner 2026-12-03: the starter over the tick is fine)
-  if (!enabled || bake) { setT(master.gain, 0, now, tc); return }
-
-  // FEAT-33: `firing` is false whenever the ignition is not RUNNING. This drone models COMBUSTION,
-  // so it has to go silent for a dead engine — including the case that would otherwise sound worst,
-  // an off-key coast at speed where the driveline is dragging the engine round at 1300 rpm and the
-  // stack would happily drone as if the truck were still running. Kept as a fade, not a cut, so
-  // shutting the key off at idle dies away instead of clicking.
-  if (!firing) { setT(master.gain, 0, now, 0.12); return }
-
-  const r = Math.max(RPM_MIN, rpm || RPM_MIN)
-  const f0 = Math.max(F_MIN, (r / 60) * cylinders / 2)   // 4-stroke firing fundamental: cylinders/2 per rev
-  for (const o of oscs) setT(o.osc.frequency, f0 * o.mult, now, tc)
-
-  // Filter opens with revs + throttle → brighter under load / at high RPM.
-  const th = Math.min(1, Math.max(0, throttle || 0))
-  const cutoff = 320 + r * 0.42 + th * 900
-  setT(lp.frequency, Math.min(cutoff, 8000), now, tc)
-
-  // Modest, load-aware master gain — idle hum lifts toward a fuller note on throttle. Kept low on purpose.
-  const gain = volume * (0.05 + 0.085 * th + 0.00001 * r)
-  setT(master.gain, gain, now, tc)
 }
 
 export function setEngineAudioEnabled (on) {
   if (enabled === !!on) return   // called every frame; while off, updateEngineAudio holds the mute
   enabled = !!on
-  if (!on && started && ctx) setT(master.gain, 0, ctx.currentTime, 0.05)
-  if (!on) stopCrankAudio()          // FEAT-33: the starter hangs off its own gate, not `master`
+  if (!on) stopCrankAudio()          // FEAT-33: the starter hangs off its own gate
 }
 
 export function setEngineAudioVolume (v) {
@@ -372,7 +316,7 @@ const GROUND_GAIN = 0.7             // ~−3 dB: asphalt reflects most of it, th
 
 // One sample set per engine, each from its own assets/audio/engine/manifest-<engine>.json, fetched the
 // first time that engine is asked for. All of them feed the ONE exhaust chain below; a swapped-out
-// engine's voices sit at gain 0. An engine with no manifest (404) stays null and keeps the drone.
+// engine's voices sit at gain 0. An engine with no manifest (404) stays null and is silent.
 const bakes = {}          // engine → null (none / loading) | { loudest, rows: [{ rpm, voices: [voice × 3] }], motor: [voice] }
 let activeEngine = null
 let muffler = null        // ConvolverNode — every engine's voices connect here
@@ -523,7 +467,7 @@ async function loadBake (engine) {
     bakes[engine] = { trimDb: ENGINE_TRIM_DB[engine] ?? 0, rows: sorted, motor: motor.map((l, i) => voice(l, bufs[bufs.length - motor.length + i])),
                       loudest: Math.max(...grid.map(l => l.peakDbfs)) }
   } catch (e) {
-    console.warn('[engine-audio] baked loops for ' + engine + ' failed to load; keeping the drone', e)
+    console.warn('[engine-audio] baked loops for ' + engine + ' failed to load; the engine is silent', e)
   }
 }
 
@@ -556,7 +500,7 @@ function updateBake (bake, rpm, throttle, on, unfired, now) {
     })
   }
   if (!on) {
-    for (const row of bake.rows) for (const v of row.voices) setT(v.gain.gain, 0, now, 0.12)   // same fade-out as the drone
+    for (const row of bake.rows) for (const v of row.voices) setT(v.gain.gain, 0, now, 0.12)   // a 0.12 s fade, so a key-off dies away instead of clicking
   } else {
     const rows = bake.rows
     const r = Math.max(rows[0].rpm * 0.5, rpm || rows[0].rpm)
@@ -707,7 +651,7 @@ function _noiseHit (at, dur, type, freq, Q, peak) {
 /**
  * The engine catches. Its OWN sound, and deliberately loud enough to cut through the starter —
  * the crank keeps grinding underneath if the driver is still holding the key, so the catch has to
- * be what tells them they can let go. The idle drone fades in behind it on its own.
+ * be what tells them they can let go. The idle loops fade in behind it on their own.
  */
 export function playCatchAudio () {
   // The starter held against a running engine drops to afterCatchGain (linear, 0.5 = -6 dB) over ~50 ms; the next crank starts full.
@@ -722,7 +666,7 @@ export function playKeyOffAudio () {
 
 /**
  * FEAT-50: the low-fuel sputter — one stumble of `durS` seconds, `depth` 0..1 the torque it took. The
- * drone drops out underneath (main.js passes firing=false to updateEngineAudio for the stumble).
+ * engine loops drop out underneath (main.js passes firing=false to updateEngineAudio for the stumble).
  * Redone 2026-11-02 (owner: the old low pop "sounds like nothing"; "a gaseous exhaust event: a pop,
  * bang or misfire … tied to engine speed"): the mixture that missed its cylinder lights in the
  * exhaust, so the stumble POPS 2–5 times ON THE FIRING GRID at the live rpm (rpm/60 × cylinders/2 a
@@ -746,7 +690,7 @@ function _exhaustPop (t, k) {
   out.gain.value = volume * 0.9 * k
   out.connect(getWorldBus())
   const src = ctx.createBufferSource()
-  src.buffer = (_popNoise ??= whiteNoiseBuffer(ctx, 0.5))
+  src.buffer = noiseBuffer(ctx)
   const crack = ctx.createBiquadFilter(); crack.type = 'lowpass'; crack.frequency.value = 2500
   const cg = ctx.createGain()
   cg.gain.setValueAtTime(0.9, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.018)
@@ -764,4 +708,3 @@ function _exhaustPop (t, k) {
   o.connect(og); og.connect(out)
   o.start(t); o.stop(t + 0.07)
 }
-let _popNoise = null

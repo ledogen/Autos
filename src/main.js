@@ -11814,7 +11814,7 @@ function loop (t) {
     const fuel = vehicleState.fuel
     if (fuel.sputters !== _sputtersHeard) { if (fuel.sputters > _sputtersHeard) playSputterPop(fuel.sputterDepth, dtrain.engineRPM, RANGER_PARAMS.cylinders, fuel.sputterDur); _sputtersHeard = fuel.sputters }
     updateEngineAudio(dtrain.engineRPM, vehicleState.throttle,
-      (vehicleState.ignition?.state ?? 'running') === 'running' && !(fuel.sputterT > 0), RANGER_PARAMS.cylinders, RANGER_PARAMS.engine,
+      (vehicleState.ignition?.state ?? 'running') === 'running' && !(fuel.sputterT > 0), RANGER_PARAMS.engine,
       vehicleState.ignition?.state === 'off')
     setKnockAudio(heard && RANGER_PARAMS.engineAudioEnabled !== false, RANGER_PARAMS.engineAudioVolume ?? 0.5)
     updateKnockAudio(damageModel.get('engine'), dtrain.engineRPM, vehicleState.throttle, vehicleState.ignition?.state === IGN_RUNNING)

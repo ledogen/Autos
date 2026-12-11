@@ -38,3 +38,8 @@ Slices: road · main+debug · world (terrain/water/props/sky/poi/fx) · game+UI 
 
 ## Log
 - 2026-12-10: minted from the owner's chat ask; auditors started.
+- 2026-12-10 physics slice (land/qual-40-phys): PHYS-01 23608d90 · 02 4207a082 · 04 18e47bf4 · 05 85693b0a · 06 16e82f41 ·
+  07 3677901e · 08 4def8956 · 09 0176051d · 10 3e28e8e3 · 11 0cff89de · 03 8009b7c7 (100 fallbacks; probe over 66 gates: 0 hits;
+  gripLoad defaults + `|| 0` guards kept) — physics fingerprint PASS after each. PHYS-12 e96aadec (drone gone; updateEngineAudio
+  lost its cylinders arg, one-line main.js edit) · PHYS-13 1fd47642 (box truck gone). Unverified: engine sound at first start,
+  the menu truck, a cold story load (browser).

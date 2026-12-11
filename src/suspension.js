@@ -17,16 +17,6 @@
  */
 
 /**
- * The tire's normal load on one corner [N] — params._tireFz[corner], as written by the last
- * stepSuspensionSubsteps. 0 before the first step and for an airborne wheel.
- */
-export function computeNormalForce (corner, vehicleState, params) {
-  return (params._tireFz && typeof params._tireFz[corner] === 'number')
-    ? params._tireFz[corner]
-    : 0
-}
-
-/**
  * A corner's strut MOUNT point in body space (forward = −Z): the hub's rest offset from the CG,
  * (cgHeight − wheelRadius) below it, plus the ride-height body offset (D-08). BUG-05: every site
  * that needs the mount — getWheelPosition, stepSuspensionSubsteps, physics.js's Step 3 torque arm
@@ -71,9 +61,8 @@ export function getWheelPosition (corner, vehicleState, params) {
   const local = mountLocal(corner, params)
 
   // Rotate local offset into world space using the injected helper.
-  const rotated = typeof params._rotateVector === 'function'
-    ? params._rotateVector(local)
-    : local
+  const rot = typeof params._rotateVector === 'function' ? params._rotateVector : null
+  const rotated = rot ? rot(local) : local
 
   // Phase 4.1 (D-02): derive hub world position from strutComp along body_down axis.
   // strutLen = L_S - strutComp[i]; hubWorld = mountWorld + strutLen * body_down.
@@ -86,9 +75,7 @@ export function getWheelPosition (corner, vehicleState, params) {
   const strutLen_corner = L_S_corner - strutComp_corner
 
   // body_down: rotate (0,-1,0) by body quaternion. Falls back to world-down if helper absent.
-  const body_down_g = typeof params._rotateVector === 'function'
-    ? params._rotateVector({ x: 0, y: -1, z: 0 })
-    : { x: 0, y: -1, z: 0 }
+  const body_down_g = rot ? rot({ x: 0, y: -1, z: 0 }) : { x: 0, y: -1, z: 0 }
 
   return {
     x: vehicleState.position.x + rotated.x + strutLen_corner * body_down_g.x,
@@ -182,9 +169,9 @@ const TIRE_STOP_RAMP = 0.01            // m — BUG-140: the on-stop tire dampin
  */
 export function tireContactTerms (depth, sizeR, rate, params, corner) {
   const env = (sizeR !== undefined)
-    ? Math.min(1, 2 * Math.PI * sizeR * Math.max(0, depth) / (params.tireContactAreaM2 || 0.0166))
+    ? Math.min(1, 2 * Math.PI * sizeR * Math.max(0, depth) / params.tireContactAreaM2)
     : 1
-  const sidewall = (wheelRadiusOf(corner, params) || 0.368) - (params.rimRadius || 0.1905)
+  const sidewall = (wheelRadiusOf(corner, params) || 0.368) - params.rimRadius
   const dNorm = Math.min(0.94, Math.max(0, depth) / sidewall)
   const carcass = 1 / (1 - dNorm * dNorm)
   const airTerm    = params.tireStiffness * rate * depth
@@ -237,7 +224,7 @@ export function wheelMassOf (corner, params) {
 /** FEAT-333: this corner's wheel spin inertia [kg·m²] (params._wheelInertia from src/parts.js, null = the stock pair),
  *  else params.wheelInertia. The driveline's share (params._drivenInertia) is the caller's to add. */
 export function wheelInertiaOf (corner, params) {
-  return params._wheelInertia?.[corner] ?? (params.wheelInertia || 1.22)
+  return params._wheelInertia?.[corner] ?? params.wheelInertia
 }
 
 /**
@@ -319,7 +306,7 @@ export function carcassRadialOffset (corner, psi, runout) {
  * Called once per outer physics step by physics.js BEFORE the per-wheel Pacejka contacts loop.
  * Mutates vehicleState.strutComp[i] and vehicleState.strutCompVel[i] in place.
  * Writes params._tireFz[i] (averaged across N substeps) — the Pacejka normal force physics.js
- * Step 3 reads through computeNormalForce (D-03).
+ * Step 3 reads (D-03).
  * Writes params._suspForceAccum[i] (averaged across N substeps) — applied as body force along
  * body_up in physics.js Step 3 totalForce accumulation.
  * Writes params._hubNormalXZ[i] (averaged across N substeps) — X/Z residual contact normal force
@@ -356,15 +343,15 @@ const _cSpring = new Float64Array(32), _cDamp = new Float64Array(32), _cCvE = ne
 
 export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts) {
   // SM-3: reset the per-step peak bump-stop force before the substep loop accumulates this step's.
-  if (vehicleState.bumpForce) { vehicleState.bumpForce[0] = 0; vehicleState.bumpForce[1] = 0; vehicleState.bumpForce[2] = 0; vehicleState.bumpForce[3] = 0 }
+  vehicleState.bumpForce?.fill(0)
   // SM-3: peak RIM contact force per corner this step [N]. Reset here and written below whenever
   // the tire is squashed clean through its soft band; physics.js then folds the engine's own
   // hard-core contacts (debris) in on top with a max. Two paths, ONE signal — a rim does not care
   // whether it was the road or a rock that reached it, and the cores collide with debris only.
-  if (vehicleState.rimForce) { vehicleState.rimForce[0] = 0; vehicleState.rimForce[1] = 0; vehicleState.rimForce[2] = 0; vehicleState.rimForce[3] = 0 }
-  if (vehicleState.rimForceRoad) { vehicleState.rimForceRoad[0] = 0; vehicleState.rimForceRoad[1] = 0; vehicleState.rimForceRoad[2] = 0; vehicleState.rimForceRoad[3] = 0 }
-  if (vehicleState.rimHazardSoft) { vehicleState.rimHazardSoft[0] = 0; vehicleState.rimHazardSoft[1] = 0; vehicleState.rimHazardSoft[2] = 0; vehicleState.rimHazardSoft[3] = 0 }
-  if (vehicleState.rimHazardWork) { vehicleState.rimHazardWork[0] = 0; vehicleState.rimHazardWork[1] = 0; vehicleState.rimHazardWork[2] = 0; vehicleState.rimHazardWork[3] = 0 }
+  vehicleState.rimForce?.fill(0)
+  vehicleState.rimForceRoad?.fill(0)
+  vehicleState.rimHazardSoft?.fill(0)
+  vehicleState.rimHazardWork?.fill(0)
   // Paranoid guard (Phase 4.1 D-01): if strutComp/strutCompVel not initialized, skip.
   if (!vehicleState.strutComp || vehicleState.strutComp.length !== 4) return
   if (!vehicleState.strutCompVel || vehicleState.strutCompVel.length !== 4) return
@@ -374,11 +361,11 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   //   tire spring: sdt < 2/omega_n_tire (oscillator stability)
   //   suspension damping: c_S·sdt/m_u < 2 (damper explicit-Euler stability)
   // N=4 gives sdt=4.17ms at 60Hz: c_S·sdt/m_u = 0.81 front / 0.93 rear (3500 / 4000 N·s/m on an
-  // 18 kg wheel) — safe. The bump stop needs no check: it is integrated implicitly (see below),
-  // so its progressive rate (up to 8 × 330 kN/m) cannot destabilize the step.
+  // 18 kg wheel) — safe. The bump stop and the tire damper need no check: both are integrated
+  // implicitly (see below), so neither the stop's progressive rate (up to 8 × 330 kN/m) nor BUG-140's
+  // ~5.8 kN·s/m tire damping on it can destabilize the step.
   if (!params._suspStabChecked) {
-    const N_check      = 4
-    const sdt_check    = dt / N_check
+    const sdt_check    = dt / SUSPENSION_SUBSTEPS
     const omega_n_tire = Math.sqrt(params.tireStiffness / params.wheelMass)
     if (sdt_check > 1.5 / omega_n_tire) {
       console.warn('[suspension] Sub-step too large for tire stiffness — potential instability.',
@@ -389,14 +376,6 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
     if (alpha > 2) {
       console.warn('[suspension] Damping too high for explicit Euler — raise N.',
         'alpha=', alpha.toFixed(2), 'limit=2.0')
-    }
-    // Tire damper drives the same hub ODE — same stability criterion applies.
-    // alpha_tire > 1.5 → damping term overwhelms spring, force clamps to 0, wheel bounces.
-    const alpha_tire = params.tireDamping * sdt_check / params.wheelMass
-    if (alpha_tire > 1.5) {
-      console.warn('[suspension] tireDamping too high for explicit Euler — reduce tireDamping or raise N.',
-        'alpha=', alpha_tire.toFixed(2), 'limit=1.5, stable_max=',
-        Math.floor(1.5 * params.wheelMass / sdt_check), 'N·s/m')
     }
     params._suspStabChecked = true
   }
@@ -409,22 +388,14 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   params._tireFz[0] = params._tireFz[1] = params._tireFz[2] = params._tireFz[3] = 0
   params._suspForceAccum[0] = params._suspForceAccum[1] = params._suspForceAccum[2] = params._suspForceAccum[3] = 0
   // Zero _hubNormalXZ per corner (plain objects, NOT THREE.Vector3 — pure-math contract)
-  if (params._hubNormalXZ) {
-    params._hubNormalXZ[0].x = params._hubNormalXZ[0].y = params._hubNormalXZ[0].z = 0
-    params._hubNormalXZ[1].x = params._hubNormalXZ[1].y = params._hubNormalXZ[1].z = 0
-    params._hubNormalXZ[2].x = params._hubNormalXZ[2].y = params._hubNormalXZ[2].z = 0
-    params._hubNormalXZ[3].x = params._hubNormalXZ[3].y = params._hubNormalXZ[3].z = 0
-  }
+  if (params._hubNormalXZ) for (const n of params._hubNormalXZ) n.x = n.y = n.z = 0
 
   // Body axes — derived once per outer step (quaternion doesn't change within the substep loop).
   // body_down: (0,-1,0) rotated by body quaternion = world direction of strut axis pointing away from body.
   // body_up:   (0, 1,0) rotated by body quaternion = world direction toward body.
-  const body_down = typeof params._rotateVector === 'function'
-    ? params._rotateVector({ x: 0, y: -1, z: 0 })
-    : { x: 0, y: -1, z: 0 }
-  const body_up = typeof params._rotateVector === 'function'
-    ? params._rotateVector({ x: 0, y: 1, z: 0 })
-    : { x: 0, y: 1, z: 0 }
+  const rot = typeof params._rotateVector === 'function' ? params._rotateVector : null
+  const body_down = rot ? rot({ x: 0, y: -1, z: 0 }) : { x: 0, y: -1, z: 0 }
+  const body_up = rot ? rot({ x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 }
 
   // D-05: gravity on hub along strut = m_u * g * dot(world_up, body_up) = m_u * g * body_up.y
   // Tapers to zero when body is horizontal (body_up.y → 0), so hub gravity correctly follows
@@ -448,7 +419,6 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   // the body once on the same mean force, so this copy only says where the mounts are inside the
   // step. Small-angle (a step turns the body a degree or two); no gyroscopic term within a step.
   // ponytail: the hub still rides the body frame (D-04: no m_u·a_mount pseudo-force), as it always has across steps.
-  const rot = typeof params._rotateVector === 'function' ? params._rotateVector : null
   for (let i = 0; i < 4; i++) {
     const local = mountLocal(i, params)
     const rMount = rot ? rot(local) : local
@@ -617,7 +587,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       }
 
       // Phase 4.1 D-08/D-09: bump and droop stops. The droop stop is a linear penalty spring.
-      const DROOP_K       = params.DROOP_STOP_STIFFNESS || 20000
+      const DROOP_K       = params.DROOP_STOP_STIFFNESS
       // BUMP STOP (2026-10-03, owner capture 1791092005752). Three things changed at once:
       //   · PROGRESSIVE: real stop rubber stiffens as it packs — rate × (1 + (x/x0)²), x0 =
       //     bumpStopProgressiveM, capped at 8×. The old linear 330 kN/m let a loaded truck landing at
@@ -633,7 +603,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       const bumpOvershoot = strutCompI - travel
       let kBump = 0, cBump = 0
       if (bumpOvershoot > 0) {
-        const u = bumpOvershoot / (params.bumpStopProgressiveM || 0.05)
+        const u = bumpOvershoot / params.bumpStopProgressiveM
         kBump = params.bumpStopStiffness * Math.min(8, 1 + u * u)
         cBump = strutCompVelI > 0 ? params.bumpStopDamping : 0
       }
@@ -725,7 +695,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
         // backwards (owner, 2026-08-23). The carcass term is NOT scaled by `rate` (review-2 R-07):
         // the sidewall structure carries the same load flat or inflated, as in tireContactTerms.
         if (vehicleState.rimForceRoad && c.depth > WHEEL_SOFT_BAND) {
-          const sidewall = (wheelRadiusOf(i, params) || 0.368) - (params.rimRadius || 0.1905)
+          const sidewall = (wheelRadiusOf(i, params) || 0.368) - params.rimRadius
           const bandNorm = Math.min(0.98, WHEEL_SOFT_BAND / sidewall)
           // The reference is what this tire carries at full compression: its AIR at this tire's rate
           // (almost nothing for a flat) plus its carcass at full rate — the same split

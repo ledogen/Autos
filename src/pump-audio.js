@@ -28,14 +28,11 @@
  * gesture, engine-audio.js), and nothing here ever throws on a missing WebAudio.
  */
 
-import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise } from './engine-audio.js'
+import { getWorldBus, liveContext, loopNoise, noiseBuffer } from './engine-audio.js'
 import { playSample, loopSample, fadeOut } from './sample-audio.js'
 import { PUMP_MOTOR_LEVEL } from '../data/audio.js'
 
 const LEVEL = 0.45   // overall peak gain for the one-shots
-let _noise = null
-const _buf = ctx => (_noise ??= whiteNoiseBuffer(ctx, 1.0))
-const _live = () => { const c = getAudioContext(false); return c && c.state === 'running' ? c : null }
 
 function _out (ctx, g = LEVEL) {
     const out = ctx.createGain()
@@ -59,7 +56,7 @@ function _thunk (ctx, out, t, f0, f1, dur, g) {
 
 function _burst (ctx, out, t, dur, type, freq, q, g) {
     const src = ctx.createBufferSource()
-    src.buffer = _buf(ctx)
+    src.buffer = noiseBuffer(ctx)
     const f = ctx.createBiquadFilter()
     f.type = type; f.frequency.value = freq; f.Q.value = q
     const e = ctx.createGain()
@@ -71,14 +68,14 @@ function _burst (ctx, out, t, dur, type, freq, q, g) {
 }
 
 export function playGallonClick () {
-    const ctx = _live(); if (!ctx) return
+    const ctx = liveContext(); if (!ctx) return
     const t = ctx.currentTime, out = _out(ctx, LEVEL * 0.5)
     _burst(ctx, out, t, 0.012, 'highpass', 3000, 0.7, 0.6)
     _thunk(ctx, out, t, 320, 140, 0.015, 0.25)
 }
 
 export function playShutoff () {
-    const ctx = _live(); if (!ctx) return
+    const ctx = liveContext(); if (!ctx) return
     const t = ctx.currentTime, out = _out(ctx)
     _burst(ctx, out, t, 0.025, 'highpass', 2200, 0.8, 0.9)
     _burst(ctx, out, t + 0.045, 0.03, 'highpass', 1600, 0.8, 0.7)
@@ -104,7 +101,7 @@ function _ring (ctx, out, t, partials) {
 }
 
 export function playRegister () {
-    const ctx = _live(); if (!ctx) return
+    const ctx = liveContext(); if (!ctx) return
     const t = ctx.currentTime, out = _out(ctx)
     // Redone 2026-11-02 to the owner's reference (a mechanical till, read off its spectrum, never
     // shipped): the 10-31 build was "not cha-ching enough" — a short bell and no real cha.
@@ -120,7 +117,7 @@ export function playRegister () {
     const td = tb + 0.27
     _burst(ctx, out, td, 0.05, 'bandpass', 3000, 0.7, 0.5)
     const roll = ctx.createBufferSource()
-    roll.buffer = _buf(ctx)
+    roll.buffer = noiseBuffer(ctx)
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.9
     const rg = ctx.createGain()
     rg.gain.setValueAtTime(0.0001, td)
@@ -162,7 +159,7 @@ function _ensureFlow (ctx) {
     wobG.connect(sub.frequency)   // the same wobble, so the two never beat against each other
     sub.connect(subG); subG.connect(master)
     // Gas going in: resonant bandpassed noise, lower and quieter than the motor.
-    const hiss = loopNoise(ctx, _buf(ctx))
+    const hiss = loopNoise(ctx, noiseBuffer(ctx))
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.4
     const hissG = ctx.createGain(); hissG.gain.value = 0.12
     hiss.connect(bp); bp.connect(hissG); hissG.connect(master)
@@ -172,7 +169,7 @@ function _ensureFlow (ctx) {
 
 /** Pump running (F held and gas flowing) or not. Ramped so it spools up and down like a motor. */
 export function setPumpFlow (on) {
-    const ctx = _live(); if (!ctx) return
+    const ctx = liveContext(); if (!ctx) return
     if (!on && !_flow) return
     const { master } = _ensureFlow(ctx)
     master.gain.setTargetAtTime(on ? LEVEL * 0.35 : 0, ctx.currentTime, on ? 0.08 : 0.05)

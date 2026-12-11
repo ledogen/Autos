@@ -20,12 +20,11 @@
 
 import { noteHit } from './hit-feedback.js'   // FEAT-367
 import { padHit } from './pad-rumble.js'   // FEAT-247: the same two events, felt
-import { getAudioContext, getWorldBus, whiteNoiseBuffer } from './engine-audio.js'
+import { getWorldBus, jit, liveContext, noiseBuffer } from './engine-audio.js'
 import { playSample } from './sample-audio.js'
 
 let enabled = true
 let volume = 0.6          // 0..1, the bump stop and the landing
-let noise = null
 
 const BUMP_QUIET_N = 2000     // a bump-stop contact under this peak is silent
 const BUMP_FULL_N = 30000     // full clunk at this peak (the damage model's front no-harm floor is 12 kN)
@@ -44,8 +43,6 @@ export function setContactAudio (on, vol) {
 }
 
 const clamp01 = x => Math.max(0, Math.min(1, x))
-const jit = pct => 1 + (Math.random() * 2 - 1) * pct     // playback variety: pitch / gain jitter
-const live = () => { const c = getAudioContext(false); return enabled && c && c.state === 'running' ? c : null }
 function out (ctx, g) { const o = ctx.createGain(); o.gain.value = g; o.connect(getWorldBus()); return o }
 
 /** A sine partial with a near-instant attack and an exponential decay, optionally swept to f1. */
@@ -64,7 +61,7 @@ function tone (ctx, dest, t, f, g, decay, f1 = null, sweep = 0) {
 /** A filtered noise burst with an exponential decay. */
 function noiseHit (ctx, dest, t, dur, type, freq, q, g) {
   const s = ctx.createBufferSource()
-  s.buffer = (noise ??= whiteNoiseBuffer(ctx, 1))
+  s.buffer = noiseBuffer(ctx)
   const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q
   const e = ctx.createGain()
   e.gain.setValueAtTime(Math.max(0.0002, g), t)
@@ -75,7 +72,7 @@ function noiseHit (ctx, dest, t, dur, type, freq, q, g) {
 
 /** Bump-stop clunk; `s` 0..1 = how hard the strut hit its stop. */
 export function playBumpStop (s = 0.6) {
-  if (!live()) return
+  if (!(enabled && liveContext())) return
   playSample(s < 0.33 ? 'bump/low' : s < 0.66 ? 'bump/med' : 'bump/high', { gain: volume * (0.5 + 0.5 * s) })
 }
 
@@ -88,7 +85,7 @@ const HIT_DEBRIS = ['hits/debris-1', 'hits/debris-2']
 
 /** A landed collision; `v` = its Δv [m/s] (damage.js feedContact's `landed.v`). */
 export function playImpact (v) {
-  if (!live()) return
+  if (!(enabled && liveContext())) return
   const gain = volume * (0.6 + 0.4 * clamp01(v / 20))
   playSample(v < HIT_MED_MS ? HIT_NAMES.small : v < HIT_BIG_MS ? HIT_NAMES.med : HIT_NAMES.big, { gain })
   if (v >= HIT_BIG_MS) playSample(HIT_DEBRIS, { gain: gain * 0.7, at: 0.15 })
@@ -96,7 +93,7 @@ export function playImpact (v) {
 
 /** Landing thud; `s` 0..1 = vertical speed at touchdown, normalized. */
 export function playLanding (s = 0.6) {
-  const ctx = live(); if (!ctx) return
+  const ctx = (enabled && liveContext()); if (!ctx) return
   const t = ctx.currentTime, p = jit(0.05), o = out(ctx, volume * (0.2 + 0.7 * s) * jit(0.15))
   tone(ctx, o, t, 120 * p, 0.9, 0.35, 38 * p, 0.08)
   noiseHit(ctx, o, t, 0.03, 'lowpass', 1200, 0.7, 0.35)

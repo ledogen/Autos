@@ -48,7 +48,7 @@ const S = await import('../src/sample-audio.js')
 Object.assign(E.STARTER_LAYERS, { chugs: true, chugRate: true, crankRows: true, pinion: true, catchTake: true })   // BUG-294: the full layering; the shipped switches are the owner's call (bare bones while timing)
 E.ensureEngineAudio()
 await S.ensureSamples()
-const tick = (rpm, firing, keyOff) => { wall += 17; clock += 1 / 60; E.updateEngineAudio(rpm, 0, firing, 6, 'vulcan30', keyOff) }
+const tick = (rpm, firing, keyOff) => { wall += 17; clock += 1 / 60; E.updateEngineAudio(rpm, 0, firing, 'vulcan30', keyOff) }
 tick(0, false, false)
 await new Promise(r => setTimeout(r, 200))   // the bake's async load
 for (let i = 0; i < 30; i++) tick(0, false, false)
@@ -62,7 +62,7 @@ const open = (n, g = 1, seen = new Set()) => {
   return k > 1e-6 && n.outs.some(o => open(o, k, seen))
 }
 const audible = () => all.filter(n => n.started && (n.kind === 'BufferSource' || n.kind === 'Oscillator') && n.outs.some(o => open(o)))
-  .map(n => n.kind === 'Oscillator' ? 'drone osc' : n.buffer.tag ?? 'noise')
+  .map(n => n.kind === 'Oscillator' ? 'osc' : n.buffer.tag ?? 'noise')
 
 let fail = 0
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fail++ }
