@@ -1,6 +1,6 @@
 ---
 id: DEC-448
-status: standing
+status: superseded
 decided: 2026-11-19
 area: economy
 governs: FEAT-306, FEAT-230, data/items.js, src/inventory.js, spoilage, fresh clock, food
