@@ -11,9 +11,9 @@ relates: PERF-40, FEAT-386, FEAT-388, FEAT-242, DEC-682, DEC-630
 # FEAT-390: autoplay — the game drives itself for hours and records what a driver experiences
 
 ## Next steps
-- Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): build test/autoplay.mjs v1. Lanes never run Chrome (DEC-630): the
-  lane hands the orchestrator browser jobs (a short --minutes=10 trial first), the orchestrator runs them and sends back the
-  output.
+- Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): v1 built (round 1); the orchestrator runs the 10-min trial
+  (`node test/autoplay.mjs --minutes=10 --fake-audio --out=…`), the lane fixes what it shows and measures the pace (aim
+  63–67 km/h). Then recorders 4 and 7.
 
 ## Summary
 Story mode, one baseline driver, infinite hunger and energy, no shopping or parts. Drive a random story world for hours,
@@ -42,8 +42,8 @@ Output: one folder per session (JSONL events + a summary JSON); a summary tool t
 per-10-km rates.
 
 ## Tracker
-- [ ] v1 harness: story, baseline driver, infinite needs, reseed, tow on disable, runs for hours unattended
-- [ ] recorders 1–6
+- [ ] v1 harness: story, baseline driver, infinite needs, reseed, tow on disable, runs for hours unattended (built, untried in Chrome)
+- [ ] recorders 1–6 (1, 2, 3, 5, 6 built; 4 next)
 - [ ] summary tool and the incident art board (7)
 - [ ] the baseline: events per world, over at least 5 worlds
 
@@ -56,7 +56,10 @@ per-10-km rates.
 - PERF-40, FEAT-386, FEAT-388, FEAT-242
 
 ## Files
-- test/autoplay.mjs (new), tools/autoplay-summary.mjs (new)
+- test/autoplay.mjs, test/lib/autoplay-rec.mjs, test/lib/story-boot.mjs (shared with the bench), tools/autoplay-summary.mjs
 
 ## Log
 - 2026-12-10: minted.
+- 2026-12-10 round 1 (7c7d0605): harness + recorders (self-check PASS) + summary tool; the bench's boot moved to
+  test/lib/story-boot.mjs. Driver = the game's Driving AI with the default profile's budgets × 1.25. Infinite fuel and
+  wallet too (no shopping). Unverified in Chrome.
