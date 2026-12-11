@@ -329,11 +329,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill). ff: a brake
   // pedal the plan's deceleration needs (driveStep, profiles only), on top of what the speed error asks for.
   const pedals = (vT, vF, gr, dt, ff = 0) => {
-    // BUG-324: the foot reads the plan's target speed and grade through a 0.4 s lag. Both are re-read from the 8 m stations
-    // every frame and jump as the stations slide along the path (±1.5 m/s, ±1 % frame to frame on a 13 % descent): more
-    // than any pedal hysteresis holds. A stop (vT < 0.3) is taken at once.
+    // BUG-324: the foot reads the plan's grade, and any RISE in its target speed, through a 0.4 s lag. Both are re-read
+    // from the 8 m stations every frame and jump as the stations slide along the path (±1.5 m/s, ±1 % frame to frame on a
+    // 13 % descent). A fall in the target is taken at once: lagging it ran a bad driver into bores 0.3 m wider and stopped
+    // a driver too late at a dead end to turn round.
     const k = Math.min(1, dt / 0.4)
-    vT = vTf = vTf === null || vT < 0.3 ? vT : vTf + (vT - vTf) * k
+    vT = vTf = vTf === null || vT < vTf ? vT : vTf + (vT - vTf) * k
     gr = grF = grF === null ? gr : grF + (gr - grF) * k
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
@@ -562,11 +563,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
-    // gives (g·sinθ uphill), as a share of full pedal's deceleration.
+    // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
+    // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
+    // the plan's station-to-station noise pulsed the brake on a straight.
     let ff = 0
     {
       let aNeed = 0
-      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, d))) }
+      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
       const aPedal = 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || mu * G
