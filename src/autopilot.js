@@ -285,7 +285,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS)
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, bore = false, boreT = 0, thrLast = 0, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -303,14 +303,14 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     projS = a.s + clamp(t, -2, l + 2)
     return ((p.x - a.x) * -dz + (p.z - a.z) * dx) / l   // (−dz, dx) is right of travel
   }
-  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0 } }
+  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0; brakeOn = ffOn = false; vTf = grF = null } }
   const giveUp = (why) => { trouble = why; go('stopped') }
   const muNow = () => {
     const m = car._tireMuScale
     return (car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * (m ? Math.min(m[0], m[1], m[2], m[3]) : 1)
   }
   const manual = () => car.transmissionType === 'manual'
-  const reset = () => { stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; go('drive') }
+  const reset = () => { stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
@@ -329,6 +329,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill). ff: a brake
   // pedal the plan's deceleration needs (driveStep, profiles only), on top of what the speed error asks for.
   const pedals = (vT, vF, gr, dt, ff = 0) => {
+    // BUG-324: the foot reads the plan's grade, and any RISE in its target speed, through a 0.4 s lag. Both are re-read
+    // from the 8 m stations every frame and jump as the stations slide along the path (±1.5 m/s, ±1 % frame to frame on a
+    // 13 % descent). A fall in the target is taken at once: lagging it ran a bad driver into bores 0.3 m wider and stopped
+    // a driver too late at a dead end to turn round.
+    const k = Math.min(1, dt / 0.4)
+    vT = vTf = vTf === null || vT < vTf ? vT : vTf + (vT - vTf) * k
+    gr = grF = grF === null ? gr : grF + (gr - grF) * k
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
     const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
@@ -340,14 +347,20 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, 1), cap, thrLast + D.foot * dt)
-    thrLast = out.throttle
-    // Below 1 m/s the brake pedal is not used: on the automatic it is the reverse pedal there. The handbrake holds instead.
-    if (vF < 1 && vT < 0.3) { out.brake = 0; out.throttle = 0; out.hand = true; integ = 0 }
-    else {
-      out.brake = u < -0.08 ? clamp(-0.6 * u, 0, 1) : 0
-      if (ff > 0.05) out.brake = Math.max(out.brake, ff)
+    // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
+    // past −0.12 or the plan's feed-forward past 0.08, and leaves it only once both have fallen back (−0.03 / 0.03) AND it
+    // has been there 0.5 s (a foot does not leave the brake for one frame); the gap between is a coast. Off the brake it
+    // coasts 0.3 s before the throttle (the foot crossing over), and the throttle then comes back from 0 at the foot's rate.
+    if (vF < 1 && vT < 0.3) {   // below 1 m/s the brake pedal is not used: on the automatic it is the reverse pedal there
+      out.brake = 0; out.throttle = 0; out.hand = true; integ = 0; brakeOn = false
+    } else {
+      brakeT += dt   // time since the foot last moved onto or off the brake
+      if (!brakeOn && (u < -0.12 || ff > 0.08)) { brakeOn = true; brakeT = 0 }
+      else if (brakeOn && u > -0.03 && ff < 0.03 && brakeT > 0.5) { brakeOn = false; brakeT = 0 }
+      out.brake = brakeOn ? Math.max(0.05, clamp(-0.6 * u, 0, 1), ff) : 0
     }
-    if (out.brake > 0) out.throttle = 0
+    if (brakeOn || brakeT < 0.3) out.throttle = 0
+    thrLast = out.throttle
   }
   // Creep at signed speed vT (− = backwards) with the steer given, for the manoeuvres. On the automatic backwards is the
   // brake pedal at rest (drivetrain.js autoReverse); on the manual it is R and the throttle.
@@ -550,15 +563,21 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
-    // gives (g·sinθ uphill), as a share of full pedal's deceleration.
+    // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
+    // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
+    // the plan's station-to-station noise pulsed the brake on a straight.
     let ff = 0
     {
       let aNeed = 0
-      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, d))) }
+      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
       const aPedal = 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || mu * G
-      if (aNeed > 0.7 * Math.max(0.3, aBrk + gSin)) ff = clamp((aNeed - gSin) / aPedal, 0, 1)   // from the braking point, not before
+      // From the braking point, not before; and once braking, on until the plan's need falls under 0.3 of the budget
+      // (BUG-324: a single 0.7 line was a bang-bang loop, the brake taking the need under it and letting go at ~2 Hz).
+      const budget = Math.max(0.3, aBrk + gSin)
+      ffOn = aNeed > (ffOn ? 0.3 : 0.7) * budget
+      if (ffOn) ff = clamp((aNeed - gSin) / aPedal, 0, 1)
     }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
     if (D.react) {   // it acts on what it saw D.react seconds ago
