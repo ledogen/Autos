@@ -36,6 +36,7 @@
 
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { wheelRadiusOf } from './suspension.js'
+import { computeTireForces, gripLoad, optimalSlipAngle, turnForceStick } from './tire.js'
 
 /** FEAT-330: the driven (rear) tires' mean radius — what the revs and the hill hold turn on. */
 const driveR = (car) => 0.5 * ((wheelRadiusOf(2, car) ?? 0.368) + (wheelRadiusOf(3, car) ?? 0.368))
@@ -517,8 +518,10 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return out
   }
 
-  // Pure pursuit at the point `L` meters of arc ahead of the car's projection, shifted `off` m right of travel.
-  function pursue (p, hx, hz, L, off) {
+  // Pure pursuit at the point `L` meters of arc ahead of the car's projection, shifted `off` m right of travel: the
+  // curvature (1/m, + = left) of the circle from `p` that leaves it along the direction `ref` (an atan2(x, z) angle) and
+  // passes through that point.
+  function pursue (p, ref, L, off) {
     const s1 = projS + L
     let j = idx
     while (j < path.length - 2 && path[j + 1].s < s1 && !path[j + 1].jump && !path[j + 1].uturn) j++
@@ -526,9 +529,34 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const sl = b.s - a.s, t = sl > 1e-6 ? clamp((s1 - a.s) / sl, 0, 1) : 0
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1
     const tx = a.x + dx * t - dz / l * off, tz = a.z + dz * t + dx / l * off
-    const alpha = wrap(Math.atan2(tx - p.x, tz - p.z) - Math.atan2(hx, hz))
-    const Ld = Math.max(3, hyp(tx, tz, p.x, p.z))
-    return Math.atan2(2 * car.wheelbase * Math.sin(alpha), Ld)
+    const alpha = wrap(Math.atan2(tx - p.x, tz - p.z) - ref)
+    return 2 * Math.sin(alpha) / Math.max(3, hyp(tx, tz, p.x, p.z))
+  }
+  const kinSteer = (p, hx, hz, L, off) => Math.atan(car.wheelbase * pursue(p, Math.atan2(hx, hz), L, off))   // no slip: the manoeuvres
+  // FEAT-388 steer: the wheel angle that puts the truck on curvature κ through the bicycle model WITH slip,
+  //   δ = θr + atan(L·κ) + αf
+  // θr the rear axle's course off the body axis (measured: the velocity of the rear axle, v + ω × r, in the body frame;
+  // −αr in a steady bend), L·κ the front axle's swing on that circle, αf the front tires' slip angle for the lateral
+  // acceleration v²·κ off this truck's own tire curve (tire.js: the path-normal force over its peak, steady state). Pure
+  // pursuit used to aim from the BODY axis, which in a bend points inside the rear's course by αr (~5° at 0.45 g): it
+  // under-steered by 2L·αr/Ld and ran wide until the offset made it up, ~2 m at Ld 22 m. Aimed from the rear's course it
+  // asks the right circle, and θr, being measured, countersteers when the rear lets go (the body yaws in, θr swings out
+  // by as much, the front wheels follow where the truck is going): nothing scripts it. Below 3 m/s θr is noise: 0.
+  const bR = car.wheelbase * (car.weightFront ?? 0.5)   // CG → rear axle
+  const tireOk = car.pacejkaB && car.tireRelaxationLength && car.tireNominalLoad
+  const aOpt = tireOk ? optimalSlipAngle(car) : 0
+  const sOf = (a) => Math.min(car.tireRelaxationLength * Math.tan(a), car.tireBreakawaySlip * car.tireSlipVelRef)
+  // the path-normal peak per wheel as a share of μ·Fn (the tire's own μ is muNow's); one evaluation, the tire is fixed
+  const peakShare = tireOk ? Math.abs(computeTireForces(0, sOf(aOpt), car.tireNominalLoad, car).Flat) * Math.cos(aOpt) /
+    ((car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * gripLoad(car.tireNominalLoad, car)) : 1
+  const frontSlip = (aLat) => tireOk ? Math.sign(aLat) * aOpt * turnForceStick(car, Math.abs(aLat) / (G * muNow() * peakShare), aOpt) : 0
+  function steerFor (p, hx, hz, vF, L, off) {
+    const vs = ap._vs, r = vs.angularVelocity?.y ?? 0
+    const rx = p.x - bR * hx, rz = p.z - bR * hz                                     // the rear axle
+    const vrx = vs.velocity.x - r * bR * hz, vrz = vs.velocity.z + r * bR * hx       // its velocity, v + ω × (−bR·f)
+    const thR = vF > 3 ? clamp(wrap(Math.atan2(vrx, vrz) - Math.atan2(hx, hz)), -0.6, 0.6) : 0
+    const k = pursue({ x: rx, z: rz }, Math.atan2(hx, hz) + thR, L, off)
+    return thR + Math.atan(car.wheelbase * k) + frontSlip(vF * vF * k)
   }
 
   function driveStep (p, hx, hz, v, vF, bore, dt) {
@@ -554,7 +582,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const cross = Math.abs((sx[k] - sx[k - 1]) * (sz[k + 1] - sz[k - 1]) - (sz[k] - sz[k - 1]) * (sx[k + 1] - sx[k - 1]))
       const R = cross > 1e-6 ? ab * bc * ca / (2 * cross) : Infinity
       if (ss[k] - projS < 35) rNear = Math.min(rNear, R)
-      sv[k] = Math.min(sv[k], Math.sqrt(aLat * belief(ss[k]) * R))
+      // FEAT-390 A4: over a crest (vertical curvature κv = −y'' > 0) the tires carry m·(g − v²·κv), so the grip a bend
+      // has shrinks with speed: v²/R ≤ (aLat/g)·(g − v²·κv) → v² ≤ aLat / (1/R + aLat·κv/g). A sag earns no credit.
+      const d1 = Math.max(0.1, ss[k] - ss[k - 1]), d2 = Math.max(0.1, ss[k + 1] - ss[k]), aB = aLat * belief(ss[k])
+      const kv = Math.max(0, -2 * ((sy[k + 1] - sy[k]) / d2 - (sy[k] - sy[k - 1]) / d1) / (d1 + d2))
+      sv[k] = Math.min(sv[k], Math.sqrt(aB / (1 / R + aB * kv / G)))
       if (k === 1) sv[0] = sv[1]   // the bend the car is in already
     }
     if (terminal) sv[n - 1] = 0
@@ -574,7 +606,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const off = ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
     const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off
-    let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
+    let want = steerFor(p, hx, hz, vF, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
@@ -646,7 +678,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   function rejoinStep (p, hx, hz, v, vF, dt) {
     if (Math.abs(latC) < halfW - 1) { go('drive'); return }
     if (stateT > 25) { giveUp('off the road'); report(trouble); return }
-    out.steer = clamp(pursue(p, hx, hz, 12, 0), -out.steerLimit, out.steerLimit)
+    out.steer = clamp(kinSteer(p, hx, hz, 12, 0), -out.steerLimit, out.steerLimit)
     pedals(4, vF, 0, dt)
     if (manual()) gearTo(wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
   }
