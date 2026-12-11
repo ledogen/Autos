@@ -31,7 +31,7 @@
 //                                onto it; dead end → three-point turn. What a driver cannot fix — on its side or roof, a
 //                                flat, an empty tank, a dead engine, three failed tries — stops it with `trouble` set,
 //                                handbrake on. The consumer decides what then (hand back, a tow, a re-seat).
-//   driver profile (FEAT-386)    WHO — skill × disposition, the tables below. No profile = good × careful (DEC-678).
+//   driver (FEAT-388)            WHO — two sliders, skill × pace (driverOf, below). None given = DEC-678's driver.
 // Not here yet (an AI car needs them, the player's truck does not): other cars, right of way at junctions, obstacles.
 
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
@@ -47,32 +47,38 @@ const G = 9.81, DEG = Math.PI / 180
 const JOIN_M = 6           // m — edge ends this close are one junction (road.js's node weld is tighter)
 const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switchback back the way it came: not taken
 
-/** FEAT-386: who is driving. SKILL is how well it does what it means to; DISPOSITION is what it means to do. Pass either
- *  (createAutopilot({ skill, disposition, seed })) and the other defaults to 'normal'. Pass neither and it is good × careful:
- *  the pre-FEAT-386 driver's own numbers (the bench, the gates) with the lane fixes (DEC-678, owner 2026-12-10: "Yes def
- *  update the default driver"). Every driver keeps its lane in a bore and in a bend down to its `cut` (the old driver took
- *  the centre in a bore and below 60 m), and brakes for the deceleration its plan needs (brake feed-forward: braking on the
- *  speed error alone ran 2–5 m/s over its own plan into a hairpin, and wide).
- *  SKILL   look    pure pursuit's look-ahead, s of travel: shorter tracks tighter, longer is a lazy, late correction
- *          react   s between what it sees and what its hands and feet do (steer and target speed, delayed together)
+/** FEAT-388 (DEC-681): who is driving, as two sliders in [0, 1]. SKILL is how well it does what it means to (precise ↔
+ *  sloppy); PACE is what it means to do (slow ↔ fast). createAutopilot({ skill, pace, seed }); pass neither and it is
+ *  DEFAULT_DRIVER, DEC-678's driver (the bench, the gates): the pre-FEAT-386 numbers with the lane fixes. FEAT-386's
+ *  named steps sit on the sliders: skill good 1 · normal ≈ 0.5 · bad 0; pace careful 0.4 · normal ≈ 0.57 · reckless ≈ 0.8.
+ *  Every driver keeps its lane on straights, in a bore and in a bend down to its `cut`, and brakes for the deceleration its
+ *  plan needs (brake feed-forward). Lane violations are not a setting: they come out of sloppy hands and a fast plan.
+ *  SKILL, from PRECISE (1) to SLOPPY (0) along (1 − skill)², so the middle is FEAT-386's 'normal':
+ *          look    pure pursuit's look-ahead, s of travel: shorter tracks tighter, longer is a lazy, late correction
+ *          react   s between what it sees and what its hands and feet do (steer, target speed and brake, delayed together)
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
- *  DISPOSITION   lat, brake, cruise  × the corner budget (kLat), the braking budget (kBrake) and cruise (vMax)
- *          sight   m it plans to be able to stop inside on what it cannot see yet (crests, steep descents)
- *          foot    throttle rise /s
- *          cut     bend radius (m) under which it leaves its lane for the centre: 24 m is a switchback it cannot turn in its
- *                  lane (the Ranger's circle at a crawl is ~6.5 m), so it swings wide as a driver would; reckless straightens
- *                  any bend under 80 m. The lane tapers from full above `cut` to the centre at a third of it. */
-export const SKILL = {
-  good:   { look: 0.8,  react: 0,    wander: 0,     judge: 0,    bias: 1 },
-  normal: { look: 0.8,  react: 0.08, wander: 0.003, judge: 0.05, bias: 1 },
-  bad:    { look: 1.0,  react: 0.4,  wander: 0.012, judge: 0.15, bias: 1.08 },
+ *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
+ *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
+ *  too; the throttle's rise 1.5 /s × K² (a gentle foot at the bottom); and above K = 1 the bend radius under which it
+ *  takes the centre, `cut`, grows from 24 m (a switchback it cannot turn in its lane) to 78 m at full pace: a fast driver
+ *  straightens the bend. Full pace is the truck's limit: kLat 0.88, kBrake 0.80 of μ (the Ranger's full pedal is ~0.98 g). */
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1 }      // FEAT-386 'good'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08 }   // FEAT-386 'bad'
+export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
+/** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
+export const PRESETS = {
+  grandma: { skill: 0.15, pace: 0.1 },   // unskilled, slow: gentle pedals, a low cruise
+  drunk:   { skill: 0.4,  pace: 0.8 },   // bold but sloppy (≈ FEAT-386's normal × reckless)
+  touge:   { skill: 1,    pace: 1 },     // skilled, fast, precise: at the truck's limit
+  lawful:  { skill: 0.85, pace: 0.45 },  // attentive and moderate
 }
-export const DISPOSITION = {
-  careful:  { lat: 1,    brake: 1,    cruise: 1,    sight: 90, foot: 1.5, cut: 24 },
-  normal:   { lat: 1.3,  brake: 1.25, cruise: 1.15, sight: 75, foot: 2.2, cut: 24 },
-  reckless: { lat: 1.65, brake: 1.5,  cruise: 1.3,  sight: 55, foot: 3.0, cut: 80 },
+/** The driver's numbers for a point on the sliders. */
+export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
+  const x = (1 - clamp(skill, 0, 1)) ** 2, K = 0.7 + 0.75 * clamp(pace, 0, 1), D = {}
+  for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
+  return Object.assign(D, { cruise: K, lat: K * K, brake: K * K, sight: 90, foot: 1.5 * K * K, cut: 24 + 120 * Math.max(0, K - 1) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
@@ -258,14 +264,13 @@ export const deckOf = (road, halfW = 5) => (x, z) => {
  * @param o.flat     optional () => bool — a flat tire (src/damage.js flat[]); the driver stops for it
  * @param o.keepRight  drive its own lane on the two-lane deck (default true); false keeps the centerline (the bench)
  * @param o.recover  true (default): fix what a driver can (above); false (the bench): report every trouble at once
- * @param o.vMax, o.kLat, o.kBrake   cruise (m/s); the cornering and braking budgets as shares of μ·g (× the disposition's)
- * @param o.skill, o.disposition, o.seed   FEAT-386: the driver profile (SKILL / DISPOSITION keys) and its own random seed
+ * @param o.vMax, o.kLat, o.kBrake   cruise (m/s); the cornering and braking budgets as shares of μ·g (× the pace's)
+ * @param o.skill, o.pace, o.seed   FEAT-388: the driver, two sliders in [0, 1] (driverOf), and its own random seed
  */
 export function createAutopilot ({ car, route, inBore = () => false, flat = () => false, vMax = 24, kLat = 0.42, kBrake = 0.38,
-  keepRight = true, recover = true, skill, disposition, seed = 1 } = {}) {
+  keepRight = true, recover = true, skill, pace, seed = 1 } = {}) {
   const { path } = route
-  const none = !skill && !disposition
-  const D = { ...SKILL[skill ?? (none ? 'good' : 'normal')], ...DISPOSITION[disposition ?? (none ? 'careful' : 'normal')] }
+  const D = driverOf({ skill, pace })
   vMax *= D.cruise; kLat *= D.lat; kBrake *= D.brake
   let rs = (seed >>> 0) || 1
   const rng = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 2 ** 32)
@@ -339,7 +344,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
     const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
-    // A careful foot on a rear-drive truck: the throttle rises at most 1.5 /s, is held back as the corner uses up the
+    // A careful foot on a rear-drive truck: the throttle rises at most D.foot /s (1.5 for the default), is held back as the corner uses up the
     // lateral budget (the friction circle), and lifts when the truck yaws faster than its steering asks — oversteer
     // (the same test as traction.js's, done by the driver, so the assists' own setting is left as the player set it).
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
@@ -556,7 +561,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let vT = Math.min(bore ? 10 : vMax, sv[0])
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
     // Lane: a quarter deck right, in a bore too, tapered to the centre in a bend tighter than its `cut` (a switchback, or
-    // reckless straightening a bend).
+    // a fast driver straightening a bend).
     const off = ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
     const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
     offNow = ap.lane && !keepRight ? ap.lane : off
@@ -702,10 +707,10 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const arcPt = rA.path.find(q => q.arcR), offDeck = rA.path.filter(q => !onDeck(q.x, q.z)).length
   const rP = makeRoute([legA, legB], rng, { x: 0, z: -100, dir: { x: 0, z: 1 } }); rP.extend()
   console.log(`pad arc (BUG-323): R ${arcPt?.arcR} m, ${offDeck} route points off the deck; plain route ${rP.path.some(q => q.arcR) ? 'has an arc (wrong)' : 'turns at the node'}`)
-  // (5) FEAT-386: on the ring, a careful driver corners slower than a reckless one, and a good one holds its lane tighter
-  // than a bad one (same seed).
-  const pr = Object.fromEntries([['good', 'careful'], ['good', 'reckless'], ['bad', 'careful']].map(([sk, di]) =>
-    [`${sk}/${di}`, sim(ring, { x: R, z: 0, dir: { x: 0, z: 1 } }, Math.PI, 60, { prof: { skill: sk, disposition: di, seed: 7 } })]))
+  // (5) FEAT-388: on the ring, full pace corners faster than the default, and skill 0 holds its lane worse than skill 1
+  // (same seed, same pace).
+  const pr = Object.fromEntries([['default', {}], ['touge', PRESETS.touge], ['sloppy', { skill: 0 }]].map(([k, d]) =>
+    [k, sim(ring, { x: R, z: 0, dir: { x: 0, z: 1 } }, Math.PI, 60, { prof: { ...d, seed: 7 } })]))
   console.log(`profiles on the ring: ${Object.entries(pr).map(([k, r]) => `${k} top ${r.maxV.toFixed(1)} m/s, off its lane ${r.maxLat.toFixed(2)} m`).join('; ')}`)
   console.log(`ring: max off its lane ${a.maxLat.toFixed(2)} m, top ${a.maxV.toFixed(1)} m/s (corner speed ${Math.sqrt(0.42 * 0.8 * G * R).toFixed(1)}), ${a.km.toFixed(2)} km, trouble ${a.trouble}`)
   console.log(`dead end: states ${[...b.states].join(' > ')}, worst off the centreline ${b.maxDeck.toFixed(2)} m, ${b.km.toFixed(2)} km, trouble ${b.trouble}`)
@@ -714,7 +719,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const ok = a.maxLat < 1.5 && a.maxV > 15 && a.maxV < 20 && !a.trouble &&
     b.states.has('turn') && b.maxDeck < 5.5 && b.km > 0.35 && !b.trouble &&
     c.states.has('reverse') && c.trouble === 'stuck' && d.trouble === 'route jump' && dSeat.x === 500 &&
-    pr['good/reckless'].maxV > pr['good/careful'].maxV + 2 && pr['bad/careful'].maxLat > pr['good/careful'].maxLat && !pr['bad/careful'].trouble &&
+    pr.touge.maxV > pr.default.maxV + 2 && pr.sloppy.maxLat > pr.default.maxLat && !pr.sloppy.trouble &&
     arcPt?.arcR >= 5 && offDeck === 0 && !rP.path.some(q => q.arcR)
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }

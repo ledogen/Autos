@@ -32,7 +32,7 @@ import { VEHICLES } from '../data/vehicles.js'
 import { resolveBuild } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
-import { SKILL, DISPOSITION } from './autopilot.js'   // FEAT-386: the driver profiles the folder offers
+import { PRESETS } from './autopilot.js'   // FEAT-388: the named drivers the folder offers
 import { THROW_PARAMS } from './throw.js'                      // FEAT-61 Phase F: throw feel
 import { STARTER_TRIM, STARTER_LAYERS } from './engine-audio.js'   // BUG-294: the starter takes' start trims, tuned by ear
 import { BOSS } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the charge's starting values, tuned live
@@ -1166,12 +1166,14 @@ export function initDebug (params, callbacks = {}, options = {}) {
   const aiFolder = gui.addFolder('Driving AI (FEAT-293)')
   const _ai = { get on () { return autoDrive.on }, set on (v) { autoDrive.setOn(v) },
     get reset () { return autoDrive.resetWhenStuck }, set reset (v) { autoDrive.resetWhenStuck = v }, get status () { return autoDrive.status },
-    // FEAT-386: a new profile takes the wheel at once (the drive restarts from where the truck is)
-    get skill () { return autoDrive.skill }, set skill (v) { autoDrive.skill = v; if (autoDrive.on) autoDrive._start() },
-    get disposition () { return autoDrive.disposition }, set disposition (v) { autoDrive.disposition = v; if (autoDrive.on) autoDrive._start() } }
+    // FEAT-388 (DEC-681): skill × pace; a new driver takes the wheel at once (the drive restarts from where the truck is)
+    get skill () { return autoDrive.skill }, set skill (v) { autoDrive.skill = v }, get pace () { return autoDrive.pace }, set pace (v) { autoDrive.pace = v } }
+  const _aiRestart = () => { if (autoDrive.on) autoDrive._start() }
   aiFolder.add(_ai, 'on').name('AI drives (any input: yours)').listen()
-  aiFolder.add(_ai, 'skill', Object.keys(SKILL)).name('Skill (FEAT-386)')
-  aiFolder.add(_ai, 'disposition', Object.keys(DISPOSITION)).name('Disposition (FEAT-386)')
+  aiFolder.add(_ai, 'skill', 0, 1, 0.05).name('Skill: sloppy → precise').listen().onFinishChange(_aiRestart)
+  aiFolder.add(_ai, 'pace', 0, 1, 0.05).name('Pace: slow → fast').listen().onFinishChange(_aiRestart)
+  for (const [k, label] of [['grandma', 'Grandma'], ['drunk', 'Drunk'], ['touge', 'Touge opponent'], ['lawful', 'Law-abiding']])
+    aiFolder.add({ [k]: () => { Object.assign(autoDrive, PRESETS[k]); _aiRestart() } }, k).name(label)
   aiFolder.add(_ai, 'reset').name('Reset when stuck')
   aiFolder.add(_ai, 'status').name('Status').disable().listen()
   aiFolder.close()
