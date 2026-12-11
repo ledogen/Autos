@@ -206,7 +206,6 @@ for (const i of [2, 5, 12, 13, 14, 15]) delete CARD_KEYS[i]
 const CARD_MAP_KEYS = { ...CARD_KEYS, 4: 'q', 5: 'e' }
 // BUG-109 (owner, 2026-11-04): a card with tabs (the service shop) steps them on LB / RB — Q / E,
 // menu-nav.js — like the map's offers. Parked at the shop, the bumpers have no clutch or handbrake to work.
-const CARD_TAB_KEYS = CARD_MAP_KEYS
 // BUG-109: a RESULT card has no tabs and nothing to pick until the D-pad puts its highlight on it, so
 // the pad drives through it — A / X shift, LB clutch, RB handbrake — and B is back (pad.cardDrive).
 // Its D-pad is the card's highlight, never the drive layout's actions. Built per layout below (LAYOUT_KEYS).
@@ -303,7 +302,7 @@ function poll () {
   const menuBtn = roleBtn(1), rbMenu = menuBtn === RB   // DEC-431: the side menu's button; RB's drive role is the menu
   const rbKey = L.drive[RB]   // RB's drive key: Space (Professor), E (do not be late), none (Ventura Highway: the menu)
   let keys = menu ? MENU_KEYS
-    : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_TAB_KEYS : map ? CARD_MAP_KEYS : L.card)
+    : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_MAP_KEYS : map ? CARD_MAP_KEYS : L.card)
     : map ? MAP_KEYS : L.drive
   const drive = keys === L.drive
   if (drive && pad.pumpActive()) keys = L.pump

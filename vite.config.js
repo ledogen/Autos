@@ -77,6 +77,7 @@ function copyRuntimeAssets () {
 }
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },   // src/version.js (MAIN-05)
   base: './',                       // GitHub Pages subpath-safe (relative asset URLs)
   resolve: {
     alias: {

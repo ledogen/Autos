@@ -30,7 +30,7 @@ export function loadRun (storage = globalThis.localStorage) {
   try { raw = storage.getItem(KEY) } catch { return null }
   if (raw == null) return null
   try {
-    const rec = JSON.parse(raw.replace(RETIRED, (_, id) => `"${RENAMED[id]}"`))
+    const rec = _parse(raw)
     if (rec?.v === RUN_SAVE_VERSION && rec.data) return rec.data
   } catch { /* corrupt */ }
   clearRun(storage)

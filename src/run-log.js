@@ -25,7 +25,7 @@
  * The run's state is read through handles main.js binds once (`runLog.bind`). Its one import is the build marker.
  */
 
-import { resolveBuild } from './version.js'
+import { BUILD } from './version.js'
 import { perfEvent } from './perf.js'
 import { loadRun } from './save.js'
 
@@ -135,7 +135,6 @@ export const runLog = {
   /** main.js, once: { vs, day, econ, inv, parts, damage, play(), seed(), mode(), onRoad(), settings() }. */
   bind (ctx) {
     this._ctx = ctx
-    resolveBuild().then(v => { this._build = v })
     this._refresh()   // parts of an unfinished run, stored before this boot
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', () => this.flush('pagehide'))
@@ -218,7 +217,7 @@ export const runLog = {
   _header (how) {
     const c = this._ctx
     if (!c) return { how }
-    return { how, mode: c.mode?.(), seed: c.seed?.(), build: this._build ?? null, ua: globalThis.navigator?.userAgent,
+    return { how, mode: c.mode?.(), seed: c.seed?.(), build: BUILD, ua: globalThis.navigator?.userAgent,
       settings: c.settings?.(), ...this._state() }
   },
 

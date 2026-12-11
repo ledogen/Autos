@@ -44,7 +44,6 @@ const usable = () => [...document.querySelectorAll('#hud-icons .hud-icon')]
   .concat(abandon() ?? [])
 /** DEC-443 (FEAT-305): the menu walks every usable icon, in the tutorial too; one its lesson locks is refused when picked
  *  (the click, src/tut-gate.js), so a wrong pick does nothing. */
-const items = usable
 
 function mark (el) {
   sel?.classList.remove('menu-sel')
@@ -60,7 +59,7 @@ function close () {
 pad.hudMenu = {
   open () {
     document.body.classList.add('hud-menu-on')   // first: the list's rows (job details, abandon) show only while it is open
-    const list = items()
+    const list = usable()
     if (!list.length) { close(); hintPark(); return }
     if (list.every(el => el.id === 'close-icon' || greyed(el))) hintPark()   // DEC-570: nothing but Close menu can act (Roamer): the list still opens, and the PARK stencil pulses
     // Never the abandon button: the D-pad walks to it. DEC-574: a B press while it is ARMED cancels the arm (B never confirms;
@@ -70,7 +69,7 @@ pad.hudMenu = {
     mark(list.find(el => el.id === 'close-icon') ?? list.find(el => el !== ab) ?? null)   // DEC-579: the cursor starts on Close menu, mid-list (the top row in the old HUD, which has none)
   },
   move (d) {
-    const list = items(), i = list.indexOf(sel)
+    const list = usable(), i = list.indexOf(sel)
     if (i >= 0) mark(list[Math.min(list.length - 1, Math.max(0, i + d))])   // stops at the ends
     else if (list.length) mark(list[0])   // the pick dropped out under the hold (the zone locked)
   },
@@ -78,7 +77,7 @@ pad.hudMenu = {
     const el = sel
     close()
     if (el && greyed(el)) { if (needsPark(el)) hintPark() }   // DEC-581/588: a release on a grayed row does nothing, but shows the park hint when parking is what is missing
-    else if (el && items().includes(el)) el.click()
+    else if (el && usable().includes(el)) el.click()
   },
   cancel: close,
 }
