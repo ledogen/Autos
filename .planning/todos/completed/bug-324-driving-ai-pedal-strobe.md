@@ -1,7 +1,7 @@
 ---
 id: BUG-324
 type: bug
-status: open
+status: done
 severity: minor
 opened: 2026-12-10
 source: owner inbox 20261211053006-vmw8
@@ -60,3 +60,6 @@ the fix is hysteresis and a minimum brake hold, not PWM.
 
   bad/reckless is chaotic run to run (FEAT-386's own run: 44.0 km/h, 5 interventions, bend p99 5.56); its bend p99 is one
   excursion. Logs: wip/bug-324/{before,after4}-*.log. Gates 4/4 green (drive-ai p99 2.48 m, unchanged: no re-baseline; drive-ai-manual ×2; rumble-cruise). Physics and player controls untouched (only src/autopilot.js), so no fingerprint run.
+
+## Resolution
+2026-12-11: landed on main 00c88698 (merge of land/bug-324-pedal-strobe, with QUAL-41 PHYS-02/03). Pedal swaps/km 159 → 14 (default), fast swaps 146 → 1. Affected gates 4/4 green on main; smoke/pad failures on the branch matched main under the same load (paperScenario fails on main too). Owner look: the Driving AI on a descent and into a bend should show one brake press per slow-down.
