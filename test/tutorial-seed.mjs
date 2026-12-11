@@ -1,7 +1,7 @@
 // GATE (FEAT-184, DEC-149; FEAT-229 box 3, DEC-304..308 + DEC-320..326): THE TUTORIAL SEED STILL PLAYS ITS BEATS.
 //
-// data/tutorial.js pins one world (3086786342, PROVISIONAL, DEC-674 draft: BUG-315's re-pick, DEC-673, moved
-// 2557780911's places; the owner confirms or swaps it after a drive) for the first playthrough ever and every played
+// data/tutorial.js pins one world (3260616168, DEC-676, the owner's pick after BUG-315's re-pick, DEC-673, moved
+// 2557780911's places; it replaced DEC-674's provisional 3086786342) for the first playthrough ever and every played
 // tutorial (DEC-111, DEC-157). 2557780911 (DEC-526) replaced 1872706826 (DEC-402: the rounded ridges, DEC-513, moved its places), which replaced 3590618618 (DEC-351:
 // too steep over the whole tutorial), which replaced 822480141
 // (the census pick of 2026-11-14): that route sat at the median height of 144 m, the joint at 169 m among 46 trees with the
@@ -43,11 +43,11 @@ import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
-// The census line for 3086786342 (BUG-315's search, wip/bug-315/tutseed/ in the main checkout: `--seed=3086786342 --free`
-// walked PASS 2026-12-09 after DEC-673's set-back search): places (m), road legs (km), crow distances (km).
-const AT = { joint: [62, -555], mom: [-231, -283], larry: [994, 409], station: [216, 347], shop: [-194, 290] }
-const KM = { jointMom: 0.48, momLarry: 2.48, larryStation: 0.83, stationCamp: 0.88, campMom: 2.53, campFlat: 0.27, shopMom: 1.63, momJoint: 0.48 }
-const CROW = { stationCamp: 0.82, tow: 0.98 }   // from the camp's road door
+// The census line for 3260616168 (`--seed=3260616168 --free` walked PASS 2026-12-10 at DEC-675's 4 m set-back cap;
+// at 3 m, BUG-315's search, mom's sat 4 m nearer the road and Larry's 5 m): places (m), road legs (km), crow distances (km).
+const AT = { joint: [1502, 203], mom: [-691, 149], larry: [433, 645], station: [1781, -150], shop: [-132, 412] }
+const KM = { jointMom: 2.99, momLarry: 2.90, larryStation: 1.90, stationCamp: 0.79, campMom: 3.14, campFlat: 0.27, shopMom: 0.86, momJoint: 2.99 }
+const CROW = { stationCamp: 0.71, tow: 1.57 }   // from the camp's road door
 const KMH = 50   // the wheel-time speed (§ 7)
 // main.js's own stamps and firing hour, read from its source so the gate can never hold a stale copy.
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
