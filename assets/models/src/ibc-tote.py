@@ -16,7 +16,7 @@ placement code turns it to face the tailgate.  Base-seated, centred on the palle
 valve stands 4 cm proud of it).
 
 CONSTRUCTION
-  * Cage: 7 horizontal rings of 22 mm square tube swept round a chamfered rectangle (mitred joints),
+  * Cage: 7 horizontal rings of 20 mm square tube swept round a chamfered rectangle (mitred joints),
     verticals standing half a tube proud of the rings (the welded crossings of the real cage), corner
     posts turned 45 deg on the chamfers, two top tubes either side of the cap, and the galvanised
     ID plate on the valve face.  The cage is the silhouette; it gets the most tris.
@@ -49,7 +49,7 @@ TRI_BUDGET = 1500
 
 # ---------------------------------------------------------------- params (metres)
 HX, HY = 0.50, 0.60          # cage outer half-extents (1.0 x 1.2 footprint)
-T = 0.022                    # square tube
+T = 0.020                    # square tube
 H_TOP = 1.16                 # top of the cage
 N_RING = 7                   # horizontal rings, bottom one on the deck
 CH = 0.07                    # corner chamfer of the ring path
@@ -65,6 +65,7 @@ TRAY_TOP = 0.26                  # the bottle's black tray band ends here
 BOTTLE_R = 0.10                  # plan corner radius of the bottle
 BOTTLE_TOP = 1.125
 BULGE = 0.012                    # mid-height face bulge (to the cage's inner face)
+CLEAR = 0.002                    # air between the bulge and the rings' inner faces
 # elevation profile: (z, inset from the base rectangle, bulge weight)
 PROFILE = [(DECK_Z1, 0.030, 0), (0.17, 0.006, 0), (TRAY_TOP, 0.0, 0.1), (0.45, 0.0, 0.7), (0.66, 0.0, 1.0),
            (0.87, 0.0, 0.7), (1.05, 0.0, 0.1), (1.10, 0.014, 0), (BOTTLE_TOP, 0.045, 0)]
@@ -138,7 +139,7 @@ def prism(b, centre, axis_rot, r, n, z0, z1, mat, cap=True, phase=0.0):
 
 def bottle_plan(inset, bulge_w):
     """CCW plan ring of the bottle: rounded corners (3 segments) + two bulging points per side."""
-    hx, hy = HX - 1.5 * T - BULGE - inset, HY - 1.5 * T - BULGE - inset
+    hx, hy = HX - 1.5 * T - BULGE - CLEAR - inset, HY - 1.5 * T - BULGE - CLEAR - inset
     r = max(BOTTLE_R - inset, 0.02)
     pts = []
     corners = [(hx - r, -hy + r, -90), (hx - r, hy - r, 0), (-hx + r, hy - r, 90), (-hx + r, -hy + r, 180)]
@@ -201,9 +202,9 @@ def build_cage(b):
     for sx in (-1, 1):                                          # top tubes, either side of the cap
         x = sx * TOP_TUBE_X
         b.box((x - h, -HY + T, z1 - h), (x + h, HY - T, z1 + h), m, skip=("+y", "-y"))
-    # galvanised ID plate on the valve face, 3 mm proud of the verticals
+    # galvanised ID plate on the valve face, bolted flat to the verticals (its back sunk 2 mm into them)
     pw, ph, pz = PLATE
-    b.box((-pw / 2, HY + 0.003, pz), (pw / 2, HY + 0.009, pz + ph), m, skip=("-y",))
+    b.box((-pw / 2, HY - 0.002, pz), (pw / 2, HY + 0.004, pz + ph), m, skip=("-y",))
 
 
 def build_bottle(b):
@@ -221,7 +222,7 @@ def build_bottle(b):
 
 
 def build_valve(b):
-    face_y = HY - 1.5 * T - BULGE                    # the bottle's +Y face in the tray band
+    face_y = HY - 1.5 * T - BULGE - CLEAR            # the bottle's +Y face in the tray band
     to_y = Matrix.Rotation(math.radians(-90), 4, "X")           # local +Z -> world +Y
     c = Vector((0, 0, VALVE_Z))
     prism(b, c, to_y, 0.045, 6, face_y - 0.01, HY - 0.012, "ToteCage", phase=math.pi / 6)   # stub
