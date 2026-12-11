@@ -25,7 +25,7 @@ import { TerrainSystem } from '../src/terrain.js'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { WaterSystem } from '../src/water.js'
-import { buildStreamBedMesh, buildStreamMesh, computeStreamSpans, streamSpans, WaterRenderer } from '../src/water-render.js'
+import { buildStreamBedMesh, buildStreamMesh, computeStreamSpans, streamSpans, streamWindowSig, WaterRenderer } from '../src/water-render.js'
 import { makeTerrainHeadless, makeNoise } from './lib/terrain-headless.mjs'
 
 const SEED = 6
@@ -55,9 +55,9 @@ function buildWorld(seed, center, radius) {
     }
     // main.js's surfaceAt: the real analyticHeight, its road-carve blend read back through `out`.
     const surfaceAt = (x, z) => { const s = { h: 0, blendW: 0 }; s.h = TerrainSystem.prototype.analyticHeight.call(T, x, z, undefined, undefined, s); return s }
-    return { water, surfaceAt, rawHeightWorld }
+    return { water, surfaceAt, rawHeightWorld, road }
 }
-const { water, surfaceAt, rawHeightWorld } = buildWorld(SEED, CENTER, R)
+const { water, surfaceAt, rawHeightWorld, road } = buildWorld(SEED, CENTER, R)
 
 const bbox = { minX: CENTER.x - 512, minZ: CENTER.z - 512, maxX: CENTER.x + 512, maxZ: CENTER.z + 512 }
 const streams = water.streamsInBBox(bbox.minX, bbox.minZ, bbox.maxX, bbox.maxZ)
@@ -144,6 +144,49 @@ log(wetPct >= 85, 'WET-BED', `${wetPct.toFixed(1)}% of rows keep the ribbon cent
         refPrev = new Map(ref._meshes)
     }
     log(bad === 0 && kept > 0, 'DRIVE-REUSE', `${syncs} syncs: ${bad} differ from the wipe-at-every-crossing reference; ${built} stream meshes built vs ${refBuilt} (sync ms total ${msD.toFixed(0)} vs ${msR.toFixed(0)}, worst ${mxD.toFixed(1)} vs ${mxR.toFixed(1)})`)
+}
+
+// QUAL-41 WORLD-01: a camp bench dug under a stream changes surfaceAt WITHOUT a _networkRev bump (pads never bump it).
+// The renderer is keyed on road.surfaceRev() as main.js does; after the pad lands and the window moves one chunk, every
+// ribbon must equal a fresh build there — pre-fix (keyed on _networkRev) the stream wholly inside the window kept its
+// pre-pad ribbon. Then the bench is removed while PARKED (same window): the ribbon must come back without a move.
+{
+    const geo = (m) => [...m.geometry.attributes.position.array, ...(m.geometry.index?.array ?? [])]
+    const same = (a, b) => {
+        const ka = [...a._meshes.keys()].sort().join(), kb = [...b._meshes.keys()].sort().join()
+        if (ka !== kb) return false
+        for (const [k, m] of a._meshes) { const x = geo(m), y = geo(b._meshes.get(k)); if (x.length !== y.length || x.some((v, i) => v !== y[i])) return false }
+        return true
+    }
+    const wr = 192
+    const sync = (r, c) => r.sync(c.x - wr, c.z - wr, c.x + wr, c.z + wr, road.surfaceRev())
+    // A stream whose window signature is the SAME at A and B = A + 64 m east (the reuse case: PERF-50 keeps its ribbon
+    // across the move), at a point inside both windows and off any road core: the bench sits there, 2.5 m under the bed.
+    // A walks a 64 m grid round CENTER until one turns up.
+    const bb = (c) => ({ minX: c.x - wr, minZ: c.z - wr, maxX: c.x + wr, maxZ: c.z + wr })
+    let A = null, B = null, pt = null
+    for (let i = 0; i < 49 && !pt; i++) {
+        A = { x: CENTER.x + 64 * (i % 7 - 3), z: CENTER.z + 64 * (Math.floor(i / 7) - 3) }; B = { x: A.x + 64, z: A.z }
+        const inBoth = (p) => p.x > B.x - wr + 20 && p.x < A.x + wr - 20 && Math.abs(p.z - A.z) < wr - 20
+        pt = water.streamsInBBox(A.x - wr, A.z - wr, B.x + wr, B.z + wr)
+            .filter(st => streamWindowSig(st, bb(A)) === streamWindowSig(st, bb(B)))
+            .flatMap(st => st.points).find(p => inBoth(p) && surfaceAt(p.x, p.z).blendW === 0)
+    }
+    if (!pt) log(false, 'PAD-REV', 'no stream keeps its window signature across the move at an off-road point (pick another CENTER)')
+    else {
+        const drive = new WaterRenderer(water, { surfaceAt })
+        sync(drive, A)
+        const pad = { x: pt.x, z: pt.z, y: pt.y - 2.5, tx: 1, tz: 0, halfLen: 12, halfWid: 6 }
+        road.setCampPads([pad])
+        sync(drive, B)
+        const fresh = new WaterRenderer(water, { surfaceAt }); sync(fresh, B)
+        const noPad = new WaterRenderer(water, { surfaceAt }); road.setCampPads(null); sync(noPad, B)
+        const bites = !same(fresh, noPad)
+        const okDig = same(drive, fresh)
+        sync(drive, B)   // parked: the bench is gone again, same window
+        const okBreak = same(drive, noPad)
+        log(okDig && okBreak && bites, 'PAD-REV', `bench under the stream @ (${pt.x.toFixed(0)}, ${pt.z.toFixed(0)}): after dig + 64 m move ${okDig ? 'equals' : 'DIFFERS from'} a fresh build; after the break, parked, ${okBreak ? 'equals' : 'DIFFERS from'} a fresh build; the bench ${bites ? 'changes' : 'does NOT change (check does not bite)'} the ribbons`)
+    }
 }
 
 // ── BUG-159: nothing of the stream is drawn above a road deck ───────────────────────────────────

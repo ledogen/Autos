@@ -52,7 +52,7 @@ window.__props = () => propSystem
 window.__renderer = () => renderer
 import { makeBoomProbe } from './camera-boom.js'
 window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase heading after a freecam exit (R-11)
-import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, syncDebugLive } from './debug.js'
+import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, setDebugSeed, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
 import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, STARTER_TRIM, playKeyOffAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb, setExhaustIr } from './engine-audio.js'
@@ -969,11 +969,14 @@ function applyWorldSeed (v) {
   worldSeed = parseWorldSeed(v)
   cloudSystem.setSeed(worldSeed)   // FEAT-335: the sky is the world's too
   _seedString = String(v)
+  setDebugSeed(_seedString)   // QUAL-41 MAIN-04: the panel's field names the world being built, not the boot seed
   _spawnOverride = null
+  _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
+  rockslides.clear()   // QUAL-41 MAIN-01: a slide's rocks sit at the OLD world's coordinates; the director owns them alone
   return debouncedRebuildFull()
 }
 
@@ -3136,9 +3139,13 @@ function _bossRoads (center, radius, pois) {
   return buildBossWorld({ road: roadSystem, pois, center, R: radius, isWet,
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
 }
-function _buildBossWorld (center, radius) {
+/** QUAL-41 LIFE-03: the boss world is the run's — dropped at every build and every region exit (free roam has none). */
+function _clearBossWorld () {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
   _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
+}
+function _buildBossWorld (center, radius) {
+  _clearBossWorld()
   const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
   const bw = _bossRoads(center, radius, poiSystem)
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
@@ -3159,8 +3166,11 @@ function _buildBossWorld (center, radius) {
     marker.position.set(last.x, last.y + 0.1, last.z); scene.add(marker)
   }
   _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
-    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: false, marker, deadlineH: null,
+    camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: _endlessWon, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss), route: { poly: e.points, polyCum: e.polyCum } }   // DEC-527: starts at 21:18 − par − five slide allowances
+  // QUAL-41 LIFE-02: done = the run is already won (a reload after "keep playing"), so the camp offers it no more, and the
+  // gate stays open as it did after the win (_bossComplete's [DEFAULT]: shutting it would trap the truck on the far side).
+  if (_boss.done) poiSystem.openBossGate(_boss.gate)   // onRegionLive's _placeBarricades lays the rows after this
   window.__bossRun = _boss   // dev handle — the in-game proof reads the attempt's state
   window.__edgeArmed = () => _edgeArmed   // dev handle — the smoke's barrier check (DEC-533)
   window.__bossComplete = _bossComplete   // dev handle — the smoke's win (the truck reaching the party)
@@ -5110,6 +5120,7 @@ let _openingRun = false   // onRegionLive → go-live: this new run plays the op
 // FEAT-184 (DEC-157/158): while a run plays its tutorial on the tutorial seed, the run's own world to load back at the
 // tutorial's end (the run save carries it); null otherwise.
 let _returnSeed = null
+let _tutHopLog = null   // QUAL-41 LIFE-05: the run's log series across the hop to the tutorial seed (onRegionLive appends to it)
 // FEAT-241: the run's factory paint id (null = today's colour: free roam, the menu, the tutorial). Rolled at a new story
 // run's go-live, saved in the run save; a seed reroll and a tutorial round trip keep it (see _startStory).
 let _runPaint = null
@@ -5710,6 +5721,7 @@ function _playTutorial () {
   if (!_returnSeed && _seedString !== TUTORIAL.seed) {
     // The save is left as it stands (the card up) until the tutorial's world writes over it, its return seed in it.
     const back = _seedString
+    _tutHopLog = runLog.series()   // QUAL-41 LIFE-05: the run's log carries over the hop (read before exit stops it)
     storySystem.exit()   // hides the card (onRegionExit)
     void _startStory(TUTORIAL.seed, _runWorld, _runGearbox, null, 0, null, back)
     return
@@ -5737,7 +5749,9 @@ document.getElementById('tc-skip')?.addEventListener('click', () => {
 function _returnToRunWorld () {
   const seed = _returnSeed
   _returnSeed = null
-  const s = { ..._runSnapshot(), seed, board: null, job: null, paper: null, worldItems: [], campPads: [], pose: null, waypoint: null }
+  // QUAL-41 LIFE-01: frozen as data, as putRun freezes a save. _runSnapshot hands out LIVE objects (the wallet, the bag, the
+  // alignment) that onRegionLive resets before _restoreRun reads them back, so an unfrozen copy restored the fresh run onto itself.
+  const s = JSON.parse(JSON.stringify({ ..._runSnapshot(), seed, board: null, job: null, paper: null, worldItems: [], campPads: [], pose: null, waypoint: null }))
   storySystem.exit()
   void _startStory(seed, s.world, s.gearbox, s)
 }
@@ -9970,11 +9984,12 @@ const storySystem = new StorySystem({
     // FEAT-241: roll once per run (not in a scenario or on the tutorial seed); the tutorial and free roam show today's colour.
     if (!_runPaint && !_paperScenario && _seedString !== TUTORIAL.seed) _runPaint = rollPaint(Math.random)
     setBodyColor(_seedString === TUTORIAL.seed ? _bodyColor.color : paintHex(_runPaint) ?? _bodyColor.color)
-    const _logSeries = _pendingResume?.runLog ?? null
+    const _logSeries = _pendingResume?.runLog ?? _tutHopLog, _logHow = _tutHopLog ? 'tutorial' : _openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume'
+    _tutHopLog = null
     if (_pendingResume) { _restoreRun(_pendingResume); _pendingResume = null }
     else if (_paperScenario) { runPaper.tier = PAPER_PARAMS.tiers.length - 1; _seatAt(_larry()) }   // FEAT-62: every rung open (owner 11-06)
     else _seatAt(_joint())
-    runLog.start(_openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume', _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
+    runLog.start(_logHow, _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
   },
   /** FEAT-46: leaving story mode — drop the pads before releaseRegion() re-bakes without them. */
   onRegionExit: () => {
@@ -9996,6 +10011,8 @@ const storySystem = new StorySystem({
     setSteerRateScale(1)
     offerBoard?.clearRoutes()           // FEAT-67: routes hold live centerlines — never keep them across a region
     offerBoard = null                   // …and the board belongs to the run that just ended
+    rockslides.clear()                  // QUAL-41 MAIN-01: a slide is the run's (DEC-425); its h0 is on the run's clock
+    _clearBossWorld()                   // QUAL-41 LIFE-03: and the boss world's signs, end marker and rubble
     _dropLarryTour()
     _setRunHudVisible(false)
     _resetRunLocals()                   // FEAT-217: giving up (or any exit) resets the tutorial, the pump and the camera
@@ -10111,6 +10128,9 @@ function _hideMainMenu () {
   // BUG-318: the boss run's load (strapped with no job, so nothing else clears it) rides into the menu after the run,
   // the owner's easter egg, and leaves with the menu: no game starts with 300 kg of the last run's kit welded in.
   if (_menuOpen && _freight?.key === BOSS_LOAD) { debrisSystem.remove([_freight.body]); _freight = null }
+  // QUAL-41 MAIN-02: the menu seat belongs to the menu. Left set, the lab saved it and put it back on exit (free roam
+  // at the menu hillside, R back there, and _menuWorld stuck on so the next menu showed round the truck where it was).
+  if (_spawnOverride?.menu) _spawnOverride = null
   _menuOpen = false
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
@@ -10368,7 +10388,9 @@ function _backToMenu () {
   if (_labActive) exitLab()
   _showMainMenu()
 }
-document.getElementById('pm-menu')?.addEventListener('click', _backToMenu)
+// QUAL-41 LIFE-06: left during the crash's beat, before the card: the run's end file downloads in this click (BUG-199) as re-menu's does.
+// Read before leaving: _runEnded holds until the next run starts, and only the click that leaves the ended run downloads it.
+document.getElementById('pm-menu')?.addEventListener('click', () => { const ended = _runEnded && storySystem.isActive(); _backToMenu(); if (ended) _downloadRunLog() })
 
 // ── FEAT-42: the rolling run save ───────────────────────────────────────────────────────────────
 // ONE record, overwritten about once a second while a run is live and again the instant the tab is
@@ -10597,6 +10619,7 @@ function _loseLife (kind) {
 function _endRun (kind) {
   if (_paperScenario) { _paperScenarioOver(kind); return }   // FEAT-62: never _discardRunSave — the save is the player's
   if (_runEnded) return
+  if (kind === 'win' && _endlessWon) return   // QUAL-41 LIFE-02: a run is won once (one card, one winning truck, DEC-575)
   // DEC-475: death off — a fatal crash or a breakdown (DEC-001's two deaths) is a lost life; winning and giving up still end.
   if ((kind === 'crash' || kind === 'broke') && !DIFFICULTY_ROWS.death[_rulesNow().death].on) { _loseLife(kind); return }
   if (kind === 'win') putTruck({ parts: partsSystem.snapshot(), gearbox: _runGearbox })   // FEAT-205: free roam can fit it
@@ -10856,6 +10879,7 @@ document.getElementById('pm-story')?.addEventListener('click', () => {
     if (missionSystem?.isActive()) missionSystem.exit()
     _hidePauseMenu()
     storySystem.exit()
+    if (_runEnded) _downloadRunLog()   // QUAL-41 LIFE-06: as pm-menu
     return
   }
   if (_labActive) exitLab()
@@ -11750,7 +11774,7 @@ function loop (t) {
     waterRenderer.sync(
       streamCenter.x - wr, streamCenter.z - wr,
       streamCenter.x + wr, streamCenter.z + wr,
-      roadSystem ? roadSystem._networkRev : 0   // ribbons are suppressed against the road surface
+      roadSystem ? roadSystem.surfaceRev() : 0   // ribbons are suppressed against the road surface, pads included (WORLD-01)
     )
   }
   perfAdd('frame.water.sync', performance.now() - _pt)   // D-arc

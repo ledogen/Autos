@@ -471,7 +471,16 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   const pr = payRange(par, terms.payTier)
   check('payRange: base is basePay, max is the whole line at ratio 0 (R-03)',
     pr.base === basePay(par, terms.payTier) && pr.max === cents(payoutFor(par, 0, terms.payTier)))
-  check('payRange honours the tip multiplier', payRange(par, terms.payTier, 1, 0.5).max === cents(pr.base + (pr.max - pr.base) * 0.5))
+  check('payRange honours the tip multiplier', payRange(par, terms.payTier, 1, 0.5).max < pr.max && payRange(par, terms.payTier, 1, 0.5).max > pr.base)
+  // QUAL-41 GAME-03: the card's max is what an S drive is paid, to the cent, on every tip multiplier (freight's 0.5 rounded
+  // a half cent the other way: card $3.97, S paid $3.98, 33 of 481 whole-second pars).
+  let payOff = 0, payN = 0, payEg = ''
+  for (let p = 60; p <= 900; p += 0.5) for (const pm of [1, 0.8, 1.5]) for (const tm of [0.5, 0.75, 1.5]) {
+    payN++
+    const card = payRange(p, terms.payTier, pm, tm).max, paid = splitPayout(p, 0, terms.payTier, pm, tm).total
+    if (card !== paid) { payOff++; payEg ||= `par ${p} payMult ${pm} tipMult ${tm}: card ${card}, S pays ${paid}` }
+  }
+  check('payRange max === an S drive\'s settle (splitPayout ratio 0) on every par / payMult / tipMult', payOff === 0, `${payOff}/${payN} differ${payEg ? '; e.g. ' + payEg : ''}`)
   const missed = eco.settle({ par, ratio: 1.1, letter: 'D' }, { terms, bonus: { rewardId: 'y', name: 'Y', gate: 'C' } })
   check('a D earns no award, whatever the gate', missed.award === null)
   check('…but a D still settles its base pay (failed on time, not unpaid)', missed.payout >= basePay(par, terms.payTier))

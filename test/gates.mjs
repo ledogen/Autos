@@ -393,6 +393,8 @@ export const GATES = [
     desc: 'FEAT-367: hit shake + edge flash scale with severity, are capped, decay to 0, shake obeys the setting' },
   { file: 'rumble-cruise.mjs', subsystem: 'input', cost: 'heavy', extraDeps: [],
     desc: 'BUG-206: smooth cruise produces zero controller vibration' },
+  { file: 'run-lifecycle.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js'],
+    desc: 'QUAL-41 lifecycle: the tutorial hop keeps the run (state, log series), a run is won once, the exit drops the boss world' },
   { file: 'run-log.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-242 (DEC-481): the run logger is on by default, stops to store, and downloads once per click' },
   { file: 'economy.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],

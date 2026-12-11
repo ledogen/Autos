@@ -311,7 +311,6 @@ export class InventorySystem {
     restoreEntry (entry) {
         const it = ITEMS[entry?.id]
         if (!it || !this.fits(entry.id, entry.n)) return false
-        const s = _stacks(entry.id) && runInventory.entries.find(e => e.id === entry.id && e.n + entry.n <= _cap(entry.id))
         // ponytail: one open roll per stack — merging two keeps the emptier one's uses, so a merge can
         // lose a few but never mints any; track open rolls per unit if that ever matters.
         // The fresh clock ran on the ground too, uncooled, and a cooler's ice melted (drop stamped `droppedH`); a merged
@@ -323,10 +322,20 @@ export class InventorySystem {
             if (e.iceH) e.iceH = Math.max(0, e.iceH - g)
             delete e.droppedH
         }
-        if (s && it.freshH) s.ages = [..._ages(s), ..._ages(e)].sort((x, y) => x - y)
-        if (s) { s.n += e.n; if (e.left != null) s.left = Math.min(s.left ?? it.uses, e.left) }
-        else runInventory.entries.push(e)
-        runLog.on && runLog.event('item', { act: 'grant', id: e.id, n: e.n, src: 'pickup', fits: true })   // FEAT-324
+        // QUAL-41 GAME-02: fill the open stacks first, as grant() does and fits() counts; the rest is a slot of its own.
+        if (_stacks(e.id)) {
+            if (it.freshH) _ages(e)
+            for (const s of runInventory.entries) {
+                const put = s.id === e.id ? Math.min(e.n, _cap(e.id) - s.n) : 0
+                if (put <= 0) continue
+                if (it.freshH) s.ages = [..._ages(s), ...e.ages.splice(0, put)].sort((x, y) => x - y)
+                s.n += put; e.n -= put
+                if (e.left != null) { s.left = Math.min(s.left ?? it.uses, e.left); delete e.left }
+                if (!e.n) break
+            }
+        }
+        if (e.n) runInventory.entries.push(e)
+        runLog.on && runLog.event('item', { act: 'grant', id: e.id, n: entry.n, src: 'pickup', fits: true })   // FEAT-324
         this._changed()
         return true
     }

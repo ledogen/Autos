@@ -64,6 +64,11 @@ export function setDebugLockout (locked) {
   if (locked) _forceHideDebug()
 }
 
+// QUAL-41 MAIN-04: the World Seed field shows the LOADED world's seed. main.js's applyWorldSeed calls this on every reseed.
+// lil-gui's setValue fires onChange, never onFinishChange (the field's reseed hook), so writing it cannot reseed again.
+let _seedCtrl = null
+export function setDebugSeed (seed) { _seedCtrl?.setValue(String(seed)) }
+
 // PERF-48: lil-gui's .listen() gives each live controller its own requestAnimationFrame loop, and a slider read-out
 // rewrites its fill's inline width whenever its value moves: every frame for the tank and the engine temperature.
 // Hidden, those writes still dirtied the page's style, so the next style-dependent call in the frame (the cluster's
@@ -679,8 +684,10 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // (options.initialSeed, the seed main.js booted on: ?seed= or a random one) so the field never misreports the
   // loaded world (CR-01). Uses onFinishChange (not onChange) so the terrain only regenerates
   // once the user commits the seed by pressing Return (or blurring), not on every keystroke.
+  // QUAL-41 MAIN-04: every reseed (a story run, a re-roll, free roam, the menu world, a scenario) rewrites it through
+  // setDebugSeed, so it keeps naming the loaded world after boot too.
   const _seedState = { seed: options.initialSeed ?? '' }
-  terrainFolder.add(_seedState, 'seed').name('World Seed').onFinishChange(v => {
+  _seedCtrl = terrainFolder.add(_seedState, 'seed').name('World Seed').onFinishChange(v => {
     if (typeof callbacks.changeSeed === 'function') callbacks.changeSeed(v)
   })
 

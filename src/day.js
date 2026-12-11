@@ -91,6 +91,7 @@ export class DaySystem {
         this._crashes = []
         this._fedUntilH = this.clockH() + DAY_PARAMS.mealHoldH
         this._blink = null
+        this._warn = null   // QUAL-41 GAME-01: a doze announced in the last run is not this one's
         this._signalArmed = true
         this._nextBlinkH = Infinity
         this._push(true)
@@ -156,8 +157,15 @@ export class DaySystem {
 
     /** BUG-278: advance a blink envelope already in flight, and nothing else. main.js calls it on every step the clock is
      *  HELD (parked latch, camp, service, map at rest) — update() is skipped there, so without it a lid caught mid-blink
-     *  froze shut until the clock ran again. */
+     *  froze shut until the clock ran again. QUAL-41 GAME-01: a doze's premonition (FEAT-375) froze the same way, near full
+     *  strength for as long as the truck sat parked; it now plays out and LAPSES — a doze lands only on a running clock. */
     finishBlink (dtSec) {
+        this._stepLid(dtSec)
+        const w = this._warn
+        if (w && (w.t += dtSec * 1000) >= w.leadMs) this._warn = null
+    }
+
+    _stepLid (dtSec) {
         const b = this._blink
         if (!b) return
         b.t += dtSec * 1000
@@ -426,6 +434,7 @@ export class DaySystem {
     /** Close a time skip: no blink survives it, no blink is owed for it, and the sky jumps at once. */
     _endSkip () {
         this._blink = null
+        this._warn = null             // QUAL-41 GAME-01: nor a doze announced before it
         this._nextBlinkH = Infinity   // re-drawn against the stage the skip left us in
         this._signalArmed = this._energyH > DAY_PARAMS.tiredAtH
         this._push(true)
@@ -490,7 +499,7 @@ export class DaySystem {
     _updateBlinks (dHour, dtSec) {
         // Advance any running envelope first, so a blink already in flight finishes cleanly even if
         // the flag flips or the stage changes underneath it.
-        this.finishBlink(dtSec)
+        this._stepLid(dtSec)
         if (!this._blinksEnabled) { this._blink = null; this._warn = null; return }
         if (this._warn) {
             this._warn.t += dtSec * 1000

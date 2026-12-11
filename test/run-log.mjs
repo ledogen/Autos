@@ -244,5 +244,21 @@ console.log('\n§6 BUG-257: a log describes the session it was recorded in')
   runLog.setOn(false); await runLog._pending; runLog.on = false
 }
 
+console.log('§6 QUAL-41 LIFE-04: the prune never drops the series the saved run names')
+{
+  const { putRun, clearRun } = await import('../src/save.js')
+  const mem = new Map()
+  globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) }
+  const settle = () => new Promise(r => setTimeout(r, 5))
+  await runLog.store.del((await runLog.store.all()).map(e => e[0]))
+  runLog.enabled = true
+  runLog.start('new'); const A = runLog.series(); runLog.stop(); await runLog._pending
+  putRun({ runLog: A })   // save & exit: the slot names series A
+  for (let i = 0; i < 4; i++) { await settle(); runLog.start('scenario'); runLog.stop(); await runLog._pending }
+  await settle(); await runLog._pending
+  ok((await runLog.store.all()).some(e => e[0].startsWith(A + '|')), 'four scenarios after a save & exit: the saved run\'s log is still stored')
+  clearRun(); delete globalThis.localStorage; runLog.enabled = false
+}
+
 console.log(fail ? '\nFAIL' : '\nPASS')
 process.exit(fail)
