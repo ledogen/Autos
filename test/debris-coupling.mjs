@@ -278,6 +278,59 @@ console.log('\nchassis vs tree trunk — rigid stop, not a squish:')
   ctx3.dispose()
 }
 
+// ── QUAL-41 PHYS-01: one debris body under TWO wheels ─────────────────────────────────────────
+// The BUG-99 proxy carries the body's in-step displacement D (and turn Th) so the next substep's gap
+// sees it where it now is: ∫dv dt over the substeps BEFORE this one. It used to advance once per
+// tire push, so with a pole across both front tires the second wheel asked saw the first wheel's
+// push of the SAME substep (and every substep counted twice: 16–90 mm off). The sharp test: at
+// substep 0 nothing has elapsed, so every gap must carry zero yield, whichever wheel asks second.
+// The yield a gap used is read back through the engine (raw depth in, gap out): after − raw +
+// look-ahead − u·t, with t = 0 here.
+console.log('\nPHYS-01 — a pole across both front tires: no wheel sees another wheel\'s push of the same substep:')
+{
+  const P4 = freshParams()
+  const eq4 = computeStaticEquilibrium(P4)
+  const v0 = 6
+  const vs4 = {
+    position: new THREE.Vector3(0, eq4.bodyY, 0), velocity: new THREE.Vector3(0, 0, -v0),
+    quaternion: new THREE.Quaternion(), angularVelocity: new THREE.Vector3(),
+    steerAngle: 0, throttle: 0, brake: 0, smoothThrottle: 0, smoothBrake: 0,
+    wheelSteerAngles: [0, 0, 0, 0],
+    wheelDebug: [0, 1, 2, 3].map(() => ({ fn: 0, fy: 0, sa: 0, c: 0, omega: 0, fz: 0 })),
+    wheelOmega: [0, 0, 0, 0].map(() => v0 / P4.wheelRadius), slipLong: [0, 0, 0, 0], slipLat: [0, 0, 0, 0],
+    strutComp: [...eq4.strutComp], strutCompVel: [0, 0, 0, 0], handbrake: false,
+    drivetrain: { engineRPM: 1500, gear: 1, shiftTimer: 0, activeGear: 1, SR: 0, TR: 2 },
+  }
+  const ctx4 = await makeEngineCtx(vs4, P4, { groundFn: () => 0, extent: 256, cell: 4 })
+  const e = ctx4.engine
+  const pole = e.createBody({ type: 'dynamic', position: { x: 0, y: 0.12, z: -10 },
+    quaternion: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }, userData: { kind: 'debris' } })
+  e.addCylinder(pole, 2.0, 0.12, { density: 10 / (Math.PI * 0.12 * 0.12 * 2.0), friction: 0.5, restitution: 0.1, group: GROUP_DEBRIS }, -1.0, 12)
+  // Substep 0 = a corner's first wheel query of the step (the slab carries the corner's axle).
+  let asked = new Set(), worst = 0, both = 0, sides = null
+  const cs = e.contactSphere.bind(e)
+  e.contactSphere = (c, r, o) => {
+    const list = cs(c, r, o)
+    if (!o?.slab || asked.has(o.slab.axis)) return list
+    asked.add(o.slab.axis)
+    const ahead = o.slab.halfWidth - P4.wheelWidth / 2
+    for (const h of list) {
+      let d = h.depth; const raw = d
+      sides.add(c.x < 0 ? 'L' : 'R')
+      Object.defineProperty(h, 'depth', { get: () => d, set: (v) => { d = v; worst = Math.max(worst, Math.abs(v - raw + ahead)) } })
+    }
+    return list
+  }
+  for (let s = 1; s <= 120; s++) {
+    asked = new Set(); sides = new Set()
+    stepPhysics(vs4, P4, DT, queryContacts, ctx4)
+    if (sides.size === 2) both++
+  }
+  ok(both >= 3, `both front tires met the pole at substep 0 in ${both} steps (≥ 3)`)
+  ok(worst < 1e-9, `the gap at substep 0 carries no yield (worst ${(worst * 1000).toFixed(3)} mm < 1e-6 mm — was the other wheel's push, mm)`)
+  ctx4.dispose()
+}
+
 console.log('\n' + '═'.repeat(56))
 if (fail) { console.log('DEBRIS-COUPLING: FAIL'); process.exit(1) }
 console.log('DEBRIS-COUPLING: PASS — wheel↔debris coupling is two-way, stable, and honest ✓')
