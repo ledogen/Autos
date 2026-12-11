@@ -1227,7 +1227,6 @@ export class RoadSystem {
         this._params             = params
         // (08-06) Old per-tile router caches (_tileCache/_waypointCache) removed — the canonical
         // stores are this._network (08-05) sliced into this._tiles (this plan). No per-tile cache.
-        this._debugLines         = []         // THREE.Line objects added to scene on demand
         // FEAT-76: the T-promotion tables, rebuilt by every _assembleGraphEdges.
         //   _promoted     nodeKey -> { id, pos, gx, gz }   (a departure node on a trunk; which leg
         //                 is the through road is derived from the built tangents, see _v2PromotedRole;
@@ -1235,21 +1234,10 @@ export class RoadSystem {
         //   _promotedAway 'nodeKey|nbrKey'                           (edges that no longer START there)
         this._promoted           = new Map()
         this._promotedAway       = new Set()
-        this._scene              = null       // set via init(scene)
-        this._debugVisible       = false      // D-05: clean by default; toggled via setDebugVisible()
         this._noiseCoarse        = null       // built by _reinitNoise()
         this._coarseHeightOverride = coarseHeightOverride  // test injection point
         this._reinitNoise(worldSeed, params)
         this._protoInit()
-    }
-
-    /**
-     * Attach a Three.js scene for debug line visualization.
-     * Must be called before buildDebugLines().
-     * @param {THREE.Scene} scene
-     */
-    init(scene) {
-        this._scene = scene
     }
 
     // ── Noise init ─────────────────────────────────────────────────────────────
@@ -1744,7 +1732,6 @@ export class RoadSystem {
             this._networkDispatch({ x: c ? c.x : 0, z: c ? c.z : 0, radius: this._proto.radius, reason: 'params' })
             return
         }
-        this.disposeDebugLines()
         if (this._network) this._network.clear()
         if (this._tiles) this._tiles.clear()
         this._slicedFrom = null
@@ -1765,7 +1752,6 @@ export class RoadSystem {
      * @param {THREE.Vector3} center — stream center (same as terrain stream center)
      */
     update(center) {
-        const before = this._networkCenter
         // ?hitch sub-buckets (D-arc): split stream(routing) vs slice(spline build).
         let _pt = performance.now()
         // PERF-30: the per-frame path may DEFER a real rebuild to the network Worker
@@ -1776,11 +1762,6 @@ export class RoadSystem {
         _pt = performance.now()
         this._sliceNetwork()
         perfAdd('road.sliceNetwork', performance.now() - _pt)
-        // Refresh viz lines only when the network actually re-streamed (center changed / first
-        // build / re-route) and the viz is currently visible.
-        if (this._debugVisible && (before !== this._networkCenter || this._debugLines.length === 0)) {
-            this.buildDebugLines()
-        }
     }
 
     /**
@@ -1796,88 +1777,6 @@ export class RoadSystem {
         }
     }
 
-    /** Remove the centerline viz from the scene and free its GPU buffers (each line owns a material). */
-    disposeDebugLines() {
-        for (const line of this._debugLines) {
-            if (this._scene) this._scene.remove(line)
-            line.geometry.dispose()
-            line.material.dispose()
-        }
-        this._debugLines = []
-    }
-
-    /**
-     * Rebuild the shipped centerline viz (D-05: centerline splines only) from the streamed/sliced
-     * network. Clears any prior debug lines, then adds one THREE.Line per per-tile slice in
-     * `this._tiles` at the routed spline Y + 0.5 m (the terrain is carved to meet the spline, so that
-     * sits just above the ribbon). Lines honor the current `this._debugVisible` flag.
-     * Per-toggle visibility uses `setDebugVisible` (`.visible`), not a rebuild — no GC churn beyond
-     * this one-shot rebuild on a new streamed window / re-route.
-     */
-    buildDebugLines() {
-        this.disposeDebugLines()   // one-shot rebuild for a new streamed window / re-route
-        if (!this._scene || !this._tiles) return
-
-        // Draw the routed spline geometry Y (the truth) with a small constant lift (+0.5 m)
-        // so the line sits just above the road ribbon.  The terrain is carved to meet the
-        // spline, so the centerline viz simply draws the spline — no surface-lift toggle needed.
-        // Clip the viz to the streamed radius: a graph edge with one in-band endpoint is carried in
-        // FULL out to its far node (up to ~1.4 km at a 320 m stream), but terrain chunks + the ribbon
-        // mesh only render the chunk ring (~the stream radius). Drawing the whole edge leaves centerline
-        // segments hanging in the sky past the rendered world (the "floating centerlines"). Split each
-        // slice into runs of points within `radius` of the stream center so only on-terrain spans draw.
-        const cen = this._networkCenter
-        const R = this._proto.radius || 0
-        const inR = (p) => !cen || R <= 0 || ((p.x - cen.x) ** 2 + (p.z - cen.z) ** 2) <= R * R
-        const emit = (run) => {
-            if (run.length < 2) return
-            for (const p of run) p.y += 0.5   // routed spline Y + 0.5 m lift (continuous truth)
-            const line = _buildDebugLine2(run, 0x00e5ff)
-            line.visible = this._debugVisible
-            this._scene.add(line)
-            this._debugLines.push(line)
-        }
-        for (const segs of this._tiles.values()) {
-            for (const { spline, points } of segs) {
-                if (!points || points.length < 2) continue
-                // Sample the actual Catmull-Rom curve at ~2 m resolution (bounded 8..256) so the
-                // debug line draws the smooth spline, not the coarse control polyline. Falls back
-                // to points-clone if spline is absent (should not happen, but defensive).
-                let seg
-                if (spline) {
-                    const len = spline.getLength()
-                    const n = Math.max(8, Math.min(256, Math.ceil(len / 2)))
-                    seg = spline.getPoints(n)
-                } else {
-                    seg = points.map(p => p.clone())
-                }
-                // Break the polyline at the clip boundary → emit only the in-radius runs.
-                let run = []
-                for (const p of seg) {
-                    if (inR(p)) { run.push(p) }
-                    else if (run.length) { emit(run); run = [] }
-                }
-                emit(run)
-            }
-        }
-    }
-
-    /**
-     * Toggle the shipped centerline viz (D-05). Records the requested visibility and toggles each
-     * existing line's `.visible` (NO dispose/recreate — GC anti-pattern). Auto-builds the lines on
-     * first enable if none exist yet. `_debugVisible` defaults false (clean by default).
-     * @param {boolean} visible
-     */
-    setDebugVisible(visible) {
-        this._debugVisible = visible
-        if (visible && this._debugLines.length === 0) {
-            this.buildDebugLines()   // auto-build on first enable
-        }
-        for (const line of this._debugLines) {
-            line.visible = visible
-        }
-    }
-
     // ═══════════════════════════════════════════════════════════════════════════
     // VALLEY-TRUNK STREAMING CORE (the real routing engine — D-08)
     //
@@ -1886,10 +1785,8 @@ export class RoadSystem {
     // dominated by altitude + grade with a SOFT (finite) grade penalty, so the route
     // wraps AROUND high ground instead of climbing it (D-04 / D-02 REVISED). This IS
     // the canonical RoadSystem core: _streamNetwork(center) builds this._network (the
-    // single source of truth for slicing/viz/queries). 08-07 retired the proto-only viz
-    // API; the shipped centerline viz (buildDebugLines/setDebugVisible) and the per-frame
-    // update(center) entry point now drive the one-and-only road visualization. The
-    // network DATA is always built by _streamNetwork. (`this._proto` is kept as the
+    // single source of truth for slicing/queries), driven by the per-frame update(center)
+    // entry point. (The centerline debug viz was deleted, QUAL-40 ROAD-03.) (`this._proto` is kept as the
     // streamer's internal state bag — stream radius, sites, band graph, node incidence, route cache.)
     // ═══════════════════════════════════════════════════════════════════════════
 
@@ -14230,12 +14127,4 @@ export class RoadSystem {
         arr.push({ spline, points: clean, runKey, arcS0, arcS1, bb: null })   // bb: queryNearest's lazy XZ sample box
     }
 
-}
-
-// Road-viz centerline (buildDebugLines, the debug panel's road viz toggle): a THREE.Line straight
-// from a point array.
-function _buildDebugLine2(pts, color = 0x00e5ff) {
-    const geo = new THREE.BufferGeometry().setFromPoints(pts)
-    const mat = new THREE.LineBasicMaterial({ color, depthTest: true })
-    return new THREE.Line(geo, mat)
 }

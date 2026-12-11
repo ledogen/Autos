@@ -11,8 +11,8 @@
 // consume, so re-streaming IT around a pan cursor would re-shape the road under the truck. The
 // road network is window-invariant (a pure fn of seed + coords), so the map builds its own
 // `new RoadSystem(seed, params)` streamed around the PAN CURSOR at a large radius, fully
-// independent of play (the same construct-and-update path the headless gates use). It is never
-// init(scene)'d and never setDebugVisible'd — it stays pure data (no THREE objects).
+// independent of play (the same construct-and-update path the headless gates use). It stays pure
+// data (no THREE objects).
 //
 // Built to graduate: the render is a plain canvas draw, so it can later feed a CanvasTexture
 // for the fluttering map-prop (ticket "Future") without a rewrite.
