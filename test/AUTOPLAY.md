@@ -66,14 +66,25 @@ Stop a run early with Ctrl+C. Every world that already finished keeps its files.
 perf-runs/autoplay-<date-time>/<seed>/
   summary.json      the world's totals: km, km/h, events by kind, grade, workload, pace, perf; `off` lists recorders that did not run
   events.jsonl      one event per line (time, km, place, speed, kind, the numbers, its capture and screenshot)
-  perf.jsonl        one line per 5 s: fps, frame times, main-thread ms by subsystem, hitches, heap, streaming
+  perf.jsonl        one line per 5 s: fps (over `span` seconds: the harness's own screenshots are cut out of it), frame times,
+                    main-thread ms by subsystem, hitches (`hitchEv`: [ms, new shaders, streaming events] per hitch), heap, streaming,
+                    and the machine: `load` (1-min per core), `harness` / `chrome` / `node` (OTHER such processes running)
   artboard.html     every screenshot, worst first — open it in a browser
   captures/         place captures: `node test/replay.mjs <file>` rebuilds that road and checks it
-  shots/            the screenshots
+  shots/            the screenshots (none at night: the free camera's exposure does not follow the dark; the event says `shotSkipped: night`)
+  trails/           the last 30 s of 10 Hz samples before each undrivable event (and `frozen`): { cols, rows }; the event names its file
   runlog-<n>.jsonl  the game's own run log per boot: `node tools/run-log-summary.mjs <file>`
 ```
 
 `perf-runs/` is git-ignored. Nothing is uploaded anywhere.
+
+Fields worth knowing: a damage event's `where`/`cause`/`world` are read from the sample current when the run log wrote the line
+(samples and log lines are replayed in time order). A surprise has `shape` (crest, bend, hairpin, blind), `v0Kmh` (the lower of the
+speed the road before it invites and the truck's own top speed over the last 30 s; `v0InvKmh` is the first), `s` (arc on its route)
+and `route`; a bend within 20 m of a junction is kind `junction` (its own kind, never counted unfair), and a second one within 25 m of
+arc on the same route is dropped. `summary.json`: `solo` is true only if no other autoplay or bench process was seen at the start OR
+on any poll; `machine` holds the per-poll maxima. A world is `frozen` when the driver drives but its route arc gains < 30 m in 180 s.
+After a tow the truck is seated at the nearest road (the shop's driveway mouth); a reseat at a route's end turns the route round first.
 
 ## Bring it back and read it
 
@@ -83,6 +94,9 @@ shared folder, anything). Then, on either machine:
 ```
 node tools/autoplay-summary.mjs perf-runs/autoplay-*
 ```
+
+`--solo` treats old worlds as solo (the first night's check read false: it counted its own `caffeinate` wrapper). Surprise events
+without `route` (that night's) are collapsed within 25 m.
 
 This prints one line per world (km, km/h, tows, frame rate, events per 10 km) and the merged rates. Mac and Windows
 folders merge the same way.

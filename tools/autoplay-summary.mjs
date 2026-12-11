@@ -21,13 +21,22 @@ if (!worlds.length) { console.error('no summary.json under ' + dirs.join(' ')); 
 const rows = worlds.map(d => {
   const s = JSON.parse(readFileSync(join(d, 'summary.json'), 'utf8'))
   const ev = existsSync(join(d, 'events.jsonl')) ? readFileSync(join(d, 'events.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []
-  return { d, s, ev }
+  // A surprise within 25 m of an earlier one in the same world is the same site. Data from after the arc dedup (events with
+  // `route`) is already clean; older data (the 15 m grid) is collapsed here.
+  const kept = []; let dropped = 0
+  const evs = ev.filter(e => {
+    if (e.rec !== 'surprise' || e.route != null) return true
+    if (kept.some(k => Math.hypot(k.x - e.x, k.z - e.z) < 25)) { dropped++; return false }
+    kept.push(e); return true
+  })
+  if (args.includes('--solo')) s.solo = true   // old data: the first night's solo check read false on its own caffeinate wrapper
+  return { d, s, ev: evs, dropped, rawSurprises: ev.filter(e => e.rec === 'surprise').length }
 })
 const kinds = [...new Set(rows.flatMap(r => r.ev.map(e => `${e.rec}.${e.kind}`)))].sort()
 const per10 = (n, km) => km > 0 ? +(n / km * 10).toFixed(2) : null
 const f = (v, w = 7) => String(v ?? '–').padStart(w)
 
-console.log(`${rows.length} world(s)\n`)
+console.log(`${rows.length} world(s) · surprise repeats within 25 m collapsed: ${rows.reduce((a, r) => a + r.dropped, 0)} of ${rows.reduce((a, r) => a + r.rawSurprises, 0)}\n`)
 console.log('seed'.padEnd(11) + f('km') + f('km/h') + f('solo', 6) + f('tows', 6) + f('reseat', 7) + f('fps') + f('p99') + f('h≥100') + '  per 10 km: ' + kinds.join(' · '))
 const tot = { km: 0, driveS: 0, n: {}, tows: 0, reseats: 0 }
 for (const { s, ev } of rows) {
@@ -46,9 +55,11 @@ const merged = {
   perfSolo: { worlds: solo.length, fps: mean(solo.map(r => r.s.perf.fps)), p99: mean(solo.map(r => r.s.perf.p99)), hitch100PerH: mean(solo.map(r => r.s.perf.hitch100 / (r.s.wallS / 3600))) },
   grade: { over12sPerKm: mean(rows.map(r => r.s.grade?.sPerKm?.over12).filter(x => x != null)), steepest200m: rows.map(r => r.s.grade?.steepest200m?.pct).reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a, 0) },
   pace: Object.fromEntries(['power', 'cruise', 'corner', 'sight', 'ahead'].map(k => [k, mean(rows.map(r => r.s.pace?.[k]).filter(x => x != null))])),
-  surprises: { unfairPer10km: per10(rows.reduce((a, r) => a + (r.s.surprises?.unfair ?? 0), 0), tot.km), assessed: rows.reduce((a, r) => a + (r.s.surprises?.assessed ?? 0), 0), worstG: Math.max(0, ...rows.map(r => r.s.surprises?.worstG ?? 0)) },
+  surprises: { unfairPer10km: per10(rows.reduce((a, r) => a + r.ev.filter(e => e.rec === 'surprise' && e.kind !== 'blind' && e.kind !== 'junction').length, 0), tot.km), assessed: rows.reduce((a, r) => a + (r.s.surprises?.assessed ?? 0), 0), worstG: Math.max(0, ...rows.map(r => r.s.surprises?.worstG ?? 0)) },
   workload: { reversalsPerKm: mean(rows.map(r => r.s.workload?.reversalsPerKm).filter(x => x != null)), brakesPerKm: mean(rows.map(r => r.s.workload?.brakesPerKm).filter(x => x != null)), nearLimitPct: mean(rows.map(r => r.s.workload?.nearLimitPct).filter(x => x != null)) },
 }
+const mach = rows.filter(r => r.s.machine).map(r => `${r.s.seed}: load ≤ ${r.s.machine.loadMax}, other harness ≤ ${r.s.machine.harnessMax}, other chrome ≤ ${r.s.machine.chromeMax}, other node ≤ ${r.s.machine.nodeMax}`)
+if (mach.length) console.log(`machine (per-poll maxima): ${mach.join(' · ')}`)
 const off = [...new Set(rows.flatMap(r => r.s.off ?? []))]
 if (off.length) console.log(`\nrecorders off on some worlds: ${off.join(' · ')}`)
 console.log(`\nall: ${merged.km} km at ${merged.meanKmh} km/h · per 10 km: ${Object.entries(merged.per10km).map(([k, v]) => `${k} ${v}`).join(' · ')} · world-signal damage ${merged.worldDamagePer10km} · tows ${merged.towsPer10km} · reseats ${merged.reseatsPer10km}`)
