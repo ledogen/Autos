@@ -11,7 +11,8 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Lane (Opus) AFTER BUG-324 lands (same file): build per the Description, measure every preset with the drive-ai soak.
+- Read the soak table (`/private/tmp/claude-501/s/776535502374/scratchpad/f388/prof1.log`, or re-run
+  `nice node test/drive-ai-soak.mjs --profiles --km=3`, ~50 min); check lane order drunk > touge > grandma and touge's g; tune PRESETS.
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -30,7 +31,7 @@ Owner rulings (DEC-681):
 - Debug → Driving AI: two sliders plus the four preset buttons.
 
 ## Tracker
-- [ ] skill and pace continuous; FEAT-386's named levels map onto them
+- [x] skill and pace continuous; FEAT-386's named levels map onto them (driverOf in src/autopilot.js)
 - [ ] four presets; the owner watches each
 - [ ] drive-ai soak table per preset (speed, lane error on straights and bends, off-pavement, spins), lane violations in the
       ruled order
@@ -49,3 +50,6 @@ Owner rulings (DEC-681):
 
 ## Log
 - 2026-12-10: minted.
+- 2026-12-11: built on land/feat-388-skill-pace: driverOf(skill, pace), K = 0.7 + 0.75·pace (cruise ×K, kLat/kBrake/foot ×K²,
+  cut 24→78 m above K 1), PRESETS, debug sliders + 4 buttons, soak columns (straight lane, brake g, countersteer s).
+  drive-ai gate PASS unchanged (p99 2.48, worst 2.5: default = skill 1, pace 0.4 = DEC-678). Preset soak was mid-run at stop.
