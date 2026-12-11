@@ -4788,6 +4788,10 @@ pad.canThrow = () => {
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding   // FEAT-288: B turns a press-any-key card (gamepad.js)
 let _padReticle = false   // the pad's aim put the reticle up
+// FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
+document.addEventListener('keydown', e => {
+  if (e.key === 'F2' && !e.repeat) { e.preventDefault(); document.body.classList.toggle('ui-hidden') }
+})
 document.addEventListener('keydown', e => {
   if (e.key !== 'f' && e.key !== 'F') return
   if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -8803,10 +8807,11 @@ function _setRunHudVisible (on) {
   _syncDebugHud()
 }
 // N-07 (owner, 2026-10-24: "it should only appear in debug"): the SPIN/SLIP/FPS readout (#hud, top-left)
-// is a diagnostic. In story it shows only while the debug panel is open; free roam keeps it.
+// is a diagnostic: it shows only while the debug panel is open, in story and free roam alike (FEAT-389, owner 2026-12-10:
+// "debug top left panel shouldnt show in freeroam unless debug is on").
 function _syncDebugHud () {
   const h = document.getElementById('hud')
-  if (h) h.style.display = storySystem.isActive() && _gui?.domElement.style.display === 'none' ? 'none' : ''
+  if (h) h.style.display = _gui?.domElement.style.display === 'none' ? 'none' : ''
   _writeDebugHud()   // shown again: its numbers are fresh before it paints
 }
 // PERF-48: the readout is written (on the HUD's 10 Hz poll) only while it shows. A text write under a hidden parent
