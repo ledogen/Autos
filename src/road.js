@@ -9709,12 +9709,34 @@ export class RoadSystem {
     // the tube's apex (a point on the hill over a bore is in daylight). For what has no run arc of its own: the
     // truck, a junction pad's vertices.
     boreShadeAt(x, y, z) {
+        if (!this._nearBoreRun(x, z)) return 1   // PERF-50: no bored run can be the nearest here — skip the resolve
         const nr = this.carveHint(x, z)
         if (!nr?.point || !nr.tangent) return 1
         const arc = (nr.arcS ?? 0) + (x - nr.point.x) * nr.tangent.x + (z - nr.point.z) * nr.tangent.z
         if (!this.boreSpanAt(nr.runKey ?? '', arc)) return 1
         if (y >= this.runProfile(arc, nr.runKey, this._boreShadeProf ??= { gradeY: 0, tx: 1, tz: 0 }).gradeY + (this._params?.tunnelBoreRadius ?? 8)) return 1
         return this.boreShade(nr.runKey, arc)
+    }
+
+    // PERF-50: false when no run with a bore span can win carveHint at (x, z), so boreShadeAt is 1 there without
+    // resolving (a junction pad paid one full resolve per vertex for it: 3–7 ms a pad). The resolver only takes runs
+    // sliced into the 3×3 road tiles round the point (_resolveCellCands and its full scan), and a run's slices lie in
+    // the tile bbox of its points, so that bbox grown by one tile is a superset. Exact, not a heuristic.
+    // Memoized per network (revision and object).
+    _nearBoreRun(x, z) {
+        if (this._boreBoxRev !== this._networkRev || this._boreBoxNet !== this._network) {
+            this._boreBoxRev = this._networkRev; this._boreBoxNet = this._network; this._boreBoxes = []
+            for (const e of this._network?.values() ?? []) {
+                if (!e.tunnelSpans?.length || !e.points?.length) continue
+                let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+                for (const p of e.points) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z) }
+                this._boreBoxes.push(Math.floor(x0 / CHUNK_SIZE) - 1, Math.floor(z0 / CHUNK_SIZE) - 1,
+                    Math.floor(x1 / CHUNK_SIZE) + 1, Math.floor(z1 / CHUNK_SIZE) + 1)
+            }
+        }
+        const tx = Math.floor(x / CHUNK_SIZE), tz = Math.floor(z / CHUNK_SIZE), b = this._boreBoxes
+        for (let i = 0; i < b.length; i += 4) if (tx >= b[i] && tz >= b[i + 1] && tx <= b[i + 2] && tz <= b[i + 3]) return true
+        return false
     }
 
     /**
