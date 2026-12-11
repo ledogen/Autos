@@ -2,7 +2,7 @@
 // Boots a story run (seed 6 = test seed), opens the map, hovers one card per job kind, screenshots at 1600x900 small and 1280x720 big.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { launchChrome, connect, sleep, until, jsOrThrow, screenshot } from './lib/cdp.mjs'
 
 const args = process.argv.slice(2)
 const out = args.find(a => a.startsWith('--out='))?.slice(6) ?? 'shots'
@@ -11,14 +11,13 @@ const builds = args.filter(a => !a.startsWith('--')).map(a => a.split('='))
 mkdirSync(out, { recursive: true })
 const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900' })
 const client = await connect({ port: CDP })
-const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
+const js = e => jsOrThrow(client, e)
 // every wait is a bounded retry: a throwing probe counts as "not yet"; each step names itself so a failure says where
-const until = async (f, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true } catch {} await sleep(every) } return false }
 const step = s => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
 const key = async (k, down) => client.cmd('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k, code: `Key${k.toUpperCase()}`, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) })
 const holdM = async () => { await key('m', true); await sleep(1300); await key('m', false) }
 const frames = (n) => js(`new Promise(r => { let k = 0; const f = () => ++k >= ${n} ? r(1) : requestAnimationFrame(f); requestAnimationFrame(f) })`)
-const shot = async name => { const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 }); writeFileSync(join(out, name), Buffer.from(s.result.data, 'base64')) }
+const shot = name => screenshot(client, join(out, name))
 
 for (const [tag, base] of builds) {
   await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false })

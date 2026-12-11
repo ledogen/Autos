@@ -12,11 +12,10 @@
 // Every visit reads the COMPUTED styles of every VISIBLE element (and its ::before/::after) in the page, minus developer chrome (#hud,
 // #dmg-hud, lil-gui, stats.js), and fails loudly on any colour of the retired dark "System/Autos" set (DEC-637: everything is paper).
 // Default out: wip/feat-365/ of the main checkout; this run's old pictures there are deleted first.
-import { mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawn } from 'node:child_process'
-import { launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { launchChrome, connect, sleep, until, startVite, jsOrThrow, screenshot } from './lib/cdp.mjs'
 import { MENU_PLACES } from '../data/menu-places.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,16 +29,13 @@ mkdirSync(out, { recursive: true })
 for (const f of readdirSync(out)) if ((SKIP_PLACES ? /^(freeroam|pause|lab|backmenu|newgame)-.*\.png$/ : /^(place\d+|freeroam|pause|lab|backmenu|newgame)-.*\.png$/).test(f)) rmSync(join(out, f))
 
 const step = s => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
-const until = async (f, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true } catch {} await sleep(every) } return false }
 
 step(`vite on :${HTTP}`)
-const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(HTTP), '--strictPort'], { cwd: ROOT, stdio: 'ignore' })
-process.on('exit', () => { try { vite.kill() } catch {} })
-if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => false), 20000, 200)) { console.error('FAIL: vite never served'); process.exit(1) }
+const vite = await startVite(ROOT, HTTP)
 
 const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900' })
 const client = await connect({ port: CDP })
-const js = async e => { const r = await client.evalJS(e); if (r.err) throw new Error(`${r.err} in ${e.slice(0, 80)}`); return r.val }
+const js = e => jsOrThrow(client, e)
 // The last 40 console lines and uncaught exceptions, printed when a wait times out.
 const recent = []
 const keep = s => { recent.push(s.slice(0, 300)); if (recent.length > 40) recent.shift() }
@@ -53,7 +49,7 @@ const evidence = async tag => {
   console.error(`      state ${st.err ?? st.val}`)
   for (const l of recent) console.error(`      | ${l}`)
 }
-const shot = async name => { const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs: 20000 }); writeFileSync(join(out, name), Buffer.from(s.result.data, 'base64')); step(`  wrote ${name}`) }
+const shot = async name => { await screenshot(client, join(out, name)); step(`  wrote ${name}`) }
 const key = async (k, vk, type) => { for (const t of type ? [type] : ['keyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type: t, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: vk }) }
 const size = async (w, h, zoom) => {
   await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })

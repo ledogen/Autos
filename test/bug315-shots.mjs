@@ -11,7 +11,7 @@
 // a contact sheet <out>/<setting>.png (two per row, captioned), and shots.json.
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
-import { launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { launchChrome, connect, sleep, until } from './lib/cdp.mjs'
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const CENSUS = arg('census', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/census3.json')
@@ -22,7 +22,6 @@ const seedOnly = arg('seed', null)
 const todo = shots.filter(s => (!only || s.set === only) && (!seedOnly || s.seed === seedOnly))
 const slug = name => name.replace(/[^0-9a-z.]+/gi, '-').replace(/-+$/, '')
 mkdirSync(OUT, { recursive: true })
-const until = async (fn, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn().catch(() => null); if (v) return v; await sleep(every) } return null }
 
 const base = `http://localhost:${PORT}`
 let vite = null

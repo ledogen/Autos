@@ -17,12 +17,10 @@
 // SMOKE_FORCE_FAIL=<step> makes that step throw after it ran: the way to test the snapshot (SMOKE_STEPS=boot,story).
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
 import { cpus, loadavg } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freezeProbe, freePort, startVite } from './lib/cdp.mjs'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { DAY_PARAMS } from '../src/day.js'
 import { summarize, parseLines, report } from '../tools/run-log-summary.mjs'   // the runlog step reads its real log back
@@ -34,13 +32,9 @@ import { SHOP_TYPES } from '../src/shop-stock.js'   // FEAT-104: the brake at an
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 
-const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const [HTTP, CDP] = [await freePort(), await freePort()]
 
-const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(HTTP), '--strictPort'],
-  { cwd: ROOT, stdio: 'ignore' })
-const shutdown = () => { try { vite.kill() } catch {} }
-process.on('exit', shutdown)
+const vite = await startVite(ROOT, HTTP, 15000)
 
 // INFRA-08: every wall-clock ceiling in here is a HANG GUARD, never a speed test, and a loaded box (other lanes'
 // suites, the owner's game on the same machine) runs the page slower — the region warm on a contended pool, the
@@ -59,9 +53,6 @@ async function until (fn, ms, every = 100) {
   const t0 = performance.now()
   for (let x = stretch(); performance.now() - t0 < ms * x; x = Math.max(x, stretch())) { const v = await fn(); if (v) return v; await sleep(every) }
   return null
-}
-if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => false), 15000, 200)) {
-  console.error(`FAIL: vite never served :${HTTP}`); process.exit(1)
 }
 
 const { cleanup } = launchChrome('about:blank', { port: CDP, headed: process.argv.includes('--headed') })
@@ -4188,7 +4179,7 @@ if (failed || errors.length) {
     console.log(`  failure snapshot: ${dir}`)
   } catch (e) { console.log(`  failure snapshot not taken: ${e.message}`) }
 }
-client.close(); cleanup(); shutdown()
+client.close(); cleanup(); vite.kill()
 
 console.log(`steps: ${times.join(' · ')} · ceilings stretched up to ×${peakX.toFixed(1)} (boot ×${bootX.toFixed(1)} idle)`)
 if (errors.length) {
