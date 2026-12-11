@@ -29,7 +29,7 @@ import { SLOTS, PARTS, partChoices, stockPart } from '../data/parts.js'   // FEA
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js'
 import { gripLoad } from './tire.js'
 import { VEHICLES } from '../data/vehicles.js'
-import { resolveBuild } from './version.js'
+import { BUILD } from './version.js'
 import { runLog } from './run-log.js'   // FEAT-242: the run-logging folder
 import { autoDrive } from './auto-drive.js'   // FEAT-293: the driving-AI folder
 import { PRESETS } from './autopilot.js'   // FEAT-388: the named drivers the folder offers
@@ -96,15 +96,13 @@ export function initDebug (params, callbacks = {}, options = {}) {
   gui.domElement.style.display = 'none'  // hidden by default; backtick reveals it
 
   // QUAL-04: build marker — confirms which build the browser actually loaded (deploy lag + cache).
-  // Read-only text controller at the top of the panel. The value is the SERVED bundle's
-  // Last-Modified/ETag, fetched once via resolveBuild() (src/version.js) — it reflects the bundle
-  // that is actually RUNNING (no manual bump). Starts as '…' and fills in when the
-  // probe resolves. The input is disabled (not editable), so to make the ID easy to SEND we attach
+  // Read-only text controller at the top of the panel. The value is BUILD (src/version.js), the stamp
+  // vite.config.js bakes into the bundle at build time — it reflects the bundle that is actually RUNNING
+  // (no manual bump); 'dev' under `npm run dev`. The input is disabled (not editable), so to make the ID easy to SEND we attach
   // click-to-copy on the row: click copies the resolved id to the clipboard and flashes "(copied!)"
   // in the label. Falls back to selecting the text if the Clipboard API is unavailable.
-  const buildState = { build: '…' }
+  const buildState = { build: BUILD }
   const buildCtrl = gui.add(buildState, 'build').name('Build').disable()
-  resolveBuild().then(v => { buildState.build = v; buildCtrl.updateDisplay() })
   buildCtrl.domElement.style.cursor = 'pointer'
   buildCtrl.domElement.title = 'Click to copy build ID'
   buildCtrl.domElement.addEventListener('click', () => {
