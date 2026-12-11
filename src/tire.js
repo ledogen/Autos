@@ -100,7 +100,7 @@ export function gripLoad (Fn, params) {
  * @param {number} [Fn]    [N] wheel load; defaults to tireNominalLoad
  * @returns {number} α_opt [rad]
  */
-export function optimalSlipAngle (params, Fn = params.tireNominalLoad || 3400) {
+export function optimalSlipAngle (params, Fn = params.tireNominalLoad) {
   const f = turnForce(params, Fn)
   let lo = 0, hi = 1.0, g = (Math.sqrt(5) - 1) / 2
   let x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo), f1 = f(x1), f2 = f(x2)
@@ -112,9 +112,9 @@ export function optimalSlipAngle (params, Fn = params.tireNominalLoad || 3400) {
 }
 
 /** Steady-state path-normal force at slip angle α [rad]: Flat(s = min(L·tan α, sBreak))·cos α — optimalSlipAngle's curve. */
-function turnForce (params, Fn = params.tireNominalLoad || 3400) {
-  const L = params.tireRelaxationLength ?? 0.135
-  const sBreak = (params.tireBreakawaySlip || 0.18) * (params.tireSlipVelRef || 1.0)
+function turnForce (params, Fn = params.tireNominalLoad) {
+  const L = params.tireRelaxationLength
+  const sBreak = params.tireBreakawaySlip * params.tireSlipVelRef
   return (a) => computeTireForces(0, Math.min(L * Math.tan(a), sBreak), Fn, params).Flat * Math.cos(a)
 }
 
@@ -165,14 +165,14 @@ export function turnForceStick (params, x, aStar) {
  *   dFmagDs: d|F|/d|s_scaled| in N/(m/s), well-defined at slip = 0.
  */
 export function computeTireForces (slipVx, slipVy, Fn, params, muScale = 1) {
-  const kL   = params.tireStiffnessLong ?? 1.0
-  const kT   = params.tireStiffnessLat  ?? 1.0
-  const vRef = params.tireSlipVelRef    ?? 1.0
+  const kL   = params.tireStiffnessLong
+  const kT   = params.tireStiffnessLat
+  const vRef = params.tireSlipVelRef
   const B    = params.pacejkaB
   const C    = Math.max(1.0, Math.min(1.99, params.pacejkaC))  // C=2 collapses formula
   const D    = params.pacejkaD
   const E    = params.pacejkaE
-  const mu   = (params.frictionCoeff ?? 1.0) * muScale
+  const mu   = params.frictionCoeff * muScale
   const Fg   = gripLoad(Fn, params)   // FEAT-80: grip-carrying load, not the raw normal load
 
   const sx   = slipVx * kL

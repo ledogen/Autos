@@ -126,22 +126,22 @@ export const engineDragNm = (engine, rpm) =>
 // split, like the rest of stepDrivetrain). diffLockCoupling is kept ≤ ~36 so this explicit term is stable.
 function splitRearAxle (T, axleTorque, vehicleState, params) {
   const perWheel = axleTorque / 2
-  const mode = params.rearDiffMode || 'open'
+  const mode = params.rearDiffMode
   let couple = 0, dOm = 0
   if (mode !== 'open') {
     dOm = (vehicleState.wheelOmega?.[2] ?? 0) - (vehicleState.wheelOmega?.[3] ?? 0)
     if (mode === 'locked') {
-      couple = (params.diffLockCoupling ?? 30) * dOm
+      couple = params.diffLockCoupling * dOm
     } else if (mode === 'clutch') {
       // FEAT-166: a clutch-pack LSD (the Ranger's factory type) — friction packs that hold until the
       // torque across them passes their capacity: spring preload plus a share of the input torque (the
       // side gears' separating force loads the packs). Worn packs (params._diffClutchScale, damage.js)
       // carry less; at 0 it is an open diff. Below capacity it locks on the welded diff's coupling.
-      const cap = ((params.diffClutchPreload ?? 140) + (params.diffClutchRamp ?? 0.05) * Math.abs(axleTorque)) * (params._diffClutchScale ?? 1)
-      couple = Math.max(-cap, Math.min(cap, (params.diffLockCoupling ?? 30) * dOm))
+      const cap = (params.diffClutchPreload + params.diffClutchRamp * Math.abs(axleTorque)) * (params._diffClutchScale ?? 1)
+      couple = Math.max(-cap, Math.min(cap, params.diffLockCoupling * dOm))
     } else { // limited-slip (helical)
-      const cap = params.diffLsdMaxTorque ?? 400
-      couple = Math.max(-cap, Math.min(cap, (params.diffLsdCoupling ?? 25) * dOm))
+      const cap = params.diffLsdMaxTorque
+      couple = Math.max(-cap, Math.min(cap, params.diffLsdCoupling * dOm))
     }
   }
   T[2] = perWheel - couple   // faster rear wheel (higher ω) sheds torque to the slower one
@@ -159,10 +159,10 @@ function splitRearAxle (T, axleTorque, vehicleState, params) {
  * as warm, so every headless gate keeps today's flat idle.
  */
 export function idleTargetRPM (vehicleState, params) {
-  const warm = params.engineIdleRPM || 750
+  const warm = params.engineIdleRPM
   const T = vehicleState.engineTempC
   if (T == null) return warm
-  const c0 = params.idleColdC ?? 25, c1 = params.idleWarmC ?? 90
+  const c0 = params.idleColdC, c1 = params.idleWarmC
   const cold = Math.max(0, Math.min(1, (c1 - T) / (c1 - c0)))
   return warm + cold * (params.idleColdRPM - warm)
 }
@@ -183,11 +183,11 @@ const START_HANDBACK_X = 6
 
 /** The flare's rpm target `t` s after the catch, settling onto `idleTarget` (the curve above). */
 function startFlareRPM (t, idleTarget, params) {
-  const x = t / (params.engineStartFlareRiseS ?? 0.3)
-  const warmIdle = params.engineIdleRPM || 750
+  const x = t / params.engineStartFlareRiseS
+  const warmIdle = params.engineIdleRPM
   const cold = Math.max(0, Math.min(1, (idleTarget - warmIdle) / Math.max(1, params.idleColdRPM - warmIdle)))
-  const warmPeak = params.engineStartFlareRPM ?? 1325
-  const peak = warmPeak + cold * ((params.engineColdFlareRPM ?? 1490) - warmPeak)
+  const warmPeak = params.engineStartFlareRPM
+  const peak = warmPeak + cold * (params.engineColdFlareRPM - warmPeak)
   return idleTarget + Math.max(0, peak - idleTarget) * x * Math.exp(1 - x)
 }
 
@@ -195,10 +195,10 @@ function stepStart (st, vehicleState, params, dt, idleTarget) {
   const running = vehicleState.ignition.state === 'running'
   if (!st.starting) { st.starting = true; st.startT = 0 }
   st.startT = running ? st.startT + dt : 0
-  const x = st.startT / (params.engineStartFlareRiseS ?? 0.3)
+  const x = st.startT / params.engineStartFlareRiseS
   const target = running ? startFlareRPM(st.startT, idleTarget, params) : params.ignitionCrankRPM
-  st.engineRPM += (target - st.engineRPM) * (1 - Math.exp(-dt / (params.ignitionCrankRpmLag ?? 0.12)))
-  st.fuelPowerW = running ? (params.engineIdlePowerW ?? 7000) : 0
+  st.engineRPM += (target - st.engineRPM) * (1 - Math.exp(-dt / params.ignitionCrankRpmLag))
+  st.fuelPowerW = running ? params.engineIdlePowerW : 0
   return !(running && x > START_HANDBACK_X)
 }
 
@@ -214,16 +214,16 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // Ensure scratch + state exist.
   const T = params._driveTorque || (params._driveTorque = [0, 0, 0, 0])
   T[0] = 0; T[1] = 0; T[2] = 0; T[3] = 0
-  const st = vehicleState.drivetrain || (vehicleState.drivetrain = { engineRPM: params.engineIdleRPM || 750, gear: 1, shiftTimer: 0 })
+  const st = vehicleState.drivetrain || (vehicleState.drivetrain = { engineRPM: params.engineIdleRPM, gear: 1, shiftTimer: 0 })
 
-  const gears      = params.gearRatios || [2.47, 1.47, 1.0, 0.71]
+  const gears      = params.gearRatios
   const nGears     = gears.length
-  const finalDrive = params.finalDrive || 3.73
+  const finalDrive = params.finalDrive
   const idle       = idleTargetRPM(vehicleState, params)   // FEAT-120: cold fast idle
-  const redline    = params.engineRedlineRPM || 5500
-  const couplingSR = params.converterCouplingSR || 0.86
-  const stallTR    = params.converterStallTorqueRatio || 2.0
-  const stallRPMwot = params.converterStallRPM || 2400
+  const redline    = params.engineRedlineRPM
+  const couplingSR = params.converterCouplingSR
+  const stallTR    = params.converterStallTorqueRatio
+  const stallRPMwot = params.converterStallRPM
   const curve      = params.engineTorqueCurve
 
   const throttle = vehicleState.throttle || 0
@@ -239,7 +239,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   if (st.gear > nGears) st.gear = nGears
 
   const dir   = reverse ? -1 : 1
-  const ratio = reverse ? (params.reverseRatio || 2.47) : gears[st.gear - 1]
+  const ratio = reverse ? params.reverseRatio : gears[st.gear - 1]
   // S is the reverse throttle. FEAT-159: the traction assists' cap (src/traction.js) trims it — the most
   // pedal the engine may have; absent (headless gates) or both assists off, it is 1.
   const pedal = Math.min(reverse ? brake : throttle, vehicleState.traction?.cap ?? 1)
@@ -265,7 +265,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   const rearSurf  = Math.abs(axleOmega) * wheelR
   const wheelspin = rearSurf - Math.max(frontSurf, Math.abs(vForward))
   st.wheelspin = wheelspin
-  const spinLock = params.wheelspinShiftLock !== false && wheelspin > (params.wheelspinThreshold ?? 7.5)
+  const spinLock = params.wheelspinShiftLock !== false && wheelspin > params.wheelspinThreshold
 
   // FEAT-126: the manual gearbox is its own model (no converter, an analog clutch, engine inertia).
   // Everything above is shared and pure; branching here leaves the automatic path untouched.
@@ -298,16 +298,16 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
     // idle engine braking, not less). Below that speed the fluid slips and the drag fades out,
     // which is why a key-off coast rolls freely once you are nearly stopped.
     // `couple` ∈ [0,1] is that fade; drag torque rises with the speed the dead engine is turned at.
-    const couple = Math.min(1, turbineRPM / (params.engineOffCouplingRPM || 1100))
+    const couple = Math.min(1, turbineRPM / params.engineOffCouplingRPM)
     const target = (turbineRPM / couplingSR) * couple
-    const dragNm = (params.engineOffDrag ?? 90) * (target / 1000) * couple
+    const dragNm = params.engineOffDrag * (target / 1000) * couple
     const axleDrag = -Math.sign(axleOmega) * dragNm * totalRatio
     T[2] = axleDrag / 2
     T[3] = axleDrag / 2
     // Own RPM lag, NOT engineRpmLag (which defaults to 0 = instant and would snap the tach needle
     // from idle to zero in one step). A dying engine coasts down slowly on its own inertia, which is
     // the whole sound and look of shutting a truck off.
-    st.engineRPM += (target - st.engineRPM) * (1 - Math.exp(-dt / (params.engineOffRpmLag ?? 0.15)))
+    st.engineRPM += (target - st.engineRPM) * (1 - Math.exp(-dt / params.engineOffRpmLag))
     // FEAT-162: a seized engine doesn't turn. Its converter still churns: ponytail — the drag above is the
     // dead engine's curve, standing in for a stalled impeller's fluid brake (stronger at speed, if modeled).
     if (st.engineRPM < 1 || dead) st.engineRPM = 0
@@ -342,7 +342,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // SM-3: engine wear/overheat/impact damage scales output torque at every rpm. Published by
   // src/damage.js as params._engineDamageScale; absent → 1. Kept apart from the engineTorqueScale
   // tuning slider (a param) because it is run state.
-  const tune = params.engineTorqueScale ?? 1.0
+  const tune = params.engineTorqueScale
   // Fuel ignores the limiter cut: a real limiter cuts fuel in brief bursts, so an engine bouncing off
   // it still burns near full throttle. Cutting heat here made a wheelspinning WOT climb — rpm pinned
   // at redline+200 — read as idle and never overheat (owner, 2026-10-17).
@@ -361,7 +361,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // 2026-10-17: tank on the map, heat stays here as signed off). It is the torque the air charge supports, BEFORE damage: a worn or overheating engine burns
   // the same fuel for less work, so damage must not cool it (the fix for an overheat is lifting off).
   // engineIdlePowerW is the idle burn, which no throttle position can go below while running.
-  st.fuelPowerW = Math.max(params.engineIdlePowerW ?? 7000, Tair * engineRPM / RPM_PER_RAD)
+  st.fuelPowerW = Math.max(params.engineIdlePowerW, Tair * engineRPM / RPM_PER_RAD)
 
   // ── Converter output → gearbox → final drive → axle → rear wheels ───────────────────────────────
   const axleTorque = st.shifting && !reverse ? 0 : TR * Teng * totalRatio   // no drive while a shift is in flight
@@ -384,14 +384,14 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // KICKDOWN, and only once it has been held at the floor for kickdownDelay. A feathered W tap is
   // momentarily a floored pedal, and reading it raw kicked the box down on every tap, then the
   // release let it straight back up (2-3-2-3 hunting).
-  const tauAvg = params.shiftThrottleTau ?? 1.5
+  const tauAvg = params.shiftThrottleTau
   st.throttleAvg = st.throttleAvg === undefined ? throttle : st.throttleAvg + (throttle - st.throttleAvg) * (1 - Math.exp(-dt / tauAvg))
   st.floorTime = throttle >= 0.95 ? (st.floorTime || 0) + dt : 0
   // BUG-244: a held floor (kickdown) holds off the upshift for the lookahead after the pedal leaves it, as a
   // part-pedal downshift does (below). A keyboard feathering W at 70 % — the floor held 0.7 s of every second —
   // kicked down on every press and shifted back on every release: a reversal every 0.6 s, 34 a minute.
-  const lookahead = params.shiftLookahead ?? 4
-  if (st.floorTime >= (params.kickdownDelay ?? 0.4)) st.upDwell = lookahead
+  const lookahead = params.shiftLookahead
+  if (st.floorTime >= params.kickdownDelay) st.upDwell = lookahead
   // FEAT-150: the road's acceleration, as the axle's angular acceleration (gear-independent, so a shift
   // never spikes it), smoothed. The upshift test projects the NEXT gear forward with it.
   // BUG-244: the box reads ROAD speed: the driven axle, but never faster than the ground under the truck (the
@@ -400,7 +400,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // every press. A TCM that cross-reads the ABS wheel speeds; the engine still turns with the real axle.
   const axleAbs = Math.min(Math.abs(axleOmega), Math.max(frontSurf, Math.abs(vForward)) / wheelR)
   const roadCoupled = axleAbs * totalRatio * RPM_PER_RAD / couplingSR
-  const kAcc = 1 - Math.exp(-dt / (params.shiftAccelTau ?? 0.25))
+  const kAcc = 1 - Math.exp(-dt / params.shiftAccelTau)
   if (st.prevAxle !== undefined && dt > 0)
     st.axleAcc = (st.axleAcc ?? 0) + ((axleAbs - st.prevAxle) / dt - (st.axleAcc ?? 0)) * kAcc
   st.prevAxle = axleAbs
@@ -411,15 +411,15 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
     // FEAT-150: a held floor (kickdown) reads the FLOORED schedule at once — the downshift point below has
     // always done so, and the upshift point and band must agree with it or the box kicks down on the
     // floored point, then shifts straight back up on the still-lagging average (3-2-3).
-    const kick          = st.floorTime >= (params.kickdownDelay ?? 0.4)
-    const load          = kick ? 1 : st.throttleAvg ** (params.shiftThrottleCurve ?? 2)   // 0 light … 1 floored
+    const kick          = st.floorTime >= params.kickdownDelay
+    const load          = kick ? 1 : st.throttleAvg ** params.shiftThrottleCurve   // 0 light … 1 floored
     const shiftUp       = shiftUpLight + load * (shiftUpWot - shiftUpLight)
-    const shiftDownBase = params.shiftDownRPM || 1300
+    const shiftDownBase = params.shiftDownRPM
     const kickdown      = params.kickdownRPM
     const downLoad      = kick ? 1 : st.throttleAvg
     const shiftDownEff  = shiftDownBase + downLoad * (kickdown - shiftDownBase)
-    const holdTime      = params.shiftHoldTime || 0.6
-    const hystWot       = params.shiftHysteresis ?? 800
+    const holdTime      = params.shiftHoldTime
+    const hystWot       = params.shiftHysteresis
     const hysteresis    = params.shiftHysteresisLight + load * (hystWot - params.shiftHysteresisLight)
     // BUG-244: where a gear is GOING is judged by Newton, not by carrying today's acceleration over. The road's
     // load is what the axle torque we make does not turn into acceleration: T_load = T_now − m_eff·r²·α (both
@@ -468,7 +468,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       // to land above its own downshift point (the old rule's floored bar, 2400 + 800, was no stricter).
       const band        = outOfRpm ? 0 : hysteresis
       // The hold counts from the LANDING (st.shiftT): the anti-hunt dwell is what it was with instant shifts.
-      if (nextProj > downNext + band) { beginShift(st, st.gear + 1, params.autoShiftTime ?? 0.35); st.shiftTimer = holdTime + st.shiftT }
+      if (nextProj > downNext + band) { beginShift(st, st.gear + 1, params.autoShiftTime); st.shiftTimer = holdTime + st.shiftT }
     } else if (st.gear > 1 && roadCoupled < shiftDownEff
                && roadCoupled * gears[st.gear - 2] / gears[st.gear - 1] < shiftUp - hysteresis
                && roadCoupled * gears[st.gear - 2] / gears[st.gear - 1] + gain(gears[st.gear - 2]) < shiftUpWot) {
@@ -484,7 +484,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       // Nor does the box drop into a gear Newton puts on the limiter within the lookahead: W feathered at 70 %
       // at 58 km/h on 15 % kicked 2→1 on every press (1st lands at 4480 rpm and pulls ~360 rpm/s), revved out
       // 0.7 s later and kicked again, a 2-1-2 every 3 s.
-      beginShift(st, st.gear - 1, params.autoShiftTime ?? 0.35)
+      beginShift(st, st.gear - 1, params.autoShiftTime)
       st.shiftTimer = holdTime + st.shiftT
       st.upDwell = lookahead + st.shiftT   // from the landing too
     }
@@ -527,10 +527,10 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
 function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve) {
   const gears      = params.gearRatios
   const nGears     = gears.length
-  const finalDrive = params.finalDrive || 3.73
+  const finalDrive = params.finalDrive
   const idle       = idleTargetRPM(vehicleState, params)   // FEAT-120: cold fast idle
-  const redline    = params.engineRedlineRPM || 5500
-  const J          = params.engineInertia ?? 0.18
+  const redline    = params.engineRedlineRPM
+  const J          = params.engineInertia
   const ign        = vehicleState.ignition
   const ignState   = ign ? ign.state : 'running'
   const clutch     = Math.max(0, Math.min(1, vehicleState.clutch ?? 1))
@@ -549,7 +549,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
     const from   = st.shiftT > 0 ? st.shiftTo : st.mGear
     const target = Math.max(-1, Math.min(nGears, from + Math.sign(req)))
     if (target === from) { /* already at the end of the gate */ }
-    else if (clutch > (params.clutchShiftMax ?? 0.15) && clutchInMismatch(st, axleOmega, target, gears, finalDrive, params) > SHIFT_MATCH_W) {
+    else if (clutch > params.clutchShiftMax && clutchInMismatch(st, axleOmega, target, gears, finalDrive, params) > SHIFT_MATCH_W) {
       // Clutch in (engaged): the gearbox input shaft rides the flywheel, so the synchro would have to drag the whole
       // engine to the target gear's speed. It can't: a speed mismatch across the dog teeth GRINDS and is rejected
       // (BUG-218). No mismatch, no grind: a dead engine on a parked truck selects any gear cleanly, and a clutchless
@@ -564,7 +564,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
     // speed; the real M5OD's reverse is unsynchronized and grinds unless near rest either way (owner's call, 2026-11-17).
     else if (target === -1 && vForward > REV_THRESHOLD) { /* R refused while rolling forwards */ }
     else {
-      beginShift(st, target, (params.manualShiftTime ?? 0.25) * (params._transShiftScale ?? 1))
+      beginShift(st, target, params.manualShiftTime * (params._transShiftScale ?? 1))
       st.mGear = 0
     }
   }
@@ -588,10 +588,10 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
       wE = 0
       if (inGear) {
         const s = Math.max(-1, Math.min(1, omegaC / SEIZE_SLIP_W))
-        splitRearAxle(T, -s * clutch * (params.clutchMaxTorque ?? 450) * total, vehicleState, params)
+        splitRearAxle(T, -s * clutch * params.clutchMaxTorque * total, vehicleState, params)
       }
     } else if (ignState === 'cranking') {
-      wE += (params.ignitionCrankRPM / RPM_PER_RAD - wE) * (1 - Math.exp(-dt / (params.ignitionCrankRpmLag ?? 0.12)))
+      wE += (params.ignitionCrankRPM / RPM_PER_RAD - wE) * (1 - Math.exp(-dt / params.ignitionCrankRpmLag))
     } else if (inGear && clutch > 0.5) {
       // Dead engine in gear, clutch in: the wheels turn it over, and its compression and friction drag them.
       wE = Math.abs(omegaC)
@@ -622,31 +622,31 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
   let idleSet = idle
   if (st.starting) {
     st.startT += dt
-    if (st.startT / (params.engineStartFlareRiseS ?? 0.3) > START_HANDBACK_X) st.starting = false
+    if (st.startT / params.engineStartFlareRiseS > START_HANDBACK_X) st.starting = false
     else idleSet = startFlareRPM(st.startT, idle, params)
   }
 
   // ── Engine torque at the current speed ──────────────────────────────────────────────────────────
   let wE  = st.engineOmega
   const rpm = wE * RPM_PER_RAD
-  const gov = Math.max(0, Math.min(1, (idleSet + 50 - rpm) / 200)) * (params.idleGovernorMax ?? 0.5)
+  const gov = Math.max(0, Math.min(1, (idleSet + 50 - rpm) / 200)) * params.idleGovernorMax
   // The idle valve bypasses the throttle plate, so its air ADDS to the driver's: it also catches an rpm
   // dip under load (a lugging launch), not just a closed-throttle idle.
   const thr = Math.max(Math.min(vehicleState.throttle || 0, vehicleState.traction?.cap ?? 1), params.engineIdleThrottle || 0)
   const pedalEff = thr + gov * (1 - thr)
   st.pedal = pedalEff
-  const tune = params.engineTorqueScale ?? 1.0
+  const tune = params.engineTorqueScale
   const Twot = engineTorqueAt(rpm, curve) * tune
   let Tdrive = pedalEff * Twot * (params._engineDamageScale ?? 1.0) * (vehicleState.fuel?.torqueScale ?? 1)
   Tdrive *= revLimiterCut(rpm, redline)                                               // rev limiter
   // pedal × WOT is already NET brake torque (the fuel model's convention: its losses are paid out of
   // indicated torque). The losses show up on their own only as the throttle closes — engine braking —
   // faded in over the first engineBrakeFade of pedal so the torque has no step at zero.
-  const Tnet = Tdrive - Math.max(0, 1 - pedalEff / (params.engineBrakeFade ?? 0.1)) * engineDragNm(params, rpm)
-  st.fuelPowerW = Math.max(params.engineIdlePowerW ?? 7000, pedalEff * Twot * rpm / RPM_PER_RAD)
+  const Tnet = Tdrive - Math.max(0, 1 - pedalEff / params.engineBrakeFade) * engineDragNm(params, rpm)
+  st.fuelPowerW = Math.max(params.engineIdlePowerW, pedalEff * Twot * rpm / RPM_PER_RAD)
 
   // ── Clutch: slip or lock ────────────────────────────────────────────────────────────────────────
-  const Tcap = inGear ? clutch * (params.clutchMaxTorque ?? 450) : 0
+  const Tcap = inGear ? clutch * params.clutchMaxTorque : 0
   let Tcl = 0
   // The DISC crossed the flywheel during the last step. Slipping, the clutch pushes the rear wheels at
   // full capacity (~3.1 kN·m each in 1st) and a 1.22 kg·m² wheel can overshoot the engine's speed in ONE
@@ -691,7 +691,7 @@ function stepManual (vehicleState, params, dt, vForward, st, T, axleOmega, curve
   st.engineRPM   = wE * RPM_PER_RAD
 
   // ── Stall: dragged below stallRPM with the clutch biting in gear ────────────────────────────────
-  if (ign && inGear && clutch > 0.5 && st.engineRPM < (params.stallRPM ?? 450)) {
+  if (ign && inGear && clutch > 0.5 && st.engineRPM < params.stallRPM) {
     ign.state = 'off'
     ign.event = 'shutoff'
     st.locked = false

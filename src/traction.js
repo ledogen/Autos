@@ -53,7 +53,7 @@ import { wheelRadiusOf } from './suspension.js'
  */
 export function oversteering (vSigned, steerAngle, yawRate, params) {
   const rRef = vSigned * Math.tan(steerAngle || 0) / params.wheelbase
-  return Math.abs(vSigned) > 2 && Math.sign(yawRate) * (yawRate - rRef) > (params.tracYawMargin ?? 0.1)
+  return Math.abs(vSigned) > 2 && Math.sign(yawRate) * (yawRate - rRef) > params.tracYawMargin
 }
 
 export function makeTraction () {
@@ -93,22 +93,22 @@ export function stepTraction (t, drive, vs, vForward, vLat, yawRate, params, dt)
   const sHi = slip(Math.max(v2, v3)), sLo = slip(Math.min(v2, v3))
 
   // ── TC brake: the faster rear, by how far it out-turns the other — only while the engine drives ──
-  const dump = params.tracDumpRate ?? 15
+  const dump = params.tracDumpRate
   for (const [i, vi, vj] of [[2, v2, v3], [3, v3, v2]]) {
-    const ex = vi - vj - (params.tcSplit ?? 1)
+    const ex = vi - vj - params.tcSplit
     t.p[i] = tc && drive > 0 && ex > 0
-      ? Math.min(1, t.p[i] + (params.tcBrakeGain ?? 2) * ex * dt)
+      ? Math.min(1, t.p[i] + params.tcBrakeGain * ex * dt)
       : Math.max(0, t.p[i] - dump * dt)
   }
 
   // ── The pedal cap ────────────────────────────────────────────────────────────────────────────────
   const oversteer = oversteering(vRefSigned, vs.steerAngle, yawRate, params)
-  const aside = !tc && (vs.handbrake || oversteer || Math.hypot(vForward, vLat) > (params.taMaxSpeed ?? 15))
+  const aside = !tc && (vs.handbrake || oversteer || Math.hypot(vForward, vLat) > params.taMaxSpeed)
   if (drive <= 0) { t.cap = 1; return }                                  // foot off: nothing to trim
   if (aside) { t.cap = Math.min(1, t.cap + dump * dt); return }          // out of the way — ramped, never a snap
-  const e = (tc ? Math.max(sLo - (params.tcSlip ?? 0.35), sHi - (params.tcSlipHi ?? 0.6)) : sHi - (params.taSlip ?? 0.35))
+  const e = (tc ? Math.max(sLo - params.tcSlip, sHi - params.tcSlipHi) : sHi - params.taSlip)
   const from = Math.min(t.cap, drive)                                    // cut from what the engine is getting
   t.cap = oversteer ? Math.max(0, from - dump * dt)
-    : e > 0 ? Math.max(0, from - (params.tracGain ?? 10) * e * dt)
-    : Math.min(1, t.cap - (params.tracGain ?? 10) * e * dt)
+    : e > 0 ? Math.max(0, from - params.tracGain * e * dt)
+    : Math.min(1, t.cap - params.tracGain * e * dt)
 }

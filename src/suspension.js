@@ -169,9 +169,9 @@ const TIRE_STOP_RAMP = 0.01            // m — BUG-140: the on-stop tire dampin
  */
 export function tireContactTerms (depth, sizeR, rate, params, corner) {
   const env = (sizeR !== undefined)
-    ? Math.min(1, 2 * Math.PI * sizeR * Math.max(0, depth) / (params.tireContactAreaM2 || 0.0166))
+    ? Math.min(1, 2 * Math.PI * sizeR * Math.max(0, depth) / params.tireContactAreaM2)
     : 1
-  const sidewall = (wheelRadiusOf(corner, params) || 0.368) - (params.rimRadius || 0.1905)
+  const sidewall = (wheelRadiusOf(corner, params) || 0.368) - params.rimRadius
   const dNorm = Math.min(0.94, Math.max(0, depth) / sidewall)
   const carcass = 1 / (1 - dNorm * dNorm)
   const airTerm    = params.tireStiffness * rate * depth
@@ -224,7 +224,7 @@ export function wheelMassOf (corner, params) {
 /** FEAT-333: this corner's wheel spin inertia [kg·m²] (params._wheelInertia from src/parts.js, null = the stock pair),
  *  else params.wheelInertia. The driveline's share (params._drivenInertia) is the caller's to add. */
 export function wheelInertiaOf (corner, params) {
-  return params._wheelInertia?.[corner] ?? (params.wheelInertia || 1.22)
+  return params._wheelInertia?.[corner] ?? params.wheelInertia
 }
 
 /**
@@ -587,7 +587,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       }
 
       // Phase 4.1 D-08/D-09: bump and droop stops. The droop stop is a linear penalty spring.
-      const DROOP_K       = params.DROOP_STOP_STIFFNESS || 20000
+      const DROOP_K       = params.DROOP_STOP_STIFFNESS
       // BUMP STOP (2026-10-03, owner capture 1791092005752). Three things changed at once:
       //   · PROGRESSIVE: real stop rubber stiffens as it packs — rate × (1 + (x/x0)²), x0 =
       //     bumpStopProgressiveM, capped at 8×. The old linear 330 kN/m let a loaded truck landing at
@@ -603,7 +603,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
       const bumpOvershoot = strutCompI - travel
       let kBump = 0, cBump = 0
       if (bumpOvershoot > 0) {
-        const u = bumpOvershoot / (params.bumpStopProgressiveM || 0.05)
+        const u = bumpOvershoot / params.bumpStopProgressiveM
         kBump = params.bumpStopStiffness * Math.min(8, 1 + u * u)
         cBump = strutCompVelI > 0 ? params.bumpStopDamping : 0
       }
@@ -695,7 +695,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
         // backwards (owner, 2026-08-23). The carcass term is NOT scaled by `rate` (review-2 R-07):
         // the sidewall structure carries the same load flat or inflated, as in tireContactTerms.
         if (vehicleState.rimForceRoad && c.depth > WHEEL_SOFT_BAND) {
-          const sidewall = (wheelRadiusOf(i, params) || 0.368) - (params.rimRadius || 0.1905)
+          const sidewall = (wheelRadiusOf(i, params) || 0.368) - params.rimRadius
           const bandNorm = Math.min(0.98, WHEEL_SOFT_BAND / sidewall)
           // The reference is what this tire carries at full compression: its AIR at this tire's rate
           // (almost nothing for a flat) plus its carcass at full rate — the same split

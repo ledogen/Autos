@@ -884,7 +884,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const tx = sx / slide, ty = sy / slide, tz = sz / slide
     const I = spinInertia(i, params)
     const lever = a.x * (cy * tz - cz * ty) + a.y * (cz * tx - cx * tz) + a.z * (cx * ty - cy * tx)   // â·(r × t)
-    const mu = params.frictionCoeff * (params.pacejkaD ?? 1) * (params._tireMuScale?.[i] ?? 1)
+    const mu = params.frictionCoeff * params.pacejkaD * (params._tireMuScale?.[i] ?? 1)
     const J = Math.min(slide / (proxyYield(p, rx, ry, rz, tx, ty, tz) + lever * lever / I), mu * Fn * dts)
     if (!(J > 0)) return null
     const jx = J * tx, jy = J * ty, jz = J * tz
@@ -1069,7 +1069,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // ── Step 3: Per-wheel force accumulation ──────────────────────────────────
   // BUG-20: friction-circle break-away limit on the stored slip (in Pacejka-ARGUMENT space × vRef,
   // so it auto-scales with tireSlipVelRef). Shared by the force block and the ω integrator.
-  const sBreak = (params.tireBreakawaySlip || 0.18) * params.tireSlipVelRef
+  const sBreak = params.tireBreakawaySlip * params.tireSlipVelRef
   for (let i = 0; i < 4; i++) {
     const rW = wheelRadiusOf(i, params)   // FEAT-330: this corner's fitted tire
     // Phase 4: write per-wheel fz from substep result FIRST (D-12), then airborne check (D-14).
