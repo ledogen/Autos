@@ -38,3 +38,5 @@ Slices: road · main+debug · world (terrain/water/props/sky/poi/fx) · game+UI 
 
 ## Log
 - 2026-12-10: minted from the owner's chat ask; auditors started.
+- 2026-12-10 tests slice + vendor note (branch land/qual-40-tests, CarGame-q40): TEST-01 2e83e75f (33 scripts + part-selector-story, -3,288 lines; poi-draw-census, perf25-pad-jitter kept) · TEST-02 a95b98ad (22 files on buildRoadRegion, -189 net) · TEST-03 d8f9f64c (11 browser scripts on cdp.mjs helpers; NOT run, DEC-630) · TEST-04 74f8a9a6 · TEST-05 98e63ff9 · TEST-06 (world-rig, physics-replay) · TEST-07 c1cf1f57 · TEST-08 f8b2c1d8 (test/lib/check.mjs, no sweep) · TEST-09 76fe381b · box3d 1a2cc12c (-3.0 MB; npm run build green, dist has box3d.mjs + box3d.wasm).
+- Unverified at handback: TEST-02 before/after output diff of the 20 gates, TEST-06's 7 affected gates + replay-selftest, the full serial suite, and the browser pair (cdp-smoke, pad-e2e).
