@@ -2544,7 +2544,7 @@ const STEPS = [
       check(await js('document.getElementById("mm-continue").offsetParent === null'), `${t}: "continue" offers an ended run`)
       check(await js('document.getElementById("mm-save-note").style.visibility === "hidden"'), `${t}: the save warning outlived the save`)
       check(await js('!document.querySelector("canvas").style.filter'), `${t}: the world stayed black and white`)
-      check(await js('window.__stage._dragYaw === 0 && window.__stage._dragPitch === 0'), `${t}: the menu truck kept the last orbit (BUG-109: back to the resting shot)`)
+      check(await js('window.__stage._orbit.yaw === 0 && window.__stage._orbit.pitch === 0'), `${t}: the menu truck kept the last orbit (BUG-109: back to the resting shot)`)
       console.log(`  endings: "${t}" — ${body.replace(/\s+/g, ' ').slice(0, 100)}`)
     }
     const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
@@ -2592,7 +2592,7 @@ const STEPS = [
     await ended(/gave up/)
     // BUG-109: the right stick orbits the menu truck (and the next return to the menu re-centers it: ended()).
     await js('__fp.axes[2] = 1'); await frames(10, 300); await js('__fp.axes[2] = 0')
-    check(await js('Math.abs(window.__stage._dragYaw) > 0.1'), `the right stick did not orbit the menu truck: yaw ${await js('window.__stage._dragYaw')}`)
+    check(await js('Math.abs(window.__stage._orbit.yaw) > 0.1'), `the right stick did not orbit the menu truck: yaw ${await js('window.__stage._orbit.yaw')}`)
     await padOff()
     // The crash: black and white at once, the card after the beat. First, the playtime counts (the save
     // carries it, a second at a time) and stops while paused.
