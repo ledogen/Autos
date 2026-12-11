@@ -361,11 +361,11 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   //   tire spring: sdt < 2/omega_n_tire (oscillator stability)
   //   suspension damping: c_S·sdt/m_u < 2 (damper explicit-Euler stability)
   // N=4 gives sdt=4.17ms at 60Hz: c_S·sdt/m_u = 0.81 front / 0.93 rear (3500 / 4000 N·s/m on an
-  // 18 kg wheel) — safe. The bump stop needs no check: it is integrated implicitly (see below),
-  // so its progressive rate (up to 8 × 330 kN/m) cannot destabilize the step.
+  // 18 kg wheel) — safe. The bump stop and the tire damper need no check: both are integrated
+  // implicitly (see below), so neither the stop's progressive rate (up to 8 × 330 kN/m) nor BUG-140's
+  // ~5.8 kN·s/m tire damping on it can destabilize the step.
   if (!params._suspStabChecked) {
-    const N_check      = 4
-    const sdt_check    = dt / N_check
+    const sdt_check    = dt / SUSPENSION_SUBSTEPS
     const omega_n_tire = Math.sqrt(params.tireStiffness / params.wheelMass)
     if (sdt_check > 1.5 / omega_n_tire) {
       console.warn('[suspension] Sub-step too large for tire stiffness — potential instability.',
@@ -376,14 +376,6 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
     if (alpha > 2) {
       console.warn('[suspension] Damping too high for explicit Euler — raise N.',
         'alpha=', alpha.toFixed(2), 'limit=2.0')
-    }
-    // Tire damper drives the same hub ODE — same stability criterion applies.
-    // alpha_tire > 1.5 → damping term overwhelms spring, force clamps to 0, wheel bounces.
-    const alpha_tire = params.tireDamping * sdt_check / params.wheelMass
-    if (alpha_tire > 1.5) {
-      console.warn('[suspension] tireDamping too high for explicit Euler — reduce tireDamping or raise N.',
-        'alpha=', alpha_tire.toFixed(2), 'limit=1.5, stable_max=',
-        Math.floor(1.5 * params.wheelMass / sdt_check), 'N·s/m')
     }
     params._suspStabChecked = true
   }
