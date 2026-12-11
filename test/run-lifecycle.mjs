@@ -17,6 +17,9 @@ ok(/JSON\.parse\(JSON\.stringify\(\{ \.\.\._runSnapshot\(\)/.test(body('function
     'LIFE-01: _returnToRunWorld copies the snapshot as data, as a save does')
 ok(/if \(kind === 'win' && _endlessWon\) return/.test(body('function _endRun (')), 'LIFE-02: _endRun refuses a second win')
 ok(/done: _endlessWon/.test(body('function _buildBossWorld (')), 'LIFE-02: a won run\'s boss world is built done')
+const clear = body('function _clearBossWorld (')
+ok(/_legSigns\.clear\(\)/.test(clear) && /bossSlide\.clear\(\)/.test(clear) && /scene\.remove\(_boss\.marker\)/.test(clear)
+    && /_clearBossWorld\(\)/.test(body('onRegionExit: () => {', '\n  },\n')), 'LIFE-03: onRegionExit drops the boss world')
 
 console.log(fails ? `\nrun-lifecycle: ${fails} FAIL` : '\nrun-lifecycle: all ok')
 process.exit(fails ? 1 : 0)

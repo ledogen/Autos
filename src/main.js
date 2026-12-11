@@ -3139,9 +3139,13 @@ function _bossRoads (center, radius, pois) {
   return buildBossWorld({ road: roadSystem, pois, center, R: radius, isWet,
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
 }
-function _buildBossWorld (center, radius) {
+/** QUAL-41 LIFE-03: the boss world is the run's — dropped at every build and every region exit (free roam has none). */
+function _clearBossWorld () {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
   _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
+}
+function _buildBossWorld (center, radius) {
+  _clearBossWorld()
   const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
   const bw = _bossRoads(center, radius, poiSystem)
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
@@ -10005,6 +10009,7 @@ const storySystem = new StorySystem({
     offerBoard?.clearRoutes()           // FEAT-67: routes hold live centerlines — never keep them across a region
     offerBoard = null                   // …and the board belongs to the run that just ended
     rockslides.clear()                  // QUAL-41 MAIN-01: a slide is the run's (DEC-425); its h0 is on the run's clock
+    _clearBossWorld()                   // QUAL-41 LIFE-03: and the boss world's signs, end marker and rubble
     _dropLarryTour()
     _setRunHudVisible(false)
     _resetRunLocals()                   // FEAT-217: giving up (or any exit) resets the tutorial, the pump and the camera
