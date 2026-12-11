@@ -1699,11 +1699,27 @@ export class PoiSystem {
         // The coverage objective's sample of "where the player will be": the lay-bys alone, so adding a
         // big-pad kind does not re-weight where the gas stations go.
         const stdPool = pool.filter(q => (q.padKind ?? 'std') === 'std')
-        const pick = (cands, n, salt, slot) =>
+        const pickAny = (cands, n, salt, slot) =>
             slot.siting === 'camp'      ? [camp]
           : slot.siting === 'nearSpawn' ? this._pickNearSpawn(cands, center, n, salt, P)
           : slot.siting === 'coverage'  ? this._pickCoverage(cands, stdPool, n, P[slot.sepParam ?? 'poiStationMinSep'])
           :                               this._pickStable(cands, n, salt)
+        // BUG-315 (DEC-675): the set-back search (_siteAt) proves only the plain middle mouth, before any model is drawn; a
+        // store's lot-wide mouth may not stand there (seed 2468999461 at the 4 m cap: 13.6 m wide on a 14 % road, it left
+        // its road's reach). So a set-back pick is dressed on a copy first, and one whose driveway stands in no shape
+        // (_driveway's 'none') is passed over for this slot and the slot re-picked; the pad stays free for the next one.
+        const road = this._d.getRoad(), junctions = road.padReachNodes()   // the same list the driveways are built against
+        const pick = (cands, n, salt, slot) => {
+            if (slot.siting === 'camp') return pickAny(cands, n, salt, slot)
+            const kind = slotPadKind(slot), models = slot.modelPool ? modelsTagged(slot.modelPool) : null
+            for (;;) {
+                const picks = pickAny(cands, n, salt, slot)
+                const bad = picks.filter(q => (q.setback ?? 0) > 0
+                    && this._driveway(road, this._dress({ ...q }, slot, kind, models, seed, P), P, junctions)?.fit === 'none')
+                if (!bad.length) return picks
+                cands = cands.filter(q => !bad.includes(q))
+            }
+        }
         for (const slot of camp ? [...POI_ROSTER, CAMP_SLOT] : POI_ROSTER) {
             // FEAT-105: a slot draws only from pads of its own kind. A big-pad slot that comes up short
             // (a region with no spot for a farm pad) falls back to lay-bys wearing its fallbackModel —
