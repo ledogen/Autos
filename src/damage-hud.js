@@ -191,14 +191,7 @@ export class DamageHUD {
         const cls = TRACKS[id].cls
         // Tires show FLAT rather than a wear rate — a puncture is a state, not a percentage, and it
         // is the thing you need to see first.
-        if (cls === 'tire' && d.flat[TRACKS[id].wheel]) {
-          col.push(
-            `<div class="dh-row"><span class="dh-lbl">${TRACKS[id].label}</span>` +
-            `<span class="dh-bar"><span class="dh-fill" style="width:${(c * 100).toFixed(1)}%;background:${conditionColor(c)}"></span></span>` +
-            `<span class="dh-pct">${(c * 100).toFixed(0)}%</span>` +
-            `<span class="dh-rate" style="color:#e0705c;font-weight:600">FLAT</span></div>`)
-          continue
-        }
+        const flat = cls === 'tire' && d.flat[TRACKS[id].wheel]
         const extra = cls === 'alignment'
           ? `${d.camberOffsetDeg[TRACKS[id].wheel] >= 0 ? '+' : ''}${d.camberOffsetDeg[TRACKS[id].wheel].toFixed(2)}°cam`
           : cls === 'filter'
@@ -212,7 +205,8 @@ export class DamageHUD {
           `<div class="dh-row"><span class="dh-lbl">${TRACKS[id].label}</span>` +
           `<span class="dh-bar"><span class="dh-fill" style="width:${(c * 100).toFixed(1)}%;background:${conditionColor(c)}"></span></span>` +
           `<span class="dh-pct">${(c * 100).toFixed(0)}%</span>` +
-          `<span class="dh-rate${r > 0.05 ? ' hot' : ''}">${extra}</span></div>`)
+          (flat ? `<span class="dh-rate" style="color:#e0705c;font-weight:600">FLAT</span></div>`
+                : `<span class="dh-rate${r > 0.05 ? ' hot' : ''}">${extra}</span></div>`))
       }
     }
     out.push(`<div class="dh-cols"><div>${cols[0].join('')}</div><div>${cols[1].join('')}</div></div>`)

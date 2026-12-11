@@ -259,6 +259,13 @@ export function personLabel (p) {
     return p.first + (p.nick ? ` "${p.nick}"` : '') + (p.last ? ` ${p.last}` : '')
 }
 
+/** FEAT-112: a load that fits says nothing; otherwise the worst reason, "Overload: …" | "Warning: …". */
+function verdictLine (verdict) {
+    return verdict && verdict.verdict !== 'fits'
+        ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
+        : null
+}
+
 export class OfferBoard {
     /**
      * @param {object} o
@@ -1146,9 +1153,7 @@ export class OfferBoard {
             traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, par, range, money)) : null,
             // FEAT-112: a load that fits says nothing. Otherwise the worst reason, in words:
             // "Warning: this load exceeds the recommended weight limit", "Overload: too heavy".
-            verdict: verdict && verdict.verdict !== 'fits'
-                ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
-                : null,
+            verdict: verdictLine(verdict),
         }
     }
 
@@ -1207,9 +1212,7 @@ export class OfferBoard {
             dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", N%+ intact, or the letter.
             deed,
-            verdict: verdict && verdict.verdict !== 'fits'
-                ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
-                : null,
+            verdict: verdictLine(verdict),
         }
     }
 }
