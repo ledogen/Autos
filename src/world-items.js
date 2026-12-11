@@ -9,6 +9,8 @@
 // gallons and a pack's contents come back exactly as they went down. main.js owns the bodies and models
 // (debris.js, the FEAT-149 model↔body swap); this module is pure, so the gate runs it in node.
 
+import { itemIdNow } from '../data/items.js'   // FEAT-387: a pre-DEC-680 drop of a rotten twin loads as rottenFood
+
 export const runWorldItems = { items: [] }   // { entry, x, y, z, q: [x, y, z, w] } — q is the resting pose
 
 // One reach for the pick-up and for FEAT-144's reload of lost bed cargo (owner, 2026-11-03: "one button,
@@ -62,5 +64,5 @@ export function take (i) {
 
 /** A save's list, or none for a new run. */
 export function restoreWorldItems (items) {
-    runWorldItems.items = Array.isArray(items) ? items.map(it => ({ ...it, q: [...(it.q ?? [0, 0, 0, 1])] })) : []
+    runWorldItems.items = Array.isArray(items) ? items.map(it => ({ ...it, entry: { ...it.entry, id: itemIdNow(it.entry.id) }, q: [...(it.q ?? [0, 0, 0, 1])] })) : []
 }

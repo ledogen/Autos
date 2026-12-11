@@ -48,6 +48,10 @@ How the cut works:
 2. The game moves to its official web address (the name is card `brand-story-game-name`; the repo is renamed to match).
 3. It is marketed on social media.
 
+The owner's shape for it (2026-12-10): Steam page first, then Reddit, then the Discord; short videos alongside, probably
+less than once a week. No Next Fest with the alpha. A development break before the alpha launches and another after it.
+The Discord is meant to be the place to plan and bugfix with players for a year or two.
+
 | Ticket | Alpha slice |
 |---|---|
 | FEAT-146 | the run ends: camp (win), death, or throw in the towel — then a summary |
