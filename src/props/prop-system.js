@@ -84,6 +84,8 @@ const _col = new THREE.Color()
 const _HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
 // S-45: numeric grid-cell key, exact for |gx|,|gz| < 2^20 cells (±8,388 km at 8 m) — no per-query strings.
 const cellKey = (gx, gz) => (gx + 1048576) * 2097152 + (gz + 1048576)
+// A scatter job's key in _scatterSet: the chunk key, or chunk key + '#L' for a litter-only job (PERF-34).
+const scatterKey = (ck, litter) => litter ? ck + '#L' : ck
 const SEQ_STRIDE = 65536   // S-45: collidable seq = chunk rank × stride + list index (a chunk holds ≪ 65,536)
 const LOD_SWAPS_MAX = 6      // PERF-21: per-frame chunk re-pool ceiling
 const LOD_HYSTERESIS = 1     // chunks — BUG-133: a chunk keeps its mode until it is this far past the ring it crossed
@@ -1001,13 +1003,13 @@ export class PropSystem {
     for (let i = this._scatterQueue.length - 1; i >= 0; i--) {
       const q = this._scatterQueue[i]
       if (!inRing(q.cx, q.cz)) {
-        this._scatterSet.delete(q.litter ? q.ck + '#L' : q.ck)
+        this._scatterSet.delete(scatterKey(q.ck, q.litter))
         this._scatterQueue.splice(i, 1)
       }
     }
     if (this._activeScatter && !inRing(this._activeScatter.cx, this._activeScatter.cz)) {
       const a = this._activeScatter
-      this._scatterSet.delete(a.litter ? a.ck + '#L' : a.ck)
+      this._scatterSet.delete(scatterKey(a.ck, a.litter))
       this._activeScatter = null
     }
     // PERF-33: pre-empt a far chunk mid-scatter when a clearly more urgent one is waiting (the ground
@@ -1062,12 +1064,7 @@ export class PropSystem {
       const job = this._activeScatter
       let r = null
       while (performance.now() < deadline) { r = job.gen.next(); if (r.done) break }
-      if (r && r.done) {
-        this._activeScatter = null
-        this._scatterSet.delete(job.litter ? job.ck + '#L' : job.ck)
-        if (job.litter) this._commitLitter(job.ck, r.value, job.shearK)
-        else this._commitChunk(job.ck, r.value, job.withLitter, job.shearK)
-      }
+      if (r && r.done) this._finishScatter(job, r.value)
     }
     if (!this._scatterFillDone && !this._activeScatter && this._scatterQueue.length === 0) this._scatterFillDone = true
 
@@ -1099,19 +1096,24 @@ export class PropSystem {
   /** PERF-33: true while the scatter is in its fill burst (the frame loop lifts the shared budget). */
   isFilling() { return !this._scatterFillDone }
 
+  /** The active scatter job's generator finished with `placements`: retire the job and commit it. */
+  _finishScatter(job, placements) {
+    this._activeScatter = null
+    this._scatterSet.delete(scatterKey(job.ck, job.litter))
+    if (job.litter) this._commitLitter(job.ck, placements, job.shearK)
+    else this._commitChunk(job.ck, placements, job.withLitter, job.shearK)
+  }
+
   /** Drain all queued/in-flight scatter synchronously. Test-only (gates); teleports use onStreamJump. */
   drainScatter() {
     if (this._activeScatter) {
       const job = this._activeScatter
       let r; do { r = job.gen.next() } while (!r.done)
-      this._activeScatter = null
-      this._scatterSet.delete(job.litter ? job.ck + '#L' : job.ck)
-      if (job.litter) this._commitLitter(job.ck, r.value, job.shearK)
-      else this._commitChunk(job.ck, r.value, job.withLitter, job.shearK)
+      this._finishScatter(job, r.value)
     }
     while (this._scatterQueue.length) {
       const { ck, cx, cz, litter } = this._scatterQueue.shift()
-      this._scatterSet.delete(litter ? ck + '#L' : ck)
+      this._scatterSet.delete(scatterKey(ck, litter))
       if (litter) {
         const g = scatterLitterGen(cx, cz, this._seed, this._samplers, this._params)
         let r; do { r = g.next() } while (!r.done)
@@ -1284,14 +1286,11 @@ export class PropSystem {
     const C = this._params.collision
     for (const c of this._cellsAround(cx, cz, r)) {
       let hit = null
-      if (c.kind === 'capsule') {
+      if (c.kind === 'capsule' || c.kind === 'logCapsule') {
         // General capsule between the baked (tilt-inclusive) world endpoints — the vertical
-        // fast path missed leaning trunks (endpoints baked in _commitChunk).
-        const capR = c.radius * c.scale * C.trunkRadiusScale
-        hit = sphereVsCapsule(cx, cy, cz, r, c.ax, c.ay, c.az, c.bx, c.by, c.bz, capR)
-      } else if (c.kind === 'logCapsule') {
-        // FEAT-15: fallen log — general capsule between the baked world endpoints. Same live
-        // trunkRadiusScale as standing trunks (bark + slop), so one slider tunes both.
+        // fast path missed leaning trunks (endpoints baked in _commitChunk). FEAT-15: a fallen
+        // log is the same capsule with the same live trunkRadiusScale (bark + slop), so one
+        // slider tunes both.
         const capR = c.radius * c.scale * C.trunkRadiusScale
         hit = sphereVsCapsule(cx, cy, cz, r, c.ax, c.ay, c.az, c.bx, c.by, c.bz, capR)
       } else if (c.kind === 'mesh') {
