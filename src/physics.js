@@ -1149,17 +1149,6 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     if (!vehicleState.slipLong) vehicleState.slipLong = [0, 0, 0, 0]
     if (!vehicleState.slipLat)  vehicleState.slipLat  = [0, 0, 0, 0]
 
-    // Per-step bookkeeping for the ω integrator (Newton-iterated implicit Euler below), set by the
-    // grounded block — a wheel without a support never reaches the integrator.
-    let lastFn          = 0
-    let lastSLongPrev   = 0   // sLong_old at this step's start (for Newton re-eval of s)
-    let lastSLatNew     = 0   // sLat already committed (lateral doesn't iterate with ω)
-    let lastLongVelCur  = 0
-    let lastRelaxDen    = 1
-    let lastCarcassK    = 0   // BUG-167: the carcass spring dF/ds at the stored deflection (the damper's k)
-    let lastLatVelCur   = 0
-    let lastFlatDamp    = 0   // BUG-167: its lateral term c·ṡLat [N], for the Newton solve's friction cap
-
     // Query every surface this wheel sphere overlaps (footprint=true: tire-envelope ground sampling).
     // qcPlus = analytic terrain/props/walls ∪ engine dynamic debris (FEAT-48 translation layer).
     // Same out-of-round radius the suspension contact query uses (params.wheelRunout) — the
@@ -1187,129 +1176,119 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     // D-03), read back here. Body normal force is applied via
     // suspBodyForce above, NOT here. totalGroundFn (rolling-resistance gating) is accrued once per wheel.
     const Fn = params._tireFz[i] || 0
-    if (ground && Fn > 0) {
-      totalGroundFn += Fn
-
-      const rContact = new THREE.Vector3(
-        ground.contactPoint.x - vehicleState.position.x,
-        ground.contactPoint.y - vehicleState.position.y,
-        ground.contactPoint.z - vehicleState.position.z
-      )
-
-      // Phase 4.1 NOTE (D-06): do NOT add Fn*normal to totalForce here.
-      // The strut-axis component of the contact normal flows through _suspForceAccum (spring pathway),
-      // applied above via suspBodyForce = up * _suspForceAccum[i] along body_up.
-      // The X/Z residual (off-axis component) flows through _hubNormalXZ, applied in Step 2.6 above.
-      // This clean split ensures: on flat ground _hubNormalXZ[i] = (0,0,0) exactly →
-      // existing m4-02/04/05/06 assertions remain unaffected by the Phase 4.1 changes.
-
-      // Tire forces — slip-velocity Pacejka with relaxation length per tire.
-      // The relaxation length L models tire carcass viscoelastic dynamics: the carcass
-      // takes a characteristic distance L of vehicle travel to build up to its target
-      // force. Implicit Euler on  ds/dt = v_slip − s·|v|/L  is unconditionally stable
-      // and reduces effective stiffness dF/dω to the point where Newton-iterated implicit
-      // Euler on the ω integrator (below) converges in 1-3 iterations at 60Hz.
-      //
-      // sLat is finalized here (depends on body lateral velocity, not on ω_new).
-      // sLong is computed here at the current ω (for body-force application this step) but
-      // re-evaluated and re-committed inside the ω Newton loop using the converged ω_new
-      // — this is operator splitting: body force lags ω by one step, acceptable trade for
-      // a clean Newton on ω alone.
-      const longVelCur = longVel || 0
-      const latVelCur  = latVel  || 0
-      const omegaCur   = (vehicleState.wheelOmega?.[i] ?? 0) * rW
-      // BUG-167: no speed floor on the ground. At rest the relaxation term is 0 and the deflection holds (a
-      // parked truck does not creep); the carcass damper below settles it. SLIP_EPSILON is airborne-only.
-      const vCon       = Math.max(Math.abs(omegaCur), Math.abs(longVelCur))
-      const L          = params.tireRelaxationLength
-      const relaxDen   = 1 + dt * vCon / L
-      const sLongPrev  = vehicleState.slipLong[i]
-      const sLatPrev   = vehicleState.slipLat[i]
-      let   sLatNew    = (sLatPrev + dt * latVelCur) / relaxDen
-      let   sLongCur   = (sLongPrev + dt * (omegaCur - longVelCur)) / relaxDen
-      // BUG-20 friction-circle break-away clamp. The carcass stores deflection up to the static-
-      // friction limit, then it slides. This gives honest static friction — the relaxation spring holds
-      // up to ≈μ·Fn at rest so the car rests on any slope below atan(μ) — and bounds the stored
-      // deflection so it can't blow up at low speed (the job the old 3.0 m/s SLIP_EPSILON floor did).
-      // Clamping the COMBINED magnitude is the friction circle: longitudinal and lateral grip trade
-      // against one shared limit. Replaces the old lateral steady-state (sLatSS) anti-slosh clamp.
-      // The limit is expressed in Pacejka-ARGUMENT space (x = s/vRef ≈ slip-curve position), so
-      // tireBreakawaySlip pins the break-away to a fixed point on the grip curve (≈ the peak) and the
-      // actual displacement limit auto-scales with vRef. That keeps the break-away AT the peak as the
-      // L/vRef "sloshiness" pair is retuned — otherwise a smaller vRef would push the clamp past the
-      // peak into the unstable post-peak region and the static hold would creep on steep slopes.
-      const sMag   = Math.hypot(sLongCur, sLatNew)
-      if (sMag > sBreak) { const k = sBreak / sMag; sLongCur *= k; sLatNew *= k }
-      vehicleState.slipLat[i] = sLatNew
-
-      // SM-3 per-tire friction: params._tireMuScale[i] is published by src/damage.js (tire wear),
-      // and is the same hook FEAT-38's per-surface μ will multiply into. Absent → 1, no change.
-      const muScale = params._tireMuScale?.[i] ?? 1
-      // FEAT-158: the road patch carries the road's load — what a rock carried is that rock's
-      // (rockGrip, Step 0.5), so a tire climbing a rock is not held at road speed by a full wheel
-      // load the road no longer has. No rock, exactly Fn.
-      const FnRoad = Math.max(0, Fn - rockLoad[i])
-      const tf = computeTireForces(sLongCur, sLatNew, FnRoad, params, muScale)
-      // BUG-167: the carcass damper (Kelvin-Voigt: F = k·s + c·ṡ). See carcassDamping.
-      const cC = carcassDamping(tf.dFmagDs, FnRoad, Math.max(vCon, Math.abs(latVelCur), Math.abs(omegaCur - longVelCur)), params)   // fades on ANY patch motion: rolling, sliding, spinning
-      const flatDamp = cC * (sLatNew - sLatPrev) / dt
-      let   Flong = tf.Flong + cC * (sLongCur - sLongPrev) / dt
-      let   Flat  = tf.Flat  + flatDamp
-      if (cC > 0) { const k = breakawayScale(Flong, Flat, sLongCur, sLatNew, FnRoad, params, muScale, sBreak); Flong *= k; Flat *= k }
-
-      // SM-3 honest wear signals for this wheel, published for src/damage.js to integrate.
-      // slipVel is the RAW contact-patch sliding speed (not the relaxation-filtered displacement) —
-      // abrasion is driven by how fast the rubber is actually sliding over the ground.
-      if (vehicleState.slipVel)  vehicleState.slipVel[i]  = Math.hypot(omegaCur - longVelCur, latVelCur)
-      if (vehicleState.tireFlat) vehicleState.tireFlat[i] = Math.abs(Flat)
-
-      // Save state for Newton iteration in ω integrator (re-evaluates sLong and F at ω_new).
-      lastFn         = FnRoad
-      lastSLongPrev  = sLongPrev
-      lastSLatNew    = sLatNew
-      lastLongVelCur = longVelCur
-      lastRelaxDen   = relaxDen
-      lastCarcassK   = tf.dFmagDs
-      lastLatVelCur  = latVelCur
-      lastFlatDamp   = flatDamp
-      // REVERTED 2026-08-15 (owner): ω responds to RELATIVE slip on debris again — the
-      // road-frame anchor was a containment measure from the discontinuous-depth era, when
-      // force spikes launched rocks and the implicit solve chased them to 60–80 rad/s. With
-      // exact manifolds the spikes are gone — honest wheel response, and the slip itself is
-      // unclamped (see the groundVel note above).
-
-      const wheelForce = wheelFwd.clone().multiplyScalar(Flong)
-      // WR-02: lateral grip opposes lateral hub velocity (resists the slide), so positive Flat
-      // from computeTireForces(positive slipVy) must be applied along -wheelRight.
-      wheelForce.addScaledVector(wheelRight, -Flat)
-      // Camber thrust: a leaning tire steers itself toward the lean, at roughly a tenth of its
-      // cornering stiffness (camberThrustCoeff is that stiffness as a multiple of Fn per radian).
-      // Straight-line it cancels left against right; in a corner the loaded outside wheel wins,
-      // which is why negative camber pays off only once weight has transferred.
-      if (lean !== 0) {
-        wheelForce.addScaledVector(wheelRight, params.camberThrustCoeff * Fn * lean)
-      }
-      totalForce.add(wheelForce)
-      totalTorque.add(new THREE.Vector3().crossVectors(rContact, wheelForce))
-
-      // Write debug data for logger — evaluated once per wheel against the chosen support surface (BUG-38).
-      // NOTE: `sa` field now stores SLIP VELOCITY magnitude (m/s) instead of slip angle (rad).
-      // Field name kept for log format stability; semantics document in GLOSSARY.
-      if (vehicleState.wheelDebug) {
-        vehicleState.wheelDebug[i].fn    = Fn
-        vehicleState.wheelDebug[i].fy    = Flat
-        vehicleState.wheelDebug[i].sa    = Math.hypot(sLongCur, sLatNew)
-        vehicleState.wheelDebug[i].c     = ground.depth
-        vehicleState.wheelDebug[i].vLong = omegaCur - longVelCur
-        vehicleState.wheelDebug[i].vLat  = latVelCur
-      }
-    } else {
+    if (!(ground && Fn > 0)) {
       // Loaded during the substeps but no support under the post-substep hub: the wheel lifted off
       // inside this step (a crest, a take-off). It is airborne for the rest of the step — ω on
       // drive/brake alone, slip relaxing, wear signals zero (review-2 R-03: this used to fall into
       // the Newton solve with no load, which froze ω and stored a phantom dt·ω·r slip).
       stepAirborneWheel(i, vehicleState, params, dt, longVel)
       continue
+    }
+    totalGroundFn += Fn
+
+    const rContact = new THREE.Vector3(
+      ground.contactPoint.x - vehicleState.position.x,
+      ground.contactPoint.y - vehicleState.position.y,
+      ground.contactPoint.z - vehicleState.position.z
+    )
+
+    // Phase 4.1 NOTE (D-06): do NOT add Fn*normal to totalForce here.
+    // The strut-axis component of the contact normal flows through _suspForceAccum (spring pathway),
+    // applied above via suspBodyForce = up * _suspForceAccum[i] along body_up.
+    // The X/Z residual (off-axis component) flows through _hubNormalXZ, applied in Step 2.6 above.
+    // This clean split ensures: on flat ground _hubNormalXZ[i] = (0,0,0) exactly →
+    // existing m4-02/04/05/06 assertions remain unaffected by the Phase 4.1 changes.
+
+    // Tire forces — slip-velocity Pacejka with relaxation length per tire.
+    // The relaxation length L models tire carcass viscoelastic dynamics: the carcass
+    // takes a characteristic distance L of vehicle travel to build up to its target
+    // force. Implicit Euler on  ds/dt = v_slip − s·|v|/L  is unconditionally stable
+    // and reduces effective stiffness dF/dω to the point where Newton-iterated implicit
+    // Euler on the ω integrator (below) converges in 1-3 iterations at 60Hz.
+    //
+    // sLat is finalized here (depends on body lateral velocity, not on ω_new).
+    // sLong is computed here at the current ω (for body-force application this step) but
+    // re-evaluated and re-committed inside the ω Newton loop using the converged ω_new
+    // — this is operator splitting: body force lags ω by one step, acceptable trade for
+    // a clean Newton on ω alone.
+    const longVelCur = longVel || 0
+    const latVelCur  = latVel  || 0
+    const omegaCur   = (vehicleState.wheelOmega?.[i] ?? 0) * rW
+    // BUG-167: no speed floor on the ground. At rest the relaxation term is 0 and the deflection holds (a
+    // parked truck does not creep); the carcass damper below settles it. SLIP_EPSILON is airborne-only.
+    const vCon       = Math.max(Math.abs(omegaCur), Math.abs(longVelCur))
+    const L          = params.tireRelaxationLength
+    const relaxDen   = 1 + dt * vCon / L
+    const sLongPrev  = vehicleState.slipLong[i]
+    const sLatPrev   = vehicleState.slipLat[i]
+    let   sLatNew    = (sLatPrev + dt * latVelCur) / relaxDen
+    let   sLongCur   = (sLongPrev + dt * (omegaCur - longVelCur)) / relaxDen
+    // BUG-20 friction-circle break-away clamp. The carcass stores deflection up to the static-
+    // friction limit, then it slides. This gives honest static friction — the relaxation spring holds
+    // up to ≈μ·Fn at rest so the car rests on any slope below atan(μ) — and bounds the stored
+    // deflection so it can't blow up at low speed (the job the old 3.0 m/s SLIP_EPSILON floor did).
+    // Clamping the COMBINED magnitude is the friction circle: longitudinal and lateral grip trade
+    // against one shared limit. Replaces the old lateral steady-state (sLatSS) anti-slosh clamp.
+    // The limit is expressed in Pacejka-ARGUMENT space (x = s/vRef ≈ slip-curve position), so
+    // tireBreakawaySlip pins the break-away to a fixed point on the grip curve (≈ the peak) and the
+    // actual displacement limit auto-scales with vRef. That keeps the break-away AT the peak as the
+    // L/vRef "sloshiness" pair is retuned — otherwise a smaller vRef would push the clamp past the
+    // peak into the unstable post-peak region and the static hold would creep on steep slopes.
+    const sMag   = Math.hypot(sLongCur, sLatNew)
+    if (sMag > sBreak) { const k = sBreak / sMag; sLongCur *= k; sLatNew *= k }
+    vehicleState.slipLat[i] = sLatNew
+
+    // SM-3 per-tire friction: params._tireMuScale[i] is published by src/damage.js (tire wear),
+    // and is the same hook FEAT-38's per-surface μ will multiply into. Absent → 1, no change.
+    const muScale = params._tireMuScale?.[i] ?? 1
+    // FEAT-158: the road patch carries the road's load — what a rock carried is that rock's
+    // (rockGrip, Step 0.5), so a tire climbing a rock is not held at road speed by a full wheel
+    // load the road no longer has. No rock, exactly Fn.
+    const FnRoad = Math.max(0, Fn - rockLoad[i])
+    const tf = computeTireForces(sLongCur, sLatNew, FnRoad, params, muScale)
+    // BUG-167: the carcass damper (Kelvin-Voigt: F = k·s + c·ṡ). See carcassDamping.
+    const cC = carcassDamping(tf.dFmagDs, FnRoad, Math.max(vCon, Math.abs(latVelCur), Math.abs(omegaCur - longVelCur)), params)   // fades on ANY patch motion: rolling, sliding, spinning
+    const flatDamp = cC * (sLatNew - sLatPrev) / dt
+    let   Flong = tf.Flong + cC * (sLongCur - sLongPrev) / dt
+    let   Flat  = tf.Flat  + flatDamp
+    if (cC > 0) { const k = breakawayScale(Flong, Flat, sLongCur, sLatNew, FnRoad, params, muScale, sBreak); Flong *= k; Flat *= k }
+
+    // SM-3 honest wear signals for this wheel, published for src/damage.js to integrate.
+    // slipVel is the RAW contact-patch sliding speed (not the relaxation-filtered displacement) —
+    // abrasion is driven by how fast the rubber is actually sliding over the ground.
+    if (vehicleState.slipVel)  vehicleState.slipVel[i]  = Math.hypot(omegaCur - longVelCur, latVelCur)
+    if (vehicleState.tireFlat) vehicleState.tireFlat[i] = Math.abs(Flat)
+
+    // REVERTED 2026-08-15 (owner): ω responds to RELATIVE slip on debris again — the
+    // road-frame anchor was a containment measure from the discontinuous-depth era, when
+    // force spikes launched rocks and the implicit solve chased them to 60–80 rad/s. With
+    // exact manifolds the spikes are gone — honest wheel response, and the slip itself is
+    // unclamped (see the groundVel note above).
+
+    const wheelForce = wheelFwd.clone().multiplyScalar(Flong)
+    // WR-02: lateral grip opposes lateral hub velocity (resists the slide), so positive Flat
+    // from computeTireForces(positive slipVy) must be applied along -wheelRight.
+    wheelForce.addScaledVector(wheelRight, -Flat)
+    // Camber thrust: a leaning tire steers itself toward the lean, at roughly a tenth of its
+    // cornering stiffness (camberThrustCoeff is that stiffness as a multiple of Fn per radian).
+    // Straight-line it cancels left against right; in a corner the loaded outside wheel wins,
+    // which is why negative camber pays off only once weight has transferred.
+    if (lean !== 0) {
+      wheelForce.addScaledVector(wheelRight, params.camberThrustCoeff * Fn * lean)
+    }
+    totalForce.add(wheelForce)
+    totalTorque.add(new THREE.Vector3().crossVectors(rContact, wheelForce))
+
+    // Write debug data for logger — evaluated once per wheel against the chosen support surface (BUG-38).
+    // NOTE: `sa` field now stores SLIP VELOCITY magnitude (m/s) instead of slip angle (rad).
+    // Field name kept for log format stability; semantics document in GLOSSARY.
+    if (vehicleState.wheelDebug) {
+      vehicleState.wheelDebug[i].fn    = Fn
+      vehicleState.wheelDebug[i].fy    = Flat
+      vehicleState.wheelDebug[i].sa    = Math.hypot(sLongCur, sLatNew)
+      vehicleState.wheelDebug[i].c     = ground.depth
+      vehicleState.wheelDebug[i].vLong = omegaCur - longVelCur
+      vehicleState.wheelDebug[i].vLat  = latVelCur
     }
 
     // Omega integrator — Newton-iterated implicit Euler. Runs once per wheel per step,
@@ -1322,58 +1301,58 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     // where sLong_new(ω) = (sLong_old + dt·(ω·r − v_long)) / (1 + dt·|v_contact|/L)
     //
     // Newton converges in 1-3 iterations at 60Hz; the loop caps at 4 with a tight residual
-    // tolerance. Only a grounded wheel (lastFn > 0) gets here; airborne ones took stepAirborneWheel.
+    // tolerance. Only a grounded wheel (Fn > 0) gets here; airborne ones took stepAirborneWheel.
     {
       // FEAT-126: a manual with its clutch LOCKED drags the engine's inertia through the gearbox —
       // published per rear wheel by stepManual (Je·(gear·final)²/2, ~17 kg·m² each in 1st vs the wheel's
       // own 1.22). Absent/0 for the automatic, whose converter decouples the engine.
       const wheelInertia = wheelInertiaOf(i, params) + (i >= 2 ? (params._drivenInertia ?? 0) : 0)
       const driveTorque  = params._driveTorque?.[i] || 0
-      const brakeTorque  = getBrakeTorque(i, vehicleState, params, lastLongVelCur)
+      const brakeTorque  = getBrakeTorque(i, vehicleState, params, longVelCur)
       if (vehicleState.brakeTorque) vehicleState.brakeTorque[i] = brakeTorque
-      const dsdo         = dt * rW / lastRelaxDen  // ∂sLong_new/∂ω_new
+      const dsdo         = dt * rW / relaxDen  // ∂sLong_new/∂ω_new
       const omega0       = vehicleState.wheelOmega?.[i] ?? 0
       const spinSign     = omega0 >= 0 ? 1 : -1
       const brakeSigned  = brakeTorque * spinSign
 
       // BUG-20: friction-circle limit, the same sBreak as the force block. Lateral leg is fixed here
-      // (lastSLatNew), so the longitudinal leg gets the remaining room on the circle.
-      const sLongMax  = Math.sqrt(Math.max(0, sBreak * sBreak - lastSLatNew * lastSLatNew))
+      // (sLatNew), so the longitudinal leg gets the remaining room on the circle.
+      const sLongMax  = Math.sqrt(Math.max(0, sBreak * sBreak - sLatNew * sLatNew))
       let omegaNew = omega0
-      let sLongFinal = lastSLongPrev
+      let sLongFinal = sLongPrev
       let lastDelta = 0
       // BUG-167: the carcass damper's fade is read at the step's END patch speed (implicit, like ω): pass 0 solves
       // without it; only a wheel that ends the step near rest re-solves with it. A wheel breaking loose from rest (a
       // floored launch's first step) is sliding by the step's end, so it never sees the damper.
       let carcassC = 0
       for (let pass = 0; pass < 2; pass++) {
-      if (pass === 1) {
-        const vEnd = omegaNew * rW
-        carcassC = carcassDamping(lastCarcassK, lastFn, Math.max(Math.abs(vEnd), Math.abs(lastLongVelCur), Math.abs(lastLatVelCur), Math.abs(vEnd - lastLongVelCur)), params)
-        if (!(carcassC > 0)) break
-        omegaNew = omega0; lastDelta = 0
-      }
-      for (let iter = 0; iter < 4; iter++) {
-        const omegaR    = omegaNew * rW
-        let   sLongIter = (lastSLongPrev + dt * (omegaR - lastLongVelCur)) / lastRelaxDen
-        if (sLongIter >  sLongMax) sLongIter =  sLongMax
-        if (sLongIter < -sLongMax) sLongIter = -sLongMax
-        sLongFinal = sLongIter
-        const tfi = computeTireForces(sLongIter, lastSLatNew, lastFn, params, params._tireMuScale?.[i] ?? 1)
-        let   Flong = tfi.Flong + carcassC * (sLongIter - lastSLongPrev) / dt   // BUG-167 carcass damper
-        let   cIter = carcassC
-        if (cIter > 0) {   // ... and the friction cap: past it the patch slides and c·ṡ adds nothing (dF/dω loses c/dt)
-          const k = breakawayScale(Flong, tfi.Flat + lastFlatDamp, sLongIter, lastSLatNew, lastFn, params, params._tireMuScale?.[i] ?? 1, sBreak)
-          if (k < 1) { Flong *= k; cIter = 0 }
+        if (pass === 1) {
+          const vEnd = omegaNew * rW
+          carcassC = carcassDamping(tf.dFmagDs, FnRoad, Math.max(Math.abs(vEnd), Math.abs(longVelCur), Math.abs(latVelCur), Math.abs(vEnd - longVelCur)), params)
+          if (!(carcassC > 0)) break
+          omegaNew = omega0; lastDelta = 0
         }
-        const g  = omegaNew - omega0 - dt / wheelInertia * (driveTorque - Flong * rW - brakeSigned)
-        // g'(ω) = 1 + dt·r/I · dF/dω,  with dF/dω = (dFmagDs + c/dt) · dsdo
-        const gp = 1 + dt * rW * (tfi.dFmagDs + cIter / dt) * dsdo / wheelInertia
-        const delta = g / gp
-        omegaNew -= delta
-        lastDelta = delta
-        if (Math.abs(delta) < 1e-4) break
-      }
+        for (let iter = 0; iter < 4; iter++) {
+          const omegaR    = omegaNew * rW
+          let   sLongIter = (sLongPrev + dt * (omegaR - longVelCur)) / relaxDen
+          if (sLongIter >  sLongMax) sLongIter =  sLongMax
+          if (sLongIter < -sLongMax) sLongIter = -sLongMax
+          sLongFinal = sLongIter
+          const tfi = computeTireForces(sLongIter, sLatNew, FnRoad, params, params._tireMuScale?.[i] ?? 1)
+          let   Flong = tfi.Flong + carcassC * (sLongIter - sLongPrev) / dt   // BUG-167 carcass damper
+          let   cIter = carcassC
+          if (cIter > 0) {   // ... and the friction cap: past it the patch slides and c·ṡ adds nothing (dF/dω loses c/dt)
+            const k = breakawayScale(Flong, tfi.Flat + flatDamp, sLongIter, sLatNew, FnRoad, params, params._tireMuScale?.[i] ?? 1, sBreak)
+            if (k < 1) { Flong *= k; cIter = 0 }
+          }
+          const g  = omegaNew - omega0 - dt / wheelInertia * (driveTorque - Flong * rW - brakeSigned)
+          // g'(ω) = 1 + dt·r/I · dF/dω,  with dF/dω = (dFmagDs + c/dt) · dsdo
+          const gp = 1 + dt * rW * (tfi.dFmagDs + cIter / dt) * dsdo / wheelInertia
+          const delta = g / gp
+          omegaNew -= delta
+          lastDelta = delta
+          if (Math.abs(delta) < 1e-4) break
+        }
       }
       // CONVERGENCE SAFEGUARD (2026-08-15, capture 1786777538787): under a heavily loaded
       // near-stationary wheel the 4-iteration Newton can leave a LARGE residual (post-peak
@@ -1387,10 +1366,10 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // consistent state. Converged solves (normal driving, 1–3 iterations) are untouched.
       // Written as !(≤) so a NaN residual (gp exactly 0 → ±Infinity → NaN) also takes the fallback.
       if (!(Math.abs(lastDelta) <= NEWTON_TOL)) {
-        omegaNew = lastLongVelCur / rW +
+        omegaNew = longVelCur / rW +
           dt / wheelInertia * (driveTorque - brakeSigned)
         sLongFinal = Math.max(-sLongMax, Math.min(sLongMax,
-          (lastSLongPrev + dt * (omegaNew * rW - lastLongVelCur)) / lastRelaxDen))
+          (sLongPrev + dt * (omegaNew * rW - longVelCur)) / relaxDen))
       }
       // Clamp: braking cannot reverse spin direction (brake stops the wheel, doesn't push through zero).
       // Must happen BEFORE committing sLong — if omega is clamped to 0 the Newton loop may have
@@ -1403,7 +1382,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       if (params._wheelCollapseR?.[i] || (brakeTorque > 0 && Math.sign(omegaNew) !== spinSign)) {
         vehicleState.wheelOmega[i] = 0
         // Recompute sLong at omega=0 so slip state matches actual wheel speed.
-        sLongFinal = (lastSLongPrev + dt * (0 - lastLongVelCur)) / lastRelaxDen
+        sLongFinal = (sLongPrev + dt * (0 - longVelCur)) / relaxDen
         if (sLongFinal >  sLongMax) sLongFinal =  sLongMax
         if (sLongFinal < -sLongMax) sLongFinal = -sLongMax
       } else {
