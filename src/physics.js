@@ -757,6 +757,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
         sr: new Float64Array(4 * support.length), sdt,   // and each support's carried offset + lift rate
         dv: { x: 0, y: 0, z: 0 }, dw: { x: 0, y: 0, z: 0 },   // velocity / spin change this step
         D: { x: 0, y: 0, z: 0 }, Th: { x: 0, y: 0, z: 0 },    // and their integrals (small angles)
+        k: 0,                                                // substeps D/Th hold (proxyAdvance)
         pushes: [] }                                         // [impulse, point] for the engine
       proxies.set(h.body, p)
     }
@@ -781,7 +782,8 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     const hvy = vs.velocity.y + w.z * rx - w.x * rz
     const hvz = vs.velocity.z + w.x * ry - w.y * rx
     const ahead = Math.hypot(hvx, hvy, hvz) * dt
-    const t = corner !== undefined ? Math.min(queries[corner]++, SUSPENSION_SUBSTEPS - 1) * sdt : 0
+    const sub = corner !== undefined ? Math.min(queries[corner]++, SUSPENSION_SUBSTEPS - 1) : 0   // this substep's index
+    const t = sub * sdt
     // BUG-161: a load WELDED to the chassis (FEAT-96 freight) is part of the truck, not a surface
     // under its tire — the wheelhouse wall stands between them. The query sphere is fatter than the
     // tire (0.37 m radius against a 0.12 m half-width): it reaches past the wheelhouse wall into any
@@ -810,6 +812,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       // tire drive 25-36 cm into such a face with no force at all; when the rock turned and the
       // normal crossed −0.1 the whole overlap came on in one substep (~200 kN): a pop at 2 m/s.
       const p = proxyFor(h)
+      proxyAdvance(p, sub)
       const rx = h.contactPoint.x - p.com.x, ry = h.contactPoint.y - p.com.y, rz = h.contactPoint.z - p.com.z
       // The body's velocity at the contact: the engine's, plus what this step's pushes have added
       // there (spin included — a push high on a rock mostly turns it).
@@ -838,8 +841,6 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
         proxyGround(p)
         const g = rockGrip(p, h, rx, ry, rz, Fn, dts, hub, corner)
         rockLoad[corner] += Fn * (h.normal.x * _up.x + h.normal.y * _up.y + h.normal.z * _up.z) * dts / dt
-        p.D.x += p.dv.x * dts; p.D.y += p.dv.y * dts; p.D.z += p.dv.z * dts
-        p.Th.x += p.dw.x * dts; p.Th.y += p.dw.y * dts; p.Th.z += p.dw.z * dts
         return g
       }
       list.push(h)
@@ -1617,6 +1618,20 @@ function proxyImpulse (p, jx, jy, jz, rx, ry, rz) {
   p.dw.x += I[0] * tx + I[1] * ty + I[2] * tz
   p.dw.y += I[3] * tx + I[4] * ty + I[5] * tz
   p.dw.z += I[6] * tx + I[7] * ty + I[8] * tz
+}
+
+/** BUG-99 rock proxy: bring D/Th (the in-step displacement and turn) up to substep `sub`, i.e.
+ *  ∫dv dt over the substeps before it, each at the velocity change it ended with. QUAL-41 PHYS-01:
+ *  this ran once per tire PUSH, so a body under two wheels (a pole across both front tires) moved
+ *  twice per substep: 16–90 mm of phantom displacement in the next gap. Now once per substep,
+ *  whoever asks first; a substep nobody pushed in still drifts at the dv it carried. */
+function proxyAdvance (p, sub) {
+  const n = sub - p.k
+  if (n <= 0) return
+  const h = n * p.sdt
+  p.D.x += p.dv.x * h; p.D.y += p.dv.y * h; p.D.z += p.dv.z * h
+  p.Th.x += p.dw.x * h; p.Th.y += p.dw.y * h; p.Th.z += p.dw.z * h
+  p.k = sub
 }
 
 /** 1/m + (r × d)·I⁻¹(r × d): how hard it is to change the velocity of point r along d. */
