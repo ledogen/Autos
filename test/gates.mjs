@@ -37,6 +37,8 @@ export const GATES = [
     desc: 'BUG-234 (DEC-471): two roads never cross with no junction there, on six traced seeds' },
   { file: 'tunnel-x-junction.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-259: a junction inside a hill gets no earthwork at the intersection, only near the portals' },
+  { file: 'boot-warm-keys.mjs', subsystem: 'road', cost: 'heavy', extraDeps: ['src/main.js'],
+    desc: 'PERF-50: the boot warm-up draws the same shader program key as every tube and portal ring, and the bore materials outlive a reseed' },
   { file: 'bore-floor-clear.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-259 slice 3: tunnel road surface is never covered by ground or z-fighting inside the bore' },
   { file: 'junction-recovery-grade.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
