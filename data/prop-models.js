@@ -510,15 +510,12 @@ export const PROP_MODELS = {
   // be simulated (FEAT-36) and a rigid body spins about its origin.  Anything
   // placing it statically MUST lift it by 0.40 or it sinks to its equator.
   //
-  // mass_kg / restitution are inert until dynamic prop physics exists — carried
-  // now so nothing is re-plumbed later, per FEAT-59's rule.  EVERY vertex sits
-  // exactly on the r=0.40 sphere, so the visual is perfectly inscribed in its
+  // EVERY vertex sits exactly on the r=0.40 sphere, so the visual is perfectly inscribed in its
   // collider and can never interpenetrate whatever it rests on.
   beachBall: {
     url: 'assets/models/beach-ball.glb',
     collision: {
       shape: 'sphere', radius: 0.40, size: [0.80, 0.80, 0.80],
-      mass_kg: 0.35, restitution: 0.75,
     },
     // FEAT-71 lifts a sphere-shaped satellite by its radius (dressYard), per the note above.
     tags: ['lawnFurniture'],
