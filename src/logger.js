@@ -22,7 +22,6 @@
  *     fl_omega, fr_omega, rl_omega, rr_omega  (Phase 3 — wheel angular velocity rad/s)
  *     fl_fz, fr_fz, rl_fz, rr_fz             (Phase 4 — tire spring force N per corner, D-12)
  *     fl_sc, fr_sc, rl_sc, rr_sc             (Phase 4.1 — strut compression m per corner, D-12)
- *     rd_minr                                (BUG-12, closed — always 9999, kept for field order)
  *     rd_gh, fl_gh, fr_gh, rl_gh, rr_gh      (2026-06-25 — ground height under CG + each wheel, harness fidelity)
  *     gear, eng_rpm, coupled_rpm, wheelspin  (FEAT-23 — drivetrain)
  *     ign                                    (FEAT-33 — 0 off / 1 cranking / 2 running)
@@ -71,9 +70,6 @@ const FIELDS = [
   'fl_fz', 'fr_fz', 'rl_fz', 'rr_fz',
   // Phase 4.1 additions — per-wheel strut compression (D-12), 2026-06-01
   'fl_sc', 'fr_sc', 'rl_sc', 'rr_sc',
-  // BUG-12 diagnostic (closed): was the truck run's local centerline turn radius. No longer sampled —
-  // always 9999 — the column stays so the field order of older logs and their readers holds.
-  'rd_minr',
   // Harness-fidelity columns (2026-06-25): the SURFACE the browser actually sampled, so test/replay.mjs
   // can diff it against the headless terrain model frame-by-frame instead of guessing. rd_gh = ground
   // height (analyticHeight, carve included) under the CG — this is the column the physics-replay terrain
@@ -91,27 +87,20 @@ const FIELDS = [
 // ── Private helpers ───────────────────────────────────────────────────────────
 
 function _downloadLog () {
-  let payload, name
-  if (_captureCtx) {
-    // Phase 4/5: write a replayable kind:"event" capture (world + initial state + input timeline +
-    // the columnar frames). main.js's provider supplies seed/params/stream-center context.
-    const ctx = _captureCtx() || {}
-    payload = buildEventCapture({
-      worldSeed:           ctx.worldSeed,
-      seedString:          ctx.seedString,
-      params:              ctx.params,
-      complaint:           ctx.complaint,
-      streamCenterHistory: ctx.streamCenterHistory,
-      session:             ctx.session,
-      fields:              FIELDS,
-      frames:              _frames,
-    })
-    name = 'autos-capture-' + Date.now() + '.json'
-  } else {
-    payload = { fields: FIELDS, frames: _frames }   // legacy raw-log fallback
-    name = 'autos-log-' + Date.now() + '.json'
-  }
-  downloadJSON(payload, name)
+  // Phase 4/5: write a replayable kind:"event" capture (world + initial state + input timeline +
+  // the columnar frames). main.js's provider (setCaptureContext, registered at load) supplies
+  // seed/params/stream-center context.
+  const ctx = _captureCtx() || {}
+  downloadJSON(buildEventCapture({
+    worldSeed:           ctx.worldSeed,
+    seedString:          ctx.seedString,
+    params:              ctx.params,
+    complaint:           ctx.complaint,
+    streamCenterHistory: ctx.streamCenterHistory,
+    session:             ctx.session,
+    fields:              FIELDS,
+    frames:              _frames,
+  }), 'autos-capture-' + Date.now() + '.json')
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -229,8 +218,6 @@ export function captureFrame (simTime, vehicleState, wheelDebug, roadDebug) {
     fl.fz ?? 0, fr.fz ?? 0, rl.fz ?? 0, rr.fz ?? 0,
     // Phase 4.1 additions — per-wheel strut compression (D-12), 2026-06-01
     fl.strutComp ?? 0, fr.strutComp ?? 0, rl.strutComp ?? 0, rr.strutComp ?? 0,
-    // BUG-12 (closed): column kept for field order; nothing samples it now
-    9999,
     // Harness-fidelity surface samples (2026-06-25): CG + per-wheel ground height. null when no terrain
     // (e.g. the testing lab) — the replay self-check treats a missing/null rd_gh as "older capture, skip".
     rd.gh ?? null,
@@ -288,12 +275,6 @@ export function openInitialCondition (vehicleState, params) {
           vehicleState.strutComp = computeStaticEquilibrium(params).strutComp
         } else {
           vehicleState.strutComp = [0, 0, 0, 0]
-        }
-        // Future: ic.inputs would carry a time-keyed throttle/brake/steer script
-        // so scenarios are fully autonomous. For now warn so a stale field doesn't
-        // silently mean "input ignored".
-        if (ic.inputs) {
-          console.warn('[logger] scenario.inputs not yet supported — apply controls manually')
         }
         // Auto-start a timed recording if the scenario asks for one. This is what
         // makes scenarios repeatable: same IC → same fixed-duration log → same assert.
