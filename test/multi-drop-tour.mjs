@@ -11,23 +11,18 @@
 //
 //   node test/multi-drop-tour.mjs                 the gate
 //   node test/multi-drop-tour.mjs --census=20     the census over N RANDOM seeds (drops, tour km, par, pay; vs greedy)
-import * as THREE from 'three'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { OfferBoard } from '../src/offer-board.js'
-import { validateArea, discArea } from '../src/world-validate.js'
 import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { planTourJob, roadOrigin, RR_PARAMS } from '../src/paper-route.js'
 import { computePar } from '../src/par.js'
 import { basePay, splitPayout, regionTier } from '../src/economy.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const census = Number(process.argv.find(a => a.startsWith('--census='))?.slice(9) ?? 0)
 const SEEDS = census ? Array.from({ length: census }, () => String((Math.random() * 2 ** 32) >>> 0)) : ['3200351065', '6']
@@ -38,12 +33,7 @@ const lenOf = (segs) => segs.reduce((a, g) => a + Math.abs(g.s1 - g.s0), 0)
 const perms = (a) => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]))
 
 function world (s) {
-    const seed = parseWorldSeed(s), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))

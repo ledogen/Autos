@@ -4,29 +4,19 @@
 // it a running job's guide route. Seed 1's story region, Mom's -> Larry's job: the truck on, then far off the route, on another
 // road. On the line nothing re-plans; off it for offS the line becomes a route from the truck's road point to the SAME end.
 import { readFileSync } from 'node:fs'
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { MissionSystem, REGION_MARGIN, routeLeftM } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { MissionSystem, routeLeftM } from '../src/mission.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { StrayGuide, routeEndDoor, roadOrigin, RR_PARAMS } from '../src/paper-route.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 let fails = 0
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? `  (${info})` : ''}`); if (!ok) fails++ }
 
-const seed = parseWorldSeed('1'), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-const road = new RoadSystem(seed, P)
-wirePondNoGo(road, seed, P)
-road.setRadius(REGION_WARM_RADIUS_M)
-road.update(new THREE.Vector3(C.x, 0, C.z))
-const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+const { seed, C, road, rep } = buildRoadRegion('1')
 const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
 const terrain = makeTerrainHeadless(seed, P, road)
 const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))

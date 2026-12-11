@@ -23,15 +23,11 @@
 // places, the ± 10 % legs) report-only, and ends with one `SEARCH {json}` line: plays (every other check passed), the legs,
 // the day's km, the longest leg, the route's mean height, its steepest climb and descent and its metres over 15 %.
 import { readFileSync } from 'node:fs'
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem, dropZoneWorld } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
 import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { CampSystem } from '../src/camp.js'
 import { roadOrigin } from '../src/paper-route.js'
 import { OfferBoard } from '../src/offer-board.js'
@@ -40,8 +36,7 @@ import { ECONOMY_PARAMS } from '../src/economy.js'
 import { startShelves, shelf } from '../src/shop-stock.js'
 import { TUTORIAL, PACK_TOSS, flatRadius } from '../data/tutorial.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 // The census line for 3086786342 (BUG-315's search, wip/bug-315/tutseed/ in the main checkout: `--seed=3086786342 --free`
 // walked PASS 2026-12-09 after DEC-673's set-back search): places (m), road legs (km), crow distances (km).
@@ -64,10 +59,7 @@ const check = (label, ok, detail = '') => {
 const pin = (fn) => (...a) => { pinned = true; try { return fn(...a) } finally { pinned = false } }   // a census pin: report-only under --free
 
 const t0 = Date.now()
-const seed = parseWorldSeed(SEED), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-const road = new RoadSystem(seed, P); wirePondNoGo(road, seed, P)
-road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
-const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+const { seed, C, road, rep } = buildRoadRegion(SEED)
 const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
 const terrain = makeTerrainHeadless(seed, P, road), water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))
 const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terrain, getSeed: () => seed, getParams: () => P })

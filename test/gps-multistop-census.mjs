@@ -9,22 +9,17 @@
 //            a U-turn), counting target flips, order flips, the tour growing while followed, and the demolition map line
 //            (the job's planned route) against the GPS's tour order.
 // Usage: node test/gps-multistop-census.mjs [seed …] [--out=wip/bugs-gfc/census.json]
-import * as THREE from 'three'
 import { writeFileSync, mkdirSync } from 'node:fs'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { OfferBoard } from '../src/offer-board.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { MissionSystem, REGION_MARGIN, routeLeftM, polyCumOf } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { MissionSystem, routeLeftM, polyCumOf } from '../src/mission.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { siteTargets, siteStops } from '../src/demolition.js'
 import { planTour, planGuideJob, tourLeg, roadOrigin, PAPER_PARAMS, RR_PARAMS } from '../src/paper-route.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const args = process.argv.slice(2)
 const OUT = args.find(a => a.startsWith('--out='))?.slice(6) ?? 'wip/bugs-gfc/census.json'
@@ -50,13 +45,8 @@ const legEnd = (line) => segPt(tourLeg(line).segments.at(-1))
 const lenOf = (segs) => segs.reduce((a, g) => a + Math.abs(g.s1 - g.s0), 0)
 
 for (const s of SEEDS) {
-    const seed = parseWorldSeed(s), t0 = Date.now()
-    const sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const t0 = Date.now()
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))

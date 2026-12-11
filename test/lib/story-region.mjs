@@ -33,18 +33,21 @@ let _shared = null
 export function shareRegions () { _shared ??= new Map() }
 
 // The road half: spawn, warm stream, validateArea (what camp-reach reads). Shared when shareRegions() was called.
-export function buildRoadRegion (s) {
-    if (_shared?.has(s)) return _shared.get(s)
+// The ONE copy of the story-region road build (QUAL-40 TEST-02): gates call this instead of re-typing it, so none
+// forgets wirePondNoGo (BUG-111). `radius` overrides the warm radius (never shared).
+export function buildRoadRegion (s, { radius } = {}) {
+    const share = !radius
+    if (share && _shared?.has(s)) return _shared.get(s)
     const seed = parseWorldSeed(s)
     const sp = spawnDecision(seed, P)
     const C = { x: sp.x, z: sp.z }
     const road = new RoadSystem(seed, P)
     wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
+    road.setRadius(radius ?? REGION_WARM_RADIUS_M)
     road.update(new THREE.Vector3(C.x, 0, C.z))
     const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
     const out = { seed, C, road, rep }
-    _shared?.set(s, out)
+    if (share) _shared?.set(s, out)
     return out
 }
 

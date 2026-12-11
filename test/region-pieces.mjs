@@ -23,18 +23,13 @@
 // the BUG-105 census's random seed whose planners' graph falls in 2 pieces AND strands 1.5 km.
 //
 // Heavy: routes a full 2800 m region per seed (~20 s each).
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
 import { buildGraphAdj, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const SPLITS = ['1222770136', '30', '31', '229165396']
 const CLEAN = ['6', '7']
@@ -58,15 +53,9 @@ function placePois (seed, road, C, nodes) {
 
 for (const s of [...SPLITS, ...CLEAN]) {
     if (ONLY && s !== ONLY) continue
-    const seed = parseWorldSeed(s), t0 = Date.now()
-    const sp = spawnDecision(seed, P)
-    const C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)   // BUG-111: the game's pond no-go, before the first stream
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
+    const t0 = Date.now()
     // Exactly what main.js validateRegion hands story mode.
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     console.log(`seed ${s}  spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)})  ${((Date.now() - t0) / 1000).toFixed(0)} s  · ` +
                 `${rep.components} piece${rep.components === 1 ? '' : 's'}` +
