@@ -285,7 +285,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS)
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 0, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 0, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -303,7 +303,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     projS = a.s + clamp(t, -2, l + 2)
     return ((p.x - a.x) * -dz + (p.z - a.z) * dx) / l   // (−dz, dx) is right of travel
   }
-  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0; brakeOn = false } }
+  const go = (s) => { if (state !== s) { state = s; stateT = 0; leg = 0; legs = 0; integ = 0; brakeOn = false; vTf = grF = null } }
   const giveUp = (why) => { trouble = why; go('stopped') }
   const muNow = () => {
     const m = car._tireMuScale
@@ -329,6 +329,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill). ff: a brake
   // pedal the plan's deceleration needs (driveStep, profiles only), on top of what the speed error asks for.
   const pedals = (vT, vF, gr, dt, ff = 0) => {
+    // BUG-324: the foot reads the plan's target speed and grade through a 0.4 s lag. Both are re-read from the 8 m stations
+    // every frame and jump as the stations slide along the path (±1.5 m/s, ±1 % frame to frame on a 13 % descent): more
+    // than any pedal hysteresis holds. A stop (vT < 0.3) is taken at once.
+    const k = Math.min(1, dt / 0.4)
+    vT = vTf = vTf === null || vT < 0.3 ? vT : vTf + (vT - vTf) * k
+    gr = grF = grF === null ? gr : grF + (gr - grF) * k
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
     const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
