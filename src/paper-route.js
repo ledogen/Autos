@@ -55,7 +55,7 @@ import { computePar, gradeRun, RANK_THRESHOLDS_DEFAULT } from './par.js'
 // The accuracy law is throw.js's, not restated here. It is one line of algebra and that is exactly
 // why it must have one home: a second copy is a second thing to keep in step with the gate.
 import { accuracyScore } from './throw.js'
-import { polyCumOf, routeLeftM, traceRow } from './mission.js'
+import { polyCumOf, routeLeftM, traceRow, samplePoly } from './mission.js'
 
 export const PAPER_PARAMS = {
     // (The deadline is not here: it is par × (1 + DEADLINE_SLACK.papers), the board's one rule for
@@ -790,13 +790,6 @@ export function* planTourJob (road, larry, allCust, want, region = null, margin 
     const stopsAt = []
 
     const segments = [], poly = []
-    const pushPoly = (cl, s0, s1) => {
-        const n = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 25))
-        for (let j = 0; j <= n; j++) {
-            const p = cl.pointAt(s0 + (s1 - s0) * (j / n))
-            poly.push({ x: p.x, z: p.z })
-        }
-    }
 
     // Turn each hop into an arc RANGE. A hop is either a whole edge between two real nodes, or a
     // stretch of a split edge with a spliced point at one or both ends.
@@ -833,7 +826,7 @@ export function* planTourJob (road, larry, allCust, want, region = null, margin 
             // not. The two flags say different things about the same point on purpose.
             stop: custKeys.delete(vk),
         })
-        pushPoly(ed.centerline, s0, s1)
+        samplePoly(ed.centerline, s0, s1, poly)
         if (segments.at(-1).stop) stopsAt.push({ n: segments.length, p: poly.length - 1, c: custAt.get(vk) })
     }
     if (!segments.length) return null
