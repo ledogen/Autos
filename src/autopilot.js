@@ -71,7 +71,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  never. The cut stops growing at K = 1.3 (60 m) and the corner budget at the skill's latMax (above): the soak's touge at
  *  0.88 μ and a 78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so past that pace
  *  buys cruise and braking (kBrake 0.80 μ at full pace; the Ranger's full pedal is ~0.98 g), not a tighter corner. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.55 }    // FEAT-386 'good'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
@@ -113,7 +113,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       const q = pts[end === 0 ? i : n - 1 - i], last = path[path.length - 1]
       const d = last ? hyp(last.x, last.z, q.x, q.z) : 0
       if (last && d < 0.5) continue   // where two edges join the junction point is held twice
-      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0 }
+      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0, e, ei: end === 0 ? i : n - 1 - i, ed: end }   // e/ei/ed: which edge point, driven which way (the soak prices par on them)
       if (mark) { Object.assign(p, mark); mark = null }
       path.push(p)
     }
@@ -197,7 +197,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     })
     for (let i = J.b.i + 1; i < ob.length; i++) {
       const q = ob[i], last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
-      if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd })
+      if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd, e: c.e, ei: c.end === 0 ? i : ob.length - 1 - i, ed: c.end })
     }
     cur = { e: c.e, end: c.end }
   }
