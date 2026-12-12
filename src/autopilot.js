@@ -75,7 +75,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  The LINE (DEC-690, DEC-681): `line` = the share of the road it will use, 0 up to pace 0.5, 1 from pace 0.8. At 0 it
  *  keeps its lane (the body right of the centreline, ≤ 1 m from the edge); at 1 the whole deck, the racing line. Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.55 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
@@ -332,7 +332,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const RT = 6.5, RELAX = 2
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
   const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
-  let lpLast = 0
+  let lpLast = 0, thRNow = 0, kNow = 0
   const kLine = (k, n) => k < 1 || k > n - 2 ? 0 : kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])
   const put = (k) => { sx[k] = cx[k] + nx[k] * sd[k]; sz[k] = cz[k] + nz[k] * sd[k] }
   const offAt = (n, s) => { let k = 1; while (k < n - 1 && ss[k] < s) k++; const a = k - 1; if (n < 2) return sd[0]; const t = clamp((s - ss[a]) / Math.max(0.1, ss[k] - ss[a]), 0, 1); return sd[a] + (sd[k] - sd[a]) * t }
@@ -629,6 +629,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const vrx = vs.velocity.x - r * bR * hz, vrz = vs.velocity.z + r * bR * hx       // its velocity, v + ω × (−bR·f)
     const thR = vF > 3 ? clamp(wrap(Math.atan2(vrx, vrz) - Math.atan2(hx, hz)), -0.6, 0.6) : 0
     const k = pursue({ x: rx, z: rz }, Math.atan2(hx, hz) + thR, L, off)
+    thRNow = thR; kNow = k
     return thR + Math.atan(car.wheelbase * k) + frontSlip(vF * vF * k)
   }
 
@@ -679,9 +680,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
       const sn = gr / Math.sqrt(1 + gr * gr), cs = 1 / Math.sqrt(1 + gr * gr)
       // the friction circle (FEAT-388): braking in a bend gets what the bend's lateral load leaves, √(1 − u²) of the budget
-      // at u of its lateral budget (it braked 0.6 g on top of 0.57 g into a junction's R 15 m line and spun off the deck)
-      const u = Math.min(1, sv[k + 1] * sv[k + 1] / (sr[k] * aLat * belief(ss[k])))
-      const aDec = Math.max(0.3, aBrk * belief(ss[k]) * cs + G * sn), aIn = Math.max(0.3, aBrk * belief(ss[k]) * cs * Math.sqrt(1 - u * u) + G * sn)
+      // at u of its lateral budget, u read at the speed a straight-line stop would allow here (the higher, so the safe
+      // side: it braked 0.6 g on top of 0.57 g into a junction's R 15 m line and spun off the deck)
+      const aDec = Math.max(0.3, aBrk * belief(ss[k]) * cs + G * sn)
+      const u = Math.min(1, (sv[k + 1] * sv[k + 1] + 2 * aDec * ds) / (sr[k] * aLat * belief(ss[k])))
+      const aIn = Math.max(0.3, aBrk * belief(ss[k]) * cs * Math.sqrt(1 - u * u) + G * sn)
       // sight distance: whatever the plan says, stop inside 90 m on this slope
       sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aIn * ds), Math.sqrt(2 * aDec * D.sight))
     }
@@ -709,10 +712,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
-      // From the braking point, not before; and once braking, on until the plan's need falls under 0.3 of the budget
+      // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
       // (BUG-324: a single 0.7 line was a bang-bang loop, the brake taking the need under it and letting go at ~2 Hz).
+      // FEAT-388: on at 0.45, not 0.7: the need of a station inside the half second is floored at 2·(vF − v), so 1–2 m/s
+      // over a bend's speed read 2–4 m/s², never 0.7 of a touge's 7 m/s², and it coasted into a junction's R 15 m line
+      // 2.5 m/s over (the speed loop alone brakes only past −0.4 m/s, −1.5 on a 7 % climb).
       const budget = Math.max(0.3, aBrk + gSin)
-      ffOn = aNeed > (ffOn ? 0.3 : 0.7) * budget
+      ffOn = aNeed > (ffOn ? 0.2 : 0.45) * budget
       if (ffOn) ff = clamp((aNeed - gSin) / aPedal, 0, 1)
     }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
@@ -726,7 +732,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     vTlast = vT
     pedals(vT, vF, grNow, dt, ff)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
-    ap.dbg = { vT, rNear, grade: grNow }
+    ap.dbg = { vT, rNear, grade: grNow, thR: thRNow, k: kNow }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.
