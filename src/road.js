@@ -5649,7 +5649,7 @@ export class RoadSystem {
                     const grade = _trunkGradeAt(T, iP)
                     let cleared = false
                     for (const RB of ladder) {
-                        const b = this._v2ProbeDeparture(side, iL, nAtStart, P, RB, grade)
+                        const b = this._v2ProbeDeparture(side, iL, nAtStart, P, RB)
                         if (!b) continue
                         const why = this._v2DepartureAccepts(b, T, P, grade)
                         const pick = { P, iL, RB, b, why }
@@ -5869,18 +5869,16 @@ export class RoadSystem {
      * BUG-326 (DEC-688): the junction deck's grade along a run leaving a ≥ 3-way node, rise per m in +arc direction. The
      * pad plane is a least-squares fit of its legs' first grades (_computePadPlane), so it is whatever its legs leave on:
      * every leg here leaves on ONE plane, the node's terrain slope clamped to roadJunctionPadMaxGrade, and the fit returns
-     * that plane. A pure fn of terrain at the node and the leg's own first 12.5 m, so both spellings and every window agree.
-     * `G` {gx, gz}: a promoted T's side road, whose deck is the trunk's own surface at P (_trunkGradeAt, unclamped as the
-     * promoted pad plane is, _computePadPlane).
+     * that plane. A pure fn of terrain at the node and the leg's own first 10 m, so both spellings and every window agree.
      */
-    _v2ApronGrade(pts, clArc, atStart, G = null) {
+    _v2ApronGrade(pts, clArc, atStart) {
         const n = pts.length, N = atStart ? pts[0] : pts[n - 1]
         let i = atStart ? 1 : n - 2
         while (atStart ? (i < n - 1 && clArc[i] < APRON_M) : (i > 0 && clArc[n - 1] - clArc[i] < APRON_M)) i += atStart ? 1 : -1
         const dx = pts[i].x - N.x, dz = pts[i].z - N.z, l = Math.hypot(dx, dz) || 1
-        const D = APRON_M, maxG = G ? Infinity : this._params.roadJunctionPadMaxGrade
-        const gx = G ? G.gx : (this._coarseH(N.x + D, N.z) - this._coarseH(N.x - D, N.z)) / (2 * D)
-        const gz = G ? G.gz : (this._coarseH(N.x, N.z + D) - this._coarseH(N.x, N.z - D)) / (2 * D)
+        const D = APRON_M, maxG = this._params.roadJunctionPadMaxGrade
+        let gx = (this._coarseH(N.x + D, N.z) - this._coarseH(N.x - D, N.z)) / (2 * D)
+        let gz = (this._coarseH(N.x, N.z + D) - this._coarseH(N.x, N.z - D)) / (2 * D)
         const m = Math.hypot(gx, gz), k = m > maxG ? (maxG > 0 ? maxG / m : 0) : 1
         const away = (gx * dx + gz * dz) * k / l
         return atStart ? away : -away
@@ -5928,8 +5926,8 @@ export class RoadSystem {
         // ≥ 3-way junction, _v2ApronEnds) holds its first station on the junction deck's grade (_v2ApronGrade), so the
         // ladder below picks a gentler line or the next rung instead of leaving the deck's recovery an unclimbable gap.
         let pin = opts.gA != null || opts.gB != null ? { gA: opts.gA, gB: opts.gB, pinM: opts.pinM } : null
-        const apG = (a, st) => a ? this._v2ApronGrade(pts, clArc, st, a === true ? null : a) : null
-        const apron = !pin && opts.apron ? { gA: apG(opts.apron[0], true), gB: apG(opts.apron[1], false), pinM: APRON_M } : null
+        const apron = !pin && opts.apron ? { gA: opts.apron[0] ? this._v2ApronGrade(pts, clArc, true) : null,
+            gB: opts.apron[1] ? this._v2ApronGrade(pts, clArc, false) : null, pinM: APRON_M } : null
         if (apron) pin = apron
         const solve = (o) => {
             if (pin) o = { ...o, ...pin }
@@ -6392,7 +6390,7 @@ export class RoadSystem {
                 // The planned rung first; the rest of the ladder only if this piece will not take it.
                 const r0 = Math.max(0, ladder.indexOf(fork.RB))
                 for (let r = r0; r < ladder.length; r++) {
-                    const built = this._v2BuildDeparture(side, c.iL, nAtStart, c.P, ladder[r], farY, c.grade)
+                    const built = this._v2BuildDeparture(side, c.iL, nAtStart, c.P, ladder[r], farY)
                     if (!built) continue
                     return ship(c, built, this._v2DepartureAccepts(built, c.T, c.P, c.grade))
                 }
@@ -6413,7 +6411,7 @@ export class RoadSystem {
             const c = ctxAt(v.forkPt.x, v.forkPt.z)
             if (!c.T) continue
             for (const RB of ladder) {
-                const built = this._v2BuildDeparture(side, c.iL, nAtStart, c.P, Math.max(RB, Rmin), farY, c.grade)
+                const built = this._v2BuildDeparture(side, c.iL, nAtStart, c.P, Math.max(RB, Rmin), farY)
                 if (!built) continue
                 const why = this._v2DepartureAccepts(built, c.T, c.P, c.grade)
                 if (!why) return ship(c, built, null)
@@ -6502,7 +6500,7 @@ export class RoadSystem {
                 // Same ruling as the node-anchored path: the tests rank, they do not veto.
                 let built = null, bestB = null, bestWhy = null
                 for (const RB of [4 * Rmin, 3 * Rmin, 2 * Rmin, Rmin]) {
-                    const b = this._v2BuildDeparture(side, iL, en.nAtStart, P, RB, farY, grade)
+                    const b = this._v2BuildDeparture(side, iL, en.nAtStart, P, RB, farY)
                     if (!b) continue
                     const why = this._v2DepartureAccepts(b, T, P, grade)
                     if (!why) { built = b; break }
@@ -6704,12 +6702,12 @@ export class RoadSystem {
     // leaves the probe, and _v2DepartureAccepts only writes its _score/_*Over fields, each before
     // reading it, so sharing one is invisible. The registered-network callers (_v2PromoteOne,
     // _v2PromoteMidSpan) ship what they build and keep building their own.
-    _v2ProbeDeparture(side, iL, nAtStart, P, RB, tg) {
+    _v2ProbeDeparture(side, iL, nAtStart, P, RB) {
         if (this._v2DepMemo?.rev !== this._networkRev) this._v2DepMemo = { rev: this._networkRev, map: new WeakMap() }
         let m = this._v2DepMemo.map.get(side.points)
         if (!m) this._v2DepMemo.map.set(side.points, (m = new Map()))
         return this._v2SolveMemo(m, `${iL}|${nAtStart}|${P.x}|${P.y}|${P.z}|${RB}`,
-            () => this._v2BuildDeparture(side, iL, nAtStart, P, RB, undefined, tg))
+            () => this._v2BuildDeparture(side, iL, nAtStart, P, RB))
     }
 
     /**
@@ -6738,7 +6736,7 @@ export class RoadSystem {
      * sqrt(2*g0*R) buys a chosen radius. R is set well above roadMinTurnRadius on purpose — a band
      * is road and may not be tighter than road (BUG-56 B5).
      */
-    _v2BuildDeparture(side, iL, nAtStart, P, RB, farY, tg = null) {
+    _v2BuildDeparture(side, iL, nAtStart, P, RB, farY) {
         const i0 = nAtStart ? iL : 0
         const i1 = nAtStart ? side.points.length - 1 : iL
         if (i1 - i0 < 3) return null
@@ -6800,12 +6798,9 @@ export class RoadSystem {
         // PIECE, whose far end is that other T — a deck, not a site, and _v2NodeHeight would put
         // it 6 m off (graph-topology's SURFACE-SMOOTH caught exactly that step).
         const inf0 = this._v2Infeasible || 0
-        // BUG-326 (DEC-688): both ends are aprons where they meet a deck: P on the trunk's grade `tg`, a ≥ 3-way far site
-        // on its pad's (_v2ApronGrade). A far end that is another T's deck (farY) keeps its height pin alone.
         const ends = nAtStart ? { yA: P.y } : { yB: P.y }
         if (farY !== undefined) { if (nAtStart) ends.yB = farY; else ends.yA = farY }
-        const far = farY === undefined && !!this._v2ApronEnds(side.cellA, side.cellB)?.[nAtStart ? 1 : 0]
-        if (tg || far) ends.apron = nAtStart ? [tg || false, far] : [far, tg || false]
+        else if (this._v2ApronEnds(side.cellA, side.cellB)?.[nAtStart ? 1 : 0]) ends.apron = nAtStart ? [false, true] : [true, false]   // BUG-326: the far end's deck
         // BUG-77: the solver answers on clArc; a run carrying offCurveSpans is READ on polyCum.
         const tunnelSpans = spansOnPolyCum(this._v2GradePts(pts, clArc, ends), clArc, polyCum)
         if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; return null }   // draped — try the next fork
@@ -7194,7 +7189,7 @@ export class RoadSystem {
             // The tests rank, they never veto: a T always beats no T (the mid-span path's ruling).
             let built = null, bestWhy = null
             for (const RB of [4 * Rmin, 3 * Rmin, 2 * Rmin, Rmin]) {
-                const b = this._v2BuildDeparture(S, en.iL, en.nAtStart, P, RB, farY, grade)
+                const b = this._v2BuildDeparture(S, en.iL, en.nAtStart, P, RB, farY)
                 if (!b) continue
                 const why = this._v2DepartureAccepts(b, W, P, grade)
                 if (!why) { built = b; bestWhy = null; break }
@@ -7315,7 +7310,7 @@ export class RoadSystem {
                 const farY = _isPromotedId(farCell) ? this._promoted.get(g.key(farCell))?.pos.y : undefined
                 let built = null, why = null
                 for (const RB of [4 * Rmin, 3 * Rmin, 2 * Rmin, Rmin]) {
-                    const b = this._v2BuildDeparture(S, iL, nAtStart, P, RB, farY, grade)
+                    const b = this._v2BuildDeparture(S, iL, nAtStart, P, RB, farY)
                     if (!b) continue
                     const w = this._v2DepartureAccepts(b, T, P, grade)
                     if (!w) { built = b; why = null; break }
