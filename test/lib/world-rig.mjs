@@ -16,7 +16,6 @@ import * as THREE from 'three'
 import { RoadSystem } from '../../src/road.js'
 import { RoadMeshSystem } from '../../src/road-mesh.js'
 import { TerrainSystem, CHUNK_SIZE, GRID_SAMPLES } from '../../src/terrain.js'
-import { WaterSystem } from '../../src/water.js'
 import { PoiSystem, POI_PARAMS, satSolid } from '../../src/poi.js'
 import { PropSystem } from '../../src/props/prop-system.js'
 import { createPhysicsEngine } from '../../src/physics-engine.js'
@@ -26,6 +25,7 @@ import { makeQueryContacts } from '../../src/world-contacts.js'
 import { FLORA_PARAMS } from '../../data/flora.js'
 import { DEFAULT_VEHICLE_MODEL } from '../../data/vehicle-models.js'
 import { makeTerrainHeadless } from './terrain-headless.mjs'
+import { wirePondNoGo } from './pond-no-go.mjs'
 
 const TER_RING = 1      // chunks of terrain collider around the truck (±1 → a 3×3, 192 m square: the chassis meets nothing farther)
 const ROAD_RING = 1     // road tiles likewise
@@ -36,12 +36,8 @@ const PROP_RING = 1     // the prop scatter's full ring (the game's near ring; t
  * @returns rig: { P, seed, road, water, terr, pois, props, engine, chassis, ctx, queryContacts, stream(x, z), dispose() }
  */
 export async function buildWorld (seed, P, vs, { center = { x: 0, z: 0 }, radius = 1500 } = {}) {
-  const { rawHeightWorld } = makeTerrainHeadless(seed, P, null)
-  const water = new WaterSystem(seed, P, rawHeightWorld)
   const road = new RoadSystem(seed, P)
-  road.setWaterNoGo((x, z) => water.isRoadNoGo(x, z), (a, b, c, d) => {
-    const o = []; for (const p of water.pondsNear(a, b, c, d)) o.push(p.floorX, p.floorZ, p.radius + p.skirt); return o
-  })
+  const water = wirePondNoGo(road, seed, P)
   road.setRadius(radius)
   road.update(new THREE.Vector3(center.x, 0, center.z))
 

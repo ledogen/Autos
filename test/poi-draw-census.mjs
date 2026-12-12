@@ -12,14 +12,13 @@
 // Not a gate. Needs a dev server: node test/poi-draw-census.mjs --port=8043 [--seeds=a,b,c] [--out=wip/bug-164]
 // Run under tools/chrome-slot.sh.
 import { writeFileSync, mkdirSync } from 'node:fs'
-import { launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { launchChrome, connect, sleep, until } from './lib/cdp.mjs'
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const PORT = +arg('port', 8043), CDP = +arg('cdp', 9351), OUT = arg('out', 'wip/bug-164')
 const SEEDS = arg('seeds', '1768572700,17535907,759313244').split(',').map(Number)   // playtest-bench's pinned random seeds
 const TAG = arg('tag', 'run')
 mkdirSync(OUT, { recursive: true })
-const until = async (fn, ms, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn().catch(() => null); if (v) return v; await sleep(every) } return null }
 
 const PAGE_INIT = String.raw`(() => {
   const r = window.__renderer(), scene = window.__terrain()._scene, grp = scene.getObjectByName('poi-markers')

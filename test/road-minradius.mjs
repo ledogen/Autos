@@ -3,7 +3,7 @@
 // not just on the sparse routed control polyline.
 //
 // THE GAP THIS CLOSES: arc-router.mjs proves the *routed* polyline is valid on synthetic routes;
-// the replay fold metric uses a ±4 m window that averages sub-meter kinks away; debugDumpNearestRun
+// the replay fold metric uses a ±4 m window that averages sub-meter kinks away; ribbon-carve.mjs dumpNearestRun
 // .minTurnRadius just echoes a param. NONE of them measure the dense centripetal-Catmull-Rom curve
 // the ribbon actually sweeps. This gate does: it concatenates each run's slice `samples` in arc
 // order (continuous across tile boundaries) and measures the min 3-point circumradius.

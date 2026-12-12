@@ -5,13 +5,16 @@
 // cmd() channel, Runtime.evaluate helper, event subscription (needed for Tracing.dataCollected),
 // Chrome trace capture, and scripted keyboard input.
 //
-// WebGL renders headless via --use-angle=metal on macOS (CDP_ANGLE overrides; CHROME_BIN the binary). Callers own the HTTP server prereq
-// (`npx serve .` on :8000 — file:// breaks ES modules). Not a gate — never run by `npm test`.
+// WebGL renders headless via --use-angle=metal on macOS (CDP_ANGLE overrides; CHROME_BIN the binary). The page needs an HTTP
+// server (file:// breaks ES modules): startVite() serves this checkout. Not a gate — never run by `npm test`.
+// The small helpers every browser script used to re-type (QUAL-40 TEST-03) live at the bottom: freePort, until, startVite,
+// jsOrThrow, screenshot. A new picture job imports them.
 
 import { writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
 
 // INFRA-07: both are env-overridable so the INFRA-01 Windows runner can point at its own Chrome and
 // use `CDP_ANGLE=d3d11`. Defaults are the macOS ones every existing script assumed.
@@ -190,4 +193,37 @@ export async function freezeProbe (client) {
     if (p) stack = 'JS was running; stack: ' + p.callFrames.slice(0, 8).map(f => `${f.functionName || '(anon)'} ${f.url.split('/').slice(-2).join('/')}:${f.location.lineNumber + 1}`).join(' < ')
   } catch (err) { stack = `debugger probe failed: ${err.message}` }
   return `  freeze probe (page ${url}): ${stack}`
+}
+
+// ── the shared script helpers (QUAL-40 TEST-03) ──────────────────────────────
+// A free TCP port, picked by the OS.
+export const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
+
+// Poll fn until it returns truthy (resolves with that value) or ms elapse (resolves null). A throw counts as not yet.
+export async function until (fn, ms, every = 250) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v } catch {} await sleep(every) }
+  return null
+}
+
+// Serve the checkout at `root` with its own Vite on `port`, killed when this process exits. Resolves once the page
+// answers; a Vite that never serves within `ms` ends the run (exit 1), as every script did by hand.
+export async function startVite (root, port, ms = 20000) {
+  const vite = spawn(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' })
+  process.on('exit', () => { try { vite.kill() } catch {} })
+  if (!await until(() => fetch(`http://localhost:${port}/`).then(r => r.ok, () => false), ms, 200)) { console.error(`FAIL: vite never served :${port}`); process.exit(1) }
+  return vite
+}
+
+// client.evalJS that throws on a page exception, naming the expression; resolves with the value.
+export async function jsOrThrow (client, expr) {
+  const r = await client.evalJS(expr)
+  if (r.err) throw new Error(`${r.err} in ${expr.slice(0, 80)}`)
+  return r.val
+}
+
+// A PNG of the page to `path`.
+export async function screenshot (client, path, { timeoutMs = 20000 } = {}) {
+  const s = await client.cmd('Page.captureScreenshot', { format: 'png' }, { timeoutMs })
+  writeFileSync(path, Buffer.from(s.result.data, 'base64'))
 }

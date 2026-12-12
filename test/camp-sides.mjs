@@ -14,14 +14,11 @@
 // Shade is off here (treesNear → 0: the tree scatter is not built headless); every other term is real.
 //
 //   node test/camp-sides.mjs [--seeds=10] [--spots=24]
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { WaterSystem } from '../src/water.js'
 import { CampSystem } from '../src/camp.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1]
 const NSEED = Number(arg('seeds') ?? 10), NSPOT = Number(arg('spots') ?? 24)   // INFRA-19: 32 → 10 seeds, still ≥ 200 spots for the floor below
@@ -37,11 +34,7 @@ const tot = { spots: 0, one: 0, two: 0, gained: 0, crossed: 0, msOne: 0, msTwo: 
 const t0 = Date.now()
 
 for (const seed of SEEDS) {
-    const sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(WARM_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
+    const { C, road } = buildRoadRegion(seed, { radius: WARM_M })
     const { rawHeightWorld } = makeTerrainHeadless(seed, P, null)
     const water = new WaterSystem(seed, P, rawHeightWorld)
     const k = water.k, wreach = k.streamWidth * Math.max(k.widthFlatScale ?? 1, 1) + k.streamBankWidth, R = 512

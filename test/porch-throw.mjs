@@ -19,17 +19,13 @@ THREE.DefaultLoadingManager.setURLModifier(u => u.startsWith('data:') ? u
   : 'data:application/octet-stream;base64,' + fs.readFileSync(new URL('../' + u, import.meta.url)).toString('base64'))
 const _warn = console.warn
 console.warn = (...a) => { const m = String(a[0]); if (!m.includes("'newsRoll' GLB load failed") && !m.startsWith('[poi]')) _warn(...a) }
-const { RoadSystem } = await import('../src/road.js')
 const { RANGER_PARAMS: P } = await import('../data/ranger.js')
 const { PROP_MODELS } = await import('../data/prop-models.js')
 const { WaterSystem } = await import('../src/water.js')
 const { PoiSystem, POI_PARAMS } = await import('../src/poi.js')
-const { validateArea, discArea } = await import('../src/world-validate.js')
-const { REGION_MARGIN } = await import('../src/mission.js')
-const { REGION_RADIUS_M, REGION_WARM_RADIUS_M } = await import('../src/story.js')
+const { REGION_RADIUS_M } = await import('../src/story.js')
 const { makeTerrainHeadless } = await import('./lib/terrain-headless.mjs')
-const { spawnDecision } = await import('./lib/spawn-decision.mjs')
-const { wirePondNoGo } = await import('./lib/pond-no-go.mjs')
+const { buildRoadRegion } = await import('./lib/story-region.mjs')
 const { createPhysicsEngine } = await import('../src/physics-engine.js')
 const { PoiPhysics } = await import('../src/terrain-physics.js')
 const { DebrisSystem } = await import('../src/debris.js')
@@ -40,12 +36,7 @@ let fail = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fail = 1 }
 const DT = 1 / 60, R = POI_PARAMS.poiHouseTargetR, SEED = 90
 
-const sp = spawnDecision(SEED, P), C = { x: sp.x, z: sp.z }
-const road = new RoadSystem(SEED, P)
-wirePondNoGo(road, SEED, P)
-road.setRadius(REGION_WARM_RADIUS_M)
-road.update(new THREE.Vector3(C.x, 0, C.z))
-const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+const { C, road, rep } = buildRoadRegion(SEED)
 const terrain = makeTerrainHeadless(SEED, P, road)
 const water = new WaterSystem(SEED, P, (x, z) => terrain.rawHeightWorld(x, z))
 const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terrain, getSeed: () => SEED, getParams: () => P })

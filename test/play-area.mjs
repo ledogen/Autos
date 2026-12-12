@@ -20,12 +20,87 @@
 // a wall split never refuses a seed, so it does not fail this bar either).
 // REPORTED: the grade histogram, the ladder rungs, and per-tile road length — a region with no
 // road in it is a region with no missions, which is worth seeing even though it is not a failure.
+// The square area and these reports live HERE, not in world-validate.js: the game builds only discs
+// and never read them (QUAL-40 ROAD-02).
 
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { parseWorldSeed } from '../src/seed.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { validateArea, gridArea, playAreaStreamRadius, STORY_TILE_M, STORY_GRID } from '../src/world-validate.js'
+import { validateArea } from '../src/world-validate.js'
+
+const STORY_TILE_M = 4000    // m — one tile of the gate's grid, square
+const STORY_GRID   = 3       // 3x3 tiles => 12 km x 12 km, 144 km2
+const HALF_EXTENT  = STORY_TILE_M * STORY_GRID / 2
+// The square as a validateArea area (see discArea in world-validate.js for the shape).
+const gridArea = {
+  pieceInset: 0,
+  within(c, inset) {
+    const h = Math.max(0, HALF_EXTENT - inset)
+    return (p) => Math.abs(p.x - c.x) <= h && Math.abs(p.z - c.z) <= h
+  },
+}
+
+// The runs with a point in the square — the same set validateArea counts.
+function areaRuns(road, c) {
+  const inArea = gridArea.within(c, 0), runs = []
+  for (const [, e] of road._network) {
+    if (!e.cellA || !e.cellB || !(e.points?.length > 1)) continue
+    if (e.points.some(inArea)) runs.push(e)
+  }
+  return runs
+}
+
+// Grade histogram, REPORT ONLY: |Δy| over a 20 m chord every 4 m of every run.
+function gradeReport(road, runs) {
+  const STEP = 4, HALF = 10
+  const g = { n: 0, over20: 0, over24: 0, over30: 0, worst: 0 }
+  for (const e of runs) {
+    const cum = e.polyCum, pts = e.points, L = cum[cum.length - 1]
+    const yAt = (s) => {
+      if (s <= 0) return pts[0].y
+      if (s >= L) return pts[pts.length - 1].y
+      let lo = 0, hi = cum.length - 1
+      while (lo + 1 < hi) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m }
+      const u = (s - cum[lo]) / Math.max(1e-9, cum[lo + 1] - cum[lo])
+      return pts[lo].y + (pts[lo + 1].y - pts[lo].y) * u
+    }
+    for (let s = 0; s <= L; s += STEP) {
+      const a = Math.max(0, s - HALF), b = Math.min(L, s + HALF)
+      if (b - a < 1e-6) continue
+      const gr = Math.abs(yAt(b) - yAt(a)) / (b - a)
+      g.n++
+      if (gr > 0.20) g.over20++
+      if (gr > 0.24) g.over24++
+      if (gr > 0.30) g.over30++
+      if (gr > g.worst) g.worst = gr
+    }
+  }
+  const rung = road._v2Rung || [0, 0, 0, 0], n = Math.max(1, g.n)
+  return { over20: g.over20 / n, over24: g.over24 / n, over30: g.over30 / n, worst: g.worst,
+           rungCap: rung[0], rungFine: rung[1], rungRelief: rung[2], rungCeiling: rung[3],
+           reroutes: road._v2Reroutes || 0 }
+}
+
+// Per-tile road km: a region with no road in it is a region with no missions.
+function tileReport(runs) {
+  const tiles = []
+  for (let tz = 0; tz < STORY_GRID; tz++) for (let tx = 0; tx < STORY_GRID; tx++) {
+    const cx = CENTRE.x + (tx - (STORY_GRID - 1) / 2) * STORY_TILE_M
+    const cz = CENTRE.z + (tz - (STORY_GRID - 1) / 2) * STORY_TILE_M
+    const h = STORY_TILE_M / 2
+    let km = 0
+    for (const e of runs) {
+      const cum = e.polyCum
+      for (let i = 1; i < e.points.length; i++) {
+        const p = e.points[i]
+        if (Math.abs(p.x - cx) <= h && Math.abs(p.z - cz) <= h) km += (cum[i] - cum[i - 1]) / 1000
+      }
+    }
+    tiles.push({ tx, tz, cx, cz, km })
+  }
+  return tiles
+}
 
 const argv = process.argv.slice(2)
 const VERBOSE = argv.includes('--verbose')
@@ -43,9 +118,12 @@ for (const seed of SEEDS) {
   if (ONLY && seed !== ONLY) continue
   const t0 = Date.now()
   const road = new RoadSystem(parseWorldSeed(seed), P)
-  road.setRadius(playAreaStreamRadius())
+  road.setRadius(HALF_EXTENT * Math.SQRT2)   // the square's circumradius
   road.update(new THREE.Vector3(CENTRE.x, 0, CENTRE.z))
-  const r = validateArea(road, CENTRE, gridArea(), P)
+  const r = validateArea(road, CENTRE, gridArea, P)
+  const runs = areaRuns(road, CENTRE)
+  r.grade = gradeReport(road, runs)
+  r.tiles = tileReport(runs)
   const secs = ((Date.now() - t0) / 1000).toFixed(0)
 
   const pc = (v) => `${(100 * v).toFixed(2)} %`

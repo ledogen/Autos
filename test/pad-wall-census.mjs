@@ -16,22 +16,18 @@
 //   node test/pad-wall-census.mjs --seeds=281831,768902 [--camps=12] [--out=file.jsonl] [--keep=dir] [--padToe=m]
 // --padToe / --padCut: EXPERIMENTS — the bench's toe cap (m) in place of roadMaxEmbankmentToe and its cut slope (H:V)
 // in place of roadCutSlope, pads only (the mesh check is skipped under either).
-import * as THREE from 'three'
 import { appendFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed, seedFor } from '../src/seed.js'
+import { seedFor } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { CampSystem, CAMP_PARAMS } from '../src/camp.js'
 import { padSd, PAD_RIM_HOLD } from '../src/road-carve.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { validateArea } from '../src/world-validate.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { TerrainSystem, CHUNK_SIZE, GRID_SAMPLES } from '../src/terrain.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=')[1]
 const SEEDS = (arg('seeds') || '281831').split(',')
@@ -63,14 +59,7 @@ function padW (q, sd, raw) {
 
 for (const s of SEEDS) {
     const t0 = Date.now()
-    const seed = parseWorldSeed(String(s))
-    const sp = spawnDecision(seed, P)
-    const C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const { seed, C, road, rep } = buildRoadRegion(String(s))
     const { rawHeightWorld } = makeTerrainHeadless(seed, P, null)
     const water = new WaterSystem(seed, P, rawHeightWorld)
     const k = water.k, wreach = k.streamWidth * Math.max(k.widthFlatScale ?? 1, 1) + k.streamBankWidth, R = 512

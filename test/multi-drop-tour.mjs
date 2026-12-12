@@ -11,23 +11,18 @@
 //
 //   node test/multi-drop-tour.mjs                 the gate
 //   node test/multi-drop-tour.mjs --census=20     the census over N RANDOM seeds (drops, tour km, par, pay; vs greedy)
-import * as THREE from 'three'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { OfferBoard } from '../src/offer-board.js'
-import { validateArea, discArea } from '../src/world-validate.js'
 import { MissionSystem, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { planTourJob, roadOrigin, RR_PARAMS } from '../src/paper-route.js'
 import { computePar } from '../src/par.js'
-import { basePay, splitPayout, regionTier } from '../src/economy.js'
+import { basePay, splitPayout } from '../src/economy.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const census = Number(process.argv.find(a => a.startsWith('--census='))?.slice(9) ?? 0)
 const SEEDS = census ? Array.from({ length: census }, () => String((Math.random() * 2 ** 32) >>> 0)) : ['3200351065', '6']
@@ -38,12 +33,7 @@ const lenOf = (segs) => segs.reduce((a, g) => a + Math.abs(g.s1 - g.s0), 0)
 const perms = (a) => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]))
 
 function world (s) {
-    const seed = parseWorldSeed(s), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))
@@ -70,7 +60,7 @@ for (const s of SEEDS) {
     const car = { x: 0, z: 0, speed: 0 }
     let settles = 0
     const mk = () => new MissionSystem({ getRoad: () => W.road, getCar: () => car, getSeed: () => W.seed, getRegion: () => W.region,
-        getTerms: () => ({ day: 1, dayTier: 1, payTier: regionTier(1), thresholds: undefined }),
+        getTerms: () => ({ day: 1, dayTier: 1, payTier: 1, thresholds: undefined }),
         teleport () {}, setMapOpen () {}, onChange () {}, onSettle: () => { settles++; return null } })
     const ms = mk(), old = mk()
     old._tourOf = () => null   // the order before FEAT-291: greedy nearest-next from the giver (joinLegs)
@@ -100,7 +90,7 @@ for (const s of SEEDS) {
         const best = stops.every(Boolean) ? bruteM(W, giver, stops) : tourM
         if (!(Math.abs(tourM - best) <= 1)) bad.brute.push(`${o.id} ${tourM.toFixed(0)} vs ${best.toFixed(0)}`)
         if (Math.abs(m.par - computePar(m.segments).time) > 1e-9) bad.par.push(o.id)
-        const tier = regionTier(1), mult = m.payMult ?? 1
+        const tier = 1, mult = m.payMult ?? 1
         rows.push({ seed: s, offer: o.id, thing: sp.thingId, drops: m.stopIds.length, tourKm: tourM / 1000, greedyKm: greedyM / 1000,
                     parMin: m.par / 60, greedyParMin: (g?.par ?? NaN) / 60, base: basePay(m.par, tier, mult), atPar: splitPayout(m.par, 1, tier, mult).total ?? null,
                     deadlineH: board.deadlineH(o, m.par) })

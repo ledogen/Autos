@@ -91,8 +91,55 @@ const DRAG_PIVOT_FULL = 0.6               // rad of total drag at which the pivo
                                            // from the front-left wheel to BED_PIVOT
 const BED_PIVOT = new THREE.Vector3(0, 0.2, 1.0)   // body-local: between the cab and the bed, so an
                                                     // orbit keeps the whole truck and its load in frame
-// DEC-641: the menu world's camera (src/main.js _menuShow) orbits with these same constants, so the two cannot drift.
-export const MENU_ORBIT = { PARALLAX, DRAG_RAD_PER_PX, STICK_RAD_PER_S, DRAG_ELEV_MIN, DRAG_ELEV_MAX, DRAG_PIVOT_FULL, BED_PIVOT }
+
+const _orbOff = new THREE.Vector3(), _orbUp = new THREE.Vector3(0, 1, 0), _orbPivot = new THREE.Vector3(), _orbBed = new THREE.Vector3()
+const _orbOnUi = e => e.target?.closest?.('button, input, select, textarea, a, label, #mm-settings-panel')
+
+/**
+ * QUAL-40 MAIN-03: the ONE menu camera (DEC-640/641), shared by the stage and the menu world's show
+ * (src/main.js `_menuShow`). Owns the drag state and its five window listeners; `isOn()` says whether the
+ * show it serves is on screen (pointer-down and double-click are ignored otherwise). Yaw is unbounded,
+ * elevation clamped, the drag unsmoothed; `reset()` puts the shot back (double-click, every return).
+ */
+export function createMenuOrbit (isOn) {
+  const o = { yaw: 0, pitch: 0, down: false, x: 0, y: 0, mx: 0, my: 0, mxS: 0, myS: 0 }
+  const end = () => { o.down = false; document.body.classList.remove('stage-dragging') }
+  window.addEventListener('pointerdown', e => {
+    if (!isOn() || e.button !== 0 || _orbOnUi(e)) return
+    o.down = true; o.x = e.clientX; o.y = e.clientY; document.body.classList.add('stage-dragging')
+  })
+  window.addEventListener('pointermove', e => {
+    o.mx = (e.clientX / window.innerWidth) * 2 - 1; o.my = (e.clientY / window.innerHeight) * 2 - 1   // -1..1 across the viewport
+    if (!o.down) return
+    o.yaw -= (e.clientX - o.x) * DRAG_RAD_PER_PX; o.pitch += (e.clientY - o.y) * DRAG_RAD_PER_PX
+    o.x = e.clientX; o.y = e.clientY
+  })
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end)
+  window.addEventListener('dblclick', e => { if (isOn() && !_orbOnUi(e)) { o.yaw = 0; o.pitch = 0 } })
+  /** Drag released and the shot back at rest (a return to the menu). */
+  o.reset = () => { end(); o.yaw = 0; o.pitch = 0 }
+  /**
+   * Orbit `camera` about `target` (offset eye - target, ~6.8 m), then the cursor parallax (+-5 deg, EMA) and the pad's
+   * right stick (BUG-109). At zero drag the pivot is `target`; as the drag grows it slides to BED_PIVOT in the truck's
+   * CURRENT pose (pos, quat), so orbiting round shows the bed instead of swinging it out of frame.
+   */
+  o.update = (camera, eye, target, pos, quat, dt) => {
+    const k = Math.min(1, dt * 4)   // ~250 ms EMA: follows the cursor without snapping to it
+    o.mxS += (o.mx - o.mxS) * k; o.myS += (o.my - o.myS) * k
+    o.yaw -= pad.lookX * STICK_RAD_PER_S * dt; o.pitch += pad.lookY * STICK_RAD_PER_S * dt
+    _orbOff.copy(eye).sub(target)
+    const elev0 = Math.asin(_orbOff.y / _orbOff.length())   // the drag is clamped in elevation terms, the parallax rides on top
+    o.pitch = Math.min(DRAG_ELEV_MAX - elev0, Math.max(DRAG_ELEV_MIN - elev0, o.pitch))
+    _orbOff.applyAxisAngle(_orbUp, o.yaw + o.mxS * PARALLAX)
+    _orbOff.applyAxisAngle(_orbBed.copy(_orbOff).cross(_orbUp).normalize(), o.pitch - o.myS * PARALLAX)
+    const w = Math.min(1, (Math.abs(o.yaw) + Math.abs(o.pitch)) / DRAG_PIVOT_FULL)   // the pivot's slide to the bed
+    _orbBed.copy(BED_PIVOT).applyQuaternion(quat).add(pos)
+    _orbPivot.copy(target).lerp(_orbBed, w)
+    camera.position.copy(_orbPivot).add(_orbOff)
+    camera.lookAt(_orbPivot)
+  }
+  return o
+}
 
 // The bed the rocks drop into is the ranger spec's open-bed collider (data/vehicle-models.js,
 // `bed`) — the same well the world truck carries, lined up with the bed the player can SEE.
@@ -102,6 +149,13 @@ const RANGER_BED = DEFAULT_VEHICLE_MODEL.bed
 // would spend the stall twice. Cap the steps and DROP the remainder — the scene briefly runs in
 // slow motion, which looks like a heavy truck and not like a stutter.
 const MAX_STEPS_PER_FRAME = 4
+
+/** The catch-up loop (stage and menu-world show): owed time `acc + dt` in PHYSICS_DT steps, at most 4, the rest dropped. Returns the new `acc`. */
+export function showSteps (acc, dt, step) {
+  acc += dt
+  for (let n = 0; acc >= PHYSICS_DT && n < MAX_STEPS_PER_FRAME; n++) { step(); acc -= PHYSICS_DT }
+  return acc >= PHYSICS_DT ? 0 : acc
+}
 
 // ── Palette (ART-STYLE.md: flat colors, no textures, faceted, desaturated nature) ───────────────
 // Everything is paper (DEC-635, DEC-637): the truck stands on a sheet, not in a black void. The
@@ -211,47 +265,8 @@ export class MenuStage {
     this._last = 0
     this._painted = false
 
-    // Cursor parallax, smoothed. -1..1 across the viewport; EMA so a flick does not snap the camera.
-    this._mx = 0; this._my = 0
-    this._mxS = 0; this._myS = 0
-    this._onMouse = (e) => {
-      this._mx = (e.clientX / window.innerWidth) * 2 - 1
-      this._my = (e.clientY / window.innerHeight) * 2 - 1
-    }
-    window.addEventListener('pointermove', this._onMouse)
-
-    // Click-drag orbit (owner, 2026-09-29: "so I can watch the rocks drop into the bed"). Yaw is
-    // unbounded, elevation clamped. The drag is not smoothed — the camera should stay under the
-    // pointer — only the parallax on top of it is. Double-click puts the shot back.
-    this._dragYaw = 0; this._dragPitch = 0
-    this._dragging = false
-    this._dragX = 0; this._dragY = 0
-    const onUi = e => e.target?.closest?.('button, input, select, textarea, a, label, #mm-settings-panel')
-    this._onDown = (e) => {
-      if (!this._active || e.button !== 0 || onUi(e)) return
-      this._dragging = true
-      this._dragX = e.clientX; this._dragY = e.clientY
-      document.body.classList.add('stage-dragging')
-    }
-    this._onDrag = (e) => {
-      if (!this._dragging) return
-      this._dragYaw -= (e.clientX - this._dragX) * DRAG_RAD_PER_PX
-      this._dragPitch += (e.clientY - this._dragY) * DRAG_RAD_PER_PX
-      this._dragX = e.clientX; this._dragY = e.clientY
-    }
-    this._onUp = () => {
-      this._dragging = false
-      document.body.classList.remove('stage-dragging')
-    }
-    this._onDbl = (e) => {
-      if (!this._active || onUi(e)) return
-      this._dragYaw = 0; this._dragPitch = 0
-    }
-    window.addEventListener('pointerdown', this._onDown)
-    window.addEventListener('pointermove', this._onDrag)
-    window.addEventListener('pointerup', this._onUp)
-    window.addEventListener('pointercancel', this._onUp)
-    window.addEventListener('dblclick', this._onDbl)
+    // Cursor parallax + click-drag orbit (owner, 2026-09-29: "so I can watch the rocks drop into the bed"): createMenuOrbit.
+    this._orbit = createMenuOrbit(() => this._active)
 
     this.scene = new THREE.Scene()
     this.scene.background = new THREE.Color(COL_PAPER)
@@ -267,13 +282,7 @@ export class MenuStage {
 
     this._camTarget = new THREE.Vector3()
     this._camBase = new THREE.Vector3()
-    this._camOff = new THREE.Vector3()
-    this._qYaw = new THREE.Quaternion()
-    this._qPitch = new THREE.Quaternion()
     this._axisY = new THREE.Vector3(0, 1, 0)
-    this._axisRight = new THREE.Vector3()
-    this._pivot = new THREE.Vector3()
-    this._bedPivot = new THREE.Vector3()
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────────────────────────
@@ -442,7 +451,6 @@ export class MenuStage {
       .addScaledVector(fwd, MENU_CAM.ahead)
       .addScaledVector(left, MENU_CAM.aside)
       .add(new THREE.Vector3(0, MENU_CAM.up, 0))
-    this._camOff.copy(this._camBase).sub(this._camTarget)
     // Key light aimed at the shot, so the tight shadow frustum is spent where it is seen.
     this._key.target.position.copy(this._camTarget)
     this._key.position.copy(this._camTarget).add(new THREE.Vector3(6, 7, -5))
@@ -461,7 +469,7 @@ export class MenuStage {
   setActive (on) {
     if (on === this._active) return
     this._active = on
-    if (on) { this.reset(); this._dragYaw = 0; this._dragPitch = 0 }   // BUG-109: back to the resting shot on every return
+    if (on) { this.reset(); this._orbit.reset() }   // BUG-109: back to the resting shot on every return
   }
 
   /** Menu up: the picture sits right of the menu type. Menu gone (a load): it eases back to center
@@ -511,18 +519,13 @@ export class MenuStage {
       this.camera.filmOffset = Math.abs(target - lens) < 0.01 ? target : lens + (target - lens) * k
       this.camera.updateProjectionMatrix()
     }
-    this._acc += dt
-    let n = 0
-    while (this._acc >= PHYSICS_DT && n < MAX_STEPS_PER_FRAME) {
-      // No pre-roll any more: the rock is part of the ground, built once and already there, so the
-      // truck can be released on the first step.
+    // No pre-roll any more: the rock is part of the ground, built once and already there, so the
+    // truck can be released on the first step.
+    this._acc = showSteps(this._acc, dt, () => {
       stepPhysics(this._vs, STAGE_PARAMS, PHYSICS_DT, this._queryContacts, this._ctx)
       this._simT += PHYSICS_DT
-      this._acc -= PHYSICS_DT
-      n++
       this._maybeDropRock()
-    }
-    if (this._acc >= PHYSICS_DT) this._acc = 0   // see MAX_STEPS_PER_FRAME: drop the debt, don't pay it
+    })
 
     this._model.syncMeshesToState(this._vs)
     this._debris.update()
@@ -548,31 +551,7 @@ export class MenuStage {
    * bed instead of swinging it out of frame. The offset keeps the shot's length (~6.8 m).
    */
   _updateCamera (dt) {
-    const k = Math.min(1, dt * 4)          // ~250 ms EMA: follows the cursor without snapping to it
-    this._mxS += (this._mx - this._mxS) * k
-    this._myS += (this._my - this._myS) * k
-
-    // BUG-109: the pad's right stick orbits like a drag (stick right = drag right), at a fixed rate.
-    this._dragYaw -= pad.lookX * STICK_RAD_PER_S * dt
-    this._dragPitch += pad.lookY * STICK_RAD_PER_S * dt
-    this._camOff.copy(this._camBase).sub(this._camTarget)
-    // Clamp the drag in elevation terms: the shot's own elevation plus the drag stays in range.
-    const elev0 = Math.asin(this._camOff.y / this._camOff.length())
-    this._dragPitch = Math.min(DRAG_ELEV_MAX - elev0, Math.max(DRAG_ELEV_MIN - elev0, this._dragPitch))
-    const yaw = this._dragYaw + this._mxS * PARALLAX
-    const pitch = this._dragPitch - this._myS * PARALLAX
-    this._qYaw.setFromAxisAngle(this._axisY, yaw)
-    this._camOff.applyQuaternion(this._qYaw)
-    this._axisRight.copy(this._camOff).cross(this._axisY).normalize()
-    this._qPitch.setFromAxisAngle(this._axisRight, pitch)
-    this._camOff.applyQuaternion(this._qPitch)
-
-    const w = Math.min(1, (Math.abs(this._dragYaw) + Math.abs(this._dragPitch)) / DRAG_PIVOT_FULL)
-    this._bedPivot.copy(BED_PIVOT).applyQuaternion(this._vs.quaternion).add(this._vs.position)
-    this._pivot.copy(this._camTarget).lerp(this._bedPivot, w)
-
-    this.camera.position.copy(this._pivot).add(this._camOff)
-    this.camera.lookAt(this._pivot)
+    this._orbit.update(this.camera, this._camBase, this._camTarget, this._vs.position, this._vs.quaternion, dt)
   }
 
   render (renderer) {

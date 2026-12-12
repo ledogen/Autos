@@ -8,11 +8,9 @@
 //   node test/shader-warm-check.mjs [--seed=<n>] [--headed] [--out=<dir>] [--pois=12] [--tunnels=6]
 // Output: <out>/shader-warm-<seed>.json (default out: ../CarGame/wip/perf-50/shader-warm, or wip/perf-50/shader-warm).
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHROME, launchChrome, connect, sleep } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freePort, startVite } from './lib/cdp.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
@@ -22,12 +20,9 @@ const OUT = arg('out', join(existsSync(MAIN_WIP) ? MAIN_WIP : join(ROOT, 'wip'),
 const N_POI = +arg('pois', 12), N_TUN = +arg('tunnels', 6)
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 
-const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const [HTTP, CDP] = [await freePort(), await freePort()]
-const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(HTTP), '--strictPort'], { cwd: ROOT, stdio: 'ignore' })
-process.on('exit', () => { try { vite.kill() } catch {} })
 async function until (fn, ms, every = 200) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn(); if (v) return v; await sleep(every) } return null }
-if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => false), 20000)) { console.error('FAIL: vite never served'); process.exit(1) }
+await startVite(ROOT, HTTP)
 
 launchChrome('about:blank', { port: CDP, headed: process.argv.includes('--headed') })
 const client = await connect({ port: CDP, cmdTimeoutMs: 120000 })

@@ -31,14 +31,11 @@ const SEEDS = Array.from({ length: N }, () => Math.floor(rnd() * 4294967296)).fi
 
 
 async function dump () {
-    const THREE = await import('three')
     const { RoadSystem } = await import('../src/road.js')
-    const { RANGER_PARAMS: P } = await import('../data/ranger.js')
-    const { validateArea, discArea } = await import('../src/world-validate.js')
     const { REGION_MARGIN } = await import('../src/mission.js')
-    const { REGION_RADIUS_M, REGION_WARM_RADIUS_M } = await import('../src/story.js')
+    const { REGION_RADIUS_M } = await import('../src/story.js')
     const { spawnDecision } = await import('./lib/spawn-decision.mjs')
-    const { wirePondNoGo } = await import('./lib/pond-no-go.mjs')
+    const { buildRoadRegion } = await import('./lib/story-region.mjs')
     const { CampSystem: Camp } = await import(arg('camp') ?? '../src/camp.js')
     const [part, parts] = (arg('part') ?? '0/1').split('/').map(Number)
     fs.mkdirSync(DIR, { recursive: true })
@@ -48,12 +45,7 @@ async function dump () {
         if (fs.existsSync(file)) continue
         const t0 = Date.now()
         try {
-            const sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-            const road = new RoadSystem(seed, P)
-            wirePondNoGo(road, seed, P)
-            road.setRadius(REGION_WARM_RADIUS_M)
-            road.update(new THREE.Vector3(C.x, 0, C.z))
-            const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+            const { C, road, rep } = buildRoadRegion(seed)
             const wall = REGION_RADIUS_M - REGION_MARGIN
             const inWall = (p) => Math.hypot(p.x - C.x, p.z - C.z) <= wall
             const g = road.networkGraph(), nodes = {}, edges = [], runs = {}

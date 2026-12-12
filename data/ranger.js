@@ -598,14 +598,6 @@ export const RANGER_PARAMS = {
   roadMergeBand: 24,
 
 
-  // roadJunctionFootprints: render the flat pad mesh at AT_GRADE crossings (FEAT-07 Step 2). Now ON: the
-  // pad sits coplanar with the two strands the mid-span flatten eased to node.nodeY, so the crossing reads
-  // as one paved intersection (mesh == the flattened collision surface). The old 296 ms stall is gone —
-  // _detectJunctions() is the bounded, once-per-build, identity-cached crossing classifier (warmed by
-  // _streamNetwork), so the per-tile build is a cache hit. Only AT_GRADE nodes get a pad (NEAR_PARALLEL =
-  // glancing graze — no pad). Set false to hide the pads.
-  roadJunctionFootprints: true,
-
   // QUAL-10/11 "cut-back-and-weld" junctions (buildJunctionFootprint + _detectNodeJunctions): the swept
   // ribbons are TRIMMED back from each graph node and a GRADED pad drops into the cleared room. QUAL-11:
   // the pad boundary is welded to each leg's real ribbon end cross-section and adjacent legs join with

@@ -27,21 +27,16 @@ import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { RoadSystem } from '../src/road.js'
 import { PoiSystem } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { REGION_MARGIN } from '../src/mission.js'
-import { REGION_WARM_RADIUS_M } from '../src/story.js'
 import { spawnDecision } from './lib/spawn-decision.mjs'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const T_DEG = +(process.env.T_DEG ?? 12), EW_N = +(process.env.EW_N ?? 40), NAT_N = +(process.env.NAT_N ?? 12)
 const S = 64, REACH = 50   // earthwork reach from a centerline (FEAT-77 foot 18 m + DEEP_BANK_TOE_EXTRA 18 m, plus slack)
 
 // The player's story region, built as test/lib/story-region.mjs builds it (spawn → region road → POIs on its pads).
 export function buildWorld (s) {
-  const seed = parseWorldSeed(s), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-  const road = new RoadSystem(seed, P)
-  wirePondNoGo(road, seed, P); road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
-  const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+  const { seed, C, road, rep } = buildRoadRegion(s)
   const terrain = makeTerrainHeadless(seed, P, road)
   const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))
   const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terrain, getSeed: () => seed, getParams: () => P })

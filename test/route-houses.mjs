@@ -9,20 +9,15 @@
 //   · the house pads leave the road deck bit-identical (FEAT-46: a pad has no authority inside the road)
 //   · deterministic: a rebuild on the same world (the house pads already carved) gives the identical houses
 // Census per seed: stops, houses by model, fallbacks. Heavy: 12 routed worlds. HOUSE_SEEDS=a,b,c overrides the set.
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { padSd } from '../src/road-carve.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { validateArea } from '../src/world-validate.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -33,13 +28,7 @@ const SEEDS = (process.env.HOUSE_SEEDS ?? '2557780911,90,3200351065,11,222,3333,
 const edgeLat = (P.roadHalfWidth ?? 5) + (P.roadShoulderWidth ?? 2.5)
 
 function world (s) {
-    const seed = parseWorldSeed(s)
-    const sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))
     const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terrain, getSeed: () => seed, getParams: () => P })

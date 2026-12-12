@@ -8,20 +8,15 @@
 // card does (planTour over every customer, N of them).
 //
 // Heavy: one 2800 m region (~20–60 s).
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { validateArea } from '../src/world-validate.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { planTour, customersForTier, PAPER_PARAMS } from '../src/paper-route.js'
 import { SCENARIOS } from '../data/scenarios.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -32,12 +27,7 @@ const check = (label, ok, detail = '') => {
 const papers = SCENARIOS.filter((s) => s.kind === 'paper')
 check('there is a paper scenario to check', papers.length > 0)
 for (const def of papers) {
-    const seed = parseWorldSeed(def.seed), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const { seed, C, road, rep } = buildRoadRegion(def.seed)
     console.log(`${def.id} (seed ${def.seed})  spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)})`)
     check('the world is playable', rep.playable)
     const terrain = makeTerrainHeadless(seed, P, road)

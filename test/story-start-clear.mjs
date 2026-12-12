@@ -25,23 +25,17 @@
 // Seeds: the report's shape, 1701194613 (the old seat on her propane tank), 1 and 1780111592, plus two RANDOM seeds
 // per run, printed so a miss replays. No default seed: seed 6 is not in the sample.
 // Heavy: builds a full story region per seed (~25 s each).
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { PROP_MODELS } from '../data/prop-models.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { TerrainSystem } from '../src/terrain.js'
 import { PoiSystem, POI_PARAMS, satSolid, startSeat, dropZoneWorld } from '../src/poi.js'
 import { scatterChunk } from '../src/props/prop-scatter.js'
 import { buildPalette, blobRadii } from '../src/props/prop-palette.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -87,10 +81,7 @@ function poiSolids (poi) {
 }
 
 function region (s) {
-  const seed = parseWorldSeed(s), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-  const road = new RoadSystem(seed, P); wirePondNoGo(road, seed, P)
-  road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
-  const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+  const { seed, C, road, rep } = buildRoadRegion(s)
   const terr = makeTerrainHeadless(seed, P, road), water = new WaterSystem(seed, P, (x, z) => terr.rawHeightWorld(x, z))
   const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terr, getSeed: () => seed, getParams: () => P })
   poi.build(C, REGION_RADIUS_M, rep.mainNodes)

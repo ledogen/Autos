@@ -478,3 +478,40 @@ Open: how to keep it "not too annoying on replays" if the roguelike stays (a one
 version on later runs?). Touches SM-INV-11 (authored beats only at threshold moments, staged in-world), the doze
 visitations, the Roamer, and the spirits (`spirits-and-pacts.md`). Whether the roguelike stays at all is DESIGN.md
 Open question 11.
+
+## Post-alpha: little wins and triumphs, a mini-boss every hour (owner, 2026-12-11)
+
+**Post-alpha, not now.** The loop today is "drive and drive and drive fast under spicy situations, constantly." The owner
+wants it broken up with other kinds of play, and wants the game to morph toward **little wins and triumphs**.
+
+**Change of pace — slow technical driving.** Rocky sections (which the game does not do well yet), a mix of surfaces, dirt
+driving, a badly rutted-out road, a water crossing. Fishing (FEAT-37) may help break the loop too.
+
+**The roguelike formula: many small bosses leading to a big one.** Today's plan is about one scripted mission per region
+across 3–5 regions, but a playthrough is already ~4 hours. The owner would rather have **a boss about every hour**, the
+"optimal fun formula", so the player gets the sense of succeeding at bigger endeavours more often.
+
+**Mini-bosses as bespoke one-offs**, missions that feel like set pieces:
+- tow someone out of a ditch
+- tow a trailer
+- crawl a rutted or rocky road slowly
+- a water crossing
+
+**Randomly drawn mini-bosses.** Which mini-boss a run gets is rolled, so some playthroughs carry that extra modifier, and
+certain strengths (build, parts, kit) play better against certain mini-bosses.
+
+Touches: the arc trial's three-part arc and boss (FEAT-325/326), the region ladder (DEC-053), MILESTONES.md § Release
+cuts (beta = 3–5 regions), missions.md, DESIGN.md Open question 11 (does the roguelike stay), terrain/surface work.
+
+## Post-alpha: clients comment on the truck's condition (owner, 2026-12-11)
+
+**Post-alpha.** Clients say something about the state of Billy's truck. Two sources:
+- **The region.** In region 1 a client might mention, offhand, that you'll need good tires to drive well in region 2.
+- **Specific components.** Old or low-condition tires draw a remark that they look unsafe, or that you should really
+  replace them. The same works for any part with a condition.
+
+Purpose: steer newer players toward the recommended upgrades, and give the world more atmosphere.
+
+Touches: the chat pane with no dialogue options (DEC-038), authored lines (DEC-108, FEAT-148, data/dialogue.js), part
+wear and condition (items.md parts), the region ladder (DEC-053), SM-INV-11 (authored talk vs. the emergent world-story).
+Fits the little-wins direction above.

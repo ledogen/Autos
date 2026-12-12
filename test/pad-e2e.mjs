@@ -12,30 +12,23 @@
 // after an edit Vite serves it as /src/gamepad.js?t=…, and a bare import would load a SECOND
 // instance — whose own poll loop then double-fires every button.
 import { existsSync } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHROME, launchChrome, connect, sleep, keyEvent } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, keyEvent, freePort, startVite, jsOrThrow } from './lib/cdp.mjs'
 import { optimalSlipAngle, turnForceStick } from '../src/tire.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
-const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const given = process.argv.find(a => a.startsWith('--port='))?.slice(7)
 const PORT = given ?? await freePort()
 const CDP = await freePort()
-if (!given) {
-  const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-  const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore' })
-  process.on('exit', () => { try { vite.kill() } catch {} })
-}
+if (!given) await startVite(dirname(dirname(fileURLToPath(import.meta.url))), PORT)
 const { cleanup } = launchChrome('about:blank', { port: CDP, headed: process.argv.includes('--headed') })
 await sleep(1500)
 const c = await connect({ port: CDP })
 const errs = []
 c.on('Runtime.exceptionThrown', (e) => errs.push(e.exceptionDetails.exception?.description))
 c.on('Runtime.consoleAPICalled', (e) => e.type === 'error' && errs.push(e.args.map(a => a.value).join(' ')))
-const js = async (e) => { const r = await c.evalJS(e); if (r.err) throw new Error(r.err); return r.val }
+const js = e => jsOrThrow(c, e)
 let fails = 0
 const check = (ok, msg) => { console.log(ok ? '  ok  ' : '  FAIL', msg); if (!ok) fails++ }
 await c.cmd('Page.navigate', { url: `http://localhost:${PORT}/index.html?nomenu=1&seed=6` })
