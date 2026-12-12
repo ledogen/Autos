@@ -502,3 +502,16 @@ certain strengths (build, parts, kit) play better against certain mini-bosses.
 
 Touches: the arc trial's three-part arc and boss (FEAT-325/326), the region ladder (DEC-053), MILESTONES.md § Release
 cuts (beta = 3–5 regions), missions.md, DESIGN.md Open question 11 (does the roguelike stay), terrain/surface work.
+
+## Post-alpha: clients comment on the truck's condition (owner, 2026-12-11)
+
+**Post-alpha.** Clients say something about the state of Billy's truck. Two sources:
+- **The region.** In region 1 a client might mention, offhand, that you'll need good tires to drive well in region 2.
+- **Specific components.** Old or low-condition tires draw a remark that they look unsafe, or that you should really
+  replace them. The same works for any part with a condition.
+
+Purpose: steer newer players toward the recommended upgrades, and give the world more atmosphere.
+
+Touches: the chat pane with no dialogue options (DEC-038), authored lines (DEC-108, FEAT-148, data/dialogue.js), part
+wear and condition (items.md parts), the region ladder (DEC-053), SM-INV-11 (authored talk vs. the emergent world-story).
+Fits the little-wins direction above.
