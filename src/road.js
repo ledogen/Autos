@@ -123,6 +123,7 @@ const JN_HOLD_MARGIN = 1.0
 const JN_HOLD_MAX_PLANE = 30.0
 const JN_HOLD_MAX_SURFACE = 60.0
 const JN_ANCHOR_KEEP = 15.0   // m of a T's through piece, from P, that no far-end blend may touch
+const APRON_M = 12.5          // m — BUG-326 (DEC-688): a ≥3-way end's first station (7.5–12.5 m out, _v2GradePts) rides the deck's grade
 const BORE_FLOOR_KMAX = 0.04  // 1/m — a tube floor's vertical-curvature line, across its portals too (DEC-542, BUG-273)
 const JN_FADE_IN = 22.0
 // BUG-112 (FEAT-40's lining ramp, now shared — RoadSystem.boreShade): a bore is lit at its portals and dark
@@ -2273,7 +2274,7 @@ export class RoadSystem {
             const p = cl.pointAt(s)
             pts[i] = new THREE.Vector3(p.x, this._coarseH(p.x, p.z), p.z)
         }
-        this._v2GradePts(pts, clArc)   // FEAT-68: par prices the same profile the carve builds
+        this._v2GradePts(pts, clArc, { apron: this._v2ApronEnds(c1, c2) })   // FEAT-68: par prices the same profile the carve builds
         return { key, centerline: cl, gradeAt: _gradeSampler(pts, clArc) }
     }
 
@@ -3908,18 +3909,20 @@ export class RoadSystem {
     // line by construction; only edges that drape pay (a handful per window). Pure per edge:
     // window-invariant for the same reason the re-route is.
     _v2SampleEdge(c1, c2, dirs) {
-        const inf0 = this._v2Infeasible || 0
+        const inf0 = this._v2Infeasible || 0, miss0 = this._v2ApronMiss || 0
+        const apron = this._v2ApronEnds(c1, c2)
         const cl = this._edgeCenterline(c1, c2, dirs)
-        let out = this._v2SampleCenterline(cl)
+        let out = this._v2SampleCenterline(cl, apron)
         if (out) out.cl = cl
-        if (out && (this._v2Infeasible || 0) > inf0) {
+        // BUG-326: an apron no legal profile holds climbs the same rungs (and accepts one only where the apron holds)
+        if (out && ((this._v2Infeasible || 0) > inf0 || (this._v2ApronMiss || 0) > miss0)) {
             for (const mult of HARD_GRADE_RUNGS) {
                 const alt = this._edgeCenterline(c1, c2, dirs, mult)
                 if (!alt || !(alt.length > 1e-6)) continue
-                const inf1 = this._v2Infeasible || 0
-                const s2 = this._v2SampleCenterline(alt)
+                const inf1 = this._v2Infeasible || 0, miss1 = this._v2ApronMiss || 0
+                const s2 = this._v2SampleCenterline(alt, apron)
                 if (!s2) continue
-                if ((this._v2Infeasible || 0) > inf1) { this._v2Infeasible = inf1; continue }
+                if ((this._v2Infeasible || 0) > inf1 || (this._v2ApronMiss || 0) > miss1) { this._v2Infeasible = inf1; this._v2ApronMiss = miss1; continue }
                 out = s2; out.cl = alt
                 break
             }
@@ -3935,10 +3938,11 @@ export class RoadSystem {
     // _v2Infeasible (which _v2SampleEdge reads to climb the hard-grade rungs) and the rung/stub
     // tallies come out exactly as a re-solve would leave them. No caller mutates a sample, so pass 1
     // and pass 2 sharing one object is invisible.
-    _v2SampleCenterline(cl) {
+    // `apron` (BUG-326, _v2ApronEnds) is a pure fn of the edge the centerline was routed for, so the cl key still holds.
+    _v2SampleCenterline(cl, apron = null) {
         if (!cl || !(cl.length > 1e-6)) return null
         if (this._v2ProfMemo?.rev !== this._networkRev) this._v2ProfMemo = { rev: this._networkRev, map: new WeakMap() }
-        return this._v2SolveMemo(this._v2ProfMemo.map, cl, () => this._v2SampleCenterlineSolve(cl))
+        return this._v2SolveMemo(this._v2ProfMemo.map, cl, () => this._v2SampleCenterlineSolve(cl, apron))
     }
 
     // PERF-31: memoize a profile-solving call in `map` under `key`, replaying the solve's tally deltas
@@ -3949,18 +3953,19 @@ export class RoadSystem {
         const hit = map.get(key)
         if (hit) {
             this._v2Infeasible = (this._v2Infeasible || 0) + hit.dInf
+            this._v2ApronMiss = (this._v2ApronMiss || 0) + hit.dMiss
             this._v2StubResolved = (this._v2StubResolved || 0) + hit.dStub
             for (let i = 0; i < 4; i++) rung[i] += hit.dRung[i]
             return hit.out
         }
-        const inf0 = this._v2Infeasible || 0, stub0 = this._v2StubResolved || 0, rung0 = rung.slice()
+        const inf0 = this._v2Infeasible || 0, miss0 = this._v2ApronMiss || 0, stub0 = this._v2StubResolved || 0, rung0 = rung.slice()
         const out = solve()
-        map.set(key, { out, dInf: (this._v2Infeasible || 0) - inf0,
+        map.set(key, { out, dInf: (this._v2Infeasible || 0) - inf0, dMiss: (this._v2ApronMiss || 0) - miss0,
             dStub: (this._v2StubResolved || 0) - stub0, dRung: rung.map((v, i) => v - rung0[i]) })
         return out
     }
 
-    _v2SampleCenterlineSolve(cl) {
+    _v2SampleCenterlineSolve(cl, apron = null) {
         const n = Math.max(1, Math.ceil(cl.length / PROTO_SAMPLE_DS))
         const pts = new Array(n + 1)
         const clArc = new Float64Array(n + 1)
@@ -3970,7 +3975,7 @@ export class RoadSystem {
             const pp = cl.pointAt(sArc)
             pts[i] = new THREE.Vector3(pp.x, this._coarseH(pp.x, pp.z), pp.z)
         }
-        const spans = this._v2GradePts(pts, clArc)
+        const spans = this._v2GradePts(pts, clArc, { apron })
         const polyCum = new Float64Array(n + 1)
         for (let i = 1; i <= n; i++) polyCum[i] = polyCum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
         return { pts, clArc, polyCum, spans, L: polyCum[n] }
@@ -5843,6 +5848,39 @@ export class RoadSystem {
     }
 
     /**
+     * BUG-326 (DEC-688): which ends of edge (c1, c2) are APRONS — a ≥ 3-way junction whose deck the run's first station
+     * rides (_v2GradePts). The PLANNED degree (band-graph adjacency), because routing runs before the plan settles and
+     * _graphDegreeOf is a consumer of the settled plan; a node that later loses a leg keeps a gentle apron, which is
+     * harmless. Promoted and bend ids are not band-graph nodes (a T's side road meets the trunk's own deck), so never.
+     */
+    _v2ApronEnds(c1, c2) {
+        const g = this._proto.graph
+        if (!g) return null
+        const big = (id) => !_isPromotedId(id) && !_isBendId(id) && (g.adj.get(g.key(id))?.size ?? 0) >= 3
+        const a = big(c1), b = big(c2)
+        return a || b ? [a, b] : null
+    }
+
+    /**
+     * BUG-326 (DEC-688): the junction deck's grade along a run leaving a ≥ 3-way node, rise per m in +arc direction. The
+     * pad plane is a least-squares fit of its legs' first grades (_computePadPlane), so it is whatever its legs leave on:
+     * every leg here leaves on ONE plane, the node's terrain slope clamped to roadJunctionPadMaxGrade, and the fit returns
+     * that plane. A pure fn of terrain at the node and the leg's own first 10 m, so both spellings and every window agree.
+     */
+    _v2ApronGrade(pts, clArc, atStart) {
+        const n = pts.length, N = atStart ? pts[0] : pts[n - 1]
+        let i = atStart ? 1 : n - 2
+        while (atStart ? (i < n - 1 && clArc[i] < APRON_M) : (i > 0 && clArc[n - 1] - clArc[i] < APRON_M)) i += atStart ? 1 : -1
+        const dx = pts[i].x - N.x, dz = pts[i].z - N.z, l = Math.hypot(dx, dz) || 1
+        const D = APRON_M, maxG = this._params.roadJunctionPadMaxGrade
+        let gx = (this._coarseH(N.x + D, N.z) - this._coarseH(N.x - D, N.z)) / (2 * D)
+        let gz = (this._coarseH(N.x, N.z + D) - this._coarseH(N.x, N.z - D)) / (2 * D)
+        const m = Math.hypot(gx, gz), k = m > maxG ? (maxG > 0 ? maxG / m : 0) : 1
+        const away = (gx * dx + gz * dz) * k / l
+        return atStart ? away : -away
+    }
+
+    /**
      * FEAT-68 (v2): solve the vertical profile for a sampled run IN PLACE — priced == built.
      * Stations every ~10 m over the run's arc (profile detail below that is noise), ground from
      * the world-fixed coarse sampler, ENDPOINTS PINNED to terrain height at the run's ends (the
@@ -5880,8 +5918,15 @@ export class RoadSystem {
         // leaves such a stub is re-solved with BORE forbidden at its stations: the deck must stay within
         // cutMax of the ground there (a crest over the ridge), priced == built. Up to three rounds (a
         // re-solve can move a stub); if the forbidding is infeasible the original solve stands.
+        // FEAT-326 PROTOTYPE: a story piece's end grades (addStoryRun). BUG-326 (DEC-688): else an APRON end (opts.apron, a
+        // ≥ 3-way junction, _v2ApronEnds) holds its first station on the junction deck's grade (_v2ApronGrade), so the
+        // ladder below picks a gentler line or the next rung instead of leaving the deck's recovery an unclimbable gap.
+        let pin = opts.gA != null || opts.gB != null ? { gA: opts.gA, gB: opts.gB, pinM: opts.pinM } : null
+        const apron = !pin && opts.apron ? { gA: opts.apron[0] ? this._v2ApronGrade(pts, clArc, true) : null,
+            gB: opts.apron[1] ? this._v2ApronGrade(pts, clArc, false) : null, pinM: APRON_M } : null
+        if (apron) pin = apron
         const solve = (o) => {
-            if (opts.gA != null || opts.gB != null) o = { ...o, gA: opts.gA, gB: opts.gB, pinM: opts.pinM }   // FEAT-326 PROTOTYPE: a story piece's end grades (addStoryRun)
+            if (pin) o = { ...o, ...pin }
             let p = profileSolve(st, yA, yB, o)
             let mask = null
             for (let round = 0; p && round < 3; round++) {
@@ -5896,32 +5941,40 @@ export class RoadSystem {
             }
             return p
         }
-        let prof = solve({ costs: C })
-        if (prof) this._v2Rung[0]++
-        // Rung 1 (quantization pinch): thin-margin descents die at yStep 0.5 (grade quanta 5%) but
-        // solve at 0.25 — the measured M0 failure class. Only failures pay the finer, slower solve.
-        if (!prof) { prof = solve({ yStep: 0.25, costs: C }); if (prof) this._v2Rung[1]++ }
-        // Rung 3: grant a SMALL relief above the vocabulary cap — the cap is a design comfort, the
-        // gMaxRoad + gradeTol ceiling is the contract, and a road shipped here is steep but legal.
-        //
-        // The relief is RELATIVE to the live cap and never exceeds the ceiling. It used to be the
-        // literal 0.38 (as the ceiling itself was until BUG-56 C), which silently overrode the
-        // setting: with Max Road Grade dialed to 20%, the
-        // handful of edges that could not solve at 20% shipped at 38% — nearly double the request —
-        // which is exactly why the knob "seemed to have very little influence" (owner 2026-08-20).
-        // Measured at cap 0.20 on seed 20: 54 edges solved at the cap, 2 fell here and produced the
-        // 38% maximum. Honoring the cap instead means those 2 edges may MARK, which is the designed
-        // answer — a mark says the terrain cannot meet the request, which is true information.
-        const ceiling = C.gMaxRoad + (C.gradeTol ?? 0.14)
-        const reliefCap = Math.min(ceiling, C.gMaxRoad + 0.03)
-        if (!prof) { prof = solve({ yStep: 0.25, costs: { ...C, gMaxRoad: reliefCap } }); if (prof) this._v2Rung[2]++ }
-        // Rung 4 (the CEILING rung): if even the relieved cap fails, ship the steepest road the
-        // CONTRACT allows rather than fall through to the terrain-follow. Condemnation is for "no
-        // legal road exists here", not for "your design cap was ambitious" — and the drape below is
-        // a genuinely bad road (measured: a marked run at a 20% cap terrain-follows to 106%, where
-        // a solved 38% road existed the whole time). BUG-56 C: the ceiling is gMaxRoad + gradeTol,
-        // so it tracks the knob; it is the STRICT limit, and past it workstream C re-routes.
-        if (!prof && reliefCap < ceiling) { prof = solve({ yStep: 0.25, costs: { ...C, gMaxRoad: ceiling } }); if (prof) this._v2Rung[3]++ }
+        const ladder = () => {
+            let prof = solve({ costs: C })
+            if (prof) this._v2Rung[0]++
+            // Rung 1 (quantization pinch): thin-margin descents die at yStep 0.5 (grade quanta 5%) but
+            // solve at 0.25 — the measured M0 failure class. Only failures pay the finer, slower solve.
+            if (!prof) { prof = solve({ yStep: 0.25, costs: C }); if (prof) this._v2Rung[1]++ }
+            // Rung 3: grant a SMALL relief above the vocabulary cap — the cap is a design comfort, the
+            // gMaxRoad + gradeTol ceiling is the contract, and a road shipped here is steep but legal.
+            //
+            // The relief is RELATIVE to the live cap and never exceeds the ceiling. It used to be the
+            // literal 0.38 (as the ceiling itself was until BUG-56 C), which silently overrode the
+            // setting: with Max Road Grade dialed to 20%, the
+            // handful of edges that could not solve at 20% shipped at 38% — nearly double the request —
+            // which is exactly why the knob "seemed to have very little influence" (owner 2026-08-20).
+            // Measured at cap 0.20 on seed 20: 54 edges solved at the cap, 2 fell here and produced the
+            // 38% maximum. Honoring the cap instead means those 2 edges may MARK, which is the designed
+            // answer — a mark says the terrain cannot meet the request, which is true information.
+            const ceiling = C.gMaxRoad + (C.gradeTol ?? 0.14)
+            const reliefCap = Math.min(ceiling, C.gMaxRoad + 0.03)
+            if (!prof) { prof = solve({ yStep: 0.25, costs: { ...C, gMaxRoad: reliefCap } }); if (prof) this._v2Rung[2]++ }
+            // Rung 4 (the CEILING rung): if even the relieved cap fails, ship the steepest road the
+            // CONTRACT allows rather than fall through to the terrain-follow. Condemnation is for "no
+            // legal road exists here", not for "your design cap was ambitious" — and the drape below is
+            // a genuinely bad road (measured: a marked run at a 20% cap terrain-follows to 106%, where
+            // a solved 38% road existed the whole time). BUG-56 C: the ceiling is gMaxRoad + gradeTol,
+            // so it tracks the knob; it is the STRICT limit, and past it workstream C re-routes.
+            if (!prof && reliefCap < ceiling) { prof = solve({ yStep: 0.25, costs: { ...C, gMaxRoad: ceiling } }); if (prof) this._v2Rung[3]++ }
+            return prof
+        }
+        let prof = ladder()
+        // BUG-326: no legal profile holds the apron. _v2ApronMiss tells the callers that own the re-route rungs
+        // (_registerRun, _v2SampleEdge) to try a gentler corridor; failing that the run ships its old unpinned solve and
+        // DEC-409's recovery ladder handles the deck, as before. Never a drape for an apron alone.
+        if (!prof && apron) { this._v2ApronMiss = (this._v2ApronMiss || 0) + 1; pin = null; prof = ladder() }
         if (!prof) {
             // Mark-and-ship fallback: terrain-follow y, but BLEND the ends onto the shared node
             // heights over 60 m so a marked run still meets its solved neighbors (node agreement
@@ -5942,10 +5995,10 @@ export class RoadSystem {
         // FEAT-326 PROTOTYPE: a story piece's pinned stations (opts.gA / gB within pinM of an end) ride the end's grade line
         // exactly, and neither pass below moves them: the sag or crest into the piece's own profile starts past them.
         let fixed = null
-        if (opts.pinM > 0 && (opts.gA != null || opts.gB != null)) {
+        if (pin && pin.pinM > 0 && (pin.gA != null || pin.gB != null)) {
             const s0 = st.s[0], s1 = st.s[nSt]
-            const lineA = (i) => opts.gA != null && st.s[i] - s0 <= opts.pinM ? yA + opts.gA * (st.s[i] - s0) : null
-            const lineB = (i) => opts.gB != null && s1 - st.s[i] <= opts.pinM ? yB - opts.gB * (s1 - st.s[i]) : null
+            const lineA = (i) => pin.gA != null && st.s[i] - s0 <= pin.pinM ? yA + pin.gA * (st.s[i] - s0) : null
+            const lineB = (i) => pin.gB != null && s1 - st.s[i] <= pin.pinM ? yB - pin.gB * (s1 - st.s[i]) : null
             fixed = (i) => lineA(i) != null || lineB(i) != null
             const y = prof.y.slice()
             for (let i = 1; i < nSt; i++) y[i] = lineA(i) ?? lineB(i) ?? y[i]
@@ -6743,6 +6796,7 @@ export class RoadSystem {
         const inf0 = this._v2Infeasible || 0
         const ends = nAtStart ? { yA: P.y } : { yB: P.y }
         if (farY !== undefined) { if (nAtStart) ends.yB = farY; else ends.yA = farY }
+        else if (this._v2ApronEnds(side.cellA, side.cellB)?.[nAtStart ? 1 : 0]) ends.apron = nAtStart ? [false, true] : [true, false]   // BUG-326: the far end's deck
         // BUG-77: the solver answers on clArc; a run carrying offCurveSpans is READ on polyCum.
         const tunnelSpans = spansOnPolyCum(this._v2GradePts(pts, clArc, ends), clArc, polyCum)
         if ((this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; return null }   // draped — try the next fork
@@ -7707,10 +7761,14 @@ export class RoadSystem {
         // the trunk is not asked to move for it. Keeping the bundle would have gone on bending
         // through roads for forks that no longer exist, against FEAT-76's own ruling.
         let tunnelSpans, rerouted = false, condemned = false
+        const apron = this._v2ApronEnds(cellA, cellB)
         {
-            const inf0 = this._v2Infeasible || 0
-            tunnelSpans = this._v2GradePts(pts, clArc)
-            if ((this._v2Infeasible || 0) > inf0) {
+            const inf0 = this._v2Infeasible || 0, miss0 = this._v2ApronMiss || 0
+            tunnelSpans = this._v2GradePts(pts, clArc, { apron })
+            const draped = (this._v2Infeasible || 0) > inf0
+            // BUG-326 (DEC-688): an apron no legal profile holds re-routes on the same rungs; if none holds it the run
+            // keeps its unpinned solve (tunnelSpans above), never a condemnation.
+            if (draped || (this._v2ApronMiss || 0) > miss0) {
                 // ── BUG-56 WORKSTREAM C — NEVER DRAPE ────────────────────────────────────────
                 // The ladder above failed at every rung including the ceiling, so _v2GradePts fell
                 // back to raw terrain height with 60 m end blends and NO grade bound whatsoever.
@@ -7727,16 +7785,17 @@ export class RoadSystem {
                     const alt = this._edgeCenterline(cellA, cellB, cl._v2DirsSpec, mult)
                     if (!alt || !(alt.length > 1e-6)) continue
                     const s2 = sample(alt)
-                    const inf1 = this._v2Infeasible || 0
-                    const ts2 = this._v2GradePts(s2.pts, s2.clArc)
-                    if ((this._v2Infeasible || 0) > inf1) { this._v2Infeasible = inf1; continue }
+                    const inf1 = this._v2Infeasible || 0, miss1 = this._v2ApronMiss || 0
+                    const ts2 = this._v2GradePts(s2.pts, s2.clArc, { apron })
+                    if ((this._v2Infeasible || 0) > inf1 || (this._v2ApronMiss || 0) > miss1) { this._v2Infeasible = inf1; this._v2ApronMiss = miss1; continue }
                     cl = alt; n = s2.n; pts = s2.pts; clArc = s2.clArc; tunnelSpans = ts2
                     rerouted = true
                     this._v2Reroutes = (this._v2Reroutes || 0) + 1
                     break
                 }
-                this._v2Infeasible = inf0 + (rerouted ? 0 : 1)   // one tick per EDGE, not per try
-                if (!rerouted) {
+                this._v2Infeasible = inf0 + (draped && !rerouted ? 1 : 0)   // one tick per EDGE, not per try
+                this._v2ApronMiss = miss0 + (draped || rerouted ? 0 : 1)
+                if (draped && !rerouted) {
                     // CONDEMNED — not deleted. A drape is evidence the edge was LOAD-BEARING (owner,
                     // 2026-08-27): it only drapes because nothing solved on that corridor, so cutting
                     // it is an improvement only if something else still connects the two nodes. The
@@ -7776,7 +7835,7 @@ export class RoadSystem {
         // a run nobody graded is not an option, and re-routing a shoved line is meaningless anyway —
         // the deflection is defined against a corridor the re-route would replace.
         const inf0 = this._v2Infeasible || 0
-        const tunnelSpans = this._v2GradePts(pts, clArc)
+        const tunnelSpans = this._v2GradePts(pts, clArc, { apron: this._v2ApronEnds(cellA, cellB) })
         if ((this._v2Infeasible || 0) > inf0) {
             this._v2Infeasible = inf0
             this._v2MergeSkipped('shove', `${key}: deflected profile infeasible`)
