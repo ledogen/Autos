@@ -85,3 +85,4 @@ Art board: `.planning/dives/ASSET-67-tractor.html` (images `ASSET-67-tractor-*.j
 - 2026-12-10: built headless (`blender -b --python-exit-code 1 --python assets/models/src/tractor.py`), 5 render
   passes vs the references, the Ranger and the barn. 3560 tris, 0 inverted rays, 3.08 × 1.63 × 2.00 m. Load check
   (node GLTFLoader.parse) PASS. Not placed in the world (FEAT-71/96). Art board committed for the owner's look.
+- 2026-12-12: owner art board (12-12): look and scale "ships as is"; budget "trim toward 2500": "the lugs should be 14 per side, so 28 rectangular prisms per tire, so approximately 50 rectangular prisms total. 50* 12 (tris per rect prism) should only be about 600 tris for lugs. should be able to get this to 2500 easy". Queued for a trim pass.

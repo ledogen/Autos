@@ -118,3 +118,4 @@ Art board: `.planning/dives/ASSET-16-log-cabin.html`.
 - 2026-12-10: built 141ef916, ad6894a2 (land/asset-cabin). 2284 tris, 7 materials, 0 images; facing 0/6963;
   load check PASS; byte-identical re-export. Art board 2bb38e12. Not verified: in-game look (no browser run,
   DEC-630) and placement (FEAT-74). No registry entry added (placement is not this ticket).
+- 2026-12-12: owner art board (12-11): look "needs changes": "each log needs random rotation. the deck is too monotone, needs planks or something to break it up. same with the step". Queued for a rework pass.
