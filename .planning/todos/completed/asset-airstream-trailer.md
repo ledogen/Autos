@@ -1,7 +1,7 @@
 ---
 id: ASSET-10
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-08-03
 updated: 2026-12-10
@@ -95,3 +95,4 @@ Split-glass source: vintage three-piece Airstream front (1966–80), wandrlymaga
 - 2026-12-10, round 2 (owner notes): P7: split end glass (centre + two corner panes, skin mullions), drawn bottles swapped for two propane-tank.glb at true size, skin 0.46 → 0.40, roof exponent 2.5 → 3.2, ends 2.2 → 2.8.
   P8: flatter again (roof 3.6, ends 3.2), compared against P7 side by side. P9: tank tray sized to the tanks with a back lip.
   Checks: facing 0/5552 inverted; pane rays 0/270 miss the glass and mullion rays 0/20 miss the skin; node GLTFLoader.parse PASS (2378 tris, 0 textures).
+- 2026-12-12 CLOSED: the .glb ships (owner art board 12-11: budget "accept 2378", look "ships as is", "keep the 20 lb tanks"). Merged to main c18b7426. Placement is FEAT-74's (POI pools).
