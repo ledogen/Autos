@@ -154,7 +154,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     const a = path[Math.max(0, i - 3)], b = path[Math.min(path.length - 1, i + 3)]
     const grade = (b.y - a.y) / Math.max(1, b.s - a.s)
     if (c.state !== prevState) { if (c.state !== 'drive' && c.state !== 'stopped') rec.manoeuvres[c.state] = (rec.manoeuvres[c.state] ?? 0) + 1; prevState = c.state }
-    if (process.env.SOAK_LOG && Math.round(t * 60) % (t > +(process.env.SOAK_T0 ?? 1e9) && t < +(process.env.SOAK_T1 ?? 0) ? 6 : 60) === 0) console.log(`  t ${t.toFixed(0)} ${c.state} v ${v.toFixed(1)}/${ap.vT.toFixed(1)} lat ${ap.lat.toFixed(2)} lane ${ap.lane} steer ${c.steer.toFixed(3)}/${vs.steerAngle.toFixed(3)} yawr ${vs.angularVelocity.y.toFixed(3)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} grade ${(grade * 100).toFixed(1)} R ${ap.dbg?.rNear?.toFixed(0)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
+    if (process.env.SOAK_LOG && Math.round(t * 60) % (t > +(process.env.SOAK_T0 ?? 1e9) && t < +(process.env.SOAK_T1 ?? 0) ? 6 : 60) === 0) console.log(`  t ${t.toFixed(0)} ${c.state} v ${v.toFixed(1)}/${ap.vT.toFixed(1)} lat ${ap.lat.toFixed(2)} lane ${ap.lane} off ${ap.offset.toFixed(2)} steer ${c.steer.toFixed(3)}/${vs.steerAngle.toFixed(3)} yawr ${vs.angularVelocity.y.toFixed(3)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} grade ${(grade * 100).toFixed(1)} R ${ap.dbg?.rNear?.toFixed(0)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
     if (c.trouble && settle <= 0) {
       const R = ap.dbg?.rNear
       rec.interventions.push({ why: c.trouble, at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), grade: +(grade * 100).toFixed(1), R: R && isFinite(R) ? Math.round(R) : null, t: +t.toFixed(0) })
@@ -236,6 +236,11 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       // 30–200, straight > 200 m) and what it does there: a lane VIOLATION is the body over the centreline (the left side,
       // half the body width 0.83 m, left of it); the commanded steer's rate and the brake g per context.
       const ctx = context(i, Rn), C = rec.ctx[ctx] ??= { s: 0, viol: 0, ent: 0, lane: [], steerRate: [], brakeG: [], was: false }
+      if (process.env.DIAG_J && ctx === 'junction') {   // one line per junction: what the driver did within 30 m of it
+        let m = null; for (let k = Math.max(0, i - 40); k < Math.min(route.path.length, i + 40) && !m; k++) if (route.path[k].turn !== undefined && Math.abs(route.path[k].s - route.path[i].s) < 30) m = route.path[k]
+        if (m) { const J = (rec.jd ??= new Map()).get(m) ?? { turn: m.turn, arcR: m.arcR ?? null, at: [Math.round(m.x), Math.round(m.z)], vMax: 0, vMin: 99, vTmin: 99, rMin: 1e9, steerMax: 0, viol: 0, offMin: 9, offMax: -9, latMax: 0 }; rec.jd.set(m, J)
+          J.vMax = Math.max(J.vMax, v); J.vMin = Math.min(J.vMin, v); J.vTmin = Math.min(J.vTmin, ap.vT); J.rMin = Math.min(J.rMin, Math.round(Rn)); J.steerMax = Math.max(J.steerMax, +steerRate.toFixed(2)); if (ap.lat + ap.offset < 0.83) J.viol += 0.1; J.offMin = Math.min(J.offMin, +ap.offset.toFixed(2)); J.offMax = Math.max(J.offMax, +ap.offset.toFixed(2)); J.latMax = Math.max(J.latMax, +Math.abs(ap.lat).toFixed(2)) }
+      }
       const viol = ap.lat + ap.offset < 0.83
       C.s += 6 * DT; if (viol) C.viol += 6 * DT; if (viol && !C.was) C.ent++; C.was = viol
       C.lane.push(e); C.steerRate.push(steerRate)
@@ -256,6 +261,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (rec.n % 600 === 1) { const top = w.road.sampleRoadTopY(path[i].x, path[i].z); if (top != null) rec.yErr.push(Math.abs(top - path[i].y)) }
   }
   closeStretch()
+  if (rec.jd) for (const J of rec.jd.values()) console.log(`  J seed ${seed} ${JSON.stringify({ ...J, vMax: +J.vMax.toFixed(1), vMin: +J.vMin.toFixed(1), vTmin: +J.vTmin.toFixed(1), viol: +J.viol.toFixed(1) })}`)
   rec.km = +(ap.dist / 1000).toFixed(2); rec.simS = +t.toFixed(0); rec.junctions = route.junctions
   rec.tireWear = +((tire0 - TIRE_IDS.reduce((a, id) => a + damage.condition[id], 0)) / 4 / Math.max(0.01, rec.km) * 100).toFixed(3)   // % of a tire per km
   w.dispose()

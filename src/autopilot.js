@@ -175,6 +175,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       if (R >= minR) tries.push({ a, b, ph, t, R, d: R * tn })
     }
     tries.sort((p, q) => q.R - p.R)
+    if (!sharp) tries.length = Math.min(tries.length, 8)   // ponytail: a gentle turn tries its 8 widest (each ~1 ms of deck queries), else the plain join
     for (const { a, b, ph, t, R, d } of tries) {
       const sg = Math.sign(ph), Xx = a.x + t * a.hx, Xz = a.z + t * a.hz
       const TA = { x: Xx - d * a.hx, z: Xz - d * a.hz }, TB = { x: Xx + d * b.hx, z: Xz + d * b.hz }
@@ -324,11 +325,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // it and its neighbours (κ⁴, not κ²: it widens the tightest bend most, which is what time is lost in), at most 0.05 m a
   // move, then a spring back to its lane (0.05 a pass at line 0: it stays in its lane; 0.001 at line 1, and 0.03 for
   // every driver where the centreline is straight, R > 300 m). A station inside the look-ahead holds its offset (the
-  // point it aims at does not move under it). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
+  // point it aims at does not move under it), and its moves grow from 0 there to whole 60 m further out: the line the
+  // plan brakes for does not change shape under the car (moving at full rate near the car it jumped the bend speeds
+  // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
   const RT = 6.5, RELAX = 2
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
-  const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), free = new Uint8Array(NS), base = new Float64Array(5)
+  const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
   let lpLast = 0
   const kLine = (k, n) => k < 1 || k > n - 2 ? 0 : kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])
   const put = (k) => { sx[k] = cx[k] + nx[k] * sd[k]; sz[k] = cz[k] + nz[k] * sd[k] }
@@ -349,19 +352,19 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // ponytail: ~40 µs a step at line > 0 (the passes); an AI car in traffic would relax every few frames.
     // A move shifts station k, or the five around it on a hat (½ ⅔ 1 ⅔ ½ … weights 1 − |i|/3), by δ: the hat moves a whole
     // bend at once, which a single station's move cannot (it only kinks its neighbours), so a line converges in ~50 passes.
-    for (let k = 0; k < n; k++) free[k] = rec[k] && k > 0 && k < n - 1 && ss[k] - projS >= lpLast ? 1 : 0
-    for (let k = 0; k < n; k++) if (rec[k] && !free[k]) { sd[k] = rec[k].d = clamp(sd[k], lo[k], hi[k]); put(k) }   // aimed at already: it holds
+    for (let k = 0; k < n; k++) mob[k] = rec[k] && k > 0 && k < n - 1 ? clamp((ss[k] - projS - lpLast) / 60, 0, 1) : 0
+    for (let k = 0; k < n; k++) if (rec[k] && !mob[k]) { sd[k] = rec[k].d = clamp(sd[k], lo[k], hi[k]); put(k) }   // aimed at already: it holds
     const E = (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) e += kLine(i, n) ** 4; return e }
-    const shift = (k, w, del) => { for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && free[j]) { sd[j] = base[i + w] + del * (1 - Math.abs(i) / (w + 1)); put(j) } } }
+    const shift = (k, w, del) => { for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && mob[j]) { sd[j] = base[i + w] + del * mob[j] * (1 - Math.abs(i) / (w + 1)); put(j) } } }
     for (let it = 0; it < RELAX; it++) for (const w of [0, 2]) for (let k = 1; k < n - 1; k++) {
-      if (!free[k]) continue
+      if (!mob[k]) continue
       for (let i = -w; i <= w; i++) base[i + w] = sd[clamp(k + i, 0, n - 1)]
       shift(k, w, 0.05); const ep = E(k, w)
       shift(k, w, -0.05); const em = E(k, w)
       shift(k, w, 0); const e0 = E(k, w)
       const g = (ep - em) / 0.1, c = (ep - 2 * e0 + em) / 0.0025
       shift(k, w, clamp(c > 0 ? -0.5 * g / c : -Math.sign(g), -0.05, 0.05))
-      for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && free[j]) { sd[j] = rec[j].d = clamp(sd[j] + sp[j] * (lane - sd[j]), lo[j], hi[j]); put(j) } }
+      for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && mob[j]) { sd[j] = rec[j].d = clamp(sd[j] + mob[j] * sp[j] * (lane - sd[j]), lo[j], hi[j]); put(j) } }
     }
   }
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
@@ -423,10 +426,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
     const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
     // A careful foot on a rear-drive truck: the throttle rises at most D.foot /s (1.5 for the default), is held back as the corner uses up the
-    // lateral budget (the friction circle), and lifts when the truck yaws faster than its steering asks — oversteer
+    // lateral budget (the friction circle: 1.3·(1 − x²) of the pedal at x of its lateral budget, so 0.13 at 95 %; FEAT-388:
+    // the linear 1.3 − x left 0.35 there, and a touge at the limit on a 7 % climb powered the rear out), and lifts when the truck yaws faster than its steering asks — oversteer
     // (the same test as traction.js's, done by the driver, so the assists' own setting is left as the player set it).
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
-    const aLatNow = Math.abs(r * vF), circle = clamp(1.3 - aLatNow / (kLat * muNow() * G), 0.2, 1)
+    const xLat = Math.abs(r * vF) / (kLat * muNow() * G), circle = clamp(1.3 * (1 - xLat * xLat), 0.1, 1)
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
@@ -634,12 +638,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // stopping distance; the last at the route's end, a jump or a turn round (`terminal`).
     const mu = muNow(), aLat = kLat * mu * G, aBrk = kBrake * mu * G
     const H = clamp(v * v / (2 * Math.max(0.8, aBrk * 0.5)) + 40, 90, 260)
-    const g0 = Math.floor(projS / GRID)
+    const g0 = Math.floor(projS / GRID) - 1   // two behind the car: the bend it is in has a radius on both sides
     if (gDrop === null || gDrop > g0) gDrop = g0 - 1
     for (; gDrop < g0 - 1; gDrop++) line.delete(gDrop)
     let j = idx
     while (j > 0 && path[j].s > g0 * GRID && !path[j].jump && !path[j].uturn) j--
-    let n = 0, terminal = false, jumpAhead = false
+    let n = 0, terminal = false, jumpAhead = false, c0 = 0
     for (let g = g0; n < NS; g++) {
       const s = Math.max(g * GRID, path[j].s)
       while (j < path.length - 1 && path[j + 1].s <= s && !path[j + 1].jump && !path[j + 1].uturn) j++
@@ -667,21 +671,25 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const d1 = Math.max(0.1, ss[k] - ss[k - 1]), d2 = Math.max(0.1, ss[k + 1] - ss[k]), aB = aLat * belief(ss[k])
       const kv = Math.max(0, -2 * ((sy[k + 1] - sy[k]) / d2 - (sy[k] - sy[k - 1]) / d1) / (d1 + d2))
       sv[k] = Math.min(sv[k], Math.sqrt(aB / (1 / R + aB * kv / G)))
-      if (k === 1) sv[0] = sv[1]   // the bend the car is in already
+      if (k === 1) sv[0] = sv[1]
     }
     if (terminal) sv[n - 1] = 0
     for (let k = n - 2; k >= 0; k--) {
       const ds = Math.max(0.1, ss[k + 1] - ss[k])
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
-      if (k === 0) grNow = gr
       const sn = gr / Math.sqrt(1 + gr * gr), cs = 1 / Math.sqrt(1 + gr * gr)
-      const aDec = Math.max(0.3, aBrk * belief(ss[k]) * cs + G * sn)
+      // the friction circle (FEAT-388): braking in a bend gets what the bend's lateral load leaves, √(1 − u²) of the budget
+      // at u of its lateral budget (it braked 0.6 g on top of 0.57 g into a junction's R 15 m line and spun off the deck)
+      const u = Math.min(1, sv[k + 1] * sv[k + 1] / (sr[k] * aLat * belief(ss[k])))
+      const aDec = Math.max(0.3, aBrk * belief(ss[k]) * cs + G * sn), aIn = Math.max(0.3, aBrk * belief(ss[k]) * cs * Math.sqrt(1 - u * u) + G * sn)
       // sight distance: whatever the plan says, stop inside 90 m on this slope
-      sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aDec * ds), Math.sqrt(2 * aDec * D.sight))
+      sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aIn * ds), Math.sqrt(2 * aDec * D.sight))
     }
-    // the car stands between stations 0 and 1: v² is linear in s under a constant deceleration
-    const f01 = n > 1 ? clamp((projS - ss[0]) / Math.max(0.1, ss[1] - ss[0]), 0, 1) : 0
-    let vT = n > 1 ? Math.sqrt(sv[0] * sv[0] + (sv[1] * sv[1] - sv[0] * sv[0]) * f01) : sv[0]
+    // the car stands between stations c0 and c1 (the first is behind it): v² is linear in s under a constant deceleration
+    while (c0 < n - 2 && ss[c0 + 1] <= projS) c0++
+    const c1 = Math.min(n - 1, c0 + 1), f01 = clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)
+    grNow = clamp((sy[c1] - sy[c0]) / Math.max(0.1, ss[c1] - ss[c0]), -0.6, 0.6)
+    let vT = Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * f01)
     vT = Math.min(vMax, vT)
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
     // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
@@ -698,7 +706,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let ff = 0
     {
       let aNeed = 0
-      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
+      for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.3 of the budget
