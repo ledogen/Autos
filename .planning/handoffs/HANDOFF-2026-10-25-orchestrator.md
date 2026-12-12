@@ -824,6 +824,10 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   -residual / -bench; after the owner answers the circuit card, a lane clears the gates (mint the portal-clear defect then).
   Lanes HELD: the Mac runs the first autoplay loop cycle (CarGame-autoplay @ main merged): touge 2 h then default 2 h, seed pinned,
   output perf-runs/ in CarGame-autoplay. After it: --report/--compare, logging audit, world deep dive; then resume the queue at BUG-327.
+- 12-12 10:05: autoplay CYCLE 1 done (numbers in FEAT-393's Log on land/feat-390-autoplay). Lanes resumed: BUG-327 (Opus,
+  CarGame-b329, land/bug-327-fence-edge) · BUG-330 (Opus, CarGame-p50pad, land/bug-330-joint-grade). NEXT free slot: the cycle-1
+  audit + world deep dive (Sonnet, CarGame-autoplay; reads perf-runs/cycle1-*/ shots, no Chrome; fills REPORT.md, 20-event audit per
+  kind, dive .planning/dives/FEAT-393-cycle1-world.html + owed card) → FEAT-392 → ASSET-16 → ASSET-67. Windows folder: card feat390-windows.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
