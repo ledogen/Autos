@@ -39,7 +39,8 @@
 //  10. no two legs leave it under roadCrossAngleMin (12°), judged on the legs 6 m out (BUG-259: 7.1° and 10.4°);
 //  11. its nearest portal is at least 10 m out along a leg (2143977503 at (2994, 508): 8.3 m; 94567479: 9.9 m, both on the
 //      terrain before BUG-258 (B) rounded the ridges, which left those two seeds with no underground junction; the gate
-//      now carries 663486240 and 413272869, the two of a 24-seed random census that have one);
+//      now carries 663486240 and 413272869, the two of a 24-seed random census that have one; BUG-326's apron re-solve
+//      took 663486240's, and 3684244297, one of 8 random seeds, stands in);
 //  12. its pad is the exact weld, never the convex-hull fallback (DEC-068).
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -50,7 +51,7 @@ import { RoadMeshSystem } from '../src/road-mesh.js'
 
 // seed, underground junctions it must have, of them X junctions; SEEDS=a,b,… runs the same checks on other seeds (a census)
 const SEEDS = process.env.SEEDS ? process.env.SEEDS.split(',').map((s) => [s, 0, 0])
-    : [['1960791808', 1, 1], ['2280440363', 2, 0], ['663486240', 1, 0], ['413272869', 1, 0]]
+    : [['1960791808', 1, 1], ['2280440363', 2, 0], ['3684244297', 1, 0], ['413272869', 1, 0]]
 const ANG_MIN = P.roadCrossAngleMin ?? 12, PORTAL_M = 10
 const R = P.tunnelBoreRadius ?? 8, FUNNEL = 1.2, CEIL = 0.38
 let fail = 0
