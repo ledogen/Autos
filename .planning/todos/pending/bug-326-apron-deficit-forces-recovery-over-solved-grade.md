@@ -12,7 +12,8 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Owner: pick an option (Open questions). Nothing is built; the findings and census are below.
+Built on `land/bug-326-router-apron` (DEC-688, option 2). Orchestrator: land it. Owner: the residual and the deg-2 landings
+(Open questions) are yours to rule on; nothing waits on them.
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -47,10 +48,28 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 ## Tracker
 - [x] Both sites reproduced headlessly; the stage named (DEC-409 fallback ladder, `_recoverFromHold`)
 - [x] Census over 20 random seeds
-- [ ] Owner's pick
-- [ ] Build, if any
+- [x] Owner's pick: option 2, the router sees the apron (DEC-688)
+- [x] Built: `_v2ApronEnds` / `_v2ApronGrade` + the pinned ladder in `_v2GradePts` (src/road.js)
+- [x] Census rerun, same 22 seeds: 63 stretches → 19, over 38 % 11 → 6
+- [x] Both autoplay sites rebuilt: 278856595's stuck foot 39.0 % → 33.6 % (tight); 87080993 27.5 % → own 24 % (tight)
+- [x] Affected gates green (see Log)
+
+## Decisions
+- DEC-688 (option 2). As built: a ≥ 3-way end (PLANNED band-graph degree, the only degree routing can see) holds its first
+  station (7.5–12.5 m) on one plane per node, the node's terrain slope clamped to roadJunctionPadMaxGrade (7 %); every leg
+  leaves on that plane, so the pad plane's least-squares fit returns it and the deck and the solve agree. A promoted T's
+  side road holds its P end on the trunk's grade there. No legal profile with the apron → the edge climbs the
+  HARD_GRADE re-route rungs (accepting only a line that holds it), then ships its old unpinned solve. Never a condemnation.
 
 ## Open questions
+- Residual (19 stretches, 6 over 38 %, worst 42.3 % on 3010149944): 9 are promoted-T pieces whose apron no legal profile
+  holds (a piece has no re-route rung, so DEC-409's fallback runs as before), 6 are site ends with a hold of 16–36 m
+  (legs that share pavement past the 12.5 m apron), 1 is a degree-2 crest node (278856595 start, outside the ruling).
+  Agent's recommendation: leave them (1 over-38 % per ~4 seeds) unless the owner wants option 4's clamp for the rest.
+- About 1 apron node in 4 ends BUILT as degree 2 (a leg went to a T or a delete after routing), so its two legs keep a
+  ≤ 7 % landing 12.5 m each side of the node. Agent's recommendation: keep (it is consistent through the node, and the
+  built degree does not exist yet when an edge is routed); an owner drive would show whether it reads as a bench.
+- Former options (answered by DEC-688):
 - Which fix, if any (agent's recommendation: 2 — the cause is made at route time, where the apron is invisible):
   1. Leave it: DEC-409's ladder works as ruled; accept ~1 over-38 % stretch per 2 seeds.
   2. The router sees the apron: the profile solver holds an edge's first ~hold m (a nominal 8–12 m at a ≥ 3-way end) at
