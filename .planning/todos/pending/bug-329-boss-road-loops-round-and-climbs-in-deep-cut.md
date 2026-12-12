@@ -11,8 +11,9 @@ relates: src/boss-slide.js (buildBossWorld, addStoryRun legs), src/road.js (addS
 # BUG-329: the final mission's road loops back on itself into the first slide site and climbs out of it at 27.5 % in a 17 m cut
 
 ## Next steps
-- Opus lane (world-gen): find why the boss road reaches the first site from the far end (a 300 m loop), and why the leg out
-  is held at 27.5 % inside a 12–17 m cut; propose the cure with before/after sheets of this seed and a random-seed census.
+- Land `land/bug-329-boss-loop` (src/boss-slide.js only; boss-deck-smooth + scenario-route green).
+- Owner look (BROWSER, optional): this seed's new first site is entered by a 30–32 % ramp on fill (no cut), legal under
+  DEC-047's 38 %; three short steep-in-cut stretches remain in the census (8, 32, 48 m).
 
 ## Summary
 Owner, verbatim: "Started driving the final mission on the Seed and found really messed up road generation here. The road is
@@ -31,12 +32,19 @@ slide site's 84 m straight (boss1, (−4679, 2066) → (−4759, 2041), −0.9 %
 other seeds.
 
 ## Tracker
-- [ ] cause found (site straight orientation vs the arriving leg; the grade/cut the leg is held to)
-- [ ] fix, with this seed's before/after sheet
-- [ ] census of ≥ 10 random seeds' boss roads: loops (net turn ≥ 270° within 600 m that re-pass within 50 m), grades ≥ 25 % in
-      cuts ≥ 10 m
+- [x] cause found: the first site is a PIT. The site rule (digNeed) checks only the ±22 m window, and a pit (walls both sides,
+      no dig needed) ranks best; past both ends the raw ground climbs 28–58 % along the axis for 120 m. No rung or fallback
+      is at fault: the router reached the pinned east mouth over the rim (the loop, −24 % in a 15 m cut), the piece out was
+      pinned to the site's grade for STORY_PIN_M and then solved at the relief rung (27.5 %) in the world's ordinary
+      cut vocabulary (cutMax 25 m). Flipping the site does not help (both ends rimmed); the cure is the pick.
+- [x] fix: bestSite ranks a site the road can get in and out of first (leaveExcess ≤ digMax: along a heading within ±30°
+      past each end, the ground within siteGradeMax·u for 80 m), else the old pick; this seed before/after in the Log
+- [x] census of 13 seeds (12 fresh random + this one): loops 1 → 0, steep-in-cut 6 stretches / 308 m → 3 / 88 m
 
 ## Decisions
+- As a hard reject the rule emptied a window on 6 of 13 seeds (DEC-507: five slides), so it ranks. With 0 m slack it also
+  moved seed 2549792254's first site (0.2 m past reach) and broke the crest-to-valley trial (FEAT-381, DEC-670); the
+  digMax slack keeps it (the defective sites were 6.0–8.1 m past). Any later boss-site change can move that trial's road.
 
 ## Open questions
 
@@ -48,3 +56,8 @@ other seeds.
 
 ## Log
 - 2026-12-11: minted from the owner's capture; profile from a headless buildBossWorld (scratchpad boss408.mjs).
+- 2026-12-12 (lane): cause = pit site (Tracker). Fix 5787032e..HEAD in src/boss-slide.js (leaveExcess, bestSite rank).
+  Seed 4081516520 before → after: boss0 1312 m, net turn −297°, −24 % in 15.6 m cut → site 1 moved to (−5422, 2010), no loop;
+  boss2 27.5 % for 100 m in 17.4 m cut → gone; this seed steep-in-cut 4 stretches / 168 m → 0, worst grade 27.5 → 32.4 %
+  (a ramp on fill into the new site). Census 13 seeds (wip/bug-329/census-*.jsonl): 5 sites on all, seeds with a failing
+  site 5 → 5, worst |grade| 37.4 → 32.4 %. Gates: boss-deck-smooth, scenario-route green. road.js untouched (no fingerprint).
