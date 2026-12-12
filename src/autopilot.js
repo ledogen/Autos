@@ -65,9 +65,9 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.65 μ (0.52 g, ~80 % of the
  *                  truck's skidpad 0.65 g: at 0.71 μ a touge on its racing line spun at a junction, FEAT-388); a sloppy
  *                  one goes to 0.53 μ (1.25)
- *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
- *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
- *  too; the throttle's rise 1.5 /s × K²; the brake pedal to the one that brakes 1.5·K² × its braking budget (only a low
+ *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner budget (kLat,
+ *  a share of μ·g) × K², so every corner speed √(aLat·R) goes × K; the braking budget × K^2.3 (touge 0.89 μ = 7.0 m/s²,
+ *  the truck's measured stop, near its full pedal's 7.7; grandma 0.19 μ); the throttle's rise 1.5 /s × K²; the brake pedal to the one that brakes 1.5·K² × its braking budget (only a low
  *  pace ever reaches that ceiling). The corner budget stops at the skill's latMax (above): past that, pace buys cruise and
  *  braking, not a tighter corner (the soak's touge at 0.88 μ ran 1.05 g p99, off the deck and once onto its side).
  *  DEC-690: the throttle's travel is a straight line in pace, thrMax = 0.4 + 0.6·pace (grandma 0.43 … touge 1.0): only
@@ -76,7 +76,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  it keeps its lane (the body right of the centreline); at 1 the whole deck, the racing line; `edge` m off the deck edge
  *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.55 }    // FEAT-386 'good'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
@@ -90,7 +90,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, P = clamp(pace, 0, 1), K = 0.7 + 0.75 * P, D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.5, 0, 1), edge: 1.5 + 1.5 * x })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** 2.3, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.5, 0, 1), edge: 1.5 + 1.5 * x })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
