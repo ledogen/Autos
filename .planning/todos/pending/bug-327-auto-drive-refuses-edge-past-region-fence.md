@@ -30,7 +30,7 @@ gets the same refusal.
 ## Tracker
 - [ ] the start edge is driven even when it crosses the fence; the crossing is a dead end
 - [ ] a headless check on seed 1237291175 at (−247, 1801): the route starts and stays inside the region
-- [ ] autoplay harness: a world stuck in place (no progress for N minutes) moves to the next world (A1 watchdog)
+- [x] autoplay harness: a world stuck in place moves on (A1 watchdog: progressWatch + FROZEN break, land/feat-390-autoplay 504587f6; baseline-2 ran on the harness before it)
 
 ## Decisions
 
