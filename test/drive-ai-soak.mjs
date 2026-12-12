@@ -233,15 +233,15 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       if (boreAt(path[i])) rec.laneBore.push(e); else if (Rn < 60) rec.laneBend.push(e); else if (Rn > 200) { rec.laneStraight.push(e); if (process.env.DIAG && e > 1.4) console.log(`DIAG t ${t.toFixed(1)} e ${e.toFixed(2)} lat ${ap.lat.toFixed(2)} off ${ap.offset.toFixed(2)} v ${v.toFixed(1)} steer ${vs.steerAngle.toFixed(3)} yaw ${vs.angularVelocity.y.toFixed(3)} at ${vs.position.x.toFixed(0)},${vs.position.z.toFixed(0)}`) }
       rec.gLat.push(Math.abs(vs.angularVelocity.y * v) / 9.81)
       // DEC-690: where it is (junction ±30 m of a junction mark, portal ±30 m of a bore's end, hairpin R < 30, sweeper
-      // 30–200, straight > 200 m) and what it does there: a lane VIOLATION is the body over the centreline (the left side,
+      // 30–200, straight > 200 m: the ROAD's bend, so a racing line that straightens a bend is not a straight) and what it does there: a lane VIOLATION is the body over the centreline (the left side,
       // half the body width 0.83 m, left of it); the commanded steer's rate and the brake g per context.
-      const ctx = context(i, Rn), C = rec.ctx[ctx] ??= { s: 0, viol: 0, ent: 0, lane: [], steerRate: [], brakeG: [], was: false }
+      const ctx = context(i, ap.dbg?.rRoad ?? Rn), C = rec.ctx[ctx] ??= { s: 0, viol: 0, ent: 0, lane: [], steerRate: [], brakeG: [], was: false }
       if (process.env.DIAG_J && ctx === 'junction') {   // one line per junction: what the driver did within 30 m of it
         let m = null; for (let k = Math.max(0, i - 40); k < Math.min(route.path.length, i + 40) && !m; k++) if (route.path[k].turn !== undefined && Math.abs(route.path[k].s - route.path[i].s) < 30) m = route.path[k]
         if (m) { const J = (rec.jd ??= new Map()).get(m) ?? { turn: m.turn, arcR: m.arcR ?? null, at: [Math.round(m.x), Math.round(m.z)], vMax: 0, vMin: 99, vTmin: 99, rMin: 1e9, steerMax: 0, viol: 0, offMin: 9, offMax: -9, latMax: 0 }; rec.jd.set(m, J)
           J.vMax = Math.max(J.vMax, v); J.vMin = Math.min(J.vMin, v); J.vTmin = Math.min(J.vTmin, ap.vT); J.rMin = Math.min(J.rMin, Math.round(Rn)); J.steerMax = Math.max(J.steerMax, +steerRate.toFixed(2)); if (ap.lat + ap.offset < 0.83) J.viol += 0.1; J.offMin = Math.min(J.offMin, +ap.offset.toFixed(2)); J.offMax = Math.max(J.offMax, +ap.offset.toFixed(2)); J.latMax = Math.max(J.latMax, +Math.abs(ap.lat).toFixed(2)) }
       }
-      const viol = ap.lat + ap.offset < 0.83
+      const viol = ap.lat + ap.offset < 0.83 && settle < -1.5   // not the 3 s after a seat (it is seated on the centreline)
       C.s += 6 * DT; if (viol) C.viol += 6 * DT; if (viol && !C.was) { C.ent++; if (process.env.DIAG_V) console.log(`  V seed ${seed} t ${t.toFixed(1)} ${ctx} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)}) v ${v.toFixed(1)} R ${Rn.toFixed(0)} line ${ap.offset.toFixed(2)} err ${ap.lat.toFixed(2)} bore ${boreAt(path[i])}`) } C.was = viol
       C.lane.push(e); C.steerRate.push(steerRate)
       if (c.brake > PED_ON && v > 3 && v6 > v) C.brakeG.push((v6 - v) / (6 * DT) / 9.81)

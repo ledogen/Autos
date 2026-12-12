@@ -183,12 +183,14 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       const Cx = TA.x - sg * R * a.hz, Cz = TA.z + sg * R * a.hx, a0 = Math.atan2(TA.z - Cz, TA.x - Cx)
       const nArc = Math.max(2, Math.ceil(Math.abs(ph) * R / 2))
       const arc = Array.from({ length: nArc + 1 }, (_, k) => { const an = a0 + ph * k / nArc; return { x: Cx + R * Math.cos(an), z: Cz + R * Math.sin(an) } })
-      // the whole line, 0.5 m apart, with 1 m of deck either side
+      // the whole line, 0.5 m apart, with 1 m of deck either side; a gentle turn's 3.5 m on the right (−dz, dx), where the
+      // lane runs (FEAT-388: a wide arc that cut the inside of a right turn put the lane off the pad)
+      const side = sharp ? 1 : 3.5
       const line = [a, TA, ...arc.slice(1, -1), TB, b]
       let ok = true
       for (let k = 0; k < line.length - 1 && ok; k++) {
         const p = line[k], q = line[k + 1], l = hyp(p.x, p.z, q.x, q.z), m = Math.max(1, Math.ceil(l / 0.5)), nx = -(q.z - p.z) / (l || 1), nz = (q.x - p.x) / (l || 1)
-        for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx, z + nz) && deck(x - nx, z - nz) }
+        for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx * side, z + nz * side) && deck(x - nx, z - nz) }
       }
       if (ok) return { a, b, pts: [TA, ...arc.slice(1, -1), TB], R }
     }
@@ -666,12 +668,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // The line (DEC-690): each station's offset relaxed toward the line of least curvature inside its corridor (relax).
     relax(n)
     // Bend speeds on the line it drives, then the backward pass with the grade in the braking budget.
-    let rNear = Infinity
+    let rNear = Infinity, rRoad = Infinity   // the tightest bend within 35 m: of its line, of the road's centreline
     for (let k = 0; k < n; k++) { sv[k] = vMax; sr[k] = Infinity }
     for (let k = 1; k + 1 < n; k++) {
       const R = 1 / Math.max(1e-9, Math.abs(kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])))
       sr[k] = R
-      if (ss[k] - projS < 35 && ss[k + 1] > projS) rNear = Math.min(rNear, R)
+      if (ss[k] - projS < 35 && ss[k + 1] > projS) { rNear = Math.min(rNear, R); rRoad = Math.min(rRoad, 1 / Math.max(1e-9, Math.abs(kap(cx[k - 1], cz[k - 1], cx[k], cz[k], cx[k + 1], cz[k + 1])))) }
       // FEAT-390 A4: over a crest (vertical curvature κv = −y'' > 0) the tires carry m·(g − v²·κv), so the grip a bend
       // has shrinks with speed: v²/R ≤ (aLat/g)·(g − v²·κv) → v² ≤ aLat / (1/R + aLat·κv/g). A sag earns no credit.
       const d1 = Math.max(0.1, ss[k] - ss[k - 1]), d2 = Math.max(0.1, ss[k + 1] - ss[k]), aB = aLat * belief(ss[k])
@@ -746,7 +748,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     vTlast = vT
     pedals(vT, vF, grNow, dt, ff, lift)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
-    ap.dbg = { vT, rNear, grade: grNow, thR: thRNow, k: kNow }
+    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.
