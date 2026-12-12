@@ -73,3 +73,10 @@ per-10-km rates.
 - 2026-12-11 round 2 results: pace 1 → 47.9 km/h, 1.25 → 57.5 (+20 %, same world, shared); bench 240 s valid. --pace
   default 1.3. Surprise: 'blind' (seen < reaction + 5 m) flagged apart, never unfair; 4 of 8 / 5 of 9 unfair survive.
   Overnight baseline: one session, 5 worlds (owner).
+- 2026-12-12: WINDOWS PASSED (Remote Control session; land/feat-390-autoplay @ c6c44f62, Node 22.20, Chrome found unaided, d3d11,
+  PowerShell). Trial 10.08 km 59.8 fps; overnight 8 h: 6 worlds, 416.6 km at 56 km/h, 59.9 fps (vsync-capped: read p99 22 ms and
+  1.3 hitches ≥ 100 ms/h), tows 0.19 and reseats 0.53 per 10 km. Crash-restart proven by accident: a 26 s PC sleep hung the page
+  (no disconnect) → CDP timeout 120 s → bootFailed → boot 2 driving ~5.5 min after wake. Folder on the PC:
+  perf-runs\autoplay-2026-12-12T08-01-42 (~45 MB; owner copies it to the Mac). Findings for the loop's logging audit: (1) on Windows
+  every perf.jsonl line has chrome/node null, so the per-poll process check does not run there and `solo` rests on the start check;
+  (2) the solo check does not count the owner's own Chrome (18 idle processes all night).
