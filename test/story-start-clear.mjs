@@ -22,6 +22,10 @@
 //      lanes of ANY road (< roadHalfWidth from its centerline), and it overlaps no POI solid and no solid prop — the
 //      first three start seats now stand in their strips.
 //
+//   5. BUG-330 (DEC-689): the burger joint's road (poi.js mouthGrade: the steepest 8 m chord within 50 m either way of its
+//      mouth) is under 15 % on the pinned seeds, and under 20 % (the ruling's fallback) on the random ones. Census of 25
+//      seeds, 2026-12-12 (test/joint-grade-census.mjs): before, 10 over 15 % and 5 over 20 % (worst 27.4 %); after, none.
+//
 // Seeds: the report's shape, 1701194613 (the old seat on her propane tank), 1 and 1780111592, plus two RANDOM seeds
 // per run, printed so a miss replays. No default seed: seed 6 is not in the sample.
 // Heavy: builds a full story region per seed (~25 s each).
@@ -30,7 +34,7 @@ import { FLORA_PARAMS } from '../data/flora.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { WaterSystem } from '../src/water.js'
 import { TerrainSystem } from '../src/terrain.js'
-import { PoiSystem, POI_PARAMS, satSolid, startSeat, dropZoneWorld } from '../src/poi.js'
+import { PoiSystem, POI_PARAMS, satSolid, startSeat, dropZoneWorld, mouthGrade } from '../src/poi.js'
 import { scatterChunk } from '../src/props/prop-scatter.js'
 import { buildPalette, blobRadii } from '../src/props/prop-palette.js'
 import { REGION_RADIUS_M } from '../src/story.js'
@@ -132,7 +136,8 @@ function blockers (solids, propsNear, seat, t = truck(seat)) {
 const rand = () => { let s; do s = String((Math.random() * 2 ** 32) >>> 0); while (s === '6'); return s }
 const REPORT = '3752065126'   // a random seed whose old seat stands on mom's fire pit, as the owner's did (BUG-258 B2: 362666972's
 // mom moved off it when the ridges were rounded; this one came from 14 random seeds on B2's terrain, 1 of 14)
-const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : [REPORT, '1701194613', '1', '1780111592', rand(), rand()]
+const PINNED = [REPORT, '1701194613', '1', '1780111592']
+const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : [...PINNED, rand(), rand()]
 const START = { foodVendor: 'the burger joint (a played opening)', momsHouse: "mom's (a skipped opening)", larrysHouse: "Larry's (the paper scenario)" }
 let oldHits = 0
 const MIN_LEN = 2.5 * P.bodyLength, MIN_W = 2 * P.bodyWidth, LANE = P.roadHalfWidth ?? 5
@@ -165,6 +170,13 @@ for (const s of SEEDS) {
     if (!q) { check(`${label}: the POI exists`, false, 'none in the region'); continue }
     const hits = blockers(solids, propsNear, startSeat(q, P.roadWidth))
     check(`${label}: the start seat is clear`, hits.length === 0, hits.join(', '))
+  }
+  // 5. BUG-330 (DEC-689): the joint's road at its mouth.
+  const joint = poi.list().find(p => p.type === 'foodVendor')
+  if (joint) {
+    const g = mouthGrade(road, joint), max = PINNED.includes(s) ? 0.15 : 0.20
+    check(`the burger joint's road within 50 m of its mouth is under ${max * 100} % (DEC-689)`, g < max, `${(g * 100).toFixed(1)} %`)
+    console.log(`       the joint's road: ${(g * 100).toFixed(1)} % at most`)
   }
   // 3. the ruler: the old seat on mom's pad strip.
   const mom = poi.list().find(p => p.type === 'momsHouse')
