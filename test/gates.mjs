@@ -195,6 +195,8 @@ export const GATES = [
     desc: 'BUG-240: drive-ai-manual on its second pinned seed, split for parallel runs (INFRA-19)' },
   { file: 'drive-ai.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-293: the driving AI (src/autopilot.js) completes a drive on the real physics and world' },
+  { file: 'bug327-fence-edge.mjs', subsystem: 'physics', cost: 'heavy', extraDeps: [],
+    desc: 'BUG-327: the driving AI starts on a road that runs out past the region fence (seed 1237291175 shop) and turns round at the fence' },
   { file: 'haul-load.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/firewood-bundle-a.glb', 'assets/models/firewood-bundle-b.glb', 'assets/models/firewood-bundle-c.glb'],
     desc: 'FEAT-88: seeded bed drop points are deterministic and stock ends hold their counts' },
   { file: 'freight-strap.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
