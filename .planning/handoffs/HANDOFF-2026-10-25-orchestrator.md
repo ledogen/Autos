@@ -809,6 +809,15 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   TO LAND when green (in order): land/feat-387-rotten-food (CarGame-feat365; smoke PASS 00:xx) + ASSET-96 wiring (data/items.js drop thumb 'groceries'; data/prop-models.js rottenFood entry, in ASSET-96 ticket); land/qual-40-world (gates scratchpad/q40/gates.log, fingerprint rerun bx7wan3an); land/qual-40-phys (gates q40phys-lane/gates-final.log, smoke in bx7wan3an); land/qual-40-tests (chain scratchpad/q40/chain.sh → full.log FULLDONE; watcher b2pvc529z; browser job: cdp-smoke, pad-e2e + 9 converted scripts); land/qual-41-fixes-1 (agent running); land/bug-324-pedal-strobe (+PHYS-02/03; agent running). Then rebuild 8002.
   NEXT LANES: QUAL-40 road/main/game slices after batch 1 lands; QUAL-41 batch 2 (LIFE-01..06 + GAME-02) after batch 1; QUAL-41 PHYS-01 fix (DEC-684) after qual-40-phys lands (physics.js); FEAT-388 after BUG-324.
   AUTOPLAY: round-2 trial at 00:05 (bz0ilp20x) → send tails to the FEAT-390 agent → it sets --pace → run the 5-world baseline overnight, ONE session, caffeinate -i. Windows: card feat390-windows (owner: not tonight).
+- 12-12 01:00 QUEUE (owner intake 12-12; pushed main + land/feat-390-autoplay at the owner's word 12-11 23:40):
+  LANDED: BUG-328 free-roam seat (88770621; browser look 3 seeds OK); assets 10/58/75 closed (glbs already on main). Rulings DEC-686..690.
+  RUNNING: slot A BUG-329 boss road loop (Opus, CarGame-b329) · slot B FEAT-388 steering + DEC-690 presets + DEC-685 S target (Opus, CarGame-p50pad).
+  NEXT (in order, one per free slot): FEAT-393 Stage 1 autoplay loop tooling (Sonnet, test/ + tools/ only; DEC-691) · BUG-327 region-fence edge (after FEAT-388, same file) · BUG-326 router sees the apron (DEC-688, Opus)
+  · BUG-330 joint under 15 % (DEC-689, Opus) · FEAT-392 stub turnarounds + roadblock signs (DEC-686, Opus) · ASSET-16 cabin rework (logs
+  random rotation, plank deck + step) · ASSET-67 tractor trim to ~2500 tris (lugs 14 per side, boxes).
+  Windows autoplay overnight running (card feat390-windows); copy its perf-runs folder back when it reports.
+  AUTOPLAY LOOP (DEC-691, FEAT-393): the Mac runs autoplay ONLY when no lane runs (owner: 'once quiet'); hold new lanes while it drives.
+  Each cycle: summary --compare, cycle REPORT.md, driver -> FEAT-388, logging -> autoplay-rec fixes, world -> one owner deep dive.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).

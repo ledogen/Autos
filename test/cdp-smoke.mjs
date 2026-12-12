@@ -367,13 +367,25 @@ const STEPS = [
       'after the slides, R did not re-seat the truck at the spawn')
   }],
   ['boreCam', async () => {
+    let hop = null
     // FEAT-246: seed 6's nomenu spawn is in a bore (a test seed). The right stick swings the chase camera a full turn
     // round the truck; at every sample it must stay INSIDE the bore (nothing of the road group, the lining and crown, or
     // the static solids between truck and camera) and out of the truck. Also times the probe at that pose (makeBoomProbe;
     // GROUP_STATIC | GROUP_ROAD = 24n, the old static-only ray = 8n). ASSET90_SHOTS=1 then steers the truck up against the
     // lining and swings the camera into it: a picture with the old ray, then the new one.
-    const under = await js('(p => window.__terrain().analyticHeight(p.x, p.z) > p.y + 3)(window.__vs.position)')
-    if (!under) { console.log('  boreCam: spawn not under the heightfield, skipped'); return }
+    // BUG-328: the free-roam seat no longer sits in a bore, so seat the truck at seed 6's old one (the story region's
+    // centre, inside the bore), facing the way it used to.
+    const inBore = () => js('(p => window.__terrain().analyticHeight(p.x, p.z) > p.y + 3)(window.__vs.position)')
+    // the teleport also moves the spawn R re-seats at: put both back at the step's end (the reset step checks home)
+    hop = !await inBore() && await js(`(q => ({ x: window.__vs.position.x, z: window.__vs.position.z,
+      h: Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }))(window.__vs.quaternion)`)
+    if (hop) {
+      await js(`window.__teleport(-45.67, 16.15, Math.atan2(-0.1414, 0.9899))`)
+      await until(async () => (await car()).v < 0.2 && await inBore(), 8000)
+    }
+    const under = await inBore()
+    check(under, 'boreCam: could not seat the truck in seed 6\'s bore at (-45.7, 16.2)')
+    if (!under) return
     const jsa = async (expr) => (await client.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: expr })).result?.result?.value
     const setMask = (m) => jsa(`(async () => { const { makeBoomProbe } = await import('/src/camera-boom.js'); const { setCameraBoomProbe } = await import('/src/camera.js')
       setCameraBoomProbe(makeBoomProbe(window.__physicsEngine, (x, z, y) => window.__terrain().analyticHeight(x, z, undefined, y), ${m})) })()`)
@@ -405,6 +417,7 @@ const STEPS = [
       await setMask('24n'); await shot('bore-after.png'); now = await los()
     }
     await padOff(); await frames(10, 300)
+    if (hop) { await js(`window.__teleport(${hop.x}, ${hop.z}, ${hop.h})`); await until(async () => (await car()).v < 0.2, 8000) }
     console.log(`  boreCam: a full swing, boom ≥ ${minBoom} m, never behind the lining; probe ${us?.toFixed(1)} us median (static-only ray ${us8?.toFixed(1)} us)`
       + (old ? `; pictures: old ray ${JSON.stringify(old)}, new ${JSON.stringify(now)}` : ''))
   }],

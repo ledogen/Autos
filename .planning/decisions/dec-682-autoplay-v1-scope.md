@@ -1,6 +1,6 @@
 ---
 id: DEC-682
-status: standing
+status: superseded
 decided: 2026-12-10
 area: process
 governs: FEAT-390, autoplay, test/autoplay.mjs, src/autopilot.js, run log

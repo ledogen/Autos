@@ -1,7 +1,7 @@
 ---
 id: ASSET-58
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-10-06
 relates: FEAT-96 (freight — the job this rides in), cargo.md (master cargo list), DEC-114
@@ -95,3 +95,4 @@ Art board: `.planning/dives/ASSET-58-persian-rugs.html` (renders `ASSET-58-persi
 - 2026-12-10: built headless (Blender 5.2), 4 render passes at 1200 px against the references, lumber-bundle.glb and
   large-crate.glb, and in ranger.glb's bed (gate cut out, stand-in wheels). 2244 tris, 0 inverted, load check PASS.
   Not verified: in-game look (no Chrome per DEC-630); placement is FEAT-96's.
+- 2026-12-12 CLOSED: the .glb ships (owner art board 12-11: look "ships as is"; mass: keep 30–60, "30kg" — the cargo's mass is 30 kg). Merged to main 045180c6. Placement is the cargo system's.
