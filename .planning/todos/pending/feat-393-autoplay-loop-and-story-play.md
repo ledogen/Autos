@@ -44,7 +44,8 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
 - Later: the arc's boss (FEAT-326), run ends, a whole run start to finish.
 
 ## Tracker
-- [ ] Stage 1: --driver, par ratio per stretch, --compare, cycle report, logging audit
+- [x] Stage 1 built (pure-node proven; the live browser run is the orchestrator's): --driver, par ratio per stretch, --compare, cycle report, logging audit
+- [ ] Stage 1 proven live: a 10-minute `--driver=touge` run writes `timePar` and `stretches.jsonl`
 - [ ] first loop cycle on the Mac (quiet) with touge vs default; report + world deep dive to the owner
 - [ ] Stage 2: real needs (fuel, food, sleep/camp) through the UI
 - [ ] Stage 3: missions (board → job → route → deliver), rank and payout recorded
@@ -63,3 +64,4 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
 
 ## Log
 - 2026-12-12: minted from the owner's chat.
+- 2026-12-12: Stage 1 built on land/feat-393-loop-tooling. --driver (named in summary.json; wins over --pace); time/par recorder (1 km windows of route arc priced by computePar over the route's points ±200 m, because par from a standing start at a window edge would flatter the ratio); summary --compare / --report / --audit. Self-check extended; summary tool run on baseline-1/2 (no par data: says so) and --compare baseline-2 vs 1. Unproven: the live run (A.pts, `rk` in the sample, the poll's par pricing).

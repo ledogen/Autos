@@ -53,6 +53,7 @@ Useful flags:
 | `--hours=N` / `--minutes=N` | how long the whole run lasts (default 8 h) |
 | `--world-h=N` | hours per world before a new random one (default 2) |
 | `--seed=N` | pin the first world (the rest stay random) |
+| `--driver=NAME` | FEAT-393: the driver, WINS over `--pace`: `default` (DEC-678's), `grandma`, `drunk`, `touge`, `lawful` (src/autopilot.js PRESETS) or `<skill>,<pace>` (two sliders in 0..1, e.g. `0.8,0.9`). Named in each `summary.json` under `driver`. |
 | `--pace=K` | the driver's pace (default 1.3: about 25 % faster than the debug panel's default driver; 1.25 measured +20 %) |
 | `--chrome=<path>` | the Chrome binary, if it is not found on its own |
 | `--out=<folder>` | where the output goes (default below) |
@@ -114,3 +115,13 @@ folders merge the same way.
   override it.
 - **Comparing machines:** frame times from the Windows PC are that machine's numbers. Compare them only with other runs
   on the same machine.
+
+## The loop's tools (FEAT-393, DEC-691)
+
+- **time/par per stretch:** the recorder cuts each route into 1 km windows of route arc (a tow, reseat or new route in a window drops it)
+  and prices each with `computePar` (src/par.js) over the route's own points ±200 m. `summary.json` `timePar` = stretches, median,
+  p10, p90 and the share at S (≤ 0.652); every stretch is a line in `stretches.jsonl`. Runs from before this have no par data and say so.
+  The par is the route polyline's (curvature from 6 m tangents, the points' own heights): close to the game's, not the game's edge-for-edge.
+- `node tools/autoplay-summary.mjs <run> --compare=<older run>`: side-by-side km/h, time/par, tows, reseats, off-pavement and events per 10 km by kind, with deltas.
+- `... <run> --report`: writes `<run>/REPORT.md` (Driver / Logging / World sections, numbers filled in, the top 10 places per world-event kind with capture and screenshot paths).
+- `... <run> --audit=<kind>` (`undrivable.offPavement` or just `offPavement`): 20 random events with their screenshot, trail and capture paths, to mark true / false.
