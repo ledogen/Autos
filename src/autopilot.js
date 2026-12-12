@@ -685,11 +685,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
       const sn = gr / Math.sqrt(1 + gr * gr), cs = 1 / Math.sqrt(1 + gr * gr)
       // the friction circle (FEAT-388): braking in a bend gets what the bend's lateral load leaves, √(1 − u²) of the budget
-      // at u of its lateral budget, u read at the speed a straight-line stop would allow here (the higher, so the safe
-      // side: it braked 0.6 g on top of 0.57 g into a junction's R 15 m line and spun off the deck)
+      // at u of its lateral budget, u read at the speed v_k itself (it braked 0.6 g on top of 0.57 g into a junction's
+      // R 15 m line and spun off the deck)
       const aDec = Math.max(0.3, aBrk * belief(ss[k]) * cs + G * sn)
-      const u = Math.min(1, (sv[k + 1] * sv[k + 1] + 2 * aDec * ds) / (sr[k] * aLat * belief(ss[k])))
-      const aIn = Math.max(0.3, aBrk * belief(ss[k]) * cs * Math.sqrt(1 - u * u) + G * sn)
+      // (implicit in v_k: f(a), the circle's deceleration at the speed a gives, falls with a, so the fixed point lies
+      // between f(full) and f(f(full)): their mean)
+      const circ = (a) => { const u = Math.min(1, (sv[k + 1] * sv[k + 1] + 2 * a * ds) / (sr[k] * aLat * belief(ss[k]))); return Math.max(0.3, aBrk * belief(ss[k]) * cs * Math.sqrt(1 - u * u) + G * sn) }
+      const a1 = circ(aDec), aIn = 0.5 * (a1 + circ(a1))
       // sight distance: whatever the plan says, stop inside 90 m on this slope
       sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aIn * ds), Math.sqrt(2 * aDec * D.sight))
     }

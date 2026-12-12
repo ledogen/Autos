@@ -242,7 +242,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
           J.vMax = Math.max(J.vMax, v); J.vMin = Math.min(J.vMin, v); J.vTmin = Math.min(J.vTmin, ap.vT); J.rMin = Math.min(J.rMin, Math.round(Rn)); J.steerMax = Math.max(J.steerMax, +steerRate.toFixed(2)); if (ap.lat + ap.offset < 0.83) J.viol += 0.1; J.offMin = Math.min(J.offMin, +ap.offset.toFixed(2)); J.offMax = Math.max(J.offMax, +ap.offset.toFixed(2)); J.latMax = Math.max(J.latMax, +Math.abs(ap.lat).toFixed(2)) }
       }
       const viol = ap.lat + ap.offset < 0.83
-      C.s += 6 * DT; if (viol) C.viol += 6 * DT; if (viol && !C.was) C.ent++; C.was = viol
+      C.s += 6 * DT; if (viol) C.viol += 6 * DT; if (viol && !C.was) { C.ent++; if (process.env.DIAG_V) console.log(`  V seed ${seed} t ${t.toFixed(1)} ${ctx} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)}) v ${v.toFixed(1)} R ${Rn.toFixed(0)} line ${ap.offset.toFixed(2)} err ${ap.lat.toFixed(2)} bore ${boreAt(path[i])}`) } C.was = viol
       C.lane.push(e); C.steerRate.push(steerRate)
       if (c.brake > PED_ON && v > 3 && v6 > v) C.brakeG.push((v6 - v) / (6 * DT) / 9.81)
       v6 = v
