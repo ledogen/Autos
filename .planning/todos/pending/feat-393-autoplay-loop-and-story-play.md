@@ -46,7 +46,7 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
 ## Tracker
 - [x] Stage 1 built (pure-node proven; the live browser run is the orchestrator's): --driver, par ratio per stretch, --compare, cycle report, logging audit
 - [ ] Stage 1 proven live: a 10-minute `--driver=touge` run writes `timePar` and `stretches.jsonl`
-- [ ] first loop cycle on the Mac (quiet) with touge vs default; report + world deep dive to the owner
+- [x] first loop cycle on the Mac (quiet) with touge vs default; report + world deep dive to the owner
 - [ ] Stage 2: real needs (fuel, food, sleep/camp) through the UI
 - [ ] Stage 3: missions (board → job → route → deliver), rank and payout recorded
 - [ ] Stage 4: buying parts, tires and items
@@ -73,3 +73,4 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
   off-pavement repeats at 1974342060 (1520, 1715) and (−330, 433). Logging: surprise.junction (4.48/10 km, the top kind) has
   no shot, trail or capture, so it cannot be audited against evidence. Harness fix this cycle: autopilotB64 inlines ./tire.js
   (ee7ed696; every boot failed after FEAT-388). REPORT.md scaffold written; audit + world deep dive NEXT (queued lane).
+- 2026-12-12: CYCLE 1 analysis (lane c393). Logging audit over 207 km / 4 worlds: junction 20/20 unjudgeable (fixed, 06beb028: trail always, capture when > 0.5 g); bumpStop 12 incidents in 20 events (one line per corner); blind 6 of 24 with nothing to brake for; offPavement 25 of 32 fire at the 1 s minimum at 5 repeating sites (suspect the 5 m deck test at portals and wide bends); crest, hairpin, bend, climb, trouble all true. Driver: touge 0.803 median vs S 0.652, power holds 39.6 % of driving time (default 4 %), lateral g under 0.5 for 95 % of it, 34 steering reversals per km (default 10): three FEAT-388 levers (engine-aware target, corner budget, steering damping). World deep dive `.planning/dives/FEAT-393-cycle1-world.html` + owed card feat393-cycle1-world: steep roads (25 to 46 %, BUG-326 family), the 700917722 sag, repeated off-pavement sites, junction turns over 0.5 g. Report: wip/feat-393/cycle1-REPORT.md. Next logging fixes (bumpStop dedup, blind guard, cross-route site dedup, off-pavement evidence) listed in it.

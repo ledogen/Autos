@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FEAT-393 cycle 1: what the autoplay drivers found in the world</title>
+<h1>Autoplay cycle 1: four findings in the world worth a ruling</h1>
+<p>On 2026-12-12 two AI drivers (touge, the fast one, and the default one as a control) drove 207 km over four generated worlds. Seeds 700917722 and 1974342060 were driven by touge, seeds 700917722 and 1166977095 by the default driver. Nothing crashed: 0 tows, 60 fps, no frame over 100 ms. The logs also flag blind crests, hairpins and bends that need hard braking. Those are left out here, because DEC-687 says blind crests and bends stay as they are. Only things that recur or are severe are below.</p>
+<p>Each finding has the seed and the place (x, z in metres), the numbers, my guess at the cause, and a question. My recommendation is first in each list.</p>
+
+<h2>1. Roads steeper than the design allows</h2>
+<p>Seed 1974342060, around (1383, 1859). The truck is on the pavement and climbs at 25 to 46 % for about 80 m. Its throttle is fully open and it slows from 29 km/h to 3 km/h. It stalls, then leaves the road at (1373, 1873) and the driver gives up ("lost the road", then a reseat) nearby at (1416, 1799).</p>
+<figure>
+  <img src="FEAT-393-cycle1-world-steep.jpg" alt="Freecam view of a steep paved road with the red truck climbing">
+  <figcaption>The place, seen from 30 m behind and 12 m up. The truck is on the deck. The grade at the truck reads 26 to 46 % in the trail.</figcaption>
+</figure>
+<p>The same thing shows up on seed 700917722, around (1180, -1380). Both the touge driver and the default driver measured a steepest 200 m of 25 %. Across the four worlds the drivers spent 20 to 32 s per km above 12 %, and 15 to 24 s per km above 15 %.</p>
+<p>My guess at the cause: this is the family BUG-326 already tracks. Where a road meets a junction, the apron (the flat pad) forces a recovery climb that is steeper than the solved grade. DEC-047 says the hard grade cap never moves. I have not checked these stretches against the cap's value, so treat "steeper than allowed" as my reading.</p>
+<dive-q id="steep" options="Treat it as BUG-326's remaining work and fix it next (recommended) | Leave it; roads this steep are acceptable for the alpha | Something else (note box: what)"></dive-q>
+
+<h2>2. One sag on seed 700917722 that bottoms the suspension</h2>
+<p>Seed 700917722 at (517 to 525, -925 to -931). The touge driver bottomed the suspension here on all three passes of the same road: at km 12, km 41 and km 61 of its drive. That is 3 bump-stop incidents with 6 logged events. It was at 85 to 98 km/h each time, on the pavement, and in 3 of the 6 events the truck was falling faster than 2.5 m/s just before, which the logger reads as a landing. The forces were 8 to 24 kN against yield thresholds of 6 and 12 kN, with up to 2.1 % damage per hit. The hairpin at (554, -940) is 35 m beyond.</p>
+<figure>
+  <img src="FEAT-393-cycle1-world-sag.jpg" alt="Freecam view of a road dipping into a sag with a hillside on the right">
+  <figcaption>The road dips into a trough here and rises again. The replay says the road is well-formed at the mark (radius 350 m, grade 113.5 m height, replay equals game).</figcaption>
+</figure>
+<p>My guess at the cause: a crest followed closely by a sag, a vertical profile with a short radius. A truck at the 100 km/h cap lands on the crest side and compresses in the sag. Touge is the only driver that gets there fast: the default driver, at 45 km/h, logged no bump stops at all. A player at the speed limit would meet the same thing.</p>
+<dive-q id="sag" options="Log it for the profile solver and leave it (recommended: one site in 207 km) | Soften this crest and sag | Something else (note box: what)"></dive-q>
+
+<h2>3. The same off-pavement spots, driver after driver</h2>
+<p>The driver follows the road, and the harness flags it when the truck's centre is more than 5 m from the centreline for a full second. Of 32 such events, 12 sit at 5 places that repeat across drivers and worlds. Seed 700917722 at (1653, -264): 3 times, by both drivers, at the mouth of a tunnel. Seed 1974342060 at (1520, 1715): 3 times. Seed 1974342060 at (-330, 433): 2 times. Seed 700917722 at (-679, -1023): once by each driver. Seed 1166977095 at (685, 1343): 2 times.</p>
+<figure>
+  <img src="FEAT-393-cycle1-world-portal.jpg" alt="A brick tunnel portal at the end of a wide curved road">
+  <figcaption>(1653, -264) on 700917722: the road widens into the tunnel portal. The truck is steering about -0.4 of the lock and is 5 m or more from the centreline.</figcaption>
+</figure>
+<figure>
+  <img src="FEAT-393-cycle1-world-shoulder.jpg" alt="A wide road bend with a gravel shoulder on the inside">
+  <figcaption>(1520, 1715) on 1974342060: a bend with a wide gravel shoulder inside it.</figcaption>
+</figure>
+<p>These shots show the place but not the truck's wheels, so I cannot say if a wheel was truly on gravel. The replay says the road is under the mark at the tunnel place (hit 1.0). My guess at the cause: the pavement is wider than 5 m at portals and bends, so the driver can be on pavement and still read as "off". If so, this is a logging error and the world is fine.</p>
+<dive-q id="offroad" options="Treat as a logging error: widen the deck test at portals and bends (recommended) | The world is wrong: shrink the shoulder or pad here | Something else (note box: what)"></dive-q>
+
+<h2>4. Junction turns that need hard braking</h2>
+<p>The recorder files a bend near a junction under its own kind, <code>junction</code>, and never counts it as unfair. It is the most common kind: 171 events, 4.4 per 10 km, at 86 distinct places. 31 of the 153 that could be measured need more than 0.5 g of braking from the speed the road invites. The worst: seed 700917722 at (345, 2000), 100 km/h down to 25 km/h with 40 m of sight, 3.0 g. Seed 1974342060 at (-323, 445), a hairpin, 2.2 g. DEC-687 covers blind crests and bends, so a junction turn may well fall under it. It is your call whether it does.</p>
+<p>I have no pictures of these. They carried no evidence. Since this cycle they do: the harness now records the approach trail for every junction turn, and a capture plus screenshot when the turn needs more than 0.5 g.</p>
+<dive-q id="junction" options="Wait for next cycle's pictures, then decide (recommended) | Count junction turns as ordinary bends under DEC-687 and stop flagging them | Something else (note box: what)"></dive-q>
+
+<h2>5. Anything this misses</h2>
+<dive-q id="misses"></dive-q>
+
+<script src="/dive.js"></script>
