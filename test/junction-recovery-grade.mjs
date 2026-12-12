@@ -12,11 +12,11 @@ import { parseWorldSeed } from '../src/seed.js'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const STEP = 5, R = 3000
-// BUG-326 (DEC-688): the side road now leaves P on the trunk's grade for its first 12.5 m, so it solves at 25.0 % on the
-// relief rung (24 % before) and ships what it solved; 26 keeps the 1-pt margin over the road's own grade.
+// BUG-326 (DEC-688): the side road's far end (a 3-way site) now holds its first 12.5 m on the pad's grade, so the run
+// solves at 25.0 % on the relief rung (24 % before) and ships what it solved; 26 keeps the 1-pt margin over its own grade.
 const SITE = { seed: '688224244', x: 54, z: -2547, max: 26 }
 const SEEDS = ['688224244', '282123302', '1070128399']   // the hairpin's seed + the two BUG-200 census seeds with the most runs at the ceiling (18 and 15 before)
-const CEIL = { atCeiling: 5, over30: 13 }   // 2026-12-12, BUG-326's apron (12 / 27 at DEC-409 as built; 43 / 110 before: the old 38 % pass)
+const CEIL = { atCeiling: 6, over30: 11 }   // 2026-12-12, BUG-326's apron (12 / 27 at DEC-409 as built; 43 / 110 before: the old 38 % pass)
 
 function build(seed) {
     const ws = parseWorldSeed(seed), road = new RoadSystem(ws, P)
