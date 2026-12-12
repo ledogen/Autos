@@ -11,11 +11,11 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Owner watches the four presets in Debug → Driving AI on branch land/feat-388-steer (the racing line, throttle caps, the
+- Owner watches the four presets in Debug → Driving AI (landed on main 2026-12-12, 8002; owed card feat388-watch) (the racing line, throttle caps, the
   wide arcs at gentle junctions, grandma on descents).
 - Owner call: the climb allowance (throttle cap ≥ 0.27 + 3·grade) lets every preset reach full pedal on grades ≥ 24 %
-  (~5 s per 9 km). DEC-690 says only touge uses full throttle. Keep the allowance (the truck must climb) or cap it?
-- Touge S rank (≤ 0.652 × par) is not reached: best honest 0.723 (B). See the 2026-12-12 log.
+  (~5 s per 9 km). DEC-690 says only touge uses full throttle. Keep the allowance (the truck must climb) or cap it? Owed card feat388-climb-allowance.
+- Touge S rank (≤ 0.652 × par) is not reached: best honest 0.723 (B). See the 2026-12-12 log. Owed card feat388-touge-s.
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -85,3 +85,4 @@ Owner rulings (DEC-681):
   drive-ai-manual-2, rumble-cruise; cdp-smoke and pad-e2e need --browser). `node src/autopilot.js` PASS.
   Commits: 78e3f8ad 99b15a9d afdc6967 a8096b05 742cd8ab 090fd761 b9730c41 40197ed9 783ed831 3e47568f cb8c6353 23d1a5ab
   b138f916 55ca02a7 3676f9f3 785df106 63ecfee5.
+- 2026-12-12 04:35: LANDED on main (merge of 43082c92): gates 4/4, cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Stays open for the three owner cards.

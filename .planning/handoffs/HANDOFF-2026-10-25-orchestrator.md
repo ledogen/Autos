@@ -818,6 +818,12 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   Windows autoplay overnight running (card feat390-windows); copy its perf-runs folder back when it reports.
   AUTOPLAY LOOP (DEC-691, FEAT-393): the Mac runs autoplay ONLY when no lane runs (owner: 'once quiet'); hold new lanes while it drives.
   Each cycle: summary --compare, cycle REPORT.md, driver -> FEAT-388, logging -> autoplay-rec fixes, world -> one owner deep dive.
+- 12-12 04:40: LANDED FEAT-388 steering + presets (gates, smoke PASS, pad OK; 8002 rebuilt; cards feat388-watch / -climb-allowance / -touge-s).
+  BUG-326 built on land/bug-326-router-apron @ 96be3a89 (CarGame-b326), NOT landed: 5 red gates (scenario-route circuit gone, portal-clear
+  real defect on 4076238903, road-overlap-join fixture gone, demolition-site 350 vs 417 m, stream-bed-drape) -> cards bug326-circuit /
+  -residual / -bench; after the owner answers the circuit card, a lane clears the gates (mint the portal-clear defect then).
+  Lanes HELD: the Mac runs the first autoplay loop cycle (CarGame-autoplay @ main merged): touge 2 h then default 2 h, seed pinned,
+  output perf-runs/ in CarGame-autoplay. After it: --report/--compare, logging audit, world deep dive; then resume the queue at BUG-327.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
