@@ -12,8 +12,9 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Built on `land/bug-326-router-apron` (DEC-688, option 2). Orchestrator: land it. Owner: the residual and the deg-2 landings
-(Open questions) are yours to rule on; nothing waits on them.
+Built on `land/bug-326-router-apron` (DEC-688, option 2). Orchestrator: two gates are red on the re-solved worlds (Log,
+2026-12-12): portal-clear (a real new defect, its own ticket) and road-overlap-join (its fixture vanished). Owner: the
+residual and the degree-2 landings (Open questions); nothing else waits on them.
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -50,22 +51,23 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - [x] Census over 20 random seeds
 - [x] Owner's pick: option 2, the router sees the apron (DEC-688)
 - [x] Built: `_v2ApronEnds` / `_v2ApronGrade` + the pinned ladder in `_v2GradePts` (src/road.js)
-- [x] Census rerun, same 22 seeds: 63 stretches → 19, over 38 % 11 → 6
+- [x] Census rerun, same 22 seeds: 63 stretches → 24, over 38 % 11 → 6 (site ends 47 → 10, promoted-T ends 16 → 14)
 - [x] Both autoplay sites rebuilt: 278856595's stuck foot 39.0 % → 33.6 % (tight); 87080993 27.5 % → own 24 % (tight)
-- [x] Affected gates green (see Log)
+- [ ] Affected gates green: portal-clear and road-overlap-join red (see Log)
 
 ## Decisions
 - DEC-688 (option 2). As built: a ≥ 3-way end (PLANNED band-graph degree, the only degree routing can see) holds its first
   station (7.5–12.5 m) on one plane per node, the node's terrain slope clamped to roadJunctionPadMaxGrade (7 %); every leg
-  leaves on that plane, so the pad plane's least-squares fit returns it and the deck and the solve agree. A promoted T's
-  side road holds its P end on the trunk's grade there. No legal profile with the apron → the edge climbs the
+  leaves on that plane, so the pad plane's least-squares fit returns it and the deck and the solve agree. (A promoted T's
+  side road holding P on the trunk's grade was built and dropped: 2 of 3 departures could not hold it, +13 % build time,
+  no over-38 % case removed.) No legal profile with the apron → the edge climbs the
   HARD_GRADE re-route rungs (accepting only a line that holds it), then ships its old unpinned solve. Never a condemnation.
 
 ## Open questions
-- Residual (19 stretches, 6 over 38 %, worst 42.3 % on 3010149944): 9 are promoted-T pieces whose apron no legal profile
-  holds (a piece has no re-route rung, so DEC-409's fallback runs as before), 6 are site ends with a hold of 16–36 m
-  (legs that share pavement past the 12.5 m apron), 1 is a degree-2 crest node (278856595 start, outside the ruling).
-  Agent's recommendation: leave them (1 over-38 % per ~4 seeds) unless the owner wants option 4's clamp for the rest.
+- Residual (24 stretches, 6 over 38 %, worst 42.3 % on 3010149944): 14 at promoted-T ends (5 of the 6 over 38 %; the side
+  road leaves P on the trunk's surface, and holding that at route time failed 2 departures in 3), 9 at site ends with a
+  hold of 16–36 m (legs sharing pavement past the 12.5 m apron) or a degree-2 node (278856595's 38.3 % start, a crest).
+  Agent's recommendation: leave them (1 over-38 % per ~4 seeds), or option 4's clamp at 38 % for the rest.
 - About 1 apron node in 4 ends BUILT as degree 2 (a leg went to a T or a delete after routing), so its two legs keep a
   ≤ 7 % landing 12.5 m each side of the node. Agent's recommendation: keep (it is consistent through the node, and the
   built degree does not exist yet when an edge is routed); an owner drive would show whether it reads as a bench.
@@ -89,3 +91,9 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 ## Log
 - 2026-12-11: minted from W1. Verdict: 87080993 = ruled fallback (partial rung); 278856595 = case DEC-409 never covered
   (no legal recovery exists; the ceiling pass ships 39 %). Not a regression. No code change.
+- 2026-12-12: built (DEC-688), branch land/bug-326-router-apron. Census 22 seeds: 63 → 24 stretches, 3.60 → 1.15 km, over
+  38 % 11 → 6. Sites: 278856595's stuck foot 39.0 → 33.6 % (tight), 87080993 27.5 % → none. 5 random seeds: 95 % of runs
+  re-profiled, 43 of 135 POIs re-picked, 0 condemned; network build +10 % (A-B-A-B, 10.1 → 11.1 s). Gates moved with the
+  worlds: hairpin line 25 → 26 (that run now solves at 25.0 %), recovery CEIL 12/27 → 6/11, tunnel-x fixture 663486240 →
+  3684244297, bore-floor's 515997046 join fixture dropped. RED: portal-clear (4076238903: a side road's bore ends 10 m
+  from a moved T, its mouth 1.96 m over the trunk lane; own ticket), road-overlap-join (the BUG-105 pair is gone).
