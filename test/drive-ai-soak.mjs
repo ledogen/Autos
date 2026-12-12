@@ -99,8 +99,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const clutch = makeClutchAssist()
   const deck = deckOf(w.road, P.roadHalfWidth ?? 5)   // BUG-323: the real deck, junction pads included (the off-deck test)
   const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
-  let boreNow = false   // the driver's own 4 Hz bore query, recorded (no extra road queries)
-  const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return (boreNow = !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20)) }
+  const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
   const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
   const seat = (i) => {
     const a = route.path[i], b = route.path[Math.min(i + 3, route.path.length - 1)]
@@ -119,7 +118,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   let spinning = false, vPrev = 0, pedLast = null, swapT = -1e9, brkWas = false, thrWas = false, steerPrev = 0, steerRate = 0, v6 = 0
   rec.ctx = {}; rec.thrMax = 0; rec.thrFullS = 0
   // DEC-690's contexts. A path point's bore flag is the road's own (cached on the point: no driver query is added).
-  const boreAt = (q) => q.boreS ??= (() => { const nr = w.road.queryNearest(q.x, q.z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) })()
+  const boreAt = (q) => q.boreS ??= inBore(q.x, q.z)
   const context = (i, Rn) => {
     const path = route.path, s0 = path[i].s, b0 = boreAt(path[i])
     for (let j = i; j >= 0 && s0 - path[j].s < 30; j--) { if (path[j].turn !== undefined && !path[j].uturn) return 'junction'; if (boreAt(path[j]) !== b0) return 'portal' }
@@ -231,7 +230,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (c.state === 'drive' && !ap.detouring && rec.n % 6 === 0) {
       const e = Math.abs(ap.lat + ap.offset - ap.lane)
       const Rn = ap.dbg?.rNear ?? Infinity
-      if (boreNow) rec.laneBore.push(e); else if (Rn < 60) rec.laneBend.push(e); else if (Rn > 200) { rec.laneStraight.push(e); if (process.env.DIAG && e > 1.4) console.log(`DIAG t ${t.toFixed(1)} e ${e.toFixed(2)} lat ${ap.lat.toFixed(2)} off ${ap.offset.toFixed(2)} v ${v.toFixed(1)} steer ${vs.steerAngle.toFixed(3)} yaw ${vs.angularVelocity.y.toFixed(3)} at ${vs.position.x.toFixed(0)},${vs.position.z.toFixed(0)}`) }
+      if (boreAt(path[i])) rec.laneBore.push(e); else if (Rn < 60) rec.laneBend.push(e); else if (Rn > 200) { rec.laneStraight.push(e); if (process.env.DIAG && e > 1.4) console.log(`DIAG t ${t.toFixed(1)} e ${e.toFixed(2)} lat ${ap.lat.toFixed(2)} off ${ap.offset.toFixed(2)} v ${v.toFixed(1)} steer ${vs.steerAngle.toFixed(3)} yaw ${vs.angularVelocity.y.toFixed(3)} at ${vs.position.x.toFixed(0)},${vs.position.z.toFixed(0)}`) }
       rec.gLat.push(Math.abs(vs.angularVelocity.y * v) / 9.81)
       // DEC-690: where it is (junction ±30 m of a junction mark, portal ±30 m of a bore's end, hairpin R < 30, sweeper
       // 30–200, straight > 200 m) and what it does there: a lane VIOLATION is the body over the centreline (the left side,
