@@ -12,9 +12,9 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Built on `land/bug-326-router-apron` (DEC-688, option 2). Orchestrator: two gates are red on the re-solved worlds (Log,
-2026-12-12): portal-clear (a real new defect, its own ticket) and road-overlap-join (its fixture vanished). Owner: the
-residual and the degree-2 landings (Open questions); nothing else waits on them.
+Built on `land/bug-326-router-apron` (DEC-688, option 2); NOT landable yet. Owner first: the re-solve removes the
+FEAT-363 hillside short circuit (3536081374: its two Ts and the loop are gone) — keep DEC-688 and pick a new circuit, or
+not. Then a lane clears the other 4 red gates (Log, 2026-12-12) on the re-solved worlds.
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -53,7 +53,7 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - [x] Built: `_v2ApronEnds` / `_v2ApronGrade` + the pinned ladder in `_v2GradePts` (src/road.js)
 - [x] Census rerun, same 22 seeds: 63 stretches → 24, over 38 % 11 → 6 (site ends 47 → 10, promoted-T ends 16 → 14)
 - [x] Both autoplay sites rebuilt: 278856595's stuck foot 39.0 % → 33.6 % (tight); 87080993 27.5 % → own 24 % (tight)
-- [ ] Affected gates green: portal-clear and road-overlap-join red (see Log)
+- [ ] Affected gates green: 99/105, red portal-clear, road-overlap-join, scenario-route, demolition-site, stream-bed-drape
 
 ## Decisions
 - DEC-688 (option 2). As built: a ≥ 3-way end (PLANNED band-graph degree, the only degree routing can see) holds its first
@@ -64,6 +64,10 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   HARD_GRADE re-route rungs (accepting only a line that holds it), then ships its old unpinned solve. Never a condemnation.
 
 ## Open questions
+- The owner's hillside short circuit (FEAT-363, DEC-645, seed 3536081374) is gone on the re-solved network: the loop's
+  two 3-way Ts at (1316, −543) and (1345, −529) are not built, the road runs 1,−1,1 → 3,−1,1 past it. Agent's
+  recommendation: keep DEC-688 and have the owner pick a new circuit (a census of loops on random seeds), since any
+  router change can take a hand-picked loop; the alternative is to hold BUG-326.
 - Residual (24 stretches, 6 over 38 %, worst 42.3 % on 3010149944): 14 at promoted-T ends (5 of the 6 over 38 %; the side
   road leaves P on the trunk's surface, and holding that at route time failed 2 departures in 3), 9 at site ends with a
   hold of 16–36 m (legs sharing pavement past the 12.5 m apron) or a degree-2 node (278856595's 38.3 % start, a crest).
@@ -97,3 +101,6 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   worlds: hairpin line 25 → 26 (that run now solves at 25.0 %), recovery CEIL 12/27 → 6/11, tunnel-x fixture 663486240 →
   3684244297, bore-floor's 515997046 join fixture dropped. RED: portal-clear (4076238903: a side road's bore ends 10 m
   from a moved T, its mouth 1.96 m over the trunk lane; own ticket), road-overlap-join (the BUG-105 pair is gone).
+  Full affected run (wip/bug-326/b326/gates-final.log, 74a2cd2c): 99/105; also red scenario-route (the owner's circuit is
+  gone, descent 2's finish 11 m off), demolition-site (a target's route u 350 vs 417 m), stream-bed-drape (OFF-THE-DECK 6).
+  connector-bend-bumps re-pinned after (7.2 cm, bar 8). Tutorial seed 3260616168 green. Unverified: the 5 reds' causes.
