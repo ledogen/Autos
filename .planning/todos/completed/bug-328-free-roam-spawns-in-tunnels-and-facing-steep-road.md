@@ -1,7 +1,7 @@
 ---
 id: BUG-328
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-11
 source: owner chat 2026-12-11 ("I want to make sure no player ever spawns facing up a super steep hill because it's not fun and hard to get going I also don't like spawning in tunnels … We should limit grade on free roam spawns by moving them to lower grade areas and prevent tunnel spawning.")
@@ -96,3 +96,4 @@ the owner's call (owed card bug328-joint-grade).
 | 406164425 | 10.0% / -10.0% / IN BORE / 0 m | 9.6% / -7.0% / portal 139 m / 243 m |
 | 265850022 | 19.2% / 24.0% / - / 72 m | 6.5% / -8.6% / - / 256 m (other run) |
 | 1544186519 | 8.8% / -9.0% / - / 0 m | 8.8% / -9.0% / - / 0 m |
+- 2026-12-12 CLOSED: merged 88770621; smoke boreCam now seats the truck in seed 6's bore itself and restores the spawn (d8f93a7e, 44becc72). Browser look, free roam, seeds 455381061 / 265850022 / 783469983: truck settled on the road (≤ 0.17 m off the line), out of a bore. Main-check after BUG-329: smoke PASS 49 steps, pad ALL OK. The burger joint's road is BUG-330 (DEC-689).
