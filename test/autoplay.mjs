@@ -37,7 +37,7 @@
 //   node test/autoplay.mjs --minutes=10                       a short trial: one random world
 //   node test/autoplay.mjs --hours=8                          a night: a new world every 2 h
 //   node test/autoplay.mjs --hours=8 --world-h=1 --seed=123   the first world pinned, then random ones
-// Flags: --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33)
+// Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,13 +46,20 @@ import { randomInt } from 'node:crypto'
 import { loadavg, cpus } from 'node:os'
 import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
 import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'
-import { createRecorders, progressWatch } from './lib/autoplay-rec.mjs'
+import { createRecorders, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
+import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const has = k => process.argv.includes(`--${k}`)
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
 const WORLD_S = +arg('world-h', 2) * 3600
+// --driver (FEAT-393) wins over --pace: default (DEC-678's driver, pace slider 0.4) | grandma | drunk | touge | lawful | <skill>,<pace>
+// (two sliders in [0, 1], src/autopilot.js driverOf). It is passed to createAutopilot as it is; --pace is the older speed multiplier.
+const DRIVER_ARG = arg('driver', null)
+const DRIVER = DRIVER_ARG === null ? null : DRIVER_ARG === 'default' ? { ...DEFAULT_DRIVER } : PRESETS[DRIVER_ARG] ? { ...PRESETS[DRIVER_ARG] }
+  : /^[\d.]+,[\d.]+$/.test(DRIVER_ARG) ? { skill: +DRIVER_ARG.split(',')[0], pace: +DRIVER_ARG.split(',')[1] } : (console.error(`--driver=${DRIVER_ARG}: default | ${Object.keys(PRESETS).join(' | ')} | <skill>,<pace>`), process.exit(2))
+const DRV = DRIVER ? driverOf(DRIVER) : null
 const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
@@ -115,7 +122,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const { DAY_PARAMS } = await import('/src/day-params.js')
   const { exitFreecam } = await import('/src/camera.js')
   const { SKY_CYCLE, nightWeight } = await import('/src/sky.js')
-  const SEED = ${seed}, PACE = ${PACE}
+  const SEED = ${seed}, PACE = ${PACE}, DRIVER = ${JSON.stringify(DRIVER)}
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
   const road = () => window.__roadSys()
@@ -129,7 +136,7 @@ const PAGE = (seed) => String.raw`(async () => {
     start0.call(this)
     if (!this._ap) return
     const r = road(), inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-    this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE, seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
+    this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, ...(DRIVER ?? { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
   }
   AD._off = function (why) { A.lastAp = this._ap; A.lastRoute = this._route; off0.call(this, why) }   // keep the driver that gave up (its resume() is the reseat pose) and its route
@@ -303,7 +310,7 @@ const PAGE = (seed) => String.raw`(async () => {
       st: +Math.max(-1, Math.min(1, (vs.steerAngle ?? 0) / lock)).toFixed(3), th: +(vs.throttle ?? 0).toFixed(2), br: +(vs.brake ?? 0).toFixed(2),
       w: pad ? 1 : onDeck(p.x, p.z) ? 0 : 2, vl: +((v.x * -fz + v.z * fx) / fl).toFixed(2),
       ap: A.mode !== 'drive' ? A.mode : AD.on ? (AD._ap?.state ?? 'drive') : 'stopped',
-      sim: +window.__simT().toFixed(3), rs: A.mode === 'drive' && AD.on && AD._route ? Math.round(AD._route.path[AD._ap?.idx]?.s ?? -1) : null, vT: AD._ap?.dbg ? +AD._ap.dbg.vT.toFixed(2) : null, rN: AD._ap?.dbg ? Math.min(999, Math.round(AD._ap.dbg.rNear)) : null })
+      sim: +window.__simT().toFixed(3), rk: A.k, rs: A.mode === 'drive' && AD.on && AD._route ? Math.round(AD._route.path[AD._ap?.idx]?.s ?? -1) : null, vT: AD._ap?.dbg ? +AD._ap.dbg.vT.toFixed(2) : null, rN: AD._ap?.dbg ? Math.min(999, Math.round(AD._ap.dbg.rNear)) : null })
     vh.push([Date.now(), Math.hypot(v.x, v.z)]); while (vh[0][0] < Date.now() - 30000) vh.shift()
     if (n % 10 === 5 && A.mode === 'drive' && AD.on) assess()
     if (A.mode === 'drive' && !AD.on && !A.ended) { A.mode = 'trouble'; handle(AD.status.replace(/^stopped: /, '')).catch(e => { A.out.push({ t: Date.now(), why: 'handler threw: ' + e.message, action: 'none' }); A.mode = 'drive' }) }
@@ -316,6 +323,8 @@ const PAGE = (seed) => String.raw`(async () => {
   window.__hitchReset?.()
   // §1.3: the harness's own look → screenshot → unlook costs frames of 33–100 ms and the odd hitch (83 % of the quiet band last
   // night). quiet() drops everything since the last drain: the frame count, the bucket ms and the hitch log start over.
+  // FEAT-393: the route's own points between two arcs (the par of a stretch is priced from them, node side); null if the route has changed since.
+  A.pts = (rk, a, b) => rk === A.k && AD._route ? AD._route.path.filter(p => p.s >= a && p.s <= b).map(p => [p.x, p.y, p.z, p.s]) : null
   A.quiet = () => {
     const Pd = window.__perfData(); fN = Pd.buckets['frame.render']?.n ?? 0
     for (const k in Pd.buckets) bms[k] = Pd.buckets[k].ms
@@ -355,7 +364,7 @@ const PAGE = (seed) => String.raw`(async () => {
   if (!AD.on && await nearestRoad()) AD.setOn(true)
   A.mode = 'drive'   // the trouble watch starts here (a driver that would not start is the first trouble)
   const g = 9.81, mu = (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1)
-  return { plan: { vMax: 24 * PACE, aLat: 0.42 * PACE * PACE * mu * g, aBrk: 0.38 * PACE * PACE * mu * g, sight: 90 }, on: AD.on, status: AD.status, region: window.__story?.()?.region?.() && (r => [Math.round(r.x), Math.round(r.z), r.r])(window.__story().region()), mu: (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1) }
+  return { plan: { vMax: ${DRV ? DRV.cruise * 24 : '24 * PACE'}, aLat: ${DRV ? DRV.lat * 0.42 : '0.42 * PACE * PACE'} * mu * g, aBrk: ${DRV ? DRV.brake * 0.38 : '0.38 * PACE * PACE'} * mu * g, sight: 90 }, on: AD.on, status: AD.status, region: window.__story?.()?.region?.() && (r => [Math.round(r.x), Math.round(r.z), r.r])(window.__story().region()), mu: (P.frictionCoeff ?? 0.8) * (P.pacejkaD ?? 1) }
 })()`
 
 // How bad an event is: the capture order within a poll and the art board's order (worst first).
@@ -434,6 +443,12 @@ async function world (seed, seconds) {
         const lines = d.logs.flatMap(l => { try { return [JSON.parse(l)] } catch { return [] } })
         rec.feed(d.s, lines)   // samples and run-log lines in the order they happened (§4.1)
         for (const s of d.s) if (watch(s.t, s.rs)) frozen = true
+        // FEAT-393: each closed stretch is priced by par from the route's own points (the page keeps them; null = the route changed since)
+        for (const st of rec.takeStretches()) {
+          const pts = await js(`window.__ap.pts(${st.rk}, ${st.a - PAR_MARGIN_M}, ${st.b + PAR_MARGIN_M})`)
+          const par = pts && parWindow(pts, st.a, st.b)
+          if (par > 0) { rec.parStretch(st, par); appendFileSync(join(dir, 'stretches.jsonl'), JSON.stringify(rec.stretches.at(-1)) + '\n') }
+        }
         for (const e of lines) { if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') pending.push({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, towKm: e.km } : {}), capture: false }) }
         for (const r of d.out) rec.trouble(r)
         for (const r of d.sur) rec.surprise(r)
@@ -498,7 +513,7 @@ async function world (seed, seconds) {
   const pct = q => { const n = frameHist.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < frameHist.length; i++) { c += frameHist[i]; if (c >= q * n) return i } return null }
   const r = rec.summary()
   const by = {}; for (const e of evLines) by[`${e.rec}.${e.kind}`] = (by[`${e.rec}.${e.kind}`] ?? 0) + 1
-  const sum = { ...meta, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
+  const sum = { ...meta, driver: DRIVER ? { name: DRIVER_ARG, ...DRIVER } : { name: 'pace', pace: PACE }, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
     events: by, worldDamage: evLines.filter(e => e.rec === 'damage' && e.world).length,
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },

@@ -30,9 +30,47 @@
 //               unfair one (> 0.5 g needed) becomes an event.
 //   trail       every undrivable event carries the last 30 s of samples (TRAIL_S) as `trail` rows [t, x, z, v, st, th, br, gr, w, ap];
 //               the harness moves them to trails/NNN-<kind>.json.
+//   time/par    FEAT-393 (DEC-685): per STRETCH of route, the driven time over par's time for the same stretch. A stretch is
+//               STRETCH_M (1 km) of route arc (`rs`, on one route `rk`), driven in one go: fixed windows because road runs
+//               differ 10x in length and a ratio over a 60 m run is noise, and a fixed length makes two runs comparable.
+//               A window with a tow, reseat, teleport or a new route in it is dropped. Par comes from src/par.js (the
+//               game's own computePar) over the route's points ±PAR_MARGIN_M, so the reference is not a standing start
+//               at the window's edge; parWindow() reads the window's time off that profile. takeStretches() hands the
+//               closed windows to the harness, which prices them and returns them through parStretch(). S ≤ 0.652 (DEC-685).
 // Recorder 1 (perf) and 7 (the art board) live in the harness.
 
+import { computePar, PAR_SLACK, RANK_THRESHOLDS_DEFAULT } from '../../src/par.js'
 const G = 9.81
+export const STRETCH_M = 1000          // a time/par stretch: this much route arc
+export const PAR_MARGIN_M = 200        // the route priced beyond the stretch each side, so par does not start/stop at its edges
+const OFF_DRIVE = new Set(['tow', 'reseat', 'seat', 'stopped'])   // not the driver driving: a window containing one is dropped
+
+/** Par's time (s, PAR_SLACK applied: the pass standard) over route arc [a, b] from the route's points [[x, y, z, s]…] (a
+ *  superset, ±PAR_MARGIN_M). The route polyline stands in for the centerline: curvature from the turn between tangents 6 m
+ *  either side, grade from the points' own heights. null when the points do not cover the window. */
+export function parWindow (pts, a, b) {
+  if (!pts || pts.length < 3 || pts[0][3] > a + 1 || pts.at(-1)[3] < b - 1) return null
+  const s0 = pts[0][3], L = pts.at(-1)[3] - s0
+  const at = s => { s = Math.min(L, Math.max(0, s)) + s0; let i = 1; while (i < pts.length - 1 && pts[i][3] < s) i++
+    const p = pts[i - 1], q = pts[i], k = q[3] > p[3] ? (s - p[3]) / (q[3] - p[3]) : 0; return { x: p[0] + (q[0] - p[0]) * k, y: p[1] + (q[1] - p[1]) * k, hx: q[0] - p[0], hz: q[2] - p[2] } }
+  const tangentAt = s => { const { hx, hz } = at(s), l = Math.hypot(hx, hz) || 1; return { x: hx / l, z: hz / l } }
+  const centerline = { length: L, tangentAt, curvatureAt: s => { const t0 = tangentAt(s - 6), t1 = tangentAt(s + 6); return Math.atan2(t0.x * t1.z - t0.z * t1.x, t0.x * t1.x + t0.z * t1.z) / 12 } }
+  const par = computePar([{ centerline, gradeAt: s => at(s).y, s0: 0, s1: L }])
+  // time over [a, b] off the unscaled reference profile: the same trapezoid computePar integrates, over the window's samples only
+  const lo = a - s0, hi = b - s0, ds = L / (par.dist.at(-1) || 1)   // dist is 3D metres: scale to arc
+  let t = 0
+  for (let i = 1; i < par.dist.length; i++) {
+    const x0 = par.dist[i - 1] * ds, x1 = par.dist[i] * ds
+    if (x1 <= lo || x0 >= hi) continue
+    const f = (Math.min(x1, hi) - Math.max(x0, lo)) / (x1 - x0)
+    t += (par.dist[i] - par.dist[i - 1]) * f / Math.max(0.5, 0.5 * (par.speeds[i] + par.speeds[i - 1]))
+  }
+  return t * PAR_SLACK
+}
+
+const quant = (a, q) => { const v = [...a].sort((x, y) => x - y); return v.length ? v[Math.min(v.length - 1, Math.floor(q * v.length))] : null }
+
+// Recorder 1 (perf)
 export const REV_GAP = 0.05          // a steering reversal: a swing of 5 % of the available lock against the last extreme
 export const GRADE_BINS = [8, 12, 15]   // %
 const JUMP_M = 20                      // farther than this between two 10 Hz samples is a teleport (tow, reseat), not travel
@@ -83,7 +121,9 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
   const latHist = new Array(11).fill(0)   // seconds per 0.1 g bin, the last ≥ 1.0 g
   let lockT = 0, offT = 0, slowFrom = null
   const trail = []         // the last TRAIL_S of samples, kept across teleports (what led up to a trouble)
-  const sites = new Map()  // route id → arcs (m) of the surprises already recorded on it
+  const sites = new Map()
+  let win = null, closed = []   // the open time/par window { rk, a, t0 (sim s), x, z }, and the closed ones awaiting par
+  const stretches = []          // priced: { rk, a, b, x, z, sim (s driven), par (s), ratio }  // route id → arcs (m) of the surprises already recorded on it
 
   const out = (s, rec, kind, nums = {}, capture = true) => {
     const k = `${rec}.${kind}`
@@ -102,13 +142,21 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
     const dt = last ? (s.sim != null && last.sim != null ? s.sim - last.sim : (s.t - last.t) / 1000) : 0
     const ds = last ? Math.hypot(s.x - last.x, s.z - last.z) : 0
     if (!last || ds > JUMP_M || dt <= 0 || dt > 1) {   // first sample, a teleport, or a gap: restart the continuous measures
-      last = s; hist.length = 0; hist.push(s); climb = [{ m, y: s.y }]; ext = null; slowFrom = null; lockT = offT = 0
+      win = null; last = s; hist.length = 0; hist.push(s); climb = [{ m, y: s.y }]; ext = null; slowFrom = null; lockT = offT = 0
       return
     }
     m += ds
     if (s.ap === 'drive') driveS += dt
     if (s.v > 0.5) moveS += dt
     hist.push(s); while (hist.length && s.t - hist[0].t > 3000) hist.shift()
+
+    // time/par: fixed STRETCH_M windows of the route's arc, driven in one go
+    if (OFF_DRIVE.has(s.ap) || s.rs == null || s.rs < 0 || (win && (win.rk !== s.rk || s.rs < win.a - 50))) win = null
+    if (s.rs != null && s.rs >= 0 && !OFF_DRIVE.has(s.ap)) {
+      const simT = s.sim ?? s.t / 1000
+      if (!win) win = { rk: s.rk, a: s.rs, t0: simT, x: s.x, z: s.z }
+      else if (s.rs - win.a >= STRETCH_M) { closed.push({ rk: win.rk, a: win.a, b: s.rs, x: win.x, z: win.z, sim: +(simT - win.t0).toFixed(1) }); win = { rk: s.rk, a: s.rs, t0: simT, x: s.x, z: s.z } }
+    }
 
     // 5: grade
     const g = Math.abs(s.gr)
@@ -215,12 +263,19 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
   /** The page's trouble report: the driver gave up (stuck, on its side, …) and what the harness did about it. */
   function trouble (r) { out({ t: r.t, x: r.x, z: r.z, v: r.v ?? 0 }, 'undrivable', /stuck/.test(r.why) ? 'stuck' : 'trouble', { why: r.why, action: r.action, trail: trailRows() }) }
 
+  /** The closed time/par windows not yet priced; the harness gets the route's points for each and calls parStretch. */
+  function takeStretches () { const c = closed; closed = []; return c }
+  /** A closed window priced: par's time (s) for the same arc. */
+  function parStretch (st, par) { stretches.push({ ...st, par: +par.toFixed(1), ratio: +(st.sim / par).toFixed(3) }) }
+
   function summary () {
+    const rs = stretches.map(x => x.ratio), S = RANK_THRESHOLDS_DEFAULT.S
     const km = m / 1000, per = n => km > 0 ? +(n / km).toFixed(2) : null
     return {
       km: +km.toFixed(2), driveS: Math.round(driveS), moveS: Math.round(moveS),
       meanKmh: driveS > 0 ? +(m / driveS * 3.6).toFixed(1) : null, movingKmh: moveS > 0 ? +(m / moveS * 3.6).toFixed(1) : null,
       counts,
+      timePar: rs.length ? { stretches: rs.length, stretchM: STRETCH_M, median: +quant(rs, 0.5).toFixed(3), p10: +quant(rs, 0.1).toFixed(3), p90: +quant(rs, 0.9).toFixed(3), sShare: +(rs.filter(r => r <= S).length / rs.length).toFixed(3), S } : null,
       pace: driveS > 0 ? Object.fromEntries(Object.entries(limitS).map(([k, v]) => [k, +(v / driveS * 100).toFixed(1)])) : null,
       surprises: { assessed: sur.assessed, unfair: sur.unfair, blind: sur.blind, junction: sur.junction, unfairPer10km: km > 0 ? +(sur.unfair / km * 10).toFixed(2) : null, worstG: +sur.worstG.toFixed(2) },
       grade: { sPerKm: Object.fromEntries(GRADE_BINS.map(b => [`over${b}`, per(gradeS[b])])), steepest200m: steep },
@@ -229,7 +284,7 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
     }
   }
 
-  return { sample, feed, logLine, trouble, surprise, summary, trailRows, get m () { return m } }
+  return { sample, feed, logLine, trouble, surprise, summary, trailRows, takeStretches, parStretch, stretches, get m () { return m } }
 }
 
 // ── self-check: a synthetic drive that must trip each detector once and add up its distance and grade ─────────────────
@@ -263,10 +318,19 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
   const pw2 = progressWatch(), fz2 = []
   for (let i = 0; i <= 40; i++) fz2.push(pw2(i * 10000, i * 10))                      // 10 m per 10 s: never frozen
   const pw3 = progressWatch(); pw3(0, 5); pw3(100000, null)
+  // time/par: a straight 3 km route driven at 20 m/s → 1 km windows; par on a flat straight is the reference cruise, so the ratio is > 0 and finite
+  const R2 = createRecorders({ emit: () => {} })
+  for (let i = 0; i < 1600; i++) R2.sample({ ...base, t: i * 200, sim: i * 0.2, x: i * 4, y: 0, z: 0, v: 20, gr: 0, rk: 1, rs: i * 4 })
+  R2.sample({ ...base, t: 400000, sim: 400, x: 6400, y: 0, z: 0, v: 0, gr: 0, rk: 1, rs: 6400, ap: 'tow' })   // a tow closes nothing
+  const sts = R2.takeStretches(), pts = Array.from({ length: 700 }, (_, i) => [i * 10, 0, 0, i * 10]).concat([])
+  const pwin = parWindow(pts, 1000, 2000), pwNo = parWindow(pts, 6900, 8000)
+  sts.forEach(st => R2.parStretch(st, pwin))
+  const tp = R2.summary().timePar
   const s = R.summary(), k = ev.map(e => e.kind)
   const tr = ev.find(e => e.kind === 'stuck').trail
   console.log(JSON.stringify(s), '\n', ev.map(e => `${e.rec}.${e.kind}${e.cause ? `(${e.cause}, ${e.where}${e.world ? ', world' : ''})` : ''}`).join(' '))
-  const ok = s.km > 1.9 && s.km < 2.1 && s.grade.sPerKm.over12 > 10 && s.grade.steepest200m.pct >= 12.9 && s.grade.steepest200m.pct <= 14 &&
+  const ok = sts.length === 6 && sts[0].sim === 50 && pwin > 20 && pwin < 120 && pwNo === null && tp.stretches === 6 && tp.median > 0.3 && tp.median < 2 && tp.sShare >= 0 && R2.takeStretches().length === 0 &&
+    s.km > 1.9 && s.km < 2.1 && s.grade.sPerKm.over12 > 10 && s.grade.steepest200m.pct >= 12.9 && s.grade.steepest200m.pct <= 14 &&
     s.workload.reversalsPerKm > 5 && ['climb', 'offPavement', 'bumpStop', 'impact', 'tightExit', 'stuck'].every(x => k.includes(x)) &&
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
     !k.includes('descent') && k.filter(x => x === 'climb').length === 1 &&
