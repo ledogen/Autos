@@ -3892,7 +3892,7 @@ export class RoadSystem {
         const memo = this._v2Sample1Memo.map
         const hit = memo.get(key)
         if (hit !== undefined) return hit
-        const out = this._v2SampleEdge(c1, c2, this._v2EdgeDirsBase(g, drop, g.key(c1), g.key(c2)))
+        const out = this._v2SampleEdge(c1, c2, this._v2EdgeDirsBase(g, drop, g.key(c1), g.key(c2)), g)
         if (memo.size > 500) memo.clear()
         memo.set(key, out)
         return out
@@ -3908,9 +3908,9 @@ export class RoadSystem {
     // ladder, same order, same cached corridors as registration, so the sample IS the registered
     // line by construction; only edges that drape pay (a handful per window). Pure per edge:
     // window-invariant for the same reason the re-route is.
-    _v2SampleEdge(c1, c2, dirs) {
+    _v2SampleEdge(c1, c2, dirs, g) {
         const inf0 = this._v2Infeasible || 0, miss0 = this._v2ApronMiss || 0
-        const apron = this._v2ApronEnds(c1, c2)
+        const apron = this._v2ApronEnds(c1, c2, g)
         const cl = this._edgeCenterline(c1, c2, dirs)
         let out = this._v2SampleCenterline(cl, apron)
         if (out) out.cl = cl
@@ -3938,11 +3938,14 @@ export class RoadSystem {
     // _v2Infeasible (which _v2SampleEdge reads to climb the hard-grade rungs) and the rung/stub
     // tallies come out exactly as a re-solve would leave them. No caller mutates a sample, so pass 1
     // and pass 2 sharing one object is invisible.
-    // `apron` (BUG-326, _v2ApronEnds) is a pure fn of the edge the centerline was routed for, so the cl key still holds.
+    // BUG-326: one memo per `apron` (_v2ApronEnds) — a centerline sampled through two graphs may see two node degrees.
     _v2SampleCenterline(cl, apron = null) {
         if (!cl || !(cl.length > 1e-6)) return null
-        if (this._v2ProfMemo?.rev !== this._networkRev) this._v2ProfMemo = { rev: this._networkRev, map: new WeakMap() }
-        return this._v2SolveMemo(this._v2ProfMemo.map, cl, () => this._v2SampleCenterlineSolve(cl, apron))
+        if (this._v2ProfMemo?.rev !== this._networkRev) this._v2ProfMemo = { rev: this._networkRev, maps: new Map() }
+        const ak = apron ? `${+apron[0]}${+apron[1]}` : '00'
+        let map = this._v2ProfMemo.maps.get(ak)
+        if (!map) this._v2ProfMemo.maps.set(ak, (map = new WeakMap()))
+        return this._v2SolveMemo(map, cl, () => this._v2SampleCenterlineSolve(cl, apron))
     }
 
     // PERF-31: memoize a profile-solving call in `map` under `key`, replaying the solve's tally deltas
@@ -4095,9 +4098,9 @@ export class RoadSystem {
         // before and after; re-searched 1456 → 1373 m, it became the one deleted, the place losing one of its two
         // roads). Same route-cache keys as the legs that ship.
         const base = this._v2EdgeDirsBase(g, drop, kA, kB) || {}
-        const S2 = this._v2SampleEdge(c1, c2, { ...base, occupied: out })
+        const S2 = this._v2SampleEdge(c1, c2, { ...base, occupied: out }, g)
         if (S2 && this._v2StillShort(g, drop, kA, kB, ck, S2, judged)) {
-            const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } })
+            const S3 = this._v2SampleEdge(c1, c2, { ...base, occupied: { ...out, refit: true } }, g)
             if (S3 && !this._v2Crosses(g, drop, kA, kB, S3, partners)) out.refit = true
         }
         memo.set(ck, out)
@@ -4237,7 +4240,7 @@ export class RoadSystem {
         const hit = memo.get(key)
         if (hit !== undefined) return hit
         // FEAT-77: pass 2 by construction — _v2EdgeDirs carries the loser's occupied lines.
-        const out = this._v2SampleEdge(c1, c2, this._v2EdgeDirs(g, drop, g.key(c1), g.key(c2)))
+        const out = this._v2SampleEdge(c1, c2, this._v2EdgeDirs(g, drop, g.key(c1), g.key(c2)), g)
         if (memo.size > 500) memo.clear()
         memo.set(key, out)
         return out
@@ -5852,9 +5855,10 @@ export class RoadSystem {
      * rides (_v2GradePts). The PLANNED degree (band-graph adjacency), because routing runs before the plan settles and
      * _graphDegreeOf is a consumer of the settled plan; a node that later loses a leg keeps a gentle apron, which is
      * harmless. Promoted and bend ids are not band-graph nodes (a T's side road meets the trunk's own deck), so never.
+     * `g`: the graph the caller plans with (band, or the wide graph a census partner is sampled through); registration
+     * reads the band graph, which is the same one for every edge it registers.
      */
-    _v2ApronEnds(c1, c2) {
-        const g = this._proto.graph
+    _v2ApronEnds(c1, c2, g = this._proto.graph) {
         if (!g) return null
         const big = (id) => !_isPromotedId(id) && !_isBendId(id) && (g.adj.get(g.key(id))?.size ?? 0) >= 3
         const a = big(c1), b = big(c2)
@@ -7688,7 +7692,7 @@ export class RoadSystem {
             const legs = this._v2RestoreLegs(g, drop, a, c)
             this._v2Infeasible = legsInf   // the legs' samples replay their own tallies; this side's verdict is its own
             const inf0 = this._v2Infeasible || 0
-            const smp = this._v2SampleEdge(a, c, { startDir: chord, goalDir: chord })
+            const smp = this._v2SampleEdge(a, c, { startDir: chord, goalDir: chord }, g)
             if (!smp || (this._v2Infeasible || 0) > inf0) { this._v2Infeasible = inf0; continue }
             // FEAT-77 for a restored side (DEC-427, option 3): one that grazes a leg of its nodes stays dropped.
             if (this._v2RestoreGrazes(smp, legs, key(a), key(c))) continue
@@ -7840,7 +7844,7 @@ export class RoadSystem {
         // a run nobody graded is not an option, and re-routing a shoved line is meaningless anyway —
         // the deflection is defined against a corridor the re-route would replace.
         const inf0 = this._v2Infeasible || 0
-        const tunnelSpans = this._v2GradePts(pts, clArc, { apron: this._v2ApronEnds(cellA, cellB) })
+        const tunnelSpans = this._v2GradePts(pts, clArc, { apron: this._v2ApronEnds(cellA, cellB, g) })
         if ((this._v2Infeasible || 0) > inf0) {
             this._v2Infeasible = inf0
             this._v2MergeSkipped('shove', `${key}: deflected profile infeasible`)
