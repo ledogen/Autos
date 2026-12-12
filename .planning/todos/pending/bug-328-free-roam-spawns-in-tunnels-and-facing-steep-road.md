@@ -69,7 +69,7 @@ the owner's call (owed card bug328-joint-grade).
 - 2026-12-11 (lane, 310747cb): `freeRoamSeat` grades the seat + every 8 m chord 50 m ahead of the nose (10 % tier, else
   20 %, else gentlest out of a bore), skips bores ±40 m, keeps 50 m off a run's ends, searches the landed run then other
   runs nearest first within 600 m. free-roam-seat gate: +3 seeds (2 bore, 1 pitch-ahead), new clean seed; fails 5 checks on
-  main's seat. Census, 24 seeds (the 12 above + 12 fresh): bores 9 → 0, >20 % ahead 6 → 0, >10 % 12 → 0, max move 72 → 316 m.
+  main's seat. Affected gates (src/road.js + the two tests): 105/105 green, 3964 s serial. Census, 24 seeds (the 12 above + 12 fresh): bores 9 → 0, >20 % ahead 6 → 0, >10 % 12 → 0, max move 72 → 316 m.
 | seed | before: seat / steepest 50 m ahead / bore / moved | after: seat / steepest 50 m ahead / portal / moved |
 |---|---|---|
 | 108691252 | 15.1% / -24.0% / portal 60 m / 64 m | 9.9% / -9.4% / portal 196 m / 197 m |
