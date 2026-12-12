@@ -13,8 +13,8 @@
 //                                it came on, never a > 150° switchback), so it drives for ever. A dead end (or the edge of
 //                                the fence) ends the route: the driver stops there, three-point-turns and the route comes
 //                                back down the same road. The bench may ask for the old teleport instead (deadEnd 'jump').
-//                                With onDeck (the profiled drivers, BUG-323) a sharp junction turn crosses the pad on the
-//                                widest arc the deck holds, not at the node point (the back of a pulled-back pad).
+//                                With onDeck (the profiled drivers, BUG-323) a junction turn of 10° or more crosses the pad
+//                                on the widest arc the deck holds, not at the node point (the back of a pulled-back pad).
 //   speed plan                   HOW FAST — stations 8 m apart over the stopping distance (90–260 m): each bend's speed
 //                                √(aLat·R), aLat a share of the tire's own μ (worn tires lower it), then a backward pass
 //                                v_i = min(v_bend, √(v_{i+1}² + 2·a_dec·Δs)) with a_dec the braking budget less the grade's
@@ -102,8 +102,8 @@ export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.
  *  BACK edge, 17–22 m behind where the legs join it, so a 146° exit turned there in zero radius and the truck ran off the
  *  back of the pad. Given the deck, a turn of 45° or more leaves the arriving leg and joins the next on the widest arc
  *  (≤ 30 m) whose whole path keeps 1 m of deck either side: the entry up to 40 m back on the arriving leg, the exit up to
- *  40 m out on the next, the arc tangent to both. An exit no arc of minR (the truck's full-lock radius, 5 m on the
- *  Ranger) fits is not taken; with none left it is a dead end, and the driver turns round there. Without onDeck: today's
+ *  40 m out on the next, the arc tangent to both; a gentle turn (10–45°, FEAT-388) the same on an arc up to 120 m, or the
+ *  plain join where none fits. A sharp exit no arc of minR (the truck's full-lock radius, 5 m on the Ranger) fits is not taken; with none left it is a dead end, and the driver turns round there. Without onDeck: today's
  *  route (edge to edge at the node point). `route.hold` (the driver's index) is never cut back past. */
 export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'stop', onDeck = null, minR = 5 } = {}) {
   const list = typeof edges === 'function' ? edges : () => edges
@@ -132,7 +132,10 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
   if (from.dir) { const p = be.points, a = p[Math.max(0, bi - 1)], b = p[Math.min(p.length - 1, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
   push(be, end)
 
-  // BUG-323: the arc across a junction pad for candidate c, or null (under 45°: the plain join), or false (nothing fits).
+  // BUG-323: the arc across a junction pad for candidate c, or null (under 10°, or a gentle turn no arc fits: the plain
+  // join), or false (a sharp turn, 45° or more, that nothing fits). FEAT-388 (DEC-690, junctions): a gentle turn, 10–45°,
+  // is rounded too, on an arc up to 120 m: the plain join was a kink at the node point that the plan read as an R 17–24 m
+  // bend (a 27° join slowed the default to 8 m/s) and the steering took as a step.
   const padArc = (c) => {
     const memo = new Map(), deck = (x, z) => {
       const k = Math.round(x * 4) * 1e6 + Math.round(z * 4)
@@ -160,14 +163,15 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     const A = samples(path, true), B = samples(ob, false)
     if (!A.length || !B.length) return null
     const turn0 = Math.atan2(A[0].hx * B[0].hz - A[0].hz * B[0].hx, A[0].hx * B[0].hx + A[0].hz * B[0].hz)
-    if (Math.abs(turn0) < 45 * DEG) return null
+    const sharp = Math.abs(turn0) >= 45 * DEG
+    if (Math.abs(turn0) < 10 * DEG) return null
     const tries = []
     for (const a of A) for (const b of B) {
       const cr = a.hx * b.hz - a.hz * b.hx, ph = Math.atan2(cr, a.hx * b.hx + a.hz * b.hz)
       if (Math.abs(ph) < 20 * DEG || Math.abs(ph) > 178 * DEG) continue
       const Dx = b.x - a.x, Dz = b.z - a.z, t = (Dx * b.hz - Dz * b.hx) / cr, u = (a.hx * Dz - a.hz * Dx) / cr   // a + t·hA + u·hB = b
       if (t <= 0 || u <= 0) continue
-      const tn = Math.tan(Math.abs(ph) / 2), R = Math.min(30, Math.min(t, u) / tn)
+      const tn = Math.tan(Math.abs(ph) / 2), R = Math.min(sharp ? 30 : 120, Math.min(t, u) / tn)
       if (R >= minR) tries.push({ a, b, ph, t, R, d: R * tn })
     }
     tries.sort((p, q) => q.R - p.R)
@@ -186,7 +190,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       }
       if (ok) return { a, b, pts: [TA, ...arc.slice(1, -1), TB], R }
     }
-    return false
+    return sharp ? false : null
   }
   // Join across the pad: the path cut back to the entry, the arc, then the next edge from the exit on.
   const joinArc = (c, J, mark) => {
