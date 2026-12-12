@@ -235,8 +235,9 @@ export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = R
  * no dig, so it won its window; the road reached it by a 300 m loop over the rim, diving in at −24 % in a 15 m cut, and
  * left it at 27.5 % in a 17 m cut. Measured on two seeds' 10 built sites (20 ends): the four ends with a defect beside
  * them (that loop, that climb, two more 25–32 % stretches in 10–25 m cuts) were 1.3–8.1 m past reach, the good ends
- * −0.7 to −2.4 (two more 1.6 and 13.2). As a hard rule it emptied a window on 6 of 13 seeds (DEC-507: five slides), so
- * bestSite ranks by it instead.
+ * −0.7 to −2.4 (two more 1.6 and 13.2); per site (its worse end) 6.0–8.1 m against ≤ 1.6. As a hard rule it emptied a
+ * window on 6 of 13 seeds (DEC-507: five slides), so bestSite ranks by it instead, with the site's own dig (digMax) as
+ * slack: at 0 it also moved seed 2549792254's first site (0.2 m) and with it the crest-to-valley trial (FEAT-381).
  */
 export function leaveExcess (rawH, q, W, R = ROUTE) {
   let out = -Infinity
@@ -255,7 +256,7 @@ export function leaveExcess (rawH, q, W, R = ROUTE) {
 }
 
 /** The best site in one search window round (cx, cz) along unit axis (ux, uz): one the road can get in and out of
- *  (leaveExcess ≤ 0) when the window has one, then the least dig, then the heading nearest
+ *  (leaveExcess ≤ digMax) when the window has one, then the least dig, then the heading nearest
  *  the axis, then the nearest the axis point. Coarse lattice, then (fine) the fine one round the coarse best. Points
  *  within 150 m of one in `skip` are passed over (a re-pick after a site failed as built). */
 function bestSite (rawH, isWet, cx, cz, ux, uz, { fine = true, skip = [] } = {}, R = ROUTE) {
@@ -266,7 +267,7 @@ function bestSite (rawH, isWet, cx, cz, ux, uz, { fine = true, skip = [] } = {},
     const dig = digNeed(rawH, { x, z, tx, tz }, isWet)
     if (!(dig <= R.digMax)) return
     const lv = leaveExcess(rawH, { x, z, tx, tz }, heapLenM() / 2 + SITE.marginM + 5, R)   // digNeed's window ends
-    const c = { x, z, dx: tx, dz: tz, dig, rank: (lv > 0 ? 10 + lv : 0) + dig + Math.abs(off) / 400 + Math.hypot(x - cx, z - cz) / 20000 }
+    const c = { x, z, dx: tx, dz: tz, dig, rank: (lv > R.digMax ? 10 + lv : 0) + dig + Math.abs(off) / 400 + Math.hypot(x - cx, z - cz) / 20000 }
     if (!best || c.rank < best.rank) best = c
   }
   for (let a = -R.winAlong; a <= R.winAlong; a += R.grid) for (let l = -R.winLat; l <= R.winLat; l += R.grid)
