@@ -11,11 +11,11 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Touge is not yet faster than drunk (58.1 vs 57.6 km/h): pure pursuit cannot hold its line past ~0.45 g (it drifts wide by
-  the tires' slip), so a skilled driver's corner budget is capped at 0.55 μ. A lateral controller that compensates slip
-  (an integral trim was tried: it rolled the truck) is the next step before touge can corner at the limit.
-- "could not turn round" at a dead end for both fast presets (pace ≥ 0.8): look at the stop-short at speed.
-- Owner watches the four presets (Debug → Driving AI).
+- Owner watches the four presets in Debug → Driving AI on branch land/feat-388-steer (the racing line, throttle caps, the
+  wide arcs at gentle junctions, grandma on descents).
+- Owner call: the climb allowance (throttle cap ≥ 0.27 + 3·grade) lets every preset reach full pedal on grades ≥ 24 %
+  (~5 s per 9 km). DEC-690 says only touge uses full throttle. Keep the allowance (the truck must climb) or cap it?
+- Touge S rank (≤ 0.652 × par) is not reached: best honest 0.723 (B). See the 2026-12-12 log.
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -38,10 +38,12 @@ Owner rulings (DEC-681):
 - [ ] four presets; the owner watches each
 - [x] drive-ai soak table per preset (speed, lane error on straights and bends, off-pavement, spins), lane violations in the
       ruled order
-- [ ] touge measured against the truck's limit (lateral g used, braking g used, lap time on a fixed stretch)
+- [x] touge measured against the truck's limit (lateral g used, braking g used, lap time on a fixed stretch)
+- [x] DEC-690: grandma pace 0.05; throttle cap 0.4 + 0.6·pace (touge 1.0); portals and junctions smooth; lawful keeps its lane
+- [ ] DEC-685: touge time ≤ 0.652 × par (best 0.723, B)
 
 ## Decisions
-- DEC-681 (supersedes DEC-678).
+- DEC-681 (supersedes DEC-678), DEC-685 (touge S pace), DEC-690 (grandma 0.05, throttle by pace, portals, junctions, lanes).
 
 ## Open questions
 
@@ -59,3 +61,27 @@ Owner rulings (DEC-681):
 - 2026-12-11: soak round 1: touge 25.5 s off-deck, on its side, 1.05 g p99 (kLat 0.88 μ). Fixes: corner budget capped by skill
   (latMax 1.3 precise … 1.69 sloppy), cut stops at 60 m, throttle travel ≤ K², brake pedal ≤ 1.5·K² × budget. Round 2: touge
   2.9 s off, grandma brake g p99 0.26. Affected gates 5/5 green (cdp-smoke, pad-e2e need --browser).
+- 2026-12-12 (branch land/feat-388-steer, main merged in): steering through the bicycle model with slip; a racing LINE
+  (8 m station grid, min-Σκ⁴ offset relaxed in a corridor set by pace: line 0 below pace 0.5 = own lane, 1 from 0.8 = whole
+  deck); friction circle in the braking pass; throttle cap 0.4 + 0.6·pace; braking × K^2.3; brake ceiling plus g·sinθ on
+  descents; gentle junction turns (10–45°) on pad arcs up to R 120. Soak 3 random worlds × 3 km (909892992, 1385724447,
+  220671609); over-centreline s = straight + sweeper + hairpin + junction + portal (the after rows split context by the
+  road's radius, the before rows by the line's, so per-context times are not one-to-one):
+
+  | preset | km/h before → after | time/par before → after | full-throttle s | over centreline s (before → after) | junction steer-rate p99 | off-deck s | interventions |
+  |---|---|---|---|---|---|---|---|
+  | today | 51.1 → 49.4 | 0.957 C → 0.990 C | 78.9 → 7.1 | 30.3 → 6.4 | 4.24 → 1.29 | 0.9 → 1.6 | 0 → 0 |
+  | grandma | 38.5 → 34.9 | 1.269 D → 1.405 D | 0 → 4.8 (climbs) | 34.0 → 16.1 | 3.14 → 1.06 | 0.8 → 1.1 | 0 → 0 |
+  | drunk | 56.2 → 57.8 | 0.872 C → 0.844 C | 125.8 → 7.0 | 66.3 → 142.9 | 7.69 → 1.29 | 5.3 → 3.3 | 1 → 0 |
+  | touge | 63.0 → 67.3 | 0.775 B → 0.723 B | 136.9 → 167.5 | 57.1 → 110.3 | 7.21 → 1.44 | 0.0 → 3.1 | 1 → 0 |
+  | lawful | 52.8 → 51.3 | 0.926 C → 0.954 C | 85.0 → 6.9 | 36.3 → 9.1 | 3.84 → 1.06 | 0.5 → 1.4 | 0 → 0 |
+
+  Lawful by context after: straight 0, sweeper 4.2 s/1, hairpin 0.2 s/2, junction 4.7 s/1, portal 0. Order drunk > touge >
+  grandma > lawful (DEC-681). Portals: 0–1.2 s over, brake g p99 ≤ 0.17 (was 0.49 today). Touge lat g p99 0.73.
+  S gap: touge corners at 0.57 g (latMax 1.7) of a ~0.65 g skidpad and brakes at 7.0 m/s². Junction pads keep the lane
+  (a touge on the line spun off a −95° pad). Par assumes μ 0.72 on the centreline. Wider budgets spun or rolled it; best
+  seen 0.683 with a looser line that left the deck more. today/lawful rows ran at 3676f9f3 (before the descent brake
+  ceiling, 785df106); grandma and drunk at the head. Gates at 63ecfee5: affected 4/4 green (drive-ai, drive-ai-manual,
+  drive-ai-manual-2, rumble-cruise; cdp-smoke and pad-e2e need --browser). `node src/autopilot.js` PASS.
+  Commits: 78e3f8ad 99b15a9d afdc6967 a8096b05 742cd8ab 090fd761 b9730c41 40197ed9 783ed831 3e47568f cb8c6353 23d1a5ab
+  b138f916 55ca02a7 3676f9f3 785df106 63ecfee5.
