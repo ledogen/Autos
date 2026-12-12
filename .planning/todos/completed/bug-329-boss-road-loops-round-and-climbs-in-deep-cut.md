@@ -1,7 +1,7 @@
 ---
 id: BUG-329
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-11
 source: owner capture 2026-12-12T07:33Z (wip/captures/autos-capture-1797060826513.json), seed 4081516520, story, the final mission
@@ -61,3 +61,4 @@ other seeds.
   boss2 27.5 % for 100 m in 17.4 m cut → gone; this seed steep-in-cut 4 stretches / 168 m → 0, worst grade 27.5 → 32.4 %
   (a ramp on fill into the new site). Census 13 seeds (wip/bug-329/census-*.jsonl): 5 sites on all, seeds with a failing
   site 5 → 5, worst |grade| 37.4 → 32.4 %. Gates: boss-deck-smooth, scenario-route green. road.js untouched (no fingerprint).
+- 2026-12-12 CLOSED: merged 87229acd; main-check: gates 2/2, smoke PASS 49 steps, pad ALL OK. Left for later if the owner wants: 3 short steep-in-cut stretches in the census (8, 32, 48 m); this seed's new first site is entered by a 30–32 % ramp on fill.
