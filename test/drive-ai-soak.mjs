@@ -61,7 +61,7 @@ const KM = GATE ? 0.6 : MGATE ? MKM : +arg('km', 5), RADIUS = GATE ? 800 : +arg(
 const PROFILES = process.argv.includes('--profiles')
 const AT = arg('at', PROFILES ? '296,-101' : null)?.split(',').map(Number)   // --at=x,z: off-deck seconds within 30 m of it (BUG-323's junction)
 const PROF = arg('skill') || arg('pace') ? { skill: +arg('skill', 1), pace: +arg('pace', 0.4) } : null   // --skill=0.3 --pace=0.9: one driver (FEAT-388)
-const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
+const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447, 220671609] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
 const band = g => BANDS.findIndex(b => Math.abs(g) < b)
 
@@ -116,7 +116,16 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const rec = { seed, km: 0, buildS: +buildS.toFixed(1), bandKm: [0, 0, 0, 0], bandInt: [0, 0, 0, 0], interventions: [], manoeuvres: {}, junctions: 0,
     reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], laneStraight: [], gBrake: [], gAcc: [], counterS: 0, spins: 0, gLat: [], vMaxSeen: 0,
     ped: { swap: 0, fast: 0, brkOn: 0, thrOn: 0, nearS: 0, nearFlipS: 0 } }
-  let spinning = false, vPrev = 0, pedLast = null, swapT = -1e9, brkWas = false, thrWas = false
+  let spinning = false, vPrev = 0, pedLast = null, swapT = -1e9, brkWas = false, thrWas = false, steerPrev = 0, steerRate = 0, v6 = 0
+  rec.ctx = {}; rec.thrMax = 0; rec.thrFullS = 0
+  // DEC-690's contexts. A path point's bore flag is the road's own (cached on the point: no driver query is added).
+  const boreAt = (q) => q.boreS ??= (() => { const nr = w.road.queryNearest(q.x, q.z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) })()
+  const context = (i, Rn) => {
+    const path = route.path, s0 = path[i].s, b0 = boreAt(path[i])
+    for (let j = i; j >= 0 && s0 - path[j].s < 30; j--) { if (path[j].turn !== undefined && !path[j].uturn) return 'junction'; if (boreAt(path[j]) !== b0) return 'portal' }
+    for (let j = i; j < path.length && path[j].s - s0 < 30; j++) { if (path[j].turn !== undefined && !path[j].uturn) return 'junction'; if (boreAt(path[j]) !== b0) return 'portal' }
+    return Rn < 30 ? 'hairpin' : Rn < 200 ? 'sweeper' : 'straight'
+  }
   let t = 0, lastStream = 0, settle = 1.5, prevState = 'drive'
   const simCap = KM * 1000 / 3 + 120
   const tire0 = TIRE_IDS.reduce((a, id) => a + damage.condition[id], 0)
@@ -224,7 +233,18 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       const Rn = ap.dbg?.rNear ?? Infinity
       if (boreNow) rec.laneBore.push(e); else if (Rn < 60) rec.laneBend.push(e); else if (Rn > 200) { rec.laneStraight.push(e); if (process.env.DIAG && e > 1.4) console.log(`DIAG t ${t.toFixed(1)} e ${e.toFixed(2)} lat ${ap.lat.toFixed(2)} off ${ap.offset.toFixed(2)} v ${v.toFixed(1)} steer ${vs.steerAngle.toFixed(3)} yaw ${vs.angularVelocity.y.toFixed(3)} at ${vs.position.x.toFixed(0)},${vs.position.z.toFixed(0)}`) }
       rec.gLat.push(Math.abs(vs.angularVelocity.y * v) / 9.81)
+      // DEC-690: where it is (junction ±30 m of a junction mark, portal ±30 m of a bore's end, hairpin R < 30, sweeper
+      // 30–200, straight > 200 m) and what it does there: a lane VIOLATION is the body over the centreline (the left side,
+      // half the body width 0.83 m, left of it); the commanded steer's rate and the brake g per context.
+      const ctx = context(i, Rn), C = rec.ctx[ctx] ??= { s: 0, viol: 0, ent: 0, lane: [], steerRate: [], brakeG: [], was: false }
+      const viol = ap.lat + ap.offset < 0.83
+      C.s += 6 * DT; if (viol) C.viol += 6 * DT; if (viol && !C.was) C.ent++; C.was = viol
+      C.lane.push(e); C.steerRate.push(steerRate)
+      if (c.brake > PED_ON && v > 3 && v6 > v) C.brakeG.push((v6 - v) / (6 * DT) / 9.81)
+      v6 = v
     }
+    if (c.state === 'drive' && !ap.detouring) { rec.thrMax = Math.max(rec.thrMax, c.throttle); if (c.throttle > 0.98) rec.thrFullS += DT }
+    steerRate = Math.max(steerRate * 0.9, Math.abs(c.steer - steerPrev) / DT); steerPrev = c.steer
     const q = vs.quaternion, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
     const slip = v > 4 ? Math.acos(Math.min(1, Math.abs(vs.velocity.x * fx + vs.velocity.z * fz) / (v * Math.hypot(fx, fz)))) : 0
     if (slip > 30 * Math.PI / 180 && !spinning) rec.spins++
@@ -265,7 +285,7 @@ if (PROFILES) {
   const runs = [['today', null], ...Object.entries(PRESETS), ...(PROF ? [[`s${PROF.skill}/p${PROF.pace}`, PROF]] : [])]
   const f = (x, d = 1) => x.toFixed(d)
   console.log(`profiles over seeds ${seeds.join(', ')}, ${KM} km each`)
-  console.log('profile          mean  max km/h | line p50/p99 m | lane straight p99 | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max | brake/accel g p99 | counter s | pedals /km swap/fast/brk/thr near-flip | time/par (rank, S ≤ ${RANK_THRESHOLDS_DEFAULT.S})')
+  console.log(`profile          mean  max km/h | line p50/p99 m | lane straight p99 | lane bend p50/p99 | lane bore p50/p99 | off-deck s (at ${AT}) | trouble (int/spin/rejoin/rev) | lat g p99/max | brake/accel g p99 | counter s | pedals /km swap/fast/brk/thr near-flip | time/par (rank, S ≤ ${RANK_THRESHOLDS_DEFAULT.S})`)
   for (const [name, prof] of runs) {
     if (arg('rows') && !arg('rows').split(',').some(r => name.startsWith(r))) continue   // --rows=bad,today: only those
     const rs = []
@@ -276,6 +296,13 @@ if (PROFILES) {
     const rej = rs.reduce((a, r) => a + (r.manoeuvres.rejoin ?? 0), 0), rev = rs.reduce((a, r) => a + (r.manoeuvres.reverse ?? 0), 0)
     const why = rs.flatMap(r => r.interventions.map(i => i.why))
     console.log(`${name.padEnd(16)} ${f(vS / Math.max(1, n) * 3.6).padStart(5)} ${f(Math.max(...rs.map(r => r.topV)) * 3.6).padStart(5)}      | ${f(pct(lat, 0.5), 2)}/${f(pct(lat, 0.99), 2)}      | ${f(pct(str, 0.99), 2)} (${str.length}) | ${f(pct(bend, 0.5), 2)}/${f(pct(bend, 0.99), 2)} (${bend.length})   | ${f(pct(bore, 0.5), 2)}/${f(pct(bore, 0.99), 2)} (${bore.length}) | ${f(rs.reduce((a, r) => a + r.offDeckS, 0)).padStart(6)} (${f(rs.reduce((a, r) => a + r.offDeckAtS, 0))})  | ${int}/${spins}/${rej}/${rev}${why.length ? ` (${why.join(', ')})` : ''} | ${f(pct(g, 0.99), 2)}/${f(Math.max(0, ...g), 2)} | ${f(pct(gb, 0.99), 2)}/${f(pct(ga, 0.99), 2)} | ${f(rs.reduce((a, r) => a + r.counterS, 0))} | ${pedStr(rs)}  ${rs.map(r => r.km).join('+')} km | ${f(rs.reduce((a, r) => a + r.driveT, 0) / Math.max(1e-9, rs.reduce((a, r) => a + r.parT, 0)), 3)} (${rankBand(rs.reduce((a, r) => a + r.driveT, 0) / Math.max(1e-9, rs.reduce((a, r) => a + r.parT, 0)), RANK_THRESHOLDS_DEFAULT)}) ${rs.map(r => f(r.driveT / Math.max(1e-9, r.parT), 3)).join('/')}`)
+    // DEC-690: the throttle's ceiling and the lane by context (s driven · s over the centreline / times · lane p99 m ·
+    // commanded steer rate p99 rad/s · brake g p99)
+    const cx = ['straight', 'sweeper', 'hairpin', 'junction', 'portal'].map(k => {
+      const C = rs.map(r => r.ctx[k]).filter(Boolean), S = q => C.reduce((a, c) => a + c[q], 0), A = q => C.flatMap(c => c[q])
+      return `${k} ${f(S('s'), 0)}s ${f(S('viol'))}s/${S('ent')} ${f(pct(A('lane'), 0.99), 2)} ${f(pct(A('steerRate'), 0.99), 2)} ${f(pct(A('brakeG'), 0.99), 2)}`
+    })
+    console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')}`)
   }
   process.exit(0)
 }
