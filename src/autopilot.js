@@ -306,15 +306,16 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS), sr = new Float64Array(NS)
   // FEAT-388 (DEC-690): the line. Per station: the centreline point (cx, cz), its right normal (nx, nz), the offset sd it
   // means to drive at (m right of the centreline) and its grid record, kept by grid index between frames in `line`
-  // ({ d, bore }: bore asked once per station, the only road query the plan makes).
+  // ({ d, bore }: bore asked once per station, the only road query the plan makes; a junction pad's arc counts as a
+  // bore, its lane for every driver: a touge on the pad's outside spun off at a −95° junction where the lane holds).
   const cx = new Float64Array(NS), cz = new Float64Array(NS), nx = new Float64Array(NS), nz = new Float64Array(NS), sd = new Float64Array(NS), rec = new Array(NS)
   const line = new Map()
   let gDrop = null
-  const station = (k, g, x, z, y, s, dx, dz) => {
+  const station = (k, g, x, z, y, s, dx, dz, pad) => {
     const l = Math.hypot(dx, dz) || 1
     cx[k] = x; cz[k] = z; sy[k] = y; ss[k] = s; nx[k] = -dz / l; nz[k] = dx / l
     let r = g === null ? null : line.get(g)
-    if (g !== null && !r) line.set(g, r = { d: ap.lane, bore: !!inBore(x, z) })
+    if (g !== null && !r) line.set(g, r = { d: ap.lane, bore: !!inBore(x, z) || pad })
     rec[k] = r; sd[k] = r ? r.d : ap.lane
   }
   // The corridor and the relaxation. Corridor: at line 0 the body right of the centreline (d ≥ 1.15 m, half the body's
@@ -414,7 +415,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
 
   // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill). ff: a brake
   // pedal the plan's deceleration needs (driveStep, profiles only), on top of what the speed error asks for.
-  const pedals = (vT, vF, gr, dt, ff = 0) => {
+  const pedals = (vT, vF, gr, dt, ff = 0, lift = false) => {
     // BUG-324: the foot reads the plan's grade, and any RISE in its target speed, through a 0.4 s lag. Both are re-read
     // from the 8 m stations every frame and jump as the stations slide along the path (±1.5 m/s, ±1 % frame to frame on a
     // 13 % descent). A fall in the target is taken at once: lagging it ran a bad driver into bores 0.3 m wider and stopped
@@ -424,7 +425,10 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     gr = grF = grF === null ? gr : grF + (gr - grF) * k
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
-    const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
+    // FEAT-388: over the target with something slower ahead, no throttle: the integral and the climb's feed-forward held
+    // 0.1–0.35 on a touge 1 m/s over a junction's R 15 m line, and it spun
+    if (lift && e < -0.3) integ = Math.min(integ, 0)
+    const u = lift && e < -0.3 ? Math.min(0, 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)) : 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
     // A careful foot on a rear-drive truck: the throttle rises at most D.foot /s (1.5 for the default), is held back as the corner uses up the
     // lateral budget (the friction circle: 1.3·(1 − x²) of the pedal at x of its lateral budget, so 0.13 at 95 %; FEAT-388:
     // the linear 1.3 − x left 0.35 there, and a touge at the limit on a 7 % climb powered the rear out), and lifts when the truck yaws faster than its steering asks — oversteer
@@ -651,11 +655,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const a = path[j], b = path[j + 1]
       if (!b || b.jump || b.uturn) {   // the end of what can be driven: its last point
         terminal = !!b || ended; jumpAhead = !!b?.jump
-        if (!n || a.s - ss[n - 1] > 1) { const q = path[Math.max(0, j - 1)]; station(n++, null, a.x, a.z, a.y, a.s, a.x - q.x, a.z - q.z) }
+        if (!n || a.s - ss[n - 1] > 1) { const q = path[Math.max(0, j - 1)]; station(n++, null, a.x, a.z, a.y, a.s, a.x - q.x, a.z - q.z, false) }
         break
       }
       const t = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1)
-      station(n++, g, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t, s, b.x - a.x, b.z - a.z)
+      station(n++, g, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t, s, b.x - a.x, b.z - a.z, !a.e || !b.e)
       if (s - projS > H) break
     }
     // The line (DEC-690): each station's offset relaxed toward the line of least curvature inside its corridor (relax).
@@ -690,9 +694,15 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     }
     // the car stands between stations c0 and c1 (the first is behind it): v² is linear in s under a constant deceleration
     while (c0 < n - 2 && ss[c0 + 1] <= projS) c0++
-    const c1 = Math.min(n - 1, c0 + 1), f01 = clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)
+    const c1 = Math.min(n - 1, c0 + 1)
     grNow = clamp((sy[c1] - sy[c0]) / Math.max(0.1, ss[c1] - ss[c0]), -0.6, 0.6)
-    let vT = Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * f01)
+    // ...and the speed it aims for is the plan's 0.4 s ahead (FEAT-388): the foot, the crossover to the brake and the load
+    // transfer lag, so a target read at the car kept a touge 1 m/s over every falling plan (the climb's feed-forward held
+    // the throttle on 0.7 m/s over): +25 % lateral load into a junction's R 15 m line, and it spun off the deck.
+    const sA = projS + 0.4 * Math.max(0, vF)
+    let a0 = c0; while (a0 < n - 2 && ss[a0 + 1] <= sA) a0++
+    const a1 = Math.min(n - 1, a0 + 1), f01 = clamp((sA - ss[a0]) / Math.max(0.1, ss[a1] - ss[a0]), 0, 1)
+    let vT = Math.sqrt(sv[a0] * sv[a0] + (sv[a1] * sv[a1] - sv[a0] * sv[a0]) * f01)
     vT = Math.min(vMax, vT)
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
     // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
@@ -706,7 +716,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
     // the plan's station-to-station noise pulsed the brake on a straight.
-    let ff = 0
+    let ff = 0, lift = false
     {
       let aNeed = 0
       for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
@@ -720,6 +730,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       const budget = Math.max(0.3, aBrk + gSin)
       ffOn = aNeed > (ffOn ? 0.2 : 0.45) * budget
       if (ffOn) ff = clamp((aNeed - gSin) / aPedal, 0, 1)
+      lift = aNeed > 0.1 * budget   // something slower ahead: over the target, the foot comes off (pedals)
     }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
     if (D.react) {   // it acts on what it saw D.react seconds ago
@@ -730,7 +741,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     if (Math.abs(want) > 0.95 * out.steerLimit) vT = Math.min(vT, Math.max(3, 0.7 * v))   // at full lock: ease off, never to a stall
     out.steer = clamp(want, -out.steerLimit, out.steerLimit)
     vTlast = vT
-    pedals(vT, vF, grNow, dt, ff)
+    pedals(vT, vF, grNow, dt, ff, lift)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
     ap.dbg = { vT, rNear, grade: grNow, thR: thRNow, k: kNow }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
