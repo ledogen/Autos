@@ -65,3 +65,11 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
 ## Log
 - 2026-12-12: minted from the owner's chat.
 - 2026-12-12: Stage 1 built on land/feat-393-loop-tooling. --driver (named in summary.json; wins over --pace); time/par recorder (1 km windows of route arc priced by computePar over the route's points ±200 m, because par from a standing start at a window edge would flatter the ratio); summary --compare / --report / --audit. Self-check extended; summary tool run on baseline-1/2 (no par data: says so) and --compare baseline-2 vs 1. Unproven: the live run (A.pts, `rk` in the sample, the poll's par pricing).
+- 2026-12-12: CYCLE 1 on the Mac (solo, 05:56–09:58; perf-runs/cycle1-touge, perf-runs/cycle1-default; FEAT-388 steering on main):
+  touge 118.4 km at 61 km/h, time/par median 0.803 (p10 0.733, p90 0.89), S share 0; default 89.1 km at 45.3 km/h, median 1.107.
+  Both: 0 tows, 60 fps, p99 19 ms, 0 hitches ≥ 100 ms. Touge adds bumpStop 1.69/10 km (default 0), crest +0.79, hairpin +0.68.
+  Same-seed pair is 700917722 only (the second worlds differ: 1974342060 vs 1166977095; --seed pins the first world only).
+  Leads: touge's bump stops cluster at ONE place, 700917722 (517–525, −925…−931), 6 events, next to the hairpin at (554, −940);
+  off-pavement repeats at 1974342060 (1520, 1715) and (−330, 433). Logging: surprise.junction (4.48/10 km, the top kind) has
+  no shot, trail or capture, so it cannot be audited against evidence. Harness fix this cycle: autopilotB64 inlines ./tire.js
+  (ee7ed696; every boot failed after FEAT-388). REPORT.md scaffold written; audit + world deep dive NEXT (queued lane).
