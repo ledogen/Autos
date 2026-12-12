@@ -1,7 +1,7 @@
 ---
 id: ASSET-75
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-10-09
 relates: FEAT-96 (freight — the job this rides in), ASSET-50 (water carboys — what this replaces), cargo.md (master cargo list)
@@ -89,3 +89,4 @@ Art board: `.planning/dives/ASSET-75-ibc-tote.html`.
 
 ## Log
 - 2026-12-10: built headless (Blender 5.2), 4 render passes (5 views + low view at 1200 px, beside barrel-plastic/drum-closed, in the Ranger bed); 1384 tris, ray normals 1/300 (a double-sided strap). Node GLTFLoader.parse load check PASS (seated, pallet centred, 1.0 × 1.2, valve on −Z, tank BLEND 0.82 front-side, strap double-sided, 0 textures). c4bef33d (model), 2a165ffb (board). Not placed in the game: FEAT-96.
+- 2026-12-12 CLOSED: the .glb ships (owner art board 12-12: look "ships as is", "reads right in the bed", "keep 1000 L, 1.17 m tall", tank "0.82, no water line, is right"). Merged to main 23a1da1a. Placement is the cargo system's.

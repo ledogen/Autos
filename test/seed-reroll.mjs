@@ -4,25 +4,16 @@
 // onSeedRejected (read from source: it must call rerollSeed and never draw Math.random for a refused seed).
 // Heavy: routes three regions (~25 s each).
 import { readFileSync } from 'node:fs'
-import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
-import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed, rerollSeed } from '../src/seed.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { rerollSeed } from '../src/seed.js'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 let fails = 0
 const check = (label, ok, detail = '') => { console.log(`  ${ok ? '[ ok ]' : '[FAIL]'} ${label}${ok ? '' : '  ' + detail}`); if (!ok) fails++ }
 
 // What story entry does for a seed: spawn, warm the region, validate. Cold = a fresh RoadSystem each call.
 const playable = (str) => {
-    const seed = parseWorldSeed(str), sp = spawnDecision(seed, P), C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P); wirePondNoGo(road, seed, P)
-    road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
-    return validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P).playable
+    return buildRoadRegion(str).rep.playable
 }
 
 const REFUSED = '873064618'   // BUG-226's second listed seed (BUG-258 (B)'s rounded crests made 914219767, the first, playable)

@@ -17,12 +17,10 @@
 // SMOKE_FORCE_FAIL=<step> makes that step throw after it ran: the way to test the snapshot (SMOKE_STEPS=boot,story).
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
 import { cpus, loadavg } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freezeProbe, freePort, startVite } from './lib/cdp.mjs'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { DAY_PARAMS } from '../src/day.js'
 import { summarize, parseLines, report } from '../tools/run-log-summary.mjs'   // the runlog step reads its real log back
@@ -34,13 +32,9 @@ import { SHOP_TYPES } from '../src/shop-stock.js'   // FEAT-104: the brake at an
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 
-const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
 const [HTTP, CDP] = [await freePort(), await freePort()]
 
-const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(HTTP), '--strictPort'],
-  { cwd: ROOT, stdio: 'ignore' })
-const shutdown = () => { try { vite.kill() } catch {} }
-process.on('exit', shutdown)
+const vite = await startVite(ROOT, HTTP, 15000)
 
 // INFRA-08: every wall-clock ceiling in here is a HANG GUARD, never a speed test, and a loaded box (other lanes'
 // suites, the owner's game on the same machine) runs the page slower — the region warm on a contended pool, the
@@ -59,9 +53,6 @@ async function until (fn, ms, every = 100) {
   const t0 = performance.now()
   for (let x = stretch(); performance.now() - t0 < ms * x; x = Math.max(x, stretch())) { const v = await fn(); if (v) return v; await sleep(every) }
   return null
-}
-if (!await until(() => fetch(`http://localhost:${HTTP}/`).then(r => r.ok, () => false), 15000, 200)) {
-  console.error(`FAIL: vite never served :${HTTP}`); process.exit(1)
 }
 
 const { cleanup } = launchChrome('about:blank', { port: CDP, headed: process.argv.includes('--headed') })
@@ -381,8 +372,16 @@ const STEPS = [
     // the static solids between truck and camera) and out of the truck. Also times the probe at that pose (makeBoomProbe;
     // GROUP_STATIC | GROUP_ROAD = 24n, the old static-only ray = 8n). ASSET90_SHOTS=1 then steers the truck up against the
     // lining and swings the camera into it: a picture with the old ray, then the new one.
-    const under = await js('(p => window.__terrain().analyticHeight(p.x, p.z) > p.y + 3)(window.__vs.position)')
-    if (!under) { console.log('  boreCam: spawn not under the heightfield, skipped'); return }
+    // BUG-328: the free-roam seat no longer sits in a bore, so seat the truck at seed 6's old one (the story region's
+    // centre, inside the bore), facing the way it used to.
+    const inBore = () => js('(p => window.__terrain().analyticHeight(p.x, p.z) > p.y + 3)(window.__vs.position)')
+    if (!await inBore()) {
+      await js(`window.__teleport(-45.67, 16.15, Math.atan2(-0.1414, 0.9899))`)
+      await until(async () => (await car()).v < 0.2 && await inBore(), 8000)
+    }
+    const under = await inBore()
+    check(under, 'boreCam: could not seat the truck in seed 6\'s bore at (-45.7, 16.2)')
+    if (!under) return
     const jsa = async (expr) => (await client.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: expr })).result?.result?.value
     const setMask = (m) => jsa(`(async () => { const { makeBoomProbe } = await import('/src/camera-boom.js'); const { setCameraBoomProbe } = await import('/src/camera.js')
       setCameraBoomProbe(makeBoomProbe(window.__physicsEngine, (x, z, y) => window.__terrain().analyticHeight(x, z, undefined, y), ${m})) })()`)
@@ -1530,7 +1529,20 @@ const STEPS = [
       await seat(live.x, live.z, live.h); await park(true)
       if (await until(() => vis('svc-screen'), 2000)) {
         await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
-        if (await until(() => vis('mp-accept'), 2000)) await each('offer')
+        if (await until(() => vis('mp-accept'), 2000)) {
+          // BUG-325: shoot the LONGEST offer (largest natural height at Big, 1280x720), not whichever is up, so the old code fails every run
+          await js('__applyUiScale(140)'); await sleep(300)
+          const pager = () => js('(/job (\\d+) of (\\d+)/.exec(document.getElementById("mp-pager").textContent) ?? [0, 1, 1]).slice(1).map(Number)')
+          const [, n] = await pager(), hs = []
+          for (let i = 0; i < n; i++) {   // one full lap: record each offer's natural height; the lap ends back on the first
+            hs.push(await js('document.getElementById("mission-panel").scrollHeight'))
+            if (n > 1) { await js('document.getElementById("mp-next").click()'); await sleep(150) }
+          }
+          const best = hs.indexOf(Math.max(...hs))
+          for (let i = 0; i < best; i++) { await js('document.getElementById("mp-next").click()'); await sleep(150) }
+          console.log('  uiscale: offer heights ' + hs.join(',') + ' — shooting offer ' + (best + 1) + ' of ' + n)
+          await each('offer')
+        }
         await tap('Escape'); await sleep(300); await tap(' '); await sleep(300)
       }
     } else console.log('  uiscale: no farm with an offer — the offer card skipped')
@@ -2531,7 +2543,7 @@ const STEPS = [
       check(await js('document.getElementById("mm-continue").offsetParent === null'), `${t}: "continue" offers an ended run`)
       check(await js('document.getElementById("mm-save-note").style.visibility === "hidden"'), `${t}: the save warning outlived the save`)
       check(await js('!document.querySelector("canvas").style.filter'), `${t}: the world stayed black and white`)
-      check(await js('window.__stage._dragYaw === 0 && window.__stage._dragPitch === 0'), `${t}: the menu truck kept the last orbit (BUG-109: back to the resting shot)`)
+      check(await js('window.__stage._orbit.yaw === 0 && window.__stage._orbit.pitch === 0'), `${t}: the menu truck kept the last orbit (BUG-109: back to the resting shot)`)
       console.log(`  endings: "${t}" — ${body.replace(/\s+/g, ' ').slice(0, 100)}`)
     }
     const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
@@ -2579,7 +2591,7 @@ const STEPS = [
     await ended(/gave up/)
     // BUG-109: the right stick orbits the menu truck (and the next return to the menu re-centers it: ended()).
     await js('__fp.axes[2] = 1'); await frames(10, 300); await js('__fp.axes[2] = 0')
-    check(await js('Math.abs(window.__stage._dragYaw) > 0.1'), `the right stick did not orbit the menu truck: yaw ${await js('window.__stage._dragYaw')}`)
+    check(await js('Math.abs(window.__stage._orbit.yaw) > 0.1'), `the right stick did not orbit the menu truck: yaw ${await js('window.__stage._orbit.yaw')}`)
     await padOff()
     // The crash: black and white at once, the card after the beat. First, the playtime counts (the save
     // carries it, a second at a time) and stops while paused.
@@ -4192,7 +4204,7 @@ if (failed || errors.length) {
     console.log(`  failure snapshot: ${dir}`)
   } catch (e) { console.log(`  failure snapshot not taken: ${e.message}`) }
 }
-client.close(); cleanup(); shutdown()
+client.close(); cleanup(); vite.kill()
 
 console.log(`steps: ${times.join(' · ')} · ceilings stretched up to ×${peakX.toFixed(1)} (boot ×${bootX.toFixed(1)} idle)`)
 if (errors.length) {

@@ -16,13 +16,13 @@
 //      tightens, S stays reachable at day 20, and economy.js imports only par.js's rankBand (so `day` cannot
 //      reach computePar even by accident).
 //   5. The terms lock — a job settles on the region tier/thresholds frozen at ACCEPT, not at finish.
-//      FEAT-168: the day no longer moves pay (payTier = regionTier); dayTier is the COST curve.
+//      FEAT-168: the day no longer moves pay (payTier = 1); dayTier is the COST curve.
 //   6. SM-INV-12 — run-layer boundary: money lives in runEconomy, NOT on day.js's runState
 //      (whose contract is day/sleep boundaries only).
 //
 // Pure node: no THREE, no worldgen, no DOM.
 import {
-  ECONOMY_PARAMS, dayTier, regionTier, rankTable, payoutFor, pointsFor,
+  ECONOMY_PARAMS, dayTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, basePay, payRange, splitPayout, bonusEarned, RANKS,
   expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
 } from '../src/economy.js'
@@ -111,7 +111,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   // both shares of the same max, so an S tip is worth the base pay at every tier. (FEAT-168: the tier
   // is the region's alone now; the day's costs rise past it — pinned in section 1b.)
   check('the tip rides the tier exactly like the base: an S tip === the base pay, at every tier', (() => {
-    for (const t of [...P.dayTierTable, ...P.regionMult]) {
+    for (const t of [...P.dayTierTable, 1]) {
       const b = P.baseFrac * P.k * par * t
       if (!near(payoutFor(par, 0.5, t) - b, b, 1e-9 * b + 1e-12)) return false        // whole tip === base
       if (!near(payoutFor(par, 1.0, t) - b, P.TIP_SHARE.C * b, 1e-9 * b + 1e-12)) return false   // par (a C): its band's share
@@ -124,7 +124,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   // counted), × 1.3 since FEAT-69's slack = 234 s. These are the anchor k is set from; if any of them
   // moves, the currency scale has been retuned and DESIGN.md is stale. Re-measure the average before
   // touching REF.
-  const REF = AVG_PAR, t1 = regionTier(1)   // pay never rides the cost curve (DEC-662)
+  const REF = AVG_PAR, t1 = 1   // pay never rides the cost curve (DEC-662)
   check('day 1: a D completion pays $5', near(payoutFor(REF, 2, t1), 5, 1e-9) && near(basePay(REF, t1), 5, 1e-9))
   check('day 1: the max (an S) pays $10', near(payoutFor(REF, P.RANK_TABLE.time[0].S, t1), 10, 1e-9))
   check('day 1: a bare C at par pays $7.85 (base + the C band\'s 57 % of the tip)', near(payoutFor(REF, 1, t1), 10 * (0.5 + 0.5 * P.TIP_SHARE.C), 1e-9))
@@ -156,11 +156,11 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
 // the run lengthened to 10 deeds (~12 days).
 {
   let day = 1
-  const eco = new EconomySystem({ getDay: () => day, getRegion: () => 1 })
+  const eco = new EconomySystem({ getDay: () => day })
   const d1 = eco.terms(); day = 7
   const d7 = eco.terms()
-  check('a day-7 job quotes the same base and max as day 1 (payTier === regionTier)',
-    d1.payTier === d7.payTier && d7.payTier === regionTier(1)
+  check('a day-7 job quotes the same base and max as day 1 (payTier === 1)',
+    d1.payTier === d7.payTier && d7.payTier === 1
       && payRange(180, d7.payTier).base === payRange(180, d1.payTier).base && payRange(180, d7.payTier).max === payRange(180, d1.payTier).max)
   check('…while costs read the day-7 tier (1.31×) through tierNow and terms().dayTier',
     eco.tierNow() === 1.31 && d7.dayTier === 1.31)
@@ -227,34 +227,12 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   check('dayTier clamps below (day 0/−3 === day 1)', dayTier(0) === dayTier(1) && dayTier(-3) === dayTier(1))
 }
 
-// ── 5b. regionTier: the per-region payout multiplier [owner, 2026-08-17] ───────────────────────
-// This is the progression dial — since FEAT-168 the ONLY one on pay. dayTier rises with the costs and
-// pay does not follow, so surviving longer loses ground; the region step is what makes pushing into
-// harder country worth doing.
+// ── 5b. a region-1 job's pay (5-15 dollars) ───────────────────────────────────────────────────
+// The per-region pay table was deleted (QUAL-40 GAME-07, DEC-683); its targets live in git history.
 {
-  let mono = true
-  for (let r = 1; r < ECONOMY_PARAMS.regionMult.length; r++) {
-    if (regionTier(r + 1) <= regionTier(r)) mono = false
-  }
-  check('regionTier strictly increasing across the six regions', mono)
-  check('regionTier(1) === 1 — region 1 is the anchor, like day 1', regionTier(1) === 1)
-  check('regionTier clamps both ends (0/−2 → region 1; past the table holds)',
-    regionTier(0) === 1 && regionTier(-2) === 1 &&
-    regionTier(99) === ECONOMY_PARAMS.regionMult[ECONOMY_PARAMS.regionMult.length - 1])
-  check('six regions, matching the ratified run shape', ECONOMY_PARAMS.regionMult.length === 6)
-  // The end-of-run pay target this dial exists to reach: a day-20 region-6 mission should land in
-  // the owner's $500-1500 band while a day-1 region-1 job stays in $5-15. Both ends pinned, because
-  // a well-meaning tweak to either table silently breaks the progression curve. Job lengths are
-  // the MEASURED region-1 average (180 s, 2026-09-30) and the ratified 2× for region 6 (the ladder
-  // is mission length, run-shape.md) — not the old nominal 360/720.
-  const B_DRIVE = 0.75   // a B on region 1's time row (A 0.707 < 0.75 ≤ B 0.794, FEAT-69) — the reference drive
-  const pay = (par, region) => payoutFor(par, B_DRIVE, regionTier(region))
-  const start = pay(AVG_PAR, 1), end = pay(2 * AVG_PAR, 6)
+  const B_DRIVE = 0.75   // a B on region 1's time row (A 0.707 < 0.75 <= B 0.794, FEAT-69) - the reference drive
+  const start = payoutFor(AVG_PAR, B_DRIVE, 1)
   check('a region-1 job pays $5-15', start >= 5 && start <= 15, `got $${start.toFixed(2)}`)
-  // FEAT-168 took the day out of pay, so the 2026-08-17 "$500-1500 day-20 region-6" end target (which
-  // leaned on dayTier ~4.6) is no longer met by regionMult alone. Regions are post-alpha (FEAT-28 / SM-4):
-  // re-cut regionMult there. Reported, not gated, until then.
-  console.log(`       a region-6 job pays $${end.toFixed(0)} (the retired day × region target was $500-1500)`)
 }
 
 // ── 6. FEAT-138: the threshold table — by type and REGION, never by day ────────────────────────
@@ -278,14 +256,14 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
     JSON.stringify(T.haul.firewood[0]))
   check('freight R1 (PROVISIONAL): 712 / 570 / 300 / 0 kg — S/A at 125/100 % of the 570 kg rating, B an even 300 (FEAT-69), C at ZERO so every load earns at least ½ a deed (R-18)',
     ['S', 'A', 'B', 'C'].every((k, i) => rankTable('freight', 1)[k] === [712, 570, 300, 0][i]))
-  check('the table lookup clamps like regionTier (region 0 → 1, region 9 → the last row)',
+  check('the table lookup clamps (region 0 → 1, region 9 → the last row)',
     rankTable('time', 0) === T.time[0] && rankTable('freight', 9) === T.freight[T.freight.length - 1]
       && rankTable('haul', 1.7, 'firewood') === T.haul.firewood[0])
   check('every row has all four letters, finite', rows.every(t => ['S', 'A', 'B', 'C'].every(k => isFinite(t[k]))))
   // NOTHING READS THE DAY FOR A LETTER: the same region accepted on day 1 and day 20 gets identical
   // thresholds. (The day still moves dayTier — that is the cost treadmill, not difficulty or pay.)
   let day = 1
-  const eco = new EconomySystem({ getDay: () => day, getRegion: () => 1 })
+  const eco = new EconomySystem({ getDay: () => day })
   const early = eco.terms(); day = 20
   const late = eco.terms()
   check('terms(): day 1 and day 20 freeze the SAME thresholds in one region',
@@ -339,7 +317,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   check('settle accrues money + points + mission count',
     runEconomy.money === cents(ECONOMY_PARAMS.startCash + r.payout) && eco.points() === 1 && eco.missionCount() === 1)
   check('payout is to the cent', r.payout === cents(r.payout))
-  check('payout keeps its cents (par 235 at par pays $7.53, not $8)', splitPayout(235, 1, regionTier(1)).total === 7.88)
+  check('payout keeps its cents (par 235 at par pays $7.53, not $8)', splitPayout(235, 1, 1).total === 7.88)
   check('runState stays narrow — no money/points on the day-boundary object',
     !('money' in runState) && !('halfPoints' in runState) && !('points' in runState))
 }
@@ -390,27 +368,11 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   // below stays readable. (At ratio 1.0 it would be half a unit — see the re-anchored payout line.)
   const settled = eco.settle({ par: AVG_PAR, ratio: P.RANK_TABLE.time[0].S, letter: 'S' }, { terms })
   check('settle pays the region tier, never the day\'s (day 3 accept, day 4 finish: $10)',
-    settled.payout === cents(ECONOMY_PARAMS.k * AVG_PAR * regionTier(1)) && settled.payout === 10)
+    settled.payout === cents(ECONOMY_PARAMS.k * AVG_PAR * 1) && settled.payout === 10)
   check('terms carry the region\'s thresholds (frozen)',
     terms.day === 3 && terms.thresholds.S === rankTable('time', terms.region).S && Object.isFrozen(terms.thresholds))
-  check('terms: payTier === regionTier, dayTier rides along for costs',
-    terms.payTier === terms.regionTier && terms.dayTier === dayTier(3))
-}
-
-// ── 9b. The region multiplier reaches the payout, and locks at accept like the day tier ─────────
-{
-  let region = 2
-  const eco = new EconomySystem({ getDay: () => 1, getRegion: () => region })
-  eco.start()
-  const terms = eco.terms()                 // accepted in region 2
-  check('terms carry the region and its tier', terms.region === 2 && terms.regionTier === regionTier(2))
-  region = 5                                // player drives on into region 5 before settling
-  const settled = eco.settle({ par: 180, ratio: P.RANK_TABLE.time[0].S, letter: 'S' }, { terms })
-  check('region tier reaches the payout (region 2 pays 1.6× region 1)',
-    settled.payout === cents(ECONOMY_PARAMS.k * 180 * regionTier(2)),
-    `got ${settled.payout}`)
-  check('region locks at ACCEPT, not at settle',
-    settled.payout !== cents(ECONOMY_PARAMS.k * 180 * regionTier(5)))
+  check('terms: payTier === 1, dayTier rides along for costs',
+    terms.payTier === 1 && terms.dayTier === dayTier(3))
 }
 
 // ── 9c. FEAT-67: the board's base-pay quote, bonus gates, and the bonus cash multiplier ─────────

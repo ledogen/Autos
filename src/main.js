@@ -33,7 +33,7 @@ import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
 import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
-import { MenuStage, buildLiftRock, dropBedRock, SHOW, MENU_ORBIT } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
+import { MenuStage, buildLiftRock, dropBedRock, SHOW, createMenuOrbit, showSteps } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
 import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } from './damage.js'    // SM-3: component condition model
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
@@ -102,7 +102,7 @@ import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD 
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
-import { FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
+import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
@@ -112,7 +112,7 @@ import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entri
 import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
-import { rollJalopy, jalopyStart } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
+import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
 import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
@@ -128,10 +128,10 @@ import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM } from '../data/tutorial.js
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
-         planRoundJob, customersForTier, PAPER_PARAMS, RR_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
+         planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
-import { _esc, _familyDiamond, _jobBand, _expand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
@@ -146,7 +146,7 @@ import { setShakeOn, noteHit, stepHitFeedback } from './hit-feedback.js'   // FE
 import { padHit, stepPadRumble, flushPadRumble, RUMBLE_PARAMS } from './pad-rumble.js'   // FEAT-247
 import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.js'   // FEAT-120: bump stop, landing
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
-import { playStinger, playClack, playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
+import { playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
@@ -222,8 +222,8 @@ function _trackStreamCenter (t, x, z) {
 // can access it by reference. Initialized after scene exists (below initDebug).
 let terrainSystem = null
 
-// RoadSystem instance — declared at module scope so the lil-gui callbacks (onRoadVizToggle,
-// onRoadParamChange) can access it. Initialized after TerrainSystem exists (requires scene).
+// RoadSystem instance — declared at module scope so the lil-gui callbacks (onRoadParamChange)
+// can access it. Initialized after TerrainSystem exists (requires scene).
 let roadSystem = null
 
 // RoadMeshSystem instance — declared at module scope so re-stream callbacks can clear it.
@@ -887,26 +887,20 @@ async function _rebuildFullNow () {
     _streamCenterRing.length = 0
     // (rebuildAllChunksFromWorker moved BELOW the reseat — see the ORDER MATTERS note there.)
     // Phase 8: re-init RoadSystem with new seed — roads are pure fns of (worldSeed, coords, params)
-    // so a new seed produces a different deterministic road network. Preserve viz state.
+    // so a new seed produces a different deterministic road network.
     if (roadSystem && scene) {
-      const wasVisible = roadSystem._debugVisible
       // QUAL-14 perf: stash the outgoing instance's routes so toggling back to this seed later
       // in the session is instant (in-session only — nothing persists to disk).
       if (roadSystem._proto?.cls?.size) {
         _sessionRouteCache.set(_builtWorldKey, roadSystem.exportRouteCache())
       }
-      roadSystem.disposeDebugLines()   // the old seed's centerline viz must not outlive its network
       roadSystem = new RoadSystem(worldSeed, RANGER_PARAMS)
       _builtWorldKey = _worldKey(worldSeed)
-      roadSystem.init(scene)
       roadSystem.setRadius(320)   // PERF (Tier 1): match the terrain ring, not 640 m — see initial setup
       // PERF-30: re-register the new instance with the network-Worker client (opts persist from
       // the boot register). The worker notices the seed change on the next build request and
       // rebuilds its own RoadSystem from scratch; any in-flight reply is dropped by the seed guard.
       if (netClient) netClient.register('play', roadSystem)
-      // Restore viz state — the next roadSystem.update(streamCenter) re-streams the new seed's
-      // network and (because _debugVisible is set) rebuilds the centerline lines.
-      roadSystem.setDebugVisible(wasVisible)
       // Phase 9 (SURF-01): clear + re-create RoadMeshSystem with the new road system so
       // ribbon tiles rebuild from the new network. Road is a pure fn of (seed, coords, params).
       if (roadMeshSystem) roadMeshSystem.dispose()   // tiles AND the per-instance materials/textures
@@ -1036,11 +1030,9 @@ function debouncedRoadRebuild () {
     // ORDER MATTERS (in-sim fix): re-stream the NEW road BEFORE rebuilding the ribbon/carve so
     // both build against the new geometry. Previously the carve rebuilt here while _network was
     // still empty/dirty (invalidateCache cleared it but had not re-streamed), so _buildCarveTable
-    // read a stale/empty road → the cuts + foundations lagged the new road position. The re-stream
-    // was also gated on _debugVisible, so with the centerline viz OFF the road never re-streamed on
-    // a slider change at all. Re-stream first, unconditionally; update() rebuilds viz lines only if
-    // visible (internal _debugVisible check), so this is safe regardless of viz state.
-    roadSystem.update(roadStreamCenter())   // re-streams (dirty) + re-slices; rebuilds viz lines only if visible
+    // read a stale/empty road → the cuts + foundations lagged the new road position. Re-stream
+    // first, unconditionally.
+    roadSystem.update(roadStreamCenter())   // re-streams (dirty) + re-slices
     // D3 (plan 09-22): the carve footprint bound reads roadMinTurnRadius directly from
     // _roadSystem._params, so a re-route (min-radius change) must also re-bake the carve. Now that
     // the road is re-streamed above, _buildCarveTable reads the NEW road geometry.
@@ -3002,9 +2994,8 @@ const _gui = initDebug(RANGER_PARAMS, {
   rebuildTerrain:      ()  => { if (terrainSystem) terrainSystem.rebuildAllChunks() },
   rebuildTerrainFull:  ()  => debouncedRebuildFull(),
   changeSeed:          (v) => applyWorldSeed(v),
-  // Phase 8 (D-03 / D-05): road viz toggle + D-09 cost-weight param-change debounce.
-  // (08-07: proto wiring retired — there is ONE road system + ONE viz now.)
-  onRoadVizToggle:     (v) => { if (roadSystem) roadSystem.setDebugVisible(v) },
+  // Phase 8 (D-03): D-09 cost-weight param-change debounce. (The road-spline viz toggle was
+  // deleted, QUAL-40 ROAD-03.)
   onRoadParamChange:   ()  => debouncedRoadRebuild(),
   // Plan 09-05 (D-04/D-07): surface geometry sliders fire a debounced carve+mesh rebuild.
   onRoadSurfaceChange: ()  => debouncedRoadSurfaceRebuild(),
@@ -3151,7 +3142,6 @@ function _buildBossWorld (center, radius) {
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
   _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
-  window.__legSlides = _legSlides   // dev handle — the in-game proof counts its drives and slides
   // ponytail: a bare model, no collider (FEAT-72's knockable sign path is not on this branch)
   for (const sp of legSignSpots(roadSystem, bw.leg)) {
     const m = spawnModel('signRockslide', { castShadow: true }); m.position.set(sp.x, heightAt(sp.x, sp.z), sp.z); m.rotation.y = sp.yaw; _legSigns.add(m)
@@ -3560,12 +3550,10 @@ window.__debris = debrisSystem                 // dev handle — debug.js projec
 perfMark('init: physics engine ready')
 
 // Phase 8 (D-05 / D-07): RoadSystem — instantiated after scene exists.
-// init(scene) attaches the scene reference so buildDebugLines() can add debug lines.
 // RoadSystem is pure-function-of-(worldSeed, coords, params) — the tile cache is memoization
 // only; same seed always produces the same roads.
 roadSystem = new RoadSystem(worldSeed, RANGER_PARAMS)
 _builtWorldKey = _worldKey(worldSeed)
-roadSystem.init(scene)
 // Stream the road network at roughly the terrain view radius.
 // PERF (Tier 1): road stream radius ~matches the terrain ring (5×5 chunks ≈ 160–226 m), not 640 m.
 // Routing/slicing cost scales with this area; 640 m routed ~16× the terrain footprint. 320 m covers
@@ -4344,10 +4332,6 @@ const daySystem = new DaySystem({
 const econDay = () => econDayOf(daySystem.day())   // DEC-364 (economy.js econDayOf)
 const economySystem = new EconomySystem({
   getDay: () => econDay(),
-  // getRegion: the per-region payout multiplier's index (FEAT-53, owner 2026-08-17). Pinned to 1
-  // because multi-region progression is FEAT-28 / SM-4 and does not exist yet — story.js builds
-  // exactly ONE bounded region. When SM-4 lands, this is the single line that has to change.
-  getRegion: () => 1,
 })
 
 // FEAT-50: the Emergency gas can — 2 gal straight into the tank, any time there is room for it. A
@@ -8206,9 +8190,6 @@ document.getElementById('cp-item')?.addEventListener('click', (e) => { inventory
 document.getElementById('cp-hours')?.addEventListener('input', _syncSleepRow)
 document.getElementById('mp-count')?.addEventListener('input', () => _renderMissionUI())   // FEAT-114
 
-/** Write `html` into `el` only when it differs from what this call last wrote, so a 10 Hz repaint of unchanged content keeps
- *  the hover / focus on the nodes inside (FEAT-342: the job card's expand boxes). A caller that writes `el` another way resets `el._h`. */
-function _setHtml (el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html } }
 
 /** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
 const _STORY_BAND = 'story mode'
@@ -8285,9 +8266,9 @@ function _renderMissionUI () {
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-map', false)   // DEC-573: the offer shows it (below)
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
-  // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _setHtml).
-  if (m.state !== 'offer') { body._h = null; _setHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
-  _setHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
+  // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _hudHtml).
+  if (m.state !== 'offer') { body._html = null; _hudHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
+  _hudHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
 
   // FEAT-113: a job past its deadline reads the same in every on-job state — park and sign it off.
   const expired = m.isOnJob() && !!m.mission?.expired
@@ -8323,8 +8304,8 @@ function _renderMissionUI () {
       // FEAT-342: the Roamer job card (DEC-554). Written only when it changed: the 10 Hz poll re-runs this, and a rewrite drops hover.
       const notes = card ? (card.verdict ? `<div class="mp-verdict mp-${card.verdict.level}">${_esc(card.verdict.text)}</div>` : '')
           + (_padWarning(m.offer) ? `<div class="mp-verdict mp-warning">${_esc(_padWarning(m.offer))}</div>` : '') : ''   // FEAT-116 (DEC-514)
-      _setHtml(panel.querySelector('.mp-title'), card ? _jobBand(card.family, card.badge) : _STORY_BAND)
-      _setHtml(body, card ? _jobCardHtml(card, notes)
+      _hudHtml(panel.querySelector('.mp-title'), card ? _jobBand(card.family, card.badge) : _STORY_BAND)
+      _hudHtml(body, card ? _jobCardHtml(card, notes)
         : `<span class="mp-big">${km(j.distance)}</span> &nbsp;<span class="mp-dim">${j.edges} leg${j.edges === 1 ? '' : 's'}</span><br>`
         // FEAT-46: a POI job does NOT move you — you are already parked at the marker, and claiming
         // otherwise would have the panel lying about the one thing the player is about to feel. The
@@ -8407,7 +8388,7 @@ function _renderMissionUI () {
         break
       }
       if (r.abandoned) {
-        _setHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
+        _hudHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
         const site = m.mission?.targets ? _siteCount(m.mission) : null   // DEC-403: the count its shares paid for
         body.innerHTML = _abandonedCard(r, site ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>` : '')
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', !m.mission?.fromPoi)
@@ -8541,7 +8522,7 @@ function _renderPaperUI () {
   const hudText = hud.querySelector('.hud-text') ?? hud   // the readout; the abandon button sits after it
   const p = paperRouteSystem
   const show = (el, on, disp = 'block') => { if (el) el.style.display = on ? disp : 'none' }
-  if (p.state !== 'offer') _setHtml(panel.querySelector('.mp-title'), 'the paper route')   // FEAT-342: the offer's band is set below
+  if (p.state !== 'offer') _hudHtml(panel.querySelector('.mp-title'), 'the paper route')   // FEAT-342: the offer's band is set below
   const km = formatDistance
 
   // FEAT-113: past Larry's deadline the round reads the same in staging and running.
@@ -8578,7 +8559,7 @@ function _renderPaperUI () {
         card.rows.push({ label: 'Deed', value: '1 if B or better · 1/2 at C' })
         // BUG-163 (owner, 2026-11-14, "keep the ladder, say it on the card"): FEAT-141's climb, in his words, while a
         // bigger route is still locked.
-        _setHtml(panel.querySelector('.mp-title'), _jobBand('papers', 'P'))
+        _hudHtml(panel.querySelector('.mp-title'), _jobBand('papers', 'P'))
         body.innerHTML = _jobCardHtml(card, p.sizes().length < PAPER_PARAMS.tiers.length
           ? '<div class="jc-flavor">&ldquo;I&rsquo;ll expand the route if you finish with a rank of B or better&rdquo;</div>' : '')
       }
@@ -8670,7 +8651,7 @@ function _renderPaperUI () {
   if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
   const pm = document.getElementById('pp-map')
   if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
-  if (dec) { _setHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
+  if (dec) { _hudHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
 }
 
 document.getElementById('pp-accept')?.addEventListener('click', () => {
@@ -8799,7 +8780,7 @@ function _updateJobBlock () {
   // rewrite of the whole sheet would drop the hover on its expand boxes).
   const sheet = document.getElementById('jb-sheet')
   const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
-  _setHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
+  _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)}</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job</span></div>`)
   _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
 }
@@ -10564,7 +10545,6 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
                           site: _site && _site.targets.map(t => ({ x: t.pos.x, z: t.pos.z, body: t.body, smashed: t.smashed })) })   // FEAT-65
 // dev handle — test/cdp-smoke.mjs fells a demolition site's targets and reads the GPS's pick (FEAT-65 slice 2)
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
-window.__roadSigns = () => _roadSigns   // dev handle — FEAT-72's sheet reads where the region's signs stand
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
 window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed
@@ -11142,30 +11122,12 @@ const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's whe
   }
   return hits
 }
-// DEC-640: the menu camera drags with the mouse (and the pad's right stick) as the old stage did (src/stage.js): yaw unbounded,
-// elevation clamped, no smoothing, it stays where released, double-click or a return to the menu puts the shot back. Not on UI.
-// DEC-641, also as the stage did and with its constants (MENU_ORBIT; the shot is the same ~6.8 m, so none is rescaled): a big
-// drag slides the pivot from the front-left wheel to the bed, and plain mouse movement turns the view ±5° (EMA-smoothed parallax).
-const { PARALLAX, DRAG_RAD_PER_PX, STICK_RAD_PER_S, DRAG_ELEV_MIN, DRAG_ELEV_MAX, DRAG_PIVOT_FULL, BED_PIVOT } = MENU_ORBIT
-const _drag = { yaw: 0, pitch: 0, down: false, x: 0, y: 0, mx: 0, my: 0, mxS: 0, myS: 0 }
-const _dragOnUi = e => e.target?.closest?.('button, input, select, textarea, a, label, #mm-settings-panel')
-window.addEventListener('pointerdown', e => {
-  if (!_show || e.button !== 0 || _dragOnUi(e)) return
-  _drag.down = true; _drag.x = e.clientX; _drag.y = e.clientY; document.body.classList.add('stage-dragging')
-})
-window.addEventListener('pointermove', e => {
-  _drag.mx = (e.clientX / window.innerWidth) * 2 - 1; _drag.my = (e.clientY / window.innerHeight) * 2 - 1   // -1..1 across the viewport
-  if (!_drag.down) return
-  _drag.yaw -= (e.clientX - _drag.x) * DRAG_RAD_PER_PX; _drag.pitch += (e.clientY - _drag.y) * DRAG_RAD_PER_PX
-  _drag.x = e.clientX; _drag.y = e.clientY
-})
-const _dragEnd = () => { _drag.down = false; document.body.classList.remove('stage-dragging') }
-window.addEventListener('pointerup', _dragEnd); window.addEventListener('pointercancel', _dragEnd)
-window.addEventListener('dblclick', e => { if (_show && !_dragOnUi(e)) { _drag.yaw = 0; _drag.pitch = 0 } })
-const _dragOff = new THREE.Vector3(), _dragUp = new THREE.Vector3(0, 1, 0), _dragPivot = new THREE.Vector3(), _dragBed = new THREE.Vector3()
+// DEC-640/641: the menu camera drags with the mouse (and the pad's right stick), parallax and bed-pivot slide included,
+// exactly as the old stage did: ONE implementation, createMenuOrbit in src/stage.js (the shot is the same ~6.8 m).
+const _drag = createMenuOrbit(() => !!_show)
 function _menuShow (on, dt) {
   if (!on) {
-    _dragEnd(); _drag.yaw = 0; _drag.pitch = 0
+    _drag.reset()
     if (!_show) return
     scene.remove(_show.rock.mesh); _show.rock.mesh.geometry.dispose(); _show.rock.mesh.material.dispose()
     physicsEngine.destroyBody(_show.rock.body)
@@ -11188,32 +11150,18 @@ function _menuShow (on, dt) {
     vehicleState.handbrake = true; vehicleState.parked = true; vehicleState.throttle = 0; vehicleState.brake = 0; vehicleState.steerAngle = 0
   }
   // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
-  _show.acc += dt
-  for (let n = 0; _show.acc >= PHYSICS_DT && n < 4; n++) {
+  _show.acc = showSteps(_show.acc, dt, () => {
     debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
-    _show.t += PHYSICS_DT; _show.acc -= PHYSICS_DT
+    _show.t += PHYSICS_DT
     const i = _show.rocks.length
     // BUG-318: no rocks onto a strapped load (the boss's kit after a win; owner: "We don't need the rocks"). They land on
     // its bounding box, and a pile on a body welded to the parked truck creeps (mm headless) where either alone holds still.
     if (!_freight && i < SHOW.rockN && _show.t >= SHOW.rocksAt + i * SHOW.rockGap) { const b = dropBedRock(debrisSystem, vehicleState, i); if (b) _show.rocks.push(b) }
-  }
-  if (_show.acc >= PHYSICS_DT) _show.acc = 0
+  })
   const lens = menuLensShiftMm(window.innerWidth, window.innerHeight, uiZoom())   // follows a resize and the UI size
   if (camera.filmOffset !== lens) { camera.filmOffset = lens; camera.updateProjectionMatrix() }
-  const k = Math.min(1, dt * 4)   // ~250 ms EMA: the parallax follows the cursor without snapping to it
-  _drag.mxS += (_drag.mx - _drag.mxS) * k; _drag.myS += (_drag.my - _drag.myS) * k
-  _drag.yaw -= pad.lookX * STICK_RAD_PER_S * dt; _drag.pitch += pad.lookY * STICK_RAD_PER_S * dt
-  _dragOff.copy(_show.eye).sub(_show.target)
-  const elev0 = Math.asin(_dragOff.y / _dragOff.length())   // the drag is clamped in elevation terms, the parallax rides on top
-  _drag.pitch = Math.min(DRAG_ELEV_MAX - elev0, Math.max(DRAG_ELEV_MIN - elev0, _drag.pitch))
-  _dragOff.applyAxisAngle(_dragUp, _drag.yaw + _drag.mxS * PARALLAX)
-  _dragOff.applyAxisAngle(_dragBed.copy(_dragOff).cross(_dragUp).normalize(), _drag.pitch - _drag.myS * PARALLAX)
-  const w = Math.min(1, (Math.abs(_drag.yaw) + Math.abs(_drag.pitch)) / DRAG_PIVOT_FULL)   // the pivot's slide to the bed
-  _dragBed.copy(BED_PIVOT).applyQuaternion(vehicleState.quaternion).add(vehicleState.position)   // the truck's CURRENT pose
-  _dragPivot.copy(_show.target).lerp(_dragBed, w)
-  camera.position.copy(_dragPivot).add(_dragOff)
-  camera.lookAt(_dragPivot)
+  _drag.update(camera, _show.eye, _show.target, vehicleState.position, vehicleState.quaternion, dt)
 }
 
 function loop (t) {

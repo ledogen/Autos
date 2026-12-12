@@ -1302,11 +1302,8 @@ export class MissionSystem {
             const ed = road.edgeParData(anchor.aId, anchor.bId)
             const off = ed.arcOffset ?? 0, L = ed.arcLength ?? ed.centerline.length
             const s0 = Math.max(off, Math.min(off + L, anchor.s)), s1 = Math.max(off, Math.min(off + L, destPoi.s))
-            const poly = [], n = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 25))
-            for (let j = 0; j <= n; j++) {
-                const p = ed.centerline.pointAt(s0 + (s1 - s0) * (j / n))
-                poly.push({ x: p.x, z: p.z })
-            }
+            const poly = []
+            samplePoly(ed.centerline, s0, s1, poly)
             return priced([{ centerline: ed.centerline, gradeAt: ed.gradeAt, s0, s1, runKey: ed.key,
                 cellA: anchor.aId, cellB: anchor.bId, endDeg: 2 }], poly)   // ends mid-edge: no junction to announce
         }
@@ -1366,12 +1363,7 @@ export class MissionSystem {
             segments.push({ centerline: ed.centerline, gradeAt: ed.gradeAt, s0, s1, runKey: ed.key, cellA: a, cellB: b, endDeg })
 
             // Map polyline for this traversed range.
-            const n = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 25))
-            for (let j = 0; j <= n; j++) {
-                const s = s0 + (s1 - s0) * (j / n)
-                const p = ed.centerline.pointAt(s)
-                poly.push({ x: p.x, z: p.z })
-            }
+            samplePoly(ed.centerline, s0, s1, poly)
         }
 
         // FEAT-46: prepend the POI's own partial stretch — from the marker's arc position out to the
@@ -1384,18 +1376,13 @@ export class MissionSystem {
             const off = ed.arcOffset ?? 0
             const L = ed.arcLength ?? ed.centerline.length
             const ex = posOf.get(exitK)
-            const pEnd = ed.centerline.pointAt(off + L), pStart = ed.centerline.pointAt(off)
-            const s1 = Math.hypot(pEnd.x - ex.x, pEnd.z - ex.z) < Math.hypot(pStart.x - ex.x, pStart.z - ex.z) ? off + L : off
+            const s1 = nearerEndArc(ed, off, L, ex)
             // The POI's arc was measured on the PLAY network's copy of this edge; clamp rather than
             // trust it blind, so a length that differs in the last ulp can't produce an out-of-range s.
             const s0 = Math.max(off, Math.min(off + L, anchor.s))
             if (Math.abs(s1 - s0) < 1) return null      // the marker sits on top of the exit node
             const head = []
-            const n = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 25))
-            for (let j = 0; j <= n; j++) {
-                const p = ed.centerline.pointAt(s0 + (s1 - s0) * (j / n))
-                head.push({ x: p.x, z: p.z })
-            }
+            samplePoly(ed.centerline, s0, s1, head)
             segments.unshift({
                 centerline: ed.centerline, gradeAt: ed.gradeAt, s0, s1, runKey: ed.key,
                 cellA: anchor.aId, cellB: anchor.bId,   // QUAL-24: window-stable edge identity
@@ -1413,15 +1400,10 @@ export class MissionSystem {
             const off = ed.arcOffset ?? 0
             const L = ed.arcLength ?? ed.centerline.length
             const en = posOf.get(endK)
-            const pEnd = ed.centerline.pointAt(off + L), pStart = ed.centerline.pointAt(off)
-            const s0 = Math.hypot(pEnd.x - en.x, pEnd.z - en.z) < Math.hypot(pStart.x - en.x, pStart.z - en.z) ? off + L : off
+            const s0 = nearerEndArc(ed, off, L, en)
             const s1 = Math.max(off, Math.min(off + L, destPoi.s))
             if (Math.abs(s1 - s0) >= 1) {
-                const n = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 25))
-                for (let j = 1; j <= n; j++) {
-                    const p = ed.centerline.pointAt(s0 + (s1 - s0) * (j / n))
-                    poly.push({ x: p.x, z: p.z })
-                }
+                samplePoly(ed.centerline, s0, s1, poly, 1)
                 segments.push({
                     centerline: ed.centerline, gradeAt: ed.gradeAt, s0, s1, runKey: ed.key,
                     cellA: destPoi.aId, cellB: destPoi.bId,   // QUAL-24: window-stable edge identity
@@ -1432,6 +1414,21 @@ export class MissionSystem {
 
         return priced(segments, poly)
     }
+}
+
+/** Push {x, z} points every ~25 m along `centerline` from arc s0 to s1 onto `out` (j0 = 1 skips the shared first point). */
+export function samplePoly (centerline, s0, s1, out, j0 = 0) {
+    const n = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 25))
+    for (let j = j0; j <= n; j++) {
+        const p = centerline.pointAt(s0 + (s1 - s0) * (j / n))
+        out.push({ x: p.x, z: p.z })
+    }
+}
+
+/** The arc end of edge `ed` ([off, off+L]) that lies nearer to `node` ({x, z}). */
+export function nearerEndArc (ed, off, L, node) {
+    const pEnd = ed.centerline.pointAt(off + L), pStart = ed.centerline.pointAt(off)
+    return Math.hypot(pEnd.x - node.x, pEnd.z - node.z) < Math.hypot(pStart.x - node.x, pStart.z - node.z) ? off + L : off
 }
 
 /** Cumulative XZ arc length at each vertex of a {x,z} polyline — the HUD's route-remaining table. */

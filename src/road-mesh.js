@@ -1040,31 +1040,29 @@ export class RoadMeshSystem {
         const _ptP = performance.now()   // whole pad block, INCLUDING the
         // full-map node iteration (a per-tile scan of every junction node in the network, run once
         // per built tile — a suspect in its own right, not just buildJunctionFootprint).
-        if (this._params.roadJunctionFootprints) {
-            const tileWorldX = tileX * CHUNK_SIZE
-            const tileWorldZ = tileZ * CHUNK_SIZE
-            const buildPad = (node) => {
-                const nx = node.pos.x, nz = node.pos.z
-                // Assign to tile if node falls inside this tile's bounds.
-                if (nx >= tileWorldX && nx < tileWorldX + CHUNK_SIZE &&
-                    nz >= tileWorldZ && nz < tileWorldZ + CHUNK_SIZE) {
-                    const geo = this.buildJunctionFootprint(node, this._params)
-                    if (geo) {
-                        geo.userData.colliderSurfaceOnly = true   // FEAT-48: pads too — aprons can have steep rims
-                        const mesh = new THREE.Mesh(geo, this._getJunctionMaterial())
-                        mesh.renderOrder = 1  // Plan 09-10: ribbon draws after terrain
-                        mesh.receiveShadow = true
-                        if (this._meshesVisible === false) mesh.visible = false
-                        this._scene.add(mesh)
-                        meshes.push(mesh)
-                        geometries.push(geo)
-                    }
+        const tileWorldX = tileX * CHUNK_SIZE
+        const tileWorldZ = tileZ * CHUNK_SIZE
+        const buildPad = (node) => {
+            const nx = node.pos.x, nz = node.pos.z
+            // Assign to tile if node falls inside this tile's bounds.
+            if (nx >= tileWorldX && nx < tileWorldX + CHUNK_SIZE &&
+                nz >= tileWorldZ && nz < tileWorldZ + CHUNK_SIZE) {
+                const geo = this.buildJunctionFootprint(node, this._params)
+                if (geo) {
+                    geo.userData.colliderSurfaceOnly = true   // FEAT-48: pads too — aprons can have steep rims
+                    const mesh = new THREE.Mesh(geo, this._getJunctionMaterial())
+                    mesh.renderOrder = 1  // Plan 09-10: ribbon draws after terrain
+                    mesh.receiveShadow = true
+                    if (this._meshesVisible === false) mesh.visible = false
+                    this._scene.add(mesh)
+                    meshes.push(mesh)
+                    geometries.push(geo)
                 }
             }
-            // Pads come from NODE junctions — the real graph T/X/Y intersections (runs meeting at a
-            // shared node). Mid-span crossings (_detectJunctions) never had a ring, so never a pad.
-            for (const node of this._road._detectNodeJunctions().values()) buildPad(node)
         }
+        // Pads come from NODE junctions — the real graph T/X/Y intersections (runs meeting at a
+        // shared node). Mid-span crossings (_detectJunctions) never had a ring, so never a pad.
+        for (const node of this._road._detectNodeJunctions().values()) buildPad(node)
         _bPad += performance.now() - _ptP
 
         // emit the tile's section breakdown. Names must sort under the

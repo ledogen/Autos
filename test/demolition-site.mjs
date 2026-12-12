@@ -21,24 +21,20 @@
 //      last cluster with only it and the far first one standing it goes ON.
 //
 // Heavy: routes a full 2800 m region per seed (~15 s each).
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
 import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { OfferBoard } from '../src/offer-board.js'
 import { THINGS, REQUISITION } from '../data/offers.js'
 import { PROP_MODELS } from '../data/prop-models.js'
-import { validateArea, discArea } from '../src/world-validate.js'
-import { MissionSystem, buildGraphAdj, REGION_MARGIN } from '../src/mission.js'
-import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../src/story.js'
+import { validateArea } from '../src/world-validate.js'
+import { MissionSystem, buildGraphAdj } from '../src/mission.js'
+import { REGION_RADIUS_M } from '../src/story.js'
 import { siteTargets, siteStops, DEMOLITION_PARAMS as D, TARGET_TYPES } from '../src/demolition.js'
 import { rolledCount } from '../src/demolition-count.js'
 import { planGuideJob, tourLeg } from '../src/paper-route.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 // BUG-111: '8' replaced '1' when the region network took the game's pond no-go — seed 1's real 06:00 board posts no
 // farm or work-site demolition offer (it did only on the pond-blind roads); 8's posts 2 (4 and 5 also post).
@@ -51,14 +47,8 @@ const check = (label, ok, detail = '') => {
 }
 
 for (const s of SEEDS) {
-    const seed = parseWorldSeed(s), t0 = Date.now()
-    const sp = spawnDecision(seed, P)
-    const C = { x: sp.x, z: sp.z }
-    const road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P)   // BUG-111: the game's pond no-go, before the first stream
-    road.setRadius(REGION_WARM_RADIUS_M)
-    road.update(new THREE.Vector3(C.x, 0, C.z))
-    const rep = validateArea(road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), P)
+    const t0 = Date.now()
+    const { seed, C, road, rep } = buildRoadRegion(s)
     const region = { x: C.x, z: C.z, r: REGION_RADIUS_M, nodes: rep.mainNodes }
     const terrain = makeTerrainHeadless(seed, P, road)
     const water = new WaterSystem(seed, P, (x, z) => terrain.rawHeightWorld(x, z))

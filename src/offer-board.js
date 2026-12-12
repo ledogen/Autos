@@ -51,7 +51,7 @@ import {
 import { rngFor, routeRngFor, lineSource, lineDest } from './requisition.js'   // INFRA-19: shared with poi.js's camp choice
 import { rolledCount } from './demolition-count.js'   // FEAT-256: the count a demolition card names
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
-import { basePay, payRange, regionTier, formatMoney, rankTable, fragileLines } from './economy.js'
+import { basePay, payRange, formatMoney, rankTable, fragileLines } from './economy.js'
 import { DAY_PARAMS } from './day-params.js'
 import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
 
@@ -257,6 +257,13 @@ export function formatDue (h) {
 export function personLabel (p) {
     if (!p) return ''
     return p.first + (p.nick ? ` "${p.nick}"` : '') + (p.last ? ` ${p.last}` : '')
+}
+
+/** FEAT-112: a load that fits says nothing; otherwise the worst reason, "Overload: …" | "Warning: …". */
+function verdictLine (verdict) {
+    return verdict && verdict.verdict !== 'fits'
+        ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
+        : null
 }
 
 export class OfferBoard {
@@ -832,7 +839,7 @@ export class OfferBoard {
         const sp = offer._spec
         if (!sp?.bonus) return
         sp.rawBonus ??= sp.bonus   // idempotent: a re-plan of a kept spec starts from the giver's rolled item
-        const top = m?.par > 0 ? payRange(m.par, regionTier(this._region), sp.payMult, (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)).max : 0
+        const top = m?.par > 0 ? payRange(m.par, 1, sp.payMult, (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)).max : 0
         const give = (pick) => {   // DEC-204: the same draw, re-picked inside the price window; the gate never moves
             const reward = windowPick(pick.at, pick.u, top)
             return { rewardId: reward.id, name: reward.name, gate: sp.rawBonus.gate, ...(reward.dineIn && { dineIn: true }) }
@@ -1146,9 +1153,7 @@ export class OfferBoard {
             traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, par, range, money)) : null,
             // FEAT-112: a load that fits says nothing. Otherwise the worst reason, in words:
             // "Warning: this load exceeds the recommended weight limit", "Overload: too heavy".
-            verdict: verdict && verdict.verdict !== 'fits'
-                ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
-                : null,
+            verdict: verdictLine(verdict),
         }
     }
 
@@ -1207,9 +1212,7 @@ export class OfferBoard {
             dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", N%+ intact, or the letter.
             deed,
-            verdict: verdict && verdict.verdict !== 'fits'
-                ? { level: verdict.verdict, text: `${verdict.verdict === 'overload' ? 'Overload' : 'Warning'}: ${verdict.reasons[0].text}` }
-                : null,
+            verdict: verdictLine(verdict),
         }
     }
 }

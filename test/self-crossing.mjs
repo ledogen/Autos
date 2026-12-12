@@ -6,13 +6,7 @@
 //   1. no run's shipped polyline (e.points) crosses itself >= 30 m of arc apart, anywhere in the region;
 //   2. at each traced site, every run passing within 60 m has its steepest 10 m (centered 10 m baseline on 5 m
 //      samples of runProfile, as junction-recovery-grade) at or under the 38 % ceiling (main: 97-224 %).
-import * as THREE from 'three'
-import { RoadSystem } from '../src/road.js'
-import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { parseWorldSeed } from '../src/seed.js'
-import { REGION_WARM_RADIUS_M } from '../src/story.js'
-import { spawnDecision } from './lib/spawn-decision.mjs'
-import { wirePondNoGo } from './lib/pond-no-go.mjs'
+import { buildRoadRegion } from './lib/story-region.mjs'
 
 const SITES = [   // seed, the main-branch crossing (x, z)
     ['567993018', 445.5, -2335.4], ['2283335151', -362.2, -106.9], ['661772743', -589.0, 26.5],
@@ -54,8 +48,7 @@ function steepestNear(road, key, x, z) {
 let fail = 0
 const ok = (c, msg) => { console.log(`[${c ? 'PASS' : 'FAIL'}] ${c ? '✓' : '✗'} ${msg}`); if (!c) fail++ }
 for (const [s, x, z] of SITES) {
-    const seed = parseWorldSeed(s), sp = spawnDecision(seed, P), road = new RoadSystem(seed, P)
-    wirePondNoGo(road, seed, P); road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(sp.x, 0, sp.z))
+    const { seed, road } = buildRoadRegion(s)
     const hits = []
     let worst = 0, worstKey = '', near = 0
     for (const [key, e] of road._network) {
