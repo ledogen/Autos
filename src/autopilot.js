@@ -313,42 +313,51 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     rec[k] = r; sd[k] = r ? r.d : ap.lane
   }
   // The corridor and the relaxation. Corridor: at line 0 the body right of the centreline (d ≥ 1.15 m, half the body's
-  // 1.66 m + 0.3) and 1.25 m off the deck edge; at line 1 the whole deck between those edge margins; in a bore line 0 for
+  // 1.66 m + 0.3) and 1.5 m off the deck edge; at line 1 the whole deck between those edge margins; in a bore line 0 for
   // every driver (DEC-678). Whatever the corridor, a bend leaves the line a radius of RT (the Ranger's full lock is 5 m):
   // the lane of a right-hand hairpin is the bend's R − d, so that is where a lawful driver takes the centre, and only there.
   // Relaxation: RELAX passes a frame, each a Newton step on every station's d toward the least Σκ⁴ of the line through
-  // it and its neighbours (κ⁴, not κ²: it widens the tightest bend most, which is what time is lost in), at most 0.02 m a
-  // pass, then a spring back to its lane (0.05 a pass at line 0: it stays in its lane; 0.001 at line 1: back in lane over
-  // ~80 m of straight). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
+  // it and its neighbours (κ⁴, not κ²: it widens the tightest bend most, which is what time is lost in), at most 0.05 m a
+  // move, then a spring back to its lane (0.05 a pass at line 0: it stays in its lane; 0.001 at line 1, and 0.03 for
+  // every driver where the centreline is straight, R > 300 m). A station inside the look-ahead holds its offset (the
+  // point it aims at does not move under it). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
-  const RT = 6.5, RELAX = 3
+  const RT = 6.5, RELAX = 2
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
-  const lo = new Float64Array(NS), hi = new Float64Array(NS)
+  const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), free = new Uint8Array(NS), base = new Float64Array(5)
+  let lpLast = 0
   const kLine = (k, n) => k < 1 || k > n - 2 ? 0 : kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])
   const put = (k) => { sx[k] = cx[k] + nx[k] * sd[k]; sz[k] = cz[k] + nz[k] * sd[k] }
   const offAt = (n, s) => { let k = 1; while (k < n - 1 && ss[k] < s) k++; const a = k - 1; if (n < 2) return sd[0]; const t = clamp((s - ss[a]) / Math.max(0.1, ss[k] - ss[a]), 0, 1); return sd[a] + (sd[k] - sd[a]) * t }
   function relax (n) {
-    const lane = ap.lane, hiE = halfW - 1.25, loL = lane ? Math.min(lane, 1.15) : 0, hiL = lane ? hiE : 0
+    const lane = ap.lane, hiE = halfW - 1.5, loL = lane ? Math.min(lane, 1.15) : 0, hiL = lane ? hiE : 0
     for (let k = 0; k < n; k++) put(k)
     if (!keepRight) return   // the bench: its own fixed offset (ap.lane)
     for (let k = 0; k < n; k++) {
       const L = rec[k]?.bore ? 0 : D.line
       lo[k] = loL - L * (loL + hiE); hi[k] = hiL + L * (hiE - hiL)
       const kc = k > 0 && k < n - 1 ? kap(cx[k - 1], cz[k - 1], cx[k], cz[k], cx[k + 1], cz[k + 1]) : 0
+      sp[k] = Math.abs(kc) < 1 / 300 ? 0.03 : 0.05 + (0.001 - 0.05) * L   // on a straight every driver goes back to its lane
       if (kc < 0) { hi[k] = Math.min(hi[k], 1 / -kc - RT); lo[k] = Math.min(lo[k], hi[k]) }
       else if (kc > 0) { lo[k] = Math.max(lo[k], RT - 1 / kc); hi[k] = Math.max(hi[k], lo[k]) }
     }
-    const E = (k) => { let e = 0; for (let i = k - 1; i <= k + 1; i++) e += kLine(i, n) ** 4; return e }
-    for (let it = 0; it < RELAX; it++) for (let k = 1; k < n - 1; k++) {
-      if (!rec[k]) continue
-      const d0 = sd[k], L = rec[k].bore ? 0 : D.line
-      sd[k] = d0 + 0.05; put(k); const ep = E(k)
-      sd[k] = d0 - 0.05; put(k); const em = E(k)
-      sd[k] = d0; put(k); const e0 = E(k)
+    if (!D.line) { for (let k = 0; k < n; k++) if (rec[k]) { sd[k] = rec[k].d = clamp(lane, lo[k], hi[k]); put(k) } return }   // its lane, as far as the bend allows
+    // ponytail: ~40 µs a step at line > 0 (the passes); an AI car in traffic would relax every few frames.
+    // A move shifts station k, or the five around it on a hat (½ ⅔ 1 ⅔ ½ … weights 1 − |i|/3), by δ: the hat moves a whole
+    // bend at once, which a single station's move cannot (it only kinks its neighbours), so a line converges in ~50 passes.
+    for (let k = 0; k < n; k++) free[k] = rec[k] && k > 0 && k < n - 1 && ss[k] - projS >= lpLast ? 1 : 0
+    for (let k = 0; k < n; k++) if (rec[k] && !free[k]) { sd[k] = rec[k].d = clamp(sd[k], lo[k], hi[k]); put(k) }   // aimed at already: it holds
+    const E = (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) e += kLine(i, n) ** 4; return e }
+    const shift = (k, w, del) => { for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && free[j]) { sd[j] = base[i + w] + del * (1 - Math.abs(i) / (w + 1)); put(j) } } }
+    for (let it = 0; it < RELAX; it++) for (const w of [0, 2]) for (let k = 1; k < n - 1; k++) {
+      if (!free[k]) continue
+      for (let i = -w; i <= w; i++) base[i + w] = sd[clamp(k + i, 0, n - 1)]
+      shift(k, w, 0.05); const ep = E(k, w)
+      shift(k, w, -0.05); const em = E(k, w)
+      shift(k, w, 0); const e0 = E(k, w)
       const g = (ep - em) / 0.1, c = (ep - 2 * e0 + em) / 0.0025
-      let d = d0 + clamp(c > 0 ? -0.5 * g / c : -Math.sign(g), -0.02, 0.02)
-      d += (0.05 + (0.001 - 0.05) * L) * (lane - d)
-      sd[k] = rec[k].d = clamp(d, lo[k], hi[k]); put(k)
+      shift(k, w, clamp(c > 0 ? -0.5 * g / c : -Math.sign(g), -0.05, 0.05))
+      for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && free[j]) { sd[j] = rec[j].d = clamp(sd[j] + sp[j] * (lane - sd[j]), lo[j], hi[j]); put(j) } }
     }
   }
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
@@ -674,7 +683,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
     // by the exit). FEAT-388: the bore no longer shortens the look-ahead or caps the speed (DEC-690, portals: it was a 10 m/s
     // cap read at the car, so it braked hard IN the portal and the look-ahead halved there, a steering step).
-    const Lp = Math.min(clamp(D.look * v + 3, 5, 22), Math.max(4, 0.8 * rNear))
+    const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 22), Math.max(4, 0.8 * rNear))
     offNow = offAt(n, projS)
     let want = steerFor(p, hx, hz, vF, Lp, offAt(n, projS + Lp))
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
@@ -779,7 +788,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const sim = (edges, from, h0, T, { stuck = false, deadEnd = 'stop', recover = true, prof = {} } = {}) => {
     const route = makeRoute(edges, rng, from, { deadEnd }), ap = createAutopilot({ car, route, recover, ...prof })
     ap.locate(from)
-    let x = from.x, z = from.z, h = h0, v = 0, steer = 0, maxLat = 0, maxV = 0, trouble = null, states = new Set(), maxDeck = 0
+    let x = from.x, z = from.z, h = h0, v = 0, steer = 0, maxLat = 0, maxV = 0, trouble = null, states = new Set(), maxDeck = 0, minC = Infinity, thr = 0
     for (let t = 0; t < T && !trouble; t += 1 / 60) {
       const vs = { position: { x, y: 0, z }, velocity: { x: -Math.sin(h) * v, y: 0, z: -Math.cos(h) * v }, quaternion: { x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) } }
       const c = ap.step(vs, 1 / 60); trouble = c.trouble; states.add(c.state)
@@ -790,11 +799,12 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
       if (!stuck) v = clamp(v + a / 60, -3, 40)
       h += v * Math.tan(steer) / car.wheelbase / 60
       x -= Math.sin(h) * v / 60; z -= Math.cos(h) * v / 60
-      if (t > 8 && c.state === 'drive') maxLat = Math.max(maxLat, Math.abs(ap.lat))
+      if (t > 8 && c.state === 'drive') { maxLat = Math.max(maxLat, Math.abs(ap.lat)); minC = Math.min(minC, ap.lat + ap.offset) }
+      thr = Math.max(thr, c.throttle)
       maxDeck = Math.max(maxDeck, Math.abs(ap.lat + ap.offset))
       maxV = Math.max(maxV, v)
     }
-    return { maxLat, maxV, trouble, states, km: ap.dist / 1000, maxDeck, x, z, ap }
+    return { maxLat, maxV, trouble, states, km: ap.dist / 1000, maxDeck, x, z, ap, minC, thr }
   }
   const R = 100, arc = (a0) => ({ points: Array.from({ length: 53 }, (_, i) => { const a = a0 + i / 52 * Math.PI / 2; return { x: R * Math.cos(a), y: 0, z: R * Math.sin(a) } }) })
   const ring = [0, 1, 2, 3].map(k => arc(k * Math.PI / 2))
@@ -821,7 +831,14 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   // (same seed, same pace).
   const pr = Object.fromEntries([['default', {}], ['touge', PRESETS.touge], ['sloppy', { skill: 0 }]].map(([k, d]) =>
     [k, sim(ring, { x: R, z: 0, dir: { x: 0, z: 1 } }, Math.PI, 60, { prof: { ...d, seed: 7 } })]))
-  console.log(`profiles on the ring: ${Object.entries(pr).map(([k, r]) => `${k} top ${r.maxV.toFixed(1)} m/s, off its lane ${r.maxLat.toFixed(2)} m`).join('; ')}`)
+  // (7) DEC-690: a left-hand 90° bend of R 30 m between straights. The lawful driver's body stays right of the
+  // centreline (≥ 0.83 m) and its foot under 0.4 + 0.6·pace; touge takes the deck (its line crosses the centreline).
+  const bend = [{ points: [...Array.from({ length: 26 }, (_, i) => ({ x: 0, y: 0, z: -4 * i })),
+    ...Array.from({ length: 12 }, (_, i) => { const a = (i + 1) / 12 * Math.PI / 2; return { x: -30 + 30 * Math.cos(a), y: 0, z: -100 - 30 * Math.sin(a) } }),
+    ...Array.from({ length: 40 }, (_, i) => ({ x: -34 - 4 * i, y: 0, z: -130 }))] }]
+  const bd = Object.fromEntries(['lawful', 'touge'].map(k => [k, sim(bend, { x: 2.5, z: -2, dir: { x: 0, z: -1 } }, 0, 22, { prof: { ...PRESETS[k], seed: 7 } })]))
+  console.log(`left bend R 30: ${Object.entries(bd).map(([k, r]) => `${k} nearest the centreline ${r.minC.toFixed(2)} m, throttle ≤ ${r.thr.toFixed(2)}, trouble ${r.trouble}`).join('; ')}`)
+  console.log(`profiles on the ring: ${Object.entries(pr).map(([k, r]) => `${k} top ${r.maxV.toFixed(1)} m/s, off its line ${r.maxLat.toFixed(2)} m`).join('; ')}`)
   console.log(`ring: max off its lane ${a.maxLat.toFixed(2)} m, top ${a.maxV.toFixed(1)} m/s (corner speed ${Math.sqrt(0.42 * 0.8 * G * R).toFixed(1)}), ${a.km.toFixed(2)} km, trouble ${a.trouble}`)
   console.log(`dead end: states ${[...b.states].join(' > ')}, worst off the centreline ${b.maxDeck.toFixed(2)} m, ${b.km.toFixed(2)} km, trouble ${b.trouble}`)
   console.log(`wheels locked: states ${[...c.states].join(' > ')}, trouble ${c.trouble}`)
@@ -830,6 +847,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
     b.states.has('turn') && b.maxDeck < 5.5 && b.km > 0.35 && !b.trouble &&
     c.states.has('reverse') && c.trouble === 'stuck' && d.trouble === 'route jump' && dSeat.x === 500 &&
     pr.touge.maxV > pr.default.maxV + 2 && pr.sloppy.maxLat > pr.default.maxLat && !pr.sloppy.trouble &&
+    bd.lawful.minC > 0.83 && bd.lawful.thr <= 0.4 + 0.6 * PRESETS.lawful.pace + 1e-9 && bd.touge.minC < 0 && !bd.lawful.trouble && !bd.touge.trouble &&
     arcPt?.arcR >= 5 && offDeck === 0 && !rP.path.some(q => q.arcR)
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
