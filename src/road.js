@@ -903,7 +903,10 @@ const PROTO_REGEN_MOVE     = 96    // m — re-stream the trunk once the view ce
 const PROTO_SAMPLE_DS      = 4     // m — centerline → polyline sampling spacing (profile/slice/query density)
 const STORY_PIN_M          = 20    // m — FEAT-326 PROTOTYPE: a story piece holds a boss stretch's grade this far from it (addStoryRun)
 // BUG-141 free-roam seat (RoadSystem.freeRoamSeat): the owner's "under a 20% grade", how far from a dead end, the slide step
+// (also the chord the grade is read over). BUG-328: the preferred grade, how far ahead of the nose it holds, how far from a
+// bore's portal, how far (straight line) the seat may move from the spawn point.
 const SEAT_MAX_GRADE = 0.20, SEAT_DEAD_END_M = 150, SEAT_STEP_M = 8
+const SEAT_GOOD_GRADE = 0.10, SEAT_AHEAD_M = 50, SEAT_PORTAL_M = 40, SEAT_REACH_M = 600
 const ACUTE_ELBOW_COS      = Math.cos(75 * Math.PI / 180)   // BUG-86: a deg-2 elbow sharper than 75° gets no through pin
 const LOOP_TRIM_M          = 500   // m — BUG-105: the longest loop (site → crossing along both legs) a trim cuts off (owner 11-07, bug105-trim: "under 500m")
 // BUG-67 (owner, 2026-11-03): sibling tunnels colliding at a junction — see _reseat and the T slide.
@@ -1291,42 +1294,72 @@ export class RoadSystem {
 
     /**
      * BUG-141 (owner 11-07: "it should always spawn you on relatively level ground and not right at the end of the
-     * spur … under a 20% grade"). The free-roam seat near a road point `near` (queryNearest's answer): on the same run,
-     * at least SEAT_DEAD_END_M from a dead end, under SEAT_MAX_GRADE, facing the long way. A dead end is found by
-     * walking from a run's end through two-leg nodes (bends) to the first node that is not one: one leg = dead end.
-     * Facing: away from a dead end, else toward the farther end of the run. The seat slides along the run from the
-     * nearest point in SEAT_STEP_M steps, nearest first; no level spot keeps the gentlest. Story mode never calls it:
-     * its region center is the unrefined spawn (BUG-121). Returns { point, tangent (the way the nose points), grade,
-     * deadEnd } or null.
+     * spur … under a 20% grade") + BUG-328 (owner 12-11: "no player ever spawns facing up a super steep hill … I also
+     * don't like spawning in tunnels"). The free-roam seat near a road point `near` (queryNearest's answer): at least
+     * SEAT_DEAD_END_M from a dead end, facing the long way, out of every bore by SEAT_PORTAL_M, and the deck from the
+     * seat through SEAT_AHEAD_M ahead of the nose under SEAT_GOOD_GRADE on every SEAT_STEP_M chord. A dead end is found
+     * by walking from a run's end through two-leg nodes (bends) to the first node that is not one: one leg = dead end.
+     * Facing: away from a dead end, else toward the farther end of the run. A seat also stays SEAT_AHEAD_M from either
+     * end of its run, so the road ahead and a neighbour's portal are both on runs it can read.
+     * Search: the landed run first, then the other runs of the streamed network nearest first, each from its point
+     * nearest `near` outward in SEAT_STEP_M steps, nothing past SEAT_REACH_M from `near`. The first spot under
+     * SEAT_GOOD_GRADE wins; failing that the first under SEAT_MAX_GRADE; failing that the gentlest clear of a bore
+     * (and only with no such spot the gentlest at all). Story mode never calls it: its region center is the unrefined
+     * spawn (BUG-121). Returns { point, tangent (the way the nose points), grade (the steepest chord read), deadEnd,
+     * runKey, arcS } or null.
      */
     freeRoamSeat(near) {
-        const e = near && this._network.get(near.runKey)
-        if (!e || !e.points || e.points.length < 2) return null
-        const P = e.points, C = e.polyCum, L = C[C.length - 1]
-        const s0 = _nearestOnPolyXZ(near.point.x, near.point.z, P, C).cum
-        const dA = this._deadEndReach(near.runKey, true), dB = this._deadEndReach(near.runKey, false)   // m past each end
-        const lo = Math.min(L / 2, Math.max(0, SEAT_DEAD_END_M - dA)), hi = Math.max(L / 2, L - Math.max(0, SEAT_DEAD_END_M - dB))
-        const grade = (s) => {
-            const a = _polyAtCum(P, C, Math.max(0, s - 4)), b = _polyAtCum(P, C, Math.min(L, s + 4))
-            return Math.abs(b.y - a.y) / Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z))
+        const e0 = near && this._network.get(near.runKey)
+        if (!e0 || !e0.points || e0.points.length < 2) return null
+        const nx = near.point.x, nz = near.point.z
+        const runs = []
+        for (const [key, e] of this._network) {
+            if (!e.points || e.points.length < 2) continue
+            const q = _nearestOnPolyXZ(nx, nz, e.points, e.polyCum)
+            if (key === near.runKey || q.d <= SEAT_REACH_M) runs.push({ key, e, s0: q.cum, d: key === near.runKey ? -1 : q.d })
         }
-        let best = null
-        for (let k = 0; k * SEAT_STEP_M <= L; k++) {
-            for (const s of k ? [s0 + k * SEAT_STEP_M, s0 - k * SEAT_STEP_M] : [s0]) {
-                if (s < lo || s > hi) continue
-                const g = grade(s)
-                if (!best || g < best.g) best = { s, g }
-                if (g < SEAT_MAX_GRADE) { k = Infinity; best = { s, g }; break }
+        runs.sort((a, b) => a.d - b.d)
+        let ok20 = null, best = null
+        for (const { key, e, s0 } of runs) {
+            const P = e.points, C = e.polyCum, L = C[C.length - 1]
+            const dA = this._deadEndReach(key, true), dB = this._deadEndReach(key, false)   // m past each end
+            const lo = Math.max(SEAT_AHEAD_M, SEAT_DEAD_END_M - dA), hi = Math.min(L - SEAT_AHEAD_M, L - SEAT_DEAD_END_M + dB)
+            const chord = (u, v) => {
+                const a = _polyAtCum(P, C, u), b = _polyAtCum(P, C, v)
+                return Math.abs(b.y - a.y) / Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z))
+            }
+            const bored = (s) => (e.tunnelSpans ?? []).some((sp) => s > sp.s0 - SEAT_PORTAL_M && s < sp.s1 + SEAT_PORTAL_M)
+            for (let k = 0; k * SEAT_STEP_M <= L; k++) {
+                for (const s of k ? [s0 + k * SEAT_STEP_M, s0 - k * SEAT_STEP_M] : [s0]) {
+                    if (s < lo || s > hi) continue
+                    const p = _polyAtCum(P, C, s)
+                    if (Math.hypot(p.x - nx, p.z - nz) > SEAT_REACH_M) continue
+                    // toward B: the road ahead is the rest of the run plus whatever lies past B (Infinity at a junction)
+                    const aheadB = L - s + dB, aheadA = s + dA
+                    const dir = (aheadB === aheadA ? L - s >= s : aheadB > aheadA) ? 1 : -1
+                    let g = chord(s - SEAT_STEP_M / 2, s + SEAT_STEP_M / 2)
+                    for (let u = 0; u < SEAT_AHEAD_M; u += SEAT_STEP_M) g = Math.max(g, chord(s + dir * u, s + dir * Math.min(SEAT_AHEAD_M, u + SEAT_STEP_M)))
+                    const c = { key, e, s, dir, g, p, deadEnd: Math.min(s + dA, L - s + dB), bore: bored(s) }
+                    if (!best || (best.bore && !c.bore) || (best.bore === c.bore && g < best.g)) best = c
+                    if (c.bore) continue
+                    if (g < SEAT_GOOD_GRADE) return this._seatOut(c)
+                    if (g < SEAT_MAX_GRADE) ok20 ??= c
+                }
             }
         }
-        if (!best) best = { s: Math.min(hi, Math.max(lo, s0)), g: grade(Math.min(hi, Math.max(lo, s0))) }
-        const p = _polyAtCum(P, C, best.s)
-        const a = _polyAtCum(P, C, Math.max(0, best.s - 2)), b = _polyAtCum(P, C, Math.min(L, best.s + 2))
-        // toward B: the road ahead is the rest of the run plus whatever lies past B (Infinity at a junction)
-        const aheadB = L - best.s + dB, aheadA = best.s + dA
-        const dir = (aheadB === aheadA ? L - best.s >= best.s : aheadB > aheadA) ? 1 : -1
+        if (ok20 || best) return this._seatOut(ok20 ?? best)
+        // the landed run is too short for any spot past both margins: its point nearest `near`, facing the long way
+        const C = e0.polyCum, L = C[C.length - 1], s = Math.min(L, Math.max(0, runs[0].s0))
+        return this._seatOut({ key: near.runKey, e: e0, s, dir: L - s >= s ? 1 : -1, g: Infinity, p: _polyAtCum(e0.points, C, s),
+            deadEnd: Math.min(s + this._deadEndReach(near.runKey, true), L - s + this._deadEndReach(near.runKey, false)) })
+    }
+
+    // BUG-141/BUG-328: freeRoamSeat's answer from its chosen spot
+    _seatOut({ key, e, s, dir, g, p, deadEnd }) {
+        const P = e.points, C = e.polyCum, L = C[C.length - 1]
+        const a = _polyAtCum(P, C, Math.max(0, s - 2)), b = _polyAtCum(P, C, Math.min(L, s + 2))
         const tangent = new THREE.Vector3((b.x - a.x) * dir, 0, (b.z - a.z) * dir).normalize()
-        return { point: new THREE.Vector3(p.x, p.y, p.z), tangent, grade: best.g, deadEnd: Math.min(best.s + dA, L - best.s + dB) }
+        return { point: new THREE.Vector3(p.x, p.y, p.z), tangent, grade: g, deadEnd, runKey: key, arcS: s }
     }
 
     // BUG-141: meters from a run's end (A when atStart) to a dead end, walking on through two-leg nodes; Infinity when
