@@ -72,9 +72,10 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  braking, not a tighter corner (the soak's touge at 0.88 μ ran 1.05 g p99, off the deck and once onto its side).
  *  DEC-690: the throttle's travel is a straight line in pace, thrMax = 0.4 + 0.6·pace (grandma 0.43 … touge 1.0): only
  *  the full pace floors it. A climb raises it to what the grade's own feed-forward needs plus 0.15 (it never stalls a hill).
- *  The LINE (DEC-690, DEC-681): `line` = the share of the road it will use, 0 up to pace 0.5, rising to 1 at pace 1. At 0
- *  it keeps its lane (the body right of the centreline); at 1 the whole deck, the racing line; `edge` m off the deck edge
- *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it). Lane
+ *  The LINE (DEC-690, DEC-681): `line` = the share of the road it will use, 0 up to pace 0.5, rising to 1 at pace 0.8. At
+ *  0 it keeps its lane (the body right of the centreline); at 1 the whole deck, the racing line; `edge` m off the deck edge
+ *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
+ *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
 const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
