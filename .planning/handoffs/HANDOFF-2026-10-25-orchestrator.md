@@ -828,6 +828,7 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   CarGame-b329, land/bug-327-fence-edge) · BUG-330 (Opus, CarGame-p50pad, land/bug-330-joint-grade). NEXT free slot: the cycle-1
   audit + world deep dive (Sonnet, CarGame-autoplay; reads perf-runs/cycle1-*/ shots, no Chrome; fills REPORT.md, 20-event audit per
   kind, dive .planning/dives/FEAT-393-cycle1-world.html + owed card) → FEAT-392 → ASSET-16 → ASSET-67. Windows folder: card feat390-windows.
+- 12-12 ~10:30 OWNER: "hold autodrive" (out with the laptop: power and connectivity limits). NO autoplay runs on the Mac until the owner lifts it.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
