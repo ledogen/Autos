@@ -62,9 +62,9 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
- *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.55 μ (it knows where the
- *                  truck lets go: pure pursuit holds its line to ~0.45 g, and the soak's skill-1 driver at 0.71 μ ran
- *                  wide onto the deck edge in every R 95–190 m bend at 23–27 m/s); a sloppy one goes to 0.71 μ
+ *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.65 μ (0.52 g, ~80 % of the
+ *                  truck's skidpad 0.65 g: at 0.71 μ a touge on its racing line spun at a junction, FEAT-388); a sloppy
+ *                  one goes to 0.53 μ (1.25)
  *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
  *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
  *  too; the throttle's rise 1.5 /s × K²; the brake pedal to the one that brakes 1.5·K² × its braking budget (only a low
@@ -72,8 +72,9 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  braking, not a tighter corner (the soak's touge at 0.88 μ ran 1.05 g p99, off the deck and once onto its side).
  *  DEC-690: the throttle's travel is a straight line in pace, thrMax = 0.4 + 0.6·pace (grandma 0.43 … touge 1.0): only
  *  the full pace floors it. A climb raises it to what the grade's own feed-forward needs plus 0.15 (it never stalls a hill).
- *  The LINE (DEC-690, DEC-681): `line` = the share of the road it will use, 0 up to pace 0.5, 1 from pace 0.8. At 0 it
- *  keeps its lane (the body right of the centreline, ≤ 1 m from the edge); at 1 the whole deck, the racing line. Lane
+ *  The LINE (DEC-690, DEC-681): `line` = the share of the road it will use, 0 up to pace 0.5, rising to 1 at pace 1. At 0
+ *  it keeps its lane (the body right of the centreline); at 1 the whole deck, the racing line; `edge` m off the deck edge
+ *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
 const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.55 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
@@ -89,7 +90,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, P = clamp(pace, 0, 1), K = 0.7 + 0.75 * P, D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1) })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.5, 0, 1), edge: 1.5 + 1.5 * x })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
@@ -319,7 +320,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     rec[k] = r; sd[k] = r ? r.d : ap.lane
   }
   // The corridor and the relaxation. Corridor: at line 0 the body right of the centreline (d ≥ 1.15 m, half the body's
-  // 1.66 m + 0.3) and 1.5 m off the deck edge; at line 1 the whole deck between those edge margins; in a bore line 0 for
+  // 1.66 m + 0.3) and D.edge off the deck edge; at line 1 the whole deck between those edge margins; in a bore line 0 for
   // every driver (DEC-678). Whatever the corridor, a bend leaves the line a radius of RT (the Ranger's full lock is 5 m):
   // the lane of a right-hand hairpin is the bend's R − d, so that is where a lawful driver takes the centre, and only there.
   // Relaxation: RELAX passes a frame, each a Newton step on every station's d toward the least Σκ⁴ of the line through
@@ -338,7 +339,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const put = (k) => { sx[k] = cx[k] + nx[k] * sd[k]; sz[k] = cz[k] + nz[k] * sd[k] }
   const offAt = (n, s) => { let k = 1; while (k < n - 1 && ss[k] < s) k++; const a = k - 1; if (n < 2) return sd[0]; const t = clamp((s - ss[a]) / Math.max(0.1, ss[k] - ss[a]), 0, 1); return sd[a] + (sd[k] - sd[a]) * t }
   function relax (n) {
-    const lane = ap.lane, hiE = halfW - 1.5, loL = lane ? Math.min(lane, 1.15) : 0, hiL = lane ? hiE : 0
+    const lane = ap.lane, hiE = halfW - D.edge, loL = lane ? Math.min(lane, 1.15) : 0, hiL = lane ? hiE : 0
     for (let k = 0; k < n; k++) put(k)
     if (!keepRight) return   // the bench: its own fixed offset (ap.lane)
     for (let k = 0; k < n; k++) {
