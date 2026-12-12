@@ -176,7 +176,7 @@ for (const s of SEEDS) {
   if (joint) {
     const g = mouthGrade(road, joint), max = PINNED.includes(s) ? 0.15 : 0.20
     check(`the burger joint's road within 50 m of its mouth is under ${max * 100} % (DEC-689)`, g < max, `${(g * 100).toFixed(1)} %`)
-    console.log(`       the joint's road: ${(g * 100).toFixed(1)} % at most`)
+    console.log(`       the joint's road: ${(g * 100).toFixed(2)} % at most`)
   }
   // 3. the ruler: the old seat on mom's pad strip.
   const mom = poi.list().find(p => p.type === 'momsHouse')
