@@ -372,8 +372,16 @@ const STEPS = [
     // the static solids between truck and camera) and out of the truck. Also times the probe at that pose (makeBoomProbe;
     // GROUP_STATIC | GROUP_ROAD = 24n, the old static-only ray = 8n). ASSET90_SHOTS=1 then steers the truck up against the
     // lining and swings the camera into it: a picture with the old ray, then the new one.
-    const under = await js('(p => window.__terrain().analyticHeight(p.x, p.z) > p.y + 3)(window.__vs.position)')
-    if (!under) { console.log('  boreCam: spawn not under the heightfield, skipped'); return }
+    // BUG-328: the free-roam seat no longer sits in a bore, so seat the truck at seed 6's old one (the story region's
+    // centre, inside the bore), facing the way it used to.
+    const inBore = () => js('(p => window.__terrain().analyticHeight(p.x, p.z) > p.y + 3)(window.__vs.position)')
+    if (!await inBore()) {
+      await js(`window.__teleport(-45.67, 16.15, Math.atan2(-0.1414, 0.9899))`)
+      await until(async () => (await car()).v < 0.2 && await inBore(), 8000)
+    }
+    const under = await inBore()
+    check(under, 'boreCam: could not seat the truck in seed 6\'s bore at (-45.7, 16.2)')
+    if (!under) return
     const jsa = async (expr) => (await client.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: expr })).result?.result?.value
     const setMask = (m) => jsa(`(async () => { const { makeBoomProbe } = await import('/src/camera-boom.js'); const { setCameraBoomProbe } = await import('/src/camera.js')
       setCameraBoomProbe(makeBoomProbe(window.__physicsEngine, (x, z, y) => window.__terrain().analyticHeight(x, z, undefined, y), ${m})) })()`)
