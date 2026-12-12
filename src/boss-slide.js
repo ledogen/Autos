@@ -105,6 +105,8 @@ export const ROUTE = {
   repick: 2,          // [DEFAULT] rounds of re-picking a site that fails as built
   siteGrade: 0.10,    // [DEFAULT] the ground's grade along a site's straight at most this (its deck follows the ground)
   siteGradeMax: 0.24, // ... and over every 8 m of it at most this: the profile solve's own cap (data/road-v2.js ROAD_V2.gMaxRoad)
+  leaveM: 80,         // [DEFAULT] BUG-329: past each end of a site, the ground within a road's reach this far (leaveExcess)
+  leaveDeg: [0, -30, 30, -60, 60],   // [DEFAULT] ... along one of these headings off the site's own
   digPad: 0.45,       // [DEFAULT] m dug past the need (within digMax): the deck's crown and the ground's own wobble
   rescue: 6,          // [DEFAULT] slice 9: rounds of moving a node of a piece that does not route (buildBossWorld)
   endTurn: [0, 8, -8, 16, -16],   // [DEFAULT] the end's bearing about the camp, degrees off the axis, tried in turn
@@ -204,6 +206,8 @@ export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = R
   // fell 55 % over 55 m, the seed's worst grade and grade step; 1117504956 the same, a 56 %/10 m step).
   const along = ks.map((k, i) => [k, rawH(st[i].x, st[i].z)]).sort((a, b) => a[0] - b[0])
   for (let i = 2; i < along.length; i++) if (Math.abs(along[i][1] - along[i - 2][1]) > R.siteGradeMax * (along[i][0] - along[i - 2][0])) return Infinity
+  // BUG-329: and the road must get in and out of it (leaveExcess).
+  if (leaveExcess(rawH, st[1], -q.tx, -q.tz, R) > R.digMax || leaveExcess(rawH, st[2], q.tx, q.tz, R) > R.digMax) return Infinity
   let need = 0
   for (const c of st) {
     const y = q.y ?? rawH(c.x, c.z)
@@ -222,6 +226,25 @@ export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = R
     }
   }
   return need
+}
+
+/**
+ * How far [m] the ground past a site's end `c` ({x, z}), heading out (ux, uz), lies beyond a road's reach: along each
+ * heading within R.leaveDeg of it, the worst |raw − raw at the end| − siteGradeMax·u over u = 10…leaveM m; the best heading.
+ * BUG-329 (owner capture, seed 4081516520): a pit (its walls both sides, the ground climbing 30–58 % past both ends) needs
+ * no dig, so it won its window; the road reached it by a 300 m loop over the rim, diving in at −24 % in a 15 m cut, and
+ * left it at 27.5 % in a 17 m cut. digNeed passes a site only when both ends are within digMax of reach.
+ */
+export function leaveExcess (rawH, c, ux, uz, R = ROUTE) {
+  const y0 = rawH(c.x, c.z)
+  let best = Infinity
+  for (const off of R.leaveDeg) {
+    const a = off * Math.PI / 180, dx = ux * Math.cos(a) - uz * Math.sin(a), dz = ux * Math.sin(a) + uz * Math.cos(a)
+    let worst = -Infinity
+    for (let u = 10; u <= R.leaveM && worst < best; u += 10) worst = Math.max(worst, Math.abs(rawH(c.x + dx * u, c.z + dz * u) - y0) - R.siteGradeMax * u)
+    best = Math.min(best, worst)
+  }
+  return best
 }
 
 /** The best site in one search window round (cx, cz) along unit axis (ux, uz): the least dig, then the heading nearest
