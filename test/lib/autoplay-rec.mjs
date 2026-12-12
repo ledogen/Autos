@@ -252,7 +252,7 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
     const needG = blind ? null : (v0 * v0 - vcM * vcM) / (2 * (seenM - v0)) / G
     const nums = { ...rest, shape: kind, vcKmh: Math.round(vcM * 3.6), v0Kmh: Math.round(v0 * 3.6), v0InvKmh: Math.round(v0InvM * 3.6), seenM, needG: needG === null ? null : +needG.toFixed(2), s: arc }
     const at = { t, x, z, yaw, v: v0 }
-    if (junc) { sur.junction++; out(at, 'surprise', 'junction', nums, false); return }
+    if (junc) { sur.junction++; out(at, 'surprise', 'junction', { ...nums, trail: trailRows() }, needG !== null && needG > UNFAIR_G); return }   // cycle 1: 171 junction events carried no evidence; now the approach trail always, a capture + shot when the turn needs > UNFAIR_G
     if (blind) { sur.blind++; out(at, 'surprise', 'blind', nums); return }   // flagged, never unfair
     sur.worstG = Math.max(sur.worstG, needG)
     if (needG <= UNFAIR_G) return
@@ -335,7 +335,7 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
     !k.includes('descent') && k.filter(x => x === 'climb').length === 1 &&
     s.workload.brakesPerKm < 1 && s.pace.corner > 20 && s.surprises.assessed === 6 && s.surprises.unfair === 2 && s.surprises.blind === 1 && s.surprises.junction === 1 && k.includes('junction') && k.includes('crest') &&
-    ev.filter(e => e.rec === 'surprise').length === 4 && ev.find(e => e.kind === 'junction').shape === 'crest' && ev.find(e => e.rec === 'surprise' && e.kind === 'crest' && e.s === 300 && e.route === undefined).needG > 1 &&
+    ev.filter(e => e.rec === 'surprise').length === 4 && ev.find(e => e.kind === 'junction').shape === 'crest' && Array.isArray(ev.find(e => e.kind === 'junction').trail) && ev.find(e => e.kind === 'junction').capture === false && ev.find(e => e.rec === 'surprise' && e.kind === 'crest' && e.s === 300 && e.route === undefined).needG > 1 &&
     s.surprises.worstG > 1 && ev.filter(e => e.rec === 'surprise' && e.s === 900).length === 0 &&
     iv === 's1 s2 l2 s3 l-' && fz.slice(0, 20).every(x => !x) && fz.slice(20).some(x => x) && fz2.every(x => !x) && pw3(200000, 5) === false &&
     tr.length > 140 && tr.length <= 151 && tr.at(-1)[0] - tr[0][0] <= 30000 && ev.filter(e => e.rec === 'undrivable' && e.kind === 'climb').every(e => e.trail.length > 100) && s.km > 1.9
