@@ -206,8 +206,6 @@ export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = R
   // fell 55 % over 55 m, the seed's worst grade and grade step; 1117504956 the same, a 56 %/10 m step).
   const along = ks.map((k, i) => [k, rawH(st[i].x, st[i].z)]).sort((a, b) => a[0] - b[0])
   for (let i = 2; i < along.length; i++) if (Math.abs(along[i][1] - along[i - 2][1]) > R.siteGradeMax * (along[i][0] - along[i - 2][0])) return Infinity
-  // BUG-329: and the road must get in and out of it (leaveExcess).
-  if (leaveExcess(rawH, st[1], -q.tx, -q.tz, R) > 0 || leaveExcess(rawH, st[2], q.tx, q.tz, R) > 0) return Infinity
   let need = 0
   for (const c of st) {
     const y = q.y ?? rawH(c.x, c.z)
@@ -229,28 +227,35 @@ export function digNeed (rawH, q, isWet = () => false, S = SITE, P = BOSS, R = R
 }
 
 /**
- * How far [m] the ground past a site's end `c` ({x, z}), heading out (ux, uz), lies beyond a road's reach: along each
- * heading within R.leaveDeg of it, the worst |raw − raw at the end| − siteGradeMax·u over u = 10…leaveM m; the best heading.
+ * How far [m] the ground past site `q`'s ends ({x, z, tx, tz}; window ±W m) lies beyond a road's reach, the worse end:
+ * per end, along each heading within R.leaveDeg of the site's own going out, the worst |raw − raw at the end| −
+ * siteGradeMax·u over u = 10…leaveM m; the best heading. ≤ 0: a road leaving on the heading at the solve's own cap can
+ * stay on the ground.
  * BUG-329 (owner capture, seed 4081516520): a pit (its walls both sides, the ground climbing 30–58 % past both ends) needs
  * no dig, so it won its window; the road reached it by a 300 m loop over the rim, diving in at −24 % in a 15 m cut, and
- * left it at 27.5 % in a 17 m cut. digNeed passes a site only when both ends are within reach (≤ 0): a road leaving on
- * the heading at the solve's own cap can stay on the ground. Measured on two seeds' 10 built sites (20 ends): the four
- * ends with a defect beside them (that loop, that climb, two more 25–32 % stretches in 10–25 m cuts) were 1.3–8.1 m past
- * reach within ±30°, the good ends −0.7 to −2.4, two more 1.6 and 13.2 (passed over too).
+ * left it at 27.5 % in a 17 m cut. Measured on two seeds' 10 built sites (20 ends): the four ends with a defect beside
+ * them (that loop, that climb, two more 25–32 % stretches in 10–25 m cuts) were 1.3–8.1 m past reach, the good ends
+ * −0.7 to −2.4 (two more 1.6 and 13.2). As a hard rule it emptied a window on 6 of 13 seeds (DEC-507: five slides), so
+ * bestSite ranks by it instead.
  */
-export function leaveExcess (rawH, c, ux, uz, R = ROUTE) {
-  const y0 = rawH(c.x, c.z)
-  let best = Infinity
-  for (const off of R.leaveDeg) {
-    const a = off * Math.PI / 180, dx = ux * Math.cos(a) - uz * Math.sin(a), dz = ux * Math.sin(a) + uz * Math.cos(a)
-    let worst = -Infinity
-    for (let u = 10; u <= R.leaveM && worst < best; u += 10) worst = Math.max(worst, Math.abs(rawH(c.x + dx * u, c.z + dz * u) - y0) - R.siteGradeMax * u)
-    best = Math.min(best, worst)
+export function leaveExcess (rawH, q, W, R = ROUTE) {
+  let out = -Infinity
+  for (const sg of [-1, 1]) {
+    const cx = q.x + sg * q.tx * W, cz = q.z + sg * q.tz * W, y0 = rawH(cx, cz), ux = sg * q.tx, uz = sg * q.tz
+    let best = Infinity
+    for (const off of R.leaveDeg) {
+      const a = off * Math.PI / 180, dx = ux * Math.cos(a) - uz * Math.sin(a), dz = ux * Math.sin(a) + uz * Math.cos(a)
+      let worst = -Infinity
+      for (let u = 10; u <= R.leaveM && worst < best; u += 10) worst = Math.max(worst, Math.abs(rawH(cx + dx * u, cz + dz * u) - y0) - R.siteGradeMax * u)
+      best = Math.min(best, worst)
+    }
+    out = Math.max(out, best)
   }
-  return best
+  return out
 }
 
-/** The best site in one search window round (cx, cz) along unit axis (ux, uz): the least dig, then the heading nearest
+/** The best site in one search window round (cx, cz) along unit axis (ux, uz): one the road can get in and out of
+ *  (leaveExcess ≤ 0) when the window has one, then the least dig, then the heading nearest
  *  the axis, then the nearest the axis point. Coarse lattice, then (fine) the fine one round the coarse best. Points
  *  within 150 m of one in `skip` are passed over (a re-pick after a site failed as built). */
 function bestSite (rawH, isWet, cx, cz, ux, uz, { fine = true, skip = [] } = {}, R = ROUTE) {
@@ -260,7 +265,8 @@ function bestSite (rawH, isWet, cx, cz, ux, uz, { fine = true, skip = [] } = {},
     const a = off * Math.PI / 180, tx = ux * Math.cos(a) - uz * Math.sin(a), tz = ux * Math.sin(a) + uz * Math.cos(a)
     const dig = digNeed(rawH, { x, z, tx, tz }, isWet)
     if (!(dig <= R.digMax)) return
-    const c = { x, z, dx: tx, dz: tz, dig, rank: dig + Math.abs(off) / 400 + Math.hypot(x - cx, z - cz) / 20000 }
+    const lv = leaveExcess(rawH, { x, z, tx, tz }, heapLenM() / 2 + SITE.marginM + 5, R)   // digNeed's window ends
+    const c = { x, z, dx: tx, dz: tz, dig, rank: (lv > 0 ? 10 + lv : 0) + dig + Math.abs(off) / 400 + Math.hypot(x - cx, z - cz) / 20000 }
     if (!best || c.rank < best.rank) best = c
   }
   for (let a = -R.winAlong; a <= R.winAlong; a += R.grid) for (let l = -R.winLat; l <= R.winLat; l += R.grid)
