@@ -97,7 +97,9 @@ export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
  *  `edges` is the LIVE network — a function returning an iterable of edges (or an array), read again at every junction, so
  *  roads that streamed in since are seen and roads not built yet are never planned through. Junctions are edge ENDS within
- *  JOIN_M of each other. `keep(x, z)` fences it: an edge with a point outside is not taken (a story region's wall).
+ *  JOIN_M of each other. `keep(x, z)` fences it: an edge with a point outside is not taken (a story region's wall), except
+ *  the one the car starts on (BUG-327: a shop whose only road runs out past the fence): of that one it drives the stretch
+ *  inside, and where the stretch meets the fence is a dead end.
  *  deadEnd 'stop': at a dead end extend() returns false (the driver stops and turns round, then turnAround()).
  *  deadEnd 'jump' (the bench): it jumps to a random edge elsewhere, the point carrying `jump: true`.
  *  onDeck(x, z) → bool (BUG-323; deckOf(road) below): the edges meet at the node point, which on a pulled-back pad is its
@@ -109,30 +111,34 @@ export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.
  *  route (edge to edge at the node point). `route.hold` (the driver's index) is never cut back past. */
 export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'stop', onDeck = null, minR = 5 } = {}) {
   const list = typeof edges === 'function' ? edges : () => edges
-  const ok = e => e.points?.length >= 2 && e.points.every(q => keep(q.x, q.z))
+  const inside = q => keep(q.x, q.z)
+  const ok = e => e.points?.length >= 2 && e.points.every(inside)
   const path = []
-  let cur = null   // { e, end }: the edge being driven, entered at `end`
+  let cur = null   // { e, end, lo, hi }: the edge being driven, entered at `end`, over its points lo..hi (BUG-327: the stretch inside the fence)
   const heading = (a, b) => Math.atan2(b.z - a.z, b.x - a.x)
-  const push = (e, end, mark = null) => {
-    const pts = e.points, n = pts.length
-    for (let i = 0; i < n; i++) {
-      const q = pts[end === 0 ? i : n - 1 - i], last = path[path.length - 1]
+  const push = (e, end, mark = null, lo = 0, hi = e.points.length - 1) => {
+    const pts = e.points
+    for (let k = 0; k <= hi - lo; k++) {
+      const ei = end === 0 ? lo + k : hi - k, q = pts[ei], last = path[path.length - 1]
       const d = last ? hyp(last.x, last.z, q.x, q.z) : 0
       if (last && d < 0.5) continue   // where two edges join the junction point is held twice
-      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0, e, ei: end === 0 ? i : n - 1 - i, ed: end }   // e/ei/ed: which edge point, driven which way (the soak prices par on them)
+      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0, e, ei, ed: end }   // e/ei/ed: which edge point, driven which way (the soak prices par on them)
       if (mark) { Object.assign(p, mark); mark = null }
       path.push(p)
     }
-    cur = { e, end }
+    cur = { e, end, lo, hi }
   }
   // Start on the edge nearest `from`, heading whichever way is nearer the edge's far end from there (a random pick when
   // the caller has no heading; `from.dir` {x, z} picks the way the car faces).
   let bd = Infinity, be = null, bi = 0
-  for (const e of list()) if (ok(e)) e.points.forEach((q, i) => { const d = hyp(q.x, q.z, from.x, from.z); if (d < bd) { bd = d; be = e; bi = i } })
-  if (!be) return { path, extend: () => false, turnAround: () => false, edges: 0 }
+  // BUG-327: any edge, nearest point inside the fence; the start is the stretch of it inside (lo..hi) around that point.
+  for (const e of list()) if (e.points?.length >= 2) e.points.forEach((q, i) => { const d = hyp(q.x, q.z, from.x, from.z); if (d < bd && inside(q)) { bd = d; be = e; bi = i } })
+  let lo = bi, hi = bi
+  if (be) { while (lo > 0 && inside(be.points[lo - 1])) lo--; while (hi < be.points.length - 1 && inside(be.points[hi + 1])) hi++ }
+  if (hi === lo) return { path, extend: () => false, turnAround: () => false, edges: 0 }
   let end = rng() < 0.5 ? 0 : 1
-  if (from.dir) { const p = be.points, a = p[Math.max(0, bi - 1)], b = p[Math.min(p.length - 1, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
-  push(be, end)
+  if (from.dir) { const p = be.points, a = p[Math.max(lo, bi - 1)], b = p[Math.min(hi, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
+  push(be, end, null, lo, hi)
 
   // BUG-323: the arc across a junction pad for candidate c, or null (under 10°, or a gentle turn no arc fits: the plain
   // join), or false (a sharp turn, 45° or more, that nothing fits). FEAT-388 (DEC-690, junctions): a gentle turn, 10–45°,
@@ -212,7 +218,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       const q = ob[i], last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
       if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd, e: c.e, ei: c.end === 0 ? i : ob.length - 1 - i, ed: c.end })
     }
-    cur = { e: c.e, end: c.end }
+    cur = { e: c.e, end: c.end, lo: 0, hi: c.e.points.length - 1 }
   }
 
   const route = {
@@ -222,7 +228,8 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       const E = path[path.length - 1], P = path[Math.max(0, path.length - 2)], A = path[Math.max(0, path.length - 4)]
       const arrive = heading(A, E)
       const cands = []
-      for (const e of list()) {
+      const fenced = cur.end === 0 ? cur.hi < cur.e.points.length - 1 : cur.lo > 0   // BUG-327: the stretch ends at the fence, a dead end
+      if (!fenced) for (const e of list()) {
         const pts = e.points
         if (!pts || pts.length < 2) continue
         for (let end = 0; end < 2; end++) {
@@ -258,7 +265,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     turnAround () {
       if (!cur) return false
       const n0 = path.length
-      push(cur.e, 1 - cur.end, { turn: 180, exits: 0 })
+      push(cur.e, 1 - cur.end, { turn: 180, exits: 0 }, cur.lo, cur.hi)
       if (path[n0]) path[n0].uturn = true
       return true
     },
