@@ -15,7 +15,9 @@ cabin ca 1911, and a HABS notch detail.  Full list in the ASSET-16 ticket.
 
     LogCabin    one mesh, 7 materials, NO texture, NO UVs, NO vertex colours
 
-Final (2026-12-10, Blender 5.2.0 LTS): 2284 tris (budget 2500), 7 materials, 0 images.
+Rework 2026-12-12 (art-board notes): 2614 tris (budget 3500), 9 materials, 0 images; every wall log
+rolls, twists and drifts (jit); deck and step are gapped boards in 3 tones.  Original 12-10 pass: 2284 tris,
+7 materials.
 By material: logs 852, log ends + porch boards 412, stone 412, trim 372, roof 176, red 44,
 chink 16.  Crib 7.0 x 4.6 m on centrelines (log ends 7.76 x 5.36), eave 3.12, ridge 5.0,
 33 deg; overall 8.59 x 7.35 x 5.65 m (chimney cap).  Audit: 0/6963 inverted ray hits;
@@ -50,7 +52,7 @@ from mathutils import Vector
 OUT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # this checkout's assets/models
 OUT_BLEND = f"{OUT_DIR}/src/log-cabin.blend"
 NAME = "log-cabin"
-TRI_BUDGET = 2500
+TRI_BUDGET = 3500
 
 # --- crib (wall centrelines) ---
 CX, CY = 7.0, 4.6           # eave wall length (X), gable wall length (Y)
@@ -61,6 +63,10 @@ F = 0.25                    # foundation top (sill course bottom)
 N_EAVE = 10                 # courses in the eave walls
 OH = 0.38                   # log end past the crossing centreline ...
 OH_JIT = 0.06               # ... +- this, per log
+LOG_ROLL = 12.0             # deg, per-log roll about its own axis (+-)
+LOG_TWIST = 8.0             # deg, twist end to end
+LOG_YAW = 0.012             # m, sideways drift of an end from the log's line (+-)
+LOG_SAG = 0.008             # m, vertical drift of an end (+-)
 CHINK = 0.07                # chink core face, out from the centreline (< R/2: inside the flats)
 
 # --- roof ---
@@ -101,6 +107,8 @@ MATS = {
     "CabinLogEnd": ((0.520, 0.360, 0.190, 1.0), 0.90),   # sawn end grain + porch boards
     "CabinChink":  ((0.640, 0.600, 0.500, 1.0), 0.95),   # lime chinking
     "CabinRoof":   ((0.085, 0.068, 0.052, 1.0), 0.95),   # weathered shakes
+    "CabinPlankB": ((0.440, 0.300, 0.150, 1.0), 0.90),   # weathered deck boards, darker
+    "CabinPlankC": ((0.590, 0.440, 0.260, 1.0), 0.90),   # ... and a paler one
     "CabinStone":  ((0.260, 0.215, 0.160, 1.0), 0.95),   # fieldstone
     "CabinTrim":   ((0.760, 0.730, 0.640, 1.0), 0.70),   # window + door casing, muntins
     "CabinRed":    ((0.300, 0.040, 0.025, 1.0), 0.80),   # door + drawn curtains (the warm accent)
@@ -161,16 +169,32 @@ def hexring(r):
     return [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(0, 360, 60)]
 
 
-def log(p, axis, a0, a1, c, z, r=R, caps=(True, True), mat="CabinLog"):
+def log(p, axis, a0, a1, c, z, r=R, caps=(True, True), mat="CabinLog", tw=None):
     """A hex log along X (axis 0) or Y (axis 1) from a0 to a1, centre (c across, z).
-    Sides CabinLog, sawn ends CabinLogEnd; caps=(False, ..) leaves a hidden end open."""
+    Sides CabinLog, sawn ends CabinLogEnd; caps=(False, ..) leaves a hidden end open.
+    tw = (lo, hi, seed, i): the wall log's full span and its identity.  It gets a roll about its
+    own axis (+-LOG_ROLL), a twist along its length (+-LOG_TWIST/2 at the ends), and a few cm of
+    yaw (across) and sag (z) drift between its ends, all from jit() so the export is deterministic.
+    Cut-up logs (openings) share one line, so the pieces stay collinear."""
     ring = hexring(r)
+
+    def end(a):
+        if tw is None:
+            return a, c, z, ring
+        lo, hi, sd, i = tw
+        t = (a - lo) / (hi - lo) - 0.5
+        ang = math.radians(LOG_ROLL * jit(sd, i) + LOG_TWIST * jit(sd + 11, i) * t)
+        dc = LOG_YAW * jit(sd + 5, i) * t * 2
+        dz = LOG_SAG * jit(sd + 9, i) * t * 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        return a, c + dc, z + dz, [(u * ca - w * sa, u * sa + w * ca) for u, w in ring]
+    (A0, c0, z0, r0), (A1, c1, z1, r1) = end(a0), end(a1)
     if axis == 0:
-        b = [(a0, c + u, z + w) for u, w in ring]
-        t = [(a1, c + u, z + w) for u, w in ring]
+        b = [(A0, c0 + u, z0 + w) for u, w in r0]
+        t = [(A1, c1 + u, z1 + w) for u, w in r1]
     else:
-        b = [(c + u, a0, z + w) for u, w in ring]
-        t = [(c + u, a1, z + w) for u, w in ring]
+        b = [(c0 + u, A0, z0 + w) for u, w in r0]
+        t = [(c1 + u, A1, z1 + w) for u, w in r1]
     skip = ([] if caps[0] else ["bot"]) + ([] if caps[1] else ["top"])
     solid(p, b, t, mat, skip, cap_mat="CabinLogEnd")
 
@@ -231,7 +255,7 @@ def wall_courses(p, axis, c, half_crib, openings, k0, kmax, seed):
         hi = hl + (OH_JIT * jit(seed + 7, i) if hl == full else 0)
         cuts = [(oc - ow, oc + ow) for oc, ka, kb, ow in openings if ka <= k <= kb]
         for a, b in intervals(lo, hi, cuts):
-            log(p, axis, a, b, c, z, caps=(abs(a - lo) < 1e-9, abs(b - hi) < 1e-9))
+            log(p, axis, a, b, c, z, caps=(abs(a - lo) < 1e-9, abs(b - hi) < 1e-9), tw=(lo, hi, seed, i))
         k += 1
         i += 1
 
@@ -384,18 +408,37 @@ def roof(p):
     box(p, (-rx, -0.10, under(0)), (rx, 0.10, max(RIDGE, top + 0.08)), "CabinRoof", skip=("bot",))   # down to the apex: fills the V between the slopes
 
 
+def boards(p, x0, x1, y0, y1, z, seed, width, gap, across=True):
+    """Deck/step boards on a slab whose top is z.  across=True: boards run along Y, side by side in X;
+    False: they run along X, side by side in Y.  Heights (+-4 mm) and tones are hashed."""
+    lo, hi = (x0, x1) if across else (y0, y1)
+    n = max(1, round((hi - lo) / (width + gap)))
+    w = (hi - lo) / n - gap
+    for k in range(n):
+        a = lo + k * (w + gap) + gap / 2
+        tone = ("CabinLogEnd", "CabinPlankB", "CabinPlankC")[int((jit(seed, k) + 1) * 1.49) % 3]
+        t = 0.045 + 0.004 * jit(seed + 1, k)
+        if across:
+            box(p, (a, y0, z), (a + w, y1, z + t), tone, skip=("bot",))
+        else:
+            box(p, (x0, a, z), (x1, a + w, z + t), tone, skip=("bot",))
+
+
 def porch(p):
     hy = CY / 2
     y0, y1 = WALL_FACE, WALL_FACE + PORCH_D
-    # deck: boards (LogEnd) on a stone sill at the front edge
-    box(p, (-PORCH_HALF, y0 - 0.15, PORCH_FLOOR - 0.16), (PORCH_HALF, y1, PORCH_FLOOR), "CabinLogEnd",
+    # deck: a dark joist slab, then individual boards across it (gapped, each a hair different in
+    # height, three tones) so the deck is not one flat tone
+    box(p, (-PORCH_HALF, y0 - 0.15, PORCH_FLOOR - 0.16), (PORCH_HALF, y1, PORCH_FLOOR - 0.045), "CabinLog",
         skip=(0,))
+    boards(p, -PORCH_HALF, PORCH_HALF, y0 - 0.15, y1, PORCH_FLOOR - 0.045, 21, 0.20, 0.014)
     for x in (-PORCH_HALF + 0.25, 0.0, PORCH_HALF - 0.25):
         box(p, (x - 0.22, y1 - 0.42, 0), (x + 0.22, y1 - 0.02, PORCH_FLOOR - 0.16), "CabinStone",
             skip=("top",))
     # step, centred on the door
     sw, sd, sh = STEP
-    box(p, (-sw, y1 - 0.06, 0), (sw, y1 + sd, sh), "CabinLogEnd", skip=(0,))   # tucked under the deck lip
+    box(p, (-sw, y1 - 0.06, 0), (sw, y1 + sd, sh - 0.045), "CabinLog", skip=(0,))   # tucked under the deck lip
+    boards(p, -sw, sw, y1 - 0.06, y1 + sd, sh - 0.045, 31, 0.17, 0.012, across=False)
     # roof: shed from under the main eave to the post line
     z_hi = EAVE_Z - 0.35                     # underside at the wall: its top clears the main soffit by 3 cm at the eave
     y_post = y1 - 0.15
