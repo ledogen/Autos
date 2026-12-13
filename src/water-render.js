@@ -147,13 +147,34 @@ export function computeStreamSpans(stream, surfaceLift, bbox, surfaceAt) {
     }
     const cls = new Array(pts.length)
     for (let i = 0; i < pts.length; i++) cls[i] = classify(pts[i], i)
+    // BUG-326 (seed 6 at (399, −22), a stream stepping 1.8 m down across a 25 % road's shoulder): two ACTIVE rows can
+    // straddle a road core between them, so the strip's triangles hang over it (+0.42 m). Where either row felt a road
+    // blend, the road rule is also read at the link's midpoint (centre and both edges); over the road, the span breaks.
+    const cut = new Uint8Array(pts.length)
+    if (surfaceAt) for (let i = 1; i < pts.length; i++) {
+        if (cls[i - 1] !== ACTIVE || cls[i] !== ACTIVE) continue
+        let w = 0
+        for (let k = 0; k < 6; k++) w = Math.max(w, roadW[(i - 1) * 3 + k])
+        if (!(w > 0)) continue
+        const a = pts[i - 1], b = pts[i], tl = Math.hypot(b.x - a.x, b.z - a.z) || 1
+        const nx = -(b.z - a.z) / tl, nz = (b.x - a.x) / tl, half = ((a.w ?? stream.width) + (b.w ?? stream.width)) / 2
+        const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, waterY = (a.y + b.y) / 2 + surfaceLift
+        for (let e = -1; e <= 1 && !cut[i]; e++) {
+            const sf = surfaceAt(mx + nx * half * e, mz + nz * half * e)
+            if (sf.blendW > 0.5 && waterY > sf.h - 0.1) cut[i] = 1
+        }
+    }
     // Spans of ACTIVE points. A span end extends one point of overhang ONLY into an
     // OUT_WINDOW neighbor (the cut hides past the window, under fog) — never into an
     // OVER_ROAD one (that would put the cut edge back on the visible road surface).
     let start = -1
     for (let i = 0; i <= pts.length; i++) {
         const c = i < pts.length ? cls[i] : OUT_WINDOW
-        if (c === ACTIVE) { if (start < 0) start = i }
+        if (c === ACTIVE && start >= 0 && cut[i]) {
+            const s0 = (start > 0 && cls[start - 1] === OUT_WINDOW) ? start - 1 : start
+            if (i - 1 > s0) spans.push([s0, i - 1])
+            start = i
+        } else if (c === ACTIVE) { if (start < 0) start = i }
         else if (start >= 0) {
             const s0 = (start > 0 && cls[start - 1] === OUT_WINDOW) ? start - 1 : start
             const s1 = (i < pts.length && c === OUT_WINDOW) ? i : i - 1
