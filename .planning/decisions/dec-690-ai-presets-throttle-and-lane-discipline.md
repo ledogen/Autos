@@ -1,6 +1,6 @@
 ---
 id: DEC-690
-status: standing
+status: superseded
 decided: 2026-12-11
 area: physics
 governs: FEAT-388, src/autopilot.js, AI drivers, grandma, lawful, touge

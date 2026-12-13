@@ -515,3 +515,5 @@ Purpose: steer newer players toward the recommended upgrades, and give the world
 Touches: the chat pane with no dialogue options (DEC-038), authored lines (DEC-108, FEAT-148, data/dialogue.js), part
 wear and condition (items.md parts), the region ladder (DEC-053), SM-INV-11 (authored talk vs. the emergent world-story).
 Fits the little-wins direction above.
+
+- **Post-alpha (owner, 2026-12-12): the auto shop's vendors in the spirit of Metal Arms: Glitch in the System's** — silly, shady, talking trash. Tone reference for the shop's characters and lines, not a copy of that game's characters or look.
