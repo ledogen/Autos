@@ -1,4 +1,4 @@
-// test/story-region-gates.mjs — INFRA-19: the story-region gates (camp-reach, poi-headroom, poi-driveway) in ONE process on
+// test/story-region-gates.mjs — INFRA-19: the story-region gates (camp-reach, poi-headroom, poi-driveway, stub-turnaround) in ONE process on
 // the shared STORY_SEEDS (test/lib/story-region.mjs), each seed's region built once and handed to every gate (shareRegions()).
 // Each gate's own file is unchanged in behavior and still runs alone: `node test/<gate>.mjs`. camp-reach runs first: it reads
 // the road half only, before the POI build touches the region.
@@ -10,6 +10,7 @@ const GATES = [
   ['camp-reach',    () => import('./camp-reach.mjs')],
   ['poi-headroom',  () => import('./poi-headroom.mjs')],
   ['poi-driveway',  () => import('./poi-driveway.mjs')],
+  ['stub-turnaround', () => import('./stub-turnaround.mjs')],
 ]
 
 shareRegions()

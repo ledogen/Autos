@@ -1083,6 +1083,13 @@ const BORE_MOUND_M = 1.5
 // reads as a modest gravel turnaround with an ordinary embankment nose instead of the full-width
 // 18 m plateau + vertical stop face the un-folded, lat-only cross-section left there.
 const LEAF_END_TAPER = 30     // m
+// FEAT-392 (DEC-686, owner 2026-12-11): a stub (a road ending at a graph LEAF) whose last STUB_TURN_M climb or drop
+// anywhere steeper than STUB_TURN_GRADE is held LEVEL over those STUB_TURN_M: a turnaround (the dead end stays, DEC-396).
+// The 10 m deck + 2.5 m shoulders are already wide enough for a three-point turn (the Ranger sweeps a ~7 m radius at full
+// lock), so it is not widened. The road eases into it over STUB_TURN_EASE_M before, its own grade scaled linearly to 0 (a
+// vertical curve: never steeper than the road's own grade, DEC-409's rule for a junction's recovery). Not a grade smoother
+// (DEC-065): it touches only a leaf's last 30 m, as the junction blend touches a node's. Camber goes to 0 with it.
+const STUB_TURN_M = 15, STUB_TURN_GRADE = 0.08, STUB_TURN_EASE_M = 15
 
 // ── D-16: anchor-band half-width, SCALED to the active road radius ─────────────
 // _streamNetwork registers every graph edge with a node inside the macro band [mx0..mx1]×[mz0..mz1].
@@ -12305,14 +12312,32 @@ export class RoadSystem {
         return true
     }
 
-    _leafEndDist(runKey, arcSEff) {
-        const e = this._network ? this._network.get(runKey) : null
-        if (!e) return Infinity
+    // QUAL-24: which ends of a run are graph leaves (sets e._leafA / e._leafB, memoized per _networkRev).
+    _leafFlags(e) {
         if (e._leafRev !== this._networkRev) {
             e._leafRev = this._networkRev
             e._leafA = !!(e.cellA && this._graphDegreeOf(e.cellA) === 1)
             e._leafB = !!(e.cellB && this._graphDegreeOf(e.cellB) === 1)
         }
+        return e
+    }
+
+    /** FEAT-392: every stub end in the network — a run end at a graph LEAF (_leafFlags): { key, atA, x, z }. */
+    stubEnds() {
+        const out = []
+        for (const [key, e] of this._network) {
+            if (!e.points || e.points.length < 2) continue
+            this._leafFlags(e)
+            if (e._leafA) out.push({ key, atA: true, x: e.points[0].x, z: e.points[0].z })
+            if (e._leafB) out.push({ key, atA: false, x: e.points.at(-1).x, z: e.points.at(-1).z })
+        }
+        return out
+    }
+
+    _leafEndDist(runKey, arcSEff) {
+        const e = this._network ? this._network.get(runKey) : null
+        if (!e) return Infinity
+        this._leafFlags(e)
         if (!e._leafA && !e._leafB) return Infinity
         const cum = e.polyCum
         const o = e.arcOrigin ?? 0
@@ -12323,6 +12348,46 @@ export class RoadSystem {
             if (d1 < d) d = d1
         }
         return d
+    }
+
+    /**
+     * FEAT-392 (DEC-686): hold a steep stub end level, in place on the profile arrays. For each leaf end of the run
+     * (QUAL-24's _leafFlags) whose gradeY anywhere over the last STUB_TURN_M is steeper than STUB_TURN_GRADE, the
+     * heights are re-integrated from STUB_TURN_M + STUB_TURN_EASE_M out: each segment keeps its own slope times
+     * f(d) = clamp((d − STUB_TURN_M) / STUB_TURN_EASE_M, 0, 1), d the arc to the end, integrated exactly (F below).
+     * So the far side is untouched, the ease is a vertical curve no steeper than the road, and the last STUB_TURN_M are
+     * level. An end inside a tunnel's reach is left alone. Returns { A, B } (which ends were held) or undefined.
+     */
+    _applyStubTurnaround(runKey, arcPos, gradeY, e) {
+        this._leafFlags(e)
+        if (!e._leafA && !e._leafB) return undefined
+        const N = arcPos.length, reach = STUB_TURN_M + STUB_TURN_EASE_M, o = e.arcOrigin ?? 0
+        const L = arcPos[N - 1] - arcPos[0]
+        const F = (d) => d <= STUB_TURN_M ? 0 : d <= reach ? (d - STUB_TURN_M) ** 2 / (2 * STUB_TURN_EASE_M) : STUB_TURN_EASE_M / 2 + d - reach
+        let out
+        for (const atA of [true, false]) {
+            if (!(atA ? e._leafA : e._leafB)) continue
+            const dOf = (i) => atA ? arcPos[i] - arcPos[0] : arcPos[N - 1] - arcPos[i]
+            const inward = atA ? 1 : -1, end = atA ? 0 : N - 1
+            if ((e.tunnelSpans ?? []).some((sp) => atA ? sp.s0 - o - arcPos[0] < reach : arcPos[N - 1] - (sp.s1 - o) < reach)) continue
+            let steep = false
+            for (let i = end; i + inward >= 0 && i + inward < N && dOf(i) < STUB_TURN_M; i += inward) {
+                const ds = Math.abs(arcPos[i + inward] - arcPos[i])
+                if (ds > 1e-9 && Math.abs(gradeY[i + inward] - gradeY[i]) / ds > STUB_TURN_GRADE) { steep = true; break }
+            }
+            if (!steep) continue
+            let k = end   // the farthest sample within reach (or the run's far end): the re-integration's anchor
+            while (k + inward >= 0 && k + inward < N && dOf(k) < reach) k += inward
+            let prevOld = gradeY[k]
+            for (let i = k - inward; atA ? i >= 0 : i < N; i -= inward) {
+                const d0 = dOf(i + inward), d1 = dOf(i), ds = d0 - d1, old = gradeY[i]
+                gradeY[i] = gradeY[i + inward] + (ds > 1e-9 ? (old - prevOld) / ds * (F(d0) - F(d1)) : 0)
+                prevOld = old
+            }
+            ;(out ??= { A: false, B: false })[atA ? 'A' : 'B'] = true
+        }
+        if (out && L < reach) out.short = true
+        return out
     }
 
     // ── QUAL-07: the ONE road-carve cross-section function ───────────────────────────────────
@@ -13779,6 +13844,13 @@ export class RoadSystem {
         // A ≥3-way node is a flat plaza: the junction blend's camber-kill is the last word on banking.
         this._applyJunctionBlend(runKey, prof.arcPos, null, prof.camberRad, netEntry.points)   // FEAT-10: camber→0 at shared-anchor junctions
         this._applyMidspanJunctionBlend(runKey, prof.arcPos, null, prof.camberRad)   // FEAT-07 Step 2: camber→0 at AT_GRADE crossings
+        // FEAT-392: a stub's level turnaround is flat across too, eased by the same weight as its grade.
+        this.runProfile(0, runKey)
+        const turn = this._runProfileCache.get(runKey)?.turn
+        if (turn) for (let i = 0; i < prof.arcPos.length; i++) {
+            const d = Math.min(turn.A ? prof.arcPos[i] - prof.arcPos[0] : Infinity, turn.B ? prof.arcPos.at(-1) - prof.arcPos[i] : Infinity)
+            prof.camberRad[i] *= 1 - Math.max(0, Math.min(1, (STUB_TURN_M + STUB_TURN_EASE_M - d) / STUB_TURN_EASE_M))
+        }
         // FEAT-326 PROTOTYPE: a boss site's straight is flat across (its banks are measured from the deck), eased over 20 m.
         const sc = netEntry.storyCut
         if (sc) for (let i = 0; i < prof.arcPos.length; i++) {
@@ -13893,10 +13965,12 @@ export class RoadSystem {
         this._applyJunctionBlend(runKey, arcPos, gradeY, null, pts)
         // FEAT-07 Step 2: same flatten at AT_GRADE mid-span crossings (both strands → one shared node Y).
         this._applyMidspanJunctionBlend(runKey, arcPos, gradeY, null)
+        // FEAT-392: a steep stub end held level (the last word on its grade: nothing meets a leaf end).
+        const turn = this._applyStubTurnaround(runKey, arcPos, gradeY, netEntry)
 
         // FEAT-81: tangents for the C¹ profile, on the FINAL gradeY (post-blend).
         const gradeM = _profileTangents(arcPos, gradeY)
-        return { arcPos, gradeY, gradeM, tx, tz, weld }
+        return { arcPos, gradeY, gradeM, tx, tz, weld, turn }
     }
 
     /**
