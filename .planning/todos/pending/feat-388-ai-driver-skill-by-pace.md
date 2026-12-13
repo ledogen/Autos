@@ -12,9 +12,9 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 
 ## Next steps
 - Owner watches touge again on land/feat-388-line-2 (DEC-699 follow-up, 2026-12-13): tight right-handers and hairpins
-  now apex on the right; the tank slapper is damped; latMax 1.85; the power band on a manual.
-- Touge S rank (≤ 0.652 × par) is still not reached: 0.695 (A) on six random worlds. Next lever: a min-time line (the
-  plan's own speeds in the line's cost) or more grip budget; see the 2026-12-13 log.
+  now apex on the right; the tank slapper is damped; the power band on a manual. latMax stays 1.7.
+- Touge S rank (≤ 0.652 × par) is still not reached: 0.705 (A) on six random worlds. Next lever: count engine braking in
+  the brake plan (then latMax 1.85 holds on the manual too: 0.695 on the automatic), or a min-time line.
 - Drunk went 3.3 → 16.9 s off the deck in 9 km (one spin, two rejoins) with the shared changes; check whether that is
   wanted (bold and sloppy) or trim its latMax back.
 
@@ -41,9 +41,9 @@ Owner rulings (DEC-681):
       ruled order
 - [x] touge measured against the truck's limit (lateral g used, braking g used, lap time on a fixed stretch)
 - [x] DEC-690: grandma pace 0.05; throttle cap 0.4 + 0.6·pace (touge 1.0); portals and junctions smooth; lawful keeps its lane
-- [ ] DEC-685: touge time ≤ 0.652 × par (0.695 A on six random worlds, 2026-12-13)
+- [ ] DEC-685: touge time ≤ 0.652 × par (0.705 A on six random worlds, 2026-12-13)
 - [x] DEC-699: right-hander apex on the right (0/10 tight right apexes in the left lane, was 1/10); tank slapper damped
-      (101 → 26 steer-oscillation episodes in 18 km); latMax 1.85; power band on a manual (braking rpm p50 1945 → ~3500)
+      (101 → 11 steer-oscillation episodes in 18 km); power band on a manual (braking rpm p50 1945 → 3522)
 
 ## Decisions
 - DEC-681 (supersedes DEC-678), DEC-685 (touge S pace), DEC-690 (grandma 0.05, throttle by pace, portals, junctions, lanes).
@@ -91,3 +91,7 @@ Owner rulings (DEC-681):
   b138f916 55ca02a7 3676f9f3 785df106 63ecfee5.
 - 2026-12-12 04:35: LANDED on main (merge of 43082c92): gates 4/4, cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Stays open for the three owner cards.
 - 2026-12-12 night: owner cards: climb allowance KEPT (DEC-698, supersedes DEC-690); touge keeps aiming for S via the loop, holds the power band on decel with a manual (DEC-699); watch: "phenomenal … like 85% there" — tight right-handers go into the LEFT lane though the racing line puts the apex on the right; full pace + full skill can oscillate into a tank slapper; does not always follow the line (right turns); could push harder without crashing. Follow-up lane queued.
+- 2026-12-13 (f388b, land/feat-388-line-2, 4afe8f03): DEC-699 watch notes. Bend set-up zone leaves the lane spring + a line
+  time term (hairpins apex inside): tight right apexes in the left lane 1/10 → 0/10. Front-slip 0.15 s lag + look cap 40 m:
+  oscillation 101 → 11 episodes / 18 km. Manual power band: braking rpm p50 1945 → 3522, 0.716 → 0.719. latMax 1.85 ran
+  the automatic clean (0.695) but spun the manual on a −24 % bend (engine drag): kept 1.7. Gates 5/5 green (affected).
