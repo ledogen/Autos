@@ -1,7 +1,7 @@
 ---
 id: FEAT-394
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-12
 source: owner chat 2026-12-12
@@ -24,9 +24,9 @@ a tab; it opens the offers on the map. The tutorial never opens it (tutorial cov
 it cold.
 
 ## Tracker
-- [ ] owner picks the placement
-- [ ] built, in the store and service variants
-- [ ] cdp-smoke's store/vendor steps still pass
+- [x] owner picks the placement
+- [x] built, in the store and service variants
+- [x] cdp-smoke's store/vendor steps still pass
 
 ## Decisions
 
@@ -45,3 +45,4 @@ it cold.
 
 
 - 2026-12-12 f394: built in src/service-screen.js (choosing state, render chooser, back() to chooser); header jobs button removed; cdp-smoke steps updated (SHOP_IN + chooser checks). Smoke / pad-e2e not yet run (BROWSER JOB).
+- 2026-12-13: CLOSED: landed on main 898760f3. Chooser per DEC-700; the tutorial's shop lessons allow and ring the chooser's Shop button (the FEAT-288 gate refused it: a new player could not reach the peanuts); after buying, Back twice (shelf → chooser → out). 3 gates, smoke 50 steps, pad-e2e green; 8002 rebuilt.
