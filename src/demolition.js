@@ -142,9 +142,11 @@ export function siteTargets (route, dressing, key, { road, height, isWater, half
                     const off = side * (halfWidth + D.shoulderOff)
                     const x = c.x + rx * off, z = c.z + rz * off
                     // Another road nearer than its own is a crossing deck or a junction mouth. (sampleRoadTopY
-                    // can't tell: it answers across the whole carve footprint, shoulder included.)
+                    // can't tell: it answers across the whole carve footprint, shoulder included.) "Its own" is the
+                    // spot's own centerline point c, not just its road: an acute junction's other leg, the route itself
+                    // coming back (seed 8, a 21° Y: 6.1 m vs 6.25 m, 34 m from the node), is another road here too.
                     const nr = road.queryNearest(x, z, halfWidth + D.shoulderOff)
-                    if ((nr && Math.hypot(nr.point.x - x, nr.point.z - z) < halfWidth + D.shoulderOff - 0.25) || isWater(x, z)) continue
+                    if ((nr && Math.hypot(nr.point.x - c.x, nr.point.z - c.z) > 1.5) || isWater(x, z)) continue
                     const deck = road.sampleRoadTopY(c.x, c.z)
                     const hs = [height(x, z), height(x + c.tx * fr, z + c.tz * fr), height(x - c.tx * fr, z - c.tz * fr),
                                 height(x + rx * fr, z + rz * fr), height(x - rx * fr, z - rz * fr)]
