@@ -70,3 +70,7 @@ cover barricades).
 
 ## Log
 - 2026-12-12: minted from the owner's card answer.
+- 2026-12-12 (lane f392): built on `land/feat-392-stub-turnaround`. Affected gates (`run-all --serial`, 108 selected): 105/106
+  green, expedition-camp red on its row count (the stub rows); the gate now splits them off and checks they face up their
+  road: green. Unverified: the look in the browser. Spots for screenshots: 3945196714 (1431, −1333) 23.0 %; 2260120179
+  (32, 1451) 23.4 %; 2098665750 (603, 1507) 14.7 %; 1342018089 (−2152, −703) 14.9 %.
