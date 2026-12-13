@@ -42,3 +42,6 @@ it cold.
 ## Log
 - 2026-12-12: minted from the owner's chat.
 - 2026-12-12: owner ruled the Shop / Jobs chooser (DEC-700); skip it when there are no offers. Build queued (Sonnet).
+
+
+- 2026-12-12 f394: built in src/service-screen.js (choosing state, render chooser, back() to chooser); header jobs button removed; cdp-smoke steps updated (SHOP_IN + chooser checks). Smoke / pad-e2e not yet run (BROWSER JOB).

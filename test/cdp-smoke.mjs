@@ -29,6 +29,8 @@ import { FIRING, PHONE } from '../data/dialogue.js'   // FEAT-288 P8: the firing
 import { DialogueSystem } from '../src/dialogue.js'
 import { SHOP_TYPES } from '../src/shop-stock.js'   // FEAT-104: the brake at any of these opens its shop screen
 
+// FEAT-394 (DEC-700): a shop with live offers opens on a Shop / Jobs chooser; this presses its Shop (or Service & parts) button when it is up.
+const SHOP_IN = 'document.querySelector("#svc-screen [data-act=shop]")?.click()'
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 
@@ -790,6 +792,7 @@ const STEPS = [
     await park(true)
     const open = () => js('document.getElementById("svc-screen").checkVisibility()')
     check(await until(open, 2000), 'runlog: parking at the auto shop opened no service screen')
+    await js(SHOP_IN)   // FEAT-394: with offers up, the card opens on the Shop / Jobs chooser; step into the shelf
     // The oil change's button sits deep in the Maintenance tree; the screen handles clicks by delegation, so a button
     // carrying its data-act is the same press.
     await js(`(() => { window.__damage.set('oil', 0.5); window.__econ.money = 500
@@ -1509,6 +1512,7 @@ const STEPS = [
     if (!p) { console.log('  uibatch: no auto shop in this region — cart half skipped'); return }
     await seat(p.x, p.z, p.h); await park(true)
     check(await until(() => js('document.getElementById("svc-screen").checkVisibility()'), 2000), 'no service screen at the shop')
+    await js(SHOP_IN)   // FEAT-394: with offers up, the card opens on the Shop / Jobs chooser; step into the shelf
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
     await js('document.querySelector("#svc-screen [data-act=node][data-slot]")?.click()')
     await js('document.querySelector("#svc-screen .sv-kids [data-act=stow]")?.click()')
@@ -1556,6 +1560,9 @@ const STEPS = [
     if (live) {
       await seat(live.x, live.z, live.h); await park(true)
       if (await until(() => vis('svc-screen'), 2000)) {
+        // FEAT-394 (DEC-700): a farm with a job up opens on the chooser — two buttons, Jobs carrying the offer count, no shop tabs yet
+        check(await js('!!document.querySelector("#svc-screen [data-act=shop]") && /Jobs \\(\\d+\\)/.test(document.querySelector("#svc-screen [data-act=jobs]")?.textContent ?? "") && !document.querySelector("#svc-screen [data-tab]")'),
+          'FEAT-394: a place with offers did not open on the Shop / Jobs chooser')
         await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
         if (await until(() => vis('mp-accept'), 2000)) {
           // BUG-325: shoot the LONGEST offer (largest natural height at Big, 1280x720), not whichever is up, so the old code fails every run
@@ -1571,13 +1578,24 @@ const STEPS = [
           console.log('  uiscale: offer heights ' + hs.join(',') + ' — shooting offer ' + (best + 1) + ' of ' + n)
           await each('offer')
         }
-        await tap('Escape'); await sleep(300); await tap(' '); await sleep(300)
+        await tap('Escape'); await sleep(300)   // declining the offers comes back to the chooser (DEC-700)
+        check(await js('!!document.querySelector("#svc-screen [data-act=shop]") && document.getElementById("svc-screen").checkVisibility()'), 'FEAT-394: Back from the offers did not return to the chooser')
+        await js('document.querySelector("#svc-screen [data-act=shop]")?.click()')   // into the shelf, then Back must land on the chooser, not close
+        check(await js('!!document.querySelector("#svc-screen [data-tab]")'), 'FEAT-394: the chooser\'s Shop button did not open the shelf')
+        await tap('Escape'); await sleep(200)
+        check(await js('!!document.querySelector("#svc-screen [data-act=shop]")'), 'FEAT-394: Back from the shop did not return to the chooser')
+        await tap('Escape'); await sleep(200)   // Back from the chooser closes
+        check(await js('!document.getElementById("svc-screen").checkVisibility()'), 'FEAT-394: Back from the chooser did not close the card')
+        await tap(' '); await sleep(300)
       }
     } else console.log('  uiscale: no farm with an offer — the offer card skipped')
     const shop = await nodePoi('autoShop')
     if (shop) {
       await seat(shop.x, shop.z, shop.h); await park(true)
       check(await until(() => vis('svc-screen'), 2000), 'no service screen at the auto shop')
+      // FEAT-394: the chooser shows exactly when there are offers; with none the shelf's tabs are up at once
+      check(await js('!!document.querySelector("#svc-screen [data-act=shop]") === !!document.querySelector("#svc-screen [data-act=jobs]") && !!document.querySelector("#svc-screen [data-act=shop]") !== !!document.querySelector("#svc-screen [data-tab]")'), 'FEAT-394: chooser vs shelf mismatch at the auto shop')
+    await js(SHOP_IN)   // FEAT-394: with offers up, the card opens on the Shop / Jobs chooser; step into the shelf
       await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()'); await sleep(200)
       await each('shop')
       await js('document.querySelector("#svc-screen [data-tab=maint]")?.click()')
@@ -1633,6 +1651,7 @@ const STEPS = [
     check(await until(open, 2000), `parking at the auto shop opened no service screen: ${JSON.stringify(await js(`(() => { const c = window.__car()
       return { parked: window.__vs.parked, v: +c.v.toFixed(2), d: +Math.hypot(c.x - ${p.x}, c.z - ${p.z}).toFixed(1), prompt: document.getElementById('poi-prompt')?.textContent.trim().slice(0, 80),
         promptShown: document.getElementById('poi-prompt')?.style.display, mission: window.__mission().state } })()`))}`)
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     // FEAT-178: parked on the service station's lift, the view snaps to the bay's inside corner — the model's camera eye.
     await frames(3, 80)
     const camOff = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'autoShop' && !q.hidden), c = q.camera
