@@ -1,0 +1,72 @@
+// test/lib/autoplay-jobs.mjs — FEAT-393 stage 3 (DEC-691, DEC-685): the jobs the AI takes from the offer board, and the recorder that
+// logs them. PURE: no browser, no files, no Node imports, so test/autoplay.mjs loads it in Node (the recorder) and in the page
+// (pickJob, via Vite) alike. `node test/lib/autoplay-jobs.mjs` runs the self-check.
+
+/** Knobs, not rulings. v1 takes plain deliveries only: no pickup park (fetch), no load/strap, no site, no haul stock, no paper tour. */
+export const JOB = {
+  families: ['delivery'],
+  minKm: 0.4,        // a shorter job pays less than the card and the park cost
+  maxKm: 6,          // a longer one risks the deadline and the AI's own trouble rate on the way
+  retryAfterS: 120,  // wall seconds before the board is read again after a failed take or a card with nothing takeable
+}
+
+/**
+ * The offer to take, or null. cands: [{ idx, id, family, fetch, km, payBase, payMax, parS }] (payBase/payMax null when the card showed none).
+ * Rule: takeable (family in the list, not a fetch, km inside the band), then the best base pay per km; the shorter one when pay is unknown.
+ */
+export function pickJob (cands, th = JOB) {
+  const ok = cands.filter(c => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm)
+  const score = c => c.payBase != null ? c.payBase / c.km : -c.km * 1e-3
+  return ok.reduce((b, c) => !b || score(c) > score(b) ? c : b, null)
+}
+
+/** The jobs recorder. take() when one is accepted, done() on its result card, fail() on anything else; summary() reads it back.
+ *  @param o.emit (event) => void — { t, rec: 'job', kind: 'take'|'done'|'fail', … } */
+export function createJobsRec ({ emit = () => {} } = {}) {
+  const jobs = []   // one row per taken job: terms at accept, then the outcome
+  const board = { reads: 0, empty: 0, nothingTakeable: 0 }
+  const open = new Map()
+  const r2 = x => Math.round(x * 100) / 100
+  function read (found, takeable) { board.reads++; if (!found) board.empty++; else if (!takeable) board.nothingTakeable++ }
+  /** t, id, family, poi, km, parS, payBase, payMax, rank thresholds, due (game h), money0 */
+  function take (j) { const row = { ...j, outcome: null }; jobs.push(row); open.set(j.id, row); emit({ t: j.t, rec: 'job', kind: 'take', capture: false, ...j }) }
+  /** The result card: { t, id, grade, elapsedS, parS, payout, tip, points, money1 } */
+  function done (d) {
+    const row = open.get(d.id) ?? {}; open.delete(d.id)
+    Object.assign(row, { outcome: 'delivered', grade: d.grade, elapsedS: d.elapsedS, ratio: d.parS > 0 ? r2(d.elapsedS / d.parS) : null, payout: d.payout ?? 0, tip: d.tip ?? 0, points: d.points ?? 0 })
+    emit({ t: d.t, rec: 'job', kind: 'done', capture: false, id: d.id, grade: d.grade, elapsedS: d.elapsedS, parS: d.parS, ratio: row.ratio, payout: row.payout, tip: row.tip, points: row.points })
+  }
+  /** why: expired | towed | abandoned | no route | no card | ... (id may be unknown when the take itself failed) */
+  function fail (f) {
+    const row = open.get(f.id); open.delete(f.id)
+    if (row) Object.assign(row, { outcome: 'failed', why: f.why })
+    else jobs.push({ id: f.id ?? null, outcome: 'failed', why: f.why, t: f.t })   // a take that never happened: no km, so `taken` skips it
+    emit({ t: f.t, rec: 'job', kind: 'fail', capture: false, id: f.id ?? null, why: f.why })
+  }
+  function summary () {
+    const d = jobs.filter(j => j.outcome === 'delivered'), f = jobs.filter(j => j.outcome === 'failed')
+    const by = (rows, k) => rows.reduce((o, j) => { o[j[k]] = (o[j[k]] ?? 0) + 1; return o }, {})
+    const sum = (rows, k) => rows.reduce((s, j) => s + (j[k] ?? 0), 0)
+    const ratios = d.map(j => j.ratio).filter(x => x != null).sort((a, b) => a - b)
+    return { taken: jobs.filter(j => j.id != null && j.km != null).length, delivered: d.length, failed: f.length, failWhy: by(f, 'why'), grades: by(d, 'grade'),
+      payout: r2(sum(d, 'payout')), tips: r2(sum(d, 'tip')), km: r2(sum(d, 'km')), medianRatio: ratios.length ? ratios[Math.floor(ratios.length / 2)] : null,
+      payPerKm: sum(d, 'km') > 0 ? r2(sum(d, 'payout') / sum(d, 'km')) : null, board, rows: jobs }
+  }
+  return { read, take, done, fail, summary }
+}
+
+// ── self-check ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.mjs') && import.meta.url.endsWith('autoplay-jobs.mjs')) {
+  const c = (o) => ({ idx: 0, id: 'a', family: 'delivery', fetch: false, km: 2, payBase: 10, payMax: 14, parS: 120, ...o })
+  const best = pickJob([c({ id: 'a' }), c({ id: 'b', km: 1, payBase: 8 }), c({ id: 'c', family: 'haul', km: 1, payBase: 99 }), c({ id: 'd', fetch: true, km: 1, payBase: 99 }), c({ id: 'e', km: 9, payBase: 99 }), c({ id: 'f', km: 0.1, payBase: 99 })])
+  const noPay = pickJob([c({ id: 'a', payBase: null, km: 3 }), c({ id: 'b', payBase: null, km: 1 })])
+  const ev = [], R = createJobsRec({ emit: e => ev.push(e) })
+  R.read(false, false); R.read(true, false); R.read(true, true)
+  R.take({ t: 1, id: 'j1', km: 2, parS: 120, payBase: 10 }); R.take({ t: 2, id: 'j2', km: 1, parS: 60, payBase: 8 }); R.take({ t: 3, id: 'j3', km: 3, parS: 200, payBase: 20 })
+  R.done({ t: 4, id: 'j1', grade: 'A', elapsedS: 100, parS: 120, payout: 11, tip: 1, points: 5 }); R.fail({ t: 5, id: 'j2', why: 'expired' }); R.fail({ t: 6, id: null, why: 'no card' })
+  const s = R.summary()
+  const ok = best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
+    s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
+    s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
+  console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
+}
