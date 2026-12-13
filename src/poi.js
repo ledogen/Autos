@@ -171,6 +171,7 @@ export const POI_PARAMS = {
     poiCampReqTargetM: 22000, // m — the requisition's loaded total the camp's crossing aims at
     poiCampReqBand:    0.15,  // the share of that target today's crossing may be off before the camp moves
     // FEAT-154: the barricade rows — the camp's and one at every road crossing of the planners' wall.
+    poiStubRowM:       1.5,   // m back from a stub's end its barricade row stands (FEAT-392; a barricade is 1.15 m deep)
     poiRowBarricades:  3,     // barricades in a row, spread across the paved road (owner, 2026-10-29)
     poiRowNodeClearM:  20,    // m a crossing's row keeps from either end of its edge (a junction mouth)
     poiRowFitM:        0.04,  // m a barricade's footprint may miss its deck plane before the row moves (the gate allows 8 cm) [DEFAULT]
@@ -1027,7 +1028,7 @@ export class PoiSystem {
         // edge fade's return spots. Deterministic in (seed, network, center), like the camp.
         const campRow = camp ? this._barrierRow(road, road.edgeParData(camp.aId, camp.bId), camp.rowS, Math.sign(camp.s - camp.rowS), P) : []
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
-        this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
+        this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf), ...this._stubRows(road, r, wall, P)]
         this._campRow = campRow   // FEAT-326 PROTOTYPE: moveCamp takes exactly these away
         this._returns = this._returnSpots(road, canon, r, wall - P.poiEdgeReturnM, adj, rowsOf, P)
         this._rowsOf = rowsOf   // DEC-540: returnPoint finds the row's own road through it
@@ -2236,6 +2237,25 @@ export class PoiSystem {
             const gx = sa * ax + sb * bx, gz = sa * az + sb * bz, nl = Math.hypot(gx, 1, gz)
             return { x, y, z, yaw, n: [-gx / nl, 1 / nl, -gz / nl] }
         })
+    }
+
+    /**
+     * FEAT-392 (DEC-686, owner 2026-12-11: "also place the roadblock signs at the end"): a barricade row across the tip of
+     * every stub (road.stubEnds(): a road ending at a graph leaf) inside the planners' wall, poiStubRowM back from its
+     * end and facing back up it. A steep stub's end is held level (road.js _applyStubTurnaround), so the row stands on
+     * the turnaround; _rowOnPlane still slides it (up to 4 m) where the deck under it is not a plane.
+     */
+    _stubRows (road, r, wall, P) {
+        const rows = []
+        for (const end of road.stubEnds()) {
+            if (r(end) > wall) continue
+            const e = road._network.get(end.key), ed = e && road.edgeParData(e.cellA, e.cellB)
+            if (!ed?.centerline || ed.key !== end.key) continue
+            const L = ed.centerline.length, k = end.atA ? 1 : -1, s = end.atA ? P.poiStubRowM : L - P.poiStubRowM
+            if (L < 4 * P.poiStubRowM) continue
+            rows.push(...this._rowOnPlane(road, ed, s, Math.min(s, s + 4 * k), Math.max(s, s + 4 * k), k, P))
+        }
+        return rows
     }
 
     /**
