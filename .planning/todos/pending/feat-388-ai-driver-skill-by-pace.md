@@ -95,3 +95,4 @@ Owner rulings (DEC-681):
   time term (hairpins apex inside): tight right apexes in the left lane 1/10 → 0/10. Front-slip 0.15 s lag + look cap 40 m:
   oscillation 101 → 11 episodes / 18 km. Manual power band: braking rpm p50 1945 → 3522, 0.716 → 0.719. latMax 1.85 ran
   the automatic clean (0.695) but spun the manual on a −24 % bend (engine drag): kept 1.7. Gates 5/5 green (affected).
+- 2026-12-13: DEC-699 follow-up landed on main (land/feat-388-line-2 4b7f68a9): right apex in-lane 1/10 → 0/10, slapper 40.8 → 4.5 s per 18 km, manual braking rpm in band 2 → 82 %; time/par flat 0.705 (latMax stays 1.7: the manual spun at 1.85 on a −24 % bend). 5 gates, smoke, pad green; 8002 rebuilt. Owed: touge watch, drunk off-deck 3.3 → 16.9 s/9 km. Next: engine braking in the brake plan.
