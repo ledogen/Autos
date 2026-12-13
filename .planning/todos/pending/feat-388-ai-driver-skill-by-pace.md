@@ -101,3 +101,6 @@ Owner rulings (DEC-681):
   + flywheel through the gearing vs μ·gripLoad of the rear load after grade/decel transfer); bend speed, decel cap, gear floor, ff
   credits the engine. latMax 1.85: seed 909892992 bend 1 int/55 s off → 0/0.7 s; 9 worlds × 3 km auto 0.696, manual 0.694, 0 int
   0 spins. Manual braking rpm in band 82 → 30 % (DEC-699 conflict, owner). Unverified: presets (c3), band-first (c4), gates.
+- 2026-12-13 (f388c, 8242f3c2): band-first variant (always the band gear, softer braking) on the manual: 0.718 B, 0 spins, 2 rejoins,
+  40.8 s off deck, braking rpm in band 86 % (honest 0.694, 9.8 s, 30 %). The rear ellipse at the pace budgets crawled grandma on
+  descents (seed 1385724447: 1.8 km of 3, 7.07 × par): the circle is now the believed grip, whole. Re-soak running: wip/feat-388c/c5-*.log.
