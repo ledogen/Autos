@@ -11,7 +11,7 @@ relates: FEAT-184, FEAT-394, FEAT-396, data/dialogue.js, src/tut-gate.js, src/se
 # FEAT-395: the job loop in the tutorial, once-only first-time hints, and a "how to" page
 
 ## Next steps
-- Sonnet lane builds hints + the how-to page (alpha only); the tutorial job lesson waits on card feat394-jobs-button.
+- Hints + how-to page BUILT (land/feat-395-hints, WIP); orchestrator runs `node test/cdp-smoke.mjs` step `hints` (SMOKE_STEPS=hints). Owner: approve the wording of the 5 hints (Log). Job lesson still waits on card feat394-jobs-button. Not hooked yet: map pan/recenter/shop, camera view, rank tape and job-due meter, paper throw, pad map button, RT/LT, hold-B, phone card advance key.
 
 ## Summary
 DEC-692 column A. (1) The tutorial day gains one lesson: the job loop. (2) A first-time hint shows once when a feature first
@@ -32,9 +32,9 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 
 ## Tracker
 - [ ] tutorial job lesson (tut-gate step + lines in data/dialogue.js)
-- [ ] hint table + trigger hooks + per-player seen/used store + settings switch and reset
-- [ ] "how to" page in the pause menu
-- [ ] cdp-smoke: a hint fires once and not again; the tutorial still passes (tutorial-seed gate)
+- [x] hint table + trigger hooks (5 of the list) + per-player seen/used store + settings switch and reset
+- [x] "how to" page in the pause menu
+- [~] cdp-smoke step `hints` written, not yet run: a hint fires once and not again; the tutorial still passes (tutorial-seed gate)
 
 ## Decisions
 - DEC-692; DEC-321 (no reset is taught: no reset hint either, unless the owner says so)
@@ -53,3 +53,4 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 ## Log
 - 2026-12-12: minted from the owner's chat (DEC-692).
 - 2026-12-12: owner card feat395-hint-voice: System voice for all hints (DEC-694). The job lesson waits on FEAT-394's placement card.
+- 2026-12-12 f395: built parts 2+3: data/hints.js, src/hints.js, test/hints.mjs gate, cdp-smoke step `hints` (unrun). Hints: offers, camp, hilift, quick, saveExit (quick not hooked yet, see code). Hint toast sits over windows (z 101).

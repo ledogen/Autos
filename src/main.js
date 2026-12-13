@@ -73,6 +73,7 @@ import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its s
 import { MENU_PLACES, MENU_CAM, menuCamLocal, menuLensShiftMm, uiZoom } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
+import { initHints, hintsNewRun, hintFire, hintUse, hintsTaught, hintsSeen, hintsReset } from './hints.js'   // FEAT-395: first-time hints + the how-to page
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
@@ -1748,6 +1749,8 @@ const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape
   throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
 setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
+initHints(document.getElementById('hint-toast'), () => _settings.hints)
+window.__hints = { fire: hintFire, seen: hintsSeen }   // dev handle — test/cdp-smoke.mjs step hints
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
 // and picking one sets them all (FEAT-296: a preset is a world and a set of rules).
@@ -1807,6 +1810,7 @@ const SELECTORS = {
                   opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
   orbitReturnSpeed: { name: 'orbit re-center speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
+  hints:        { name: 'first-time hints', opts: [[true, 'on'], [false, 'off']] },   // FEAT-395 (src/hints.js)
   screenShake:  { name: 'screen shake', opts: [[true, 'on'], [false, 'off']] },   // FEAT-367 (src/hit-feedback.js)
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
@@ -1996,11 +2000,24 @@ function _menuPageBack () {
 }
 function _closeSettings () {
   const panel = document.getElementById('mm-settings-panel')
-  if (panel?.classList.contains('bindings')) { panel.classList.remove('bindings'); return }
+  if (panel?.classList.contains('bindings')) {
+    panel.classList.remove('bindings')
+    if (!panel.dataset.howto) return
+    delete panel.dataset.howto   // opened from the pause list's how to: back goes there, not to settings
+  }
   document.getElementById('main-menu')?.classList.remove('settings')
   document.getElementById('pause-menu')?.classList.remove('settings')
 }
 document.getElementById('pm-settings')?.addEventListener('click', () => _openSettings(true))
+// FEAT-395: the pause menu's how-to page is the bindings sub-page (the controls chart) with the hints seen above it.
+document.getElementById('pm-howto')?.addEventListener('click', () => {
+  _openSettings(true)
+  const panel = document.getElementById('mm-settings-panel')
+  panel.classList.add('bindings')
+  panel.dataset.howto = '1'
+  document.getElementById('cs-hints').innerHTML = hintsSeen().map(h => `<div>${h}</div>`).join('')
+})
+document.getElementById('mm-hints-reset')?.addEventListener('click', hintsReset)
 initMenuNav()
 // Esc / pad B steps back out of a menu page from the first frame. The main Esc handler further down
 // does this too, but it only exists once the world is built — until then the pages were one-way.
@@ -4402,6 +4419,7 @@ const inventoryScreen = new InventoryScreen(inventorySystem, vehicleState, {
   actions: _partActions,
   ground: { list: _groundNearby, pick: _pickUpGround },   // FEAT-143: "Nearby on the ground"
   eatPreview: _previewEat,
+  onOpen: () => hintFire('quick'), onQuick: () => hintUse('quick'),   // FEAT-395
 })
 _menu('inventory', () => inventoryScreen.isOpen, () => inventoryScreen.close())
 window.__inv = inventorySystem   // dev handle — test/cdp-smoke.mjs grants the spare and the plug kit
@@ -5829,6 +5847,7 @@ function _checkOpeningEnd () {
   _topUpLunches()
   _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // Larry's call: DEC-326's two cards, or DEC-236's four on a skip
   _markPlayed()   // FEAT-184: the tutorial is over
+  if (!skipped) hintsTaught()   // FEAT-395: what it taught starts as seen; a skip leaves the hints live
 }
 
 // ── FEAT-61: the paper route ───────────────────────────────────────────────────────────────
@@ -6287,6 +6306,7 @@ const _jobHeld = () => ['countdown', 'loading', 'staging', 'running'].includes(m
 
 /** A giver's card opens on its live offers. */
 function _openOffers (poi, offers) {
+  hintFire('offers')   // FEAT-395
   missionSystem.enterFromPoi(poi, offers, _planOffer)
 }
 
@@ -6893,7 +6913,7 @@ function _partActions (row) {
     hiLift.balance = rollBalance(RANGER_PARAMS)
     const why = hiLift.refusal(vehicleState, _now(), _runEnded)
     if (why) return [{ label: why, enabled: false, run: () => {} }]
-    const heave = (dir) => () => { if (hiLift.start(dir, vehicleState, _now(), _runEnded)) inventoryScreen.close() }
+    const heave = (dir) => () => { if (hiLift.start(dir, vehicleState, _now(), _runEnded)) { hintUse('hilift'); inventoryScreen.close() } }
     return [{ label: 'Heave it left', run: heave(-1) }, { label: 'Heave it right', run: heave(1) }]
   }
   if (PARTS[row.id]?.roadside) {
@@ -6991,6 +7011,7 @@ function _checkStranded () {
   // Recovery chip is there to press (never inside a POI's ring) and its card is shut.
   const hint = document.getElementById('stranded-hint')
   const show = c?.stuck && !c.canEnd && !_recoveryOpen && document.getElementById('recovery-row')?.style.display === 'flex'
+  if (c?.stuck && inventorySystem.list().some(r => r.id === 'hiLiftJack')) hintFire('hilift')   // FEAT-395
   if (hint) {
     hint.style.opacity = show ? '1' : '0'
     if (show) _hudHtml(hint, `${c.head} &mdash; ${vehicleState.parked ? '' : 'park, then '}${keycap('X')} to call a tow`)   // the owner's words (feat172-words, 2026-11-07: "keep")
@@ -7818,6 +7839,7 @@ function _makeCamp () {
     roadSystem?.setCampPads(campSystem.makeCampAt(site.pad))
     _refreshGroundAround(site.pad)
     _campUi = { mode: 'camp', site, moms: false }
+    hintFire('camp')   // FEAT-395
     _enterCampScene(site)   // fire lit on the pad, camera on the camp
     _renderCampUI()
   })
@@ -8914,6 +8936,7 @@ for (const id of ['mp-note', 'mp-driver']) {
 // Buttons. Same null-guarded module-eval wiring as every other control in this file (WR-04).
 document.getElementById('mp-accept')?.addEventListener('click', () => _acceptOffer())
 function _acceptOffer () {
+  hintUse('offers')   // FEAT-395
   // On the result card this button is CONTINUE: put the finished run down and carry on driving in
   // story mode. It no longer auto-rolls the next job — with POIs as the job source, the next one is
   // something you go and find, not something handed to you at the drop point.
@@ -9496,6 +9519,7 @@ function _showPauseMenu () {
 function _syncPauseSave (live = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !_paperScenario) {
   const saveBtn = document.getElementById('pm-save')
   if (!saveBtn) return
+  if (live && !_saveExitBlock()) hintFire('saveExit')   // FEAT-395: the menu is up and the truck can save
   const why = live ? _saveExitBlock() : null
   saveBtn.style.display = live ? '' : 'none'
   saveBtn.disabled = !!why
@@ -10196,6 +10220,7 @@ let _seedSwap = null         // BUG-226: { from: the seed asked for, to: the one
 let _seedRerolls = 0         // re-rolls behind the current entry (0 for a player-started one)
 async function _startStory (seed, world = _world(), gearbox = _settings.gearbox, resume = null, rerolls = 0, scenario = null, returnSeed = null) {
   _hideSeedModal()
+  hintsNewRun()   // FEAT-395: the clock a dismissed hint's one return runs on
   map2d.reset()   // story always starts on a fresh map, even on the seed already loaded
   // The caption goes up BEFORE the await, not after: the player clicked, and the whole point of
   // wiring these buttons early is that the click is acknowledged even while init is still running.
@@ -10831,6 +10856,7 @@ window.addEventListener('keydown', e => { if (!['Shift', 'Control', 'Alt', 'Meta
 window.addEventListener('pointerdown', _endResumeHold, true)
 
 document.getElementById('pm-save')?.addEventListener('click', () => {
+  hintUse('saveExit')   // FEAT-395
   if (!_autosave()) {
     document.getElementById('pm-save-why').textContent = _saveExitBlock() ?? 'could not save — browser storage is blocked'
     return
