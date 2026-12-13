@@ -80,7 +80,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
 const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85 }    // FEAT-386 'good'
-const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 0.99 }   // FEAT-386 'bad'. latMax 1.25 → 0.99 with PRECISE's 1.85 (FEAT-388c): keeps drunk (x 0.36) at its 1.54 (27 s off deck at 1.63); grandma and lawful are pace-bound below it
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
 export const PRESETS = {
