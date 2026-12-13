@@ -1690,6 +1690,7 @@ const STEPS = [
     await tap('Enter')
     check(await js('!!document.querySelector("#svc-screen [data-act=node][data-id=twbs].on")'), 'Maintenance: ↓ and Enter did not open the first section')
     // The Shop tab is the shop's shelf, one row per item (FEAT-212), and My Items.
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
     check(await js('/For sale/i.test(document.querySelector("#svc-screen").textContent) && /My items/i.test(document.querySelector("#svc-screen").textContent)'),
       'the Parts Shop tab shows no shelf')
@@ -1744,6 +1745,7 @@ const STEPS = [
     mkdirSync('wip/camp-gear-shelf', { recursive: true })
     writeFileSync('wip/camp-gear-shelf/general-store-shelf.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
     await js('window.__econ.money = 50')
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')   // repaints with the new wallet
     const coffees = () => js('window.__inv.list().filter(r => r.id === "coffee").reduce((a, r) => a + r.n, 0) + (window.__inv.pending()?.id === "coffee" ? 1 : 0)')
     const row = 'Array.from(document.querySelectorAll("#svc-screen [data-act=node][data-slot]")).find(r => /Coffee/.test(r.textContent))'
@@ -1847,6 +1849,7 @@ const STEPS = [
     check(Math.abs(await held() - 8) < 0.02, `the dinner meal holds hunger ${(await held()).toFixed(2)} h, not 8`)
     check(await js('window.__inv.list().length') === i0, 'the dinner meal was stowed in the inventory')
     await js('window.__econ.money = 50')
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await click('#svc-screen [data-tab=shop]')
     // After the full run's earlier steps every slot is taken (a bought item would wait on the swap prompt): free the potatoes' slots.
     for (const id of ['potatoCooked', 'potato']) await js(`(() => { const i = window.__inv.list().findIndex(r => r.id === '${id}'); if (i >= 0) window.__inv.drop(i) })()`)
@@ -1859,6 +1862,7 @@ const STEPS = [
     check(await js('window.__inv.use("burger")') && Math.abs(await held() - 8) < 0.02, `the burger holds ${(await held()).toFixed(2)} h, not 8`)
     if (!await park1('gasStation')) { console.log('  vendor: no gas station storefront — snack half skipped'); return }
     await js('window.__econ.money = 50')
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await click('#svc-screen [data-tab=shop]')
     await js(`${row('Gummy worms')}.click()`); await sleep(200)
     await click('#svc-screen .sv-kids [data-act=stow]')
@@ -3221,6 +3225,7 @@ const STEPS = [
     check(await until(async () => await waits() === 'cart', 3000), `the shop open, Katie's shop card did not come: ${JSON.stringify(await tut())}`)
     await readCards()
     check(/^Katie: Got it\?/.test(said.at(-1)) && said.at(-2) !== 'Phone: Ring ring ring', `the shop card is not Katie's held call: ${JSON.stringify(said.slice(-3))}`)
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
     const nut = 'document.querySelector("#svc-screen .sv-line[data-item=bagOfPeanuts]")'
     check(await js(`!!${nut}`), `the gas station sells no peanuts: "${(await js('document.querySelector("#svc-screen").textContent')).slice(0, 200)}"`)
@@ -3513,6 +3518,7 @@ const STEPS = [
     check(await js('window.__tutorial().until') === 'patched', `FEAT-305: the shop's card does not wait for the patch: ${JSON.stringify(await js('window.__tutorial()'))}`)
     const m0 = await js('window.__econ.money')
     // DEC-443: the Shop tab is browsable under it, but a tire for the front left does not buy (the wrong option does nothing)
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
     const fit = 'document.querySelector("#svc-screen button[data-act=buy][data-socket=tireFL]:not([disabled])")'
     // FEAT-196: a shelf row's options show only while it is selected — select each in turn until one fits the front left.
@@ -3719,6 +3725,7 @@ const STEPS = [
         check(await until(() => js('document.getElementById("svc-screen").checkVisibility()'), 3000), 'parking at the auto shop opened no service screen')
         await readCards()
         // something in the cart, so the skip's close takes the discard path (FEAT-212): the wallet below proves no charge
+        await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
         await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
         await js(`(() => { const lines = () => [...document.querySelectorAll("#svc-screen button[data-act=node][data-slot]")], buy = () => document.querySelector("#svc-screen button[data-act=buy]:not([disabled])")
           for (let i = 0; i < lines().length && !buy(); i++) lines()[i].click(); buy()?.click() })()`)
