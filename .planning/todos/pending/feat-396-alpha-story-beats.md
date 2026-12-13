@@ -55,3 +55,4 @@ once, from the same per-player store as FEAT-395's hints.
 ## Log
 - 2026-12-12: minted from the owner's chat (DEC-692).
 - 2026-12-12: owner card feat396-beat-scope: main beats every run, always short and non-intrusive, 1–3 cards that autoplay or can be skipped while driving; placement matters, bottom middle or middle left (DEC-695). Item and shop-visit beat scope not yet ruled.
+- 2026-12-12: DEC-705: the expedition-camp passenger (mysterious reason: information for someone at the camp), slide comments, Larry names them first.

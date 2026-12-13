@@ -74,3 +74,4 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - 2026-12-12: owner card bug326-circuit: keep DEC-688's fix (option 1); the menu hillside and FEAT-363's circuit are re-picked, "something else with water up against a hill like that" (DEC-693). Dive FEAT-393-cycle1-world: the 25–46 % roads are this ticket's remaining work, fix next (DEC-696). Still owed: bug326-residual, bug326-bench.
 - 2026-12-12: owner card bug326-residual: leave the residual 24 (DEC-697).
 - 2026-12-12: owner card bug326-bench: keep the landing at two-leg sites (DEC-702).
+- 2026-12-12: owner card bug326-t-end: T ends stay residual, land without them (DEC-703).
