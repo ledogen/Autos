@@ -41,7 +41,8 @@ Owner rulings (DEC-681):
       ruled order
 - [x] touge measured against the truck's limit (lateral g used, braking g used, lap time on a fixed stretch)
 - [x] DEC-690: grandma pace 0.05; throttle cap 0.4 + 0.6·pace (touge 1.0); portals and junctions smooth; lawful keeps its lane
-- [ ] DEC-685: touge time ≤ 0.652 × par (0.705 A on six random worlds, 2026-12-13)
+- [ ] DEC-685: touge time ≤ 0.652 × par (0.696 auto / 0.694 manual A on nine worlds at latMax 1.85, 2026-12-13)
+- [x] engine braking counted against the rear friction circle (latMax 1.85 clean on both boxes; seed 909892992 bend no spin)
 - [x] DEC-699: right-hander apex on the right (0/10 tight right apexes in the left lane, was 1/10); tank slapper damped
       (101 → 11 steer-oscillation episodes in 18 km); power band on a manual (braking rpm p50 1945 → 3522)
 
@@ -96,4 +97,12 @@ Owner rulings (DEC-681):
   oscillation 101 → 11 episodes / 18 km. Manual power band: braking rpm p50 1945 → 3522, 0.716 → 0.719. latMax 1.85 ran
   the automatic clean (0.695) but spun the manual on a −24 % bend (engine drag): kept 1.7. Gates 5/5 green (affected).
 - 2026-12-13: DEC-699 follow-up landed on main (land/feat-388-line-2 4b7f68a9): right apex in-lane 1/10 → 0/10, slapper 40.8 → 4.5 s per 18 km, manual braking rpm in band 2 → 82 %; time/par flat 0.705 (latMax stays 1.7: the manual spun at 1.85 on a −24 % bend). 5 gates, smoke, pad green; 8002 rebuilt. Owed: touge watch, drunk off-deck 3.3 → 16.9 s/9 km. Next: engine braking in the brake plan.
+- 2026-12-13 (f388c, land/feat-388-engine-brake, 2a9f7a48): rear-axle friction circle in the brake plan (brake share β + engine drag
+  + flywheel through the gearing vs μ·gripLoad of the rear load after grade/decel transfer); bend speed, decel cap, gear floor, ff
+  credits the engine. latMax 1.85: seed 909892992 bend 1 int/55 s off → 0/0.7 s; 9 worlds × 3 km auto 0.696, manual 0.694, 0 int
+  0 spins. Manual braking rpm in band 82 → 30 % (DEC-699 conflict, owner). Unverified: presets (c3), band-first (c4), gates.
+- 2026-12-13 (f388c, 8242f3c2): band-first variant (always the band gear, softer braking) on the manual: 0.718 B, 0 spins, 2 rejoins,
+  40.8 s off deck, braking rpm in band 86 % (honest 0.694, 9.8 s, 30 %). The rear ellipse at the pace budgets crawled grandma on
+  descents (seed 1385724447: 1.8 km of 3, 7.07 × par): the circle is now the believed grip, whole. Re-soak running: wip/feat-388c/c5-*.log.
 - 2026-12-13: engine-braking step on land/feat-388-engine-brake (CarGame-p50pad, 5230f43f; gates 5/5 green): rear friction circle with engine drag, latMax 1.85; touge 0.689 manual / 0.693 auto (A), 0 spins; presets today/grandma/lawful unchanged (grandma crawl fixed 8242f3c2); drunk 27 s off deck (pinning its latMax did not help, reverted). HELD: it lowers braking rpm in band 82 → 44 %, against DEC-699 → card feat388-band-vs-grip (band-first B measured 0.718). Card feat388-drunk updated.
+- 2026-12-13: owner chose A, honest physics (DEC-707 supersedes DEC-699), and kept the drunk (DEC-708). Merged to main.
