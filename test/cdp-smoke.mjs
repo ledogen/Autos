@@ -570,7 +570,7 @@ const STEPS = [
     for (let i = 0; i < 4 && await js('document.getElementById("pause-menu").style.display !== "flex"'); i++) { await tap('Escape'); await sleep(300) }
     check(await js('document.getElementById("pause-menu").style.display === "flex"'), 'Esc did not pause')
     const rows = await js('[...document.querySelectorAll("#pause-menu button")].filter(b => b.checkVisibility()).map(b => b.id).join(" ")')
-    check(rows === 'pm-resume pm-lab pm-settings pm-menu', `free roam's pause menu shows "${rows}", want "pm-resume pm-lab pm-settings pm-menu" (BUG-295: no pm-story)`)
+    check(rows === 'pm-resume pm-lab pm-howto pm-settings pm-menu', `free roam's pause menu shows "${rows}", want "pm-resume pm-lab pm-howto pm-settings pm-menu" (BUG-295: no pm-story; FEAT-395 how to)`)
     await js('document.getElementById("pm-menu").click()')
     await js('document.getElementById("mm-new").click()')
     const rect = () => js('(() => { const r = document.querySelector("button[data-key=gameMode]").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => +n.toFixed(2)).join(",") })()')
