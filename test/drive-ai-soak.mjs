@@ -181,6 +181,16 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     const grade = (b.y - a.y) / Math.max(1, b.s - a.s)
     if (c.state !== prevState) { if (c.state !== 'drive' && c.state !== 'stopped') rec.manoeuvres[c.state] = (rec.manoeuvres[c.state] ?? 0) + 1; prevState = c.state }
     if (process.env.SOAK_LOG && Math.round(t * 60) % (t > +(process.env.SOAK_T0 ?? 1e9) && t < +(process.env.SOAK_T1 ?? 0) ? 6 : 60) === 0) console.log(`  t ${t.toFixed(0)} ${c.state} v ${v.toFixed(1)}/${ap.vT.toFixed(1)} lat ${ap.lat.toFixed(2)} lane ${ap.lane} off ${ap.offset.toFixed(2)} steer ${c.steer.toFixed(3)}/${vs.steerAngle.toFixed(3)} yawr ${vs.angularVelocity.y.toFixed(3)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} grade ${(grade * 100).toFixed(1)} R ${ap.dbg?.rNear?.toFixed(0)} thR ${ap.dbg?.thR?.toFixed(3)} k ${ap.dbg?.k?.toFixed(4)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
+    if (DIAG_PAR && c.state === 'drive' && settle <= 0 && ap.dbg?.vC > 3) {
+      // the drive against its own plan at the car (ap.dbg.vC): phase by the plan's slope aP (m/s², + = braking there)
+      const d = ap.dbg, T = rec.trk ??= { brk: [0, 0, 0, 0, 0], acc: [0, 0, 0, 0, 0], flat: [0, 0, 0, 0, 0], onset: [], apex: [], was: false, vp: v }
+      const ph = c.brake > 0.05 ? 'brk' : c.throttle < 0.05 ? 'acc' : 'flat', q = T[ph], aAct = (T.vp - v) / DT
+      q[0] += DT; q[1] += DT * Math.max(0, 1 - v / d.vC); q[2] += DT * aAct; q[3] += DT * Math.max(0, v - d.vC); q[4] += DT * d.aB
+      const on = ph === 'brk'
+      if (on && !T.was) T.onset.push(v - d.vC)
+      if (!on && T.was) T.apex.push(v - d.vC)
+      T.was = on; T.vp = v
+    } else if (rec.trk) { rec.trk.was = false; rec.trk.vp = v }
     if (c.trouble && settle <= 0) {
       const R = ap.dbg?.rNear
       rec.interventions.push({ why: c.trouble, at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), grade: +(grade * 100).toFixed(1), R: R && isFinite(R) ? Math.round(R) : null, t: +t.toFixed(0) })
@@ -368,6 +378,9 @@ if (PROFILES) {
     if (process.env.DIAG_APEX) for (const a of ap) console.log(`  apex ${a.dir > 0 ? "L" : "R"} R ${(1 / a.kMax).toFixed(0)} body ${a.body.toFixed(2)} line ${a.line.toFixed(2)} v ${a.v.toFixed(1)} t ${a.t} at ${a.at}`)
     const us = cat('stepUs')
     if (DIAG_PAR) { const P = {}; for (const r of rs) for (const c in r.parSplit ?? {}) { P[c] ??= [0, 0]; P[c][0] += r.parSplit[c][0]; P[c][1] += r.parSplit[c][1] }
+      const K = { brk: [0, 0, 0, 0, 0], acc: [0, 0, 0, 0, 0], flat: [0, 0, 0, 0, 0] }, on = [], apx = []
+      for (const r of rs) if (r.trk) { for (const c in K) for (let i = 0; i < 5; i++) K[c][i] += r.trk[c][i]; on.push(...r.trk.onset); apx.push(...r.trk.apex) }
+      console.log(`${''.padEnd(16)} vs its plan at the car by pedal: brk / coast / thr (s, s lost under the plan, mean decel m/s² / mean overspeed m/s / brake budget m/s²): ${Object.entries(K).map(([c, q]) => `${c} ${f(q[0])} ${f(q[1])} ${f(q[2] / q[0], 2)}/${f(q[3] / q[0], 2)}/${f(q[4] / q[0], 2)}`).join(' · ')} | v − plan at brake pedal on p10/p50/p90 ${f(pct(on, 0.1), 2)}/${f(pct(on, 0.5), 2)}/${f(pct(on, 0.9), 2)} (${on.length}), at pedal off ${f(pct(apx, 0.1), 2)}/${f(pct(apx, 0.5), 2)}/${f(pct(apx, 0.9), 2)}`)
       console.log(`${''.padEnd(16)} vs par's reference (s ref → s drive, ×PAR_SLACK = par): ${Object.entries(P).map(([c, [a, b]]) => `${c} ${f(a)} → ${f(b)} (${f(b / a / 1.495, 3)})`).join(' · ')}`) }
     console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')} | step µs p50/p99 ${f(pct(us, 0.5))}/${f(pct(us, 0.99))}`)
   }
