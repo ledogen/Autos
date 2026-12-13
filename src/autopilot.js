@@ -454,7 +454,9 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // service torque) of what the engine leaves to them, plus the engine's pull fE: closed-throttle drag (drivetrain.js
   // engineDragNm) and the flywheel's own deceleration, both through the gearing (the converter has no engine braking: fE 0
   // on the automatic). Its lateral is weightRear of the truck's (the rear's share of the yaw balance). It must sit
-  // inside the driver's ellipse of that grip, the shares of μ it plans with: kBrake along, kLat across.
+  // inside that grip as the driver believes it (belief), whole: the pace's budgets (kBrake, kLat) are how hard it means to
+  // drive, not the grip, and holding a slow driver's speed on a descent is braking it has to do (as kBrake's share of
+  // the circle a grandma's 0.19 μ could not hold a −24 % bend: she crawled 1.8 km of 3 at 16 km/h).
   // ponytail: one circle per axle; the inside rear is lighter still in a bend and the diff splits the drag between the two.
   const mOf = () => car.mass + (car.stowedKg || 0)
   const betaR = (car.maxBrakeTorqueRear ?? 0) / Math.max(1, (car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0))
@@ -470,7 +472,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     if (Nr <= 0) return false
     const C = 2 * muNow() * gripLoad(0.5 * Nr * mOf(), car) / mOf() * bel, fE = engA(g, v, a)
     const x = fx <= fE ? fx : betaR * fx + (1 - betaR) * fE
-    return (x / (kBrake * C)) ** 2 + (ay * wR / (kLat * C)) ** 2 <= 1
+    return x * x + (ay * wR) ** 2 <= C * C
   }
   // The gears it may brake in at v: from where its box rule (wantGear's down rule, from the top) settles, up to the highest
   // still over the 1700 rpm lugging line: giving up the power band is what a driver does when the rears cannot take the drag.
