@@ -46,6 +46,7 @@ const hyp = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x
 const G = 9.81, DEG = Math.PI / 180
+const EXP = globalThis.process?.env ?? {}   // TEMP experiment knobs (removed before landing)
 const GRID = 8      // m — the plan's station spacing (a fixed grid of the route's arc)
 const JOIN_M = 6           // m — edge ends this close are one junction (road.js's node weld is tighter)
 const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switchback back the way it came: not taken
@@ -77,7 +78,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
  *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: +(EXP.X_LATMAX ?? 1.7) }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
@@ -91,7 +92,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, P = clamp(pace, 0, 1), K = 0.7 + 0.75 * P, D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** 2.3, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x, band: clamp((P - 0.6) / 0.3, 0, 1) * (1 - x) })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** +(EXP.X_BEXP ?? 2.3), sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x, band: clamp((P - 0.6) / 0.3, 0, 1) * (1 - x) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
@@ -341,7 +342,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // plan brakes for does not change shape under the car (moving at full rate near the car it jumped the bend speeds
   // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
-  const RT = 6.5, RELAX = 2, SETUP = 6, kcs = new Float64Array(NS)
+  const RT = 6.5, RELAX = 2, TIME_W = 2, SETUP = 6, kcs = new Float64Array(NS)
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
   const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
   let lpLast = 0, thRNow = 0, kNow = 0
@@ -373,7 +374,14 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // bend at once, which a single station's move cannot (it only kinks its neighbours), so a line converges in ~50 passes.
     for (let k = 0; k < n; k++) mob[k] = rec[k] && k > 0 && k < n - 1 ? clamp((ss[k] - projS - lpLast) / 60, 0, 1) : 0
     for (let k = 0; k < n; k++) if (rec[k] && !mob[k]) { sd[k] = rec[k].d = clamp(sd[k], lo[k], hi[k]); put(k) }   // aimed at already: it holds
-    const E = (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) e += kLine(i, n) ** 4; return e }
+    // DEC-699, the hairpin: Σκ⁴ alone takes a 180° bend on its OUTSIDE arc the whole way (an arc tangent to both outer
+    // edges is the widest there is), so a right-hand hairpin's apex was in the left lane. Each station also pays its
+    // time, segment / its bend's speed √(aLat/κ) (≤ vMax), against the centreline's, × TIME_W × the centreline's κ⁴ (the
+    // same scale as the curvature it trades against, so a sweeper and a hairpin weigh alike): the shorter inside then
+    // wins at the apex of a hairpin. Kinematic R 14 m 180°: apex 3.5 m outside → 2.5 m inside at the same speed; R 12 m
+    // 90° and R 40 m 60° keep their apex.
+    const aL = kLat * muNow() * G, tOf = (l, k) => l / Math.max(3, Math.min(vMax, Math.sqrt(aL / Math.max(1e-6, Math.abs(k)))))
+    const E = (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) { const ki = kLine(i, n); e += ki ** 4 + TIME_W * kcs[i] ** 4 * tOf(hyp(sx[i], sz[i], sx[i + 1], sz[i + 1]), ki) / tOf(Math.max(0.1, ss[i + 1] - ss[i]), kcs[i]) } return e }
     const shift = (k, w, del) => { for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && mob[j]) { sd[j] = base[i + w] + del * mob[j] * (1 - Math.abs(i) / (w + 1)); put(j) } } }
     for (let it = 0; it < RELAX; it++) for (const w of [0, 2]) for (let k = 1; k < n - 1; k++) {
       if (!mob[k]) continue
@@ -388,7 +396,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   }
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, thrCap = 1, capLat = 1, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, thrCap = 1, afF = 0, dtNow = 1 / 60, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -415,7 +423,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const manual = () => car.transmissionType === 'manual'
   // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
   const aPedalOf = () => 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || muNow() * G
-  const reset = () => { line.clear(); gDrop = null; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
+  const reset = () => { line.clear(); gDrop = null; afF = 0; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
@@ -460,11 +468,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
     const xLat = Math.abs(r * vF) / (kLat * muNow() * G), circle = clamp(1.3 * (1 - xLat * xLat), 0.1, 1)
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
-    // DEC-699, the tank slapper: the cap drops at once but comes back at most 0.8 of the pedal a second. Back at the
-    // foot's own rate (a touge's 3.2 /s) the full pedal returned 0.3 s after the rear gripped again, stepped it out again
-    // at 30 m/s on a sweeper and the yaw swung 0.03 ↔ 0.26 rad/s at ~0.8 Hz, the wheel countersteering every swing.
-    capLat = Math.min(over && vF > 3 ? 0.15 : circle, capLat + 0.8 * dt)
-    const cap = capLat
+    const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
     // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
@@ -530,7 +534,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const ap = {
     get idx () { return idx }, get dist () { return dist }, get detouring () { return !!detour },
     get state () { return state }, get trouble () { return trouble }, get lat () { return lat }, get offset () { return offNow }, get vT () { return vTlast },
-    dbg: null, _vs: null,
+    dbg: null, _vs: null, get _line () { return { ss: Array.from(ss), sd: Array.from(sd), lo: Array.from(lo), hi: Array.from(hi), mob: Array.from(mob) } },
     /** Meters off the route's line to drive, + = right of travel. With keepRight it is a quarter of the deck; the bench
      *  sets it (PERF-42 rides the road edge with it). */
     lane: keepRight && halfW >= 4 ? halfW / 2 : 0,
@@ -554,7 +558,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
 
     /** One control step. Returns the reused controls object (copy what you keep). */
     step (vs, dt) {
-      ap._vs = vs
+      ap._vs = vs; dtNow = dt
       clock += dt; stateT += dt; shiftCool -= dt; gearWant = null; grNow = 0
       const p = vs.position, q = vs.quaternion
       const v = Math.hypot(vs.velocity.x, vs.velocity.z)
@@ -664,7 +668,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const thR = vF > 3 ? clamp(wrap(Math.atan2(vrx, vrz) - Math.atan2(hx, hz)), -0.6, 0.6) : 0
     const k = pursue({ x: rx, z: rz }, Math.atan2(hx, hz) + thR, L, off)
     thRNow = thR; kNow = k
-    return thR + Math.atan(car.wheelbase * k) + frontSlip(vF * vF * k)
+    // DEC-699, the tank slapper: the front slip goes through a 0.15 s lag. It is the steady bend's slip, but asked of
+    // the pursuit's every correction it multiplied the steering's gain on them by v²·dαf/da (~4× at 30 m/s): the full
+    // pace and skill swung the wheel ±0.01–0.04 rad at ~0.8 Hz, the yaw ±0.05–0.1 rad/s (the soak: 101 swings, 41 s in
+    // 18 km; lagged, 11 and 4.5 s), its steady bend unchanged.
+    afF += (frontSlip(vF * vF * k) - afF) * Math.min(1, dtNow / 0.15)
+    return thR + Math.atan(car.wheelbase * k) + afF
   }
 
   function driveStep (p, hx, hz, v, vF, dt) {
@@ -740,7 +749,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
     // by the exit). FEAT-388: the bore no longer shortens the look-ahead or caps the speed (DEC-690, portals: it was a 10 m/s
     // cap read at the car, so it braked hard IN the portal and the look-ahead halved there, a steering step).
-    const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 22), Math.max(4, 0.8 * rNear))
+    const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy)
     offNow = offAt(n, projS)
     let want = steerFor(p, hx, hz, vF, Lp, offAt(n, projS + Lp))
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
