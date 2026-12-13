@@ -11,7 +11,7 @@ relates: FEAT-184, FEAT-394, FEAT-396, data/dialogue.js, src/tut-gate.js, src/se
 # FEAT-395: the job loop in the tutorial, once-only first-time hints, and a "how to" page
 
 ## Next steps
-- Owner: the hint voice (open question 1), then a Sonnet lane builds it (alpha only, one region).
+- Sonnet lane builds hints + the how-to page (alpha only); the tutorial job lesson waits on card feat394-jobs-button.
 
 ## Summary
 DEC-692 column A. (1) The tutorial day gains one lesson: the job loop. (2) A first-time hint shows once when a feature first
@@ -40,7 +40,7 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 - DEC-692; DEC-321 (no reset is taught: no reset hint either, unless the owner says so)
 
 ## Open questions
-1. Voice: the game talking (System, green, like the park prompts) or a person (Story card)? Lean: System for controls.
+1. Voice: ANSWERED, System for all hints (DEC-694).
 2. A run-end tip tied to how the run ended (proposed 12-12): in, or later?
 
 ## Links
@@ -52,3 +52,4 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 
 ## Log
 - 2026-12-12: minted from the owner's chat (DEC-692).
+- 2026-12-12: owner card feat395-hint-voice: System voice for all hints (DEC-694). The job lesson waits on FEAT-394's placement card.

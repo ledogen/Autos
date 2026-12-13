@@ -1,0 +1,48 @@
+---
+id: FEAT-397
+type: feature
+status: open
+severity: minor
+opened: 2026-12-12
+source: owner inbox 2026-12-12 (20261213061939-e1tk)
+relates: FEAT-189, FEAT-120, src/engine-audio.js, src/exhaust-ir.js, DEC-609
+---
+
+# FEAT-397: open headers should sound rougher, not louder
+
+## Next steps
+- Sonnet lane: try both routes on the headers' path, A/B clips for the owner to listen to (dashboard Sounds tab).
+
+## Summary
+Owner, verbatim: "The open headers don't sound obnoxious enough. Can we do the opposite of what the muffler does and boost
+certain frequencies instead? Either that or we could try adding distortion, but I'm not sure if that would actually sound
+good. I don't want it to be way louder than the rest of the sounds in the game. I just want it to be more distorted, but
+the level can be kept limited to 25% higher than the stock engine."
+
+## Description
+Today a fitted mod exhaust swaps the muffler's impulse response (`setExhaustIr`, src/exhaust-ir.js; engine-audio.js
+`muffler`). Two routes, both on the headers' chain only:
+1. **Boost bands:** an EQ after the convolver (BiquadFilter peaking: WebAudio's built-in filter node) lifting the rasp
+   band (roughly 1–4 kHz) and the firing-order bark (low mids), the inverse of the muffler's cut.
+2. **Distortion:** a WaveShaper (WebAudio's curve-based clipper) with a soft-clip curve, driven harder with load/rpm.
+Level ceiling: the headers' loudness ≤ 1.25 × the stock engine's (measure RMS at matched rpm/load, the way
+MUFFLER_GAIN_DB was measured), so it is rougher, not louder.
+
+## Tracker
+- [ ] both routes built behind a switch; A/B clips (stock, headers today, EQ, distortion, both) on the Sounds tab
+- [ ] measured level ≤ 1.25 × stock at idle, cruise and redline
+- [ ] owner picks; the other route is deleted
+
+## Decisions
+- DEC-609 (the exhaust ladder: open headers loudest and "a lil sketchy")
+
+## Open questions
+
+## Links
+- FEAT-189 (power mods), FEAT-120 (sound pass)
+
+## Files
+- src/engine-audio.js, src/exhaust-ir.js
+
+## Log
+- 2026-12-12: minted from the owner's inbox note.

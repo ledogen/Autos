@@ -40,11 +40,10 @@ once, from the same per-player store as FEAT-395's hints.
 - [ ] cdp-smoke: a beat fires once; the tutorial still passes
 
 ## Decisions
-- DEC-692, DEC-011 (in-world beats, the chat pane), DEC-470 (Larry's first meeting explains jobs)
+- DEC-692, DEC-695 (main beats every run, 1–3 short cards, autoplay or skip while driving; bottom middle or middle left), DEC-011 (in-world beats, the chat pane), DEC-470 (Larry's first meeting explains jobs)
 
 ## Open questions
-1. Once per PLAYER or once per RUN? Main beats like "getting fired" happen every run: replay them (short), skip them after
-   the first run, or vary them by run number?
+1. Main beats: ANSWERED (DEC-695), every run, short. Still open: the item and shop-visit beats, once per player or per run?
 2. Who speaks each beat (mom, Larry, Katie, the shopkeepers, the uncle)?
 
 ## Links
@@ -55,3 +54,4 @@ once, from the same per-player store as FEAT-395's hints.
 
 ## Log
 - 2026-12-12: minted from the owner's chat (DEC-692).
+- 2026-12-12: owner card feat396-beat-scope: main beats every run, always short and non-intrusive, 1–3 cards that autoplay or can be skipped while driving; placement matters, bottom middle or middle left (DEC-695). Item and shop-visit beat scope not yet ruled.
