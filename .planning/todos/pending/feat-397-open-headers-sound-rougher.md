@@ -46,3 +46,4 @@ MUFFLER_GAIN_DB was measured), so it is rougher, not louder.
 
 ## Log
 - 2026-12-12: minted from the owner's inbox note.
+- 2026-12-13: built and landed on main (merge of land/feat-397-headers 57608ec2): rasp bump 2.5 kHz + tanh soft clip on the headers only; loudness ≤ +1.9 dB vs the 1.25× = +1.94 dB cap (headers louderDb 3 → 0.8, which had reached +3.0 dB); 1–4 kHz +5.1 dB. 104 gates, smoke, pad-e2e green. Open: the owner listens and picks rasp, drive or both.
