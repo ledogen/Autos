@@ -117,6 +117,8 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     ped: { swap: 0, fast: 0, brkOn: 0, thrOn: 0, nearS: 0, nearFlipS: 0 } }
   rec.rpmBrk = []; rec.rpmDrive = []
   rec.apex = []; rec.lineErr = { L: [], R: [] }; rec.osc = []
+  rec.oscS = 0; rec.oscN = 0
+  const rv = { dir: 0, ext: 0, t: [], on: false }
   let cor = null, hpM = 0, yM = 0, win = { s: 0, y: 0, n: 0 }
   const atS = (i, ds) => { const P = route.path, s1 = P[i].s + ds; let j = i; if (ds > 0) while (j < P.length - 1 && P[j].s < s1) j++; else while (j > 0 && P[j].s > s1) j--; return P[j] }
   const kAt = (i) => { const A = atS(i, -10), B = route.path[i], C = atS(i, 10), h = (p, q) => Math.hypot(q.x - p.x, q.z - p.z)
@@ -269,7 +271,13 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       if (v > 12) {
         hpM += (vs.steerAngle - hpM) * DT / 0.4; const hp = vs.steerAngle - hpM, hy = vs.angularVelocity.y - (yM += (vs.angularVelocity.y - yM) * DT / 0.4)
         win.s += hp * hp; win.y += hy * hy; win.n++
-        if (win.n >= 120) { const r = Math.sqrt(win.s / win.n), ry = Math.sqrt(win.y / win.n); rec.osc.push(r); if (r > (rec.oscWorst?.r ?? 0)) rec.oscWorst = { r: +r.toFixed(4), yaw: +ry.toFixed(3), v: +v.toFixed(1), t: +t.toFixed(1), at: [Math.round(vs.position.x), Math.round(vs.position.z)] }; win = { s: 0, y: 0, n: 0 } }
+        // reversals: a steer extreme is booked once the wheel has come back 0.015 rad from it; four within 2.5 s (two
+        // whole cycles, ≥ 0.8 Hz) is an oscillation, its time counted while it lasts
+        const sa = vs.steerAngle
+        if (rv.dir >= 0 ? sa > rv.ext : sa < rv.ext) rv.ext = sa
+        else if (Math.abs(sa - rv.ext) > 0.015) { rv.t.push(t); if (rv.t.length > 4) rv.t.shift(); rv.dir = rv.dir >= 0 ? -1 : 1; rv.ext = sa }
+        if (rv.t.length === 4 && t - rv.t[0] < 2.5 && t - rv.t[3] < 0.8) { rec.oscS += DT; if (!rv.on) { rec.oscN++; if (process.env.DIAG_OSC) console.log(`  osc seed ${seed} t ${t.toFixed(1)} v ${v.toFixed(1)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)}) R ${Math.round(1 / Math.max(1e-6, Math.abs(kc)))} steer ${sa.toFixed(3)}`) } rv.on = true } else rv.on = false
+        if (win.n >= 120) { const r = Math.sqrt(win.s / win.n), ry = Math.sqrt(win.y / win.n); rec.osc.push(r); if (r > (rec.oscWorst?.r ?? 0)) rec.oscWorst = { seed, r: +r.toFixed(4), yaw: +ry.toFixed(3), v: +v.toFixed(1), t: +t.toFixed(1), at: [Math.round(vs.position.x), Math.round(vs.position.z)] }; win = { s: 0, y: 0, n: 0 } }
       }
     } else if (cor) cor = null
     steerRate = Math.max(steerRate * 0.9, Math.abs(c.steer - steerPrev) / DT); steerPrev = c.steer
@@ -335,10 +343,10 @@ if (PROFILES) {
     // lane), RMS body−line in corners, the steer oscillation (2 s RMS of its high-pass, p99 / worst, mrad)
     const ap = cat('apex'), side = (d, tight) => { const A = ap.filter(a => a.dir === d && (tight ? 1 / a.kMax < 30 : 1 / a.kMax >= 30)); return `${A.length} body ${f(pct(A.map(a => a.body), 0.5), 2)} line ${f(pct(A.map(a => a.line), 0.5), 2)} outside-lane ${A.filter(a => a.body < 0).length}` }
     const rms = a => Math.sqrt(a.reduce((x, y) => x + y * y, 0) / Math.max(1, a.length)), osc = cat('osc'), ow = rs.map(r => r.oscWorst).filter(Boolean).sort((a, b) => b.r - a.r)[0]
-    console.log(`${''.padEnd(16)} apex R<30 L ${side(1, true)} · R ${side(-1, true)} | R30-60 L ${side(1, false)} · R ${side(-1, false)} | line rms L ${f(rms(rs.flatMap(r => r.lineErr.L)), 2)} R ${f(rms(rs.flatMap(r => r.lineErr.R)), 2)} | osc p99 ${f(pct(osc, 0.99) * 1000)} worst ${f((ow?.r ?? 0) * 1000)} mrad ${JSON.stringify(ow)}`)
+    console.log(`${''.padEnd(16)} apex R<30 L ${side(1, true)} · R ${side(-1, true)} | R30-60 L ${side(1, false)} · R ${side(-1, false)} | line rms L ${f(rms(rs.flatMap(r => r.lineErr.L)), 2)} R ${f(rms(rs.flatMap(r => r.lineErr.R)), 2)} | osc ${rs.reduce((a, r) => a + r.oscN, 0)} × ${f(rs.reduce((a, r) => a + r.oscS, 0))} s, hp p99 ${f(pct(osc, 0.99) * 1000)} worst ${f((ow?.r ?? 0) * 1000)} mrad ${JSON.stringify(ow)}`)
     const rb = cat('rpmBrk'), rd = cat('rpmDrive'), band = a => f(a.filter(r => r >= 3000 && r <= 5500).length / Math.max(1, a.length) * 100, 0)
     if (rb.length || rd.length) console.log(`${''.padEnd(16)} rpm (v > 8 m/s) braking p10/p50 ${f(pct(rb, 0.1), 0)}/${f(pct(rb, 0.5), 0)}, ${band(rb)} % in 3000-5500 · driving p50 ${f(pct(rd, 0.5), 0)}, ${band(rd)} % in band · missed shifts ${rs.reduce((a, r) => a + r.missShift, 0)} stall steps ${rs.reduce((a, r) => a + r.stalls, 0)}`)
-    if (process.env.DIAG_APEX) for (const a of ap.filter(a => a.dir < 0 && a.body < 0)) console.log(`  apexR ${JSON.stringify(a)}`)
+    if (process.env.DIAG_APEX) for (const a of ap) console.log(`  apex ${a.dir > 0 ? "L" : "R"} R ${(1 / a.kMax).toFixed(0)} body ${a.body.toFixed(2)} line ${a.line.toFixed(2)} v ${a.v.toFixed(1)} t ${a.t} at ${a.at}`)
     console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')}`)
   }
   process.exit(0)
