@@ -1,7 +1,7 @@
 ---
 id: FEAT-392
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-12
 source: owner card ap-w3-stub-turnaround 2026-12-11 (DEC-686)
@@ -74,3 +74,7 @@ cover barricades).
   green, expedition-camp red on its row count (the stub rows); the gate now splits them off and checks they face up their
   road: green. Unverified: the look in the browser. Spots for screenshots: 3945196714 (1431, −1333) 23.0 %; 2260120179
   (32, 1451) 23.4 %; 2098665750 (603, 1507) 14.7 %; 1342018089 (−2152, −703) 14.9 %.
+- 2026-12-12 night: LANDED on main (merge d8fd43b7): affected gates 106/106 (pool 8, after BUG-330's poi.js), cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Browser look, story mode, seed 3945196714 tip (1431, −1333) (was 23 - 2026-12-12 night: LANDED on main (merge d8fd43b7): affected gates 106/106 (pool 8, after BUG-330's poi.js), cdp-smoke PASS
+  49 steps, pad-e2e ALL OK; 8002 rebuilt. Browser look, story mode, seed 3945196714 tip (1431, −1333) (was 23 %): the climb
+  levels at the tip, 3 barricades of the row within 12 m (wip/feat-392/story-3945196714.png). The two autoplay sites are not
+  stubs (roads run on past the AI fence): BUG-327 (landed 12-12) already turns the AI round there. Closed.
