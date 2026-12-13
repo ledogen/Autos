@@ -11,11 +11,12 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Owner watches the four presets in Debug → Driving AI (landed on main 2026-12-12, 8002; owed card feat388-watch) (the racing line, throttle caps, the
-  wide arcs at gentle junctions, grandma on descents).
-- Owner call: the climb allowance (throttle cap ≥ 0.27 + 3·grade) lets every preset reach full pedal on grades ≥ 24 %
-  (~5 s per 9 km). DEC-690 says only touge uses full throttle. Keep the allowance (the truck must climb) or cap it? Owed card feat388-climb-allowance.
-- Touge S rank (≤ 0.652 × par) is not reached: best honest 0.723 (B). See the 2026-12-12 log. Owed card feat388-touge-s.
+- Owner watches touge again on land/feat-388-line-2 (DEC-699 follow-up, 2026-12-13): tight right-handers and hairpins
+  now apex on the right; the tank slapper is damped; latMax 1.85; the power band on a manual.
+- Touge S rank (≤ 0.652 × par) is still not reached: 0.695 (A) on six random worlds. Next lever: a min-time line (the
+  plan's own speeds in the line's cost) or more grip budget; see the 2026-12-13 log.
+- Drunk went 3.3 → 16.9 s off the deck in 9 km (one spin, two rejoins) with the shared changes; check whether that is
+  wanted (bold and sloppy) or trim its latMax back.
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -40,10 +41,13 @@ Owner rulings (DEC-681):
       ruled order
 - [x] touge measured against the truck's limit (lateral g used, braking g used, lap time on a fixed stretch)
 - [x] DEC-690: grandma pace 0.05; throttle cap 0.4 + 0.6·pace (touge 1.0); portals and junctions smooth; lawful keeps its lane
-- [ ] DEC-685: touge time ≤ 0.652 × par (best 0.723, B)
+- [ ] DEC-685: touge time ≤ 0.652 × par (0.695 A on six random worlds, 2026-12-13)
+- [x] DEC-699: right-hander apex on the right (0/10 tight right apexes in the left lane, was 1/10); tank slapper damped
+      (101 → 26 steer-oscillation episodes in 18 km); latMax 1.85; power band on a manual (braking rpm p50 1945 → ~3500)
 
 ## Decisions
 - DEC-681 (supersedes DEC-678), DEC-685 (touge S pace), DEC-690 (grandma 0.05, throttle by pace, portals, junctions, lanes).
+- DEC-698 (supersedes DEC-690: the climb allowance stays), DEC-699 (touge aims for S, holds the power band; the watch notes).
 
 ## Open questions
 

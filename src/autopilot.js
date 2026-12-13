@@ -62,9 +62,10 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
- *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.78 μ (0.62 g, ~95 % of the
- *                  truck's skidpad 0.65 g; DEC-699: 0.71 μ until the tank slapper was damped, then 18 km of touge on six
- *                  random worlds at 0.78 μ ran with no spin and no intervention); a sloppy one goes to 0.53 μ (1.25)
+ *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.71 μ (0.57 g, ~88 % of the
+ *                  truck's skidpad 0.65 g. DEC-699: 0.75–0.78 μ ran 18 km of touge on six random worlds clean on the
+ *                  automatic, but on the manual a −24 % descent bend at the limit spun it off, the engine's drag on the
+ *                  unloaded rears on top of the stop); a sloppy one goes to 0.53 μ (1.25)
  *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner budget (kLat,
  *  a share of μ·g) × K², so every corner speed √(aLat·R) goes × K; the braking budget × K^2.3 (touge 0.89 μ = 7.0 m/s²,
  *  the truck's measured stop, near its full pedal's 7.7; grandma 0.19 μ); the throttle's rise 1.5 /s × K²; the brake pedal to the one that brakes 1.5·K² × its braking budget (only a low
@@ -77,7 +78,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
  *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85 }    // FEAT-386 'good'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
@@ -422,7 +423,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const manual = () => car.transmissionType === 'manual'
   // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
   const aPedalOf = () => 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || muNow() * G
-  const reset = () => { line.clear(); gDrop = null; afF = 0; matchDown = false; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
+  const reset = () => { line.clear(); gDrop = null; afF = 0; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
@@ -433,8 +434,6 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // near the limiter, and down on the brakes as soon as the gear below lands under 0.95 of it, so it leaves a corner in
   // the gear it accelerates in. The blip in footwork (below) matches the revs on every downshift (heel and toe: the brake
   // foot stays on). The ratio steps (1.69 at most) keep 0.97 → 0.57 and 0.55 → 0.93 of the redline: it never hunts.
-  // On the brakes a downshift may land at 0.8 of the redline at most: landing at 0.95 the engine's drag on the rears on
-  // top of a limit stop stepped the rear out on a −24 % descent and spun it off (the soak, seed 909892992).
   const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
   const wantGear = (v, cur, thr) => {
     const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500, b = D.band
@@ -442,7 +441,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let g = cur
     const up = 2500 + thr * (0.78 * red - 2500), down = 1700
     if (g < n && rpmIn(g, v) > up + b * (0.97 * red - up) && rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)) g++
-    else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? brakeOn ? 0.8 : 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
+    else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
     return g
   }
 
@@ -515,20 +514,14 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // revs to the gear coming in: off for an upshift, a blip for a downshift. Hill start: the handbrake stays on until the
   // clutch carries the grade's holding torque at the disc, m·g·sinθ·r / (gear · final drive).
   const foot = makeClutchAssist(), footCar = Object.create(car, { clutchAssist: { value: true } })
-  let matchDown = false
   const footwork = (vs, vF, dt) => {
     const d = vs.drivetrain ?? {}, rpm = d.engineRPM ?? 0, cur = d.shifting ? d.shiftTo ?? 0 : d.mGear ?? 0
     let edge = 0
     if (gearWant !== null && gearWant !== cur && shiftCool <= 0 && !(gearWant < 0 && vF > 0.5)) { edge = Math.sign(gearWant - cur); shiftCool = 0.35 }
     const f = stepClutchAssist(foot, { pedal: 0, shift: edge, throttle: out.throttle }, { rpm, shifting: !!d.shifting }, footCar, dt)
     out.clutch = 1 - f.clutch; out.shift = f.shiftRequest
-    // DEC-699: after a DOWNshift the blip holds until the clutch is back in (cmd ≥ 0.95), not only while the box is in N:
-    // ending at the landing, the revs fell as the clutch came back and the slip dragged the rear (the power band's
-    // downshifts on a −24 % descent at the limit stepped it out and spun it off the road)
-    if (edge < 0 && cur > 1 && vF > 3) matchDown = true   // between forward gears, rolling (never the creep's 1 → R)
-    else if (matchDown && ((!foot.pending && !d.shifting && foot.cmd >= 0.95) || vF < 3)) matchDown = false
-    if (foot.pending || d.shifting || matchDown) {
-      const g = d.shifting ? d.shiftTo : matchDown && !foot.pending ? d.mGear ?? gearWant : gearWant, idle = car.engineIdleRPM ?? 750
+    if (foot.pending || d.shifting) {
+      const g = d.shifting ? d.shiftTo : gearWant, idle = car.engineIdleRPM ?? 750
       out.throttle = g > 0 ? clamp((Math.max(idle, rpmIn(g, vF)) - rpm) / 1500, 0, 0.5) : 0
     }
     const g = d.mGear ?? 0
