@@ -80,3 +80,7 @@ per-10-km rates.
   perf-runs\autoplay-2026-12-12T08-01-42 (~45 MB; owner copies it to the Mac). Findings for the loop's logging audit: (1) on Windows
   every perf.jsonl line has chrome/node null, so the per-poll process check does not run there and `solo` rests on the start check;
   (2) the solo check does not count the owner's own Chrome (18 idle processes all night).
+- 2026-12-12 night: the Windows overnight folder is on the Mac (perf-runs/windows-2026-12-12/, git-ignored). It predates FEAT-393's
+  par recorder (no time/par) and FEAT-388's steering (default driver at pace 1.3). Against the Mac cycle-1 default run (new
+  steering, pace 0.4, 89 km): tightExit 0.62 → 0, trouble 0.77 → 0.11, tows 0.19 → 0, reseats 0.53 → 0.11 per 10 km, at 56 vs
+  45 km/h on different worlds — read as direction, not a measurement.
