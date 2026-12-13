@@ -1177,7 +1177,8 @@
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
     /* FEAT-395 (DEC-694): a first-time hint is a System line (olive bar), at the bottom so it never sits on the job stack; 12 px floor. */
-    #hint-toast { bottom: 12%; z-index: 101;  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }
+    #hint-toast { bottom: 14px; left: 14px; transform: none; white-space: normal; max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 560px)); z-index: 101;  /* bottom-left corner, left of the gauge cluster (515 css px wide at the right edge): the owner's bottom-middle / middle-left stay free for FEAT-396's story beats (DEC-695) */  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }
+    html[data-ui-scale=big] #hint-toast { max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 440px)); }   /* the cluster is zoomed 1/1.4 from 130 % */
     #hint-toast.on { opacity: 1; }
     #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
