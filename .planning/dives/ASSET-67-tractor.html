@@ -4,8 +4,28 @@
 <h1>ASSET-67: the tractor</h1>
 <p>A small 1950s–60s utility tractor with no cab, built to McCormick International B-250 / B-275 numbers.
 3.08 × 1.63 m footprint, 2.0 m to the top of the exhaust stack, 1.85 m wheelbase, rear tyres 1.26 m tall.
-3560 triangles, 4 flat materials (red paint, light grey rims and lenses, black tyres, dark iron), no textures.
+2656 triangles (trimmed from 3560 on 12-12 per your note), 4 flat materials (red paint, light grey rims and lenses, black tyres, dark iron), no textures.
 Built headless in Blender over five render-and-fix passes. Click any picture for full size.</p>
+
+<h2>0. Trimmed: 3560 to 2656 triangles (12-12)</h2>
+<p>Your note: 14 lugs per side, 28 per rear tyre, 50 prisms about 600 triangles, "get this to 2500 easy". The lugs were
+already 14 per side (56 in all). They are now 8 triangles each (448 total): the face against the centre gap is gone.
+Everything else came out of places you cannot see from the road. Size, origin, forward, materials and every visible
+feature are unchanged. Pictures are a plain grey shape check, before on the left of each pair.</p>
+<ul>
+<li>Fronts: ribbed with one centre groove, 10 sides (was three ribs, 12 sides): 264 to 160 triangles each.</li>
+<li>Rears: 14 sides (was 16), so the tyre core matches the 14 lugs per side.</li>
+<li>Rims: inboard rim face and inboard disc face removed (they face the axle); hubs 6 and 5 sided.</li>
+<li>Fenders 7 sweep segments (was 10); grille louvres 6 (was 9); seat, steering wheel and trumpets a side or two fewer.</li>
+</ul>
+<div class="board">
+  <figure><a href="ASSET-67-tractor-trim-front34-before.png"><img src="ASSET-67-tractor-trim-front34-before.png"></a><figcaption>front three-quarter, before (3560)</figcaption></figure>
+  <figure><a href="ASSET-67-tractor-trim-front34-after.png"><img src="ASSET-67-tractor-trim-front34-after.png"></a><figcaption>front three-quarter, after (2656)</figcaption></figure>
+  <figure><a href="ASSET-67-tractor-trim-rear34-before.png"><img src="ASSET-67-tractor-trim-rear34-before.png"></a><figcaption>rear three-quarter, before</figcaption></figure>
+  <figure><a href="ASSET-67-tractor-trim-rear34-after.png"><img src="ASSET-67-tractor-trim-rear34-after.png"></a><figcaption>rear three-quarter, after</figcaption></figure>
+  <figure><a href="ASSET-67-tractor-trim-low-before.png"><img src="ASSET-67-tractor-trim-low-before.png"></a><figcaption>low rear, before</figcaption></figure>
+  <figure><a href="ASSET-67-tractor-trim-low-after.png"><img src="ASSET-67-tractor-trim-low-after.png"></a><figcaption>low rear, after</figcaption></figure>
+</div>
 
 <h2>1. The model</h2>
 <div class="board">
@@ -28,11 +48,11 @@ Built headless in Blender over five render-and-fix passes. Click any picture for
 
 <h2>3. The triangle budget</h2>
 <p>The ticket says 600 triangles or fewer. Your later quality floor (2026-10-09: "a thousand triangles minimum") and the
-art style's vehicle range (1200–4000) are newer, so I followed them. The model is 3560. The tyres take 1408 of that:
+art style's vehicle range (1200–4000) are newer, so I followed them. The model was 3560 and is now 2656 after the trim. The tyres took 1408 of that:
 the lugs on the rear tyres are real geometry (14 per side of each tread). For comparison, the player's truck is 2910
 and the broken car is 2086. The tractor is placed once per farm, never scattered. Cutting it to about 2500 would mean
 plain rear tyres with fewer sides.</p>
-<dive-q id="budget" options="accept 3560 | trim toward 2500"></dive-q>
+<dive-q id="budget" options="accept 2656 | trim further"></dive-q>
 
 <h2>4. How it got here</h2>
 <p>Pass 1 was the first build. Passes 2–3 fixed a hub face that pointed inward, narrowed the fenders to the ticket's
