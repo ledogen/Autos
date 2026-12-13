@@ -8979,7 +8979,7 @@ function _acceptOffer () {
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
   const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); hintFire('rank'); hintFire('due') }   // FEAT-395   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); hintFire('due') }   // FEAT-395 (the rank hint fires from run-hud when the tape first shows)   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) _pay(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.

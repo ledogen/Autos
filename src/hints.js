@@ -20,15 +20,33 @@ const _byId = Object.fromEntries(HINTS.map(h => [h.id, h]))
 const _queue = []
 let _enabled = () => true, _el = null, _busy = false
 
-/** The hint's line as HTML: its words, then its keycaps (the device that last drove shows its own half). */
-const _pad = (p) => typeof p === 'string' && p[0] === '@' ? padRoleName(p.slice(1)) : p
-const _html = (h) => h.text + (h.keys ? ' ' + h.keys.map(k => Array.isArray(k) ? keycap(k[0], _pad(k[1])) : keycap(k)).join(' ') : '')
+/** A line's {tokens} as keycaps. Pad lines draw the pad glyph (round for A/B/X/Y); '@role' is the layout's role button. */
+const _line = (str, pad) => str.replace(/\{([^}]+)\}/g, (_, t) => pad
+  ? (t[0] === '@' ? keycap(padRoleName(t.slice(1)), padRoleName(t.slice(1))) : keycap(t, t))
+  : keycap(t, null))
+/** The hint as HTML: a kb line and a pad line (body.pad-on picks one, index.html .h-kb/.h-pad); one plain line when it has no button. */
+const _html = (h) => {
+  const kb = h.kb ?? h.text
+  if (!h.pad) return h.kb ? `<span class="h-kb">${_line(kb)}</span>` : _line(kb)
+  return (kb ? `<span class="h-kb">${_line(kb)}</span>` : '') + `<span class="h-pad">${_line(h.pad, true)}</span>`
+}
+
+/** Anchored hint: sit beside the element (right of it, else below), kept on screen. No box (hidden / not built) → null. */
+function _place (sel) {
+  const t = document.querySelector(sel), r = t?.getBoundingClientRect()
+  if (!r || !r.width) return null
+  const w = _el.offsetWidth, hh = _el.offsetHeight, W = innerWidth, H = innerHeight
+  const x = r.right + 10 + w <= W ? r.right + 10 : Math.max(8, r.left - w - 10)
+  return [x, Math.min(Math.max(8, r.top), H - hh - 8)]
+}
 
 function _next () {
   const h = _queue.shift()
   if (!h) { _busy = false; return }
   _busy = true
   _el.innerHTML = _html(h)
+  const at = h.anchor && _place(h.anchor)
+  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
   _el.classList.add('on')
   setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
 }
