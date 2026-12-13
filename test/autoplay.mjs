@@ -46,7 +46,7 @@ import { randomInt } from 'node:crypto'
 import { loadavg, cpus } from 'node:os'
 import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
 import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'
-import { createRecorders, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
+import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
@@ -117,6 +117,7 @@ const othersWin = () => execFileSync('powershell.exe', ['-NoProfile', '-NonInter
 // window.__ap: the driver swap, the needs held full, the trouble handler (tow / reseat), the 10 Hz sampler, the run-log
 // tap, the place capture, and drain() — everything the harness reads, emptied each poll.
 const PAGE = (seed) => String.raw`(async () => {
+  ${wheelsOnDeck.toString()}
   const { RANGER_PARAMS: P } = await import('/data/ranger.js')
   const { createAutopilot, deckOf } = await import('data:text/javascript;base64,${autopilotB64()}')
   const { buildPlaceCapture } = await import('/src/capture.js')
@@ -436,7 +437,7 @@ const PAGE = (seed) => String.raw`(async () => {
     A.q.push({ t: Date.now(), x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), v: +Math.hypot(v.x, v.z).toFixed(2), vy: +v.y.toFixed(2),
       yaw: +Math.atan2(fx, fz).toFixed(4), up: +(1 - 2 * (q.x * q.x + q.z * q.z)).toFixed(2), gr: +(fy / Math.sqrt(Math.max(1e-6, 1 - fy * fy)) * 100).toFixed(1),
       st: +Math.max(-1, Math.min(1, (vs.steerAngle ?? 0) / lock)).toFixed(3), th: +(vs.throttle ?? 0).toFixed(2), br: +(vs.brake ?? 0).toFixed(2),
-      w: pad ? 1 : onDeck(p.x, p.z) ? 0 : 2, vl: +((v.x * -fz + v.z * fx) / fl).toFixed(2),
+      w: pad ? 1 : wheelsOnDeck(onDeck, p.x, p.z, Math.atan2(fx, fz), P.wheelbase / 2, P.trackFront / 2) ? 0 : 2, vl: +((v.x * -fz + v.z * fx) / fl).toFixed(2),
       ap: A.mode !== 'drive' ? A.mode : AD.on ? (AD._ap?.state ?? 'drive') : 'stopped',
       sim: +window.__simT().toFixed(3), rk: A.k, rs: A.mode === 'drive' && AD.on && AD._route ? Math.round(AD._route.path[AD._ap?.idx]?.s ?? -1) : null, vT: AD._ap?.dbg ? +AD._ap.dbg.vT.toFixed(2) : null, rN: AD._ap?.dbg ? Math.min(999, Math.round(AD._ap.dbg.rNear)) : null })
     vh.push([Date.now(), Math.hypot(v.x, v.z)]); while (vh[0][0] < Date.now() - 30000) vh.shift()

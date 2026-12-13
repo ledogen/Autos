@@ -10,6 +10,9 @@
 // 'tow' / 'reseat' / 'seat' / 'chore' (FEAT-393 --needs) while it is not driving), vT: the driver's target speed m/s, rN: the tightest radius within
 // 35 m ahead (m, 999 = straight) }.
 //
+// `w` is read at the four wheel contact points, not the truck's centre (DEC-696 item 3): the centre test read a truck
+// straddling the deck edge, outer wheels still on the asphalt, as off the pavement. See wheelsOnDeck.
+//
 // The recorders (FEAT-390 ticket, numbered as there):
 //   2 damage    the run log's damage lines (impact, rimStrike, bumpStop, puncture, lifeLost), each with WHERE it happened
 //               (deck / pad / off) and a CAUSE read from the samples before it: rollover (up < 0.35), rock, debris, landing
@@ -106,6 +109,16 @@ export const isDamage = e => DAMAGE.has(e)
  * @param o.emit  (event) => void — { t, x, z, v (km/h), rec, kind, …numbers, capture: true when a place capture is wanted }
  */
 export const UNFAIR_G = 0.5
+
+/** DEC-696 item 3: is any wheel of a truck at (x, z) heading `yaw` on the deck? `onDeck` is deckOf (src/autopilot.js): the
+ *  road's own deck query, exact against the road mesh (the pad and the ribbon's edge). The centre of a truck can sit 5-8 m
+ *  off the centreline at a bend or a portal with its inner wheels still on the asphalt; "off the pavement" is no wheel on it.
+ *  Self-contained (no imports, no outer names): test/autoplay.mjs ships this function's source into the page. */
+export function wheelsOnDeck (onDeck, x, z, yaw, halfBase, halfTrack) {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw)
+  for (const a of [-halfBase, halfBase]) for (const b of [-halfTrack, halfTrack]) if (onDeck(x + fx * a + fz * b, z + fz * a - fx * b)) return true
+  return false
+}
 
 /** @param o.plan  { vMax, aLat, aBrk, sight } — the driver's cruise (m/s), corner and braking budgets (m/s²), sight (m) */
 export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}) {
@@ -326,10 +339,20 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
   const pwin = parWindow(pts, 1000, 2000), pwNo = parWindow(pts, 6900, 8000)
   sts.forEach(st => R2.parStretch(st, pwin))
   const tp = R2.summary().timePar
+  // wheelsOnDeck (DEC-696 item 3): the centre 5-8 m off the centreline reads off the pavement, the wheels say otherwise. A straight deck
+  // |z| ≤ 5 (a portal's approach: the truck runs yawed to it), a bend of radius 40 (deck band ±5 round its centre, the truck on the outside).
+  const straight = (x, z) => Math.abs(z) <= 5, bendDeck = (x, z) => Math.abs(Math.hypot(x, z) - 40) <= 5
+  const hb = 1.425, ht = 0.715
+  const wd = [wheelsOnDeck(straight, 0, 5.5, 0.35, hb, ht),       // centre 0.5 m past the edge, yawed 20°: a wheel still on it
+    wheelsOnDeck(straight, 0, 6.2, Math.PI / 2, hb, ht),          // broadside, centre 6.2: the near wheels (z = 5.5) are off, none on the deck → off
+    wheelsOnDeck(straight, 0, 7.5, 0, hb, ht),                    // clear of it: off
+    wheelsOnDeck(bendDeck, 0, 45.6, Math.PI / 2, hb, ht),         // outside of the bend, centre 0.6 m past the edge, heading along it: the inner wheels on
+    wheelsOnDeck(bendDeck, 0, 52, Math.PI / 2, hb, ht)]           // 7 m past the edge: off
+  const wdOk = wd[0] === true && wd[1] === false && wd[2] === false && wd[3] === true && wd[4] === false
   const s = R.summary(), k = ev.map(e => e.kind)
   const tr = ev.find(e => e.kind === 'stuck').trail
   console.log(JSON.stringify(s), '\n', ev.map(e => `${e.rec}.${e.kind}${e.cause ? `(${e.cause}, ${e.where}${e.world ? ', world' : ''})` : ''}`).join(' '))
-  const ok = sts.length === 6 && sts[0].sim === 50 && pwin > 20 && pwin < 120 && pwNo === null && tp.stretches === 6 && tp.median > 0.3 && tp.median < 2 && tp.sShare >= 0 && R2.takeStretches().length === 0 &&
+  const ok = wdOk && sts.length === 6 && sts[0].sim === 50 && pwin > 20 && pwin < 120 && pwNo === null && tp.stretches === 6 && tp.median > 0.3 && tp.median < 2 && tp.sShare >= 0 && R2.takeStretches().length === 0 &&
     s.km > 1.9 && s.km < 2.1 && s.grade.sPerKm.over12 > 10 && s.grade.steepest200m.pct >= 12.9 && s.grade.steepest200m.pct <= 14 &&
     s.workload.reversalsPerKm > 5 && ['climb', 'offPavement', 'bumpStop', 'impact', 'tightExit', 'stuck'].every(x => k.includes(x)) &&
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
