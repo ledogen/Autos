@@ -12,8 +12,8 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-- Opus lane on land/bug-326-router-apron (CarGame-b326): clear the 5 red gates; re-pick the main menu's hillside place and
-  FEAT-363's short circuit (DEC-693: water up against a hill); check cycle 1's steep stretches (DEC-696). Cards bug326-residual / -bench still owed.
+Lane b326 (CarGame-b326): finish road-overlap-join's re-seat from the join scan, then the full affected run + world
+fingerprint. Orchestrator: descent 2's new finish pose (Log 12-12 late) into data/scenarios.js; owner picks the circuit/menu place.
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -52,7 +52,7 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - [x] Built: `_v2ApronEnds` / `_v2ApronGrade` + the pinned ladder in `_v2GradePts` (src/road.js)
 - [x] Census rerun, same 22 seeds: 63 stretches → 24, over 38 % 11 → 6 (site ends 47 → 10, promoted-T ends 16 → 14)
 - [x] Both autoplay sites rebuilt: 278856595's stuck foot 39.0 % → 33.6 % (tight); 87080993 27.5 % → own 24 % (tight)
-- [ ] Affected gates green: 99/105, red portal-clear, road-overlap-join, scenario-route, demolition-site, stream-bed-drape
+- [ ] Affected gates green: portal-clear, demolition-site, stream-bed-drape fixed; scenario-route waits on descent 2's pose + the circuit re-pick; road-overlap-join re-seat open
 
 ## Decisions
 - DEC-688 (option 2). As built: a ≥ 3-way end (PLANNED band-graph degree, the only degree routing can see) holds its first
@@ -105,3 +105,8 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   connector-bend-bumps re-pinned after (7.2 cm, bar 8). Tutorial seed 3260616168 green. Unverified: the 5 reds' causes.
 - 2026-12-12: owner card bug326-circuit: keep DEC-688's fix (option 1); the menu hillside and FEAT-363's circuit are re-picked, "something else with water up against a hill like that" (DEC-693). Dive FEAT-393-cycle1-world: the 25–46 % roads are this ticket's remaining work, fix next (DEC-696). Still owed: bug326-residual, bug326-bench.
 - 2026-12-12: owner card bug326-residual: leave the residual 24 (DEC-697).
+- 2026-12-12 late (lane b326): merged main (1ab3984c). portal-clear → BUG-331 (3eb7b27e). demolition-site: a 21° Y's gore on seed 8,
+  siteTargets now needs its own centerline point nearest (a78f27b2). stream-bed-drape: the strip breaks where a road core lies
+  between two rows (d68cddaf). scenario-route: descent 2's T moved 39 m; new finish {x:-1625.49,z:34.71,heading:1.4469} (11.6 m
+  short of it, as before) NOT applied (scenarios.js is the orchestrator's). road-overlap-join: the pair is gone (the side road
+  now Ts straight onto the trunk); re-seat scan running (wip/bug-326/b326b/scan2/3-branch.jsonl). Full run + fingerprint not run.
