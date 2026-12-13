@@ -1820,6 +1820,7 @@ const STEPS = [
     const click = (sel) => js(`document.querySelector('${sel}').click()`)
     if (!await park1('foodVendor')) { console.log('  vendor: no food vendor in this region — step skipped'); return }
     await js('window.__econ.money = 50')
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await click('#svc-screen [data-tab=shop]')
     const txt = await js('document.querySelector("#svc-screen").textContent')
     check(/Burger/.test(txt) && /Dinner meal/.test(txt), 'the food vendor lists no burger and dinner meal')
