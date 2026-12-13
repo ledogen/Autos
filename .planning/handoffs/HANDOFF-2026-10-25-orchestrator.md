@@ -849,6 +849,14 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   after every intake and after any compaction). RUNNING: BUG-326 finish (Opus, CarGame-b326) · FEAT-395 hints parts 2–3 (Sonnet,
   CarGame-b329, land/feat-395-hints). QUEUE: autoplay-rec off-pavement deck test at portals/bends (DEC-696, Sonnet, CarGame-autoplay) ·
   FEAT-397 headers (Sonnet) · FEAT-396 beats draft-lines deep dive (Sonnet) · FEAT-395 part 1 after card feat394-jobs-button.
+- 12-12 23:10: DEC-698..701 taken (climb allowance kept; touge → S + power band + watch notes; Shop/Jobs chooser; hint wording r1).
+  RUNNING: FEAT-395 round 2 (wording + remaining hooks, Sonnet, CarGame-b329) · FEAT-388 follow-up (Opus, CarGame-p50pad,
+  land/feat-388-line-2: right-hander apex, tank slapper, line adherence, push harder, manual power band). BUG-326 @ 30e825b7
+  (CarGame-b326): BUG-331 portal fix + demolition + stream-bed fixed, descent 2 finish re-extracted by the orchestrator; still red
+  scenario-route (circuit) + road-overlap-join; 2 detached scans (wip/bug-326/b326b/scan2/3-branch.jsonl) → NEXT fresh b326 agent per
+  ledorepo lanes/b326.handoff.md when they end. Cards: bug326-t-end (DEC-696 vs DEC-697 conflict), bug326-bench. Menu candidates
+  (DEC-693) need screenshots once ranked. QUEUE after FEAT-395: FEAT-394 chooser (Sonnet) → FEAT-395 part 1 job lesson.
+  Windows overnight merged (perf-runs/windows-2026-12-12 in CarGame-autoplay).
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
