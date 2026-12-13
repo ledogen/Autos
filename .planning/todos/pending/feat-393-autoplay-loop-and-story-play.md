@@ -63,3 +63,4 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
 
 ## Log
 - 2026-12-12: minted from the owner's chat.
+- 2026-12-13: Stage 2 proof on the Windows PC (land/feat-390-autoplay@3e1fe983, pushed at the owner's word): 20 min --needs trial clean (seed 1267831279: 14.9 km at 51.4 km/h, 0 tows, 1 reseat, 59.8 fps, p99 18 ms). Night run started 10:08 (--hours=8 --needs, folder perf-runs/autoplay-2026-12-13T10-08-14 on the PC). Whether needs were answered (pump/eat/sleep counts) is read from the folders when they come back.
