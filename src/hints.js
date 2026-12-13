@@ -31,13 +31,14 @@ const _html = (h) => {
   return (kb ? `<span class="h-kb">${_line(kb)}</span>` : '') + `<span class="h-pad">${_line(h.pad, true)}</span>`
 }
 
-/** Anchored hint: sit beside the element (right of it, else below), kept on screen. No box (hidden / not built) → null. */
+/** Anchored hint: sit beside the element (right of it, else left), kept on screen. No box (hidden / not built) → null.
+ *  Rects are viewport px; the toast lives inside the --ui-zoom layer, so its left/top are in zoomed px: divide by z. */
 function _place (sel) {
-  const t = document.querySelector(sel), r = t?.getBoundingClientRect()
-  if (!r || !r.width) return null
-  const w = _el.offsetWidth, hh = _el.offsetHeight, W = innerWidth, H = innerHeight
-  const x = r.right + 10 + w <= W ? r.right + 10 : Math.max(8, r.left - w - 10)
-  return [x, Math.min(Math.max(8, r.top), H - hh - 8)]
+  const t = document.querySelector(sel), r = t?.getBoundingClientRect(), me = _el.getBoundingClientRect()
+  if (!r || !r.width || !me.width) return null
+  const z = me.width / _el.offsetWidth, w = me.width, hh = me.height
+  const x = r.right + 10 + w <= innerWidth ? r.right + 10 : Math.max(8, r.left - w - 10)
+  return [x / z, Math.min(Math.max(8, r.top), innerHeight - hh - 8) / z]
 }
 
 function _next () {

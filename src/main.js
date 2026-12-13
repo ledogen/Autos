@@ -1758,7 +1758,9 @@ const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
 setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
 initHints(document.getElementById('hint-toast'), () => _settings.hints)
-window.__hints = { fire: hintFire, seen: hintsSeen }   // dev handle — test/cdp-smoke.mjs step hints
+window.__hints = { fire: hintFire, seen: hintsSeen,
+  // dev: show the anchor of 'rank' / 'due' with a fake job (the frame loop hides it again), then fire the hint; forgets what was seen
+  demo (id) { hintsReset(); document.getElementById('job-block').classList.add('has-job'); document.getElementById('jb-due').textContent = '1h 20m'; document.getElementById('rank-timer').style.display = 'block'; hintFire(id) } }   // dev handle — test/cdp-smoke.mjs step hints
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
 // and picking one sets them all (FEAT-296: a preset is a world and a set of rules).

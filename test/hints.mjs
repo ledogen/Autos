@@ -11,7 +11,7 @@ let fails = 0
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg) } }
 let on = true
 initHints(el, () => on)
-{ const a = { cls: new Set(), innerHTML: '', offsetWidth: 200, offsetHeight: 40, style: {}, classList: { add () {}, remove () {} } }
+{ const a = { cls: new Set(), innerHTML: '', offsetWidth: 200, offsetHeight: 40, getBoundingClientRect: () => ({ width: 200, height: 40 }), style: {}, classList: { add () {}, remove () {} } }
   initHints(a, () => true); hintFire('due')
   check(a.style.left === '310px' && a.style.top === '60px' && a.innerHTML.includes('this timer'), `the anchored hint sat at ${a.style.left},${a.style.top}`)
   while (timers.length) timers.shift()()   // drain: the anchored hint's show + gap timers
