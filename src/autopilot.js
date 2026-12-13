@@ -525,8 +525,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // DEC-699: after a DOWNshift the blip holds until the clutch is back in (cmd ≥ 0.95), not only while the box is in N:
     // ending at the landing, the revs fell as the clutch came back and the slip dragged the rear (the power band's
     // downshifts on a −24 % descent at the limit stepped it out and spun it off the road)
-    if (edge < 0) matchDown = true
-    else if (matchDown && !foot.pending && !d.shifting && foot.cmd >= 0.95) matchDown = false
+    if (edge < 0 && cur > 1 && vF > 3) matchDown = true   // between forward gears, rolling (never the creep's 1 → R)
+    else if (matchDown && ((!foot.pending && !d.shifting && foot.cmd >= 0.95) || vF < 3)) matchDown = false
     if (foot.pending || d.shifting || matchDown) {
       const g = d.shifting ? d.shiftTo : matchDown && !foot.pending ? d.mGear ?? gearWant : gearWant, idle = car.engineIdleRPM ?? 750
       out.throttle = g > 0 ? clamp((Math.max(idle, rpmIn(g, vF)) - rpm) / 1500, 0, 0.5) : 0
