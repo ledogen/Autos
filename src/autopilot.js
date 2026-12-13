@@ -819,7 +819,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let ff = 0, lift = false, gFloor = 0
     {
       let aNeed = 0
-      for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.25 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.25 * vF, d))) }
+      for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
