@@ -56,6 +56,7 @@ Useful flags:
 | `--driver=NAME` | FEAT-393: the driver, WINS over `--pace`: `default` (DEC-678's), `grandma`, `drunk`, `touge`, `lawful` (src/autopilot.js PRESETS) or `<skill>,<pace>` (two sliders in 0..1, e.g. `0.8,0.9`). Named in each `summary.json` under `driver`. |
 | `--pace=K` | the driver's pace (default 1.3: about 25 % faster than the debug panel's default driver; 1.25 measured +20 %) |
 | `--needs` | FEAT-393 stage 2, OFF until proven: fuel, hunger and energy run down for real (nothing held full, no granted money); the AI answers them through the game's own UI (see below). Adds `needs.jsonl` and `summary.json` `needs`. |
+| `--jobs` | FEAT-393 stage 3, OFF until proven (wants `--needs`, else the wallet is granted and earnings hide): the AI reads the offer board and delivers plain deliveries through the game's own UI (see below). `summary.json` `jobs`, events `job.take` / `job.done` / `job.fail`, money-over-time in `needs.jsonl`. |
 | `--chrome=<path>` | the Chrome binary, if it is not found on its own |
 | `--out=<folder>` | where the output goes (default below) |
 | `--headed` | show the Chrome window (for watching; perf numbers are then not comparable) |
@@ -159,3 +160,16 @@ fed 8 h, so the meal falls due about minute 7, sleep (energy 3 h) about minute 1
 `meals.n` ≥ 1 with `fedLeftH` rising in `needs.jsonl`, a `sleeps.n` ≥ 1 with `energyH` jumping up, `refuels.n` ≥ 1 if fuel came due,
 `chores` with no failures (or one reason per failure: that reason names the UI the harness could not drive), `purchases` matching the money drop,
 and the driver driving again after each chore (`km` still growing, no `frozen`).
+
+## Jobs (FEAT-393 stage 3, `--jobs`)
+
+Once a second while driving and with no need due, the page picks the nearest giver POI with a live delivery, seats the truck at its
+pad (TRAVEL-FREE like a chore: the Driving AI has no destination, so the way TO the giver is not driven: a finding) and parks. The card
+opens as a player sees it: the shop's Shop / Jobs chooser (FEAT-394) then `[data-act=jobs]`, or the offers directly (`mp-accept`). Every
+offer is read with `mp-next` (km, par, the Pays row); `pickJob` (`test/lib/autoplay-jobs.mjs`, pure, self-checked) takes the best base
+pay per km among plain deliveries of 0.4-6 km (no fetch, load, haul, site or paper tour yet), `mp-accept` takes it. The truck is seated on the
+mission's own polyline (the line its map draws) and the Driving AI drives that line as a one-edge route to the drop; the game's arrival test
+settles it; `mp-accept` ('continue') closes the result card. A need that comes due mid-job is answered first, and the truck returns to where it stood.
+Failures are events with a reason: expired (signed off parked), towed (the job is abandoned), abandoned after 25 min, parking or
+accept that opened nothing. `summary.json` `jobs`: taken, delivered, failed by reason, grades, payout, tips, km, $ per km, median time/par,
+board reads (empty / nothing takeable) and every job's row. Trial: `node test/autoplay.mjs --minutes=20 --needs --jobs --fake-audio`.

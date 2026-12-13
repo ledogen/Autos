@@ -37,7 +37,7 @@
 //   node test/autoplay.mjs --minutes=10                       a short trial: one random world
 //   node test/autoplay.mjs --hours=8                          a night: a new world every 2 h
 //   node test/autoplay.mjs --hours=8 --world-h=1 --seed=123   the first world pinned, then random ones
-// Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven)
+// Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +48,7 @@ import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs
 import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
+import { createJobsRec } from './lib/autoplay-jobs.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -62,7 +63,7 @@ const DRIVER = DRIVER_ARG === null ? null : DRIVER_ARG === 'default' ? { ...DEFA
   : /^[\d.]+,[\d.]+$/.test(DRIVER_ARG) ? { skill: +DRIVER_ARG.split(',')[0], pace: +DRIVER_ARG.split(',')[1] } : (console.error(`--driver=${DRIVER_ARG}: default | ${Object.keys(PRESETS).join(' | ')} | <skill>,<pace>`), process.exit(2))
 const DRV = DRIVER ? driverOf(DRIVER) : null
 const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
-const NEEDS = has('needs')
+const NEEDS = has('needs'), JOBS = has('jobs')   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
@@ -119,13 +120,13 @@ const othersWin = () => execFileSync('powershell.exe', ['-NoProfile', '-NonInter
 const PAGE = (seed) => String.raw`(async () => {
   ${wheelsOnDeck.toString()}
   const { RANGER_PARAMS: P } = await import('/data/ranger.js')
-  const { createAutopilot, deckOf } = await import('data:text/javascript;base64,${autopilotB64()}')
+  const { createAutopilot, deckOf, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
   const { buildPlaceCapture } = await import('/src/capture.js')
   const { parseWorldSeed } = await import('/src/seed.js')
   const { DAY_PARAMS } = await import('/src/day-params.js')
   const { exitFreecam } = await import('/src/camera.js')
   const { SKY_CYCLE, nightWeight } = await import('/src/sky.js')
-  const SEED = ${seed}, PACE = ${PACE}, DRIVER = ${JSON.stringify(DRIVER)}, NEEDS = ${NEEDS}
+  const SEED = ${seed}, PACE = ${PACE}, DRIVER = ${JSON.stringify(DRIVER)}, NEEDS = ${NEEDS}, JOBS = ${JOBS}
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
   const road = () => window.__roadSys()
@@ -138,7 +139,11 @@ const PAGE = (seed) => String.raw`(async () => {
   AD._start = function () {
     start0.call(this)
     if (!this._ap) return
-    const r = road(), inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
+    const r = road()
+    // FEAT-393 stage 3: a taken job is driven along the game's own route for it (the mission's polyline, the one its map line draws),
+    // as a one-edge route that ends at the drop; the truck is seated on it facing along it, so the nearest point and the way are not in doubt.
+    if (A.jobPoly) { const q = vs.quaternion; this._route = makeRoute([{ points: A.jobPoly }], () => 0.5, { x: vs.position.x, z: vs.position.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } }) }
+    const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
     this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, ...(DRIVER ?? { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
   }
@@ -150,7 +155,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (NEEDS) return   // FEAT-393 stage 2: nothing held full, nothing granted: the chores below answer them
     const d = window.__day(); d._energyH = E0; d._fedUntilH = d.clockH() + 4
     if (vs.fuel) { vs.fuel.gal = P.fuelTankGal; vs.fuel.dry = false }
-    if (window.__econ && window.__econ.money < 1e5) window.__econ.money = 1e5
+    if (window.__econ && !JOBS && window.__econ.money < 1e5) window.__econ.money = 1e5
   }
   // The truck as the run started it: what a tow to the shop gives back (the bench's restore, BUG-240's lesson).
   const cond0 = { ...D.condition }, kit0 = Object.fromEntries(['flat', 'toeOffsetDeg', 'camberOffsetDeg'].map(f => [f, D[f] && [...D[f]]]))
@@ -210,7 +215,7 @@ const PAGE = (seed) => String.raw`(async () => {
     reseatTimes = reseatTimes.filter(x => t - x < 300000)
     const disabled = document.getElementById('stranded-hint')?.style.opacity === '1' || /roof|side|seized|flat|start|fuel/.test(why) || reseatTimes.length >= 3
     let action = 'reseat', fail = null
-    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; restore(); await nearestRoad() } }   // A6: the tow seats the truck in the shop's lot, which has a building in it; the nearest road is the driveway's mouth
+    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; restore(); A.towed = !!A.job; A.jobPoly = null; await nearestRoad() } }   // A6: the tow seats the truck in the shop's lot, which has a building in it; the nearest road is the driveway's mouth
     if (action !== 'tow') {
       A.mode = 'reseat'
       // §4.4: at a dead end resume(40) clamps at the route's end and seats the truck back at it (three reseats = a tow). Grow the
@@ -234,7 +239,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // and everything after is the player's: the brake (Space), F held at the pump, the shop's rows and checkout, the inventory's
   // use button, the camp card (Z, cp-truck, cp-sleep, the slider, cp-sleep-go). A UI that will not answer is a chore failure.
   const NP = NEEDS ? await import('/test/lib/autoplay-needs.mjs') : null
-  const ITEMS = NEEDS ? (await import('/data/items.js')).ITEMS : null
+  const ITEMS = NEEDS || JOBS ? (await import('/data/items.js')).ITEMS : null
   const inv = window.__inv, econ = window.__econ
   A.nd = []; A.ch = []
   let choreAfter = 0, nBlocked = 0
@@ -287,6 +292,7 @@ const PAGE = (seed) => String.raw`(async () => {
     await seatAt(c)
     const open = () => document.getElementById('svc-screen').checkVisibility()
     if (!await park(open)) return 'parking opened no shop'
+    document.querySelector('#svc-screen [data-act=shop]')?.click(); await wait(300)   // FEAT-394: a shop with offers up opens on the Shop / Jobs chooser
     document.querySelector('#svc-screen [data-tab=shop]')?.click(); await wait(300)
     const eats = Object.values(ITEMS).filter(it => it.use === 'eat' && it.satiety >= 3)
     const rows = () => [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].map(r => { const it = eats.find(e => r.textContent.includes(e.name)); const price = +(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 0); return it && price > 0 ? { r, it, price } : null }).filter(Boolean)
@@ -333,21 +339,115 @@ const PAGE = (seed) => String.raw`(async () => {
   const chore = async kind => {
     const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
     let why = null
+    const pose = A.job ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
     try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep }[kind]() } catch (e) { why = 'threw: ' + e.message }
     A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t })
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
     if (vs.parked) key(' ', 'Space')
+    if (pose) { await window.__teleport(pose.x, pose.z, pose.h); await wait(1500) }
     await resume()
   }
   // The needs at 0.1 Hz (10 s of wall) for the recorder, and the plan at 1 Hz while driving.
   const needsTick = (n) => {
     if (n % 100 === 0) { const d = window.__day(), s = needState(); A.nd.push({ t: Date.now(), money: +econ.money.toFixed(2), gal: +vs.fuel.gal.toFixed(2), tank: P.fuelTankGal, fedLeftH: +s.fedLeftH.toFixed(2), energyH: +s.energyH.toFixed(2), clockH: +d.clockH().toFixed(2) }) }
-    if (n % 10 !== 3 || A.mode !== 'drive' || !AD.on || A.ended || Date.now() < choreAfter) return
+    if (!NEEDS || n % 10 !== 3 || A.mode !== 'drive' || !AD.on || A.ended || Date.now() < choreAfter) return
     const s = needState(), k = NP.needPlan(s)
     if (k) chore(k)
     else if (NP.needBlocked(s)) A.blocked.push(NP.needBlocked(s))
   }
   A.blocked = []
+
+  // FEAT-393 stage 3 (--jobs): the board's deliveries, through the UI a player uses. Like a chore, the way TO the giver is travel-free
+  // (a finding: the Driving AI has no destination, so the truck is seated at the giver's pad as a tow would, then the brake opens the
+  // card: the shop's Shop / Jobs chooser (FEAT-394) → Jobs, or the offers directly). Everything after is driven for real: the offer is
+  // read card by card (mp-next), the pick accepted (mp-accept), the truck driven along the mission's own polyline until the game's arrival
+  // test settles it, the result card continued (mp-accept, 'continue'). Plain deliveries only (src/../test/lib/autoplay-jobs.mjs JOB).
+  const JB = JOBS ? await import('/test/lib/autoplay-jobs.mjs') : null
+  A.jb = []; A.job = null; A.jobPoly = null
+  let jobAfter = 0
+  const vis = id => !!document.getElementById(id)?.checkVisibility()
+  const MS = () => window.__mission()
+  const givers = () => { const b = window.__cargo().board, now = window.__day().clockH()
+    return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && b.offers(q.id, now).some(o => JB.JOB.families.includes(b.spec(o)?.family))) }
+  const card = () => { const m = MS(), mi = m.mission, sp = m.offer && window.__cargo().board.spec(m.offer), t = document.getElementById('mp-body').textContent
+    const pay = /Pays\s*\$([\d,.]+)\s*[–-]\s*\$([\d,.]+)/.exec(t), num = x => +x.replace(/,/g, '')
+    return { id: m.offer?.id, family: sp?.family, fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
+  const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
+  const takeJob = async () => {   // → { why, took }
+    const q = nearest(givers())
+    if (!q) { A.jb.push({ k: 'read', found: false }); return { why: null } }
+    await seatAt(q)
+    if (!await park(() => vis('svc-screen') || vis('mp-accept'))) return { why: 'parking at ' + q.type + ' opened no card' }
+    if (vis('svc-screen')) { document.querySelector('#svc-screen [data-act=jobs]')?.click(); await cu(() => vis('mp-accept'), 3000) }
+    const m = MS()
+    if (!vis('mp-accept') || m.state !== 'offer') { await closeCards(); return { why: 'no offers card at ' + q.type } }
+    const cands = [], n = m.offers.length
+    for (let i = 0; i < n && m.state === 'offer'; i++) { cands.push(card()); document.getElementById('mp-next').click(); await wait(250) }
+    const pick = JB.pickJob(cands)
+    A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })
+    if (!pick) { await closeCards(); return { why: null } }
+    for (let i = 0; i <= m.offers.length && m.offer?.id !== pick.id; i++) { document.getElementById('mp-next').click(); await wait(250) }
+    const acc = document.getElementById('mp-accept')
+    if (m.offer?.id !== pick.id || acc.disabled) { await closeCards(); return { why: 'the pick would not take (' + (acc.disabled ? 'accept disabled' : 'card lost') + ')' } }
+    const money0 = econ.money
+    acc.click()
+    if (!await cu(() => m.isOnJob(), 3000)) { await closeCards(); return { why: 'accept did not start the job' } }
+    const mi = m.mission, poly = (m.markers()?.poly ?? mi.poly ?? []).map(p => ({ x: p.x, y: p.y ?? 0, z: p.z }))
+    if (poly.length < 2) return { why: 'the job has no route line', took: pick }
+    A.job = { id: pick.id, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
+    A.jb.push({ k: 'take', t: Date.now(), id: pick.id, family: pick.family, poi: q.type, km: +pick.km.toFixed(2), parS: Math.round(pick.parS ?? 0), payBase: pick.payBase, payMax: pick.payMax,
+      thresholds: mi.terms?.thresholds ?? null, tier: mi.terms?.payTier ?? null, dueH: mi.dueH ?? null, clockH: +window.__day().clockH().toFixed(2), money0 })
+    // Seated on the route's start facing along it, brake off; the Driving AI then drives the polyline (the _start override above).
+    let k = 1; while (k < poly.length - 1 && Math.hypot(poly[k].x - poly[0].x, poly[k].z - poly[0].z) < 8) k++
+    A.jobPoly = poly
+    await window.__teleport(poly[0].x, poly[0].z, Math.atan2(-(poly[k].x - poly[0].x), -(poly[k].z - poly[0].z))); await wait(1500)
+    return { why: null, took: pick }
+  }
+  const startJob = async () => {
+    const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
+    let r
+    try { r = await takeJob() } catch (e) { r = { why: 'threw: ' + e.message } }
+    if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
+    if (r.why && A.job) A.job = null, A.jobPoly = null
+    jobAfter = Date.now() + (A.job ? 0 : JB.JOB.retryAfterS * 1000)
+    if (vs.parked) key(' ', 'Space')
+    await resume()
+  }
+  // A job in hand, once a second: settled (the result card), expired (parked, signed off), gone, or too long (abandoned: two clicks).
+  const endJob = async why => {   // why null = delivered
+    const t = Date.now(), j = A.job, m = MS(); A.mode = 'chore'; AD.setOn(false); await wait(300)
+    try {
+      if (!why) { const r = m.result ?? {}; A.jb.push({ k: 'done', t, id: j.id, grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? j.parS ?? 0), payout: r.payout ?? 0, tip: r.tip ?? 0, points: r.points ?? 0, money1: +econ.money.toFixed(2) }) }
+      else {
+        A.jb.push({ k: 'fail', t, id: j.id, why })
+        if (m.state !== 'done') {
+          await halt(); await park(() => vs.parked)
+          const b = document.getElementById('job-cancel'); b.click(); await wait(300)
+          if (!m.expired && m.state !== 'done') { b.click() }   // abandon: the first click arms, the second confirms (an expired job is one click)
+          await cu(() => m.state === 'done', 3000)
+        }
+      }
+      if (m.state === 'done' && vis('mp-accept')) { document.getElementById('mp-accept').click(); await wait(500) }   // 'continue'
+    } catch (e) { A.jb.push({ k: 'fail', t, id: j.id, why: 'endJob threw: ' + e.message }) }
+    A.job = null; A.jobPoly = null; jobAfter = Date.now() + 5000
+    if (vs.parked) key(' ', 'Space')
+    await resume()
+  }
+  const jobTick = n => {
+    if (A.mode !== 'drive' || A.ended || n % 10 !== 7) return
+    const m = MS()
+    if (A.job) {
+      if (A.towed) { A.towed = false; endJob('towed') }
+      else if (m.state === 'done') endJob(m.result?.expired ? 'expired' : m.result?.abandoned ? 'abandoned' : null)
+      else if (m.mission?.expired) endJob('expired')
+      else if (!m.isOnJob()) { A.job = null; A.jobPoly = null; A.jb.push({ k: 'fail', t: Date.now(), id: null, why: 'job gone (state ' + m.state + ')' }) }
+      else if (Date.now() - A.job.t0 > 25 * 60000) endJob('abandoned: no arrival in 25 min')
+      return
+    }
+    if (!AD.on || Date.now() < jobAfter || Date.now() < choreAfter) return
+    if (NEEDS) { const s = needState(); if (NP.needPlan(s)) return }   // a due need goes first
+    startJob()
+  }
 
   // The run log's events (not its 1 s route lines) as they are written: damage, tows, resets, the run's end.
   const ev0 = RL.event
@@ -428,7 +528,8 @@ const PAGE = (seed) => String.raw`(async () => {
   let n = 0
   const timer = setInterval(() => {
     if (++n % 10 === 0) { needs(); if (A.mode === 'drive') tidy() }
-    if (NEEDS) needsTick(n)
+    if (NEEDS || JOBS) needsTick(n)
+    if (JOBS) jobTick(n)
     const p = vs.position, q = vs.quaternion, v = vs.velocity
     const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), fl = Math.hypot(fx, fz) || 1
     const fy = 2 * (q.w * q.x - q.y * q.z)
@@ -470,8 +571,8 @@ const PAGE = (seed) => String.raw`(async () => {
       hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, prog: x.prog, ev: x.ev, top: x.top })),   // t: the hitch's own wall time
       heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
       tris: ri?.triangles, calls: ri?.calls }
-    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
-    A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []
+    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, jb: A.jb, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
+    A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []; A.jb = []
     return o
   }
   // Recorder 7: the freecam 30 m behind the place along the truck's heading there and 12 m up, looking at it; unlook() gives
@@ -537,6 +638,7 @@ async function world (seed, seconds) {
   }
   const emit = e => pending.push(e)
   rec = createRecorders({ emit })
+  const jobsRec = createJobsRec({ emit })   // FEAT-393 stage 3: only fed under --jobs
   const needsRec = createNeedsRec({ emit })   // FEAT-393 stage 2: only fed under --needs
   const status = { tows: 0, reseats: 0, ended: 0, hung: 0 }
   // A boot that fails (the CDP socket dropped — the machine slept —, the renderer crashed, the page hung, Chrome would not
@@ -575,6 +677,7 @@ async function world (seed, seconds) {
         for (const l of lines) needsRec.logLine(l)
         for (const c of d.ch ?? []) needsRec.chore(c)
         for (const k of d.bl ?? []) needsRec.noteBlocked(k)
+        for (const j of d.jb ?? []) { const { k, ...x } = j; if (k === 'read') jobsRec.read(x.found, x.takeable); else jobsRec[k === 'take' ? 'take' : k === 'done' ? 'done' : 'fail'](x) }
         rec.feed(d.s, lines)   // samples and run-log lines in the order they happened (§4.1)
         for (const s of d.s) if (watch(s.t, s.rs)) frozen = true
         // FEAT-393: each closed stretch is priced by par from the route's own points (the page keeps them; null = the route changed since)
@@ -648,7 +751,8 @@ async function world (seed, seconds) {
   const r = rec.summary()
   const by = {}; for (const e of evLines) by[`${e.rec}.${e.kind}`] = (by[`${e.rec}.${e.kind}`] ?? 0) + 1
   const sum = { ...meta, driver: DRIVER ? { name: DRIVER_ARG, ...DRIVER } : { name: 'pace', pace: PACE }, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
-    ...(NEEDS ? { needs: needsRec.summary() } : {}),
+    ...(NEEDS || JOBS ? { needs: needsRec.summary() } : {}),
+    ...(JOBS ? { jobs: jobsRec.summary() } : {}),
     events: by, worldDamage: evLines.filter(e => e.rec === 'damage' && e.world).length,
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
@@ -656,6 +760,7 @@ async function world (seed, seconds) {
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
   artboard(dir, seed, evLines)
   console.log(`   pace (share of driving time held by): ${Object.entries(r.pace ?? {}).map(([k, v]) => `${k} ${v} %`).join(' · ')} · surprises ${r.surprises.unfair} unfair of ${r.surprises.assessed}, worst ${r.surprises.worstG} g`)
+  if (JOBS) { const j = jobsRec.summary(), n = needsRec.summary(); console.log(`   jobs: ${j.delivered} delivered of ${j.taken} taken (${j.failed} failed ${JSON.stringify(j.failWhy)}) · $${j.payout} over ${j.km} km · ranks ${JSON.stringify(j.grades)} · median time/par ${j.medianRatio} · board read ${j.board.reads}x (${j.board.empty} empty, ${j.board.nothingTakeable} nothing takeable) · money $${n.money.start} -> $${n.money.end} (min $${n.money.min})`) }
   console.log(`world ${seed} done: ${r.km} km at ${r.meanKmh} km/h (driving) · ${sum.tows} tows, ${sum.reseats} reseats, ${sum.ended} run ends · ${evLines.length} events (${sum.worldDamage} world-signal damage) · ${sum.perf.fps} fps, p99 ${sum.perf.p99} ms, ${sum.perf.hitch100} hitches ≥ 100 ms`)
   return sum
 }
