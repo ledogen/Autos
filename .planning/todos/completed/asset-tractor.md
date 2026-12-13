@@ -1,7 +1,7 @@
 ---
 id: ASSET-67
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-10-06
 relates: FEAT-96 (the farm POI — source of produce freight), ASSET-15 (the produce stall, the farm's
@@ -19,7 +19,7 @@ when the owner says the `.glb` ships; placing it in the farm yard is FEAT-71/FEA
 ## Summary
 A small, old utility tractor with no cab: red paint, big rear wheels with chevron lugs, small ribbed fronts, an
 exhaust stack, a pan seat on a sprung post. Built to McCormick International B-250/B-275 numbers.
-`assets/models/tractor.glb`, 3560 tris, 4 flat materials, no textures.
+`assets/models/tractor.glb`, 2656 tris (trimmed from 3560 on 12-12), 4 flat materials, no textures.
 
 ## Description
 
@@ -31,7 +31,7 @@ exhaust stack, a seat on a sprung post. It should read as a working farm machine
 
 | Field | Value |
 |---|---|
-| Tri budget | ticket ≤600; **built 3560** (owner's 2026-10-09 ~1000 floor and ART-STYLE's vehicle row 1200–4000 are newer; see Decisions) |
+| Tri budget | ticket ≤600; **built 2656** (was 3560) (owner's 2026-10-09 ~1000 floor and ART-STYLE's vehicle row 1200–4000 are newer; see Decisions) |
 | Materials | flat colours per ART-STYLE.md, faceted; desaturated nature, saturated man-made |
 | Real size | ~3.2 × 1.6 m footprint, ~2.0 m tall (no cab) — **built 3.08 × 1.63 m, 2.00 m to the stack top** |
 | Origin | base-seated, centred on the footprint |
@@ -73,7 +73,7 @@ exhaust stack, a seat on a sprung post. It should read as a working farm machine
   ticket's ≤600, so the build follows it; the budget question is on the art board.
 
 ## Open questions
-- Accept 3560 tris, or trim toward ~2500 (plain rear tyres, fewer sides)? On the art board.
+- ANSWERED 12-12 (trim toward 2500): trimmed to 2656, on the art board for look sign-off.
 
 ## Links
 Art board: `.planning/dives/ASSET-67-tractor.html` (images `ASSET-67-tractor-*.jpg` beside it).
@@ -86,3 +86,5 @@ Art board: `.planning/dives/ASSET-67-tractor.html` (images `ASSET-67-tractor-*.j
   passes vs the references, the Ranger and the barn. 3560 tris, 0 inverted rays, 3.08 × 1.63 × 2.00 m. Load check
   (node GLTFLoader.parse) PASS. Not placed in the world (FEAT-71/96). Art board committed for the owner's look.
 - 2026-12-12: owner art board (12-12): look and scale "ships as is"; budget "trim toward 2500": "the lugs should be 14 per side, so 28 rectangular prisms per tire, so approximately 50 rectangular prisms total. 50* 12 (tris per rect prism) should only be about 600 tris for lugs. should be able to get this to 2500 easy". Queued for a trim pass.
+- 2026-12-12 (lane a67, branch land/asset-67-trim): trim pass per the owner's note. 3560 to 2656 tris: lugs kept at 14 per side, hidden lug/rim/disc faces dropped, fronts one-groove ribbed 10 sides, rears 14 sides, fenders/louvres/hubs/seat/wheel cheaper. Size, origin, forward, material names unchanged; load check (node GLTFLoader.parse) OK, Blender normals probe 0 inverted, second export byte-identical. Board has before/after (section 0); owed card asset67-look-v2.
+- 2026-12-13: CLOSED: the owner's board answered "ships as is" (look, scale, budget 2656 accepted); the .glb landed on main (a2996cbb). Placement stays with its role's placement ticket.

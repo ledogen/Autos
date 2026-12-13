@@ -17,7 +17,7 @@ Base-seated (the rear lugs touch z = 0), centred on the footprint's bounding box
 
 TRI BUDGET.  The ticket says <= 600; the owner's 2026-10-09 quality floor ("a thousand triangles minimum
 unless you can really justifiably sell the idea with much fewer") and ART-STYLE's vehicle row
-(1200-4000) are newer and win.  Budget 3600 (one per farm, never scattered).  The tyres are ~40% of it:
+(1200-4000) are newer and win.  Budget 2700 after the 12-12 trim pass (owner: "trim toward 2500"; was 3560).  Tyres ~40%:
 the chevron lugs are the silhouette the brief asks for, as geometry.
 
 MATERIALS (names are the runtime API; none recolourable, no palette):
@@ -36,7 +36,7 @@ SRC = os.path.dirname(os.path.abspath(__file__))                         # asset
 OUT_DIR = os.path.dirname(SRC)                                             # this checkout's assets/models
 NAME = "tractor"
 OUT_BLEND = f"{SRC}/{NAME}.blend"
-TRI_BUDGET = 3600
+TRI_BUDGET = 2700
 
 # ---------------------------------------------------------------- params (metres; rear axle at y = 0)
 R_REAR, W_REAR, RIM_REAR = 0.63, 0.29, 0.356   # 11-28: radius over the lugs, width, 28 in rim
@@ -46,7 +46,7 @@ TRACK_REAR = 1.30
 R_FRONT, W_FRONT, RIM_FRONT = 0.36, 0.15, 0.205  # 6.00-16
 TRACK_FRONT = 1.25
 WHEELBASE = 1.85
-SEG_REAR, SEG_FRONT = 16, 12                    # sides round a tyre
+SEG_REAR, SEG_FRONT = 14, 10                    # sides round a tyre
 
 HOOD_HW, HOOD_TOP, HOOD_BOT, HOOD_C = 0.28, 1.25, 0.90, 0.07   # hood half-width, top, skirt, corner
 HOOD_Y = (0.62, 2.06)
@@ -172,16 +172,15 @@ def rear_tyre(w):
                     uu = u if sa > 0 else 1 - u           # keep the corner order right-handed on the -a half
                     t = t0 + v * LUG_SWEEP + (2 * uu - 1) * hw
                     a = sa * (a_in + v * (a_out - a_in))
-                    r = R_REAR if wz else (Rc - 0.014 if v == 0 else Rc - 0.045)
+                    r = R_REAR if wz else (Rc - 0.026 if v == 0 else Rc - 0.045)
                     c.append((a, r * math.cos(t), r * math.sin(t)))
             # corner order for hexa: local x = around (t), local y = across (a), local z = radial
-            hexa(w, c, "TractorTyre", skip=("-z",))
+            hexa(w, c, "TractorTyre", skip=("-z", "-y"))
 
 
 def front_tyre(w):
     w2, R = W_FRONT / 2, R_FRONT
-    prof = [(-w2 + 0.02, RIM_FRONT), (-w2, R - 0.045), (-w2 + 0.02, R), (-0.028, R), (-0.022, R - 0.012),
-            (-0.016, R), (0.016, R), (0.022, R - 0.012), (0.028, R), (w2 - 0.02, R), (w2, R - 0.045), (w2 - 0.02, RIM_FRONT)]
+    prof = [(-w2 + 0.02, RIM_FRONT), (-w2, R - 0.045), (-w2 + 0.02, R), (-0.025, R), (0.0, R - 0.012), (0.025, R), (w2 - 0.02, R), (w2, R - 0.045), (w2 - 0.02, RIM_FRONT)]
     revolve(w, prof, SEG_FRONT, "TractorTyre")
 
 
@@ -189,12 +188,11 @@ def rim(w, r_rim, width, n, disc_a, hub_r, hub_out, hub_n):
     """Light rim band (outer face, bore, inner face), red centre disc both faces, red hub + boss."""
     a0, a1 = -width / 2 + 0.02, width / 2 - 0.02
     rb = r_rim - 0.06
-    revolve(w, [(a1, r_rim + 0.015), (a1, rb), (a0, rb), (a0, r_rim + 0.015)], n, "TractorRim")
+    revolve(w, [(a1, r_rim + 0.015), (a1, rb), (a0, rb)], n, "TractorRim")   # no inboard face: nobody sees it
     revolve(w, [(disc_a + 0.006, rb + 0.01), (disc_a + 0.006, hub_r * 0.9)], n, "TractorPaint")
-    revolve(w, [(disc_a - 0.006, hub_r * 0.9), (disc_a - 0.006, rb + 0.01)], n, "TractorPaint")
     # hub + centre boss as ONE stepped revolve: a separate boss would cover the hub face's centre and
     # fool fix_normals' probe into flipping it (memory: model quality floor, the open-bottom-box case)
-    hub = [(disc_a - 0.03, 0.0), (disc_a - 0.03, hub_r), (hub_out, hub_r), (hub_out, hub_r * 0.45), (hub_out + 0.04, hub_r * 0.45), (hub_out + 0.04, 0.0)]
+    hub = [(disc_a - 0.03, hub_r), (hub_out, hub_r), (hub_out, hub_r * 0.45), (hub_out + 0.04, hub_r * 0.45), (hub_out + 0.04, 0.0)]
     revolve(w, hub, hub_n, "TractorPaint")
 
 
@@ -202,10 +200,10 @@ def wheels(b):
     for sx in (1, -1):
         M = Matrix.Diagonal((sx, 1, 1, 1))
         w = W(b, M @ Matrix.Translation((TRACK_REAR / 2, 0, R_REAR)))
-        rear_tyre(w); rim(w, RIM_REAR, W_REAR, SEG_REAR, -0.02, 0.11, 0.08, 8)
+        rear_tyre(w); rim(w, RIM_REAR, W_REAR, SEG_REAR, -0.02, 0.11, 0.08, 6)
         fender(w)
         w = W(b, M @ Matrix.Translation((TRACK_FRONT / 2, WHEELBASE, R_FRONT)))
-        front_tyre(w); rim(w, RIM_FRONT, W_FRONT, SEG_FRONT, 0.0, 0.07, 0.06, 6)
+        front_tyre(w); rim(w, RIM_FRONT, W_FRONT, SEG_FRONT, 0.0, 0.07, 0.06, 5)
 
 
 def fender(w):
@@ -215,7 +213,7 @@ def fender(w):
     top = [(a0, R - lip), (a0 + 0.035, R), (a1 - 0.035, R), (a1, R - lip)]
     under = [(a1 - t, R - lip), (a1 - 0.035, R - t), (a0 + 0.035, R - t), (a0 + t, R - lip)]
     prof = top + under + top[:1]
-    ts = revolve(w, prof, 10, "TractorPaint", th=FENDER_TH)
+    ts = revolve(w, prof, 7, "TractorPaint", th=FENDER_TH)
     P = lambda a, r, th: (a, r * math.cos(th), r * math.sin(th))
     for th, rev in ((ts[0], True), (ts[-1], False)):
         for k in range(3):
@@ -243,8 +241,8 @@ def body(b):
     extrude_y(w, rounded_box_profile(HOOD_HW + 0.012, GRILLE_BOT, HOOD_TOP + 0.012, HOOD_C), gy0, gy1, P)
     # grille: dark panel proud of the shell, red louvres, the centre strip
     box(w, (-0.22, gy1, 0.58), (0.22, gy1 + 0.004, 1.17), I, skip=("-y",))
-    for k in range(9):
-        z = 0.61 + k * 0.063
+    for k in range(6):
+        z = 0.61 + k * 0.1
         hexa(w, [(-0.21, gy1, z), (0.21, gy1, z), (0.21, gy1 + 0.022, z - 0.012), (-0.21, gy1 + 0.022, z - 0.012),
                  (-0.21, gy1, z + 0.028), (0.21, gy1, z + 0.028), (0.21, gy1 + 0.022, z + 0.012), (-0.21, gy1 + 0.022, z + 0.012)],
              P, skip=("-y",))
@@ -259,9 +257,9 @@ def body(b):
         s = W(b, sm)
         box(s, (0.51, WHEELBASE - 0.04, 0.31), (0.57, WHEELBASE + 0.04, 0.52), P)                 # kingpin
         prism(s, (0.57, WHEELBASE, R_FRONT), (TRACK_FRONT / 2 - 0.03, WHEELBASE, R_FRONT), 0.03, 6, P, caps=(False, False))
-        prism(s, (0.26, 0.0, R_REAR), (TRACK_REAR / 2 - 0.05, 0.0, R_REAR), 0.085, 8, P, caps=(False, False))   # axle trumpet
+        prism(s, (0.26, 0.0, R_REAR), (TRACK_REAR / 2 - 0.05, 0.0, R_REAR), 0.085, 6, P, caps=(False, False))   # axle trumpet
         box(s, (0.22, 0.34, 0.50), (0.50, 0.80, 0.53), I)                                          # footplate
-        prism(s, (0.33, 2.03, 0.98), (0.33, 2.17, 0.98), 0.085, 10, P, cap_mat="TractorRim")       # headlamp
+        prism(s, (0.33, 2.03, 0.98), (0.33, 2.17, 0.98), 0.085, 8, P, cap_mat="TractorRim")       # headlamp
         box(s, (0.27, 2.06, 0.95), (0.29, 2.10, 1.01), P, skip=("-x",))                            # lamp bracket
         prism(s, (0.22, -0.15, 0.48), (0.32, -0.72, 0.40), 0.03, 4, P, phase=math.pi / 4)          # lower link
     # engine ancillaries (the exposed block): manifold, starter, injector pump, oil filter
@@ -288,7 +286,7 @@ def body(b):
 def seat(w):
     """Pressed-steel pan on a coil-sprung post: a closed dish, back raised."""
     cx, cy, z = SEAT
-    n, hx, hy = 12, 0.23, 0.20
+    n, hx, hy = 10, 0.23, 0.20
     ang = [2 * math.pi * k / n for k in range(n)]
     def ringp(s, zfn):
         return [(cx + s * hx * math.cos(a), cy + s * hy * math.sin(a), zfn(math.sin(a))) for a in ang]
@@ -313,16 +311,16 @@ def steering(w):
     c, nrm, R = Vector(WHEEL_C), Vector(WHEEL_N).normalized(), WHEEL_R
     prism(w, c - nrm * 0.50, c + nrm * 0.02, 0.025, 6, "TractorIron")
     u = Vector((1, 0, 0)); v = nrm.cross(u)
-    n, tr = 12, 0.016
+    n, tr = 10, 0.016
     secs = []
     for k in range(n):
         a = 2 * math.pi * k / n
         rad = u * math.cos(a) + v * math.sin(a)
-        secs.append([c + rad * (R + tr * math.cos(b)) + nrm * (tr * math.sin(b)) for b in (0, math.pi / 2, math.pi, 1.5 * math.pi)])
+        secs.append([c + rad * (R + tr * math.cos(b)) + nrm * (tr * math.sin(b)) for b in (0, 2.0944, 4.1888)])
     for k in range(n):
         A, B = secs[k], secs[(k + 1) % n]
-        for i in range(4):
-            j = (i + 1) % 4
+        for i in range(3):
+            j = (i + 1) % 3
             w.face([A[i], B[i], B[j], A[j]], "TractorIron")
     for k in range(3):
         a = 2 * math.pi * k / 3 + math.pi / 2
