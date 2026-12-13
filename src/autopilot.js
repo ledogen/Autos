@@ -46,7 +46,6 @@ const hyp = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x
 const G = 9.81, DEG = Math.PI / 180
-const EXP = globalThis.process?.env ?? {}   // TEMP experiment knobs (removed before landing)
 const GRID = 8      // m — the plan's station spacing (a fixed grid of the route's arc)
 const JOIN_M = 6           // m — edge ends this close are one junction (road.js's node weld is tighter)
 const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switchback back the way it came: not taken
@@ -63,9 +62,9 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
- *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.65 μ (0.52 g, ~80 % of the
- *                  truck's skidpad 0.65 g: at 0.71 μ a touge on its racing line spun at a junction, FEAT-388); a sloppy
- *                  one goes to 0.53 μ (1.25)
+ *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.78 μ (0.62 g, ~95 % of the
+ *                  truck's skidpad 0.65 g; DEC-699: 0.71 μ until the tank slapper was damped, then 18 km of touge on six
+ *                  random worlds at 0.78 μ ran with no spin and no intervention); a sloppy one goes to 0.53 μ (1.25)
  *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner budget (kLat,
  *  a share of μ·g) × K², so every corner speed √(aLat·R) goes × K; the braking budget × K^2.3 (touge 0.89 μ = 7.0 m/s²,
  *  the truck's measured stop, near its full pedal's 7.7; grandma 0.19 μ); the throttle's rise 1.5 /s × K²; the brake pedal to the one that brakes 1.5·K² × its braking budget (only a low
@@ -78,7 +77,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
  *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: +(EXP.X_LATMAX ?? 1.7) }    // FEAT-386 'good'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85 }    // FEAT-386 'good'
 const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
@@ -92,7 +91,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, P = clamp(pace, 0, 1), K = 0.7 + 0.75 * P, D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** +(EXP.X_BEXP ?? 2.3), sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x, band: clamp((P - 0.6) / 0.3, 0, 1) * (1 - x) })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** 2.3, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x, band: clamp((P - 0.6) / 0.3, 0, 1) * (1 - x) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
@@ -534,7 +533,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const ap = {
     get idx () { return idx }, get dist () { return dist }, get detouring () { return !!detour },
     get state () { return state }, get trouble () { return trouble }, get lat () { return lat }, get offset () { return offNow }, get vT () { return vTlast },
-    dbg: null, _vs: null, get _line () { return { ss: Array.from(ss), sd: Array.from(sd), lo: Array.from(lo), hi: Array.from(hi), mob: Array.from(mob) } },
+    dbg: null, _vs: null,
     /** Meters off the route's line to drive, + = right of travel. With keepRight it is a quarter of the deck; the bench
      *  sets it (PERF-42 rides the road edge with it). */
     lane: keepRight && halfW >= 4 ? halfW / 2 : 0,
