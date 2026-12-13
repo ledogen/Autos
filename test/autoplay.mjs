@@ -165,7 +165,13 @@ const PAGE = (seed) => String.raw`(async () => {
     D.publish()
   }
   const key = (k, code) => { for (const t of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(t, { key: k, code, bubbles: true, cancelable: true })) }
+  // A key HELD for a frame: the game reads Space (the brake) as a level sampled once per physics step, so key()'s keydown+keyup in
+  // one task never registers (FEAT-393: park()'s Space was a dud; only the teleport's latch ever parked). Z / Tab are events: key() is enough.
+  const tap = async (k, code, ms = 120) => { document.dispatchEvent(new KeyboardEvent('keydown', { key: k, code, bubbles: true, cancelable: true })); await wait(ms); document.dispatchEvent(new KeyboardEvent('keyup', { key: k, code, bubbles: true, cancelable: true })) }
   const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' }
+  // What is up, for a failed chore's event (the next run reads why a key did nothing): menus, cards, the tent, the job state, speed, brake.
+  const ui = () => ({ menus: window.__openMenus?.() ?? [], cards: ['camp-row', 'camp-panel', 'mission-panel', 'svc-screen', 'inv-screen', 'dmg-screen', 'recovery-card', 'dialogue-panel', 'tut-card', 'pause-menu'].filter(shown),
+    tentOn: !!document.getElementById('camp-icon')?.classList.contains('on'), mission: window.__mission?.().state ?? null, v: +Math.hypot(vs.velocity.x, vs.velocity.z).toFixed(2), parked: !!vs.parked })
   const until = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100) } return false }
   // Dialogues close with Enter; a screen the game opened on its own (the shop on a tow's arrival, a pump) with Escape.
   const tidy = () => {
@@ -251,7 +257,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const seatAt = async q => { const s = window.__towSeat(q); await window.__teleport(s.x, s.z, s.heading); await wait(1500) }
   const halt = async () => { await window.__teleport(vs.position.x, vs.position.z, heading()); await wait(1500) }   // a re-seat on the spot: the speed goes
   // Space until the UI that parking opens is up (a teleport seats the brake latched: one press lets go, the next parks).
-  const park = async ok => { for (let i = 0; i < 3 && !ok(); i++) { if (vs.parked && i) { key(' ', 'Space'); await wait(500) } if (!vs.parked) key(' ', 'Space'); if (await cu(ok, 3000)) break } return ok() }
+  const park = async ok => { for (let i = 0; i < 3 && !ok(); i++) { if (vs.parked && i) { await tap(' ', 'Space'); await wait(500) } if (!vs.parked) await tap(' ', 'Space'); if (await cu(ok, 3000)) break } return ok() }
   const pumpOpen = () => (window.__openMenus?.() ?? []).includes('pump')
   const chFuel = async () => {
     const c = nearest(window.__poi().list().filter(q => q.pumpZones?.length && !q.hidden))
@@ -263,15 +269,17 @@ const PAGE = (seed) => String.raw`(async () => {
     let last = g0, still = 0
     for (let i = 0; i < 600 && still < 12 && vs.fuel.gal < P.fuelTankGal - 0.02; i++) { await cu(() => false, 250); still = vs.fuel.gal > last + 1e-4 ? 0 : still + 1; last = vs.fuel.gal }
     f('keyup'); await wait(300)
-    key(' ', 'Space')   // the brake off pays
+    await tap(' ', 'Space')   // the brake off pays
     await cu(() => !pumpOpen(), 3000)
     return vs.fuel.gal > g0 + 0.5 ? null : 'F pumped nothing (' + (vs.fuel.gal - g0).toFixed(2) + ' gal)'
   }
   const eatBag = async () => {   // the inventory (Tab), a slot, its use button, until the hold is up or the bag has nothing that fits under the cap
     const d = window.__day(), cap = DAY_PARAMS.satietyCapH
     let ate = 0
-    key('Tab', 'Tab')
-    if (!await cu(() => document.getElementById('inv-screen').classList.contains('open'), 3000)) return 'Tab opened no inventory'
+    // The inventory refuses while a pump / shop / offer card owns the brake (damageScreen.blocked, a 10 Hz poll: right after a shop closes it is
+    // still set) and moving costs nothing (FEAT-350: it opens at speed). So: close what the harness opened, press Tab again until it is up.
+    const invOpen = () => document.getElementById('inv-screen').classList.contains('open')
+    if (!await NP.pressUntil(() => { if (!invOpen()) { tidy(); key('Tab', 'Tab') } }, invOpen, { tries: 6, gapMs: 700 }, wait)) return 'Tab opened no inventory'
     for (let k = 0; k < 6; k++) {
       const f = foods().find(x => d.fedLeftH() + x.sat <= cap) ?? (ate ? null : foods().at(-1))   // the smallest one when none fits and nothing was eaten
       if (!f || d.fedLeftH() > cap - 2) break
@@ -320,9 +328,12 @@ const PAGE = (seed) => String.raw`(async () => {
     if (!nr?.point) return 'no road to pull off'
     const t = nr.tangent ?? { x: 0, z: -1 }, l = Math.hypot(t.x, t.z) || 1
     await window.__teleport(nr.point.x + t.z / l * 9, nr.point.z - t.x / l * 9, Math.atan2(-t.x, -t.z)); await wait(1500)
-    key('z', 'KeyZ'); await wait(600)
-    const panel = () => shown('camp-panel'), e0 = window.__day().energyH()
-    if (!await park(panel)) return 'parking opened no camp card'
+    // Z is a TOGGLE and only answers while the tent shows (#camp-row, the 10 Hz poll; hidden under a job card, at a POI). So wait for the
+    // tent, arm the hunt only if it is not already on, and if the card did not open take a real pull (brake off, brake on: the rising edge).
+    const panel = () => shown('camp-panel'), e0 = window.__day().energyH(), tent = () => document.getElementById('camp-row')?.style.display === 'flex', on = () => document.getElementById('camp-icon')?.classList.contains('on')
+    if (!await cu(tent, 4000)) return 'no tent (camp row hidden)'
+    if (!on()) key('z', 'KeyZ')
+    if (!await park(panel)) { if (on() && !panel()) key('z', 'KeyZ'); return 'parking opened no camp card' }
     if (document.getElementById('cp-title').textContent === 'camp') { document.getElementById('cp-truck')?.click(); await wait(300) }
     if (!document.getElementById('cp-sleep') || document.getElementById('cp-sleep').style.display === 'none') return 'no sleep button (the card reads: ' + document.getElementById('cp-title').textContent + ')'
     document.getElementById('cp-sleep').click(); await wait(300)
@@ -341,9 +352,9 @@ const PAGE = (seed) => String.raw`(async () => {
     let why = null
     const pose = A.job ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
     try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep }[kind]() } catch (e) { why = 'threw: ' + e.message }
-    A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t })
+    A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined })
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
-    if (vs.parked) key(' ', 'Space')
+    if (vs.parked) await tap(' ', 'Space')
     if (pose) { await window.__teleport(pose.x, pose.z, pose.h); await wait(1500) }
     await resume()
   }
@@ -410,7 +421,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
     if (r.why && A.job) A.job = null, A.jobPoly = null
     jobAfter = Date.now() + (A.job ? 0 : JB.JOB.retryAfterS * 1000)
-    if (vs.parked) key(' ', 'Space')
+    if (vs.parked) await tap(' ', 'Space')
     await resume()
   }
   // A job in hand, once a second: settled (the result card), expired (parked, signed off), gone, or too long (abandoned: two clicks).
@@ -430,7 +441,7 @@ const PAGE = (seed) => String.raw`(async () => {
       if (m.state === 'done' && vis('mp-accept')) { document.getElementById('mp-accept').click(); await wait(500) }   // 'continue'
     } catch (e) { A.jb.push({ k: 'fail', t, id: j.id, why: 'endJob threw: ' + e.message }) }
     A.job = null; A.jobPoly = null; jobAfter = Date.now() + 5000
-    if (vs.parked) key(' ', 'Space')
+    if (vs.parked) await tap(' ', 'Space')
     await resume()
   }
   const jobTick = n => {

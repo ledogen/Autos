@@ -31,6 +31,19 @@ export function needBlocked (s, th = NEED) {
 }
 
 /**
+ * Press until it took: `press()` (a no-op when `ok()` already holds), then poll `ok` for gapMs, up to `tries` presses. For keys that
+ * answer only some of the time (Tab behind a card, a 10 Hz poll): one press and a long wait cannot tell "refused" from "not yet".
+ */
+export async function pressUntil (press, ok, { tries = 5, gapMs = 800 } = {}, wait = ms => new Promise(r => setTimeout(r, ms))) {
+  for (let i = 0; i < tries; i++) {
+    if (ok()) return true
+    press()
+    for (let t = 0; t < gapMs && !ok(); t += 100) await wait(100)
+  }
+  return ok()
+}
+
+/**
  * The needs recorder. Feed it the page's 10 s rows, the run log's lines, and each chore's outcome; summary() reads it back.
  * @param o.emit (event) => void — { t, rec: 'need', kind, … } for each chore and each purchase
  */
@@ -61,7 +74,7 @@ export function createNeedsRec ({ emit = () => {} } = {}) {
   function chore (c) {
     const k = chores[c.kind] ??= { ok: 0, fail: 0, why: {} }
     if (c.ok) k.ok++; else { k.fail++; k.why[c.why] = (k.why[c.why] ?? 0) + 1 }
-    emit({ t: c.t, rec: 'need', kind: `${c.kind}${c.ok ? '' : 'Failed'}`, why: c.why, ms: c.ms, capture: false })
+    emit({ t: c.t, rec: 'need', kind: `${c.kind}${c.ok ? '' : 'Failed'}`, why: c.why, ms: c.ms, ...(c.ui ? { ui: c.ui } : {}), capture: false })
   }
   const noteBlocked = k => { blocked[k] = (blocked[k] ?? 0) + 1 }
   function summary () {
@@ -82,7 +95,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   R.logLine({ e: 'fuel', gal: 10, sale: 30, pricePerGal: 3, real: 1 }); R.logLine({ e: 'fuel', act: 'pourCan', gal: 2 })   // a can pour is not a refuel
   R.logLine({ e: 'eat', satietyH: 8, fedLeftH0: -1, hungry: true, real: 2 }); R.logLine({ e: 'item', act: 'use', id: 'burger' })
   R.logLine({ e: 'sleep', hours: 8, vibe: 'truck', energyH0: 2, energyH1: 14, real: 3 }); R.logLine({ e: 'purchase', spend: 5.5, earn: 0, lines: [{ label: 'Burger' }], real: 4 })
-  R.chore({ t: 5, kind: 'eat', ok: true, ms: 9000 }); R.chore({ t: 6, kind: 'fuel', ok: false, why: 'no pump', ms: 100 }); R.noteBlocked('eat')
+  R.chore({ t: 5, kind: 'eat', ok: true, ms: 9000 }); R.chore({ t: 6, kind: 'fuel', ok: false, why: 'no pump', ms: 100, ui: { cards: ['pump'] } }); R.noteBlocked('eat')
   const s = R.summary()
   const ok = plan({}) === null && plan({ fuelFrac: 0.2 }) === 'fuel' && plan({ fuelFrac: 0.2, money: 1 }) === null && needBlocked({ ...base, fuelFrac: 0.2, money: 1 }) === 'fuel' &&
     plan({ fedLeftH: 0.5 }) === 'eat' && plan({ fedLeftH: 0.5, money: 0, hasFood: true }) === 'eat' && plan({ fedLeftH: 0.5, money: 0 }) === null &&
@@ -92,5 +105,14 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     s.meals.n === 1 && s.meals.uses.burger === 1 && s.sleeps.hours === 8 && s.sleeps.energyGainedH === 12 && s.purchases.spend === 5.5 &&
     s.chores.eat.ok === 1 && s.chores.fuel.why['no pump'] === 1 && s.blockedPolls.eat === 1 &&
     ['refuel', 'ate', 'slept', 'purchase', 'eat', 'fuelFailed'].every(k => ev.some(e => e.kind === k)) && ev.length === 6
-  console.log(JSON.stringify(s)); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
+  // pressUntil: a key that only lands on the 3rd press (a poll behind it), one that never lands, one already satisfied
+  let presses = 0, up = false
+  const fast = () => Promise.resolve()
+  const a = await pressUntil(() => { if (++presses === 3) up = true }, () => up, { tries: 5, gapMs: 100 }, fast)
+  const b = presses === 3
+  let p2 = 0; const c = await pressUntil(() => { p2++ }, () => false, { tries: 4, gapMs: 100 }, fast)
+  let p3 = 0; const d = await pressUntil(() => { p3++ }, () => true, {}, fast)
+  const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
+  const ok2 = ok && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
