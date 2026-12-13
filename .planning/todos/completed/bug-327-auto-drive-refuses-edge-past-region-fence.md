@@ -1,7 +1,7 @@
 ---
 id: BUG-327
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-11
 source: FEAT-390 autoplay baseline-2, seed 1237291175 (wip/feat-390/baseline-2/1237291175, capture 133-trouble)
@@ -11,8 +11,8 @@ relates: src/autopilot.js, src/auto-drive.js, FEAT-390, FEAT-388
 # BUG-327: the Driving AI will not start on a road that runs out past the region fence
 
 ## Next steps
-- Queue after FEAT-388's steering lane (same file, src/autopilot.js). Fix in makeRoute: the edge the truck stands on is
-  taken even when part of it leaves `keep`, and the route treats the fence crossing as a dead end (turn round there).
+- Fixed on land/bug-327-fence-edge; land it, then close. Unverified in the browser (a watch at the shop on seed 1237291175
+  is the owner's look, optional: the gate drives the route, not the physics).
 
 ## Summary
 A road edge counts for the in-game auto drive only if EVERY point on it lies inside the region minus 150 m. A shop whose
@@ -28,8 +28,8 @@ was already at that shop). It sat there 75 min: 241 tows, 242 reseats, 20 km of 
 gets the same refusal.
 
 ## Tracker
-- [ ] the start edge is driven even when it crosses the fence; the crossing is a dead end
-- [ ] a headless check on seed 1237291175 at (−247, 1801): the route starts and stays inside the region
+- [x] the start edge is driven even when it crosses the fence; the crossing is a dead end
+- [x] a headless check on seed 1237291175 at (−247, 1801): the route starts and stays inside the region (gate bug327-fence-edge)
 - [x] autoplay harness: a world stuck in place moves on (A1 watchdog: progressWatch + FROZEN break, land/feat-390-autoplay 504587f6; baseline-2 ran on the harness before it)
 
 ## Decisions
@@ -44,3 +44,8 @@ gets the same refusal.
 
 ## Log
 - 2026-12-11: minted from baseline-2; headless proof: the edge's farthest point 2374 m > the 2350 m fence.
+- 2026-12-12: fixed in makeRoute (4543b876): the start is the nearest point inside the fence on ANY edge, the route takes
+  that edge's stretch inside (lo..hi), extend() at a clipped end is a dead end, turnAround() drives the same stretch back.
+  Other edges still need every point inside. Gate bug327-fence-edge (ca2e7d01, ~15 s): FAILS 4 checks on 91711d6b, passes
+  now; facing +z it turns round at the fence, both ways 35 km on with every point inside.
+- 2026-12-12 20:xx: LANDED on main (merge 117d991b): gates 5/5, cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Closed.

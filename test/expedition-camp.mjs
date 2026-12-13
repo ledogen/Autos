@@ -102,10 +102,19 @@ for (const s of SEEDS) {
     // 2. The rows, in poi.barricades()' order: the camp's first, then one per road out.
     const bars = poi.barricades(), per = POI_PARAMS.poiRowBarricades
     const [bw, , bd] = PROP_MODELS.roadBarrier.collision.size
-    const rows = []
-    for (let i = 0; i < bars.length; i += per) rows.push(bars.slice(i, i + per))
+    const allRows = []
+    for (let i = 0; i < bars.length; i += per) allRows.push(bars.slice(i, i + per))
     const mid = (row) => row[(per - 1) >> 1]
     const face = (b) => ({ x: -Math.sin(b.yaw), z: -Math.cos(b.yaw) })   // a model's -Z, the striped side
+    // FEAT-392: the stub rows come last (poi.js _stubRows), one at each stub's tip inside the wall, facing back up its road
+    // (test/stub-turnaround.mjs holds them); the rows checked here as roads out are the rest.
+    const tips = road.stubEnds().filter((e) => r(e) <= wall)
+    const tipOf = (row) => tips.find((e) => Math.hypot(mid(row).x - e.x, mid(row).z - e.z) < 3)
+    const rows = allRows.filter((row) => !tipOf(row)), stubRows = allRows.filter(tipOf)
+    check('every stub row faces back up its road', stubRows.every((row) => {
+        const e = tipOf(row), L = road._network.get(e.key).polyCum.at(-1), q = road.runPointAt(e.key, e.atA ? 10 : L - 10), f = face(mid(row))
+        return (q.x - e.x) * f.x + (q.z - e.z) * f.z > 0
+    }), `${stubRows.length} stub rows`)
     // The crossings, found independently: every edge off the planners' graph, each change of side of the
     // wall along its centerline (5 m samples). The camp's edge is the camp's row.
     const crossings = [], seenE = new Set()
@@ -140,7 +149,7 @@ for (const s of SEEDS) {
             && Math.hypot(mid(rows[0]).x - camp.roadX, mid(rows[0]).z - camp.roadZ) <= POI_PARAMS.poiPadHalfLen + POI_PARAMS.poiCampBarrierGap + 2,
         `${missing.length} crossings without a row`)
     // Each row: even pitch across the road, outer ends on the paved edges, none overlapping.
-    const pitchOk = rows.every((row) => {
+    const pitchOk = allRows.every((row) => {
         const g2 = row.slice(1).map((b, i) => Math.hypot(b.x - row[i].x, b.z - row[i].z))
         return row.length === per && g2.every((d) => d > bw && Math.abs(d - g2[0]) < 1e-6)
             && Math.abs((per - 1) * g2[0] + bw - 2 * (P.roadHalfWidth ?? 5)) < 1e-6

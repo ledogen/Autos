@@ -12,9 +12,8 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Built on `land/bug-326-router-apron` (DEC-688, option 2); NOT landable yet. Owner first: the re-solve removes the
-FEAT-363 hillside short circuit (3536081374: its two Ts and the loop are gone) — keep DEC-688 and pick a new circuit, or
-not. Then a lane clears the other 4 red gates (Log, 2026-12-12) on the re-solved worlds.
+- Opus lane on land/bug-326-router-apron (CarGame-b326): clear the 5 red gates; re-pick the main menu's hillside place and
+  FEAT-363's short circuit (DEC-693: water up against a hill); check cycle 1's steep stretches (DEC-696). Cards bug326-residual / -bench still owed.
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -104,3 +103,5 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   Full affected run (wip/bug-326/b326/gates-final.log, 74a2cd2c): 99/105; also red scenario-route (the owner's circuit is
   gone, descent 2's finish 11 m off), demolition-site (a target's route u 350 vs 417 m), stream-bed-drape (OFF-THE-DECK 6).
   connector-bend-bumps re-pinned after (7.2 cm, bar 8). Tutorial seed 3260616168 green. Unverified: the 5 reds' causes.
+- 2026-12-12: owner card bug326-circuit: keep DEC-688's fix (option 1); the menu hillside and FEAT-363's circuit are re-picked, "something else with water up against a hill like that" (DEC-693). Dive FEAT-393-cycle1-world: the 25–46 % roads are this ticket's remaining work, fix next (DEC-696). Still owed: bug326-residual, bug326-bench.
+- 2026-12-12: owner card bug326-residual: leave the residual 24 (DEC-697).

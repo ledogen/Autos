@@ -154,7 +154,8 @@ for (const b of BUILDS) {
 const b64 = f => readFileSync(join(HERE, '../src', f)).toString('base64')
 const AUTOPILOT = Buffer.from(readFileSync(join(HERE, '../src/autopilot.js'), 'utf8')
   .replace("'./clutch-assist.js'", `'data:text/javascript;base64,${b64('clutch-assist.js')}'`)
-  .replace("'./suspension.js'", `'data:text/javascript;base64,${b64('suspension.js')}'`)).toString('base64')
+  .replace("'./suspension.js'", `'data:text/javascript;base64,${b64('suspension.js')}'`)
+  .replace("'./tire.js'", `'data:text/javascript;base64,${b64('tire.js')}'`)).toString('base64')
 const PAGE = String.raw`(async () => {
   // The autopilot is src/autopilot.js (pure: state in, controls out), in the bench's old mode: centreline, no recovery
   // (every trouble is a re-seat), a dead end jumps. This is its consumer: the controls go onto

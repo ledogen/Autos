@@ -13,16 +13,17 @@
 //                                it came on, never a > 150° switchback), so it drives for ever. A dead end (or the edge of
 //                                the fence) ends the route: the driver stops there, three-point-turns and the route comes
 //                                back down the same road. The bench may ask for the old teleport instead (deadEnd 'jump').
-//                                With onDeck (the profiled drivers, BUG-323) a sharp junction turn crosses the pad on the
-//                                widest arc the deck holds, not at the node point (the back of a pulled-back pad).
+//                                With onDeck (the profiled drivers, BUG-323) a junction turn of 10° or more crosses the pad
+//                                on the widest arc the deck holds, not at the node point (the back of a pulled-back pad).
 //   speed plan                   HOW FAST — stations 8 m apart over the stopping distance (90–260 m): each bend's speed
 //                                √(aLat·R), aLat a share of the tire's own μ (worn tires lower it), then a backward pass
 //                                v_i = min(v_bend, √(v_{i+1}² + 2·a_dec·Δs)) with a_dec the braking budget less the grade's
 //                                g·sinθ (a descent brakes worse, a climb better), a stop at the route's end, and a
 //                                sight-distance cap (stop inside 90 m) that is what slows it on steep descents.
-//   path tracking                WHERE TO POINT — pure pursuit on its own lane (keeps right on the two-lane deck, a quarter
-//                                deck right of the centerline, tapered to the center in tight bends), the look-ahead 0.8 s of
-//                                travel, cut to 0.8·R in a tight bend so it does not chord a hairpin.
+//   path tracking                WHERE TO POINT — pure pursuit (through the bicycle model with slip) on its LINE: its own
+//                                lane, a quarter deck right of the centerline, or as much of the deck as its pace takes
+//                                (the line of least curvature, relaxed station by station, DEC-690); the look-ahead 0.8 s
+//                                of travel, cut to 0.8·R in a tight bend so it does not chord a hairpin.
 //   actuation                    a PI speed loop with grade feed-forward onto throttle / brake (never the brake at a
 //                                standstill: on the automatic that IS reverse), the handbrake to hold. On a manual the
 //                                driver's own clutch foot and gear hand (footwork, below; BUG-240): it works with the
@@ -36,6 +37,7 @@
 
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { wheelRadiusOf } from './suspension.js'
+import { computeTireForces, gripLoad, optimalSlipAngle, turnForceStick } from './tire.js'
 
 /** FEAT-330: the driven (rear) tires' mean radius — what the revs and the hill hold turn on. */
 const driveR = (car) => 0.5 * ((wheelRadiusOf(2, car) ?? 0.368) + (wheelRadiusOf(3, car) ?? 0.368))
@@ -44,6 +46,7 @@ const hyp = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x
 const G = 9.81, DEG = Math.PI / 180
+const GRID = 8      // m — the plan's station spacing (a fixed grid of the route's arc)
 const JOIN_M = 6           // m — edge ends this close are one junction (road.js's node weld is tighter)
 const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switchback back the way it came: not taken
 
@@ -51,7 +54,7 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  sloppy); PACE is what it means to do (slow ↔ fast). createAutopilot({ skill, pace, seed }); pass neither and it is
  *  DEFAULT_DRIVER, DEC-678's driver (the bench, the gates): the pre-FEAT-386 numbers with the lane fixes. FEAT-386's
  *  named steps sit on the sliders: skill good 1 · normal ≈ 0.5 · bad 0; pace careful 0.4 · normal ≈ 0.57 · reckless ≈ 0.8.
- *  Every driver keeps its lane on straights, in a bore and in a bend down to its `cut`, and brakes for the deceleration its
+ *  Every driver keeps its lane on straights and in a bore, takes the deck in a bend as far as its pace's `line`, and brakes for the deceleration its
  *  plan needs (brake feed-forward). Lane violations are not a setting: they come out of sloppy hands and a fast plan.
  *  SKILL, from PRECISE (1) to SLOPPY (0) along (1 − skill)², so the middle is FEAT-386's 'normal':
  *          look    pure pursuit's look-ahead, s of travel: shorter tracks tighter, longer is a lazy, late correction
@@ -59,75 +62,88 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
- *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.55 μ (it knows where the
- *                  truck lets go: pure pursuit holds its line to ~0.45 g, and the soak's skill-1 driver at 0.71 μ ran
- *                  wide onto the deck edge in every R 95–190 m bend at 23–27 m/s); a sloppy one goes to 0.71 μ
- *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner and braking
- *  budgets (kLat, kBrake: shares of μ·g) × K², so every corner speed √(aLat·R) and the sight speed √(2·aDec·sight) go × K
- *  too; the throttle's rise 1.5 /s × K² and its travel to K² of the pedal (a gentle foot at the bottom), and the brake
- *  pedal to the one that brakes 1.5·K² × its braking budget (only a low pace ever reaches that ceiling); and above K = 1 the bend
- *  radius under which it takes the centre, `cut`, grows from 24 m (a switchback it cannot turn in its lane), on straights
- *  never. The cut stops growing at K = 1.3 (60 m) and the corner budget at the skill's latMax (above): the soak's touge at
- *  0.88 μ and a 78 m cut ran 1.05 g p99 laterally, 25 s off the deck and once onto its side (FEAT-388), so past that pace
- *  buys cruise and braking (kBrake 0.80 μ at full pace; the Ranger's full pedal is ~0.98 g), not a tighter corner. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.3 }    // FEAT-386 'good'
-const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.69 }   // FEAT-386 'bad'
+ *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.65 μ (0.52 g, ~80 % of the
+ *                  truck's skidpad 0.65 g: at 0.71 μ a touge on its racing line spun at a junction, FEAT-388); a sloppy
+ *                  one goes to 0.53 μ (1.25)
+ *  PACE sets one factor K = 0.7 + 0.75·pace (0.7 … 1.45; the default's 0.4 is K = 1): cruise × K, the corner budget (kLat,
+ *  a share of μ·g) × K², so every corner speed √(aLat·R) goes × K; the braking budget × K^2.3 (touge 0.89 μ = 7.0 m/s²,
+ *  the truck's measured stop, near its full pedal's 7.7; grandma 0.19 μ); the throttle's rise 1.5 /s × K²; the brake pedal to the one that brakes 1.5·K² × its braking budget (only a low
+ *  pace ever reaches that ceiling). The corner budget stops at the skill's latMax (above): past that, pace buys cruise and
+ *  braking, not a tighter corner (the soak's touge at 0.88 μ ran 1.05 g p99, off the deck and once onto its side).
+ *  DEC-690: the throttle's travel is a straight line in pace, thrMax = 0.4 + 0.6·pace (grandma 0.43 … touge 1.0): only
+ *  the full pace floors it. A climb raises it to what the grade's own feed-forward needs plus 0.15 (it never stalls a hill).
+ *  The LINE (DEC-690, DEC-681): `line` = the share of the road it will use, 0 up to pace 0.5, rising to 1 at pace 0.8. At
+ *  0 it keeps its lane (the body right of the centreline); at 1 the whole deck, the racing line; `edge` m off the deck edge
+ *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
+ *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
+ *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.7 }    // FEAT-386 'good'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
 export const PRESETS = {
-  grandma: { skill: 0.15, pace: 0.1 },   // unskilled, slow: gentle pedals, a low cruise
+  grandma: { skill: 0.15, pace: 0.05 },  // unskilled, slow: gentle pedals, a low cruise (DEC-690: pace 0.05)
   drunk:   { skill: 0.4,  pace: 0.8 },   // bold but sloppy (≈ FEAT-386's normal × reckless)
   touge:   { skill: 1,    pace: 1 },     // skilled, fast, precise: at the truck's limit
   lawful:  { skill: 0.85, pace: 0.45 },  // attentive and moderate
 }
 /** The driver's numbers for a point on the sliders. */
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
-  const x = (1 - clamp(skill, 0, 1)) ** 2, K = 0.7 + 0.75 * clamp(pace, 0, 1), Kc = Math.min(K, 1.3), D = {}
+  const x = (1 - clamp(skill, 0, 1)) ** 2, P = clamp(pace, 0, 1), K = 0.7 + 0.75 * P, D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K * K, sight: 90, foot: 1.5 * K * K, thrMax: Math.min(1, K * K), brkMax: 1.5 * K * K, cut: 24 + 120 * Math.max(0, Kc - 1) })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** 2.3, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
  *  `edges` is the LIVE network — a function returning an iterable of edges (or an array), read again at every junction, so
  *  roads that streamed in since are seen and roads not built yet are never planned through. Junctions are edge ENDS within
- *  JOIN_M of each other. `keep(x, z)` fences it: an edge with a point outside is not taken (a story region's wall).
+ *  JOIN_M of each other. `keep(x, z)` fences it: an edge with a point outside is not taken (a story region's wall), except
+ *  the one the car starts on (BUG-327: a shop whose only road runs out past the fence): of that one it drives the stretch
+ *  inside, and where the stretch meets the fence is a dead end.
  *  deadEnd 'stop': at a dead end extend() returns false (the driver stops and turns round, then turnAround()).
  *  deadEnd 'jump' (the bench): it jumps to a random edge elsewhere, the point carrying `jump: true`.
  *  onDeck(x, z) → bool (BUG-323; deckOf(road) below): the edges meet at the node point, which on a pulled-back pad is its
  *  BACK edge, 17–22 m behind where the legs join it, so a 146° exit turned there in zero radius and the truck ran off the
  *  back of the pad. Given the deck, a turn of 45° or more leaves the arriving leg and joins the next on the widest arc
  *  (≤ 30 m) whose whole path keeps 1 m of deck either side: the entry up to 40 m back on the arriving leg, the exit up to
- *  40 m out on the next, the arc tangent to both. An exit no arc of minR (the truck's full-lock radius, 5 m on the
- *  Ranger) fits is not taken; with none left it is a dead end, and the driver turns round there. Without onDeck: today's
+ *  40 m out on the next, the arc tangent to both; a gentle turn (10–45°, FEAT-388) the same on an arc up to 120 m, or the
+ *  plain join where none fits. A sharp exit no arc of minR (the truck's full-lock radius, 5 m on the Ranger) fits is not taken; with none left it is a dead end, and the driver turns round there. Without onDeck: today's
  *  route (edge to edge at the node point). `route.hold` (the driver's index) is never cut back past. */
 export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'stop', onDeck = null, minR = 5 } = {}) {
   const list = typeof edges === 'function' ? edges : () => edges
-  const ok = e => e.points?.length >= 2 && e.points.every(q => keep(q.x, q.z))
+  const inside = q => keep(q.x, q.z)
+  const ok = e => e.points?.length >= 2 && e.points.every(inside)
   const path = []
-  let cur = null   // { e, end }: the edge being driven, entered at `end`
+  let cur = null   // { e, end, lo, hi }: the edge being driven, entered at `end`, over its points lo..hi (BUG-327: the stretch inside the fence)
   const heading = (a, b) => Math.atan2(b.z - a.z, b.x - a.x)
-  const push = (e, end, mark = null) => {
-    const pts = e.points, n = pts.length
-    for (let i = 0; i < n; i++) {
-      const q = pts[end === 0 ? i : n - 1 - i], last = path[path.length - 1]
+  const push = (e, end, mark = null, lo = 0, hi = e.points.length - 1) => {
+    const pts = e.points
+    for (let k = 0; k <= hi - lo; k++) {
+      const ei = end === 0 ? lo + k : hi - k, q = pts[ei], last = path[path.length - 1]
       const d = last ? hyp(last.x, last.z, q.x, q.z) : 0
       if (last && d < 0.5) continue   // where two edges join the junction point is held twice
-      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0 }
+      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0, e, ei, ed: end }   // e/ei/ed: which edge point, driven which way (the soak prices par on them)
       if (mark) { Object.assign(p, mark); mark = null }
       path.push(p)
     }
-    cur = { e, end }
+    cur = { e, end, lo, hi }
   }
   // Start on the edge nearest `from`, heading whichever way is nearer the edge's far end from there (a random pick when
   // the caller has no heading; `from.dir` {x, z} picks the way the car faces).
   let bd = Infinity, be = null, bi = 0
-  for (const e of list()) if (ok(e)) e.points.forEach((q, i) => { const d = hyp(q.x, q.z, from.x, from.z); if (d < bd) { bd = d; be = e; bi = i } })
-  if (!be) return { path, extend: () => false, turnAround: () => false, edges: 0 }
+  // BUG-327: any edge, nearest point inside the fence; the start is the stretch of it inside (lo..hi) around that point.
+  for (const e of list()) if (e.points?.length >= 2) e.points.forEach((q, i) => { const d = hyp(q.x, q.z, from.x, from.z); if (d < bd && inside(q)) { bd = d; be = e; bi = i } })
+  let lo = bi, hi = bi
+  if (be) { while (lo > 0 && inside(be.points[lo - 1])) lo--; while (hi < be.points.length - 1 && inside(be.points[hi + 1])) hi++ }
+  if (hi === lo) return { path, extend: () => false, turnAround: () => false, edges: 0 }
   let end = rng() < 0.5 ? 0 : 1
-  if (from.dir) { const p = be.points, a = p[Math.max(0, bi - 1)], b = p[Math.min(p.length - 1, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
-  push(be, end)
+  if (from.dir) { const p = be.points, a = p[Math.max(lo, bi - 1)], b = p[Math.min(hi, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
+  push(be, end, null, lo, hi)
 
-  // BUG-323: the arc across a junction pad for candidate c, or null (under 45°: the plain join), or false (nothing fits).
+  // BUG-323: the arc across a junction pad for candidate c, or null (under 10°, or a gentle turn no arc fits: the plain
+  // join), or false (a sharp turn, 45° or more, that nothing fits). FEAT-388 (DEC-690, junctions): a gentle turn, 10–45°,
+  // is rounded too, on an arc up to 120 m: the plain join was a kink at the node point that the plan read as an R 17–24 m
+  // bend (a 27° join slowed the default to 8 m/s) and the steering took as a step.
   const padArc = (c) => {
     const memo = new Map(), deck = (x, z) => {
       const k = Math.round(x * 4) * 1e6 + Math.round(z * 4)
@@ -155,33 +171,37 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     const A = samples(path, true), B = samples(ob, false)
     if (!A.length || !B.length) return null
     const turn0 = Math.atan2(A[0].hx * B[0].hz - A[0].hz * B[0].hx, A[0].hx * B[0].hx + A[0].hz * B[0].hz)
-    if (Math.abs(turn0) < 45 * DEG) return null
+    const sharp = Math.abs(turn0) >= 45 * DEG
+    if (Math.abs(turn0) < 10 * DEG) return null
     const tries = []
     for (const a of A) for (const b of B) {
       const cr = a.hx * b.hz - a.hz * b.hx, ph = Math.atan2(cr, a.hx * b.hx + a.hz * b.hz)
       if (Math.abs(ph) < 20 * DEG || Math.abs(ph) > 178 * DEG) continue
       const Dx = b.x - a.x, Dz = b.z - a.z, t = (Dx * b.hz - Dz * b.hx) / cr, u = (a.hx * Dz - a.hz * Dx) / cr   // a + t·hA + u·hB = b
       if (t <= 0 || u <= 0) continue
-      const tn = Math.tan(Math.abs(ph) / 2), R = Math.min(30, Math.min(t, u) / tn)
+      const tn = Math.tan(Math.abs(ph) / 2), R = Math.min(sharp ? 30 : 120, Math.min(t, u) / tn)
       if (R >= minR) tries.push({ a, b, ph, t, R, d: R * tn })
     }
     tries.sort((p, q) => q.R - p.R)
+    if (!sharp) tries.length = Math.min(tries.length, 8)   // ponytail: a gentle turn tries its 8 widest (each ~1 ms of deck queries), else the plain join
     for (const { a, b, ph, t, R, d } of tries) {
       const sg = Math.sign(ph), Xx = a.x + t * a.hx, Xz = a.z + t * a.hz
       const TA = { x: Xx - d * a.hx, z: Xz - d * a.hz }, TB = { x: Xx + d * b.hx, z: Xz + d * b.hz }
       const Cx = TA.x - sg * R * a.hz, Cz = TA.z + sg * R * a.hx, a0 = Math.atan2(TA.z - Cz, TA.x - Cx)
       const nArc = Math.max(2, Math.ceil(Math.abs(ph) * R / 2))
       const arc = Array.from({ length: nArc + 1 }, (_, k) => { const an = a0 + ph * k / nArc; return { x: Cx + R * Math.cos(an), z: Cz + R * Math.sin(an) } })
-      // the whole line, 0.5 m apart, with 1 m of deck either side
+      // the whole line, 0.5 m apart, with 1 m of deck either side; a gentle turn's 3.5 m on the right (−dz, dx), where the
+      // lane runs (FEAT-388: a wide arc that cut the inside of a right turn put the lane off the pad)
+      const side = sharp ? 1 : 3.5
       const line = [a, TA, ...arc.slice(1, -1), TB, b]
       let ok = true
       for (let k = 0; k < line.length - 1 && ok; k++) {
         const p = line[k], q = line[k + 1], l = hyp(p.x, p.z, q.x, q.z), m = Math.max(1, Math.ceil(l / 0.5)), nx = -(q.z - p.z) / (l || 1), nz = (q.x - p.x) / (l || 1)
-        for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx, z + nz) && deck(x - nx, z - nz) }
+        for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx * side, z + nz * side) && deck(x - nx, z - nz) }
       }
       if (ok) return { a, b, pts: [TA, ...arc.slice(1, -1), TB], R }
     }
-    return false
+    return sharp ? false : null
   }
   // Join across the pad: the path cut back to the entry, the arc, then the next edge from the exit on.
   const joinArc = (c, J, mark) => {
@@ -196,9 +216,9 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     })
     for (let i = J.b.i + 1; i < ob.length; i++) {
       const q = ob[i], last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
-      if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd })
+      if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd, e: c.e, ei: c.end === 0 ? i : ob.length - 1 - i, ed: c.end })
     }
-    cur = { e: c.e, end: c.end }
+    cur = { e: c.e, end: c.end, lo: 0, hi: c.e.points.length - 1 }
   }
 
   const route = {
@@ -208,7 +228,8 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       const E = path[path.length - 1], P = path[Math.max(0, path.length - 2)], A = path[Math.max(0, path.length - 4)]
       const arrive = heading(A, E)
       const cands = []
-      for (const e of list()) {
+      const fenced = cur.end === 0 ? cur.hi < cur.e.points.length - 1 : cur.lo > 0   // BUG-327: the stretch ends at the fence, a dead end
+      if (!fenced) for (const e of list()) {
         const pts = e.points
         if (!pts || pts.length < 2) continue
         for (let end = 0; end < 2; end++) {
@@ -244,7 +265,7 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     turnAround () {
       if (!cur) return false
       const n0 = path.length
-      push(cur.e, 1 - cur.end, { turn: 180, exits: 0 })
+      push(cur.e, 1 - cur.end, { turn: 180, exits: 0 }, cur.lo, cur.hi)
       if (path[n0]) path[n0].uturn = true
       return true
     },
@@ -293,10 +314,74 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const seen = []   // [clock, steer, vT]: what it decided, waiting out its reaction time
   let wander = 0
   const halfW = car.roadHalfWidth ?? 5
-  const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS)
+  const NS = 40, sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS), sr = new Float64Array(NS)
+  // FEAT-388 (DEC-690): the line. Per station: the centreline point (cx, cz), its right normal (nx, nz), the offset sd it
+  // means to drive at (m right of the centreline) and its grid record, kept by grid index between frames in `line`
+  // ({ d, bore }: bore asked once per station, the only road query the plan makes; a junction pad's arc counts as a
+  // bore, its lane for every driver: a touge on the pad's outside spun off at a −95° junction where the lane holds).
+  const cx = new Float64Array(NS), cz = new Float64Array(NS), nx = new Float64Array(NS), nz = new Float64Array(NS), sd = new Float64Array(NS), rec = new Array(NS)
+  const line = new Map()
+  let gDrop = null
+  const station = (k, g, x, z, y, s, dx, dz, pad) => {
+    const l = Math.hypot(dx, dz) || 1
+    cx[k] = x; cz[k] = z; sy[k] = y; ss[k] = s; nx[k] = -dz / l; nz[k] = dx / l
+    let r = g === null ? null : line.get(g)
+    if (g !== null && !r) line.set(g, r = { d: ap.lane, bore: !!inBore(x, z) || pad })
+    rec[k] = r; sd[k] = r ? r.d : ap.lane
+  }
+  // The corridor and the relaxation. Corridor: at line 0 the body right of the centreline (d ≥ 1.15 m, half the body's
+  // 1.66 m + 0.3) and D.edge off the deck edge; at line 1 the whole deck between those edge margins; in a bore line 0 for
+  // every driver (DEC-678). Whatever the corridor, a bend leaves the line a radius of RT (the Ranger's full lock is 5 m):
+  // the lane of a right-hand hairpin is the bend's R − d, so that is where a lawful driver takes the centre, and only there.
+  // Relaxation: RELAX passes a frame, each a Newton step on every station's d toward the least Σκ⁴ of the line through
+  // it and its neighbours (κ⁴, not κ²: it widens the tightest bend most, which is what time is lost in), at most 0.05 m a
+  // move, then a spring back to its lane (0.05 a pass at line 0: it stays in its lane; 0.001 at line 1, and 0.03 for
+  // every driver where the centreline is straight, R > 300 m). A station inside the look-ahead holds its offset (the
+  // point it aims at does not move under it), and its moves grow from 0 there to whole 60 m further out: the line the
+  // plan brakes for does not change shape under the car (moving at full rate near the car it jumped the bend speeds
+  // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
+  // driven, and the line it reaches moves only with what streams in at the horizon.
+  const RT = 6.5, RELAX = 2
+  const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
+  const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
+  let lpLast = 0, thRNow = 0, kNow = 0
+  const kLine = (k, n) => k < 1 || k > n - 2 ? 0 : kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])
+  const put = (k) => { sx[k] = cx[k] + nx[k] * sd[k]; sz[k] = cz[k] + nz[k] * sd[k] }
+  const offAt = (n, s) => { let k = 1; while (k < n - 1 && ss[k] < s) k++; const a = k - 1; if (n < 2) return sd[0]; const t = clamp((s - ss[a]) / Math.max(0.1, ss[k] - ss[a]), 0, 1); return sd[a] + (sd[k] - sd[a]) * t }
+  function relax (n) {
+    const lane = ap.lane, hiE = halfW - D.edge, loL = lane ? Math.min(lane, 1.15) : 0, hiL = lane ? hiE : 0
+    for (let k = 0; k < n; k++) put(k)
+    if (!keepRight) return   // the bench: its own fixed offset (ap.lane)
+    for (let k = 0; k < n; k++) {
+      const L = rec[k]?.bore ? 0 : D.line
+      lo[k] = loL - L * (loL + hiE); hi[k] = hiL + L * (hiE - hiL)
+      const kc = k > 0 && k < n - 1 ? kap(cx[k - 1], cz[k - 1], cx[k], cz[k], cx[k + 1], cz[k + 1]) : 0
+      sp[k] = Math.abs(kc) < 1 / 300 ? 0.03 : 0.05 + (0.001 - 0.05) * L   // on a straight every driver goes back to its lane
+      if (kc < 0) { hi[k] = Math.min(hi[k], 1 / -kc - RT); lo[k] = Math.min(lo[k], hi[k]) }
+      else if (kc > 0) { lo[k] = Math.max(lo[k], RT - 1 / kc); hi[k] = Math.max(hi[k], lo[k]) }
+    }
+    if (!D.line) { for (let k = 0; k < n; k++) if (rec[k]) { sd[k] = rec[k].d = clamp(lane, lo[k], hi[k]); put(k) } return }   // its lane, as far as the bend allows
+    // ponytail: ~40 µs a step at line > 0 (the passes); an AI car in traffic would relax every few frames.
+    // A move shifts station k, or the five around it on a hat (½ ⅔ 1 ⅔ ½ … weights 1 − |i|/3), by δ: the hat moves a whole
+    // bend at once, which a single station's move cannot (it only kinks its neighbours), so a line converges in ~50 passes.
+    for (let k = 0; k < n; k++) mob[k] = rec[k] && k > 0 && k < n - 1 ? clamp((ss[k] - projS - lpLast) / 60, 0, 1) : 0
+    for (let k = 0; k < n; k++) if (rec[k] && !mob[k]) { sd[k] = rec[k].d = clamp(sd[k], lo[k], hi[k]); put(k) }   // aimed at already: it holds
+    const E = (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) e += kLine(i, n) ** 4; return e }
+    const shift = (k, w, del) => { for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && mob[j]) { sd[j] = base[i + w] + del * mob[j] * (1 - Math.abs(i) / (w + 1)); put(j) } } }
+    for (let it = 0; it < RELAX; it++) for (const w of [0, 2]) for (let k = 1; k < n - 1; k++) {
+      if (!mob[k]) continue
+      for (let i = -w; i <= w; i++) base[i + w] = sd[clamp(k + i, 0, n - 1)]
+      shift(k, w, 0.05); const ep = E(k, w)
+      shift(k, w, -0.05); const em = E(k, w)
+      shift(k, w, 0); const e0 = E(k, w)
+      const g = (ep - em) / 0.1, c = (ep - 2 * e0 + em) / 0.0025
+      shift(k, w, clamp(c > 0 ? -0.5 * g / c : -Math.sign(g), -0.05, 0.05))
+      for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && mob[j]) { sd[j] = rec[j].d = clamp(sd[j] + mob[j] * sp[j] * (lane - sd[j]), lo[j], hi[j]); put(j) } }
+    }
+  }
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, bore = false, boreT = 0, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, thrCap = 1, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -323,7 +408,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const manual = () => car.transmissionType === 'manual'
   // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
   const aPedalOf = () => 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || muNow() * G
-  const reset = () => { stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
+  const reset = () => { line.clear(); gDrop = null; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
@@ -341,7 +426,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
 
   // Throttle / brake for a forward target speed vT at forward speed vF on grade gr (rise / run, + uphill). ff: a brake
   // pedal the plan's deceleration needs (driveStep, profiles only), on top of what the speed error asks for.
-  const pedals = (vT, vF, gr, dt, ff = 0) => {
+  const pedals = (vT, vF, gr, dt, ff = 0, lift = false) => {
     // BUG-324: the foot reads the plan's grade, and any RISE in its target speed, through a 0.4 s lag. Both are re-read
     // from the 8 m stations every frame and jump as the stations slide along the path (±1.5 m/s, ±1 % frame to frame on a
     // 13 % descent). A fall in the target is taken at once: lagging it ran a bad driver into bores 0.3 m wider and stopped
@@ -351,15 +436,20 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     gr = grF = grF === null ? gr : grF + (gr - grF) * k
     const e = vT - vF
     if (Math.abs(e) < 2) integ = clamp(integ + 0.15 * e * dt, -0.2, 0.4)   // conditional integration: no wind-up while it accelerates
-    const u = 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
+    // FEAT-388: over the target with something slower ahead, no throttle: the integral and the climb's feed-forward held
+    // 0.1–0.35 on a touge 1 m/s over a junction's R 15 m line, and it spun
+    if (lift && e < -0.3) integ = Math.min(integ, 0)
+    const u = lift && e < -0.3 ? Math.min(0, 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)) : 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
     // A careful foot on a rear-drive truck: the throttle rises at most D.foot /s (1.5 for the default), is held back as the corner uses up the
-    // lateral budget (the friction circle), and lifts when the truck yaws faster than its steering asks — oversteer
+    // lateral budget (the friction circle: 1.3·(1 − x²) of the pedal at x of its lateral budget, so 0.13 at 95 %; FEAT-388:
+    // the linear 1.3 − x left 0.35 there, and a touge at the limit on a 7 % climb powered the rear out), and lifts when the truck yaws faster than its steering asks — oversteer
     // (the same test as traction.js's, done by the driver, so the assists' own setting is left as the player set it).
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
-    const aLatNow = Math.abs(r * vF), circle = clamp(1.3 - aLatNow / (kLat * muNow() * G), 0.2, 1)
+    const xLat = Math.abs(r * vF) / (kLat * muNow() * G), circle = clamp(1.3 * (1 - xLat * xLat), 0.1, 1)
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
-    out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, D.thrMax), cap, thrLast + D.foot * dt)
+    thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
+    out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
     // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
     // past −0.12 or the plan's feed-forward past 0.08, and leaves it only once both have fallen back (−0.03 / 0.03) AND it
     // has been there 0.5 s (a foot does not leave the brake for one frame); the gap between is a coast. Off the brake it
@@ -370,8 +460,10 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       brakeT += dt   // time since the foot last moved onto or off the brake
       if (!brakeOn && (u < -0.12 || ff > 0.08)) { brakeOn = true; brakeT = 0 }
       else if (brakeOn && u > -0.03 && ff < 0.03 && brakeT > 0.5) { brakeOn = false; brakeT = 0 }
-      // FEAT-388: never past the pedal that brakes D.brkMax × its budget (the default's ceiling is 0.58 of the pedal)
-      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), D.brkMax * kBrake * muNow() * G / aPedalOf()) : 0
+      // FEAT-388: never past the pedal that brakes D.brkMax × its budget (the default's ceiling is 0.58 of the pedal), plus
+      // what a descent takes, g·sinθ: a grandma's 0.16 of the pedal could not hold the truck on a −24 % grade (it ran
+      // away to 14 m/s into a junction)
+      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)) / aPedalOf()) : 0
     }
     if (brakeOn || brakeT < 0.3) out.throttle = 0
     thrLast = out.throttle
@@ -485,8 +577,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       }
       crankT = 0
 
-      if ((boreT -= dt) <= 0) { boreT = 0.25; bore = inBore(p.x, p.z) }   // a road query: 4 Hz is plenty
-      if (state === 'drive' && !detour) driveStep(p, fx / fl, fz / fl, v, vF, bore, dt)
+      if (state === 'drive' && !detour) driveStep(p, fx / fl, fz / fl, v, vF, dt)
       else if (detour) detourStep(p, fx / fl, fz / fl, v, vF, dt)
       else if (state === 'turn') turnStep(p, fx / fl, fz / fl, vF, dt)
       else if (state === 'reverse') reverseStep(p, vF, dt)
@@ -495,7 +586,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       if (manual()) footwork(vs, vF, dt)
 
       // ── trouble a driver can do something about ──
-      const pushing = out.throttle > 0.45 || (!manual() && out.brake > 0.3 && vF < 0.6)
+      const pushing = out.throttle > Math.min(0.45, 0.9 * thrCap) || (!manual() && out.brake > 0.3 && vF < 0.6)
       stuckT = pushing && Math.abs(vF) < 0.4 && state !== 'turn' ? stuckT + dt : 0
       if (stuckT > 3) {
         if (!recover) return report('stuck')
@@ -517,8 +608,10 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return out
   }
 
-  // Pure pursuit at the point `L` meters of arc ahead of the car's projection, shifted `off` m right of travel.
-  function pursue (p, hx, hz, L, off) {
+  // Pure pursuit at the point `L` meters of arc ahead of the car's projection, shifted `off` m right of travel: the
+  // curvature (1/m, + = left) of the circle from `p` that leaves it along the direction `ref` (an atan2(x, z) angle) and
+  // passes through that point.
+  function pursue (p, ref, L, off) {
     const s1 = projS + L
     let j = idx
     while (j < path.length - 2 && path[j + 1].s < s1 && !path[j + 1].jump && !path[j + 1].uturn) j++
@@ -526,71 +619,133 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const sl = b.s - a.s, t = sl > 1e-6 ? clamp((s1 - a.s) / sl, 0, 1) : 0
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1
     const tx = a.x + dx * t - dz / l * off, tz = a.z + dz * t + dx / l * off
-    const alpha = wrap(Math.atan2(tx - p.x, tz - p.z) - Math.atan2(hx, hz))
-    const Ld = Math.max(3, hyp(tx, tz, p.x, p.z))
-    return Math.atan2(2 * car.wheelbase * Math.sin(alpha), Ld)
+    const alpha = wrap(Math.atan2(tx - p.x, tz - p.z) - ref)
+    return 2 * Math.sin(alpha) / Math.max(3, hyp(tx, tz, p.x, p.z))
+  }
+  const kinSteer = (p, hx, hz, L, off) => Math.atan(car.wheelbase * pursue(p, Math.atan2(hx, hz), L, off))   // no slip: the manoeuvres
+  // FEAT-388 steer: the wheel angle that puts the truck on curvature κ through the bicycle model WITH slip,
+  //   δ = θr + atan(L·κ) + αf
+  // θr the rear axle's course off the body axis (measured: the velocity of the rear axle, v + ω × r, in the body frame;
+  // −αr in a steady bend), L·κ the front axle's swing on that circle, αf the front tires' slip angle for the lateral
+  // acceleration v²·κ off this truck's own tire curve (tire.js: the path-normal force over its peak, steady state). Pure
+  // pursuit used to aim from the BODY axis, which in a bend points inside the rear's course by αr (~5° at 0.45 g): it
+  // under-steered by 2L·αr/Ld and ran wide until the offset made it up, ~2 m at Ld 22 m. Aimed from the rear's course it
+  // asks the right circle, and θr, being measured, countersteers when the rear lets go (the body yaws in, θr swings out
+  // by as much, the front wheels follow where the truck is going): nothing scripts it. Below 3 m/s θr is noise: 0.
+  const bR = car.wheelbase * (car.weightFront ?? 0.5)   // CG → rear axle
+  const tireOk = car.pacejkaB && car.tireRelaxationLength && car.tireNominalLoad
+  const aOpt = tireOk ? optimalSlipAngle(car) : 0
+  const sOf = (a) => Math.min(car.tireRelaxationLength * Math.tan(a), car.tireBreakawaySlip * car.tireSlipVelRef)
+  // the path-normal peak per wheel as a share of μ·Fn (the tire's own μ is muNow's); one evaluation, the tire is fixed
+  const peakShare = tireOk ? Math.abs(computeTireForces(0, sOf(aOpt), car.tireNominalLoad, car).Flat) * Math.cos(aOpt) /
+    ((car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * gripLoad(car.tireNominalLoad, car)) : 1
+  const frontSlip = (aLat) => tireOk ? Math.sign(aLat) * aOpt * turnForceStick(car, Math.abs(aLat) / (G * muNow() * peakShare), aOpt) : 0
+  function steerFor (p, hx, hz, vF, L, off) {
+    const vs = ap._vs, r = vs.angularVelocity?.y ?? 0
+    const rx = p.x - bR * hx, rz = p.z - bR * hz                                     // the rear axle
+    const vrx = vs.velocity.x - r * bR * hz, vrz = vs.velocity.z + r * bR * hx       // its velocity, v + ω × (−bR·f)
+    const thR = vF > 3 ? clamp(wrap(Math.atan2(vrx, vrz) - Math.atan2(hx, hz)), -0.6, 0.6) : 0
+    const k = pursue({ x: rx, z: rz }, Math.atan2(hx, hz) + thR, L, off)
+    thRNow = thR; kNow = k
+    return thR + Math.atan(car.wheelbase * k) + frontSlip(vF * vF * k)
   }
 
-  function driveStep (p, hx, hz, v, vF, bore, dt) {
-    // Stations every ≥ 8 m from the car out over the stopping distance.
+  function driveStep (p, hx, hz, v, vF, dt) {
+    // Stations on the fixed 8 m grid of the route's arc (FEAT-388: a station stays where it is as the car moves, so the
+    // plan's grade and bends no longer jump as stations slide along the path), from the one behind the car out over the
+    // stopping distance; the last at the route's end, a jump or a turn round (`terminal`).
     const mu = muNow(), aLat = kLat * mu * G, aBrk = kBrake * mu * G
     const H = clamp(v * v / (2 * Math.max(0.8, aBrk * 0.5)) + 40, 90, 260)
-    let n = 0
-    sx[0] = path[idx].x; sz[0] = path[idx].z; ss[0] = projS; sy[0] = path[idx].y; n = 1   // on the line: the car's own offset is no bend
-    let terminal = false, jumpAhead = false
-    for (let j = idx + 1; j < path.length && n < NS; j++) {
-      const c = path[j]
-      if (c.jump || c.uturn) { terminal = true; jumpAhead = !!c.jump; break }
-      if (c.s - ss[n - 1] < 8 && j < path.length - 1) continue
-      sx[n] = c.x; sz[n] = c.z; sy[n] = c.y; ss[n] = c.s; n++
-      if (c.s - projS > H) break
-      if (j === path.length - 1) terminal = ended
+    const g0 = Math.floor(projS / GRID) - 1   // two behind the car: the bend it is in has a radius on both sides
+    if (gDrop === null || gDrop > g0) gDrop = g0 - 1
+    for (; gDrop < g0 - 1; gDrop++) line.delete(gDrop)
+    let j = idx
+    while (j > 0 && path[j].s > g0 * GRID && !path[j].jump && !path[j].uturn) j--
+    let n = 0, terminal = false, jumpAhead = false, c0 = 0
+    for (let g = g0; n < NS; g++) {
+      const s = Math.max(g * GRID, path[j].s)
+      while (j < path.length - 1 && path[j + 1].s <= s && !path[j + 1].jump && !path[j + 1].uturn) j++
+      const a = path[j], b = path[j + 1]
+      if (!b || b.jump || b.uturn) {   // the end of what can be driven: its last point
+        terminal = !!b || ended; jumpAhead = !!b?.jump
+        if (!n || a.s - ss[n - 1] > 1) { const q = path[Math.max(0, j - 1)]; station(n++, null, a.x, a.z, a.y, a.s, a.x - q.x, a.z - q.z, false) }
+        break
+      }
+      const t = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1)
+      station(n++, g, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t, s, b.x - a.x, b.z - a.z, !a.e || !b.e)
+      if (s - projS > H) break
     }
-    // Bend speeds, then the backward pass with the grade in the braking budget.
-    let rNear = Infinity
-    for (let k = 0; k < n; k++) sv[k] = vMax
+    // The line (DEC-690): each station's offset relaxed toward the line of least curvature inside its corridor (relax).
+    relax(n)
+    // Bend speeds on the line it drives, then the backward pass with the grade in the braking budget.
+    let rNear = Infinity, rRoad = Infinity   // the tightest bend within 35 m: of its line, of the road's centreline
+    for (let k = 0; k < n; k++) { sv[k] = vMax; sr[k] = Infinity }
     for (let k = 1; k + 1 < n; k++) {
-      const ab = hyp(sx[k - 1], sz[k - 1], sx[k], sz[k]), bc = hyp(sx[k], sz[k], sx[k + 1], sz[k + 1]), ca = hyp(sx[k + 1], sz[k + 1], sx[k - 1], sz[k - 1])
-      const cross = Math.abs((sx[k] - sx[k - 1]) * (sz[k + 1] - sz[k - 1]) - (sz[k] - sz[k - 1]) * (sx[k + 1] - sx[k - 1]))
-      const R = cross > 1e-6 ? ab * bc * ca / (2 * cross) : Infinity
-      if (ss[k] - projS < 35) rNear = Math.min(rNear, R)
-      sv[k] = Math.min(sv[k], Math.sqrt(aLat * belief(ss[k]) * R))
-      if (k === 1) sv[0] = sv[1]   // the bend the car is in already
+      const R = 1 / Math.max(1e-9, Math.abs(kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])))
+      sr[k] = R
+      if (ss[k] - projS < 35 && ss[k + 1] > projS) { rNear = Math.min(rNear, R); rRoad = Math.min(rRoad, 1 / Math.max(1e-9, Math.abs(kap(cx[k - 1], cz[k - 1], cx[k], cz[k], cx[k + 1], cz[k + 1])))) }
+      // FEAT-390 A4: over a crest (vertical curvature κv = −y'' > 0) the tires carry m·(g − v²·κv), so the grip a bend
+      // has shrinks with speed: v²/R ≤ (aLat/g)·(g − v²·κv) → v² ≤ aLat / (1/R + aLat·κv/g). A sag earns no credit.
+      const d1 = Math.max(0.1, ss[k] - ss[k - 1]), d2 = Math.max(0.1, ss[k + 1] - ss[k]), aB = aLat * belief(ss[k])
+      const kv = Math.max(0, -2 * ((sy[k + 1] - sy[k]) / d2 - (sy[k] - sy[k - 1]) / d1) / (d1 + d2))
+      sv[k] = Math.min(sv[k], Math.sqrt(aB / (1 / R + aB * kv / G)))
+      if (k === 1) sv[0] = sv[1]
     }
     if (terminal) sv[n - 1] = 0
     for (let k = n - 2; k >= 0; k--) {
       const ds = Math.max(0.1, ss[k + 1] - ss[k])
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
-      if (k === 0) grNow = gr
       const sn = gr / Math.sqrt(1 + gr * gr), cs = 1 / Math.sqrt(1 + gr * gr)
+      // the friction circle (FEAT-388): braking in a bend gets what the bend's lateral load leaves, √(1 − u²) of the budget
+      // at u of its lateral budget, u read at the speed v_k itself (it braked 0.6 g on top of 0.57 g into a junction's
+      // R 15 m line and spun off the deck)
       const aDec = Math.max(0.3, aBrk * belief(ss[k]) * cs + G * sn)
+      // (implicit in v_k: f(a), the circle's deceleration at the speed a gives, falls with a, so the fixed point lies
+      // between f(full) and f(f(full)): their mean)
+      const circ = (a) => { const u = Math.min(1, (sv[k + 1] * sv[k + 1] + 2 * a * ds) / (sr[k] * aLat * belief(ss[k]))); return Math.max(0.3, aBrk * belief(ss[k]) * cs * Math.sqrt(1 - u * u) + G * sn) }
+      const a1 = circ(aDec), aIn = 0.5 * (a1 + circ(a1))
       // sight distance: whatever the plan says, stop inside 90 m on this slope
-      sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aDec * ds), Math.sqrt(2 * aDec * D.sight))
+      sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aIn * ds), Math.sqrt(2 * aDec * D.sight))
     }
-    let vT = Math.min(bore ? 10 : vMax, sv[0])
+    // the car stands between stations c0 and c1 (the first is behind it): v² is linear in s under a constant deceleration
+    while (c0 < n - 2 && ss[c0 + 1] <= projS) c0++
+    const c1 = Math.min(n - 1, c0 + 1)
+    grNow = clamp((sy[c1] - sy[c0]) / Math.max(0.1, ss[c1] - ss[c0]), -0.6, 0.6)
+    // ...and the speed it aims for is the plan's 0.4 s ahead (FEAT-388): the foot, the crossover to the brake and the load
+    // transfer lag, so a target read at the car kept a touge 1 m/s over every falling plan (the climb's feed-forward held
+    // the throttle on 0.7 m/s over): +25 % lateral load into a junction's R 15 m line, and it spun off the deck.
+    const sA = projS + 0.4 * Math.max(0, vF)
+    let a0 = c0; while (a0 < n - 2 && ss[a0 + 1] <= sA) a0++
+    const a1 = Math.min(n - 1, a0 + 1), f01 = clamp((sA - ss[a0]) / Math.max(0.1, ss[a1] - ss[a0]), 0, 1)
+    let vT = Math.sqrt(sv[a0] * sv[a0] + (sv[a1] * sv[a1] - sv[a0] * sv[a0]) * f01)
+    vT = Math.min(vMax, vT)
     if (terminal) vT = Math.min(vT, Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - projS)))   // stop 8 m short of the end: room to turn round
-    // Lane: a quarter deck right, in a bore too, tapered to the centre in a bend tighter than its `cut` (a switchback, or
-    // a fast driver straightening a bend).
-    const off = ap.lane * clamp((rNear - D.cut / 3) / (D.cut * 2 / 3), 0, 1)
-    const L = clamp(D.look * v + 3, 5, bore ? 10 : 22)
-    offNow = ap.lane && !keepRight ? ap.lane : off
-    let want = pursue(p, hx, hz, Math.min(L, Math.max(4, 0.8 * rNear)), offNow)
+    // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
+    // by the exit). FEAT-388: the bore no longer shortens the look-ahead or caps the speed (DEC-690, portals: it was a 10 m/s
+    // cap read at the car, so it braked hard IN the portal and the look-ahead halved there, a steering step).
+    const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 22), Math.max(4, 0.8 * rNear))
+    offNow = offAt(n, projS)
+    let want = steerFor(p, hx, hz, vF, Lp, offAt(n, projS + Lp))
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
     // the plan's station-to-station noise pulsed the brake on a straight.
-    let ff = 0
+    let ff = 0, lift = false
     {
       let aNeed = 0
-      for (let k = 1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
+      for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
-      // From the braking point, not before; and once braking, on until the plan's need falls under 0.3 of the budget
+      // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
       // (BUG-324: a single 0.7 line was a bang-bang loop, the brake taking the need under it and letting go at ~2 Hz).
+      // FEAT-388: on at 0.45, not 0.7: the need of a station inside the half second is floored at 2·(vF − v), so 1–2 m/s
+      // over a bend's speed read 2–4 m/s², never 0.7 of a touge's 7 m/s², and it coasted into a junction's R 15 m line
+      // 2.5 m/s over (the speed loop alone brakes only past −0.4 m/s, −1.5 on a 7 % climb).
       const budget = Math.max(0.3, aBrk + gSin)
-      ffOn = aNeed > (ffOn ? 0.3 : 0.7) * budget
+      ffOn = aNeed > (ffOn ? 0.2 : 0.45) * budget
       if (ffOn) ff = clamp((aNeed - gSin) / aPedal, 0, 1)
+      lift = aNeed > 0.1 * budget   // something slower ahead: over the target, the foot comes off (pedals)
     }
     if (D.wander) { wander += -wander * dt / 1.5 + D.wander * Math.sqrt(2 * dt / 1.5) * gauss(); want += wander }
     if (D.react) {   // it acts on what it saw D.react seconds ago
@@ -601,9 +756,9 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     if (Math.abs(want) > 0.95 * out.steerLimit) vT = Math.min(vT, Math.max(3, 0.7 * v))   // at full lock: ease off, never to a stall
     out.steer = clamp(want, -out.steerLimit, out.steerLimit)
     vTlast = vT
-    pedals(vT, vF, grNow, dt, ff)
+    pedals(vT, vF, grNow, dt, ff, lift)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
-    ap.dbg = { vT, rNear, grade: grNow }
+    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.
@@ -646,7 +801,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   function rejoinStep (p, hx, hz, v, vF, dt) {
     if (Math.abs(latC) < halfW - 1) { go('drive'); return }
     if (stateT > 25) { giveUp('off the road'); report(trouble); return }
-    out.steer = clamp(pursue(p, hx, hz, 12, 0), -out.steerLimit, out.steerLimit)
+    out.steer = clamp(kinSteer(p, hx, hz, 12, 0), -out.steerLimit, out.steerLimit)
     pedals(4, vF, 0, dt)
     if (manual()) gearTo(wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle))
   }
@@ -677,7 +832,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const sim = (edges, from, h0, T, { stuck = false, deadEnd = 'stop', recover = true, prof = {} } = {}) => {
     const route = makeRoute(edges, rng, from, { deadEnd }), ap = createAutopilot({ car, route, recover, ...prof })
     ap.locate(from)
-    let x = from.x, z = from.z, h = h0, v = 0, steer = 0, maxLat = 0, maxV = 0, trouble = null, states = new Set(), maxDeck = 0
+    let x = from.x, z = from.z, h = h0, v = 0, steer = 0, maxLat = 0, maxV = 0, trouble = null, states = new Set(), maxDeck = 0, minC = Infinity, thr = 0
     for (let t = 0; t < T && !trouble; t += 1 / 60) {
       const vs = { position: { x, y: 0, z }, velocity: { x: -Math.sin(h) * v, y: 0, z: -Math.cos(h) * v }, quaternion: { x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) } }
       const c = ap.step(vs, 1 / 60); trouble = c.trouble; states.add(c.state)
@@ -688,11 +843,12 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
       if (!stuck) v = clamp(v + a / 60, -3, 40)
       h += v * Math.tan(steer) / car.wheelbase / 60
       x -= Math.sin(h) * v / 60; z -= Math.cos(h) * v / 60
-      if (t > 8 && c.state === 'drive') maxLat = Math.max(maxLat, Math.abs(ap.lat))
+      if (t > 8 && c.state === 'drive') { maxLat = Math.max(maxLat, Math.abs(ap.lat)); minC = Math.min(minC, ap.lat + ap.offset) }
+      thr = Math.max(thr, c.throttle)
       maxDeck = Math.max(maxDeck, Math.abs(ap.lat + ap.offset))
       maxV = Math.max(maxV, v)
     }
-    return { maxLat, maxV, trouble, states, km: ap.dist / 1000, maxDeck, x, z, ap }
+    return { maxLat, maxV, trouble, states, km: ap.dist / 1000, maxDeck, x, z, ap, minC, thr }
   }
   const R = 100, arc = (a0) => ({ points: Array.from({ length: 53 }, (_, i) => { const a = a0 + i / 52 * Math.PI / 2; return { x: R * Math.cos(a), y: 0, z: R * Math.sin(a) } }) })
   const ring = [0, 1, 2, 3].map(k => arc(k * Math.PI / 2))
@@ -719,7 +875,14 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   // (same seed, same pace).
   const pr = Object.fromEntries([['default', {}], ['touge', PRESETS.touge], ['sloppy', { skill: 0 }]].map(([k, d]) =>
     [k, sim(ring, { x: R, z: 0, dir: { x: 0, z: 1 } }, Math.PI, 60, { prof: { ...d, seed: 7 } })]))
-  console.log(`profiles on the ring: ${Object.entries(pr).map(([k, r]) => `${k} top ${r.maxV.toFixed(1)} m/s, off its lane ${r.maxLat.toFixed(2)} m`).join('; ')}`)
+  // (7) DEC-690: a left-hand 90° bend of R 30 m between straights. The lawful driver's body stays right of the
+  // centreline (≥ 0.83 m) and its foot under 0.4 + 0.6·pace; touge takes the deck (its line crosses the centreline).
+  const bend = [{ points: [...Array.from({ length: 26 }, (_, i) => ({ x: 0, y: 0, z: -4 * i })),
+    ...Array.from({ length: 12 }, (_, i) => { const a = (i + 1) / 12 * Math.PI / 2; return { x: -30 + 30 * Math.cos(a), y: 0, z: -100 - 30 * Math.sin(a) } }),
+    ...Array.from({ length: 40 }, (_, i) => ({ x: -34 - 4 * i, y: 0, z: -130 }))] }]
+  const bd = Object.fromEntries(['lawful', 'touge'].map(k => [k, sim(bend, { x: 2.5, z: -2, dir: { x: 0, z: -1 } }, 0, 22, { prof: { ...PRESETS[k], seed: 7 } })]))
+  console.log(`left bend R 30: ${Object.entries(bd).map(([k, r]) => `${k} nearest the centreline ${r.minC.toFixed(2)} m, throttle ≤ ${r.thr.toFixed(2)}, trouble ${r.trouble}`).join('; ')}`)
+  console.log(`profiles on the ring: ${Object.entries(pr).map(([k, r]) => `${k} top ${r.maxV.toFixed(1)} m/s, off its line ${r.maxLat.toFixed(2)} m`).join('; ')}`)
   console.log(`ring: max off its lane ${a.maxLat.toFixed(2)} m, top ${a.maxV.toFixed(1)} m/s (corner speed ${Math.sqrt(0.42 * 0.8 * G * R).toFixed(1)}), ${a.km.toFixed(2)} km, trouble ${a.trouble}`)
   console.log(`dead end: states ${[...b.states].join(' > ')}, worst off the centreline ${b.maxDeck.toFixed(2)} m, ${b.km.toFixed(2)} km, trouble ${b.trouble}`)
   console.log(`wheels locked: states ${[...c.states].join(' > ')}, trouble ${c.trouble}`)
@@ -728,6 +891,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
     b.states.has('turn') && b.maxDeck < 5.5 && b.km > 0.35 && !b.trouble &&
     c.states.has('reverse') && c.trouble === 'stuck' && d.trouble === 'route jump' && dSeat.x === 500 &&
     pr.touge.maxV > pr.default.maxV + 2 && pr.sloppy.maxLat > pr.default.maxLat && !pr.sloppy.trouble &&
+    bd.lawful.minC > 0.83 && bd.lawful.thr <= 0.4 + 0.6 * PRESETS.lawful.pace + 1e-9 && bd.touge.minC < 0 && !bd.lawful.trouble && !bd.touge.trouble &&
     arcPt?.arcR >= 5 && offDeck === 0 && !rP.path.some(q => q.arcR)
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }

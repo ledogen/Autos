@@ -171,6 +171,7 @@ export const POI_PARAMS = {
     poiCampReqTargetM: 22000, // m — the requisition's loaded total the camp's crossing aims at
     poiCampReqBand:    0.15,  // the share of that target today's crossing may be off before the camp moves
     // FEAT-154: the barricade rows — the camp's and one at every road crossing of the planners' wall.
+    poiStubRowM:       1.5,   // m back from a stub's end its barricade row stands (FEAT-392; a barricade is 1.15 m deep)
     poiRowBarricades:  3,     // barricades in a row, spread across the paved road (owner, 2026-10-29)
     poiRowNodeClearM:  20,    // m a crossing's row keeps from either end of its edge (a junction mouth)
     poiRowFitM:        0.04,  // m a barricade's footprint may miss its deck plane before the row moves (the gate allows 8 cm) [DEFAULT]
@@ -267,8 +268,9 @@ export const POI_ROSTER = [
     // ANY FOOD VENDOR (FEAT-67 ruling, 2026-09-26; opening.md amended): the player delivers
     // ready-made meals from it as an independent gig contractor, not as staff, so the opening's
     // "never work there again" still holds. Sited anywhere. ASSET-80, the burger joint, on a lay-by:
-    // the opening's firing scene frames it (FEAT-147).
-    { type: 'foodVendor',   count: 1, model: 'burgerJoint', siting: 'any' },
+    // the opening's firing scene frames it (FEAT-147). BUG-330 (DEC-689): a story run starts in its lot, so it prefers a
+    // road under 15 % within 50 m either way of its mouth, else under 20 %, else any (the count is hard): `mouthGrades`.
+    { type: 'foodVendor',   count: 1, model: 'burgerJoint', siting: 'any', mouthGrades: [0.15, 0.20] },
     // ASSET-74: the country store, on the FARM pad (owner, 2026-10-08) — its paved lot of five
     // nose-in stalls fills the road side, and you park in a stall to be offered work (the model's
     // `park` box, not the round ring). No farm pad free: a lay-by and the placeholder cube, so the
@@ -689,6 +691,25 @@ export function padKinds (P) {
     return kinds
 }
 
+/**
+ * BUG-330 (DEC-689): the steepest grade of pad `q`'s road within MOUTH_REACH_M either way of its mouth (its arc q.s), read
+ * on every MOUTH_CHORD_M chord of the run's design profile (edgeParData's gradeAt), the chord freeRoamSeat reads. Infinity
+ * when the run has no profile. ponytail: clamped to the run's own arc, so the road past a node is not read (a pad stands
+ * poiEndClearM, 55 m, from both ends of its edge; a merged run is longer still).
+ */
+const MOUTH_REACH_M = 50, MOUTH_CHORD_M = 8
+export function mouthGrade (road, q) {
+    const ed = road.edgeParData(q.aId, q.bId)
+    if (!ed?.gradeAt) return Infinity
+    const lo = Math.max(0, q.s - MOUTH_REACH_M), hi = Math.min(ed.centerline.length, q.s + MOUTH_REACH_M)
+    let g = 0
+    for (let u = lo; u < hi - 1e-6; u += MOUTH_CHORD_M) {
+        const v = Math.min(hi, u + MOUTH_CHORD_M)
+        g = Math.max(g, Math.abs(ed.gradeAt(v) - ed.gradeAt(u)) / (v - u))
+    }
+    return g
+}
+
 /** The pad kind a roster slot needs: its model's named kind, else the standard lay-by. */
 const slotPadKind = slot => (slot.model && PROP_MODELS[slot.model]?.pad) || 'std'
 
@@ -1027,7 +1048,7 @@ export class PoiSystem {
         // edge fade's return spots. Deterministic in (seed, network, center), like the camp.
         const campRow = camp ? this._barrierRow(road, road.edgeParData(camp.aId, camp.bId), camp.rowS, Math.sign(camp.s - camp.rowS), P) : []
         const rowsOf = new Map(camp ? [[camp.edge, campRow]] : [])   // road key → the barricades standing on that road
-        this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf)]
+        this._barricades = [...campRow, ...this._edgeRows(road, canon, r, wall, adj, camp?.edge, P, rowsOf), ...this._stubRows(road, r, wall, P)]
         this._campRow = campRow   // FEAT-326 PROTOTYPE: moveCamp takes exactly these away
         this._returns = this._returnSpots(road, canon, r, wall - P.poiEdgeReturnM, adj, rowsOf, P)
         this._rowsOf = rowsOf   // DEC-540: returnPoint finds the row's own road through it
@@ -1712,7 +1733,19 @@ export class PoiSystem {
         // (_driveway's 'none') is passed over for this slot and the slot re-picked; the pad stays free for the next one.
         // `drive` ({ road, junctions }, build's own) is the ground the driveways are built against; without it (a gate
         // handing in a pool of its own) no pick is checked.
+        // BUG-330 (DEC-689): a slot with `mouthGrades` picks from the pads whose mouthGrade is under its first tier, then
+        // under the next, and takes the whole list only when no tier fills it.
         const pick = (cands, n, salt, slot) => {
+            if (drive && slot.mouthGrades) {
+                const g = new Map(cands.map(q => [q, mouthGrade(drive.road, q)]))
+                for (const max of slot.mouthGrades) {
+                    const picks = pickChecked(cands.filter(q => g.get(q) < max), n, salt, slot)
+                    if (picks.length >= n) return picks
+                }
+            }
+            return pickChecked(cands, n, salt, slot)
+        }
+        const pickChecked = (cands, n, salt, slot) => {
             if (slot.siting === 'camp' || !drive) return pickAny(cands, n, salt, slot)
             const kind = slotPadKind(slot), models = slot.modelPool ? modelsTagged(slot.modelPool) : null
             for (;;) {
@@ -2236,6 +2269,25 @@ export class PoiSystem {
             const gx = sa * ax + sb * bx, gz = sa * az + sb * bz, nl = Math.hypot(gx, 1, gz)
             return { x, y, z, yaw, n: [-gx / nl, 1 / nl, -gz / nl] }
         })
+    }
+
+    /**
+     * FEAT-392 (DEC-686, owner 2026-12-11: "also place the roadblock signs at the end"): a barricade row across the tip of
+     * every stub (road.stubEnds(): a road ending at a graph leaf) inside the planners' wall, poiStubRowM back from its
+     * end and facing back up it. A steep stub's end is held level (road.js _applyStubTurnaround), so the row stands on
+     * the turnaround; _rowOnPlane still slides it (up to 4 m) where the deck under it is not a plane.
+     */
+    _stubRows (road, r, wall, P) {
+        const rows = []
+        for (const end of road.stubEnds()) {
+            if (r(end) > wall) continue
+            const e = road._network.get(end.key), ed = e && road.edgeParData(e.cellA, e.cellB)
+            if (!ed?.centerline || ed.key !== end.key) continue
+            const L = ed.centerline.length, k = end.atA ? 1 : -1, s = end.atA ? P.poiStubRowM : L - P.poiStubRowM
+            if (L < 4 * P.poiStubRowM) continue
+            rows.push(...this._rowOnPlane(road, ed, s, Math.min(s, s + 4 * k), Math.max(s, s + 4 * k), k, P))
+        }
+        return rows
     }
 
     /**

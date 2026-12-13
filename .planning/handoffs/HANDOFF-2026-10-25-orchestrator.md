@@ -818,6 +818,29 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   Windows autoplay overnight running (card feat390-windows); copy its perf-runs folder back when it reports.
   AUTOPLAY LOOP (DEC-691, FEAT-393): the Mac runs autoplay ONLY when no lane runs (owner: 'once quiet'); hold new lanes while it drives.
   Each cycle: summary --compare, cycle REPORT.md, driver -> FEAT-388, logging -> autoplay-rec fixes, world -> one owner deep dive.
+- 12-12 04:40: LANDED FEAT-388 steering + presets (gates, smoke PASS, pad OK; 8002 rebuilt; cards feat388-watch / -climb-allowance / -touge-s).
+  BUG-326 built on land/bug-326-router-apron @ 96be3a89 (CarGame-b326), NOT landed: 5 red gates (scenario-route circuit gone, portal-clear
+  real defect on 4076238903, road-overlap-join fixture gone, demolition-site 350 vs 417 m, stream-bed-drape) -> cards bug326-circuit /
+  -residual / -bench; after the owner answers the circuit card, a lane clears the gates (mint the portal-clear defect then).
+  Lanes HELD: the Mac runs the first autoplay loop cycle (CarGame-autoplay @ main merged): touge 2 h then default 2 h, seed pinned,
+  output perf-runs/ in CarGame-autoplay. After it: --report/--compare, logging audit, world deep dive; then resume the queue at BUG-327.
+- 12-12 10:05: autoplay CYCLE 1 done (numbers in FEAT-393's Log on land/feat-390-autoplay). Lanes resumed: BUG-327 (Opus,
+  CarGame-b329, land/bug-327-fence-edge) · BUG-330 (Opus, CarGame-p50pad, land/bug-330-joint-grade). NEXT free slot: the cycle-1
+  audit + world deep dive (Sonnet, CarGame-autoplay; reads perf-runs/cycle1-*/ shots, no Chrome; fills REPORT.md, 20-event audit per
+  kind, dive .planning/dives/FEAT-393-cycle1-world.html + owed card) → FEAT-392 → ASSET-16 → ASSET-67. Windows folder: card feat390-windows.
+- 12-12 ~10:30 OWNER: "hold autodrive" (out with the laptop: power and connectivity limits). NO autoplay runs on the Mac until the owner lifts it.
+- 12-12 10:17 OWNER: "pause lanes". All stopped, trees clean. To RESUME: (a) BUG-327 is MERGED on main (117d991b) but its main-check was
+  killed mid-gates: rerun gates (--changed=src/autopilot.js,test/bug327-fence-edge.mjs,test/gates.mjs), smoke, pad, 8002, ff, close.
+  (b) BUG-330 (CarGame-p50pad, land/bug-330-joint-grade @ 18d16dfd): fix + census + gate pin committed; was running its gate set
+  (bore-floor-clear) -> fresh Opus agent: rerun gates, report. (c) cycle-1 audit (CarGame-autoplay @ 7efd50a5): junction evidence
+  fix + dive FEAT-393-cycle1-world.html committed; check the owed card + REPORT, then finish/report.
+- 12-12 evening RESUMED: LANDED BUG-327 (dc94ecb9 close; 8002 rebuilt). BUG-330 merged 67009c23 (lane gates 50/50 on the identical tree),
+  smoke + pad RUNNING -> then 8002, ff, close. ASSET-16 rework (land/asset-16-rework, CarGame-asset-cabin) and ASSET-67 trim 3560->2656
+  (land/asset-67-trim, CarGame-asset-tractor): boards on main, cards asset16-look-v2 / asset67-look-v2; land the glb on "ships".
+  FEAT-393 Stage 2 (--needs, off by default) built on land/feat-390-autoplay @ 3f397088, UNPROVEN: when the autodrive hold lifts and
+  no lane runs: `cd CarGame-autoplay && node test/autoplay.mjs --minutes=20 --needs --fake-audio --out=wip/feat-393/needs-1`, then
+  grep '"needs"' in its summary.json (meals/sleeps/refuels >= 1, km growing). Chores teleport like the tow (no drive to the pump yet: Stage 3).
+  RUNNING: FEAT-392 (Opus, CarGame-b329). Queue after it: EMPTY (cards pending: bug326-*, feat388-*, feat393-cycle1-world, asset*-look-v2).
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
