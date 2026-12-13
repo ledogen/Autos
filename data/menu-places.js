@@ -31,12 +31,12 @@ export const MENU_PLACES = [
   { seed: 'roamer', x: 804, z: 372, heading: 228, hour: 13.0, note: 'roadside in the trees, midday' },
   // DEC-693 CANDIDATES (BUG-326 re-pick, orchestrator 2026-12-12): water up against a hill; the owner picks from ?menuplace=4..9
   // screenshots, then the pick becomes row 0 and these go.
-  { seed: '2277446537', x: -577.8, z: 383.6, heading: 108, hour: 12.0, note: 'candidate a, loop 434 m' },
-  { seed: '2277446537', x: -577.8, z: 383.6, heading: 288, hour: 12.0, note: 'candidate a, other way' },
-  { seed: '2878278425', x: 199.4, z: 2393.0, heading: 120, hour: 12.0, note: 'candidate b, loop 733 m' },
-  { seed: '2878278425', x: 199.4, z: 2393.0, heading: 300, hour: 12.0, note: 'candidate b, other way' },
-  { seed: '287558511', x: 2347.4, z: 122.3, heading: 220, hour: 12.0, note: 'candidate c, loop 889 m' },
-  { seed: '287558511', x: 2347.4, z: 122.3, heading: 40, hour: 12.0, note: 'candidate c, other way' },
+  { seed: '2277446537', x: -581.1, z: 389.8, heading: 3, hour: 12.0, note: 'candidate a, 7 m off the road, nose away from the hill' },
+  { seed: '2277446537', x: -581.1, z: 389.8, heading: 53, hour: 12.0, note: 'candidate a, 7 m off the road, nose away from the hill' },
+  { seed: '2878278425', x: 197.5, z: 2386.3, heading: 139, hour: 12.0, note: 'candidate b, 7 m off the road, nose away from the hill' },
+  { seed: '2878278425', x: 197.5, z: 2386.3, heading: 189, hour: 12.0, note: 'candidate b, 7 m off the road, nose away from the hill' },
+  { seed: '287558511', x: 2341.3, z: 118.8, heading: 95, hour: 12.0, note: 'candidate c, 7 m off the road, nose away from the hill' },
+  { seed: '287558511', x: 2341.3, z: 118.8, heading: 145, hour: 12.0, note: 'candidate c, 7 m off the road, nose away from the hill' },
 ]
 
 /**
