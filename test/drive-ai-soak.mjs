@@ -115,6 +115,12 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const rec = { seed, km: 0, buildS: +buildS.toFixed(1), bandKm: [0, 0, 0, 0], bandInt: [0, 0, 0, 0], interventions: [], manoeuvres: {}, junctions: 0,
     reseats: 0, reseatWhy: {}, missShift: 0, stalls: 0, latWorst: { lat: 0 }, topV: 0, vSum: 0, vTSum: 0, n: 0, lat: [], offDeckS: 0, stepUs: [], tireWear: 0, yErr: [], offDeckAtS: 0, laneBend: [], laneBore: [], laneStraight: [], gBrake: [], gAcc: [], counterS: 0, spins: 0, gLat: [], vMaxSeen: 0,
     ped: { swap: 0, fast: 0, brkOn: 0, thrOn: 0, nearS: 0, nearFlipS: 0 } }
+  rec.rpmBrk = []; rec.rpmDrive = []
+  rec.apex = []; rec.lineErr = { L: [], R: [] }; rec.osc = []
+  let cor = null, hpM = 0, yM = 0, win = { s: 0, y: 0, n: 0 }
+  const atS = (i, ds) => { const P = route.path, s1 = P[i].s + ds; let j = i; if (ds > 0) while (j < P.length - 1 && P[j].s < s1) j++; else while (j > 0 && P[j].s > s1) j--; return P[j] }
+  const kAt = (i) => { const A = atS(i, -10), B = route.path[i], C = atS(i, 10), h = (p, q) => Math.hypot(q.x - p.x, q.z - p.z)
+    return -2 * ((B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x)) / (h(A, B) * h(B, C) * h(C, A) + 1e-9) }
   let spinning = false, vPrev = 0, pedLast = null, swapT = -1e9, brkWas = false, thrWas = false, steerPrev = 0, steerRate = 0, v6 = 0
   rec.ctx = {}; rec.thrMax = 0; rec.thrFullS = 0
   // DEC-690's contexts. A path point's bore flag is the road's own (cached on the point: no driver query is added).
@@ -245,9 +251,27 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       C.s += 6 * DT; if (viol) C.viol += 6 * DT; if (viol && !C.was) { C.ent++; if (process.env.DIAG_V) console.log(`  V seed ${seed} t ${t.toFixed(1)} ${ctx} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)}) v ${v.toFixed(1)} R ${Rn.toFixed(0)} line ${ap.offset.toFixed(2)} err ${ap.lat.toFixed(2)} bore ${boreAt(path[i])}`) } C.was = viol
       C.lane.push(e); C.steerRate.push(steerRate)
       if (c.brake > PED_ON && v > 3 && v6 > v) C.brakeG.push((v6 - v) / (6 * DT) / 9.81)
+      if (P.transmissionType === 'manual' && v > 8) (c.brake > PED_ON ? rec.rpmBrk : rec.rpmDrive).push(vs.drivetrain.engineRPM ?? 0)   // DEC-699: the power band
       v6 = v
     }
     if (c.state === 'drive' && !ap.detouring) { rec.thrMax = Math.max(rec.thrMax, c.throttle); if (c.throttle > 0.98) rec.thrFullS += DT }
+    // FEAT-388 (DEC-699): apexes, line error and oscillation. A corner is a run of road |κ| > 1/60 at the car (the
+    // centreline's signed curvature over ±10 m, + = left); its apex the tightest point. At the apex: the body's and the
+    // line's offset toward the INSIDE (+ = inside, m). Inside every corner the body's error from its line (RMS), split
+    // left / right. Oscillation: the steer's high-pass (steer − its 0.4 s mean) at v > 12 m/s, its RMS per 2 s window.
+    if (c.state === 'drive' && !ap.detouring && settle < -1.5) {
+      const kc = kAt(i), dir = Math.sign(kc), latC = ap.lat + ap.offset
+      if (Math.abs(kc) > 1 / 60) {
+        cor ??= { dir, kMax: 0 }
+        const L = rec.lineErr[dir > 0 ? 'L' : 'R']; L.push(ap.lat)
+        if (Math.abs(kc) > cor.kMax && dir === cor.dir) Object.assign(cor, { kMax: Math.abs(kc), body: -dir * latC, line: -dir * ap.offset, v, at: [Math.round(vs.position.x), Math.round(vs.position.z)], t: +t.toFixed(1) })
+      } else if (cor) { if (cor.body !== undefined) rec.apex.push(cor); cor = null }
+      if (v > 12) {
+        hpM += (vs.steerAngle - hpM) * DT / 0.4; const hp = vs.steerAngle - hpM, hy = vs.angularVelocity.y - (yM += (vs.angularVelocity.y - yM) * DT / 0.4)
+        win.s += hp * hp; win.y += hy * hy; win.n++
+        if (win.n >= 120) { const r = Math.sqrt(win.s / win.n), ry = Math.sqrt(win.y / win.n); rec.osc.push(r); if (r > (rec.oscWorst?.r ?? 0)) rec.oscWorst = { r: +r.toFixed(4), yaw: +ry.toFixed(3), v: +v.toFixed(1), t: +t.toFixed(1), at: [Math.round(vs.position.x), Math.round(vs.position.z)] }; win = { s: 0, y: 0, n: 0 } }
+      }
+    } else if (cor) cor = null
     steerRate = Math.max(steerRate * 0.9, Math.abs(c.steer - steerPrev) / DT); steerPrev = c.steer
     const q = vs.quaternion, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
     const slip = v > 4 ? Math.acos(Math.min(1, Math.abs(vs.velocity.x * fx + vs.velocity.z * fz) / (v * Math.hypot(fx, fz)))) : 0
@@ -307,6 +331,14 @@ if (PROFILES) {
       const C = rs.map(r => r.ctx[k]).filter(Boolean), S = q => C.reduce((a, c) => a + c[q], 0), A = q => C.flatMap(c => c[q])
       return `${k} ${f(S('s'), 0)}s ${f(S('viol'))}s/${S('ent')} ${f(pct(A('lane'), 0.99), 2)} ${f(pct(A('steerRate'), 0.99), 2)} ${f(pct(A('brakeG'), 0.99), 2)}`
     })
+    // DEC-699: apexes (inside offset p50 of body / line, m; apexes with the body left of the centreline / over the outside
+    // lane), RMS body−line in corners, the steer oscillation (2 s RMS of its high-pass, p99 / worst, mrad)
+    const ap = cat('apex'), side = (d, tight) => { const A = ap.filter(a => a.dir === d && (tight ? 1 / a.kMax < 30 : 1 / a.kMax >= 30)); return `${A.length} body ${f(pct(A.map(a => a.body), 0.5), 2)} line ${f(pct(A.map(a => a.line), 0.5), 2)} outside-lane ${A.filter(a => a.body < 0).length}` }
+    const rms = a => Math.sqrt(a.reduce((x, y) => x + y * y, 0) / Math.max(1, a.length)), osc = cat('osc'), ow = rs.map(r => r.oscWorst).filter(Boolean).sort((a, b) => b.r - a.r)[0]
+    console.log(`${''.padEnd(16)} apex R<30 L ${side(1, true)} · R ${side(-1, true)} | R30-60 L ${side(1, false)} · R ${side(-1, false)} | line rms L ${f(rms(rs.flatMap(r => r.lineErr.L)), 2)} R ${f(rms(rs.flatMap(r => r.lineErr.R)), 2)} | osc p99 ${f(pct(osc, 0.99) * 1000)} worst ${f((ow?.r ?? 0) * 1000)} mrad ${JSON.stringify(ow)}`)
+    const rb = cat('rpmBrk'), rd = cat('rpmDrive'), band = a => f(a.filter(r => r >= 3000 && r <= 5500).length / Math.max(1, a.length) * 100, 0)
+    if (rb.length || rd.length) console.log(`${''.padEnd(16)} rpm (v > 8 m/s) braking p10/p50 ${f(pct(rb, 0.1), 0)}/${f(pct(rb, 0.5), 0)}, ${band(rb)} % in 3000-5500 · driving p50 ${f(pct(rd, 0.5), 0)}, ${band(rd)} % in band · missed shifts ${rs.reduce((a, r) => a + r.missShift, 0)} stall steps ${rs.reduce((a, r) => a + r.stalls, 0)}`)
+    if (process.env.DIAG_APEX) for (const a of ap.filter(a => a.dir < 0 && a.body < 0)) console.log(`  apexR ${JSON.stringify(a)}`)
     console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')}`)
   }
   process.exit(0)
