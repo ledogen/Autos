@@ -7,7 +7,7 @@
 // truck's up-axis Y (1 upright, < 0.35 on its side), gr: grade % (the nose's rise per metre of run, + uphill), st: steer as a
 // share of the lock the speed allows (−1..1), th, br: pedals 0..1, w: 0 on the deck, 1 on a junction pad, 2 off the
 // pavement, vl: m/s sideways (slip), ap: the driver's state ('drive', 'reverse', 'rejoin', 'turn', … or the harness's
-// 'tow' / 'reseat' / 'seat' while it is not driving), vT: the driver's target speed m/s, rN: the tightest radius within
+// 'tow' / 'reseat' / 'seat' / 'chore' (FEAT-393 --needs) while it is not driving), vT: the driver's target speed m/s, rN: the tightest radius within
 // 35 m ahead (m, 999 = straight) }.
 //
 // The recorders (FEAT-390 ticket, numbered as there):
@@ -43,7 +43,7 @@ import { computePar, PAR_SLACK, RANK_THRESHOLDS_DEFAULT } from '../../src/par.js
 const G = 9.81
 export const STRETCH_M = 1000          // a time/par stretch: this much route arc
 export const PAR_MARGIN_M = 200        // the route priced beyond the stretch each side, so par does not start/stop at its edges
-const OFF_DRIVE = new Set(['tow', 'reseat', 'seat', 'stopped'])   // not the driver driving: a window containing one is dropped
+const OFF_DRIVE = new Set(['tow', 'reseat', 'seat', 'stopped', 'chore'])   // not the driver driving: a window containing one is dropped
 
 /** Par's time (s, PAR_SLACK applied: the pass standard) over route arc [a, b] from the route's points [[x, y, z, s]…] (a
  *  superset, ±PAR_MARGIN_M). The route polyline stands in for the centerline: curvature from the turn between tangents 6 m

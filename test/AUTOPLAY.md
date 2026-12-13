@@ -55,6 +55,7 @@ Useful flags:
 | `--seed=N` | pin the first world (the rest stay random) |
 | `--driver=NAME` | FEAT-393: the driver, WINS over `--pace`: `default` (DEC-678's), `grandma`, `drunk`, `touge`, `lawful` (src/autopilot.js PRESETS) or `<skill>,<pace>` (two sliders in 0..1, e.g. `0.8,0.9`). Named in each `summary.json` under `driver`. |
 | `--pace=K` | the driver's pace (default 1.3: about 25 % faster than the debug panel's default driver; 1.25 measured +20 %) |
+| `--needs` | FEAT-393 stage 2, OFF until proven: fuel, hunger and energy run down for real (nothing held full, no granted money); the AI answers them through the game's own UI (see below). Adds `needs.jsonl` and `summary.json` `needs`. |
 | `--chrome=<path>` | the Chrome binary, if it is not found on its own |
 | `--out=<folder>` | where the output goes (default below) |
 | `--headed` | show the Chrome window (for watching; perf numbers are then not comparable) |
@@ -125,3 +126,36 @@ folders merge the same way.
 - `node tools/autoplay-summary.mjs <run> --compare=<older run>`: side-by-side km/h, time/par, tows, reseats, off-pavement and events per 10 km by kind, with deltas.
 - `... <run> --report`: writes `<run>/REPORT.md` (Driver / Logging / World sections, numbers filled in, the top 10 places per world-event kind with capture and screenshot paths).
 - `... <run> --audit=<kind>` (`undrivable.offPavement` or just `offPavement`): 20 random events with their screenshot, trail and capture paths, to mark true / false.
+
+## Real needs (FEAT-393 stage 2, `--needs`)
+
+Without the flag, hunger and energy are held full and the tank and wallet never run out (DEC-682). With it, nothing is held and
+nothing is granted. Once a second while driving, `needPlan` (`test/lib/autoplay-needs.mjs`, pure) reads the HUD values and picks
+one chore, in this order: **fuel** (tank under 25 %, wallet at least $3), **eat** (last meal's hold under 1 h left, food aboard or
+at least $2), **sleep** (energy at or below 3 h; the game calls SLEEPY at 4, TIRED at 2). The three knobs are `NEED` in that file.
+A need that is due but cannot be paid for counts under `blockedPolls` (seconds): the run is broke, which is a finding.
+
+Each chore parks the AI (mode `chore`, which the recorders treat like a tow: no distance, no par window), seats the truck at the
+right place, and then does what a player does:
+
+| chore | seat | UI sequence |
+|---|---|---|
+| fuel | the nearest POI with `pumpZones` (the tow's own `__towSeat`) | Space until the pump opens, hold F until full or no more flow, Space (the brake off pays) |
+| eat | in place, or the nearest general store when the bag has no food | store: Space, the shop's cheapest-per-satiety rows, stow, checkout, Esc. Then Tab, a slot, the use button (until the hold is up to the satiety cap) |
+| sleep | 9 m off the nearest road (the cab needs the truck's centre off the ribbon) | Z, Space, `cp-truck` if the card says camp, `cp-sleep`, the hours slider (8), `cp-sleep-go` |
+
+A failed chore waits 2 minutes before it is tried again; it is an event `need.<kind>Failed` with its reason. Recorders: `needs.jsonl`
+(every 10 s: money, gallons, `fedLeftH`, `energyH`, game clock), and from the run log the events `need.refuel`, `need.ate`,
+`need.slept`, `need.purchase`. `summary.json` `needs`: hungry game-hours, minimum fuel / energy, money start/end/min, refuels (gal, $),
+meals, sleeps, purchases, chores ok/failed by reason, `blockedPolls`.
+
+**What a player-like harness cannot do (findings, not patched):** the Driving AI has no destination, so every chore is TRAVEL-FREE
+(a teleport to the seat, like the tow): the km between a need and its answer are never driven, so fuel range and the walk to a
+store are untested. Camp zones are not hunted: sleep is always the truck face. The first run is the proof; read the failed chores.
+
+Proving run (10 minutes; wants Chrome, so the orchestrator runs it): `node test/autoplay.mjs --minutes=10 --needs --fake-audio --out=wip/feat-393/needs-1`,
+then `cat wip/feat-393/needs-1/*/summary.json | grep -A40 '"needs"'`. Look for: `refuels.n` ≥ 1 with the tank back above 90 %
+in `needs.jsonl`, `meals.n` ≥ 1 and `fedLeftH` rising, a `sleeps.n` after `energyH` crosses 3, `chores` with no failures (or a reason per failure),
+`purchases` matching the money drop, and the driver driving again after each chore (`km` still growing). A fast way to reach the
+sleep and food needs: a 10-minute run starts at energy 16 h and fed 8 h, so expect fuel first only; use `--minutes=40` for the rest
+(game time runs 1:1 with the clock; sleeping skips it).
