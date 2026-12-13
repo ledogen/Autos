@@ -25,7 +25,7 @@ class FakeCtx {
   decodeAudioData () { return Promise.reject(new Error('no decode in the gate')) }
 }
 for (const m of ['createGain', 'createOscillator', 'createBiquadFilter', 'createBufferSource', 'createBuffer', 'createConvolver',
-  'createDelay', 'createDynamicsCompressor', 'createPeriodicWave']) FakeCtx.prototype[m] = function () { const n = node(); n.context = this; return n }
+  'createDelay', 'createDynamicsCompressor', 'createWaveShaper', 'createPeriodicWave']) FakeCtx.prototype[m] = function () { const n = node(); n.context = this; return n }
 globalThis.window = globalThis
 globalThis.AudioContext = FakeCtx
 

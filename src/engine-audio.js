@@ -11,7 +11,7 @@
  */
 
 import { playSample, loopSample, fadeOut } from './sample-audio.js'   // FEAT-344 (a cycle: only used at call time)
-import { exhaustIr } from './exhaust-ir.js'
+import { exhaustIr, driveCurve } from './exhaust-ir.js'
 
 let ctx = null
 let started = false
@@ -324,6 +324,7 @@ let stockIr = null        // AudioBuffer — engine-sim's stock muffler IR (the 
 let exhaustSpec = null    // the fitted exhaust part's `ir` (data/parts.js), null = stock (setExhaustIr)
 const exhaustIrs = new Map()   // `ir` spec → its AudioBuffer, built once per exhaust (src/exhaust-ir.js, ~30 ms)
 let bakeTrim = null       // GainNode — per-engine trim (ENGINE_TRIM_DB), ahead of the compressor
+let drive = null          // WaveShaperNode — the fitted exhaust's distortion (driveCurve)
 let comp = null           // DynamicsCompressorNode — the mild engine compressor (COMPRESSOR below)
 let compRatio = 2
 const COMP_THRESHOLD_DB = -14
@@ -357,7 +358,10 @@ async function ensureExhaust () {
   bakeOut = ctx.createGain()
   bakeOut.gain.value = 0
   bakeTrim.connect(comp)
-  comp.connect(bakeOut)
+  drive = ctx.createWaveShaper()      // FEAT-397: an exhaust's soft clip (curve null = pass-through)
+  drive.curve = driveCurve(exhaustSpec)
+  comp.connect(drive)
+  drive.connect(bakeOut)
   // Safety limiter: idle below −3 dBFS, so at the default volume (trimmed above) it never acts; it
   // only catches an Engine Volume turned up past 0.5, where the output would otherwise clip.
   const limiter = ctx.createDynamicsCompressor()
@@ -417,6 +421,7 @@ export function setExhaustIr (spec = null) {
   if (spec === exhaustSpec) return
   exhaustSpec = spec
   if (muffler) muffler.buffer = exhaustBuffer(spec)
+  if (drive) drive.curve = driveCurve(spec)
 }
 
 /**

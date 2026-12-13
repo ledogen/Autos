@@ -29,8 +29,8 @@ Level ceiling: the headers' loudness ≤ 1.25 × the stock engine's (measure RMS
 MUFFLER_GAIN_DB was measured), so it is rougher, not louder.
 
 ## Tracker
-- [ ] both routes built behind a switch; A/B clips (stock, headers today, EQ, distortion, both) on the Sounds tab
-- [ ] measured level ≤ 1.25 × stock at idle, cruise and redline
+- [~] both routes ON together on the headers (raspHz 2500 / raspGain 0.5, drive 2 in the part ir); no per-route A/B clips: engine not on the Sounds tab, fit the headers in game
+- [x] measured level ≤ 1.25 × stock: worst of 6 loops +1.9 dB (cap +1.94), test/exhaust-ir.mjs; louderDb 3 -> 0.8
 - [ ] owner picks; the other route is deleted
 
 ## Decisions
