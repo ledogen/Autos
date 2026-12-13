@@ -1,6 +1,6 @@
 ---
 id: DEC-699
-status: standing
+status: superseded
 decided: 2026-12-12
 area: physics
 governs: FEAT-388, FEAT-393, src/autopilot.js, touge, DEC-685
