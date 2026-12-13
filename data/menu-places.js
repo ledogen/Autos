@@ -29,18 +29,21 @@ export const MENU_PLACES = [
   // A road through a wood: 6-14 m off it, 30 trees within 40 m, the ground falling ~5 deg away. (Not "by a POI": free roam builds
   // no POIs, main.js onRegionLive is story's.)
   { seed: 'roamer', x: 804, z: 372, heading: 228, hour: 13.0, note: 'roadside in the trees, midday' },
-  // DEC-693 CANDIDATES (BUG-326 re-pick, orchestrator 2026-12-12): water up against a hill; the owner picks from ?menuplace=4..9
-  // screenshots, then the pick becomes row 0 and these go. Picked by a pure-node scan of the menu camera (lane b326,
-  // wip/bug-326/b326b/menu-scan.mjs): truck 4-14 m off a road within 400 m of each loop, headings every 15 deg, rays cast
-  // through the frame's right two thirds at 1600 x 900 against the carved terrain, the stream water (0.6 m over the bed)
-  // and the trees; rows 1..3's clearance rules. `water` = share of those rays that land on water, `rise` = median height
-  // of the ground seen above the water. The streams run 1.9 m below their banks, so a few % is what a stream shows.
-  { seed: '2277446537', x: -708.6, z: 451.7, heading: 254, hour: 12.0, note: 'DEC-706 shoulder candidate a1 water 4.9 %, rise 28 m' },
-  { seed: '2277446537', x: -795.7, z: 465.9, heading: 258, hour: 12.0, note: 'DEC-706 shoulder candidate a2 water 1.8 %, rise 141 m' },
-  { seed: '2878278425', x: 249, z: 2427.5, heading: 136, hour: 12.0, note: 'DEC-706 shoulder candidate b1 water 1.6 %, rise 35 m' },
-  { seed: '2878278425', x: 206.6, z: 2609.2, heading: 99, hour: 12.0, note: 'DEC-706 shoulder candidate b2 water 2.5 %, rise 12 m' },
-  { seed: '287558511', x: 2730.9, z: 49.9, heading: 318, hour: 12.0, note: 'DEC-706 shoulder candidate c1 water 1.0 %, rise 35 m' },
-  { seed: '2277446537', x: -408, z: 242.5, heading: 225, hour: 12.0, note: 'DEC-706 shoulder candidate a4 water 1.0 %, rise 121 m' },
+  // DEC-693 + DEC-706 CANDIDATES (BUG-326 re-pick, 2026-12-13): a pond with ground rising behind it, the truck on the shoulder
+  // (4-5.5 m off the centreline, heading along the road). The owner picks from ?menuplace=4..9 screenshots, then the pick becomes
+  // row 0 and these go. Found by lane b326 (main checkout wip/bug-326/b326b/): pond-prefilter over 96 random seeds (a road within
+  // 60 m of a pond, ground rising behind it), then shoulder-scan around the best 32 ponds with the menu camera (MENU_CAM at
+  // 1600 x 900), rays through the frame's right two thirds. `water` = share of rays that reach the pond surface in line of sight
+  // (streams are not counted: sunk 1.9 m under their banks, they don't read); floors 3 % of rays and 20 % of columns. `cols` =
+  // share of columns with water, `rise` = median height of the ground seen above the water. The clear lake frame (seed
+  // 2878278425, 527.4, 2290.5, heading 150, off road) scores water 8.5 %, cols 41 %, rise 42 m. `loop` = the nearest closed road
+  // loop: none under 800 m round lies within 1.2 km of any of these.
+  { seed: '3566969674', x: 746.2, z: -271.1, heading: 180, hour: 12.0, note: 'shoulder by a pond: water 6.7 %, cols 78 %, rise 15 m; loop 2.7 km round, 1.1 km off' },
+  { seed: '1652321812', x: 1656.2, z: -901.2, heading: 269, hour: 12.0, note: 'shoulder by a pond: water 4.0 %, cols 59 %, rise 17 m; loop 1.8 km round, 1.1 km off' },
+  { seed: '1040074958', x: -292.8, z: 2502.7, heading: 109, hour: 12.0, note: 'shoulder by a pond: water 4.0 %, cols 48 %, rise 16 m; loop 3.0 km round, 1.5 km off' },
+  { seed: '2154342783', x: -1401, z: -630.3, heading: 238, hour: 12.0, note: 'shoulder by a pond: water 3.9 %, cols 44 %, rise 15 m; loop 2.3 km round, 1.7 km off' },
+  { seed: '153908232', x: -717.9, z: 1992.8, heading: 301, hour: 12.0, note: 'shoulder by a pond: water 3.0 %, cols 45 %, rise 18 m; loop 2.8 km round, 1.1 km off' },
+  { seed: '3321769050', x: 2356.7, z: 282.6, heading: 346, hour: 12.0, note: 'shoulder by a pond: water 6.0 %, cols 61 %, rise 7 m; loop 2.3 km round, 1.4 km off' },
 ]
 
 /**
