@@ -438,7 +438,7 @@ def porch(p):
     # step, centred on the door
     sw, sd, sh = STEP
     box(p, (-sw, y1 - 0.06, 0), (sw, y1 + sd, sh - 0.045), "CabinLog", skip=(0,))   # tucked under the deck lip
-    boards(p, -sw, sw, y1 - 0.06, y1 + sd, sh - 0.045, 31, 0.17, 0.012, across=False)
+    boards(p, -sw, sw, y1 - 0.06, y1 + sd, sh - 0.045, 31, 0.18, 0.014)
     # roof: shed from under the main eave to the post line
     z_hi = EAVE_Z - 0.35                     # underside at the wall: its top clears the main soffit by 3 cm at the eave
     y_post = y1 - 0.15
