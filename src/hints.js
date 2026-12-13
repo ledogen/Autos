@@ -6,6 +6,7 @@
 // missing or blocked: every access is wrapped and the game plays identically without it.
 import { HINTS } from '../data/hints.js'
 import { keycap } from './park-badge.js'
+import { padRoleName } from './gamepad.js'
 
 const KEY = 'autos-hints/1'
 const RETURN_RUNS = 3      // a dismissed-but-unused hint returns once, this many runs later
@@ -20,7 +21,8 @@ const _queue = []
 let _enabled = () => true, _el = null, _busy = false
 
 /** The hint's line as HTML: its words, then its keycaps (the device that last drove shows its own half). */
-const _html = (h) => h.text + (h.keys ? ' ' + h.keys.map(k => Array.isArray(k) ? keycap(k[0], k[1]) : keycap(k, false)).join(' ') : '')
+const _pad = (p) => typeof p === 'string' && p[0] === '@' ? padRoleName(p.slice(1)) : p
+const _html = (h) => h.text + (h.keys ? ' ' + h.keys.map(k => Array.isArray(k) ? keycap(k[0], _pad(k[1])) : keycap(k)).join(' ') : '')
 
 function _next () {
   const h = _queue.shift()

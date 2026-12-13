@@ -81,6 +81,7 @@ export class DialogueSystem {
         if (key !== null && this._seen.has(key)) { onDone?.(); return false }
         if (key !== null) this._seen.add(key)
         if (!cards?.length) { onDone?.(); return false }
+        this.onPlay?.()   // FEAT-395: the first-time hints' hook (main.js)
         this._queue = this._frame(cards)
         this._i = 0
         this._onDone = onDone

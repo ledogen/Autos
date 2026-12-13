@@ -1390,7 +1390,15 @@ function _closeMenus (except = null) {
 function _toggleMap (closeMenus = false) {
   if (!map2d.isOpen()) { if (fuelStop.isOpen) return; if (closeMenus) _closeMenus('map') }   // BUG-187: a card at the POI would sit on the map's own
   map2d.toggle()
+  if (map2d.isOpen()) { hintFire('mapPan'); hintFire('mapShop') } else hintFire('camera')   // FEAT-395
 }
+// FEAT-395: the map's re-center (C) and shopping list (Q) retire their hints; C with the map shut is the camera view. The pad's clicks arrive as these keys.
+document.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase()
+  if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k === 'q') hintUse('mapShop') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
+})
+// FEAT-395: the pad drove for the first time (gamepad.js sets body.pad-on): its three partly taught gestures.
+new MutationObserver(() => { if (document.body.classList.contains('pad-on') && storySystem.isActive() && !_inTutorial()) { hintFire('padMap'); hintFire('padDrive'); hintFire('holdB') } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 window.__openMenus = () => _menus.filter(m => m.isOpen()).map(m => m.name)   // dev handle — test/cdp-smoke.mjs skipMenus
 
 // ── "spawn point set" toast (feature/teleport) ────────────────────────────────────────────
@@ -4584,6 +4592,7 @@ _menu('offers', () => (missionSystem?.state === 'offer' && !!missionSystem.missi
 // FEAT-61: the character channel. No deps — it owns a queue and a once-per-run seen set, and this
 // file owns the DOM (the mission-panel pattern).
 const dialogueSystem = new DialogueSystem(PHONE)   // DEC-354: phone calls framed (ring, <click>)
+dialogueSystem.onPlay = () => hintFire('advance')   // FEAT-395
 
 initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold: (v) => { _cardHold = v } })   // QUAL-38 step 3: after the screens it shuts exist
 
@@ -4668,6 +4677,7 @@ function _showThrowReadout (html) {
  * number came from. Returns the flight, or null when no paper flew (the model is still loading).
  */
 function _throwRoll () {
+  hintUse('paperThrow')   // FEAT-395
   // Aim THROUGH the reticle, not along the camera's own forward axis. The reticle sits a quarter of
   // the way down the screen, so those two directions are ~15° apart — using the camera axis is what
   // made the throw land short of everything you were pointing at.
@@ -8686,6 +8696,7 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
   }
   const cardRect = document.getElementById('paper-panel').getBoundingClientRect()
   paperRouteSystem.accept()
+  hintFire('paperThrow')   // FEAT-395
   gpsSystem?.markStart()   // DEC-287
   _stampAccepted(cardRect)
 })
@@ -8968,7 +8979,7 @@ function _acceptOffer () {
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
   const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect) }   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); hintFire('rank'); hintFire('due') }   // FEAT-395   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) _pay(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
@@ -9519,7 +9530,7 @@ function _showPauseMenu () {
 function _syncPauseSave (live = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !_paperScenario) {
   const saveBtn = document.getElementById('pm-save')
   if (!saveBtn) return
-  if (live && !_saveExitBlock()) hintFire('saveExit')   // FEAT-395: the menu is up and the truck can save
+  if (live) hintFire('saveExit')   // FEAT-395: the first pause of a run that can save (DEC-701: the line says the rule)
   const why = live ? _saveExitBlock() : null
   saveBtn.style.display = live ? '' : 'none'
   saveBtn.disabled = !!why
