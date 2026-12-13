@@ -388,7 +388,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   }
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, thrCap = 1, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, thrCap = 1, capLat = 1, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -460,7 +460,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
     const xLat = Math.abs(r * vF) / (kLat * muNow() * G), circle = clamp(1.3 * (1 - xLat * xLat), 0.1, 1)
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
-    const cap = over && vF > 3 ? 0.15 : circle
+    // DEC-699, the tank slapper: the cap drops at once but comes back at most 0.8 of the pedal a second. Back at the
+    // foot's own rate (a touge's 3.2 /s) the full pedal returned 0.3 s after the rear gripped again, stepped it out again
+    // at 30 m/s on a sweeper and the yaw swung 0.03 ↔ 0.26 rad/s at ~0.8 Hz, the wheel countersteering every swing.
+    capLat = Math.min(over && vF > 3 ? 0.15 : circle, capLat + 0.8 * dt)
+    const cap = capLat
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
     // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
