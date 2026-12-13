@@ -60,6 +60,7 @@ console.log(`IR build: ${((performance.now() - t0) / (ids.length - 1)).toFixed(0
   + ids.map((id, i) => `${id} ${(irs[i].length / stock.fs * 1000).toFixed(0)} ms`).join(', '))
 console.log('loop'.padEnd(24) + ids.map(id => id.padStart(26)).join(''))
 const sum = ids.map(() => 0)
+let hdrWorst = -99 // DEC-709: open headers' worst loop vs stock, dB
 const LOOPS = ['vulcan30_750_off', 'vulcan30_2340_part', 'vulcan30_4140_full', 'duratec23_750_off', 'duratec23_2340_part', 'duratec23_4140_full']
 for (const name of LOOPS) {
   const { x, fs } = load(name + '.flac')
@@ -70,9 +71,13 @@ for (const name of LOOPS) {
     return { r, top: band(y, fs, 1000, 4000) }
   })
   cells.forEach((c, i) => { sum[i] += db(c.r / cells[0].r) })
+  hdrWorst = Math.max(hdrWorst, db(cells[ids.indexOf('exhaustHeaders')].r / cells[0].r))
     const sg = (v) => (v >= 0 ? '+' : '') + v.toFixed(1)
   console.log(name.padEnd(24) + cells.map(c => `${sg(db(c.r / cells[0].r))} dB top ${sg(10 * Math.log10(c.top / cells[0].top))}`.padStart(26)).join(''))
 }
 console.log('mean'.padEnd(24) + sum.map(s => `${(s / LOOPS.length >= 0 ? '+' : '') + (s / LOOPS.length).toFixed(1)} dB`.padStart(26)).join(''))
 console.log('target'.padEnd(24) + ids.map(id => `${(PARTS[id].ir?.louderDb ?? 0) >= 0 ? '+' : ''}${PARTS[id].ir?.louderDb ?? 0} dB`.padStart(26)).join(''))
+// DEC-709 ceiling: headers <= +4.5 dB worst loop over stock (was 1.25 x = +1.94), and the loudest rung by mean (DEC-609).
+const means = sum.map(s => s / LOOPS.length), hm = means[ids.indexOf('exhaustHeaders')]
+if (hdrWorst > 4.5 || means.some((m, i) => ids[i] !== 'exhaustHeaders' && m >= hm)) { console.log(`FAIL: headers worst ${hdrWorst.toFixed(1)} dB / mean ${hm.toFixed(1)}`); process.exitCode = 1 } else console.log(`PASS: headers worst ${hdrWorst.toFixed(1)} dB <= 4.5, loudest rung`)
 rmSync(tmp, { recursive: true })
