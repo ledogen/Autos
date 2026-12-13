@@ -70,7 +70,7 @@ export const SCENARIOS = [
       { x: -1144.93, z:   234.01, heading:  1.1177 },
       { x: -1371.94, z:   139.46, heading:  0.8483 },
     ],
-    finish: { x: -1609.35, z:    63.98, heading:  2.0154 },
+    finish: { x: -1625.49, z:    34.71, heading:  1.4469 },   // BUG-326 re-extract: its T moved 39 m (DEC-688); 11.6 m short of it as before (was -1609.35, 63.98)
   },
   {
     // FEAT-347 (owner 2026-12-01, capture autos-capture-1796118172100.json: "from the auto shop to this capture, headed
