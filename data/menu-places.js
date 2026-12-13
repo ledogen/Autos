@@ -35,12 +35,12 @@ export const MENU_PLACES = [
   // through the frame's right two thirds at 1600 x 900 against the carved terrain, the stream water (0.6 m over the bed)
   // and the trees; rows 1..3's clearance rules. `water` = share of those rays that land on water, `rise` = median height
   // of the ground seen above the water. The streams run 1.9 m below their banks, so a few % is what a stream shows.
-  { seed: '2277446537', x: -723.7, z: 446.3, heading: 285, hour: 12.0, note: 'candidate a1: water 3.6 %, hill 74 m behind it' },
-  { seed: '2277446537', x: -558.4, z: 398.5, heading: 150, hour: 12.0, note: 'candidate a2: water 3.4 %, hill 35 m behind it' },
-  { seed: '2878278425', x: 527.4, z: 2290.5, heading: 150, hour: 12.0, note: 'candidate b1: water 8.5 %, hill 42 m behind it' },
-  { seed: '2878278425', x: 473.8, z: 2326.5, heading: 180, hour: 12.0, note: 'candidate b2: water 6.0 %, hill 35 m behind it' },
-  { seed: '287558511', x: 2739.7, z: 41.9, heading: 0, hour: 12.0, note: 'candidate c1: water 1.5 %, hill 77 m behind it' },
-  { seed: '287558511', x: 2604.6, z: 26.7, heading: 300, hour: 12.0, note: 'candidate c2: water 1.1 %, hill 32 m behind it' },
+  { seed: '2277446537', x: -708.6, z: 451.7, heading: 254, hour: 12.0, note: 'DEC-706 shoulder candidate a1 water 4.9 %, rise 28 m' },
+  { seed: '2277446537', x: -795.7, z: 465.9, heading: 258, hour: 12.0, note: 'DEC-706 shoulder candidate a2 water 1.8 %, rise 141 m' },
+  { seed: '2878278425', x: 249, z: 2427.5, heading: 136, hour: 12.0, note: 'DEC-706 shoulder candidate b1 water 1.6 %, rise 35 m' },
+  { seed: '2878278425', x: 206.6, z: 2609.2, heading: 99, hour: 12.0, note: 'DEC-706 shoulder candidate b2 water 2.5 %, rise 12 m' },
+  { seed: '287558511', x: 2730.9, z: 49.9, heading: 318, hour: 12.0, note: 'DEC-706 shoulder candidate c1 water 1.0 %, rise 35 m' },
+  { seed: '2277446537', x: -408, z: 242.5, heading: 225, hour: 12.0, note: 'DEC-706 shoulder candidate a4 water 1.0 %, rise 121 m' },
 ]
 
 /**
