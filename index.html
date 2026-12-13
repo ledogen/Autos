@@ -419,6 +419,9 @@
     #pause-menu #cs-bindings { margin-left: 0; }
     #cs-bindings td { padding: 1px 14px 1px 0; }
     #cs-bindings td:first-child { color: var(--text-body); }
+    #cs-hints { font-size: 12px; color: var(--text-dim); margin: 0 0 12px 18px; display: flex; flex-direction: column; gap: 4px; }
+    #pause-menu #cs-hints { margin-left: 0; }
+    #cs-hints:empty::before { content: 'no hints seen yet'; color: var(--text-faint); }
     /* FEAT-41 menu-nav.js: the keyboard/pad highlight, drawn exactly like hover. */
     #main-menu button.nav-focus { color: var(--text-bright); border-left-color: var(--accent-system); padding-left: 26px; }
     #towel-card button.nav-focus, #tut-card button.nav-focus {   /* BUG-119: the towel card drew no highlight */ background: rgba(255, 255, 255, 0.08); color: var(--text-bright); border-color: var(--line-hover); }
@@ -1154,7 +1157,7 @@
        gave out (--bad). Same toast family, a line lower so it never sits on the ignition hint. */
     /* FEAT-172: a stranded truck that can still pay for a tow says so and points at it. Held while stuck,
        a line below the machine's words. */
-    #spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint {
+    #spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint, #hint-toast {
       position: fixed;
       left: 50%;
       transform: translateX(-50%);
@@ -1173,6 +1176,11 @@
     :is(#spawn-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
+    /* FEAT-395 (DEC-694): a first-time hint is a System line (olive bar), at the bottom so it never sits on the job stack; 12 px floor. */
+    #hint-toast { bottom: 14px; left: 14px; transform: none; white-space: normal; max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 560px)); z-index: 101;  /* bottom-left corner, left of the gauge cluster (515 css px wide at the right edge): the owner's bottom-middle / middle-left stay free for FEAT-396's story beats (DEC-695) */  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }
+    html[data-ui-scale=big] #hint-toast { max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 440px)); }   /* the cluster is zoomed 1/1.4 from 130 % */
+    #hint-toast.on { opacity: 1; }
+    #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
     body.win-open :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
     /* FEAT-342 (DEC-573): the strip's toasts in the Roamer card family: paper, 2 px ink border, bold ink words, no glow. A warning (--r-mustard) and
@@ -1751,6 +1759,7 @@
     <button id="pm-restart" style="display:none">restart</button>
     <button id="pm-story">story mode</button>
     <button id="pm-lab">testing lab</button>
+    <button id="pm-howto">how to</button>
     <button id="pm-settings">settings</button>
     <!-- FEAT-146: story runs only — ends the run on the summary card, behind the #towel-card confirm. -->
     <button id="pm-towel" style="display:none">give up</button>
@@ -1880,12 +1889,17 @@
       <div class="mm-group">display</div>
       <button class="mm-sel" data-key="uiScale"></button>
       <button class="mm-sel" data-key="frameCap"></button>
+      <div class="mm-group">hints</div>
+      <button class="mm-sel" data-key="hints"></button>
+      <button id="mm-hints-reset">reset hints</button>
       <div class="mm-group">tutorial</div>
       <div class="mm-group"></div>
       <button id="mm-bindings">bindings</button>
       <button id="mm-settings-back">back</button>
       <!-- The chart is its own sub-page (owner, 2026-10-20: the rows crowded the settings page). -->
       <div id="mm-bindings-panel">
+        <div class="mm-group">how to</div>
+        <div id="cs-hints"></div>
         <div class="mm-group">bindings</div>
         <table id="cs-bindings"></table>
         <button id="mm-bindings-back">back</button>
@@ -2232,6 +2246,7 @@
   <div id="spawn-toast">spawn point set</div>
   <div id="machine-word"></div>
   <div id="stranded-hint"></div>
+  <div id="hint-toast"></div>
   <div id="reset-countdown"></div>
   <div id="ignition-hint">hold <span class="k"><span class="kc-kb">I</span><span class="kc-pad kc-round">Y</span></span> to start the truck</div>
 

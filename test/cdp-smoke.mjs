@@ -294,6 +294,29 @@ const STEPS = [
       'a paper-route click at first paint started no run (state ' + await js('window.__paper?.system?.state') + ')')
     console.log('  menuRace: a click at first paint raised nothing and the round started')
   }],
+  ['hints', async () => {
+    // FEAT-395: a first-time hint shows ONCE. Fire it (the settings switch on, a clean per-player store): the toast comes up with its
+    // line; reload (the store is localStorage, beside the settings) and fire it again: it does not show, and it is still listed seen.
+    // The pause menu's how-to page lists it (the list is hintsSeen, the same call). Runs on its own: SMOKE_STEPS=hints.
+    const url = `http://localhost:${HTTP}/index.html`
+    await client.cmd('Page.navigate', { url })
+    check(await until(() => js('!!window.__hints'), 30000, 100), 'the hints dev handle never came up')
+    await js(`localStorage.removeItem('autos-hints/1'); window.__settings.hints = true`)
+    await client.cmd('Page.navigate', { url })   // the store was cleared behind the module: reload so it reads the empty store
+    check(await until(() => js('!!window.__hints'), 30000, 100), 'no hints handle after the clean reload')
+    const on = () => js(`document.getElementById('hint-toast').classList.contains('on')`)
+    await js(`window.__hints.fire('offers')`)
+    check(await until(on, 3000, 50), 'FEAT-395: the offers hint never showed')
+    check(await js(`document.getElementById('hint-toast').textContent`) !== '', 'FEAT-395: the hint toast is empty')
+    check(await js(`window.__hints.seen().length`) === 1, 'FEAT-395: the shown hint is not listed as seen')
+    await client.cmd('Page.navigate', { url })
+    check(await until(() => js('!!window.__hints'), 30000, 100), 'no hints handle after the reload')
+    await js(`window.__hints.fire('offers')`); await sleep(500)
+    check(!(await on()), 'FEAT-395: the hint showed again after a reload')
+    check(await js(`window.__hints.seen().length`) === 1, 'FEAT-395: the seen hint was forgotten by the reload')
+    await js(`localStorage.removeItem('autos-hints/1')`)
+    console.log('  hints: shown once, not again after a reload')
+  }],
   ['kbAudio', async () => {
     // BUG-239: a player who reaches the game by KEYBOARD ONLY (no click, no pad) heard nothing: the unlock listened on
     // `document` in the bubble phase, after the menu's capture handlers had swallowed the key. Real CDP key events (they
