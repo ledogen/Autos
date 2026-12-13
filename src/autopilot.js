@@ -91,7 +91,7 @@ export const PRESETS = {
 export function driverOf ({ skill = DEFAULT_DRIVER.skill, pace = DEFAULT_DRIVER.pace } = {}) {
   const x = (1 - clamp(skill, 0, 1)) ** 2, P = clamp(pace, 0, 1), K = 0.7 + 0.75 * P, D = {}
   for (const k in PRECISE) D[k] = PRECISE[k] + (SLOPPY[k] - PRECISE[k]) * x
-  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** 2.3, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x })
+  return Object.assign(D, { cruise: K, lat: Math.min(K * K, D.latMax), brake: K ** 2.3, sight: 90, foot: 1.5 * K * K, thrMax: 0.4 + 0.6 * P, brkMax: 1.5 * K * K, line: clamp((P - 0.5) / 0.3, 0, 1), edge: 1.5 + 1.5 * x, band: clamp((P - 0.6) / 0.3, 0, 1) * (1 - x) })
 }
 
 /** The route: a random walk over road edges ({ points: [{x, y, z}…] }), joined into one polyline that grows on demand.
@@ -341,7 +341,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // plan brakes for does not change shape under the car (moving at full rate near the car it jumped the bend speeds
   // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
-  const RT = 6.5, RELAX = 2
+  const RT = 6.5, RELAX = 2, SETUP = 6, kcs = new Float64Array(NS)
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
   const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
   let lpLast = 0, thRNow = 0, kNow = 0
@@ -352,11 +352,18 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const lane = ap.lane, hiE = halfW - D.edge, loL = lane ? Math.min(lane, 1.15) : 0, hiL = lane ? hiE : 0
     for (let k = 0; k < n; k++) put(k)
     if (!keepRight) return   // the bench: its own fixed offset (ap.lane)
+    for (let k = 1; k < n - 1; k++) kcs[k] = kap(cx[k - 1], cz[k - 1], cx[k], cz[k], cx[k + 1], cz[k + 1])
+    kcs[0] = kcs[n - 1] = 0
     for (let k = 0; k < n; k++) {
       const L = rec[k]?.bore ? 0 : D.line
       lo[k] = loL - L * (loL + hiE); hi[k] = hiL + L * (hiE - hiL)
-      const kc = k > 0 && k < n - 1 ? kap(cx[k - 1], cz[k - 1], cx[k], cz[k], cx[k + 1], cz[k + 1]) : 0
-      sp[k] = Math.abs(kc) < 1 / 300 ? 0.03 : 0.05 + (0.001 - 0.05) * L   // on a straight every driver goes back to its lane
+      const kc = kcs[k]
+      // on a straight every driver goes back to its lane; DEC-699: a straight within SETUP stations of a bend is the
+      // bend's (its entry and exit): held to the right lane up to the bend, a right-hander's line had to enter from its
+      // INSIDE, and the least-curvature line from there swung out to the left lane at the apex
+      let bend = Math.abs(kc) >= 1 / 300
+      for (let i = Math.max(1, k - SETUP); !bend && i <= Math.min(n - 2, k + SETUP); i++) bend = Math.abs(kcs[i]) >= 1 / 300
+      sp[k] = !bend ? 0.03 : 0.05 + (0.001 - 0.05) * L
       if (kc < 0) { hi[k] = Math.min(hi[k], 1 / -kc - RT); lo[k] = Math.min(lo[k], hi[k]) }
       else if (kc > 0) { lo[k] = Math.max(lo[k], RT - 1 / kc); hi[k] = Math.max(hi[k], lo[k]) }
     }
@@ -414,13 +421,19 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
   // or more (300 over the lugging line below, so it never drops straight back); down when the revs fall under ~1700 (no
   // bogging), or one below when the climb has the throttle pinned under 2200 rpm.
+  // DEC-699, the power band: a skilled driver at a high pace (D.band, 1 from pace 0.9 at skill 1) holds the revs between
+  // 0.55 and 0.97 of the redline (3000–5300 on the Vulcan, whose power peaks at 4750–5200) whatever its foot does: up only
+  // near the limiter, and down on the brakes as soon as the gear below lands under 0.95 of it, so it leaves a corner in
+  // the gear it accelerates in. The blip in footwork (below) matches the revs on every downshift (heel and toe: the brake
+  // foot stays on). The ratio steps (1.69 at most) keep 0.97 → 0.57 and 0.55 → 0.93 of the redline: it never hunts.
   const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
   const wantGear = (v, cur, thr) => {
-    const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500
+    const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500, b = D.band
     if (cur < 1) return 1
     let g = cur
-    if (g < n && rpmIn(g, v) > 2500 + thr * (0.78 * red - 2500) && rpmIn(g + 1, v) > 2000) g++
-    else if (g > 1 && (rpmIn(g, v) < 1700 || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
+    const up = 2500 + thr * (0.78 * red - 2500), down = 1700
+    if (g < n && rpmIn(g, v) > up + b * (0.97 * red - up) && rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)) g++
+    else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
     return g
   }
 
