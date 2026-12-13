@@ -6130,6 +6130,35 @@ export class RoadSystem {
                 byNode.get(n).push({ k, e, L, atStart, bored: (e.tunnelSpans || []).some((sp) => atStart ? sp.s0 <= 1 : sp.s1 >= L - 1) })
             }
         }
+        // BUG-331: a bore that opens just out from a ≥ 3-way node, beside a sibling leg still in the open, stood its
+        // tube and collar over that sibling's lane (4076238903 at (1745, −1399): a side road's mouth 9.9 m from an
+        // acute T, 43° off the trunk, its lining 1.96 m over the trunk's deck). Its mouth moves out along its own leg
+        // until the collar (road-mesh.js ROUT = R + 2.6) clears every open sibling's lane; a bore left under MIN_BORE_M
+        // is dropped. Spans only, the deck is untouched; the same per-node inputs as the rest of this pass.
+        const CLEAR = R + 2.6 + this._params.roadHalfWidth, REACH = 40
+        const inOwnBore = (e, s) => (e.tunnelSpans || []).some((sp) => s >= sp.s0 && s <= sp.s1)
+        for (const legs of byNode.values()) {
+            if (legs.length < 3) continue
+            for (const leg of legs) {
+                const { k, e, L, atStart } = leg
+                const spans = e.tunnelSpans || []
+                const sp = atStart ? spans.filter((o) => o.s0 > 1).sort((a, b) => a.s0 - b.s0)[0]
+                    : spans.filter((o) => o.s1 < L - 1).sort((a, b) => b.s1 - a.s1)[0]
+                if (!sp || (atStart ? sp.s0 : L - sp.s1) >= REACH) continue
+                const hits = (s) => {
+                    const p = this.runPointAt(k, s)
+                    return p && legs.some((o) => {
+                        if (o === leg) return false
+                        const h = _nearestOnPolyXZ(p.x, p.z, o.e.points, o.e.polyCum)
+                        return h && h.d < CLEAR && !inOwnBore(o.e, h.cum)
+                    })
+                }
+                let s = atStart ? sp.s0 : sp.s1
+                while ((atStart ? s < sp.s1 : s > sp.s0) && hits(s)) s += atStart ? 1 : -1
+                if (atStart) sp.s0 = s; else sp.s1 = s
+                if (sp.s1 - sp.s0 < MIN_BORE_M) { const rest = spans.filter((o) => o !== sp); e.tunnelSpans = rest.length ? rest : null }
+            }
+        }
         for (const legs of byNode.values()) {
             if (legs.length < 3) continue
             const tubes = legs.filter((l) => l.bored)
