@@ -834,6 +834,13 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   (b) BUG-330 (CarGame-p50pad, land/bug-330-joint-grade @ 18d16dfd): fix + census + gate pin committed; was running its gate set
   (bore-floor-clear) -> fresh Opus agent: rerun gates, report. (c) cycle-1 audit (CarGame-autoplay @ 7efd50a5): junction evidence
   fix + dive FEAT-393-cycle1-world.html committed; check the owed card + REPORT, then finish/report.
+- 12-12 evening RESUMED: LANDED BUG-327 (dc94ecb9 close; 8002 rebuilt). BUG-330 merged 67009c23 (lane gates 50/50 on the identical tree),
+  smoke + pad RUNNING -> then 8002, ff, close. ASSET-16 rework (land/asset-16-rework, CarGame-asset-cabin) and ASSET-67 trim 3560->2656
+  (land/asset-67-trim, CarGame-asset-tractor): boards on main, cards asset16-look-v2 / asset67-look-v2; land the glb on "ships".
+  FEAT-393 Stage 2 (--needs, off by default) built on land/feat-390-autoplay @ 3f397088, UNPROVEN: when the autodrive hold lifts and
+  no lane runs: `cd CarGame-autoplay && node test/autoplay.mjs --minutes=20 --needs --fake-audio --out=wip/feat-393/needs-1`, then
+  grep '"needs"' in its summary.json (meals/sleeps/refuels >= 1, km growing). Chores teleport like the tow (no drive to the pump yet: Stage 3).
+  RUNNING: FEAT-392 (Opus, CarGame-b329). Queue after it: EMPTY (cards pending: bug326-*, feat388-*, feat393-cycle1-world, asset*-look-v2).
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
