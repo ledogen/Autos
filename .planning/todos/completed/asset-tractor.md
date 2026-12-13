@@ -1,7 +1,7 @@
 ---
 id: ASSET-67
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-10-06
 relates: FEAT-96 (the farm POI — source of produce freight), ASSET-15 (the produce stall, the farm's
@@ -87,3 +87,4 @@ Art board: `.planning/dives/ASSET-67-tractor.html` (images `ASSET-67-tractor-*.j
   (node GLTFLoader.parse) PASS. Not placed in the world (FEAT-71/96). Art board committed for the owner's look.
 - 2026-12-12: owner art board (12-12): look and scale "ships as is"; budget "trim toward 2500": "the lugs should be 14 per side, so 28 rectangular prisms per tire, so approximately 50 rectangular prisms total. 50* 12 (tris per rect prism) should only be about 600 tris for lugs. should be able to get this to 2500 easy". Queued for a trim pass.
 - 2026-12-12 (lane a67, branch land/asset-67-trim): trim pass per the owner's note. 3560 to 2656 tris: lugs kept at 14 per side, hidden lug/rim/disc faces dropped, fronts one-groove ribbed 10 sides, rears 14 sides, fenders/louvres/hubs/seat/wheel cheaper. Size, origin, forward, material names unchanged; load check (node GLTFLoader.parse) OK, Blender normals probe 0 inverted, second export byte-identical. Board has before/after (section 0); owed card asset67-look-v2.
+- 2026-12-13: CLOSED: the owner's board answered "ships as is" (look, scale, budget 2656 accepted); the .glb landed on main (a2996cbb). Placement stays with its role's placement ticket.

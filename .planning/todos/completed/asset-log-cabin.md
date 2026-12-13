@@ -1,7 +1,7 @@
 ---
 id: ASSET-16
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-08-03
 updated: 2026-12-10
@@ -122,3 +122,4 @@ Art board: `.planning/dives/ASSET-16-log-cabin.html`.
   load check PASS; byte-identical re-export. Art board 2bb38e12. Not verified: in-game look (no browser run,
   DEC-630) and placement (FEAT-74). No registry entry added (placement is not this ticket).
 - 2026-12-12: owner art board (12-11): look "needs changes": "each log needs random rotation. the deck is too monotone, needs planks or something to break it up. same with the step". Queued for a rework pass.
+- 2026-12-13: CLOSED: the owner's board answered "ships as is" (look, scale, passes); the .glb landed on main (a2996cbb). Placement stays with its role's placement ticket.
