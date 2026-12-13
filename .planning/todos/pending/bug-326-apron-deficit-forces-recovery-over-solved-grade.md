@@ -12,7 +12,8 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Owner: pick the new short circuit and the menu place (DEC-693) from ?menuplace=4..9 screenshots (orchestrator). Then:
+Owner: pick the menu place from ?menuplace=10..13 screenshots (DEC-710: row 9's pond from the far road's shoulder, no lift
+rock; orchestrator shoots them). Then:
 re-seat the hillside-short-circuit scenario on the picked loop (scenario-route's only red) and land.
 
 ## Summary
@@ -114,3 +115,7 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   from a menu-camera ray scan (7dc95e65; water 1-8.5 % of the frame's right 2/3: streams sit 1.9 m below their banks). Full
   affected run 106/107 green, scenario-route red only on the circuit. Fingerprint vs main: network/profiles/junctions differ in
   all 6 windows, carve/surface/tiles in 5, water in 4, props in 3, poi in both story windows.
+- 2026-12-13 (lane b326, DEC-710): menu world show has no lift rock (77f55b4f, main.js _menuShow; the paper stage keeps its own).
+  Rows 10..13 (09833e00): row 9's seed on the far road g:3,0,1:4,1,2, 6.3 m off the centreline. Pond side (SE) keeps 1-3 % water
+  but the camera stands on the road (road 30-32 % of the right 2/3; row 9: 42 %); the NW side shows 3 % road and 0.9 % water.
+  Scan: wip/b326/far-shoulder.mjs (copy + results in main's wip/bug-326/b326c/). Unverified: screenshots.
