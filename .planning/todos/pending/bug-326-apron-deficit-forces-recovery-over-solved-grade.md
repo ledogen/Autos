@@ -12,8 +12,8 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Lane b326 (CarGame-b326): finish road-overlap-join's re-seat from the join scan, then the full affected run + world
-fingerprint. Orchestrator: descent 2's new finish pose (Log 12-12 late) into data/scenarios.js; owner picks the circuit/menu place.
+Owner: pick the new short circuit and the menu place (DEC-693) from ?menuplace=4..9 screenshots (orchestrator). Then:
+re-seat the hillside-short-circuit scenario on the picked loop (scenario-route's only red) and land.
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -52,7 +52,7 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - [x] Built: `_v2ApronEnds` / `_v2ApronGrade` + the pinned ladder in `_v2GradePts` (src/road.js)
 - [x] Census rerun, same 22 seeds: 63 stretches → 24, over 38 % 11 → 6 (site ends 47 → 10, promoted-T ends 16 → 14)
 - [x] Both autoplay sites rebuilt: 278856595's stuck foot 39.0 % → 33.6 % (tight); 87080993 27.5 % → own 24 % (tight)
-- [ ] Affected gates green: portal-clear, demolition-site, stream-bed-drape fixed; scenario-route waits on descent 2's pose + the circuit re-pick; road-overlap-join re-seat open
+- [ ] Affected gates green: 106/107; scenario-route red ONLY on hillside-short-circuit (the circuit re-pick, DEC-693)
 
 ## Decisions
 - DEC-688 (option 2). As built: a ≥ 3-way end (PLANNED band-graph degree, the only degree routing can see) holds its first
@@ -110,3 +110,7 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   between two rows (d68cddaf). scenario-route: descent 2's T moved 39 m; new finish {x:-1625.49,z:34.71,heading:1.4469} (11.6 m
   short of it, as before) NOT applied (scenarios.js is the orchestrator's). road-overlap-join: the pair is gone (the side road
   now Ts straight onto the trunk); re-seat scan running (wip/bug-326/b326b/scan2/3-branch.jsonl). Full run + fingerprint not run.
+- 2026-12-13 (lane b326): road-overlap-join re-seated on seed 2048291350 (80875a28; fails 4/6 with the join off). Menu rows 4..9
+  from a menu-camera ray scan (7dc95e65; water 1-8.5 % of the frame's right 2/3: streams sit 1.9 m below their banks). Full
+  affected run 106/107 green, scenario-route red only on the circuit. Fingerprint vs main: network/profiles/junctions differ in
+  all 6 windows, carve/surface/tiles in 5, water in 4, props in 3, poi in both story windows.
