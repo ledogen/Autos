@@ -44,6 +44,15 @@ export const MENU_PLACES = [
   { seed: '2154342783', x: -1401, z: -630.3, heading: 238, hour: 12.0, note: 'shoulder by a pond: water 3.9 %, cols 44 %, rise 15 m; loop 2.3 km round, 1.7 km off' },
   { seed: '153908232', x: -717.9, z: 1992.8, heading: 301, hour: 12.0, note: 'shoulder by a pond: water 3.0 %, cols 45 %, rise 18 m; loop 2.8 km round, 1.1 km off' },
   { seed: '3321769050', x: 2356.7, z: 282.6, heading: 346, hour: 12.0, note: 'shoulder by a pond: water 6.0 %, cols 61 %, rise 7 m; loop 2.3 km round, 1.4 km off' },
+  // DEC-710 CANDIDATES: row 9's pond from the FAR road (run g:3,0,1:4,1,2, NE out of the junction 17 m ahead of row 9; row 9's
+  // own road filled 39 % of the frame). The truck 6.3 m off the centreline, wholly off the 5 m ribbon, inside the 2.5 m shoulder,
+  // heading up the road (it climbs 5-9 deg here). Scored as rows 4..9 plus `road` = share of the same rays landing on a ribbon
+  // (row 9: 42 %) and the four-wheel stance off the ground (pitch nose-up / roll). SE = the pond side: the camera stands on the
+  // road, so the road shows; NW = the far side: almost no road, less water. Lane b326, main checkout wip/bug-326/b326c/.
+  { seed: '3321769050', x: 2396.2, z: 255.0, heading: 37, hour: 12.0, note: 'far road, SE shoulder: water 3.3 %, cols 48 %, rise 8 m, road 31 %; pitch 8.5, roll 1.5' },
+  { seed: '3321769050', x: 2405.7, z: 242.2, heading: 37, hour: 12.0, note: 'far road, SE shoulder: water 2.3 %, cols 42 %, rise 9 m, road 32 %; pitch 7.6, roll 1.5' },
+  { seed: '3321769050', x: 2410.5, z: 235.8, heading: 37, hour: 12.0, note: 'far road, SE shoulder: water 1.0 %, cols 28 %, rise 15 m, road 30 %; pitch 5.8, roll 2.1' },
+  { seed: '3321769050', x: 2405.1, z: 221.8, heading: 37, hour: 12.0, note: 'far road, NW shoulder: water 0.9 %, cols 31 %, rise 13 m, road 3 %; pitch 6.7, roll 0.5' },
 ]
 
 /**
