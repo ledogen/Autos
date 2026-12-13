@@ -59,6 +59,21 @@ const DT = 1 / 60, SLEW = 4.8   // rad/s — PAD_PARAMS.steerSlewRate
 // of it under 8 %, two junctions (one a near-hairpin turn taken at full lock), a short 15 % descent.
 const KM = GATE ? 0.6 : MGATE ? MKM : +arg('km', 5), RADIUS = GATE ? 800 : +arg('radius', 1500), OUT = arg('out', GATE ? null : 'wip/feat-293/soak.jsonl')
 const PROFILES = process.argv.includes('--profiles')
+// DIAG_PAR=1: where the drive loses time to par's reference (src/par.js), per the reference's own phase on each sample:
+// accelerating, braking, or holding (a corner's cap or the cruise). The drive's distance is scaled onto par's.
+const DIAG_PAR = !!process.env.DIAG_PAR
+function parSplit (rec, par, tr) {
+  const D = tr.at(-1)[1], k = par.distance / Math.max(1, D), sp = rec.parSplit ??= { accel: [0, 0], brake: [0, 0], hold: [0, 0] }
+  let j = 0
+  const tAt = (d) => { while (j < tr.length - 2 && tr[j + 1][1] * k < d) j++; const a = tr[j], b = tr[j + 1] ?? a, f = b[1] > a[1] ? (d / k - a[1]) / (b[1] - a[1]) : 0; return a[0] + (b[0] - a[0]) * clamp01(f) }
+  const v = par.speeds, x = par.dist
+  let t0 = 0
+  for (let i = 0; i + 1 < x.length; i++) {
+    const dd = x[i + 1] - x[i], dv = v[i + 1] - v[i], c = dv > 0.02 * dd ? 'accel' : dv < -0.02 * dd ? 'brake' : 'hold'
+    const t1 = tAt(x[i + 1]); sp[c][0] += dd / Math.max(0.5, 0.5 * (v[i] + v[i + 1])); sp[c][1] += t1 - t0; t0 = t1
+  }
+}
+const clamp01 = (f) => f < 0 ? 0 : f > 1 ? 1 : f
 const AT = arg('at', PROFILES ? '296,-101' : null)?.split(',').map(Number)   // --at=x,z: off-deck seconds within 30 m of it (BUG-323's junction)
 const PROF = arg('skill') || arg('pace') ? { skill: +arg('skill', 1), pace: +arg('pace', 0.4) } : null   // --skill=0.3 --pace=0.9: one driver (FEAT-388)
 const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447, 220671609] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
@@ -148,7 +163,10 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (legs.length && legs.every(l => l.e.cellA && l.e.cellB)) {
       const segs = legs.map(l => { const d = w.road.edgeParData(l.e.cellA, l.e.cellB); return d && { centerline: d.centerline, gradeAt: d.gradeAt, s0: l.s0, s1: l.s1 } })
       const par = segs.every(Boolean) ? computePar(segs) : null
-      if (par && par.distance > 100) { rec.driveT += st.t; rec.parT += par.time }
+      if (par && par.distance > 100) {
+        rec.driveT += st.t; rec.parT += par.time
+        if (DIAG_PAR) parSplit(rec, par, st.tr)
+      }
     }
     st = null
   }
@@ -197,8 +215,9 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (t - lastStream > 1) { w.stream(vs.position.x, vs.position.z); lastStream = t }
     if (c.state === 'turn' || c.state === 'stopped') closeStretch()
     else {
-      st ??= { legs: [], t: 0 }
+      st ??= { legs: [], t: 0, tr: [[0, 0]] }
       st.t += DT
+      if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT])
       const q = path[i], L = st.legs.at(-1)
       if (q.e) {
         const A = arcOf(q.e), s = A[q.ei], end = (e, ed) => ed === 0 ? arcOf(e).at(-1) : 0
@@ -348,6 +367,8 @@ if (PROFILES) {
     if (rb.length || rd.length) console.log(`${''.padEnd(16)} rpm (v > 8 m/s) braking p10/p50 ${f(pct(rb, 0.1), 0)}/${f(pct(rb, 0.5), 0)}, ${band(rb)} % in 3000-5500 · driving p50 ${f(pct(rd, 0.5), 0)}, ${band(rd)} % in band · missed shifts ${rs.reduce((a, r) => a + r.missShift, 0)} stall steps ${rs.reduce((a, r) => a + r.stalls, 0)}`)
     if (process.env.DIAG_APEX) for (const a of ap) console.log(`  apex ${a.dir > 0 ? "L" : "R"} R ${(1 / a.kMax).toFixed(0)} body ${a.body.toFixed(2)} line ${a.line.toFixed(2)} v ${a.v.toFixed(1)} t ${a.t} at ${a.at}`)
     const us = cat('stepUs')
+    if (DIAG_PAR) { const P = {}; for (const r of rs) for (const c in r.parSplit ?? {}) { P[c] ??= [0, 0]; P[c][0] += r.parSplit[c][0]; P[c][1] += r.parSplit[c][1] }
+      console.log(`${''.padEnd(16)} vs par's reference (s ref → s drive, ×PAR_SLACK = par): ${Object.entries(P).map(([c, [a, b]]) => `${c} ${f(a)} → ${f(b)} (${f(b / a / 1.495, 3)})`).join(' · ')}`) }
     console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')} | step µs p50/p99 ${f(pct(us, 0.5))}/${f(pct(us, 0.99))}`)
   }
   process.exit(0)
