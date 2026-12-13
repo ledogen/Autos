@@ -143,7 +143,7 @@ export const GATES = [
   { file: 'bank-steps.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-129/130: carved ground beside roads has no cliffs the earthwork does not have' },
   { file: 'story-region-gates.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
-    desc: 'INFRA-19: camp-reach, poi-headroom and poi-driveway in one process on 3 pinned seeds, each region built once; each also runs alone' },
+    desc: 'INFRA-19: camp-reach, poi-headroom, poi-driveway and stub-turnaround (FEAT-392) in one process on 3 pinned seeds, each region built once; each also runs alone' },
   { file: 'road-battery-gates.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'INFRA-19: the eleven road-battery gates in one process, each of the 9 windows built once; each also runs alone' },
   { file: 'hint-reuse.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
