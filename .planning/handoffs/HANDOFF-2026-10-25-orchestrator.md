@@ -868,6 +868,12 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   wip/bug-326/menu-pick/). After the pick: row → menu row 0, drop rows 4..9, re-seat the circuit in scenarios.js on the picked
   seed's loop, scenario-route, merge main, land. RUNNING: FEAT-388 follow-up (Opus, p50pad) · FEAT-395 round 3 wording (Sonnet,
   b329, land/feat-395-wording-3). QUEUE: DEC-705 story deep dive (Sonnet) → FEAT-395 part 1 job lesson.
+- 12-13 midday: LANDED FEAT-395 r3 (c0d7f26c), FEAT-397 headers (owner listen pending), FEAT-388 DEC-699 follow-up (8002 rebuilt).
+  HELD on cards: FEAT-388 engine-brake (CarGame-p50pad land/feat-388-engine-brake 5230f43f, green; card feat388-band-vs-grip) ·
+  BUG-326 (menu pick-2 rows 4..9 @ 251d38db, CarGame-b326) · FEAT-393 Stage 3 --jobs (CarGame-autoplay 2c89624a + off-pavement fix
+  c7e3ef55, local; trial needs the autodrive hold lifted or a push to the PC) · DEC-705 dive (card dec705-story-dive).
+  Windows PC: 8 h --needs night run started 10:08 (perf-runs/autoplay-2026-12-13T10-08-14); expect a 'broke' fuel stop (no income).
+  No lanes running; nothing unblocked in the queue.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
