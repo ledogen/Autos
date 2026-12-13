@@ -3276,6 +3276,8 @@ const STEPS = [
     await gateShot('16-shop-leave')
     await readCards()
     await tap('Escape')
+    // FEAT-394 (DEC-700): with offers up, Back from the shelf lands on the Shop / Jobs chooser; a second Back closes the card
+    if (await until(() => js('!!document.querySelector("#svc-screen [data-act=shop]")'), 1000)) await tap('Escape')
     check(await until(async () => !await shopUp(), 2000), 'Escape did not close the gas station shop')
     // her send-off clears on the HUD poll (10 Hz): read on before it has, readCards stops at it as a card that waits
     check(await until(async () => await waits() !== 'shopshut', 2000), "the shop closed, Katie's send-off card stayed up")

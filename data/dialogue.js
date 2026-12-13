@@ -177,8 +177,8 @@ export const TUT = {
     // check out only (discard and the cart's × locked: mom's money always covers the bag, main.js _momCash), then her
     // send-off (DEC-345, the owner's words) until you leave the shop, and her click. Mom's gas call follows (tut-gas).
     'tut-shop': [
-        { speaker: KATIE, phone: true, answered: true, until: 'cart', allow: ['#svc-screen [data-item="bagOfPeanuts"]'],
-            hi: ['#svc-screen .sv-line[data-item="bagOfPeanuts"]', '#svc-screen [data-item="bagOfPeanuts"] [data-act="stow"]'],
+        { speaker: KATIE, phone: true, answered: true, until: 'cart', allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-item="bagOfPeanuts"]'],
+            hi: ['#svc-screen [data-act="shop"]', '#svc-screen .sv-line[data-item="bagOfPeanuts"]', '#svc-screen [data-item="bagOfPeanuts"] [data-act="stow"]'],
             text: `Got it? Pick the peanuts off the shelf: <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span> to the row, `
             + `<span class="dlg-key">Enter</span></span><span class="kc-pad">the <span class="dlg-key">D-pad</span> to the row, <span class="dlg-key">A</span></span> to open it, then add to cart.` },
         { speaker: KATIE, phone: true, until: 'bought', allow: ['#svc-screen [data-act="checkout"]'], hi: ['#svc-screen [data-act="checkout"]', '#svc-screen .sv-wallet'],
@@ -221,8 +221,8 @@ export const TUT = {
     // ringed (the open rows lose theirs), then check out — and then the Shop tab. [DEFAULT] words (the owner writes them).
     'tut-shopfix': [
         { speaker: 'Mom', until: 'patched',
-            allow: ['#svc-screen [data-act="node"]', '#svc-screen [data-act="tab"]', '#svc-screen [data-act="patch"][data-track="tireFL"]', '#svc-screen [data-act="checkout"]'],
-            hi: ['#svc-screen:not(:has([data-act="checkout"])) [data-act="tab"][data-tab="maint"]:not(.on)',
+            allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="node"]', '#svc-screen [data-act="tab"]', '#svc-screen [data-act="patch"][data-track="tireFL"]', '#svc-screen [data-act="checkout"]'],
+            hi: ['#svc-screen [data-act="shop"]', '#svc-screen:not(:has([data-act="checkout"])) [data-act="tab"][data-tab="maint"]:not(.on)',
                 '#svc-screen:not(:has([data-act="checkout"])) .sv-line[data-d="0"][data-id="twbs"]:not(.on)',
                 '#svc-screen:not(:has([data-act="checkout"])) .sv-line[data-d="1"][data-id="tw"]:not(.on)',
                 '#svc-screen:not(:has([data-act="checkout"])) .sv-line[data-d="2"][data-id="FL"]:not(.on)',
@@ -231,7 +231,7 @@ export const TUT = {
                 '#svc-screen [data-act="checkout"]'],
             text: `That one's on me, honey. Patch that front left tire: <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span> and <span class="dlg-key">Enter</span></span>`
             + `<span class="kc-pad">the <span class="dlg-key">D-pad</span> and <span class="dlg-key">A</span></span> down the list, then check out at the counter.` },
-        { speaker: 'Mom', until: 'svcshop', allow: ['#svc-screen [data-act="tab"]'], hi: ['#svc-screen [data-act="tab"][data-tab="shop"]'],
+        { speaker: 'Mom', until: 'svcshop', allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"]'], hi: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"][data-tab="shop"]'],
             text: `A patch won't last forever. The shop has tire plugs, and even new tires: `
             + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span>. Then come home, it's late.` },
     ],
