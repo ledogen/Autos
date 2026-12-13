@@ -857,6 +857,12 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   ledorepo lanes/b326.handoff.md when they end. Cards: bug326-t-end (DEC-696 vs DEC-697 conflict), bug326-bench. Menu candidates
   (DEC-693) need screenshots once ranked. QUEUE after FEAT-395: FEAT-394 chooser (Sonnet) → FEAT-395 part 1 job lesson.
   Windows overnight merged (perf-runs/windows-2026-12-12 in CarGame-autoplay).
+- 12-13 07:20: DEC-703 (T ends residual), DEC-704 (hints button-forward), DEC-705 (tutorial Larry's-pack job + B menu; camp passenger,
+  mysterious). RUNNING: FEAT-388 follow-up (Opus, p50pad) · b326 finish (Opus: overlap-join, menu framing scan, gates, fingerprint).
+  FEAT-395 on main, smoke rerun pending (a83fba1b fixed the pause-list expectation); FEAT-394 smoke rerun after main merge.
+  QUEUE (next free slot, in order): FEAT-395 round 3 wording (Sonnet, DEC-704: inline keycaps, 4/5 anchored beside meter/timer) →
+  DEC-705 story deep dive (Sonnet: tutorial beat order with the job + B-menu steps, run beat sheet, 2-3 passenger concepts on the
+  mysterious reason, draft lines) → FEAT-395 part 1 job lesson after the dive is ruled.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
