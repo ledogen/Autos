@@ -1,0 +1,54 @@
+---
+id: FEAT-395
+type: feature
+status: open
+severity: major
+opened: 2026-12-12
+source: owner chat 2026-12-12 (DEC-692, column A)
+relates: FEAT-184, FEAT-394, FEAT-396, data/dialogue.js, src/tut-gate.js, src/settings.js
+---
+
+# FEAT-395: the job loop in the tutorial, once-only first-time hints, and a "how to" page
+
+## Next steps
+- Owner: the hint voice (open question 1), then a Sonnet lane builds it (alpha only, one region).
+
+## Summary
+DEC-692 column A. (1) The tutorial day gains one lesson: the job loop. (2) A first-time hint shows once when a feature first
+becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen, plus the controls chart.
+
+## Description
+1. **Tutorial job lesson.** Katie or Larry gives a small first job. Park at the giver, open the offer card, accept, see the
+   job-details row (N / hold B, first row), and hear how to abandon (J twice / hold B, last row). One lesson, two at most.
+2. **Hints.** A table in data/: id, trigger (a game event), one short line, the keycaps for keyboard and pad (the park
+   prompts' keycap helper). Shown once, never blocks input, a settings on/off switch and a "reset hints". Remembered per
+   PLAYER, beside the settings (not in the save slot), so a new run does not repeat them. Retired when the player USES the
+   feature; a dismissed-but-unused hint may come back once, a few runs later. Hints the tutorial already taught start as
+   seen; a player who skipped the tutorial gets them live. First set = the tutorial-coverage sweep's gaps (12-12):
+   offer card and jobs (Q/E flip, accept/decline), camp card extras (cook, fish, relight, break camp), hi-lift, quick slots
+   1–4, paper throw, map pan/recenter/open a shop, pause → save & exit, camera view, the HUD rank tape and job-due meter,
+   and the partials (pad map button, RT/LT, Tab for inventory, the hold-B gesture, the phone card's advance key).
+3. **"How to" page** in the pause menu: every hint seen, and the controls chart now in settings.
+
+## Tracker
+- [ ] tutorial job lesson (tut-gate step + lines in data/dialogue.js)
+- [ ] hint table + trigger hooks + per-player seen/used store + settings switch and reset
+- [ ] "how to" page in the pause menu
+- [ ] cdp-smoke: a hint fires once and not again; the tutorial still passes (tutorial-seed gate)
+
+## Decisions
+- DEC-692; DEC-321 (no reset is taught: no reset hint either, unless the owner says so)
+
+## Open questions
+1. Voice: the game talking (System, green, like the park prompts) or a person (Story card)? Lean: System for controls.
+2. A run-end tip tied to how the run ended (proposed 12-12): in, or later?
+
+## Links
+- FEAT-394 (jobs button placement: settle it before the job lesson points at it), FEAT-396 (story beats share the
+  per-player "said once" store), FEAT-184 (tutorial)
+
+## Files
+- data/dialogue.js, src/tut-gate.js, src/settings.js, src/main.js, a new data/hints.js
+
+## Log
+- 2026-12-12: minted from the owner's chat (DEC-692).
