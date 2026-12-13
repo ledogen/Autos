@@ -3227,6 +3227,7 @@ const STEPS = [
     check(/^Katie: Got it\?/.test(said.at(-1)) && said.at(-2) !== 'Phone: Ring ring ring', `the shop card is not Katie's held call: ${JSON.stringify(said.slice(-3))}`)
     await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
+    await sleep(300)   // FEAT-394: the shelf renders on the chooser click; the gate paints its locks on its 100 ms poll
     const nut = 'document.querySelector("#svc-screen .sv-line[data-item=bagOfPeanuts]")'
     check(await js(`!!${nut}`), `the gas station sells no peanuts: "${(await js('document.querySelector("#svc-screen").textContent')).slice(0, 200)}"`)
     // DEC-356: the shelf's own guard keeps the gas money (any other row "Katie asked for the peanuts", a second bag "one bag
