@@ -422,7 +422,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const manual = () => car.transmissionType === 'manual'
   // Full pedal's deceleration: the four service brakes' torque at the tire, over the mass (μ·g without the data).
   const aPedalOf = () => 2 * ((car.maxBrakeTorqueFront ?? 0) + (car.maxBrakeTorqueRear ?? 0)) / (driveR(car) * (car.mass + (car.stowedKg || 0))) || muNow() * G
-  const reset = () => { line.clear(); gDrop = null; afF = 0; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
+  const reset = () => { line.clear(); gDrop = null; afF = 0; matchDown = false; stuckT = flipT = offT = crankT = 0; integ = 0; trouble = null; tries = []; seen.length = 0; go('drive') }   // QUAL-41 PHYS-02: a new seat has no past to react to
 
   // The gear a manual box should be in at forward speed v (m/s), by engine speed and load: up once the revs pass a point
   // that rises with the throttle (2500 rpm at a light foot, ~78 % of the redline floored) AND the next gear lands at 2000
@@ -433,6 +433,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // near the limiter, and down on the brakes as soon as the gear below lands under 0.95 of it, so it leaves a corner in
   // the gear it accelerates in. The blip in footwork (below) matches the revs on every downshift (heel and toe: the brake
   // foot stays on). The ratio steps (1.69 at most) keep 0.97 → 0.57 and 0.55 → 0.93 of the redline: it never hunts.
+  // On the brakes a downshift may land at 0.8 of the redline at most: landing at 0.95 the engine's drag on the rears on
+  // top of a limit stop stepped the rear out on a −24 % descent and spun it off (the soak, seed 909892992).
   const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
   const wantGear = (v, cur, thr) => {
     const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500, b = D.band
@@ -440,7 +442,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let g = cur
     const up = 2500 + thr * (0.78 * red - 2500), down = 1700
     if (g < n && rpmIn(g, v) > up + b * (0.97 * red - up) && rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)) g++
-    else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
+    else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? brakeOn ? 0.8 : 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
     return g
   }
 
@@ -513,14 +515,20 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // revs to the gear coming in: off for an upshift, a blip for a downshift. Hill start: the handbrake stays on until the
   // clutch carries the grade's holding torque at the disc, m·g·sinθ·r / (gear · final drive).
   const foot = makeClutchAssist(), footCar = Object.create(car, { clutchAssist: { value: true } })
+  let matchDown = false
   const footwork = (vs, vF, dt) => {
     const d = vs.drivetrain ?? {}, rpm = d.engineRPM ?? 0, cur = d.shifting ? d.shiftTo ?? 0 : d.mGear ?? 0
     let edge = 0
     if (gearWant !== null && gearWant !== cur && shiftCool <= 0 && !(gearWant < 0 && vF > 0.5)) { edge = Math.sign(gearWant - cur); shiftCool = 0.35 }
     const f = stepClutchAssist(foot, { pedal: 0, shift: edge, throttle: out.throttle }, { rpm, shifting: !!d.shifting }, footCar, dt)
     out.clutch = 1 - f.clutch; out.shift = f.shiftRequest
-    if (foot.pending || d.shifting) {
-      const g = d.shifting ? d.shiftTo : gearWant, idle = car.engineIdleRPM ?? 750
+    // DEC-699: after a DOWNshift the blip holds until the clutch is back in (cmd ≥ 0.95), not only while the box is in N:
+    // ending at the landing, the revs fell as the clutch came back and the slip dragged the rear (the power band's
+    // downshifts on a −24 % descent at the limit stepped it out and spun it off the road)
+    if (edge < 0) matchDown = true
+    else if (matchDown && !foot.pending && !d.shifting && foot.cmd >= 0.95) matchDown = false
+    if (foot.pending || d.shifting || matchDown) {
+      const g = d.shifting ? d.shiftTo : matchDown && !foot.pending ? d.mGear ?? gearWant : gearWant, idle = car.engineIdleRPM ?? 750
       out.throttle = g > 0 ? clamp((Math.max(idle, rpmIn(g, vF)) - rpm) / 1500, 0, 0.5) : 0
     }
     const g = d.mGear ?? 0
