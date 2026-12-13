@@ -344,7 +344,6 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
   const RT = 6.5, RELAX = 2, TIME_W = 2, SETUP = 6, kcs = new Float64Array(NS)
-  const RHO = +(process.env.RHO ?? 0.1), iv = new Float64Array(NS), kq = new Float64Array(NS), wk = new Float64Array(NS), vcap = new Float64Array(NS), lam = new Float64Array(NS), own = new Int32Array(NS)
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
   const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
   let lpLast = 0, thRNow = 0, kNow = 0
@@ -383,9 +382,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // wins at the apex of a hairpin. Kinematic R 14 m 180°: apex 3.5 m outside → 2.5 m inside at the same speed; R 12 m
     // 90° and R 40 m 60° keep their apex.
     const aL = kLat * muNow() * G, tOf = (l, k) => l / Math.max(3, Math.min(vMax, Math.sqrt(aL / Math.max(1e-6, Math.abs(k)))))
-    const MT = process.env.MT !== '0'
-    if (MT) for (let k = 0; k < n; k++) { const r = rec[k]; iv[k] = r?.iv ?? 1 / vMax; kq[k] = r?.kq ?? aL / (vMax * vMax); wk[k] = r?.w ?? 0 }
-    const E = MT ? (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) { const ki = Math.abs(kLine(i, n)); e += hyp(sx[i], sz[i], sx[i + 1], sz[i + 1]) * iv[i] * (1 + RHO * (ki / kq[i]) ** 4) + wk[i] * ki ** 4 } return e } : (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) { const ki = kLine(i, n); e += ki ** 4 + TIME_W * kcs[i] ** 4 * tOf(hyp(sx[i], sz[i], sx[i + 1], sz[i + 1]), ki) / tOf(Math.max(0.1, ss[i + 1] - ss[i]), kcs[i]) } return e }
+    const E = (k, w) => { let e = 0; for (let i = Math.max(1, k - w - 1); i <= Math.min(n - 2, k + w + 1); i++) { const ki = kLine(i, n); e += ki ** 4 + TIME_W * kcs[i] ** 4 * tOf(hyp(sx[i], sz[i], sx[i + 1], sz[i + 1]), ki) / tOf(Math.max(0.1, ss[i + 1] - ss[i]), kcs[i]) } return e }
     const shift = (k, w, del) => { for (let i = -w; i <= w; i++) { const j = k + i; if (j >= 0 && j < n && mob[j]) { sd[j] = base[i + w] + del * mob[j] * (1 - Math.abs(i) / (w + 1)); put(j) } } }
     for (let it = 0; it < RELAX; it++) for (const w of [0, 2]) for (let k = 1; k < n - 1; k++) {
       if (!mob[k]) continue
@@ -724,21 +721,6 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     return thR + Math.atan(car.wheelbase * k) + afF
   }
 
-  const pEng = (car.engineTorqueCurve ?? []).reduce((P, [r, T]) => r <= (car.engineRedlineRPM ?? 5500) ? Math.max(P, T * r * Math.PI / 30) : P, 0)
-  const aAcc = (v) => pEng ? Math.min(muNow() * G * (car.weightRear ?? 0.45), 0.85 * D.thrMax * pEng / (mOf() * Math.max(3, v))) - 0.6125 * (car.aeroDragArea ?? 0) * v * v / mOf() : 3
-  function timeWeights (n, aLat) {
-    for (let k = n - 1; k >= 0; k--) own[k] = sv[k] >= 0.999 * vcap[k] ? (vcap[k] < 0.999 * vMax && sr[k] < Infinity ? k : -1) : k + 1 < n ? own[k + 1] : -1
-    lam.fill(0, 0, n)
-    let e = -1, vf = 0
-    for (let k = 0; k < n; k++) {
-      if (e >= 0 && k > 0) vf = Math.sqrt(vf * vf + 2 * Math.max(0.05, aAcc(vf) - G * ssn[k - 1]) * Math.max(0.1, ss[k] - ss[k - 1]))
-      if (own[k] === k) { e = k; vf = sv[k] } else if (e >= 0 && vf >= sv[k]) e = -1
-      const vk = e >= 0 ? vf : Math.max(1, sv[k]), o = e >= 0 ? e : own[k], l = k + 1 < n ? hyp(sx[k], sz[k], sx[k + 1], sz[k + 1]) : 0
-      if (o >= 0) lam[o] += l / (vk * vk) * (sv[o] / vk)
-      if (rec[k]) { rec[k].iv = 1 / vk; rec[k].kq = aLat * belief(ss[k]) / (vk * vk) }
-    }
-    for (let k = 0; k < n; k++) if (rec[k]) rec[k].w = lam[k] > 0 ? lam[k] * sv[k] * sr[k] ** 4 / 8 : 0
-  }
   function driveStep (p, hx, hz, v, vF, dt) {
     // Stations on the fixed 8 m grid of the route's arc (FEAT-388: a station stays where it is as the car moves, so the
     // plan's grade and bends no longer jump as stations slide along the path), from the one behind the car out over the
@@ -785,7 +767,6 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       if (k === 1) sv[0] = sv[1]
     }
     if (terminal) sv[n - 1] = 0
-    for (let k = 0; k < n; k++) vcap[k] = sv[k]
     for (let k = n - 2; k >= 0; k--) {
       const ds = Math.max(0.1, ss[k + 1] - ss[k])
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
@@ -811,7 +792,6 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       // sight distance: whatever the plan says, stop inside 90 m on this slope
       sv[k] = Math.min(sv[k], Math.sqrt(sv[k + 1] * sv[k + 1] + 2 * aIn * ds), Math.sqrt(2 * aDec * D.sight))
     }
-    if (D.line && keepRight && process.env.MT !== '0') timeWeights(n, aLat)
     // the car stands between stations c0 and c1 (the first is behind it): v² is linear in s under a constant deceleration
     while (c0 < n - 2 && ss[c0 + 1] <= projS) c0++
     const c1 = Math.min(n - 1, c0 + 1)
