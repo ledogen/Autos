@@ -30,13 +30,17 @@ export const MENU_PLACES = [
   // no POIs, main.js onRegionLive is story's.)
   { seed: 'roamer', x: 804, z: 372, heading: 228, hour: 13.0, note: 'roadside in the trees, midday' },
   // DEC-693 CANDIDATES (BUG-326 re-pick, orchestrator 2026-12-12): water up against a hill; the owner picks from ?menuplace=4..9
-  // screenshots, then the pick becomes row 0 and these go.
-  { seed: '2277446537', x: -581.1, z: 389.8, heading: 3, hour: 12.0, note: 'candidate a, 7 m off the road, nose away from the hill' },
-  { seed: '2277446537', x: -581.1, z: 389.8, heading: 53, hour: 12.0, note: 'candidate a, 7 m off the road, nose away from the hill' },
-  { seed: '2878278425', x: 197.5, z: 2386.3, heading: 139, hour: 12.0, note: 'candidate b, 7 m off the road, nose away from the hill' },
-  { seed: '2878278425', x: 197.5, z: 2386.3, heading: 189, hour: 12.0, note: 'candidate b, 7 m off the road, nose away from the hill' },
-  { seed: '287558511', x: 2341.3, z: 118.8, heading: 95, hour: 12.0, note: 'candidate c, 7 m off the road, nose away from the hill' },
-  { seed: '287558511', x: 2341.3, z: 118.8, heading: 145, hour: 12.0, note: 'candidate c, 7 m off the road, nose away from the hill' },
+  // screenshots, then the pick becomes row 0 and these go. Picked by a pure-node scan of the menu camera (lane b326,
+  // wip/bug-326/b326b/menu-scan.mjs): truck 4-14 m off a road within 400 m of each loop, headings every 15 deg, rays cast
+  // through the frame's right two thirds at 1600 x 900 against the carved terrain, the stream water (0.6 m over the bed)
+  // and the trees; rows 1..3's clearance rules. `water` = share of those rays that land on water, `rise` = median height
+  // of the ground seen above the water. The streams run 1.9 m below their banks, so a few % is what a stream shows.
+  { seed: '2277446537', x: -723.7, z: 446.3, heading: 285, hour: 12.0, note: 'candidate a1: water 3.6 %, hill 74 m behind it' },
+  { seed: '2277446537', x: -558.4, z: 398.5, heading: 150, hour: 12.0, note: 'candidate a2: water 3.4 %, hill 35 m behind it' },
+  { seed: '2878278425', x: 527.4, z: 2290.5, heading: 150, hour: 12.0, note: 'candidate b1: water 8.5 %, hill 42 m behind it' },
+  { seed: '2878278425', x: 473.8, z: 2326.5, heading: 180, hour: 12.0, note: 'candidate b2: water 6.0 %, hill 35 m behind it' },
+  { seed: '287558511', x: 2739.7, z: 41.9, heading: 0, hour: 12.0, note: 'candidate c1: water 1.5 %, hill 77 m behind it' },
+  { seed: '287558511', x: 2604.6, z: 26.7, heading: 300, hour: 12.0, note: 'candidate c2: water 1.1 %, hill 32 m behind it' },
 ]
 
 /**
