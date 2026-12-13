@@ -841,6 +841,14 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   no lane runs: `cd CarGame-autoplay && node test/autoplay.mjs --minutes=20 --needs --fake-audio --out=wip/feat-393/needs-1`, then
   grep '"needs"' in its summary.json (meals/sleeps/refuels >= 1, km growing). Chores teleport like the tow (no drive to the pump yet: Stage 3).
   RUNNING: FEAT-392 (Opus, CarGame-b329). Queue after it: EMPTY (cards pending: bug326-*, feat388-*, feat393-cycle1-world, asset*-look-v2).
+- 12-12 22:40 INTAKE (owner: "file and ping should intake all the stuff ive already answered … make sure all of it is always going away"):
+  DEC-692 (alpha hints + beats; FEAT-395, FEAT-396), DEC-693 (BUG-326 keeps the fix; re-pick menu hillside + circuit: "water up against a
+  hill"), DEC-694 (hints = System voice), DEC-695 (main beats every run, 1–3 short cards, skippable while driving), DEC-696 (cycle-1 dive:
+  steep → BUG-326, sag fine, off-pavement = logging fix, junctions wait for cycle 2), DEC-697 (BUG-326 residual stays). FEAT-397 headers
+  sound (inbox). Deferred brand ×2 + tutorial-test-drives parked in answered/ (answer-deferred). WATCHER: tools/ping-watch.sh (re-arm
+  after every intake and after any compaction). RUNNING: BUG-326 finish (Opus, CarGame-b326) · FEAT-395 hints parts 2–3 (Sonnet,
+  CarGame-b329, land/feat-395-hints). QUEUE: autoplay-rec off-pavement deck test at portals/bends (DEC-696, Sonnet, CarGame-autoplay) ·
+  FEAT-397 headers (Sonnet) · FEAT-396 beats draft-lines deep dive (Sonnet) · FEAT-395 part 1 after card feat394-jobs-button.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
