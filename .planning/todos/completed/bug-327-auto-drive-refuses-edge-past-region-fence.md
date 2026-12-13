@@ -1,7 +1,7 @@
 ---
 id: BUG-327
 type: bug
-status: open
+status: closed
 severity: major
 opened: 2026-12-11
 source: FEAT-390 autoplay baseline-2, seed 1237291175 (wip/feat-390/baseline-2/1237291175, capture 133-trouble)
@@ -48,3 +48,4 @@ gets the same refusal.
   that edge's stretch inside (lo..hi), extend() at a clipped end is a dead end, turnAround() drives the same stretch back.
   Other edges still need every point inside. Gate bug327-fence-edge (ca2e7d01, ~15 s): FAILS 4 checks on 91711d6b, passes
   now; facing +z it turns round at the fence, both ways 35 km on with every point inside.
+- 2026-12-12 20:xx: LANDED on main (merge 117d991b): gates 5/5, cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Closed.
