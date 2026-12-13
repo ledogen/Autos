@@ -95,6 +95,8 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cartlines { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; flex: 1 1 auto; }
 @media (max-width: 700px) { #svc-screen .sv-cols { flex-direction: column; } #svc-screen .sv-side { flex: 0 0 auto; max-height: 40%; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
+#svc-screen .sv-card.choose { width: min(360px, calc(100vw - 32px)); }   /* FEAT-394: the Shop / Jobs chooser */
+#svc-screen .sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
@@ -237,7 +239,7 @@ export class ServiceScreen {
    * @param {import('./service.js').ServiceCenter} service
    * @param {object} vehicleState - read-only; the brake coming off closes the screen
    * @param {object} o
-   * @param {() => object[]} o.jobs - this shop's live offers (the top Jobs button shows while there are any)
+   * @param {() => object[]} o.jobs - this shop's live offers (the Shop / Jobs chooser opens first while there are any (FEAT-394))
    * @param {() => void} o.openJobs - hand the brake to the offers; their decline reopens this screen (FEAT-197)
    * @param {() => number} o.nowH - the game clock (daySystem.clockH): the shelf's time left
    * @param {(open:boolean) => void} o.onView - the screen opened / closed (main.js: the camera)
@@ -309,6 +311,7 @@ export class ServiceScreen {
     this.paths = {}
     this.leaving = null
     this.note = 0
+    this.choosing = this.jobs().length > 0   // FEAT-394 (DEC-700): live offers → the Shop / Jobs chooser first; none → the shop as ever
     this.screen.classList.add('open')
     this.screen.classList.toggle('store', !!store)
     if (!store) this.onView(true)
@@ -394,8 +397,9 @@ export class ServiceScreen {
     const inv = (i) => s.inventory.list()[+i]?.name, q = (m, args, label) => s.queue(m, args, label)
     const shelfItem = () => shelfName(s.stock()[+b.dataset.slot])
     switch (b.dataset.act) {
-      case 'close': this.leave(); return
+      case 'close': this.back(); return
       case 'jobs': this.leave(() => this.openJobs()); return
+      case 'shop': this.choosing = false; this.render(); return   // FEAT-394: the chooser's Shop / Service & parts
       case 'checkout': if (s.checkout()) { this.paths.shop = []; this._left() } break   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
       case 'discard': s.discard(); this.paths.shop = []; this._left(); break
       case 'unqueue': this.note = s.remove(+b.dataset.line); if (/^\d+$/.test(this.paths.shop?.[0] ?? '') && !s.stock()[+this.paths.shop[0]]) this.paths.shop = []; break   // FEAT-384: the list's open row stays (× is the cart's); only a shelf slot that is gone has no row to keep
@@ -454,10 +458,14 @@ export class ServiceScreen {
 
   /** FEAT-212: the player's way out — Esc / B, the back button, "go to jobs", the brake (main.js). With work in the cart
    *  it asks first: check out or discard, and `then` runs once one of them is done (no silent loss, no silent charge). */
-  leave (then = () => {}) {
+  leave (then = () => {}, toChooser = false) {
     if (!this.isOpen) return
-    if (!this.service.cart.length) { this.close(); then(); return }
+    if (!this.service.cart.length) {
+      if (toChooser) { this.choosing = true; this.render() } else { this.close(); then() }
+      return
+    }
     this.leaving = then
+    this._toChooser = toChooser
     // BUG-188: the line is a message, not a toggle — every press (re)shows it and it hides itself ~1 s later
     this.msg = true
     clearTimeout(this._msgTimer)
@@ -466,13 +474,17 @@ export class ServiceScreen {
   }
 
   /** Esc / pad B: leaves, or with work in the cart re-shows the ask (never hides it early). */
-  back () { this.leave() }
+  back () {
+    // FEAT-394 (DEC-700): Back from the shop returns to the chooser (when there are offers); from the chooser it closes.
+    this.leave(undefined, !this.choosing && this.jobs().length > 0)
+  }
 
   /** The cart was checked out or discarded: an ask in progress finishes leaving. */
   _left () {
     const then = this.leaving
     if (!then) return
     this.leaving = null
+    if (this._toChooser) { this._toChooser = false; this.choosing = true; this.render(); return }
     this.close(); then()
   }
 
@@ -480,12 +492,18 @@ export class ServiceScreen {
     if (!this.isOpen) return
     const s = this.service
     const jobs = this.jobs()
+    this.card.classList.toggle('choose', !!this.choosing)
+    if (this.choosing) {
+      // FEAT-394 (DEC-700): two big buttons. The count is the takeable offers; the auto shop names its shelf "Service & parts".
+      this.card.innerHTML = `<div class="sv-head"><span class="sv-title">${this.name}</span></div>`
+        + btn('shop', this.store ? 'Shop' : 'Service &amp; parts', true, '', ' sv-big') + btn('jobs', `Jobs (${jobs.length})`, true, '', ' sv-big') + BACK_BUTTON
+      return
+    }
     const tab = (id, label) => `<button class="sv-tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}">${label}</button>`
     const [lines, foot] = this._cart(), top = this.card.querySelector('.sv-body')?.scrollTop ?? 0, cartTop = this.card.querySelector('.sv-cartlines')?.scrollTop ?? 0
     this.card.innerHTML = `<div class="sv-cols"><div class="sv-main">`
       + `<div class="sv-body"><div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
       + `<span class="sv-wallet">$${formatMoney(s.money())}<br><span class="sv-clock">${formatDue(Math.floor(this.nowH() * 60) / 60)}</span></span>`
-      + (jobs.length ? btn('jobs', 'jobs') : '')   // FEAT-252 (owner, 2026-11-17): a button, not a tab — it opens the offers on the map
       + `</div>`
       + `<div class="sv-tabs">${this.store ? tab('shop', 'Shop') : tab('maint', 'Maintenance') + tab('shop', 'Shop')}</div>`
       + (this.tab === 'maint' ? this._maintenance() : this._shop())

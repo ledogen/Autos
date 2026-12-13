@@ -86,3 +86,4 @@ Owner rulings (DEC-681):
   Commits: 78e3f8ad 99b15a9d afdc6967 a8096b05 742cd8ab 090fd761 b9730c41 40197ed9 783ed831 3e47568f cb8c6353 23d1a5ab
   b138f916 55ca02a7 3676f9f3 785df106 63ecfee5.
 - 2026-12-12 04:35: LANDED on main (merge of 43082c92): gates 4/4, cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Stays open for the three owner cards.
+- 2026-12-12 night: owner cards: climb allowance KEPT (DEC-698, supersedes DEC-690); touge keeps aiming for S via the loop, holds the power band on decel with a manual (DEC-699); watch: "phenomenal … like 85% there" — tight right-handers go into the LEFT lane though the racing line puts the apex on the right; full pace + full skill can oscillate into a tank slapper; does not always follow the line (right turns); could push harder without crashing. Follow-up lane queued.

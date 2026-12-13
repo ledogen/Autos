@@ -1,7 +1,7 @@
 ---
 id: ASSET-16
 type: asset
-status: open
+status: closed
 severity: minor
 opened: 2026-08-03
 updated: 2026-12-10
@@ -20,7 +20,7 @@ Owner: look at the art board `.planning/dives/ASSET-16-log-cabin.html` (ships as
 On "ships as is" the ticket closes; placing it is FEAT-74 (POI pools), with the registry entry below.
 
 ## Summary
-A one-room round-log cabin, built and exported: `assets/models/log-cabin.glb`, 2284 tris (budget 2500),
+A one-room round-log cabin, built and exported: `assets/models/log-cabin.glb`, 2664 tris (budget 3500; reworked 12-12),
 7 flat-colour materials, no images. Saddle-notched corners with proud log ends, chinking, logs up both
 gables, a shake roof, an exterior stone chimney, a shed-roofed porch with log posts and a step on the
 road side, a plank door, four-pane windows with the curtains drawn.
@@ -115,7 +115,11 @@ Art board: `.planning/dives/ASSET-16-log-cabin.html`.
 `assets/models/log-cabin.glb` · `assets/models/src/log-cabin.py` · `assets/models/src/log-cabin.blend`
 
 ## Log
+- 2026-12-12: rework on land/asset-16-rework for the 12-11 art-board notes. Per-log roll (+-12 deg), twist (8 deg),
+  yaw/sag drift (jit-seeded); deck = 21 gapped boards, step = 8, 3 tones (2 new materials, 9 total). 2664 tris, 0 images,
+  same size/origin/forward, facing 0/6961, load check PASS, byte-identical re-export. Board v2 section 0. Awaiting owner look.
 - 2026-12-10: built 141ef916, ad6894a2 (land/asset-cabin). 2284 tris, 7 materials, 0 images; facing 0/6963;
   load check PASS; byte-identical re-export. Art board 2bb38e12. Not verified: in-game look (no browser run,
   DEC-630) and placement (FEAT-74). No registry entry added (placement is not this ticket).
 - 2026-12-12: owner art board (12-11): look "needs changes": "each log needs random rotation. the deck is too monotone, needs planks or something to break it up. same with the step". Queued for a rework pass.
+- 2026-12-13: CLOSED: the owner's board answered "ships as is" (look, scale, passes); the .glb landed on main (a2996cbb). Placement stays with its role's placement ticket.
