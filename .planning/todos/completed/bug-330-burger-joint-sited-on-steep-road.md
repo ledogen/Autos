@@ -1,7 +1,7 @@
 ---
 id: BUG-330
 type: bug
-status: open
+status: closed
 severity: minor
 opened: 2026-12-12
 source: owner card bug328-joint-grade 2026-12-11 (DEC-689)
@@ -50,3 +50,4 @@ See BUG-328's Description for the census. The joint is placed by PoiSystem's ros
   the design profile sits 5 cm under the top, slope identical. Merged main (d9581285, disjoint: autopilot/BUG-327).
 - 2026-12-12 (lane b330, gates): `run-all --serial --changed=src/poi.js,test/story-start-clear.mjs,test/joint-grade-census.mjs`
   on d9581285: 50/50 green (cdp-smoke, pad-e2e not run: browser). No re-pins. Decision records: no conflict.
+- 2026-12-12 21:2x: LANDED on main (merge 67009c23; tree identical to the lane's gated c531d584, 50/50): cdp-smoke PASS 49 steps, pad-e2e ALL OK; 8002 rebuilt. Closed.
