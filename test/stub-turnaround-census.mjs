@@ -26,7 +26,7 @@ for (const s of seeds) {
     rows.push(...ends)
     const steep = ends.filter((r) => r.before > 0.08)
     console.log(`seed ${s} (C ${C.x.toFixed(0)}, ${C.z.toFixed(0)}): ${ends.length} stub ends, ${steep.length} steeper than 8 % before; ` +
-        `after: worst last-15 m ${(Math.max(0, ...ends.map((r) => r.max15)) * 100).toFixed(1)} %, ` +
+        `after, on those: worst last-15 m ${(Math.max(0, ...steep.map((r) => r.max15)) * 100).toFixed(1)} %, ` +
         `ease over its own ${ends.filter((r) => r.maxEase > r.beforeEase + 0.005).length}, no row ${ends.filter((r) => !(r.barM < 3) && r.barM !== null).length} ` +
         `(${((Date.now() - t0) / 1000).toFixed(0)} s)`)
     for (const r of steep) console.log(`   (${r.x.toFixed(0)}, ${r.z.toFixed(0)})  ${(r.before * 100).toFixed(1)} % → ${(r.max15 * 100).toFixed(1)} %` +
@@ -38,6 +38,6 @@ for (const s of seeds) {
     }
 }
 const all = rows.length, st = rows.filter((r) => r.before > 0.08)
-console.log(`\nTOTAL ${seeds.length} seeds: ${all} stub ends; before > 8 %: ${st.length}; after > 1 %: ${rows.filter((r) => r.max15 > 0.01).length}; ` +
+console.log(`\nTOTAL ${seeds.length} seeds: ${all} stub ends; before > 8 %: ${st.length}; still > 1 % after: ${st.filter((r) => r.max15 > 0.01).length}; ` +
     `rows missing: ${rows.filter((r) => r.barM !== null && !(r.barM < 3)).length}, past the wall: ${rows.filter((r) => r.barM === null).length}; worst tip cut/fill ${Math.max(0, ...st.map((r) => Math.abs(r.dTip))).toFixed(2)} m`)
 if (arg('json')) writeFileSync(arg('json'), JSON.stringify(rows, null, 1))
