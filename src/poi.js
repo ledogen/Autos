@@ -267,8 +267,9 @@ export const POI_ROSTER = [
     // ANY FOOD VENDOR (FEAT-67 ruling, 2026-09-26; opening.md amended): the player delivers
     // ready-made meals from it as an independent gig contractor, not as staff, so the opening's
     // "never work there again" still holds. Sited anywhere. ASSET-80, the burger joint, on a lay-by:
-    // the opening's firing scene frames it (FEAT-147).
-    { type: 'foodVendor',   count: 1, model: 'burgerJoint', siting: 'any' },
+    // the opening's firing scene frames it (FEAT-147). BUG-330 (DEC-689): a story run starts in its lot, so it prefers a
+    // road under 15 % within 50 m either way of its mouth, else under 20 %, else any (the count is hard): `mouthGrades`.
+    { type: 'foodVendor',   count: 1, model: 'burgerJoint', siting: 'any', mouthGrades: [0.15, 0.20] },
     // ASSET-74: the country store, on the FARM pad (owner, 2026-10-08) — its paved lot of five
     // nose-in stalls fills the road side, and you park in a stall to be offered work (the model's
     // `park` box, not the round ring). No farm pad free: a lay-by and the placeholder cube, so the
@@ -687,6 +688,25 @@ export function padKinds (P) {
         if (!kinds.some(k => k.key === key)) kinds.push({ key, ...PAD_KINDS[key] })
     }
     return kinds
+}
+
+/**
+ * BUG-330 (DEC-689): the steepest grade of pad `q`'s road within MOUTH_REACH_M either way of its mouth (its arc q.s), read
+ * on every MOUTH_CHORD_M chord of the run's design profile (edgeParData's gradeAt), the chord freeRoamSeat reads. Infinity
+ * when the run has no profile. ponytail: clamped to the run's own arc, so the road past a node is not read (a pad stands
+ * poiEndClearM, 55 m, from both ends of its edge; a merged run is longer still).
+ */
+const MOUTH_REACH_M = 50, MOUTH_CHORD_M = 8
+export function mouthGrade (road, q) {
+    const ed = road.edgeParData(q.aId, q.bId)
+    if (!ed?.gradeAt) return Infinity
+    const lo = Math.max(0, q.s - MOUTH_REACH_M), hi = Math.min(ed.centerline.length, q.s + MOUTH_REACH_M)
+    let g = 0
+    for (let u = lo; u < hi - 1e-6; u += MOUTH_CHORD_M) {
+        const v = Math.min(hi, u + MOUTH_CHORD_M)
+        g = Math.max(g, Math.abs(ed.gradeAt(v) - ed.gradeAt(u)) / (v - u))
+    }
+    return g
 }
 
 /** The pad kind a roster slot needs: its model's named kind, else the standard lay-by. */
@@ -1712,7 +1732,19 @@ export class PoiSystem {
         // (_driveway's 'none') is passed over for this slot and the slot re-picked; the pad stays free for the next one.
         // `drive` ({ road, junctions }, build's own) is the ground the driveways are built against; without it (a gate
         // handing in a pool of its own) no pick is checked.
+        // BUG-330 (DEC-689): a slot with `mouthGrades` picks from the pads whose mouthGrade is under its first tier, then
+        // under the next, and takes the whole list only when no tier fills it.
         const pick = (cands, n, salt, slot) => {
+            if (drive && slot.mouthGrades) {
+                const g = new Map(cands.map(q => [q, mouthGrade(drive.road, q)]))
+                for (const max of slot.mouthGrades) {
+                    const picks = pickChecked(cands.filter(q => g.get(q) < max), n, salt, slot)
+                    if (picks.length >= n) return picks
+                }
+            }
+            return pickChecked(cands, n, salt, slot)
+        }
+        const pickChecked = (cands, n, salt, slot) => {
             if (slot.siting === 'camp' || !drive) return pickAny(cands, n, salt, slot)
             const kind = slotPadKind(slot), models = slot.modelPool ? modelsTagged(slot.modelPool) : null
             for (;;) {
