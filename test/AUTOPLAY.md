@@ -153,9 +153,9 @@ meals, sleeps, purchases, chores ok/failed by reason, `blockedPolls`.
 (a teleport to the seat, like the tow): the km between a need and its answer are never driven, so fuel range and the walk to a
 store are untested. Camp zones are not hunted: sleep is always the truck face. The first run is the proof; read the failed chores.
 
-Proving run (10 minutes; wants Chrome, so the orchestrator runs it): `node test/autoplay.mjs --minutes=10 --needs --fake-audio --out=wip/feat-393/needs-1`,
-then `cat wip/feat-393/needs-1/*/summary.json | grep -A40 '"needs"'`. Look for: `refuels.n` ≥ 1 with the tank back above 90 %
-in `needs.jsonl`, `meals.n` ≥ 1 and `fedLeftH` rising, a `sleeps.n` after `energyH` crosses 3, `chores` with no failures (or a reason per failure),
-`purchases` matching the money drop, and the driver driving again after each chore (`km` still growing). A fast way to reach the
-sleep and food needs: a 10-minute run starts at energy 16 h and fed 8 h, so expect fuel first only; use `--minutes=40` for the rest
-(game time runs 1:1 with the clock; sleeping skips it).
+Proving run (20 minutes; wants Chrome, so the orchestrator runs it): `node test/autoplay.mjs --minutes=20 --needs --fake-audio --out=wip/feat-393/needs-1`,
+then `grep -A40 '"needs"' wip/feat-393/needs-1/*/summary.json`. A game hour is 60 real seconds (`dayLengthSec` 1440), a run starts at energy 16 h and
+fed 8 h, so the meal falls due about minute 7, sleep (energy 3 h) about minute 13, and fuel whenever the tank passes 25 %. Look for: a
+`meals.n` ≥ 1 with `fedLeftH` rising in `needs.jsonl`, a `sleeps.n` ≥ 1 with `energyH` jumping up, `refuels.n` ≥ 1 if fuel came due,
+`chores` with no failures (or one reason per failure: that reason names the UI the harness could not drive), `purchases` matching the money drop,
+and the driver driving again after each chore (`km` still growing, no `frozen`).
