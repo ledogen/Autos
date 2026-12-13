@@ -347,7 +347,8 @@ if (PROFILES) {
     const rb = cat('rpmBrk'), rd = cat('rpmDrive'), band = a => f(a.filter(r => r >= 3000 && r <= 5500).length / Math.max(1, a.length) * 100, 0)
     if (rb.length || rd.length) console.log(`${''.padEnd(16)} rpm (v > 8 m/s) braking p10/p50 ${f(pct(rb, 0.1), 0)}/${f(pct(rb, 0.5), 0)}, ${band(rb)} % in 3000-5500 · driving p50 ${f(pct(rd, 0.5), 0)}, ${band(rd)} % in band · missed shifts ${rs.reduce((a, r) => a + r.missShift, 0)} stall steps ${rs.reduce((a, r) => a + r.stalls, 0)}`)
     if (process.env.DIAG_APEX) for (const a of ap) console.log(`  apex ${a.dir > 0 ? "L" : "R"} R ${(1 / a.kMax).toFixed(0)} body ${a.body.toFixed(2)} line ${a.line.toFixed(2)} v ${a.v.toFixed(1)} t ${a.t} at ${a.at}`)
-    console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')}`)
+    const us = cat('stepUs')
+    console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')} | step µs p50/p99 ${f(pct(us, 0.5))}/${f(pct(us, 0.99))}`)
   }
   process.exit(0)
 }
