@@ -20,15 +20,42 @@ const _byId = Object.fromEntries(HINTS.map(h => [h.id, h]))
 const _queue = []
 let _enabled = () => true, _el = null, _busy = false
 
-/** The hint's line as HTML: its words, then its keycaps (the device that last drove shows its own half). */
-const _pad = (p) => typeof p === 'string' && p[0] === '@' ? padRoleName(p.slice(1)) : p
-const _html = (h) => h.text + (h.keys ? ' ' + h.keys.map(k => Array.isArray(k) ? keycap(k[0], _pad(k[1])) : keycap(k)).join(' ') : '')
+/** A line's {tokens} as keycaps. Pad lines draw the pad glyph (round for A/B/X/Y); '@role' is the layout's role button. */
+const _line = (str, pad) => str.replace(/\{([^}]+)\}/g, (_, t) => pad
+  ? (t[0] === '@' ? keycap(padRoleName(t.slice(1)), padRoleName(t.slice(1))) : keycap(t, t))
+  : keycap(t, null))
+/** The hint as HTML: a kb line and a pad line (body.pad-on picks one, index.html .h-kb/.h-pad); one plain line when it has no button. */
+const _html = (h) => {
+  const kb = h.kb ?? h.text
+  if (!h.pad) return h.kb ? `<span class="h-kb">${_line(kb)}</span>` : _line(kb)
+  return (kb ? `<span class="h-kb">${_line(kb)}</span>` : '') + `<span class="h-pad">${_line(h.pad, true)}</span>`
+}
+
+/** Anchored hint: ABOVE the element (left-aligned), else right, else below; the first spot that is on screen and clear of the dash
+ *  (#cluster) and the job block. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
+ *  No box (hidden / not built) → null. Rects are viewport px; the toast lives in the --ui-zoom layer, so left/top divide by z. */
+const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+function _place (sel) {
+  const t = document.querySelector(sel), me = _el.getBoundingClientRect()
+  const jb = document.getElementById('job-block'), box = (jb?.contains(t) ? jb : t)?.getBoundingClientRect()
+  if (!box || !box.width || !me.width) return null
+  const z = me.width / _el.offsetWidth, w = me.width, hh = me.height, g = 8
+  const avoid = [document.getElementById('cluster'), jb].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
+  const x0 = Math.min(Math.max(g, box.left), innerWidth - w - g)
+  const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
+  const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
+    !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
+  const [x, y] = spots.find(ok) ?? spots[0]
+  return [x / z, y / z]
+}
 
 function _next () {
   const h = _queue.shift()
   if (!h) { _busy = false; return }
   _busy = true
   _el.innerHTML = _html(h)
+  const at = h.anchor && _place(h.anchor)
+  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
   _el.classList.add('on')
   setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
 }

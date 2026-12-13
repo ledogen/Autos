@@ -1,26 +1,28 @@
 // data/hints.js — FEAT-395 (DEC-692, DEC-694, DEC-701): the first-time hints. One row per hint; src/hints.js shows each once.
 //   id      the key the player's seen/used store files it under (never rename one: the store would forget it)
-//   text    one short line in the System voice (the game talks, never a character); no key names in it, the keycaps follow
-//   keys    keycaps drawn after the text: a label (the keycap's own pad button), or [label, pad button] where the pad's differs;
-//           a pad of '@menu' / '@throw' is the layout's role button (gamepad.js padRoleName), false = no pad button
+//   kb / pad  the keyboard's line and the pad's line (DEC-704: button first, inline, then the action in a few words). A keycap is a
+//             {token} in the line: {C}, {LS}; in a pad line {@menu} / {@throw} is the layout's role button (gamepad.js padRoleName).
+//             The pad line shows while the pad drives, the kb line otherwise; a row with only a kb line shows it to both.
+//   text      a hint with no button: one plain line for both devices (System voice: the game talks, never a character)
+//   anchor    optional element selector: "this meter" hints show beside that element instead of the bottom-left toast
 //   taught  the tutorial teaches it: starts as seen once the tutorial is played through, live when it was skipped
 // The trigger (the game event that calls hintFire(id)) and the use (hintUse(id), which retires it) are hooked in
 // src/main.js at the event itself. DEC-321: no reset is taught, so no hint about resetting.
 export const HINTS = [
-  { id: 'offers', text: 'flip between the offers', keys: [['Q', 'LB'], ['E', 'RB']] },
-  { id: 'camp', text: 'cook, relight the fire or break camp from the camp card' },
-  { id: 'hilift', text: 'stuck on your side or a rock? heave the hi-lift jack from the inventory', keys: [['Tab', '@menu']] },
-  { id: 'quick', text: 'use the item in a quick slot, even while driving', keys: [[1, false], [2, false], [3, false], [4, false]] },
+  { id: 'offers', kb: '{Q} / {E} to flip between the offers', pad: '{LB} / {RB} to flip between the offers' },
+  { id: 'camp', text: 'Cook, relight the fire or break camp from the camp card.' },
+  { id: 'hilift', kb: '{Tab} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock', pad: 'Hold {@menu} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock' },
+  { id: 'quick', kb: '{1} {2} {3} {4} to use the item in a quick slot, even while driving' },
   // Save & exit is in the pause menu any time; it needs the truck parked (and no unpaid cart or pump fuel). Shown at the first pause.
-  { id: 'saveExit', text: 'to save and leave, park the truck, then pick save & exit: the main menu continues the run' },
-  { id: 'mapPan', text: 'drag the map to pan it, then re-center on the truck', keys: [['C', 'left stick click']] },
-  { id: 'mapShop', text: 'flip the list to shopping, then open a shop to see its stock', keys: [['Q', 'X'], ['Enter', 'A']] },
-  { id: 'camera', text: 'change the camera view', keys: [['C', 'right stick click']] },
-  { id: 'rank', text: 'the rank tape shows up near the S and A time lines: beat them for the better rank' },
-  { id: 'due', text: "the job card's due time counts down: miss it and the job expires" },
-  { id: 'paperThrow', text: 'aim at the porch, then throw the paper', keys: [['F', '@throw']] },
-  { id: 'padMap', text: 'open the map with the back button', keys: ['M'] },
-  { id: 'padDrive', text: 'right trigger drives, left trigger brakes and reverses', keys: [['W', 'RT'], ['S', 'LT']] },
-  { id: 'holdB', text: 'hold for the side menu: inventory, camping, vehicle condition', keys: [['Tab', '@menu']], taught: true },
-  { id: 'advance', text: 'move a card on', keys: [['any key', '@menu']], taught: true },
+  { id: 'saveExit', text: 'Park the truck, then pick save & exit. The main menu continues the run.' },
+  { id: 'mapPan', kb: '{mouse} to pan, recenter with {C}', pad: '{LS} to pan, click to recenter' },
+  { id: 'mapShop', kb: '{Q} to change to shopping mode, {Enter} to view stock', pad: '{X} to change to shopping mode, {A} to view stock' },
+  { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
+  { id: 'rank', text: 'This meter shows you your current mission rank. These are the times to beat.', anchor: '#rt-strip' },
+  { id: 'due', text: 'Finish the mission before this timer or it expires.', anchor: '#jb-due' },
+  { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{LS} to aim, tap {@throw} to throw' },
+  { id: 'padMap', pad: '{◂ Back} to open the map' },
+  { id: 'padDrive', pad: '{RT} to drive, {LT} to brake and reverse' },
+  { id: 'holdB', pad: 'Hold {@menu} for the side menu: inventory, camping, vehicle condition', taught: true },
+  { id: 'advance', kb: '{any key} to move a card on', pad: '{@menu} to move a card on', taught: true },
 ]

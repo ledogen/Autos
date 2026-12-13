@@ -2,17 +2,24 @@
 // a dismissed-unused hint returns once RETURN_RUNS runs later and then never, off means off, a taught hint starts seen.
 const mem = {}
 globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) } }
-const el = { cls: new Set(), innerHTML: '', classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
-globalThis.setTimeout = () => 0   // the show / gap timers never fire: the first hint stays "up", the rest wait their turn
+const el = { cls: new Set(), innerHTML: '', style: {}, classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
+const timers = []; globalThis.setTimeout = (f) => timers.push(f)   // the show / gap timers never fire: the first hint stays "up", the rest wait their turn
 const { initHints, hintsNewRun, hintFire, hintUse, hintsSeen } = await import('../src/hints.js')
+globalThis.document = { getElementById: () => null, querySelector: () => ({ getBoundingClientRect: () => ({ left: 100, right: 300, top: 60, bottom: 80, width: 200 }) }) }
+globalThis.innerWidth = 1000; globalThis.innerHeight = 700
 let fails = 0
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg) } }
 let on = true
 initHints(el, () => on)
+{ const a = { cls: new Set(), innerHTML: '', offsetWidth: 200, offsetHeight: 40, getBoundingClientRect: () => ({ width: 200, height: 40 }), style: {}, classList: { add () {}, remove () {} } }
+  initHints(a, () => true); hintFire('due')
+  check(a.style.left === '100px' && a.style.top === '12px' && a.innerHTML.includes('this timer'), `the anchored hint sat at ${a.style.left},${a.style.top}`)
+  while (timers.length) timers.shift()()   // drain: the anchored hint's show + gap timers
+  initHints(el, () => on) }
 
-hintFire('offers'); check(el.cls.has('on') && el.innerHTML.includes('flip between'), 'the first hint did not show')
+hintFire('offers'); check(el.cls.has('on') && el.innerHTML.includes('to flip between the offers') && el.innerHTML.includes('h-pad'), 'the first hint did not show')
 hintFire('camp'); check(!el.innerHTML.includes('cook'), 'a second hint stacked on the first')
-check(hintsSeen().length === 2, `the queued hint counts as seen: ${hintsSeen().length}`)
+check(hintsSeen().length === 3, `(due, offers, camp) the queued hint counts as seen: ${hintsSeen().length}`)
 hintFire('offers'); hintFire('offers')
 check(JSON.parse(mem['autos-hints/1']).h.offers.n === 1, 'a hint fired again while it was up showed twice')
 hintsNewRun(); hintsNewRun()

@@ -1758,7 +1758,9 @@ const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
 setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
 initHints(document.getElementById('hint-toast'), () => _settings.hints)
-window.__hints = { fire: hintFire, seen: hintsSeen }   // dev handle — test/cdp-smoke.mjs step hints
+window.__hints = { fire: hintFire, seen: hintsSeen,
+  // dev: show the anchor of 'rank' / 'due' with a fake job (the frame loop hides it again), then fire the hint; forgets what was seen
+  demo (id) { hintsReset(); document.body.classList.add('story-run'); _mountRoamerHud(true); document.getElementById('job-block').classList.add('has-job'); document.getElementById('jb-due').textContent = '1h 20m'; document.getElementById('rank-timer').style.display = 'block'; hintFire(id) } }   // dev handle — test/cdp-smoke.mjs step hints
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
 // and picking one sets them all (FEAT-296: a preset is a world and a set of rules).
@@ -8979,7 +8981,7 @@ function _acceptOffer () {
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
   const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); hintFire('rank'); hintFire('due') }   // FEAT-395   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); hintFire('due') }   // FEAT-395 (the rank hint fires from run-hud when the tape first shows)   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) _pay(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.

@@ -1180,6 +1180,7 @@
     #hint-toast { bottom: 14px; left: 14px; transform: none; white-space: normal; max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 560px)); z-index: 101;  /* bottom-left corner, left of the gauge cluster (515 css px wide at the right edge): the owner's bottom-middle / middle-left stay free for FEAT-396's story beats (DEC-695) */  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }
     html[data-ui-scale=big] #hint-toast { max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 440px)); }   /* the cluster is zoomed 1/1.4 from 130 % */
     #hint-toast.on { opacity: 1; }
+    .h-pad { display: none; } body.pad-on .h-pad { display: inline; } body.pad-on .h-kb { display: none; }   /* DEC-704: a hint's keyboard line and its pad line; the device that last drove shows its own */
     #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
     body.win-open :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
