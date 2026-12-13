@@ -31,14 +31,22 @@ const _html = (h) => {
   return (kb ? `<span class="h-kb">${_line(kb)}</span>` : '') + `<span class="h-pad">${_line(h.pad, true)}</span>`
 }
 
-/** Anchored hint: sit beside the element (right of it, else left), kept on screen. No box (hidden / not built) → null.
- *  Rects are viewport px; the toast lives inside the --ui-zoom layer, so its left/top are in zoomed px: divide by z. */
+/** Anchored hint: ABOVE the element (left-aligned), else right, else below; the first spot that is on screen and clear of the dash
+ *  (#cluster) and the job block. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
+ *  No box (hidden / not built) → null. Rects are viewport px; the toast lives in the --ui-zoom layer, so left/top divide by z. */
+const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 function _place (sel) {
-  const t = document.querySelector(sel), r = t?.getBoundingClientRect(), me = _el.getBoundingClientRect()
-  if (!r || !r.width || !me.width) return null
-  const z = me.width / _el.offsetWidth, w = me.width, hh = me.height
-  const x = r.right + 10 + w <= innerWidth ? r.right + 10 : Math.max(8, r.left - w - 10)
-  return [x / z, Math.min(Math.max(8, r.top), innerHeight - hh - 8) / z]
+  const t = document.querySelector(sel), me = _el.getBoundingClientRect()
+  const jb = document.getElementById('job-block'), box = (jb?.contains(t) ? jb : t)?.getBoundingClientRect()
+  if (!box || !box.width || !me.width) return null
+  const z = me.width / _el.offsetWidth, w = me.width, hh = me.height, g = 8
+  const avoid = [document.getElementById('cluster'), jb].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
+  const x0 = Math.min(Math.max(g, box.left), innerWidth - w - g)
+  const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
+  const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
+    !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
+  const [x, y] = spots.find(ok) ?? spots[0]
+  return [x / z, y / z]
 }
 
 function _next () {
