@@ -41,3 +41,4 @@ it cold.
 
 ## Log
 - 2026-12-12: minted from the owner's chat.
+- 2026-12-12: owner ruled the Shop / Jobs chooser (DEC-700); skip it when there are no offers. Build queued (Sonnet).

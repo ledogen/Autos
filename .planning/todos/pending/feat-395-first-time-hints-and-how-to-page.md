@@ -53,5 +53,9 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 ## Log
 - 2026-12-12: minted from the owner's chat (DEC-692).
 - 2026-12-12: owner card feat395-hint-voice: System voice for all hints (DEC-694). The job lesson waits on FEAT-394's placement card.
+<<<<<<< HEAD
 - 2026-12-12 f395: built parts 2+3: data/hints.js, src/hints.js, test/hints.mjs gate, cdp-smoke step `hints` (unrun). Hints: offers, camp, hilift, quick, saveExit (quick not hooked yet, see code). Hint toast sits over windows (z 101).
 - 2026-12-12 f395: 20 affected gates green (incl. new hints.mjs); quick hooked via InventoryScreen onOpen/onQuick. Smoke step `hints` unrun (BROWSER JOB). Unverified: look of #hint-toast over windows.
+=======
+- 2026-12-12: parts 2–3 built on land/feat-395-hints (5 hints, toast bottom-left clear of the dash, how-to page; smoke step `hints` PASS). Owner wording round 1 (DEC-701): drop fishing from the camp hint (the button stays as a tease); the save & exit line must match how it really works. Job lesson (part 1) unblocked by DEC-700 once FEAT-394 lands.
+>>>>>>> main
