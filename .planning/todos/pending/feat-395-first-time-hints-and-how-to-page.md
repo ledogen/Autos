@@ -54,3 +54,4 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 - 2026-12-12: minted from the owner's chat (DEC-692).
 - 2026-12-12: owner card feat395-hint-voice: System voice for all hints (DEC-694). The job lesson waits on FEAT-394's placement card.
 - 2026-12-12 f395: built parts 2+3: data/hints.js, src/hints.js, test/hints.mjs gate, cdp-smoke step `hints` (unrun). Hints: offers, camp, hilift, quick, saveExit (quick not hooked yet, see code). Hint toast sits over windows (z 101).
+- 2026-12-12 f395: 20 affected gates green (incl. new hints.mjs); quick hooked via InventoryScreen onOpen/onQuick. Smoke step `hints` unrun (BROWSER JOB). Unverified: look of #hint-toast over windows.
