@@ -105,7 +105,7 @@ export function decide (S, tried = new Set()) {
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
-    const rowRing = (S.rings ?? []).some(r => r.row && !r.on)
+    const rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
     for (const k of keyPlan(text, d.keys ?? [])) {
       if (k.key && /^[↑↓]$/.test(k.label) && rowRing) continue   // the arrows walk to the ringed row: that is the walk above
       if (k.key) c.push({ do: k.hold ? 'hold' : 'key', label: k.label })
@@ -124,13 +124,14 @@ export function decide (S, tried = new Set()) {
   if (S.pump) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
   if (/\bpump\b/i.test(S.lastCard ?? '') && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card said pull up at a pump')
   if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt)
+  if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /^make camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
+  if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
   if (S.gps && S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /break camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on') }
   if (S.tut?.phase === 'free') return { do: 'free', why: 'the tutorial is over (free roam)' }
   // A screen open and nothing on it asked for: its own back button (never a bare Esc: on a card it opens the pause menu)
   if (S.screens?.length) { const b = (S.buttons ?? []).find(x => x.act === 'close'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'a screen is open and nothing on it is asked for: its back button') }
   if (S.gps) return pick([{ do: 'drive' }], tried, 'the GPS line')
   if (S.quest) return pick([{ do: 'assist', what: 'quest' }], tried, 'the quest mark')
-  if (S.campRow && S.tut?.stop === 'camp') return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')
   return { do: 'stuck', why: 'nothing on screen says what to do' }
 }
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
@@ -264,6 +265,11 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide({ ...base, pump: true }).do === 'fill', 'the pump fills')
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
+  ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
+  ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }, new Set(['assist:::campsite'])).do === 'drive', 'the hunt tried: the line')
+  ok(decide({ ...base, screens: ['camp-panel'], campRow: true, tut: { stop: 'camp' }, buttons: [{ i: 5, text: 'make camp · 30 min' }, { i: 6, text: 'back' }] }).i === 5, 'run 3 fix 4: an open camp card: make camp')
+  const rowOn = { ...base, dlg: { typed: true, waits: true, text: 'Press N on the row.', keys: ['↓', 'N'] }, rings: [{ i: 2, text: 'row', row: true, on: true }] }
+  ok(decide(rowOn).label === 'N', 'run 3 fix 9: the row is on: no arrow, N')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
   // never a bare Esc: an open screen with nothing asked takes its back button, and without one nothing
   const scr = decide({ ...base, screens: ['inv-screen'], buttons: [{ i: 3, text: 'Esc back', act: 'close' }] })

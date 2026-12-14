@@ -19,6 +19,8 @@ export const NEED = {
   wakeH: 6,         // the morning a dusk sleep runs to
   stockH: 24,       // run 2 fix 6: hours of food bought in one stop between jobs (a day's)
   bedM: 250,        // run 2 fix 4: the bed is within this of the truck (the camp search radius); a job's drop nearer than that is finished first
+  benchAfter: 2,    // run 3 fix 8: this many failures of one chore in a row bench it...
+  benchedMs: 600000, // ...for this long (10 min), then it is tried again
   forceSleepH: 0.3, // ...unless the energy is this low: then the job waits
 }
 
@@ -41,14 +43,21 @@ export function sleepHours (clockH, th = NEED) {
 export const sleepWaits = (s, th = NEED) => !!s.job && s.energyH > th.forceSleepH &&
   ((s.dropM != null && s.dropM < th.bedM) || (s.dueH != null && s.clockH != null && s.dueH < s.clockH + sleepHours(s.clockH, th)))   // a job in hand: not while the drop is nearer than the bed, nor when it falls due before the wake
 export function needPlan (s, th = NEED) {
-  if (s.fuelFrac < th.fuelFrac && s.money >= th.minFuel$) return 'fuel'
-  if (s.fedLeftH < (s.job ? th.jobFedLeftH : th.fedLeftH) && (s.hasFood || s.money >= th.minMeal$)) return 'eat'
+  const on = k => !s.benched?.includes(k)   // run 3 fix 8: a chore that failed twice in a row sits out (benchedMs), so jobs and the other needs go through
+  if (s.fuelFrac < th.fuelFrac && s.money >= th.minFuel$ && on('fuel')) return 'fuel'
+  if (s.fedLeftH < (s.job ? th.jobFedLeftH : th.fedLeftH) && (s.hasFood || s.money >= th.minMeal$) && on('eat')) return 'eat'
   if (sleepWaits(s, th)) return null   // (the rules below, but the meal and fuel, need no job)
-  if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH)) return 'sleep'
-  if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th)) return 'sleep'
-  if (!s.job && !s.serviced && ((s.oil != null && s.oil < th.serviceOil) || s.look) && s.money >= th.minService$) return 'service'   // look: run 2 fix 20, the shop's Power mods tab is opened once
+  if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH) && on('sleep')) return 'sleep'
+  if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th) && on('sleep')) return 'sleep'
+  if (!s.job && on('service') && !s.serviced && ((s.oil != null && s.oil < th.serviceOil) || s.look) && s.money >= th.minService$) return 'service'   // look: run 2 fix 20, the shop's Power mods tab is opened once
   return null
 }
+
+/**
+ * Run 3 fix 1: which food row buyFood clicks. The pick used to sit inside a `//` comment (a swallowed `.sort(...)[0]`), so it lives
+ * here, in pure code with a self-check. rows: [{ it: { satiety }, price }]; the best satiety per dollar that the budget allows.
+ */
+export const pickFoodRow = (rows, budget) => rows.filter(x => x.price <= budget).sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0]
 
 /** Why a need is due but unanswerable (it shows in the summary as `broke`), or null. */
 export function needBlocked (s, th = NEED) {
@@ -155,7 +164,16 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // fix 9: a slot click toggles: selected already + button hidden (a click would deselect) ends with the button up after the retry
   let sel = true, shown9 = false; const click9 = () => { sel = !sel; shown9 = sel }
   const t9 = await pressUntil(click9, () => shown9, { tries: 3, gapMs: 100 }, fast) && sel
+  // run 3 fix 1: the food row pick; fix 8: a benched chore sits out and the next need answers
+  const pk = pickFoodRow([{ it: { satiety: 8 }, price: 8 }, { it: { satiety: 8 }, price: 4 }, { it: { satiety: 24 }, price: 40 }], 10)
+  const okPk = pk?.price === 4 && pickFoodRow([{ it: { satiety: 8 }, price: 8 }], 3) === undefined
+  const okBench = plan({ fedLeftH: 0.5, benched: ['eat'] }) === null && plan({ fedLeftH: 0.5, energyH: 2, benched: ['eat'] }) === 'sleep' && plan({ fedLeftH: 0.5, benched: ['fuel'] }) === 'eat'
+  // lint: no `//` comment in the page strings may carry code (run 2 fix 6: `// ... wallet.sort((a, b) => ...)[0]` swallowed the pick)
+  const { readFileSync } = await import('node:fs'), here = new URL('../', import.meta.url)
+  const lint = ['autoplay.mjs', 'lib/playtest.mjs'].flatMap(f => readFileSync(new URL(f, here), 'utf8').split('\n').map((l, i) => [f + ':' + (i + 1), l]))
+    .filter(([, l]) => /\/\/[^\n]*(\.sort\(|\)\[0\])/.test(l.replace(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g, '')))
+  if (lint.length) console.log('LINT: code inside a // comment:', lint.map(x => x[0]).join(' '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = ok5 && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okPk && okBench && !lint.length && ok5 && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }

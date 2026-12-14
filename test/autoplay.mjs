@@ -238,13 +238,14 @@ const PAGE = (seed) => String.raw`(async () => {
       A.mode = 'reseat'
       // §4.4: at a dead end resume(40) clamps at the route's end and seats the truck back at it (three reseats = a tow). Grow the
       // route; if it cannot grow 50 m past the driver's place, turn it round first so the 40 m lands back down the road.
-      const ap = A.lastAp, rt = A.lastRoute
+      const live = AD.on && AD._ap   // run 3 fix 6: the live driver's place (the 6 s off-deck rule fires with the AI on), not the pose of the last time it gave up
+      const ap = live ? AD._ap : A.lastAp, rt = live ? AD._route : A.lastRoute
       if (ap && rt) {
         const end = () => rt.path[rt.path.length - 1].s - (rt.path[ap.idx]?.s ?? 0)
-        for (let i = 0; i < 20 && end() < 50 && rt.extend(); i++) { /* grow */ }
-        if (end() < 50) rt.turnAround()
+        for (let i = 0; i < 20 && end() < 70 && rt.extend(); i++) { /* grow */ }
+        if (end() < 70) rt.turnAround()
       }
-      const pose = ap?.resume(40)
+      const pose = ap?.resume(60)   // 60 m: past the spot the truck left the road (40 landed before the same hairpin twelve times)
       if (pose) { await window.__teleport(pose.x, pose.z, pose.heading); await wait(2500) }
       A.reseats++; reseatTimes.push(t)
     }
@@ -261,8 +262,10 @@ const PAGE = (seed) => String.raw`(async () => {
   const inv = window.__inv, econ = window.__econ
   A.nd = []; A.ch = []
   let choreAfter = 0, nBlocked = 0
+  const fails = {}   // run 3 fix 8: kind → { n: failures in a row, until: wall ms }; a chore failed NEED.benchAfter times in a row sits out NEED.benchedMs
+  const benched = () => Object.keys(fails).filter(k => fails[k].n >= NP.NEED.benchAfter && Date.now() < fails[k].until)
   const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0 })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort((a, b) => b.sat - a.sat)
-  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), serviced: !!A.serviced, look: PT && !A.modsSeen } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
+  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), benched: benched(), serviced: !!A.serviced, look: PT && !A.modsSeen } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
@@ -304,6 +307,7 @@ const PAGE = (seed) => String.raw`(async () => {
       const h0 = d.fedLeftH(); b.click(); await wait(300)
       if (d.fedLeftH() <= h0) { key('Tab', 'Tab'); return 'eating ' + f.id + ' did not feed' }
       ate++
+      if (d.fedLeftH() >= NP.NEED.fedLeftH) break   // run 3 fix 11: one meal at a time; a second back to back overfilled the hold and spoiled
     }
     if (document.getElementById('inv-screen').classList.contains('open')) key('Tab', 'Tab')
     await cu(() => !document.getElementById('inv-screen').classList.contains('open'), 2000)
@@ -321,7 +325,8 @@ const PAGE = (seed) => String.raw`(async () => {
     const rows = () => [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].map(r => { const it = eats.find(e => r.textContent.includes(e.name)); const price = +(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 0); return it && price > 0 ? { r, it, price } : null }).filter(Boolean)
     let sat = 0, spent = 0
     for (let k = 0; k < 8 && sat < want; k++) {
-      const b = rows().filter(x => spent + x.price <= econ.money * (want > 8 ? 0.5 : 1))   // a day's stock never spends more than half the wallet.sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0]
+      // a day's stock never spends more than half the wallet
+      const b = NP.pickFoodRow(rows(), (want > 8 ? 0.5 : 1) * econ.money - spent)   // run 3 fix 1: pure and self-checked (test/lib/autoplay-needs.mjs)
       if (!b) break
       b.r.click(); await wait(NP.NEED.shelfMs)   // the row open on the shelf a moment, then the buy
       const st = document.querySelector('#svc-screen .sv-kids [data-act=stow]')
@@ -411,6 +416,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const pose = A.job && kind !== 'eat' ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
     try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep, service: chService }[kind]() } catch (e) { why = 'threw: ' + e.message }
     A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined })
+    const fl = fails[kind] ??= { n: 0, until: 0 }; fl.n = why ? fl.n + 1 : 0; fl.until = Date.now() + NP.NEED.benchedMs
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
     if (vs.parked) await tap(' ', 'Space')
     if (pose) { await window.__teleport(pose.x, pose.z, pose.h); await wait(1500) }
@@ -1046,12 +1052,13 @@ async function ptTutorial (client, ctl, pt, end) {
     else if (a.do === 'walk') {
       for (let k = 0; k < 40 && !await js('window.__pt.ringRowOn()'); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
     } else if (a.do === 'slide') { if (!await js(`window.__pt.slide(${a.i}, ${JSON.stringify(a.target)})`)) a.why += ' (the target never showed)' }
-    else if (a.do === 'fill') {   // hold F until the pump's face stops changing for 3 s (it stops at full, or when the money runs out)
+    else if (a.do === 'fill') {   // hold F until the tank level (a number: the pump's digit wheels are constant text, run 3 fix 2) stops rising for 3 s, or the card turns
       if (!named('F', S)) await pt.hidden('the F key fills the tank', 'held F at the pump; no keycap on screen names it', S)
       const k = keyOf('F')
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
-      let face = '', still = 0
-      for (let i = 0; i < 120 && still < 6; i++) { await sleep(500); const f = await js('document.getElementById("pump-display")?.textContent ?? ""'); still = f === face ? still + 1 : 0; face = f }
+      const gal = () => js('window.__vs.fuel.gal'), card = () => js('document.getElementById("dlg-text")?.textContent ?? ""')
+      let g = await gal(), c0 = await card(), still = 0
+      for (let i = 0; i < 120 && still < 6; i++) { await sleep(500); const g1 = await gal(); still = g1 > g + 1e-4 ? 0 : still + 1; g = g1; if (i > 1 && await card() !== c0) break }
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
     } else if (a.do === 'park') { await parkNow(S)
     } else if (a.do === 'drive') {
