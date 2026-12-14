@@ -450,11 +450,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // 5335 upshift, and the throttle cap took the pedal's pull from the torque at 4700. Read with the clutch locked, in that
   // gear, rolling; through a shift (clutch open or slipping) the last reading holds, or the unread 2nd looked 10 % slower
   // than it is and the band rule sent it straight back to 1st (a 1–2–1 hunt every second up a 10 % climb).
+  // By D.band: the driver who holds the power band drives by the tach (touge 1); the rest keep shifting by the road speed,
+  // as they did (read whole, the presets' manuals shifted early and the drunk's off-deck time doubled, 6 seeds).
   let kTach = 1
   const tachK = (v) => {
     const d = ap._vs?.drivetrain
-    if (!manual() || Math.abs(v) < 3) return (kTach = 1)
-    if (d?.locked && !d.shifting && d.mGear >= 1) kTach = clamp((d.engineRPM ?? 0) / Math.max(1, rpmIn(d.mGear, v)), 1, 1.5)
+    if (!manual() || !D.band || Math.abs(v) < 3) return (kTach = 1)
+    if (d?.locked && !d.shifting && d.mGear >= 1) kTach = 1 + D.band * (clamp((d.engineRPM ?? 0) / Math.max(1, rpmIn(d.mGear, v)), 1, 1.5) - 1)
     return kTach
   }
   // FEAT-388 (owner watch, 2026-12-13: "hesitant to upshift esp driving uphill … too conservative about the next gear
