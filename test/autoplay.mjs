@@ -916,6 +916,12 @@ async function ptTutorial (client, ctl, pt, end) {
     await sleep(250); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
     if (!await js('!!window.__vs.parked')) await press('Space')
   }
+  // FEAT-400 run-2 fixes 2 and 3: the marked spot, where the truck stands or the line ends (the Driving AI cannot steer into a parking box).
+  const seatHere = async (S, at) => {
+    const place = await js('window.__pt.seatPlace()')
+    if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S) }
+    return place
+  }
   const tried = new Map(), driveTries = new Map()
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
@@ -933,12 +939,11 @@ async function ptTutorial (client, ctl, pt, end) {
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
       if (!stop && !arrived && !stalled) continue
+      if (stop && drive.card && S.dlg?.text === drive.card && /\bpark\b/i.test(drive.card)) await seatHere(S, `the park card is up with the objective ${left == null ? '?' : Math.round(left)} m off`)   // fix 2: the card stopped the drive before the helper could run
       if (!stop) {
         const at = arrived ? `the AI stopped ${L.toEnd} m from the line's end` : `the AI ${L.on ? 'made no headway for 90 s' : `stopped (${L.status})`} ${L.toEnd} m from the line's end`
-        if (arrived || L.toEnd < 60 || drive.reseats >= 3) {
-          const place = await js('window.__pt.seatPlace()')
-          if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S) }
-        } else if (await js('window.__pt.reseatLine()')) { drive.reseats++; drive.tBest = Date.now(); await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
+        if (arrived || L.toEnd < 60 || drive.reseats >= 3) await seatHere(S, at)
+        else if (await js('window.__pt.reseatLine()')) { drive.reseats++; drive.tBest = Date.now(); await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
       }
       await js('window.__pt.lineStop()'); pt.span('drive', (Date.now() - drive.t0) / 1000, S); drive = null
       continue
@@ -978,6 +983,8 @@ async function ptTutorial (client, ctl, pt, end) {
             await pt.assist('put the truck back on the line, 40 m on', `stalled ${Math.round(s)} s on a screen the harness could not act on`, S); continue
           }
           await js('window.__pt.lineStop()')
+          // fix 3: at the line's end the line refuses ("already at the line's end"): the marked spot is the way on, not the skip
+          if (!r.ok && /already/.test(r.why ?? '') && await seatHere(S, `stalled ${Math.round(s)} s at the line's end`)) { stuckAt = null; tried.delete(sig); continue }
         }
         if (skips++ > 3) return 'stuck'
         pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled, ${stallReseats} reseats spent: the skip, as a last resort` }, S)
@@ -1018,7 +1025,11 @@ async function ptTutorial (client, ctl, pt, end) {
     } else if (a.do === 'drive') {
       if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }
       const r = await js('window.__pt.lineDrive()')
-      if (!r.ok) { a.why += ` (not driven: ${r.why})`; await pt.input(a, S); continue }
+      if (!r.ok) {
+        a.why += ` (not driven: ${r.why})`; await pt.input(a, S)
+        if (/already/.test(r.why ?? '') && /\bpark\b/i.test(S.dlg?.text ?? '')) await seatHere(S, 'a park card at the line\'s end')   // fixes 2 and 3
+        continue
+      }
       drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now(), card: /\bpark\b/i.test(S.dlg?.text ?? '') ? S.dlg.text : null }   // a park card stays up while the line is driven to its end
       if ((driveTries.get(sig) ?? 0) < 4) { driveTries.set(sig, (driveTries.get(sig) ?? 0) + 1); tried.get(sig)?.delete(a.key) }   // FEAT-400: "drive" may be tried again on this screen (a parked-short truck rolls on), four times at most
       await pt.assist('drove along the GPS line (the game\'s Driving AI)', 'the line on the road says where to go; the harness does not steer by hand', S)
