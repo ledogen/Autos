@@ -1164,12 +1164,14 @@ async function world (seed, seconds) {
 console.log(`FEAT-390 autoplay → ${OUT} · ${build.branch}@${build.commit}${build.dirty ? ' (uncommitted src/data)' : ''} · ${Math.round(TOTAL_S / 60)} min, a new world every ${Math.round(WORLD_S / 60)} min · pace ×${PACE}`)
 mkdirSync(OUT, { recursive: true })
 const tEnd = Date.now() + TOTAL_S * 1000
-let first = true
+let first = true, kmAll = 0
 while (Date.now() < tEnd - 120000) {
   const seed = first && arg('seed') ? +arg('seed') : randomInt(1, 2 ** 31)   // CLAUDE.md § Seeds: every world random unless pinned
   first = false
   // a world that throws outside its boots (a full disk, say) is reported, and the night goes on with the next one
-  try { await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)) } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
+  try { const sm = await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)); kmAll += +(sm?.km ?? sm?.driver?.km ?? 0) || 0 } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
   if (PLAYTEST) break   // one run
 }
+// a night where no boot ever drove (every boot failed) exits 1, so the failure is not hidden behind exit 0
+if (!(kmAll > 0)) { console.log('FAILED: 0 km driven in the whole run'); process.exit(1) }
 process.exit(0)

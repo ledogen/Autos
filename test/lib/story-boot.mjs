@@ -24,13 +24,11 @@ export async function startVite (dir) {
 }
 
 // src/autopilot.js as a base64 module for `import('data:text/javascript;base64,…')` in the page: the harness's own copy, so
-// an A/B drives both builds the same. It imports ./clutch-assist.js, ./suspension.js (FEAT-330) and ./tire.js (FEAT-388); none imports
-// anything; a data: URL has no base to resolve them against, so they are inlined the same way.
-const b64 = f => readFileSync(join(SRC, f)).toString('base64')
-export const autopilotB64 = () => Buffer.from(readFileSync(join(SRC, 'autopilot.js'), 'utf8')
-  .replace("'./clutch-assist.js'", `'data:text/javascript;base64,${b64('clutch-assist.js')}'`)
-  .replace("'./suspension.js'", `'data:text/javascript;base64,${b64('suspension.js')}'`)
-  .replace("'./tire.js'", `'data:text/javascript;base64,${b64('tire.js')}'`)).toString('base64')
+// an A/B drives both builds the same. A data: URL has no base to resolve a relative import against, so every relative import
+// is inlined the same way, recursively (autopilot → clutch-assist, suspension, tire, drivetrain → data/transmissions, ignition).
+const inlineModule = (file) => readFileSync(file, 'utf8').replace(/from '(\.{1,2}\/[^']+)'/g, (_, rel) =>
+  `from 'data:text/javascript;base64,${Buffer.from(inlineModule(join(dirname(file), rel))).toString('base64')}'`)
+export const autopilotB64 = () => Buffer.from(inlineModule(join(SRC, 'autopilot.js'))).toString('base64')
 
 /** The page helpers on a connected client: js (evaluate, by value, awaited), key (down/up), tap. */
 export function pageCtl (client) {
