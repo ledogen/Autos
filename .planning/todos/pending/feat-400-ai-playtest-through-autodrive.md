@@ -97,3 +97,11 @@ Each one writes:
   letter/target, false deed line on off-the-books, sleep vs due, the time scale). New: 24 % climbs at 13 km/h (is par grade-aware?), refused
   job variety now visible, the result card DOES show pay (run 1's "no pay" was a capture fault). Mom's stall (70 ft) is now every reader's
   first quit point. 20 harness fixes listed (§ 11). GAME findings not yet filed as cards: held for the owner's thoughts on the pages.
+- 2026-12-14: RUN 3 reviewed (harness 675c3af9, same seed). Package wip/feat-400/pc-60min-3/2026-12-14T20-03-03/, SYNTHESIS.md beside it;
+  page https://claude.ai/artifact/WVcQF6kHNPRq7TfuPtE1Sr. Four thumbs down, interest 5.25 → 3.25; two readers quit INSIDE the tutorial
+  (23–24 min, camp card), two at the demolition "Expired 0 / 11" (37:43). First run to film the tutorial (26.6 min: Mom's, pack, first
+  job, Larry's, map, shop, pump, camp hunt). First full deeds (A on --fastjob touge, B on a fragile statue). Dead time 29.5 min: HARNESS
+  ~12.5 (buyFood .sort inside a comment → 0 purchases; pump fill reads the constant digit wheels; GPS rule shadows the camp helper; 6 s
+  reseat uses a stale pose → 12 reseats into one hairpin), BOTH ~16.5 (campsite with no "good enough" signal; demolition noRing, no
+  drums visible, "Wrong way" ×9; the hairpin x −1047 z −585, 19.5 m radius past 24 %, cargo 90 → 0 % with no damage event). 27 quick
+  wins, 19 harness fixes (§ 10, § 11). GAME cards held for the owner's thoughts on the pages.
