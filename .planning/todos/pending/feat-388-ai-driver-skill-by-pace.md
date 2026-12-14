@@ -138,3 +138,7 @@ Owner rulings (DEC-681):
   the road speed reading 4700 (the drive tire runs 10–16 % slip), under the 5335 upshift. Now a band driver reads the tach (road rpm ×
   the measured slip, held through a shift; band > 0.5 only: read by all, drunk 3 → 7 int in 6 seeds). Manual 0.676 → 0.664, circle
   loss 30 → 7 s, 0 trouble; auto 0.681 = main. 5 gates green. Logs wip/feat-388i/.
+- 2026-12-14: LANDED land/feat-388-s (b54f011c, merge c83e57ea): the manual's upshift, power-band downshift and rear-circle throttle cap
+  read the tach (road rpm × measured drive-wheel slip, held through a shift), for band > 0.5 drivers (touge). Touge manual 0.676 → 0.664 (A),
+  auto 0.681 unchanged, trouble 0; presets byte-identical. 5 gates, smoke PASS, pad OK; 8002 rebuilt. NEXT: the automatic (its WOT accel
+  is 0.52 of the plan's; WOT shifts + converter), then the 24 % hairpin throttle repro above.
