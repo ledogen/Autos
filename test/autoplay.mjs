@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -875,7 +875,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (!await js('!!window.__vs.parked')) await press('Space')
   }
   const tried = new Map()
-  let sig = '', since = Date.now(), stuckAt = null, escTried = false, drive = null, skips = 0, freeAt = null
+  let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
   while (Date.now() < end) {
@@ -902,7 +902,7 @@ async function ptTutorial (client, ctl, pt, end) {
     }
     if (S.sig !== sig) {
       if (stuckAt) { const s = (Date.now() - stuckAt) / 1000; pt.tally.stuckS += s; pt.span('stuck', s, S) }
-      sig = S.sig; since = Date.now(); stuckAt = null; escTried = false
+      sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
     }
     const a = decide(S, tried.get(sig) ?? new Set())
     if (a.do === 'wait') continue
@@ -917,8 +917,12 @@ async function ptTutorial (client, ctl, pt, end) {
     if (a.do === 'stuck') {
       stuckAt ??= Date.now()
       const s = (Date.now() - stuckAt) / 1000
-      if (s > 20) await pt.hidden(`what to do: ${(S.dlg?.text ?? S.prompt ?? S.strings.slice(-3).join(' / ')).slice(0, 120)}`, `${a.why}; ${Math.round(s)} s with nothing to act on`, S)
-      if (s > 30 && !escTried) { escTried = true; await keyFor('Esc', S, 120, 'Esc backs out'); await pt.input({ do: 'key', label: 'Esc', why: 'stuck: back out' }, S) }
+      // A card or a ringed control on screen that the harness could not make work is the HARNESS's failure, not the game's:
+      // a `stuck` line, and its ways are tried again (twice, 15 s apart) as a player would. Only a screen that asks nothing
+      // at all is hidden knowledge.
+      const asked = S.dlg || S.rings?.some(r => !r.hint) || S.prompt
+      if (s > 15 && retried < 2 && asked) { retried++; tried.delete(sig); pt.tally.stuckS += s; stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
+      if (s > 20 && !asked) await pt.hidden(`what to do next (the screen: ${S.strings.slice(-3).join(' / ').slice(0, 120)})`, `${a.why}; ${Math.round(s)} s with nothing on screen to act on`, S)
       // The way out a player has: the skip prompt ("hold M to skip tutorial"), held twice for its "are you sure".
       if (s > 120 || Date.now() - t0 > 35 * 60000) {
         if (skips++ > 3) return 'stuck'
@@ -937,10 +941,12 @@ async function ptTutorial (client, ctl, pt, end) {
     else if (a.do === 'key') await keyFor(a.label, S)
     else if (a.do === 'hold') {   // held until the screen answers (the card turns, the prompt goes), at most 6 s; M is the skip's 1.3 s
       if (!named(a.label, S)) await pt.hidden(`the ${a.label} key`, `held ${a.label}; no keycap on screen names it`, S)
-      const k = keyOf(a.label), look = 'document.getElementById("dlg-text")?.textContent + "|" + document.getElementById("dialogue-panel")?.style.display + "|" + (window.__vs?.ignition?.state ?? "")'
-      const s0 = await js(look)
+      // The screen's answer: the card turned or closed, or the engine runs (the tach). NOT "cranking": that is the starter turning,
+      // and letting go then aborts the crank (src/ignition.js); the 5 min shakedown let go there and the engine never caught.
+      const k = keyOf(a.label), look = 'document.getElementById("dlg-text")?.textContent + "|" + document.getElementById("dialogue-panel")?.style.display + "|" + (window.__vs?.ignition?.state === "running")'
+      const s0 = await js(look), h0 = Date.now()
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
-      for (let t = 0; t < (/^m$/i.test(a.label) ? 1300 : 6000); t += 250) { await sleep(250); if (!/^m$/i.test(a.label) && await js(look) !== s0) break }
+      while (!holdDone(a.label, Date.now() - h0, s0, await js(look))) await sleep(200)
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
     }
     else if (a.do === 'walk') {
@@ -1038,6 +1044,9 @@ async function world (seed, seconds) {
       if (PLAYTEST) {   // FEAT-400: the title screen, New game (the seed left blank: random), the tutorial through the UI
         pt.attach(client, js)
         await client.cmd('Page.enable')
+        // the viewport set exactly (960 x 600 at scale 1): on Windows the window frame ate the window size (frames came out 944 x 505)
+        const [vw, vh] = WINDOW.split(',').map(Number)
+        await client.cmd('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 1, mobile: false })
         await client.cmd('Page.addScriptToEvaluateOnNewDocument', { source: PT_PRE })
         await client.cmd('Page.navigate', { url: `http://localhost:${vite.port}/index.html?prof=1&hitch=${HITCH}` })
         if (!await until(() => js('!!document.getElementById("mm-new") && window.__rsReady === true'), 90000)) throw new Error('the title screen never came up')

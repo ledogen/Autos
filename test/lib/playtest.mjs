@@ -106,7 +106,8 @@ export function decide (S, tried = new Set()) {
   if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt)
   if (S.gps && S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /break camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on') }
   if (S.tut?.phase === 'free') return { do: 'free', why: 'the tutorial is over (free roam)' }
-  if (S.screens?.length) return pick([{ do: 'key', label: 'Esc' }], tried, 'a screen is open and nothing on it is asked for: back out')
+  // A screen open and nothing on it asked for: its own back button (never a bare Esc: on a card it opens the pause menu)
+  if (S.screens?.length) { const b = (S.buttons ?? []).find(x => x.act === 'close'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'a screen is open and nothing on it is asked for: its back button') }
   if (S.gps) return pick([{ do: 'drive' }], tried, 'the GPS line')
   if (S.quest) return pick([{ do: 'assist', what: 'quest' }], tried, 'the quest mark')
   if (S.campRow && S.tut?.stop === 'camp') return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')
@@ -117,6 +118,13 @@ const akey = a => [a.do, a.label ?? '', a.text ?? '', a.what ?? ''].join(':')
 function pick (cands, tried, why) {
   const a = cands.filter(Boolean).find(x => !tried.has(akey(x)))
   return a ? { ...a, key: akey(a), why } : { do: 'stuck', why: `${why}: every way was tried` }
+}
+
+/** A held key lets go when the screen has answered (the card turned, the engine caught: `s` differs from `s0`), held at
+ *  least `minMs` the way a hand does, and at most `maxMs`. M is the skip's fixed 1.3 s hold (held longer it means nothing more). */
+export function holdDone (label, t, s0, s, { minMs = 1000, maxMs = 6000 } = {}) {
+  if (/^m$/i.test(label)) return t >= 1300
+  return t >= maxMs || (t >= minMs && s !== s0)
 }
 
 /** The input in human words, for the timeline. */
@@ -220,6 +228,15 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
+  // never a bare Esc: an open screen with nothing asked takes its back button, and without one nothing
+  const scr = decide({ ...base, screens: ['inv-screen'], buttons: [{ i: 3, text: 'Esc back', act: 'close' }] })
+  ok(scr.do === 'click' && scr.i === 3, 'an open screen: its back button: ' + JSON.stringify(scr))
+  ok(decide({ ...base, screens: ['inv-screen'] }).do === 'stuck', 'an open screen without a back button: no Esc')
+  const waitCard = { ...base, dlg: { typed: true, waits: true, text: 'Hold I to turn the key.', keys: ['I'] } }
+  ok(decide(waitCard, new Set([decide(waitCard).key])).do === 'stuck', 'a waiting card, its key tried: stuck, not Esc')
+  // the hold: the key card's I is held past the crank (cranking is no answer: s carries only the card and "running")
+  ok(!holdDone('I', 250, 'card|off', 'card|off') && !holdDone('I', 600, 'a', 'b') && holdDone('I', 1000, 'a', 'b') && holdDone('I', 6000, 'a', 'a'), 'holdDone min/max')
+  ok(!holdDone('M', 1000, 'a', 'b') && holdDone('M', 1300, 'a', 'a'), 'holdDone M')
   ok(decide({ ...base }).do === 'stuck', 'nothing → stuck')
   // the timeline: inputs and sounds land on the next line only, rt counts from t0, the frame names count up
   const lines = []
