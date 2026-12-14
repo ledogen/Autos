@@ -429,6 +429,15 @@ export class EconomySystem {
         runEconomy.paycheckDue = true
     }
 
+    /** FEAT-395 (DEC-713): mom gives the difference — the wallet up to `target` (pocket money, so Earned leaves it out).
+     *  Returns what she gave. */
+    topUp (target) {
+        const owed = _cents(Math.max(0, target - runEconomy.money))
+        runEconomy.money = _cents(runEconomy.money + owed)
+        runEconomy.pocket = _cents((runEconomy.pocket ?? 0) + owed)
+        return owed
+    }
+
     /** The tutorial is over (or skipped): the last paycheck, startCash, lands. True if it was still due. */
     payPaycheck () {
         if (!runEconomy.paycheckDue) return false
