@@ -17,7 +17,9 @@ export function visibleBlocks (root, vis) {
   // An element is a block of text when it has text of its own or inline children (a card streams its words in as one
   // <span> each: the card is one string, not one per word); it is read whole and not descended further.
   const out = [], skip = /^(SCRIPT|STYLE|CANVAS|svg|NOSCRIPT|TEMPLATE)$/, inline = /^(SPAN|B|I|EM|STRONG|A|KBD|SMALL|SUB|SUP|BR|U|MARK|CODE)$/
-  const text = n => n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip.test(n.tagName) && vis(n) ? [...n.childNodes].map(text).join('') : ''
+  // Sibling fields are separate words: "$34.38" and "1.5 / 6 good deeds" are two spans, not "$34.381.5 / 6 good deeds" (run 2 fix 18).
+  const text = n => n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip.test(n.tagName) && vis(n)
+    ? [...n.childNodes].reduce((a, c, i, all) => { const t = text(c); return a + ((c.nodeType === 1 || all[i - 1]?.nodeType === 1) && a && t && !/\s$/.test(a) && !/^\s/.test(t) ? ' ' : '') + t }, '') : ''   // run 3 fix 17: also text AFTER an element ("Esc" + "back": a keycap and its label)
   const walk = el => {
     if (skip.test(el.tagName) || !vis(el)) return
     if ([...el.childNodes].some(c => c.nodeType === 3 ? c.data.trim() : inline.test(c.tagName))) {
@@ -69,7 +71,9 @@ export function objectiveLeftM (strings) {
   return null
 }
 /** Farther than this from the objective, a card that says "park" is not yet the moment: the line is driven to its end first (FEAT-400). */
-export const PARK_REACH_M = 30
+export const PARK_REACH_M = 8   // run 2 fix 1: 30 m parked the truck 21 m short, in the lane; the helper (seatPlace) puts it in the spot from here
+/** Farther than this from the objective, a park prompt is only a place on the way (the drive's stop uses the same 80 m). */
+export const PARK_PROMPT_FAR_M = 80
 /** A stall in the tutorial: reseat on the GPS line while the tries last, the skip only as a last resort (FEAT-400). */
 export const stallAction = (gps, reseats, max = 4) => gps && reseats < max ? 'reseat' : 'skip'
 
@@ -103,7 +107,7 @@ export function decide (S, tried = new Set()) {
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
-    const rowRing = (S.rings ?? []).some(r => r.row && !r.on)
+    const rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
     for (const k of keyPlan(text, d.keys ?? [])) {
       if (k.key && /^[↑↓]$/.test(k.label) && rowRing) continue   // the arrows walk to the ringed row: that is the walk above
       if (k.key) c.push({ do: k.hold ? 'hold' : 'key', label: k.label })
@@ -121,14 +125,17 @@ export function decide (S, tried = new Set()) {
   { const m = /\bhold\s+(\S+)\s/i.exec(S.toast ?? ''); if (m && keyOf(m[1])) return pick([{ do: 'hold', label: m[1] }], tried, 'the prompt: ' + S.toast) }   // "hold I to start the truck"
   if (S.pump) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
   if (/\bpump\b/i.test(S.lastCard ?? '') && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card said pull up at a pump')
-  if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt)
+  // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
+  { const left = objectiveLeftM(S.strings)
+    if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
+  if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /^make camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
+  if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
   if (S.gps && S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /break camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on') }
   if (S.tut?.phase === 'free') return { do: 'free', why: 'the tutorial is over (free roam)' }
   // A screen open and nothing on it asked for: its own back button (never a bare Esc: on a card it opens the pause menu)
   if (S.screens?.length) { const b = (S.buttons ?? []).find(x => x.act === 'close'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'a screen is open and nothing on it is asked for: its back button') }
   if (S.gps) return pick([{ do: 'drive' }], tried, 'the GPS line')
   if (S.quest) return pick([{ do: 'assist', what: 'quest' }], tried, 'the quest mark')
-  if (S.campRow && S.tut?.stop === 'camp') return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')
   return { do: 'stuck', why: 'nothing on screen says what to do' }
 }
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
@@ -144,6 +151,35 @@ export function holdDone (label, t, s0, s, { minMs = 1000, maxMs = 6000 } = {}) 
   if (/^m$/i.test(label)) return t >= 1300
   return t >= maxMs || (t >= minMs && s !== s0)
 }
+
+/** Run 4 fix 1: the drive action asks the line BEFORE it lets the handbrake go (a refused line left the truck rolling free, twice).
+ *  `ask` is the dry run, `release` lets the brake off, `start` starts the AI. Returns { r, released }. */
+export async function driveFirst ({ parked, ask, release, start }) {
+  const q = await ask()
+  if (!q.ok) return { r: q, released: false }
+  if (parked) await release()
+  return { r: await start(), released: !!parked }
+}
+/** Run 4 fix 2: only N arms the "close what the key opened" step (M and the rest open nothing that outlives their card),
+ *  and it closes only a screen that key itself opened. `opened` is read at the first step after the press. */
+export const armKeyOpened = (label, S) => /^n$/i.test(label) ? { card: S.dlg?.text ?? null, before: S.screens ?? [], opened: null } : null
+/** → { ko, close } : `close` is true when the card has turned and a screen this key opened is still up. */
+export function stepKeyOpened (ko, S) {
+  if (!ko) return { ko: null, close: false }
+  if (ko.opened === null) { const opened = (S.screens ?? []).filter(x => !ko.before.includes(x)); return opened.length ? { ko: { ...ko, opened }, close: false } : { ko: null, close: false } }
+  if (!(S.dlg?.typed && S.dlg.text !== ko.card)) return { ko, close: false }
+  return { ko: null, close: ko.opened.some(x => (S.screens ?? []).includes(x)) }
+}
+/** Run 4 fix 10: when to press Z to switch the camp hunt off. Z is a toggle and is ignored while the tent row (campRow) is hidden, so:
+ *  not pending → 'done'; row hidden → 'wait' (stay pending); row shown → 'press' when the hunt is on, else 'done' (a press would turn it ON). */
+export const disarmStep = (pending, S) => !pending ? 'done' : !S.campRow ? 'wait' : S.campOn ? 'press' : 'done'
+/** Run 4 fix 13: a stall ends. Its WHOLE span (since `startMs`) joins tally.stuckS; every exit from a stall goes through here (the reseat, the seat and the skip
+ *  paths used to drop it: 46.7 min reported against 11.3 min of stalls). → the span in s */
+export const closeStall = (tally, startMs, now = Date.now()) => { const s = (now - startMs) / 1000; tally.stuckS += s; return s }
+/** Run 4 fix 14: no frame while a dialogue card is still typing (any reason: a toast, the 15 s clock); the frame comes once the line has typed out. */
+export const frameWaits = S => !!S.dlg && !S.dlg.typed
+/** Run 4 fix 3: a screen that is left forgets what was tried on it (the maps are keyed by the screen's signature), so a screen that comes back gets a fresh try. */
+export const forgetSig = (maps, sig) => { for (const m of maps) m.delete(sig) }
 
 /** The input in human words, for the timeline. */
 export function inWords (a) {
@@ -186,7 +222,7 @@ export function createTimeline ({ write, now = () => Date.now(), t0 = now() }) {
  *  screen), else null. `a` and `b` are the previous and current snapshots' `marks`. */
 /** The tutorial's end as a phrase: how it ended and when (`how` is free | time | stuck, null = never ended). */
 export const tutorialWords = t => t.tutorialHow
-  ? `the tutorial ${{ free: 'ended (free play reached)', time: 'ran out of time', stuck: 'got stuck' }[t.tutorialHow] ?? t.tutorialHow} after ${t.tutorialS} s`
+  ? `the tutorial ${{ free: 'ended (free play reached)', skipped: 'was SKIPPED (held M), then free play', time: 'ran out of time', stuck: 'got stuck' }[t.tutorialHow] ?? t.tutorialHow} after ${t.tutorialS} s`
   : 'the tutorial never finished'
 /** The world's km and mean km/h: free play (`r`, the recorder's summary) plus the tutorial's drive (tally.tutorialKm / tutorialDriveS). */
 export function worldTotals (r, t) {
@@ -195,7 +231,7 @@ export function worldTotals (r, t) {
 }
 export function frameWhy (a, b) {
   if (!a) return 'the first screen'
-  for (const k of ['loading', 'title', 'dlg', 'menus', 'screens', 'prompt', 'toast']) if (b[k] && b[k] !== a[k]) return k === 'dlg' ? 'dialogue line' : k
+  for (const k of ['loading', 'title', 'dlg', 'menus', 'screens', 'prompt', 'toast', 'want']) if (b[k] && b[k] !== a[k]) return k === 'dlg' ? 'dialogue line' : k === 'want' ? b.want.replace(/ #\d+$/, '') : k   // want: a frame the page asked for
   return null
 }
 
@@ -216,6 +252,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   const b = visibleBlocks(root, vis)
   ok(JSON.stringify(b) === JSON.stringify(['start', 'back', 'Mom', 'And honey — the truck won\'t start itself. Hold I to turn the key.', '3 / 5', 'Hel', 'Ring ring ring']), 'visibleBlocks: ' + JSON.stringify(b))
   // keyPlan
+  ok(JSON.stringify(visibleBlocks(E('BODY', [E('DIV', [E('SPAN', [T('$34.38')]), E('SPAN', [T('1.5 / 6 good deeds')]), E('SPAN', [T('Day 3')])])]), vis)) === JSON.stringify(['$34.38 1.5 / 6 good deeds Day 3']), 'visibleBlocks: sibling fields get a space')
+  ok(JSON.stringify(visibleBlocks(E('BODY', [E('DIV', [E('SPAN', [T('Esc')]), T('back')]), E('DIV', [E('SPAN', [T('J')]), E('SPAN', [T('Abandon job')]), T('now')])]), vis)) === JSON.stringify(['Esc back', 'J Abandon job now']), 'run 3 fix 17: a keycap and the text after it get a space')
   const kp = keyPlan('And honey — the truck won\'t start itself. Hold I to turn the key.', ['I'])
   ok(kp.length === 1 && kp[0].hold && kp[0].key, 'keyPlan hold: ' + JSON.stringify(kp))
   const kp2 = keyPlan('There\'s the station. Walk the list to it with ↑ ↓ and drop a waypoint on it: N.', ['↑', '↓', 'N'])
@@ -255,13 +293,42 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   // FEAT-400 fix 2: Mom's card says park while the objective is 360 ft away: drive; near the end: park; retried drive is a new key per call
   const mom = (d) => ({ ...base, gps: true, strings: [d + " Drive to Mom's"], dlg: { typed: true, waits: true, text: 'Park next to the house.', keys: ['Park'] } })
   ok(decide(mom('360 ft')).do === 'drive' && decide({ ...mom('360 ft'), parked: true }).do === 'drive' && decide(mom('1.8 mi')).do === 'drive', 'park card far: drive')
-  ok(decide(mom('60 ft')).do === 'park' && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
+  ok(decide(mom('20 ft')).do === 'park' && decide(mom('60 ft')).do === 'drive' && PARK_REACH_M < 12 && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
   ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
   ok(decide({ ...base, pump: true }).do === 'fill', 'the pump fills')
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
+  ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
+  ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }, new Set(['assist:::campsite'])).do === 'drive', 'the hunt tried: the line')
+  ok(decide({ ...base, screens: ['camp-panel'], campRow: true, tut: { stop: 'camp' }, buttons: [{ i: 5, text: 'make camp · 30 min' }, { i: 6, text: 'back' }] }).i === 5, 'run 3 fix 4: an open camp card: make camp')
+  const rowOn = { ...base, dlg: { typed: true, waits: true, text: 'Press N on the row.', keys: ['↓', 'N'] }, rings: [{ i: 2, text: 'row', row: true, on: true }] }
+  ok(decide(rowOn).label === 'N', 'run 3 fix 9: the row is on: no arrow, N')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
+  // run 4 fixes 1-6, each aimed at its own failure mode
+  { const calls = []
+    const mk = okAsk => ({ parked: true, ask: async () => (calls.push('ask'), okAsk ? { ok: true } : { ok: false, why: 'already at the line\'s end' }), release: async () => calls.push('release'), start: async () => (calls.push('start'), { ok: true }) })
+    const no = await driveFirst(mk(false)); ok(no.released === false && !calls.includes('release') && !calls.includes('start'), 'fix 1: a refused line never lets the handbrake go: ' + calls)
+    calls.length = 0; const yes = await driveFirst(mk(true)); ok(calls.join() === 'ask,release,start' && yes.released, 'fix 1: asked, then released, then started: ' + calls) }
+  { let ko = armKeyOpened('N', { dlg: { text: 'press N' }, screens: [] })
+    ok(armKeyOpened('M', { screens: [] }) === null && armKeyOpened('Enter', { screens: [] }) === null && ko, 'fix 2: only N arms')
+    ko = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }).ko; ok(ko?.opened?.join() === 'job-sheet', 'fix 2: records the screen N opened')
+    const keep = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }); ok(!keep.close && keep.ko, 'fix 2: same card: kept')
+    ok(stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'next' } }).close, 'fix 2: the card turned and N\'s screen is up: close it')
+    const shop = stepKeyOpened(ko, { screens: ['svc-screen'], dlg: { typed: true, text: 'Pick the peanuts off the shelf' } }); ok(!shop.close && shop.ko === null, 'fix 2: run 4 shop stall: a different screen is NEVER closed')
+    ok(stepKeyOpened(armKeyOpened('N', { screens: ['inv'] }), { screens: ['inv'] }).ko === null, 'fix 2: N opened nothing new: disarmed') }
+  { const tried = new Map([['A', new Set(['drive'])]]), dt = new Map([['A', 4]])
+    forgetSig([tried, dt], 'A'); ok(!tried.has('A') && !dt.has('A') && !decide({ buttons: [], rings: [], strings: [], gps: true }, tried.get('A') ?? new Set()).do.match(/stuck/), 'fix 3: a screen that left starts clean on return') }
+  { const pump = { ...base, gps: true, prompt: 'park Space · park to use the pump', parked: false, strings: ['1.2 mi Drive out to the old McGill ranch'] }
+    ok(decide(pump).do === 'drive', 'fix 4: after the lesson the pump prompt does not beat the line')
+    ok(decide({ ...pump, strings: ['20 ft Take the pack to Larry\'s'] }).do === 'park' && decide({ ...pump, gps: false }).do === 'park', 'fix 4: near the objective or without a line: park') }
+  { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
+  ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
+  ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
+  ok(disarmStep(true, { campRow: false, campOn: true }) === 'wait' && disarmStep(true, { campRow: true, campOn: true }) === 'press' && disarmStep(true, { campRow: true, campOn: false }) === 'done' && disarmStep(false, { campRow: true, campOn: true }) === 'done', 'fix 10 (run 4): Z only once the tent row shows, never when the hunt is already off')
+  { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
+    ok(decide(camp).do === 'park', 'fix 5: the camp box reads as a park prompt')
+    ok(decide({ ...camp, dlg: { typed: true, waits: false, any: true, text: 'Katie: wow' } }).label === 'Enter', 'fix 6: cards turn first, the park comes after them (Space would turn a card)') }
   // never a bare Esc: an open screen with nothing asked takes its back button, and without one nothing
   const scr = decide({ ...base, screens: ['inv-screen'], buttons: [{ i: 3, text: 'Esc back', act: 'close' }] })
   ok(scr.do === 'click' && scr.i === 3, 'an open screen: its back button: ' + JSON.stringify(scr))
@@ -282,6 +349,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   tl.line({ ev: 'hiddenKnowledge', what: 'x' })
   ok(lines[0].rt === 1.5 && lines[0].frame === 'frames/0001.jpg' && lines[0].input[0] === 'pressed Enter' && lines[0].sounds[0] === 'handbrake/pull' && lines[0].kmh === 36 && lines[0].game === 'Day 0, 7 am', 'timeline line 1: ' + JSON.stringify(lines[0]))
   ok(!lines[1].input && !lines[1].sounds && lines[1].ev === 'hiddenKnowledge', 'timeline line 2: ' + JSON.stringify(lines[1]))
+  ok(frameWhy({ want: 'x #1' }, { want: 'the result card #2' }) === 'the result card' && frameWhy({ want: 'x #1' }, { want: 'x #1' }) === null, 'frameWhy: a page-asked frame')
   ok(frameWhy(null, {}) === 'the first screen' && frameWhy({ dlg: 'a' }, { dlg: 'b' }) === 'dialogue line' && frameWhy({ dlg: 'a' }, { dlg: 'a' }) === null && frameWhy({ menus: 'map' }, { menus: '' }) === null, 'frameWhy')
   ok(tutorialWords({ tutorialHow: 'free', tutorialS: 504 }) === 'the tutorial ended (free play reached) after 504 s' && /ran out of time after 30 s/.test(tutorialWords({ tutorialHow: 'time', tutorialS: 30 })) && /got stuck after 9 s/.test(tutorialWords({ tutorialHow: 'stuck', tutorialS: 9 })) && tutorialWords({}) === 'the tutorial never finished', 'tutorialWords')
   const wt = worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 2.9, tutorialDriveS: 360 })

@@ -4,9 +4,15 @@
 
 /** Knobs, not rulings. v1 takes plain deliveries only: no pickup park (fetch), no load/strap, no site, no haul stock, no paper tour. */
 export const JOB = {
-  families: ['delivery'],
+  // Run 2 fixes 9: fragile (its load is handed over strapped at accept: main.js, no page action) and demolition (the site stands from accept, the job
+  // ends roadside like a delivery) ride the same flow. Freight, haul and fetch still need a load / strap / pickup park the harness does not drive.
+  // TODO(run 3 fix 7): demolition is NOT taken (0 of 11 targets, six minutes of "Wrong way"). Taking it needs the bot to AIM: read the targets'
+  // positions (noRing: true, no mark on them), drive to within throwing / ramming range, and face the truck at each one until it breaks.
+  families: ['delivery', 'fragile'],
+  variety: ['fragile'],   // a family of these not yet taken is taken first, so the readers see each played once
   minKm: 0.4,        // a shorter job pays less than the card and the park cost
   maxKm: 10,         // a longer one risks the deadline and the AI's own trouble rate on the way (FEAT-400: 6 left Bonnie's 7.05 km job untaken for 16 min)
+  nextGiverS: 2,     // run 2 fix 8: after a skipped giver with another one left, that one is read at once
   retryAfterS: 120,  // wall seconds before the board is read again after a failed take or a card with nothing takeable
   skipGiverS: 1200,  // FEAT-400: a giver whose offers were all untakeable is left alone this long; the next giver is tried instead
 }
@@ -16,11 +22,20 @@ export const JOB = {
  * Rule: takeable (family in the list, not a fetch, km inside the band), the ones that offer a deed first (noDeed: "off the books" earns none;
  * all of them when none does), then the best base pay per km; the shorter one when pay is unknown.
  */
-export function pickJob (cands, th = JOB) {
+export function pickJob (cands, th = JOB, taken = new Set()) {
   const all = cands.filter(c => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm)
-  const ok = all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
+  const deeds = all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
+  const fresh = deeds.filter(c => th.variety.includes(c.family) && !taken.has(c.family))   // run 2 fix 9
+  const ok = fresh.length ? fresh : deeds
   const score = c => c.payBase != null ? c.payBase / c.km : -c.km * 1e-3
   return ok.reduce((b, c) => !b || score(c) > score(b) ? c : b, null)
+}
+
+/** Run 2 fix 10: a pick that earns no deed waits while another giver is still unread this round (`seen`: giver ids read since the last take). */
+export function holdForDeed (pick, giverId, otherIds, seen) {
+  if (!pick || !pick.noDeed) return false
+  seen.add(giverId)
+  return otherIds.some(id => !seen.has(id))
 }
 
 /** The giver to read now: the nearest of `list` ([{ id, d }]) not skipped. `skip` is a Map id → wall ms it is skipped until. */
@@ -63,6 +78,26 @@ export function createJobsRec ({ emit = () => {} } = {}) {
   return { read, take, done, fail, summary }
 }
 
+/** Run 4 fix 8: the fast preset goes to the FASTN-th COURIER job (family delivery), not the FASTN-th job of any kind (a fragile one broke 27 s in).
+ *  → { n: the courier count after this job, fast } */
+export const fastPick = (family, nCourier, fastN) => { const n = nCourier + (family === 'delivery' ? 1 : 0); return { n, fast: family === 'delivery' && n === fastN } }
+/** Run 4 fix 9: why the job in hand ends now (null = delivered), or undefined while it runs. A destroyed/lost load ("CARGO DESTROYED · park and clean up")
+ *  ends it at once: park and abandon, not four minutes of a dead job. `j`: { towed, state, result, mission, onJob, ageMs }. */
+export function jobEndWhy (j) {
+  if (j.towed) return 'towed'
+  if (j.state === 'done') return j.result?.expired ? 'expired' : j.result?.abandoned ? 'abandoned' : null
+  if (j.mission?.expired) return 'expired'
+  if (j.mission?.failed) return 'cargo destroyed: parked and abandoned'
+  if (!j.onJob) return undefined
+  if (j.ageMs > 25 * 60000) return 'abandoned: no arrival in 25 min'
+}
+/** Run 4 fix 11: the seat for a job's start: `aheadM` along the route (not on its first point, which can be the door's apron), facing `lookM` further on. → { x, z, h } */
+export function seatOn (poly, aheadM = 10, lookM = 8) {
+  const at = (from, m) => { let k = from, s = 0; while (k < poly.length - 1 && s < m) { s += Math.hypot(poly[k + 1].x - poly[k].x, poly[k + 1].z - poly[k].z); k++ } return k }
+  const a = at(0, aheadM), b = at(a, lookM), A = poly[a], B = poly[b === a ? Math.min(a + 1, poly.length - 1) : b]
+  return { x: A.x, z: A.z, h: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }
+}
+
 // ── self-check ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.mjs') && import.meta.url.endsWith('autoplay-jobs.mjs')) {
   const c = (o) => ({ idx: 0, id: 'a', family: 'delivery', fetch: false, km: 2, payBase: 10, payMax: 14, parS: 120, ...o })
@@ -79,8 +114,20 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   R.take({ t: 1, id: 'j1', km: 2, parS: 120, payBase: 10 }); R.take({ t: 2, id: 'j2', km: 1, parS: 60, payBase: 8 }); R.take({ t: 3, id: 'j3', km: 3, parS: 200, payBase: 20 })
   R.done({ t: 4, id: 'j1', grade: 'A', elapsedS: 100, parS: 120, payout: 11, tip: 1, points: 5 }); R.fail({ t: 5, id: 'j2', why: 'expired' }); R.fail({ t: 6, id: null, why: 'no card' })
   const s = R.summary()
-  const ok = dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
+  const tk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 }), c({ id: 'dm', family: 'demolition', payBase: 6 })], JOB, new Set(['fragile']))
+  const tk2 = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 })], JOB, new Set(['fragile', 'demolition']))
+  const seen = new Set(), nd = c({ noDeed: true }), h1 = holdForDeed(nd, 'g1', ['g2'], seen), h2 = holdForDeed(nd, 'g2', ['g1'], seen), h3 = holdForDeed(c({}), 'g1', ['g2'], new Set())
+  const ok = tk?.id === 'p' &&   // run 3 fix 7: a demolition offer (even the best-paid per km) is never the pick
+     tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && pickJob([c({ family: 'freight' })]) === null && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
+  // run 4 fixes 8, 9, 11, each against its own failure mode
+  const f = [['fragile', 0], ['delivery', 0], ['fragile', 1], ['delivery', 1], ['delivery', 2]].map(([fam, n]) => fastPick(fam, n, 3))
+  const okFast = !f[0].fast && !f[1].fast && !f[2].fast && !f[3].fast && f[4].fast && f[4].n === 3 && !fastPick('fragile', 2, 3).fast   // the 3rd job of any kind (fragile) is not it
+  const run = { onJob: true, ageMs: 1, state: 'running', mission: {} }
+  const okEnd = jobEndWhy(run) === undefined && /cargo destroyed/.test(jobEndWhy({ ...run, mission: { failed: true } })) && jobEndWhy({ ...run, state: 'done', result: {} }) === null && jobEndWhy({ ...run, state: 'done', result: { expired: true } }) === 'expired' && jobEndWhy({ ...run, towed: true }) === 'towed' && jobEndWhy({ ...run, ageMs: 26 * 60000 }) !== undefined
+  const poly = [{ x: 0, z: 0 }, { x: 0, z: -3 }, { x: 0, z: -12 }, { x: 0, z: -30 }, { x: 20, z: -30 }], sp = seatOn(poly)
+  const okSeat = sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
+  if (!(okFast && okEnd && okSeat)) { console.log('FAIL', { okFast, okEnd, okSeat }); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
