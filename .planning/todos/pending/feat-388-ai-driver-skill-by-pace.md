@@ -118,3 +118,8 @@ Owner rulings (DEC-681):
   (HOLD_T); (2) the oversteer lift fired on 0.009 rad of balance at 31 m/s (fixed 0.1 rad/s margin), now 0.03 rad of slip above 9.5 m/s;
   (3) the steering's slip off the tire curve's inverse asked 0.19 rad light over a crest; corrections now go through the small-slip
   slope. Seed 909892992: the plan stopped AT the end, the speed loop 8 m short, so it overshot to 3.8 m; the plan now stops 8 m short.
+- 2026-12-14 (f388h, 0b5f62c8): dropped the bend friction-circle brake cap and the 0.25 s + reaction brake lead (back to main's
+  0.5 s). Together (neither alone) they ran the drunk off the road: its steering limit cycle (~1.3 s, ±0.2 rad at 25 m/s) grows into
+  a fishtail, the circle read the pursuit's correction curvature (huge while sliding) and cut the brake 0.59 → 0 mid-slide, after a
+  later lead. Drunk 6 seeds: 1 int / 31.8 s (main 3 / 54.9). The bend circle is a dead end unless it reads the LINE's bend and is
+  re-proved on drunk over 6+ seeds (kLineNow alone, tried: 4 int / 108 s). Logs wip/feat-388h/.
