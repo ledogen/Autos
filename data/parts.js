@@ -163,9 +163,9 @@ export const PARTS = {
     // FEAT-330 (DEC-506): taller — §3g's 31×10.5R15, 0.394 m against the stock P235/75R15's 0.368 [DEFAULT].
     tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, radius: 0.394,
                      patch: {}, desc: 'Chunky tread. At home on dirt, no worse on pavement. Heavy.' },
-    tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 10, massKg: 15, grip: 0.95,
+    tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 15, massKg: 15, grip: 1,
                      patch: {}, load: LT_LOAD,
-                     desc: 'Stiff sidewalls built to carry a load. A little less grip.' },
+                     desc: 'Stiff sidewalls built to carry a load. Outlasts every other tire.' },   // FEAT-401 (owner, 2026-12-14): same grip as stock, the all-terrain's price, a little heavier (15 kg, a load-range E 225/70R15), life 2 (the longest; AT 1.2, stock 0.9)
 
     // ── Wheels — ONE wheel each, any corner, under its tire (owner, 2026-10-21). A bent one runs out
     //    of round (damage.js wheelRunoutAtZero); the shop straightens it or sells a new one.

@@ -19,9 +19,10 @@ relates: data/parts.js (TIRE_STRENGTH hd, LT_LOAD), FEAT-112, FEAT-168, FEAT-340
 The LT tire exists in data/parts.js but is not sold in story mode.
 
 ## Tracker
-- [ ] LT on the story shelf with the owner's targets
-- [ ] the AT life between LT and stock
+- [x] LT on the story shelf with the owner's targets (it was already an auto-shop T1 row; price 10 -> 15, grip 0.95 -> 1)
+- [x] the AT life between LT and stock (already: LT 2, AT 1.2, stock 0.9)
 - [ ] the tire table shown to the owner (a balancing pass proposed if needed)
 
 ## Log
+- 2026-12-14: lane f401. LT was already on the auto shop's shelf (data/shop-stock.js tireLT T1, weight 1) and the camp's tiers; no record keeps it off; it is not a mission reward (data/offers.js has no row). Set price 15, grip 1, desc. Mass 15 kg and life 2 kept.
 - 2026-12-14: minted from the owner's inbox note.
