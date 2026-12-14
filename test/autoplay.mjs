@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -888,8 +888,8 @@ async function ptTutorial (client, ctl, pt, end) {
     await sleep(250); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
     if (!await js('!!window.__vs.parked')) await press('Space')
   }
-  const tried = new Map()
-  let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null
+  const tried = new Map(), driveTries = new Map()
+  let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
   while (Date.now() < end) {
@@ -899,7 +899,8 @@ async function ptTutorial (client, ctl, pt, end) {
     await pt.observe(S)
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
-      const stop = S.dlg || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
+      const left = objectiveLeftM(S.strings)
+      const stop = (S.dlg && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
         || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
@@ -937,9 +938,21 @@ async function ptTutorial (client, ctl, pt, end) {
       const asked = S.dlg || S.rings?.some(r => !r.hint) || S.prompt
       if (s > 15 && retried < 2 && asked) { retried++; tried.delete(sig); pt.tally.stuckS += s; stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
       if (s > 20 && !asked) await pt.hidden(`what to do next (the screen: ${S.strings.slice(-3).join(' / ').slice(0, 120)})`, `${a.why}; ${Math.round(s)} s with nothing on screen to act on`, S)
-      // The way out a player has: the skip prompt ("hold M to skip tutorial"), held twice for its "are you sure".
+      // A stall is not the end of the tutorial (FEAT-400): the truck goes back on the GPS line and the lesson carries on, four times at most;
+      // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.
       if (s > 120 || Date.now() - t0 > 35 * 60000) {
+        if (stallAction(S.gps, stallReseats) === 'reseat') {
+          stallReseats++
+          const r = await js('window.__pt.lineDrive()')
+          if (r.ok && await js('window.__pt.reseatLine()')) {
+            drive = { t0: Date.now(), reseats: 1, best: Infinity, tBest: Date.now(), card: null }; tried.delete(sig); stuckAt = null
+            pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled: reseated on the GPS line (${stallReseats} of 4)` }, S)
+            await pt.assist('put the truck back on the line, 40 m on', `stalled ${Math.round(s)} s on a screen the harness could not act on`, S); continue
+          }
+          await js('window.__pt.lineStop()')
+        }
         if (skips++ > 3) return 'stuck'
+        pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled, ${stallReseats} reseats spent: the skip, as a last resort` }, S)
         const sees = S.strings.some(x => /hold M.* to skip/i.test(x))
         if (!sees) await pt.hidden('that holding M skips the tutorial', 'no skip prompt on screen', S)
         for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
@@ -978,7 +991,8 @@ async function ptTutorial (client, ctl, pt, end) {
       if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }
       const r = await js('window.__pt.lineDrive()')
       if (!r.ok) { a.why += ` (not driven: ${r.why})`; await pt.input(a, S); continue }
-      drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now() }
+      drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now(), card: /\bpark\b/i.test(S.dlg?.text ?? '') ? S.dlg.text : null }   // a park card stays up while the line is driven to its end
+      if ((driveTries.get(sig) ?? 0) < 4) { driveTries.set(sig, (driveTries.get(sig) ?? 0) + 1); tried.get(sig)?.delete(a.key) }   // FEAT-400: "drive" may be tried again on this screen (a parked-short truck rolls on), four times at most
       await pt.assist('drove along the GPS line (the game\'s Driving AI)', 'the line on the road says where to go; the harness does not steer by hand', S)
       continue
     } else if (a.do === 'assist') {

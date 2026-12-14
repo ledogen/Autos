@@ -60,6 +60,19 @@ export const slideTarget = text => /reads\s+(wake [^.,:]+?)(?:,|\.|:|\s+then\b|$
 // confirm, an offer's accept): pressed when nothing on the card names anything else.
 export const CONFIRM = ['use', 'action', 'pick-do', 'towGo', 'accept', 'continue']
 
+/** The objective's distance in metres, read off the HUD line ("360 ft Drive to Mom's", "1.8 mi Drive …"), or null when none shows. */
+export function objectiveLeftM (strings) {
+  for (const t of strings ?? []) {
+    const m = /^([\d,.]+)\s*(ft|mi|km|m)\s+[A-Za-z]/.exec(t); if (!m) continue
+    return +m[1].replace(/,/g, '') * { ft: 0.3048, mi: 1609.34, km: 1000, m: 1 }[m[2]]
+  }
+  return null
+}
+/** Farther than this from the objective, a card that says "park" is not yet the moment: the line is driven to its end first (FEAT-400). */
+export const PARK_REACH_M = 30
+/** A stall in the tutorial: reseat on the GPS line while the tries last, the skip only as a last resort (FEAT-400). */
+export const stallAction = (gps, reseats, max = 4) => gps && reseats < max ? 'reseat' : 'skip'
+
 /**
  * The next thing to do, from one screen snapshot S (test/autoplay.mjs PT_PAGE read()). Returns { do, …, why } where do is
  * wait | click | key | hold | walk | slide | fill | park | drive | assist | free | stuck. `tried` is the set of action keys already done
@@ -80,6 +93,8 @@ export function decide (S, tried = new Set()) {
   // the keys the card names, then the buttons it names, then a screen's confirm.
   const c = [], text = d?.text ?? ''
   if (d && S.quest) c.push({ do: 'assist', what: 'quest' })   // "park next to it": the marked thing first
+  { const left = objectiveLeftM(S.strings)   // "park" with the objective still a distance away: drive the line to its end first (a player rolls on)
+    if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
   if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
@@ -237,6 +252,12 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide({ ...base, lastCard: 'pull up at a pump and fill her up', tut: { stop: 'pump' }, prompt: 'park Space · park to shop' }).what === 'pump', 'pull up at a pump')
   // every named control tried and no card: the HUD's own asks still come (the line)
   ok(decide({ ...base, lastCard: 'then sleep', buttons: [{ i: 1, text: 'sleep' }], gps: true }, new Set(['click::sleep:'])).do === 'drive', 'tried named buttons fall through to the line')
+  // FEAT-400 fix 2: Mom's card says park while the objective is 360 ft away: drive; near the end: park; retried drive is a new key per call
+  const mom = (d) => ({ ...base, gps: true, strings: [d + " Drive to Mom's"], dlg: { typed: true, waits: true, text: 'Park next to the house.', keys: ['Park'] } })
+  ok(decide(mom('360 ft')).do === 'drive' && decide({ ...mom('360 ft'), parked: true }).do === 'drive' && decide(mom('1.8 mi')).do === 'drive', 'park card far: drive')
+  ok(decide(mom('60 ft')).do === 'park' && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
+  ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
+  ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
   ok(decide({ ...base, pump: true }).do === 'fill', 'the pump fills')
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
