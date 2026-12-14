@@ -46,6 +46,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   // one mark of "this browser has played an opening before" (finished or skipped: main.js _markPlayed). Until it is set,
   // a skip asks "are you sure" first. It replaced the "always skip the tutorial" setting.
   playedBefore: false,
+  hints: true,              // FEAT-395: the first-time hints (src/hints.js) show; what was seen is its own store, not here
   // No last seed: the seed field is always blank (owner, 2026-09-06) — remembering it would make
   // "just press start" mean "replay the same world forever".
 })

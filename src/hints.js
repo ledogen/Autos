@@ -1,0 +1,94 @@
+// src/hints.js — FEAT-395 (DEC-692, DEC-694): first-time hints, shown once when a feature first becomes relevant.
+//
+// One at a time, queued, never blocking input. Remembered per PLAYER in its own localStorage key beside the settings
+// (settings.js), never in the save slot, so a new run does not repeat them. A hint retires when the player USES the
+// feature (use). One shown but never used comes back ONCE, RETURN_RUNS runs later, then never again. Storage can be
+// missing or blocked: every access is wrapped and the game plays identically without it.
+import { HINTS } from '../data/hints.js'
+import { keycap } from './park-badge.js'
+import { padRoleName } from './gamepad.js'
+
+const KEY = 'autos-hints/1'
+const RETURN_RUNS = 3      // a dismissed-but-unused hint returns once, this many runs later
+const SHOW_MS = 6000
+
+let _st = { runs: 0, h: {} }   // h[id] = { n: times shown, run: runs count when last shown, used: true }
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s.runs === 'number' && s.h && typeof s.h === 'object') _st = s } catch { /* → fresh */ }
+const _save = () => { try { localStorage.setItem(KEY, JSON.stringify(_st)) } catch { /* blocked → this session only */ } }
+
+const _byId = Object.fromEntries(HINTS.map(h => [h.id, h]))
+const _queue = []
+let _enabled = () => true, _el = null, _busy = false
+
+/** A line's {tokens} as keycaps. Pad lines draw the pad glyph (round for A/B/X/Y); '@role' is the layout's role button. */
+const _line = (str, pad) => str.replace(/\{([^}]+)\}/g, (_, t) => pad
+  ? (t[0] === '@' ? keycap(padRoleName(t.slice(1)), padRoleName(t.slice(1))) : keycap(t, t))
+  : keycap(t, null))
+/** The hint as HTML: a kb line and a pad line (body.pad-on picks one, index.html .h-kb/.h-pad); one plain line when it has no button. */
+const _html = (h) => {
+  const kb = h.kb ?? h.text
+  if (!h.pad) return h.kb ? `<span class="h-kb">${_line(kb)}</span>` : _line(kb)
+  return (kb ? `<span class="h-kb">${_line(kb)}</span>` : '') + `<span class="h-pad">${_line(h.pad, true)}</span>`
+}
+
+/** Anchored hint: ABOVE the element (left-aligned), else right, else below; the first spot that is on screen and clear of the dash
+ *  (#cluster) and the job block. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
+ *  No box (hidden / not built) → null. Rects are viewport px; the toast lives in the --ui-zoom layer, so left/top divide by z. */
+const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+function _place (sel) {
+  const t = document.querySelector(sel), me = _el.getBoundingClientRect()
+  const jb = document.getElementById('job-block'), box = (jb?.contains(t) ? jb : t)?.getBoundingClientRect()
+  if (!box || !box.width || !me.width) return null
+  const z = me.width / _el.offsetWidth, w = me.width, hh = me.height, g = 8
+  const avoid = [document.getElementById('cluster'), jb].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
+  const x0 = Math.min(Math.max(g, box.left), innerWidth - w - g)
+  const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
+  const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
+    !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
+  const [x, y] = spots.find(ok) ?? spots[0]
+  return [x / z, y / z]
+}
+
+function _next () {
+  const h = _queue.shift()
+  if (!h) { _busy = false; return }
+  _busy = true
+  _el.innerHTML = _html(h)
+  const at = h.anchor && _place(h.anchor)
+  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
+  _el.classList.add('on')
+  setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
+}
+
+/** Wire the toast element and the settings switch. Call once at boot. */
+export function initHints (el, enabled) { _el = el; _enabled = enabled }
+
+/** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
+export function hintsNewRun () { _st.runs++; _save() }
+
+/** The game event for hint `id` happened: queue it unless it is off, used, shown twice, or shown too recently. */
+export function hintFire (id) {
+  const h = _byId[id], r = _st.h[id]
+  if (!h || !_el || !_enabled() || r?.used || _queue.includes(h)) return
+  if (r && (r.n >= 2 || _st.runs - r.run < RETURN_RUNS)) return
+  _st.h[id] = { n: (r?.n ?? 0) + 1, run: _st.runs }
+  _save()
+  _queue.push(h)
+  if (!_busy) _next()
+}
+
+/** The player used the feature: retire hint `id` for good (even before it was ever shown). */
+export function hintUse (id) {
+  if (!_byId[id] || _st.h[id]?.used) return
+  _st.h[id] = { ...(_st.h[id] ?? { n: 0, run: _st.runs }), used: true }
+  _save()
+}
+
+/** The tutorial was played through: what it taught is known. */
+export function hintsTaught () { for (const h of HINTS) if (h.taught) hintUse(h.id) }
+
+/** The how-to page's list: every hint seen, as HTML lines. */
+export const hintsSeen = () => HINTS.filter(h => _st.h[h.id]?.n).map(_html)
+
+/** The settings page's "reset hints". */
+export function hintsReset () { _st = { runs: _st.runs, h: {} }; _save() }

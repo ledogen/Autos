@@ -119,3 +119,6 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
   Rows 10..13 (09833e00): row 9's seed on the far road g:3,0,1:4,1,2, 6.3 m off the centreline. Pond side (SE) keeps 1-3 % water
   but the camera stands on the road (road 30-32 % of the right 2/3; row 9: 42 %); the NW side shows 3 % road and 0.9 % water.
   Scan: wip/b326/far-shoulder.mjs (copy + results in main's wip/bug-326/b326c/). Unverified: screenshots.
+- 2026-12-12: owner card bug326-bench: keep the landing at two-leg sites (DEC-702).
+- 2026-12-12: owner card bug326-t-end: T ends stay residual, land without them (DEC-703).
+- 2026-12-13: owner card bug326-menu-pick: none of rows 4..9; truck on the shoulder, parallel to the road (DEC-706). Shoulder scan: wip/bug-326/b326b/shoulder-scan.mjs.

@@ -841,6 +841,39 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   no lane runs: `cd CarGame-autoplay && node test/autoplay.mjs --minutes=20 --needs --fake-audio --out=wip/feat-393/needs-1`, then
   grep '"needs"' in its summary.json (meals/sleeps/refuels >= 1, km growing). Chores teleport like the tow (no drive to the pump yet: Stage 3).
   RUNNING: FEAT-392 (Opus, CarGame-b329). Queue after it: EMPTY (cards pending: bug326-*, feat388-*, feat393-cycle1-world, asset*-look-v2).
+- 12-12 22:40 INTAKE (owner: "file and ping should intake all the stuff ive already answered … make sure all of it is always going away"):
+  DEC-692 (alpha hints + beats; FEAT-395, FEAT-396), DEC-693 (BUG-326 keeps the fix; re-pick menu hillside + circuit: "water up against a
+  hill"), DEC-694 (hints = System voice), DEC-695 (main beats every run, 1–3 short cards, skippable while driving), DEC-696 (cycle-1 dive:
+  steep → BUG-326, sag fine, off-pavement = logging fix, junctions wait for cycle 2), DEC-697 (BUG-326 residual stays). FEAT-397 headers
+  sound (inbox). Deferred brand ×2 + tutorial-test-drives parked in answered/ (answer-deferred). WATCHER: tools/ping-watch.sh (re-arm
+  after every intake and after any compaction). RUNNING: BUG-326 finish (Opus, CarGame-b326) · FEAT-395 hints parts 2–3 (Sonnet,
+  CarGame-b329, land/feat-395-hints). QUEUE: autoplay-rec off-pavement deck test at portals/bends (DEC-696, Sonnet, CarGame-autoplay) ·
+  FEAT-397 headers (Sonnet) · FEAT-396 beats draft-lines deep dive (Sonnet) · FEAT-395 part 1 after card feat394-jobs-button.
+- 12-12 23:10: DEC-698..701 taken (climb allowance kept; touge → S + power band + watch notes; Shop/Jobs chooser; hint wording r1).
+  RUNNING: FEAT-395 round 2 (wording + remaining hooks, Sonnet, CarGame-b329) · FEAT-388 follow-up (Opus, CarGame-p50pad,
+  land/feat-388-line-2: right-hander apex, tank slapper, line adherence, push harder, manual power band). BUG-326 @ 30e825b7
+  (CarGame-b326): BUG-331 portal fix + demolition + stream-bed fixed, descent 2 finish re-extracted by the orchestrator; still red
+  scenario-route (circuit) + road-overlap-join; 2 detached scans (wip/bug-326/b326b/scan2/3-branch.jsonl) → NEXT fresh b326 agent per
+  ledorepo lanes/b326.handoff.md when they end. Cards: bug326-t-end (DEC-696 vs DEC-697 conflict), bug326-bench. Menu candidates
+  (DEC-693) need screenshots once ranked. QUEUE after FEAT-395: FEAT-394 chooser (Sonnet) → FEAT-395 part 1 job lesson.
+  Windows overnight merged (perf-runs/windows-2026-12-12 in CarGame-autoplay).
+- 12-13 07:20: DEC-703 (T ends residual), DEC-704 (hints button-forward), DEC-705 (tutorial Larry's-pack job + B menu; camp passenger,
+  mysterious). RUNNING: FEAT-388 follow-up (Opus, p50pad) · b326 finish (Opus: overlap-join, menu framing scan, gates, fingerprint).
+  FEAT-395 on main, smoke rerun pending (a83fba1b fixed the pause-list expectation); FEAT-394 smoke rerun after main merge.
+  QUEUE (next free slot, in order): FEAT-395 round 3 wording (Sonnet, DEC-704: inline keycaps, 4/5 anchored beside meter/timer) →
+  DEC-705 story deep dive (Sonnet: tutorial beat order with the job + B-menu steps, run beat sheet, 2-3 passenger concepts on the
+  mysterious reason, draft lines) → FEAT-395 part 1 job lesson after the dive is ruled.
+- 12-13 09:30: LANDED FEAT-394 (898760f3; tutorial shop lessons allow the chooser), ASSET-16 + ASSET-67 (ship as is), FEAT-395 parts 2-3.
+  BUG-326 @ 26e4ca2f: 106/107 gates green, red = only hillside-short-circuit (waits on card bug326-menu-pick, shots in main
+  wip/bug-326/menu-pick/). After the pick: row → menu row 0, drop rows 4..9, re-seat the circuit in scenarios.js on the picked
+  seed's loop, scenario-route, merge main, land. RUNNING: FEAT-388 follow-up (Opus, p50pad) · FEAT-395 round 3 wording (Sonnet,
+  b329, land/feat-395-wording-3). QUEUE: DEC-705 story deep dive (Sonnet) → FEAT-395 part 1 job lesson.
+- 12-13 midday: LANDED FEAT-395 r3 (c0d7f26c), FEAT-397 headers (owner listen pending), FEAT-388 DEC-699 follow-up (8002 rebuilt).
+  HELD on cards: FEAT-388 engine-brake (CarGame-p50pad land/feat-388-engine-brake 5230f43f, green; card feat388-band-vs-grip) ·
+  BUG-326 (menu pick-2 rows 4..9 @ 251d38db, CarGame-b326) · FEAT-393 Stage 3 --jobs (CarGame-autoplay 2c89624a + off-pavement fix
+  c7e3ef55, local; trial needs the autodrive hold lifted or a push to the PC) · DEC-705 dive (card dec705-story-dive).
+  Windows PC: 8 h --needs night run started 10:08 (perf-runs/autoplay-2026-12-13T10-08-14); expect a 'broke' fuel stop (no income).
+  No lanes running; nothing unblocked in the queue.
 - **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
