@@ -1,6 +1,6 @@
 ---
 id: DEC-705
-status: standing
+status: superseded
 decided: 2026-12-12
 area: story
 governs: FEAT-395, FEAT-396, data/dialogue.js, tutorial, story beats, expedition camp
