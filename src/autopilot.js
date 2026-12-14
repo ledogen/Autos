@@ -63,6 +63,8 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
+ *          ahead   s of travel its brake foot reads the plan over (FEAT-388): a precise driver brakes for the plan's next
+ *                  second, firm and late; a sloppy one for whatever it sees slow far ahead, early and soft (10 s: the horizon)
  *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.71 μ (0.57 g, ~88 % of the
  *                  truck's skidpad 0.65 g. DEC-699: 0.75–0.78 μ ran 18 km of touge on six random worlds clean on the
  *                  automatic, but on the manual a −24 % descent bend at the limit spun it off, the engine's drag on the
@@ -79,8 +81,8 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
  *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85 }    // FEAT-386 'good'
-const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85, ahead: 1 }    // FEAT-386 'good'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25, ahead: 10 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
 export const PRESETS = {
@@ -436,12 +438,21 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // the gear it accelerates in. The blip in footwork (below) matches the revs on every downshift (heel and toe: the brake
   // foot stays on). The ratio steps (1.69 at most) keep 0.97 → 0.57 and 0.55 → 0.93 of the redline: it never hunts.
   const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
+  // FEAT-388 (owner watch, 2026-12-13: "hesitant to upshift esp driving uphill … too conservative about the next gear
+  // bogging"): it also goes up as soon as the next gear's full-pedal wheel torque (the engine's curve at the rpm it lands
+  // on × the ratio) carries what the foot asks of this gear now, thr × this gear's, with 15 % left over (so the climb, whose
+  // pull is in thr, is carried too) and lands over the lugging line (2000; in the power band 0.6 of the redline).
+  const curve = car.engineTorqueCurve ?? [[0, 1], [1e5, 1]]
+  const torque = (rpm) => { let i = 1; while (i < curve.length - 1 && curve[i][0] < rpm) i++; const [r0, t0] = curve[i - 1], [r1, t1] = curve[i]; return t0 + (t1 - t0) * clamp((rpm - r0) / (r1 - r0), 0, 1) }
+  const wheelT = (g, v) => torque(Math.min(rpmIn(g, v), car.engineRedlineRPM ?? 5500)) * car.gearRatios[g - 1]
   const wantGear = (v, cur, thr) => {
     const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500, b = D.band
     if (cur < 1) return 1
     let g = cur
     const up = 2500 + thr * (0.78 * red - 2500), down = 1700
-    if (g < n && rpmIn(g, v) > up + b * (0.97 * red - up) && rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)) g++
+    const land = rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)
+    if (g < n && land && (rpmIn(g, v) > up + b * (0.97 * red - up) || (thr > 0.05 && rpmIn(g + 1, v) > 2000 + b * (0.6 * red - 2000) &&
+      wheelT(g + 1, v) >= thr * wheelT(g, v) / 0.85))) g++
     else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
     return g
   }
@@ -815,11 +826,14 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
-    // the plan's station-to-station noise pulsed the brake on a straight.
-    let ff = 0, lift = false, gFloor = 0
+    // the plan's station-to-station noise pulsed the brake on a straight. FEAT-388: only the stations within D.ahead s of
+    // travel (+ one station; 1 s for a precise driver): the backward pass already folds every slower station further on into them at the plan's
+    // full deceleration. Read to the horizon, the average deceleration to a slow bend 140 m out passed 0.45 of the budget
+    // and braked a touge at ~0.4 of the pedal from there, 2–4 m/s under its plan (−50 s in 27 km against the plan).
+    let ff = 0, lift = false, gFloor = 0, kNeed = -1
     {
-      let aNeed = 0
-      for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
+      let aNeed = 0; kNeed = -1
+      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
@@ -844,13 +858,21 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       while (seen.length > 1 && seen[1][0] <= clock - D.react) seen.shift()
       want = seen[0][1]; vT = seen[0][2]; ff = seen[0][3]
     }
-    if (Math.abs(want) > 0.95 * out.steerLimit) vT = Math.min(vT, Math.max(3, 0.7 * v))   // at full lock: ease off, never to a stall
+    // At full lock: ease off, never to a stall. FEAT-388: above 8 m/s the lock is the AI's speed-scaled envelope (vehicle.js,
+    // 0.52/(1 + v/15) rad: 0.2 at 25 m/s), met at the grip limit by the front slip it asks for, not by geometry; the target
+    // is then the speed whose front slip fits the bend it steers for (steerFor's δ = θr + atan(L·κ) + αf(v²·κ)), not 0.7·v,
+    // which full-braked a touge from 25 m/s to 13 under a plan of 25. Where even 3 m/s does not fit, the old 0.7·v.
+    if (Math.abs(want) > 0.95 * out.steerLimit) {
+      const lim = 0.95 * out.steerLimit, fit = (u) => Math.abs(thRNow + Math.atan(car.wheelbase * kNow) + frontSlip(u * u * kNow)) <= lim
+      if (vF < 8 || !tireOk || !fit(3)) vT = Math.min(vT, Math.max(3, 0.7 * v))
+      else { let lo = 3, hi = vF; for (let i = 0; i < 10; i++) { const m = 0.5 * (lo + hi); if (fit(m)) lo = m; else hi = m } vT = Math.min(vT, lo) }
+    }
     out.steer = clamp(want, -out.steerLimit, out.steerLimit)
     vTlast = vT
     pedals(vT, vF, grNow, dt, ff, lift)
     // FEAT-388: off the throttle (the engine drags) never below the gear the rear circle allows (gFloor)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : Math.max(wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle), out.throttle < (car.engineBrakeFade ?? 0.1) ? gFloor : 0))
-    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow }
+    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), plan: { ss, sv, sr, n }, s: projS, ffS: kNeed >= 0 ? ss[kNeed] : null, ffV: kNeed >= 0 ? sv[kNeed] : null, aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.
