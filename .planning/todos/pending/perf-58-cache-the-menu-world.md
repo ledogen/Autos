@@ -40,3 +40,4 @@ looks at the cream backdrop while it builds.
 - 2026-12-13: minted from the owner's card.
 - 2026-12-13: owner inbox: hold the menu world on screen while a started game loads (tracker row added).
 - 2026-12-13: step 1 (lane p58): test/menu-load-probe.mjs + two perfMarks round the menu seat's band build (main.js). Not yet run (lanes run no Chrome).
+- 2026-12-13: probe (5 cold runs, built app, wip/perf-58/menu-load.json): the menu shows at 4.24 s median (p90 4.48): cream at 0.65 s, then the network band build 2.20 s and the terrain ring 1.35 s. Story start: the menu world leaves the screen at 0.01 s after the click; cream until 16.9 s (run HUD 15.1 s). So the long stare is the story build (cold by DEC-057); holding the menu world on screen through it is the bigger win, the menu cache saves at most about 3.5 s.

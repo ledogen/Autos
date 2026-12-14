@@ -1,0 +1,79 @@
+---
+id: FEAT-400
+type: feature
+status: open
+severity: major
+opened: 2026-12-13
+source: owner, 2026-12-13 — "i would like for a fresh fable agent to "experience the game through the autodrive". I'd like to get as close as possible to having the AI play test it. They should have no preconceptions other than it's a game that has a truck driving around on the store page. Also give me the perspective of a racing game fan and a sim game fan and a GTA fan. Open world games, perhaps. I want to know where the major blind spots in the player experience are feel free to build on this idea as well maybe scheme up what would be the most valuable analysis that could be provided from a generic agent"
+relates: FEAT-393, FEAT-390, test/autoplay.mjs, FEAT-399
+---
+
+# FEAT-400: AI playtest: fresh agents experience the first hour through autodrive
+
+## Next steps
+- Lane: build the capture harness (`--playtest` on test/autoplay.mjs, branch land/feat-390-autoplay).
+- Owner's word on the push (they chose the Windows PC for the capture, 2026-12-13), then the PC runs one first-hour capture.
+- Then the persona agents (fresh, model fable) read only the capture package, and one synthesis agent ranks the blind spots.
+
+## Summary
+Get as close as possible to an AI playtest: a capture of a new player's first hour (title screen, tutorial, free roam with
+jobs, fuel, food, camping) through the game's own UI, read by fresh agents with no knowledge of the project beyond "a game
+with a truck driving around".
+
+## Description
+### The capture (the harness plays like a new player)
+- From the title screen: New game, the whole tutorial, then about 35 to 40 min of free roam with --needs --jobs. That is about 60 min in all.
+- **Prompt-following only.** At each step the harness acts on what the screen says: the visible prompt, card or hint. Where it
+  needs knowledge that is not on screen to go on (a hotkey never shown, a place never pointed at), it does the thing anyway and
+  logs a `hiddenKnowledge` event naming what it had to know. Those events are findings in their own right.
+- **Package:** wip/playtest/<run>/
+  - frames/NNNN.jpg: 960 px wide, one every 15 s, plus one at every card, dialogue line, menu, prompt, toast, damage event
+    and load screen.
+  - timeline.jsonl, one line per frame or event: game time and real time; the frame; the player's input as a person would put
+    it ("held B, picked Camp"); every on-screen string visible (HUD, cards, hints, dialogue, toasts); the sounds that played,
+    by name (the readers cannot hear); speed and the driver's state; load and wait spans.
+  - store.md: one line, "A game where you drive a truck around." Nothing else about the project.
+  - The run log (src/run-log.js) and the autoplay summary, held back from the personas and given only to the synthesis agent.
+- The readers watch someone else play: they judge clarity, pacing and promise, not handling feel or audio. The report must say so.
+
+### The readers (fresh agents, model fable, nothing but the package)
+1. A blank player: only the store line.
+2. A racing-game fan (Forza Horizon, Gran Turismo).
+3. A driving-sim fan (BeamNG.drive, Euro Truck Simulator, My Summer Car).
+4. An open-world fan (GTA, Red Dead, Far Cry).
+Each one writes:
+- a minute-by-minute journal with frame references;
+- interest from 1 to 10 at 1, 5, 15, 30 and 60 min;
+- "what is this game about, and what am I meant to do" at 5 min and again at 60;
+- a confusion log, each entry with its frame;
+- delight moments;
+- dead stretches;
+- the frame where they would quit, if any, and why;
+- a Steam review, thumbs up or down plus text;
+- their top 5 blind spots.
+
+### The synthesis (one fresh agent: the four reports plus the run log and summary)
+- Ranked blind spots: how many personas hit each, how severe, the frame evidence, and the likely cause in plain terms.
+- The onboarding funnel: time to first control, to first understood goal, to first reward, to first "I chose this".
+- Time by activity, per minute: driving, menus, dialogue, waiting or loading, stuck. Shown as a strip.
+- A text audit: every on-screen string, flagged for clarity, undefined terms, tone (DEC-714) and repetition.
+- The hiddenKnowledge list: what the game never told the player.
+- The promise gap: what the menu and the first 5 minutes promise against what the hour delivers.
+- Trailer candidates: the 10 best-looking frames (feeds FEAT-399).
+- Quick wins, each one a line under a day of work.
+
+## Tracker
+- [ ] capture harness (`--playtest`), with prompt-following and hiddenKnowledge events
+- [ ] one first-hour capture on the Windows PC
+- [ ] four persona reports
+- [ ] the synthesis, as a published page for the owner
+- [ ] blind spots dispositioned by the owner (tickets)
+
+## Decisions
+- DEC-691 (the autoplay loop), DEC-711..717 (what the tutorial and the menu now are)
+
+## Links
+- FEAT-393 (autoplay plays the story), FEAT-399 (trailer shots)
+
+## Log
+- 2026-12-13: minted from the owner's chat. Capture on the Windows PC, the first hour (owner's picks).
