@@ -54,11 +54,13 @@ const TC         = 0.06    // s — setTargetAtTime time constant for every modu
 // ── Squeal voicing (recorded loops; FEAT-398) ──────────────────────────────────────────────
 const SQUEAL_FLOOR = 0.3       // m/s — combined slip where the breakaway chirps start (was 4.0 for the synth)
 const SQUEAL_FILES = ['tire/breakaway', 'tire/slide', 'tire/squeal']
-const SQUEAL_GAIN = [1.1, 0.8, 0.44]   // per wheel and layer at screechVol 1 and full load (tuned against the old synth in the r3 renders)
+const SQUEAL_GAIN = [0.4, 0.28, 0.15]   // per wheel and layer at screechVol 1, full load; r3-donut matches the old synth RMS on the same slip trace
 const SQUEAL_RATE_LO = 0.85    // playback rate at a standstill
 const SQUEAL_RATE_HI = 1.25    // ... at SQUEAL_V_REF road speed (faster tarmac = higher, quicker scrub)
 const SQUEAL_V_REF = 40        // m/s
 
+/** The player constants, for the offline renderer (tools/audio-proto/squeal-r3-render.mjs). */
+export const SQUEAL_PLAYER = { GAIN: SQUEAL_GAIN, RATE_LO: SQUEAL_RATE_LO, RATE_HI: SQUEAL_RATE_HI, V_REF: SQUEAL_V_REF }
 const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u) }
 /** Layer levels 0..1 for a combined slip speed (m/s): [breakaway, slide, squeal]. The crossfade, in one place. */
 export function squealLayers (slip) {
