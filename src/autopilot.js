@@ -444,22 +444,41 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // the gear it accelerates in. The blip in footwork (below) matches the revs on every downshift (heel and toe: the brake
   // foot stays on). The ratio steps (1.69 at most) keep 0.97 → 0.57 and 0.55 → 0.93 of the redline: it never hunts.
   const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
+  // FEAT-388: the revs the driver reads off the tach in gear g: road speed through the gearing × the drive wheels' own slip.
+  // This tire carries its drive at 10–16 % slip (the carcass model, tire.js), so in 1st on a 10 % climb the road speed read
+  // 4700 rpm while the engine sat on the limiter at 5600 for 2.5 s at 0.1–0.5 m/s² (seed 1385724447): it never reached the
+  // 5335 upshift, and the throttle cap took the pedal's pull from the torque at 4700. Read with the clutch locked, in that
+  // gear, rolling; through a shift (clutch open or slipping) the last reading holds, or the unread 2nd looked 10 % slower
+  // than it is and the band rule sent it straight back to 1st (a 1–2–1 hunt every second up a 10 % climb).
+  // Only a driver who holds the band (D.band past 0.5, whole at 1: touge) drives by the tach; the rest keep shifting by the
+  // road speed, as they did. Read by every driver, the band-0 presets' manuals shifted early (0.855 → 0.868 lawful) and the
+  // drunk (band 0.43) went 3 → 7 interventions in 6 seeds, also at 0.43 of the reading (its outcomes flip on any change).
+  let kTach = 1
+  const tachW = clamp(2 * D.band - 1, 0, 1)
+  const tachK = (v) => {
+    const d = ap._vs?.drivetrain
+    if (!manual() || !tachW || Math.abs(v) < 3) return (kTach = 1)
+    if (d?.locked && !d.shifting && d.mGear >= 1) kTach = 1 + tachW * (clamp((d.engineRPM ?? 0) / Math.max(1, rpmIn(d.mGear, v)), 1, 1.5) - 1)
+    return kTach
+  }
   // FEAT-388 (owner watch, 2026-12-13: "hesitant to upshift esp driving uphill … too conservative about the next gear
   // bogging"): it also goes up as soon as the next gear's full-pedal wheel torque (the engine's curve at the rpm it lands
   // on × the ratio) carries what the foot asks of this gear now, thr × this gear's, with 15 % left over (so the climb, whose
   // pull is in thr, is carried too) and lands over the lugging line (2000; in the power band 0.6 of the redline).
   const curve = car.engineTorqueCurve ?? [[0, 1], [1e5, 1]]
   const torque = (rpm) => { let i = 1; while (i < curve.length - 1 && curve[i][0] < rpm) i++; const [r0, t0] = curve[i - 1], [r1, t1] = curve[i]; return t0 + (t1 - t0) * clamp((rpm - r0) / (r1 - r0), 0, 1) }
-  const wheelT = (g, v) => torque(Math.min(rpmIn(g, v), car.engineRedlineRPM ?? 5500)) * car.gearRatios[g - 1]
+  const wheelT = (g, v, k = 1) => torque(Math.min(k * rpmIn(g, v), car.engineRedlineRPM ?? 5500)) * car.gearRatios[g - 1]
   const wantGear = (v, cur, thr) => {
     const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500, b = D.band
     if (cur < 1) return 1
     let g = cur
     const up = 2500 + thr * (0.78 * red - 2500), down = 1700
-    const land = rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)
-    if (g < n && land && (rpmIn(g, v) > up + b * (0.97 * red - up) || (thr > 0.05 && rpmIn(g + 1, v) > 2000 + b * (0.6 * red - 2000) &&
-      wheelT(g + 1, v) >= thr * wheelT(g, v) / 0.85))) g++
-    else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
+    // read on the tach (tachK)
+    const k = tachK(v), rp = (q) => k * rpmIn(q, v)
+    const land = rp(g + 1) > 2000 + b * (0.5 * red - 2000)
+    if (g < n && land && (rp(g) > up + b * (0.97 * red - up) || (thr > 0.05 && rp(g + 1) > 2000 + b * (0.6 * red - 2000) &&
+      wheelT(g + 1, v, k) >= thr * wheelT(g, v, k) / 0.85))) g++
+    else if (g > 1 && ((rp(g) < down + b * (0.55 * red - down) && rp(g - 1) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rp(g) < 2200 && rp(g - 1) < 0.7 * red))) g--
     return g
   }
   // FEAT-388 (DEC-699): the REAR axle's own friction circle, which the whole-truck budgets above do not see. Engine braking is
@@ -504,7 +523,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const dv = ap._vs?.drivetrain, m = mOf(), g = manual() ? dv?.mGear ?? 0 : dv?.gear ?? 1
     if (!dv || !car.mass || g < 1) return 1
     let pull = car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * (car.engineTorqueScale ?? 1) * (car._engineDamageScale ?? 1) / (driveR(car) * m)
-    if (manual()) pull *= torque(Math.min(rpmIn(g, v), car.engineRedlineRPM ?? 5500))
+    if (manual()) pull *= torque(Math.min(tachK(v) * rpmIn(g, v), car.engineRedlineRPM ?? 5500))
     else {
       const rpm = Math.max(car.engineIdleRPM ?? 750, dv.engineRPM ?? 0), SR = Math.min(1, rpmIn(g, v) / rpm)
       pull *= torque(rpm) * (1 + ((car.converterStallTorqueRatio ?? 1) - 1) * Math.max(0, 1 - SR / (car.converterCouplingSR ?? 0.86)))
