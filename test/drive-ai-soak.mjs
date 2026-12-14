@@ -230,7 +230,6 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       const R = ap.dbg?.rNear
       rec.interventions.push({ why: c.trouble, at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), grade: +(grade * 100).toFixed(1), R: R && isFinite(R) ? Math.round(R) : null, t: +t.toFixed(0) })
       if (DIAG_PAR) console.log(`  intervention seed ${seed}: ${JSON.stringify(rec.interventions.at(-1))}`)
-      if (process.env.SOAK_EV) { console.log(`EV seed ${seed} INTERVENTION ${JSON.stringify(rec.interventions.at(-1))}`); for (const l of rec.ev?.buf ?? []) console.log('   ' + l); if (rec.ev) rec.ev.buf.length = 0 }
       rec.bandInt[band(grade)]++
       closeStretch()
       ap.resume(40); seat(ap.idx); settle = 1.5; damage.setAll(1); damage.flat.fill(false); damage.publish(P)
@@ -354,16 +353,6 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (c.brake > PED_ON && v > 3 && vPrev > v) rec.gBrake.push((vPrev - v) / DT / 9.81)
     if (c.throttle > PED_ON && v > 1 && v > vPrev) rec.gAcc.push((v - vPrev) / DT / 9.81)
     if (v > 8 && Math.abs(vs.angularVelocity.y) > 0.15 && vs.steerAngle * vs.angularVelocity.y < 0 && Math.abs(vs.steerAngle) > 0.01) rec.counterS += DT
-    if (process.env.SOAK_EV) {   // TEMP f388h: event tracer
-      const E = rec.ev ??= { buf: [], offWas: false, offT0: 0, st: 'drive' }
-      if (Math.round(t * 60) % 6 === 0) { const d = ap.dbg ?? {}; E.buf.push(`${t.toFixed(1)} ${c.state[0]} v ${v.toFixed(1)} vT ${ap.vT.toFixed(1)} vC ${(d.vC ?? 0).toFixed(1)} lat ${ap.lat.toFixed(2)} off ${ap.offset.toFixed(2)} st ${c.steer.toFixed(3)}/${vs.steerAngle.toFixed(3)} r ${vs.angularVelocity.y.toFixed(2)} thR ${(d.thR ?? 0).toFixed(2)} slip ${(slip * 57.3).toFixed(0)} thr ${c.throttle.toFixed(2)}/${d.thrBy} brk ${c.brake.toFixed(2)} ff ${(d.ff ?? 0).toFixed(2)} R ${(d.rNear ?? 0).toFixed(0)} gr ${(grade * 100).toFixed(0)} ${off ? 'OFF' : ''}`); if (E.buf.length > 80) E.buf.shift(); if (t > +(process.env.EV_T0 ?? 1e9) && t < +(process.env.EV_T1 ?? 0)) console.log('  ' + E.buf.at(-1)) }
-      const dump = (why) => { console.log(`EV seed ${seed} ${why} t ${t.toFixed(1)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`); for (const l of E.buf) console.log('   ' + l); E.buf.length = 0 }
-      if (off && !E.offWas) E.offT0 = t
-      if (!off && E.offWas && t - E.offT0 > 1.5) dump(`offdeck ${(t - E.offT0).toFixed(1)}s from ${E.offT0.toFixed(1)}`)
-      E.offWas = off
-      if (slip > 15 * Math.PI / 180 && !E.slipWas && v > 6) dump('SLIP15'); E.slipWas = slip > 10 * Math.PI / 180
-      if (c.state !== E.st) { if (c.state === 'rejoin') console.log(`EV seed ${seed} rejoin t ${t.toFixed(1)}`); E.st = c.state }
-    }
     vPrev = v
     spinning = slip > 20 * Math.PI / 180
     if (rec.n % 600 === 1) { const top = w.road.sampleRoadTopY(path[i].x, path[i].z); if (top != null) rec.yErr.push(Math.abs(top - path[i].y)) }
