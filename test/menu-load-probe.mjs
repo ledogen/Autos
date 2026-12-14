@@ -12,7 +12,8 @@
 // it delays the picture. Resource timings add when the WASM, the .glb models and the last script arrived.
 //
 // "cream" is the stage (src/stage.js, the paper sheet with the truck on its rock) drawn INSTEAD of the world: loop() in
-// src/main.js renders it whenever the stage is active and the menu world is not shown, i.e. stage-on && !shown.
+// src/main.js renders it whenever the stage is active and the menu world is not shown, i.e. stage-on && !shown. PERF-58 step 2:
+// a load started from the menu holds the menu world's last frame (__menuWorld().held) over the canvas, which is not cream.
 //
 // USAGE (from the checkout root; Chrome jobs go through tools/chrome-slot.sh):
 //   tools/chrome-slot.sh node test/menu-load-probe.mjs --n=5 --story --out=wip/perf-58/menu-load.json
@@ -68,8 +69,8 @@ const RECORDER = `(() => {
     let ring = false
     try { const w = window.__world?.(); if (w && w.ring) { const n = 2 * (w.ring + w.warm) + 1; ring = w.chunks >= n * n } } catch {}
     const st = { splash: vis('boot-loading'), stageOn: !!d.body?.classList.contains('stage-on'), menuWorld: !!mw?.menuWorld,
-      worldInit: !!mw?.worldInit, shown: !!mw?.shown, caption: vis('load-caption'), runHud: vis('run-hud'), ring }
-    st.cream = st.stageOn && !st.shown && !st.splash
+      worldInit: !!mw?.worldInit, shown: !!mw?.shown, held: !!mw?.held, caption: vis('load-caption'), runHud: vis('run-hud'), ring }
+    st.cream = st.stageOn && !st.shown && !st.held && !st.splash
     const t = now()
     for (const k in st) if (st[k] !== prev[k]) { P.tr.push([t, k, st[k]]); prev[k] = st[k] }
     requestAnimationFrame(tick)
@@ -114,6 +115,7 @@ async function run (i) {
       const tr = (await js('window.__pl.tr')).filter(r => r[0] >= tClick - 1)
       const rel = t => t == null ? null : t - tClick
       story = { live: !!live, 'menu world hidden': rel(firstOff(tr, 'shown')), 'cream on': rel(firstOn(tr, 'cream')), 'caption on': rel(firstOn(tr, 'caption')),
+        'held frame on': rel(firstOn(tr, 'held')), 'held frame off': rel(firstOff(tr, 'held', firstOn(tr, 'held') ?? -1)),
         'cream off (world handed)': rel(firstOff(tr, 'cream', firstOn(tr, 'cream') ?? -1)), 'run HUD on': rel(firstOn(tr, 'runHud')), trace: tr.map(([t, k, v]) => [Math.round(t - tClick), k, v]) }
     }
     client.close()
@@ -145,8 +147,8 @@ const kb = k => pct(results.map(r => r.kb[k]), 0.5)
 console.log(`  downloaded (median kB): js ${kb('js')} · wasm ${kb('wasm')} · glb ${kb('glb')} · all ${kb('all')} (main thread only; worker fetches not counted)`)
 if (STORY) {
   table('STORY START (s since the start click)', results.map(r => r.story).filter(Boolean))
-  const held = results.filter(r => r.story && r.story['menu world hidden'] != null && r.story['menu world hidden'] < 1000).length
-  console.log(`  the menu world left the screen within 1 s of the click in ${held}/${results.length} runs (the cut to cream)`)
+  const cut = results.filter(r => r.story && r.story['cream on'] != null).length
+  console.log(`  cream showed after the click in ${cut}/${results.length} runs (0 = the menu world was held to the hand-over)`)
 }
 if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, JSON.stringify({ meta: { n: N, url: URL_, dev: has('dev'), story: STORY, at: new Date().toISOString() }, results }, null, 2)); console.log(`\n  wrote ${OUT}`) }
 process.exit(0)
