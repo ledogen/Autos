@@ -42,6 +42,7 @@ const ARROW_PAST   = 12     // m past the node before it is dropped
 const RING_HOVER   = 1.4
 // FEAT-215: wrong way. True while the truck points >120° off the route's direction (cos < UT_ON),
 // clears once it is within ~100° (cos > UT_OFF) — the gap is the hysteresis so it does not flicker at 90–120°.
+const UT_MIN_SPEED = 1.0   // BUG-332: m/s; below this the truck is parked and "wrong way" stays closed
 const UT_ON        = -0.5
 const UT_OFF       = -0.2
 // DEC-287: the wrong-way flag feeds the HUD alert (main.js); the 3D U-turn arrow is gone.
@@ -373,10 +374,11 @@ export class GpsSystem {
    *   getRoad returns the RoadSystem, read ONLY at bake time (not per frame) for the design
    *   profile the carve actually uses — see bakeRoute's ELEVATION SOURCE note.
    */
-  constructor (scene, { getRoute, getCar, getFwd = null, getRoad = null, getObjectiveTopY = null }) {
+  constructor (scene, { getRoute, getCar, getFwd = null, getSpeed = null, getRoad = null, getObjectiveTopY = null }) {
     this._scene = scene
     this._getRoute = getRoute
     this._getCar = getCar
+    this._getSpeed = getSpeed
     this._getFwd = getFwd     // FEAT-215: the truck's forward {x, z}, unit, horizontal
     this._uturn = false       // DEC-287: wrong way (read by main.js for the HUD alert)
     this._startPending = false   // markStart() armed, waiting for a baked route
@@ -641,7 +643,7 @@ export class GpsSystem {
 
   _updateWrongWay (route, s) {
     const f = this._getFwd?.()
-    if (!f || route.length - s < 30) { this._uturn = false; return }
+    if (!f || route.length - s < 30 || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; return }   // BUG-332: a parked truck points nowhere in particular
     const t = sampleRoute(route, s + 8)
     const c = f.x * t.dx + f.z * t.dz
     this._uturn = c < UT_ON || (this._uturn && c < UT_OFF)

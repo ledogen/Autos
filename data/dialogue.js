@@ -96,7 +96,7 @@ export const MOM_CALL = [
 /** DEC-326: Larry's call once the played tutorial's last paycheck is in hand — two cards, how to beat the game. A skip
  *  (which never meets Larry or hears Katie's call) gets RUN_INTRO's four instead. */
 export const LARRY_CALL = [
-    { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, its your uncle Larry! Take a look on the map and find yourself some work.` },
+    { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, it's your uncle Larry! Take a look on the map and find yourself some work.` },
     { speaker: 'Uncle Larry', phone: true, text: `And collect those good deeds, so you can join up with the expedition camp and start looking for a new supply route.` },
 ]
 
