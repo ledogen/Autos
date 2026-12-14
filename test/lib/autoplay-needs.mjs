@@ -9,17 +9,32 @@ export const NEED = {
   energyH: 3,       // sleep at or below this energy (DAY_PARAMS.sleepyAtH is 4, tiredAtH 2: sleep before TIRED)
   minMeal$: 2,      // less money than this and no food aboard: the meal cannot be bought (a finding, not a chore)
   minFuel$: 3,      // likewise for a pump
+  jobFedLeftH: 0.15, // FEAT-400: with a job in hand a meal waits until the hold is about to run out (finish the job first)
+  jobEnergyH: 1,    // likewise sleep: only at the last step with a job in hand (tiredAtH is 2, empty is 0)
+  duskFromH: 19,    // FEAT-400: no job, evening (19:00 to 05:00) and energy at or under duskEnergyH: sleep like a person, until morning
+  duskEnergyH: 12,
+  wakeH: 6,         // the morning a dusk sleep runs to
+}
+
+/** Hour of the day, 0 to 24, from the run clock's hours. */
+const hourOf = clockH => ((clockH % 24) + 24) % 24
+const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
+/** How many hours to sleep: to the morning when it is evening or night, else the truck's old 8 h. Whole hours, 1..14 (the slider's range). */
+export function sleepHours (clockH, th = NEED) {
+  const h = isDusk(clockH, th) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
+  return Math.max(1, Math.min(14, h))
 }
 
 /**
  * The one need to answer now, or null. Order: fuel (a dry tank strands the run), then food (hunger drains energy faster), then sleep.
- * @param s { fuelFrac, fedLeftH, energyH, money, hasFood }
+ * @param s { fuelFrac, fedLeftH, energyH, money, hasFood, job?: a job is in hand, clockH?: the run clock's hours }
  * @returns {'fuel'|'eat'|'sleep'|null}
  */
 export function needPlan (s, th = NEED) {
   if (s.fuelFrac < th.fuelFrac && s.money >= th.minFuel$) return 'fuel'
-  if (s.fedLeftH < th.fedLeftH && (s.hasFood || s.money >= th.minMeal$)) return 'eat'
-  if (s.energyH <= th.energyH) return 'sleep'
+  if (s.fedLeftH < (s.job ? th.jobFedLeftH : th.fedLeftH) && (s.hasFood || s.money >= th.minMeal$)) return 'eat'
+  if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH)) return 'sleep'
+  if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th)) return 'sleep'
   return null
 }
 
@@ -112,7 +127,14 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const b = presses === 3
   let p2 = 0; const c = await pressUntil(() => { p2++ }, () => false, { tries: 4, gapMs: 100 }, fast)
   let p3 = 0; const d = await pressUntil(() => { p3++ }, () => true, {}, fast)
+  // FEAT-400 fixes 1 and 6: a job in hand waits (meal and sleep only at the last step); dusk with no job sleeps to the morning
+  const jb = o => plan({ job: true, ...o })
+  const ok3 = jb({ fedLeftH: 0.5 }) === null && jb({ fedLeftH: 0.1 }) === 'eat' && jb({ energyH: 2.5 }) === null && jb({ energyH: 1 }) === 'sleep' &&
+    jb({ fuelFrac: 0.1 }) === 'fuel' && jb({ clockH: 21, energyH: 8 }) === null &&
+    plan({ clockH: 21, energyH: 8 }) === 'sleep' && plan({ clockH: 21, energyH: 14 }) === null && plan({ clockH: 12, energyH: 8 }) === null &&
+    plan({ clockH: 24 * 3 + 3, energyH: 8 }) === 'sleep' &&
+    sleepHours(20) === 10 && sleepHours(24 + 22.5) === 8 && sleepHours(2) === 4 && sleepHours(13) === 8 && sleepHours(19) === 11
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = ok && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = ok && ok3 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }

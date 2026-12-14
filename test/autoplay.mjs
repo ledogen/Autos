@@ -257,7 +257,7 @@ const PAGE = (seed) => String.raw`(async () => {
   A.nd = []; A.ch = []
   let choreAfter = 0, nBlocked = 0
   const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0 })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort((a, b) => b.sat - a.sat)
-  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0 } }
+  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, clockH: d.clockH() } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
@@ -333,19 +333,31 @@ const PAGE = (seed) => String.raw`(async () => {
   const chSleep = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
-    hk('a spot to sleep', 'the truck is seated 9 m off the nearest road; the camp hunt is not driven')
-    const t = nr.tangent ?? { x: 0, z: -1 }, l = Math.hypot(t.x, t.z) || 1
-    await window.__teleport(nr.point.x + t.z / l * 9, nr.point.z - t.x / l * 9, Math.atan2(-t.x, -t.z)); await wait(1500)
+    // FEAT-400 fix 6: a flat camp within 250 m of the road is the better bed (the card: "campsites provide more rest than your truck"), the
+    // truck's shoulder is the fallback. The site is graded as the camp's own prompt grades it (camp.js evaluate), as the tutorial's hunt does.
+    let site = null
+    { const C = window.__campSys(), R = road(), p = vs.position
+      for (let r = 0; r <= 250 && !site; r += 12) for (let a = 0; a < 6.28 && !site; a += r ? 12 / r : 7) {
+        const q = R.queryNearest(p.x + r * Math.cos(a), p.z + r * Math.sin(a), 30); if (!q?.point) continue
+        const g = C.evaluate(q.point.x, q.point.z)
+        if (g.inZone && g.withinTether && g.flat && g.pad) site = q
+      } }
+    const sp = site ?? nr
+    hk(site ? 'where a flat campsite is' : 'a spot to sleep', site ? 'the vibe bar grades only the spot the truck is on; the harness searched 250 m of road for a flat site (the camp card)' : 'the truck is seated 9 m off the nearest road; no camp near, the camp hunt is not driven')
+    const t = sp.tangent ?? { x: 0, z: -1 }, l = Math.hypot(t.x, t.z) || 1, off = site ? 0 : 9
+    await window.__teleport(sp.point.x + t.z / l * off, sp.point.z - t.x / l * off, Math.atan2(-t.x, -t.z)); await wait(1500)
     // Z is a TOGGLE and only answers while the tent shows (#camp-row, the 10 Hz poll; hidden under a job card, at a POI). So wait for the
     // tent, arm the hunt only if it is not already on, and if the card did not open take a real pull (brake off, brake on: the rising edge).
     const panel = () => shown('camp-panel'), e0 = window.__day().energyH(), tent = () => document.getElementById('camp-row')?.style.display === 'flex', on = () => document.getElementById('camp-icon')?.classList.contains('on')
     if (!await cu(tent, 4000)) return 'no tent (camp row hidden)'
     if (!on()) key('z', 'KeyZ')
     if (!await park(panel)) { if (on() && !panel()) key('z', 'KeyZ'); return 'parking opened no camp card' }
-    if (document.getElementById('cp-title').textContent === 'camp') { document.getElementById('cp-truck')?.click(); await wait(300) }
+    const make = document.getElementById('cp-make')
+    if (site && make && make.checkVisibility()) { make.click(); await wait(500) }   // the camp itself: the card turns to its home face (sleep, break camp)
+    else if (document.getElementById('cp-title').textContent === 'camp') { document.getElementById('cp-truck')?.click(); await wait(300) }
     if (!document.getElementById('cp-sleep') || document.getElementById('cp-sleep').style.display === 'none') return 'no sleep button (the card reads: ' + document.getElementById('cp-title').textContent + ')'
     document.getElementById('cp-sleep').click(); await wait(300)
-    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, 8)); sl.dispatchEvent(new Event('input')); await wait(300)
+    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, NP.sleepHours(window.__day().clockH()))); sl.dispatchEvent(new Event('input')); await wait(300)
     const go = document.getElementById('cp-sleep-go')
     if (!go || go.disabled) return 'the sleep button is disabled'
     go.click()
