@@ -105,3 +105,10 @@ Each one writes:
   reseat uses a stale pose → 12 reseats into one hairpin), BOTH ~16.5 (campsite with no "good enough" signal; demolition noRing, no
   drums visible, "Wrong way" ×9; the hairpin x −1047 z −585, 19.5 m radius past 24 %, cargo 90 → 0 % with no damage event). 27 quick
   wins, 19 harness fixes (§ 10, § 11). GAME cards held for the owner's thoughts on the pages.
+- 2026-12-14: RUN 4 reviewed (harness a3b0bf34; BUG-332 in the build). Package wip/feat-400/pc-60min-4/2026-12-14T21-24-19/; page
+  https://claude.ai/artifact/9Ha9oprvwkzAMS44M1wvCc. Four thumbs down, three "for now"; interest at minute 60 3.25 → 5.25 and three
+  readers would keep playing from minute 30. All four quit inside the tutorial (17:44–27:09) on four stalls (Larry's, shop, pump, camp;
+  11.3 min), all three harness faults (handbrake off before the line answers; keyOpened closing the shop; the `tried` map never clearing).
+  BUG-332's off-the-books line confirmed fixed (0059). New GAME: deliveries complete on a drive-through with no place or person; "+1 deed"
+  adds 1.5; cargo destroyed with the statue still whole and no key named; the crest at x 335, z −1418 (all four bump stops at 116 km/h,
+  two runs). 28 quick wins, 17 harness fixes. GAME cards still held for the owner's thoughts on the pages.
