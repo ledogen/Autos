@@ -286,7 +286,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       st.t += DT
       if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT, c.state === 'drive' && ap.dbg?.vC > 0 ? ap.dbg.vC : v, grade, v, c.brake > 0.05 ? 0 : c.throttle < 0.05 ? 1 : c.throttle < 0.95 ? 2 : 3, c.brake <= 0.05 ? -1 : c.steerLimit > 0 && Math.abs(c.steer) >= 0.95 * c.steerLimit ? 2 : (ap.dbg?.ff ?? 0) >= c.brake - 0.01 ? 0 : 1, c.brake, ap.dbg?.thrBy ?? -1, ap.dbg?.lat ?? 0, Math.abs(ap.dbg?.thR ?? 0)])
       const q = path[i], L = st.legs.at(-1)
-      if (q.e?.cellA) {   // a --job route's one edge is no network edge: no par
+      if (q.e && !JOB) {   // a --job route's one edge is no network edge: no par
         const A = arcOf(q.e), s = A[q.ei], end = (e, ed) => ed === 0 ? arcOf(e).at(-1) : 0
         if (!L || L.e !== q.e || L.ed !== q.ed) {
           if (L) L.s1 = end(L.e, L.ed)
