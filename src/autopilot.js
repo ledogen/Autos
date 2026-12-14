@@ -438,12 +438,21 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // the gear it accelerates in. The blip in footwork (below) matches the revs on every downshift (heel and toe: the brake
   // foot stays on). The ratio steps (1.69 at most) keep 0.97 → 0.57 and 0.55 → 0.93 of the redline: it never hunts.
   const rpmIn = (g, v) => Math.abs(v) / driveR(car) * car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * 60 / (2 * Math.PI)
+  // FEAT-388 (owner watch, 2026-12-13: "hesitant to upshift esp driving uphill … too conservative about the next gear
+  // bogging"): it also goes up as soon as the next gear's full-pedal wheel torque (the engine's curve at the rpm it lands
+  // on × the ratio) carries what the foot asks of this gear now, thr × this gear's, with 15 % left over (so the climb, whose
+  // pull is in thr, is carried too) and lands over the lugging line (2000; in the power band 0.6 of the redline).
+  const curve = car.engineTorqueCurve ?? [[0, 1], [1e5, 1]]
+  const torque = (rpm) => { let i = 1; while (i < curve.length - 1 && curve[i][0] < rpm) i++; const [r0, t0] = curve[i - 1], [r1, t1] = curve[i]; return t0 + (t1 - t0) * clamp((rpm - r0) / (r1 - r0), 0, 1) }
+  const wheelT = (g, v) => torque(Math.min(rpmIn(g, v), car.engineRedlineRPM ?? 5500)) * car.gearRatios[g - 1]
   const wantGear = (v, cur, thr) => {
     const n = car.gearRatios.length, red = car.engineRedlineRPM ?? 5500, b = D.band
     if (cur < 1) return 1
     let g = cur
     const up = 2500 + thr * (0.78 * red - 2500), down = 1700
-    if (g < n && rpmIn(g, v) > up + b * (0.97 * red - up) && rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)) g++
+    const land = rpmIn(g + 1, v) > 2000 + b * (0.5 * red - 2000)
+    if (g < n && land && (rpmIn(g, v) > up + b * (0.97 * red - up) || (thr > 0.05 && rpmIn(g + 1, v) > 2000 + b * (0.6 * red - 2000) &&
+      wheelT(g + 1, v) >= thr * wheelT(g, v) / 0.85))) g++
     else if (g > 1 && ((rpmIn(g, v) < down + b * (0.55 * red - down) && rpmIn(g - 1, v) < (b ? 0.95 : 9) * red) || (thr > 0.95 && rpmIn(g, v) < 2200 && rpmIn(g - 1, v) < 0.7 * red))) g--
     return g
   }
