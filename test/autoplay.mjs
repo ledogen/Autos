@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -355,7 +355,9 @@ const PAGE = (seed) => String.raw`(async () => {
     q('[data-tab=maint]')?.click(); await wait(300)
     A.modsSeen = true   // run 2 fix 20: the Power mods row opened once, on film
     for (const d of [0, 1]) { q('[data-act=node][data-id=engine][data-d="' + d + '"]:not(.on)')?.click(); await wait(300) }
-    q('[data-act=node][data-id=mods]:not(.on)')?.click(); await wait(300); await frame('the power mods', 700)
+    q('[data-act=node][data-id=mods]:not(.on)')?.click(); await wait(300)
+    q('[data-act=node][data-d="1"]:not(.on)')?.click(); await wait(500)   // run 4 fix 16: one row of the mods open (it shows the price), not the bare list
+    await frame('the power mods', 700)
     if (window.__damage.get('oil') >= NP.NEED.serviceOil) { key('Escape', 'Escape'); await cu(() => !open(), 2000); return null }   // looked only; the oil is fine
     for (const d of [0, 1]) { q('[data-act=node][data-id=engine][data-d="' + d + '"]:not(.on)')?.click(); await wait(300) }
     const oil = q('[data-act=oil]:not([disabled])')
@@ -395,7 +397,7 @@ const PAGE = (seed) => String.raw`(async () => {
     else if (document.getElementById('cp-title').textContent === 'camp') { document.getElementById('cp-truck')?.click(); await wait(300) }
     if (!document.getElementById('cp-sleep') || document.getElementById('cp-sleep').style.display === 'none') return 'no sleep button (the card reads: ' + document.getElementById('cp-title').textContent + ')'
     document.getElementById('cp-sleep').click(); await wait(300)
-    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, NP.sleepHours(window.__day().clockH()))); sl.dispatchEvent(new Event('input')); await wait(300)
+    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1))); sl.dispatchEvent(new Event('input')); await wait(300)
     const go = document.getElementById('cp-sleep-go')
     if (!go || go.disabled) return 'the sleep button is disabled'
     go.click()
@@ -405,9 +407,10 @@ const PAGE = (seed) => String.raw`(async () => {
     await wait(500)
     return null
   }
+  const resultGo = () => { const a = document.getElementById('mp-accept'), c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click() }   // run 4 fix 15
   const chore = async kind => {
     const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
-    if (window.__mission?.().state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); document.getElementById('mp-accept').click(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
+    if (window.__mission?.().state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
     // FEAT-400: the harness reads the meal clock and the energy as numbers; a player has only what the HUD says
     const said = document.body.innerText
     if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 1 h left); the screen named no hunger')
@@ -523,7 +526,7 @@ const PAGE = (seed) => String.raw`(async () => {
           await cu(() => m.state === 'done', 3000)
         }
       }
-      if (m.state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); document.getElementById('mp-accept').click(); await wait(500) }   // 'continue', after its lines drew and a frame (run 2 fix 11)
+      if (m.state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); resultGo(); await wait(500) }   // 'continue', after its lines drew and a frame (run 2 fix 11)
     } catch (e) { A.jb.push({ k: 'fail', t, id: j.id, why: 'endJob threw: ' + e.message }) }
     A.job = null; A.jobPoly = null; A.fast = false; jobAfter = Date.now() + 5000
     if (vs.parked) await tap(' ', 'Space')
@@ -783,7 +786,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.tut = tut ? { phase: tut.phase, stop: tut.stop } : null   // read only to know the hour has reached free roam, and the camp hunt
     S.gps = !!window.__gps?.()
     S.quest = !!window.__questMark?.()?.onScreen
-    S.campRow = byId('camp-row')?.style.display === 'flex'
+    S.campRow = byId('camp-row')?.style.display === 'flex'; S.campOn = !!byId('camp-icon')?.classList.contains('on')
     S.v = v ? Math.hypot(v.velocity.x, v.velocity.z) : 0; S.parked = !!v?.parked; S.pos = v ? [Math.round(v.position.x), Math.round(v.position.z)] : null
     S.clock = document.querySelector('#run-hud .rh-clock')?.textContent ?? null
     S.lastCard = pt.lastCard
@@ -970,12 +973,14 @@ async function ptTutorial (client, ctl, pt, end) {
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
   let keyOpened = null, framedResult = false
-  const disarmCamp = async () => { await sleep(800); if (await js('document.getElementById("camp-icon")?.classList.contains("on")')) await press('z', 120) }   // run 3 fix 13: Z is a toggle; the skip leaves the camp hunt armed (the box sat on 100 later frames)
+  let disarmPending = false   // run 4 fix 10: Z is ignored while the tent row is hidden (the skip lands at a POI), so it waits for the row instead of pressing at once
+  const disarmCamp = async () => { disarmPending = true }   // run 3 fix 13: Z is a toggle; the skip leaves the camp hunt armed (the box sat on 100 later frames)
   while (Date.now() < end) {
     await sleep(500)
     let S
     try { S = await js('window.__pt.read()') } catch (e) { console.log(`   playtest: the screen read threw: ${String(e.message).slice(0, 160)}`); await sleep(2000); continue }
     await pt.observe(S)
+    { const d = disarmStep(disarmPending, S); if (d !== 'wait') disarmPending = false; if (d === 'press') { await press('z', 120); await pt.input({ do: 'key', label: 'z', why: 'the camp hunt the skip left armed: off' }, S); continue } }
     if (!S.result) framedResult = false
     else if (!framedResult) { framedResult = true; await sleep(2000); await js('window.__pt.want = "the result card #t" + (++window.__ptRes || (window.__ptRes = 1))'); await sleep(1300); continue }   // run 3 fix 14: the tutorial's result card, framed after its pay lines drew (the page's frame() covers free-roam jobs only)
     if (keyOpened) {   // run 3 fix 12, run 4 fix 2: the card has turned: what its N key opened (the job card) is closed, and nothing else

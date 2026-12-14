@@ -16,6 +16,8 @@ export const NEED = {
   duskEnergyH: 12,
   serviceOil: 0.8,  // FEAT-400: once, with no job in hand, an oil level under this (1 = new) is taken to the auto shop's Service & parts
   shelfMs: 1500,    // FEAT-400: on a shelf (the row open) this long before the buy, so a frame (one per 15 s) and the eye can hold it
+  fullEnergyH: 16,  // DAY_PARAMS.fullEnergyH: a full tank of energy (run 4 fix 12)
+  dinnerBelowH: 3,  // run 4 fix 15: the dinner invitation is accepted only with under this many hours of food left
   wakeH: 6,         // the morning a dusk sleep runs to
   stockH: 24,       // run 2 fix 6: hours of food bought in one stop between jobs (a day's)
   bedM: 250,        // run 2 fix 4: the bed is within this of the truck (the camp search radius); a job's drop nearer than that is finished first
@@ -28,9 +30,11 @@ export const NEED = {
 const hourOf = clockH => ((clockH % 24) + 24) % 24
 const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
 /** How many hours to sleep: to the morning when it is evening or night, else the truck's old 8 h. Whole hours, 1..14 (the slider's range). */
-export function sleepHours (clockH, th = NEED) {
-  const h = isDusk(clockH, th) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
-  return Math.max(1, Math.min(14, h))
+export function sleepHours (clockH, th = NEED, energyH = null, rate = 1) {
+  const morning = isDusk(clockH, th) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
+  // Run 4 fix 12: also the hours the energy needs to be FULL (a truck night at rate 1 slept 8 h from 3 h left and was due again at dusk, 11:10 pm)
+  const full = energyH == null ? 0 : Math.ceil(Math.max(0, th.fullEnergyH - energyH) / rate)
+  return Math.max(1, Math.min(14, Math.max(morning, full)))
 }
 
 /**
@@ -52,6 +56,10 @@ export function needPlan (s, th = NEED) {
   if (!s.serviced && on('service') && ((!s.job && s.oil != null && s.oil < th.serviceOil && s.money >= th.minService$) || s.look)) return 'service'   // look (run 3 fix 16): the Power mods tab is opened once REGARDLESS of job and money (the sim fan's best screen was missed)   // look: run 2 fix 20, the shop's Power mods tab is opened once
   return null
 }
+
+/** Run 4 fix 15: the result card's button. "stay for dinner (30 min, -$x)" is taken only when the next meal is near (fed under dinnerBelowH hours left);
+ *  fed, it is declined (drive on). → 'accept' | 'decline' */
+export const dinnerChoice = (acceptText, fedLeftH, th = NEED) => /^stay for dinner/i.test(acceptText ?? '') && fedLeftH >= th.dinnerBelowH ? 'decline' : 'accept'
 
 /**
  * Run 3 fix 1: which food row buyFood clicks. The pick used to sit inside a `//` comment (a swallowed `.sort(...)[0]`), so it lives
@@ -155,6 +163,12 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     plan({ clockH: 21, energyH: 8 }) === 'sleep' && plan({ clockH: 21, energyH: 14 }) === null && plan({ clockH: 12, energyH: 8 }) === null &&
     plan({ clockH: 24 * 3 + 3, energyH: 8 }) === 'sleep' &&
     sleepHours(20) === 10 && sleepHours(24 + 22.5) === 8 && sleepHours(2) === 4 && sleepHours(13) === 8 && sleepHours(19) === 11
+  // run 4 fix 12: the 2:50 pm truck sleep from 3 h left. The old 8 h woke at 10:50 pm with 11 h, which dusk sent to bed again; the hours-needed sleep wakes full
+  const h12 = sleepHours(14.83, NEED, 3, 1), wake = 14.83 + h12, eAfter = Math.min(16, 3 + h12 * 1)
+  const old = plan({ clockH: 14.83 + 8, energyH: 3 + 8 }), fix = plan({ clockH: wake, energyH: eAfter })
+  const ok12 = h12 === 13 && old === 'sleep' && fix === null && sleepHours(14.83, NEED, 3, 2) === 8 && sleepHours(14.83) === 8 && sleepHours(2, NEED, 16) === 4
+  // run 4 fix 15: fed (4.5 h left, both stays in run 4) declines; hungry stays; any other card's button is accepted
+  const okDinner = dinnerChoice('stay for dinner (30 min, −$3.00)', 4.5) === 'decline' && dinnerChoice('stay for dinner (30 min, −$3.00)', 1) === 'accept' && dinnerChoice('continue', 8) === 'accept' && dinnerChoice(undefined, 8) === 'accept'
   const near = o => jb({ energyH: 0.8, clockH: 14, ...o })   // run 2 fix 4
   const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 900 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
     near({ dropM: 120, energyH: 0.2 }) === 'sleep' && plan({ energyH: 2, dropM: 100, dueH: 15, clockH: 14 }) === 'sleep'
@@ -174,6 +188,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     .filter(([, l]) => /\/\/[^\n]*(\.sort\(|\)\[0\])/.test(l.replace(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g, '')))
   if (lint.length) console.log('LINT: code inside a // comment:', lint.map(x => x[0]).join(' '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = okPk && okBench && !lint.length && ok5 && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okPk && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
