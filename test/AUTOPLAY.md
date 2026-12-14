@@ -57,6 +57,7 @@ Useful flags:
 | `--pace=K` | the driver's pace (default 1.3: about 25 % faster than the debug panel's default driver; 1.25 measured +20 %) |
 | `--needs` | FEAT-393 stage 2, OFF until proven: fuel, hunger and energy run down for real (nothing held full, no granted money); the AI answers them through the game's own UI (see below). Adds `needs.jsonl` and `summary.json` `needs`. |
 | `--jobs` | FEAT-393 stage 3, OFF until proven (wants `--needs`, else the wallet is granted and earnings hide): the AI reads the offer board and delivers plain deliveries through the game's own UI (see below). `summary.json` `jobs`, events `job.take` / `job.done` / `job.fail`, money-over-time in `needs.jsonl`. |
+| `--playtest` | FEAT-400: a new player's first hour, captured for AI readers (see the last section). Turns on `--needs` and `--jobs`, one run, one world. |
 | `--chrome=<path>` | the Chrome binary, if it is not found on its own |
 | `--out=<folder>` | where the output goes (default below) |
 | `--headed` | show the Chrome window (for watching; perf numbers are then not comparable) |
@@ -173,3 +174,49 @@ settles it; `mp-accept` ('continue') closes the result card. A need that comes d
 Failures are events with a reason: expired (signed off parked), towed (the job is abandoned), abandoned after 25 min, parking or
 accept that opened nothing. `summary.json` `jobs`: taken, delivered, failed by reason, grades, payout, tips, km, $ per km, median time/par,
 board reads (empty / nothing takeable) and every job's row. Trial: `node test/autoplay.mjs --minutes=20 --needs --jobs --fake-audio`.
+
+## The playtest capture (FEAT-400, `--playtest`)
+
+```
+node test/autoplay.mjs --playtest --minutes=60 --jobs --needs --fake-audio
+```
+
+It starts at the title screen on a fresh Chrome profile (a new player), clicks **new game**, then **start** with the seed left
+blank (a random world), plays the whole tutorial through the game's UI, and then free roam with jobs, fuel, food and camping (the
+chores above) until the minutes run out. `--playtest` turns on `--needs` and `--jobs` itself; one run, one world.
+
+**Prompt-following.** Twice a second the harness reads the screen (`window.__pt.read()`: every visible string, the dialogue card and
+the keys it names, the ringed controls, the buttons, the prompts and toasts) and `decide()` in `test/lib/playtest.mjs` picks the next
+action from that alone: a card that does not wait turns on Enter after a reading pause; a card that waits gets its ringed control
+first, then the keys it names (held when it says hold), then the buttons it names; with no card, the HUD's asks (an offer, the pump,
+a park prompt, the ignition hint); with nothing asked and a GPS line on the road, the game's Driving AI drives that line. Two kinds
+of line mark where the screen was not enough:
+
+- `hiddenKnowledge`: the harness needed something the screen never showed: a key pressed that no keycap on screen names (for
+  example Space for the handbrake on a card that says "set the handbrake"), where a flat campsite is, that a meal or sleep was due
+  when the HUD said nothing, where the nearest pump, store or job giver is in free roam, or what to do at all (20 s with nothing to
+  act on). Each one once, with a frame. These are findings in their own right.
+- `assist`: a move a player makes that the harness cannot: driving along the GPS line (the Driving AI does it), into a parking box,
+  onto a pump lane, up to the marked pack, back onto the line when the AI gives up. In free roam every chore and job seat is
+  travel-free (the Driving AI has no destination), and the timeline says so.
+
+Stuck for 2 minutes, or 40 minutes into the tutorial, it holds M to skip the tutorial (the skip prompt the game shows).
+
+**The package**, in `wip/playtest/<date-time>/` (git-ignored; `--out=` moves it):
+
+```
+store.md          one line: "A game where you drive a truck around." Nothing else about the project.
+frames/NNNN.jpg   960 px wide (the window is 960 x 600 at scale 1): one every 15 s, plus one at every card, dialogue line, menu,
+                  screen, prompt, toast, damage event, load screen and hiddenKnowledge line
+timeline.jsonl    one line per frame or event: rt (s since start), t (ISO), game (the HUD clock), frame, ev (frame | input |
+                  hiddenKnowledge | assist | span | end), why, input (the player's input in words: "held I", clicked "start"),
+                  screen (every visible string), sounds (recorded takes by name as they start, and the phone's ring; the
+                  synthesized engine, tires and wind are not named), kmh, driver; spans: load, drive (a GPS leg), stuck
+_withheld/        for the synthesis agent only, never the personas: autoplay/ (summary.json with a `playtest` block,
+                  runlog-<n>.jsonl the game's run log, events, needs, perf, captures)
+```
+
+The readers watch someone else play: frames and words, no handling feel and no audio. Their reports must say so.
+
+On the Windows PC, run it from the `autos` folder like the overnight run; the package lands in `wip\playtest\` beside `perf-runs\`.
+Copy the whole `<date-time>` folder back. A 5-minute check (`--playtest --minutes=5`) reaches about mom's call and the first drive.

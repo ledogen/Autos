@@ -66,6 +66,7 @@ export const CONFIRM = ['use', 'action', 'pick-do', 'towGo', 'accept', 'continue
  */
 export function decide (S, tried = new Set()) {
   if (S.loading) return { do: 'wait', why: 'a loading screen' }
+  if (S.live === false && !S.title && !S.dlg && !S.tutCard) return { do: 'wait', why: 'the run is not live yet' }
   if (S.title === 'root') return pick([btn(S, /^new game$/i)], tried, 'the title screen: new game')
   if (S.title === 'setup') return pick([btn(S, /^start$/i)], tried, 'the new-game page: start (the seed left blank: random)')
   if (S.tutCard?.length) return pick([btn({ buttons: S.tutCard }, /play/i)], tried, 'the tutorial card: play it (a new player)')
@@ -189,6 +190,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   // decide: the title, the card, a waiting card's key, a ring, the arrows skipped for a ringed row, tried → next → stuck
   const base = { buttons: [], rings: [], strings: [] }
   ok(decide({ ...base, loading: true }).do === 'wait', 'loading waits')
+  ok(decide({ ...base, live: false, tut: { phase: 'free' } }).do === 'wait', 'not live yet: no free roam')
   ok(decide({ ...base, title: 'root', buttons: [{ i: 0, text: 'continue' }, { i: 1, text: 'new game' }] }).i === 1, 'title → new game')
   ok(decide({ ...base, tutCard: [{ i: 3, text: 'skip' }, { i: 4, text: 'play the tutorial' }] }).i === 4, 'tutorial card → play')
   ok(decide({ ...base, dlg: { typed: false } }).do === 'wait', 'typing waits')

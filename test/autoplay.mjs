@@ -681,6 +681,7 @@ const PT_PAGE = () => String.raw`(async () => {
     const S = {}, v = window.__vs, ap = window.__ap
     S.loading = shown('boot-loading') || shown('load-caption')
     S.title = shown('mm-root') ? 'root' : shown('mm-setup-panel') ? 'setup' : null
+    S.live = getComputedStyle(byId('run-hud')).display !== 'none' && !document.body.classList.contains('stage-on')
     S.strings = visibleBlocks(document.body, vis).slice(0, 250)
     S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e)).slice(0, 150)
       .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null) }))
@@ -904,6 +905,10 @@ async function ptTutorial (client, ctl, pt, end) {
     }
     const a = decide(S, tried.get(sig) ?? new Set())
     if (a.do === 'wait') continue
+    if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
+      skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
+      await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); continue
+    }
     if (a.do !== 'free') freeAt = null
     else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) { pt.tally.tutorialS = Math.round((Date.now() - t0) / 1000); return 'free' }   // free roam, settled (no card for 4 s)
     if (a.do === 'free') continue
