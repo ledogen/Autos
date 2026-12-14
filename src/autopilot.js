@@ -829,7 +829,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       if (!holds(sv[k])) { let lo = 0, hi = sv[k]; for (let i = 0; i < 12; i++) { const m = 0.5 * (lo + hi); if (holds(m)) lo = m; else hi = m } sv[k] = lo }
       if (k === 1) sv[0] = sv[1]
     }
-    if (terminal) sv[n - 1] = 0
+    // The end of the road: stop 8 m short of it (room to turn round), on the same profile the speed it aims for takes
+    // (vT below). FEAT-388: the plan used to stop AT the end, so its brake feed-forward braked for a point 8 m on and the
+    // speed loop made up the rest late: 7.7 m/s against a 3.5 target, and it stood 3.8 m short with its turn's forward legs
+    // against the end's bank until the ten legs ran out (seed 909892992, x −537, z 757; a 0.25 s feed-forward lead made it later)
+    if (terminal) for (let k = 0; k < n; k++) sv[k] = Math.min(sv[k], Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - ss[k])))
     for (let k = n - 2; k >= 0; k--) {
       const ds = Math.max(0.1, ss[k + 1] - ss[k])
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
