@@ -123,26 +123,27 @@ export const SCENARIOS = [
     finish: { x: -3154.88, z: 4964.69, heading: -2.4032 },   // the valley floor
   },
   {
-    // FEAT-363 (owner 2026-12-04: "the tiny circuit on 3536081374 that encircles the point 1324 - 570"). The shortest
-    // road loop round (1324, -570), the same road in free roam and story: 338 m, three graph edges, two 3-way junctions
-    // 32 m apart at its south-east corner (legs out: west from (1316, -543), south-east from (1345, -529)), 23 m of
-    // climb a lap, tightest bend R 13 m (through the south-east junction), a stream bank under the east side. Forward
-    // runs clockwise on the map. The line sits mid-way along the west side's 50 m straight, 102 m from either
-    // junction, 21 m of deck plus level runoff. Poses extracted headless from the routed road.
+    // FEAT-363 (owner 2026-12-04) put this circuit on seed 3536081374: a 338 m loop round (1324, -570) through two Ts 32 m
+    // apart. DEC-688's router fix no longer builds those Ts (the shortest loop there is now 3.4 km), and DEC-693 re-seats it.
+    // Lane b326's census (wip/b326/loop-census.mjs, 80 random seeds, the network round (0, 0)) found no loop under 1.6 km;
+    // the shortest, here: 1899 m round, five graph edges, five 3-way junctions, 105 m of climb a lap, ~100 m of tunnel,
+    // two stream crossings on the west side. Forward runs clockwise on the map. The line sits on the west side, 62 m from
+    // the nearest junction; the gates are about a fifth of a lap apart, each >= 40 m off a junction and out of the tunnel.
+    // Poses extracted headless from the routed road (wip/b326/loop.mjs 731 469 831439433).
     kind: 'circuit',
     id: 'hillside-short-circuit',   // DEC-645 (owner 2026-12-06): renamed before landing; permanent from here (the board key)
     name: 'hillside short circuit',
-    blurb: '1,100 ft round, 75 ft of climb a lap, 3, 5 or 7 laps, either way round',
-    seed: '3536081374',
+    blurb: '1.2 mi round, 345 ft of climb a lap, 3, 5 or 7 laps, either way round',
+    seed: '831439433',
     gateHalfWidth: 7,
-    spawn:        { x: 1287.95, z: -614.41, heading: -0.4395 },   // 10 m behind the line, clockwise
-    spawnReverse: { x: 1298.45, z: -635.80, heading:  2.6779 },   // 10 m behind the line, anticlockwise
+    spawn:        { x: 484.73, z: 352.93, heading: -0.2783 },   // 10 m behind the line, clockwise
+    spawnReverse: { x: 491.31, z: 329.92, heading:  2.8633 },   // 10 m behind the line, anticlockwise
     gates: [
-      { x: 1293.12, z: -625.14, heading: -0.4633 },   // the start/finish line
-      { x: 1334.45, z: -652.92, heading: -2.5536 },   // just past the north hairpin
-      { x: 1365.67, z: -594.08, heading: -3.1391 },   // the east side, on the stream bank
-      { x: 1357.79, z: -555.44, heading:  2.7432 },   // before the junctions
-      { x: 1290.45, z: -565.39, heading:  0.6849 },   // the west bend, back towards the line
+      { x: 488.02, z: 341.42, heading: -0.2783 },   // the start/finish line, the west side
+      { x: 732.81, z: 355.52, heading: -1.3150 },   // the north side
+      { x: 992.42, z: 547.75, heading: -2.5213 },   // the east side
+      { x: 903.87, z: 741.93, heading:  1.4757 },   // the south side
+      { x: 568.41, z: 644.64, heading: -0.3655 },   // the south-west corner, back towards the line
     ],
   },
   {
