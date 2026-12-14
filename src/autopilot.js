@@ -815,11 +815,14 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
-    // the plan's station-to-station noise pulsed the brake on a straight.
-    let ff = 0, lift = false, gFloor = 0
+    // the plan's station-to-station noise pulsed the brake on a straight. FEAT-388: only the stations within a second of
+    // travel (+ one station): the backward pass already folds every slower station further on into them at the plan's
+    // full deceleration. Read to the horizon, the average deceleration to a slow bend 140 m out passed 0.45 of the budget
+    // and braked a touge at ~0.4 of the pedal from there, 2–4 m/s under its plan (−50 s in 27 km against the plan).
+    let ff = 0, lift = false, gFloor = 0, kNeed = -1
     {
-      let aNeed = 0
-      for (let k = c1; k < n; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) aNeed = Math.max(aNeed, (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d))) }
+      let aNeed = 0; kNeed = -1
+      for (let k = c1; k < n && ss[k] - projS <= vF + GRID; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
@@ -858,7 +861,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     pedals(vT, vF, grNow, dt, ff, lift)
     // FEAT-388: off the throttle (the engine drags) never below the gear the rear circle allows (gFloor)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : Math.max(wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle), out.throttle < (car.engineBrakeFade ?? 0.1) ? gFloor : 0))
-    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
+    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), plan: { ss, sv, sr, n }, s: projS, ffS: kNeed >= 0 ? ss[kNeed] : null, ffV: kNeed >= 0 ? sv[kNeed] : null, aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.

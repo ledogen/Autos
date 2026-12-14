@@ -208,6 +208,18 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
         if (c.throttle > 0.98 && v > 5) { (T.wot ??= []).push([-aAct, aM]) }
         if (Math.abs(c.steer) >= 0.95 * c.steerLimit && c.steerLimit > 0) { T.lockT = (T.lockT ?? 0) + DT; if (!T.lockW) { T.lockN = (T.lockN ?? 0) + 1; (T.lockV ??= []).push(v) }; T.lockW = true } else T.lockW = false
         T.wotG = (T.wotG ?? []); if (c.throttle > 0.98 && v > 5) T.wotG.push([v, -aAct + 9.81 * grade / Math.sqrt(1 + grade * grade)])
+        if (process.env.DIAG_PAR === '4' && t > +(process.env.T0 ?? 0) && t < +(process.env.T1 ?? 1e9) && Math.round(t * 60) % 6 === 0) { const P = d.plan; let line = ''; for (let i = 0; i < P.n; i += 2) if (P.ss[i] > d.s - 8 && P.ss[i] < d.s + 90) line += ` ${(P.ss[i] - d.s).toFixed(0)}:${P.sv[i].toFixed(1)}`
+          console.log(`  t ${t.toFixed(2)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} brk ${c.brake.toFixed(2)} ff ${(d.ff ?? 0).toFixed(2)} crit ${d.ffS != null ? (d.ffS - d.s).toFixed(0) + 'm@' + d.ffV.toFixed(1) : '-'} a ${(-aAct).toFixed(2)} gr ${(grade * 100).toFixed(0)} |${line}`) }
+        if (process.env.DIAG_PAR === '3') {   // follow 4 critical stations: their planned speed and radius every 0.25 s until the car is there
+          T.fol ??= []
+          if (d.ffS != null && c.brake > 0.05 && T.fol.length < 4 && !T.fol.some(x => x.s === d.ffS) && (T.folDone ?? 0) < 4) { T.fol.push({ s: d.ffS }); T.folDone = (T.folDone ?? 0) + 1 }
+          for (const x of T.fol) if (Math.round(t * 60) % 15 === 0) { const P = d.plan; let k = -1; for (let i = 0; i < P.n; i++) if (Math.abs(P.ss[i] - x.s) < 0.01) k = i
+            console.log(`  st ${x.s.toFixed(0)} t ${t.toFixed(2)} ahead ${(x.s - d.s).toFixed(1)} sv ${k >= 0 ? P.sv[k].toFixed(2) : '-'} R ${k >= 0 ? P.sr[k].toFixed(1) : '-'} v ${v.toFixed(1)} brk ${c.brake.toFixed(2)} ff ${(d.ff ?? 0).toFixed(2)} ffS ${d.ffS?.toFixed(0)} ffV ${d.ffV?.toFixed(2)}`) }
+          T.fol = T.fol.filter(x => x.s > d.s)
+        }
+        // the feed-forward's critical station: the speed it braked for then, against the plan there when the car arrives
+        if (d.ffS != null && c.brake > 0.05 && (d.ff ?? 0) >= c.brake - 0.01) (T.ffq ??= []).push([d.ffS, d.ffV, d.ffS - d.s, v])
+        if (T.ffq) while (T.ffq.length && T.ffq[0][0] <= d.s) { const [, v0, dd, vAt] = T.ffq.shift(); (T.ffm ??= []).push([d.vC - v0, dd, vAt]) }
         if (process.env.DIAG_PAR === '2' && Math.round(t * 60) % 30 === 0) console.log(`  t ${t.toFixed(1)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} aP ${d.aP.toFixed(2)} ff ${d.ff.toFixed(2)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} a ${(-aAct).toFixed(2)} aModel ${aM.toFixed(2)} gear ${vs.drivetrain?.mGear ?? vs.drivetrain?.gear} rpm ${Math.round(vs.drivetrain?.engineRPM ?? 0)} grade ${(grade * 100).toFixed(1)}`) }
       if (d.aP > 0.5) { (T.pz ??= []).push(d.aP / d.aB); T.pzA = (T.pzA ?? 0) + DT * aAct; T.pzT = (T.pzT ?? 0) + DT; T.pzP = (T.pzP ?? 0) + DT * d.aP; T.pzB = (T.pzB ?? 0) + DT * d.aB }
       if (on && !T.was) T.onset.push(v - d.vC)
@@ -427,6 +439,8 @@ if (PROFILES) {
           gap = g2
         }
       }
+      const ffm = rs.flatMap(r => r.trk?.ffm ?? []), near = ffm.filter(x => x[1] < 40), far = ffm.filter(x => x[1] >= 80)
+      console.log(`${''.padEnd(16)} feed-forward's critical station, plan there on arrival − the speed braked for (m/s) p10/p50/p90: all ${f(pct(ffm.map(x => x[0]), 0.1), 2)}/${f(pct(ffm.map(x => x[0]), 0.5), 2)}/${f(pct(ffm.map(x => x[0]), 0.9), 2)} (${ffm.length} frames) · < 40 m ${f(pct(near.map(x => x[0]), 0.5), 2)} (${near.length}) · ≥ 80 m ${f(pct(far.map(x => x[0]), 0.5), 2)} (${far.length}) · distance p50 ${f(pct(ffm.map(x => x[1]), 0.5))} m`)
       console.log(`${''.padEnd(16)} braking by source (s, s lost, gap opened m/s, mean pedal): ${['feed-forward', 'speed loop', 'full lock'].map((k, i) => `${k} ${f(GB[i][0])} ${f(GB[i][1])} ${f(GB[i][2], 0)} ${f(GB[i][3] / Math.max(1e-9, GB[i][0]), 2)}`).join(' · ')} | gap at pedal on: mean ${f(EP.pre / Math.max(1, EP.n), 2)} m/s over ${EP.n}`)
       console.log(`${''.padEnd(16)} vs the feasible plan (s, s lost, gap opened m/s): ${['brake', 'coast', 'part thr', 'full thr'].map((k, i) => `${k} ${f(G4[i][0])} ${f(G4[i][1])} ${f(G4[i][2], 0)}`).join(' · ')}`)
       console.log(`${''.padEnd(16)} plan-limit time/par with the truck's measured full-throttle accel: ${f(LM.t / Math.max(1e-9, LM.par), 3)} · accel by 2 m/s bin from 6 m/s: ${curve.slice(3, 18).map(a => f(a, 2)).join(' ')}`)
