@@ -11,12 +11,11 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Owner watches touge again on land/feat-388-line-2 (DEC-699 follow-up, 2026-12-13): tight right-handers and hairpins
-  now apex on the right; the tank slapper is damped; the power band on a manual. latMax stays 1.7.
-- Touge S rank (≤ 0.652 × par) is still not reached: 0.705 (A) on six random worlds. Next lever: count engine braking in
-  the brake plan (then latMax 1.85 holds on the manual too: 0.695 on the automatic), or a min-time line.
-- Drunk went 3.3 → 16.9 s off the deck in 9 km (one spin, two rejoins) with the shared changes; check whether that is
-  wanted (bold and sloppy) or trim its latMax back.
+- Touge S (≤ 0.652 × par) not reached. land/feat-388-track (f388f, f3025cc8): nine worlds × 3 km, auto 0.682 → 0.675 (A), manual
+  0.682 → 0.670 (A), 0 trouble on both (main: 1 lost-the-road auto, 1 rejoin manual). Logs wip/feat-388f/g1-*.log.
+  Before landing: the preset soak (wip/feat-388f/h1-presets.log against main's h1-presets-main.log: each keeps its character,
+  DEC-690/DEC-708, no new trouble), then the affected gates (drive-ai, drive-ai-manual, -2, bug327-fence-edge, rumble-cruise).
+- Drunk off-deck around 30 s is its character (DEC-708).
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -109,3 +108,18 @@ Owner rulings (DEC-681):
 - 2026-12-13: engine braking landed on main (15d1e04e; 5 gates, smoke, pad green; 8002 rebuilt). Next lane f388d (land/feat-388-min-time, CarGame-p50pad): DIAG_PAR split of the gap to S (0.652): braking phases +44 s, accelerating +27 s, holding +11 s; a min-time line energy (d5a54f4a) being soaked.
 - 2026-12-13: owner watch (card feat388-watch-2, 8002 = DEC-699 follow-up build): "touge (and others) is hesistant to upshift esp driving uphill. I suspect it's worried that the next gear will bog but it's too conservative about that. otherwise very good" → next for lane f388d after the brake feed-forward fix.
 - 2026-12-13: landed on main (merge of land/feat-388-min-time b6ac7a67; 5 gates, smoke, pad green; 8002 rebuilt): brake feed-forward reads only the next 1 s of the plan (skill-scaled: drunk 4.2 s, grandma 7.5 s), full-lock ease-off lifts to the envelope speed, manual upshifts when the next gear gives the asked wheel torque +15 % (> 2000 rpm). Touge 0.677 auto / 0.673 manual (A), 0 trouble; today/grandma/lawful faster and clean; drunk 28 s off deck auto (3 spins, 2 stuck), 53 s manual. Plan-limit with the truck's real accel 0.630, so S (0.652) needs tighter tracking still. Next: the remaining feed-forward loss (20 s) and part-throttle (36 s).
+- 2026-12-14 (f388e, land/feat-388-track baf28afd, not landed): main d09b5b46 re-measured after road.js changed: auto 0.682 (1 lost-the-road) /
+  manual 0.682 (1 rejoin). Branch: throttle cap = the rear axle's friction circle, from the gear's pull at the operating point (torque ×
+  ratio, × the converter on the automatic), not 1.3(1−x²) of the pace budget; the oversteer lift only once the rear is past 0.3 αopt
+  (it fired at 55 % of peak); the brake capped by the circle of the bend it steers for; ff lead 0.25 s. Manual 0.671 (A), 0 trouble;
+  automatic 0.697 (seed 1057705805 0.852, seed 909892992 cannot turn round). Logs wip/feat-388e/b7-*.log, a0-* (baseline).
+- 2026-12-14 (f388f, land/feat-388-track f3025cc8): seed 1057705805 had three causes: (1) a phantom bend: the 3-point radius on the
+  8 m grid read 0.1 m of line drift as R 314 → 138 at 35 m, full brake on a crest; the line is now held 1 s past the look-ahead
+  (HOLD_T); (2) the oversteer lift fired on 0.009 rad of balance at 31 m/s (fixed 0.1 rad/s margin), now 0.03 rad of slip above 9.5 m/s;
+  (3) the steering's slip off the tire curve's inverse asked 0.19 rad light over a crest; corrections now go through the small-slip
+  slope. Seed 909892992: the plan stopped AT the end, the speed loop 8 m short, so it overshot to 3.8 m; the plan now stops 8 m short.
+- 2026-12-14 (f388h, 0b5f62c8): dropped the bend friction-circle brake cap and the 0.25 s + reaction brake lead (back to main's
+  0.5 s). Together (neither alone) they ran the drunk off the road: its steering limit cycle (~1.3 s, ±0.2 rad at 25 m/s) grows into
+  a fishtail, the circle read the pursuit's correction curvature (huge while sliding) and cut the brake 0.59 → 0 mid-slide, after a
+  later lead. Drunk 6 seeds: 1 int / 31.8 s (main 3 / 54.9). The bend circle is a dead end unless it reads the LINE's bend and is
+  re-proved on drunk over 6+ seeds (kLineNow alone, tried: 4 int / 108 s). Logs wip/feat-388h/.
