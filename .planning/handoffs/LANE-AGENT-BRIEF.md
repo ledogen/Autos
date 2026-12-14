@@ -38,6 +38,8 @@ The owner does not talk to you. The orchestrator does. CLAUDE.md applies in full
   **Every wait loop carries a time limit** (a counter: `for i in $(seq 45); do <check> && break; sleep 20; done`; macOS has no `timeout` binary): on 2026-11-17
   the orchestrator found 51 loops up to 4.6 days old, each waiting on a log line or a `pgrep` that could never come true.
   Wait on YOUR job's pid or YOUR log, never on "no run-all anywhere on the machine" (another lane's run keeps it alive).
+  A gate run is done only when its log's LAST line is `RUN-ALL: all N gates green ✓` (or names the reds) and its pid is gone;
+  a bare `PASS` line is one gate's own verdict, not the run's. Never report gates green before that line (two lanes did, 12-14).
 - **Need the orchestrator mid-task** (another lane's file, merge order, a landing slot)? `SendMessage` to `main`,
   then carry on with whatever doesn't depend on the answer.
 - **Owner-only calls** (design, economy numbers, words in the world's voice, a look or a drive): never block on
