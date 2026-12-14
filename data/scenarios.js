@@ -127,23 +127,25 @@ export const SCENARIOS = [
     // apart. DEC-688's router fix no longer builds those Ts (the shortest loop there is now 3.4 km), and DEC-693 re-seats it.
     // Lane b326's census (wip/b326/loop-census.mjs, 80 random seeds, the network round (0, 0)) found no loop under 1.6 km;
     // the shortest, here: 1899 m round, five graph edges, five 3-way junctions, 105 m of climb a lap, ~100 m of tunnel,
-    // two stream crossings on the west side. Forward runs clockwise on the map. The line sits on the west side, 62 m from
-    // the nearest junction; the gates are about a fifth of a lap apart, each >= 40 m off a junction and out of the tunnel.
-    // Poses extracted headless from the routed road (wip/b326/loop.mjs 731 469 831439433).
+    // two stream crossings on the west side. Forward runs clockwise on the map. The line sits on the south side, 80 m from
+    // the nearest junction, and every point of the loop lies within 480 m of it: the GPS plans inside the network band
+    // round the spawn (640 m less the 100 m margin, mission.js _planRegion), so a line on the loop's far side left gates
+    // past the band and their legs did not plan. The gates are about a fifth of a lap apart, each >= 40 m off a junction
+    // and out of the tunnel. Poses extracted headless from the routed road (wip/b326/loop.mjs 731 469 831439433).
     kind: 'circuit',
     id: 'hillside-short-circuit',   // DEC-645 (owner 2026-12-06): renamed before landing; permanent from here (the board key)
     name: 'hillside short circuit',
     blurb: '1.2 mi round, 345 ft of climb a lap, 3, 5 or 7 laps, either way round',
     seed: '831439433',
     gateHalfWidth: 7,
-    spawn:        { x: 484.73, z: 352.93, heading: -0.2783 },   // 10 m behind the line, clockwise
-    spawnReverse: { x: 491.31, z: 329.92, heading:  2.8633 },   // 10 m behind the line, anticlockwise
+    spawn:        { x: 639.04, z: 678.25, heading:  1.5708 },   // 12 m behind the line, clockwise
+    spawnReverse: { x: 615.04, z: 678.25, heading: -1.5708 },   // 12 m behind the line, anticlockwise
     gates: [
-      { x: 488.02, z: 341.42, heading: -0.2783 },   // the start/finish line, the west side
-      { x: 732.81, z: 355.52, heading: -1.3150 },   // the north side
-      { x: 992.42, z: 547.75, heading: -2.5213 },   // the east side
-      { x: 903.87, z: 741.93, heading:  1.4757 },   // the south side
-      { x: 568.41, z: 644.64, heading: -0.3655 },   // the south-west corner, back towards the line
+      { x: 627.04, z: 678.25, heading:  1.5708 },   // the start/finish line, the south side
+      { x: 464.95, z: 424.00, heading: -0.1911 },   // the west side
+      { x: 663.53, z: 318.03, heading: -2.3562 },   // the north side
+      { x: 911.83, z: 470.57, heading: -2.0458 },   // the east side
+      { x: 988.95, z: 735.00, heading:  1.9192 },   // the south-east corner, back towards the line
     ],
   },
   {
