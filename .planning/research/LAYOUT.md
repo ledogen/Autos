@@ -76,7 +76,7 @@ it the strap's felt g each step).
 
 **World generation** — `seed.js` (djb2 / mulberry32 / FNV-1a hash32 / seedFor + the shared hash2 / clamp01 / smooth01, pure) · `world-presets.js` (FEAT-41 world knobs — terrain relief, POI spacing, road climbs — and the Casual / Classic presets over them; writes absolute values into RANGER_PARAMS / POI_PARAMS from defaults captured at load; the world code `6/K` · `6/C` · `6/T80P120R290`) · `terrain.js` (chunk ring, carve table, analytic
 height) · `terrain-height.js` (THE height function + seeded noise + chunk grid constants and the Worker's
-height-param list — imported by main thread, worker, road.js, data/flora.js and the headless gates) · `terrain-worker.js` (chunk heightmap Worker, module entry) · `terrain-detail.js` (shared surface-detail GLSL) · `biome.js` (forest/meadow/
+height-param list — imported by main thread, worker, road.js, data/flora.js and the headless gates) · `terrain-worker.js` (chunk heightmap Worker, module entry; also builds the far ring) · `terrain-far.js` (PERF-59 far ring: coarse land from the built edge to the haze, pure, Worker + gate import it; owns `vegBlendOf`) · `terrain-detail.js` (shared surface-detail GLSL) · `biome.js` (forest/meadow/
 rock classification) · `map-cover.js` (map-resolution forest cover) · `water.js` (ponds/streams
 generation) · `water-render.js` · `stone-texture.js` (procedural riverbed texture) ·
 `terrain-texture.js` (FEAT-84: procedural grass/dirt/rock surface maps, DataTexture, headless-safe) · `terrain-bake.js` (PERF-48 lever 6, on by default except the Low tier, `?terrainBake=0` = off: the terrain material baked into a toroidal atlas, used for ground ≥ 70 m from the truck, DEC-207/DEC-234).
