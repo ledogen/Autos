@@ -880,7 +880,8 @@ async function ptTutorial (client, ctl, pt, end) {
   await js('window.__pt.lineStop()')
   while (Date.now() < end) {
     await sleep(500)
-    const S = await js('window.__pt.read()')
+    let S
+    try { S = await js('window.__pt.read()') } catch (e) { console.log(`   playtest: the screen read threw: ${String(e.message).slice(0, 160)}`); await sleep(2000); continue }
     await pt.observe(S)
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
