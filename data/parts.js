@@ -379,10 +379,10 @@ export const PARTS = {
     // from the pipe — pipeM its length from the valves to the tail [m], boreMm its bore, open how little muffling is left
     // (0 = factory-grade, 1 = none), modeGain how hard its modes ring, louderDb its level over stock (0 = the stock level).
     // Sport: a cat-back 2.25 in system, a straight-through muffler, modes from 48 Hz ("a little deeper than stock"). Open
-    // headers: 0.9 m of tube to the collector and nothing after it, modes from 137 Hz, the brightest tail, +3.5 dB (mean +3.2, worst loop +4.3; DEC-709 lifted the 1.25 x cap), a 2.5 kHz rasp bump + a soft clip). Race: 3 in straight pipes, 2 m, modes from 62 Hz ringing longest (the widest bore). All [DEFAULT].
+    // headers: 0.9 m of tube to the collector and nothing after it, modes from 137 Hz, the brightest tail, +3.5 dB (mean +3.2, worst loop +4.3; DEC-709 lifted the 1.25 x cap), a 2.5 kHz rasp bump + an asymmetric soft clip, k 2.6 up / 4 down, DEC-722). Race: 3 in straight pipes, 2 m, modes from 62 Hz ringing longest (the widest bore). All [DEFAULT].
     // Rarity: 'epic' is not a tier until FEAT-192, so the race rungs read 'rare' [DEFAULT].
     exhaustHeaders:{ name: 'Open headers',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 15, massKg: 8,
-                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {}, ir: { pipeM: 0.9, boreMm: 51, open: 1, modeGain: 0.01, louderDb: 3.5, raspHz: 2500, raspGain: 1.2, drive: 2 },
+                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {}, ir: { pipeM: 0.9, boreMm: 51, open: 1, modeGain: 0.01, louderDb: 3.5, raspHz: 2500, raspGain: 1.2, drive: 2.6, driveNeg: 4 },
                      desc: 'Tube headers dumped open, no muffler. A little softer in the middle, more pull near the top.' },
     exhaustRace:   { name: 'Race exhaust',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 35, massKg: 10,
                      icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {}, ir: { pipeM: 2.0, boreMm: 76, open: 0.6, modeGain: 0.008, louderDb: 0 },

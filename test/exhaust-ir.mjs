@@ -3,11 +3,11 @@
 // relative to stock, and its top: the level of the 1–4 kHz band relative to stock's (character, where the muffler acts).
 // Run after changing an exhaust's `ir` or the generator:  node test/exhaust-ir.mjs
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PARTS } from '../data/parts.js'
-import { exhaustIr } from '../src/exhaust-ir.js'
+import { exhaustIr, driveCurve } from '../src/exhaust-ir.js'
 
 const DIR = new URL('../assets/audio/engine/', import.meta.url).pathname
 const tmp = mkdtempSync(join(tmpdir(), 'exhaust-ir-'))
@@ -80,4 +80,54 @@ console.log('target'.padEnd(24) + ids.map(id => `${(PARTS[id].ir?.louderDb ?? 0)
 // DEC-709 ceiling: headers <= +4.5 dB worst loop over stock (was 1.25 x = +1.94), and the loudest rung by mean (DEC-609).
 const means = sum.map(s => s / LOOPS.length), hm = means[ids.indexOf('exhaustHeaders')]
 if (hdrWorst > 4.5 || means.some((m, i) => ids[i] !== 'exhaustHeaders' && m >= hm)) { console.log(`FAIL: headers worst ${hdrWorst.toFixed(1)} dB / mean ${hm.toFixed(1)}`); process.exitCode = 1 } else console.log(`PASS: headers worst ${hdrWorst.toFixed(1)} dB <= 4.5, loudest rung`)
+
+// ── FEAT-397 round 3 (DEC-722): the distortion stage, after the IR. Chain model: loop ⊛ IR, a fixed gain (the engine's trim +
+// compressor, approximated as the one gain that puts the stock I4 full-throttle loop at -6 dB rms, the comment's figure in
+// engine-audio.js), then the WaveShaper (driveCurve, linear interpolation like WebAudio). Distortion = the residual after the
+// best linear fit of the shaped signal on the unshaped one (energy ratio, %): pitch-independent, 0 for a linear stage.
+const ROUND2 = { drive: 2 }                        // DEC-709's headers: symmetric tanh, k 2
+const hdr = PARTS.exhaustHeaders.ir
+const shape = (y, curve, g) => {
+  if (!curve) return Float64Array.from(y, v => v * g)
+  return Float64Array.from(y, v => { const u = Math.max(-1, Math.min(1, v * g)), f = (u + 1) * 1024, i = Math.min(2047, Math.floor(f)); return curve[i] + (curve[i + 1] - curve[i]) * (f - i) })
+}
+const thd = (lin, out) => { let xy = 0, xx = 0, yy = 0; for (let i = 0; i < lin.length; i++) { xy += lin[i] * out[i]; xx += lin[i] * lin[i]; yy += out[i] * out[i] } return 100 * Math.max(0, yy - xy * xy / xx) / yy }
+const hIr = irs[ids.indexOf('exhaustHeaders')]
+const duraFull = load('duratec23_4140_full.flac')
+const G = 0.5 / rms(render(duraFull.x, stock.x, Math.round(0.3 * duraFull.fs)))
+const STAGES = [['idle', 'duratec23_750_off'], ['cruise', 'duratec23_2340_part'], ['full', 'duratec23_4140_full']]
+const res = {}
+console.log('\nDistortion stage (headers IR, I4 loops): round 2 (k 2 symmetric) -> round 3 (drive ' + hdr.drive + ' / neg ' + (hdr.driveNeg ?? hdr.drive) + ')')
+for (const [tag, name] of STAGES) {
+  const { x, fs } = load(name + '.flac'), n = Math.round(0.3 * fs), lin = render(x, hIr, n)
+  const y2 = shape(lin, driveCurve(ROUND2), G), y3 = shape(lin, driveCurve(hdr), G)
+  res[tag] = { thd2: thd(lin, y2), thd3: thd(lin, y3), dB: db(rms(y3) / rms(y2)), top: 10 * Math.log10(band(y3, fs, 1000, 4000) / band(y2, fs, 1000, 4000)), x, fs, lin }
+  console.log(`${tag.padEnd(8)} distortion ${res[tag].thd2.toFixed(2)}% -> ${res[tag].thd3.toFixed(2)}%   level ${res[tag].dB >= 0 ? '+' : ''}${res[tag].dB.toFixed(2)} dB vs round 2   1-4 kHz ${res[tag].top >= 0 ? '+' : ''}${res[tag].top.toFixed(1)} dB`)
+}
+// Other exhausts: no drive at all, so the chain's stage is the pass-through they had; and their IRs do not read `drive`.
+const others = ids.filter(id => id !== 'exhaustHeaders' && PARTS[id].ir)
+const untouched = others.every(id => driveCurve(PARTS[id].ir) === null) && driveCurve(null) === null
+const fail = []
+if (!untouched) fail.push('a non-header exhaust has a drive')
+if (res.full.thd3 < 2 * res.full.thd2) fail.push(`full-throttle distortion ${res.full.thd3.toFixed(2)}% not >= 2x round 2's ${res.full.thd2.toFixed(2)}%`)
+if (res.idle.thd3 > 0.5 * res.full.thd3) fail.push('idle distortion not clearly below full throttle')
+if (res.full.dB > 1) fail.push('headers louder than round 2 by more than 1 dB')
+if (!hdr.driveNeg || hdr.driveNeg <= hdr.drive) fail.push('clip is not asymmetric (driveNeg <= drive)')
+console.log(fail.length ? 'FAIL: ' + fail.join('; ') : 'PASS: headers distort more at full throttle, asymmetric, no louder; stock/sport/race have no drive (output identical)')
+if (fail.length) process.exitCode = 1
+
+// --takes=<dir>: the owner's A/B clips (Sounds tab): 3 s of the I4 loops through the headers chain, r3 idle/cruise/full + r2 full.
+const tk = process.argv.find(a => a.startsWith('--takes='))
+if (tk) {
+  const dir = tk.slice(8); mkdirSync(dir, { recursive: true })
+  const wav = (file, y, fs) => {
+    const b = Buffer.alloc(44 + 2 * y.length); b.write('RIFF', 0); b.writeUInt32LE(36 + 2 * y.length, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22)
+    b.writeUInt32LE(fs, 24); b.writeUInt32LE(2 * fs, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(2 * y.length, 40)
+    y.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + 2 * i)); writeFileSync(join(dir, file), b)
+  }
+  const long = (r) => { const n = 3 * r.fs, y = render(r.x, hIr, n); return y }
+  for (const tag of ['idle', 'cruise', 'full']) wav(`r3-headers-${tag}.wav`, shape(long(res[tag]), driveCurve(hdr), G), res[tag].fs)
+  wav('r2-headers-full.wav', shape(long(res.full), driveCurve(ROUND2), G), res.full.fs)
+  console.log('takes written to ' + dir)
+}
 rmSync(tmp, { recursive: true })
