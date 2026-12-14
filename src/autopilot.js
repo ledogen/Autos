@@ -507,9 +507,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const dN = ay * h * chiR / (car.trackRear ?? 1.43), C = (n) => n > 0 ? muNow() * gripLoad(n * m, car) / m * bel : 0
     let fx = 0
     for (let i = 0; i < 2; i++) {   // the drive's own load transfer: once from no pull, once from the first answer
-      const Nr = G * cs * wR + fx * h / (car.wheelbase ?? 2.85), Ci = C(0.5 * Nr - dN), Co = C(0.5 * Nr + dN)
-      const fyi = Ci + Co > 0 ? ay * wR * Ci / (Ci + Co) : 0
-      fx = 2 * Math.sqrt(Math.max(0, Ci * Ci - fyi * fyi))
+      const Nr = G * cs * wR + fx * h / (car.wheelbase ?? 2.85), Ca = C(0.5 * Nr - dN) + C(0.5 * Nr + dN), u = Math.min(1, ay * wR / (peakShare * Ca))
+      fx = Ca * Math.sqrt(1 - u * u)
     }
     return clamp(fx / Math.max(1e-6, pull), 0.1, 1)
   }
