@@ -128,3 +128,8 @@ Owner rulings (DEC-681):
   throttle cap, oversteer gate, 1 s line hold, slip-balance margin, small-slip steering, dead-end stop 8 m short. Dropped: the
   bend friction-circle brake cap and the extended brake lead (drunk fishtail). 5 gates, smoke PASS, pad OK; 8002 rebuilt.
   S (0.652) not reached; remaining manual leaks: part throttle ~50 s, braking ~23 s, full throttle ~26 s per 27 km.
+- 2026-12-14 (from FEAT-400 runs 2 and 3, for the next driver step): on the 24 % hairpin at x −1047, z −585 (seed 3260616168) the DEFAULT
+  driver (pace 0.4 → thrMax 0.64) held exactly 0.64 throttle, first gear, 1806 rpm, 2–13 km/h, and fell off the inside of the bend three
+  times. The climb rule at src/autopilot.js:569 should lift the cap to 0.27 + 3 × 0.24 = 0.99 there, so either `gr` is not reading that
+  grade (smoothed / sign / sampled ahead of the bend) or `u` / `cap` / the foot rate holds it. Worth a repro at that pose before S work
+  touches throttle. Runs: wip/feat-400/pc-60min-2 and pc-60min-3 (SYNTHESIS § 2, blind spots 7 and 5).
