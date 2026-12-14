@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, closeStall, frameWaits } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -920,6 +920,7 @@ function ptSession (out) {
       if (!S.loading && loadAt !== null) { tl.line({ ev: 'span', span: 'load', s: +((Date.now() - loadAt) / 1000).toFixed(1) }, S); loadAt = null }
       const why = S.dmg?.length ? 'damage: ' + S.dmg.join(', ') : frameWhy(prev?.marks, S.marks) ?? (Date.now() - lastFrame >= 15000 ? 'every 15 s' : null)
       if (why && S.seated && !(S.want && S.want !== prev?.want)) return   // run 3 fix 15: no frame in the 2 s after a seat (the "spawn point set" toast, "Wrong way"); prev stays, so a real change is framed once it has passed
+      if (why && frameWaits(S)) return   // run 4 fix 14: a card still typing out is not framed ("Pull"); prev stays, so the change is framed once it has typed
       prev = S
       if (why) await shot(why, S)
     },
@@ -972,7 +973,7 @@ async function ptTutorial (client, ctl, pt, end) {
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
-  let keyOpened = null, framedResult = false
+  let keyOpened = null, framedResult = false, skipped = false
   let disarmPending = false   // run 4 fix 10: Z is ignored while the tent row is hidden (the skip lands at a POI), so it waits for the row instead of pressing at once
   const disarmCamp = async () => { disarmPending = true }   // run 3 fix 13: Z is a toggle; the skip leaves the camp hunt armed (the box sat on 100 later frames)
   while (Date.now() < end) {
@@ -1008,7 +1009,7 @@ async function ptTutorial (client, ctl, pt, end) {
       continue
     }
     if (S.sig !== sig) {
-      if (stuckAt) { const s = (Date.now() - stuckAt) / 1000; pt.tally.stuckS += s; pt.span('stuck', s, S) }
+      if (stuckAt) { pt.span('stuck', closeStall(pt.tally, stuckAt), S) }
       forgetSig([tried, driveTries], sig)   // run 4 fix 3
       sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
     }
@@ -1016,10 +1017,10 @@ async function ptTutorial (client, ctl, pt, end) {
     if (a.do === 'wait') continue
     if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
       skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
-      await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); await disarmCamp(); continue
+      await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); await disarmCamp(); skipped = true; continue
     }
     if (a.do !== 'free') freeAt = null
-    else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) return 'free'   // free roam, settled (no card for 4 s)
+    else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) return skipped ? 'skipped' : 'free'   // free roam, settled (no card for 4 s)
     if (a.do === 'free') continue
     if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
     if (a.do === 'stuck') {
@@ -1029,7 +1030,7 @@ async function ptTutorial (client, ctl, pt, end) {
       // a `stuck` line, and its ways are tried again (twice, 15 s apart) as a player would. Only a screen that asks nothing
       // at all is hidden knowledge.
       const asked = S.dlg || S.rings?.some(r => !r.hint) || S.prompt
-      if (s > 15 && retried < 2 && asked) { retried++; tried.delete(sig); pt.tally.stuckS += s; stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
+      if (s > 15 && retried < 2 && asked) { retried++; tried.delete(sig); closeStall(pt.tally, stuckAt); stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
       if (s > 20 && !asked) await pt.hidden(`what to do next (the screen: ${S.strings.slice(-3).join(' / ').slice(0, 120)})`, `${a.why}; ${Math.round(s)} s with nothing on screen to act on`, S)
       // A stall is not the end of the tutorial (FEAT-400): the truck goes back on the GPS line and the lesson carries on, four times at most;
       // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.
@@ -1038,13 +1039,13 @@ async function ptTutorial (client, ctl, pt, end) {
           stallReseats++
           const r = await js('window.__pt.lineDrive()')
           if (r.ok && await js('window.__pt.reseatLine()')) {
-            drive = { t0: Date.now(), reseats: 1, best: Infinity, tBest: Date.now(), card: null }; tried.delete(sig); stuckAt = null
+            drive = { t0: Date.now(), reseats: 1, best: Infinity, tBest: Date.now(), card: null }; tried.delete(sig); closeStall(pt.tally, stuckAt); stuckAt = null   // run 4 fix 13: the whole span counts
             pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled: reseated on the GPS line (${stallReseats} of 4)` }, S)
             await pt.assist('put the truck back on the line, 40 m on', `stalled ${Math.round(s)} s on a screen the harness could not act on`, S); continue
           }
           await js('window.__pt.lineStop()')
           // fix 3: at the line's end the line refuses ("already at the line's end"): the marked spot is the way on, not the skip
-          if (!r.ok && /already/.test(r.why ?? '') && await seatHere(S, `stalled ${Math.round(s)} s at the line's end`)) { stuckAt = null; tried.delete(sig); continue }
+          if (!r.ok && /already/.test(r.why ?? '') && await seatHere(S, `stalled ${Math.round(s)} s at the line's end`)) { closeStall(pt.tally, stuckAt); stuckAt = null; tried.delete(sig); continue }
         }
         if (skips++ > 3) return 'stuck'
         pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled, ${stallReseats} reseats spent: the skip, as a last resort` }, S)
@@ -1052,8 +1053,8 @@ async function ptTutorial (client, ctl, pt, end) {
         if (!sees) await pt.hidden('that holding M skips the tutorial', 'no skip prompt on screen', S)
         for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
         await pt.input({ do: 'hold', label: 'M', why: 'stuck in the tutorial: skipped it' }, S)
-        await disarmCamp()
-        stuckAt = Date.now()
+        await disarmCamp(); skipped = true
+        closeStall(pt.tally, stuckAt); stuckAt = Date.now()
       }
       continue
     }

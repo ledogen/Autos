@@ -173,6 +173,11 @@ export function stepKeyOpened (ko, S) {
 /** Run 4 fix 10: when to press Z to switch the camp hunt off. Z is a toggle and is ignored while the tent row (campRow) is hidden, so:
  *  not pending → 'done'; row hidden → 'wait' (stay pending); row shown → 'press' when the hunt is on, else 'done' (a press would turn it ON). */
 export const disarmStep = (pending, S) => !pending ? 'done' : !S.campRow ? 'wait' : S.campOn ? 'press' : 'done'
+/** Run 4 fix 13: a stall ends. Its WHOLE span (since `startMs`) joins tally.stuckS; every exit from a stall goes through here (the reseat, the seat and the skip
+ *  paths used to drop it: 46.7 min reported against 11.3 min of stalls). → the span in s */
+export const closeStall = (tally, startMs, now = Date.now()) => { const s = (now - startMs) / 1000; tally.stuckS += s; return s }
+/** Run 4 fix 14: no frame while a dialogue card is still typing (any reason: a toast, the 15 s clock); the frame comes once the line has typed out. */
+export const frameWaits = S => !!S.dlg && !S.dlg.typed
 /** Run 4 fix 3: a screen that is left forgets what was tried on it (the maps are keyed by the screen's signature), so a screen that comes back gets a fresh try. */
 export const forgetSig = (maps, sig) => { for (const m of maps) m.delete(sig) }
 
@@ -217,7 +222,7 @@ export function createTimeline ({ write, now = () => Date.now(), t0 = now() }) {
  *  screen), else null. `a` and `b` are the previous and current snapshots' `marks`. */
 /** The tutorial's end as a phrase: how it ended and when (`how` is free | time | stuck, null = never ended). */
 export const tutorialWords = t => t.tutorialHow
-  ? `the tutorial ${{ free: 'ended (free play reached)', time: 'ran out of time', stuck: 'got stuck' }[t.tutorialHow] ?? t.tutorialHow} after ${t.tutorialS} s`
+  ? `the tutorial ${{ free: 'ended (free play reached)', skipped: 'was SKIPPED (held M), then free play', time: 'ran out of time', stuck: 'got stuck' }[t.tutorialHow] ?? t.tutorialHow} after ${t.tutorialS} s`
   : 'the tutorial never finished'
 /** The world's km and mean km/h: free play (`r`, the recorder's summary) plus the tutorial's drive (tally.tutorialKm / tutorialDriveS). */
 export function worldTotals (r, t) {
@@ -317,6 +322,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { const pump = { ...base, gps: true, prompt: 'park Space · park to use the pump', parked: false, strings: ['1.2 mi Drive out to the old McGill ranch'] }
     ok(decide(pump).do === 'drive', 'fix 4: after the lesson the pump prompt does not beat the line')
     ok(decide({ ...pump, strings: ['20 ft Take the pack to Larry\'s'] }).do === 'park' && decide({ ...pump, gps: false }).do === 'park', 'fix 4: near the objective or without a line: park') }
+  { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
+  ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
+  ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
   ok(disarmStep(true, { campRow: false, campOn: true }) === 'wait' && disarmStep(true, { campRow: true, campOn: true }) === 'press' && disarmStep(true, { campRow: true, campOn: false }) === 'done' && disarmStep(false, { campRow: true, campOn: true }) === 'done', 'fix 10 (run 4): Z only once the tent row shows, never when the hunt is already off')
   { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
     ok(decide(camp).do === 'park', 'fix 5: the camp box reads as a park prompt')
