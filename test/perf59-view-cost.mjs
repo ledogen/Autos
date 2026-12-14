@@ -32,12 +32,26 @@ const BUILDS = B ? [['A', HTTP], ['B', HTTP_B]] : [['A', HTTP]]
 launchChrome('about:blank', { port: CDP, windowSize: '1045,613', extraArgs: ['--force-device-scale-factor=2'] })   // the owner's 2090×1226 canvas
 const client = await connect({ port: CDP, cmdTimeoutMs: 120000 })
 const js = async e => { const m = await client.cmd('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })
-  if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 400)); return m.result?.result?.value }
+  const x = m.result?.exceptionDetails
+  if (x) throw new Error(`${x.exception?.description ?? x.text} — in: ${e.slice(0, 120)}`)
+  return m.result?.result?.value }
+// The page hooks this script uses. __q / __ri / __world are ?prof=1-only (main.js PERF-08 block), on main and branch alike.
+const HOOKS = ['__rsReady', '__vs', '__q', '__view', '__world', '__ri']
+const checkHooks = async (build) => { const miss = await js(`${JSON.stringify(HOOKS)}.filter(h => window[h] === undefined)`)
+  if (miss.length) throw new Error(`build ${build}: page hooks missing: ${miss.join(', ')} (the URL needs ?prof=1)`) }
+// renderer.info resets on every renderer.render(), and some frames end on a small pass after the scene (the exposure
+// meter's 1-call render into its target), so one read can land on that pass ("1 calls · 0 k tris"). Read it ~40 times
+// across frames, keep the reads that are the scene pass (≥ 5 calls) and take their median; none = an invalid sample.
+const sceneInfo = async () => { const r = []
+  for (let i = 0; i < 40; i++) { const ri = await js(`new Promise(res => setTimeout(() => res(window.__ri()), 7))`); if (ri.calls >= 5) r.push(ri) }
+  r.sort((a, b) => a.calls - b.calls)
+  return r.length ? { ...r[r.length >> 1], kept: r.length } : null }
 const rows = []
 for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, apply] of Object.entries(CONFIGS)) for (const [build, port] of BUILDS) {
   await client.cmd('Page.navigate', { url: `http://localhost:${port}/index.html?nomenu=1&prof=1&seed=${seed}` })
   await until(() => js(`window.__rsReady === true && !!window.__vs`), 120000, 1000)
   await sleep(4000)
+  await checkHooks(build)
   const sp = await js(`(() => { const v = window.__vs, q = v.quaternion; const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return { x: v.position.x, y: v.position.y, z: v.position.z, h: Math.atan2(-fx, -fz) } })()`)
   await js(apply)
   for (const [vn, back, up, pitch] of VIEWS) {
@@ -45,7 +59,8 @@ for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, 
     // settle: the ring fills (chunk count stops rising for 3 s), then the GPU reading
     let last = -1, still = 0
     for (let i = 0; i < 60 && still < 3; i++) { const c = (await js(`window.__world()`)).chunks; still = c === last ? still + 1 : 0; last = c; await sleep(1000) }
-    const g = await gpu(HOLD * 1000), ri = await js(`window.__ri()`), w = await js(`window.__world()`)
+    const g = await gpu(HOLD * 1000), ri = await sceneInfo(), w = await js(`window.__world()`)
+    if (!ri) { console.log(`${seed} ${vn.padEnd(5)} ${cfg.padEnd(7)} ${build} r${rep + 1}: INVALID — no scene-pass read of renderer.info in 40 tries, dropped`); rows.push({ seed, view: vn, cfg, build, rep: rep + 1, invalid: true }); continue }
     const shot = await client.cmd('Page.captureScreenshot', { format: 'png' })
     const f = `${OUT}/${seed}-${vn}-${cfg}-${build}-r${rep + 1}.png`; writeFileSync(f, Buffer.from(shot.result?.data ?? shot.data, 'base64'))
     rows.push({ seed, view: vn, cfg, build, rep: rep + 1, ...g, calls: ri.calls, tris: ri.triangles, chunks: w.chunks, shot: f })
@@ -53,9 +68,10 @@ for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, 
   }
 }
 writeFileSync(`${OUT}/results.json`, JSON.stringify(rows, null, 1))
+console.log(`calls/tris: the median of the scene-pass reads (≥ 5 calls) per sample; ${rows.filter(r => r.invalid).length} of ${rows.length} samples INVALID and left out of the means below`)
 const mean = (a, k) => a.reduce((s, r) => s + r[k], 0) / Math.max(1, a.length)
 for (const cfg of Object.keys(CONFIGS)) for (const [vn] of VIEWS) {
-  const by = b => rows.filter(r => r.cfg === cfg && r.view === vn && r.build === b), base = mean(by('B'), 'mcyc')
+  const by = b => rows.filter(r => r.cfg === cfg && r.view === vn && r.build === b && !r.invalid), base = mean(by('B'), 'mcyc')
   console.log(`${cfg.padEnd(7)} ${vn.padEnd(5)}: ` + BUILDS.map(([b]) => { const m = mean(by(b), 'mcyc')
     return `${b} ${m.toFixed(0)} Mcyc/s` + (b === 'B' || !B ? '' : ` (${((m / base - 1) * 100).toFixed(1)} % vs B)`) + ` ${mean(by(b), 'calls').toFixed(0)} calls ${(mean(by(b), 'tris') / 1e3).toFixed(0)} k tris` }).join(' · '))
 }

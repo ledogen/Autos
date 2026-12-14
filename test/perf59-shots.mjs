@@ -28,13 +28,20 @@ await startVite(B, HB, 20000)
 launchChrome('about:blank', { port: CDP, windowSize: '1045,613', extraArgs: ['--force-device-scale-factor=2'] })   // the owner's 2090×1226 canvas
 const client = await connect({ port: CDP, cmdTimeoutMs: 120000 })
 const js = async e => { const m = await client.cmd('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })
-  if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 400)); return m.result?.result?.value }
+  const x = m.result?.exceptionDetails
+  if (x) throw new Error(`${x.exception?.description ?? x.text} — in: ${e.slice(0, 120)}`)
+  return m.result?.result?.value }
+// The page hooks this script uses. __q / __ri / __world are ?prof=1-only (main.js PERF-08 block), on main and branch alike.
+const HOOKS = ['__rsReady', '__vs', '__q', '__view', '__world', '__ri']
+const checkHooks = async (build) => { const miss = await js(`${JSON.stringify(HOOKS)}.filter(h => window[h] === undefined)`)
+  if (miss.length) throw new Error(`build ${build}: page hooks missing: ${miss.join(', ')} (the URL needs ?prof=1)`) }
 
 const pairs = []
 for (const seed of SEEDS) for (const tier of TIERS) for (const [build, port] of [['before', HB], ['after', HA]]) {
-  await client.cmd('Page.navigate', { url: `http://localhost:${port}/index.html?nomenu=1&seed=${seed}` })
+  await client.cmd('Page.navigate', { url: `http://localhost:${port}/index.html?nomenu=1&prof=1&seed=${seed}` })
   await until(() => js(`window.__rsReady === true && !!window.__vs`), 120000, 1000)
   await sleep(3000)
+  await checkHooks(build)
   const sp = await js(`(() => { const v = window.__vs, q = v.quaternion; const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return { x: v.position.x, y: v.position.y, z: v.position.z, h: Math.atan2(-fx, -fz) } })()`)
   await js(`window.__q('${tier}')`)
   for (const [vn, back, up, pitch] of VIEWS) {
