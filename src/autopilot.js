@@ -485,6 +485,34 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const x = fx <= fE ? fx : betaR * fx + (1 - betaR) * fE
     return x * x + (ay * wR) ** 2 <= C * C
   }
+  // FEAT-388: the throttle the rear tires carry in a bend. The old cap, 1.3·(1 − x²) of the pedal at x of the PACE's lateral
+  // budget, held a touge at 0.1–0.3 of the pedal on every bend at its planned speed (225 s of part throttle in 27 km, 16 s lost
+  // against the feasible plan) though the truck's rears had half their grip left. Per kg of truck: the rear carries
+  // gN·weightRear + a·h/L (the drive's own pull moves load back); the bend moves ay·h·χ/T off the inside rear (χ: the rear's
+  // share of the roll stiffness, springs + bars); each rear takes its share of the rear's lateral ay·weightRear by its grip;
+  // the open diff gives both rears the inside one's drive, so the axle drives 2·√(Ci² − fy_i²). Over the pedal's pull at the
+  // operating point (the curve at the rpm it turns, × the converter's multiplication on the automatic, × the gearing).
+  const kRoll = (a) => (car[`suspensionStiffness${a}`] ?? 33000) + 2 * (car[`arbStiffness${a}`] ?? 0)
+  const chiR = kRoll('Rear') / (kRoll('Front') + kRoll('Rear'))
+  const thrRear = (v, ay, gr) => {
+    const dv = ap._vs?.drivetrain, m = mOf(), g = manual() ? dv?.mGear ?? 0 : dv?.gear ?? 1
+    if (!dv || !car.mass || g < 1) return 1
+    let pull = car.gearRatios[g - 1] * (car.finalDrive ?? 3.73) * (car.engineTorqueScale ?? 1) * (car._engineDamageScale ?? 1) / (driveR(car) * m)
+    if (manual()) pull *= torque(Math.min(rpmIn(g, v), car.engineRedlineRPM ?? 5500))
+    else {
+      const rpm = Math.max(car.engineIdleRPM ?? 750, dv.engineRPM ?? 0), SR = Math.min(1, rpmIn(g, v) / rpm)
+      pull *= torque(rpm) * (1 + ((car.converterStallTorqueRatio ?? 1) - 1) * Math.max(0, 1 - SR / (car.converterCouplingSR ?? 0.86)))
+    }
+    const cs = 1 / Math.sqrt(1 + gr * gr), wR = car.weightRear ?? 0.45, h = car.cgHeight ?? 0.55, bel = belief(projS)
+    const dN = ay * h * chiR / (car.trackRear ?? 1.43), C = (n) => n > 0 ? muNow() * gripLoad(n * m, car) / m * bel : 0
+    let fx = 0
+    for (let i = 0; i < 2; i++) {   // the drive's own load transfer: once from no pull, once from the first answer
+      const Nr = G * cs * wR + fx * h / (car.wheelbase ?? 2.85), Ci = C(0.5 * Nr - dN), Co = C(0.5 * Nr + dN)
+      const fyi = Ci + Co > 0 ? ay * wR * Ci / (Ci + Co) : 0
+      fx = 2 * Math.sqrt(Math.max(0, Ci * Ci - fyi * fyi))
+    }
+    return clamp(fx / Math.max(1e-6, pull), 0.1, 1)
+  }
   // The gears it may brake in at v: from where its box rule (wantGear's down rule, from the top) settles, up to the highest
   // still over the 1700 rpm lugging line: giving up the power band is what a driver does when the rears cannot take the drag.
   const g0Of = (v) => {
@@ -517,12 +545,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // 0.1–0.35 on a touge 1 m/s over a junction's R 15 m line, and it spun
     if (lift && e < -0.3) integ = Math.min(integ, 0)
     const u = lift && e < -0.3 ? Math.min(0, 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)) : 0.3 * e + integ + clamp(0.12 + 3 * gr, -0.6, 0.8)
-    // A careful foot on a rear-drive truck: the throttle rises at most D.foot /s (1.5 for the default), is held back as the corner uses up the
-    // lateral budget (the friction circle: 1.3·(1 − x²) of the pedal at x of its lateral budget, so 0.13 at 95 %; FEAT-388:
-    // the linear 1.3 − x left 0.35 there, and a touge at the limit on a 7 % climb powered the rear out), and lifts when the truck yaws faster than its steering asks — oversteer
-    // (the same test as traction.js's, done by the driver, so the assists' own setting is left as the player set it).
+    // A careful foot on a rear-drive truck: the throttle rises at most D.foot /s (1.5 for the default), is held back by what the
+    // rear tires have left after the bend's lateral load (thrRear: the inside rear's friction circle, the open diff's limit),
+    // and lifts when the truck yaws faster than its steering asks — oversteer (the same test as traction.js's, done by the
+    // driver, so the assists' own setting is left as the player set it).
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
-    const xLat = Math.abs(r * vF) / (kLat * muNow() * G), circle = clamp(1.3 * (1 - xLat * xLat), 0.1, 1)
+    const circle = thrRear(vF, Math.abs(r * vF), gr)
     const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
