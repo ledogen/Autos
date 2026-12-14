@@ -582,15 +582,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       // FEAT-388: never past the pedal that brakes D.brkMax × its budget (the default's ceiling is 0.58 of the pedal), plus
       // what a descent takes, g·sinθ: a grandma's 0.16 of the pedal could not hold the truck on a −24 % grade (it ran
       // away to 14 m/s into a junction)
-      // FEAT-388: and never past the friction circle at the car: its braking budget's √(1 − u²) at u of its lateral budget in the
-      // bend it steers for (not its yaw: sliding, the brake is how it stops), + the descent's g·sinθ. Full pedal at 32 m/s on a R 170 m
-      // bend (6 m/s² lateral, the whole budget) snapped a touge into a spin on a −4 % descent (seed 1057705805).
-      // The circle is the truck's grip as it believes it (μ·g, its lateral peak peakShare·μ·g), not the pace's budgets
-      // (rearIn's rule): on kLat/kBrake a slow or sloppy driver at its own bend speed read u = 1 and could not brake in a
-      // bend at all (grandma's 0.23 μ: lane bend p99 2.8 → 6.6 m; drunk off the road 6× in 9 km, once onto its roof).
-      const bel = belief(projS), mg = muNow() * G * bel, uB = Math.min(1, vF * vF * Math.abs(kNow) / (peakShare * mg)), gD = G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)
-      const circB = (mg * Math.sqrt(1 - uB * uB) + gD) / aPedalOf()
-      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + gD) / aPedalOf(), Math.max(0.05, circB)) : 0
+      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)) / aPedalOf()) : 0
     }
     if (brakeOn || brakeT < 0.3) out.throttle = 0
     thrLast = out.throttle
@@ -835,7 +827,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // The end of the road: stop 8 m short of it (room to turn round), on the same profile the speed it aims for takes
     // (vT below). FEAT-388: the plan used to stop AT the end, so its brake feed-forward braked for a point 8 m on and the
     // speed loop made up the rest late: 7.7 m/s against a 3.5 target, and it stood 3.8 m short with its turn's forward legs
-    // against the end's bank until the ten legs ran out (seed 909892992, x −537, z 757; a 0.25 s feed-forward lead made it later)
+    // against the end's bank until the ten legs ran out (seed 909892992, x −537, z 757)
     if (terminal) for (let k = 0; k < n; k++) sv[k] = Math.min(sv[k], Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - ss[k])))
     for (let k = n - 2; k >= 0; k--) {
       const ds = Math.max(0.1, ss[k + 1] - ss[k])
@@ -883,9 +875,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // the line's own bend over the pursuit's arc, weighted as pure pursuit weighs it (Lp − s: the aim's offset is ∫∫κ)
     kLineNow = 0; { let w = 0; for (let i = Math.max(1, c0); i < n - 1 && ss[i] < projS + Lp; i++) { const q = Math.max(0, projS + Lp - ss[i]); kLineNow += q * kLine(i, n); w += q } kLineNow = w > 0 ? kLineNow / w : 0 }
     let want = steerFor(p, hx, hz, vF, Lp, offAt(n, projS + Lp))
-    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed a quarter second
-    // early (the pedal ramps in 0.125 s, then the load transfer; FEAT-388: half a second braked early and soft), plus its
-    // reaction time (the feed-forward waits D.react in `seen`: a grandma's 0.29 s on a 0.25 s lead braked after the plan), (vF² − v_k²) / 2d, less what the grade
+    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
+    // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
     // the plan's station-to-station noise pulsed the brake on a straight. FEAT-388: only the stations within D.ahead s of
@@ -895,7 +886,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let ff = 0, lift = false, gFloor = 0, kNeed = -1
     {
       let aNeed = 0; kNeed = -1
-      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - (0.25 + D.react) * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
+      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
