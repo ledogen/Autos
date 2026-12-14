@@ -844,7 +844,15 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       while (seen.length > 1 && seen[1][0] <= clock - D.react) seen.shift()
       want = seen[0][1]; vT = seen[0][2]; ff = seen[0][3]
     }
-    if (Math.abs(want) > 0.95 * out.steerLimit) vT = Math.min(vT, Math.max(3, 0.7 * v))   // at full lock: ease off, never to a stall
+    // At full lock: ease off, never to a stall. FEAT-388: above 8 m/s the lock is the AI's speed-scaled envelope (vehicle.js,
+    // 0.52/(1 + v/15) rad: 0.2 at 25 m/s), met at the grip limit by the front slip it asks for, not by geometry; the target
+    // is then the speed whose front slip fits the bend it steers for (steerFor's δ = θr + atan(L·κ) + αf(v²·κ)), not 0.7·v,
+    // which full-braked a touge from 25 m/s to 13 under a plan of 25. Where even 3 m/s does not fit, the old 0.7·v.
+    if (Math.abs(want) > 0.95 * out.steerLimit) {
+      const lim = 0.95 * out.steerLimit, fit = (u) => Math.abs(thRNow + Math.atan(car.wheelbase * kNow) + frontSlip(u * u * kNow)) <= lim
+      if (vF < 8 || !tireOk || !fit(3)) vT = Math.min(vT, Math.max(3, 0.7 * v))
+      else { let lo = 3, hi = vF; for (let i = 0; i < 10; i++) { const m = 0.5 * (lo + hi); if (fit(m)) lo = m; else hi = m } vT = Math.min(vT, lo) }
+    }
     out.steer = clamp(want, -out.steerLimit, out.steerLimit)
     vTlast = vT
     pedals(vT, vF, grNow, dt, ff, lift)

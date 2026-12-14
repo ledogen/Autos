@@ -250,7 +250,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     else {
       st ??= { legs: [], t: 0, tr: [[0, 0]] }
       st.t += DT
-      if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT, c.state === 'drive' && ap.dbg?.vC > 0 ? ap.dbg.vC : v, grade, v])
+      if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT, c.state === 'drive' && ap.dbg?.vC > 0 ? ap.dbg.vC : v, grade, v, c.brake > 0.05 ? 0 : c.throttle < 0.05 ? 1 : c.throttle < 0.95 ? 2 : 3])
       const q = path[i], L = st.legs.at(-1)
       if (q.e) {
         const A = arcOf(q.e), s = A[q.ei], end = (e, ed) => ed === 0 ? arcOf(e).at(-1) : 0
@@ -412,6 +412,19 @@ if (PROFILES) {
       const bins = Array.from({ length: 24 }, () => [0, 0]); for (const r of rs) for (const [vv, aa] of r.trk?.wotG ?? []) { const b = bins[Math.min(23, Math.floor(vv / 2))]; b[0] += aa; b[1]++ }
       const curve = []; for (let i = 0; i < 24; i++) curve.push(bins[i][1] > 30 ? bins[i][0] / bins[i][1] : i ? curve[i - 1] : 3)
       const LM = { t: 0, par: 0 }; for (const r of rs) for (const [tr, pT] of r.stretches ?? []) { const x = {}; planLimit(x, tr, pT, curve); LM.t += x.planLim.t; LM.par += pT }
+      // the drive against the feasible plan (vC under the measured full-throttle forward pass): seconds lost, and the gap
+      // v_feasible − v opened (m/s summed over its rises), by pedal: brake / coast / part throttle / full throttle
+      const G4 = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]
+      for (const r of rs) for (const [tr] of r.stretches ?? []) {
+        let vf = tr[1]?.[4] ?? 0, gap = 0
+        for (let i = 1; i < tr.length; i++) {
+          const ds = tr[i][1] - tr[i - 1][1], gr = tr[i][3], q = G4[tr[i][5] ?? 3]
+          vf = Math.min(Math.max(0.5, tr[i][2]), Math.sqrt(Math.max(0.25, vf * vf + 2 * (curve[Math.min(23, Math.floor(vf / 2))] - 9.81 * gr / Math.sqrt(1 + gr * gr)) * ds)))
+          const vv = Math.max(0.5, tr[i][4]), g2 = vf - vv
+          q[0] += tr[i][0] - tr[i - 1][0]; q[1] += ds / vv - ds / vf; if (g2 > gap) q[2] += g2 - gap; gap = g2
+        }
+      }
+      console.log(`${''.padEnd(16)} vs the feasible plan (s, s lost, gap opened m/s): ${['brake', 'coast', 'part thr', 'full thr'].map((k, i) => `${k} ${f(G4[i][0])} ${f(G4[i][1])} ${f(G4[i][2], 0)}`).join(' · ')}`)
       console.log(`${''.padEnd(16)} plan-limit time/par with the truck's measured full-throttle accel: ${f(LM.t / Math.max(1e-9, LM.par), 3)} · accel by 2 m/s bin from 6 m/s: ${curve.slice(3, 18).map(a => f(a, 2)).join(' ')}`)
       console.log(`${''.padEnd(16)} full throttle (v > 5): ${f(wot.length * DT)} s, mean accel ${f(wa / Math.max(1, wot.length), 2)} vs the plan-limit model's ${f(wm / Math.max(1, wot.length), 2)} m/s² (ratio ${f(wa / Math.max(1e-9, wm), 2)})`)
       console.log(`${''.padEnd(16)} plan-limit time/par ${f(L.t / Math.max(1e-9, L.par), 3)} (the plan as is, no power limit: ${f(L.t0 / Math.max(1e-9, L.par), 3)}) · plan braking zones ${f(sum('pzT'))} s: plan decel ${f(sum('pzP') / Math.max(1e-9, sum('pzT')), 2)} vs budget ${f(sum('pzB') / Math.max(1e-9, sum('pzT')), 2)} m/s² (aP/aB p50/p90 ${f(pct(pz, 0.5), 2)}/${f(pct(pz, 0.9), 2)}), the car's ${f(sum('pzA') / Math.max(1e-9, sum('pzT')), 2)}`)
