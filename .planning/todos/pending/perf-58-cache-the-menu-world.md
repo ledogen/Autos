@@ -11,9 +11,10 @@ relates: BUG-326, DEC-711, DEC-638, DEC-637, DEC-057
 # PERF-58: cache the menu world so the title scene shows at once
 
 ## Next steps
-- After BUG-326 lands the row 12 menu place: measure the menu's time from page load to `__menuWorld().shown` on a cold
-  browser, and split it (WASM init, network build, terrain chunks, props, shaders).
-- Then pick the cheapest form DEC-638 allows: a stored network/terrain for the pinned seed, or baked title meshes.
+- Browser check of step 2 (the held menu frame): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=3 --story --out=/Users/ledogen/CodeShit/CarGame/wip/perf-58/menu-load-held.json`
+  (expect "cream showed after the click in 0/3 runs") and `node test/cdp-smoke.mjs`.
+- Step 3, the menu cache (DEC-711/DEC-638): from the probe's boot table, a stored network/terrain for the pinned seed or
+  baked title meshes; the boot's 3.5 s of band build + terrain ring is what it can save.
 
 ## Summary
 The menu world is a pinned seed nobody plays (DEC-637), so it may be stored rather than built (DEC-638). Today the player
@@ -22,12 +23,15 @@ looks at the cream backdrop while it builds.
 ## Tracker
 - [ ] cold menu load measured and split by stage
 - [ ] the cache built, with its download size stated
-- [ ] starting a game keeps the menu world on screen as the backdrop while the new world loads, instead of cutting to the
+- [ ] starting a game keeps the menu world on screen (built 2026-12-14, held frame; browser check owed) as the backdrop while the new world loads, instead of cutting to the
   cream background (owner inbox 2026-12-13: "When you start a game from the main menu, it reverts back to the cream background
   while loading instead of holding the menu world as the back road")
 - [ ] menu shows within the target (to set from the measurement) on a cold load; played worlds still generated cold (DEC-057)
 
 ## Decisions
+- Step 2 is a held FRAME, not a live menu world: every world system is a module singleton in one scene and the reseed
+  disposes it in place, so two worlds cannot coexist without duplicating them all. The frame is a canvas-sized 2D bitmap
+  (about 8 MB at 1920x1080, 21 MB at 2880x1800), freed at the hand-over. Loads with no menu world on screen keep the stage.
 - DEC-711, DEC-638 (the menu world may be baked), DEC-637, DEC-057 (played worlds stay cold)
 
 ## Links
@@ -36,4 +40,8 @@ looks at the cream backdrop while it builds.
 ## Log
 - 2026-12-13: minted from the owner's card.
 - 2026-12-13: owner inbox: hold the menu world on screen while a started game loads (tracker row added).
+- 2026-12-13: step 1 (lane p58): test/menu-load-probe.mjs + two perfMarks round the menu seat's band build (main.js). Not yet run (lanes run no Chrome).
 - 2026-12-13: probe (5 cold runs, built app, wip/perf-58/menu-load.json): the menu shows at 4.24 s median (p90 4.48): cream at 0.65 s, then the network band build 2.20 s and the terrain ring 1.35 s. Story start: the menu world leaves the screen at 0.01 s after the click; cream until 16.9 s (run HUD 15.1 s). So the long stare is the story build (cold by DEC-057); holding the menu world on screen through it is the bigger win, the menu cache saves at most about 3.5 s.
+- 2026-12-14: step 2 (lane p58b): a load entered from the menu world holds its last frame (`_holdMenuFrame` in main.js,
+  `#menu-held` in index.html) until `_exitStageLoad`/`_showMainMenu`; the loop draws nothing meanwhile. Probe counts `held`
+  as not cream. Pure-node gates below; browser check owed.

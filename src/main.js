@@ -1094,6 +1094,8 @@ let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load c
 let _menuWorld = false
 let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rocks, t, acc, x0, z0 (where it found the truck) }
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
+const _heldEl = document.getElementById('menu-held')   // PERF-58: the menu world's last frame over a load (_holdMenuFrame)
+let _held = false
 function _menuSeat () {
   if (!_menuPinned || !_menuOpen || worldSeed !== parseWorldSeed(MENU_PLACE.seed)) return null
   // Compass heading → the seat's: _seatOnGroundPlane puts the nose at −(sin h, cos h), compass c at (sin c, −cos c).
@@ -1102,7 +1104,7 @@ function _menuSeat () {
 // Dev handle (like __stage), read-only: the menu world's state. test/feat365-shots.mjs waits on `.shown` and prints it all on a
 // timeout. Set this early so it exists even if the boot dies further down (a read past that point throws, which is evidence too).
 window.__menuWorld = () => ({ shown: _menuWorldShown(), menuWorld: _menuWorld, menuOpen: _menuOpen, worldInit: _worldInit,
-  pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode,
+  held: _held, pinned: _menuPinned, seed: _seedString, place: MENU_PLACE, menuSeatOverride: !!_spawnOverride?.menu, mode: _gameMode,
   show: _show ? { t: +_show.t.toFixed(2), rocks: _show.rocks.length, x0: _show.x0, z0: _show.z0 } : null })
 
 // Extract the truck's current heading (Y-yaw, radians) from its quaternion, inverse of
@@ -1245,8 +1247,10 @@ async function _reseatTruckAtSpawnInner () {
   // truck free-falls over the lab slab while it runs.
   if (_spawnOverride && !_labActive && netClient && roadSystem && !_scnRoadsHeld && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
+    perfMark('reseat: override band build')   // PERF-58: the menu boot's network build (it skips resolveSpawn's marks)
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
+    perfMark('reseat: override band built')
   }
   const exact = _spawnOverride && _spawnOverride.align === false
   let land = null
@@ -10126,6 +10130,7 @@ function _hideSeedModal () {
 // caption strip) and the world (stage off). The stage is what the player looks at for the first two,
 // which is why loop() renders it INSTEAD of the world scene rather than behind it.
 function _showMainMenu () {
+  _dropMenuFrame()   // PERF-58: back to the menu, the stage shows until the menu world is rebuilt
   map2d.reset()   // the menu always leaves the map closed and cleared, whatever comes next
   _hidePauseMenu()
   _hideSeedModal()
@@ -10156,8 +10161,29 @@ function _hideMainMenu () {
 // The region-freeze blurb is a STORY-MODE fact; it was showing on free-roam and lab loads too.
 const LOAD_HINT_STORY = 'the whole region is routed once, up front — after this the roads are frozen and no routing runs while you drive.'
 
+// PERF-58 (owner inbox 2026-12-13: "it reverts back to the cream background while loading instead of holding the menu world"):
+// a load started from the menu world holds that world's last frame on screen until the new world is handed over. Two live
+// worlds cannot coexist (every system is a module singleton in one scene, and the reseed disposes it in place), so it is a
+// picture: one canvas-sized 2D bitmap, under the load caption. While it is up the loop draws nothing (the GPU is the build's).
+// Every other load (the lab, the barrel cube, any load from inside a game) has no menu world on screen and keeps the stage.
+// (_heldEl / _held are declared up with _menuOpen: the menu's buttons are live before this line is evaluated, BUG-231.)
+function _holdMenuFrame () {
+  if (_held || !_heldEl || !_menuWorldShown()) return
+  renderer.render(scene, camera)   // a fresh frame in THIS task: the drawing buffer is readable only until the browser presents it
+  _heldEl.width = canvas.width; _heldEl.height = canvas.height
+  _heldEl.getContext('2d').drawImage(canvas, 0, 0)
+  _heldEl.style.display = 'block'
+  _held = true
+}
+function _dropMenuFrame () {
+  if (!_held) return
+  _held = false
+  _heldEl.style.display = 'none'
+  _heldEl.width = _heldEl.height = 0   // frees the bitmap
+}
 /** Raise the stage over a load. Idempotent — story.js pumps setLoading with fresh text each stage. */
 function _enterStageLoad (text, hint = '') {
+  _holdMenuFrame()   // PERF-58: BEFORE _hideMainMenu, which ends _menuWorldShown()
   _hideMainMenu()
   menuStage.setActive(true)
   menuStage.setMenuShift(false)   // the menu is gone: the truck slides back to the center of the frame
@@ -10172,6 +10198,7 @@ function _enterStageLoad (text, hint = '') {
 }
 /** The world is ready: drop the stage and hand the screen (and the fixed-step block) back. */
 function _exitStageLoad () {
+  _dropMenuFrame()
   const cap = document.getElementById('load-caption')
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
@@ -12117,7 +12144,9 @@ function loop (t) {
   // FEAT-211 (owner, 2026-11-14: "make the background live"): the world renders behind the map window at full rate,
   // reversing PERF-38's skip (the frozen frame); the window covers 81 % of it, which the GPU still draws.
   // FEAT-365: the menu over the menu world draws the WORLD (the stage is the loads' and the boot's until it is ready).
-  if (menuStage.isActive() && !_menuWorldShown()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
+  // PERF-58: the held menu frame covers the canvas, so nothing is drawn under it.
+  if (_held) { /* the held frame is the picture */ }
+  else if (menuStage.isActive() && !_menuWorldShown()) { skySystem.setLiveExposure(1); menuStage.update(frameTime); menuStage.render(renderer) }
   else {
     // PERF-56: the map window is opaque, so the world under it is mask-occluded (_mapOccluder) and the meter holds k
     // (it would read the black hole the mask leaves).
