@@ -52,6 +52,7 @@ window.__props = () => propSystem
 window.__renderer = () => renderer
 import { makeBoomProbe } from './camera-boom.js'
 window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase heading after a freecam exit (R-11)
+import { createFilmCam } from './film-cam.js'   // FEAT-399: the filming rigs (dev tool, debug panel -> Filming)
 import { initDebug, updatePacejkaCurve, updateTravelBars, updateSlipVectors, setDebugLockout, setDebugSeed, syncDebugLive } from './debug.js'
 import { captureFrame, toggleRecording, openInitialCondition, isRecording, setCaptureContext, downloadJSON } from './logger.js'
 import { buildPlaceCapture } from './capture.js'
@@ -2962,7 +2963,15 @@ if (_PROF) {
 // can control rampMesh visibility without requiring debug.js to import rampMesh directly.
 // Phase 7 (SEED-04 / D-09): rebuildTerrainFull = Path B debounced rebuild (Worker reinit + re-seat);
 //   changeSeed = update worldSeed then fire Path B.
+// FEAT-399: filming rigs. Recording renders the canvas at 1920x1080 (CSS size untouched) and puts it back after.
+const film = createFilmCam({ camera, canvas: renderer.domElement, setRecordSize: on => {
+  if (on) { renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9 }
+  else { applyRenderResolution(); camera.aspect = window.innerWidth / window.innerHeight }
+  camera.updateProjectionMatrix()
+} })
+window.__film = film   // dev handle: test/film-record-cdp.mjs drives it
 const _gui = initDebug(RANGER_PARAMS, {
+  film,
   damageHUD,   // the Damage folder's "Diagnostic Readout" checkbox
   // The body sliders push into the engine (called on a slider change, long after the chassis exists).
   setBodyBounce: (e) => setBodyRestitution(physicsEngine, vehicleChassis, e),
@@ -11258,7 +11267,7 @@ function loop (t) {
   }
   _fpsLastTime = newTime
 
-  accumulator += frameTime
+  accumulator += frameTime * film.timeScale()   // FEAT-399: slow-mo / pause scale the INPUT; the physics step stays PHYSICS_DT
   // FEAT-41: sim hold. Zeroing the accumulator is not optional — leaving the debt to grow while the
   // menu is up would fire a spiral of catch-up steps the instant the world was handed back.
   // The interpolation pose must follow too. With no step running, _prevRenderPos is never refreshed,
@@ -12027,6 +12036,7 @@ function loop (t) {
   const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
   updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
   _cameraDrawnT = drawnT
+  film.update(vehicleState, frameTime)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
   debrisSystem.update(_renderAlpha)   // FEAT-36: engine → debris meshes, at the truck's render alpha
   // FEAT-26: the slide director — the odometer's draw, the pick ahead, the release, the fade. Held with the sim;
