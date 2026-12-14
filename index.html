@@ -1693,6 +1693,7 @@
     body.map-open #quickjob-btn { visibility: hidden; }
     /* FEAT-389 (owner 2026-12-10: "add hide ui on f2"): F2 hides every 2D layer over the world (the first <canvas>). */
     body.ui-hidden > :not(canvas:first-of-type) { visibility: hidden !important; }
+    body.filming.ui-hidden > .lil-gui { visibility: visible !important; }   /* FEAT-399: the debug panel, when opened, stays reachable while filming */
   </style>
   <!-- Bare specifiers ('three', 'three/addons/*', 'simplex-noise') are resolved by Vite from
        node_modules (PERF-04/PERF-20.5) — the old CDN importmap is retired. See vite.config.js. -->

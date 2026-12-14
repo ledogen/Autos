@@ -1175,6 +1175,25 @@ export function initDebug (params, callbacks = {}, options = {}) {
   aiFolder.add(_ai, 'status').name('Status').disable().listen()
   aiFolder.close()
 
+  // FEAT-399 (DEC-724): the filming rigs. Pad while on: sticks fly + look (fly rig), A records, B exits.
+  const film = callbacks.film
+  if (film) {
+    const fc = gui.addFolder('Filming (FEAT-399)')
+    fc.add(film, 'on').name('Filming mode (HUD off)').listen().onChange(v => film.setOn(v))
+    fc.add(film, 'rig', ['chase', 'tripod', 'orbit', 'fly']).name('Rig').onChange(r => film.setRig(r))
+    fc.add(film, 'fov', 15, 110, 1).name('FOV')
+    fc.add(film, 'weight', 0, 1, 0.01).name('Camera weight (s, 0 = raw)')
+    fc.add(film, 'scale', 0.05, 1, 0.01).name('Time scale')
+    fc.add(film, 'paused').name('Pause (camera still flies)')
+    const cf = fc.addFolder('Chase offsets'); cf.add(film.chase, 'dist', 2, 30, 0.1).name('Behind (m)'); cf.add(film.chase, 'height', 0, 15, 0.1).name('Up (m)'); cf.add(film.chase, 'side', -10, 10, 0.1).name('Right (m)')
+    const of = fc.addFolder('Orbit'); of.add(film.orbit, 'radius', 3, 40, 0.1).name('Radius (m)'); of.add(film.orbit, 'height', 0, 20, 0.1).name('Height (m)'); of.add(film.orbit, 'degPerS', -90, 90, 1).name('Deg / s')
+    fc.add(film, 'flySpeed', 2, 100, 1).name('Fly speed (m/s)')
+    fc.add({ place: () => film.placeTripod() }, 'place').name('Tripod: place at camera')
+    fc.add({ rec: () => film.toggleRecord() }, 'rec').name('Record / stop (1080p60)')
+    fc.add(film, 'status').name('Recorder').disable().listen()
+    fc.close()
+  }
+
   const runLogFolder = gui.addFolder('Run logging (FEAT-242)')
   const _rl = { get on () { return runLog.enabled }, set on (v) { runLog.setOn(v) }, now: () => runLog.saveNow(),
     get events () { return String(runLog.count) }, get stored () { return runLog.stored } }
