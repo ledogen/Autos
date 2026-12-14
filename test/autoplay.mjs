@@ -37,6 +37,7 @@
 //   node test/autoplay.mjs --minutes=10                       a short trial: one random world
 //   node test/autoplay.mjs --hours=8                          a night: a new world every 2 h
 //   node test/autoplay.mjs --hours=8 --world-h=1 --seed=123   the first world pinned, then random ones
+//   node test/autoplay.mjs --playtest --minutes=60 --jobs --needs --fake-audio   FEAT-400: a new player's first hour, captured (below)
 // Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -45,28 +46,32 @@ import { execFileSync } from 'node:child_process'
 import { randomInt } from 'node:crypto'
 import { loadavg, cpus } from 'node:os'
 import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
-import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'
+import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues, until } from './lib/story-boot.mjs'
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const has = k => process.argv.includes(`--${k}`)
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
-const WORLD_S = +arg('world-h', 2) * 3600
+const WORLD_S = PLAYTEST ? Infinity : +arg('world-h', 2) * 3600   // a playtest is one run, one world
 // --driver (FEAT-393) wins over --pace: default (DEC-678's driver, pace slider 0.4) | grandma | drunk | touge | lawful | <skill>,<pace>
 // (two sliders in [0, 1], src/autopilot.js driverOf). It is passed to createAutopilot as it is; --pace is the older speed multiplier.
 const DRIVER_ARG = arg('driver', null)
 const DRIVER = DRIVER_ARG === null ? null : DRIVER_ARG === 'default' ? { ...DEFAULT_DRIVER } : PRESETS[DRIVER_ARG] ? { ...PRESETS[DRIVER_ARG] }
   : /^[\d.]+,[\d.]+$/.test(DRIVER_ARG) ? { skill: +DRIVER_ARG.split(',')[0], pace: +DRIVER_ARG.split(',')[1] } : (console.error(`--driver=${DRIVER_ARG}: default | ${Object.keys(PRESETS).join(' | ')} | <skill>,<pace>`), process.exit(2))
 const DRV = DRIVER ? driverOf(DRIVER) : null
-const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', '1045,700')   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
-const NEEDS = has('needs'), JOBS = has('jobs')   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
+const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', PLAYTEST ? '960,600' : '1045,700')   // playtest: 960 px frames at scale 1   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
+// --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
+// package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
+const PLAYTEST = has('playtest')
+const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
+const OUT = resolve(arg('out', PLAYTEST ? join(ROOT, 'wip', 'playtest', stamp) : join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
 const BIN = arg('chrome', CHROME)
 if (!existsSync(BIN)) { console.error(`no Chrome at ${BIN}: pass --chrome=<path to chrome(.exe)>`); process.exit(1) }
 const WIN = process.platform === 'win32'
@@ -126,11 +131,13 @@ const PAGE = (seed) => String.raw`(async () => {
   const { DAY_PARAMS } = await import('/src/day-params.js')
   const { exitFreecam } = await import('/src/camera.js')
   const { SKY_CYCLE, nightWeight } = await import('/src/sky.js')
-  const SEED = ${seed}, PACE = ${PACE}, DRIVER = ${JSON.stringify(DRIVER)}, NEEDS = ${NEEDS}, JOBS = ${JOBS}
+  const SEED = ${seed}, PACE = ${PACE}, DRIVER = ${JSON.stringify(DRIVER)}, NEEDS = ${NEEDS}, JOBS = ${JOBS}, PT = ${PLAYTEST}
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
   const road = () => window.__roadSys()
-  const A = window.__ap = { q: [], logs: [], out: [], sur: [], mode: 'seat', ended: false, tows: 0, reseats: 0, k: 0, lastAp: null }
+  const A = window.__ap = { q: [], logs: [], out: [], sur: [], hk: [], mode: 'seat', ended: false, tows: 0, reseats: 0, k: 0, lastAp: null }
+  // FEAT-400 (--playtest): what a chore had to know that the screen did not show (test/lib/playtest.mjs); off otherwise
+  const hk = (what, why) => { if (PT) A.hk.push({ t: Date.now(), what, why }) }
 
   // The baseline driver: the Driving AI's route and input path, its autopilot rebuilt with the default profile's budgets ×
   // PACE. 24 m/s, 0.42 and 0.38 are createAutopilot's own defaults (src/autopilot.js); the profile (good, careful) scales them.
@@ -254,7 +261,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
-  const seatAt = async q => { const s = window.__towSeat(q); await window.__teleport(s.x, s.z, s.heading); await wait(1500) }
+  const seatAt = async q => { hk('where the nearest ' + q.type + ' is, and the drive there', 'the Driving AI has no destination, so the truck is seated at it (travel-free); a player reads the map and drives'); const s = window.__towSeat(q); await window.__teleport(s.x, s.z, s.heading); await wait(1500) }
   const halt = async () => { await window.__teleport(vs.position.x, vs.position.z, heading()); await wait(1500) }   // a re-seat on the spot: the speed goes
   // Space until the UI that parking opens is up (a teleport seats the brake latched: one press lets go, the next parks).
   const park = async ok => { for (let i = 0; i < 3 && !ok(); i++) { if (vs.parked && i) { await tap(' ', 'Space'); await wait(500) } if (!vs.parked) await tap(' ', 'Space'); if (await cu(ok, 3000)) break } return ok() }
@@ -326,6 +333,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const chSleep = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
+    hk('a spot to sleep', 'the truck is seated 9 m off the nearest road; the camp hunt is not driven')
     const t = nr.tangent ?? { x: 0, z: -1 }, l = Math.hypot(t.x, t.z) || 1
     await window.__teleport(nr.point.x + t.z / l * 9, nr.point.z - t.x / l * 9, Math.atan2(-t.x, -t.z)); await wait(1500)
     // Z is a TOGGLE and only answers while the tent shows (#camp-row, the 10 Hz poll; hidden under a job card, at a POI). So wait for the
@@ -349,6 +357,10 @@ const PAGE = (seed) => String.raw`(async () => {
   }
   const chore = async kind => {
     const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
+    // FEAT-400: the harness reads the meal clock and the energy as numbers; a player has only what the HUD says
+    const said = document.body.innerText
+    if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 1 h left); the screen named no hunger')
+    if (kind === 'sleep' && !/sleepy|tired|exhausted/i.test(said)) hk('that sleep was due', 'the harness read the energy (3 h or less); the screen named no tiredness')
     let why = null
     const pose = A.job ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
     try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep }[kind]() } catch (e) { why = 'threw: ' + e.message }
@@ -582,8 +594,8 @@ const PAGE = (seed) => String.raw`(async () => {
       hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, prog: x.prog, ev: x.ev, top: x.top })),   // t: the hitch's own wall time
       heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
       tris: ri?.triangles, calls: ri?.calls }
-    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, jb: A.jb, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
-    A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []; A.jb = []
+    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, jb: A.jb, hk: A.hk, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
+    A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []; A.jb = []; A.hk = []
     return o
   }
   // Recorder 7: the freecam 30 m behind the place along the truck's heading there and 12 m up, looking at it; unlook() gives
@@ -623,10 +635,349 @@ function artboard (dir, seed, events) {
     + `<h2>1. World ${seed}</h2>\n<div class="board small">\n${shots.map(fig).join('\n')}\n</div>\n<dive-q id="w${seed}" options="nothing wrong | worth a ticket"></dive-q>\n\n<script src="/dive.js"></script>\n`)
 }
 
+// ── FEAT-400: the playtest ─────────────────────────────────────────────────────────────────────────────────────────────
+// A new player's first hour through the game's own UI: the title screen, New game, the whole tutorial, then free roam with
+// needs and jobs (the chores above). At each step the harness reads the screen (window.__pt.read(): every visible string,
+// the dialogue card and the keys it names, the ringed controls, the buttons, the prompts) and test/lib/playtest.mjs decide()
+// picks the action from that alone. A key pressed that no keycap on screen names, and anything a step had to know that the
+// screen did not show, is a `hiddenKnowledge` line; a move the harness cannot make as a player (into a parking box, onto a
+// campsite, back onto the line) is an `assist` line. Nothing runs per frame: the screen is read twice a second by the harness,
+// a frame is a screenshot on demand, and the sounds are tagged once, as each one starts.
+
+// Before the page's own scripts: name each recorded take as it decodes and log it as it starts (the readers cannot hear).
+// Synthesized voices (engine, tires, wind, the phone's ring, the stinger) have no buffer and are not named; the ring is
+// read off its card instead.
+const PT_PRE = `(() => {
+  const names = new WeakMap(), S = window.__ptSounds = []
+  const ab = Response.prototype.arrayBuffer
+  Response.prototype.arrayBuffer = async function () { const b = await ab.call(this); const m = /audio\\/(.+?)\\.(flac|ogg|mp3|wav)/.exec(this.url); if (m) names.set(b, m[1]); return b }
+  const dec = BaseAudioContext.prototype.decodeAudioData
+  BaseAudioContext.prototype.decodeAudioData = function (b, ...r) { const n = names.get(b), p = dec.call(this, b, ...r); if (n) p.then(x => names.set(x, n), () => {}); return p }
+  const st = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function (...a) { const n = this.buffer && names.get(this.buffer); if (n && S.length < 500) S.push(n); return st.apply(this, a) }
+})()`
+
+const PT_PAGE = () => String.raw`(async () => {
+  if (window.__pt) return true
+  ${visibleBlocks.toString()}
+  const { createAutopilot, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
+  const { RANGER_PARAMS: P } = await import('/data/ranger.js')
+  const { bakeRoute } = await import('/src/gps.js')
+  const wait = ms => new Promise(r => setTimeout(r, ms))
+  const vis = e => !!e && e.checkVisibility({ opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true })
+  const byId = id => document.getElementById(id), shown = id => vis(byId(id))
+  const tx = e => visibleBlocks(e, vis).join(' ')
+  const pt = window.__pt = { dmg: [], lastCard: '', line: null }
+  let els = []
+  const reg = e => (els.push(e), els.length - 1)
+  // damage and the tow, as the run log writes them (a frame each)
+  const RL = window.__runLog
+  if (RL) { const e0 = RL.event; RL.event = function (type, data) { if (['crash', 'puncture', 'tire', 'lifeLost', 'tow'].includes(type)) pt.dmg.push(type); return e0.call(this, type, data) } }
+  const CTRL = 'button, input, [data-act], [data-tab], .ml-row, .sv-line, .inv-slot, .ds-part, .ds-row, .hud-icon, .ds-pbtn'
+  const SCREENS = ['inv-screen', 'dmg-screen', 'svc-screen', 'camp-panel', 'mission-panel', 'recovery-card', 'pause-menu']
+  const TOASTS = ['spawn-toast', 'ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint', 'hint-toast']
+  pt.read = () => {
+    els = []
+    const S = {}, v = window.__vs, ap = window.__ap
+    S.loading = shown('boot-loading') || shown('load-caption')
+    S.title = shown('mm-root') ? 'root' : shown('mm-setup-panel') ? 'setup' : null
+    S.strings = visibleBlocks(document.body, vis).slice(0, 250)
+    S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e)).slice(0, 150)
+      .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null) }))
+    S.tutCard = shown('tut-card') ? [...byId('tut-card').querySelectorAll('button')].filter(vis).map(e => ({ i: reg(e), text: tx(e) })) : null
+    const dp = byId('dialogue-panel')
+    if (vis(dp)) {
+      const t = byId('dlg-text'), words = [...t.querySelectorAll('span')].filter(w => !w.children.length)
+      S.dlg = { speaker: byId('dlg-speaker').textContent, text: tx(t), typed: words.every(w => w.style.visibility !== 'hidden'), waits: dp.classList.contains('dlg-waits'),
+        any: /press any key/.test(byId('dlg-more')?.textContent ?? ''), keys: [...t.querySelectorAll('.dlg-key')].filter(vis).map(tx).filter(Boolean) }
+      if (S.dlg.typed) pt.lastCard = S.dlg.text
+    } else S.dlg = null
+    S.rings = [...document.querySelectorAll('.tut-hi')].filter(vis).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.id || '').slice(0, 60),
+      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+    S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
+    S.screens = SCREENS.filter(shown)
+    S.menus = window.__openMenus?.() ?? []
+    S.prompt = shown('poi-prompt') ? tx(byId('poi-prompt')) : null
+    S.toast = TOASTS.filter(shown).map(id => tx(byId(id))).filter(Boolean).join(' | ') || null
+    S.pump = !!byId('pump-display')?.classList.contains('on')
+    S.offer = shown('mission-panel') && window.__mission?.()?.state === 'offer'
+    const tut = window.__tutorial?.()
+    S.tut = tut ? { phase: tut.phase, stop: tut.stop } : null   // read only to know the hour has reached free roam, and the camp hunt
+    S.gps = !!window.__gps?.()
+    S.quest = !!window.__questMark?.()?.onScreen
+    S.campRow = byId('camp-row')?.style.display === 'flex'
+    S.v = v ? Math.hypot(v.velocity.x, v.velocity.z) : 0; S.parked = !!v?.parked
+    S.clock = document.querySelector('#run-hud .rh-clock')?.textContent ?? null
+    S.lastCard = pt.lastCard
+    S.dmg = pt.dmg.splice(0)
+    S.sounds = (window.__ptSounds ?? []).splice(0)
+    S.driver = pt.line ? 'the AI driving the GPS line' : ap ? (ap.mode === 'drive' ? 'the AI driving (no destination)' : ap.mode === 'chore' ? 'a chore' : ap.mode)
+      : S.parked ? 'parked' : S.v > 0.5 ? 'rolling' : 'stopped'
+    S.marks = { loading: S.loading ? 'loading' : '', title: S.title ?? '', dlg: S.dlg?.typed ? S.dlg.speaker + ': ' + S.dlg.text : '', menus: S.menus.join(), screens: S.screens.join(),
+      prompt: S.prompt ?? '', toast: S.toast ?? '' }
+    S.sig = [S.marks.dlg, S.marks.screens, S.marks.menus, S.rings.map(r => r.text + r.on).join(), S.prompt, S.parked, S.title, !!S.tutCard].join('|')
+    return S
+  }
+  pt.saveLog = async () => { const L = window.__runLog; let text = null; const s0 = L.save; L.save = (n, t) => { text = t }; try { await L.saveNow(false) } finally { L.save = s0 } return text }
+  pt.click = i => { const e = els[i]; if (!e?.isConnected) return false; e.click(); return true }
+  // A slider stepped as a drag would, until the card's words show (the sleep alarm: "reads wake 6 am"); up first, then down.
+  pt.slide = async (i, target) => {
+    const e = els[i]; if (!e) return false
+    const box = e.closest('#camp-panel, #svc-screen, #inv-screen') ?? document.body, ok = () => !target || tx(box).includes(target)
+    const st = +e.step || 1, lo = +e.min || 0, hi = +e.max || 100
+    for (const dir of [1, -1]) for (let k = 0; k < (hi - lo) / st + 1 && !ok(); k++) {
+      const nv = +e.value + dir * st; if (nv > hi || nv < lo) break
+      e.value = String(nv); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); await wait(60)
+    }
+    return ok()
+  }
+  pt.ringRowOn = () => [...document.querySelectorAll('.ml-row.tut-hi')].some(e => e.classList.contains('on'))
+  // The GPS line, driven by the game's Driving AI as a one-edge route (its own route picker has no destination).
+  const AD = () => window.__autoDrive
+  const install = () => {
+    const ad = AD(); if (ad._start.__pt) return
+    const s0 = ad._start
+    const f = function () {
+      s0.call(this)
+      if (!pt.line || !this._ap) return
+      const q = window.__vs.quaternion, p = window.__vs.position
+      this._route = makeRoute([{ points: pt.line }], () => 0.5, { x: p.x, z: p.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } })
+      this._ap = createAutopilot({ car: P, route: this._route, flat: this._h.flat, seed: 7 })
+      this._ap.locate(p)
+    }
+    f.__pt = true; ad._start = f
+  }
+  const end = () => pt.line?.[pt.line.length - 1]
+  const dEnd = () => { const e = end(), p = window.__vs.position; return e ? Math.hypot(e.x - p.x, e.z - p.z) : Infinity }
+  pt.lineDrive = () => {
+    const g = window.__gps?.(); if (!g?.segments) return { ok: false, why: 'no line' }
+    const r = bakeRoute(g.segments); if (!r || r.n < 2) return { ok: false, why: 'the line is too short' }
+    pt.line = Array.from({ length: r.n }, (_, i) => ({ x: r.px[i], y: r.py[i], z: r.pz[i] })); pt.lineSrc = g
+    if (dEnd() < 40) { pt.line = null; return { ok: false, why: 'already at the line\'s end' } }
+    install(); const ad = AD(); if (ad.on) ad.setOn(false)
+    ad.setOn(true)
+    if (!ad.on) pt.line = null
+    return { ok: ad.on, why: ad.status, len: Math.round(r.length) }
+  }
+  pt.lineStop = () => { pt.line = null; if (AD()?.on) AD().setOn(false) }
+  pt.lineState = () => pt.line && { on: AD().on, status: AD().status, toEnd: Math.round(dEnd()), same: window.__gps?.() === pt.lineSrc }
+  // Assists: the moves a player makes that the Driving AI cannot (each one is logged by the harness).
+  const tp = async (x, z, h) => { await window.__teleport(x, z, h); await wait(1500) }
+  const near = (list, x, z) => list.reduce((b, q) => !b || Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b, null)
+  pt.seatPlace = async () => {   // into the marked spot of the place the line ends at (or the truck is at)
+    const p = end() ?? window.__vs.position, q = near(window.__poi().list().filter(q => q.park && !q.hidden), p.x, p.z)
+    if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 120) return null
+    pt.lineStop(); const s = window.__towSeat(q); await tp(s.x, s.z, s.heading); return q.type
+  }
+  pt.reseatLine = async () => {   // back onto the line, 40 m on from its nearest point
+    const L = pt.line, p = window.__vs.position; if (!L) return false
+    let k = 0; L.forEach((q, i) => { if (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(L[k].x - p.x, L[k].z - p.z)) k = i })
+    let s = 0, j = k; while (j < L.length - 2 && s < 40) { s += Math.hypot(L[j + 1].x - L[j].x, L[j + 1].z - L[j].z); j++ }
+    const a = L[j], b = L[Math.min(L.length - 1, j + 1)]
+    const keep = L; pt.lineStop(); await tp(a.x, a.z, Math.atan2(-(b.x - a.x), -(b.z - a.z))); pt.line = keep
+    install(); AD().setOn(true); return AD().on
+  }
+  pt.toPump = async () => {   // onto the nearest pump lane (the tow's own seat for a pump)
+    const p = window.__vs.position, q = near(window.__poi().list().filter(q => q.pumpZones?.length && !q.hidden), p.x, p.z)
+    if (!q) return false; const s = window.__towSeat(q); await tp(s.x, s.z, s.heading); return true
+  }
+  pt.toQuest = async () => {   // 3 m out from the marked thing toward the road, nose on it
+    const k = window.__tutorial?.()?.pack; if (!k) return false
+    const nr = window.__roadSys().queryNearest(k.x, k.z, 200), r = nr?.point ?? { x: k.x + 10, z: k.z }
+    const h = Math.atan2(r.x - k.x, r.z - k.z); await tp(k.x + 3 * Math.sin(h), k.z + 3 * Math.cos(h), h); return true
+  }
+  pt.toCampsite = async () => {   // a flat site in the camping area, graded as the camp's own prompt grades it (camp.js evaluate)
+    const C = window.__campSys(), R = window.__roadSys(), d = window.__tutorial?.()?.camp ?? window.__vs.position
+    for (let r = 0; r <= 300; r += 12) for (let a = 0; a < 6.28; a += r ? 12 / r : 7) {
+      const nr = R.queryNearest(d.x + r * Math.cos(a), d.z + r * Math.sin(a), 30); if (!nr?.point) continue
+      const g = C.evaluate(nr.point.x, nr.point.z)
+      if (!(g.inZone && g.withinTether && g.flat && g.pad)) continue
+      await tp(nr.point.x, nr.point.z, Math.atan2(-nr.tangent.x, -nr.tangent.z))
+      const v = window.__vs.position, h = C.evaluate(v.x, v.z)
+      if (h.inZone && h.withinTether && h.flat && h.pad) return true
+    }
+    return false
+  }
+  return true
+})()`
+
+// One playtest per world: its package folder, its timeline, its frames. attach() binds a boot's CDP client.
+function ptSession (out) {
+  mkdirSync(join(out, 'frames'), { recursive: true }); mkdirSync(join(out, '_withheld'), { recursive: true })
+  writeFileSync(join(out, 'store.md'), 'A game where you drive a truck around.\n')
+  const tl = createTimeline({ write: l => appendFileSync(join(out, 'timeline.jsonl'), l + '\n') })
+  const tally = { hiddenKnowledge: 0, assists: 0, stuckS: 0, tutorialS: null }
+  let client = null, js = null, prev = null, lastFrame = 0, loadAt = null, widthOk = null
+  const hkSeen = new Set()
+  const shot = async (why, S, extra = {}) => {
+    const f = tl.frameName()
+    try {
+      const { result } = await client.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 70 })
+      const buf = Buffer.from(result.data, 'base64'); writeFileSync(join(out, f), buf)
+      if (widthOk === null) {   // the JPEG's width, from its SOF marker: the package promises 960 px
+        for (let i = 2; i < buf.length - 9; i++) if (buf[i] === 0xff && (buf[i + 1] === 0xc0 || buf[i + 1] === 0xc2)) { widthOk = buf.readUInt16BE(i + 7); break }
+        if (widthOk !== 960) console.log(`   playtest: frames are ${widthOk} px wide, not 960 (pass --window=960,600)`)
+      }
+    } catch (e) { extra.shotFailed = String(e.message).slice(0, 120) }
+    lastFrame = Date.now()
+    tl.line({ ev: 'frame', frame: f, why, ...extra }, S ?? prev)
+  }
+  return {
+    tl, tally,
+    attach (c, j) { client = c; js = j; prev = null },
+    // Each read: the sounds onto the timeline, the load span, and a frame when the screen changed or 15 s went by.
+    async observe (S) {
+      if (S.sounds?.length) tl.sound(S.sounds)
+      if (S.marks.dlg && S.marks.dlg !== prev?.marks.dlg && /Ring ring ring/.test(S.dlg.text)) tl.sound(['phone ring (synthesized)'])
+      if (S.loading && loadAt === null) loadAt = Date.now()
+      if (!S.loading && loadAt !== null) { tl.line({ ev: 'span', span: 'load', s: +((Date.now() - loadAt) / 1000).toFixed(1) }, S); loadAt = null }
+      const why = S.dmg?.length ? 'damage: ' + S.dmg.join(', ') : frameWhy(prev?.marks, S.marks) ?? (Date.now() - lastFrame >= 15000 ? 'every 15 s' : null)
+      prev = S
+      if (why) await shot(why, S)
+    },
+    async input (a, S) { tl.input(inWords(a)); tl.line({ ev: 'input', why: a.why }, S ?? prev) },
+    async hidden (what, why, S) {   // once per what: a finding, not a counter
+      if (hkSeen.has(what)) return; hkSeen.add(what); tally.hiddenKnowledge++
+      await shot('hiddenKnowledge', S, { ev: 'hiddenKnowledge', what, need: why })
+    },
+    async assist (what, why, S) { tally.assists++; tl.input(`(harness) ${what}`); tl.line({ ev: 'assist', what, why }, S ?? prev) },
+    span (kind, s, S) { tl.line({ ev: 'span', span: kind, s: +s.toFixed(1) }, S ?? prev) },
+  }
+}
+
+const readMs = t => Math.min(8000, Math.max(1500, 250 * (t ?? '').split(/\s+/).length))   // a reader at ~240 words a minute
+/** The title screen to free roam, through the UI. Returns 'free', or 'time' when the run's time ran out first. */
+async function ptTutorial (client, ctl, pt, end) {
+  const { js } = ctl
+  const press = async (label, ms = 120) => {
+    const k = keyOf(label === 'Escape' ? 'Esc' : label) ?? keyOf('Enter')
+    await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+    await sleep(ms); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+  }
+  // A key the screen never showed is hidden knowledge (Enter on a card that says "press any key" is not).
+  const named = (label, S) => (S.keycaps ?? []).some(k => k.toLowerCase() === label.toLowerCase()) || (S.dlg?.keys ?? []).includes(label) || (label === 'Enter' && S.dlg?.any)
+  const keyFor = async (label, S, ms, what) => { if (!named(label, S)) await pt.hidden(what ?? `the ${label} key`, `pressed ${label}; no keycap on screen names it`, S); await press(label, ms) }
+  const tried = new Map()
+  let sig = '', since = Date.now(), stuckAt = null, escTried = false, drive = null, skips = 0, freeAt = null
+  const t0 = Date.now()
+  await js('window.__pt.lineStop()')
+  while (Date.now() < end) {
+    await sleep(500)
+    const S = await js('window.__pt.read()')
+    await pt.observe(S)
+    if (drive) {   // on the line: stop for any card or screen, or the place's prompt; help the AI when it gives up
+      const L = await js('window.__pt.lineState()')
+      const stop = S.dlg || S.tutCard || S.screens.length || S.menus.length || (S.prompt && /\bpark\b/i.test(S.prompt)) || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
+      if (!stop && L.on && Date.now() - drive.t0 < 8 * 60000) continue
+      if (!stop && (!L.on || Date.now() - drive.t0 >= 8 * 60000)) {
+        const at = L.on ? `still ${L.toEnd} m out after 8 min` : `the AI stopped (${L.status}) ${L.toEnd} m from the line's end`
+        if (L.toEnd < 60 || drive.reseats >= 3 || L.on) {
+          const place = await js('window.__pt.seatPlace()')
+          if (place) await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S)
+        } else if (await js('window.__pt.reseatLine()')) { drive.reseats++; await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
+      }
+      await js('window.__pt.lineStop()'); pt.span('drive', (Date.now() - drive.t0) / 1000, S); drive = null
+      continue
+    }
+    if (S.sig !== sig) {
+      if (stuckAt) { const s = (Date.now() - stuckAt) / 1000; pt.tally.stuckS += s; pt.span('stuck', s, S) }
+      sig = S.sig; since = Date.now(); stuckAt = null; escTried = false
+    }
+    const a = decide(S, tried.get(sig) ?? new Set())
+    if (a.do === 'wait') continue
+    if (a.do !== 'free') freeAt = null
+    else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) { pt.tally.tutorialS = Math.round((Date.now() - t0) / 1000); return 'free' }   // free roam, settled (no card for 4 s)
+    if (a.do === 'free') continue
+    if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
+    if (a.do === 'stuck') {
+      stuckAt ??= Date.now()
+      const s = (Date.now() - stuckAt) / 1000
+      if (s > 20) await pt.hidden(`what to do: ${(S.dlg?.text ?? S.prompt ?? S.strings.slice(-3).join(' / ')).slice(0, 120)}`, `${a.why}; ${Math.round(s)} s with nothing to act on`, S)
+      if (s > 30 && !escTried) { escTried = true; await keyFor('Esc', S, 120, 'Esc backs out'); await pt.input({ do: 'key', label: 'Esc', why: 'stuck: back out' }, S) }
+      // The way out a player has: the skip prompt ("hold M to skip tutorial"), held twice for its "are you sure".
+      if (s > 120 || Date.now() - t0 > 35 * 60000) {
+        if (skips++ > 3) return 'stuck'
+        const sees = S.strings.some(x => /hold M.* to skip/i.test(x))
+        if (!sees) await pt.hidden('that holding M skips the tutorial', 'no skip prompt on screen', S)
+        for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
+        await pt.input({ do: 'hold', label: 'M', why: 'stuck in the tutorial: skipped it' }, S)
+        stuckAt = Date.now()
+      }
+      continue
+    }
+    if (!tried.has(sig)) tried.set(sig, new Set())
+    tried.get(sig).add(a.key ?? `${a.do}:${a.label ?? ''}`)
+    // Do it.
+    if (a.do === 'click') { if (!await js(`window.__pt.click(${a.i})`)) continue }
+    else if (a.do === 'key') await keyFor(a.label, S)
+    else if (a.do === 'hold') {   // held until the screen answers (the card turns, the prompt goes), at most 6 s; M is the skip's 1.3 s
+      if (!named(a.label, S)) await pt.hidden(`the ${a.label} key`, `held ${a.label}; no keycap on screen names it`, S)
+      const k = keyOf(a.label), look = 'document.getElementById("dlg-text")?.textContent + "|" + document.getElementById("dialogue-panel")?.style.display + "|" + (window.__vs?.ignition?.state ?? "")'
+      const s0 = await js(look)
+      await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+      for (let t = 0; t < (/^m$/i.test(a.label) ? 1300 : 6000); t += 250) { await sleep(250); if (!/^m$/i.test(a.label) && await js(look) !== s0) break }
+      await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+    }
+    else if (a.do === 'walk') {
+      for (let k = 0; k < 40 && !await js('window.__pt.ringRowOn()'); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
+    } else if (a.do === 'slide') { if (!await js(`window.__pt.slide(${a.i}, ${JSON.stringify(a.target)})`)) a.why += ' (the target never showed)' }
+    else if (a.do === 'fill') {   // hold F until the pump's face stops changing for 3 s (it stops at full, or when the money runs out)
+      if (!named('F', S)) await pt.hidden('the F key fills the tank', 'held F at the pump; no keycap on screen names it', S)
+      const k = keyOf('F')
+      await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+      let face = '', still = 0
+      for (let i = 0; i < 120 && still < 6; i++) { await sleep(500); const f = await js('document.getElementById("pump-display")?.textContent ?? ""'); still = f === face ? still + 1 : 0; face = f }
+      await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+    } else if (a.do === 'park') {   // a full stop and a fresh pull of the handbrake (a latched brake from a seat is no pull): the smoke's park()
+      if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(500) }
+      const speed = () => js('window.__vs.velocity.length()')
+      if (await speed() > 1.2) {   // S brakes to a crawl, then Space latches (held on a slope a locked rear axle slides)
+        if (!named('S', S)) await pt.hidden('the S key brakes', 'braked with S; no keycap on screen names it', S)
+        const k = keyOf('S'); await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+        for (let t = 0; t < 15000 && await speed() > 1.2; t += 200) await sleep(200)
+        await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+      }
+      if (!named('Space', S)) await pt.hidden('Space is the handbrake', 'set the handbrake with Space; no keycap on screen names it', S)
+      const sp = keyOf('Space'); await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
+      for (let t = 0; t < 30000 && await speed() > 0.5; t += 250) await sleep(250)
+      await sleep(250); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
+      if (!await js('!!window.__vs.parked')) await press('Space')
+    } else if (a.do === 'drive') {
+      if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }
+      const r = await js('window.__pt.lineDrive()')
+      if (!r.ok) { a.why += ` (not driven: ${r.why})`; await pt.input(a, S); continue }
+      drive = { t0: Date.now(), reseats: 0 }
+      await pt.assist('drove along the GPS line (the game\'s Driving AI)', 'the line on the road says where to go; the harness does not steer by hand', S)
+      continue
+    } else if (a.do === 'assist') {
+      if (a.what === 'quest') { if (await js('window.__pt.toQuest()')) await pt.assist('drove up to the marked pack', 'the quest mark shows it; the Driving AI only follows roads', S) }
+      else if (a.what === 'pump') { if (await js('window.__pt.toPump()')) await pt.assist('pulled up at a pump', 'the card says to; the Driving AI cannot steer into a pump lane', S) }
+      else if (await js('window.__pt.toCampsite()')) {
+        await pt.hidden('where a flat campsite is', 'the vibe bar grades only the spot the truck is on; the harness searched the camping area', S)
+        await pt.assist('drove to a flat campsite', 'the camp hunt is not driven', S)
+        await sleep(800); await keyFor('Space', S, 120, 'Space is the handbrake'); await pt.input({ do: 'park', why: 'the card: then park and make camp' }, S)
+      }
+      continue
+    }
+    await pt.input(a, S)
+    await sleep(600)   // the game's answer, before the next read
+  }
+  return 'time'
+}
+
+// Free roam under --playtest: the screen read twice a second (frames, sounds, spans) while the page's chores play.
+async function ptIdle (js, pt, ms) { const t = Date.now() + ms; while (Date.now() < t) { await sleep(500); try { await pt.observe(await js('window.__pt.read()')) } catch {} } }
+const CHORE_WORDS = { fuel: 'went to the nearest pump [travel-free], parked, held F until it stopped, released the handbrake to pay',
+  eat: 'ate from the bag (Tab, a slot, use), buying food at the nearest store first if there was none [travel-free]',
+  sleep: 'pulled off the road [travel-free], pressed Z, parked, slept 8 h in the truck' }
+const jobWords = j => j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took the best pay per km)`
+  : j.k === 'done' ? `delivered it: rank ${j.grade}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`
+
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function world (seed, seconds) {
-  const dir = join(OUT, String(seed))
+  const dir = PLAYTEST ? join(OUT, '_withheld', 'autoplay') : join(OUT, String(seed))   // FEAT-400: the autoplay's own files are held back from the readers
   for (const d of ['captures', 'shots', 'trails']) mkdirSync(join(dir, d), { recursive: true })
+  const pt = PLAYTEST ? ptSession(OUT) : null
   // Windows has no load average (node reports 0): null there, and the summary lists it under `off`.
   const meta = { seed, startedAt: new Date().toISOString(), platform: process.platform, others: machine().harness, load: WIN ? null : +(loadavg()[0] / cpus().length).toFixed(2), pace: PACE, hitchMs: HITCH, window: WINDOW, ...build }
   meta.solo = meta.others === null ? null : meta.others === 0
@@ -664,22 +1015,38 @@ async function world (seed, seconds) {
     let why = 'time'
     try {
       const cdp = await freePort()
-      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed'), windowSize: WINDOW, extraArgs: ['--force-device-scale-factor=2', ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
+      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed'), windowSize: WINDOW, extraArgs: [`--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
       chromeCleanup = cleanup
       client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
       const ctl = pageCtl(client); js = ctl.js
       client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text))
       await client.cmd('Inspector.enable')   // its targetCrashed event fails every pending command at once (lib/cdp.mjs)
       await client.cmd('Runtime.enable')
-      await goLive(client, ctl, { port: vite.port, seed, query: `&hitch=${HITCH}` })
-      await skipOpening(ctl)
-      await closeDialogues(ctl)
-      const info = await js(PAGE(seed))
-      if (boots === 1) { meta.region = info.region; meta.plan = info.plan; rec = createRecorders({ mu: info.mu, emit, plan: info.plan }) }
-      console.log(`   boot ${boots}: driving (${info.status})`)
+      let ptTime = false
+      if (PLAYTEST) {   // FEAT-400: the title screen, New game (the seed left blank: random), the tutorial through the UI
+        pt.attach(client, js)
+        await client.cmd('Page.enable')
+        await client.cmd('Page.addScriptToEvaluateOnNewDocument', { source: PT_PRE })
+        await client.cmd('Page.navigate', { url: `http://localhost:${vite.port}/index.html?prof=1&hitch=${HITCH}` })
+        if (!await until(() => js('!!document.getElementById("mm-new") && window.__rsReady === true'), 90000)) throw new Error('the title screen never came up')
+        await js(PT_PAGE())
+        const r = await ptTutorial(client, ctl, pt, end)
+        console.log(`   boot ${boots}: the tutorial ended (${r}) after ${pt.tally.tutorialS ?? '?'} s · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${pt.tl.frames} frames`)
+        ptTime = r === 'time'
+        await js('window.__pt.lineStop()')
+        seed = +(await js('window.__worldCode?.().split("/")[0]')) || seed; meta.seed = seed
+      } else {
+        await goLive(client, ctl, { port: vite.port, seed, query: `&hitch=${HITCH}` })
+        await skipOpening(ctl)
+        await closeDialogues(ctl)
+      }
+      const info = ptTime ? null : await js(PAGE(seed))
+      if (info && boots === 1) { meta.region = info.region; meta.plan = info.plan; rec = createRecorders({ mu: info.mu, emit, plan: info.plan }) }
+      if (info) console.log(`   boot ${boots}: driving (${info.status})`)
       let tows = 0, reseats = 0, tPrev = Date.now(), frozen = false
-      while (Date.now() < end) {
-        await sleep(POLL_MS)
+      if (ptTime) why = 'time (in the tutorial)'
+      while (!ptTime && Date.now() < end) {
+        if (PLAYTEST) await ptIdle(js, pt, POLL_MS); else await sleep(POLL_MS)
         const tDrain = Date.now()
         const d = await js('window.__ap.drain()')
         const m = machine()   // this poll's machine context
@@ -689,6 +1056,11 @@ async function world (seed, seconds) {
         for (const c of d.ch ?? []) needsRec.chore(c)
         for (const k of d.bl ?? []) needsRec.noteBlocked(k)
         for (const j of d.jb ?? []) { const { k, ...x } = j; if (k === 'read') jobsRec.read(x.found, x.takeable); else jobsRec[k === 'take' ? 'take' : k === 'done' ? 'done' : 'fail'](x) }
+        if (PLAYTEST) {   // FEAT-400: the chores and jobs in words, and what they had to know, onto the timeline
+          for (const h of d.hk ?? []) await pt.hidden(h.what, h.why)
+          for (const c of d.ch ?? []) { pt.tl.input(`(harness) ${CHORE_WORDS[c.kind] ?? c.kind}${c.ok ? '' : ` (failed: ${c.why})`}`); pt.tl.line({ ev: 'input', why: `a need came due: ${c.kind}` }) }
+          for (const j of d.jb ?? []) if (j.k !== 'read') { pt.tl.input(`(harness) ${jobWords(j)}`); pt.tl.line({ ev: 'input', why: 'jobs' }) }
+        }
         rec.feed(d.s, lines)   // samples and run-log lines in the order they happened (§4.1)
         for (const s of d.s) if (watch(s.t, s.rs)) frozen = true
         // FEAT-393: each closed stretch is priced by par from the route's own points (the page keeps them; null = the route changed since)
@@ -751,7 +1123,7 @@ async function world (seed, seconds) {
       writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), capture: null })
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
-    try { const text = await js('window.__ap?.saveLog()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
+    try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
     console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
     try { client?.close() } catch {}
     cleanup(); chromeCleanup = null
@@ -768,6 +1140,7 @@ async function world (seed, seconds) {
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
       cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
+  if (PLAYTEST) { sum.playtest = { ...pt.tally, frames: pt.tl.frames }; pt.tl.line({ ev: 'end', ...sum.playtest }); console.log(`playtest → ${OUT}: ${pt.tl.frames} frames · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · tutorial ${pt.tally.tutorialS ?? 'not finished'} s · stuck ${Math.round(pt.tally.stuckS)} s`) }
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
   artboard(dir, seed, evLines)
   console.log(`   pace (share of driving time held by): ${Object.entries(r.pace ?? {}).map(([k, v]) => `${k} ${v} %`).join(' · ')} · surprises ${r.surprises.unfair} unfair of ${r.surprises.assessed}, worst ${r.surprises.worstG} g`)
@@ -785,5 +1158,6 @@ while (Date.now() < tEnd - 120000) {
   first = false
   // a world that throws outside its boots (a full disk, say) is reported, and the night goes on with the next one
   try { await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)) } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
+  if (PLAYTEST) break   // one run
 }
 process.exit(0)

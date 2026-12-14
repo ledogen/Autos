@@ -59,7 +59,7 @@ export const CONFIRM = ['use', 'action', 'pick-do', 'towGo', 'accept', 'continue
 
 /**
  * The next thing to do, from one screen snapshot S (test/autoplay.mjs PT_PAGE read()). Returns { do, …, why } where do is
- * wait | click | key | hold | slide | park | drive | assist | free | stuck. `tried` is the set of action keys already done
+ * wait | click | key | hold | walk | slide | fill | park | drive | assist | free | stuck. `tried` is the set of action keys already done
  * on this same screen (the caller keys it by S.sig): a candidate already tried is skipped, so a press that did nothing
  * leads to the next one, and to 'stuck' when none is left. Nothing here reads game state the screen does not show,
  * except the few named in `why` (the tutorial's phase, to know the hour has reached free roam).
@@ -74,30 +74,35 @@ export function decide (S, tried = new Set()) {
   if (d && !d.waits) return { do: 'key', label: 'Enter', why: d.any ? 'the card says press any key' : 'turn the card' }
   // A card that waits for an action, or a screen with a ringed control: the ring first (the lesson's own control), then
   // the keys the card names, then the buttons it names, then a screen's confirm.
-  const c = []
+  const c = [], text = d?.text ?? ''
+  if (d && S.quest) c.push({ do: 'assist', what: 'quest' })   // "park next to it": the marked thing first
+  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
-    if (r.range) { const target = slideTarget(d?.text ?? S.lastCard); c.push({ do: 'slide', i: r.i, text: r.text, target }) }
+    if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
+    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
-    const plan = keyPlan(d.text, d.keys ?? [])
     const rowRing = (S.rings ?? []).some(r => r.row && !r.on)
-    for (const k of plan) {
-      if (k.key && /^[↑↓]$/.test(k.label) && rowRing) continue   // the arrows walk to the ringed row: its click is above
+    for (const k of keyPlan(text, d.keys ?? [])) {
+      if (k.key && /^[↑↓]$/.test(k.label) && rowRing) continue   // the arrows walk to the ringed row: that is the walk above
       if (k.key) c.push({ do: k.hold ? 'hold' : 'key', label: k.label })
       else if (/^park$/i.test(k.label)) c.push({ do: 'park' })
     }
   }
-  const said = (d?.text ?? S.lastCard ?? '').toLowerCase()
+  const said = (text || S.lastCard || '').toLowerCase()
   for (const b of S.buttons ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase())) c.push({ do: 'click', i: b.i, text: b.text, named: true })
-  if (/\bstop\b|handbrake|\bpark\b/i.test(d?.text ?? '') && !S.parked) c.push({ do: 'park' })
+  if (S.screens?.includes('recovery-card')) for (const b of S.buttons ?? []) if (/^tow/.test(b.act ?? '')) c.push({ do: 'click', i: b.i, text: b.text })   // the card's choices: a tow
   for (const b of S.buttons ?? []) if (CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
-  if (c.length) return pick(c, tried, d ? 'the card asks for this' : 'the ringed control')
-  // No card asks anything. What the HUD puts up: a park prompt in reach, a pump's hold-and-pay, an offer.
+  const r = pick(c, tried, d ? 'the card asks for this' : 'the ringed or named control')
+  if (r.do !== 'stuck' || d) return r   // a card that waits and nothing left to try is stuck; otherwise the HUD's own asks below
+  // No card asks anything. What the HUD puts up: an offer, a pump's hold-and-pay, a park prompt in reach.
   if (S.offer && S.tut?.phase !== 'free') { const a = (S.buttons ?? []).find(b => b.act === 'accept'); if (a) return pick([{ do: 'click', i: a.i, text: a.text }], tried, 'the offer card') }
+  { const m = /\bhold\s+(\S+)\s/i.exec(S.toast ?? ''); if (m && keyOf(m[1])) return pick([{ do: 'hold', label: m[1] }], tried, 'the prompt: ' + S.toast) }   // "hold I to start the truck"
   if (S.pump) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
-  if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt)
+  if (/\bpump\b/i.test(S.lastCard ?? '') && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card said pull up at a pump')
+  if (S.prompt && /\bpark\b/i.test(S.prompt)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt)
   if (S.tut?.phase === 'free') return { do: 'free', why: 'the tutorial is over (free roam)' }
   if (S.screens?.length) return pick([{ do: 'key', label: 'Esc' }], tried, 'a screen is open and nothing on it is asked for: back out')
   if (S.gps) return pick([{ do: 'drive' }], tried, 'the GPS line')
@@ -118,6 +123,7 @@ export function inWords (a) {
   if (a.do === 'key') return a.label === 'Enter' ? 'pressed Enter' : `pressed ${a.label}`
   if (a.do === 'hold') return `held ${a.label}`
   if (a.do === 'fill') return `held ${a.label} until the pump stopped`
+  if (a.do === 'walk') return `pressed ${a.label} until "${a.text}" was picked`
   if (a.do === 'slide') return `slid "${a.text}"${a.target ? ` until it read "${a.target}"` : ''}`
   if (a.do === 'park') return 'stopped and set the handbrake (Space)'
   if (a.do === 'drive') return 'drove along the GPS line'
@@ -190,16 +196,25 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(key.do === 'hold' && key.label === 'I', 'the key card holds I: ' + JSON.stringify(key))
   const wp = { ...base, dlg: { typed: true, waits: true, text: 'There\'s the station. Walk the list to it with ↑ ↓ and drop a waypoint on it: N.', keys: ['↑', '↓', 'N'] }, rings: [{ i: 7, text: 'Gas station', row: true }] }
   const w1 = decide(wp)
-  ok(w1.do === 'click' && w1.i === 7, 'the ringed row first: ' + JSON.stringify(w1))
+  ok(w1.do === 'walk' && w1.label === '↓', 'the ringed row first: ' + JSON.stringify(w1))
   const w2 = decide(wp, new Set([w1.key]))
   ok(w2.do === 'key' && w2.label === 'N', 'then N (the arrows skipped): ' + JSON.stringify(w2))
   ok(decide(wp, new Set([w1.key, w2.key])).do === 'stuck', 'all tried → stuck')
   const sl = decide({ ...base, dlg: { typed: true, waits: true, text: 'Set your alarm for 6 am: pick sleep and slide it until it reads wake 6 am, then sleep.', keys: [] },
     rings: [{ i: 1, text: 'sleep' }, { i: 2, text: '8 h', range: true }], buttons: [{ i: 1, text: 'sleep' }] }, new Set(['click::sleep:']))
   ok(sl.do === 'slide' && sl.target === 'wake 6 am', 'the slider: ' + JSON.stringify(sl))
-  ok(decide({ ...base, dlg: { typed: true, waits: true, text: 'Fill the bar, then park and make camp.', keys: [] }, buttons: [{ i: 9, text: 'make camp' }] }).i === 9, 'a button the card names')
+  ok(decide({ ...base, dlg: { typed: true, waits: true, text: 'Fill the bar, then park and make camp.', keys: [] }, parked: true, buttons: [{ i: 9, text: 'make camp' }] }).i === 9, 'a button the card names')
   ok(decide({ ...base, prompt: 'park Space · park to use the pump', parked: false }).do === 'park', 'the park prompt parks')
+  const flat = decide({ ...base, dlg: { typed: true, waits: true, text: 'That\'s a flat, honey. Pull over, come to a full stop, set the handbrake, and press V to look at it.', keys: ['V'] }, rings: [{ i: 1, text: '', hint: true }, { i: 2, text: 'V' }] })
+  ok(flat.do === 'park', 'the flat: stop first: ' + JSON.stringify(flat))
+  ok(decide({ ...base, dlg: { typed: true, waits: true, text: 'Park next to it and press G', keys: ['Park', 'G'] }, quest: true }).what === 'quest', 'the pack: drive up first')
+  const rec = { ...base, screens: ['recovery-card'], buttons: [{ i: 4, text: 'call it a night', act: 'close' }, { i: 5, text: 'tow to the auto shop', act: 'towShop' }] }
+  ok(decide(rec).i === 5, 'the recovery card: the tow')
+  ok(decide({ ...base, lastCard: 'pull up at a pump and fill her up', tut: { stop: 'pump' }, prompt: 'park Space · park to shop' }).what === 'pump', 'pull up at a pump')
+  // every named control tried and no card: the HUD's own asks still come (the line)
+  ok(decide({ ...base, lastCard: 'then sleep', buttons: [{ i: 1, text: 'sleep' }], gps: true }, new Set(['click::sleep:'])).do === 'drive', 'tried named buttons fall through to the line')
   ok(decide({ ...base, pump: true }).do === 'fill', 'the pump fills')
+  ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
   ok(decide({ ...base }).do === 'stuck', 'nothing → stuck')
