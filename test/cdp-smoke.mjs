@@ -240,6 +240,8 @@ const orbitAt = () => js(`(() => { const q = window.__poi().list().find(q => q.t
 const dAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 // BUG-203: seated on the nearest road along it, then turned round: one of the two faces against any line along that road,
 // so "Wrong way" shows at one of them unless something silences it. Puts the truck back where it stood.
+// BUG-332 (DEC-287 "whenever the player is GOING the wrong way"): a parked truck shows no "Wrong way", so each face is driven
+// off at a crawl (engine cranked, handbrake off, W held) before the alert is read.
 async function wrongWayEitherWay () {
   const v = await car(), h0 = await heading()
   const r = await js(`(v => { const nr = window.__roadSys().queryNearest(v.x, v.z, 200)
@@ -249,7 +251,9 @@ async function wrongWayEitherWay () {
   for (const h of [r.h, r.h + Math.PI]) {
     await js(`window.__seated = false; window.__teleport(${r.x}, ${r.z}, ${h}).then(() => { window.__seated = true })`)
     check(await until(() => js('window.__seated'), 30000, 250), 'the seat on the road never seated')
-    if ((shown = await until(wrongWayUp, 3000))) break
+    await crank(); if (await js('window.__vs.parked')) await tap(' ')
+    await key('w', true); shown = await until(wrongWayUp, 4000); await key('w', false)
+    if (shown) break
   }
   await js(`window.__seated = false; window.__teleport(${v.x}, ${v.z}, ${h0}).then(() => { window.__seated = true })`)
   check(await until(() => js('window.__seated'), 30000, 250), 'the seat back never seated')
