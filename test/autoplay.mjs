@@ -315,7 +315,7 @@ const PAGE = (seed) => String.raw`(async () => {
     for (let k = 0; k < 4 && sat < 8; k++) {
       const b = rows().filter(x => spent + x.price <= econ.money).sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0]
       if (!b) break
-      b.r.click(); await wait(200)
+      b.r.click(); await wait(NP.NEED.shelfMs)   // the row open on the shelf a moment, then the buy
       const st = document.querySelector('#svc-screen .sv-kids [data-act=stow]')
       if (!st) break
       st.click(); await wait(200); sat += b.it.satiety; spent += b.price
@@ -343,9 +343,9 @@ const PAGE = (seed) => String.raw`(async () => {
     for (const d of [0, 1]) { q('[data-act=node][data-id=engine][data-d="' + d + '"]:not(.on)')?.click(); await wait(300) }
     const oil = q('[data-act=oil]:not([disabled])')
     if (!oil) { key('Escape', 'Escape'); return 'no oil change button (the engine row did not open)' }
-    await wait(1500)   // on the shelf a moment, so a frame holds the page
+    await wait(NP.NEED.shelfMs)   // on the shelf a moment, so a frame holds the page
     oil.click(); await wait(500)
-    await wait(1500)   // and the cart
+    await wait(NP.NEED.shelfMs)   // and the cart
     q('[data-act=checkout]')?.click(); await wait(800)
     key('Escape', 'Escape'); await cu(() => !open(), 2000)
     return window.__damage.get('oil') > 0.95 ? null : 'the oil change did not take'

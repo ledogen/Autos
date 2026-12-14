@@ -15,6 +15,7 @@ export const NEED = {
   duskFromH: 19,    // FEAT-400: no job, evening (19:00 to 05:00) and energy at or under duskEnergyH: sleep like a person, until morning
   duskEnergyH: 12,
   serviceOil: 0.8,  // FEAT-400: once, with no job in hand, an oil level under this (1 = new) is taken to the auto shop's Service & parts
+  shelfMs: 1500,    // FEAT-400: on a shelf (the row open) this long before the buy, so a frame (one per 15 s) and the eye can hold it
   wakeH: 6,         // the morning a dusk sleep runs to
 }
 
@@ -142,6 +143,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const ok4 = plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
     plan({ oil: 0.7, money: 5 }) === null && plan({ oil: 0.7, energyH: 2 }) === 'sleep'
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = ok && ok3 && ok4 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
