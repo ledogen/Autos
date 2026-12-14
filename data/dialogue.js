@@ -281,7 +281,7 @@ export const TUT = {
     'tut-handover': [{ speaker: 'Mom', text: `Your uncle Larry left his pack here. I'll give you some spending money if you take it over to him. Also, here's a couple bucks for food.` }],
     // FEAT-395 part 1 (DEC-713, DEC-705): her job's card is up (main.js _openTutJob) — the clock and the rank (the owner's
     // words), then take it; only accept acts (DEC-443), and a decline just opens it again.
-    'tut-offer': [{ speaker: 'Mom', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
+    'tut-joboffer': [{ speaker: 'Mom', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
         text: `If you want to maximize your reward, watch the clock. The rank shows you what kind of tip you'll get. `
         + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
     // …taken: dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's

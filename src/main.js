@@ -5525,7 +5525,7 @@ function _eveningBeats () {
     // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
     // on accept, the details lesson once the run is under way.
     if (stop === 'offer' && vehicleState.parked && missionSystem.state === 'idle' && !dialogueSystem.active && (campSystem.atMoms(vp.x, vp.z) || _inPoiSpot(q))) _openTutJob()
-    if (stop === 'offer' && missionSystem.state === 'offer' && missionSystem.offer?.fixed) _tut('tut-offer')
+    if (stop === 'offer' && missionSystem.state === 'offer' && missionSystem.offer?.fixed) _tut('tut-joboffer')
     if (_tutJobOn()) _tut('tut-abandon')
     if (_tutJobOn() && missionSystem.state === 'running') _tut('tut-details')
     const L = _larry()
