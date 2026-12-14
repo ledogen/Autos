@@ -406,10 +406,11 @@ const PAGE = (seed) => String.raw`(async () => {
     return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && b.offers(q.id, now).some(o => JB.JOB.families.includes(b.spec(o)?.family))) }
   const card = () => { const m = MS(), mi = m.mission, sp = m.offer && window.__cargo().board.spec(m.offer), t = document.getElementById('mp-body').textContent
     const pay = /Pays\s*\$([\d,.]+)\s*[–-]\s*\$([\d,.]+)/.exec(t), num = x => +x.replace(/,/g, '')
-    return { id: m.offer?.id, family: sp?.family, fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
+    return { id: m.offer?.id, family: sp?.family, noDeed: sp?.deeds === 'none', fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
   const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
+  const skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
   const takeJob = async () => {   // → { why, took }
-    const q = nearest(givers())
+    const gs = givers(), pg = JB.pickGiver(gs.map(g => ({ id: g.id, d: Math.hypot(g.x - vs.position.x, g.z - vs.position.z) })), skipGiver, Date.now()), q = pg && gs.find(g => g.id === pg.id)
     if (!q) { A.jb.push({ k: 'read', found: false }); return { why: null } }
     await seatAt(q)
     if (!await park(() => vis('svc-screen') || vis('mp-accept'))) return { why: 'parking at ' + q.type + ' opened no card' }
@@ -420,7 +421,11 @@ const PAGE = (seed) => String.raw`(async () => {
     for (let i = 0; i < n && m.state === 'offer'; i++) { cands.push(card()); document.getElementById('mp-next').click(); await wait(250) }
     const pick = JB.pickJob(cands)
     A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })
-    if (!pick) { await closeCards(); return { why: null } }
+    if (!pick) {   // nothing takeable here: this giver is left alone for a while and the next one is read (not this card every 120 s)
+      skipGiver.set(q.id, Date.now() + JB.JOB.skipGiverS * 1000)
+      if (cands.length && !said.has(q.id)) { said.add(q.id); hk('a job here the harness can take', cands.map(c => (c.fetch ? 'a pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + ' (v1 takes plain deliveries of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km); the giver is skipped') }
+      await closeCards(); return { why: null }
+    }
     for (let i = 0; i <= m.offers.length && m.offer?.id !== pick.id; i++) { document.getElementById('mp-next').click(); await wait(250) }
     const acc = document.getElementById('mp-accept')
     if (m.offer?.id !== pick.id || acc.disabled) { await closeCards(); return { why: 'the pick would not take (' + (acc.disabled ? 'accept disabled' : 'card lost') + ')' } }

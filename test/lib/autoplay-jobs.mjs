@@ -6,18 +6,26 @@
 export const JOB = {
   families: ['delivery'],
   minKm: 0.4,        // a shorter job pays less than the card and the park cost
-  maxKm: 6,          // a longer one risks the deadline and the AI's own trouble rate on the way
+  maxKm: 10,         // a longer one risks the deadline and the AI's own trouble rate on the way (FEAT-400: 6 left Bonnie's 7.05 km job untaken for 16 min)
   retryAfterS: 120,  // wall seconds before the board is read again after a failed take or a card with nothing takeable
+  skipGiverS: 1200,  // FEAT-400: a giver whose offers were all untakeable is left alone this long; the next giver is tried instead
 }
 
 /**
  * The offer to take, or null. cands: [{ idx, id, family, fetch, km, payBase, payMax, parS }] (payBase/payMax null when the card showed none).
- * Rule: takeable (family in the list, not a fetch, km inside the band), then the best base pay per km; the shorter one when pay is unknown.
+ * Rule: takeable (family in the list, not a fetch, km inside the band), the ones that offer a deed first (noDeed: "off the books" earns none;
+ * all of them when none does), then the best base pay per km; the shorter one when pay is unknown.
  */
 export function pickJob (cands, th = JOB) {
-  const ok = cands.filter(c => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm)
+  const all = cands.filter(c => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm)
+  const ok = all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
   const score = c => c.payBase != null ? c.payBase / c.km : -c.km * 1e-3
   return ok.reduce((b, c) => !b || score(c) > score(b) ? c : b, null)
+}
+
+/** The giver to read now: the nearest of `list` ([{ id, d }]) not skipped. `skip` is a Map id → wall ms it is skipped until. */
+export function pickGiver (list, skip, now) {
+  return list.filter(q => !((skip.get(q.id) ?? 0) > now)).reduce((b, q) => !b || q.d < b.d ? q : b, null)
 }
 
 /** The jobs recorder. take() when one is accepted, done() on its result card, fail() on anything else; summary() reads it back.
@@ -58,14 +66,20 @@ export function createJobsRec ({ emit = () => {} } = {}) {
 // ── self-check ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.mjs') && import.meta.url.endsWith('autoplay-jobs.mjs')) {
   const c = (o) => ({ idx: 0, id: 'a', family: 'delivery', fetch: false, km: 2, payBase: 10, payMax: 14, parS: 120, ...o })
-  const best = pickJob([c({ id: 'a' }), c({ id: 'b', km: 1, payBase: 8 }), c({ id: 'c', family: 'haul', km: 1, payBase: 99 }), c({ id: 'd', fetch: true, km: 1, payBase: 99 }), c({ id: 'e', km: 9, payBase: 99 }), c({ id: 'f', km: 0.1, payBase: 99 })])
+  const best = pickJob([c({ id: 'a' }), c({ id: 'b', km: 1, payBase: 8 }), c({ id: 'c', family: 'haul', km: 1, payBase: 99 }), c({ id: 'd', fetch: true, km: 1, payBase: 99 }), c({ id: 'e', km: 12, payBase: 99 }), c({ id: 'f', km: 0.1, payBase: 99 })])
   const noPay = pickJob([c({ id: 'a', payBase: null, km: 3 }), c({ id: 'b', payBase: null, km: 1 })])
+  // FEAT-400 fixes 4 and 5: a deed-offering job beats a richer off-the-books one; the limit is 10 km; a skipped giver passes to the next
+  const dd = pickJob([c({ id: 'a', payBase: 50, noDeed: true }), c({ id: 'b', payBase: 5 })])
+  const onlyNoDeed = pickJob([c({ id: 'a', payBase: 50, noDeed: true })])
+  const far = pickJob([c({ id: 'bonnie', km: 7.05, payBase: 30 })])
+  const sk = new Map([['near', 5000]]), gl = [{ id: 'near', d: 100 }, { id: 'far', d: 900 }]
+  const g1 = pickGiver(gl, sk, 1000)?.id, g2 = pickGiver(gl, sk, 6000)?.id, g3 = pickGiver([gl[0]], sk, 1000)
   const ev = [], R = createJobsRec({ emit: e => ev.push(e) })
   R.read(false, false); R.read(true, false); R.read(true, true)
   R.take({ t: 1, id: 'j1', km: 2, parS: 120, payBase: 10 }); R.take({ t: 2, id: 'j2', km: 1, parS: 60, payBase: 8 }); R.take({ t: 3, id: 'j3', km: 3, parS: 200, payBase: 20 })
   R.done({ t: 4, id: 'j1', grade: 'A', elapsedS: 100, parS: 120, payout: 11, tip: 1, points: 5 }); R.fail({ t: 5, id: 'j2', why: 'expired' }); R.fail({ t: 6, id: null, why: 'no card' })
   const s = R.summary()
-  const ok = best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
+  const ok = dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
