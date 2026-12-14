@@ -220,7 +220,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
         // the feed-forward's critical station: the speed it braked for then, against the plan there when the car arrives
         if (d.ffS != null && c.brake > 0.05 && (d.ff ?? 0) >= c.brake - 0.01) (T.ffq ??= []).push([d.ffS, d.ffV, d.ffS - d.s, v])
         if (T.ffq) while (T.ffq.length && T.ffq[0][0] <= d.s) { const [, v0, dd, vAt] = T.ffq.shift(); (T.ffm ??= []).push([d.vC - v0, dd, vAt]) }
-        if (process.env.DIAG_PAR === '2' && Math.round(t * 60) % 30 === 0) console.log(`  t ${t.toFixed(1)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} aP ${d.aP.toFixed(2)} ff ${d.ff.toFixed(2)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} a ${(-aAct).toFixed(2)} aModel ${aM.toFixed(2)} gear ${vs.drivetrain?.mGear ?? vs.drivetrain?.gear} rpm ${Math.round(vs.drivetrain?.engineRPM ?? 0)} grade ${(grade * 100).toFixed(1)}`) }
+        if (process.env.DIAG_PAR === '2' && Math.round(t * 60) % +(process.env.EVERY ?? 30) === 0 && t > +(process.env.T0 ?? 0) && t < +(process.env.T1 ?? 1e9)) console.log(`  t ${t.toFixed(1)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} aP ${d.aP.toFixed(2)} ff ${d.ff.toFixed(2)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} a ${(-aAct).toFixed(2)} aModel ${aM.toFixed(2)} gear ${vs.drivetrain?.mGear ?? vs.drivetrain?.gear} rpm ${Math.round(vs.drivetrain?.engineRPM ?? 0)} grade ${(grade * 100).toFixed(1)} by ${d.thrBy} lat ${d.lat.toFixed(2)} thR ${d.thR.toFixed(3)} k ${d.k.toFixed(4)} steer ${c.steer.toFixed(3)}/${c.steerLimit.toFixed(3)}`) }
       if (d.aP > 0.5) { (T.pz ??= []).push(d.aP / d.aB); T.pzA = (T.pzA ?? 0) + DT * aAct; T.pzT = (T.pzT ?? 0) + DT; T.pzP = (T.pzP ?? 0) + DT * d.aP; T.pzB = (T.pzB ?? 0) + DT * d.aB }
       if (on && !T.was) T.onset.push(v - d.vC)
       if (!on && T.was) T.apex.push(v - d.vC)
@@ -229,6 +229,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (c.trouble && settle <= 0) {
       const R = ap.dbg?.rNear
       rec.interventions.push({ why: c.trouble, at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), grade: +(grade * 100).toFixed(1), R: R && isFinite(R) ? Math.round(R) : null, t: +t.toFixed(0) })
+      if (DIAG_PAR) console.log(`  intervention seed ${seed}: ${JSON.stringify(rec.interventions.at(-1))}`)
       rec.bandInt[band(grade)]++
       closeStretch()
       ap.resume(40); seat(ap.idx); settle = 1.5; damage.setAll(1); damage.flat.fill(false); damage.publish(P)
