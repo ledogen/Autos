@@ -1,14 +1,12 @@
 // test/perf59-view-cost.mjs — PERF-59 BROWSER probe (not a gate; the orchestrator runs it, DEC-630).
-// What does draw distance cost TODAY? Per config and seed, at two fixed freecam views (the PERF-41 pair: chase
-// height and a 45 m vista), it reads GPU active cycles (busy % × MHz, test/lib/ioreport.py — the PERF-40 metric,
-// never GPU ms or watts), draw calls and triangles (renderer.info), and saves a screenshot.
-//   normal       the Normal tier as shipped (7×7 chunks built, fog opaque at 184 m)
-//   normal-r44   Normal, but the terrain ring forced to Ultra's 4 + 4 (17×17 built) with Normal's fog edge kept:
-//                the extra 240 chunks are drawn wholly behind fog — the GPU price of far terrain at the FULL
-//                terrain shader (the ceiling a cheap far mesh must beat)
-//   ultra        the Ultra tier (ring 4 + 4, fog 504 m, native resolution: resolution confounds it, read with care)
-// Configs alternate A B C A B C per rep to cancel heat drift.
-//   node test/perf59-view-cost.mjs [--seeds=2654449719,1172941705] [--reps=2] [--out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost]
+// What does the far ring (option A, DEC-726) cost on the GPU? Per tier, seed and build, at two fixed freecam views
+// (the PERF-41 pair: chase height and a 45 m vista), it reads GPU active cycles (busy % × MHz, test/lib/ioreport.py —
+// the PERF-40 metric, never GPU ms or watts), draw calls and triangles (renderer.info), and saves a screenshot.
+//   A  = this checkout (the far ring); B = --b=<other checkout> (main: today's world edge), alternated A B per
+//   config and rep to cancel heat drift. Without --b only A is read.
+// Configs: the four tiers (Ultra at native resolution: resolution confounds it across tiers, never across builds).
+//   node test/perf59-view-cost.mjs [--b=/Users/ledogen/CodeShit/CarGame] [--seeds=2654449719,1172941705] [--reps=2]
+//        [--tiers=Low,Normal,High,Ultra] [--out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost]
 import { launchChrome, connect, sleep, freePort, startVite, until } from './lib/cdp.mjs'
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -18,11 +16,8 @@ const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)
 const SEEDS = arg('seeds', '2654449719,1172941705').split(','), REPS = +arg('reps', 2), HOLD = +arg('hold', 8)
 const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost')
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const CONFIGS = {
-  'normal':     `window.__q('Normal')`,
-  'normal-r44': `(window.__q('Normal'), window.__terrain().setRingRadius(4, 4))`,
-  'ultra':      `window.__q('Ultra')`,
-}
+const B = arg('b', '')
+const CONFIGS = Object.fromEntries(arg('tiers', 'Low,Normal,High,Ultra').split(',').map(t => [t, `window.__q('${t}')`]))
 const VIEWS = [['near', 7, 2.6, -0.18], ['vista', 30, 45, -0.45]]   // [name, m back along the nose, m up, pitch]
 mkdirSync(OUT, { recursive: true })
 const pw = []; const io = spawn('python3', ['-I', `${ROOT}/test/lib/ioreport.py`, '0.5'])
@@ -30,15 +25,17 @@ io.stdout.on('data', b => { for (const l of String(b).trim().split('\n')) try { 
 process.on('exit', () => io.kill())
 const gpu = async ms => { const t0 = Date.now(); await sleep(ms); const a = pw.filter(p => p.t > t0)
   return { mcyc: Math.round(a.reduce((s, p) => s + (p.gpuBusy ?? 0) / 100 * (p.gpuMHz ?? 0), 0) / Math.max(1, a.length)) } }
-const [HTTP, CDP] = [await freePort(), await freePort()]
+const [HTTP, HTTP_B, CDP] = [await freePort(), await freePort(), await freePort()]
 await startVite(ROOT, HTTP, 20000)
+if (B) await startVite(B, HTTP_B, 20000)
+const BUILDS = B ? [['A', HTTP], ['B', HTTP_B]] : [['A', HTTP]]
 launchChrome('about:blank', { port: CDP, windowSize: '1045,613', extraArgs: ['--force-device-scale-factor=2'] })   // the owner's 2090×1226 canvas
 const client = await connect({ port: CDP, cmdTimeoutMs: 120000 })
 const js = async e => { const m = await client.cmd('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true })
   if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 400)); return m.result?.result?.value }
 const rows = []
-for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, apply] of Object.entries(CONFIGS)) {
-  await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?nomenu=1&prof=1&seed=${seed}` })
+for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, apply] of Object.entries(CONFIGS)) for (const [build, port] of BUILDS) {
+  await client.cmd('Page.navigate', { url: `http://localhost:${port}/index.html?nomenu=1&prof=1&seed=${seed}` })
   await until(() => js(`window.__rsReady === true && !!window.__vs`), 120000, 1000)
   await sleep(4000)
   const sp = await js(`(() => { const v = window.__vs, q = v.quaternion; const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return { x: v.position.x, y: v.position.y, z: v.position.z, h: Math.atan2(-fx, -fz) } })()`)
@@ -50,16 +47,16 @@ for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, 
     for (let i = 0; i < 60 && still < 3; i++) { const c = (await js(`window.__world()`)).chunks; still = c === last ? still + 1 : 0; last = c; await sleep(1000) }
     const g = await gpu(HOLD * 1000), ri = await js(`window.__ri()`), w = await js(`window.__world()`)
     const shot = await client.cmd('Page.captureScreenshot', { format: 'png' })
-    const f = `${OUT}/${seed}-${vn}-${cfg}-r${rep + 1}.png`; writeFileSync(f, Buffer.from(shot.result?.data ?? shot.data, 'base64'))
-    rows.push({ seed, view: vn, cfg, rep: rep + 1, ...g, calls: ri.calls, tris: ri.triangles, chunks: w.chunks, shot: f })
-    console.log(`${seed} ${vn.padEnd(5)} ${cfg.padEnd(10)} r${rep + 1}: GPU ${g.mcyc} Mcyc/s · ${ri.calls} calls · ${(ri.triangles / 1e3).toFixed(0)} k tris · ${w.chunks} chunks`)
+    const f = `${OUT}/${seed}-${vn}-${cfg}-${build}-r${rep + 1}.png`; writeFileSync(f, Buffer.from(shot.result?.data ?? shot.data, 'base64'))
+    rows.push({ seed, view: vn, cfg, build, rep: rep + 1, ...g, calls: ri.calls, tris: ri.triangles, chunks: w.chunks, shot: f })
+    console.log(`${seed} ${vn.padEnd(5)} ${cfg.padEnd(7)} ${build} r${rep + 1}: GPU ${g.mcyc} Mcyc/s · ${ri.calls} calls · ${(ri.triangles / 1e3).toFixed(0)} k tris · ${w.chunks} chunks`)
   }
 }
 writeFileSync(`${OUT}/results.json`, JSON.stringify(rows, null, 1))
 const mean = (a, k) => a.reduce((s, r) => s + r[k], 0) / Math.max(1, a.length)
-for (const seed of SEEDS) for (const [vn] of VIEWS) {
-  const by = c => rows.filter(r => r.seed === seed && r.view === vn && r.cfg === c), base = mean(by('normal'), 'mcyc')
-  console.log(`seed ${seed} ${vn}: ` + Object.keys(CONFIGS).map(c => { const m = mean(by(c), 'mcyc')
-    return `${c} ${m.toFixed(0)} Mcyc/s` + (c === 'normal' ? '' : ` (${((m / base - 1) * 100).toFixed(1)} %)`) + ` ${mean(by(c), 'calls').toFixed(0)} calls ${(mean(by(c), 'tris') / 1e3).toFixed(0)} k tris` }).join(' · '))
+for (const cfg of Object.keys(CONFIGS)) for (const [vn] of VIEWS) {
+  const by = b => rows.filter(r => r.cfg === cfg && r.view === vn && r.build === b), base = mean(by('B'), 'mcyc')
+  console.log(`${cfg.padEnd(7)} ${vn.padEnd(5)}: ` + BUILDS.map(([b]) => { const m = mean(by(b), 'mcyc')
+    return `${b} ${m.toFixed(0)} Mcyc/s` + (b === 'B' || !B ? '' : ` (${((m / base - 1) * 100).toFixed(1)} % vs B)`) + ` ${mean(by(b), 'calls').toFixed(0)} calls ${(mean(by(b), 'tris') / 1e3).toFixed(0)} k tris` }).join(' · '))
 }
 client.close(); process.exit(0)
