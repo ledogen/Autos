@@ -56,6 +56,7 @@ import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const has = k => process.argv.includes(`--${k}`)
+const PLAYTEST = has('playtest')
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
 const WORLD_S = PLAYTEST ? Infinity : +arg('world-h', 2) * 3600   // a playtest is one run, one world
 // --driver (FEAT-393) wins over --pace: default (DEC-678's driver, pace slider 0.4) | grandma | drunk | touge | lawful | <skill>,<pace>
@@ -67,7 +68,6 @@ const DRV = DRIVER ? driverOf(DRIVER) : null
 const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', PLAYTEST ? '960,600' : '1045,700')   // playtest: 960 px frames at scale 1   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
 // --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
 // package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
-const PLAYTEST = has('playtest')
 const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
 const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
