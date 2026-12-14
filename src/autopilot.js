@@ -63,6 +63,8 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *          wander  rad at the road wheel, the 1.5 s drift of its hands off the line it means (a slow random walk)
  *          judge   ± share it misjudges the grip of each 40 m of road by (a fresh guess per stretch, corners and braking)
  *          bias    the grip it believes in over the grip it has (> 1: it thinks the truck grips better than it does)
+ *          ahead   s of travel its brake foot reads the plan over (FEAT-388): a precise driver brakes for the plan's next
+ *                  second, firm and late; a sloppy one for whatever it sees slow far ahead, early and soft (10 s: the horizon)
  *          latMax  the most its pace may raise its corner budget by: a skilled driver keeps 0.71 μ (0.57 g, ~88 % of the
  *                  truck's skidpad 0.65 g. DEC-699: 0.75–0.78 μ ran 18 km of touge on six random worlds clean on the
  *                  automatic, but on the manual a −24 % descent bend at the limit spun it off, the engine's drag on the
@@ -79,8 +81,8 @@ const MAX_TURN = 150 * DEG // a junction exit turning more than this is a switch
  *  (1.5 precise … 3 sloppy: a drunk on the whole deck at 1.5 m spent 48 s of 9 km off it, at its 2.04 m 3.3 s). Lane
  *  violations come out drunk > touge > grandma > lawful (the soak: 143 / 110 / … / 9 s over the centreline in 9 km). Lane
  *  violations are not a setting: a fast plan takes the deck, sloppy hands wander out of the lane they mean. */
-const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85 }    // FEAT-386 'good'
-const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25 }   // FEAT-386 'bad'
+const PRECISE = { look: 0.8, react: 0,   wander: 0,     judge: 0,    bias: 1,    latMax: 1.85, ahead: 1 }    // FEAT-386 'good'
+const SLOPPY  = { look: 1.0, react: 0.4, wander: 0.012, judge: 0.15, bias: 1.08, latMax: 1.25, ahead: 10 }   // FEAT-386 'bad'
 export const DEFAULT_DRIVER = { skill: 1, pace: 0.4 }
 /** The four the owner named (DEC-681). Lane violations come out drunk > touge > grandma; law-abiding keeps its lane. */
 export const PRESETS = {
@@ -815,14 +817,14 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
-    // the plan's station-to-station noise pulsed the brake on a straight. FEAT-388: only the stations within a second of
-    // travel (+ one station): the backward pass already folds every slower station further on into them at the plan's
+    // the plan's station-to-station noise pulsed the brake on a straight. FEAT-388: only the stations within D.ahead s of
+    // travel (+ one station; 1 s for a precise driver): the backward pass already folds every slower station further on into them at the plan's
     // full deceleration. Read to the horizon, the average deceleration to a slow bend 140 m out passed 0.45 of the budget
     // and braked a touge at ~0.4 of the pedal from there, 2–4 m/s under its plan (−50 s in 27 km against the plan).
     let ff = 0, lift = false, gFloor = 0, kNeed = -1
     {
       let aNeed = 0; kNeed = -1
-      for (let k = c1; k < n && ss[k] - projS <= vF + GRID; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
+      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
