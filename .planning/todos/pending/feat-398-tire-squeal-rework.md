@@ -20,7 +20,7 @@ The asphalt screech in `src/tire-audio.js` (stick-slip oscillation built from f0
 not sound good to the owner.
 
 ## Tracker
-- [ ] takes for each route in wip/audio/tire-squeal/, playable on the dashboard Sounds tab
+- [ ] takes for each route in wip/audio/tyre-screech/ (the Sounds tab row "Tyre screech"), playable on the dashboard Sounds tab
 - [ ] the owner's pick
 - [ ] the pick in game, driven by slip ratio and slip angle, at a level matched to the mix
 
