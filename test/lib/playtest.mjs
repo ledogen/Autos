@@ -17,7 +17,9 @@ export function visibleBlocks (root, vis) {
   // An element is a block of text when it has text of its own or inline children (a card streams its words in as one
   // <span> each: the card is one string, not one per word); it is read whole and not descended further.
   const out = [], skip = /^(SCRIPT|STYLE|CANVAS|svg|NOSCRIPT|TEMPLATE)$/, inline = /^(SPAN|B|I|EM|STRONG|A|KBD|SMALL|SUB|SUP|BR|U|MARK|CODE)$/
-  const text = n => n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip.test(n.tagName) && vis(n) ? [...n.childNodes].map(text).join('') : ''
+  // Sibling fields are separate words: "$34.38" and "1.5 / 6 good deeds" are two spans, not "$34.381.5 / 6 good deeds" (run 2 fix 18).
+  const text = n => n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip.test(n.tagName) && vis(n)
+    ? [...n.childNodes].reduce((a, c) => { const t = text(c); return a + (c.nodeType === 1 && a && t && !/\s$/.test(a) && !/^\s/.test(t) ? ' ' : '') + t }, '') : ''
   const walk = el => {
     if (skip.test(el.tagName) || !vis(el)) return
     if ([...el.childNodes].some(c => c.nodeType === 3 ? c.data.trim() : inline.test(c.tagName))) {
@@ -195,7 +197,7 @@ export function worldTotals (r, t) {
 }
 export function frameWhy (a, b) {
   if (!a) return 'the first screen'
-  for (const k of ['loading', 'title', 'dlg', 'menus', 'screens', 'prompt', 'toast']) if (b[k] && b[k] !== a[k]) return k === 'dlg' ? 'dialogue line' : k
+  for (const k of ['loading', 'title', 'dlg', 'menus', 'screens', 'prompt', 'toast', 'want']) if (b[k] && b[k] !== a[k]) return k === 'dlg' ? 'dialogue line' : k === 'want' ? b.want.replace(/ #\d+$/, '') : k   // want: a frame the page asked for
   return null
 }
 
@@ -216,6 +218,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   const b = visibleBlocks(root, vis)
   ok(JSON.stringify(b) === JSON.stringify(['start', 'back', 'Mom', 'And honey — the truck won\'t start itself. Hold I to turn the key.', '3 / 5', 'Hel', 'Ring ring ring']), 'visibleBlocks: ' + JSON.stringify(b))
   // keyPlan
+  ok(JSON.stringify(visibleBlocks(E('BODY', [E('DIV', [E('SPAN', [T('$34.38')]), E('SPAN', [T('1.5 / 6 good deeds')]), E('SPAN', [T('Day 3')])])]), vis)) === JSON.stringify(['$34.38 1.5 / 6 good deeds Day 3']), 'visibleBlocks: sibling fields get a space')
   const kp = keyPlan('And honey — the truck won\'t start itself. Hold I to turn the key.', ['I'])
   ok(kp.length === 1 && kp[0].hold && kp[0].key, 'keyPlan hold: ' + JSON.stringify(kp))
   const kp2 = keyPlan('There\'s the station. Walk the list to it with ↑ ↓ and drop a waypoint on it: N.', ['↑', '↓', 'N'])
@@ -282,6 +285,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   tl.line({ ev: 'hiddenKnowledge', what: 'x' })
   ok(lines[0].rt === 1.5 && lines[0].frame === 'frames/0001.jpg' && lines[0].input[0] === 'pressed Enter' && lines[0].sounds[0] === 'handbrake/pull' && lines[0].kmh === 36 && lines[0].game === 'Day 0, 7 am', 'timeline line 1: ' + JSON.stringify(lines[0]))
   ok(!lines[1].input && !lines[1].sounds && lines[1].ev === 'hiddenKnowledge', 'timeline line 2: ' + JSON.stringify(lines[1]))
+  ok(frameWhy({ want: 'x #1' }, { want: 'the result card #2' }) === 'the result card' && frameWhy({ want: 'x #1' }, { want: 'x #1' }) === null, 'frameWhy: a page-asked frame')
   ok(frameWhy(null, {}) === 'the first screen' && frameWhy({ dlg: 'a' }, { dlg: 'b' }) === 'dialogue line' && frameWhy({ dlg: 'a' }, { dlg: 'a' }) === null && frameWhy({ menus: 'map' }, { menus: '' }) === null, 'frameWhy')
   ok(tutorialWords({ tutorialHow: 'free', tutorialS: 504 }) === 'the tutorial ended (free play reached) after 504 s' && /ran out of time after 30 s/.test(tutorialWords({ tutorialHow: 'time', tutorialS: 30 })) && /got stuck after 9 s/.test(tutorialWords({ tutorialHow: 'stuck', tutorialS: 9 })) && tutorialWords({}) === 'the tutorial never finished', 'tutorialWords')
   const wt = worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 2.9, tutorialDriveS: 360 })

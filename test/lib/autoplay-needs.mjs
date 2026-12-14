@@ -46,7 +46,7 @@ export function needPlan (s, th = NEED) {
   if (sleepWaits(s, th)) return null   // (the rules below, but the meal and fuel, need no job)
   if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH)) return 'sleep'
   if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th)) return 'sleep'
-  if (!s.job && !s.serviced && s.oil != null && s.oil < th.serviceOil && s.money >= th.minService$) return 'service'
+  if (!s.job && !s.serviced && ((s.oil != null && s.oil < th.serviceOil) || s.look) && s.money >= th.minService$) return 'service'   // look: run 2 fix 20, the shop's Power mods tab is opened once
   return null
 }
 
@@ -149,7 +149,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const near = o => jb({ energyH: 0.8, clockH: 14, ...o })   // run 2 fix 4
   const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 900 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
     near({ dropM: 120, energyH: 0.2 }) === 'sleep' && plan({ energyH: 2, dropM: 100, dueH: 15, clockH: 14 }) === 'sleep'
-  const ok4 = plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
+  const ok6 = plan({ look: true }) === 'service' && plan({ look: true, serviced: true }) === null && jb({ look: true }) === null && plan({ look: true, money: 5 }) === null
+  const ok4 = ok6 && plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
     plan({ oil: 0.7, money: 5 }) === null && plan({ oil: 0.7, energyH: 2 }) === 'sleep'
   // fix 9: a slot click toggles: selected already + button hidden (a click would deselect) ends with the button up after the retry
   let sel = true, shown9 = false; const click9 = () => { sel = !sel; shown9 = sel }
