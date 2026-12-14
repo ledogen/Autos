@@ -11,10 +11,10 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Touge S (≤ 0.652 × par) not reached. land/feat-388-track (f388f, f3025cc8): nine worlds × 3 km, auto 0.682 → 0.675 (A), manual
-  0.682 → 0.670 (A), 0 trouble on both (main: 1 lost-the-road auto, 1 rejoin manual). Logs wip/feat-388f/g1-*.log.
-  Before landing: the preset soak (wip/feat-388f/h1-presets.log against main's h1-presets-main.log: each keeps its character,
-  DEC-690/DEC-708, no new trouble), then the affected gates (drive-ai, drive-ai-manual, -2, bug327-fence-edge, rumble-cruise).
+- Touge S (≤ 0.652 × par) not reached. land/feat-388-s (f388i): the manual shifts by the tach, manual 0.676 → 0.664 (A), auto 0.681
+  unchanged (the change is manual-only), 0 trouble; presets identical to main by construction (tachW 0 below band 0.5).
+- Next leak: the automatic (0.681) is now the slower box. Its full throttle runs at 0.52 of the plan-limit model's accel (the
+  manual 0.69); look at the box's shifts and the converter at WOT before the driver. Manual: braking 32 s, part throttle 21 s.
 - Drunk off-deck around 30 s is its character (DEC-708).
 
 ## Summary
@@ -133,3 +133,8 @@ Owner rulings (DEC-681):
   times. The climb rule at src/autopilot.js:569 should lift the cap to 0.27 + 3 × 0.24 = 0.99 there, so either `gr` is not reading that
   grade (smoothed / sign / sampled ahead of the bend) or `u` / `cap` / the foot rate holds it. Worth a repro at that pose before S work
   touches throttle. Runs: wip/feat-400/pc-60min-2 and pc-60min-3 (SYNTHESIS § 2, blind spots 7 and 5).
+- 2026-12-14 (f388i, land/feat-388-s): split on main, manual per 27 km vs the feasible plan: part throttle 43 s (circle 30, loop 7,
+  foot 4, oversteer 2), brake 31, full 19. The circle's 23 s sat at 10–15 m/s, 0.16 g: 1st on a 10 % climb on the limiter (5600 rpm),
+  the road speed reading 4700 (the drive tire runs 10–16 % slip), under the 5335 upshift. Now a band driver reads the tach (road rpm ×
+  the measured slip, held through a shift; band > 0.5 only: read by all, drunk 3 → 7 int in 6 seeds). Manual 0.676 → 0.664, circle
+  loss 30 → 7 s, 0 trouble; auto 0.681 = main. 5 gates green. Logs wip/feat-388i/.
