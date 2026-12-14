@@ -3346,7 +3346,7 @@ const STEPS = [
     check(await until(() => js('window.__seated'), 30000, 250), 'the teleport to the waypoint never seated')
     check(await until(() => js('/Ring ring ring|already there/.test(document.getElementById("dlg-text")?.textContent ?? "")'), 5000), `at the waypoint, no call from Katie: ${JSON.stringify(await tut())}`)
     await readCards()
-    check(saidAny(/^Katie: .*Hold B and select the camping menu to look for a campsite\. Then drive slowly down the road to find the best site nearby\. Anything flat enough will do!$/)
+    check(saidAny(/^Katie: .*Hold B and select the camping menu to look for a campsite\. Then drive slowly down the road and look for the best site\. Anything flat enough will do!$/)
       && said[said.length - 1] !== 'Katie: <click>', `Katie's camp instruction is not the owner's words, or she hung up before the hunt (DEC-355): ${JSON.stringify(said.slice(-3))}`)
     check(saidAny(/^Katie: Oh, you're already there\? I'm just a couple minutes out\. Go ahead and find a good spot\. I'll just pull over where I see your truck\./),
       `Katie's arrival call is not the owner's words: ${JSON.stringify(said.slice(-3))}`)
