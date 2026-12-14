@@ -983,7 +983,9 @@ async function ptTutorial (client, ctl, pt, end) {
         if (arrived || L.toEnd < 60 || drive.reseats >= 3) await seatHere(S, at)
         else if (await js('window.__pt.reseatLine()')) { drive.reseats++; drive.tBest = Date.now(); await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
       }
-      await js('window.__pt.lineStop()'); pt.span('drive', (Date.now() - drive.t0) / 1000, S); drive = null
+      await js('window.__pt.lineStop()')
+      if (stop && S.v > 1.2) await parkNow(S)   // run 3 fix 5: a card stopped the drive: brake to a stop (the AI off left the truck coasting off the road, twice)
+      pt.span('drive', (Date.now() - drive.t0) / 1000, S); drive = null
       continue
     }
     if (S.sig !== sig) {
