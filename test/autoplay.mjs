@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, closeStall, frameWaits } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, closeStall, frameWaits } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -970,6 +970,7 @@ async function ptTutorial (client, ctl, pt, end) {
     return place
   }
   const tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
+  const loopHist = []
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
@@ -1013,7 +1014,11 @@ async function ptTutorial (client, ctl, pt, end) {
       forgetSig([tried, driveTries], sig)   // run 4 fix 3
       sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
     }
-    const a = decide(S, new Set([...(tried.get(sig) ?? []), ...done]))
+    let a = decide(S, new Set([...(tried.get(sig) ?? []), ...done]))
+    if (!['wait', 'free', 'stuck'].includes(a.do) && loopTrips(loopHist, a, S)) {   // run 5: the same action ≥ 6 times in 90 s with nothing changed: the stall path
+      pt.tl.line({ ev: 'stuck', why: `loop: ${a.do} ${a.label ?? a.text ?? ''} (${a.why})` }, S)
+      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt ??= Date.now() - 121000
+    }
     if (a.do === 'wait') continue
     if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
       skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
@@ -1030,7 +1035,7 @@ async function ptTutorial (client, ctl, pt, end) {
       // a `stuck` line, and its ways are tried again (twice, 15 s apart) as a player would. Only a screen that asks nothing
       // at all is hidden knowledge.
       const asked = S.dlg || S.rings?.some(r => !r.hint) || S.prompt
-      if (s > 15 && retried < 2 && asked) { retried++; tried.delete(sig); closeStall(pt.tally, stuckAt); stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
+      if (s > 15 && retried < 2 && asked && !a.loop) { retried++; tried.delete(sig); closeStall(pt.tally, stuckAt); stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
       if (s > 20 && !asked) await pt.hidden(`what to do next (the screen: ${S.strings.slice(-3).join(' / ').slice(0, 120)})`, `${a.why}; ${Math.round(s)} s with nothing on screen to act on`, S)
       // A stall is not the end of the tutorial (FEAT-400): the truck goes back on the GPS line and the lesson carries on, four times at most;
       // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.

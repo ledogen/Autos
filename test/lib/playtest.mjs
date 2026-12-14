@@ -123,7 +123,10 @@ export function decide (S, tried = new Set()) {
   // No card asks anything. What the HUD puts up: an offer, a pump's hold-and-pay, a park prompt in reach.
   if (S.offer && S.tut?.phase !== 'free') { const a = (S.buttons ?? []).find(b => b.act === 'accept'); if (a) return pick([{ do: 'click', i: a.i, text: a.text }], tried, 'the offer card') }
   { const m = /\bhold\s+(\S+)\s/i.exec(S.toast ?? ''); if (m && keyOf(m[1])) return pick([{ do: 'hold', label: m[1] }], tried, 'the prompt: ' + S.toast) }   // "hold I to start the truck"
-  if (S.pump) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
+  // run 5: the pump face stays up after the lesson's fill; F again bought the last dollar and the face reopened 114 times. Fill only while a card,
+  // the lesson's stop or the objective asks for fuel; otherwise close the face (Esc), then the GPS line below drives off (its handbrake release also closes it).
+  if (S.pump && wantsFuel(S)) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
+  if (S.pump && !tried.has('key:Esc::')) return pick([{ do: 'key', label: 'Esc' }], tried, 'the pump face is up and nothing asks for fuel: close it')
   if (/\bpump\b/i.test(S.lastCard ?? '') && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card said pull up at a pump')
   // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
   { const left = objectiveLeftM(S.strings)
@@ -137,6 +140,23 @@ export function decide (S, tried = new Set()) {
   if (S.gps) return pick([{ do: 'drive' }], tried, 'the GPS line')
   if (S.quest) return pick([{ do: 'assist', what: 'quest' }], tried, 'the quest mark')
   return { do: 'stuck', why: 'nothing on screen says what to do' }
+}
+const OBJ = /^\s*[\d.,]+\s*(?:mi|ft|km|m|yd)\s+(.*)$/i
+/** The objective line the HUD shows ("0.5 mi Drive out to the old McGill ranch" → its words), or ''. */
+export const objectiveText = S => { for (const x of S.strings ?? []) { const m = OBJ.exec(x); if (m) return m[1] } return '' }
+/** Run 5: does a card, the lesson's stop or the objective ask for fuel? (The pump face's own words never count.) */
+export const wantsFuel = S => /\b(pump|gas|fuel|fill)\b|three dollars|\$3\b/i.test(S.dlg?.text ?? '') || S.tut?.stop === 'pump' || /\b(pump|gas|fuel|fill)\b/i.test(objectiveText(S))
+/** Run 5: what "progress" is for the loop guard: objective, tutorial step, money and distance read off the screen. */
+export const progressKey = S => [objectiveText(S), S.tut?.phase, S.tut?.stop, (S.strings ?? []).find(x => /^\$\d+\.\d\d$/.test(x.trim())), (S.strings ?? []).find(x => /^[\d.]+\s*km\b/i.test(x.trim()))].join('|')
+/** Run 5 loop guard: the same action (why + input) ≥ `n` times in `windowMs` with the progress key unchanged. `hist` is kept by the caller.
+ *  → true when it trips (and the history is cleared, so the stall path gets a fresh count). */
+export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 90000 } = {}) {
+  const key = `${a.why}|${akey(a)}`, p = progressKey(S)
+  hist.push({ key, p, t: now })
+  while (hist.length && now - hist[0].t > windowMs) hist.shift()
+  const same = hist.filter(h => h.key === key && h.p === p).length
+  if (same >= n) { hist.length = 0; return true }
+  return false
 }
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
 const akey = a => [a.do, a.label ?? '', a.text ?? '', a.what ?? ''].join(':')
@@ -296,7 +316,16 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide(mom('20 ft')).do === 'park' && decide(mom('60 ft')).do === 'drive' && PARK_REACH_M < 12 && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
   ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
-  ok(decide({ ...base, pump: true }).do === 'fill', 'the pump fills')
+  ok(decide({ ...base, pump: true, tut: { stop: 'pump' } }).do === 'fill', 'the pump fills while the lesson asks for fuel')
+  { const face = { ...base, pump: true, gps: true, strings: ['0.5 mi Drive out to the old McGill ranch', '$0.00', "that's all you can afford · release the handbrake Space to pay"] }   // run 5
+    ok(decide(face).do === 'key' && decide(face).label === 'Esc', 'run 5: pump face up, objective moved on: close it, never fill')
+    ok(decide(face, new Set(['key:Esc::'])).do === 'drive', 'run 5: closed (tried): the line drives off')
+    ok(decide({ ...face, strings: ['300 ft Pump gas at the station'] }).do === 'fill' && decide({ ...face, dlg: { typed: true, waits: true, text: 'Hold F to fill her up, three dollars.', keys: ['F'] } }).do !== 'key', 'run 5: the objective or a card asks for fuel: fill')
+    const hist = []; let tripped = -1
+    for (let i = 0; i < 12; i++) { const a = { do: 'fill', label: 'F', why: 'the pump' }; if (loopTrips(hist, a, face, i * 6500) && tripped < 0) tripped = i }
+    ok(tripped === 5, 'run 5: the 6.5 s cycle trips the loop guard on its 6th pass: ' + tripped)
+    const h2 = []; let t2 = false; for (let i = 0; i < 12; i++) t2 ||= loopTrips(h2, { do: 'fill', label: 'F', why: 'x' }, { ...face, strings: [`${i} mi Drive on ${i}`] }, i * 6500)
+    ok(!t2, 'run 5: progress between passes never trips it') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
