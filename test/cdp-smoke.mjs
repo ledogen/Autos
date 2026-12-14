@@ -3322,7 +3322,11 @@ const STEPS = [
     await hold('f', 1); await tap(' '); await readCards()
     check(await js('document.getElementById("pump-display").classList.contains("on") && !window.__worstDay().pump.done'),
       `the brake let go at the pump with money left: ${JSON.stringify(await wd())}, $${await js('window.__econ.money')}`)
-    await hold('f', 6)   // pump till the money runs out, then the brake off pays
+    // FEAT-395: pump till mom's money runs out (her job's tip is the player's, so the pump would go on into it: stop there),
+    // then the brake off pays
+    await key('f', true)
+    for (let i = 0; i < 60 && await js(`window.__econ.money - window.__worstDay().pump.sale > ${tip} + 0.01`); i++) await simFor(0.25)
+    await key('f', false)
     await sleep(300); await gateShot('17-pump-pay'); await padShot('17-pump-pay-pad')   // FEAT-305 item 7: the handbrake's key
     await tap(' ')
     check(await until(async () => (await wd()).pump.done, 3000), `filling up did not end the station's beat: ${JSON.stringify(await wd())}`)
