@@ -345,8 +345,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // plan brakes for does not change shape under the car (moving at full rate near the car it jumped the bend speeds
   // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
-  const XX = (globalThis.process?.env?.XX ?? '').split(','), X = (f) => XX.includes(f)
-  const RT = 6.5, RELAX = 2, TIME_W = 2, SETUP = 6, HOLD_T = X('hold') ? 0 : 1, kcs = new Float64Array(NS)
+  const RT = 6.5, RELAX = 2, TIME_W = 2, SETUP = 6, HOLD_T = 1, kcs = new Float64Array(NS)
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
   const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
   let lpLast = 0, thRNow = 0, kNow = 0, kLineNow = 0
@@ -556,7 +555,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // and lifts when the truck yaws faster than its steering asks — oversteer (the same test as traction.js's, done by the
     // driver, so the assists' own setting is left as the player set it).
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
-    const circle = X('thr') ? clamp(1.3 * (1 - (Math.abs(r * vF) / (kLat * muNow() * G)) ** 2), 0.1, 1) : thrRear(vF, Math.max(Math.abs(r * vF), vF * vF * Math.abs(kNow)), gr)   // the bend it steers for, not only the yaw it has yet (bend entry)
+    const circle = thrRear(vF, Math.max(Math.abs(r * vF), vF * vF * Math.abs(kNow)), gr)   // the bend it steers for, not only the yaw it has yet (bend entry)
     // FEAT-388: the yaw test counts only while the rear is really slipping, past 0.3 of its peak slip angle (|θr| > 0.3·αopt,
     // 60 % of its peak force): read alone it fired with the rear at 0.08 rad (55 % of its peak), mostly at a bend's exit as
     // the steering unwound faster than the yaw (73 s of part throttle in 27 km, 7 s lost). Yawing against the steering
@@ -564,8 +563,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // The margin is a slip angle above 9.5 m/s: the rear's slip past the front's by 0.03 rad, (|r| − |rKin|)·L/v. A fixed
     // 0.1 rad/s is 0.009 rad of balance at 31 m/s, which this truck's soft tires (αopt 0.3 rad) run in a steady 0.55 g bend:
     // it lifted 0.95 → 0.15 mid-bend, the lift unloaded the rear, and the yaw swung at ~2 s until it spun (seed 1057705805).
-    const yawM = X('yaw') || X('gate') ? 0.1 : Math.max(0.1, 0.03 * Math.abs(vF) / car.wheelbase)
-    const over = (Math.abs(r) > Math.abs(rKin) + yawM && (X('gate') || Math.abs(thRNow) > 0.3 * aOpt)) || (Math.abs(r) > yawM && Math.sign(r) !== Math.sign(rKin))
+    const yawM = Math.max(0.1, 0.03 * Math.abs(vF) / car.wheelbase)
+    const over = (Math.abs(r) > Math.abs(rKin) + yawM && Math.abs(thRNow) > 0.3 * aOpt) || (Math.abs(r) > yawM && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
@@ -588,7 +587,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       // bend (6 m/s² lateral, the whole budget) snapped a touge into a spin on a −4 % descent (seed 1057705805).
       const bel = belief(projS), uB = Math.min(1, vF * vF * Math.abs(kNow) / (kLat * muNow() * G * bel)), gD = G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)
       const circB = (kBrake * muNow() * G * bel * Math.sqrt(1 - uB * uB) + gD) / aPedalOf()
-      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + gD) / aPedalOf(), X('brkc') ? 1 : Math.max(0.05, circB)) : 0
+      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + gD) / aPedalOf(), Math.max(0.05, circB)) : 0
     }
     if (brakeOn || brakeT < 0.3) out.throttle = 0
     thrLast = out.throttle
@@ -781,7 +780,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // tire: 4.9 → 7.0 m/s² at 29 m/s, light over a crest, asked 0.07 → 0.19 rad of front slip, and on landing the loaded
     // front bit with it (0.56 rad/s of yaw on a 0.15 rad/s bend) and it spun (seed 1057705805, main too).
     const aL = vF * vF * kLineNow
-    afF += ((X('steer') ? frontSlip(vF * vF * k) : frontSlip(aL) + 2 * frontSlip(0.5) * vF * vF * (k - kLineNow)) - afF) * Math.min(1, dtNow / 0.15)
+    afF += (frontSlip(aL) + 2 * frontSlip(0.5) * vF * vF * (k - kLineNow) - afF) * Math.min(1, dtNow / 0.15)
     return thR + Math.atan(car.wheelbase * k) + afF
   }
 
@@ -834,8 +833,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // (vT below). FEAT-388: the plan used to stop AT the end, so its brake feed-forward braked for a point 8 m on and the
     // speed loop made up the rest late: 7.7 m/s against a 3.5 target, and it stood 3.8 m short with its turn's forward legs
     // against the end's bank until the ten legs ran out (seed 909892992, x −537, z 757; a 0.25 s feed-forward lead made it later)
-    if (terminal && X('term')) sv[n - 1] = 0
-    else if (terminal) for (let k = 0; k < n; k++) sv[k] = Math.min(sv[k], Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - ss[k])))
+    if (terminal) for (let k = 0; k < n; k++) sv[k] = Math.min(sv[k], Math.sqrt(2 * 0.7 * aBrk * Math.max(0, ss[n - 1] - 8 - ss[k])))
     for (let k = n - 2; k >= 0; k--) {
       const ds = Math.max(0.1, ss[k + 1] - ss[k])
       const gr = clamp((sy[k + 1] - sy[k]) / ds, -0.6, 0.6)
@@ -893,7 +891,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let ff = 0, lift = false, gFloor = 0, kNeed = -1
     {
       let aNeed = 0; kNeed = -1
-      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - (X('ff') ? 0.5 : 0.25) * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
+      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - 0.25 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
