@@ -488,7 +488,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (poly.length < 2) return { why: 'the job has no route line', took: pick }
     A.nTaken = (A.nTaken ?? 0) + 1; A.fast = !!FAST && A.nTaken === FASTN   // run 2 fix 15: this one job is driven by the --fastjob preset
     A.job = { id: pick.id, dueH: mi.dueH ?? null, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
-    A.jb.push({ k: 'take', t: Date.now(), id: pick.id, family: pick.family, poi: q.type, km: +pick.km.toFixed(2), parS: Math.round(pick.parS ?? 0), payBase: pick.payBase, payMax: pick.payMax,
+    A.jb.push({ k: 'take', fast: A.fast, t: Date.now(), id: pick.id, family: pick.family, poi: q.type, km: +pick.km.toFixed(2), parS: Math.round(pick.parS ?? 0), payBase: pick.payBase, payMax: pick.payMax,
       thresholds: mi.terms?.thresholds ?? null, tier: mi.terms?.payTier ?? null, dueH: mi.dueH ?? null, clockH: +window.__day().clockH().toFixed(2), money0 })
     // Seated on the route's start facing along it, brake off; the Driving AI then drives the polyline (the _start override above).
     let k = 1; while (k < poly.length - 1 && Math.hypot(poly[k].x - poly[0].x, poly[k].z - poly[0].z) < 8) k++
@@ -514,7 +514,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const endJob = async why => {   // why null = delivered
     const t = Date.now(), j = A.job, m = MS(); A.mode = 'chore'; AD.setOn(false); await wait(300)
     try {
-      if (!why) { const r = m.result ?? {}; A.jb.push({ k: 'done', t, id: j.id, grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? j.parS ?? 0), payout: r.payout ?? 0, tip: r.tip ?? 0, points: r.points ?? 0, money1: +econ.money.toFixed(2) }) }
+      if (!why) { const r = m.result ?? {}; A.jb.push({ k: 'done', fast: A.fast, t, id: j.id, grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? j.parS ?? 0), payout: r.payout ?? 0, tip: r.tip ?? 0, points: r.points ?? 0, money1: +econ.money.toFixed(2) }) }
       else {
         A.jb.push({ k: 'fail', t, id: j.id, why })
         if (m.state !== 'done') {
@@ -779,6 +779,8 @@ const PT_PAGE = () => String.raw`(async () => {
     S.toast = TOASTS.filter(shown).map(id => tx(byId(id))).filter(Boolean).join(' | ') || null
     S.pump = !!byId('pump-display')?.classList.contains('on')
     S.offer = shown('mission-panel') && window.__mission?.()?.state === 'offer'
+    S.seated = Date.now() - (window.__ptSeatAt ?? 0) < 2000
+    S.result = shown('mission-panel') && window.__mission?.()?.state === 'done'
     const tut = window.__tutorial?.()
     S.tut = tut ? { phase: tut.phase, stop: tut.stop } : null   // read only to know the hour has reached free roam, and the camp hunt
     S.gps = !!window.__gps?.()
@@ -838,6 +840,7 @@ const PT_PAGE = () => String.raw`(async () => {
     if (!ad.on) pt.line = null
     return { ok: ad.on, why: ad.status, len: Math.round(r.length) }
   }
+  if (!window.__tp0) { window.__tp0 = window.__teleport; window.__teleport = (...a) => { window.__ptSeatAt = Date.now(); return window.__tp0(...a) } }   // run 3 fix 15: every seat is stamped
   pt.lineStop = () => { pt.line = null; if (AD()?.on) AD().setOn(false) }
   pt.lineState = () => pt.line && { on: AD().on, status: AD().status, toEnd: Math.round(dEnd()), same: window.__gps?.() === pt.lineSrc }
   // Assists: the moves a player makes that the Driving AI cannot (each one is logged by the harness).
@@ -913,6 +916,7 @@ function ptSession (out) {
       if (S.loading && loadAt === null) loadAt = Date.now()
       if (!S.loading && loadAt !== null) { tl.line({ ev: 'span', span: 'load', s: +((Date.now() - loadAt) / 1000).toFixed(1) }, S); loadAt = null }
       const why = S.dmg?.length ? 'damage: ' + S.dmg.join(', ') : frameWhy(prev?.marks, S.marks) ?? (Date.now() - lastFrame >= 15000 ? 'every 15 s' : null)
+      if (why && S.seated && !(S.want && S.want !== prev?.want)) return   // run 3 fix 15: no frame in the 2 s after a seat (the "spawn point set" toast, "Wrong way"); prev stays, so a real change is framed once it has passed
       prev = S
       if (why) await shot(why, S)
     },
@@ -964,11 +968,20 @@ async function ptTutorial (client, ctl, pt, end) {
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
+  let keyOpened = null, framedResult = false
+  const disarmCamp = async () => { await sleep(800); if (await js('document.getElementById("camp-icon")?.classList.contains("on")')) await press('z', 120) }   // run 3 fix 13: Z is a toggle; the skip leaves the camp hunt armed (the box sat on 100 later frames)
   while (Date.now() < end) {
     await sleep(500)
     let S
     try { S = await js('window.__pt.read()') } catch (e) { console.log(`   playtest: the screen read threw: ${String(e.message).slice(0, 160)}`); await sleep(2000); continue }
     await pt.observe(S)
+    if (!S.result) framedResult = false
+    else if (!framedResult) { framedResult = true; await sleep(2000); await js('window.__pt.want = "the result card #t" + (++window.__ptRes || (window.__ptRes = 1))'); await sleep(1300); continue }   // run 3 fix 14: the tutorial's result card, framed after its pay lines drew (the page's frame() covers free-roam jobs only)
+    if (keyOpened && S.dlg?.typed && S.dlg.text !== keyOpened.card) {   // run 3 fix 12: the card has turned: what its named key opened (N: the job card) is closed, not left up for a whole job
+      const kept = keyOpened; keyOpened = null
+      const cb = S.screens.length && S.screens.join() !== kept.screens && (S.buttons ?? []).find(x => x.act === 'close')
+      if (cb && await js(`window.__pt.click(${cb.i})`)) { await pt.input({ do: 'click', text: cb.text }, S); continue }
+    }
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
       const left = objectiveLeftM(S.strings)
@@ -996,7 +1009,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (a.do === 'wait') continue
     if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
       skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
-      await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); continue
+      await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); await disarmCamp(); continue
     }
     if (a.do !== 'free') freeAt = null
     else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) return 'free'   // free roam, settled (no card for 4 s)
@@ -1032,6 +1045,7 @@ async function ptTutorial (client, ctl, pt, end) {
         if (!sees) await pt.hidden('that holding M skips the tutorial', 'no skip prompt on screen', S)
         for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
         await pt.input({ do: 'hold', label: 'M', why: 'stuck in the tutorial: skipped it' }, S)
+        await disarmCamp()
         stuckAt = Date.now()
       }
       continue
@@ -1040,7 +1054,7 @@ async function ptTutorial (client, ctl, pt, end) {
     tried.get(sig).add(a.key ?? `${a.do}:${a.label ?? ''}`)
     // Do it.
     if (a.do === 'click') { if (!await js(`window.__pt.click(${a.i})`)) continue }
-    else if (a.do === 'key') await keyFor(a.label, S)
+    else if (a.do === 'key') { await keyFor(a.label, S); if (!/^(Enter|Space|Esc.*)$/i.test(a.label)) keyOpened = { card: S.dlg?.text ?? null, screens: S.screens.join() } }
     else if (a.do === 'hold') {   // held until the screen answers (the card turns, the prompt goes), at most 6 s; M is the skip's 1.3 s
       if (!named(a.label, S)) await pt.hidden(`the ${a.label} key`, `held ${a.label}; no keycap on screen names it`, S)
       // The screen's answer: the card turned or closed, or the engine runs (the tach). NOT "cranking": that is the starter turning,
@@ -1097,8 +1111,8 @@ const CHORE_WORDS = { fuel: 'went to the nearest pump [travel-free], parked, hel
   eat: 'ate from the bag (Tab, a slot, use), buying food at the nearest store first if there was none [travel-free]',
   sleep: 'went to a flat camp within 250 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
   service: 'went to the nearest auto shop [travel-free], parked, opened Service & parts, Maintenance, the engine row, changed the oil, checked out' }
-const jobWords = j => j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took a deed-offering one first, then the best pay per km)`
-  : j.k === 'done' ? `delivered it: rank ${j.grade}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`
+const jobWords = j => (j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took a deed-offering one first, then the best pay per km)`
+  : j.k === 'done' ? `delivered it: rank ${j.grade}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`) + (j.fast ? ` [driven by the FAST preset (--fastjob=${FASTJOB}), not the standard driver: run 3 fix 19]` : '')
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function world (seed, seconds) {

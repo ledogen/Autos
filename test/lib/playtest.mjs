@@ -19,7 +19,7 @@ export function visibleBlocks (root, vis) {
   const out = [], skip = /^(SCRIPT|STYLE|CANVAS|svg|NOSCRIPT|TEMPLATE)$/, inline = /^(SPAN|B|I|EM|STRONG|A|KBD|SMALL|SUB|SUP|BR|U|MARK|CODE)$/
   // Sibling fields are separate words: "$34.38" and "1.5 / 6 good deeds" are two spans, not "$34.381.5 / 6 good deeds" (run 2 fix 18).
   const text = n => n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip.test(n.tagName) && vis(n)
-    ? [...n.childNodes].reduce((a, c) => { const t = text(c); return a + (c.nodeType === 1 && a && t && !/\s$/.test(a) && !/^\s/.test(t) ? ' ' : '') + t }, '') : ''
+    ? [...n.childNodes].reduce((a, c, i, all) => { const t = text(c); return a + ((c.nodeType === 1 || all[i - 1]?.nodeType === 1) && a && t && !/\s$/.test(a) && !/^\s/.test(t) ? ' ' : '') + t }, '') : ''   // run 3 fix 17: also text AFTER an element ("Esc" + "back": a keycap and its label)
   const walk = el => {
     if (skip.test(el.tagName) || !vis(el)) return
     if ([...el.childNodes].some(c => c.nodeType === 3 ? c.data.trim() : inline.test(c.tagName))) {
@@ -220,6 +220,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(JSON.stringify(b) === JSON.stringify(['start', 'back', 'Mom', 'And honey — the truck won\'t start itself. Hold I to turn the key.', '3 / 5', 'Hel', 'Ring ring ring']), 'visibleBlocks: ' + JSON.stringify(b))
   // keyPlan
   ok(JSON.stringify(visibleBlocks(E('BODY', [E('DIV', [E('SPAN', [T('$34.38')]), E('SPAN', [T('1.5 / 6 good deeds')]), E('SPAN', [T('Day 3')])])]), vis)) === JSON.stringify(['$34.38 1.5 / 6 good deeds Day 3']), 'visibleBlocks: sibling fields get a space')
+  ok(JSON.stringify(visibleBlocks(E('BODY', [E('DIV', [E('SPAN', [T('Esc')]), T('back')]), E('DIV', [E('SPAN', [T('J')]), E('SPAN', [T('Abandon job')]), T('now')])]), vis)) === JSON.stringify(['Esc back', 'J Abandon job now']), 'run 3 fix 17: a keycap and the text after it get a space')
   const kp = keyPlan('And honey — the truck won\'t start itself. Hold I to turn the key.', ['I'])
   ok(kp.length === 1 && kp[0].hold && kp[0].key, 'keyPlan hold: ' + JSON.stringify(kp))
   const kp2 = keyPlan('There\'s the station. Walk the list to it with ↑ ↓ and drop a waypoint on it: N.', ['↑', '↓', 'N'])
