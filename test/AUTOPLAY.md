@@ -220,3 +220,12 @@ The readers watch someone else play: frames and words, no handling feel and no a
 
 On the Windows PC, run it from the `autos` folder like the overnight run; the package lands in `wip\playtest\` beside `perf-runs\`.
 Copy the whole `<date-time>` folder back. A 5-minute check (`--playtest --minutes=5`) reaches about mom's call and the first drive.
+
+## The review that closes a playtest (DEC-727)
+
+Every `--playtest` session ends with a blind review. The orchestrator runs the skill `.claude/skills/playtest-review` with the package path:
+four fresh readers (blank player, racing fan, driving-sim fan, open-world fan; model fable) see only frames, timeline and the store line,
+then one synthesis agent compares their reports with the run log and the harness code and labels each finding GAME / HARNESS / BOTH.
+Game findings become owner cards or tickets; harness findings become a lane brief. The prompts are files in `test/playtest-review/`
+(`reader.md`, `personas.json`, `synthesis.md`); `node tools/playtest-review-prep.mjs <package> [--previous=<SYNTHESIS.md>]` builds the isolated
+copy and renders them (`--check` self-tests it).

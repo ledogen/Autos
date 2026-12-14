@@ -70,6 +70,7 @@ Each one writes:
 - [ ] one first-hour capture on the Windows PC
 - [ ] four persona reports
 - [ ] the synthesis, as a published page for the owner
+- [x] the review as one command (DEC-727): skill `playtest-review`, prompts in test/playtest-review/, `tools/playtest-review-prep.mjs`
 - [ ] blind spots dispositioned by the owner (tickets)
 
 ## Decisions
@@ -83,3 +84,4 @@ Each one writes:
 - 2026-12-13: harness built (lane f400, no Chrome run, DEC-630): `--playtest` on test/autoplay.mjs, pure parts in test/lib/playtest.mjs
   (extractor, keyPlan, decide, timeline writer; self-check PASS). A key no keycap names, a place never pointed at, an unshown need
   = hiddenKnowledge; moves the AI cannot make (GPS line, parking box, pump lane, campsite) = assist. Unproven: every tutorial step live.
+- 2026-12-14: DEC-727 (every autoplay session closes with a review) made one command: skill `.claude/skills/playtest-review/SKILL.md`, the first run's prompts as files in `test/playtest-review/`, helper `tools/playtest-review-prep.mjs` (self-check PASS). Documented in test/AUTOPLAY.md. Lane f400e.
