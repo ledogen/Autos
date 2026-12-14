@@ -2,7 +2,7 @@
 // is held to the design maximum (gMaxRoad 24 %, or the run's own solved grade where that is steeper); the old 38 %
 // ceiling pass runs only where no curve meeting the crest/sag rule fits. Grade = a run's steepest 10 m: centered 10 m
 // baseline on 5 m samples of the shipped profile (runProfile), the tutorial-seed search's measure.
-//   1. seed 688224244's hairpin (#9, the chained fork P at (54, −2547)): every run ending at P ≤ 25 % (38.8 % before).
+//   1. seed 688224244's hairpin (#9, the chained fork P at (54, −2547)): every run ending at P ≤ 26 % (38.8 % before; 25 until BUG-326).
 //   2. CEILINGS on fixed random seeds (pond no-go wired, runs whose steepest 10 m lies within 3000 m of the origin):
 //      runs at the 38 % ceiling (≥ 37.5 %) and runs over 30 %. They may only go DOWN; lower them when the gate says so.
 import * as THREE from 'three'
@@ -12,9 +12,11 @@ import { parseWorldSeed } from '../src/seed.js'
 import { wirePondNoGo } from './lib/pond-no-go.mjs'
 
 const STEP = 5, R = 3000
-const SITE = { seed: '688224244', x: 54, z: -2547, max: 25 }
+// BUG-326 (DEC-688): the side road's far end (a 3-way site) now holds its first 12.5 m on the pad's grade, so the run
+// solves at 25.0 % on the relief rung (24 % before) and ships what it solved; 26 keeps the 1-pt margin over its own grade.
+const SITE = { seed: '688224244', x: 54, z: -2547, max: 26 }
 const SEEDS = ['688224244', '282123302', '1070128399']   // the hairpin's seed + the two BUG-200 census seeds with the most runs at the ceiling (18 and 15 before)
-const CEIL = { atCeiling: 12, over30: 27 }   // 2026-11-17, DEC-409 as built (43 / 110 before: the old 38 % pass)
+const CEIL = { atCeiling: 6, over30: 11 }   // 2026-12-12, BUG-326's apron (12 / 27 at DEC-409 as built; 43 / 110 before: the old 38 % pass)
 
 function build(seed) {
     const ws = parseWorldSeed(seed), road = new RoadSystem(ws, P)

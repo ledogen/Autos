@@ -1,0 +1,38 @@
+---
+id: PERF-58
+type: perf
+status: open
+severity: major
+opened: 2026-12-13
+source: owner, 2026-12-13 (card bug326-menu-pick-3) — "We should also cache this world since it takes quite some time to load. Please stare at the cream backdrop for a while."
+relates: BUG-326, DEC-711, DEC-638, DEC-637, DEC-057
+---
+
+# PERF-58: cache the menu world so the title scene shows at once
+
+## Next steps
+- After BUG-326 lands the row 12 menu place: measure the menu's time from page load to `__menuWorld().shown` on a cold
+  browser, and split it (WASM init, network build, terrain chunks, props, shaders).
+- Then pick the cheapest form DEC-638 allows: a stored network/terrain for the pinned seed, or baked title meshes.
+
+## Summary
+The menu world is a pinned seed nobody plays (DEC-637), so it may be stored rather than built (DEC-638). Today the player
+looks at the cream backdrop while it builds.
+
+## Tracker
+- [ ] cold menu load measured and split by stage
+- [ ] the cache built, with its download size stated
+- [ ] starting a game keeps the menu world on screen as the backdrop while the new world loads, instead of cutting to the
+  cream background (owner inbox 2026-12-13: "When you start a game from the main menu, it reverts back to the cream background
+  while loading instead of holding the menu world as the back road")
+- [ ] menu shows within the target (to set from the measurement) on a cold load; played worlds still generated cold (DEC-057)
+
+## Decisions
+- DEC-711, DEC-638 (the menu world may be baked), DEC-637, DEC-057 (played worlds stay cold)
+
+## Links
+- BUG-326 (the menu place)
+
+## Log
+- 2026-12-13: minted from the owner's card.
+- 2026-12-13: owner inbox: hold the menu world on screen while a started game loads (tracker row added).

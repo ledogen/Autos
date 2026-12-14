@@ -38,7 +38,7 @@ class FakeCtx {
   createGain () { return node('gain') }
   createBuffer () { const n = node('Buffer'); n.getChannelData = () => new Float32Array(2048); return n }
 }
-for (const m of ['Oscillator', 'BiquadFilter', 'BufferSource', 'Convolver', 'Delay', 'DynamicsCompressor', 'PeriodicWave'])
+for (const m of ['Oscillator', 'BiquadFilter', 'BufferSource', 'Convolver', 'Delay', 'DynamicsCompressor', 'WaveShaper', 'PeriodicWave'])
   FakeCtx.prototype['create' + m] = function () { return node(m) }
 globalThis.window = globalThis
 globalThis.AudioContext = FakeCtx

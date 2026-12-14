@@ -38,7 +38,25 @@ export function exhaustKernel (spec, fs) {
     const a = spec.modeGain / k, decay = Math.exp(-Math.PI * f / (Q * fs)), w = 2 * Math.PI * f / fs
     for (let i = 0, e = 1; i < h.length; i++, e *= decay) h[i] += a * e * Math.sin(w * i)
   }
+  // FEAT-397 rasp: one broad (Q 1.5) damped-sine bump at raspHz, amplitude raspGain — "boost certain frequencies", the muffler's
+  // inverse. Linear, so the level match below caps its loudness exactly. Stock/other exhausts omit raspHz.
+  if (spec.raspHz) {
+    const w = 2 * Math.PI * spec.raspHz / fs, decay = Math.exp(-Math.PI * spec.raspHz / (1.5 * fs))
+    for (let i = 0, e = 1; i < h.length; i++, e *= decay) h[i] += spec.raspGain * e * Math.sin(w * i)
+  }
   return h
+}
+
+/**
+ * FEAT-397 distortion: the WaveShaper curve for `spec.drive` k, y = tanh(kx)/k (null when the exhaust has no drive). Gain 1 for
+ * small x, |y| <= |x| everywhere: it can only take level away, so it never breaks the loudness cap, and it bites only on the
+ * loud peaks (WOT), not at idle. engine-audio.js puts it after the compressor.
+ */
+export function driveCurve (spec) {
+  if (!spec?.drive) return null
+  const c = new Float32Array(2049)
+  for (let i = 0; i < c.length; i++) c[i] = Math.tanh(spec.drive * (i / 1024 - 1)) / spec.drive
+  return c
 }
 
 const energy = (x) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return s }
