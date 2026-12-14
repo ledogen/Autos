@@ -1245,8 +1245,10 @@ async function _reseatTruckAtSpawnInner () {
   // truck free-falls over the lab slab while it runs.
   if (_spawnOverride && !_labActive && netClient && roadSystem && !_scnRoadsHeld && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
+    perfMark('reseat: override band build')   // PERF-58: the menu boot's network build (it skips resolveSpawn's marks)
     try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
     finally { _spawnWarmActive = false }
+    perfMark('reseat: override band built')
   }
   const exact = _spawnOverride && _spawnOverride.align === false
   let land = null
