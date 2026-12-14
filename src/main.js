@@ -5271,6 +5271,7 @@ const _packOnGround = () => runWorldItems.items.find(it => it.entry.id === 'pack
 const _tutJobOn = () => !!missionSystem?.mission?.noFail && missionSystem.isOnJob()
 /** False once her job could not be planned: the day then runs the pack over without it, as before FEAT-395. */
 const _tutJobOk = () => offerBoard?.tutOffer()?.route !== null
+const TUT_JOB_M = 40   // m from her house: parked this close after loading the pack, her job's card opens [DEFAULT]
 let _tutTip = 0   // $ her job paid (not saved: it only keeps the forced fill-up off it, and a resume skips the pump)
 function _openTutJob () {
   const q = _mom(), L = _larry()
@@ -5524,7 +5525,7 @@ function _eveningBeats () {
     if (stop === 'pack') { _tossPack(); if (_packOnGround()) _tut('tut-pickup') }
     // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
     // on accept, the details lesson once the run is under way.
-    if (stop === 'offer' && vehicleState.parked && missionSystem.state === 'idle' && !dialogueSystem.active && (campSystem.atMoms(vp.x, vp.z) || _inPoiSpot(q))) _openTutJob()
+    if (stop === 'offer' && vehicleState.parked && missionSystem.state === 'idle' && !dialogueSystem.active && Math.hypot(vp.x - q.x, vp.z - q.z) < TUT_JOB_M) _openTutJob()   // not atMoms: the pack is loaded out in her yard, off her spot
     if (stop === 'offer' && missionSystem.state === 'offer' && missionSystem.offer?.fixed) _tut('tut-joboffer')
     if (_tutJobOn()) _tut('tut-abandon')
     if (_tutJobOn() && missionSystem.state === 'running') _tut('tut-details')
