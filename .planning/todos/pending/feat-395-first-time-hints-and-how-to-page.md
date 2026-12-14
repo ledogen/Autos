@@ -11,7 +11,7 @@ relates: FEAT-184, FEAT-394, FEAT-396, data/dialogue.js, src/tut-gate.js, src/se
 # FEAT-395: the job loop in the tutorial, once-only first-time hints, and a "how to" page
 
 ## Next steps
-- Hints + how-to page BUILT (land/feat-395-hints, WIP); orchestrator runs `node test/cdp-smoke.mjs` step `hints` (SMOKE_STEPS=hints). Owner: approve the wording of the 5 hints (Log). Job lesson still waits on card feat394-jobs-button. Not hooked yet: map pan/recenter/shop, camera view, rank tape and job-due meter, paper throw, pad map button, RT/LT, hold-B, phone card advance key.
+- Part 1 (the tutorial's first job, DEC-713) BUILT on land/feat-395-first-job: orchestrator runs cdp-smoke's opening/tutorial walk (it now takes mom's job, declines once, accepts, reads the result card) and pad-e2e. Owner: the [DEFAULT] numbers (TUT_JOB.pay $1-$5 by rank; every run starts on the paycheck + $5 = $15) and the new lines (Log 12-13).
 
 ## Summary
 DEC-692 column A. (1) The tutorial day gains one lesson: the job loop. (2) A first-time hint shows once when a feature first
@@ -31,12 +31,13 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 3. **"How to" page** in the pause menu: every hint seen, and the controls chart now in settings.
 
 ## Tracker
-- [ ] tutorial job lesson (tut-gate step + lines in data/dialogue.js)
+- [~] tutorial job lesson: mom's forced, no-fail job to Larry's, paid by rank, her top-up the morning after (DEC-713); built, browser walk unrun
 - [x] hint table + trigger hooks (5 of the list) + per-player seen/used store + settings switch and reset
 - [x] "how to" page in the pause menu
 - [~] cdp-smoke step `hints` written, not yet run: a hint fires once and not again; the tutorial still passes (tutorial-seed gate)
 
 ## Decisions
+- DEC-705, DEC-713 (the first job: casual, forced, no-fail, rank pay, mom's top-up), DEC-714 (tone)
 - DEC-692; DEC-321 (no reset is taught: no reset hint either, unless the owner says so)
 
 ## Open questions
@@ -61,3 +62,4 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 - 2026-12-13: hints + how-to page landed on main (merge 3113a2c1; smoke/pad expectations a83fba1b, eca575fc): 20 gates, smoke 50 steps, pad-e2e green; 8002 rebuilt. Open: round 3 wording (DEC-704) and the job lesson (DEC-705).
 - 2026-12-13: round 3 (DEC-704) landed on main c0d7f26c: inline keycaps, kb/pad lines, due/rank hints anchored above the job block (screenshots at 100 and 160 %). 15 gates, smoke 50, pad-e2e green (a first pad run timed out under load; rerun clean); 8002 rebuilt. Open: the job lesson (DEC-705, waits on the dive).
 - 2026-12-13: DEC-705 story dive submitted (8 of 24 answered): DEC-713 (first job forced, no-fail, rank pay + Mom top-up), DEC-714 (tone guide, rewrites), DEC-715 (shopkeeper beats, once per run), DEC-716 (Dell the surveyor, same every run). Unanswered: t-due, t-details, t-deliver, t-result, t-abandon, t-bmenu, b-mornings, b-firstcamp, b-deeds, b-road, b-atcamp, b-final, o-shops, q-firstcamp, misc.
+- 2026-12-13 f395j: part 1 built (DEC-713): board's fixed tutorial offer (offer-board postTutorial, a logged save op), stop 'offer' at mom's, cards tut-joboffer/tut-abandon/tut-details/tut-topup, noFail job on the world clock, pay TUT_JOB.pay by letter (money only), forced fill keeps the tip, start money paycheck + pay.S on both paths. offer-board +8 checks; smoke walk edited, unrun.
