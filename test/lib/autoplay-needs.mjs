@@ -17,6 +17,8 @@ export const NEED = {
   serviceOil: 0.8,  // FEAT-400: once, with no job in hand, an oil level under this (1 = new) is taken to the auto shop's Service & parts
   shelfMs: 1500,    // FEAT-400: on a shelf (the row open) this long before the buy, so a frame (one per 15 s) and the eye can hold it
   wakeH: 6,         // the morning a dusk sleep runs to
+  bedM: 250,        // run 2 fix 4: the bed is within this of the truck (the camp search radius); a job's drop nearer than that is finished first
+  forceSleepH: 0.3, // ...unless the energy is this low: then the job waits
 }
 
 /** Hour of the day, 0 to 24, from the run clock's hours. */
@@ -35,9 +37,12 @@ export function sleepHours (clockH, th = NEED) {
  * @returns {'fuel'|'eat'|'sleep'|'service'|null}
  * @returns {'fuel'|'eat'|'sleep'|null}
  */
+export const sleepWaits = (s, th = NEED) => !!s.job && s.energyH > th.forceSleepH &&
+  ((s.dropM != null && s.dropM < th.bedM) || (s.dueH != null && s.clockH != null && s.dueH < s.clockH + sleepHours(s.clockH, th)))   // a job in hand: not while the drop is nearer than the bed, nor when it falls due before the wake
 export function needPlan (s, th = NEED) {
   if (s.fuelFrac < th.fuelFrac && s.money >= th.minFuel$) return 'fuel'
   if (s.fedLeftH < (s.job ? th.jobFedLeftH : th.fedLeftH) && (s.hasFood || s.money >= th.minMeal$)) return 'eat'
+  if (sleepWaits(s, th)) return null   // (the rules below, but the meal and fuel, need no job)
   if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH)) return 'sleep'
   if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th)) return 'sleep'
   if (!s.job && !s.serviced && s.oil != null && s.oil < th.serviceOil && s.money >= th.minService$) return 'service'
@@ -140,12 +145,15 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     plan({ clockH: 21, energyH: 8 }) === 'sleep' && plan({ clockH: 21, energyH: 14 }) === null && plan({ clockH: 12, energyH: 8 }) === null &&
     plan({ clockH: 24 * 3 + 3, energyH: 8 }) === 'sleep' &&
     sleepHours(20) === 10 && sleepHours(24 + 22.5) === 8 && sleepHours(2) === 4 && sleepHours(13) === 8 && sleepHours(19) === 11
+  const near = o => jb({ energyH: 0.8, clockH: 14, ...o })   // run 2 fix 4
+  const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 900 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
+    near({ dropM: 120, energyH: 0.2 }) === 'sleep' && plan({ energyH: 2, dropM: 100, dueH: 15, clockH: 14 }) === 'sleep'
   const ok4 = plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
     plan({ oil: 0.7, money: 5 }) === null && plan({ oil: 0.7, energyH: 2 }) === 'sleep'
   // fix 9: a slot click toggles: selected already + button hidden (a click would deselect) ends with the button up after the retry
   let sel = true, shown9 = false; const click9 = () => { sel = !sel; shown9 = sel }
   const t9 = await pressUntil(click9, () => shown9, { tries: 3, gapMs: 100 }, fast) && sel
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = ok5 && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
