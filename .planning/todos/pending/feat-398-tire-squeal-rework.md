@@ -11,15 +11,28 @@ relates: FEAT-120, src/tire-audio.js, DEC-209
 # FEAT-398: a better tire squeal (library takes, better synthesis, or the literature)
 
 ## Next steps
-- A lane compares three routes and brings takes for the owner's ear: (1) Sonniss library takes
-  (`python3 -I wip/sonniss/sort.py find squeal` / `tire` / `skid`, DEC-209), driven by the slip the tires already report;
-  (2) better synthesis from the literature on stick-slip tire noise; (3) the current `src/tire-audio.js` screech, as the control.
+- **Owner's ear on round 2** (DEC-712): six takes `r2-<grain|brush|hybrid>-<breakaway|slide>.wav` in `wip/audio/tyre-screech/`
+  (Sounds tab row "Tyre screech"), against `control-current-tire-audio.wav`. Agent pick (unheard): **brush**, then grain.
+- After a pick: re-voice it in `src/tire-audio.js` (an AudioWorklet, or the grain scheduler on the main thread), and drop
+  SLIP_FLOOR from 4 m/s to ~0.3 m/s so the breakaway chirps exist at all (today they are gated silent).
 
 ## Summary
 The asphalt screech in `src/tire-audio.js` (stick-slip oscillation built from f0 + 2·f0 + 3·f0 with a wandering pitch) does
 not sound good to the owner.
 
+## Description
+Round 2 (DEC-712) treats slip noise as tearing + sliding, not a tone. What a game drives, per wheel, and what each take does with it
+(`tools/audio-proto/squeal-r2.mjs`, header comments carry the detail):
+
+| input | grain | brush (physical) | hybrid |
+|---|---|---|---|
+| slip speed v = \|(vLong, vLat)\| | tear rate λ = 60/s per m/s (Poisson); tear length 3 + 30/(1 + v/0.5) ms (24 ms at 0.2 m/s, 4 ms at 12); slide bed fades in as tears overlap; bed centre 1100 + 120·v Hz, Q 0.7 | belt slides at v over 10 tread blocks; each charges at v, snaps at μs·Ni, re-sticks on a new asperity: rate and grain EMERGE from v | brush snap times, each fires a noise tear (amp ∝ sqrt(released spring energy)) |
+| load Fz | λ ∝ Fz (patch length), level ∝ sqrt(v·Fz) (frictional power, FoleyAutomatic) | patch length ∝ Fz, Ni = parabolic pressure: more load = bigger, rarer snaps | as brush |
+| wheel surface speed Vw | — | blocks cross the patch at Vw, variable tread pitch | as brush |
+| surface row | bed roughness slope β | μs, μc, Stribeck speed vs, asperity spread (asphalt rendered; concrete/wet rows proposed in the file) | as brush |
+
 ## Tracker
+- [x] round 2 takes (tearing / sliding, DEC-712): grain, brush, hybrid × breakaway + slide
 - [ ] takes for each route in wip/audio/tyre-screech/ (the Sounds tab row "Tyre screech"), playable on the dashboard Sounds tab
 - [ ] the owner's pick
 - [ ] the pick in game, driven by slip ratio and slip angle, at a level matched to the mix
@@ -29,6 +42,14 @@ not sound good to the owner.
 
 ## Links
 - FEAT-120 (the sound effects pass)
+- Sources read for round 2 (2026-12-13; nothing found from a racing studio on HOW they synthesize: every studio writeup found is sample-based):
+  - Sega, US8078300B2, squeal generation in a driving game — https://patents.google.com/patent/US8078300 — the shipped-game recipe is SAMPLES: 3 waveforms (quiet / loud / aggressive) cross-faded by slip angle; load sets pitch AND volume (more load = louder, lower); per-tire channel; engine ducked under squeal.
+  - van den Doel, Kry, Pai, *FoleyAutomatic* (SIGGRAPH 2001) §4.2 — https://www.cs.mcgill.ca/~kry/pubs/foleyautomatic/foleyautomatic.pdf — scrape = fractal noise (power ∝ f^-β, β = roughness) through a reson whose centre moves with contact speed; a WIDE reson reads as random, a narrow one as pitched; level ∝ sqrt(v·Fn). The slide bed is this.
+  - Rath, Avanzini et al., *An introductory catalog of computer-synthesized contact sounds, in real-time* (CIM 2003) §3.2 — https://avanzini.di.unimi.it/downloads/publications/rath_cim03_finalsub.pdf — the Sound Object friction model: mean bristle displacement driving modal resonators; bristle stiffness/dissipation/viscous terms set "the ease in establishing stick-slip"; Coulomb and stiction forces = μ·Fn. The brush take is the per-block version of this.
+  - Farnell, *Designing Sound*, creaking door, as ported in *Designing Sound in SuperCollider* — https://en.wikibooks.org/wiki/Designing_Sound_in_SuperCollider/Creaking_door — stick-slip as a force threshold; slip rate rises with force; event amp/decay from the force built up before the slip; a REGULAR (jittered) impulse train sounds pitched, random (Dust) timing does not. Why the grain take uses Poisson timing.
+  - garjan (Rust), `friction.rs` — https://docs.rs/crate/garjan/1.0.0/source/src/friction.rs — game-oriented friction synth: phase accumulator advances at velocity·rate (±10 % jitter), each threshold crossing excites a ≤6-mode bank, plus stick-phase micro-noise and continuous noise ∝ velocity·pressure. Events/s ∝ velocity is the rule the grain take uses.
+  - Transport Scotland, tyre/road noise overview — https://www.transport.gov.scot/publication/ts2010-noise-reduction-performance-review-initial-assessment/1-noise-generation-overview — stick/slip of the tread on the road micro-texture is a named source; block impacts/snap-back < 1 kHz; air pumping 1-2 kHz.
+  - Also read, thin: Godot squeal gist (https://gist.github.com/jes/53bf05cb82207087ee1f2b7964ac06b5: one sample, volume = 10·log(load·slip·speed), pitch down with it); The Race on F1 24 (Codemasters records real squeals; the game "knows the wheel-slip ratio"); BeamNG forum posts (one skid trigger, sample-based). Not read (PDF would not open): Avanzini/Serafin/Rocchesso IEEE TSAP 2005, Agarwal et al. scraping/rolling (DAFx 2021).
 
 ## Files
 - src/tire-audio.js
@@ -46,3 +67,7 @@ not sound good to the owner.
   - How a library take would be driven: cut 1-2 s steady segments (loop with a 150 ms equal-power crossfade), 2-3 layers by slip (light squeal / full squeal / scrub-roar), gain = gate(slip) per layer with overlapping smoothsteps, pitch = playbackRate 0.85 + 0.3 * slip share (slip angle pushes pitch up; slip ratio pushes the scrub layer up), per wheel, load-weighted as today.
   - **Pick (agent, unheard):** the library route is the one that usually wins for realism, but it is blocked on the re-download, so for now B (modal lines) over A: lines that hop and beat are the thing a stacked-harmonic saw lacks, and A's even harmonic comb reads as a synth. If neither beats the control to the owner's ear, get the Pole Position zip.
 - 2026-12-13: owner's ear on round 1 (DEC-712): synth-a and synth-b rejected; today's is 'an opera lead voice'. Wanted: tearing, chirp-catch-chirp at low-speed breakaway, a broadband slide, not a pure mid tone; research how games synthesize it.
+- 2026-12-13 (lane f398b, round 2, no game change): `tools/audio-proto/squeal-r2.mjs` → `wip/audio/tyre-screech/r2-{grain,brush,hybrid}-{breakaway,slide}.wav`; spectrograms in `wip/feat-398/r2-spectrograms/`. One gain per technique (slide 3-5 s RMS = control's); breakaway uses the same gain. **Not heard by the agent** (no speakers).
+  Measured, slide 3-5 s: spectral flatness 300 Hz-8 kHz 0.51-0.64 (control 0.000), strongest line above its neighbours 2 dB (control 27.7 dB at 2.05 kHz), centroid 2.6-3.1 kHz (control 0.87). Breakaway 0.4-3.2 s (13 slip humps): grain 13 bursts of 10-40 ms, gaps 280 → 110 ms; brush 20 bursts of 50-120 ms, ~140 tear peaks/s inside; hybrid 15 bursts that smear (140-200 ms, gaps down to 10 ms). Chirp level vs full slide: grain -22 dB, brush -14, hybrid -19.
+  Pick (unheard): **brush** — its chirps are as long as the slip humps and crackle inside, and load/surface/patch speed shape them without hand mapping. Grain second (cleanest catch, but each chirp is only 1-3 tears). Cost: brush ≈ 4.6 % of a core per slipping wheel in node; grain ≈ 3 %.
+
