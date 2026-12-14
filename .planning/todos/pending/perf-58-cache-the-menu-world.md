@@ -11,9 +11,12 @@ relates: BUG-326, DEC-711, DEC-638, DEC-637, DEC-057
 # PERF-58: cache the menu world so the title scene shows at once
 
 ## Next steps
-- After BUG-326 lands the row 12 menu place: measure the menu's time from page load to `__menuWorld().shown` on a cold
-  browser, and split it (WASM init, network build, terrain chunks, props, shaders).
-- Then pick the cheapest form DEC-638 allows: a stored network/terrain for the pinned seed, or baked title meshes.
+- Run the probe (a Chrome job): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=5 --story --out=<wip>/perf-58/menu-load.json`
+  (fresh profile per run = cold cache; stage split from the existing ?prof=1 perfMarks + per-frame screen-state stamps).
+- From its table, pick the cheapest form DEC-638 allows: a stored network/terrain for the pinned seed, or baked title meshes.
+- The cut to cream on a game start: `_startStory` → `_enterStageLoad` (src/main.js) → `_hideMainMenu` sets `_menuOpen = false`,
+  so `_menuWorldShown()` is false and loop() draws the stage instead of the world; the reseed then disposes the shared scene's
+  props and chunks (applyWorldSeed / _rebuildFullNow), so holding the menu world needs a frozen frame or a scene that survives.
 
 ## Summary
 The menu world is a pinned seed nobody plays (DEC-637), so it may be stored rather than built (DEC-638). Today the player
@@ -36,3 +39,4 @@ looks at the cream backdrop while it builds.
 ## Log
 - 2026-12-13: minted from the owner's card.
 - 2026-12-13: owner inbox: hold the menu world on screen while a started game loads (tracker row added).
+- 2026-12-13: step 1 (lane p58): test/menu-load-probe.mjs + two perfMarks round the menu seat's band build (main.js). Not yet run (lanes run no Chrome).
