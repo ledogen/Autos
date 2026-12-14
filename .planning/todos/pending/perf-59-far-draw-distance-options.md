@@ -12,8 +12,8 @@ lane: unplaced
 # PERF-59: render much further at no added cost (options for the owner)
 
 ## Next steps
-- Orchestrator: run the BROWSER JOB below (today's GPU price of draw distance), then put card `perf59-far-pick` to the owner.
-- Owner: pick an option on the card. The pick is built next, then benched with PERF-40.
+- Orchestrator: run the two BROWSER JOBS in § 5 (GPU A/B per tier, before/after shots) and cdp-smoke, then put the shots to the owner as a look card (colour match, forest tint, the facets, the fade at the built edge).
+- After the look: tune `terrainFarForest` / `terrainFarCanopyColor` if asked, bench with PERF-40, land. Then option C (FEAT-188) per DEC-726.
 
 ## Summary
 Today the world ends at 184 m on Normal: a fog edge closes there, because that is where the built terrain ends.
@@ -263,22 +263,78 @@ heights as one thin ribbon (one draw call), beyond the near road tiles.
 - C fills the horizon behind A at once and is already the owner's pick.
 - B is then A grown outward plus the fog curve: the owner's look call, made on a build that exists.
 
-### BROWSER JOB (today's price of draw distance)
-`node test/perf59-view-cost.mjs --seeds=2654449719,1172941705 --reps=2 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost`
-(own Vite, about 6 min, wants a quiet machine).
+### 5. Option A as built (lane p59a, 2026-12-14)
 
-It reads GPU active cycles, draw calls, triangles and a screenshot at the chase and 45 m vista views for three
-configs:
-- Normal;
-- Normal with Ultra's ring forced and Normal's fog edge kept: the price of far land at the full shader, wholly
-  behind fog;
-- Ultra.
+**What is built.**
+- `src/terrain-far.js` (pure, Worker and gate import it): one grid at 8 m (Low, Normal) or 16 m (High, Ultra),
+  sampled from THE `height()`, raw (no road or stream carve), with a square hole over the near built square
+  (ring + warm chunks) and a skirt. Cells past the reach circle are dropped. Colour is the near chunks'
+  vertex-colour rule without the carve (dirt → fertile/meadow → rock by its coverage share^γ), plus a forest tint
+  where `biomeAt` (the tree scatter's rule) says forest: `terrainFarForest` 0.5 toward `terrainFarCanopyColor`
+  (both new in `data/ranger.js`, DEFAULT, owner look). Material: Lambert, vertex colour, flat-shaded, no shadows,
+  no physics, fogged as land.
+- `src/terrain-worker.js` builds it (`type: 'far'`); `src/terrain.js` requests and swaps it (`_updateFar`).
+- `src/sky.js` + `src/main.js _syncFogEdge`: the fog's edge term now closes at the haze's 98 % radius
+  (Low 247, Normal 494, High 733, Ultra 989 m), so the far ring shows. Content ends at the built edge.
+
+**The seam.** The hole's edge lies on the near chunks' outer edge lines (the spacing divides 64 m). A skirt
+hangs 40 m down from the ring's inner edge, facing the hole. Where the near edge sits above the ring edge it hides
+the gap behind itself; where it sits below, the skirt fills the gap. The ring edge sits at most 0.4 m (8 m grid)
+or 1.1 m (16 m grid) over the raw ground on the gate seeds.
+
+**The re-centre, with no hitch.** The ring is requested only when every chunk of the square around the current
+stream chunk is built. The old ring stays up meanwhile: its square is still built, because kept chunks reach one
+chunk further out. The new row draws over the old ring; a polygon offset puts the ring behind it. After the swap,
+the kept band behind the truck is hidden (`mesh.visible`), so it never overlaps the ring. A stream jump, a new
+seed or a new ring size drops the ring at once; the chunks then draw alone until the next one lands. The main
+thread does a few hundred map lookups while it waits, plus one buffer upload per swap (every 64 m driven).
+
+**The fade.** Everything standing on the chunks dissolves over the last 64 m inside the built edge
+((ring + warm) · 64 − 8 m: Low 60–120, Normal 120–184, High 312–376, Ultra 440–504 m). That covers trees, POIs,
+road tiles and water. It is a screen-door dissolve: interleaved-gradient noise against a smoothstep of the
+horizontal camera distance, in sky.js's shared `fog_fragment`. Materials defined `FOG_LAND` (the chunks, the far
+ring) skip it. Anything past the built edge was 100 % fogged before, so it hides nothing that used to show. The baked prop shadows'
+fade (QUAL-18) is clamped to the same band, so no tree shadow is left on bare ground.
+
+**Numbers per tier** (node, one core, `test/perf59-far-lod-probe.mjs` § 5, median of 3 seeds; +1 draw call each):
+
+| tier | land to (today) | spacing | vertices | triangles | Worker ms per rebuild |
+|---|---|---|---|---|---|
+| Low | 247 m (120) | 8 m | 3.7 k | 6.6 k | 2.9 |
+| Normal | 494 m (184) | 8 m | 13.0 k | 24.8 k | 6.5 |
+| High | 733 m (376) | 16 m | 5.8 k | 10.6 k | 2.9 |
+| Ultra | 989 m (504) | 16 m | 9.9 k | 18.5 k | 4.7 |
+
+`height()` alone is 4.6 ms of Normal's 6.5 (20 k calls). The rest is the local mean, the biome lattice and the
+mesh. That is 1 to 6 % of today's terrain triangles. The GPU price is the BROWSER JOB below.
+
+**Known limits.**
+- Boulders, bushes and logs end at the prop ring (Normal 128–192 m, inside the dissolve band), and they share one
+  material with the 3D trees. So they still pop, partly dissolved. Fix: a cloned material with a prop-ring band.
+- The colour follows the Low tier's look (vertex rule plus rock). The textured tiers' local colouring and albedo
+  are not in it, so the shots decide `terrainFarForest` and the canopy colour.
+- Ponds past the built edge read as dry hollows. There is no terrain shade past ±256 m.
+
+### BROWSER JOBS (option A)
+Run from the worktree root, one at a time, on a quiet machine (each starts its own two Vites):
+- `node test/perf59-view-cost.mjs --b=/Users/ledogen/CodeShit/CarGame --reps=2 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost`
+  (GPU active cycles, draw calls and triangles per tier, far ring A vs main B, alternated; about 15 min).
+- `node test/perf59-shots.mjs --b=/Users/ledogen/CodeShit/CarGame --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/shots`
+  (3 random seeds × Normal, Ultra × road, vista; before/after pairs in `index.html`).
+- `node test/cdp-smoke.mjs`.
 
 ## Tracker
 - [x] today's view distance and its cost per quality level, read off the code (§1; the GPU half is the BROWSER JOB)
 - [ ] BROWSER JOB run: today's GPU price of draw distance
 - [ ] the options card answered by the owner (`perf59-far-pick`)
-- [ ] the pick built and benched (PERF-40 bench)
+- [x] the pick built: option A, far ring to the haze (§ 5), gate `terrain-far`
+- [ ] BROWSER JOBS run: GPU A/B per tier, before/after shots, cdp-smoke
+- [ ] owner look on the shots (colour, forest tint, facets, the fade)
+- [ ] benched (PERF-40) and landed
+
+## Decisions
+- DEC-726: A, then C, then B, then D. Far land does NOT count as built for DEC-135: POIs, trees and road tiles end
+  at the built edge and dissolve there. DEC-057 holds: the ring is rebuilt cold from `height()`, never stored.
 
 ## Open questions
 - Which option, and in what order (card `perf59-far-pick`).
@@ -297,7 +353,10 @@ configs:
 
 ## Files
 - `test/perf59-far-lod-probe.mjs` — pure node: `height()` cost, per-tier counts, coarse-grid error, far-ring cost.
-- `test/perf59-view-cost.mjs` — the BROWSER JOB.
+- `test/perf59-view-cost.mjs` — BROWSER JOB: GPU cycles, calls and triangles per tier, A (this build) vs B (`--b`).
+- `test/perf59-shots.mjs` — BROWSER JOB: before/after shots, 3 random seeds × Normal and Ultra, one pose.
+- `src/terrain-far.js`, `src/terrain-worker.js`, `src/terrain.js`, `src/sky.js`, `src/main.js`, `data/ranger.js`.
+- `test/terrain-far.mjs` — the gate: heights, seam, never in the built square, the swap rule.
 
 ## Log
 - 2026-12-14: minted from the owner's inbox note.
