@@ -37,3 +37,7 @@ FEAT-400 synthesis, § 5 "Wrong" and "Typos".
 
 ## Log
 - 2026-12-14: fixes 1 and 3 and the LARRY_CALL typo landed on land/bug-332-playtest-text. No gate covers the card or the alert; not exercised in a browser.
+- 2026-12-14: LANDED on main (16 gates green, pad ALL OK, 8002 rebuilt). The first smoke FAILED at BUG-203's "no Wrong way with the truck
+  turned against the tutorial's line": that step seated a PARKED truck. DEC-287's words are "whenever the player is GOING the wrong way",
+  and a parked truck facing back is the start arrow's job (DEC-297), so the smoke now cranks, releases the handbrake and holds W before it
+  reads the alert. Smoke PASS 50 steps. Open: the RUN_INTRO typos wait on card bug332-larry-typos (DEC-326 / DEC-236 keep those words).
