@@ -22,6 +22,9 @@ looks at the cream backdrop while it builds.
 ## Tracker
 - [ ] cold menu load measured and split by stage
 - [ ] the cache built, with its download size stated
+- [ ] starting a game keeps the menu world on screen as the backdrop while the new world loads, instead of cutting to the
+  cream background (owner inbox 2026-12-13: "When you start a game from the main menu, it reverts back to the cream background
+  while loading instead of holding the menu world as the back road")
 - [ ] menu shows within the target (to set from the measurement) on a cold load; played worlds still generated cold (DEC-057)
 
 ## Decisions
@@ -32,3 +35,4 @@ looks at the cream backdrop while it builds.
 
 ## Log
 - 2026-12-13: minted from the owner's card.
+- 2026-12-13: owner inbox: hold the menu world on screen while a started game loads (tracker row added).
