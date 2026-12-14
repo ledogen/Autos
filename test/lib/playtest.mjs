@@ -4,6 +4,7 @@
 //   visibleBlocks  the on-screen text extractor (runs IN THE PAGE via .toString(); a fake DOM checks it here)
 //   keyPlan        the keys a card names, in order, held or tapped
 //   decide         the next action from one screen snapshot (what is up, what is ringed, what the card says)
+//   tutorialWords / worldTotals  the summary's tutorial line, and the world's km + mean speed with the tutorial's drive in them
 //   createTimeline timeline.jsonl's writer: one line per frame or event
 // PURE: no browser, no files. `node test/lib/playtest.mjs` runs the self-check.
 
@@ -168,6 +169,15 @@ export function createTimeline ({ write, now = () => Date.now(), t0 = now() }) {
 
 /** Why a frame now: the first screen change worth a picture (a card, a dialogue line, a menu, a prompt, a toast, a load
  *  screen), else null. `a` and `b` are the previous and current snapshots' `marks`. */
+/** The tutorial's end as a phrase: how it ended and when (`how` is free | time | stuck, null = never ended). */
+export const tutorialWords = t => t.tutorialHow
+  ? `the tutorial ${{ free: 'ended (free play reached)', time: 'ran out of time', stuck: 'got stuck' }[t.tutorialHow] ?? t.tutorialHow} after ${t.tutorialS} s`
+  : 'the tutorial never finished'
+/** The world's km and mean km/h: free play (`r`, the recorder's summary) plus the tutorial's drive (tally.tutorialKm / tutorialDriveS). */
+export function worldTotals (r, t) {
+  const km = +((r.km ?? 0) + (t.tutorialKm ?? 0)).toFixed(2), s = (r.driveS ?? 0) + (t.tutorialDriveS ?? 0)
+  return { km, meanKmh: s > 0 ? +(km / s * 3600).toFixed(1) : null }
+}
 export function frameWhy (a, b) {
   if (!a) return 'the first screen'
   for (const k of ['loading', 'title', 'dlg', 'menus', 'screens', 'prompt', 'toast']) if (b[k] && b[k] !== a[k]) return k === 'dlg' ? 'dialogue line' : k
@@ -252,5 +262,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(lines[0].rt === 1.5 && lines[0].frame === 'frames/0001.jpg' && lines[0].input[0] === 'pressed Enter' && lines[0].sounds[0] === 'handbrake/pull' && lines[0].kmh === 36 && lines[0].game === 'Day 0, 7 am', 'timeline line 1: ' + JSON.stringify(lines[0]))
   ok(!lines[1].input && !lines[1].sounds && lines[1].ev === 'hiddenKnowledge', 'timeline line 2: ' + JSON.stringify(lines[1]))
   ok(frameWhy(null, {}) === 'the first screen' && frameWhy({ dlg: 'a' }, { dlg: 'b' }) === 'dialogue line' && frameWhy({ dlg: 'a' }, { dlg: 'a' }) === null && frameWhy({ menus: 'map' }, { menus: '' }) === null, 'frameWhy')
+  ok(tutorialWords({ tutorialHow: 'free', tutorialS: 504 }) === 'the tutorial ended (free play reached) after 504 s' && /ran out of time after 30 s/.test(tutorialWords({ tutorialHow: 'time', tutorialS: 30 })) && /got stuck after 9 s/.test(tutorialWords({ tutorialHow: 'stuck', tutorialS: 9 })) && tutorialWords({}) === 'the tutorial never finished', 'tutorialWords')
+  const wt = worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 2.9, tutorialDriveS: 360 })
+  ok(wt.km === 2.9 && wt.meanKmh === 29 && worldTotals({ km: 1, driveS: 120 }, { tutorialKm: 1, tutorialDriveS: 120 }).meanKmh === 30 && worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 0, tutorialDriveS: 0 }).meanKmh === null, 'worldTotals: ' + JSON.stringify(wt))
   console.log(fails.length ? 'FAIL\n  ' + fails.join('\n  ') : 'PASS'); process.exit(fails.length ? 1 : 0)
 }

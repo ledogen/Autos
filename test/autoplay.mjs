@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -807,8 +807,8 @@ function ptSession (out) {
   mkdirSync(join(out, 'frames'), { recursive: true }); mkdirSync(join(out, '_withheld'), { recursive: true })
   writeFileSync(join(out, 'store.md'), 'A game where you drive a truck around.\n')
   const tl = createTimeline({ write: l => appendFileSync(join(out, 'timeline.jsonl'), l + '\n') })
-  const tally = { hiddenKnowledge: 0, assists: 0, stuckS: 0, tutorialS: null, km: 0 }   // km: driven while the harness reads (a teleport's jump is not)
-  let client = null, js = null, prev = null, lastFrame = 0, loadAt = null, widthOk = null
+  const tally = { hiddenKnowledge: 0, assists: 0, stuckS: 0, tutorialS: null, tutorialHow: null, tutorialKm: 0, tutorialDriveS: 0, km: 0, driveS: 0 }   // km: driven while the harness reads (a teleport's jump is not)
+  let client = null, js = null, prev = null, lastObs = 0, lastFrame = 0, loadAt = null, widthOk = null
   const hkSeen = new Set()
   const shot = async (why, S, extra = {}) => {
     const f = tl.frameName()
@@ -829,7 +829,8 @@ function ptSession (out) {
     // Each read: the sounds onto the timeline, the load span, and a frame when the screen changed or 15 s went by.
     async observe (S) {
       if (S.sounds?.length) tl.sound(S.sounds)
-      if (S.pos && prev?.pos) { const d = Math.hypot(S.pos[0] - prev.pos[0], S.pos[1] - prev.pos[1]); if (d < 60) tally.km += d / 1000 }
+      if (S.pos && prev?.pos) { const d = Math.hypot(S.pos[0] - prev.pos[0], S.pos[1] - prev.pos[1]); if (d < 60) { tally.km += d / 1000; tally.driveS += Math.min(2, (Date.now() - lastObs) / 1000) } }
+      lastObs = Date.now()
       if (S.marks.dlg && S.marks.dlg !== prev?.marks.dlg && /Ring ring ring/.test(S.dlg.text)) tl.sound(['phone ring (synthesized)'])
       if (S.loading && loadAt === null) loadAt = Date.now()
       if (!S.loading && loadAt !== null) { tl.line({ ev: 'span', span: 'load', s: +((Date.now() - loadAt) / 1000).toFixed(1) }, S); loadAt = null }
@@ -912,7 +913,7 @@ async function ptTutorial (client, ctl, pt, end) {
       await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); continue
     }
     if (a.do !== 'free') freeAt = null
-    else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) { pt.tally.tutorialS = Math.round((Date.now() - t0) / 1000); return 'free' }   // free roam, settled (no card for 4 s)
+    else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) return 'free'   // free roam, settled (no card for 4 s)
     if (a.do === 'free') continue
     if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
     if (a.do === 'stuck') {
@@ -1052,8 +1053,10 @@ async function world (seed, seconds) {
         await client.cmd('Page.navigate', { url: `http://localhost:${vite.port}/index.html?prof=1&hitch=${HITCH}` })
         if (!await until(() => js('!!document.getElementById("mm-new") && window.__rsReady === true'), 90000)) throw new Error('the title screen never came up')
         await js(PT_PAGE())
+        const tutT0 = Date.now()
         const r = await ptTutorial(client, ctl, pt, end)
-        console.log(`   boot ${boots}: the tutorial ended (${r}) after ${pt.tally.tutorialS ?? '?'} s · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${pt.tl.frames} frames`)
+        Object.assign(pt.tally, { tutorialS: Math.round((Date.now() - tutT0) / 1000), tutorialHow: r, tutorialKm: pt.tally.km, tutorialDriveS: pt.tally.driveS })   // every exit: free, time, stuck
+        console.log(`   boot ${boots}: ${tutorialWords(pt.tally)} · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${pt.tl.frames} frames`)
         ptTime = r === 'time'
         await js('window.__pt.lineStop()')
         seed = +(await js('window.__worldCode?.().split("/")[0]')) || seed; meta.seed = seed
@@ -1162,12 +1165,14 @@ async function world (seed, seconds) {
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
       cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
-  if (PLAYTEST) { sum.playtest = { ...pt.tally, frames: pt.tl.frames }; pt.tl.line({ ev: 'end', ...sum.playtest }); console.log(`playtest → ${OUT}: ${pt.tl.frames} frames · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · tutorial ${pt.tally.tutorialS ?? 'not finished'} s · stuck ${Math.round(pt.tally.stuckS)} s`) }
+  if (PLAYTEST) { sum.playtest = { ...pt.tally, frames: pt.tl.frames }; pt.tl.line({ ev: 'end', ...sum.playtest }); console.log(`playtest → ${OUT}: ${pt.tl.frames} frames · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${tutorialWords(pt.tally)} · stuck ${Math.round(pt.tally.stuckS)} s`) }
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
   artboard(dir, seed, evLines)
   console.log(`   pace (share of driving time held by): ${Object.entries(r.pace ?? {}).map(([k, v]) => `${k} ${v} %`).join(' · ')} · surprises ${r.surprises.unfair} unfair of ${r.surprises.assessed}, worst ${r.surprises.worstG} g`)
   if (JOBS) { const j = jobsRec.summary(), n = needsRec.summary(); console.log(`   jobs: ${j.delivered} delivered of ${j.taken} taken (${j.failed} failed ${JSON.stringify(j.failWhy)}) · $${j.payout} over ${j.km} km · ranks ${JSON.stringify(j.grades)} · median time/par ${j.medianRatio} · board read ${j.board.reads}x (${j.board.empty} empty, ${j.board.nothingTakeable} nothing takeable) · money $${n.money.start} -> $${n.money.end} (min $${n.money.min})`) }
-  console.log(`world ${seed} done: ${r.km} km at ${r.meanKmh} km/h (driving) · ${sum.tows} tows, ${sum.reseats} reseats, ${sum.ended} run ends · ${evLines.length} events (${sum.worldDamage} world-signal damage) · ${sum.perf.fps} fps, p99 ${sum.perf.p99} ms, ${sum.perf.hitch100} hitches ≥ 100 ms`)
+  const T = PLAYTEST ? worldTotals(r, pt.tally) : r
+  if (PLAYTEST) sum.total = { km: T.km, meanKmh: T.meanKmh }
+  console.log(`world ${seed} done: ${T.km} km at ${T.meanKmh} km/h (driving${PLAYTEST ? `; ${+pt.tally.tutorialKm.toFixed(2)} km of it in the tutorial, ${r.km} km free play` : ''}) · ${sum.tows} tows, ${sum.reseats} reseats, ${sum.ended} run ends · ${evLines.length} events (${sum.worldDamage} world-signal damage) · ${sum.perf.fps} fps, p99 ${sum.perf.p99} ms, ${sum.perf.hitch100} hitches ≥ 100 ms`)
   return sum
 }
 
@@ -1179,7 +1184,7 @@ while (Date.now() < tEnd - 120000) {
   const seed = first && arg('seed') ? +arg('seed') : randomInt(1, 2 ** 31)   // CLAUDE.md § Seeds: every world random unless pinned
   first = false
   // a world that throws outside its boots (a full disk, say) is reported, and the night goes on with the next one
-  try { const sm = await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)); kmAll += (+(sm?.km ?? sm?.driver?.km ?? 0) || 0) + (sm?.playtest?.km ?? 0) /* a playtest's tutorial drive counts */ } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
+  try { const sm = await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)); kmAll += (+(sm?.total?.km ?? sm?.km ?? sm?.driver?.km ?? 0) || 0) } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
   if (PLAYTEST) break   // one run
 }
 // a night where no boot ever drove (every boot failed) exits 1, so the failure is not hidden behind exit 0
