@@ -11,12 +11,10 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Touge S (≤ 0.652 × par) not reached. land/feat-388-track (f388e, baf28afd) gets the manual 0.682 → 0.671 (A), 0 trouble, but the
-  automatic goes 0.682 → 0.697 with trouble on two seeds, so it is NOT landed. Before it can land:
-  1. seed 1057705805 (x −461, z −608, −5 % descent, R 170–190): a yaw swing at 33 m/s that grows over ~2 s until it spins. Main loses
-     the road there too (0.679, 1 intervention). Next lever: the steering loop's stability at 30+ m/s.
-  2. seed 909892992: "could not turn round" at a dead end (x −537, z 757, t 144), new on the branch. The 3-point turn fails from where
-     the truck now stops.
+- Touge S (≤ 0.652 × par) not reached. land/feat-388-track (f388f, f3025cc8): nine worlds × 3 km, auto 0.682 → 0.675 (A), manual
+  0.682 → 0.670 (A), 0 trouble on both (main: 1 lost-the-road auto, 1 rejoin manual). Logs wip/feat-388f/g1-*.log.
+  Before landing: the preset soak (wip/feat-388f/h1-presets.log against main's h1-presets-main.log: each keeps its character,
+  DEC-690/DEC-708, no new trouble), then the affected gates (drive-ai, drive-ai-manual, -2, bug327-fence-edge, rumble-cruise).
 - Drunk off-deck around 30 s is its character (DEC-708).
 
 ## Summary
@@ -115,3 +113,8 @@ Owner rulings (DEC-681):
   ratio, × the converter on the automatic), not 1.3(1−x²) of the pace budget; the oversteer lift only once the rear is past 0.3 αopt
   (it fired at 55 % of peak); the brake capped by the circle of the bend it steers for; ff lead 0.25 s. Manual 0.671 (A), 0 trouble;
   automatic 0.697 (seed 1057705805 0.852, seed 909892992 cannot turn round). Logs wip/feat-388e/b7-*.log, a0-* (baseline).
+- 2026-12-14 (f388f, land/feat-388-track f3025cc8): seed 1057705805 had three causes: (1) a phantom bend: the 3-point radius on the
+  8 m grid read 0.1 m of line drift as R 314 → 138 at 35 m, full brake on a crest; the line is now held 1 s past the look-ahead
+  (HOLD_T); (2) the oversteer lift fired on 0.009 rad of balance at 31 m/s (fixed 0.1 rad/s margin), now 0.03 rad of slip above 9.5 m/s;
+  (3) the steering's slip off the tire curve's inverse asked 0.19 rad light over a crest; corrections now go through the small-slip
+  slope. Seed 909892992: the plan stopped AT the end, the speed loop 8 m short, so it overshot to 3.8 m; the plan now stops 8 m short.
