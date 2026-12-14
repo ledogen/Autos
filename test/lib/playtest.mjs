@@ -72,6 +72,8 @@ export function objectiveLeftM (strings) {
 }
 /** Farther than this from the objective, a card that says "park" is not yet the moment: the line is driven to its end first (FEAT-400). */
 export const PARK_REACH_M = 8   // run 2 fix 1: 30 m parked the truck 21 m short, in the lane; the helper (seatPlace) puts it in the spot from here
+/** Farther than this from the objective, a park prompt is only a place on the way (the drive's stop uses the same 80 m). */
+export const PARK_PROMPT_FAR_M = 80
 /** A stall in the tutorial: reseat on the GPS line while the tries last, the skip only as a last resort (FEAT-400). */
 export const stallAction = (gps, reseats, max = 4) => gps && reseats < max ? 'reseat' : 'skip'
 
@@ -123,7 +125,9 @@ export function decide (S, tried = new Set()) {
   { const m = /\bhold\s+(\S+)\s/i.exec(S.toast ?? ''); if (m && keyOf(m[1])) return pick([{ do: 'hold', label: m[1] }], tried, 'the prompt: ' + S.toast) }   // "hold I to start the truck"
   if (S.pump) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
   if (/\bpump\b/i.test(S.lastCard ?? '') && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card said pull up at a pump')
-  if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt)
+  // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
+  { const left = objectiveLeftM(S.strings)
+    if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
   if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /^make camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
   if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
   if (S.gps && S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /break camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on') }
@@ -147,6 +151,27 @@ export function holdDone (label, t, s0, s, { minMs = 1000, maxMs = 6000 } = {}) 
   if (/^m$/i.test(label)) return t >= 1300
   return t >= maxMs || (t >= minMs && s !== s0)
 }
+
+/** Run 4 fix 1: the drive action asks the line BEFORE it lets the handbrake go (a refused line left the truck rolling free, twice).
+ *  `ask` is the dry run, `release` lets the brake off, `start` starts the AI. Returns { r, released }. */
+export async function driveFirst ({ parked, ask, release, start }) {
+  const q = await ask()
+  if (!q.ok) return { r: q, released: false }
+  if (parked) await release()
+  return { r: await start(), released: !!parked }
+}
+/** Run 4 fix 2: only N arms the "close what the key opened" step (M and the rest open nothing that outlives their card),
+ *  and it closes only a screen that key itself opened. `opened` is read at the first step after the press. */
+export const armKeyOpened = (label, S) => /^n$/i.test(label) ? { card: S.dlg?.text ?? null, before: S.screens ?? [], opened: null } : null
+/** → { ko, close } : `close` is true when the card has turned and a screen this key opened is still up. */
+export function stepKeyOpened (ko, S) {
+  if (!ko) return { ko: null, close: false }
+  if (ko.opened === null) { const opened = (S.screens ?? []).filter(x => !ko.before.includes(x)); return opened.length ? { ko: { ...ko, opened }, close: false } : { ko: null, close: false } }
+  if (!(S.dlg?.typed && S.dlg.text !== ko.card)) return { ko, close: false }
+  return { ko: null, close: ko.opened.some(x => (S.screens ?? []).includes(x)) }
+}
+/** Run 4 fix 3: a screen that is left forgets what was tried on it (the maps are keyed by the screen's signature), so a screen that comes back gets a fresh try. */
+export const forgetSig = (maps, sig) => { for (const m of maps) m.delete(sig) }
 
 /** The input in human words, for the timeline. */
 export function inWords (a) {
@@ -272,6 +297,26 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   const rowOn = { ...base, dlg: { typed: true, waits: true, text: 'Press N on the row.', keys: ['↓', 'N'] }, rings: [{ i: 2, text: 'row', row: true, on: true }] }
   ok(decide(rowOn).label === 'N', 'run 3 fix 9: the row is on: no arrow, N')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
+  // run 4 fixes 1-6, each aimed at its own failure mode
+  { const calls = []
+    const mk = okAsk => ({ parked: true, ask: async () => (calls.push('ask'), okAsk ? { ok: true } : { ok: false, why: 'already at the line\'s end' }), release: async () => calls.push('release'), start: async () => (calls.push('start'), { ok: true }) })
+    const no = await driveFirst(mk(false)); ok(no.released === false && !calls.includes('release') && !calls.includes('start'), 'fix 1: a refused line never lets the handbrake go: ' + calls)
+    calls.length = 0; const yes = await driveFirst(mk(true)); ok(calls.join() === 'ask,release,start' && yes.released, 'fix 1: asked, then released, then started: ' + calls) }
+  { let ko = armKeyOpened('N', { dlg: { text: 'press N' }, screens: [] })
+    ok(armKeyOpened('M', { screens: [] }) === null && armKeyOpened('Enter', { screens: [] }) === null && ko, 'fix 2: only N arms')
+    ko = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }).ko; ok(ko?.opened?.join() === 'job-sheet', 'fix 2: records the screen N opened')
+    const keep = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }); ok(!keep.close && keep.ko, 'fix 2: same card: kept')
+    ok(stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'next' } }).close, 'fix 2: the card turned and N\'s screen is up: close it')
+    const shop = stepKeyOpened(ko, { screens: ['svc-screen'], dlg: { typed: true, text: 'Pick the peanuts off the shelf' } }); ok(!shop.close && shop.ko === null, 'fix 2: run 4 shop stall: a different screen is NEVER closed')
+    ok(stepKeyOpened(armKeyOpened('N', { screens: ['inv'] }), { screens: ['inv'] }).ko === null, 'fix 2: N opened nothing new: disarmed') }
+  { const tried = new Map([['A', new Set(['drive'])]]), dt = new Map([['A', 4]])
+    forgetSig([tried, dt], 'A'); ok(!tried.has('A') && !dt.has('A') && !decide({ buttons: [], rings: [], strings: [], gps: true }, tried.get('A') ?? new Set()).do.match(/stuck/), 'fix 3: a screen that left starts clean on return') }
+  { const pump = { ...base, gps: true, prompt: 'park Space · park to use the pump', parked: false, strings: ['1.2 mi Drive out to the old McGill ranch'] }
+    ok(decide(pump).do === 'drive', 'fix 4: after the lesson the pump prompt does not beat the line')
+    ok(decide({ ...pump, strings: ['20 ft Take the pack to Larry\'s'] }).do === 'park' && decide({ ...pump, gps: false }).do === 'park', 'fix 4: near the objective or without a line: park') }
+  { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
+    ok(decide(camp).do === 'park', 'fix 5: the camp box reads as a park prompt')
+    ok(decide({ ...camp, dlg: { typed: true, waits: false, any: true, text: 'Katie: wow' } }).label === 'Enter', 'fix 6: cards turn first, the park comes after them (Space would turn a card)') }
   // never a bare Esc: an open screen with nothing asked takes its back button, and without one nothing
   const scr = decide({ ...base, screens: ['inv-screen'], buttons: [{ i: 3, text: 'Esc back', act: 'close' }] })
   ok(scr.do === 'click' && scr.i === 3, 'an open screen: its back button: ' + JSON.stringify(scr))

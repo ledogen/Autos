@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -775,7 +775,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
     S.menus = window.__openMenus?.() ?? []
-    S.prompt = shown('poi-prompt') ? tx(byId('poi-prompt')) : null
+    S.prompt = shown('poi-prompt') ? tx(byId('poi-prompt')) : shown('camp-prompt') && /make camp/i.test(tx(byId('camp-prompt-text'))) ? tx(byId('camp-prompt-text')) : null   // run 4 fix 5: the camp box is a prompt too
     S.toast = TOASTS.filter(shown).map(id => tx(byId(id))).filter(Boolean).join(' | ') || null
     S.pump = !!byId('pump-display')?.classList.contains('on')
     S.offer = shown('mission-panel') && window.__mission?.()?.state === 'offer'
@@ -830,11 +830,13 @@ const PT_PAGE = () => String.raw`(async () => {
   }
   const end = () => pt.line?.[pt.line.length - 1]
   const dEnd = () => { const e = end(), p = window.__vs.position; return e ? Math.hypot(e.x - p.x, e.z - p.z) : Infinity }
-  pt.lineDrive = () => {
+  pt.lineDrive = (dry) => {   // dry (run 4 fix 1): ask only, touch nothing
+    const keep0 = [pt.line, pt.lineSrc]
     const g = window.__gps?.(); if (!g?.segments) return { ok: false, why: 'no line' }
     const r = bakeRoute(g.segments); if (!r || r.n < 2) return { ok: false, why: 'the line is too short' }
     pt.line = Array.from({ length: r.n }, (_, i) => ({ x: r.px[i], y: r.py[i], z: r.pz[i] })); pt.lineSrc = g
     if (dEnd() < 40) { pt.line = null; return { ok: false, why: 'already at the line\'s end' } }
+    if (dry) { [pt.line, pt.lineSrc] = keep0; return { ok: true } }
     install(); const ad = AD(); if (ad.on) ad.setOn(false)
     ad.setOn(true)
     if (!ad.on) pt.line = null
@@ -957,6 +959,7 @@ async function ptTutorial (client, ctl, pt, end) {
     for (let t = 0; t < 30000 && await speed() > 0.5; t += 250) await sleep(250)
     await sleep(250); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
     if (!await js('!!window.__vs.parked')) await press('Space')
+    await sleep(400); return await js('!!window.__vs.parked')
   }
   // FEAT-400 run-2 fixes 2 and 3: the marked spot, where the truck stands or the line ends (the Driving AI cannot steer into a parking box).
   const seatHere = async (S, at) => {
@@ -964,7 +967,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S) }
     return place
   }
-  const tried = new Map(), driveTries = new Map()
+  const tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
@@ -977,9 +980,9 @@ async function ptTutorial (client, ctl, pt, end) {
     await pt.observe(S)
     if (!S.result) framedResult = false
     else if (!framedResult) { framedResult = true; await sleep(2000); await js('window.__pt.want = "the result card #t" + (++window.__ptRes || (window.__ptRes = 1))'); await sleep(1300); continue }   // run 3 fix 14: the tutorial's result card, framed after its pay lines drew (the page's frame() covers free-roam jobs only)
-    if (keyOpened && S.dlg?.typed && S.dlg.text !== keyOpened.card) {   // run 3 fix 12: the card has turned: what its named key opened (N: the job card) is closed, not left up for a whole job
-      const kept = keyOpened; keyOpened = null
-      const cb = S.screens.length && S.screens.join() !== kept.screens && (S.buttons ?? []).find(x => x.act === 'close')
+    if (keyOpened) {   // run 3 fix 12, run 4 fix 2: the card has turned: what its N key opened (the job card) is closed, and nothing else
+      const st = stepKeyOpened(keyOpened, S); keyOpened = st.ko
+      const cb = st.close && (S.buttons ?? []).find(x => x.act === 'close')
       if (cb && await js(`window.__pt.click(${cb.i})`)) { await pt.input({ do: 'click', text: cb.text }, S); continue }
     }
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
@@ -1003,9 +1006,10 @@ async function ptTutorial (client, ctl, pt, end) {
     }
     if (S.sig !== sig) {
       if (stuckAt) { const s = (Date.now() - stuckAt) / 1000; pt.tally.stuckS += s; pt.span('stuck', s, S) }
+      forgetSig([tried, driveTries], sig)   // run 4 fix 3
       sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
     }
-    const a = decide(S, tried.get(sig) ?? new Set())
+    const a = decide(S, new Set([...(tried.get(sig) ?? []), ...done]))
     if (a.do === 'wait') continue
     if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
       skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
@@ -1050,11 +1054,12 @@ async function ptTutorial (client, ctl, pt, end) {
       }
       continue
     }
+    if (a.what === 'campsite') done.add(a.key)
     if (!tried.has(sig)) tried.set(sig, new Set())
     tried.get(sig).add(a.key ?? `${a.do}:${a.label ?? ''}`)
     // Do it.
     if (a.do === 'click') { if (!await js(`window.__pt.click(${a.i})`)) continue }
-    else if (a.do === 'key') { await keyFor(a.label, S); if (!/^(Enter|Space|Esc.*)$/i.test(a.label)) keyOpened = { card: S.dlg?.text ?? null, screens: S.screens.join() } }
+    else if (a.do === 'key') { await keyFor(a.label, S); if (!/^(Enter|Space|Esc.*)$/i.test(a.label)) keyOpened = armKeyOpened(a.label, S) }
     else if (a.do === 'hold') {   // held until the screen answers (the card turns, the prompt goes), at most 6 s; M is the skip's 1.3 s
       if (!named(a.label, S)) await pt.hidden(`the ${a.label} key`, `held ${a.label}; no keycap on screen names it`, S)
       // The screen's answer: the card turned or closed, or the engine runs (the tach). NOT "cranking": that is the starter turning,
@@ -1076,10 +1081,11 @@ async function ptTutorial (client, ctl, pt, end) {
       let g = await gal(), c0 = await card(), still = 0
       for (let i = 0; i < 120 && still < 6; i++) { await sleep(500); const g1 = await gal(); still = g1 > g + 1e-4 ? 0 : still + 1; g = g1; if (i > 1 && await card() !== c0) break }
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
-    } else if (a.do === 'park') { await parkNow(S)
+    } else if (a.do === 'park') {
+      if (!await parkNow(S)) pt.tl.line({ ev: 'stuck', why: 'the handbrake did not hold after the pull (parked reads false)' }, S)   // run 4 fix 6
     } else if (a.do === 'drive') {
-      if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }
-      const r = await js('window.__pt.lineDrive()')
+      const { r } = await driveFirst({ parked: S.parked, ask: () => js('window.__pt.lineDrive(true)'),   // run 4 fix 1: ask the line before the handbrake goes
+        release: async () => { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }, start: () => js('window.__pt.lineDrive()') })
       if (!r.ok) {
         a.why += ` (not driven: ${r.why})`; await pt.input(a, S)
         if (/already/.test(r.why ?? '') && /\bpark\b/i.test(S.dlg?.text ?? '')) await seatHere(S, 'a park card at the line\'s end')   // fixes 2 and 3
@@ -1095,7 +1101,8 @@ async function ptTutorial (client, ctl, pt, end) {
       else if (await js('window.__pt.toCampsite()')) {
         await pt.hidden('where a flat campsite is', 'the vibe bar grades only the spot the truck is on; the harness searched the camping area', S)
         await pt.assist('drove to a flat campsite', 'the camp hunt is not driven', S)
-        await parkNow(S); await pt.input({ do: 'park', why: 'the card: then park and make camp' }, S)
+        // run 4 fix 6: no pull here (Katie's cards were up and Space turned one, the truck rolled back): the cards turn, then the camp
+        // box's own prompt (read since fix 5) parks it, and the park action checks `parked`
       }
       continue
     }
