@@ -707,7 +707,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.gps = !!window.__gps?.()
     S.quest = !!window.__questMark?.()?.onScreen
     S.campRow = byId('camp-row')?.style.display === 'flex'
-    S.v = v ? Math.hypot(v.velocity.x, v.velocity.z) : 0; S.parked = !!v?.parked
+    S.v = v ? Math.hypot(v.velocity.x, v.velocity.z) : 0; S.parked = !!v?.parked; S.pos = v ? [Math.round(v.position.x), Math.round(v.position.z)] : null
     S.clock = document.querySelector('#run-hud .rh-clock')?.textContent ?? null
     S.lastCard = pt.lastCard
     S.dmg = pt.dmg.splice(0)
@@ -807,7 +807,7 @@ function ptSession (out) {
   mkdirSync(join(out, 'frames'), { recursive: true }); mkdirSync(join(out, '_withheld'), { recursive: true })
   writeFileSync(join(out, 'store.md'), 'A game where you drive a truck around.\n')
   const tl = createTimeline({ write: l => appendFileSync(join(out, 'timeline.jsonl'), l + '\n') })
-  const tally = { hiddenKnowledge: 0, assists: 0, stuckS: 0, tutorialS: null }
+  const tally = { hiddenKnowledge: 0, assists: 0, stuckS: 0, tutorialS: null, km: 0 }   // km: driven while the harness reads (a teleport's jump is not)
   let client = null, js = null, prev = null, lastFrame = 0, loadAt = null, widthOk = null
   const hkSeen = new Set()
   const shot = async (why, S, extra = {}) => {
@@ -829,6 +829,7 @@ function ptSession (out) {
     // Each read: the sounds onto the timeline, the load span, and a frame when the screen changed or 15 s went by.
     async observe (S) {
       if (S.sounds?.length) tl.sound(S.sounds)
+      if (S.pos && prev?.pos) { const d = Math.hypot(S.pos[0] - prev.pos[0], S.pos[1] - prev.pos[1]); if (d < 60) tally.km += d / 1000 }
       if (S.marks.dlg && S.marks.dlg !== prev?.marks.dlg && /Ring ring ring/.test(S.dlg.text)) tl.sound(['phone ring (synthesized)'])
       if (S.loading && loadAt === null) loadAt = Date.now()
       if (!S.loading && loadAt !== null) { tl.line({ ev: 'span', span: 'load', s: +((Date.now() - loadAt) / 1000).toFixed(1) }, S); loadAt = null }
@@ -1178,7 +1179,7 @@ while (Date.now() < tEnd - 120000) {
   const seed = first && arg('seed') ? +arg('seed') : randomInt(1, 2 ** 31)   // CLAUDE.md § Seeds: every world random unless pinned
   first = false
   // a world that throws outside its boots (a full disk, say) is reported, and the night goes on with the next one
-  try { const sm = await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)); kmAll += +(sm?.km ?? sm?.driver?.km ?? 0) || 0 } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
+  try { const sm = await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)); kmAll += (+(sm?.km ?? sm?.driver?.km ?? 0) || 0) + (sm?.playtest?.km ?? 0) /* a playtest's tutorial drive counts */ } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
   if (PLAYTEST) break   // one run
 }
 // a night where no boot ever drove (every boot failed) exits 1, so the failure is not hidden behind exit 0

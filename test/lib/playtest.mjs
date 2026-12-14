@@ -13,11 +13,13 @@
  * further; one without descends. `vis(el)` says whether an element shows. Self-contained: it is injected into the page.
  */
 export function visibleBlocks (root, vis) {
-  const out = [], skip = /^(SCRIPT|STYLE|CANVAS|svg|NOSCRIPT|TEMPLATE)$/
+  // An element is a block of text when it has text of its own or inline children (a card streams its words in as one
+  // <span> each: the card is one string, not one per word); it is read whole and not descended further.
+  const out = [], skip = /^(SCRIPT|STYLE|CANVAS|svg|NOSCRIPT|TEMPLATE)$/, inline = /^(SPAN|B|I|EM|STRONG|A|KBD|SMALL|SUB|SUP|BR|U|MARK|CODE)$/
   const text = n => n.nodeType === 3 ? n.data : n.nodeType === 1 && !skip.test(n.tagName) && vis(n) ? [...n.childNodes].map(text).join('') : ''
   const walk = el => {
     if (skip.test(el.tagName) || !vis(el)) return
-    if ([...el.childNodes].some(c => c.nodeType === 3 && c.data.trim())) {
+    if ([...el.childNodes].some(c => c.nodeType === 3 ? c.data.trim() : inline.test(c.tagName))) {
       const t = text(el).replace(/\s+/g, ' ').trim()
       if (t && out[out.length - 1] !== t) out.push(t)
       return
@@ -183,10 +185,11 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     E('SPAN', [T('Hold '), E('SPAN', [T('I')])]), E('SPAN', [T('Hold '), E('SPAN', [T('Y')])], true), T(' to turn the key.')]),
     E('DIV', [T('3 / 5')])])
   const root = E('BODY', [E('DIV', [E('BUTTON', [T('start')]), E('BUTTON', [T('  back ')])]), E('DIV', [T('secret')], true), E('SCRIPT', [T('x=1')]), card,
-    E('DIV', [E('SPAN', [T('Hel')]), E('SPAN', [T('lo')], true)])])
+    E('DIV', [E('SPAN', [T('Hel')]), E('SPAN', [T('lo')], true)]),
+    E('DIV', [E('SPAN', [T('Ring ')]), E('SPAN', [T('ring ')]), E('SPAN', [T('ring')])])])
   const vis = el => !el.hidden
   const b = visibleBlocks(root, vis)
-  ok(JSON.stringify(b) === JSON.stringify(['start', 'back', 'Mom', 'And honey — the truck won\'t start itself. Hold I to turn the key.', '3 / 5', 'Hel']), 'visibleBlocks: ' + JSON.stringify(b))
+  ok(JSON.stringify(b) === JSON.stringify(['start', 'back', 'Mom', 'And honey — the truck won\'t start itself. Hold I to turn the key.', '3 / 5', 'Hel', 'Ring ring ring']), 'visibleBlocks: ' + JSON.stringify(b))
   // keyPlan
   const kp = keyPlan('And honey — the truck won\'t start itself. Hold I to turn the key.', ['I'])
   ok(kp.length === 1 && kp[0].hold && kp[0].key, 'keyPlan hold: ' + JSON.stringify(kp))
