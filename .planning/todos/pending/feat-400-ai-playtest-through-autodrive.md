@@ -77,3 +77,8 @@ Each one writes:
 
 ## Log
 - 2026-12-13: minted from the owner's chat. Capture on the Windows PC, the first hour (owner's picks).
+- 2026-12-14: first full capture (PC, 60 min, b7d71358: tutorial ended free at 504 s, 334 frames, 41 km, 11 hiddenKnowledge);
+  4 Fable reviews all thumbs down (quit frames 0158, 0171, 0214, 0214); synthesis running. DEC-727 (owner): EVERY autoplay
+  session closes with a review, so the loop runs on its own: the orchestrator, when a session's package lands, runs the
+  readers + synthesis and files GAME findings as tickets/cards and HARNESS findings as harness fixes. Next step: make that
+  a script/skill so it is one command (personas fixed, prompts in the repo, outputs under wip/playtest/<run>/review/).
