@@ -123,3 +123,8 @@ Owner rulings (DEC-681):
   a fishtail, the circle read the pursuit's correction curvature (huge while sliding) and cut the brake 0.59 → 0 mid-slide, after a
   later lead. Drunk 6 seeds: 1 int / 31.8 s (main 3 / 54.9). The bend circle is a dead end unless it reads the LINE's bend and is
   re-proved on drunk over 6+ seeds (kLineNow alone, tried: 4 int / 108 s). Logs wip/feat-388h/.
+- 2026-12-14: LANDED land/feat-388-track (83e4627b) on main: touge auto 0.682 → 0.681 (A), manual 0.682 → 0.676 (A), trouble
+  1 → 0 (9 seeds); drunk 0 int / 16.8 s (main 1 / 20.2 s), grandma bend p99 2.92 (main 2.82), today/lawful = main. Kept: rear-axle
+  throttle cap, oversteer gate, 1 s line hold, slip-balance margin, small-slip steering, dead-end stop 8 m short. Dropped: the
+  bend friction-circle brake cap and the extended brake lead (drunk fishtail). 5 gates, smoke PASS, pad OK; 8002 rebuilt.
+  S (0.652) not reached; remaining manual leaks: part throttle ~50 s, braking ~23 s, full throttle ~26 s per 27 km.
