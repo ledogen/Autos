@@ -290,8 +290,11 @@ const PAGE = (seed) => String.raw`(async () => {
     for (let k = 0; k < 6; k++) {
       const f = foods().find(x => d.fedLeftH() + x.sat <= cap) ?? (ate ? null : foods().at(-1))   // the smallest one when none fits and nothing was eaten
       if (!f || d.fedLeftH() > cap - 2) break
-      document.querySelector('#inv-screen .inv-slot.full[data-slot="' + f.i + '"]')?.click(); await wait(200)
-      const b = document.querySelector('#inv-screen button[data-act="use"]:not([disabled])')
+      // FEAT-400 fix 9: a slot click is a TOGGLE (inventory-screen.js: sel === i ? null : i), and a new item can land in the slot the last
+      // meal left selected, so one click may DEselect it: no use button ("no use button for salad", 32:29). Click until the button is up.
+      const useBtn = () => document.querySelector('#inv-screen button[data-act="use"]:not([disabled])')
+      await NP.pressUntil(() => document.querySelector('#inv-screen .inv-slot.full[data-slot="' + f.i + '"]')?.click(), useBtn, { tries: 3, gapMs: 300 }, wait)
+      const b = useBtn()
       if (!b) { key('Tab', 'Tab'); return 'no use button for ' + f.id }
       const h0 = d.fedLeftH(); b.click(); await wait(300)
       if (d.fedLeftH() <= h0) { key('Tab', 'Tab'); return 'eating ' + f.id + ' did not feed' }

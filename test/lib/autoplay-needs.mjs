@@ -142,7 +142,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     sleepHours(20) === 10 && sleepHours(24 + 22.5) === 8 && sleepHours(2) === 4 && sleepHours(13) === 8 && sleepHours(19) === 11
   const ok4 = plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
     plan({ oil: 0.7, money: 5 }) === null && plan({ oil: 0.7, energyH: 2 }) === 'sleep'
+  // fix 9: a slot click toggles: selected already + button hidden (a click would deselect) ends with the button up after the retry
+  let sel = true, shown9 = false; const click9 = () => { sel = !sel; shown9 = sel }
+  const t9 = await pressUntil(click9, () => shown9, { tries: 3, gapMs: 100 }, fast) && sel
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
