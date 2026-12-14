@@ -11,7 +11,9 @@ relates: FEAT-393, FEAT-390, test/autoplay.mjs, FEAT-399
 # FEAT-400: AI playtest: fresh agents experience the first hour through autodrive
 
 ## Next steps
-- Lane: build the capture harness (`--playtest` on test/autoplay.mjs, branch land/feat-390-autoplay).
+- Orchestrator: the 5 min smoke capture on the Mac (`node test/autoplay.mjs --playtest --minutes=5 --fake-audio`, from the
+  CarGame-autoplay worktree); read wip/playtest/<stamp>/timeline.jsonl for stuck spans and hiddenKnowledge lines, then the lane fixes
+  what the walk could not drive. The harness is built (land/feat-390-autoplay), unrun.
 - Owner's word on the push (they chose the Windows PC for the capture, 2026-12-13), then the PC runs one first-hour capture.
 - Then the persona agents (fresh, model fable) read only the capture package, and one synthesis agent ranks the blind spots.
 
@@ -63,10 +65,12 @@ Each one writes:
 - Quick wins, each one a line under a day of work.
 
 ## Tracker
-- [ ] capture harness (`--playtest`), with prompt-following and hiddenKnowledge events
+- [x] capture harness (`--playtest`), with prompt-following and hiddenKnowledge events (built, not yet run in Chrome)
+- [ ] the 5 min smoke capture on the Mac, its fixes
 - [ ] one first-hour capture on the Windows PC
 - [ ] four persona reports
 - [ ] the synthesis, as a published page for the owner
+- [x] the review as one command (DEC-727): skill `playtest-review`, prompts in test/playtest-review/, `tools/playtest-review-prep.mjs`
 - [ ] blind spots dispositioned by the owner (tickets)
 
 ## Decisions
@@ -82,3 +86,7 @@ Each one writes:
   session closes with a review, so the loop runs on its own: the orchestrator, when a session's package lands, runs the
   readers + synthesis and files GAME findings as tickets/cards and HARNESS findings as harness fixes. Next step: make that
   a script/skill so it is one command (personas fixed, prompts in the repo, outputs under wip/playtest/<run>/review/).
+- 2026-12-13: harness built (lane f400, no Chrome run, DEC-630): `--playtest` on test/autoplay.mjs, pure parts in test/lib/playtest.mjs
+  (extractor, keyPlan, decide, timeline writer; self-check PASS). A key no keycap names, a place never pointed at, an unshown need
+  = hiddenKnowledge; moves the AI cannot make (GPS line, parking box, pump lane, campsite) = assist. Unproven: every tutorial step live.
+- 2026-12-14: DEC-727 (every autoplay session closes with a review) made one command: skill `.claude/skills/playtest-review/SKILL.md`, the first run's prompts as files in `test/playtest-review/`, helper `tools/playtest-review-prep.mjs` (self-check PASS). Documented in test/AUTOPLAY.md. Lane f400e.
