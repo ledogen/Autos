@@ -859,8 +859,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy)
     offNow = offAt(n, projS)
     let want = steerFor(p, hx, hz, vF, Lp, offAt(n, projS + Lp))
-    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed half a second
-    // early (the pedal and the load transfer lag), (vF² − v_k²) / 2d, less what the grade
+    // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed a quarter second
+    // early (the pedal ramps in 0.125 s, then the load transfer; FEAT-388: half a second braked early and soft), (vF² − v_k²) / 2d, less what the grade
     // gives (g·sinθ uphill), as a share of full pedal's deceleration. A station inside that half second is asked to be met
     // within the next half second (d ≥ vF/2), not in 1 m: BUG-324, 0.1 m/s over a station 8 m ahead read as full pedal, and
     // the plan's station-to-station noise pulsed the brake on a straight. FEAT-388: only the stations within D.ahead s of
@@ -870,7 +870,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     let ff = 0, lift = false, gFloor = 0, kNeed = -1
     {
       let aNeed = 0; kNeed = -1
-      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - 0.5 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
+      for (let k = c1; k < n && ss[k] - projS <= D.ahead * vF + GRID; k++) { const d = ss[k] - projS - 0.25 * vF; if (sv[k] < vF) { const a = (vF * vF - sv[k] * sv[k]) / (2 * Math.max(1, 0.5 * vF, d)); if (a > aNeed) { aNeed = a; kNeed = k } } }
       const gSin = G * grNow / Math.sqrt(1 + grNow * grNow)   // what the climb takes off (a descent adds)
       const aPedal = aPedalOf()
       // From the braking point, not before; and once braking, on until the plan's need falls under 0.2 of the budget
