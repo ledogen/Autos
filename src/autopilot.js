@@ -572,7 +572,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       // FEAT-388: never past the pedal that brakes D.brkMax × its budget (the default's ceiling is 0.58 of the pedal), plus
       // what a descent takes, g·sinθ: a grandma's 0.16 of the pedal could not hold the truck on a −24 % grade (it ran
       // away to 14 m/s into a junction)
-      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)) / aPedalOf()) : 0
+      // FEAT-388: and never past the friction circle at the car: its braking budget's √(1 − u²) at u of its lateral budget in the
+      // bend it steers for (not its yaw: sliding, the brake is how it stops), + the descent's g·sinθ. Full pedal at 32 m/s on a R 170 m
+      // bend (6 m/s² lateral, the whole budget) snapped a touge into a spin on a −4 % descent (seed 1057705805).
+      const bel = belief(projS), uB = Math.min(1, vF * vF * Math.abs(kNow) / (kLat * muNow() * G * bel)), gD = G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)
+      const circB = (kBrake * muNow() * G * bel * Math.sqrt(1 - uB * uB) + gD) / aPedalOf()
+      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + gD) / aPedalOf(), Math.max(0.05, circB)) : 0
     }
     if (brakeOn || brakeT < 0.3) out.throttle = 0
     thrLast = out.throttle
