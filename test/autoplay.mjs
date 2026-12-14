@@ -486,14 +486,13 @@ const PAGE = (seed) => String.raw`(async () => {
     if (!await cu(() => m.isOnJob(), 3000)) { await closeCards(); return { why: 'accept did not start the job' } }
     const mi = m.mission, poly = (m.markers()?.poly ?? mi.poly ?? []).map(p => ({ x: p.x, y: p.y ?? 0, z: p.z }))
     if (poly.length < 2) return { why: 'the job has no route line', took: pick }
-    A.nTaken = (A.nTaken ?? 0) + 1; A.fast = !!FAST && A.nTaken === FASTN   // run 2 fix 15: this one job is driven by the --fastjob preset
+    { const fp = JB.fastPick(pick.family, A.nTaken ?? 0, FASTN); A.nTaken = fp.n; A.fast = !!FAST && fp.fast }   // run 2 fix 15: this one job is driven by the --fastjob preset
     A.job = { id: pick.id, dueH: mi.dueH ?? null, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
     A.jb.push({ k: 'take', fast: A.fast, t: Date.now(), id: pick.id, family: pick.family, poi: q.type, km: +pick.km.toFixed(2), parS: Math.round(pick.parS ?? 0), payBase: pick.payBase, payMax: pick.payMax,
       thresholds: mi.terms?.thresholds ?? null, tier: mi.terms?.payTier ?? null, dueH: mi.dueH ?? null, clockH: +window.__day().clockH().toFixed(2), money0 })
     // Seated on the route's start facing along it, brake off; the Driving AI then drives the polyline (the _start override above).
-    let k = 1; while (k < poly.length - 1 && Math.hypot(poly[k].x - poly[0].x, poly[k].z - poly[0].z) < 8) k++
     A.jobPoly = poly
-    await window.__teleport(poly[0].x, poly[0].z, Math.atan2(-(poly[k].x - poly[0].x), -(poly[k].z - poly[0].z))); await wait(1500)
+    { const sp = JB.seatOn(poly); await window.__teleport(sp.x, sp.z, sp.h); await wait(1500) }   // run 4 fix 11: on the route 10 m in, nose along it (the first point left the pavement at 8 km/h)
     return { why: null, took: pick }
   }
   const startJob = async () => {
@@ -534,11 +533,10 @@ const PAGE = (seed) => String.raw`(async () => {
     if (A.mode !== 'drive' || A.ended || n % 10 !== 7) return
     const m = MS()
     if (A.job) {
-      if (A.towed) { A.towed = false; endJob('towed') }
-      else if (m.state === 'done') endJob(m.result?.expired ? 'expired' : m.result?.abandoned ? 'abandoned' : null)
-      else if (m.mission?.expired) endJob('expired')
+      const why = JB.jobEndWhy({ towed: A.towed, state: m.state, result: m.result, mission: m.mission, onJob: m.isOnJob(), ageMs: Date.now() - A.job.t0 })   // run 4 fix 9: a destroyed load ends it
+      if (A.towed) A.towed = false
+      if (why !== undefined) { if (m.mission?.failed && m.state !== 'done') hk('that a destroyed load means park and abandon', 'the top line read "CARGO DESTROYED · park and clean up"; the job box does not say what cleaning up is'); endJob(why) }
       else if (!m.isOnJob()) { A.job = null; A.jobPoly = null; A.jb.push({ k: 'fail', t: Date.now(), id: null, why: 'job gone (state ' + m.state + ')' }) }
-      else if (Date.now() - A.job.t0 > 25 * 60000) endJob('abandoned: no arrival in 25 min')
       return
     }
     if (!AD.on || Date.now() < jobAfter || Date.now() < choreAfter) return

@@ -78,6 +78,26 @@ export function createJobsRec ({ emit = () => {} } = {}) {
   return { read, take, done, fail, summary }
 }
 
+/** Run 4 fix 8: the fast preset goes to the FASTN-th COURIER job (family delivery), not the FASTN-th job of any kind (a fragile one broke 27 s in).
+ *  → { n: the courier count after this job, fast } */
+export const fastPick = (family, nCourier, fastN) => { const n = nCourier + (family === 'delivery' ? 1 : 0); return { n, fast: family === 'delivery' && n === fastN } }
+/** Run 4 fix 9: why the job in hand ends now (null = delivered), or undefined while it runs. A destroyed/lost load ("CARGO DESTROYED · park and clean up")
+ *  ends it at once: park and abandon, not four minutes of a dead job. `j`: { towed, state, result, mission, onJob, ageMs }. */
+export function jobEndWhy (j) {
+  if (j.towed) return 'towed'
+  if (j.state === 'done') return j.result?.expired ? 'expired' : j.result?.abandoned ? 'abandoned' : null
+  if (j.mission?.expired) return 'expired'
+  if (j.mission?.failed) return 'cargo destroyed: parked and abandoned'
+  if (!j.onJob) return undefined
+  if (j.ageMs > 25 * 60000) return 'abandoned: no arrival in 25 min'
+}
+/** Run 4 fix 11: the seat for a job's start: `aheadM` along the route (not on its first point, which can be the door's apron), facing `lookM` further on. → { x, z, h } */
+export function seatOn (poly, aheadM = 10, lookM = 8) {
+  const at = (from, m) => { let k = from, s = 0; while (k < poly.length - 1 && s < m) { s += Math.hypot(poly[k + 1].x - poly[k].x, poly[k + 1].z - poly[k].z); k++ } return k }
+  const a = at(0, aheadM), b = at(a, lookM), A = poly[a], B = poly[b === a ? Math.min(a + 1, poly.length - 1) : b]
+  return { x: A.x, z: A.z, h: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }
+}
+
 // ── self-check ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.mjs') && import.meta.url.endsWith('autoplay-jobs.mjs')) {
   const c = (o) => ({ idx: 0, id: 'a', family: 'delivery', fetch: false, km: 2, payBase: 10, payMax: 14, parS: 120, ...o })
@@ -101,5 +121,13 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
      tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && pickJob([c({ family: 'freight' })]) === null && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
+  // run 4 fixes 8, 9, 11, each against its own failure mode
+  const f = [['fragile', 0], ['delivery', 0], ['fragile', 1], ['delivery', 1], ['delivery', 2]].map(([fam, n]) => fastPick(fam, n, 3))
+  const okFast = !f[0].fast && !f[1].fast && !f[2].fast && !f[3].fast && f[4].fast && f[4].n === 3 && !fastPick('fragile', 2, 3).fast   // the 3rd job of any kind (fragile) is not it
+  const run = { onJob: true, ageMs: 1, state: 'running', mission: {} }
+  const okEnd = jobEndWhy(run) === undefined && /cargo destroyed/.test(jobEndWhy({ ...run, mission: { failed: true } })) && jobEndWhy({ ...run, state: 'done', result: {} }) === null && jobEndWhy({ ...run, state: 'done', result: { expired: true } }) === 'expired' && jobEndWhy({ ...run, towed: true }) === 'towed' && jobEndWhy({ ...run, ageMs: 26 * 60000 }) !== undefined
+  const poly = [{ x: 0, z: 0 }, { x: 0, z: -3 }, { x: 0, z: -12 }, { x: 0, z: -30 }, { x: 20, z: -30 }], sp = seatOn(poly)
+  const okSeat = sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
+  if (!(okFast && okEnd && okSeat)) { console.log('FAIL', { okFast, okEnd, okSeat }); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
