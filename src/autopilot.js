@@ -345,10 +345,10 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // plan brakes for does not change shape under the car (moving at full rate near the car it jumped the bend speeds
   // ±3 m/s frame to frame, and a touge entered a junction's R 15 m line 1 m/s over and slid off the deck). Stations live ~8 s ahead of the car, ~1400 passes: a station is on its line long before it is
   // driven, and the line it reaches moves only with what streams in at the horizon.
-  const RT = 6.5, RELAX = 2, TIME_W = 2, SETUP = 6, kcs = new Float64Array(NS)
+  const RT = 6.5, RELAX = 2, TIME_W = 2, SETUP = 6, HOLD_T = 1, kcs = new Float64Array(NS)
   const kap = (ax, az, bx, bz, qx, qz) => -2 * ((bx - ax) * (qz - az) - (bz - az) * (qx - ax)) / (hyp(ax, az, bx, bz) * hyp(bx, bz, qx, qz) * hyp(qx, qz, ax, az) + 1e-9)   // signed, + = left
   const lo = new Float64Array(NS), hi = new Float64Array(NS), sp = new Float64Array(NS), mob = new Float64Array(NS), base = new Float64Array(5)
-  let lpLast = 0, thRNow = 0, kNow = 0
+  let lpLast = 0, thRNow = 0, kNow = 0, kLineNow = 0
   const kLine = (k, n) => k < 1 || k > n - 2 ? 0 : kap(sx[k - 1], sz[k - 1], sx[k], sz[k], sx[k + 1], sz[k + 1])
   const put = (k) => { sx[k] = cx[k] + nx[k] * sd[k]; sz[k] = cz[k] + nz[k] * sd[k] }
   const offAt = (n, s) => { let k = 1; while (k < n - 1 && ss[k] < s) k++; const a = k - 1; if (n < 2) return sd[0]; const t = clamp((s - ss[a]) / Math.max(0.1, ss[k] - ss[a]), 0, 1); return sd[a] + (sd[k] - sd[a]) * t }
@@ -375,7 +375,13 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // ponytail: ~40 µs a step at line > 0 (the passes); an AI car in traffic would relax every few frames.
     // A move shifts station k, or the five around it on a hat (½ ⅔ 1 ⅔ ½ … weights 1 − |i|/3), by δ: the hat moves a whole
     // bend at once, which a single station's move cannot (it only kinks its neighbours), so a line converges in ~50 passes.
-    for (let k = 0; k < n; k++) mob[k] = rec[k] && k > 0 && k < n - 1 ? clamp((ss[k] - projS - lpLast) / 60, 0, 1) : 0
+    // FEAT-388: and held a second of travel past the look-ahead (HOLD_T), not from it: the bend speed is the 3-point radius on
+    // the 8 m grid, so 0.1 m of offset at one station is 0.003 /m of curvature, a R 300 bend read as R 150. Moving 35 m
+    // from the car, a station on the line's run into the deck edge went R 314 → 138 in 0.3 s (its offset 3.28 → 3.44 m): a
+    // 34 → 28 m/s plan where nothing changed on the road, braked at full pedal over a crest at 32 m/s, and it spun
+    // (seed 1057705805, main too). Inside the braking reach the line is what it is braked for.
+    const hold = lpLast + HOLD_T * Math.max(0, ap._vs?.velocity ? Math.hypot(ap._vs.velocity.x, ap._vs.velocity.z) : 0)
+    for (let k = 0; k < n; k++) mob[k] = rec[k] && k > 0 && k < n - 1 ? clamp((ss[k] - projS - hold) / 60, 0, 1) : 0
     for (let k = 0; k < n; k++) if (rec[k] && !mob[k]) { sd[k] = rec[k].d = clamp(sd[k], lo[k], hi[k]); put(k) }   // aimed at already: it holds
     // DEC-699, the hairpin: Σκ⁴ alone takes a 180° bend on its OUTSIDE arc the whole way (an arc tangent to both outer
     // edges is the widest there is), so a right-hand hairpin's apex was in the left lane. Each station also pays its
@@ -554,7 +560,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // 60 % of its peak force): read alone it fired with the rear at 0.08 rad (55 % of its peak), mostly at a bend's exit as
     // the steering unwound faster than the yaw (73 s of part throttle in 27 km, 7 s lost). Yawing against the steering
     // (the rear out, countersteering) always lifts.
-    const over = (Math.abs(r) > Math.abs(rKin) + 0.1 && Math.abs(thRNow) > 0.3 * aOpt) || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
+    // The margin is a slip angle above 9.5 m/s: the rear's slip past the front's by 0.03 rad, (|r| − |rKin|)·L/v. A fixed
+    // 0.1 rad/s is 0.009 rad of balance at 31 m/s, which this truck's soft tires (αopt 0.3 rad) run in a steady 0.55 g bend:
+    // it lifted 0.95 → 0.15 mid-bend, the lift unloaded the rear, and the yaw swung at ~2 s until it spun (seed 1057705805).
+    const yawM = Math.max(0.1, 0.03 * Math.abs(vF) / car.wheelbase)
+    const over = (Math.abs(r) > Math.abs(rKin) + yawM && Math.abs(thRNow) > 0.3 * aOpt) || (Math.abs(r) > yawM && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
@@ -765,7 +775,12 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // the pursuit's every correction it multiplied the steering's gain on them by v²·dαf/da (~4× at 30 m/s): the full
     // pace and skill swung the wheel ±0.01–0.04 rad at ~0.8 Hz, the yaw ±0.05–0.1 rad/s (the soak: 101 swings, 41 s in
     // 18 km; lagged, 11 and 4.5 s), its steady bend unchanged.
-    afF += (frontSlip(vF * vF * k) - afF) * Math.min(1, dtNow / 0.15)
+    // FEAT-388: the slip off the tire curve is the LINE's bend (kLineNow); the pursuit's correction off it goes through the
+    // curve's small-slip slope. Through the curve's own inverse a correction near the limit asked the flat top of the
+    // tire: 4.9 → 7.0 m/s² at 29 m/s, light over a crest, asked 0.07 → 0.19 rad of front slip, and on landing the loaded
+    // front bit with it (0.56 rad/s of yaw on a 0.15 rad/s bend) and it spun (seed 1057705805, main too).
+    const aL = vF * vF * kLineNow
+    afF += (frontSlip(aL) + 2 * frontSlip(0.5) * vF * vF * (k - kLineNow) - afF) * Math.min(1, dtNow / 0.15)
     return thR + Math.atan(car.wheelbase * k) + afF
   }
 
@@ -858,6 +873,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // cap read at the car, so it braked hard IN the portal and the look-ahead halved there, a steering step).
     const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy)
     offNow = offAt(n, projS)
+    // the line's own bend over the pursuit's arc, weighted as pure pursuit weighs it (Lp − s: the aim's offset is ∫∫κ)
+    kLineNow = 0; { let w = 0; for (let i = Math.max(1, c0); i < n - 1 && ss[i] < projS + Lp; i++) { const q = Math.max(0, projS + Lp - ss[i]); kLineNow += q * kLine(i, n); w += q } kLineNow = w > 0 ? kLineNow / w : 0 }
     let want = steerFor(p, hx, hz, vF, Lp, offAt(n, projS + Lp))
     // Brake feed-forward, from the braking point on: the deceleration that makes every station's planned speed a quarter second
     // early (the pedal ramps in 0.125 s, then the load transfer; FEAT-388: half a second braked early and soft), (vF² − v_k²) / 2d, less what the grade
@@ -909,7 +926,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     pedals(vT, vF, grNow, dt, ff, lift)
     // FEAT-388: off the throttle (the engine drags) never below the gear the rear circle allows (gFloor)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : Math.max(wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle), out.throttle < (car.engineBrakeFade ?? 0.1) ? gFloor : 0))
-    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), plan: { ss, sv, sr, n }, s: projS, ffS: kNeed >= 0 ? ss[kNeed] : null, ffV: kNeed >= 0 ? sv[kNeed] : null, thrBy, lat: Math.abs((ap._vs?.angularVelocity?.y ?? 0) * vF), aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
+    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), plan: { ss, sv, sr, skv, sd, cx, cz, n }, s: projS, ffS: kNeed >= 0 ? ss[kNeed] : null, ffV: kNeed >= 0 ? sv[kNeed] : null, thrBy, lat: Math.abs((ap._vs?.angularVelocity?.y ?? 0) * vF), aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.
