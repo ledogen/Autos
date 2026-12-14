@@ -98,7 +98,8 @@ for (const s of SEEDS) {
     const joins = new Set([...ug.values()].filter((nd) => nd.boreJoin))
     let shade = 0
     for (const nd of joins) shade = Math.max(shade, road.boreShadeAt(nd.pos.x, (nd.pos.y ?? 0) + 1, nd.pos.z))
-    if (joins.size || s === '515997046' || s === '2311041641') ok(joins.size > 0 && shade < 0.5, `seed ${s}: ${joins.size} joins inside the hill, brightest bore shade at one ${shade.toFixed(2)} (a tunnel's, < 0.5)`)
+    // 2311041641 must have one (a fixture); 515997046's went with BUG-326's apron re-solve (DEC-688 changes every network).
+    if (joins.size || s === '2311041641') ok(joins.size > 0 && shade < 0.5, `seed ${s}: ${joins.size} joins inside the hill, brightest bore shade at one ${shade.toFixed(2)} (a tunnel's, < 0.5)`)
 }
 console.log(fail ? `FAIL: ${fail}` : 'PASS')
 process.exit(fail ? 1 : 0)

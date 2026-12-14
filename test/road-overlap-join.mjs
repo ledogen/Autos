@@ -2,12 +2,15 @@
 //
 // BUG-105 overlap join (owner, 2026-11-07, bug105-overlap: "(a) join with two Ts"). Two shipped roads that share no
 // node but lie on each other's pavement for tens of meters are joined after layout (RoadSystem._v2JoinOverlaps): a T
-// where they first touch, one shared road over the stretch, a T where they part. The one such pair in 240 census
-// windows is seed 1394642004 at (683, 1286): a promoted T's departure (g:0,1,0:368191,1465680,-1) beside
-// g:1,1,1:1,2,1 for ~80 m. On a window centered on it, built as the game builds them (pond no-go), this asserts:
+// where they first touch, one shared road over the stretch, a T where they part. BUG-326 (2026-12-12): the router
+// apron removed the old pair (seed 1394642004 at (683, 1286)); the one pair a 342-window scan found on the branch is
+// seed 2048291350, window (0, 0) at R 1400: g:-3,-1,1:-3,-1,2 joined over 64 m onto g:-4,-2,1:-3,-2,1, near
+// (-1833, -563). A window centered there also loads g:-4,-2,1:-3,-1,2, which fork-merges the side road at a promoted
+// T (-1951430,-366466,-1) first, so the side run the join cuts is g:-3,-1,1:-1951430,-366466,-1: a promoted T's
+// departure beside the trunk, as before. On that window, built as the game builds them (pond no-go), this asserts:
 //
 //   join     the pair is joined: two new Ts on the other road, each with three runs ending at it (< 0.5 m), the side
-//            road's two halves keep its two original ends (node 0,1,0 and the promoted T), and the decks agree at
+//            road's two halves keep its two original ends (node -3,-1,1 and the promoted T), and the decks agree at
 //            each T (< 1 cm: the side road's end is pinned to the through road's deck);
 //   overlap  no two runs within 500 m of the site that share no node lie under 2·HW apart (pavements on each other)
 //            for 20 m or more, the backstop's own rule, judged here with a plain nearest-point walk;
@@ -21,10 +24,8 @@ import { wirePondNoGo } from './lib/pond-no-go.mjs'
 import { nearestOn } from './lib/close-pairs.mjs'
 
 const VERBOSE = process.argv.includes('--verbose')
-const SEED = '1394642004', SX = 683, SZ = 1286
-// BUG-258 (DEC-513, 2026-11-28): on the rounded ridges the promoted T at the departure's far end moved 62 m,
-// 368253,1465649,-1 → 368191,1465680,-1; the same pair, joined at the same two Ts.
-const SIDE_A = '0,1,0', SIDE_B = '368191,1465680,-1', TRUNK = ['1,1,1', '1,2,1']
+const SEED = '2048291350', SX = -1833, SZ = -563
+const SIDE_A = '-3,-1,1', SIDE_B = '-1951430,-366466,-1', TRUNK = ['-4,-2,1', '-3,-2,1']
 const NEAR = 2 * (P.roadHalfWidth ?? 5), MIN_M = 20
 
 let fails = 0
@@ -51,7 +52,7 @@ const runs = near(road)
 const halfA = runs.find(([, e]) => ends(e).includes(SIDE_A) && ends(e).some((c) => c.endsWith(',-1')) && !ends(e).includes(SIDE_B))
 const halfB = runs.find(([, e]) => ends(e).includes(SIDE_B) && ends(e).some((c) => c.endsWith(',-1') && c !== SIDE_B) && !ends(e).some((c) => TRUNK.includes(c)))
 const Ts = [halfA, halfB].map((h) => h && ends(h[1]).find((c) => c.endsWith(',-1') && c !== SIDE_B))
-check('the side road is cut into two halves that keep its two ends (node 0,1,0 and the promoted T)', !!halfA && !!halfB,
+check(`the side road is cut into two halves that keep its two ends (node ${SIDE_A} and the promoted T)`, !!halfA && !!halfB,
   `${halfA?.[0] ?? '—'} · ${halfB?.[0] ?? '—'}`)
 check('the original side run is gone', !road._network.has(`g:${SIDE_A}:${SIDE_B}`))
 for (const T of Ts.filter(Boolean)) {

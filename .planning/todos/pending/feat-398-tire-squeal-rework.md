@@ -20,7 +20,7 @@ The asphalt screech in `src/tire-audio.js` (stick-slip oscillation built from f0
 not sound good to the owner.
 
 ## Tracker
-- [ ] takes for each route in wip/audio/tire-squeal/, playable on the dashboard Sounds tab
+- [ ] takes for each route in wip/audio/tyre-screech/ (the Sounds tab row "Tyre screech"), playable on the dashboard Sounds tab
 - [ ] the owner's pick
 - [ ] the pick in game, driven by slip ratio and slip angle, at a level matched to the mix
 
@@ -45,3 +45,4 @@ not sound good to the owner.
   - **Library route: NOTHING ON DISK** (`find squeal/tire/skid/screech`: 0 on disk; only `change tyre 2.wav` and `handbrake_4.WAV`, not squeals). Needs a zip re-download (owner's hands; bundles are tens of GB). Best candidates, all Sonniss GDC bundles (DEC-209: commercial use allowed, no NC/ND, credit line in `assets/audio/CREDITS.md`): (1) GDC 2018 Part 5of8, *Pole Position - Skids & Screeches Tarmac*: `t3 ... skidding_wet_tires_CSS5_handheld`, `t4 ... skidding_in_circles_MKH8060_stand` (the best fit; t5 is a flat tyre, not a squeal); (2) GDC 2016 Part 1of6, Chupapsound: `corvette turn and drift ext`, Megane `pass by mrs drift`; (3) GDC 2017 Part 3of9, Eiravaein BigBlock Corvette `burnout forward squeal`; (4) GDC 2020 Part 3of14, FLYSOUND BMW 520i `...Skid` takes (mixed with engine, weakest).
   - How a library take would be driven: cut 1-2 s steady segments (loop with a 150 ms equal-power crossfade), 2-3 layers by slip (light squeal / full squeal / scrub-roar), gain = gate(slip) per layer with overlapping smoothsteps, pitch = playbackRate 0.85 + 0.3 * slip share (slip angle pushes pitch up; slip ratio pushes the scrub layer up), per wheel, load-weighted as today.
   - **Pick (agent, unheard):** the library route is the one that usually wins for realism, but it is blocked on the re-download, so for now B (modal lines) over A: lines that hop and beat are the thing a stacked-harmonic saw lacks, and A's even harmonic comb reads as a synth. If neither beats the control to the owner's ear, get the Pole Position zip.
+- 2026-12-13: owner's ear on round 1 (DEC-712): synth-a and synth-b rejected; today's is 'an opera lead voice'. Wanted: tearing, chirp-catch-chirp at low-speed breakaway, a broadband slide, not a pure mid tone; research how games synthesize it.

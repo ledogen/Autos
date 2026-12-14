@@ -186,10 +186,10 @@ function _uniquePoints (arr) {
 }
 
 /**
- * The lift rock (see MenuStage._buildRock's note), set part-buried in ground at `groundY` under (x, z) — shared with the
- * menu world (main.js, FEAT-365), which runs the same show on the real truck. Returns { mesh, body }; the caller removes both.
+ * The lift rock (see MenuStage._buildRock's note), set part-buried in ground at `groundY` under (x, z). The paper stage's only:
+ * the menu world (main.js, FEAT-365) runs the show with no rock, the truck level on the shoulder (DEC-710). Returns { mesh, body }.
  */
-export function buildLiftRock (engine, scene, x, groundY, z) {
+function buildLiftRock (engine, scene, x, groundY, z) {
   // Icosahedron, one subdivision: 80 flat faces, the right density for a faceted low-poly rock
   // (ART-STYLE.md — detail as geometry, never smooth-shaded). Non-indexed, so vertices are
   // duplicated per face: the perturbation is a function of DIRECTION, not of vertex index, or the
