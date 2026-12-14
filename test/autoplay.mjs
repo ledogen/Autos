@@ -1015,10 +1015,6 @@ async function ptTutorial (client, ctl, pt, end) {
       sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
     }
     let a = decide(S, new Set([...(tried.get(sig) ?? []), ...done]))
-    if (!['wait', 'free', 'stuck'].includes(a.do) && loopTrips(loopHist, a, S)) {   // run 5: the same action ≥ 6 times in 90 s with nothing changed: the stall path
-      pt.tl.line({ ev: 'stuck', why: `loop: ${a.do} ${a.label ?? a.text ?? ''} (${a.why})` }, S)
-      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt ??= Date.now() - 121000
-    }
     if (a.do === 'wait') continue
     if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
       skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
@@ -1028,6 +1024,10 @@ async function ptTutorial (client, ctl, pt, end) {
     else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) return skipped ? 'skipped' : 'free'   // free roam, settled (no card for 4 s)
     if (a.do === 'free') continue
     if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
+    if (!['wait', 'free', 'stuck'].includes(a.do) && loopTrips(loopHist, a, S)) {   // run 5 (after the reading wait, so only actions really taken count): the same action ≥ 6 times in 90 s with nothing changed: the stall path
+      pt.tl.line({ ev: 'stuck', why: `loop: ${a.do} ${a.label ?? a.text ?? ''} (${a.why})` }, S)
+      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt ??= Date.now() - 121000
+    }
     if (a.do === 'stuck') {
       stuckAt ??= Date.now()
       const s = (Date.now() - stuckAt) / 1000

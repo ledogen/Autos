@@ -146,8 +146,9 @@ const OBJ = /^\s*[\d.,]+\s*(?:mi|ft|km|m|yd)\s+(.*)$/i
 export const objectiveText = S => { for (const x of S.strings ?? []) { const m = OBJ.exec(x); if (m) return m[1] } return '' }
 /** Run 5: does a card, the lesson's stop or the objective ask for fuel? (The pump face's own words never count.) */
 export const wantsFuel = S => /\b(pump|gas|fuel|fill)\b|three dollars|\$3\b/i.test(S.dlg?.text ?? '') || S.tut?.stop === 'pump' || /\b(pump|gas|fuel|fill)\b/i.test(objectiveText(S))
-/** Run 5: what "progress" is for the loop guard: objective, tutorial step, money and distance read off the screen. */
-export const progressKey = S => [objectiveText(S), S.tut?.phase, S.tut?.stop, (S.strings ?? []).find(x => /^\$\d+\.\d\d$/.test(x.trim())), (S.strings ?? []).find(x => /^[\d.]+\s*km\b/i.test(x.trim()))].join('|')
+/** Run 5: what "progress" is for the loop guard: the screen's signature and the card's text (a card turning is progress: the rerun
+ *  false-tripped on Katie's 1/3 → 2/3), objective, tutorial step, money and distance read off the screen. */
+export const progressKey = S => [S.sig, S.dlg?.text, objectiveText(S), S.tut?.phase, S.tut?.stop, (S.strings ?? []).find(x => /^\$\d+\.\d\d$/.test(x.trim())), (S.strings ?? []).find(x => /^[\d.]+\s*km\b/i.test(x.trim()))].join('|')
 /** Run 5 loop guard: the same action (why + input) ≥ `n` times in `windowMs` with the progress key unchanged. `hist` is kept by the caller.
  *  → true when it trips (and the history is cleared, so the stall path gets a fresh count). */
 export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 90000 } = {}) {
@@ -325,7 +326,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     for (let i = 0; i < 12; i++) { const a = { do: 'fill', label: 'F', why: 'the pump' }; if (loopTrips(hist, a, face, i * 6500) && tripped < 0) tripped = i }
     ok(tripped === 5, 'run 5: the 6.5 s cycle trips the loop guard on its 6th pass: ' + tripped)
     const h2 = []; let t2 = false; for (let i = 0; i < 12; i++) t2 ||= loopTrips(h2, { do: 'fill', label: 'F', why: 'x' }, { ...face, strings: [`${i} mi Drive on ${i}`] }, i * 6500)
-    ok(!t2, 'run 5: progress between passes never trips it') }
+    ok(!t2, 'run 5: progress between passes never trips it')
+    const h3 = []; let t3 = false; for (let i = 0; i < 12; i++) t3 ||= loopTrips(h3, { do: 'key', label: 'Enter', why: 'the card says press any key' }, { ...base, dlg: { text: `Katie line ${i}` } }, i * 700)
+    ok(!t3, 'run 5 rerun: Enter through a turning card (Katie 1/3 → 2/3) never trips the loop guard') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
