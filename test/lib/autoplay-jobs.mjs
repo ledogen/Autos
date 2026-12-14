@@ -6,8 +6,10 @@
 export const JOB = {
   // Run 2 fixes 9: fragile (its load is handed over strapped at accept: main.js, no page action) and demolition (the site stands from accept, the job
   // ends roadside like a delivery) ride the same flow. Freight, haul and fetch still need a load / strap / pickup park the harness does not drive.
-  families: ['delivery', 'fragile', 'demolition'],
-  variety: ['fragile', 'demolition'],   // a family of these not yet taken is taken first, so the readers see each played once
+  // TODO(run 3 fix 7): demolition is NOT taken (0 of 11 targets, six minutes of "Wrong way"). Taking it needs the bot to AIM: read the targets'
+  // positions (noRing: true, no mark on them), drive to within throwing / ramming range, and face the truck at each one until it breaks.
+  families: ['delivery', 'fragile'],
+  variety: ['fragile'],   // a family of these not yet taken is taken first, so the readers see each played once
   minKm: 0.4,        // a shorter job pays less than the card and the park cost
   maxKm: 10,         // a longer one risks the deadline and the AI's own trouble rate on the way (FEAT-400: 6 left Bonnie's 7.05 km job untaken for 16 min)
   nextGiverS: 2,     // run 2 fix 8: after a skipped giver with another one left, that one is read at once
@@ -95,7 +97,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const tk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 }), c({ id: 'dm', family: 'demolition', payBase: 6 })], JOB, new Set(['fragile']))
   const tk2 = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 })], JOB, new Set(['fragile', 'demolition']))
   const seen = new Set(), nd = c({ noDeed: true }), h1 = holdForDeed(nd, 'g1', ['g2'], seen), h2 = holdForDeed(nd, 'g2', ['g1'], seen), h3 = holdForDeed(c({}), 'g1', ['g2'], new Set())
-  const ok = tk?.id === 'dm' && tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && pickJob([c({ family: 'freight' })]) === null && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
+  const ok = tk?.id === 'p' &&   // run 3 fix 7: a demolition offer (even the best-paid per km) is never the pick
+     tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && pickJob([c({ family: 'freight' })]) === null && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
