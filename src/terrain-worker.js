@@ -9,8 +9,8 @@
  *   in  { type: 'init', worldSeed, params }       — (re)seed the three noise layers
  *   in  { type: 'generate', cx, cz, key, epoch }  — build one 65×65 heightmap
  *   out { key, cx, cz, heights, epoch }           — heights.buffer transferred (zero-copy)
- *   in  { type: 'far', seq, epoch, hx, hz, k, E, s, look }  — PERF-59: build the far ring (terrain-far.js)
- *   out { type: 'far', seq, epoch, hx, hz, k, pos, col, idx, ox, oz, ms }  — buffers transferred
+ *   in  { type: 'far', seq, epoch, key, hx, hz, k, E, s, look }  — PERF-59: build the far ring (terrain-far.js)
+ *   out { type: 'far', seq, epoch, key, hx, hz, k, pos, col, idx, ox, oz, ms }  — buffers transferred
  *
  * Heights are RAW (pre-amplitude, pre-carve): the road carve never enters the Worker. The main
  * thread's _flushPendingQueue builds the carve table and applies the blend after receiving these.
@@ -38,7 +38,7 @@ self.onmessage = function (e) {
         const d = e.data
         const r = buildFarRing((x, z) => height(x, z, noise.noiseCoarse, noise.noiseFine, noise.noiseRegional, params),
             { hx: d.hx, hz: d.hz, k: d.k, E: d.E, s: d.s, seed: worldSeed, look: d.look })
-        self.postMessage({ type: 'far', seq: d.seq, epoch: d.epoch, hx: d.hx, hz: d.hz, k: d.k, ...r, ms: performance.now() - t0 },
+        self.postMessage({ type: 'far', seq: d.seq, epoch: d.epoch, key: d.key, hx: d.hx, hz: d.hz, k: d.k, ...r, ms: performance.now() - t0 },
             [r.pos.buffer, r.col.buffer, r.idx.buffer])
         return
     }

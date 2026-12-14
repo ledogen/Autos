@@ -38,7 +38,7 @@ import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { smooth01 as _smooth01 } from './seed.js'
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore (the bore floor)
-import { vegBlendOf } from './terrain-far.js'   // PERF-59: the far ring's builder runs in the Worker; terrain.js swaps its mesh in
+import { vegBlendOf, farLook, farSpacing } from './terrain-far.js'   // PERF-59: the far ring's builder runs in the Worker; terrain.js swaps its mesh in
 
 // FEAT-05/FEAT-85: vegBlendOf (the vegetation share of a ground sample) lives in terrain-far.js, which the
 // terrain Worker imports for the far ring's colours; re-exported here for its other readers.
@@ -560,6 +560,19 @@ export class TerrainSystem {
             shader.uniforms.uDriveEdge = this.driveEdge
         }
         this.driveMaterial.customProgramCacheKey = this._material.customProgramCacheKey
+        // PERF-59: the chunks are LAND to the fog (sky.js fog_fragment): they never take the content dissolve at
+        // the built edge. Set after the two clones above, which are surfaces on the land, not the land.
+        this._material.defines = { ...(this._material.defines ?? {}), FOG_LAND: '' }
+
+        // PERF-59 (DEC-726, option A): the FAR RING — coarse land from the built square's edge to where the fog
+        // closes, built in the Worker pool from the same height() (src/terrain-far.js), swapped in whole.
+        // Vertex colour, flat-shaded (ART-STYLE: faceted), no shadows, no physics, LAND to the fog. The polygon
+        // offset pushes it behind the near chunks where both draw (a new row built before the ring re-centres).
+        this._far = { R: 0, mesh: null, hx: 0, hz: 0, key: '', epoch: -1, look: 0, wantKey: '', wantLook: 0, pending: false, seq: 0, ms: 0 }
+        this._chunksHidden = false   // setChunksVisible(false) (the lab) — wins over the far ring's visibility rule
+        this._farMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true,
+            polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
+        this._farMaterial.defines = { FOG_LAND: '' }
 
         // PERF-19.2: spawn a small POOL of identical workers (was a single worker). The
         // ready→ring-complete fill is bound by the SERIAL per-chunk `generate` cadence, not the
@@ -584,6 +597,7 @@ export class TerrainSystem {
         // already released, and after a regen its heights belong to the OLD seed (the Worker answers its
         // FIFO of pre-init generates before it reaches the new init).
         const onMsg = (e) => {
+            if (e.data.type === 'far') { this._onFarReply(e.data); return }   // PERF-59: not a generate (not in _inFlight)
             const { key, cx, cz, heights, epoch } = e.data
             this._inFlight = Math.max(0, this._inFlight - 1)
             if (epoch !== this._epoch) return
@@ -672,9 +686,101 @@ export class TerrainSystem {
      * @param {boolean} flag - true = visible (default); false = hidden.
      */
     setChunksVisible(flag) {
-        for (const [, chunk] of this._chunkMap) {
-            chunk.mesh.visible = flag
+        this._chunksHidden = !flag
+        this._syncChunkVisibility()
+        if (this._far.mesh) this._far.mesh.visible = flag
+    }
+
+    /**
+     * PERF-59: the far ring reaches R m (where the fog closes: main.js _syncFogEdge); 0 = no far ring.
+     * The ring is drawn only when R passes the built square's edge.
+     */
+    setFarRadius(R) {
+        this._far.R = R > 0 && isFinite(R) ? R : 0
+    }
+
+    /**
+     * PERF-59: request, swap and retire the far ring. Its HOLE is the built square around hole chunk (hx, hz);
+     * a new ring is requested only once every chunk of the square around the CURRENT stream chunk is built, so
+     * the hole never opens over missing ground. Until it lands, the old ring stays: its square is still built
+     * (kept chunks reach one chunk past the square, RING_KEEP_MARGIN). A ring more than one chunk off (a stream
+     * jump), for another seed (epoch) or another ring size is dropped at once: the chunks then draw alone.
+     * Main-thread cost: a few hundred map lookups while waiting, and one buffer upload per swap (every 64 m).
+     * @private
+     */
+    _updateFar(ccx, ccz) {
+        const f = this._far
+        const k = this._ringRadius + this._warmMargin
+        const E = f.R + CHUNK_SIZE   // past the fog's close: the camera sits up to ~a chunk off the hole centre
+        const want = f.R > (k + 0.5) * CHUNK_SIZE && this._workers.length > 0
+        f.wantKey = want ? `${k}|${E}` : ''
+        if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch || Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) > 1)) this._setFar(null)
+        if (!want || f.pending) return
+        if (f.mesh && f.hx === ccx && f.hz === ccz && f.look === f.wantLook) return
+        for (let dx = -k; dx <= k; dx++) for (let dz = -k; dz <= k; dz++) {
+            if (!this._chunkMap.has(this._chunkKey(ccx + dx, ccz + dz))) return
         }
+        f.pending = true
+        f.reqLook = f.wantLook
+        const w = this._workers[this._rrCursor]
+        this._rrCursor = (this._rrCursor + 1) % this._workers.length
+        w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
+            hx: ccx, hz: ccz, k, E, s: farSpacing(k) })
+    }
+
+    /** PERF-59: a far ring from the Worker — swap it in if it still fits where the stream is. @private */
+    _onFarReply(d) {
+        const f = this._far
+        if (d.seq !== f.seq) return
+        f.pending = false
+        f.ms = d.ms
+        if (d.epoch !== this._epoch || d.key !== f.wantKey || this._enabled === false) return
+        if (Math.max(Math.abs(d.hx - (this._lastCcx ?? d.hx)), Math.abs(d.hz - (this._lastCcz ?? d.hz))) > 1) return
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
+        g.setAttribute('color', new THREE.BufferAttribute(d.col, 3))
+        g.setIndex(new THREE.BufferAttribute(d.idx, 1))
+        g.computeBoundingSphere()
+        this._setFar(g, d)
+        f.look = f.reqLook
+    }
+
+    /** PERF-59: replace the far mesh (null = none), then re-apply the chunks' visibility. @private */
+    _setFar(geom, d) {
+        const f = this._far
+        if (f.mesh) {
+            this._scene.remove(f.mesh)
+            f.mesh.geometry.dispose()   // a fresh geometry each swap: dispose frees its GPU buffers (BUG-72)
+            f.mesh = null
+        }
+        if (geom) {
+            const m = new THREE.Mesh(geom, this._farMaterial)
+            m.position.set(d.ox, 0, d.oz)
+            m.visible = !this._chunksHidden
+            this._scene.add(m)
+            f.mesh = m
+            f.hx = d.hx; f.hz = d.hz; f.key = d.key; f.epoch = d.epoch
+        }
+        this._syncChunkVisibility()
+    }
+
+    /**
+     * PERF-59: with a far ring up, a chunk draws when it lies in the ring's hole or in the square around the
+     * current stream chunk (the new row, built before the ring re-centres). The kept band behind (RING_KEEP_MARGIN)
+     * is hidden: the far ring covers it, so the two never overlap there. Without a ring every chunk draws.
+     * @private
+     */
+    _syncChunkVisibility() {
+        for (const ch of this._chunkMap.values()) ch.mesh.visible = this._chunkShown(ch.cx, ch.cz)
+    }
+
+    /** PERF-59: the visibility rule above, for one chunk. @private */
+    _chunkShown(cx, cz) {
+        const f = this._far, k = this._ringRadius + this._warmMargin
+        if (this._chunksHidden) return false
+        if (!f.mesh) return true
+        const sx = this._lastCcx ?? f.hx, sz = this._lastCcz ?? f.hz
+        return Math.max(Math.abs(cx - f.hx), Math.abs(cz - f.hz)) <= k || Math.max(Math.abs(cx - sx), Math.abs(cz - sz)) <= k
     }
 
     /**
@@ -790,6 +896,7 @@ export class TerrainSystem {
         _pt = performance.now()
         this._flushPendingQueue(ccx, ccz)
         perfAdd('terrain.flushPendingQueue', performance.now() - _pt) // mesh build (geometry+carve+normals+colors)
+        this._updateFar(ccx, ccz)   // PERF-59
         // PERF-13: initial-fill burst ends once every chunk of the VISIBLE ring is built — from then
         // on the strict per-frame budgets own the frame (hitches only matter once the player can see).
         // The warm margin is left out: it exists to be built before it is seen, not to hold the burst.
@@ -1373,6 +1480,7 @@ export class TerrainSystem {
      */
     rebuildAllChunks() {
         this._syncSurfacePalette()
+        this._far.wantLook++   // PERF-59: the far ring re-colours too (re-requested; the old one stays until it lands)
         for (const chunk of this._chunkMap.values()) {
             chunk.localMean = this._localMeanGrid(chunk.cx, chunk.cz)
             this._writeChunkVertexColors(chunk.mesh.geometry, chunk.carveData, chunk.heights, chunk.localMean)
@@ -2210,6 +2318,7 @@ export class TerrainSystem {
             const mesh = new THREE.Mesh(geom, this._material)
             // Center the chunk mesh at the chunk's world-space origin + half-size offset
             mesh.position.set(cx * S + S / 2, 0, cz * S + S / 2)
+            mesh.visible = this._chunkShown(cx, cz)   // PERF-59: a late reply landing in the kept band stays under the far ring
             mesh.receiveShadow = true
             // Terrain CASTS as well as receives: main.js's `sunFar` cascade renders a ±256 m shadow
             // box specifically so ridges shade valleys at low sun. Into that far map ONLY: the near

@@ -26,6 +26,8 @@
 // recorded seconds (run-all.mjs, INFRA-19); this list's order only breaks ties among gates never timed.
 
 export const GATES = [
+  { file: 'terrain-far.mjs', subsystem: 'terrain', cost: 'fast', extraDeps: [],
+    desc: 'PERF-59: the far ring is height() at its vertices, closes the seam with a skirt, never reaches into the built square, and re-centres only over built ground' },
   { file: 'terrain-bake-slots.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
     desc: 'BUG-202: every terrain-bake chunk finds its own pixels in its toroidal atlas slot over the Ultra ring' },
   { file: 'frame-cap.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],

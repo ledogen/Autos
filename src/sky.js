@@ -20,11 +20,13 @@
  * dawn, and there is no color step at the horizon, by construction rather than by tuning — there is no
  * second color to drift. The same holds toward the sun: distant land glows with the sun's glare.
  *
- * THE WORLD EDGE. Terrain is drawn to a square ring around the stream center. Fog has two terms: an
- * exp² haze (density owned by main.js's quality tiers, as before) and an edge term that reaches 100 %
- * at the drawn radius (setWorldRadius). Fully fogged land IS the background, so the edge, and any
- * chunk still streaming in beyond it, is invisible from every vantage. A later far-ridge layer (FEAT-188)
- * belongs beyond that radius with the haze term only — see skyFog.x/y.
+ * THE WORLD EDGE. Terrain is drawn to a square ring around the stream center, and past it the coarse far
+ * ring (PERF-59, terrain-far.js) to where the haze is 98 % opaque. Fog has two terms: an exp² haze (density
+ * owned by main.js's quality tiers) and an edge term that reaches 100 % at the far ring's reach
+ * (setWorldRadius). Fully fogged land IS the background, so the edge is invisible from every vantage.
+ * Everything standing on the built chunks ends at the built edge instead: it DISSOLVES there
+ * (setContentEdge, skipped by FOG_LAND materials: the land). A later far-ridge layer (FEAT-188) belongs
+ * beyond the far ring with the haze term only — see skyFog.x/y.
  *
  * TWO CURVES (round 2, owner 11-08: "the legacy looks like you put the same pic through lightroom"). The sky and
  * the fog keep their own grade (skyGrade, linear to 0.76, then a per-channel shoulder): no toe, so the sky keeps
@@ -533,6 +535,7 @@ const U = {
   skySun: { value: shared(new THREE.Vector4(0, 1, 0, 0.93)) },
   skyGlare: { value: shared(new THREE.Vector4(0, 0, 0, 0)) },   // w starts OFF (Vector4 defaults w to 1)
   skyFog: { value: shared(new THREE.Vector4(1e8, 1e9, 1, 0)) },
+  skyEdge: { value: shared(new THREE.Vector2(0, 0)) },          // PERF-59: the content dissolve (setContentEdge); y ≤ x = off
   skyAE: { value: shared(new THREE.Vector2(1, 0)) },            // see GRADE_GLSL; a Vector so it stays shared
   skyFogCube: { value: shared(FOG_CUBE.texture) },
 }
@@ -552,6 +555,7 @@ uniform float fogFar;
 #endif
 uniform vec4 skyGlare;           // w: 1 while the world scene renders
 uniform vec4 skyFog;             // x, y: the world-edge fog's start and full radius (m, horizontal)
+uniform vec2 skyEdge;            // PERF-59: x, y: where content (all but FOG_LAND) starts and ends dissolving (m, horizontal)
 uniform samplerCube skyFogCube;  // skyGrade(skyHaze(d)) by world direction d (THE FOG CUBE)
 #endif
 `
@@ -566,6 +570,12 @@ float fogFactor = smoothstep(fogNear, fogFar, -vFogView.z);
 #endif
 if (skyGlare.w > 0.5) {
   vec3 fogW = vFogView * mat3(viewMatrix);   // view → world (the rotation's transpose)
+  #ifndef FOG_LAND
+  // PERF-59 THE BUILT EDGE: the land (FOG_LAND: chunks, far ring) runs on to the fog's close; everything that
+  // stands on the built chunks (trees, POIs, road tiles, water…) ends at the built edge, dissolving over its last
+  // stretch (screen-door: interleaved gradient noise against the ramp) so it fades in rather than pops.
+  if (skyEdge.y > skyEdge.x && smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  #endif
   #ifdef FOG_EXP2
   fogFactor = fogDensity > 0.0 ? max(fogFactor, smoothstep(skyFog.x, skyFog.y, length(fogW.xz))) : 0.0;
   #endif
@@ -770,7 +780,18 @@ export class SkySystem {
     this.setTimeOfDay(SKY_CYCLE.hour)
   }
 
-  /** Horizontal radius (m) at which the land is fully fogged — the drawn terrain's. Infinity: no edge. */
+  /**
+   * PERF-59: horizontal radius (m) at which content (every fogged world material but FOG_LAND) has dissolved:
+   * the built terrain's guaranteed radius. The dissolve runs over the last 64 m (half the radius at most).
+   * Infinity: none.
+   */
+  setContentEdge (r) {
+    const e = U.skyEdge.value
+    if (!(r > 0) || !isFinite(r)) { e.set(0, 0); return }
+    e.set(Math.max(r * 0.5, r - 64), r)
+  }
+
+  /** Horizontal radius (m) at which the land is fully fogged — where the far ring's fog closes (PERF-59). Infinity: no edge. */
   setWorldRadius (r) {
     const f = U.skyFog.value
     if (!(r > 0) || !isFinite(r)) { f.x = 1e8; f.y = 1e9; return }

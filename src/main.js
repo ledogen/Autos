@@ -60,6 +60,7 @@ import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineA
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem } from './terrain.js'
+import { FAR_HAZE_K } from './terrain-far.js'   // PERF-59: where the far ring's fog closes
 import { RoadSystem, CHUNK_SIZE, ROAD_ROUTER_VERSION, BORE_SHADE_DEEP } from './road.js'
 import { perfAdd, perfMark, perfDump, perfReset, perfSnapshot, perfEnableUserTiming, perfFrameDt,
          perfEnableHitchLog, perfFrameBegin, perfFrameEnd, perfHitchReport, perfHitchDump, perfHitchReset, perfEvent } from './perf.js'  // ?prof / ?hitch profiler (D-arc / PERF-08 / PERF-26)
@@ -2755,12 +2756,27 @@ function applyRenderResolution () {
   renderer.setSize(window.innerWidth, window.innerHeight)  // re-stamp the backing buffer at the new ratio
 }
 
-// The sky fog's edge term (sky.js setWorldRadius) reaches 100 % where the drawn terrain ends: the visible ring
-// plus the warm ring, which is built and drawn, less the ≤ 8 m the stream center sits off the camera. Fully
-// fogged land IS the sky, so the edge, and any chunk still streaming in past it, cannot be seen from anywhere.
-// The lab is a clean room with no edge.
+// PERF-59 (DEC-726). The BUILT EDGE is the radius the built chunks always reach: the visible ring plus the warm
+// ring, less the ≤ 8 m the stream center sits off the camera. Everything standing on the chunks (trees, POIs,
+// road tiles, water) dissolves out over its last 64 m (sky.js setContentEdge), and so do the baked prop shadows
+// (QUAL-18's fade, clamped to it). The LAND runs on: the far ring (terrain-far.js) reaches where the tier's
+// exp² haze is 98 % opaque (FAR_HAZE_K / density: Low 247, Normal 494, High 733, Ultra 989 m; capped inside the
+// far plane), and the fog's edge term (sky.js setWorldRadius) closes there, so the ring's own edge is never
+// seen. Fully fogged land IS the sky. The lab is a clean room with no edge and no far ring.
+function _builtEdge () {
+  return _labActive || !terrainSystem ? Infinity : (terrainSystem._ringRadius + terrainSystem._warmMargin) * CHUNK_SIZE - 8
+}
+function _syncShadowFade () {
+  const ce = _builtEdge(), fs = FLORA_PARAMS.shadows?.fadeStart ?? 240, fe = FLORA_PARAMS.shadows?.fadeEnd ?? 380
+  terrainSystem?.setShadowFade(Math.min(fs, Math.max(ce * 0.5, ce - 64)), Math.min(fe, ce))
+}
 function _syncFogEdge () {
-  skySystem.setWorldRadius(_labActive || !terrainSystem ? Infinity : (terrainSystem._ringRadius + terrainSystem._warmMargin) * CHUNK_SIZE - 8)
+  const built = _builtEdge()
+  const far = isFinite(built) ? Math.max(built, Math.min(camera.far * 0.99, FAR_HAZE_K / _fogState.presetDensity)) : Infinity
+  terrainSystem?.setFarRadius(far > built ? far : 0)
+  skySystem.setContentEdge(built)
+  skySystem.setWorldRadius(far)
+  _syncShadowFade()
 }
 
 let _qualityName = 'Normal'   // the tier last applied (captures record it)
@@ -2773,6 +2789,7 @@ function applyQuality (name) {
   const p = QUALITY_PRESETS[name] ?? QUALITY_PRESETS.Normal
   _qualityName = QUALITY_PRESETS[name] ? name : 'Normal'
   if (terrainSystem) terrainSystem.setRingRadius(p.ring, p.warm)
+  _fogState.presetDensity = p.fogDensity   // before _syncFogEdge: the far ring's reach is read off it (PERF-59)
   _syncFogEdge()
   // roadRadius DERIVED from the visible ring (PERF-06): (ring+0.5)·2·CHUNK_SIZE = 2× the terrain axis
   // half-width = the square ring's diagonal corner (×√2) with a ×√2 lead. The road network is a CIRCLE
@@ -2781,7 +2798,6 @@ function applyQuality (name) {
   // Normal land exactly on today's 192/320; High/Ultra trim 512→448 / 640→576 (the old constants were
   // routed past anything renderable). Tied to ring so it can never drift out of sync with the terrain.
   if (roadSystem && !_regionRoadR) roadSystem.setRadius((p.ring + 0.5) * 2 * CHUNK_SIZE)   // dirty → next update() re-streams
-  _fogState.presetDensity = p.fogDensity
   if (scene.fog && !_fogState.disabled) scene.fog.density = p.fogDensity
   // Drive the FEAT-05 detail master from the tier. Mirrors setTerrainUniform: write the param (source
   // of truth + what the debug slider binds to) and push the live uniform to both the terrain and the
@@ -9243,7 +9259,7 @@ const applyPropShadowMode = () => {
   // open-sun look then matches what a whole-key multiply produced, while ground the cascade
   // has already shadowed gets nothing added.
   terrainSystem._terrainUniforms.uShadowLightGain.value = 1 / SHADOW_FAR_SPLIT
-  terrainSystem.setShadowFade(FLORA_PARAMS.shadows?.fadeStart ?? 240, FLORA_PARAMS.shadows?.fadeEnd ?? 380)
+  _syncShadowFade()   // PERF-59: QUAL-18's fade, clamped to the built edge
 }
 _syncBakedShadows = applyPropShadowMode   // lets applyQuality push a tier's shadowTilePx (see there)
 propSystem.setShadowBake(shadowBake)
@@ -9428,7 +9444,7 @@ function enterLab () {
   // 400 m strip and hides the 150 m skidpad entirely from any useful vantage. The lab is a clean
   // room: thin it right out and restore the player's setting on the way back.
   if (scene.fog) { _labFogDensity = scene.fog.density; scene.fog.density = 0.00035 }
-  skySystem.setWorldRadius(Infinity)
+  _syncFogEdge()   // _labActive: no edge, no content dissolve, no far ring (PERF-59)
 
   if (terrainSystem) terrainSystem.setEnabled(false)   // stop streaming, not just drawing
   _setWorldgenVisible(false)
