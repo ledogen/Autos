@@ -77,3 +77,29 @@ for (const K of [16, 32, 64]) for (const [t, [r, w]] of Object.entries(TIERS)) {
   }
   console.log(`${String(K).padEnd(3)} ${t.padEnd(7)} ${String(Math.round(inner0)).padStart(5)} m  ${rings}      ${(verts / 1e3).toFixed(0).padStart(4)} k    ${(tris / 1e3).toFixed(0).padStart(4)} k   ${(verts * usPerCall / 1000).toFixed(0)}`)
 }
+
+// 5. PERF-59 option A as built (src/terrain-far.js): the far ring per tier, from the built edge to where the
+// haze is 98 % (main.js _syncFogEdge), on each seed. Worker ms = one buildFarRing on one core (node).
+// Draw calls: +1 per tier (one mesh, one material). Triangles include the skirt.
+const { buildFarRing, farLook, farSpacing, FAR_HAZE_K } = await import('../src/terrain-far.js')
+const FOG = { Low: 0.008, Normal: 0.004, High: 0.0027, Ultra: 0.002 }   // main.js QUALITY_PRESETS fogDensity
+console.log('\nPERF-59 A, far ring as built (median over seeds):')
+console.log('tier    land to (was)    s     vertices  tris     worker ms / rebuild   (alt spacing: tris, ms)')
+for (const [t, [r, w]] of Object.entries(TIERS)) {
+  const k = r + w, R = Math.max((k * CHUNK_SIZE) - 8, Math.min(990, FAR_HAZE_K / FOG[t])), E = R + CHUNK_SIZE
+  const run = (s) => {
+    const ms = [], out = []
+    for (const seed of seeds.slice(0, 3)) {
+      const n = makeTerrainNoise(seed), h = (x, z) => height(x, z, n.noiseCoarse, n.noiseFine, n.noiseRegional, P)
+      buildFarRing(h, { hx: 3, hz: -2, k, E, s, seed, look: farLook(P) })   // warm
+      const t0 = performance.now()
+      const g = buildFarRing(h, { hx: 3, hz: -2, k, E, s, seed, look: farLook(P) })
+      ms.push(performance.now() - t0); out.push(g)
+    }
+    ms.sort((a, b) => a - b)
+    return { v: out[0].pos.length / 3, tri: out[0].idx.length / 3, ms: ms[1] }
+  }
+  const s = farSpacing(k), a = run(s), b = run(s === 8 ? 16 : 8)
+  console.log(`${t.padEnd(7)} ${String(Math.round(R)).padStart(4)} m (${k * CHUNK_SIZE - 8})   ${String(s).padStart(2)} m  ${(a.v / 1e3).toFixed(1).padStart(6)} k  ${(a.tri / 1e3).toFixed(1).padStart(5)} k   ${a.ms.toFixed(1).padStart(6)}` +
+    `               (${s === 8 ? 16 : 8} m: ${(b.tri / 1e3).toFixed(1)} k, ${b.ms.toFixed(1)} ms)`)
+}

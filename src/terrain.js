@@ -38,13 +38,11 @@ import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { smooth01 as _smooth01 } from './seed.js'
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore (the bore floor)
+import { vegBlendOf } from './terrain-far.js'   // PERF-59: the far ring's builder runs in the Worker; terrain.js swaps its mesh in
 
-// FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
-// feathered from half of it) AND below the treeline (feathered lo→hi). One definition, two
-// readers: _writeChunkVertexColors paints green by it, groundAt()/groundClassify() hand it to the scatter.
-export function vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi) {
-    return (1 - _smooth01(grassSlopeMax * 0.5, grassSlopeMax, slope)) * (1 - _smooth01(treeLo, treeHi, worldH))
-}
+// FEAT-05/FEAT-85: vegBlendOf (the vegetation share of a ground sample) lives in terrain-far.js, which the
+// terrain Worker imports for the far ring's colours; re-exported here for its other readers.
+export { vegBlendOf }
 
 // ── Module constants ───────────────────────────────────────────────────────
 

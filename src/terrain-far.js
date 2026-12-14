@@ -1,0 +1,197 @@
+/**
+ * src/terrain-far.js — PERF-59 option A (DEC-726): the FAR RING, coarse land from the built terrain's
+ * edge out to where the haze closes. Pure: no THREE, no Worker API, so the terrain Worker and the
+ * headless gate (test/terrain-far.mjs) run the same code (DEC-113).
+ *
+ * What it is: one grid at spacing s (8 or 16 m; divides CHUNK_SIZE, so the inner edge lies on the near
+ * chunks' own edge lines) sampled from THE height() (raw: no road or stream carve, which are main-thread
+ * blends), with a square HOLE over the near chunks' built square and a skirt hanging from the hole's edge.
+ * Cells outside the extent circle are dropped. Rebuilt cold every time (DEC-057: nothing stored).
+ *
+ * THE SEAM. The far ring's inner edge sits on the outer edge of the near chunks. Its vertices there are
+ * height() at s spacing; the near edge is the 1 m carved mesh, so the two differ by the coarse
+ * interpolation error and the carve. From inside the hole (where the camera always is: the hole is
+ * centred on the stream chunk) a near edge ABOVE the far edge hides the gap behind itself, and a near
+ * edge BELOW it shows the far ring's SKIRT: a wall hanging FAR_SKIRT m straight down from the inner
+ * edge, facing the hole. So no sky shows through the seam. The overlaps (the new row of near chunks
+ * built before the ring re-centres) are settled by the material's polygon offset (terrain.js).
+ *
+ * THE COLOUR is the near chunks' vertex-colour rule (_writeChunkVertexColors) without the carve:
+ * dirt → vegetation (fertile ↔ meadow by relative elevation) → rock by its coverage (share^γ, the
+ * shader's rank rule), plus a FOREST TINT where biomeAt (the rule the tree scatter uses) says forest,
+ * standing in for the trees the far ring does not carry (07-17: bare distant mountainsides read wrong).
+ */
+
+import { CHUNK_SIZE } from './terrain-height.js'
+import { smooth01 } from './seed.js'
+import { biomeAt, BIOME } from './biome.js'
+import { BIOME_PARAMS } from '../data/biomes.js'
+
+// FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
+// feathered from half of it) AND below the treeline (feathered lo→hi). One definition, three
+// readers: the near chunks' vertex colours, groundAt()/groundClassify() (the scatter), and the far ring.
+export function vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi) {
+    return (1 - smooth01(grassSlopeMax * 0.5, grassSlopeMax, slope)) * (1 - smooth01(treeLo, treeHi, worldH))
+}
+
+// The exp² haze 1 − exp(−(ρd)²) is 98 % opaque at d = FAR_HAZE_K / ρ: where the far ring's fog closes (main.js).
+export const FAR_HAZE_K = Math.sqrt(-Math.log(0.02))
+// Grid spacing by the hole's half-width: 8 m while the ring starts inside 400 m (Low, Normal), 16 m past it
+// (High, Ultra) — p95 error 0.48 / 1.41 m, 1–2 / 3–5 px at the inner edge (PERF-59 probe).
+export const farSpacing = (k) => (k + 0.5) * CHUNK_SIZE > 400 ? 16 : 8
+
+const lin = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]   // = terrain-texture _hexLin
+/** The colour rule's inputs, read off the terrain params (the near chunks' palette + biome thresholds). */
+export function farLook(p) {
+    return {
+        dirt: lin(p.terrainDirtColor), grass: lin(p.terrainGrassColor), meadow: lin(p.terrainMeadowColor),
+        rock: lin(p.terrainRockColor), canopy: lin(p.terrainFarCanopyColor), forest: p.terrainFarForest,
+        cliffLo: p.roadCliffSlopeLo ?? 0.3, cliffHi: p.roadCliffSlopeHi ?? 0.6,
+        grassSlopeMax: p.terrainGrassSlopeMax ?? 0.16, treeLo: p.terrainTreelineLo ?? 60, treeHi: p.terrainTreelineHi,
+        relR: p.terrainRelRadius ?? 40, relLo: p.terrainMeadowRelLo ?? -12, relHi: p.terrainMeadowRelHi ?? -2,
+        knollLo: p.terrainKnollRelLo ?? 1.5, knollHi: p.terrainKnollRelHi ?? 6, knollRock: p.terrainKnollRock ?? 0.55,
+        gamma: p.terrainRockSparsity ?? 6,
+    }
+}
+
+export const FAR_SKIRT = 40   // m the skirt hangs below the inner edge (> coarse error max 16 m + a deep road cut)
+const BIOME_STEP = 64         // m between forest-vs-meadow samples, bilinear between (its relief ring is 320 m, its mask ~450 m);
+                              // the ROCK half of biomeAt (slope ≥ rockSlopeMin) is applied per vertex
+
+/**
+ * Build the far ring.
+ *
+ * @param {(x:number, z:number) => number} h   THE height() (raw, world metres)
+ * @param {object} o
+ * @param {number} o.hx, o.hz  hole centre chunk; the hole is chunks hx−k..hx+k × hz−k..hz+k
+ * @param {number} o.k         hole half-width in chunks (= ring + warm: the near built square)
+ * @param {number} o.E         extent (m) from the hole centre's chunk centre: cells farther out are dropped
+ * @param {number} o.s         grid spacing (m), divides CHUNK_SIZE
+ * @param {number} o.seed      world seed (biomeAt's meadow mask)
+ * @param {object} o.look      colour rule: linear rgb [r,g,b] dirt/grass/meadow/rock/canopy, the biome
+ *                             thresholds (terrain.js _farLook) and forest (tint strength 0..1)
+ * @returns {{pos: Float32Array, col: Float32Array, idx: Uint32Array, ox: number, oz: number}}
+ *          positions are relative to (ox, 0, oz), the hole's min corner — the mesh's position
+ */
+export function buildFarRing(h, o) {
+    const { hx, hz, k, E, s, seed, look: L } = o
+    const C = CHUNK_SIZE
+    const ox = (hx - k) * C, oz = (hz - k) * C          // hole min corner (world)
+    const holeN = (2 * k + 1) * C / s                    // hole width in cells
+    const cxw = (hx + 0.5) * C, czw = (hz + 0.5) * C     // hole centre (world)
+    const relHalo = Math.max(1, Math.ceil(L.relR / s))   // local-mean box radius in nodes
+    const bStep = Math.max(1, Math.round(BIOME_STEP / s))
+    const halo = Math.max(relHalo, bStep) + 1
+    const reach = Math.ceil(E / s) + halo + 2             // nodes from the hole centre to sample
+    // Node grid: node (i, j) at world (ox + (i − pad)·s, oz + (j − pad)·s); the hole is nodes pad..pad+holeN.
+    const pad = Math.ceil(reach - holeN / 2)
+    const NN = holeN + 2 * pad + 1
+    const at = (i, j) => j * NN + i
+    // Nodes deeper than `halo` inside the hole, or beyond the extent + halo, are never read: skip them.
+    const holeDepth = (i, j) => Math.min(i - pad, pad + holeN - i, j - pad, pad + holeN - j)   // > 0 inside
+    const cen = NN / 2 - 0.5, needR2 = (E / s + halo + 2) ** 2, cellR2 = (E / s) ** 2
+    const need = new Uint8Array(NN * NN)
+    const H = new Float32Array(NN * NN)
+    for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
+        if (holeDepth(i, j) > halo || (i - cen) ** 2 + (j - cen) ** 2 > needR2) continue
+        need[at(i, j)] = 1
+        H[at(i, j)] = h(ox + (i - pad) * s, oz + (j - pad) * s)
+    }
+
+    // Slope per node (central differences at s), and the local mean (separable box blur, as _localMeanGrid,
+    // by running sums; unsampled nodes are only ever averaged into nodes that are never emitted).
+    const slopeOf = (i, j) => {
+        const gx = (H[at(Math.min(NN - 1, i + 1), j)] - H[at(Math.max(0, i - 1), j)]) / (2 * s)
+        const gz = (H[at(i, Math.min(NN - 1, j + 1))] - H[at(i, Math.max(0, j - 1))]) / (2 * s)
+        return 1 - 1 / Math.sqrt(1 + gx * gx + gz * gz)
+    }
+    const boxBlur = (src, dst, stride, step) => {   // along one axis: lines of NN nodes `step` apart, `stride` between lines
+        const run = new Float64Array(NN + 1)
+        for (let l = 0; l < NN; l++) {
+            const base = l * stride
+            for (let q = 0; q < NN; q++) run[q + 1] = run[q] + src[base + q * step]
+            for (let q = 0; q < NN; q++) {
+                const lo = Math.max(0, q - relHalo), hi = Math.min(NN - 1, q + relHalo)
+                dst[base + q * step] = (run[hi + 1] - run[lo]) / (hi - lo + 1)
+            }
+        }
+    }
+    const tmp = new Float32Array(NN * NN), mean = new Float32Array(NN * NN)
+    boxBlur(H, tmp, NN, 1)      // rows
+    boxBlur(tmp, mean, 1, NN)   // columns
+
+    // Forest share on a coarser lattice (every bStep nodes), bilinear between: biomeAt costs 5 height()s.
+    const BN = Math.ceil((NN - 1) / bStep) + 1
+    const forest = new Float32Array(BN * BN)
+    if (L.forest > 0) for (let bj = 0; bj < BN; bj++) for (let bi = 0; bi < BN; bi++) {
+        const i = Math.min(NN - 1, bi * bStep), j = Math.min(NN - 1, bj * bStep)
+        if (!need[at(i, j)]) continue
+        const hc = H[at(i, j)]
+        const x = ox + (i - pad) * s, z = oz + (j - pad) * s
+        const b = biomeAt(x, z, seed, {
+            slopeAt: () => 0,   // forest vs meadow only: rock is the per-vertex slope test below
+            heightAt: (qx, qz) => (qx === x && qz === z) ? hc : h(qx, qz),
+        })
+        forest[bj * BN + bi] = b === BIOME.FOREST ? 1 : 0
+    }
+    const forestAt = (i, j) => {
+        const fi = i / bStep, fj = j / bStep
+        const bi = Math.min(BN - 2, Math.floor(fi)), bj = Math.min(BN - 2, Math.floor(fj))
+        const ti = fi - bi, tj = fj - bj
+        return (forest[bj * BN + bi] * (1 - ti) + forest[bj * BN + bi + 1] * ti) * (1 - tj)
+             + (forest[(bj + 1) * BN + bi] * (1 - ti) + forest[(bj + 1) * BN + bi + 1] * ti) * tj
+    }
+
+    // Emit cells: outside the hole, centre within E. Vertices on demand (shared, indexed).
+    const vid = new Int32Array(NN * NN).fill(-1)
+    const maxV = NN * NN + 8 * holeN
+    const P = new Float32Array(maxV * 3), Cl = new Float32Array(maxV * 3), I = []
+    let nv = 0
+    const vert = (i, j) => {
+        const n = at(i, j)
+        if (vid[n] >= 0) return vid[n]
+        const hh = H[n], slope = slopeOf(i, j), rel = hh - mean[n]
+        const veg = vegBlendOf(slope, hh, L.grassSlopeMax, L.treeLo, L.treeHi)
+        const md = 1 - smooth01(L.relLo, L.relHi, rel)
+        const rockShare = Math.max(smooth01(L.cliffLo, L.cliffHi, slope), smooth01(L.treeLo, L.treeHi, hh),
+            smooth01(L.knollLo, L.knollHi, rel) * L.knollRock)
+        const rockW = Math.pow(rockShare, L.gamma)
+        const fW = slope >= BIOME_PARAMS.rockSlopeMin ? 0 : forestAt(i, j) * L.forest
+        for (let c = 0; c < 3; c++) {
+            const vg = L.grass[c] + (L.meadow[c] - L.grass[c]) * md
+            let v = L.dirt[c] + (vg - L.dirt[c]) * veg
+            v += (L.rock[c] - v) * rockW
+            v += (L.canopy[c] - v) * fW
+            Cl[nv * 3 + c] = v
+        }
+        P[nv * 3] = (i - pad) * s; P[nv * 3 + 1] = hh; P[nv * 3 + 2] = (j - pad) * s
+        vid[n] = nv
+        return nv++
+    }
+    for (let j = 0; j < NN - 1; j++) for (let i = 0; i < NN - 1; i++) {
+        const inHole = i >= pad && i < pad + holeN && j >= pad && j < pad + holeN
+        if (inHole || (i + 0.5 - cen) ** 2 + (j + 0.5 - cen) ** 2 > cellR2) continue
+        const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1)
+        I.push(a, c, b, b, c, d)   // +y up (CCW from above)
+    }
+
+    // Skirt: every hole-edge segment, a wall FAR_SKIRT down, wound to face the hole centre.
+    const lcx = cxw - ox, lcz = czw - oz
+    const edge = []
+    for (let t = 0; t < holeN; t++) edge.push([pad + t, pad, pad + t + 1, pad], [pad + holeN, pad + t, pad + holeN, pad + t + 1],
+        [pad + t + 1, pad + holeN, pad + t, pad + holeN], [pad, pad + t + 1, pad, pad + t])
+    const skirtVert = (v) => {
+        P[nv * 3] = P[v * 3]; P[nv * 3 + 1] = P[v * 3 + 1] - FAR_SKIRT; P[nv * 3 + 2] = P[v * 3 + 2]
+        for (let c = 0; c < 3; c++) Cl[nv * 3 + c] = Cl[v * 3 + c]
+        return nv++
+    }
+    for (const [i0, j0, i1, j1] of edge) {
+        const p = vert(i0, j0), q = vert(i1, j1), pb = skirtVert(p), qb = skirtVert(q)
+        // (Q−P) × down has horizontal part (ez, −ex)·d: facing the centre when it points at it.
+        const ex = P[q * 3] - P[p * 3], ez = P[q * 3 + 2] - P[p * 3 + 2]
+        const facing = ez * (lcx - P[p * 3]) - ex * (lcz - P[p * 3 + 2]) > 0
+        if (facing) I.push(p, q, pb, q, qb, pb)
+        else I.push(q, p, pb, qb, q, pb)
+    }
+    return { pos: P.slice(0, nv * 3), col: Cl.slice(0, nv * 3), idx: new Uint32Array(I), ox, oz }
+}

@@ -933,6 +933,10 @@ export const RANGER_PARAMS = {
   terrainMeadowColor: 0x034502, // owner 2026-11-28, was 0x1c270c. lush green — MEADOW basins (local lows where water collects)
   terrainCutoutColor: 0x757066,
   terrainFillColor:   0x6b5740, // dirt fill embankment / road foundation
+  // PERF-59 (DEC-726): the FAR RING (src/terrain-far.js) has no trees past the built edge, so forest ground is tinted toward a
+  // canopy colour by terrainFarForest (0 = bare ground, 1 = all canopy) [DEFAULT, owner look pending: the PERF-59 shots].
+  terrainFarCanopyColor: 0x3f5f2c, // linear vertex colour, between the pine (0x5c9245) and aspen (0xa7c43b) canopies, in shade
+  terrainFarForest:      0.5,
   driveEdgeBand: 1.0,  // m — FEAT-383 (owner 12-10, DEC-679: 1 m): a POI driveway's outer band that dithers into the ground (0 = a hard edge)
   driveEdgeCell: 0.1,  // m — FEAT-383: the dither's cell on the ground (a stone); 0 = screen pixels
 
