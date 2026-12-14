@@ -35,3 +35,4 @@ not sound good to the owner.
 
 ## Log
 - 2026-12-13: minted from the owner's inbox note.
+- 2026-12-13: owner's ear on round 1 (DEC-712): synth-a and synth-b rejected; today's is 'an opera lead voice'. Wanted: tearing, chirp-catch-chirp at low-speed breakaway, a broadband slide, not a pure mid tone; research how games synthesize it.
