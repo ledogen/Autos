@@ -304,7 +304,7 @@ const PAGE = (seed) => String.raw`(async () => {
     await cu(() => !document.getElementById('inv-screen').classList.contains('open'), 2000)
     return ate ? null : 'nothing eaten'
   }
-  const buyFood = async () => {   // the general store: park, the cheapest-per-satiety edible rows, stow, checkout
+  const buyFood = async (want = 8) => {   // want: the hours of food to stack (run 2 fix 6: a day's worth in one stop, between jobs)   // the general store: park, the cheapest-per-satiety edible rows, stow, checkout
     const c = nearest(window.__poi().list().filter(q => q.type === 'generalStore' && !q.hidden))
     if (!c) return 'no general store in the region'
     await seatAt(c)
@@ -315,8 +315,8 @@ const PAGE = (seed) => String.raw`(async () => {
     const eats = Object.values(ITEMS).filter(it => it.use === 'eat' && it.satiety >= 3)
     const rows = () => [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].map(r => { const it = eats.find(e => r.textContent.includes(e.name)); const price = +(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 0); return it && price > 0 ? { r, it, price } : null }).filter(Boolean)
     let sat = 0, spent = 0
-    for (let k = 0; k < 4 && sat < 8; k++) {
-      const b = rows().filter(x => spent + x.price <= econ.money).sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0]
+    for (let k = 0; k < 8 && sat < want; k++) {
+      const b = rows().filter(x => spent + x.price <= econ.money * (want > 8 ? 0.5 : 1))   // a day's stock never spends more than half the wallet.sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0]
       if (!b) break
       b.r.click(); await wait(NP.NEED.shelfMs)   // the row open on the shelf a moment, then the buy
       const st = document.querySelector('#svc-screen .sv-kids [data-act=stow]')
@@ -329,7 +329,7 @@ const PAGE = (seed) => String.raw`(async () => {
     return foods().length ? null : 'checkout left no food in the bag'
   }
   const chEat = async () => {
-    if (!foods().length) { const w = await buyFood(); if (w) return w }
+    if (!foods().length) { if (A.job) return 'no food in the bag and a job in hand (the shop waits for the next gap between jobs)'; const w = await buyFood(NP.NEED.stockH); if (w) return w }   // run 2 fixes 5, 6: no shop trip with a job in hand
     else { await halt(); if (!await park(() => vs.parked)) return 'could not park to eat' }
     return await eatBag()
   }
@@ -397,7 +397,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 1 h left); the screen named no hunger')
     if (kind === 'sleep' && !/sleepy|tired|exhausted/i.test(said)) hk('that sleep was due', 'the harness read the energy (3 h or less); the screen named no tiredness')
     let why = null
-    const pose = A.job ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
+    const pose = A.job && kind !== 'eat' ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
     try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep, service: chService }[kind]() } catch (e) { why = 'threw: ' + e.message }
     A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined })
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
@@ -431,7 +431,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const pay = /Pays\s*\$([\d,.]+)\s*[–-]\s*\$([\d,.]+)/.exec(t), num = x => +x.replace(/,/g, '')
     return { id: m.offer?.id, family: sp?.family, noDeed: sp?.deeds === 'none', fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
   const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
-  const skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
+  const tookFam = new Set(), seenGivers = new Set(), skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
   const takeJob = async () => {   // → { why, took }
     const gs = givers(), pg = JB.pickGiver(gs.map(g => ({ id: g.id, d: Math.hypot(g.x - vs.position.x, g.z - vs.position.z) })), skipGiver, Date.now()), q = pg && gs.find(g => g.id === pg.id)
     if (!q) { A.jb.push({ k: 'read', found: false }); return { why: null } }
@@ -442,12 +442,16 @@ const PAGE = (seed) => String.raw`(async () => {
     if (!vis('mp-accept') || m.state !== 'offer') { await closeCards(); return { why: 'no offers card at ' + q.type } }
     const cands = [], n = m.offers.length
     for (let i = 0; i < n && m.state === 'offer'; i++) { cands.push(card()); document.getElementById('mp-next').click(); await wait(250) }
-    const pick = JB.pickJob(cands)
+    const pick = JB.pickJob(cands, JB.JOB, tookFam)
     A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })
+    if (pick && JB.holdForDeed(pick, q.id, gs.filter(g => g.id !== q.id && !((skipGiver.get(g.id) ?? 0) > Date.now())).map(g => g.id), seenGivers)) {   // run 2 fix 10: a deed across givers
+      skipGiver.set(q.id, Date.now() + 300000); await closeCards(); return { why: null, more: true }
+    }
+    if (pick) { seenGivers.clear(); tookFam.add(pick.family) }
     if (!pick) {   // nothing takeable here: this giver is left alone for a while and the next one is read (not this card every 120 s)
       skipGiver.set(q.id, Date.now() + JB.JOB.skipGiverS * 1000)
       if (cands.length && !said.has(q.id)) { said.add(q.id); hk('a job here the harness can take', cands.map(c => (c.fetch ? 'a pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + ' (v1 takes plain deliveries of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km); the giver is skipped') }
-      await closeCards(); return { why: null }
+      await closeCards(); return { why: null, more: givers().some(g => !((skipGiver.get(g.id) ?? 0) > Date.now())) }
     }
     for (let i = 0; i <= m.offers.length && m.offer?.id !== pick.id; i++) { document.getElementById('mp-next').click(); await wait(250) }
     const acc = document.getElementById('mp-accept')
@@ -469,10 +473,14 @@ const PAGE = (seed) => String.raw`(async () => {
   const startJob = async () => {
     const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
     let r
+    if (NEEDS && foods().reduce((k, f) => k + f.sat, 0) < NP.NEED.stockH / 2 && econ.money >= NP.NEED.minMeal$ * 3) {   // run 2 fix 6: the day's food in one stop, between jobs
+      let why; try { why = await buyFood(NP.NEED.stockH) } catch (e) { why = 'threw: ' + e.message }
+      A.ch.push({ t, kind: 'stock', ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined }); if (vs.parked) await tap(' ', 'Space')
+    }
     try { r = await takeJob() } catch (e) { r = { why: 'threw: ' + e.message } }
     if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
     if (r.why && A.job) A.job = null, A.jobPoly = null
-    jobAfter = Date.now() + (A.job ? 0 : JB.JOB.retryAfterS * 1000)
+    jobAfter = Date.now() + (A.job ? 0 : (r.more ? 2000 : JB.JOB.retryAfterS * 1000))   // run 2 fix 8: a skipped giver with another one left: that one at once
     if (vs.parked) await tap(' ', 'Space')
     await resume()
   }

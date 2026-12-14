@@ -17,6 +17,7 @@ export const NEED = {
   serviceOil: 0.8,  // FEAT-400: once, with no job in hand, an oil level under this (1 = new) is taken to the auto shop's Service & parts
   shelfMs: 1500,    // FEAT-400: on a shelf (the row open) this long before the buy, so a frame (one per 15 s) and the eye can hold it
   wakeH: 6,         // the morning a dusk sleep runs to
+  stockH: 24,       // run 2 fix 6: hours of food bought in one stop between jobs (a day's)
   bedM: 250,        // run 2 fix 4: the bed is within this of the truck (the camp search radius); a job's drop nearer than that is finished first
   forceSleepH: 0.3, // ...unless the energy is this low: then the job waits
 }
