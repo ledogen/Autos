@@ -257,7 +257,7 @@ const PAGE = (seed) => String.raw`(async () => {
   A.nd = []; A.ch = []
   let choreAfter = 0, nBlocked = 0
   const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0 })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort((a, b) => b.sat - a.sat)
-  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, clockH: d.clockH() } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
+  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, clockH: d.clockH(), oil: window.__damage?.get('oil'), serviced: !!A.serviced } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
@@ -330,6 +330,26 @@ const PAGE = (seed) => String.raw`(async () => {
     else { await halt(); if (!await park(() => vs.parked)) return 'could not park to eat' }
     return await eatBag()
   }
+  const chService = async () => {   // FEAT-400 fix 7: the auto shop's Service & parts, once, an oil change (the engine row of the Maintenance tab), checkout
+    A.serviced = true
+    const c = nearest(window.__poi().list().filter(q => q.type === 'autoShop' && !q.hidden))
+    if (!c) return 'no auto shop in the region'
+    hk('that the oil is worn and the auto shop fixes it', 'the harness read the oil level (under 80 %); the screen named no worn part')
+    await seatAt(c)
+    const open = () => document.getElementById('svc-screen').checkVisibility(), q = sel => document.querySelector('#svc-screen ' + sel)
+    if (!await park(open)) return 'parking opened no shop'
+    q('[data-act=shop]')?.click(); await wait(300)   // the chooser's "Service & parts"
+    q('[data-tab=maint]')?.click(); await wait(300)
+    for (const d of [0, 1]) { q('[data-act=node][data-id=engine][data-d="' + d + '"]:not(.on)')?.click(); await wait(300) }
+    const oil = q('[data-act=oil]:not([disabled])')
+    if (!oil) { key('Escape', 'Escape'); return 'no oil change button (the engine row did not open)' }
+    await wait(1500)   // on the shelf a moment, so a frame holds the page
+    oil.click(); await wait(500)
+    await wait(1500)   // and the cart
+    q('[data-act=checkout]')?.click(); await wait(800)
+    key('Escape', 'Escape'); await cu(() => !open(), 2000)
+    return window.__damage.get('oil') > 0.95 ? null : 'the oil change did not take'
+  }
   const chSleep = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
@@ -375,7 +395,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (kind === 'sleep' && !/sleepy|tired|exhausted/i.test(said)) hk('that sleep was due', 'the harness read the energy (3 h or less); the screen named no tiredness')
     let why = null
     const pose = A.job ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
-    try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep }[kind]() } catch (e) { why = 'threw: ' + e.message }
+    try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep, service: chService }[kind]() } catch (e) { why = 'threw: ' + e.message }
     A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined })
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
     if (vs.parked) await tap(' ', 'Space')
@@ -1020,8 +1040,9 @@ async function ptTutorial (client, ctl, pt, end) {
 async function ptIdle (js, pt, ms) { const t = Date.now() + ms; while (Date.now() < t) { await sleep(500); try { await pt.observe(await js('window.__pt.read()')) } catch {} } }
 const CHORE_WORDS = { fuel: 'went to the nearest pump [travel-free], parked, held F until it stopped, released the handbrake to pay',
   eat: 'ate from the bag (Tab, a slot, use), buying food at the nearest store first if there was none [travel-free]',
-  sleep: 'pulled off the road [travel-free], pressed Z, parked, slept 8 h in the truck' }
-const jobWords = j => j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took the best pay per km)`
+  sleep: 'went to a flat camp within 250 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
+  service: 'went to the nearest auto shop [travel-free], parked, opened Service & parts, Maintenance, the engine row, changed the oil, checked out' }
+const jobWords = j => j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took a deed-offering one first, then the best pay per km)`
   : j.k === 'done' ? `delivered it: rank ${j.grade}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
