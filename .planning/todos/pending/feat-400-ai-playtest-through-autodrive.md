@@ -90,3 +90,10 @@ Each one writes:
   (extractor, keyPlan, decide, timeline writer; self-check PASS). A key no keycap names, a place never pointed at, an unshown need
   = hiddenKnowledge; moves the AI cannot make (GPS line, parking box, pump lane, campsite) = assist. Unproven: every tutorial step live.
 - 2026-12-14: DEC-727 (every autoplay session closes with a review) made one command: skill `.claude/skills/playtest-review/SKILL.md`, the first run's prompts as files in `test/playtest-review/`, helper `tools/playtest-review-prep.mjs` (self-check PASS). Documented in test/AUTOPLAY.md. Lane f400e.
+- 2026-12-14: RUN 2 reviewed through the new `playtest-review` skill (first use). Package wip/feat-400/pc-60min-2/2026-12-14T18-00-51/
+  (harness 1d9f84aa, seed 3260616168, same as run 1), synthesis SYNTHESIS.md beside it; page https://claude.ai/artifact/H5gV3RPbxdPzuNFGypqVDi
+  (run 1 page K8oM3cstgrW6PVFa1m8h9F). Four thumbs down again, interest 5.5 → 3.0. Harness fixes worked (jobs 4/8 → 7/9 delivered, expired
+  3 → 1, deeds 0 → 2 halves, jobless 13.7 → 10.6 min, Bonnie loop gone, garage on film); the GAME findings came back unchanged (result card
+  letter/target, false deed line on off-the-books, sleep vs due, the time scale). New: 24 % climbs at 13 km/h (is par grade-aware?), refused
+  job variety now visible, the result card DOES show pay (run 1's "no pay" was a capture fault). Mom's stall (70 ft) is now every reader's
+  first quit point. 20 harness fixes listed (§ 11). GAME findings not yet filed as cards: held for the owner's thoughts on the pages.
