@@ -11,10 +11,8 @@ relates: FEAT-120, src/tire-audio.js, DEC-209
 # FEAT-398: a better tire squeal (library takes, better synthesis, or the literature)
 
 ## Next steps
-- **Owner's ear on round 2** (DEC-712): six takes `r2-<grain|brush|hybrid>-<breakaway|slide>.wav` in `wip/audio/tyre-screech/`
-  (Sounds tab row "Tyre screech"), against `control-current-tire-audio.wav`. Agent pick (unheard): **brush**, then grain.
-- After a pick: re-voice it in `src/tire-audio.js` (an AudioWorklet, or the grain scheduler on the main thread), and drop
-  SLIP_FLOOR from 4 m/s to ~0.3 m/s so the breakaway chirps exist at all (today they are gated silent).
+- **Owner's ear on round 3** (DEC-723): `r3-breakaway|slide|donut.wav` vs `r3-control.wav` in `wip/audio/tyre-screech/`. The recorded-sample player is IN `src/tire-audio.js` on branch land/feat-398-squeal (not landed). Unheard in game: needs a browser drive.
+- Land after the listen; then tune SQUEAL_GAIN / the slip mapping (`squealLayers`) by ear in the car.
 
 ## Summary
 The asphalt screech in `src/tire-audio.js` (stick-slip oscillation built from f0 + 2·f0 + 3·f0 with a wandering pitch) does
@@ -35,6 +33,7 @@ Round 2 (DEC-712) treats slip noise as tearing + sliding, not a tone. What a gam
 - [x] round 2 takes (tearing / sliding, DEC-712): grain, brush, hybrid × breakaway + slide
 - [ ] takes for each route in wip/audio/tyre-screech/ (the Sounds tab row "Tyre screech"), playable on the dashboard Sounds tab
 - [ ] the owner's pick
+- [x] round 3 (DEC-723): three Sonniss loops (assets/audio/tire/), per-wheel slip crossfade, SLIP floor 0.3 m/s, synth deleted
 - [ ] the pick in game, driven by slip ratio and slip angle, at a level matched to the mix
 
 ## Decisions
@@ -71,3 +70,4 @@ Round 2 (DEC-712) treats slip noise as tearing + sliding, not a tone. What a gam
   Measured, slide 3-5 s: spectral flatness 300 Hz-8 kHz 0.51-0.64 (control 0.000), strongest line above its neighbours 2 dB (control 27.7 dB at 2.05 kHz), centroid 2.6-3.1 kHz (control 0.87). Breakaway 0.4-3.2 s (13 slip humps): grain 13 bursts of 10-40 ms, gaps 280 → 110 ms; brush 20 bursts of 50-120 ms, ~140 tear peaks/s inside; hybrid 15 bursts that smear (140-200 ms, gaps down to 10 ms). Chirp level vs full slide: grain -22 dB, brush -14, hybrid -19.
   Pick (unheard): **brush** — its chirps are as long as the slip humps and crackle inside, and load/surface/patch speed shape them without hand mapping. Grain second (cleanest catch, but each chirp is only 1-3 tears). Cost: brush ≈ 4.6 % of a core per slipping wheel in node; grain ≈ 3 %.
 
+- 2026-12-14 (lane f398c, round 3): layers breakaway (t3 wet-tyre bursts), slide (t4 20.5-27 s), squeal (t4 108-114 s); 1.26 MB FLAC; tools/audio-proto/squeal-r3-{cut,render}.mjs; takes r3-*.wav. Unverified: in-browser sound, smoke.
