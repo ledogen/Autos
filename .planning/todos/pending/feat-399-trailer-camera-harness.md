@@ -11,7 +11,7 @@ relates: FEAT-391, FEAT-75, src/main.js (freecam, Shift+C)
 # FEAT-399: a camera harness for trailer and social clips
 
 ## Next steps
-- Owner answers the plan card (build order + 4 questions). Then a lane builds step 1 (see Description, Build order).
+- Step 1 BUILT on land/feat-399-rigs (2026-12-14), awaiting the orchestrator's browser run (`node test/film-record-cdp.mjs`, cdp-smoke, pad-e2e) and an owner try-it. Next: step 2, pose-recording replay (FEAT-391).
 
 ## Summary
 An in-game camera system for recording trailer and promo footage: varied, repeatable shots of the truck driving.
@@ -58,16 +58,24 @@ Replay is the multiplier: a recorded drive can be re-filmed from every rig, at a
 **Recommended order:** (1) harness core: filming mode, HUD off, upgraded free fly, tripod, orbit, chase offsets, FOV, smoothing, time scale/pause, MediaRecorder button (M total); (2) pose-recording replay (FEAT-391 design 1, truck + wheels only; debris later); (3) drone follow, wheel/bumper cams, dolly spline with keyframes; (4) offline frame-by-frame render and depth of field. Rigs are written against `pose(state, dt)`, so step 2 plugs in with no rig changes.
 
 ## Tracker
-- [ ] plan card answered by the owner (build order + questions)
-- [ ] step 1: filming mode, HUD off, free fly + tripod + orbit + chase offsets, FOV, smoothing, time scale/pause
-- [ ] step 1: MediaRecorder record button (fixed res + fps + bitrate)
+- [x] plan card answered by the owner (rigs first, then replay, DEC-724; the four questions left blank, defaults in Decisions)
+- [x] step 1: filming mode, HUD off, free fly + tripod + orbit + chase offsets, FOV, smoothing, time scale/pause (browser run pending)
+- [x] step 1: MediaRecorder record button (1920x1080, 60 fps, 40 Mbit/s) (browser run pending)
 - [ ] step 2: pose-recording replay (FEAT-391) feeding the same rigs
 - [ ] step 3: drone follow, wheel/bumper cams, spline dolly with keyframes saved as JSON
 - [ ] step 4: offline frame render; depth of field (if wanted)
 - [ ] a test clip of each rig
 
+## Decisions
+Defaults for the four card questions the owner left blank. Each is "default, owner may change":
+- (a) dev-only: behind the debug panel (Filming folder), not in player menus. Default, owner may change.
+- (b) pad: sticks fly and look (fly rig), triggers up/down, A records, B exits; no other pad button is bound while filming, rigs are picked in the panel. Default, owner may change.
+- (c) slow-mo keeps the engine sound at normal pitch (audio follows the drivetrain's rpm, which is not scaled). Default, owner may change.
+- (d) first shots: tripod and chase (all four rigs ship: chase, tripod, orbit, fly). Default, owner may change.
+- Built as: `src/film-rigs.js` (pure maths) + `src/film-cam.js` (applies it) + hooks in main.js (accumulator input x `film.timeScale()`, `film.update` after `updateCamera`), gamepad.js (`pad.filming`), debug.js (folder). The fly rig drives the existing freecam so terrain streams around it. "Camera weight" is a first-order time constant (s), 0 = raw.
+
 ## Open questions
-- Owner card `feat399-plan` (order, replay timing, pad scope, ship-in-release or dev-only).
+- Answered: card `feat399-plan` (DEC-724). Left to the owner: the Decisions defaults above.
 
 ## Links
 - FEAT-391 (replay: film a recorded drive from any camera), FEAT-75 (cockpit camera)
@@ -75,3 +83,4 @@ Replay is the multiplier: a recorded drive can be re-filmed from every rig, at a
 ## Log
 - 2026-12-13: plan written (lane f399); owner card drafted, no build.
 - 2026-12-13: minted from the owner's inbox note.
+- 2026-12-14: step 1 built (lane f399a): film-rigs.js + film-cam.js, gate film-rigs.mjs, browser check film-record-cdp.mjs; physics fingerprint identical. Unverified: the browser run, a pad drive.

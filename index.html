@@ -450,6 +450,8 @@
        restores every element's own display without main.js re-asserting any of them. */
     body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading),
     body.stage-on > canvas#cluster { display: none !important; }
+    /* PERF-58: a plain image of the menu world (object-fit: cover keeps its aspect if the window resizes mid-load). */
+    #menu-held { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
     /* FEAT-155 (owner 2026-10-30): a made camp turns the key off, and the truck's dashboard goes with it.
        The run readout (wallet, deeds, clock) is the dock's, not the dashboard's: it stays. */
     body.camp-on > canvas#cluster { display: none !important; }
@@ -1693,6 +1695,7 @@
     body.map-open #quickjob-btn { visibility: hidden; }
     /* FEAT-389 (owner 2026-12-10: "add hide ui on f2"): F2 hides every 2D layer over the world (the first <canvas>). */
     body.ui-hidden > :not(canvas:first-of-type) { visibility: hidden !important; }
+    body.filming.ui-hidden > .lil-gui { visibility: visible !important; }   /* FEAT-399: the debug panel, when opened, stays reachable while filming */
   </style>
   <!-- Bare specifiers ('three', 'three/addons/*', 'simplex-noise') are resolved by Vite from
        node_modules (PERF-04/PERF-20.5) — the old CDN importmap is retired. See vite.config.js. -->
@@ -1700,6 +1703,8 @@
 <body class="stage-on">
   <!-- Canvas queried by main.js via document.querySelector('canvas') — no id required -->
   <canvas></canvas>
+  <!-- PERF-58: the menu world's last frame, held over the WebGL canvas while a game started from the menu loads (main.js _holdMenuFrame) -->
+  <canvas id="menu-held"></canvas>
 
   <!-- FEAT-211: the map is a WINDOW over the game (90 % of the screen each way), the sheet on the left and the
        list column on the right: the destinations list over the legend. src/map2d.js shows it, sizes the canvases

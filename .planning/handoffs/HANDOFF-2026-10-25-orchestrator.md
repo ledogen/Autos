@@ -874,7 +874,14 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   c7e3ef55, local; trial needs the autodrive hold lifted or a push to the PC) · DEC-705 dive (card dec705-story-dive).
   Windows PC: 8 h --needs night run started 10:08 (perf-runs/autoplay-2026-12-13T10-08-14); expect a 'broke' fuel stop (no income).
   No lanes running; nothing unblocked in the queue.
-- **Blocked on the owner:** FEAT-379 rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
+- 12-14 02:00: DEC-718..725 taken. Merged on main, browser checks RUNNING: FEAT-401 LT tire (gates + smoke). Branches green on
+  gates, smoke + pad RUNNING: land/feat-395-first-job (CarGame-run-shape, c27e89ed: DEC-719 $3 fill) · land/perf-58-menu-cache
+  (CarGame-b326, 53886740: held menu frame; probe 0/3 cream). Card-held: land/feat-398-squeal (CarGame-b329, r3 Sonniss samples,
+  card feat398-squeal-listen-3). RUNNING lanes: FEAT-388 tracking (Opus, p50pad) · FEAT-399 rigs (Sonnet, CarGame-machine,
+  land/feat-399-rigs; card questions defaulted). PC: 60 min FEAT-400 playtest, package arrives by Taildrop -> 4 persona agents +
+  synthesis. QUEUE: FEAT-379 rock slide sounds (UNBLOCKED: Part 5 sorted into wip/sonniss) · DEC-725 LT reward row (offers.js) ·
+  FEAT-397 more distortion (DEC-722) · PERF-59 browser bench after the owner's pick (card perf59-far-draw).
+- ~~Blocked~~ FEAT-379 (unblocked 12-14): rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
 - 2026-12-09: owner killed the hourly inbox watcher ("I can manually ping or ask for intake"): do NOT re-create it. The ping watcher stays; the :47 night-queue runner (4af2da49) only starts queued lanes and lands green work.

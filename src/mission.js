@@ -804,7 +804,8 @@ export class MissionSystem {
         // FEAT-113: past the deadline the job is dead in hand — nothing starts, nothing arrives. It
         // waits for the player to park and sign it off (expire()), never pops a card mid-drive.
         const m = this.mission
-        if (m?.dueH != null && !m.expired && this.isOnJob() && this._getClockH?.() >= m.dueH) {
+        // FEAT-395 (DEC-713): a noFail job (the tutorial's first) shows its deadline but never expires.
+        if (m?.dueH != null && !m.expired && !m.noFail && this.isOnJob() && this._getClockH?.() >= m.dueH) {
             m.expired = true
             this._onChange()
         }
