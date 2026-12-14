@@ -76,16 +76,18 @@ function parSplit (rec, par, tr) {
 // The plan-limit time: the drive's own route at the plan's speed at the car (ap.dbg.vC as the car passed each point), under a
 // forward pass the plan does not have: the Vulcan's peak power (≤ redline) × 0.85 through the driveline, ≤ 4 m/s² of rear
 // traction, less aero drag and the grade, from the speed the stretch started at. An optimistic bound (no shift time).
-function planLimit (rec, tr, parT) {
+// With `curve` (m/s² on the flat by 2 m/s speed bin: the truck's own full-throttle acceleration measured in this run), the
+// forward pass is the truck as it drove, gears and shifts included.
+function planLimit (rec, tr, parT, curve = null, key = 'planLim') {
   const R = RANGER_PARAMS, m = R.mass, Pw = 0.85 * R.engineTorqueCurve.reduce((p, [r, T]) => r <= R.engineRedlineRPM ? Math.max(p, T * r * Math.PI / 30) : p, 0)
   let vf = tr[1]?.[4] ?? 0, t = 0, t0 = 0
   for (let i = 1; i < tr.length; i++) {
     const ds = tr[i][1] - tr[i - 1][1], vp = Math.max(0.5, tr[i][2]), gr = tr[i][3]
-    const a = Math.min(4, Pw / (m * Math.max(2, vf))) - 0.6125 * (R.aeroDragArea ?? 0) * vf * vf / m - 9.81 * gr / Math.sqrt(1 + gr * gr)
+    const a = (curve ? curve[Math.min(curve.length - 1, Math.floor(vf / 2))] : Math.min(4, Pw / (m * Math.max(2, vf))) - 0.6125 * (R.aeroDragArea ?? 0) * vf * vf / m) - 9.81 * gr / Math.sqrt(1 + gr * gr)
     vf = Math.min(vp, Math.sqrt(Math.max(0.25, vf * vf + 2 * a * ds)))
     t += ds / Math.max(0.5, vf); t0 += ds / vp
   }
-  const L = rec.planLim ??= { t: 0, t0: 0, par: 0 }
+  const L = rec[key] ??= { t: 0, t0: 0, par: 0 }
   L.t += t; L.t0 += t0; L.par += parT
 }
 const clamp01 = (f) => f < 0 ? 0 : f > 1 ? 1 : f
@@ -180,7 +182,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       const par = segs.every(Boolean) ? computePar(segs) : null
       if (par && par.distance > 100) {
         rec.driveT += st.t; rec.parT += par.time
-        if (DIAG_PAR) { parSplit(rec, par, st.tr); planLimit(rec, st.tr, par.time) }
+        if (DIAG_PAR) { parSplit(rec, par, st.tr); planLimit(rec, st.tr, par.time); (rec.stretches ??= []).push([st.tr, par.time]) }
       }
     }
     st = null
@@ -202,6 +204,11 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       const ph = c.brake > 0.05 ? 'brk' : c.throttle < 0.05 ? 'acc' : 'flat', q = T[ph], aAct = (T.vp - v) / DT
       q[0] += DT; q[1] += DT * Math.max(0, 1 - v / d.vC); q[2] += DT * aAct; q[3] += DT * Math.max(0, v - d.vC); q[4] += DT * d.aB
       const on = ph === 'brk'
+      { const R = RANGER_PARAMS, m = R.mass, Pw = 0.85 * 117e3, aM = Math.min(4, Pw / (m * Math.max(2, v))) - 0.6125 * R.aeroDragArea * v * v / m - 9.81 * grade / Math.sqrt(1 + grade * grade)
+        if (c.throttle > 0.98 && v > 5) { (T.wot ??= []).push([-aAct, aM]) }
+        if (Math.abs(c.steer) >= 0.95 * c.steerLimit && c.steerLimit > 0) { T.lockT = (T.lockT ?? 0) + DT; if (!T.lockW) { T.lockN = (T.lockN ?? 0) + 1; (T.lockV ??= []).push(v) }; T.lockW = true } else T.lockW = false
+        T.wotG = (T.wotG ?? []); if (c.throttle > 0.98 && v > 5) T.wotG.push([v, -aAct + 9.81 * grade / Math.sqrt(1 + grade * grade)])
+        if (process.env.DIAG_PAR === '2' && Math.round(t * 60) % 30 === 0) console.log(`  t ${t.toFixed(1)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} aP ${d.aP.toFixed(2)} ff ${d.ff.toFixed(2)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} a ${(-aAct).toFixed(2)} aModel ${aM.toFixed(2)} gear ${vs.drivetrain?.mGear ?? vs.drivetrain?.gear} rpm ${Math.round(vs.drivetrain?.engineRPM ?? 0)} grade ${(grade * 100).toFixed(1)}`) }
       if (d.aP > 0.5) { (T.pz ??= []).push(d.aP / d.aB); T.pzA = (T.pzA ?? 0) + DT * aAct; T.pzT = (T.pzT ?? 0) + DT; T.pzP = (T.pzP ?? 0) + DT * d.aP; T.pzB = (T.pzB ?? 0) + DT * d.aB }
       if (on && !T.was) T.onset.push(v - d.vC)
       if (!on && T.was) T.apex.push(v - d.vC)
@@ -399,6 +406,14 @@ if (PROFILES) {
       console.log(`${''.padEnd(16)} vs its plan at the car by pedal: brk / coast / thr (s, s lost under the plan, mean decel m/s² / mean overspeed m/s / brake budget m/s²): ${Object.entries(K).map(([c, q]) => `${c} ${f(q[0])} ${f(q[1])} ${f(q[2] / q[0], 2)}/${f(q[3] / q[0], 2)}/${f(q[4] / q[0], 2)}`).join(' · ')} | v − plan at brake pedal on p10/p50/p90 ${f(pct(on, 0.1), 2)}/${f(pct(on, 0.5), 2)}/${f(pct(on, 0.9), 2)} (${on.length}), at pedal off ${f(pct(apx, 0.1), 2)}/${f(pct(apx, 0.5), 2)}/${f(pct(apx, 0.9), 2)}`)
       const L = rs.reduce((a, r) => (r.planLim && (a.t += r.planLim.t, a.t0 += r.planLim.t0, a.par += r.planLim.par), a), { t: 0, t0: 0, par: 0 })
       const pz = rs.flatMap(r => r.trk?.pz ?? []), sum = k => rs.reduce((a, r) => a + (r.trk?.[k] ?? 0), 0)
+      const wot = rs.flatMap(r => r.trk?.wot ?? []), wa = wot.reduce((a, w) => a + w[0], 0), wm = wot.reduce((a, w) => a + w[1], 0)
+      const lv = rs.flatMap(r => r.trk?.lockV ?? [])
+      console.log(`${''.padEnd(16)} steer at ≥ 0.95 of its limit (the full-lock ease-off): ${rs.reduce((a, r) => a + (r.trk?.lockN ?? 0), 0)} times, ${f(rs.reduce((a, r) => a + (r.trk?.lockT ?? 0), 0))} s, entry v p50/p90 ${f(pct(lv, 0.5))}/${f(pct(lv, 0.9))} m/s`)
+      const bins = Array.from({ length: 24 }, () => [0, 0]); for (const r of rs) for (const [vv, aa] of r.trk?.wotG ?? []) { const b = bins[Math.min(23, Math.floor(vv / 2))]; b[0] += aa; b[1]++ }
+      const curve = []; for (let i = 0; i < 24; i++) curve.push(bins[i][1] > 30 ? bins[i][0] / bins[i][1] : i ? curve[i - 1] : 3)
+      const LM = { t: 0, par: 0 }; for (const r of rs) for (const [tr, pT] of r.stretches ?? []) { const x = {}; planLimit(x, tr, pT, curve); LM.t += x.planLim.t; LM.par += pT }
+      console.log(`${''.padEnd(16)} plan-limit time/par with the truck's measured full-throttle accel: ${f(LM.t / Math.max(1e-9, LM.par), 3)} · accel by 2 m/s bin from 6 m/s: ${curve.slice(3, 18).map(a => f(a, 2)).join(' ')}`)
+      console.log(`${''.padEnd(16)} full throttle (v > 5): ${f(wot.length * DT)} s, mean accel ${f(wa / Math.max(1, wot.length), 2)} vs the plan-limit model's ${f(wm / Math.max(1, wot.length), 2)} m/s² (ratio ${f(wa / Math.max(1e-9, wm), 2)})`)
       console.log(`${''.padEnd(16)} plan-limit time/par ${f(L.t / Math.max(1e-9, L.par), 3)} (the plan as is, no power limit: ${f(L.t0 / Math.max(1e-9, L.par), 3)}) · plan braking zones ${f(sum('pzT'))} s: plan decel ${f(sum('pzP') / Math.max(1e-9, sum('pzT')), 2)} vs budget ${f(sum('pzB') / Math.max(1e-9, sum('pzT')), 2)} m/s² (aP/aB p50/p90 ${f(pct(pz, 0.5), 2)}/${f(pct(pz, 0.9), 2)}), the car's ${f(sum('pzA') / Math.max(1e-9, sum('pzT')), 2)}`)
       console.log(`${''.padEnd(16)} vs par's reference (s ref → s drive, ×PAR_SLACK = par): ${Object.entries(P).map(([c, [a, b]]) => `${c} ${f(a)} → ${f(b)} (${f(b / a / 1.495, 3)})`).join(' · ')}`) }
     console.log(`${''.padEnd(16)} thr max ${f(Math.max(...rs.map(r => r.thrMax)), 2)} full ${f(rs.reduce((a, r) => a + r.thrFullS, 0))}s | ${cx.join(' | ')} | step µs p50/p99 ${f(pct(us, 0.5))}/${f(pct(us, 0.99))}`)
