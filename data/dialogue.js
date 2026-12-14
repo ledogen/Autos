@@ -192,10 +192,11 @@ export const TUT = {
     // stays on the line through the fill-up (`holds`), and her send-off (tut-snackcamp) hangs up.
     'tut-gas': [
         { speaker: 'Mom', phone: true, text: `Hey, is everything alright? I almost forgot, when I looked over the truck last night I noticed it was plumb outta gas.` },
-        { speaker: 'Mom', phone: true, holds: true, text: `You're right there, honey. Back out of that spot, pull up at a pump and fill her up. You can check how much is in the tank on the fuel gauge on the dashboard.` },
+        // DEC-719: three dollars of gas, the same for every player (the owner's words, but "fill her up" → the $3).
+        { speaker: 'Mom', phone: true, holds: true, text: `You're right there, honey. Back out of that spot, pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
     ],
     // FEAT-184 (DEC-151): the handbrake held at the station's pump while money is left. PLACEHOLDER words.
-    'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; fill it right up. Every last dollar: you won't get far on fumes.` }],
+    'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; put the whole three dollars in. You won't get far on fumes.` }],   // DEC-719
     // FEAT-184 stage 4, the worst day: the flat halfway home, the screen it shows on, the spare that's flat too, the tow,
     // and the shop it lands at (main.js _eveningBeats, _pickSpare, _toggleRecovery, _updateParkTriggers).
     // FEAT-288 P3a (DEC-422: "force them out of the diagnostics menu and into the inventory, force them to select the correct

@@ -3318,23 +3318,19 @@ const STEPS = [
     await tp(pz.x, pz.z, pz.heading); await park(true)
     check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), "the station: parking at its pump opened no pump")
     await readCards()   // the pump's first-use card
-    // FEAT-184 (DEC-151): mom makes you fill until her money is gone — the brake does not let go before (her card says so).
+    // FEAT-184 (DEC-151) → DEC-719: mom makes you put her $3 of gas in, the same fuel for every player whatever her job paid —
+    // the brake does not let go before (her card says so), and the pump stops at the $3.
+    const gal0 = await js('window.__vs.fuel.gal'), pm0 = await js('window.__econ.money')
+    const price = Number((await js('document.getElementById("pd-price").textContent')).replace('$', ''))
     await hold('f', 1); await tap(' '); await readCards()
     check(await js('document.getElementById("pump-display").classList.contains("on") && !window.__worstDay().pump.done'),
-      `the brake let go at the pump with money left: ${JSON.stringify(await wd())}, $${await js('window.__econ.money')}`)
-    // FEAT-395: pump till mom's money runs out (her job's tip is the player's, so the pump would go on into it: stop there),
-    // then the brake off pays
-    await key('f', true)
-    let tick = 0   // the largest step the sale made between two polls: the pump bills in ticks, so the last one can cross the tip
-    for (let i = 0, was = 0; i < 60 && await js(`window.__econ.money - window.__worstDay().pump.sale > ${tip} + 0.01`); i++) {
-      await simFor(0.25); const now = await js('window.__worstDay().pump.sale'); tick = Math.max(tick, now - was); was = now }
-    await key('f', false)
+      `the brake let go at the pump short of her $3: ${JSON.stringify(await wd())}, $${await js('window.__econ.money')}`)
+    await hold('f', 12)   // past the $3 at any flow: the pump stops there itself
     await sleep(300); await gateShot('17-pump-pay'); await padShot('17-pump-pay-pad')   // FEAT-305 item 7: the handbrake's key
     await tap(' ')
     check(await until(async () => (await wd()).pump.done, 3000), `filling up did not end the station's beat: ${JSON.stringify(await wd())}`)
-    // FEAT-395: the game forces the fill only down to the tip and does not stop the pump there (the tip is the player's to
-    // spend), so releasing F at the tip can land up to one billing tick below it.
-    check(await js(`window.__econ.money > ${tip} - ${tick} - 0.01 && window.__econ.money < ${tip} + 0.05`), `the fill-up did not spend mom's money down to her job's $${tip}, within one pump tick ($${tick.toFixed(2)}): $${await js('window.__econ.money')}`)
+    { const gal = await js('window.__vs.fuel.gal') - gal0, paid = pm0 - await js('window.__econ.money')
+      check(Math.abs(paid - 3) < 0.01 && Math.abs(gal - 3 / price) < 0.05, `DEC-719: the fill-up did not buy exactly $3 of fuel (${(3 / price).toFixed(2)} gal at $${price}): $${paid.toFixed(2)}, ${gal.toFixed(2)} gal`) }
     check(await until(async () => (await tut()).stop === 'camp', 3000), `the fill-up did not send the day to the camping area: ${JSON.stringify(await tut())}`)
     await stamped(10, 'the station')
     // DEC-346: the camping area, the old McGill ranch — mom's send-off, the waypoint already on its door and the HUD's

@@ -5063,7 +5063,6 @@ missionSystem = new MissionSystem({
     // deed, no mission count: every run starts the same).
     if (mission?.tutPay) {
       const payout = economySystem.addSpot(mission.tutPay[result.letter] ?? mission.tutPay.D)
-      _tutTip = payout
       offerBoard?.complete(mission.offerId, daySystem.clockH())
       return { payout, base: mission.tutPay.D, tip: payout - mission.tutPay.D, points: 0 }
     }
@@ -5272,7 +5271,6 @@ const _tutJobOn = () => !!missionSystem?.mission?.noFail && missionSystem.isOnJo
 /** False once her job could not be planned: the day then runs the pack over without it, as before FEAT-395. */
 const _tutJobOk = () => offerBoard?.tutOffer()?.route !== null
 const TUT_JOB_M = 40   // m from her house: parked this close after loading the pack, her job's card opens [DEFAULT]
-let _tutTip = 0   // $ her job paid (not saved: it only keeps the forced fill-up off it, and a resume skips the pump)
 function _openTutJob () {
   const q = _mom(), L = _larry()
   if (!q || !L || !offerBoard) return
@@ -5713,7 +5711,7 @@ function _resetRunLocals () {
   _closeMenus()   // BUG-183: every registered menu, through its own close
   fuelStop.reset(); _pumpReceiptT = 0; _showResetCountdown(0)
   _waypoint = null
-  _evePump = null; _eveFlatR = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null; _tutTip = 0
+  _evePump = null; _eveFlatR = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
   _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0
   exitFreecam()
 }
@@ -6642,12 +6640,17 @@ function _pumpInReach () {
   return null
 }
 
-/** FEAT-184 (DEC-151, owner 2026-11-14: "fueling up you cant leave the pump until you spend every last dollar"): at the
- *  snack's station (DEC-306), while there is money left and room in the tank, mom makes you fill — the handbrake holds. */
+/** The tutorial's pump: the snack's station while its fill-up is due (DEC-306). */
+const _tutPump = () => _firingDay() && !!_evePump && !_evePump.done && fuelStop.poiId === _evePump.q.id
+/** What the open pump may sell up to. DEC-719 (owner 2026-12-14: "you only buy $3 of fuel so every player can afford the
+ *  same amt of gas"): at the tutorial's pump exactly mom's gas money (TUT_PARAMS.gasCash), whatever her job paid. */
+const _pumpWallet = () => _tutPump() ? Math.min(economySystem.money(), TUT_PARAMS.gasCash) : economySystem.money()
+/** FEAT-184 (DEC-151) → DEC-719: at the tutorial's pump, until her gas money is in the tank (and while there is room), mom
+ *  makes you fill — the handbrake holds. */
 function _momMakesYouFill () {
-  if (!_firingDay() || !_evePump || _evePump.done || fuelStop.poiId !== _evePump.q.id || !(fuelStop.price > 0)) return false
+  if (!_tutPump() || !(fuelStop.price > 0)) return false
   const room = RANGER_PARAMS.fuelTankGal - vehicleState.fuel.gal > 0.05
-  return room && economySystem.money() - fuelStop.sale - _tutTip >= fuelStop.price * 0.05   // a twentieth of a gallon's worth left, past her job's pay (FEAT-395: the tip is yours, the tank fills on mom's money)
+  return room && _pumpWallet() - fuelStop.sale >= fuelStop.price * 0.05   // a twentieth of a gallon's worth left to buy
 }
 /** Every spend the player causes (pump, shop, service, tow, job stock): the wallet's answer, and a coin on wood when it paid (FEAT-345, DEC-571). */
 function _pay ($) {
@@ -6713,7 +6716,7 @@ function _stepFuelStop (dt) {
   if (!fuelStop.isOpen) return
   if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; _tut('tut-fillup') }
   if (!vehicleState.parked || !storySystem.isActive()) { _settlePump(); return }
-  fuelStop.step(dt, _fHeld, vehicleState.fuel, RANGER_PARAMS, economySystem.money())
+  fuelStop.step(dt, _fHeld, vehicleState.fuel, RANGER_PARAMS, _pumpWallet())   // DEC-719: the tutorial's pump stops at mom's $3
   switch (fuelStop.event) {
     case 'start':  setPumpFlow(true); break
     case 'stop':   setPumpFlow(false); _pumpBounceT = 0.3; break
@@ -6758,7 +6761,7 @@ function _renderPumpDisplay (dt) {
   el.classList.toggle('bounce', _pumpBounceT > 0)
   el.classList.toggle('receipt', !fuelStop.isOpen)
   document.getElementById('pd-price').textContent = '$' + fuelStop.price.toFixed(2)
-  const broke = fuelStop.isOpen && fuelStop.price > 0 && economySystem.money() - fuelStop.sale < 0.005
+  const broke = fuelStop.isOpen && fuelStop.price > 0 && _pumpWallet() - fuelStop.sale < 0.005
   // a latched shutoff still reads full while the idling engine sips the tank a hair below it
   const tankFull = vehicleState.fuel.gal >= RANGER_PARAMS.fuelTankGal - 1e-6
   const full = (tankFull && !fuelStop.cans.some(c => c.cap - c.gal > 1e-6)) || (fuelStop.cutoff && !broke)
@@ -11368,7 +11371,7 @@ function loop (t) {
     // BUG-241 (DEC-497): the map opened at rest holds the world clock, exactly when it holds the handbrake (_parkLocked); the job's own time runs on as under the latch.
     const _mapHold = map2d.isOpen() && _mapAtRest
     // BUG-278: a held clock skips update(), which freezes a lid caught mid-blink shut; finishBlink steps the envelope alone.
-    if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive() && !_tutJobOn(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)   // FEAT-395: her job runs on the world clock
+    if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive() && !_tutJobOn(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)   // FEAT-395: her job runs on the world clock; DEC-720: parked, the free-roam rule (held, the job spends it below)
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
     else { daySystem.finishBlink(PHYSICS_DT); if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH()) }
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
