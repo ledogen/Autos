@@ -550,7 +550,11 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // driver, so the assists' own setting is left as the player set it).
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0, rKin = vF * Math.tan(vs.steerAngle ?? 0) / car.wheelbase
     const circle = thrRear(vF, Math.abs(r * vF), gr)
-    const over = Math.abs(r) > Math.abs(rKin) + 0.1 || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
+    // FEAT-388: the yaw test counts only while the rear is really slipping, past half its peak slip angle (|θr| > 0.5·αopt,
+    // 82 % of its peak force): read alone it fired with the rear at 0.08 rad (55 % of its peak), mostly at a bend's exit as
+    // the steering unwound faster than the yaw (73 s of part throttle in 27 km, 7 s lost). Yawing against the steering
+    // (the rear out, countersteering) always lifts.
+    const over = (Math.abs(r) > Math.abs(rKin) + 0.1 && Math.abs(thRNow) > 0.5 * aOpt) || (Math.abs(r) > 0.1 && Math.sign(r) !== Math.sign(rKin))
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
