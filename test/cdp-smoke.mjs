@@ -3325,12 +3325,16 @@ const STEPS = [
     // FEAT-395: pump till mom's money runs out (her job's tip is the player's, so the pump would go on into it: stop there),
     // then the brake off pays
     await key('f', true)
-    for (let i = 0; i < 60 && await js(`window.__econ.money - window.__worstDay().pump.sale > ${tip} + 0.01`); i++) await simFor(0.25)
+    let tick = 0   // the largest step the sale made between two polls: the pump bills in ticks, so the last one can cross the tip
+    for (let i = 0, was = 0; i < 60 && await js(`window.__econ.money - window.__worstDay().pump.sale > ${tip} + 0.01`); i++) {
+      await simFor(0.25); const now = await js('window.__worstDay().pump.sale'); tick = Math.max(tick, now - was); was = now }
     await key('f', false)
     await sleep(300); await gateShot('17-pump-pay'); await padShot('17-pump-pay-pad')   // FEAT-305 item 7: the handbrake's key
     await tap(' ')
     check(await until(async () => (await wd()).pump.done, 3000), `filling up did not end the station's beat: ${JSON.stringify(await wd())}`)
-    check(await js(`Math.abs(window.__econ.money - ${tip}) < 0.05`), `the fill-up did not spend mom's money down to her job's $${tip} (FEAT-395: the tip is yours): $${await js('window.__econ.money')}`)
+    // FEAT-395: the game forces the fill only down to the tip and does not stop the pump there (the tip is the player's to
+    // spend), so releasing F at the tip can land up to one billing tick below it.
+    check(await js(`window.__econ.money > ${tip} - ${tick} - 0.01 && window.__econ.money < ${tip} + 0.05`), `the fill-up did not spend mom's money down to her job's $${tip}, within one pump tick ($${tick.toFixed(2)}): $${await js('window.__econ.money')}`)
     check(await until(async () => (await tut()).stop === 'camp', 3000), `the fill-up did not send the day to the camping area: ${JSON.stringify(await tut())}`)
     await stamped(10, 'the station')
     // DEC-346: the camping area, the old McGill ranch — mom's send-off, the waypoint already on its door and the HUD's
