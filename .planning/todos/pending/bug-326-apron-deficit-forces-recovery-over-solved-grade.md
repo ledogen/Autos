@@ -12,9 +12,8 @@ lane: unplaced
 # BUG-326: A level junction apron at the foot of a road solved at its cap forces the recovery steeper than solved
 
 ## Next steps
-Owner: pick the menu place from ?menuplace=10..13 screenshots (DEC-710: row 9's pond from the far road's shoulder, no lift
-rock; orchestrator shoots them). Then:
-re-seat the hillside-short-circuit scenario on the picked loop (scenario-route's only red) and land.
+Orchestrator: screenshot the new menu (row 0, 18:00), run cdp-smoke + pad-e2e, then land. Owner look owed on the menu light
+and on the re-seated circuit (1.9 km on seed 831439433, no longer "short"; the 338 m loop has no like on 80 random seeds).
 
 ## Summary
 The junction deck holds the first 8–20 m of a leg near the pad plane. The height lost there must be regained above the
@@ -53,7 +52,9 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - [x] Built: `_v2ApronEnds` / `_v2ApronGrade` + the pinned ladder in `_v2GradePts` (src/road.js)
 - [x] Census rerun, same 22 seeds: 63 stretches → 24, over 38 % 11 → 6 (site ends 47 → 10, promoted-T ends 16 → 14)
 - [x] Both autoplay sites rebuilt: 278856595's stuck foot 39.0 % → 33.6 % (tight); 87080993 27.5 % → own 24 % (tight)
-- [ ] Affected gates green: 106/107; scenario-route red ONLY on hillside-short-circuit (the circuit re-pick, DEC-693)
+- [x] Menu place: row 12 is row 0 at 18:00, sun on the driver side (DEC-711); candidate rows 4..13 gone
+- [x] hillside-short-circuit re-seated (seed 831439433); scenario-route + paper-scenario green
+- [ ] Browser: menu screenshot, cdp-smoke, pad-e2e (orchestrator)
 
 ## Decisions
 - DEC-688 (option 2). As built: a ≥ 3-way end (PLANNED band-graph degree, the only degree routing can see) holds its first
@@ -122,3 +123,7 @@ Stretch = shipped 10 m grade over max(24 %, own solved) by > 1 pt for ≥ 30 m.
 - 2026-12-12: owner card bug326-bench: keep the landing at two-leg sites (DEC-702).
 - 2026-12-12: owner card bug326-t-end: T ends stay residual, land without them (DEC-703).
 - 2026-12-13: owner card bug326-menu-pick: none of rows 4..9; truck on the shoulder, parallel to the road (DEC-706). Shoulder scan: wip/bug-326/b326b/shoulder-scan.mjs.
+- 2026-12-13 (lane b326, DEC-711): merged main (c3f55af0). 7bea2c56: row 12 → row 0, hour 18.0 (sunAt: az 281.6, el 24.6; left
+  flank faces 307, 34.8 deg off its normal); rows 4..13 and the old row 0 gone. 17d025ce + next: the circuit re-seated on seed
+  831439433 (wip/b326/loop-census.mjs: shortest loop in 80 seeds, 1899 m, 105 m climb), line on the loop's centre-most straight
+  so every GPS leg plans inside the 640 m band. Affected gates 2/2 green (wip/b326/gates-dec711.log). Unverified: browser.
