@@ -399,7 +399,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   }
   let idx = 0, dist = 0, clock = 0, ended = false, retryT = 0, detour = null
   let state = 'drive', stateT = 0, trouble = null, leg = 0, legs = 0, tries = [], integ = 0, shiftCool = 0, gearWant = null, grNow = 0
-  let offNow = 0, thrCap = 1, afF = 0, dtNow = 1 / 60, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
+  let offNow = 0, thrCap = 1, afF = 0, dtNow = 1 / 60, thrLast = 0, brakeOn = false, brakeT = 1, ffOn = false, vTf = null, grF = null, thrBy = 0, stuckT = 0, flipT = 0, offT = 0, crankT = 0, revFrom = null, lat = 0, latC = 0, vTlast = 0
   const out = { steer: 0, throttle: 0, brake: 0, hand: false, key: false, shift: 0, clutch: 0, steerLimit: 0, trouble: null, state: 'drive' }
 
   const ahead = (i, m) => {   // the index `m` meters of route ahead of i, stopping short of a jump
@@ -527,6 +527,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
+    { const L = [clamp(u, 0, 1), thrCap, cap, thrLast + D.foot * dt]; thrBy = L.indexOf(Math.min(...L)); if (thrBy === 2 && over && vF > 3) thrBy = 4 }   // what held the throttle: loop / travel / circle / foot / oversteer (ap.dbg)
     // BUG-324: the right foot has state, so it never strobes between the pedals. It goes onto the brake when the loop asks
     // past −0.12 or the plan's feed-forward past 0.08, and leaves it only once both have fallen back (−0.03 / 0.03) AND it
     // has been there 0.5 s (a foot does not leave the brake for one frame); the gap between is a coast. Off the brake it
@@ -872,7 +873,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     pedals(vT, vF, grNow, dt, ff, lift)
     // FEAT-388: off the throttle (the engine drags) never below the gear the rear circle allows (gFloor)
     if (manual()) gearTo(vT < 0.3 && vF < 0.5 ? 1 : Math.max(wantGear(vF, ap._vs?.drivetrain?.mGear ?? 0, out.throttle), out.throttle < (car.engineBrakeFade ?? 0.1) ? gFloor : 0))
-    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), plan: { ss, sv, sr, n }, s: projS, ffS: kNeed >= 0 ? ss[kNeed] : null, ffV: kNeed >= 0 ? sv[kNeed] : null, aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
+    ap.dbg = { vT, rNear, rRoad, grade: grNow, thR: thRNow, k: kNow, vC: Math.sqrt(sv[c0] * sv[c0] + (sv[c1] * sv[c1] - sv[c0] * sv[c0]) * clamp((projS - ss[c0]) / Math.max(0.1, ss[c1] - ss[c0]), 0, 1)), aP: (sv[c0] * sv[c0] - sv[c1] * sv[c1]) / (2 * Math.max(0.1, ss[c1] - ss[c0])), plan: { ss, sv, sr, n }, s: projS, ffS: kNeed >= 0 ? ss[kNeed] : null, ffV: kNeed >= 0 ? sv[kNeed] : null, thrBy, aB: Math.max(0.3, aBrk * belief(projS) * scs[c0] + G * ssn[c0]), ff }
     // Stopped at the end of the road: turn round. BUG-254: the end is the last station (ss[n − 1]), not the path's last
     // point: past a jump the path runs on along the edge jumped to, and the plan stops 8 m short of the jump, outside the
     // 6 m 'route jump' check above, so the bench's driver stood there for good with nothing reported.
