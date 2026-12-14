@@ -767,7 +767,7 @@ const PT_PAGE = () => String.raw`(async () => {
   pt.seatPlace = async () => {   // into the marked spot of the place the line ends at (or the truck is at)
     const p = end() ?? window.__vs.position, q = near(window.__poi().list().filter(q => q.park && !q.hidden), p.x, p.z)
     if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 120) return null
-    pt.lineStop(); const s = window.__towSeat(q); await tp(s.x, s.z, s.heading); return q.type
+    pt.lineStop(); const s = window.__towSeat({ ...q, pumpZones: null }); await tp(s.x, s.z, s.heading); return q.type   // the storefront's marked bay, not a pump
   }
   pt.reseatLine = async () => {   // back onto the line, 40 m on from its nearest point
     const L = pt.line, p = window.__vs.position; if (!L) return false
@@ -857,6 +857,22 @@ async function ptTutorial (client, ctl, pt, end) {
   // A key the screen never showed is hidden knowledge (Enter on a card that says "press any key" is not).
   const named = (label, S) => (S.keycaps ?? []).some(k => k.toLowerCase() === label.toLowerCase()) || (S.dlg?.keys ?? []).includes(label) || (label === 'Enter' && S.dlg?.any)
   const keyFor = async (label, S, ms, what) => { if (!named(label, S)) await pt.hidden(what ?? `the ${label} key`, `pressed ${label}; no keycap on screen names it`, S); await press(label, ms) }
+  // A full stop and a fresh pull of the handbrake (a latched brake from a seat is no pull): the smoke's park().
+  const parkNow = async S => {
+    if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(500) }
+    const speed = () => js('window.__vs.velocity.length()')
+    if (await speed() > 1.2) {   // S brakes to a crawl, then Space latches (held on a slope a locked rear axle slides)
+      if (!named('S', S)) await pt.hidden('the S key brakes', 'braked with S; no keycap on screen names it', S)
+      const k = keyOf('S'); await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+      for (let t = 0; t < 15000 && await speed() > 1.2; t += 200) await sleep(200)
+      await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
+    }
+    if (!named('Space', S)) await pt.hidden('Space is the handbrake', 'set the handbrake with Space; no keycap on screen names it', S)
+    const sp = keyOf('Space'); await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
+    for (let t = 0; t < 30000 && await speed() > 0.5; t += 250) await sleep(250)
+    await sleep(250); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
+    if (!await js('!!window.__vs.parked')) await press('Space')
+  }
   const tried = new Map()
   let sig = '', since = Date.now(), stuckAt = null, escTried = false, drive = null, skips = 0, freeAt = null
   const t0 = Date.now()
@@ -865,16 +881,19 @@ async function ptTutorial (client, ctl, pt, end) {
     await sleep(500)
     const S = await js('window.__pt.read()')
     await pt.observe(S)
-    if (drive) {   // on the line: stop for any card or screen, or the place's prompt; help the AI when it gives up
+    if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
-      const stop = S.dlg || S.tutCard || S.screens.length || S.menus.length || (S.prompt && /\bpark\b/i.test(S.prompt)) || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
-      if (!stop && L.on && Date.now() - drive.t0 < 8 * 60000) continue
-      if (!stop && (!L.on || Date.now() - drive.t0 >= 8 * 60000)) {
-        const at = L.on ? `still ${L.toEnd} m out after 8 min` : `the AI stopped (${L.status}) ${L.toEnd} m from the line's end`
-        if (L.toEnd < 60 || drive.reseats >= 3 || L.on) {
+      const stop = S.dlg || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
+        || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
+      if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
+      const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
+      if (!stop && !arrived && !stalled) continue
+      if (!stop) {
+        const at = arrived ? `the AI stopped ${L.toEnd} m from the line's end` : `the AI ${L.on ? 'made no headway for 90 s' : `stopped (${L.status})`} ${L.toEnd} m from the line's end`
+        if (arrived || L.toEnd < 60 || drive.reseats >= 3) {
           const place = await js('window.__pt.seatPlace()')
-          if (place) await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S)
-        } else if (await js('window.__pt.reseatLine()')) { drive.reseats++; await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
+          if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S) }
+        } else if (await js('window.__pt.reseatLine()')) { drive.reseats++; drive.tBest = Date.now(); await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
       }
       await js('window.__pt.lineStop()'); pt.span('drive', (Date.now() - drive.t0) / 1000, S); drive = null
       continue
@@ -928,34 +947,21 @@ async function ptTutorial (client, ctl, pt, end) {
       let face = '', still = 0
       for (let i = 0; i < 120 && still < 6; i++) { await sleep(500); const f = await js('document.getElementById("pump-display")?.textContent ?? ""'); still = f === face ? still + 1 : 0; face = f }
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
-    } else if (a.do === 'park') {   // a full stop and a fresh pull of the handbrake (a latched brake from a seat is no pull): the smoke's park()
-      if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(500) }
-      const speed = () => js('window.__vs.velocity.length()')
-      if (await speed() > 1.2) {   // S brakes to a crawl, then Space latches (held on a slope a locked rear axle slides)
-        if (!named('S', S)) await pt.hidden('the S key brakes', 'braked with S; no keycap on screen names it', S)
-        const k = keyOf('S'); await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
-        for (let t = 0; t < 15000 && await speed() > 1.2; t += 200) await sleep(200)
-        await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
-      }
-      if (!named('Space', S)) await pt.hidden('Space is the handbrake', 'set the handbrake with Space; no keycap on screen names it', S)
-      const sp = keyOf('Space'); await client.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
-      for (let t = 0; t < 30000 && await speed() > 0.5; t += 250) await sleep(250)
-      await sleep(250); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk })
-      if (!await js('!!window.__vs.parked')) await press('Space')
+    } else if (a.do === 'park') { await parkNow(S)
     } else if (a.do === 'drive') {
       if (S.parked) { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }
       const r = await js('window.__pt.lineDrive()')
       if (!r.ok) { a.why += ` (not driven: ${r.why})`; await pt.input(a, S); continue }
-      drive = { t0: Date.now(), reseats: 0 }
+      drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now() }
       await pt.assist('drove along the GPS line (the game\'s Driving AI)', 'the line on the road says where to go; the harness does not steer by hand', S)
       continue
     } else if (a.do === 'assist') {
       if (a.what === 'quest') { if (await js('window.__pt.toQuest()')) await pt.assist('drove up to the marked pack', 'the quest mark shows it; the Driving AI only follows roads', S) }
-      else if (a.what === 'pump') { if (await js('window.__pt.toPump()')) await pt.assist('pulled up at a pump', 'the card says to; the Driving AI cannot steer into a pump lane', S) }
+      else if (a.what === 'pump') { if (await js('window.__pt.toPump()')) { await pt.assist('pulled up at a pump', 'the card says to; the Driving AI cannot steer into a pump lane', S); await parkNow(S) } }
       else if (await js('window.__pt.toCampsite()')) {
         await pt.hidden('where a flat campsite is', 'the vibe bar grades only the spot the truck is on; the harness searched the camping area', S)
         await pt.assist('drove to a flat campsite', 'the camp hunt is not driven', S)
-        await sleep(800); await keyFor('Space', S, 120, 'Space is the handbrake'); await pt.input({ do: 'park', why: 'the card: then park and make camp' }, S)
+        await parkNow(S); await pt.input({ do: 'park', why: 'the card: then park and make camp' }, S)
       }
       continue
     }
