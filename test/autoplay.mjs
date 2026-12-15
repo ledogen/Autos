@@ -1065,7 +1065,8 @@ async function ptTutorial (client, ctl, pt, end) {
     await sleep(ms); await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
   }
   // A key the screen never showed is hidden knowledge (Enter on a card that says "press any key" is not).
-  const named = (label, S) => (S.keycaps ?? []).some(k => k.toLowerCase() === label.toLowerCase()) || (S.dlg?.keys ?? []).includes(label) || (label === 'Enter' && S.dlg?.any)
+  const everNamed = new Set()   // run 5g fix 18: a key a card named EARLIER (Mom's card named S at 1:34) is known to the player; the false "S key brakes" entry at 5:16
+  const named = (label, S) => everNamed.has(label.toLowerCase()) || (S.keycaps ?? []).some(k => k.toLowerCase() === label.toLowerCase()) || (S.dlg?.keys ?? []).includes(label) || (label === 'Enter' && S.dlg?.any)
   const keyFor = async (label, S, ms, what) => { if (!named(label, S)) await pt.hidden(what ?? `the ${label} key`, `pressed ${label}; no keycap on screen names it`, S); await press(label, ms) }
   // A full stop and a fresh pull of the handbrake (a latched brake from a seat is no pull): the smoke's park().
   const parkNow = async S => {
@@ -1113,6 +1114,7 @@ async function ptTutorial (client, ctl, pt, end) {
     let S
     try { S = withBtnSig(await js('window.__pt.read()')) } catch (e) { console.log(`   playtest: the screen read threw: ${String(e.message).slice(0, 160)}`); await sleep(2000); continue }
     await pt.observe(S)
+    for (const k of [...(S.keycaps ?? []), ...(S.dlg?.keys ?? [])]) everNamed.add(String(k).toLowerCase())
     { const d = disarmStep(disarmPending, S); if (d !== 'wait') disarmPending = false; if (d === 'press') { await press('z', 120); await pt.input({ do: 'key', label: 'z', why: 'the camp hunt the skip left armed: off' }, S); continue } }
     if (!S.result) framedResult = false
     else if (!framedResult) { framedResult = true; await sleep(2000); await js('window.__pt.want = "the result card #t" + (++window.__ptRes || (window.__ptRes = 1))'); await sleep(1300); continue }   // run 3 fix 14: the tutorial's result card, framed after its pay lines drew (the page's frame() covers free-roam jobs only)
