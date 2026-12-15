@@ -171,7 +171,7 @@ export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 900
   hist.push({ key, p, t: now })
   while (hist.length && now - hist[0].t > windowMs) hist.shift()
   const same = hist.filter(h => h.key === key && h.p === p).length
-  if (same >= n) { hist.length = 0; return true }
+  if (same >= n) { hist.start = hist.find(h => h.key === key && h.p === p).t; hist.length = 0; return true }   // run 5d fix 6: hist.start = the first repeated action, where the stall began (stuckS counted from the 6th: 21.7 s against about 51 s)
   return false
 }
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
@@ -347,8 +347,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide(face).do === 'key' && decide(face).label === 'Space', 'run 5b: pump face up, objective moved on: the handbrake closes it (never Esc, never fill)')
     ok(decide(face, new Set(['key:Space::'])).do === 'drive', 'run 5: closed (tried): the line drives off')
     ok(decide({ ...face, strings: ['300 ft Pump gas at the station'] }).do === 'fill' && decide({ ...face, dlg: { typed: true, waits: true, text: 'Hold F to fill her up, three dollars.', keys: ['F'] } }).do !== 'key', 'run 5: the objective or a card asks for fuel: fill')
-    const hist = []; let tripped = -1
-    for (let i = 0; i < 12; i++) { const a = { do: 'fill', label: 'F', why: 'the pump' }; if (loopTrips(hist, a, face, i * 6500) && tripped < 0) tripped = i }
+    const hist = []; let tripped = -1, start0 = null
+    for (let i = 0; i < 12; i++) { const a = { do: 'fill', label: 'F', why: 'the pump' }; if (loopTrips(hist, a, face, i * 6500) && tripped < 0) { tripped = i; start0 = hist.start } }
+    ok(start0 === 0, 'run 5d fix 6: the stall starts at the first repeated action: ' + start0)
     ok(tripped === 5, 'run 5: the 6.5 s cycle trips the loop guard on its 6th pass: ' + tripped)
     const h2 = []; let t2 = false; for (let i = 0; i < 12; i++) t2 ||= loopTrips(h2, { do: 'fill', label: 'F', why: 'x' }, { ...face, strings: [`${i} mi Drive on ${i}`] }, i * 6500)
     ok(!t2, 'run 5: progress between passes never trips it')

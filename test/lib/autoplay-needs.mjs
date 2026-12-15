@@ -45,11 +45,23 @@ const hourOf = clockH => ((clockH % 24) + 24) % 24
 const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
 /** How many hours to sleep: to the morning when it is evening or night, else the truck's old 8 h. Whole hours, 1..14 (the slider's range). */
 export function sleepHours (clockH, th = NEED, energyH = null, rate = 1) {
-  const morning = isDusk(clockH, th) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
+  // Run 5d fix 3: a sleep that starts from 17:00 runs to the morning too (8 h from 18:59 woke at 2:59 am: nine minutes with no job, in the dark)
+  const morning = (hourOf(clockH) >= 17 || hourOf(clockH) < 5) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
   // Run 4 fix 12: also the hours the energy needs to be FULL (a truck night at rate 1 slept 8 h from 3 h left and was due again at dusk, 11:10 pm)
   const full = energyH == null ? 0 : Math.ceil(Math.max(0, th.wakeEnergyH - energyH) / rate)
   return Math.max(1, Math.min(14, Math.max(morning, full)))
 }
+
+/** Run 5d fix 3: hours until the first daylight hour (05:00, as jobFits reads it) when it is dark now (before 05:00 or from jobLateH), else 0. */
+export const untilDawnH = (clockH, th = NEED) => { const h = hourOf(clockH); return h < 5 || h >= th.jobLateH ? (5 - h + 24) % 24 : 0 }
+/** Run 5d fix 4: the camp hunt is on with the tent row showing and no camp card open: Z turns it off (Z does nothing while the row is hidden). */
+export const strayHunt = ({ row, on, panel }) => !!row && !!on && !panel
+/** Run 5d fix 1: a row already open (its slot) is stowed from again, never clicked: a second click shuts it and the loop stopped after one loaf. */
+export const rowNeedsOpen = (openSlot, slot) => openSlot == null || openSlot !== slot
+/** Run 5d fix 2: the shop rows ({ price, text }) that could mend a worn part, cheapest first, within the budget. The caller opens each until one has a fit button. */
+export const wearRows = (rows, id, budget) => rows.filter(r => (id === 'airFilter' ? /filter/i : /tire/i).test(r.text) && r.price <= budget).sort((a, b) => a.price - b.price)
+/** Run 5d fix 2: a visit worked when any part it came for is no longer worn (not when the COUNT fell: two other tires stayed worn and a real fit read FAILED). */
+export const mended = (ids, left) => ids.some(i => !left.includes(i))
 
 /**
  * The one need to answer now, or null. Order: fuel (a dry tank strands the run), then food (hunger drains energy faster), then sleep,
@@ -232,6 +244,14 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const okFresh = pickFoodRow(fr, 10, 16).it.freshH === 72 && pickFoodRow(fr.slice(0, 1), 10, 16).it.freshH === 12 && pickFoodRow(fr, 10).it.freshH === 12 &&
     [{ id: 'a', sat: 8, spoil: 70 }, { id: 'b', sat: 4, spoil: 7 }, { id: 'c', sat: 5 }].sort(eatOrder).map(f => f.id).join('') === 'bac'
   const okBench = plan({ fedLeftH: 0.5, benched: ['eat'] }) === null && plan({ fedLeftH: 0.5, energyH: 2, benched: ['eat'] }) === 'sleep' && plan({ fedLeftH: 0.5, benched: ['fuel'] }) === 'eat'
+  // run 5d fixes 1 to 3, each against its own failure mode
+  const wr = wearRows([{ text: 'Mounted tire', price: 3 }, { text: 'Load-range E tire 66%', price: 10.7 }, { text: 'Standard tire 100%', price: 7.2 }, { text: 'Air filter', price: 5 }, { text: 'Tire pricey', price: 90 }], 'tireRL', 40)
+  const ok5d = rowNeedsOpen('7', '7') === false && rowNeedsOpen('7', '8') && rowNeedsOpen(null, '7') &&   // fix 1: the open row is stowed from, not clicked
+    mended(['tireRL'], ['tireFL', 'tireRR']) && !mended(['tireRL'], ['tireRL', 'tireRR']) && !mended(['tireRL', 'tireRR'], ['tireRL', 'tireRR']) &&   // fix 2: judged by the part, not the count
+    wr.map(r => r.price).join() === '3,7.2,10.7' && wearRows([{ text: 'Air filter', price: 5 }], 'airFilter', 4).length === 0 &&
+    strayHunt({ row: true, on: true, panel: false }) && !strayHunt({ row: false, on: true, panel: false }) && !strayHunt({ row: true, on: false, panel: false }) && !strayHunt({ row: true, on: true, panel: true }) &&
+    sleepHours(18.98) === 12 && sleepHours(18.98) + 18.98 >= 24 + 6 && sleepHours(17.5) === 13 && sleepHours(14.83) === 8 && sleepHours(13) === 8 &&   // fix 3: from 18:59 to 6:59, never 2:59
+    untilDawnH(2.98) > 2 && untilDawnH(2.98) < 2.1 && untilDawnH(22) === 7 && untilDawnH(12) === 0 && untilDawnH(5) === 0 && untilDawnH(20.9) === 0
   // lint: no `//` comment in the page strings may carry code (run 2 fix 6: `// ... wallet.sort((a, b) => ...)[0]` swallowed the pick)
   const { readFileSync } = await import('node:fs'), here = new URL('../', import.meta.url)
   const lint = ['autoplay.mjs', 'lib/playtest.mjs'].flatMap(f => readFileSync(new URL(f, here), 'utf8').split('\n').map((l, i) => [f + ':' + (i + 1), l]))
@@ -261,6 +281,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }

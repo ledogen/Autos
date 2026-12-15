@@ -340,15 +340,15 @@ const PAGE = (seed) => String.raw`(async () => {
     document.querySelector('#svc-screen [data-tab=shop]')?.click(); await wait(300)
     const eats = Object.values(ITEMS).filter(it => it.use === 'eat' && it.satiety >= 3)
     const rows = () => [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].map(r => { const it = eats.find(e => r.textContent.includes(e.name)); const price = +(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 0); return it && price > 0 ? { r, it, price } : null }).filter(Boolean)
-    let sat = 0, spent = 0
-    for (let k = 0; k < 8 && sat < want; k++) {
+    let sat = 0, spent = 0, openSlot = null   // run 5d fix 1: the row stays open after a stow; clicking it again shut it (one loaf a stop, 14 in the hour)
+    for (let k = 0; k < 12 && sat < want; k++) {
       // a day's stock never spends more than half the wallet
       const b = NP.pickFoodRow(rows(), (want > 8 ? 0.5 : 1) * econ.money - spent, NP.NEED.minFreshH)   // run 3 fix 1: pure and self-checked (test/lib/autoplay-needs.mjs)
       if (!b) break
-      b.r.click(); await wait(NP.NEED.shelfMs)   // the row open on the shelf a moment, then the buy
+      if (NP.rowNeedsOpen(openSlot, b.r.dataset.slot)) { b.r.click(); await wait(NP.NEED.shelfMs) }   // the row open on the shelf a moment, then the buy
       const st = document.querySelector('#svc-screen .sv-kids [data-act=stow]')
       if (!st) break
-      st.click(); await wait(200); sat += b.it.satiety; spent += b.price
+      openSlot = b.r.dataset.slot; st.click(); await wait(200); sat += b.it.satiety; spent += b.price
     }
     if (!sat) { key('Escape', 'Escape'); return 'no affordable food row' }
     document.querySelector('#svc-screen [data-act=checkout]')?.click(); await wait(500)
@@ -409,13 +409,14 @@ const PAGE = (seed) => String.raw`(async () => {
     if (parts.length) {
       q('[data-tab=shop]')?.click(); await wait(300)
       for (const id of parts) {
-        const want = id === 'airFilter' ? /filter/i : /tire/i
-        const row = [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].find(r => want.test(r.textContent) && (+(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 1e9)) <= econ.money - spent)
-        if (!row) continue
-        spent += +(row.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 0)
-        row.click(); await wait(NP.NEED.shelfMs)
-        const slot = row.dataset.slot, b = q('[data-act=buy][data-slot="' + slot + '"][data-socket="' + id + '"]') ?? q('[data-act=buy][data-slot="' + slot + '"]')
-        b?.click(); await wait(300)
+        // run 5d fix 2: every row for the part, cheapest first; the first that opens a fit button for THIS corner is bought (a spare has none)
+        const all = [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].map(r => ({ r, text: r.textContent, price: +(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 1e9) }))
+        for (const { r: row, price } of NP.wearRows(all, id, econ.money - spent)) {
+          row.click(); await wait(NP.NEED.shelfMs)
+          const slot = row.dataset.slot, b = q('[data-act=buy][data-slot="' + slot + '"][data-socket="' + id + '"]') ?? (id === 'airFilter' ? q('[data-act=buy][data-slot="' + slot + '"]') : null)
+          if (!b) continue
+          spent += price; b.click(); await wait(300); break
+        }
       }
     }
     const co = q('[data-act=checkout]:not([disabled])')
@@ -423,7 +424,7 @@ const PAGE = (seed) => String.raw`(async () => {
     co.click(); await wait(800)
     key('Escape', 'Escape'); await cu(() => !open(), 2000)
     const left = NP.wornParts(Object.fromEntries(Object.keys(NP.NEED.wearAt).map(id => [id, D.get(id)])), {}, 0)
-    return left.length < ids.length ? null : 'the shop mended none of ' + ids.join(', ')
+    return NP.mended(ids, left) ? null : 'the shop mended none of ' + ids.join(', ')   // run 5d fix 2: by the part, not the count
   }
   const chServiceOrWear = () => wornNow().length ? chWear() : chService()
   const chSleep = async () => { try { return await chSleepIn() } finally { if (document.getElementById('camp-icon')?.classList.contains('on') && !shown('camp-panel')) key('z', 'KeyZ') } }
@@ -434,7 +435,9 @@ const PAGE = (seed) => String.raw`(async () => {
     // truck's shoulder is the fallback. The site is graded as the camp's own prompt grades it (camp.js evaluate), as the tutorial's hunt does.
     let site = null
     { const C = window.__campSys(), R = road(), p = vs.position
+      let ns = 0   // run 5d fix 5: ~8000 samples in one go froze a frame 3.65 s; every 20 a timer turn lets the page draw
       for (let r = 0; r <= 600 && !site; r += 12) for (let a = 0; a < 6.28 && !site; a += r ? 12 / r : 7) {
+        if (++ns % 20 === 0) await wait(16)
         const q = R.queryNearest(p.x + r * Math.cos(a), p.z + r * Math.sin(a), 30); if (!q?.point) continue
         const g = C.evaluate(q.point.x, q.point.z)
         if (g.inZone && g.withinTether && g.flat && g.pad) site = q
@@ -458,7 +461,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const clear = () => !document.getElementById('midnight-card')?.classList.contains('on') && !document.getElementById('camp-fade')?.classList.contains('on')
     await cu(clear, 8000)
     document.getElementById('cp-sleep').click(); await wait(300)
-    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, A.job && (needState().dropM ?? 1e9) < NP.NEED.bedM ? 1 : NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1)))   // run 5c fix 5: the drop is near: the least sleep that gets there; sl.dispatchEvent(new Event('input')); await wait(300)
+    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, A.job && (needState().dropM ?? 1e9) < NP.NEED.bedM ? 1 : NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1))); sl.dispatchEvent(new Event('input')); await wait(300)   // run 5c fix 5: the drop is near: the least sleep that gets there
     const go = document.getElementById('cp-sleep-go')
     if (!go || go.disabled) return 'the sleep button is disabled'
     go.click()
@@ -498,8 +501,14 @@ const PAGE = (seed) => String.raw`(async () => {
     A.mapDone = true
     ;(async () => { A.mode = 'chore'; key('m', 'KeyM'); await wait(800); await frame('the map', 1500); await resume() })()
   }
+  // Run 5d fix 4: Z (the camp hunt) left armed by the tutorial's skip is switched off by the icon's own state at any free-roam poll where the tent row shows
+  // (Z is ignored while the row is hidden, so it is retried, never waited for in one window). Only while driving: a chore that arms it owns it.
+  const strayHunt = n => {
+    if (!PT || !A.mapDone || A.mode !== 'drive' || n % 10 !== 1) return
+    if (NP && NP.strayHunt({ row: document.getElementById('camp-row')?.style.display === 'flex', on: !!document.getElementById('camp-icon')?.classList.contains('on'), panel: shown('camp-panel') })) key('z', 'KeyZ')
+  }
   const needsTick = (n) => {
-    mapOnce(n)
+    mapOnce(n); strayHunt(n)
     if (n % 100 === 0) { const d = window.__day(), s = needState(); A.nd.push({ t: Date.now(), money: +econ.money.toFixed(2), gal: +vs.fuel.gal.toFixed(2), tank: P.fuelTankGal, fedLeftH: +s.fedLeftH.toFixed(2), energyH: +s.energyH.toFixed(2), clockH: +d.clockH().toFixed(2) }) }
     if (!NEEDS || n % 10 !== 3 || A.mode !== 'drive' || !AD.on || A.ended || Date.now() < choreAfter) return
     const s = needState(), k = NP.needPlan(s)
@@ -525,7 +534,8 @@ const PAGE = (seed) => String.raw`(async () => {
     return { id: m.offer?.id, family: sp?.family, passenger: !!sp?.passenger, noDeed: sp?.deeds === 'none', fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
   const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
   const tookFam = new Set(), seenGivers = new Set(), skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
-  const takeJob = async () => {   // → { why, took }
+  const takeJob = async () => {   // → { why, took, dark? }
+    { const di = Math.floor((window.__day().clockH() - 5) / 24); if (A.skipDay !== di) { A.skipDay = di; skipGiver.clear() } }   // run 5d fix 3: a new daylight day forgets the givers skipped before it
     const gs = givers(), pg = JB.pickGiver(gs.map(g => ({ id: g.id, d: Math.hypot(g.x - vs.position.x, g.z - vs.position.z) })), skipGiver, Date.now()), q = pg && gs.find(g => g.id === pg.id)
     if (!q) { A.jb.push({ k: 'read', found: false }); return { why: null } }
     await seatAt(q)
@@ -544,6 +554,7 @@ const PAGE = (seed) => String.raw`(async () => {
       skipGiver.set(q.id, Date.now() + 300000); await closeCards(); return { why: null, more: true }
     }
     if (pick) { seenGivers.clear(); tookFam.add(JB.jobKind(pick)); A.sleepFirst = false }
+    if (!pick && NP && NP.untilDawnH(dd.clockH()) > 0) { await closeCards(); return { why: null, dark: NP.untilDawnH(dd.clockH()) } }   // run 5d fix 3: dark: no skip, no roaming; the truck waits parked for daylight (startJob)
     if (!pick) {   // nothing takeable here: this giver is left alone for a while and the next one is read (not this card every 120 s)
       skipGiver.set(q.id, Date.now() + JB.JOB.skipGiverS * 1000)
       if (cands.length && !said.has(q.id)) { said.add(q.id); hk('a job here the harness can take', cands.map(c => (c.fetch ? 'a pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + ' (v1 takes plain deliveries of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km); the giver is skipped') }
@@ -583,7 +594,11 @@ const PAGE = (seed) => String.raw`(async () => {
     try { r = await takeJob() } catch (e) { r = { why: 'threw: ' + e.message } }
     if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
     if (r.why && A.job) A.job = null, A.jobPoly = null
-    jobAfter = Date.now() + (A.job ? 0 : (r.more ? 2000 : JB.JOB.retryAfterS * 1000))   // run 2 fix 8: a skipped giver with another one left: that one at once
+    if (r.dark && !A.job) {   // run 5d fix 3: parked at the giver until it is light, a need is due, or 10 min of wall time
+      const until = Date.now() + Math.min(r.dark * 60000 + 30000, 600000)
+      while (Date.now() < until && NP.untilDawnH(window.__day().clockH()) > 0 && !(NEEDS && NP.needPlan(needState()))) await wait(2000)
+    }
+    jobAfter = Date.now() + (A.job || r.dark ? 0 : (r.more ? 2000 : JB.JOB.retryAfterS * 1000))   // run 2 fix 8: a skipped giver with another one left: that one at once
     if (vs.parked) await tap(' ', 'Space')
     await resume()
   }
@@ -1058,7 +1073,7 @@ async function ptTutorial (client, ctl, pt, end) {
       const d = disarmStep(disarmPending, S); if (d !== 'wait') disarmPending = false
       if (d === 'press') { await press('z', 120); await pt.input({ do: 'key', label: 'z', why: 'the camp hunt the skip left armed: off' }, S) }
     }
-    if (disarmPending) { disarmPending = false; pt.tl.line({ ev: 'stuck', why: 'the camp hunt could not be disarmed: no tent row in 20 s' }, null) }
+    if (disarmPending) { disarmPending = false; pt.tl.line({ ev: 'stuck', why: 'the camp hunt was not disarmed in the tutorial return (no tent row in 20 s): the free-roam tick retries it' }, null) }
   }
   const disarmCamp = async () => { disarmPending = true }   // run 3 fix 13: Z is a toggle; the skip leaves the camp hunt armed (the box sat on 100 later frames)
   while (Date.now() < end) {
@@ -1110,7 +1125,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
     if (!['wait', 'free', 'stuck'].includes(a.do) && loopTrips(loopHist, a, S)) {   // run 5 (after the reading wait, so only actions really taken count): the same action ≥ 6 times in 90 s with nothing changed: the stall path
       pt.tl.line({ ev: 'stuck', why: `loop: ${a.do} ${a.label ?? a.text ?? ''} (${a.why})` }, S)
-      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt ??= Date.now()   // run 5a fix 9: the stall's real start (it was backdated 121 s, so stuckS read 503 s for no stall); a.loop goes to the reseat below at once
+      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt = Math.min(stuckAt ?? Infinity, loopHist.start ?? Date.now())   // run 5a fix 9: the stall's real start (it was backdated 121 s, so stuckS read 503 s for no stall); a.loop goes to the reseat below at once
     }
     if (a.do === 'stuck') {
       stuckAt ??= Date.now()
