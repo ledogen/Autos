@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, preSkipStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -1085,6 +1085,7 @@ async function ptTutorial (client, ctl, pt, end) {
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
   let keyOpened = null, framedResult = false, skipped = false
+  const preZ = new Set(), preEsc = new Set()
   let disarmPending = false   // run 4 fix 10: Z is ignored while the tent row is hidden (the skip lands at a POI), so it waits for the row instead of pressing at once
   // run 5b fix 2: no return while the disarm waits (67 frames of "no camping here"): bounded drain, 20 s for the tent row, then it is logged and left
   const drainDisarm = async () => {
@@ -1173,6 +1174,8 @@ async function ptTutorial (client, ctl, pt, end) {
           if (!r.ok && /already/.test(r.why ?? '') && await seatHere(S, `stalled ${Math.round(s)} s at the line's end`)) { closeStall(pt.tally, stuckAt); stuckAt = null; tried.delete(sig); continue }
           if (stallReseats < 4) { await sleep(1500); continue }   // run 5b: a failed reseat uses the next one; the skip only when all four are spent (it skipped with 2 of 4 left)
         }
+        { const ps = preSkipStep(S, preZ.has(sig), preEsc.has(sig))   // run 5g fixes 17, 21: Z if the hunt is lit, Esc, and the card again, once per screen, before the skip
+          if (ps !== 'skip') { (ps === 'z' ? preZ : preEsc).add(sig); await press(ps === 'z' ? 'z' : 'Escape', 120); await pt.input({ do: 'key', label: ps === 'z' ? 'z' : 'Esc', why: `stalled ${Math.round(s)} s: ${ps === 'z' ? 'the camp hunt off' : 'Esc once'}, then the card again, before the skip` }, S); tried.delete(sig); await sleep(1500); continue } }
         if (skips++ > 3) { await drainDisarm(); return 'stuck' }
         pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled, ${stallReseats} reseats spent: the skip, as a last resort` }, S)
         const sees = S.strings.some(x => /hold M.* to skip/i.test(x))
