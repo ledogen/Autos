@@ -122,6 +122,9 @@ export function decide (S, tried = new Set()) {
   // and no shop open: ↑ ↓ Enter had nothing to act on, 11 min. A card's menu keys with no screen up and a park prompt in reach: park first.
   if (!S.parked && /\bpark\b/i.test(S.prompt ?? '') && !(S.screens?.length) && /[↑↓]|\benter\b|\bshelf\b|\bcart\b/i.test(text)) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
   const invUp = S.screens?.includes('inv-screen')
+  // run 5g: an item's own confirm ("eat") goes FIRST while the bag is open. Selecting the slot brings up eat / drop, which changes the screen
+  // signature (button labels joined it in 43624449), so the slot click was forgotten and clicked again, deselecting it: "2" ×10, then the skip.
+  if (invUp) for (const b of S.buttons ?? []) if (b.inv && CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
   const late = []   // run 5e fix 1: a ring that is only a display highlight (a part on the condition screen) waits behind the key the card names
   const namesKey = !!d && keyPlan(text, d.keys ?? []).some(k => k.key)
   for (const r of S.rings ?? []) {
@@ -143,7 +146,6 @@ export function decide (S, tried = new Set()) {
   const said = (text || S.lastCard || '').toLowerCase()
   // run 5c: with the bag open the slot's own confirm ("eat", data-act use) comes before a button the card names: "select inventory and eat"
   // named the camp card's inventory button, which shut the bag again (slot, inventory, inventory ×5, then the skip)
-  if (invUp) for (const b of S.buttons ?? []) if (b.inv && CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
   for (const b of S.buttons ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase()) && !(invUp && !b.inv)) c.push({ do: 'click', i: b.i, text: b.text, named: true })
   if (S.screens?.includes('recovery-card')) for (const b of S.buttons ?? []) if (/^tow/.test(b.act ?? '')) c.push({ do: 'click', i: b.i, text: b.text })   // the card's choices: a tow
   for (const b of S.buttons ?? []) if (CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
@@ -357,11 +359,13 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
   { const camp = { ...base, dlg: { typed: true, waits: true, text: 'Go ahead and break out that snack: select inventory and eat the peanuts.', keys: [] } }   // run 5b
     const closed = { ...camp, rings: [{ i: 1, text: 'inventory' }, { i: 9, text: '' , hint: true }] }
-    const open = { ...camp, screens: ['inv-screen'], rings: [{ i: 1, text: 'inventory' }, { i: 2, text: 'Bag of peanuts', inv: true }], buttons: [{ i: 1, text: 'inventory' }, { i: 5, text: 'eat', act: 'use', inv: true }] }   // run 5c: the card names the inventory button, the confirm reads "eat"
+    const open = { ...camp, screens: ['inv-screen'], rings: [{ i: 1, text: 'inventory' }, { i: 2, text: '2', inv: true }], buttons: [{ i: 1, text: 'inventory' }] }   // run 5c/5g: the card names the inventory button; the slot's text is its quick-slot badge; eat shows only once it is selected
+    const picked = { ...open, buttons: [{ i: 1, text: 'inventory' }, { i: 5, text: 'eat', act: 'use', inv: true }] }
     ok(decide(closed).i === 1, 'run 5b: bag shut: click the ringed inventory button')
     const t = new Set(); let steps = []
-    for (let n = 0; n < 4; n++) { const a = decide(n < 1 ? open : { ...open, rings: [{ i: 1, text: 'inventory' }, { i: 2, text: 'Bag of peanuts', inv: true, on: true }] }, t); steps.push(a.i); t.add(a.key) }
-    ok(steps[0] === 2 && steps[1] === 5 && steps[2] === undefined && steps[3] === undefined && decide(open, new Set([decide(open).key, 'click::eat:'])).do === 'stuck', 'run 5b: bag open: the slot, then use, never the inventory button again (it is tried-once and stuck, not an endless loop): ' + steps)
+    for (let n = 0; n < 4; n++) { const a = decide(n < 1 ? open : picked, t); steps.push(a.i); t.add(a.key) }
+    ok(decide(picked, new Set()).i === 5, 'run 5g: with eat up and nothing tried (selecting changed the signature), eat wins over re-clicking the slot, which would deselect it')
+    ok(steps[0] === 2 && steps[1] === 5 && steps[2] === undefined && steps[3] === undefined && decide(picked, new Set(['click::2:', 'click::eat:'])).do === 'stuck', 'run 5b: bag open: the slot, then eat, never the inventory button again (tried-once and stuck, not an endless loop): ' + steps)
   }
   ok(decide({ ...base, pump: true, tut: { stop: 'pump' } }).do === 'fill', 'the pump fills while the lesson asks for fuel')
   { const face = { ...base, pump: true, gps: true, strings: ['0.5 mi Drive out to the old McGill ranch', '$0.00', "that's all you can afford · release the handbrake Space to pay"] }   // run 5
