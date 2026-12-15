@@ -144,7 +144,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // FEAT-400 (--playtest): what a chore had to know that the screen did not show (test/lib/playtest.mjs); off otherwise
   // Run 2 fixes 11-13: a frame taken on purpose. The card is held preMs (its lines draw in), then the screen reader is asked for a frame (S.want) and given postMs to take it. (No backticks here: this is inside the page template.)
   let wantN = 0
-  const frame = async (what, preMs = 0, postMs = 1300) => { if (!PT) return; await wait(preMs); window.__pt.want = what + ' #' + (++wantN); await wait(postMs) }
+  const frame = async (what, preMs = 0, postMs = 1300) => { if (!PT) return; await wait(preMs); for (let t = 0; t < 3000 && Date.now() - (window.__ptSeatAt ?? 0) < 2500; t += 100) await wait(100); window.__pt.want = what + ' #' + (++wantN); await wait(postMs) }
   const hk = (what, why) => { if (PT) A.hk.push({ t: Date.now(), what, why }) }
 
   // The baseline driver: the Driving AI's route and input path, its autopilot rebuilt with the default profile's budgets ×
@@ -1014,6 +1014,7 @@ function ptSession (out) {
   let client = null, js = null, prev = null, lastObs = 0, lastFrame = 0, loadAt = null, widthOk = null
   const hkSeen = new Set()
   const shot = async (why, S, extra = {}) => {
+    if (why === 'toast') await sleep(300)   // run 5g fix 13: a toast is caught fading in and read as faint: the picture is taken once it is up
     const f = tl.frameName()
     try {
       const { result } = await client.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 70 })
@@ -1046,6 +1047,7 @@ function ptSession (out) {
     async input (a, S) { tl.input(inWords(a)); tl.line({ ev: 'input', why: a.why }, S ?? prev) },
     async hidden (what, why, S) {   // once per what: a finding, not a counter
       if (hkSeen.has(what)) return; hkSeen.add(what); tally.hiddenKnowledge++
+      for (let i = 0; i < 8 && S && frameWaits(S); i++) { await sleep(500); S = (await js('window.__pt.read()').catch(() => null)) ?? S }   // run 5g fix 19: not while a card is still typing ("Pull over and park" with an empty key box)
       await shot('hiddenKnowledge', S, { ev: 'hiddenKnowledge', what, need: why })
     },
     async assist (what, why, S) { tally.assists++; tl.input(`(harness) ${what}`); tl.line({ ev: 'assist', what, why }, S ?? prev) },
