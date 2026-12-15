@@ -57,8 +57,20 @@ export function keyPlan (text, labels) {
 
 /** Run 5c fix 11: a card that asks only for a key ("Press N to see the job again") does not stop the drive (it stood 3 s with the rank clock running). A card that says
  *  stop / park / handbrake, or names a button, still does. ponytail: a key the lesson needs is then pressed at the line's end (arrived), not on the spot. */
+/** Run 5e fix 5: does a card stop the drive? A card still typing out has no keys on screen yet (keyOnlyCard read it as "not key-only" and stopped the drive for
+ *  the 2 s it took to type "Press N to see the job again"): it stops only when the words so far say stop / park / handbrake. */
+export const cardStopsDrive = d => !!d && (d.typed ? !keyOnlyCard(d) : /\bstop\b|handbrake|\bpark\b/i.test(d.text ?? ''))
 export const keyOnlyCard = d => !!d && !!d.waits && !!d.typed && (d.keys?.length ?? 0) > 0 && d.keys.every(k => keyOf(k)) && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '')
 /** Run 5c fix 10: a click that left the screen unchanged is made once more at once (the shop's "Esc back" waited 17 s for the 15 s retry). seen: Set of 'sig|index'. */
+/** Run 5e fix 5b: a screen's signature with its button labels in it (digits dropped: prices tick). The shop's shelf and the station menu share every other part
+ *  of the signature, so "Esc back" on the menu counted as tried on the shelf and waited 15 s. */
+export const withBtnSig = S => { if (S && S.sig != null && !S.btnSig) { S.btnSig = 1; S.sig += '|' + (S.buttons ?? []).map(b => b.text.replace(/[\d$.,]+/g, '')).join(',') } return S }
+/** Run 5e fix 4: a playtest whose hour stayed in the tutorial reports it. The free-play recorders read 0 then, so the headline km, drive time, stucks, reseats and
+ *  the tutorial's own time come from the tutorial tally (labelled `tutorialOnly`). A summary with free-play km is left as it is. */
+export function tutorialOnlyFill (sum, t) {
+  if ((sum.km ?? 0) > 0 || !(t.km > 0 || t.tutorialS > 0)) return sum
+  return { ...sum, tutorialOnly: true, km: +t.km.toFixed(2), driveS: Math.round(t.driveS), stuckS: t.stuckS, reseats: (sum.reseats ?? 0) + (t.reseats ?? 0), tutorialS: t.tutorialS }
+}
 export function clickAgain (sigBefore, sigAfter, i, seen) { const k = sigBefore + '|' + i; if (sigAfter !== sigBefore || seen.has(k)) return false; seen.add(k); return true }
 
 /** The words the decider reads a target slider value from: "slide it until it reads wake 6 am" → "wake 6 am". */
@@ -107,12 +119,14 @@ export function decide (S, tried = new Set()) {
     if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
   if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
   const invUp = S.screens?.includes('inv-screen')
+  const late = []   // run 5e fix 1: a ring that is only a display highlight (a part on the condition screen) waits behind the key the card names
+  const namesKey = !!d && keyPlan(text, d.keys ?? []).some(k => k.key)
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
     if (invUp && !r.inv) continue   // run 5b: the inventory is open, so the ringed "inventory" button under it is not the target (clicking it again shut the bag, ten times); the slot and its use button are
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
     else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
-    else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
+    else (r.disp && namesKey ? late : c).push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
     const rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
@@ -122,6 +136,7 @@ export function decide (S, tried = new Set()) {
       else if (/^park$/i.test(k.label)) c.push({ do: 'park' })
     }
   }
+  c.push(...late)
   const said = (text || S.lastCard || '').toLowerCase()
   // run 5c: with the bag open the slot's own confirm ("eat", data-act use) comes before a button the card names: "select inventory and eat"
   // named the camp card's inventory button, which shut the bag again (slot, inventory, inventory ×5, then the skip)
@@ -417,5 +432,15 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { const seen = new Set(), d = { waits: true, typed: true, keys: ['N'], text: 'Press N to see the job again' }
     ok(keyOnlyCard(d) && !keyOnlyCard({ ...d, text: 'Press N, then park by the sign' }) && !keyOnlyCard({ ...d, keys: [] }) && !keyOnlyCard({ ...d, waits: false }) && !keyOnlyCard(null), 'keyOnlyCard')
     ok(clickAgain('a', 'a', 3, seen) && !clickAgain('a', 'a', 3, seen) && !clickAgain('a', 'b', 4, seen) && clickAgain('a', 'a', 4, seen), 'clickAgain: once per screen and control, never after a change') }
+  { // run 5e fixes
+    const cond = { dlg: { typed: true, waits: true, text: "The front left's flat. Back out with Esc.", keys: ['Esc'] }, rings: [{ i: 7, text: 'tire', disp: true }], buttons: [], strings: [] }
+    ok(decide(cond).do === 'key' && decide(cond).label === 'Esc', 'fix 1: a display ring (condition-screen part) waits behind the key the card names')
+    ok(decide({ ...cond, dlg: { ...cond.dlg, keys: [], text: 'Look at the tire.' } }).do === 'click', 'fix 1: no key named: the ring is still clicked')
+    ok(decide({ ...cond, rings: [{ i: 7, text: 'shelf', disp: false }] }).do === 'click', 'fix 1: a ring that is the target (shelf, slot, row) stays first')
+    ok(!cardStopsDrive({ typed: false, waits: true, text: 'Forget where you\'re going? Press', keys: [] }) && cardStopsDrive({ typed: false, text: 'Now stop the truck' }) && !cardStopsDrive({ typed: true, waits: true, text: 'Press N to see the job again.', keys: ['N'] }) && cardStopsDrive({ typed: true, waits: true, text: 'Press N and park', keys: ['N'] }), 'fix 5: a card still typing does not stop the drive; a finished non-key card does')
+    const shelf = { sig: 'x', buttons: [{ text: 'Esc back' }, { text: 'Bag of peanuts $1.44' }] }, menu = { sig: 'x', buttons: [{ text: 'Esc back' }, { text: 'Shop' }] }
+    ok(withBtnSig({ ...shelf }).sig !== withBtnSig({ ...menu }).sig && withBtnSig({ ...shelf, buttons: [{ text: 'Esc back' }, { text: 'Bag of peanuts $2.10' }] }).sig === withBtnSig({ ...shelf }).sig, 'fix 5: the shelf and the menu differ by their buttons, a price tick does not')
+    const ts = { km: 25.5, driveS: 900, stuckS: 46, reseats: 2, tutorialS: 3600 }
+    ok(tutorialOnlyFill({ km: 0, reseats: 0 }, ts).km === 25.5 && tutorialOnlyFill({ km: 0, reseats: 0 }, ts).tutorialOnly && tutorialOnlyFill({ km: 3 }, ts).km === 3 && tutorialOnlyFill({ km: 0 }, { km: 0, tutorialS: 0 }).km === 0, 'fix 4: a tutorial-only summary is filled, a free-play one is not') }
   console.log(fails.length ? 'FAIL\n  ' + fails.join('\n  ') : 'PASS'); process.exit(fails.length ? 1 : 0)
 }

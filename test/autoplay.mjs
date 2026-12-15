@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, clickAgain } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -862,7 +862,7 @@ const PT_PAGE = () => String.raw`(async () => {
       if (S.dlg.typed) pt.lastCard = S.dlg.text
     } else S.dlg = null
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(vis).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.id || '').slice(0, 60),
-      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), inv: !!e.closest('#inv-screen'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), inv: !!e.closest('#inv-screen'), on: e.classList.contains('on'), hint: !e.matches(CTRL), disp: e.matches('.ds-part') || getComputedStyle(e).cursor === 'help' }))   // disp (run 5e fix 1): a display highlight, not a control the card asks for
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
     S.menus = window.__openMenus?.() ?? []
@@ -925,13 +925,16 @@ const PT_PAGE = () => String.raw`(async () => {
   }
   const end = () => pt.line?.[pt.line.length - 1]
   const dEnd = () => { const e = end(), p = window.__vs.position; return e ? Math.hypot(e.x - p.x, e.z - p.z) : Infinity }
-  pt.lineDrive = (dry) => {   // dry (run 4 fix 1): ask only, touch nothing
+  pt.lineDrive = async (dry) => {   // dry (run 4 fix 1): ask only, touch nothing
     const keep0 = [pt.line, pt.lineSrc]
     const g = window.__gps?.(); if (!g?.segments) return { ok: false, why: 'no line' }
     const r = bakeRoute(g.segments); if (!r || r.n < 2) return { ok: false, why: 'the line is too short' }
     pt.line = Array.from({ length: r.n }, (_, i) => ({ x: r.px[i], y: r.py[i], z: r.pz[i] })); pt.lineSrc = g
     if (dEnd() < 40) { pt.line = null; return { ok: false, why: 'already at the line\'s end' } }
     if (dry) { [pt.line, pt.lineSrc] = keep0; return { ok: true } }
+    { const q = window.__vs.quaternion, p = window.__vs.position   // run 5e fix 3: a truck facing against the line (the campsite seat) is turned along it first: the AI could not turn round
+      const rf = (await import('/test/lib/autoplay-halt.mjs')).routeFacing(pt.line, p.x, p.z, Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)))
+      if (rf.wrong) await tp(rf.x, rf.z, rf.h) }
     install(); const ad = AD(); if (ad.on) ad.setOn(false)
     ad.setOn(true)
     if (!ad.on) pt.line = null
@@ -1083,7 +1086,7 @@ async function ptTutorial (client, ctl, pt, end) {
   while (Date.now() < end) {
     await sleep(500)
     let S
-    try { S = await js('window.__pt.read()') } catch (e) { console.log(`   playtest: the screen read threw: ${String(e.message).slice(0, 160)}`); await sleep(2000); continue }
+    try { S = withBtnSig(await js('window.__pt.read()')) } catch (e) { console.log(`   playtest: the screen read threw: ${String(e.message).slice(0, 160)}`); await sleep(2000); continue }
     await pt.observe(S)
     { const d = disarmStep(disarmPending, S); if (d !== 'wait') disarmPending = false; if (d === 'press') { await press('z', 120); await pt.input({ do: 'key', label: 'z', why: 'the camp hunt the skip left armed: off' }, S); continue } }
     if (!S.result) framedResult = false
@@ -1096,7 +1099,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
       const left = objectiveLeftM(S.strings)
-      const stop = (S.dlg && !keyOnlyCard(S.dlg) && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
+      const stop = (cardStopsDrive(S.dlg) && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
         || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
@@ -1144,7 +1147,7 @@ async function ptTutorial (client, ctl, pt, end) {
       // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.
       if (s > 120 || a.loop || Date.now() - t0 > 35 * 60000) {
         if (stallAction(S.gps, stallReseats) === 'reseat') {
-          stallReseats++
+          stallReseats++; pt.tally.reseats = (pt.tally.reseats ?? 0) + 1
           const r = await js('window.__pt.lineDrive()')
           if (r.ok && await js('window.__pt.reseatLine()')) {
             drive = { t0: Date.now(), reseats: 1, best: Infinity, tBest: Date.now(), card: null }; tried.delete(sig); closeStall(pt.tally, stuckAt); stuckAt = null   // run 4 fix 13: the whole span counts
@@ -1173,7 +1176,7 @@ async function ptTutorial (client, ctl, pt, end) {
     // Do it.
     if (a.do === 'click') {
       if (!await js(`window.__pt.click(${a.i})`)) continue
-      await sleep(700); const S2 = await js('window.__pt.read()').catch(() => null)   // run 5c fix 10: the screen did not change: once more at once, not after the 15 s retry
+      await sleep(700); const S2 = withBtnSig(await js('window.__pt.read()').catch(() => null))   // run 5c fix 10: the screen did not change: once more at once, not after the 15 s retry
       if (S2 && clickAgain(S.sig, S2.sig, a.i, clickSeen)) await js(`window.__pt.click(${a.i})`)
     }
     else if (a.do === 'key') { await keyFor(a.label, S); if (!/^(Enter|Space|Esc.*)$/i.test(a.label)) keyOpened = armKeyOpened(a.label, S) }
@@ -1393,6 +1396,7 @@ async function world (seed, seconds) {
       status.hung++; failed++
       if (client && /CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
       writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), capture: null })
+      if (PLAYTEST) pt.tl.line({ ev: 'harness', why: `the harness crashed (${e.message.slice(0, 160)}) and restarted the game: not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
     try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
@@ -1412,6 +1416,7 @@ async function world (seed, seconds) {
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
       cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
+  if (PLAYTEST) Object.assign(sum, tutorialOnlyFill(sum, pt.tally))
   if (PLAYTEST) { sum.playtest = { ...pt.tally, frames: pt.tl.frames }; pt.tl.line({ ev: 'end', ...sum.playtest }); console.log(`playtest → ${OUT}: ${pt.tl.frames} frames · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${tutorialWords(pt.tally)} · stuck ${Math.round(pt.tally.stuckS)} s`) }
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
   artboard(dir, seed, evLines)
