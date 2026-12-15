@@ -268,6 +268,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   if (!okStack) console.log('FAIL\n  run 5h: food aboard counts each stack by its count')
   const pin = [['run 5e: pt.click dispatches a click on an element without .click() (an SVG part on the Vehicle condition screen)', has(/typeof e\.click === 'function'\) e\.click\(\); else e\.dispatchEvent\(new MouseEvent\('click'/)],
     ['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
+    ['5g fix 1: slowAI / halt pass rollingBack + the handbrake to the stop (a truck rolling backward is never footbraked)', has(/HL\.slowStop\(\{[^}]*back: rollingBack, hand: handKey/) && has(/HL\.halt\(\{[^}]*back: rollingBack/)],
     ['5c fix 1: halt brakes on the foot brake first (HL.halt: Space only under HAND_MAX), never a teleport; chore / startJob / endJob stop the AI through stopAI', /HL\.halt/.test(halt) && !/__teleport/.test(halt) && has(/const stopAI = async \(\) => \{ await slowAI\(\); AD\.setOn\(false\)/) && !has(/A\.mode = 'chore'; AD\.setOn\(false\)/) && has(/A\.slow\) \{ c\.throttle = 0; c\.brake = 1/)],
     ['5c fix 2: the job route takes its way from routeFacing, and resume seats a backward truck', has(/dir: rf\.dir/) && has(/if \(rf\.wrong\) \{ await window\.__teleport\(rf\.x, rf\.z, rf\.h\)/)],
     ['fix 7: sleep waits for the midnight card and the camp fade', has(/midnight-card[^\n]*\n[^\n]*await cu\(clear, 8000\)\n\s*document\.getElementById\('cp-sleep'\)\.click\(\)/)],

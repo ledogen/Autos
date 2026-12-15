@@ -7,17 +7,21 @@ const SLOW_TO = 1
 
 /** Slow on the foot brake to under SLOW_TO m/s, steered the whole time (`brake(true)` = the Driving AI's own throttle 0 / brake 1, or S when it is off).
  *  Returns false when it never got slow enough (the caller must not pull the handbrake then). */
-export async function slowStop ({ sp, brake, until }) {
+export async function slowStop ({ sp, brake, until, back, hand }) {
   if (sp() < SLOW_TO) return true
+  // Run 5g fix 1: in this game the brake key REVERSES a truck that is stopped or rolling back (11 -> 47 km/h off a bank). A truck moving backward, or one whose
+  // speed is rising under the brake, gets the handbrake instead (it only slows).
+  const s0 = sp(); let peak = s0
   brake(true)
-  const ok = await until(() => sp() < SLOW_TO, 15000)
+  await until(() => { peak = Math.max(peak, sp()); return sp() < SLOW_TO || !!back?.() || sp() > s0 + 1 }, 15000)
   brake(false)
-  return ok
+  if (sp() >= SLOW_TO && hand && (back?.() || sp() > s0 + 1)) { hand(true); await until(() => sp() < SLOW_TO, 8000); hand(false) }
+  return sp() < SLOW_TO
 }
 
 /** Stop the way a driver does: foot brake to a crawl, then the handbrake held until it stands. `hand(on)` is Space. */
-export async function halt ({ sp, brake, hand, until, wait }) {
-  if (!await slowStop({ sp, brake, until })) return false
+export async function halt ({ sp, brake, hand, until, wait, back }) {
+  if (!await slowStop({ sp, brake, until, back, hand })) return false
   if (sp() > HAND_MAX) return false
   hand(true); await until(() => sp() < 0.3, 6000); hand(false); await wait(500)
   return true
@@ -38,18 +42,19 @@ export function routeFacing (poly, x, z, h) {
 
 // ── self-check ──
 if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-halt.mjs') && import.meta.url.endsWith('autoplay-halt.mjs')) {
-  const run = async (v0, decel) => {   // a truck on road speed; the foot brake sheds `decel` m/s2, the handbrake 8; log the speed at every Space press
-    let v = v0, foot = false, handOn = false; const log = { handAt: [], foot: 0 }
-    const tick = setInterval(() => { v = Math.max(0, v - (foot ? decel : handOn ? 8 : 0) * 0.1) }, 100)
-    const wait = ms => new Promise(r => setTimeout(r, ms / 50)), until = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await new Promise(r => setTimeout(r, 2)); v = Math.max(0, v - (foot ? decel : handOn ? 8 : 0) * 0.1) } return f() }
-    const ok = await halt({ sp: () => v, brake: on => { foot = on; if (on) log.foot++ }, hand: on => { handOn = on; if (on) log.handAt.push(v) }, until, wait })
+  const run = async (v0, decel, backward = false) => {   // a truck on road speed; the foot brake sheds `decel` m/s2, the handbrake 8; log the speed at every Space press
+    let v = v0, foot = false, handOn = false; const dv = () => (foot ? (backward ? -3 : decel) : handOn ? 8 : 0); const log = { handAt: [], foot: 0, maxV: v0 }
+    const tick = setInterval(() => { v = Math.max(0, v - dv() * 0.1); log.maxV = Math.max(log.maxV, v) }, 100)
+    const wait = ms => new Promise(r => setTimeout(r, ms / 50)), until = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await new Promise(r => setTimeout(r, 2)); v = Math.max(0, v - dv() * 0.1); log.maxV = Math.max(log.maxV, v) } return f() }
+    const ok = await halt({ sp: () => v, brake: on => { foot = on; if (on) log.foot++ }, hand: on => { handOn = on; if (on) log.handAt.push(v) }, until, wait, back: () => backward })
     clearInterval(tick); return { ok, ...log }
   }
-  const fast = await run(13, 5), still = await run(0.2, 5), nobrake = await run(13, 0)   // 13 m/s = 47 km/h, run 5c's spin
+  const fast = await run(13, 5), still = await run(0.2, 5), nobrake = await run(13, 0), rolling = await run(3, 5, true)   // 13 m/s = 47 km/h, run 5c's spin
   const poly = Array.from({ length: 11 }, (_, i) => ({ x: i * 10, z: 0 }))   // runs +X: heading atan2(-10, -0) = -pi/2
   const fw = routeFacing(poly, 42, 3, -Math.PI / 2), bw = routeFacing(poly, 42, 3, Math.PI / 2), side = routeFacing(poly, 42, 3, 0)
   const okH = fast.ok && fast.foot === 1 && fast.handAt.length === 1 && fast.handAt[0] <= HAND_MAX && still.ok && still.handAt.length === 1 &&
-    !nobrake.ok && nobrake.handAt.length === 0   // a truck that will not slow never gets the handbrake (run 5a: Space at 13 m/s)
+    !nobrake.ok && nobrake.handAt.length === 0 &&
+    rolling.ok && rolling.handAt.length >= 1 && rolling.handAt[0] <= 4 && rolling.maxV <= 3.01   // a truck that will not slow never gets the handbrake (run 5a: Space at 13 m/s)
   const okR = !fw.wrong && bw.wrong && !side.wrong && Math.abs(fw.h + Math.PI / 2) < 1e-9 && fw.x === 42 && fw.z === 0 && routeFacing(poly, 5000, 0, 0).x === 100
-  console.log(JSON.stringify({ fast, still, nobrake, okH, okR })); console.log(okH && okR ? 'PASS' : 'FAIL'); process.exit(okH && okR ? 0 : 1)
+  console.log(JSON.stringify({ rolling, fast, still, nobrake, okH, okR })); console.log(okH && okR ? 'PASS' : 'FAIL'); process.exit(okH && okR ? 0 : 1)
 }

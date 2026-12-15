@@ -285,8 +285,10 @@ const PAGE = (seed) => String.raw`(async () => {
   const spd = () => Math.hypot(vs.velocity.x, vs.velocity.y, vs.velocity.z)
   const sKey = t => document.dispatchEvent(new KeyboardEvent(t, { key: 's', code: 'KeyS', bubbles: true, cancelable: true }))
   const footBrake = on => { const ai = on && AD.on && AD._ap; A.slow = !!ai; if (!ai) sKey(on ? 'keydown' : 'keyup') }   // never left set: a stale A.slow would brake the next drive
-  const slowAI = () => HL.slowStop({ sp: spd, brake: footBrake, until })
-  const halt = () => HL.halt({ sp: spd, brake: footBrake, until, wait, hand: on => document.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true })) })
+  const handKey = on => document.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+  const rollingBack = () => { const h = heading(); return vs.velocity.x * -Math.sin(h) + vs.velocity.z * -Math.cos(h) < -0.5 }   // run 5g fix 1: the brake key reverses a truck rolling back
+  const slowAI = () => HL.slowStop({ sp: spd, brake: footBrake, until, back: rollingBack, hand: handKey })
+  const halt = () => HL.halt({ sp: spd, brake: footBrake, until, wait, back: rollingBack, hand: handKey })
   const stopAI = async () => { await slowAI(); AD.setOn(false); await wait(300) }   // the Driving AI off only once the truck is slow
   // Space until the UI that parking opens is up (a teleport seats the brake latched: one press lets go, the next parks).
   const park = async ok => { for (let i = 0; i < 3 && !ok(); i++) { if (vs.parked && i) { await tap(' ', 'Space'); await wait(500) } if (!vs.parked) await tap(' ', 'Space'); if (await cu(ok, 3000)) break } return ok() }
