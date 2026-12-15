@@ -71,7 +71,7 @@ const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window'
 // --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
 // package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
 const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
-const NAP_JUMP_MS = 30000, RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
+const DISARM_WAIT_MS = 3000, NAP_JUMP_MS = 30000, RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', PLAYTEST ? join(ROOT, 'wip', 'playtest', stamp) : join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
 const BIN = arg('chrome', CHROME)
@@ -1111,15 +1111,15 @@ async function ptTutorial (client, ctl, pt, end) {
   let keyOpened = null, framedResult = false, skipped = false
   const preZ = new Set(), preEsc = new Set()
   let disarmPending = false   // run 4 fix 10: Z is ignored while the tent row is hidden (the skip lands at a POI), so it waits for the row instead of pressing at once
-  // run 5b fix 2: no return while the disarm waits (67 frames of "no camping here"): bounded drain, 20 s for the tent row, then it is logged and left
+  // run 5b fix 2: no return while the disarm waits (67 frames of "no camping here"): bounded drain, DISARM_WAIT_MS for the tent row (run 5j item 9: 3 s, was 20: 26 s idle at Larry's), then it is logged and left
   const drainDisarm = async () => {
     pt.tally.tutEndMs ??= Date.now()   // run 5j item 14: the tutorial ended here, not after the disarm's wait
-    for (let t0d = Date.now(); disarmPending && Date.now() - t0d < 20000; await sleep(500)) {
+    for (let t0d = Date.now(); disarmPending && Date.now() - t0d < DISARM_WAIT_MS; await sleep(500)) {
       let S; try { S = await js('window.__pt.read()') } catch { continue }
       const d = disarmStep(disarmPending, S); if (d !== 'wait') disarmPending = false
       if (d === 'press') { await press('z', 120); await pt.input({ do: 'key', label: 'z', why: 'the camp hunt the skip left armed: off' }, S) }
     }
-    if (disarmPending) { disarmPending = false; pt.tl.line({ ev: 'stuck', why: 'the camp hunt was not disarmed in the tutorial return (no tent row in 20 s): the free-roam tick retries it' }, null) }
+    if (disarmPending) { disarmPending = false; pt.tl.line({ ev: 'stuck', why: `the camp hunt was not disarmed in the tutorial return (no tent row in ${DISARM_WAIT_MS / 1000} s): the free-roam tick retries it` }, null) }
   }
   const disarmCamp = async () => { disarmPending = true }   // run 3 fix 13: Z is a toggle; the skip leaves the camp hunt armed (the box sat on 100 later frames)
   while (Date.now() < end) {
