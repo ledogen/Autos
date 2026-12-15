@@ -31,6 +31,39 @@ cost of a <code>discard</code> that ended up in materials that never needed it (
 the plan.</li>
 </ul>
 
+<h2>0. Measured on 2026-12-15 (the browser run you asked for)</h2>
+<p>Three runs on the MacBook Air, quiet machine, after the stripe fix (e9bbbf74). GPU load is active cycles (busy share × clock), the
+project's rule; it is not watts. Two reps, seed 1172941705 plus two more seeds for the A/B. Run-to-run noise is about ±3 % (±5 % on Low,
+where the numbers are small), so a gap under that is no gap.</p>
+<p><b>Option A (the far ring) against main, after the fix:</b></p>
+<table>
+<tr><th>Tier</th><th>Near view</th><th>Vista view</th></tr>
+<tr><td>Low</td><td>−4.9 %</td><td>−10.0 %</td></tr>
+<tr><td>Normal</td><td>+3.8 %</td><td>+3.7 %</td></tr>
+<tr><td>High</td><td>+1.4 %</td><td>−0.9 %</td></tr>
+<tr><td>Ultra</td><td>+2.6 %</td><td>+1.1 %</td></tr>
+</table>
+<p>So the fix took A's Normal cost from +6.5 % to about +3.8 %. Low is cheaper than today, as predicted: far land costs less than sky.
+High is inside the noise. Draw calls are within ±1 of main on Normal and above; Low has 8 fewer.</p>
+<p><b>Where the GPU time goes (share lost when one layer is hidden), option A build:</b></p>
+<table>
+<tr><th>Layer</th><th>Low</th><th>Normal</th><th>High</th></tr>
+<tr><td>Near terrain chunks</td><td>28–38 %</td><td>49–57 %</td><td>48–56 %</td></tr>
+<tr><td>Ground cover (grass)</td><td>10–11 %</td><td>6–8 %</td><td>14–15 %</td></tr>
+<tr><td>Props (rocks, bushes, logs, signs)</td><td>10–11 %</td><td>4–5 %</td><td>8–10 %</td></tr>
+<tr><td>3D trees</td><td>2–3 %</td><td>0–1 %</td><td>2 %</td></tr>
+<tr><td>Tree billboards</td><td>about 0 %</td><td>about 0–2 %</td><td>about 0–2 %</td></tr>
+<tr><td>Far ring</td><td>about 0 %</td><td>about 2 %</td><td>about 0–1 %</td></tr>
+</table>
+<p>(Near and vista views; the sky view is left out because it is mostly sky.) The headline: <b>trees are cheap</b> (3D and billboards
+together under about 5 % on every tier), and <b>the near terrain is half the GPU frame</b> on Normal and High. So better billboards or
+impostors can be judged on looks, not cost; and if frame time is to be won back, the lever is the near terrain's shading, not the
+trees. This supports section 3's finding that moving impostors closer would not pay.</p>
+<p><b>The grass cover's discard</b> (the per-pixel cut-out section 2 suspected): not settled. Its share was +4 points higher than
+main's in the near view, +3 in the vista and 6 lower in the sky view, which is inside the noise. Its cost is under about 4 %, if
+any; removing the discard stays a cheap fix, not a big win.</p>
+<p>Raw logs: wip/perf-59/measure-12-15.log, results in wip/perf-59/view-cost-e9bb, lod-split-ab, lod-split-tiers (not in git).</p>
+
 <h2>1. Where today's frame goes (measured)</h2>
 <p>All GPU numbers are <b>active cycles</b>: GPU busy share × clock in MHz, the PERF-40 metric. The M4's GPU changes its
 clock with load (DVFS, dynamic voltage and frequency scaling), so milliseconds mislead. As a conversion, 1 Mcycle per
