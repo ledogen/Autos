@@ -397,6 +397,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const chWear = async () => {
     const ids = wornNow()
     for (const id of ids) A.wearTried[id] = Date.now() + NP.NEED.wearCoolMs
+    A.tl.push('wear visit: ' + ids.map(id => id + ' at ' + Math.round(100 * D.get(id)) + ' % (alert at ' + Math.round(100 * NP.NEED.wearAt[id]) + ' %)').join(', '))   // run 5i fix 6: which part and why
     hk('that a worn part is mended at the auto shop', 'the harness read ' + ids.join(', ') + ' under its alert level; a player reads the toast ("dirty filter", "worn tire") and chooses the shop')
     const c = nearest(window.__poi().list().filter(q => q.type === 'autoShop' && !q.hidden))
     if (!c) return 'no auto shop in the region'
@@ -461,7 +462,7 @@ const PAGE = (seed) => String.raw`(async () => {
     // Z is a TOGGLE and only answers while the tent shows (#camp-row, the 10 Hz poll; hidden under a job card, at a POI). So wait for the
     // tent, arm the hunt only if it is not already on, and if the card did not open take a real pull (brake off, brake on: the rising edge).
     const panel = () => shown('camp-panel'), e0 = window.__day().energyH(), tent = () => document.getElementById('camp-row')?.style.display === 'flex', on = () => document.getElementById('camp-icon')?.classList.contains('on')
-    if (!await cu(tent, 4000)) return 'no tent (camp row hidden)'
+    if (!await cu(tent, 4000)) return 'the camp key was not offered here (the tent icon stayed hidden)'
     if (!on()) key('z', 'KeyZ')
     if (!await park(panel)) { if (on() && !panel()) key('z', 'KeyZ'); return 'parking opened no camp card' }
     await frame('the camp card', 2000)   // run 2 fix 12: the card is framed before "make camp" is clicked, not in the fade
