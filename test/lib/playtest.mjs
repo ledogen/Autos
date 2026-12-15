@@ -184,13 +184,15 @@ export const leavePumpBySeat = S => /use the pump/i.test(S.prompt ?? '') && !wan
 export const progressKey = S => [S.sig, S.dlg?.text, objectiveText(S), S.tut?.phase, S.tut?.stop, (S.strings ?? []).find(x => /^\$\d+\.\d\d$/.test(x.trim())), (S.strings ?? []).find(x => /^[\d.]+\s*km\b/i.test(x.trim()))].join('|')
 /** Run 5 loop guard: the same action (why + input) ≥ `n` times in `windowMs` with the progress key unchanged. `hist` is kept by the caller.
  *  → true when it trips (and the history is cleared, so the stall path gets a fresh count). */
-export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 90000 } = {}) {
+export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 90000, stillMs = 120000 } = {}) {
   const key = `${a.why}|${akey(a)}`, p = progressKey(S)
   hist.push({ key, p, t: now })
   while (hist.length && now - hist[0].t > windowMs) hist.shift()
   const same = hist.filter(h => h.key === key && h.p === p).length
-  const any = hist.filter(h => h.p === p).length   // run 5f: ↑, ↓, Enter in rotation never repeat one action 6×; 3n actions of any kind with no progress is a loop too (3n, not 2n: a list walked row by row can run past 12)
-  if (same >= n || any >= 3 * n) { hist.start = (hist.find(h => h.key === key && h.p === p) ?? hist.find(h => h.p === p)).t; hist.length = 0; return true }   // run 5d fix 6: hist.start = the first repeated action, where the stall began (stuckS counted from the 6th: 21.7 s against about 51 s)
+  // run 5f: ↑, ↓, Enter in rotation, ~20 s a round (a "trying again" wait between), never put 6 of one action inside 90 s: 11 min lost.
+  // So also: actions taken for longer than `stillMs` with the progress key never changing is a loop, whatever the actions are.
+  if (hist.pKey !== p) { hist.pKey = p; hist.pT = now }
+  if (same >= n || now - hist.pT > stillMs) { hist.start = same >= n ? hist.find(h => h.key === key && h.p === p).t : hist.pT; hist.pKey = null; hist.length = 0; return true }   // run 5d fix 6: hist.start = the first repeated action, where the stall began (stuckS counted from the 6th: 21.7 s against about 51 s)
   return false
 }
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
@@ -376,10 +378,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(!t3, 'run 5 rerun: Enter through a turning card (Katie 1/3 → 2/3) never trips the loop guard') }
   { const shelf = { ...base, prompt: 'park Space to shop', parked: false, strings: ['90 ft Buy peanuts at the gas station'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] } }   // run 5f
     ok(decide(shelf).do === 'park' && decide({ ...shelf, parked: true }).do !== 'park' && decide({ ...shelf, screens: ['svc-screen'] }).do !== 'park', 'run 5f: a shelf card with no shop open and "park … to shop" up parks first; parked or shop open, the keys')
-    const h = []; let at = -1; const rot = ['↑', '↓', 'Enter']
-    for (let i = 0; i < 30; i++) if (loopTrips(h, { do: 'key', label: rot[i % 3], why: 'the card asks for this' }, shelf, i * 1200) && at < 0) at = i
-    ok(at === 17, 'run 5f: ↑ ↓ Enter in rotation with no progress trips the guard on the 18th action: ' + at)
-    const h2 = []; let t2 = false; for (let i = 0; i < 30; i++) t2 ||= loopTrips(h2, { do: 'key', label: rot[i % 3], why: 'x' }, { ...shelf, dlg: { ...shelf.dlg, text: 'line ' + i } }, i * 1200)
+    const h = []; let at = -1; const rot = ['↑', '↓', 'Enter'], tAt = i => Math.floor(i / 3) * 20000 + (i % 3) * 1200   // the run's own spacing: 3 keys, then ~17 s
+    for (let i = 0; i < 30; i++) if (loopTrips(h, { do: 'key', label: rot[i % 3], why: 'the card asks for this' }, shelf, tAt(i)) && at < 0) at = i
+    ok(at > 0 && tAt(at) <= 125000 && h.start === 0, 'run 5f: ↑ ↓ Enter at the run\'s spacing with no progress trips within ~2 min, stall dated from the first: ' + at + ' at ' + tAt(at))
+    const h2 = []; let t2 = false; for (let i = 0; i < 30; i++) t2 ||= loopTrips(h2, { do: 'key', label: rot[i % 3], why: 'x' }, { ...shelf, dlg: { ...shelf.dlg, text: 'line ' + i } }, tAt(i))
     ok(!t2, 'run 5f: rotating actions with progress (the card turning) never trip it') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
