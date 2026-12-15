@@ -444,12 +444,12 @@ const PAGE = (seed) => String.raw`(async () => {
     // truck's shoulder is the fallback. The site is graded as the camp's own prompt grades it (camp.js evaluate), as the tutorial's hunt does.
     let site = null
     { const C = window.__campSys(), R = road(), p = vs.position
-      let ns = 0   // run 5d fix 5: ~8000 samples in one go froze a frame 3.65 s; every 20 a timer turn lets the page draw
-      for (let r = 0; r <= 600 && !site; r += 12) for (let a = 0; a < 6.28 && !site; a += r ? 12 / r : 7) {
-        if (++ns % 20 === 0) await wait(16)
+      let ns = 0, best = -1, found = 0   // run 5g fix 10: the best vibe of the first 6 flat sites, not the first one (camps at 24, 8 and 31 %)
+      for (let r = 0; r <= 600 && found < 6; r += 12) for (let a = 0; a < 6.28 && found < 6; a += r ? 12 / r : 7) {
+        if (++ns % 20 === 0) await wait(16)   // run 5d fix 5: ~8000 samples in one go froze a frame 3.65 s; every 20 a timer turn lets the page draw
         const q = R.queryNearest(p.x + r * Math.cos(a), p.z + r * Math.sin(a), 30); if (!q?.point) continue
         const g = C.evaluate(q.point.x, q.point.z)
-        if (g.inZone && g.withinTether && g.flat && g.pad) site = q
+        if (g.inZone && g.withinTether && g.flat && g.pad) { found++; if (g.vibe > best) { best = g.vibe; site = q } }
       } }
     const sp = site ?? nr
     hk(site ? 'where a flat campsite is' : 'a spot to sleep', site ? 'the vibe bar grades only the spot the truck is on; the harness searched 600 m of road for a flat site (the camp card)' : 'the truck is seated 9 m off the nearest road; no camp near, the camp hunt is not driven')
@@ -463,7 +463,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (!await park(panel)) { if (on() && !panel()) key('z', 'KeyZ'); return 'parking opened no camp card' }
     await frame('the camp card', 2000)   // run 2 fix 12: the card is framed before "make camp" is clicked, not in the fade
     const make = document.getElementById('cp-make')
-    if (site && make && make.checkVisibility()) { make.click(); await wait(500) }   // the camp itself: the card turns to its home face (sleep, break camp)
+    if (site && make && make.checkVisibility()) { make.click(); await wait(500); await frame('the camp made', 1500) }   // run 5g fix 10: the made camp is on film   // the camp itself: the card turns to its home face (sleep, break camp)
     else if (document.getElementById('cp-title').textContent === 'camp') { document.getElementById('cp-truck')?.click(); await wait(300) }
     if (!document.getElementById('cp-sleep') || document.getElementById('cp-sleep').style.display === 'none') return 'no sleep button (the card reads: ' + document.getElementById('cp-title').textContent + ')'
     // Run 5a fix 7: a click while the midnight day card is up does nothing ("sleep did not restore energy", the camp broken): wait for its fade, and for the camp fade, then click.
@@ -490,7 +490,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (window.__mission?.().state === 'done' && vis('mp-accept')) { await heldFrame('the result card', 2000); await resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
     // FEAT-400: the harness reads the meal clock and the energy as numbers; a player has only what the HUD says
     const said = document.body.innerText
-    if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 1 h left); the screen named no hunger')
+    if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 2 h left); the screen named no hunger')
     if (kind === 'sleep' && !/sleepy|tired|exhausted/i.test(said)) hk('that sleep was due', 'the harness read the energy (3 h or less); the screen named no tiredness')
     let why = null
     const pose = A.job && kind !== 'eat' ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
