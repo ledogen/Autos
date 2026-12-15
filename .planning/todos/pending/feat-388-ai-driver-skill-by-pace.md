@@ -11,10 +11,10 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Touge S (≤ 0.652 × par) not reached. land/feat-388-s (f388i): the manual shifts by the tach, manual 0.676 → 0.664 (A), auto 0.681
-  unchanged (the change is manual-only), 0 trouble; presets identical to main by construction (tachW 0 below band 0.5).
-- Next leak: the automatic (0.681) is now the slower box. Its full throttle runs at 0.52 of the plan-limit model's accel (the
-  manual 0.69); look at the box's shifts and the converter at WOT before the driver. Manual: braking 32 s, part throttle 21 s.
+- Touge S (≤ 0.652 × par) not reached: manual 0.664 (A), auto 0.681 (A), 0 trouble.
+- The automatic's WOT gap (0.52 of the plan-limit model) is the box's, not the driver's (f388j, Log 2026-12-14): an owner call on
+  the 4R44E model (kickdown projection, load read from a traction-capped pedal, no converter lockup) before more auto driver work.
+- The 24 % hairpin crawl was autoplay's job route (2D 25 m map line), fixed in test/autoplay.mjs; re-read in the next FEAT-400 run.
 - Drunk off-deck around 30 s is its character (DEC-708).
 
 ## Summary
@@ -142,3 +142,10 @@ Owner rulings (DEC-681):
   read the tach (road rpm × measured drive-wheel slip, held through a shift), for band > 0.5 drivers (touge). Touge manual 0.676 → 0.664 (A),
   auto 0.681 unchanged, trouble 0; presets byte-identical. 5 gates, smoke PASS, pad OK; 8002 rebuilt. NEXT: the automatic (its WOT accel
   is 0.52 of the plan's; WOT shifts + converter), then the 24 % hairpin throttle repro above.
+- 2026-12-14 (f388j, land/feat-388-climb): the 24 % hairpin crawl was the HARNESS. autoplay drove a job on the mission's map line
+  (mission.js samplePoly: x, z every 25 m, no y), so every grade read 0 (cap = pace's 0.64) and the R 19.5 m hairpin's 25 m chords cut
+  the inside. Now it drives mi.segments every 4 m with deck heights. Repro `drive-ai-soak --seed=3260616168 --from=-1010.6,-446.9,2.4,-7.7
+  --params=<capture> --pacex=1.3 --job=map|deck`: map 0.64, off the road, rejoin fails, 103 s / 0.4 km; deck 0.95 up 25 %, on deck, 45 s.
+  Auto WOT gap = the box's: 1→2 at ~4060 coupled (load from the traction-capped 0.75 pedal), then 2→1 kickdown refused by the 4 s
+  projection (29 % of WOT in 2nd where 1st is in band), converter SR 0.86 forever (14 %). Lookahead 1 s tried: 0.54 → 0.46. src unchanged.
+

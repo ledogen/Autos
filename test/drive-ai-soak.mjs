@@ -29,7 +29,7 @@
 // was 2.86 / 2.92 before the default got the lane fixes, when the near-hairpin junction ran ~3 m wide at full lock).
 
 import * as THREE from 'three'
-import { mkdirSync, appendFileSync } from 'node:fs'
+import { mkdirSync, appendFileSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -92,8 +92,28 @@ function planLimit (rec, tr, parT, curve = null, key = 'planLim') {
 }
 const clamp01 = (f) => f < 0 ? 0 : f > 1 ? 1 : f
 const AT = arg('at', PROFILES ? '296,-101' : null)?.split(',').map(Number)   // --at=x,z: off-deck seconds within 30 m of it (BUG-323's junction)
-const PROF = arg('skill') || arg('pace') ? { skill: +arg('skill', 1), pace: +arg('pace', 0.4) } : null   // --skill=0.3 --pace=0.9: one driver (FEAT-388)
+const PROF = arg('skill') || arg('pace') ? { skill: +arg('skill', 1), pace: +arg('pace', 0.4) } : null
+  ?? (arg('pacex') ? {   // --pacex=1.3: test/autoplay.mjs's baseline driver, the default's budgets × 1.3 (corner and brake × 1.3²)
+     vMax: 24 * +arg('pacex'), kLat: 0.42 * arg('pacex') ** 2, kBrake: 0.38 * arg('pacex') ** 2 } : null)   // --skill=0.3 --pace=0.9: one driver (FEAT-388)
 const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447, 220671609] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
+// --from=x,z,dx,dz: the route starts at the network point nearest (x, z), heading (dx, dz) (a repro at a place: FEAT-388's
+// 24 % hairpin is --seed=3260616168 --from=-1010.6,-446.9,2.4,-7.7). --params=<capture.json>: the truck as the capture had it.
+const FROM = arg('from', null)?.split(',').map(Number), PARAMS = arg('params', null)
+// --job=map|deck (with --from): drive a one-edge route made from the network route the way test/autoplay.mjs drives a board job.
+// map: the mission's map line as autoplay took it before FEAT-388 f388j (src/mission.js samplePoly: x, z every 25 m, no height,
+// so every grade reads 0 and a tight hairpin is a polygon); deck: what autoplay drives now (every 4 m, heights off the deck).
+const JOB = arg('job', null)
+function jobRoute (net, road) {
+  while (net.path.at(-1).s < KM * 1000 + 300 && net.extend()) { /* grow */ }
+  const P = net.path, i0 = P.reduce((b, q, i) => Math.hypot(q.x - FROM[0], q.z - FROM[1]) < Math.hypot(P[b].x - FROM[0], P[b].z - FROM[1]) ? i : b, 0)
+  const step = JOB === 'map' ? 25 : 4, pts = []
+  for (let s = P[i0].s, j = i0; j < P.length - 1; s += step) {
+    while (j < P.length - 1 && P[j + 1].s < s) j++
+    const a = P[j], b = P[Math.min(j + 1, P.length - 1)], t = b.s > a.s ? clamp01((s - a.s) / (b.s - a.s)) : 0, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
+    pts.push(JOB === 'map' ? { x, y: 0, z } : { x, y: road.sampleRoadTopY(x, z) ?? 0, z })
+  }
+  return makeRoute([{ points: pts }], () => 0.5, { x: pts[0].x, z: pts[0].z, dir: { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z } })
+}
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
 const band = g => BANDS.findIndex(b => Math.abs(g) < b)
 
@@ -118,7 +138,7 @@ const pedStr = (rs) => {
 const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
 
 async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {}) {
-  const P = { ...RANGER_PARAMS, clutchAssist: assist }
+  const P = { ...RANGER_PARAMS, ...(PARAMS && JSON.parse(readFileSync(PARAMS, 'utf8')).world.params), clutchAssist: assist }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]; P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
   let s = seed >>> 0
   const rng = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32)
@@ -130,7 +150,8 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const keep = (x, z) => Math.hypot(x, z) < RADIUS - 150
   const clutch = makeClutchAssist()
   const deck = deckOf(w.road, P.roadHalfWidth ?? 5)   // BUG-323: the real deck, junction pads included (the off-deck test)
-  const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
+  let route = makeRoute(() => w.road._network.values(), rng, FROM ? { x: FROM[0], z: FROM[1], dir: { x: FROM[2], z: FROM[3] } } : { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
+  if (JOB && FROM) route = jobRoute(route, w.road)
   const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
   const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
   const seat = (i) => {
@@ -265,7 +286,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
       st.t += DT
       if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT, c.state === 'drive' && ap.dbg?.vC > 0 ? ap.dbg.vC : v, grade, v, c.brake > 0.05 ? 0 : c.throttle < 0.05 ? 1 : c.throttle < 0.95 ? 2 : 3, c.brake <= 0.05 ? -1 : c.steerLimit > 0 && Math.abs(c.steer) >= 0.95 * c.steerLimit ? 2 : (ap.dbg?.ff ?? 0) >= c.brake - 0.01 ? 0 : 1, c.brake, ap.dbg?.thrBy ?? -1, ap.dbg?.lat ?? 0, Math.abs(ap.dbg?.thR ?? 0)])
       const q = path[i], L = st.legs.at(-1)
-      if (q.e) {
+      if (q.e && !JOB) {   // a --job route's one edge is no network edge: no par
         const A = arcOf(q.e), s = A[q.ei], end = (e, ed) => ed === 0 ? arcOf(e).at(-1) : 0
         if (!L || L.e !== q.e || L.ed !== q.ed) {
           if (L) L.s1 = end(L.e, L.ed)
