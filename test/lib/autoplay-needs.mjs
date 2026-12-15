@@ -198,7 +198,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     s.samples === 10 && s.hungryH === 2.5 && s.minFuelGal === 7 && s.minEnergyH === 3 && s.money.end === 11 && s.money.start === 21.5 && s.refuels.n === 1 && s.refuels.gal === 10 && s.refuels.$ === 30 &&
     s.meals.n === 1 && s.meals.uses.burger === 1 && s.sleeps.hours === 8 && s.sleeps.energyGainedH === 12 && s.purchases.spend === 7 &&
     s.chores.eat.ok === 1 && s.chores.fuel.why['no pump'] === 1 && s.blockedPolls.eat === 1 &&
-    ['refuel', 'ate', 'slept', 'purchase', 'eat', 'fuelFailed'].every(k => ev.some(e => e.kind === k)) && ev.length === 6
+    ['refuel', 'ate', 'slept', 'purchase', 'eat', 'fuelFailed'].every(k => ev.some(e => e.kind === k)) && ev.length === 7
   // run 5b fix 4: a worn part sends the truck to the shop between jobs only, with money, benched or tried-lately parts left alone
   const cond = { oil: 0.9, airFilter: 0.45, tireFL: 0.5, tireRR: 0.3 }, w1 = wornParts(cond, {}, 0), w2 = wornParts(cond, { airFilter: 600000 }, 1000)
   const okWear = w1.join() === 'airFilter,tireRR' && w2.join() === 'tireRR' && wornParts(cond, { airFilter: 500, tireRR: 500 }, 1000).join() === 'airFilter,tireRR' &&
