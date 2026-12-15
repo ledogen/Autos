@@ -1435,7 +1435,7 @@ async function world (seed, seconds) {
       status.hung++; failed++
       if (client && /CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
       writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), capture: null })
-      if (PLAYTEST) pt.tl.line({ ev: 'harness', why: `the harness crashed (${e.message.slice(0, 160)}) and restarted the game: not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
+      if (PLAYTEST) pt.tl.line({ ev: 'harness', why: `the recording stopped here (the machine or the browser went away: ${e.message.slice(0, 160)}): not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
     try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
