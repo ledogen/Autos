@@ -101,6 +101,10 @@ export function seatOn (poly, aheadM = 10, lookM = 8) {
   return { x: A.x, z: A.z, h: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }
 }
 
+/** Run 5g fix 15 (5h fix 7): the fast preset's job (the FASTN-th courier) must be a plain one (rank-time scale 1): an IMPATIENT job (lines 10 % tighter) got C twice and no B/A/S courier is on film.
+ *  → the pick itself, or the best plain courier among `cands` ({ ts: thresholdScale }), or null (none: this board does not host the fast job). */
+export const plainForFast = (pick, cands, nTaken, fastN, th = JOB, took = new Set()) => !pick || !fastPick(pick.family, nTaken, fastN).fast || (pick.ts ?? 1) === 1 ? pick : pickJob(cands.filter(c => (c.ts ?? 1) === 1), th, took)
+
 // ── self-check ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.mjs') && import.meta.url.endsWith('autoplay-jobs.mjs')) {
   const c = (o) => ({ idx: 0, id: 'a', family: 'delivery', fetch: false, km: 2, payBase: 10, payMax: 14, parS: 120, ...o })
@@ -117,6 +121,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   R.take({ t: 1, id: 'j1', km: 2, parS: 120, payBase: 10 }); R.take({ t: 2, id: 'j2', km: 1, parS: 60, payBase: 8 }); R.take({ t: 3, id: 'j3', km: 3, parS: 200, payBase: 20 })
   R.done({ t: 4, id: 'j1', grade: 'A', elapsedS: 100, parS: 120, payout: 11, tip: 1, points: 5 }); R.fail({ t: 5, id: 'j2', why: 'expired' }); R.fail({ t: 6, id: null, why: 'no card' })
   const s = R.summary()
+  const fc = [c({ id: 'imp', ts: 0.9, payBase: 20 }), c({ id: 'plain', payBase: 5 })]
+  const okPlain = plainForFast(fc[0], fc, 2, 3)?.id === 'plain' && plainForFast(fc[0], fc, 0, 3)?.id === 'imp' && plainForFast(fc[0], [fc[0]], 2, 3) === null && plainForFast(fc[1], fc, 2, 3)?.id === 'plain'   // run 5g fix 15: only the fast slot swaps
   const R2 = createJobsRec(); R2.take({ t: 1, id: 'x', family: 'fragile', km: 1 }); R2.take({ t: 1, id: 'y', family: 'delivery', km: 1 }); R2.done({ t: 2, id: 'x', grade: 'S' }); R2.done({ t: 2, id: 'y', grade: 'C' })
   const s2 = R2.summary(), okGrades = s2.fragileGrades.S === 1 && s2.grades.C === 1 && s2.grades.S === undefined   // run 5g fix 22
   const tk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 }), c({ id: 'dm', family: 'demolition', payBase: 6 })], JOB, new Set(['fragile']))
@@ -135,6 +141,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const okEnd = jobEndWhy(run) === undefined && /cargo destroyed/.test(jobEndWhy({ ...run, mission: { failed: true } })) && jobEndWhy({ ...run, state: 'done', result: {} }) === null && jobEndWhy({ ...run, state: 'done', result: { expired: true } }) === 'expired' && jobEndWhy({ ...run, towed: true }) === 'towed' && jobEndWhy({ ...run, ageMs: 26 * 60000 }) !== undefined
   const poly = [{ x: 0, z: 0 }, { x: 0, z: -3 }, { x: 0, z: -12 }, { x: 0, z: -30 }, { x: 20, z: -30 }], sp = seatOn(poly)
   const okSeat = sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
-  if (!(okFast && okEnd && okSeat && okGrades)) { console.log('FAIL', { okFast, okEnd, okSeat, okGrades }); process.exit(1) }
+  if (!(okFast && okEnd && okSeat && okGrades && okPlain)) { console.log('FAIL', { okFast, okEnd, okSeat, okGrades, okPlain }); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
