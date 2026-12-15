@@ -487,7 +487,13 @@ const PAGE = (seed) => String.raw`(async () => {
     const money0 = econ.money
     acc.click()
     if (!await cu(() => m.isOnJob(), 3000)) { await closeCards(); return { why: 'accept did not start the job' } }
-    const mi = m.mission, poly = (m.markers()?.poly ?? mi.poly ?? []).map(p => ({ x: p.x, y: p.y ?? 0, z: p.z }))
+    // FEAT-388 (f388j): the map line (src/mission.js samplePoly) is x, z every 25 m with no height. Driven as it was, every climb
+    // read flat to the driver (the climb rule never lifted the pace's 0.64 cap: first gear at the converter's stall, 13 km/h up
+    // 24 %) and a 19.5 m hairpin was a polygon whose chords cut off the inside of the deck. So: the priced route itself, each
+    // segment's centreline every 4 m, heights off the deck (the surface the truck drives); the map line only if it has none.
+    const mi = m.mission, rs = road(), top = p => ({ x: p.x, y: rs.sampleRoadTopY(p.x, p.z) ?? 0, z: p.z })
+    const dense = (mi.segments ?? []).flatMap(g => { const n = Math.max(1, Math.ceil(Math.abs(g.s1 - g.s0) / 4)); return Array.from({ length: n + 1 }, (_, j) => top(g.centerline.pointAt(g.s0 + (g.s1 - g.s0) * j / n))) })
+    const poly = dense.length >= 2 ? dense : (m.markers()?.poly ?? mi.poly ?? []).map(top)
     if (poly.length < 2) return { why: 'the job has no route line', took: pick }
     { const fp = JB.fastPick(pick.family, A.nTaken ?? 0, FASTN); A.nTaken = fp.n; A.fast = !!FAST && fp.fast }   // run 2 fix 15: this one job is driven by the --fastjob preset
     A.job = { id: pick.id, dueH: mi.dueH ?? null, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
