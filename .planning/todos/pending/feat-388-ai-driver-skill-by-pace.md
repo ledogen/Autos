@@ -149,3 +149,4 @@ Owner rulings (DEC-681):
   Auto WOT gap = the box's: 1→2 at ~4060 coupled (load from the traction-capped 0.75 pedal), then 2→1 kickdown refused by the 4 s
   projection (29 % of WOT in 2nd where 1st is in band), converter SR 0.86 forever (14 %). Lookahead 1 s tried: 0.54 → 0.46. src unchanged.
 
+- 2026-12-15: **LANDED the climb fix** (land/feat-388-climb 002c8da8 merged on main): autoplay drives board jobs on the priced route (4 m, real road heights) instead of the 25 m height-less map line; drive-ai-soak gains --from/--params/--job/--pacex. Gates 3/3 green, smoke PASS, pad OK, 8002 rebuilt. Proven in the PC's run 5c (0 hairpin reseats, 186 s under 20 km/h vs 545). The automatic's 0.52 gap is the 4R44E model: owed card feat388-auto-box.
