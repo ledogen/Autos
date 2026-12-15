@@ -313,6 +313,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5j item 9: the tutorial return waits 3 s for the tent row, the free-roam tick takes it on', has(/DISARM_WAIT_MS = 3000/) && has(/Date\.now\(\) - t0d < DISARM_WAIT_MS/)],
     ['5j item 11: the polls after a seat are tallied apart from driving', has(/postSeat: Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < \$\{SEAT_PERF_MS\}/) && has(/const T0 = p\.postSeat \? seatTot : perfTot/) && has(/postSeat: \{ note:/)],
     ['5j item 12: an offer the rule does not take is remembered and its giver is not seated at again', has(/if \(!JB\.ruleOk\(cd\)\) ruleSkipped\.add\(cd\.id\)/) && has(/!ruleSkipped\.has\(o\.id\)\)\) \}/)],
+    ['5j: the stray camp hunt is switched off whether or not the map was opened', has(/if \(!PT \|\| A\.mode !== 'drive' \|\| n % 10 !== 1\) return/)],
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'

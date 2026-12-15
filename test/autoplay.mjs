@@ -518,7 +518,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // Run 5d fix 4: Z (the camp hunt) left armed by the tutorial's skip is switched off by the icon's own state at any free-roam poll where the tent row shows
   // (Z is ignored while the row is hidden, so it is retried, never waited for in one window). Only while driving: a chore that arms it owns it.
   const strayHunt = n => {
-    if (!PT || !A.mapDone || A.mode !== 'drive' || n % 10 !== 1) return
+    if (!PT || A.mode !== 'drive' || n % 10 !== 1) return   // run 5j: not gated on the map (mapOnce needs the AI on with no job: a parked truck waiting for a board never opened it, and the hunt stayed armed)
     if (NP && NP.strayHunt({ row: document.getElementById('camp-row')?.style.display === 'flex', on: !!document.getElementById('camp-icon')?.classList.contains('on'), panel: shown('camp-panel') })) key('z', 'KeyZ')
   }
   const needsTick = (n) => {
