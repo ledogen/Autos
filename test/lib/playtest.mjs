@@ -117,7 +117,10 @@ export function decide (S, tried = new Set()) {
   if (d && S.quest) c.push({ do: 'assist', what: 'quest' })   // "park next to it": the marked thing first
   { const left = objectiveLeftM(S.strings)   // "park" with the objective still a distance away: drive the line to its end first (a player rolls on)
     if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
-  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
+  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })
+  // run 5f: Katie's shelf card ("↑ ↓ to the row, Enter to open it") came up with the truck still rolling in, "park Space to shop" on the HUD
+  // and no shop open: ↑ ↓ Enter had nothing to act on, 11 min. A card's menu keys with no screen up and a park prompt in reach: park first.
+  if (!S.parked && /\bpark\b/i.test(S.prompt ?? '') && !(S.screens?.length) && /[↑↓]|\benter\b|\bshelf\b|\bcart\b/i.test(text)) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
   const invUp = S.screens?.includes('inv-screen')
   const late = []   // run 5e fix 1: a ring that is only a display highlight (a part on the condition screen) waits behind the key the card names
   const namesKey = !!d && keyPlan(text, d.keys ?? []).some(k => k.key)
@@ -186,7 +189,8 @@ export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 900
   hist.push({ key, p, t: now })
   while (hist.length && now - hist[0].t > windowMs) hist.shift()
   const same = hist.filter(h => h.key === key && h.p === p).length
-  if (same >= n) { hist.start = hist.find(h => h.key === key && h.p === p).t; hist.length = 0; return true }   // run 5d fix 6: hist.start = the first repeated action, where the stall began (stuckS counted from the 6th: 21.7 s against about 51 s)
+  const any = hist.filter(h => h.p === p).length   // run 5f: ↑, ↓, Enter in rotation never repeat one action 6×; 3n actions of any kind with no progress is a loop too (3n, not 2n: a list walked row by row can run past 12)
+  if (same >= n || any >= 3 * n) { hist.start = (hist.find(h => h.key === key && h.p === p) ?? hist.find(h => h.p === p)).t; hist.length = 0; return true }   // run 5d fix 6: hist.start = the first repeated action, where the stall began (stuckS counted from the 6th: 21.7 s against about 51 s)
   return false
 }
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
@@ -370,6 +374,13 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(!t2, 'run 5: progress between passes never trips it')
     const h3 = []; let t3 = false; for (let i = 0; i < 12; i++) t3 ||= loopTrips(h3, { do: 'key', label: 'Enter', why: 'the card says press any key' }, { ...base, dlg: { text: `Katie line ${i}` } }, i * 700)
     ok(!t3, 'run 5 rerun: Enter through a turning card (Katie 1/3 → 2/3) never trips the loop guard') }
+  { const shelf = { ...base, prompt: 'park Space to shop', parked: false, strings: ['90 ft Buy peanuts at the gas station'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] } }   // run 5f
+    ok(decide(shelf).do === 'park' && decide({ ...shelf, parked: true }).do !== 'park' && decide({ ...shelf, screens: ['svc-screen'] }).do !== 'park', 'run 5f: a shelf card with no shop open and "park … to shop" up parks first; parked or shop open, the keys')
+    const h = []; let at = -1; const rot = ['↑', '↓', 'Enter']
+    for (let i = 0; i < 30; i++) if (loopTrips(h, { do: 'key', label: rot[i % 3], why: 'the card asks for this' }, shelf, i * 1200) && at < 0) at = i
+    ok(at === 17, 'run 5f: ↑ ↓ Enter in rotation with no progress trips the guard on the 18th action: ' + at)
+    const h2 = []; let t2 = false; for (let i = 0; i < 30; i++) t2 ||= loopTrips(h2, { do: 'key', label: rot[i % 3], why: 'x' }, { ...shelf, dlg: { ...shelf.dlg, text: 'line ' + i } }, i * 1200)
+    ok(!t2, 'run 5f: rotating actions with progress (the card turning) never trip it') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
