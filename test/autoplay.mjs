@@ -541,8 +541,9 @@ const PAGE = (seed) => String.raw`(async () => {
   let jobAfter = 0
   const vis = id => !!document.getElementById(id)?.checkVisibility()
   const MS = () => window.__mission()
+  const ruleSkipped = new Set()   // run 5j item 12: offer ids the rule read and does not take (a fetch, a long haul): a giver whose offers are all these is not seated at again
   const givers = () => { const b = window.__cargo().board, now = window.__day().clockH()
-    return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && b.offers(q.id, now).some(o => JB.JOB.families.includes(b.spec(o)?.family))) }
+    return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && b.offers(q.id, now).some(o => JB.JOB.families.includes(b.spec(o)?.family) && !ruleSkipped.has(o.id))) }
   const card = () => { const m = MS(), mi = m.mission, sp = m.offer && window.__cargo().board.spec(m.offer), t = document.getElementById('mp-body').textContent
     const pay = /Pays\s*\$([\d,.]+)\s*[–-]\s*\$([\d,.]+)/.exec(t), num = x => +x.replace(/,/g, '')
     return { id: m.offer?.id, family: sp?.family, passenger: !!sp?.passenger, ts: sp?.thresholdScale ?? 1, noDeed: sp?.deeds === 'none', fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
@@ -559,7 +560,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (!vis('mp-accept') || m.state !== 'offer') { await closeCards(); return { why: 'no offers card at ' + q.type } }
     const cands = [], n = m.offers.length
     for (let i = 0; i < n && m.state === 'offer'; i++) {
-      const cd = card(); cands.push(cd)
+      const cd = card(); cands.push(cd); if (!JB.ruleOk(cd)) ruleSkipped.add(cd.id)
       if (PT && cd.id != null && !framedOffers.has(cd.id)) {   // run 5g fix 9: every offer card is framed once (the demolition and payroll offers went unseen), and one modifier's "+" is opened on film (what a hover does: .nav-rest)
         framedOffers.add(cd.id); await frame('an offer: ' + (cd.family ?? '?') + ' ' + cd.km.toFixed(1) + ' km', 500, 900)
         // run 5j item 8: the opened text must show: a style rule opens every NEW modifier's detail (a class on the node did not survive the card's redraw: a ring and no text), once per trait

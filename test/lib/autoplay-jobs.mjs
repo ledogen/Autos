@@ -24,8 +24,10 @@ export const JOB = {
  */
 /** Run 5b fix 3: the kind of an offer the readers count: a passenger ride is its own kind inside the delivery family. */
 export const jobKind = c => c.passenger ? 'passenger' : c.family
+/** Run 5j item 12: does the rule take this offer at all (family, no fetch, inside the km band)? An offer it does not take is remembered, so its giver is not seated at again. */
+export const ruleOk = (c, th = JOB) => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm
 export function pickJob (cands, th = JOB, taken = new Set()) {
-  const all = cands.filter(c => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm)
+  const all = cands.filter(c => ruleOk(c, th))
   const deeds = all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
   const fresh = deeds.filter(c => th.variety.includes(jobKind(c)) && !taken.has(jobKind(c)))   // run 2 fix 9
   const ok = fresh.length ? fresh : deeds
@@ -141,6 +143,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const okEnd = jobEndWhy(run) === undefined && /cargo destroyed/.test(jobEndWhy({ ...run, mission: { failed: true } })) && jobEndWhy({ ...run, state: 'done', result: {} }) === null && jobEndWhy({ ...run, state: 'done', result: { expired: true } }) === 'expired' && jobEndWhy({ ...run, towed: true }) === 'towed' && jobEndWhy({ ...run, ageMs: 26 * 60000 }) !== undefined
   const poly = [{ x: 0, z: 0 }, { x: 0, z: -3 }, { x: 0, z: -12 }, { x: 0, z: -30 }, { x: 20, z: -30 }], sp = seatOn(poly)
   const okSeat = sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
-  if (!(okFast && okEnd && okSeat && okGrades && okPlain)) { console.log('FAIL', { okFast, okEnd, okSeat, okGrades, okPlain }); process.exit(1) }
+  const okRule = ruleOk(c()) && !ruleOk(c({ fetch: true })) && !ruleOk(c({ km: 12 })) && !ruleOk(c({ family: 'freight' })) && pickJob([c({ fetch: true })]) === null   // run 5j item 12
+  if (!(okFast && okEnd && okSeat && okGrades && okPlain && okRule)) { console.log('FAIL', { okFast, okEnd, okSeat, okGrades, okPlain, okRule }); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
