@@ -547,7 +547,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const pay = /Pays\s*\$([\d,.]+)\s*[–-]\s*\$([\d,.]+)/.exec(t), num = x => +x.replace(/,/g, '')
     return { id: m.offer?.id, family: sp?.family, passenger: !!sp?.passenger, ts: sp?.thresholdScale ?? 1, noDeed: sp?.deeds === 'none', fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
   const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
-  const framedOffers = new Set(), tookFam = new Set(), seenGivers = new Set(), skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
+  const modSeen = new Set(), framedOffers = new Set(), tookFam = new Set(), seenGivers = new Set(), skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
   const takeJob = async () => {   // → { why, took, dark? }
     { const di = Math.floor((window.__day().clockH() - 5) / 24); if (A.skipDay !== di) { A.skipDay = di; skipGiver.clear() } }   // run 5d fix 3: a new daylight day forgets the givers skipped before it
     const gs = givers(), pg = JB.pickGiver(gs.map(g => ({ id: g.id, d: Math.hypot(g.x - vs.position.x, g.z - vs.position.z) })), skipGiver, Date.now()), q = pg && gs.find(g => g.id === pg.id)
@@ -562,8 +562,13 @@ const PAGE = (seed) => String.raw`(async () => {
       const cd = card(); cands.push(cd)
       if (PT && cd.id != null && !framedOffers.has(cd.id)) {   // run 5g fix 9: every offer card is framed once (the demolition and payroll offers went unseen), and one modifier's "+" is opened on film (what a hover does: .nav-rest)
         framedOffers.add(cd.id); await frame('an offer: ' + (cd.family ?? '?') + ' ' + cd.km.toFixed(1) + ' km', 500, 900)
-        const mx = !A.modOpened && document.querySelector('#mp-body .jc-mod .jc-x[data-expand]')
-        if (mx) { A.modOpened = true; mx.classList.add('nav-rest'); await frame('a modifier opened: ' + mx.textContent.slice(0, 30), 400, 1300); mx.classList.remove('nav-rest') }
+        // run 5j item 8: the opened text must show: a style rule opens every NEW modifier's detail (a class on the node did not survive the card's redraw: a ring and no text), once per trait
+        const mods = [...document.querySelectorAll('#mp-body .jc-mod .jc-x[data-expand]')].filter(x => !modSeen.has(x.textContent))
+        if (mods.length) {
+          mods.forEach(x => modSeen.add(x.textContent))
+          const st = document.createElement('style'); st.textContent = '#mp-body .jc-mod .jc-detail { display: inline-block !important }'; document.head.append(st)
+          try { await frame('a modifier opened: ' + mods.map(x => x.querySelector('.jc-mod-name')?.textContent).join(', '), 400, 1300) } finally { st.remove() }
+        }
       }
       document.getElementById('mp-next').click(); await wait(250)
     }

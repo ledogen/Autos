@@ -275,7 +275,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const pin = [['run 5e: pt.click dispatches a click on an element without .click() (an SVG part on the Vehicle condition screen)', has(/typeof e\.click === 'function'\) e\.click\(\); else e\.dispatchEvent\(new MouseEvent\('click'/)],
     ['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
     ['5g fix 10: the camp is the best vibe of the first 6 flat sites, and the made camp is framed', has(/found < 6/) && has(/if \(g\.vibe > best\) \{ best = g\.vibe; site = q \}/) && has(/frame\('the camp made', 1500\)/)],
-    ['5g fix 9: each offer card framed once, one modifier opened (nav-rest) on film', has(/framedOffers\.add\(cd\.id\)/) && has(/mx\.classList\.add\('nav-rest'\)/) && has(/frame\('a modifier opened: '/)],
+    ['5g fix 9: each offer card framed once, every new modifier opened (a style rule) on film', has(/framedOffers\.add\(cd\.id\)/) && has(/!modSeen\.has\(x\.textContent\)/) && has(/\.jc-detail \{ display: inline-block !important/) && has(/frame\('a modifier opened: '/)],
     ['5g fix 15: the fast job is a plain courier', has(/JB\.plainForFast\(pick, /) && has(/ts: sp\?\.thresholdScale \?\? 1/)],
     ['5g fixes 13, 14, 19: the toast frame waits 300 ms, a frame waits 2.5 s after a seat, a hidden-knowledge frame waits out a typing card', has(/if \(why === 'toast'\) await sleep\(300\)/) && has(/Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < 2500; t \+= 100\) await wait\(100\)/) && has(/i < 8 && S && frameWaits\(S\)/)],
     ['5g fix 18: a key a card named earlier stays named', has(/everNamed\.has\(label\.toLowerCase\(\)\)/) && has(/everNamed\.add\(String\(k\)\.toLowerCase\(\)\)/)],
