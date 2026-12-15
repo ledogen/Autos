@@ -223,9 +223,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   if (lint.length) console.log('LINT: code inside a // comment:', lint.map(x => x[0]).join(' '))
   // run 5a: the in-page fixes cannot run here, so each is pinned in the source: a revert of any one fails this
   const src = readFileSync(new URL('autoplay.mjs', here), 'utf8'), has = r => r.test(src)
-  const halt = /const halt = async \(\) => \{[^\n]*\n[^\n]*\n/.exec(src)?.[0] ?? ''
+  const halt = /const halt = \(\) => HL\.halt\([^\n]*\n/.exec(src)?.[0] ?? ''
   const pin = [['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
-    ['fix 1: halt brakes (Space held), never a teleport', /keydown/.test(halt) && /sp\(\) < 0\.3/.test(halt) && !/__teleport/.test(halt)],
+    ['5c fix 1: halt brakes on the foot brake first (HL.halt: Space only under HAND_MAX), never a teleport; chore / startJob / endJob stop the AI through stopAI', /HL\.halt/.test(halt) && !/__teleport/.test(halt) && has(/const stopAI = async \(\) => \{ await slowAI\(\); AD\.setOn\(false\)/) && !has(/A\.mode = 'chore'; AD\.setOn\(false\)/) && has(/A\.slow\) \{ c\.throttle = 0; c\.brake = 1/)],
+    ['5c fix 2: the job route takes its way from routeFacing, and resume seats a backward truck', has(/dir: rf\.dir/) && has(/if \(rf\.wrong\) \{ await window\.__teleport\(rf\.x, rf\.z, rf\.h\)/)],
     ['fix 7: sleep waits for the midnight card and the camp fade', has(/midnight-card[^\n]*\n[^\n]*await cu\(clear, 8000\)\n\s*document\.getElementById\('cp-sleep'\)\.click\(\)/)],
     ['fix 8: the sleep chore is a try/finally that disarms Z', has(/const chSleep = async \(\) => \{ try \{ return await chSleepIn\(\) \} finally \{[^\n]*key\('z', 'KeyZ'\)/)],
     ['fix 9: the loop guard does not backdate the stall', !has(/121000/) && has(/s > 120 \|\| a\.loop \|\|/) && has(/!asked && !a\.loop\) await pt\.hidden/)],

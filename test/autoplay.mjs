@@ -150,6 +150,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // The baseline driver: the Driving AI's route and input path, its autopilot rebuilt with the default profile's budgets ×
   // PACE. 24 m/s, 0.42 and 0.38 are createAutopilot's own defaults (src/autopilot.js); the profile (good, careful) scales them.
   AD.skill = undefined; AD.disposition = undefined
+  const HL = await import('/test/lib/autoplay-halt.mjs')   // run 5c fixes 1, 2: the stop and the route's heading (pure, self-checked)
   const start0 = AD._start, off0 = AD._off
   AD._start = function () {
     start0.call(this)
@@ -157,10 +158,13 @@ const PAGE = (seed) => String.raw`(async () => {
     const r = road()
     // FEAT-393 stage 3: a taken job is driven along the game's own route for it (the mission's polyline, the one its map line draws),
     // as a one-edge route that ends at the drop; the truck is seated on it facing along it, so the nearest point and the way are not in doubt.
-    if (A.jobPoly) { const q = vs.quaternion; this._route = makeRoute([{ points: A.jobPoly }], () => 0.5, { x: vs.position.x, z: vs.position.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } }) }
+    // Run 5c fix 2: the way is the ROUTE's direction at the nearest point, never the truck's (after a spin the truck's nose built the line backward for 4.6 min).
+    if (A.jobPoly) { const rf = HL.routeFacing(A.jobPoly, vs.position.x, vs.position.z); this._route = makeRoute([{ points: A.jobPoly }], () => 0.5, { x: vs.position.x, z: vs.position.z, dir: rf.dir }) }
     const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
     this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: this._h.flat, ...((A.fast && FAST) || DRIVER || { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
+    // Run 5c fix 1: A.slow = the foot brake with the hands still steering (throttle 0, brake full, handbrake off); chore / halt set it, then switch the AI off.
+    const step0 = this._ap.step; this._ap.step = (v, dt) => { const c = step0(v, dt); if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } return c }
   }
   AD._off = function (why) { A.lastAp = this._ap; A.lastRoute = this._route; off0.call(this, why) }   // keep the driver that gave up (its resume() is the reseat pose) and its route
 
@@ -224,6 +228,8 @@ const PAGE = (seed) => String.raw`(async () => {
   const resume = async () => {
     A.mode = 'seat'
     for (let i = 0; i < 20 && (window.__openMenus?.() ?? []).length; i++) { tidy(); await wait(300) }
+    // Run 5c fix 2: a job's route runs start to drop; a truck facing against it (more than 90 deg) is seated on it nose along, drop 0.
+    if (A.jobPoly) { const rf = HL.routeFacing(A.jobPoly, vs.position.x, vs.position.z, heading()); if (rf.wrong) { await window.__teleport(rf.x, rf.z, rf.h); await wait(1500) } }
     AD.setOn(true)
     if (!AD.on && await nearestRoad()) AD.setOn(true)
     A.mode = 'drive'
@@ -274,9 +280,14 @@ const PAGE = (seed) => String.raw`(async () => {
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
   const seatAt = async q => { hk('where the nearest ' + q.type + ' is, and the drive there', 'the Driving AI has no destination, so the truck is seated at it (travel-free); a player reads the map and drives'); const s = window.__towSeat(q); await window.__teleport(s.x, s.z, s.heading); await wait(1500) }
-  // Run 5a fix 1: stopped by braking, as a player does (the handbrake held until the truck stands), never by a re-seat with the load aboard.
-  const halt = async () => { const sp = () => Math.hypot(vs.velocity.x, vs.velocity.y, vs.velocity.z); const dn = t => document.dispatchEvent(new KeyboardEvent(t, { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
-    dn('keydown'); await until(() => sp() < 0.3, 12000); dn('keyup'); await wait(500) }
+  // Run 5c fix 1 (run 5a's halt held the handbrake at road speed with nobody steering: a 36 m bank, a spin): stop as a driver does, on the foot brake with the
+  // Driving AI still steering (A.slow), the handbrake only under HL.HAND_MAX m/s. slowAI is that first half; halt = it, then the handbrake until the truck stands.
+  const spd = () => Math.hypot(vs.velocity.x, vs.velocity.y, vs.velocity.z)
+  const sKey = t => document.dispatchEvent(new KeyboardEvent(t, { key: 's', code: 'KeyS', bubbles: true, cancelable: true }))
+  const footBrake = on => { const ai = on && AD.on && AD._ap; A.slow = !!ai; if (!ai) sKey(on ? 'keydown' : 'keyup') }   // never left set: a stale A.slow would brake the next drive
+  const slowAI = () => HL.slowStop({ sp: spd, brake: footBrake, until })
+  const halt = () => HL.halt({ sp: spd, brake: footBrake, until, wait, hand: on => document.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true })) })
+  const stopAI = async () => { await slowAI(); AD.setOn(false); await wait(300) }   // the Driving AI off only once the truck is slow
   // Space until the UI that parking opens is up (a teleport seats the brake latched: one press lets go, the next parks).
   const park = async ok => { for (let i = 0; i < 3 && !ok(); i++) { if (vs.parked && i) { await tap(' ', 'Space'); await wait(500) } if (!vs.parked) await tap(' ', 'Space'); if (await cu(ok, 3000)) break } return ok() }
   const pumpOpen = () => (window.__openMenus?.() ?? []).includes('pump')
@@ -462,7 +473,7 @@ const PAGE = (seed) => String.raw`(async () => {
   }
   const resultGo = async () => { const a = document.getElementById('mp-accept'), c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click(); if (!/^continue/i.test(a.textContent)) await frame((c === 'decline' ? 'declined: ' : 'taken: ') + a.textContent.slice(0, 40), 300) }   // run 4 fix 15; run 5b fix 6 (5a fix 11): a choice other than 'continue' is framed AFTER the click, so the readers see what was taken
   const chore = async kind => {
-    const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
+    const t = Date.now(); A.mode = 'chore'; await stopAI()
     if (window.__mission?.().state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); await resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
     // FEAT-400: the harness reads the meal clock and the energy as numbers; a player has only what the HUD says
     const said = document.body.innerText
@@ -563,7 +574,7 @@ const PAGE = (seed) => String.raw`(async () => {
     return { why: null, took: pick }
   }
   const startJob = async () => {
-    const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
+    const t = Date.now(); A.mode = 'chore'; await stopAI()
     let r
     if (NEEDS && foods().reduce((k, f) => k + f.sat, 0) < NP.NEED.stockH / 2 && econ.money >= NP.NEED.minMeal$ * 3) {   // run 2 fix 6: the day's food in one stop, between jobs
       let why; try { why = await buyFood(NP.NEED.stockH) } catch (e) { why = 'threw: ' + e.message }
@@ -578,7 +589,7 @@ const PAGE = (seed) => String.raw`(async () => {
   }
   // A job in hand, once a second: settled (the result card), expired (parked, signed off), gone, or too long (abandoned: two clicks).
   const endJob = async why => {   // why null = delivered
-    const t = Date.now(), j = A.job, m = MS(); A.mode = 'chore'; AD.setOn(false); await wait(300)
+    const t = Date.now(), j = A.job, m = MS(); A.mode = 'chore'; await stopAI()
     try {
       if (!why) { const r = m.result ?? {}; A.jb.push({ k: 'done', fast: A.fast, t, id: j.id, grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? j.parS ?? 0), payout: r.payout ?? 0, tip: r.tip ?? 0, points: r.points ?? 0, money1: +econ.money.toFixed(2) }) }
       else {
