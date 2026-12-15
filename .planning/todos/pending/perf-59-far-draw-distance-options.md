@@ -361,3 +361,4 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 ## Log
 - 2026-12-14: minted from the owner's inbox note.
 - 2026-12-14 (lane p59): research and options written. Probes 1c7db4bf. Nothing built. GPU half unmeasured (BROWSER JOB).
+- 2026-12-15 (lane, stripe): owner's "terrain stripe" (seed 194162654, Normal) = the far ring's 40 m SKIRT bared. terrain-bake.js's material clones dropped `defines` (Material.clone() never copies them), so baked chunks lost FOG_LAND and took the content dissolve over the built edge's last 64 m (152–216 m on Normal; every edge chunk is in the bake window there, half of High's, none of Ultra's). Headless ray-cast with the land present: skirt shows ≤ 0.02 m. Fix: clones keep `live.defines`; terrain-bake-slots now asserts FOG_LAND. Fingerprint identical to main. After-shots: BROWSER JOB.
