@@ -235,6 +235,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['fix 10: the mods row is at depth 2', has(/data-d="2"\]:not\(\.on\)'\)\?\.click\(\); await wait\(500\)/)],
     ['fix 14: service seats on the road', has(/kind === 'service'\) await nearestRoad\(\)/)],
     ['fix 15: the readers\' job line carries no rank', !/delivered it: rank|\$\{j\.grade\}/.test(/const jobWords[^\n]*\n[^\n]*\n/.exec(src)?.[0] ?? 'x')],
+    ['5b fix 6: the result choice is framed after its click', has(/click\(\); if \(!\/\^continue\/i\.test\(a\.textContent\)\) await frame\(/) && !has(/[^t] resultGo\(\); await wait/)],
+    ['5b fix 4: a wear shop visit only through the planner', has(/service: chServiceOrWear \}/) && has(/A\.wearTried\[id\] = Date\.now\(\) \+ NP\.NEED\.wearCoolMs/)],
+    ['5b fix 1: the line end seats at once', has(/seatAtLineEnd\(objectiveLeftM\(S\.strings\)\)\) await seatHere/)],
+    ['5b fix 2: both tutorial returns drain the disarm', has(/await drainDisarm\(\); return skipped/) && has(/await drainDisarm\(\); return 'stuck'/)],
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'

@@ -419,17 +419,17 @@ const PAGE = (seed) => String.raw`(async () => {
   const chSleepIn = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
-    // FEAT-400 fix 6: a flat camp within 250 m of the road is the better bed (the card: "campsites provide more rest than your truck"), the
+    // FEAT-400 fix 6: a flat camp within 600 m of the road (run 5b fix 5: 250 m never found one in three nights) is the better bed (the card: "campsites provide more rest than your truck"), the
     // truck's shoulder is the fallback. The site is graded as the camp's own prompt grades it (camp.js evaluate), as the tutorial's hunt does.
     let site = null
     { const C = window.__campSys(), R = road(), p = vs.position
-      for (let r = 0; r <= 250 && !site; r += 12) for (let a = 0; a < 6.28 && !site; a += r ? 12 / r : 7) {
+      for (let r = 0; r <= 600 && !site; r += 12) for (let a = 0; a < 6.28 && !site; a += r ? 12 / r : 7) {
         const q = R.queryNearest(p.x + r * Math.cos(a), p.z + r * Math.sin(a), 30); if (!q?.point) continue
         const g = C.evaluate(q.point.x, q.point.z)
         if (g.inZone && g.withinTether && g.flat && g.pad) site = q
       } }
     const sp = site ?? nr
-    hk(site ? 'where a flat campsite is' : 'a spot to sleep', site ? 'the vibe bar grades only the spot the truck is on; the harness searched 250 m of road for a flat site (the camp card)' : 'the truck is seated 9 m off the nearest road; no camp near, the camp hunt is not driven')
+    hk(site ? 'where a flat campsite is' : 'a spot to sleep', site ? 'the vibe bar grades only the spot the truck is on; the harness searched 600 m of road for a flat site (the camp card)' : 'the truck is seated 9 m off the nearest road; no camp near, the camp hunt is not driven')
     const t = sp.tangent ?? { x: 0, z: -1 }, l = Math.hypot(t.x, t.z) || 1, off = site ? 0 : 9
     await window.__teleport(sp.point.x + t.z / l * off, sp.point.z - t.x / l * off, Math.atan2(-t.x, -t.z)); await wait(1500)
     // Z is a TOGGLE and only answers while the tent shows (#camp-row, the 10 Hz poll; hidden under a job card, at a POI). So wait for the
@@ -460,10 +460,10 @@ const PAGE = (seed) => String.raw`(async () => {
     await wait(500)
     return null
   }
-  const resultGo = () => { const a = document.getElementById('mp-accept'), c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click() }   // run 4 fix 15
+  const resultGo = async () => { const a = document.getElementById('mp-accept'), c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click(); if (!/^continue/i.test(a.textContent)) await frame((c === 'decline' ? 'declined: ' : 'taken: ') + a.textContent.slice(0, 40), 300) }   // run 4 fix 15; run 5b fix 6 (5a fix 11): a choice other than 'continue' is framed AFTER the click, so the readers see what was taken
   const chore = async kind => {
     const t = Date.now(); A.mode = 'chore'; AD.setOn(false); await wait(300)
-    if (window.__mission?.().state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
+    if (window.__mission?.().state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); await resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
     // FEAT-400: the harness reads the meal clock and the energy as numbers; a player has only what the HUD says
     const said = document.body.innerText
     if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 1 h left); the screen named no hunger')
@@ -590,7 +590,7 @@ const PAGE = (seed) => String.raw`(async () => {
           await cu(() => m.state === 'done', 3000)
         }
       }
-      if (m.state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); resultGo(); await wait(500) }   // 'continue', after its lines drew and a frame (run 2 fix 11)
+      if (m.state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); await resultGo(); await wait(500) }   // 'continue', after its lines drew and a frame (run 2 fix 11)
     } catch (e) { A.jb.push({ k: 'fail', t, id: j.id, why: 'endJob threw: ' + e.message }) }
     A.job = null; A.jobPoly = null; A.fast = false; jobAfter = Date.now() + 5000
     if (vs.parked) await tap(' ', 'Space')
