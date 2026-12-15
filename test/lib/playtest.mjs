@@ -131,10 +131,14 @@ export function decide (S, tried = new Set()) {
   // run 5g: an item's own confirm ("eat") goes FIRST while the bag is open. Selecting the slot brings up eat / drop, which changes the screen
   // signature (button labels joined it in 43624449), so the slot click was forgotten and clicked again, deselecting it: "2" ×10, then the skip.
   if (invUp) for (const b of S.buttons ?? []) if (b.inv && CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
+  // run 5j: once a corner is picked the screen shows its own confirm ("Swap it on — 2h 00m", data-act="pick-do"); the bag's ringed slot "1"
+  // under it was clicked ×10 instead. While picking: the screen's confirm first, and the bag's rings are not targets.
+  if (S.picking) for (const b of S.buttons ?? []) if (b.act === 'pick-do') c.push({ do: 'click', i: b.i, text: b.text })
   const late = []   // run 5e fix 1: a ring that is only a display highlight (a part on the condition screen) waits behind the key the card names
   const namesKey = !!d && keyPlan(text, d.keys ?? []).some(k => k.key)
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
+    if (S.picking && r.inv) continue   // run 5j: the bag under the picking screen
     if (invUp && !r.inv) continue   // run 5b: the inventory is open, so the ringed "inventory" button under it is not the target (clicking it again shut the bag, ten times); the slot and its use button are
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
     else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
@@ -470,6 +474,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide({ ...cond, rings: [{ i: 7, text: 'shelf', disp: false }] }).do === 'click', 'fix 1: a ring that is the target (shelf, slot, row) stays first')
     { const pk = { dlg: { typed: true, waits: true, text: 'Now put your spare on: Tab, then the mounted tire', keys: ['Tab'] }, screens: ['inv-screen', 'dmg-screen'],
         rings: [{ i: 5, text: 'Front left', inv: false }, { i: 6, text: '1', inv: true }], buttons: [{ i: 9, text: 'use', act: 'use', inv: true }] }
+      { const sw = { ...pk, picking: true, rings: [{ i: 2, text: '1', inv: true }, { i: 5, text: 'Front left', on: true }], buttons: [...(pk.buttons ?? []), { i: 7, text: 'Swap it on — 2h 00m', act: 'pick-do' }] }   // run 5j
+        ok(decide(sw).i === 7 && decide({ ...sw, buttons: pk.buttons ?? [] }).i !== 2, 'run 5j: corner picked: the screen\'s "Swap it on" wins, and the bag\'s ringed slot under it is never clicked') }
       ok(decide({ ...pk, picking: true }).i === 5 && decide({ ...pk, picking: false }).i === 9 && decide({ ...pk, picking: true, rings: [{ i: 5, text: 'Front left', disp: true }] }).i === 5, 'run 5g item 0: the picking screen\'s ring beats the bag\'s use') }
     ok(!cardStopsDrive({ typed: false, waits: true, text: 'Forget where you\'re going? Press', keys: [] }) && cardStopsDrive({ typed: false, text: 'Now stop the truck' }) && !cardStopsDrive({ typed: true, waits: true, text: 'Press N to see the job again.', keys: ['N'] }) && cardStopsDrive({ typed: true, waits: true, text: 'Press N and park', keys: ['N'] }), 'fix 5: a card still typing does not stop the drive; a finished non-key card does')
     { const d = { waits: true, typed: true, keys: ['N'], text: 'Press N to see the job again' }, seen = new Set()
