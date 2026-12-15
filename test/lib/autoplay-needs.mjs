@@ -29,8 +29,13 @@ export const NEED = {
   bedM: 250,        // run 2 fix 4: the bed is within this of the truck (the camp search radius); a job's drop nearer than that is finished first
   benchAfter: 2,    // run 3 fix 8: this many failures of one chore in a row bench it...
   benchedMs: 600000, // ...for this long (10 min), then it is tried again
+  wearAt: { oil: 0.5, airFilter: 0.5, tireFL: 0.4, tireFR: 0.4, tireRL: 0.4, tireRR: 0.4 },   // run 5b fix 4: the machine-word wear alerts' levels (src/alerts.js wearLevel / tireWornLevel): at or under it the part has a toast
+  wearCoolMs: 600000, // ...a part's fix is tried once per this (success or not): no repeat loop on a part the shop could not mend
   forceSleepH: 0.3, // ...unless the energy is this low: then the job waits
 }
+
+/** Run 5b fix 4: the worn parts to mend now. cond: { id: 0..1 }, tried: { id: wall ms the part may be tried again } (a part tried lately is left). */
+export const wornParts = (cond, tried = {}, now = 0, th = NEED) => Object.keys(th.wearAt).filter(id => cond[id] != null && cond[id] <= th.wearAt[id] && !((tried[id] ?? 0) > now))
 
 /** Hour of the day, 0 to 24, from the run clock's hours. */
 const hourOf = clockH => ((clockH % 24) + 24) % 24
@@ -61,6 +66,7 @@ export function needPlan (s, th = NEED) {
   if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH) && on('sleep')) return 'sleep'
   if (!s.job && s.sleepFirst && s.energyH < th.fullEnergyH - 1 && on('sleep')) return 'sleep'   // run 5a fix 6: a job did not fit the energy left
   if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th) && on('sleep')) return 'sleep'
+  if (!s.job && s.wear?.length && s.money >= th.minService$ && on('service')) return 'service'   // run 5b fix 4: a wear toast is answered at the auto shop BETWEEN jobs, never mid-job
   if (!s.serviced && on('service') && ((!s.job && s.oil != null && s.oil < th.serviceOil && s.money >= th.minService$) || s.look)) return 'service'   // look (run 3 fix 16): the Power mods tab is opened once REGARDLESS of job and money (the sim fan's best screen was missed)   // look: run 2 fix 20, the shop's Power mods tab is opened once
   return null
 }
@@ -165,6 +171,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     s.meals.n === 1 && s.meals.uses.burger === 1 && s.sleeps.hours === 8 && s.sleeps.energyGainedH === 12 && s.purchases.spend === 5.5 &&
     s.chores.eat.ok === 1 && s.chores.fuel.why['no pump'] === 1 && s.blockedPolls.eat === 1 &&
     ['refuel', 'ate', 'slept', 'purchase', 'eat', 'fuelFailed'].every(k => ev.some(e => e.kind === k)) && ev.length === 6
+  // run 5b fix 4: a worn part sends the truck to the shop between jobs only, with money, benched or tried-lately parts left alone
+  const cond = { oil: 0.9, airFilter: 0.45, tireFL: 0.5, tireRR: 0.3 }, w1 = wornParts(cond, {}, 0), w2 = wornParts(cond, { airFilter: 600000 }, 1000)
+  const okWear = w1.join() === 'airFilter,tireRR' && w2.join() === 'tireRR' && wornParts(cond, { airFilter: 500, tireRR: 500 }, 1000).join() === 'airFilter,tireRR' &&
+    plan({ wear: w1 }) === 'service' && plan({ wear: w1, job: true }) === null && plan({ wear: w1, money: 5 }) === null && plan({ wear: [] }) === null && plan({ wear: w1, benched: ['service'] }) === null && plan({ wear: w1, energyH: 2 }) === 'sleep'
   // pressUntil: a key that only lands on the 3rd press (a poll behind it), one that never lands, one already satisfied
   let presses = 0, up = false
   const fast = () => Promise.resolve()
@@ -228,6 +238,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = !pin.length && okPre && okFit && okFirst && okPk && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okWear && !pin.length && okPre && okFit && okFirst && okPk && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }

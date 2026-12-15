@@ -9,7 +9,7 @@ export const JOB = {
   // TODO(run 3 fix 7): demolition is NOT taken (0 of 11 targets, six minutes of "Wrong way"). Taking it needs the bot to AIM: read the targets'
   // positions (noRing: true, no mark on them), drive to within throwing / ramming range, and face the truck at each one until it breaks.
   families: ['delivery', 'fragile'],
-  variety: ['fragile'],   // a family of these not yet taken is taken first, so the readers see each played once
+  variety: ['fragile', 'passenger'],   // a KIND (jobKind) of these not yet taken is taken first, so the readers see each played once (run 5b fix 3). Not done, the harness cannot: fetch (the park at the pickup), freight/haul (load, strap), papers (the tour), demolition (aiming). Only a kind on THIS board is preferred: never a hunt for one.
   minKm: 0.4,        // a shorter job pays less than the card and the park cost
   maxKm: 10,         // a longer one risks the deadline and the AI's own trouble rate on the way (FEAT-400: 6 left Bonnie's 7.05 km job untaken for 16 min)
   nextGiverS: 2,     // run 2 fix 8: after a skipped giver with another one left, that one is read at once
@@ -22,10 +22,12 @@ export const JOB = {
  * Rule: takeable (family in the list, not a fetch, km inside the band), the ones that offer a deed first (noDeed: "off the books" earns none;
  * all of them when none does), then the best base pay per km; the shorter one when pay is unknown.
  */
+/** Run 5b fix 3: the kind of an offer the readers count: a passenger ride is its own kind inside the delivery family. */
+export const jobKind = c => c.passenger ? 'passenger' : c.family
 export function pickJob (cands, th = JOB, taken = new Set()) {
   const all = cands.filter(c => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm)
   const deeds = all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
-  const fresh = deeds.filter(c => th.variety.includes(c.family) && !taken.has(c.family))   // run 2 fix 9
+  const fresh = deeds.filter(c => th.variety.includes(jobKind(c)) && !taken.has(jobKind(c)))   // run 2 fix 9
   const ok = fresh.length ? fresh : deeds
   const score = c => c.payBase != null ? c.payBase / c.km : -c.km * 1e-3
   return ok.reduce((b, c) => !b || score(c) > score(b) ? c : b, null)
@@ -117,7 +119,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const tk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 }), c({ id: 'dm', family: 'demolition', payBase: 6 })], JOB, new Set(['fragile']))
   const tk2 = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 })], JOB, new Set(['fragile', 'demolition']))
   const seen = new Set(), nd = c({ noDeed: true }), h1 = holdForDeed(nd, 'g1', ['g2'], seen), h2 = holdForDeed(nd, 'g2', ['g1'], seen), h3 = holdForDeed(c({}), 'g1', ['g2'], new Set())
-  const ok = tk?.id === 'p' &&   // run 3 fix 7: a demolition offer (even the best-paid per km) is never the pick
+  const pk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'ride', passenger: true, payBase: 5 })], JOB, new Set(['fragile'])), pk2 = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'ride', passenger: true, payBase: 5 })], JOB, new Set(['fragile', 'passenger'])), pk3 = pickJob([c({ id: 'p', payBase: 50 })], JOB, new Set())
+  const ok = pk?.id === 'ride' && pk2?.id === 'p' && pk3?.id === 'p' &&   // run 5b fix 3: a ride on the board is taken once; none on it never blocks the pick; taken, it is no longer preferred
+     tk?.id === 'p' &&   // run 3 fix 7: a demolition offer (even the best-paid per km) is never the pick
      tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && pickJob([c({ family: 'freight' })]) === null && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2

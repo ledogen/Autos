@@ -197,6 +197,8 @@ export function stepKeyOpened (ko, S) {
 /** Run 4 fix 10: when to press Z to switch the camp hunt off. Z is a toggle and is ignored while the tent row (campRow) is hidden, so:
  *  not pending → 'done'; row hidden → 'wait' (stay pending); row shown → 'press' when the hunt is on, else 'done' (a press would turn it ON). */
 export const disarmStep = (pending, S) => !pending ? 'done' : !S.campRow ? 'wait' : S.campOn ? 'press' : 'done'
+/** Run 5b fix 1: the line has ended ("already at the line's end") and the objective still gives a distance of 30 m or less: the marked spot is the way on at once. null (no objective) never seats. */
+export const seatAtLineEnd = (leftM) => leftM != null && leftM <= 30
 /** Run 4 fix 13: a stall ends. Its WHOLE span (since `startMs`) joins tally.stuckS; every exit from a stall goes through here (the reseat, the seat and the skip
  *  paths used to drop it: 46.7 min reported against 11.3 min of stalls). → the span in s */
 export const closeStall = (tally, startMs, now = Date.now()) => { const s = (now - startMs) / 1000; tally.stuckS += s; return s }
@@ -368,6 +370,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
   ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
   ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
+  ok(seatAtLineEnd(9.1) && seatAtLineEnd(30) && !seatAtLineEnd(31) && !seatAtLineEnd(null), 'fix 1 (run 5b): at the line end, objective within 30 m seats; none or far does not')
   ok(disarmStep(true, { campRow: false, campOn: true }) === 'wait' && disarmStep(true, { campRow: true, campOn: true }) === 'press' && disarmStep(true, { campRow: true, campOn: false }) === 'done' && disarmStep(false, { campRow: true, campOn: true }) === 'done', 'fix 10 (run 4): Z only once the tent row shows, never when the hunt is already off')
   { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
     ok(decide(camp).do === 'park', 'fix 5: the camp box reads as a park prompt')
