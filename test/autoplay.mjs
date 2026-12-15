@@ -440,6 +440,8 @@ const PAGE = (seed) => String.raw`(async () => {
   const chSleepIn = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
+    await closeCards()   // run 5i fix 1: a shop screen left open hid the tent icon (no tent at 48:43)
+    const pois = window.__map2d()._getPois().filter(q => q.park && !q.hidden)
     // FEAT-400 fix 6: a flat camp within 600 m of the road (run 5b fix 5: 250 m never found one in three nights) is the better bed (the card: "campsites provide more rest than your truck"), the
     // truck's shoulder is the fallback. The site is graded as the camp's own prompt grades it (camp.js evaluate), as the tutorial's hunt does.
     let site = null
@@ -449,7 +451,8 @@ const PAGE = (seed) => String.raw`(async () => {
         if (++ns % 20 === 0) await wait(16)   // run 5d fix 5: ~8000 samples in one go froze a frame 3.65 s; every 20 a timer turn lets the page draw
         const q = R.queryNearest(p.x + r * Math.cos(a), p.z + r * Math.sin(a), 30); if (!q?.point) continue
         const g = C.evaluate(q.point.x, q.point.z)
-        if (g.inZone && g.withinTether && g.flat && g.pad) { found++; if (g.vibe > best) { best = g.vibe; site = q } }
+        if (g.inZone && g.withinTether && g.flat && g.pad && NP.clearOfPois(q.point, pois, NP.NEED.poiReachM)) {   // run 5i fix 1: never inside a POI's reach (the camp row hides there)
+           found++; if (g.vibe > best) { best = g.vibe; site = q } }
       } }
     const sp = site ?? nr
     hk(site ? 'where a flat campsite is' : 'a spot to sleep', site ? 'the vibe bar grades only the spot the truck is on; the harness searched 600 m of road for a flat site (the camp card)' : 'the truck is seated 9 m off the nearest road; no camp near, the camp hunt is not driven')
@@ -567,15 +570,16 @@ const PAGE = (seed) => String.raw`(async () => {
     const dd = window.__day(), foodH = NP ? dd.fedLeftH() + NP.foodAboardH(foods()) : 0, fits = c => !NP || NP.jobFits(c.parS, dd.energyH(), dd.clockH(), NP.NEED, foodH)   // run 5c fix 3: nor a job longer than the food aboard
     let pick = JB.pickJob(cands.filter(fits), JB.JOB, tookFam)
     if (FAST) pick = JB.plainForFast(pick, cands.filter(fits), A.nTaken ?? 0, FASTN, JB.JOB, tookFam)   // run 5g fix 15: the fast drive goes to a courier at thresholdScale 1, never the IMPATIENT one
-    if (!pick && NP) { const w = JB.pickJob(cands, JB.JOB, tookFam); if (w && NP.jobMissIsEnergy(w.parS, dd.energyH()) && dd.energyH() < NP.NEED.fullEnergyH - 1) { A.sleepFirst = true; A.jb.push({ k: 'read', found: true, takeable: false, sleepFirst: true }); await closeCards(); return { why: null } } }
+    if (!pick && NP) { const w = JB.pickJob(cands, JB.JOB, tookFam); if (w && NP.jobMissIsEnergy(w.parS, dd.energyH()) && dd.energyH() < NP.NEED.fullEnergyH - 1) { A.sleepFirst = true; A.jb.push({ k: 'read', found: true, takeable: false, sleepFirst: true }); A.tl.push('left the ' + q.type + ' board: a job is there but its par outruns the energy (' + dd.energyH().toFixed(1) + ' h); sleep first'); await closeCards(); return { why: null } } }
     A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })
     if (pick && JB.holdForDeed(pick, q.id, gs.filter(g => g.id !== q.id && !((skipGiver.get(g.id) ?? 0) > Date.now())).map(g => g.id), seenGivers)) {   // run 2 fix 10: a deed across givers
-      skipGiver.set(q.id, Date.now() + 300000); await closeCards(); return { why: null, more: true }
+      skipGiver.set(q.id, Date.now() + 300000); A.tl.push('left the ' + q.type + ' board: a deed here is held for another giver'); await closeCards(); return { why: null, more: true }
     }
     if (pick) { seenGivers.clear(); tookFam.add(JB.jobKind(pick)); A.sleepFirst = false }
-    if (!pick && NP && NP.untilDawnH(dd.clockH()) > 0) { await closeCards(); return { why: null, dark: NP.untilDawnH(dd.clockH()) } }   // run 5d fix 3: dark: no skip, no roaming; the truck waits parked for daylight (startJob)
+    if (!pick && NP && NP.untilDawnH(dd.clockH()) > 0) { A.tl.push('left the ' + q.type + ' board: nothing takeable and it is dark for ' + NP.untilDawnH(dd.clockH()).toFixed(1) + ' h; the truck waits'); await closeCards(); return { why: null, dark: NP.untilDawnH(dd.clockH()) } }   // run 5d fix 3: dark: no skip, no roaming; the truck waits parked for daylight (startJob)
     if (!pick) {   // nothing takeable here: this giver is left alone for a while and the next one is read (not this card every 120 s)
       skipGiver.set(q.id, Date.now() + JB.JOB.skipGiverS * 1000)
+      A.tl.push('left the ' + q.type + ' board: ' + (cands.length ? 'none of its ' + cands.length + ' offers is takeable (' + cands.map(c => (c.fetch ? 'pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + '; v1 takes plain deliveries of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km that fit the energy, food and light)' : 'no offers'))   // run 5i fix 3
       if (cands.length && !said.has(q.id)) { said.add(q.id); hk('a job here the harness can take', cands.map(c => (c.fetch ? 'a pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + ' (v1 takes plain deliveries of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km); the giver is skipped') }
       await closeCards(); return { why: null, more: givers().some(g => !((skipGiver.get(g.id) ?? 0) > Date.now())) }
     }
@@ -595,7 +599,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const poly = dense.length >= 2 ? dense : (m.markers()?.poly ?? mi.poly ?? []).map(top)
     if (poly.length < 2) return { why: 'the job has no route line', took: pick }
     { const fp = JB.fastPick(pick.family, A.nTaken ?? 0, FASTN); A.nTaken = fp.n; A.fast = !!FAST && fp.fast }   // run 2 fix 15: this one job is driven by the --fastjob preset
-    A.job = { id: pick.id, dueH: mi.dueH ?? null, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
+    A.job = { poi: q.type, id: pick.id, dueH: mi.dueH ?? null, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
     A.jb.push({ k: 'take', fast: A.fast, t: Date.now(), id: pick.id, family: pick.family, poi: q.type, km: +pick.km.toFixed(2), parS: Math.round(pick.parS ?? 0), payBase: pick.payBase, payMax: pick.payMax,
       thresholds: mi.terms?.thresholds ?? null, tier: mi.terms?.payTier ?? null, dueH: mi.dueH ?? null, clockH: +window.__day().clockH().toFixed(2), money0 })
     // Seated on the route's start facing along it, brake off; the Driving AI then drives the polyline (the _start override above).
@@ -905,7 +909,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.want = pt.want ?? ''   // a frame asked for by the page (autoplay frame())
     S.dmg = pt.dmg.splice(0)
     S.sounds = (window.__ptSounds ?? []).splice(0)
-    S.driver = pt.line ? 'the AI driving the GPS line' : ap ? (ap.mode === 'drive' ? 'the AI driving (no destination)' : ap.mode === 'chore' ? 'a chore' : ap.mode)
+    S.driver = pt.line ? 'the AI driving the GPS line' : ap ? (ap.mode === 'drive' ? (A.job ? 'the AI driving the job route (' + A.job.km.toFixed(1) + ' km, from the ' + A.job.poi + ')' : 'the AI driving (no destination)') : ap.mode === 'chore' ? 'a chore' : ap.mode)
       : S.parked ? 'parked' : S.v > 0.5 ? 'rolling' : 'stopped'
     S.marks = { loading: S.loading ? 'loading' : '', title: S.title ?? '', dlg: S.dlg?.typed ? S.dlg.speaker + ': ' + S.dlg.text : '', menus: S.menus.join(), screens: S.screens.join(),
       prompt: S.prompt ?? '', toast: S.toast ?? '', want: S.want }

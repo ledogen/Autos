@@ -29,6 +29,7 @@ export const NEED = {
   dinnerBelowH: 3,  // run 4 fix 15: the dinner invitation is accepted only with under this many hours of food left
   wakeH: 6,         // the morning a dusk sleep runs to
   stockH: 24,       // run 2 fix 6: hours of food bought in one stop between jobs (a day's)
+  poiReachM: 60,    // run 5i fix 1: a camp site nearer than this to a POI's park spot hides the tent icon (the poi prompt answers first)
   bedM: 2000,       // run 5c fix 5 (was 250, run 2 fix 4): a job's drop nearer than this is delivered before sleeping (13 h asleep 1.1 km from the drop lost the rank)
   benchAfter: 2,    // run 3 fix 8: this many failures of one chore in a row bench it...
   benchedMs: 600000, // ...for this long (10 min), then it is tried again
@@ -97,6 +98,9 @@ export const jobFits = (parS, energyH, clockH, th = NEED, foodH = null) => {
 }
 /** ...and whether the miss is the energy's (sleep first) rather than the light's (that job is left for another). */
 export const jobMissIsEnergy = (parS, energyH, th = NEED) => parGameH(parS, th) * th.jobEnergyFit > energyH - th.jobEnergyH
+
+/** Run 5i fix 1: true when the point is farther than `m` from every POI. */
+export const clearOfPois = (p, pois, m) => pois.every(q => Math.hypot(q.x - p.x, q.z - p.z) > m)
 
 /** Run 5c fix 6: eat what spoils soonest first (spoilH null = never), then the bigger meal. */
 export const eatOrder = (a, b) => (a.spoil ?? Infinity) - (b.spoil ?? Infinity) || b.sat - a.sat
@@ -302,9 +306,11 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5b fix 2: both tutorial returns drain the disarm', has(/await drainDisarm\(\); return skipped/) && has(/await drainDisarm\(\); return 'stuck'/)],
     ['5c fixes 3 to 6: food-aware fit, fill to the job, the near-drop sleep, eat order, fresh rows', has(/NP\.NEED, foodH\)/) && has(/NEED\.preJobFillH : NP\.NEED\.fedLeftH/) && has(/A\.job && \(needState\(\)\.dropM \?\? 1e9\) < NP\.NEED\.bedM \? 1/) && has(/\.sort\(NP\.eatOrder\)/) && has(/NP\.NEED\.minFreshH\)/)],
     ['5c fixes 10, 11: the click is repeated once, a key-only card does not stop the drive', has(/clickAgain\(S\.sig, S2\.sig, a\.i, clickSeen\)/) && has(/cardStopsDrive\(S\.dlg\)/)],
+    ['5i fixes 1 to 3: screens closed and POIs avoided before the camp search; a job drive is labelled; every board left says why', has(/await closeCards\(\)   \/\/ run 5i fix 1/) && has(/NP\.clearOfPois\(q\.point, pois, NP\.NEED\.poiReachM\)/) && has(/the AI driving the job route \(/) && has(/board: ' \+ \(cands\.length \? 'none of its '/) && has(/board: nothing takeable and it is dark/) && has(/board: a deed here is held/) && has(/board: a job is there but its par/)],
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const okPoi = clearOfPois({ x: 100, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && !clearOfPois({ x: 30, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && clearOfPois({ x: 1, z: 1 }, [], 60)   // run 5i fix 1
+  const ok2 = okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
