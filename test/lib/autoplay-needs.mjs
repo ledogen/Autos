@@ -260,7 +260,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // run 5a: the in-page fixes cannot run here, so each is pinned in the source: a revert of any one fails this
   const src = readFileSync(new URL('autoplay.mjs', here), 'utf8'), has = r => r.test(src)
   const halt = /const halt = \(\) => HL\.halt\([^\n]*\n/.exec(src)?.[0] ?? ''
-  const pin = [['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
+  const pin = [['run 5e: pt.click dispatches a click on an element without .click() (an SVG part on the Vehicle condition screen)', has(/typeof e\.click === 'function'\) e\.click\(\); else e\.dispatchEvent\(new MouseEvent\('click'/)],
+    ['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
     ['5c fix 1: halt brakes on the foot brake first (HL.halt: Space only under HAND_MAX), never a teleport; chore / startJob / endJob stop the AI through stopAI', /HL\.halt/.test(halt) && !/__teleport/.test(halt) && has(/const stopAI = async \(\) => \{ await slowAI\(\); AD\.setOn\(false\)/) && !has(/A\.mode = 'chore'; AD\.setOn\(false\)/) && has(/A\.slow\) \{ c\.throttle = 0; c\.brake = 1/)],
     ['5c fix 2: the job route takes its way from routeFacing, and resume seats a backward truck', has(/dir: rf\.dir/) && has(/if \(rf\.wrong\) \{ await window\.__teleport\(rf\.x, rf\.z, rf\.h\)/)],
     ['fix 7: sleep waits for the midnight card and the camp fade', has(/midnight-card[^\n]*\n[^\n]*await cu\(clear, 8000\)\n\s*document\.getElementById\('cp-sleep'\)\.click\(\)/)],

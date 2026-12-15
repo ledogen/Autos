@@ -891,7 +891,11 @@ const PT_PAGE = () => String.raw`(async () => {
     return S
   }
   pt.saveLog = async () => { const L = window.__runLog; let text = null; const s0 = L.save; L.save = (n, t) => { text = t }; try { await L.saveNow(false) } finally { L.save = s0 } return text }
-  pt.click = i => { const e = els[i]; if (!e?.isConnected) return false; e.click(); return true }
+  // run 5e: an SVG part on the Vehicle condition screen (#dmg-screen .ds-part) has no .click() ("e.click is not a function" killed boots 1-3
+  // at the tire check); a dispatched click reaches its listener the same way
+  pt.click = i => { const e = els[i]; if (!e?.isConnected) return false
+    if (typeof e.click === 'function') e.click(); else e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
+    return true }
   // A slider stepped as a drag would, until the card's words show (the sleep alarm: "reads wake 6 am"); up first, then down.
   pt.slide = async (i, target) => {
     const e = els[i]; if (!e) return false
