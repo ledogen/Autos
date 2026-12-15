@@ -181,7 +181,7 @@ export const wantsFuel = S => /\b(pump|gas|fuel|fill)\b|three dollars|\$3\b/i.te
 export const leavePumpBySeat = S => /use the pump/i.test(S.prompt ?? '') && !wantsFuel(S)
 /** Run 5: what "progress" is for the loop guard: the screen's signature and the card's text (a card turning is progress: the rerun
  *  false-tripped on Katie's 1/3 → 2/3), objective, tutorial step, money and distance read off the screen. */
-export const progressKey = S => [S.sig, S.dlg?.text, objectiveText(S), S.tut?.phase, S.tut?.stop, (S.strings ?? []).find(x => /^\$\d+\.\d\d$/.test(x.trim())), (S.strings ?? []).find(x => /^[\d.]+\s*km\b/i.test(x.trim()))].join('|')
+export const progressKey = S => [S.sig, S.dlg?.text, objectiveText(S), S.tut?.phase, S.tut?.stop, (S.strings ?? []).find(x => /^\$\d+\.\d\d$/.test(x.trim())), (S.strings ?? []).find(x => /^[\d.]+\s*km\b/i.test(x.trim())), Math.round((objectiveLeftM(S.strings) ?? -1) / 15), (S.strings ?? []).find(x => /\bto go\b/i.test(x))].join('|')   // run 5f: the distance left counts (objectiveText drops the number: every drive past 120 s read as a stall)
 /** Run 5 loop guard: the same action (why + input) ≥ `n` times in `windowMs` with the progress key unchanged. `hist` is kept by the caller.
  *  → true when it trips (and the history is cleared, so the stall path gets a fresh count). */
 export function loopTrips (hist, a, S, now = Date.now(), { n = 6, windowMs = 90000, stillMs = 120000 } = {}) {
@@ -383,6 +383,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(at > 0 && tAt(at) <= 125000 && h.start === 0, 'run 5f: ↑ ↓ Enter at the run\'s spacing with no progress trips within ~2 min, stall dated from the first: ' + at + ' at ' + tAt(at))
     const h2 = []; let t2 = false; for (let i = 0; i < 30; i++) t2 ||= loopTrips(h2, { do: 'key', label: rot[i % 3], why: 'x' }, { ...shelf, dlg: { ...shelf.dlg, text: 'line ' + i } }, tAt(i))
     ok(!t2, 'run 5f: rotating actions with progress (the card turning) never trip it') }
+  { const h = []; let t = false   // run 5f rerun: "Drive to Mom's" 1.1 mi → 440 ft over 127 s at 29-65 km/h tripped the 120 s timer
+    for (let i = 0; i < 40; i++) t ||= loopTrips(h, { do: 'drive', text: 'the GPS line', why: 'the line' }, { ...base, gps: true, strings: [`${(1.1 - i * 0.025).toFixed(3)} mi Drive to Mom's`] }, i * 5000)
+    ok(!t, 'run 5f rerun: a drive whose distance left keeps falling is progress, never a loop') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
