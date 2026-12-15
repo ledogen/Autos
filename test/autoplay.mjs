@@ -274,7 +274,7 @@ const PAGE = (seed) => String.raw`(async () => {
   let choreAfter = 0, nBlocked = 0
   const fails = {}   // run 3 fix 8: kind → { n: failures in a row, until: wall ms }; a chore failed NEED.benchAfter times in a row sits out NEED.benchedMs
   const benched = () => Object.keys(fails).filter(k => fails[k].n >= NP.NEED.benchAfter && Date.now() < fails[k].until)
-  const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0 })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort((a, b) => b.sat - a.sat)
+  const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0, spoil: r.spoilH ?? null })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort(NP.eatOrder)   // run 5c fix 6: what spoils soonest first
   const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), benched: benched(), serviced: !!A.serviced, wear: wornNow(), look: PT && !A.modsSeen, jobs: !!JOBS, sleepFirst: !!A.sleepFirst } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
@@ -324,7 +324,7 @@ const PAGE = (seed) => String.raw`(async () => {
       const h0 = d.fedLeftH(); b.click(); await wait(300)
       if (d.fedLeftH() <= h0) { key('Tab', 'Tab'); return 'eating ' + f.id + ' did not feed' }
       ate++
-      if (d.fedLeftH() >= NP.NEED.fedLeftH) break   // run 3 fix 11: one meal at a time; a second back to back overfilled the hold and spoiled
+      if (d.fedLeftH() >= (JOBS && !A.job ? NP.NEED.preJobFillH : NP.NEED.fedLeftH)) break   // run 3 fix 11: one meal at a time (a second back to back overfilled the hold and spoiled); run 5c fix 3: between jobs, fill to the job's length
     }
     if (document.getElementById('inv-screen').classList.contains('open')) key('Tab', 'Tab')
     await cu(() => !document.getElementById('inv-screen').classList.contains('open'), 2000)
@@ -343,7 +343,7 @@ const PAGE = (seed) => String.raw`(async () => {
     let sat = 0, spent = 0
     for (let k = 0; k < 8 && sat < want; k++) {
       // a day's stock never spends more than half the wallet
-      const b = NP.pickFoodRow(rows(), (want > 8 ? 0.5 : 1) * econ.money - spent)   // run 3 fix 1: pure and self-checked (test/lib/autoplay-needs.mjs)
+      const b = NP.pickFoodRow(rows(), (want > 8 ? 0.5 : 1) * econ.money - spent, NP.NEED.minFreshH)   // run 3 fix 1: pure and self-checked (test/lib/autoplay-needs.mjs)
       if (!b) break
       b.r.click(); await wait(NP.NEED.shelfMs)   // the row open on the shelf a moment, then the buy
       const st = document.querySelector('#svc-screen .sv-kids [data-act=stow]')
@@ -458,7 +458,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const clear = () => !document.getElementById('midnight-card')?.classList.contains('on') && !document.getElementById('camp-fade')?.classList.contains('on')
     await cu(clear, 8000)
     document.getElementById('cp-sleep').click(); await wait(300)
-    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1))); sl.dispatchEvent(new Event('input')); await wait(300)
+    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, A.job && (needState().dropM ?? 1e9) < NP.NEED.bedM ? 1 : NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1)))   // run 5c fix 5: the drop is near: the least sleep that gets there; sl.dispatchEvent(new Event('input')); await wait(300)
     const go = document.getElementById('cp-sleep-go')
     if (!go || go.disabled) return 'the sleep button is disabled'
     go.click()
@@ -536,7 +536,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const cands = [], n = m.offers.length
     for (let i = 0; i < n && m.state === 'offer'; i++) { cands.push(card()); document.getElementById('mp-next').click(); await wait(250) }
     // Run 5a fix 6: a job whose par outruns the energy or the light left is not taken; short of energy, sleep first (the next poll), never skip the giver for it.
-    const dd = window.__day(), fits = c => !NP || NP.jobFits(c.parS, dd.energyH(), dd.clockH())
+    const dd = window.__day(), foodH = dd.fedLeftH() + foods().reduce((k, f) => k + f.sat, 0), fits = c => !NP || NP.jobFits(c.parS, dd.energyH(), dd.clockH(), NP.NEED, foodH)   // run 5c fix 3: nor a job longer than the food aboard
     let pick = JB.pickJob(cands.filter(fits), JB.JOB, tookFam)
     if (!pick && NP) { const w = JB.pickJob(cands, JB.JOB, tookFam); if (w && NP.jobMissIsEnergy(w.parS, dd.energyH()) && dd.energyH() < NP.NEED.fullEnergyH - 1) { A.sleepFirst = true; A.jb.push({ k: 'read', found: true, takeable: false, sleepFirst: true }); await closeCards(); return { why: null } } }
     A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })

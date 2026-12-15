@@ -11,7 +11,10 @@ export const NEED = {
   minFuel$: 3,      // likewise for a pump
   minService$: 20,  // an oil change costs a few dollars: below this the visit is not tried
   jobFedLeftH: 0,   // run 5a fix 2: with a job in hand a meal waits for the hold to run OUT (a mid-job stop runs the rank clock: seven of them in run 5a)
-  preJobFedH: 4,    // run 5a fix 2: BETWEEN jobs (jobs mode) eat when under this many hours are left, so a whole job fits in the hold
+  preJobFedH: 7,    // run 5a fix 2: BETWEEN jobs (jobs mode) eat when under this many hours are left, so a whole job fits in the hold
+  preJobFillH: 8,   // run 5c fix 3: a meal between jobs fills the hold to this (a 6.7 h par ran out of food mid-job on a 5 h loaf); the cap is 12
+  minFreshH: 16,    // run 5c fix 6: food bought has at least this long to spoil when a row like it exists (a salad has 12 h)
+  dayLengthSec: 1440, // DAY_PARAMS.dayLengthSec: 1 s of par = 1 game minute (a par is REAL seconds: run 5c fix 4 read it as game seconds)
   preJobFuelFrac: 0.4, // run 5a fix 3: likewise the pump: between jobs, below this share (a job in hand refuels only at jobFuelFrac)
   jobFuelFrac: 0.06, // run 5a fix 3: mid-job the pump is the last resort (a dry tank strands the run)
   jobEnergyFit: 1.3, // run 5a fix 6: a job's par in hours x this must fit in the energy left (less jobEnergyH), else sleep first
@@ -26,7 +29,7 @@ export const NEED = {
   dinnerBelowH: 3,  // run 4 fix 15: the dinner invitation is accepted only with under this many hours of food left
   wakeH: 6,         // the morning a dusk sleep runs to
   stockH: 24,       // run 2 fix 6: hours of food bought in one stop between jobs (a day's)
-  bedM: 250,        // run 2 fix 4: the bed is within this of the truck (the camp search radius); a job's drop nearer than that is finished first
+  bedM: 2000,       // run 5c fix 5 (was 250, run 2 fix 4): a job's drop nearer than this is delivered before sleeping (13 h asleep 1.1 km from the drop lost the rank)
   benchAfter: 2,    // run 3 fix 8: this many failures of one chore in a row bench it...
   benchedMs: 600000, // ...for this long (10 min), then it is tried again
   wearAt: { oil: 0.5, airFilter: 0.5, tireFL: 0.4, tireFR: 0.4, tireRL: 0.4, tireRR: 0.4 },   // run 5b fix 4: the machine-word wear alerts' levels (src/alerts.js wearLevel / tireWornLevel): at or under it the part has a toast
@@ -72,12 +75,19 @@ export function needPlan (s, th = NEED) {
 }
 
 /** Run 5a fix 6: does a job of `parS` seconds fit the energy and the light left? A job in hand is not stopped for sleep, so it is not taken short of either. */
-export const jobFits = (parS, energyH, clockH, th = NEED) => {
-  const h = (parS ?? 0) / 3600 * th.jobEnergyFit
-  return h <= energyH - th.jobEnergyH && (clockH == null || (hourOf(clockH) >= 5 && hourOf(clockH) + h <= th.jobLateH))
+/** A par (real seconds) as game hours. */
+export const parGameH = (parS, th = NEED) => (parS ?? 0) * 24 / th.dayLengthSec
+/** Run 5a fix 6, run 5c fixes 3 and 4: does a job of `parS` real seconds fit the energy, the light and the food left? A job in hand is not stopped for sleep or a meal, so it
+ *  is not taken short of any. The par is in game hours (402 s = 6.7 h, which run 5c read as 0.11 h). foodH: hours of food aboard (the hold + the bag), when known. */
+export const jobFits = (parS, energyH, clockH, th = NEED, foodH = null) => {
+  const par = parGameH(parS, th), h = par * th.jobEnergyFit
+  return h <= energyH - th.jobEnergyH && (clockH == null || (hourOf(clockH) >= 5 && hourOf(clockH) + par <= th.jobLateH)) && (foodH == null || par <= foodH)
 }
 /** ...and whether the miss is the energy's (sleep first) rather than the light's (that job is left for another). */
-export const jobMissIsEnergy = (parS, energyH, th = NEED) => (parS ?? 0) / 3600 * th.jobEnergyFit > energyH - th.jobEnergyH
+export const jobMissIsEnergy = (parS, energyH, th = NEED) => parGameH(parS, th) * th.jobEnergyFit > energyH - th.jobEnergyH
+
+/** Run 5c fix 6: eat what spoils soonest first (spoilH null = never), then the bigger meal. */
+export const eatOrder = (a, b) => (a.spoil ?? Infinity) - (b.spoil ?? Infinity) || b.sat - a.sat
 
 /** Run 4 fix 15: the result card's button. "stay for dinner (30 min, -$x)" is taken only when the next meal is near (fed under dinnerBelowH hours left);
  *  fed, it is declined (drive on). → 'accept' | 'decline' */
@@ -87,7 +97,7 @@ export const dinnerChoice = (acceptText, fedLeftH, th = NEED) => /^stay for dinn
  * Run 3 fix 1: which food row buyFood clicks. The pick used to sit inside a `//` comment (a swallowed `.sort(...)[0]`), so it lives
  * here, in pure code with a self-check. rows: [{ it: { satiety }, price }]; the best satiety per dollar that the budget allows.
  */
-export const pickFoodRow = (rows, budget) => rows.filter(x => x.price <= budget).sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0]
+export const pickFoodRow = (rows, budget, minFreshH = 0) => { const ok = rows.filter(x => x.price <= budget), fresh = ok.filter(x => (x.it.freshH ?? Infinity) >= minFreshH); return (fresh.length ? fresh : ok).sort((a, b) => b.it.satiety / b.price - a.it.satiety / a.price)[0] }
 
 /** Why a need is due but unanswerable (it shows in the summary as `broke`), or null. */
 export function needBlocked (s, th = NEED) {
@@ -195,16 +205,18 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const ok12 = h12 === 10 && old === 'sleep' && fix === null && sleepHours(14.83, NEED, 3, 2) === 8 && sleepHours(14.83) === 8 && sleepHours(2, NEED, 16) === 4
   // run 5a fixes 2, 3, 5, 6: eat and fuel BETWEEN jobs; a job's fit; a sleep that stops at 13 h, not full
   const pj = o => plan({ jobs: true, ...o }), Jq = (par, e, c) => jobFits(par, e, c)
-  const okPre = pj({ fedLeftH: 3.5 }) === 'eat' && pj({ fedLeftH: 4.5 }) === null && pj({ fuelFrac: 0.35 }) === 'fuel' && pj({ fuelFrac: 0.45 }) === null &&
+  const okPre = pj({ fedLeftH: 6.5 }) === 'eat' && pj({ fedLeftH: 7.5 }) === null && pj({ fedLeftH: 9, fuelFrac: 0.35 }) === 'fuel' && pj({ fedLeftH: 9, fuelFrac: 0.45 }) === null &&
     plan({ fedLeftH: 3.5 }) === null && jb({ jobs: true, fedLeftH: 0.5, fuelFrac: 0.3 }) === null   // the old thresholds without jobs mode; never mid-job until out
-  const okFit = Jq(3600, 6, 9) && !Jq(7 * 3600, 6, 9) && !Jq(3600, 6, 20.5) && !Jq(3600, 6, 2) && Jq(3600, 6, 5) && !Jq(3600, 1.5, 9) &&
-    jobMissIsEnergy(7 * 3600, 6) && !jobMissIsEnergy(3600, 6) && !jobMissIsEnergy(5 * 3600, 20)   // 4:10 pm + 5 h = past the light but not an energy miss
+  const okFit = Jq(60, 6, 9) && !Jq(420, 6, 9) && !Jq(60, 6, 20.5) && !Jq(60, 6, 2) && Jq(60, 6, 5) && !Jq(60, 1.5, 9) &&
+    jobMissIsEnergy(420, 6) && !jobMissIsEnergy(60, 6) && !jobMissIsEnergy(300, 20) &&
+    // run 5c fix 4: the table (par 402 s = 6.7 h) at 16:15 with 5.9 h of energy and 4 h of light is refused (it was taken: par read as 0.11 h); in time and energy it is not; fix 3: nor with 5 h of food
+    !jobFits(402, 5.9, 16.25) && parGameH(402) > 6.6 && parGameH(402) < 6.8 && jobFits(402, 12, 8) && !jobFits(402, 12, 8, NEED, 5) && jobFits(402, 12, 8, NEED, 8)   // 4:10 pm + 5 h = past the light but not an energy miss
   const okFirst = plan({ sleepFirst: true, energyH: 8, clockH: 13 }) === 'sleep' && plan({ sleepFirst: true, energyH: 16, clockH: 7 }) === null && jb({ sleepFirst: true, energyH: 8 }) === null &&
     sleepHours(13, NEED, 5) === 8 && sleepHours(13, NEED, 1) === 12 && sleepHours(20, NEED, 6) === 10 && sleepHours(10, NEED, 12.5) === 8   // never the 12 to 14 h of run 5a for a 3 h sleeper
   // run 4 fix 15: fed (4.5 h left, both stays in run 4) declines; hungry stays; any other card's button is accepted
   const okDinner = dinnerChoice('stay for dinner (30 min, −$3.00)', 4.5) === 'decline' && dinnerChoice('stay for dinner (30 min, −$3.00)', 1) === 'accept' && dinnerChoice('continue', 8) === 'accept' && dinnerChoice(undefined, 8) === 'accept'
   const near = o => jb({ energyH: 0.8, clockH: 14, ...o })   // run 2 fix 4
-  const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 900 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
+  const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 1900 }) === null && near({ dropM: 2100 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
     near({ dropM: 120, energyH: 0.2 }) === 'sleep' && plan({ energyH: 2, dropM: 100, dueH: 15, clockH: 14 }) === 'sleep'
   const ok6 = plan({ look: true }) === 'service' && plan({ look: true, serviced: true }) === null && jb({ look: true }) === 'service' && plan({ look: true, money: 5 }) === 'service'
   const ok4 = ok6 && plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
@@ -215,6 +227,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // run 3 fix 1: the food row pick; fix 8: a benched chore sits out and the next need answers
   const pk = pickFoodRow([{ it: { satiety: 8 }, price: 8 }, { it: { satiety: 8 }, price: 4 }, { it: { satiety: 24 }, price: 40 }], 10)
   const okPk = pk?.price === 4 && pickFoodRow([{ it: { satiety: 8 }, price: 8 }], 3) === undefined
+  // run 5c fix 6: a salad (12 h) is passed over for a loaf (72 h) of poorer value; no fresh row: the salad is still bought; spoiling first is eaten first
+  const fr = [{ it: { satiety: 4, freshH: 12 }, price: 1 }, { it: { satiety: 5, freshH: 72 }, price: 3 }]
+  const okFresh = pickFoodRow(fr, 10, 16).it.freshH === 72 && pickFoodRow(fr.slice(0, 1), 10, 16).it.freshH === 12 && pickFoodRow(fr, 10).it.freshH === 12 &&
+    [{ id: 'a', sat: 8, spoil: 70 }, { id: 'b', sat: 4, spoil: 7 }, { id: 'c', sat: 5 }].sort(eatOrder).map(f => f.id).join('') === 'bac'
   const okBench = plan({ fedLeftH: 0.5, benched: ['eat'] }) === null && plan({ fedLeftH: 0.5, energyH: 2, benched: ['eat'] }) === 'sleep' && plan({ fedLeftH: 0.5, benched: ['fuel'] }) === 'eat'
   // lint: no `//` comment in the page strings may carry code (run 2 fix 6: `// ... wallet.sort((a, b) => ...)[0]` swallowed the pick)
   const { readFileSync } = await import('node:fs'), here = new URL('../', import.meta.url)
@@ -240,9 +256,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5b fix 4: a wear shop visit only through the planner', has(/service: chServiceOrWear \}/) && has(/A\.wearTried\[id\] = Date\.now\(\) \+ NP\.NEED\.wearCoolMs/)],
     ['5b fix 1: the line end seats at once', has(/seatAtLineEnd\(objectiveLeftM\(S\.strings\)\)\) await seatHere/)],
     ['5b fix 2: both tutorial returns drain the disarm', has(/await drainDisarm\(\); return skipped/) && has(/await drainDisarm\(\); return 'stuck'/)],
+    ['5c fixes 3 to 6: food-aware fit, fill to the job, the near-drop sleep, eat order, fresh rows', has(/NP\.NEED, foodH\)/) && has(/NEED\.preJobFillH : NP\.NEED\.fedLeftH/) && has(/A\.job && \(needState\(\)\.dropM \?\? 1e9\) < NP\.NEED\.bedM \? 1/) && has(/\.sort\(NP\.eatOrder\)/) && has(/NP\.NEED\.minFreshH\)/)],
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = okWear && !pin.length && okPre && okFit && okFirst && okPk && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
