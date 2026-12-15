@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, preSkipStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, preSkipStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain, driveStep } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -1038,7 +1038,7 @@ function ptSession (out) {
     // Each read: the sounds onto the timeline, the load span, and a frame when the screen changed or 15 s went by.
     async observe (S) {
       if (S.sounds?.length) tl.sound(S.sounds)
-      if (S.pos && prev?.pos) { const d = Math.hypot(S.pos[0] - prev.pos[0], S.pos[1] - prev.pos[1]); if (d < 60) { tally.km += d / 1000; tally.driveS += Math.min(2, (Date.now() - lastObs) / 1000) } }
+      if (S.pos && prev?.pos) { const d = Math.hypot(S.pos[0] - prev.pos[0], S.pos[1] - prev.pos[1]); if (d < 60) tally.km += d / 1000; tally.driveS += driveStep(d, (Date.now() - lastObs) / 1000) }
       lastObs = Date.now()
       if (S.marks.dlg && S.marks.dlg !== prev?.marks.dlg && /Ring ring ring/.test(S.dlg.text)) tl.sound(['phone ring (synthesized)'])
       if (S.loading && loadAt === null) loadAt = Date.now()

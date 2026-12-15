@@ -67,6 +67,8 @@ export const keyToPress = (d, pressed) => !d || pressed.has(d.text) ? null : key
 /** Run 5e fix 5b: a screen's signature with its button labels in it (digits dropped: prices tick). The shop's shelf and the station menu share every other part
  *  of the signature, so "Esc back" on the menu counted as tried on the shelf and waited 15 s. */
 export const withBtnSig = S => { if (S && S.sig != null && !S.btnSig) { S.btnSig = 1; S.sig += '|' + (S.buttons ?? []).map(b => b.text.replace(/[\d$.,]+/g, '')).join(',') } return S }
+/** Run 5j item 5: driving seconds only while the truck moved (d metres since the last read; a jump of 60 m is a seat, a stand-still under 0.2 m is not driving). */
+export const driveStep = (d, dtS) => d >= 0.2 && d < 60 ? Math.min(2, dtS) : 0
 /** Run 5e fix 4: a playtest whose hour stayed in the tutorial reports it. The free-play recorders read 0 then, so the headline km, drive time, stucks, reseats and
  *  the tutorial's own time come from the tutorial tally (labelled `tutorialOnly`). A summary with free-play km is left as it is. */
 export function tutorialOnlyFill (sum, t) {
@@ -483,6 +485,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     const shelf = { sig: 'x', buttons: [{ text: 'Esc back' }, { text: 'Bag of peanuts $1.44' }] }, menu = { sig: 'x', buttons: [{ text: 'Esc back' }, { text: 'Shop' }] }
     ok(withBtnSig({ ...shelf }).sig !== withBtnSig({ ...menu }).sig && withBtnSig({ ...shelf, buttons: [{ text: 'Esc back' }, { text: 'Bag of peanuts $2.10' }] }).sig === withBtnSig({ ...shelf }).sig, 'fix 5: the shelf and the menu differ by their buttons, a price tick does not')
     const ts = { km: 25.5, driveS: 900, stuckS: 46, reseats: 2, tutorialS: 3600 }
+    ok(driveStep(0, 0.5) === 0 && driveStep(5, 0.5) === 0.5 && driveStep(5, 9) === 2 && driveStep(80, 0.5) === 0, 'run 5j item 5: a stand-still adds no drive time, a seat jump neither')
     ok(tutorialOnlyFill({ km: 0, reseats: 0 }, ts).km === 25.5 && tutorialOnlyFill({ km: 0, reseats: 0 }, ts).tutorialOnly && tutorialOnlyFill({ km: 3 }, ts).km === 3 && tutorialOnlyFill({ km: 0 }, { km: 0, tutorialS: 0 }).km === 0, 'fix 4: a tutorial-only summary is filled, a free-play one is not') }
   console.log(fails.length ? 'FAIL\n  ' + fails.join('\n  ') : 'PASS'); process.exit(fails.length ? 1 : 0)
 }
