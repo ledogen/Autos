@@ -483,7 +483,8 @@ const PAGE = (seed) => String.raw`(async () => {
     await wait(500)
     return null
   }
-  const resultGo = async () => { const a = document.getElementById('mp-accept'), c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click(); if (!/^continue/i.test(a.textContent)) await frame((c === 'decline' ? 'declined: ' : 'taken: ') + a.textContent.slice(0, 40), 300) }   // run 4 fix 15; run 5b fix 6 (5a fix 11): a choice other than 'continue' is framed AFTER the click, so the readers see what was taken
+  const resultGo = async () => { const a = document.getElementById('mp-accept'); let c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; if (PT && c === 'decline' && !A.dinner1) { c = 'accept'; A.dinner1 = true }   // run 5g fix 12: the first dinner is taken, so a reader learns what dinner is
+    document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click(); if (!/^continue/i.test(a.textContent)) await frame((c === 'decline' ? 'declined: ' : 'taken: ') + a.textContent.slice(0, 40), 300) }   // run 4 fix 15; run 5b fix 6 (5a fix 11): a choice other than 'continue' is framed AFTER the click, so the readers see what was taken
   const chore = async kind => {
     const t = Date.now(); A.mode = 'chore'; await stopAI()
     if (window.__mission?.().state === 'done' && vis('mp-accept')) { await heldFrame('the result card', 2000); await resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
@@ -1252,7 +1253,7 @@ async function ptIdle (js, pt, ms) { const t = Date.now() + ms; while (Date.now(
 const CHORE_WORDS = { fuel: 'went to the nearest pump [travel-free], parked, held F until it stopped, released the handbrake to pay',
   eat: 'ate from the bag (Tab, a slot, use), buying food at the nearest store first if there was none [travel-free]',
   sleep: 'went to a flat camp within 250 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
-  service: 'went to the nearest auto shop [travel-free], parked, opened Service & parts, Maintenance, the engine row, changed the oil, checked out' }
+  service: 'went to the nearest auto shop [travel-free], parked, opened Service & parts, bought what the toasts or the first-visit look called for (the oil change in Maintenance, or a filter or tire from the shop shelf: the frames show which), checked out' }
 const jobWords = j => (j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took a deed-offering one first, then the best pay per km)`
   : j.k === 'done' ? `delivered it, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`) + (j.fast ? ` [driven by the FAST preset (--fastjob=${FASTJOB}), not the standard driver: run 3 fix 19]` : '')
 
