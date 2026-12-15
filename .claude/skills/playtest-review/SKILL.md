@@ -1,9 +1,12 @@
 ---
 name: playtest-review
-description: Close an autoplay session with the blind playtest review (DEC-727, FEAT-400). Give it the package path (wip/playtest/<stamp>/). Spawns four blind reader agents and one synthesis agent, publishes the result, files the findings. Use when an autoplay --playtest capture has landed, or the owner says "review the playtest".
+description: Close an autoplay session with the blind playtest review (DEC-728, FEAT-400). Only for a session whose tutorial reached its end on its own. Give it the package path (wip/playtest/<stamp>/). Spawns four blind reader agents and one synthesis agent, publishes the result, files the findings. Use when an autoplay --playtest capture has landed, or the owner says "review the playtest".
 ---
 
-# Playtest review (DEC-727)
+# Playtest review (DEC-728)
+
+**Gate (DEC-728, supersedes DEC-727):** review a session ONLY if its tutorial reached its end on its own (no skip, no M held).
+Otherwise do not run this skill: the operator's report names the bot's stall, and a harness fix follows from it.
 
 Input: a package folder `wip/playtest/<stamp>/` (frames/, timeline.jsonl, store.md, `_withheld/`) and, if one exists, the
 previous run's `SYNTHESIS.md` (the last one is `wip/feat-400/SYNTHESIS.md`). Run from the repo root of a checkout that has `test/autoplay.mjs`.
@@ -19,7 +22,8 @@ previous run's `SYNTHESIS.md` (the last one is `wip/feat-400/SYNTHESIS.md`). Run
 5. **Publish** the synthesis as a page (Artifact tool, quickstart intent `other`). Run 1 is https://claude.ai/artifact/K8oM3cstgrW6PVFa1m8h9F; for a later run
    republish to that URL or make a new page, and say which. Give the owner the link and the headline.
 6. **File the findings** (label on each finding: GAME / HARNESS / BOTH):
-   - GAME findings: one owed card per topic (`feedback_one_topic_per_owed_card`), or a ticket when it is plainly a bug or a quick win.
+   - GAME findings and the game half of BOTH: add each to the ONE findings deep dive, `.planning/dives/FEAT-400-playtest-game-findings.html`
+     (merge with an existing entry when it is the same problem, and bump its run count). Its owed card is `playtest-game-findings`. Never file separate cards or tickets until the owner answers.
    - HARNESS findings (and the harness half of BOTH): one harness-fix lane brief (a task for the autoplay lane, files named, symptom per line), not owner cards.
 7. Log the run on the FEAT-400 ticket (package path, headline, link, tickets minted).
 

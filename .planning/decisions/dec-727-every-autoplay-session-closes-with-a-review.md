@@ -1,6 +1,6 @@
 ---
 id: DEC-727
-status: standing
+status: superseded
 decided: 2026-12-14
 area: process
 governs: FEAT-400, FEAT-393, test/autoplay.mjs, the autoplay loop, the playtest review
