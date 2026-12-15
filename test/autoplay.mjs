@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, preSkipStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, preSkipStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -1176,7 +1176,7 @@ async function ptTutorial (client, ctl, pt, end) {
       // A stall is not the end of the tutorial (FEAT-400): the truck goes back on the GPS line and the lesson carries on, four times at most;
       // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.
       if (s > 120 || a.loop || Date.now() - t0 > 35 * 60000) {
-        if (stallAction(S.gps, stallReseats) === 'reseat') {
+        if (stallAction(S.gps && drivingStall(S), stallReseats) === 'reseat') {
           stallReseats++; pt.tally.reseats = (pt.tally.reseats ?? 0) + 1
           const r = await js('window.__pt.lineDrive()')
           if (r.ok && await js('window.__pt.reseatLine()')) {

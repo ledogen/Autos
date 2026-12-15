@@ -96,6 +96,8 @@ export const PARK_REACH_M = 8   // run 2 fix 1: 30 m parked the truck 21 m short
 export const PARK_PROMPT_FAR_M = 80
 /** A stall in the tutorial: reseat on the GPS line while the tries last, the skip only as a last resort (FEAT-400). */
 export const stallAction = (gps, reseats, max = 4) => gps && reseats < max ? 'reseat' : 'skip'
+/** Run 5h fix 1: a reseat cures a DRIVING stall only; a menu stall (a screen or menu open, the truck parked) fired four "spawn point set" moves to Mom's with a flat. */
+export const drivingStall = S => !S.screens?.length && !S.menus?.length
 
 /**
  * The next thing to do, from one screen snapshot S (test/autoplay.mjs PT_PAGE read()). Returns { do, …, why } where do is
@@ -362,6 +364,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide(mom('360 ft')).do === 'drive' && decide({ ...mom('360 ft'), parked: true }).do === 'drive' && decide(mom('1.8 mi')).do === 'drive', 'park card far: drive')
   ok(decide(mom('20 ft')).do === 'park' && decide(mom('60 ft')).do === 'drive' && PARK_REACH_M < 12 && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
   ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
+  ok(drivingStall({ screens: [], menus: [] }) && !drivingStall({ screens: ['inv-screen'], menus: [] }) && !drivingStall({ menus: ['pause'] }), 'run 5h fix 1: no reseat on a menu stall')
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
   { const camp = { ...base, dlg: { typed: true, waits: true, text: 'Go ahead and break out that snack: select inventory and eat the peanuts.', keys: [] } }   // run 5b
     const closed = { ...camp, rings: [{ i: 1, text: 'inventory' }, { i: 9, text: '' , hint: true }] }
