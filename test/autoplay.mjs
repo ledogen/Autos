@@ -790,7 +790,7 @@ const PT_PAGE = () => String.raw`(async () => {
       if (S.dlg.typed) pt.lastCard = S.dlg.text
     } else S.dlg = null
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(vis).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.id || '').slice(0, 60),
-      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), inv: !!e.closest('#inv-screen'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
     S.menus = window.__openMenus?.() ?? []
@@ -1069,6 +1069,7 @@ async function ptTutorial (client, ctl, pt, end) {
           await js('window.__pt.lineStop()')
           // fix 3: at the line's end the line refuses ("already at the line's end"): the marked spot is the way on, not the skip
           if (!r.ok && /already/.test(r.why ?? '') && await seatHere(S, `stalled ${Math.round(s)} s at the line's end`)) { closeStall(pt.tally, stuckAt); stuckAt = null; tried.delete(sig); continue }
+          if (stallReseats < 4) { await sleep(1500); continue }   // run 5b: a failed reseat uses the next one; the skip only when all four are spent (it skipped with 2 of 4 left)
         }
         if (skips++ > 3) return 'stuck'
         pt.tl.line({ ev: 'stuck', why: `${a.why}; ${Math.round(s)} s stalled, ${stallReseats} reseats spent: the skip, as a last resort` }, S)
@@ -1112,7 +1113,7 @@ async function ptTutorial (client, ctl, pt, end) {
       if (!await parkNow(S)) pt.tl.line({ ev: 'stuck', why: 'the handbrake did not hold after the pull (parked reads false)' }, S)   // run 4 fix 6
     } else if (a.do === 'drive') {
       const { r } = await driveFirst({ parked: S.parked, ask: () => js('window.__pt.lineDrive(true)'),   // run 4 fix 1: ask the line before the handbrake goes
-        release: async () => { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }, start: () => js('window.__pt.lineDrive()') })
+        release: async () => { if (!await js('!!window.__vs.parked')) return; await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }, start: () => js('window.__pt.lineDrive()') })   // run 5b: read the brake LIVE: a stale parked=true tapped Space on a free truck, which pulled it at the pump and reopened the face
       if (!r.ok) {
         a.why += ` (not driven: ${r.why})`; await pt.input(a, S)
         if (/already/.test(r.why ?? '') && /\bpark\b/i.test(S.dlg?.text ?? '')) await seatHere(S, 'a park card at the line\'s end')   // fixes 2 and 3

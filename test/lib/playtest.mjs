@@ -100,8 +100,10 @@ export function decide (S, tried = new Set()) {
   { const left = objectiveLeftM(S.strings)   // "park" with the objective still a distance away: drive the line to its end first (a player rolls on)
     if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
   if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
+  const invUp = S.screens?.includes('inv-screen')
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
+    if (invUp && !r.inv) continue   // run 5b: the inventory is open, so the ringed "inventory" button under it is not the target (clicking it again shut the bag, ten times); the slot and its use button are
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
     else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
@@ -124,9 +126,10 @@ export function decide (S, tried = new Set()) {
   if (S.offer && S.tut?.phase !== 'free') { const a = (S.buttons ?? []).find(b => b.act === 'accept'); if (a) return pick([{ do: 'click', i: a.i, text: a.text }], tried, 'the offer card') }
   { const m = /\bhold\s+(\S+)\s/i.exec(S.toast ?? ''); if (m && keyOf(m[1])) return pick([{ do: 'hold', label: m[1] }], tried, 'the prompt: ' + S.toast) }   // "hold I to start the truck"
   // run 5: the pump face stays up after the lesson's fill; F again bought the last dollar and the face reopened 114 times. Fill only while a card,
-  // the lesson's stop or the objective asks for fuel; otherwise close the face (Esc), then the GPS line below drives off (its handbrake release also closes it).
+  // the lesson's stop or the objective asks for fuel; otherwise close the face with the handbrake off (Space pays what is on the counter and closes it).
+  // run 5b: Esc never closes a pump (src/main.js _topWindowClose has no pump entry, so Esc fell through to the pause menu, 10 times); only the brake does.
   if (S.pump && wantsFuel(S)) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
-  if (S.pump && !tried.has('key:Esc::')) return pick([{ do: 'key', label: 'Esc' }], tried, 'the pump face is up and nothing asks for fuel: close it')
+  if (S.pump && !tried.has('key:Space::')) return pick([{ do: 'key', label: 'Space' }], tried, 'the pump face is up and nothing asks for fuel: handbrake off closes it')
   if (/\bpump\b/i.test(S.lastCard ?? '') && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card said pull up at a pump')
   // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
   { const left = objectiveLeftM(S.strings)
@@ -317,10 +320,18 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide(mom('20 ft')).do === 'park' && decide(mom('60 ft')).do === 'drive' && PARK_REACH_M < 12 && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
   ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
+  { const camp = { ...base, dlg: { typed: true, waits: true, text: 'Go ahead and break out that snack: select inventory and eat the peanuts.', keys: [] } }   // run 5b
+    const closed = { ...camp, rings: [{ i: 1, text: 'inventory' }, { i: 9, text: '' , hint: true }] }
+    const open = { ...camp, screens: ['inv-screen'], rings: [{ i: 1, text: 'inventory' }, { i: 2, text: 'Bag of peanuts', inv: true }], buttons: [{ i: 5, text: 'use', act: 'use' }] }
+    ok(decide(closed).i === 1, 'run 5b: bag shut: click the ringed inventory button')
+    const t = new Set(); let steps = []
+    for (let n = 0; n < 4; n++) { const a = decide(n < 1 ? open : { ...open, rings: [{ i: 1, text: 'inventory' }, { i: 2, text: 'Bag of peanuts', inv: true, on: true }] }, t); steps.push(a.i); t.add(a.key) }
+    ok(steps[0] === 2 && steps[1] === 5 && steps[2] === undefined && steps[3] === undefined && decide(open, new Set([decide(open).key, 'click::use:'])).do === 'stuck', 'run 5b: bag open: the slot, then use, never the inventory button again (it is tried-once and stuck, not an endless loop): ' + steps)
+  }
   ok(decide({ ...base, pump: true, tut: { stop: 'pump' } }).do === 'fill', 'the pump fills while the lesson asks for fuel')
   { const face = { ...base, pump: true, gps: true, strings: ['0.5 mi Drive out to the old McGill ranch', '$0.00', "that's all you can afford · release the handbrake Space to pay"] }   // run 5
-    ok(decide(face).do === 'key' && decide(face).label === 'Esc', 'run 5: pump face up, objective moved on: close it, never fill')
-    ok(decide(face, new Set(['key:Esc::'])).do === 'drive', 'run 5: closed (tried): the line drives off')
+    ok(decide(face).do === 'key' && decide(face).label === 'Space', 'run 5b: pump face up, objective moved on: the handbrake closes it (never Esc, never fill)')
+    ok(decide(face, new Set(['key:Space::'])).do === 'drive', 'run 5: closed (tried): the line drives off')
     ok(decide({ ...face, strings: ['300 ft Pump gas at the station'] }).do === 'fill' && decide({ ...face, dlg: { typed: true, waits: true, text: 'Hold F to fill her up, three dollars.', keys: ['F'] } }).do !== 'key', 'run 5: the objective or a card asks for fuel: fill')
     const hist = []; let tripped = -1
     for (let i = 0; i < 12; i++) { const a = { do: 'fill', label: 'F', why: 'the pump' }; if (loopTrips(hist, a, face, i * 6500) && tripped < 0) tripped = i }
