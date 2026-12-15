@@ -10,7 +10,7 @@ export const NEED = {
   minMeal$: 2,      // less money than this and no food aboard: the meal cannot be bought (a finding, not a chore)
   minFuel$: 3,      // likewise for a pump
   minService$: 20,  // an oil change costs a few dollars: below this the visit is not tried
-  jobFedLeftH: 0,   // run 5a fix 2: with a job in hand a meal waits for the hold to run OUT (a mid-job stop runs the rank clock: seven of them in run 5a)
+  jobFedLeftH: 2,   // run 5a fix 2 made this 0 (a mid-job stop runs the rank clock: seven of them in run 5a); run 5j item 2: 2 again, the bag opens while rolling, and 0 ate at 0.04 h left with the HUD red "hungry"
   preJobFedH: 2,    // run 5a fix 2 (7), run 5g fix 11 (2: peckish): BETWEEN jobs (jobs mode) eat under this many hours left; the meal then fills to preJobFillH, so a whole job still fits
   preJobFillH: 8,   // run 5c fix 3: a meal between jobs fills the hold to this (a 6.7 h par ran out of food mid-job on a 5 h loaf); the cap is 12
   minFreshH: 16,    // run 5c fix 6: food bought has at least this long to spoil when a row like it exists (a salad has 12 h)
@@ -216,7 +216,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   let p3 = 0; const d = await pressUntil(() => { p3++ }, () => true, {}, fast)
   // FEAT-400 fixes 1 and 6: a job in hand waits (meal and sleep only at the last step); dusk with no job sleeps to the morning
   const jb = o => plan({ job: true, ...o })
-  const ok3 = jb({ fedLeftH: 0.5 }) === null && jb({ fedLeftH: 0.1 }) === null && jb({ fedLeftH: -0.1 }) === 'eat' && jb({ energyH: 2.5 }) === null && jb({ energyH: 1 }) === 'sleep' &&
+  const ok3 = jb({ fedLeftH: 2.5 }) === null && jb({ fedLeftH: 1.9 }) === 'eat' && jb({ fedLeftH: -0.1 }) === 'eat' && jb({ energyH: 2.5 }) === null && jb({ energyH: 1 }) === 'sleep' &&
     jb({ fuelFrac: 0.1 }) === null && jb({ fuelFrac: 0.05 }) === 'fuel' && jb({ clockH: 21, energyH: 8 }) === null &&
     plan({ clockH: 21, energyH: 8 }) === 'sleep' && plan({ clockH: 21, energyH: 14 }) === null && plan({ clockH: 12, energyH: 8 }) === null &&
     plan({ clockH: 24 * 3 + 3, energyH: 8 }) === 'sleep' &&
