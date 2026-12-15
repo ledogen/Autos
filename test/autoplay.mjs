@@ -361,7 +361,7 @@ const PAGE = (seed) => String.raw`(async () => {
     A.modsSeen = true   // run 2 fix 20: the Power mods row opened once, on film
     for (const d of [0, 1]) { q('[data-act=node][data-id=engine][data-d="' + d + '"]:not(.on)')?.click(); await wait(300) }
     q('[data-act=node][data-id=mods]:not(.on)')?.click(); await wait(300)
-    q('[data-act=node][data-d="1"]:not(.on)')?.click(); await wait(500)   // run 4 fix 16: one row of the mods open (it shows the price), not the bare list
+    q('[data-act=node][data-d="2"]:not(.on)')?.click(); await wait(500)   // run 4 fix 16, run 5a fix 10: one row INSIDE the Power mods node (depth 2; depth 1 is the Air filter, no price on film)
     await frame('the power mods', 700)
     if (window.__damage.get('oil') >= NP.NEED.serviceOil) { key('Escape', 'Escape'); await cu(() => !open(), 2000); return null }   // looked only; the oil is fine
     for (const d of [0, 1]) { q('[data-act=node][data-id=engine][data-d="' + d + '"]:not(.on)')?.click(); await wait(300) }
@@ -374,7 +374,9 @@ const PAGE = (seed) => String.raw`(async () => {
     key('Escape', 'Escape'); await cu(() => !open(), 2000)
     return window.__damage.get('oil') > 0.95 ? null : 'the oil change did not take'
   }
-  const chSleep = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
+  // Run 5a fix 8: Z (the camp hunt) is a toggle armed for the card; every exit of the chore disarms it, a failure included ("no camping here" followed a failed sleep).
+  const chSleep = async () => { try { return await chSleepIn() } finally { if (document.getElementById('camp-icon')?.classList.contains('on') && !shown('camp-panel')) key('z', 'KeyZ') } }
+  const chSleepIn = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
     // FEAT-400 fix 6: a flat camp within 250 m of the road is the better bed (the card: "campsites provide more rest than your truck"), the
@@ -401,12 +403,18 @@ const PAGE = (seed) => String.raw`(async () => {
     if (site && make && make.checkVisibility()) { make.click(); await wait(500) }   // the camp itself: the card turns to its home face (sleep, break camp)
     else if (document.getElementById('cp-title').textContent === 'camp') { document.getElementById('cp-truck')?.click(); await wait(300) }
     if (!document.getElementById('cp-sleep') || document.getElementById('cp-sleep').style.display === 'none') return 'no sleep button (the card reads: ' + document.getElementById('cp-title').textContent + ')'
+    // Run 5a fix 7: a click while the midnight day card is up does nothing ("sleep did not restore energy", the camp broken): wait for its fade, and for the camp fade, then click.
+    const clear = () => !document.getElementById('midnight-card')?.classList.contains('on') && !document.getElementById('camp-fade')?.classList.contains('on')
+    await cu(clear, 8000)
     document.getElementById('cp-sleep').click(); await wait(300)
     const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1))); sl.dispatchEvent(new Event('input')); await wait(300)
     const go = document.getElementById('cp-sleep-go')
     if (!go || go.disabled) return 'the sleep button is disabled'
     go.click()
-    if (!await cu(() => window.__day().energyH() > e0 + 1, 20000)) return 'sleep did not restore energy'
+    if (!await cu(() => window.__day().energyH() > e0 + 1, 20000)) {   // once more, after the cards' fades (run 5a fix 7); a second miss is the game's
+      await cu(clear, 8000); if (!panel()) return 'sleep did not restore energy (the card closed)'
+      go.click(); if (!await cu(() => window.__day().energyH() > e0 + 1, 20000)) return 'sleep did not restore energy'
+    }
     await cu(() => !document.getElementById('camp-fade').classList.contains('on'), 10000)
     if (panel()) document.getElementById('cp-break')?.click()
     await wait(500)
@@ -427,6 +435,7 @@ const PAGE = (seed) => String.raw`(async () => {
     A.ch.push({ t, kind, ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined })
     const fl = fails[kind] ??= { n: 0, until: 0 }; fl.n = why ? fl.n + 1 : 0; fl.until = Date.now() + NP.NEED.benchedMs
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
+    if (kind === 'service') await nearestRoad()   // run 5a fix 14: out of the garage: the truck is seated on the road, not driven out through the lot (it hit a prop at 3.8 mph)
     if (vs.parked) await tap(' ', 'Space')
     if (pose) { await window.__teleport(pose.x, pose.z, pose.h); await wait(1500) }
     await resume()
@@ -1035,7 +1044,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
     if (!['wait', 'free', 'stuck'].includes(a.do) && loopTrips(loopHist, a, S)) {   // run 5 (after the reading wait, so only actions really taken count): the same action ≥ 6 times in 90 s with nothing changed: the stall path
       pt.tl.line({ ev: 'stuck', why: `loop: ${a.do} ${a.label ?? a.text ?? ''} (${a.why})` }, S)
-      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt ??= Date.now() - 121000
+      a = { do: 'stuck', loop: true, why: `loop: ${a.do} ${a.label ?? ''}` }; stuckAt ??= Date.now()   // run 5a fix 9: the stall's real start (it was backdated 121 s, so stuckS read 503 s for no stall); a.loop goes to the reseat below at once
     }
     if (a.do === 'stuck') {
       stuckAt ??= Date.now()
@@ -1045,10 +1054,10 @@ async function ptTutorial (client, ctl, pt, end) {
       // at all is hidden knowledge.
       const asked = S.dlg || S.rings?.some(r => !r.hint) || S.prompt
       if (s > 15 && retried < 2 && asked && !a.loop) { retried++; tried.delete(sig); closeStall(pt.tally, stuckAt); stuckAt = null; pt.tl.line({ ev: 'stuck', why: `${a.why}; trying again (${retried})` }, S); continue }
-      if (s > 20 && !asked) await pt.hidden(`what to do next (the screen: ${S.strings.slice(-3).join(' / ').slice(0, 120)})`, `${a.why}; ${Math.round(s)} s with nothing on screen to act on`, S)
+      if (s > 20 && !asked && !a.loop) await pt.hidden(`what to do next (the screen: ${S.strings.slice(-3).join(' / ').slice(0, 120)})`, `${a.why}; ${Math.round(s)} s with nothing on screen to act on`, S)
       // A stall is not the end of the tutorial (FEAT-400): the truck goes back on the GPS line and the lesson carries on, four times at most;
       // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.
-      if (s > 120 || Date.now() - t0 > 35 * 60000) {
+      if (s > 120 || a.loop || Date.now() - t0 > 35 * 60000) {
         if (stallAction(S.gps, stallReseats) === 'reseat') {
           stallReseats++
           const r = await js('window.__pt.lineDrive()')
@@ -1137,7 +1146,7 @@ const CHORE_WORDS = { fuel: 'went to the nearest pump [travel-free], parked, hel
   sleep: 'went to a flat camp within 250 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
   service: 'went to the nearest auto shop [travel-free], parked, opened Service & parts, Maintenance, the engine row, changed the oil, checked out' }
 const jobWords = j => (j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card, took a deed-offering one first, then the best pay per km)`
-  : j.k === 'done' ? `delivered it: rank ${j.grade}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`) + (j.fast ? ` [driven by the FAST preset (--fastjob=${FASTJOB}), not the standard driver: run 3 fix 19]` : '')
+  : j.k === 'done' ? `delivered it, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`) + (j.fast ? ` [driven by the FAST preset (--fastjob=${FASTJOB}), not the standard driver: run 3 fix 19]` : '')
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function world (seed, seconds) {

@@ -211,7 +211,20 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const lint = ['autoplay.mjs', 'lib/playtest.mjs'].flatMap(f => readFileSync(new URL(f, here), 'utf8').split('\n').map((l, i) => [f + ':' + (i + 1), l]))
     .filter(([, l]) => /\/\/[^\n]*(\.sort\(|\)\[0\])/.test(l.replace(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g, '')))
   if (lint.length) console.log('LINT: code inside a // comment:', lint.map(x => x[0]).join(' '))
+  // run 5a: the in-page fixes cannot run here, so each is pinned in the source: a revert of any one fails this
+  const src = readFileSync(new URL('autoplay.mjs', here), 'utf8'), has = r => r.test(src)
+  const halt = /const halt = async \(\) => \{[^\n]*\n[^\n]*\n/.exec(src)?.[0] ?? ''
+  const pin = [['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
+    ['fix 1: halt brakes (Space held), never a teleport', /keydown/.test(halt) && /sp\(\) < 0\.3/.test(halt) && !/__teleport/.test(halt)],
+    ['fix 7: sleep waits for the midnight card and the camp fade', has(/midnight-card[^\n]*\n[^\n]*await cu\(clear, 8000\)\n\s*document\.getElementById\('cp-sleep'\)\.click\(\)/)],
+    ['fix 8: the sleep chore is a try/finally that disarms Z', has(/const chSleep = async \(\) => \{ try \{ return await chSleepIn\(\) \} finally \{[^\n]*key\('z', 'KeyZ'\)/)],
+    ['fix 9: the loop guard does not backdate the stall', !has(/121000/) && has(/s > 120 \|\| a\.loop \|\|/) && has(/!asked && !a\.loop\) await pt\.hidden/)],
+    ['fix 10: the mods row is at depth 2', has(/data-d="2"\]:not\(\.on\)'\)\?\.click\(\); await wait\(500\)/)],
+    ['fix 14: service seats on the road', has(/kind === 'service'\) await nearestRoad\(\)/)],
+    ['fix 15: the readers\' job line carries no rank', !/delivered it: rank|\$\{j\.grade\}/.test(/const jobWords[^\n]*\n[^\n]*\n/.exec(src)?.[0] ?? 'x')],
+    ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
+  if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = okPre && okFit && okFirst && okPk && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = !pin.length && okPre && okFit && okFirst && okPk && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
