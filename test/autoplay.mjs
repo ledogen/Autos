@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -826,7 +826,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.live = getComputedStyle(byId('run-hud')).display !== 'none' && !document.body.classList.contains('stage-on')
     S.strings = visibleBlocks(document.body, vis).slice(0, 250)
     S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e)).slice(0, 150)
-      .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null) }))
+      .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null), inv: !!e.closest('#inv-screen') }))   // run 5c: which buttons sit in the open bag
     S.tutCard = shown('tut-card') ? [...byId('tut-card').querySelectorAll('button')].filter(vis).map(e => ({ i: reg(e), text: tx(e) })) : null
     const dp = byId('dialogue-panel')
     if (vis(dp)) {
@@ -1178,6 +1178,7 @@ async function ptTutorial (client, ctl, pt, end) {
       drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now(), card: /\bpark\b/i.test(S.dlg?.text ?? '') ? S.dlg.text : null }   // a park card stays up while the line is driven to its end
       if ((driveTries.get(sig) ?? 0) < 4) { driveTries.set(sig, (driveTries.get(sig) ?? 0) + 1); tried.get(sig)?.delete(a.key) }   // FEAT-400: "drive" may be tried again on this screen (a parked-short truck rolls on), four times at most
       await pt.assist('drove along the GPS line (the game\'s Driving AI)', 'the line on the road says where to go; the harness does not steer by hand', S)
+      if (leavePumpBySeat(S) && await js('window.__pt.reseatLine()')) await pt.assist('put the truck on the line 40 m on, out of the pump lane', 'the Driving AI\'s start in a pump lane reopens the pump (run 5c)', S)
       continue
     } else if (a.do === 'assist') {
       if (a.what === 'quest') { if (await js('window.__pt.toQuest()')) await pt.assist('drove up to the marked pack', 'the quest mark shows it; the Driving AI only follows roads', S) }
