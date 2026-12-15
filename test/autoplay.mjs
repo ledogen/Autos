@@ -274,7 +274,7 @@ const PAGE = (seed) => String.raw`(async () => {
   let choreAfter = 0, nBlocked = 0
   const fails = {}   // run 3 fix 8: kind → { n: failures in a row, until: wall ms }; a chore failed NEED.benchAfter times in a row sits out NEED.benchedMs
   const benched = () => Object.keys(fails).filter(k => fails[k].n >= NP.NEED.benchAfter && Date.now() < fails[k].until)
-  const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0, spoil: r.spoilH ?? null })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort(NP.eatOrder)   // run 5c fix 6: what spoils soonest first
+  const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0, n: r.n ?? 1, spoil: r.spoilH ?? null })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort(NP.eatOrder)   // run 5c fix 6: what spoils soonest first
   const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), benched: benched(), serviced: !!A.serviced, wear: wornNow(), look: PT && !A.modsSeen, jobs: !!JOBS, sleepFirst: !!A.sleepFirst } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
@@ -546,7 +546,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const cands = [], n = m.offers.length
     for (let i = 0; i < n && m.state === 'offer'; i++) { cands.push(card()); document.getElementById('mp-next').click(); await wait(250) }
     // Run 5a fix 6: a job whose par outruns the energy or the light left is not taken; short of energy, sleep first (the next poll), never skip the giver for it.
-    const dd = window.__day(), foodH = dd.fedLeftH() + foods().reduce((k, f) => k + f.sat, 0), fits = c => !NP || NP.jobFits(c.parS, dd.energyH(), dd.clockH(), NP.NEED, foodH)   // run 5c fix 3: nor a job longer than the food aboard
+    const dd = window.__day(), foodH = NP ? dd.fedLeftH() + NP.foodAboardH(foods()) : 0, fits = c => !NP || NP.jobFits(c.parS, dd.energyH(), dd.clockH(), NP.NEED, foodH)   // run 5c fix 3: nor a job longer than the food aboard
     let pick = JB.pickJob(cands.filter(fits), JB.JOB, tookFam)
     if (!pick && NP) { const w = JB.pickJob(cands, JB.JOB, tookFam); if (w && NP.jobMissIsEnergy(w.parS, dd.energyH()) && dd.energyH() < NP.NEED.fullEnergyH - 1) { A.sleepFirst = true; A.jb.push({ k: 'read', found: true, takeable: false, sleepFirst: true }); await closeCards(); return { why: null } } }
     A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })
@@ -587,7 +587,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const startJob = async () => {
     const t = Date.now(); A.mode = 'chore'; await stopAI()
     let r
-    if (NEEDS && foods().reduce((k, f) => k + f.sat, 0) < NP.NEED.stockH / 2 && econ.money >= NP.NEED.minMeal$ * 3) {   // run 2 fix 6: the day's food in one stop, between jobs
+    if (NEEDS && NP.foodAboardH(foods()) < NP.NEED.stockH / 2   /* run 5h: stacks count by n */ && econ.money >= NP.NEED.minMeal$ * 3) {   // run 2 fix 6: the day's food in one stop, between jobs
       let why; try { why = await buyFood(NP.NEED.stockH) } catch (e) { why = 'threw: ' + e.message }
       A.ch.push({ t, kind: 'stock', ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined }); if (vs.parked) await tap(' ', 'Space')
     }

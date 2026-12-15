@@ -105,6 +105,10 @@ export const eatOrder = (a, b) => (a.spoil ?? Infinity) - (b.spoil ?? Infinity) 
  *  fed, it is declined (drive on). → 'accept' | 'decline' */
 export const dinnerChoice = (acceptText, fedLeftH, th = NEED) => /^stay for dinner/i.test(acceptText ?? '') && fedLeftH >= th.dinnerBelowH ? 'decline' : 'accept'
 
+/** Run 5h: the hours of food aboard. An inventory row is a STACK ({ n }): summing one satiety per row read five loaves as one, so the
+ *  stock never reached the restock line (43 loaves bought, 8 eaten, $47 on bread, money $15 → $6.41). */
+export const foodAboardH = rows => rows.reduce((k, f) => k + (f.sat ?? 0) * Math.max(1, f.n ?? 1), 0)
+
 /**
  * Run 3 fix 1: which food row buyFood clicks. The pick used to sit inside a `//` comment (a swallowed `.sort(...)[0]`), so it lives
  * here, in pure code with a self-check. rows: [{ it: { satiety }, price }]; the best satiety per dollar that the budget allows.
@@ -260,6 +264,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // run 5a: the in-page fixes cannot run here, so each is pinned in the source: a revert of any one fails this
   const src = readFileSync(new URL('autoplay.mjs', here), 'utf8'), has = r => r.test(src)
   const halt = /const halt = \(\) => HL\.halt\([^\n]*\n/.exec(src)?.[0] ?? ''
+  const okStack = foodAboardH([{ sat: 5, n: 5 }, { sat: 3 }]) === 28 && foodAboardH([{ sat: 5, n: 5 }]) > 12 && foodAboardH([]) === 0   // run 5h: 5 loaves = 25 h, not 5
+  if (!okStack) console.log('FAIL\n  run 5h: food aboard counts each stack by its count')
   const pin = [['run 5e: pt.click dispatches a click on an element without .click() (an SVG part on the Vehicle condition screen)', has(/typeof e\.click === 'function'\) e\.click\(\); else e\.dispatchEvent\(new MouseEvent\('click'/)],
     ['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
     ['5c fix 1: halt brakes on the foot brake first (HL.halt: Space only under HAND_MAX), never a teleport; chore / startJob / endJob stop the AI through stopAI', /HL\.halt/.test(halt) && !/__teleport/.test(halt) && has(/const stopAI = async \(\) => \{ await slowAI\(\); AD\.setOn\(false\)/) && !has(/A\.mode = 'chore'; AD\.setOn\(false\)/) && has(/A\.slow\) \{ c\.throttle = 0; c\.brake = 1/)],
@@ -282,6 +288,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
-  const ok2 = ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
