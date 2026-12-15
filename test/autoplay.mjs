@@ -71,7 +71,7 @@ const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window'
 // --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
 // package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
 const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
-const POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
+const RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', PLAYTEST ? join(ROOT, 'wip', 'playtest', stamp) : join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
 const BIN = arg('chrome', CHROME)
@@ -1319,6 +1319,7 @@ async function world (seed, seconds) {
     if (failed) { await sleep(30000); if (!await viteUp()) console.log('   vite is down and would not restart') }
     let client = null, cleanup = () => {}, js = async () => null
     const errors = []
+    const saveRunLog = async () => { try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {} }
     let why = 'time'
     try {
       const cdp = await freePort()
@@ -1355,11 +1356,12 @@ async function world (seed, seconds) {
       const info = ptTime ? null : await js(PAGE(seed))
       if (info && boots === 1) { meta.region = info.region; meta.plan = info.plan; rec = createRecorders({ mu: info.mu, emit, plan: info.plan }) }
       if (info) console.log(`   boot ${boots}: driving (${info.status})`)
-      let tows = 0, reseats = 0, tPrev = Date.now(), frozen = false
+      let tows = 0, reseats = 0, tPrev = Date.now(), frozen = false, logAt = Date.now()
       if (ptTime) why = 'time (in the tutorial)'
       while (!ptTime && Date.now() < end) {
         if (PLAYTEST) await ptIdle(js, pt, POLL_MS); else await sleep(POLL_MS)
         const tDrain = Date.now()
+        if (tDrain - logAt > RUNLOG_EVERY_MS) { logAt = tDrain; await saveRunLog() }   // run 5j item 3: the log is kept on a timer too (a page that is gone at the boot's end gave none)
         const d = await js('window.__ap.drain()')
         const m = machine()   // this poll's machine context
         const lines = d.logs.flatMap(l => { try { return [JSON.parse(l)] } catch { return [] } })
@@ -1438,7 +1440,7 @@ async function world (seed, seconds) {
       if (PLAYTEST) pt.tl.line({ ev: 'harness', why: `the recording stopped here (the machine or the browser went away: ${e.message.slice(0, 160)}): not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
-    try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {}
+    await saveRunLog()
     console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
     try { client?.close() } catch {}
     cleanup(); chromeCleanup = null
