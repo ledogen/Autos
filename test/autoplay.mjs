@@ -1094,7 +1094,7 @@ async function ptTutorial (client, ctl, pt, end) {
   // FEAT-400 run-2 fixes 2 and 3: the marked spot, where the truck stands or the line ends (the Driving AI cannot steer into a parking box).
   const seatHere = async (S, at) => {
     const place = await js('window.__pt.seatPlace()')
-    if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S)
+    if (place) { pt.tally.seats = (pt.tally.seats ?? 0) + 1; await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S)
       await sleep(2300); await js('window.__pt.want = "the first card after the arrival #" + (window.__ptArr = (window.__ptArr ?? 0) + 1)'); await sleep(1300) }   // run 5g fix 20: the seat's 2 s no-frame window swallowed the arrival card (Mom's $5 line, Larry at 2 / 5): framed explicitly once it has passed
     return place
   }
@@ -1108,6 +1108,7 @@ async function ptTutorial (client, ctl, pt, end) {
   let disarmPending = false   // run 4 fix 10: Z is ignored while the tent row is hidden (the skip lands at a POI), so it waits for the row instead of pressing at once
   // run 5b fix 2: no return while the disarm waits (67 frames of "no camping here"): bounded drain, 20 s for the tent row, then it is logged and left
   const drainDisarm = async () => {
+    pt.tally.tutEndMs ??= Date.now()   // run 5j item 14: the tutorial ended here, not after the disarm's wait
     for (let t0d = Date.now(); disarmPending && Date.now() - t0d < 20000; await sleep(500)) {
       let S; try { S = await js('window.__pt.read()') } catch { continue }
       const d = disarmStep(disarmPending, S); if (d !== 'wait') disarmPending = false
@@ -1348,7 +1349,7 @@ async function world (seed, seconds) {
         await js(PT_PAGE())
         const tutT0 = Date.now()
         const r = await ptTutorial(client, ctl, pt, end)
-        Object.assign(pt.tally, { tutorialS: Math.round((Date.now() - tutT0) / 1000), tutorialHow: r, tutorialKm: pt.tally.km, tutorialDriveS: pt.tally.driveS })   // every exit: free, time, stuck
+        Object.assign(pt.tally, { tutorialS: Math.round(((pt.tally.tutEndMs ?? Date.now()) - tutT0) / 1000), tutorialHow: r, tutorialKm: pt.tally.km, tutorialDriveS: pt.tally.driveS })   // every exit: free, time, stuck
         console.log(`   boot ${boots}: ${tutorialWords(pt.tally)} · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${pt.tl.frames} frames`)
         ptTime = r === 'time'
         await js('window.__pt.lineStop()')
@@ -1466,6 +1467,7 @@ async function world (seed, seconds) {
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
       cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
+  if (PLAYTEST) { delete pt.tally.tutEndMs; sum.tutorialSeats = pt.tally.seats ?? 0; sum.tutorialReseats = pt.tally.reseats ?? 0 }   // run 5j item 14: the top level's tows / reseats are the free play's
   if (PLAYTEST) Object.assign(sum, tutorialOnlyFill(sum, pt.tally))
   if (PLAYTEST) { sum.playtest = { ...pt.tally, frames: pt.tl.frames }; pt.tl.line({ ev: 'end', ...sum.playtest }); console.log(`playtest → ${OUT}: ${pt.tl.frames} frames · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${tutorialWords(pt.tally)} · stuck ${Math.round(pt.tally.stuckS)} s`) }
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(sum, null, 1))
