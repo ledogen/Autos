@@ -257,6 +257,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5b fix 1: the line end seats at once', has(/seatAtLineEnd\(objectiveLeftM\(S\.strings\)\)\) await seatHere/)],
     ['5b fix 2: both tutorial returns drain the disarm', has(/await drainDisarm\(\); return skipped/) && has(/await drainDisarm\(\); return 'stuck'/)],
     ['5c fixes 3 to 6: food-aware fit, fill to the job, the near-drop sleep, eat order, fresh rows', has(/NP\.NEED, foodH\)/) && has(/NEED\.preJobFillH : NP\.NEED\.fedLeftH/) && has(/A\.job && \(needState\(\)\.dropM \?\? 1e9\) < NP\.NEED\.bedM \? 1/) && has(/\.sort\(NP\.eatOrder\)/) && has(/NP\.NEED\.minFreshH\)/)],
+    ['5c fixes 10, 11: the click is repeated once, a key-only card does not stop the drive', has(/clickAgain\(S\.sig, S2\.sig, a\.i, clickSeen\)/) && has(/S\.dlg && !keyOnlyCard\(S\.dlg\)/)],
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'

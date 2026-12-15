@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, clickAgain } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -1044,7 +1044,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S) }
     return place
   }
-  const tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
+  const clickSeen = new Set(), tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
   const loopHist = []
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
@@ -1077,7 +1077,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
       const left = objectiveLeftM(S.strings)
-      const stop = (S.dlg && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
+      const stop = (S.dlg && !keyOnlyCard(S.dlg) && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
         || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
@@ -1152,7 +1152,11 @@ async function ptTutorial (client, ctl, pt, end) {
     if (!tried.has(sig)) tried.set(sig, new Set())
     tried.get(sig).add(a.key ?? `${a.do}:${a.label ?? ''}`)
     // Do it.
-    if (a.do === 'click') { if (!await js(`window.__pt.click(${a.i})`)) continue }
+    if (a.do === 'click') {
+      if (!await js(`window.__pt.click(${a.i})`)) continue
+      await sleep(700); const S2 = await js('window.__pt.read()').catch(() => null)   // run 5c fix 10: the screen did not change: once more at once, not after the 15 s retry
+      if (S2 && clickAgain(S.sig, S2.sig, a.i, clickSeen)) await js(`window.__pt.click(${a.i})`)
+    }
     else if (a.do === 'key') { await keyFor(a.label, S); if (!/^(Enter|Space|Esc.*)$/i.test(a.label)) keyOpened = armKeyOpened(a.label, S) }
     else if (a.do === 'hold') {   // held until the screen answers (the card turns, the prompt goes), at most 6 s; M is the skip's 1.3 s
       if (!named(a.label, S)) await pt.hidden(`the ${a.label} key`, `held ${a.label}; no keycap on screen names it`, S)

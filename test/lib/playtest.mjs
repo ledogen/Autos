@@ -55,6 +55,12 @@ export function keyPlan (text, labels) {
   return out
 }
 
+/** Run 5c fix 11: a card that asks only for a key ("Press N to see the job again") does not stop the drive (it stood 3 s with the rank clock running). A card that says
+ *  stop / park / handbrake, or names a button, still does. ponytail: a key the lesson needs is then pressed at the line's end (arrived), not on the spot. */
+export const keyOnlyCard = d => !!d && !!d.waits && !!d.typed && (d.keys?.length ?? 0) > 0 && d.keys.every(k => keyOf(k)) && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '')
+/** Run 5c fix 10: a click that left the screen unchanged is made once more at once (the shop's "Esc back" waited 17 s for the 15 s retry). seen: Set of 'sig|index'. */
+export function clickAgain (sigBefore, sigAfter, i, seen) { const k = sigBefore + '|' + i; if (sigAfter !== sigBefore || seen.has(k)) return false; seen.add(k); return true }
+
 /** The words the decider reads a target slider value from: "slide it until it reads wake 6 am" → "wake 6 am". */
 export const slideTarget = text => /reads\s+(wake [^.,:]+?)(?:,|\.|:|\s+then\b|$)/i.exec(text ?? '')?.[1] ?? null
 
@@ -407,5 +413,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(tutorialWords({ tutorialHow: 'free', tutorialS: 504 }) === 'the tutorial ended (free play reached) after 504 s' && /ran out of time after 30 s/.test(tutorialWords({ tutorialHow: 'time', tutorialS: 30 })) && /got stuck after 9 s/.test(tutorialWords({ tutorialHow: 'stuck', tutorialS: 9 })) && tutorialWords({}) === 'the tutorial never finished', 'tutorialWords')
   const wt = worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 2.9, tutorialDriveS: 360 })
   ok(wt.km === 2.9 && wt.meanKmh === 29 && worldTotals({ km: 1, driveS: 120 }, { tutorialKm: 1, tutorialDriveS: 120 }).meanKmh === 30 && worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 0, tutorialDriveS: 0 }).meanKmh === null, 'worldTotals: ' + JSON.stringify(wt))
+  { const seen = new Set(), d = { waits: true, typed: true, keys: ['N'], text: 'Press N to see the job again' }
+    ok(keyOnlyCard(d) && !keyOnlyCard({ ...d, text: 'Press N, then park by the sign' }) && !keyOnlyCard({ ...d, keys: [] }) && !keyOnlyCard({ ...d, waits: false }) && !keyOnlyCard(null), 'keyOnlyCard')
+    ok(clickAgain('a', 'a', 3, seen) && !clickAgain('a', 'a', 3, seen) && !clickAgain('a', 'b', 4, seen) && clickAgain('a', 'a', 4, seen), 'clickAgain: once per screen and control, never after a change') }
   console.log(fails.length ? 'FAIL\n  ' + fails.join('\n  ') : 'PASS'); process.exit(fails.length ? 1 : 0)
 }
