@@ -71,7 +71,7 @@ const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window'
 // --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
 // package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
 const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
-const DISARM_WAIT_MS = 3000, NAP_JUMP_MS = 30000, RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
+const SEAT_PERF_MS = 10000, DISARM_WAIT_MS = 3000, NAP_JUMP_MS = 30000, RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', PLAYTEST ? join(ROOT, 'wip', 'playtest', stamp) : join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
 const BIN = arg('chrome', CHROME)
@@ -792,7 +792,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const perf = { frames: Pd.frames.slice(-Math.max(0, Math.min(dn, Pd.frames.length))).map(f => +f.toFixed(1)), cpu,
       hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, prog: x.prog, ev: x.ev, top: x.top })),   // t: the hitch's own wall time
       heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
-      tris: ri?.triangles, calls: ri?.calls }
+      tris: ri?.triangles, calls: ri?.calls, postSeat: Date.now() - (window.__ptSeatAt ?? 0) < ${SEAT_PERF_MS} }   // run 5j item 11: the seconds after a seat (terrain, props and shadows build cold) are reported apart from driving
     const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, jb: A.jb, hk: A.hk, tl: A.tl, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
     A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []; A.jb = []; A.hk = []; A.tl = []
     return o
@@ -1303,6 +1303,7 @@ async function world (seed, seconds) {
   const mach = { loadMax: 0, harnessMax: 0, chromeMax: 0, nodeMax: 0 }, watch = progressWatch({ windowS: FROZEN_S })
   let trails = 0
   const perfTot = { frames: 0, s: 0, hitches: 0, hitch100: 0, heap0: null, heapMax: 0, heapEnd: 0, cpu: {} }
+  const seatTot = { frames: 0, s: 0, hitches: 0, hitch100: 0, cpu: {}, polls: 0 }, seatHist = new Array(501).fill(0)   // run 5j item 11: polls within SEAT_PERF_MS of a seat
   const writeEvent = e => {
     e.ts = Math.round((e.t - t0) / 1000); e.km ??= +(rec.m / 1000).toFixed(2)
     if (e.trail) {   // the last 30 s of 10 Hz samples go to their own file, the event keeps its name
@@ -1403,15 +1404,16 @@ async function world (seed, seconds) {
         // recorder 1: one perf line per poll
         const p = d.perf, fr = p.frames
         const span = Math.max(0.5, (tDrain - tPrev) / 1000)   // the time the frames cover: since the last drain, or the last quiet() after a screenshot
-        for (const f of fr) frameHist[Math.min(500, Math.round(f))]++
-        perfTot.frames += fr.length; perfTot.s += span; perfTot.hitches += p.hitches.length; perfTot.hitch100 += p.hitches.filter(h => h.ms >= 100).length
+        const T0 = p.postSeat ? seatTot : perfTot, H0 = p.postSeat ? seatHist : frameHist
+        for (const f of fr) H0[Math.min(500, Math.round(f))]++
+        T0.frames += fr.length; T0.s += span; T0.hitches += p.hitches.length; T0.hitch100 += p.hitches.filter(h => h.ms >= 100).length; if (p.postSeat) seatTot.polls++
         perfTot.heap0 ??= p.heapMB; perfTot.heapMax = Math.max(perfTot.heapMax, p.heapMB); perfTot.heapEnd = p.heapMB
-        for (const [k, v] of Object.entries(p.cpu)) perfTot.cpu[k] = (perfTot.cpu[k] ?? 0) + v
+        for (const [k, v] of Object.entries(p.cpu)) T0.cpu[k] = (T0.cpu[k] ?? 0) + v
         const last = d.s.at(-1)
         mach.loadMax = Math.max(mach.loadMax, m.load ?? 0); mach.harnessMax = Math.max(mach.harnessMax, m.harness ?? 0); mach.chromeMax = Math.max(mach.chromeMax, m.chrome ?? 0); mach.nodeMax = Math.max(mach.nodeMax, m.node ?? 0)
         const sorted = [...fr].sort((a, b) => a - b)
         appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / span).toFixed(1), span: +span.toFixed(1), load: m.load, harness: m.harness, chrome: m.chrome, node: m.node, p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: sorted.at(-1) ?? null,
-          cpu: p.cpu, hitches: p.hitches.length, hitchEv: p.hitches.length ? p.hitches.map(h => [h.ms, h.prog, h.ev]) : undefined, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
+          cpu: p.cpu, postSeat: p.postSeat || undefined, hitches: p.hitches.length, hitchEv: p.hitches.length ? p.hitches.map(h => [h.ms, h.prog, h.ev]) : undefined, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
         for (const h of p.hitches) {   // at its own time: the sample nearest it places it on the route
           if (h.ms < 100 || !d.s.length) continue
           const at = d.s.reduce((a, b) => Math.abs(b.t - h.t) < Math.abs(a.t - h.t) ? b : a)
@@ -1462,7 +1464,7 @@ async function world (seed, seconds) {
     if (Date.now() >= end) break
   }
   // the summary
-  const pct = q => { const n = frameHist.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < frameHist.length; i++) { c += frameHist[i]; if (c >= q * n) return i } return null }
+  const pctOf = (h, q) => { const n = h.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < h.length; i++) { c += h[i]; if (c >= q * n) return i } return null }, pct = q => pctOf(frameHist, q)
   const r = rec.summary()
   const by = {}; for (const e of evLines) by[`${e.rec}.${e.kind}`] = (by[`${e.rec}.${e.kind}`] ?? 0) + 1
   const sum = { ...meta, driver: DRIVER ? { name: DRIVER_ARG, ...DRIVER } : { name: 'pace', pace: PACE }, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), machineSleptS: Math.round(napped.s), boots, ...status, ...r,
@@ -1471,7 +1473,8 @@ async function world (seed, seconds) {
     events: by, worldDamage: evLines.filter(e => e.rec === 'damage' && e.world).length,
     perf: { fps: +(perfTot.frames / Math.max(1, perfTot.s)).toFixed(1), p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), worst: frameHist.findLastIndex(x => x > 0),
       hitches: perfTot.hitches, hitch100: perfTot.hitch100, heapMB: { start: perfTot.heap0, max: perfTot.heapMax, end: perfTot.heapEnd },
-      cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])) } }
+      cpuMsPerS: Object.fromEntries(Object.entries(perfTot.cpu).map(([k, v]) => [k, +(v / Math.max(1, perfTot.s)).toFixed(1)]).sort((a, b) => b[1] - a[1])),
+      postSeat: { note: `driving numbers above exclude the polls within ${SEAT_PERF_MS / 1000} s of a seat; these are those polls`, polls: seatTot.polls, fps: +(seatTot.frames / Math.max(1, seatTot.s)).toFixed(1), p95: pctOf(seatHist, 0.95), worst: seatHist.findLastIndex(x => x > 0), hitches: seatTot.hitches, hitch100: seatTot.hitch100 } } }
   if (PLAYTEST) { delete pt.tally.tutEndMs; sum.tutorialSeats = pt.tally.seats ?? 0; sum.tutorialReseats = pt.tally.reseats ?? 0 }   // run 5j item 14: the top level's tows / reseats are the free play's
   if (PLAYTEST) Object.assign(sum, tutorialOnlyFill(sum, pt.tally))
   if (PLAYTEST) { sum.playtest = { ...pt.tally, frames: pt.tl.frames }; pt.tl.line({ ev: 'end', ...sum.playtest }); console.log(`playtest → ${OUT}: ${pt.tl.frames} frames · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${tutorialWords(pt.tally)} · stuck ${Math.round(pt.tally.stuckS)} s`) }
