@@ -1040,6 +1040,7 @@ function ptSession (out) {
       if (!S.loading && loadAt !== null) { tl.line({ ev: 'span', span: 'load', s: +((Date.now() - loadAt) / 1000).toFixed(1) }, S); loadAt = null }
       const why = S.dmg?.length ? 'damage: ' + S.dmg.join(', ') : frameWhy(prev?.marks, S.marks) ?? (Date.now() - lastFrame >= 15000 ? 'every 15 s' : null)
       if (why && S.seated && !(S.want && S.want !== prev?.want)) return   // run 3 fix 15: no frame in the 2 s after a seat (the "spawn point set" toast, "Wrong way"); prev stays, so a real change is framed once it has passed
+      if (why === 'screens' && S.result) { prev = S; return }   // run 5h fix 6: the result card's own frame is taken 2 s on (heldFrame / the tutorial's); the one on its first frame is mid-animation (blank rows)
       if (why && frameWaits(S)) return   // run 4 fix 14: a card still typing out is not framed ("Pull"); prev stays, so the change is framed once it has typed
       prev = S
       if (why) await shot(why, S)
