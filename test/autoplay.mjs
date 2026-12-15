@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, loopTrips, disarmStep, seatAtLineEnd, closeStall, frameWaits, keyOnlyCard, keyToPress, cardStopsDrive, withBtnSig, tutorialOnlyFill, clickAgain } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -1112,6 +1112,7 @@ async function ptTutorial (client, ctl, pt, end) {
         || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
+      if (!stop) { const kp = keyToPress(S.dlg, drive.pressed ??= new Set()); if (kp) { drive.pressed.add(S.dlg.text); await keyFor(kp, S); keyOpened = armKeyOpened(kp, S); await pt.input({ do: 'key', label: kp, why: 'the card names this key: pressed once on the drive (run 5g fix 6)' }, S); continue } }
       if (!stop && !arrived && !stalled) continue
       if (stop && drive.card && S.dlg?.text === drive.card && /\bpark\b/i.test(drive.card)) await seatHere(S, `the park card is up with the objective ${left == null ? '?' : Math.round(left)} m off`)   // fix 2: the card stopped the drive before the helper could run
       if (!stop) {
