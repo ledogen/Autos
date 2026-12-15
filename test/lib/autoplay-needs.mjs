@@ -45,8 +45,8 @@ const hourOf = clockH => ((clockH % 24) + 24) % 24
 const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
 /** How many hours to sleep: to the morning when it is evening or night, else the truck's old 8 h. Whole hours, 1..14 (the slider's range). */
 export function sleepHours (clockH, th = NEED, energyH = null, rate = 1) {
-  // Run 5d fix 3: a sleep that starts from 17:00 runs to the morning too (8 h from 18:59 woke at 2:59 am: nine minutes with no job, in the dark)
-  const morning = (hourOf(clockH) >= 17 || hourOf(clockH) < 5) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
+  // Run 5g: from 16:50 too (8 h from 16:50 woke at 00:50, not dawn; 16:00 is the latest start whose morning fits the slider's 14 h). Run 5d fix 3: a sleep that starts from 17:00 runs to the morning too (8 h from 18:59 woke at 2:59 am: nine minutes with no job, in the dark)
+  const morning = (hourOf(clockH) >= 16 || hourOf(clockH) < 5) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
   // Run 4 fix 12: also the hours the energy needs to be FULL (a truck night at rate 1 slept 8 h from 3 h left and was due again at dusk, 11:10 pm)
   const full = energyH == null ? 0 : Math.ceil(Math.max(0, th.wakeEnergyH - energyH) / rate)
   return Math.max(1, Math.min(14, Math.max(morning, full)))
@@ -218,7 +218,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // run 4 fix 12: the 2:50 pm truck sleep from 3 h left. The old 8 h woke at 10:50 pm with 11 h, which dusk sent to bed again; the hours-needed sleep wakes full
   const h12 = sleepHours(14.83, NEED, 3, 1), wake = 14.83 + h12, eAfter = Math.min(16, 3 + h12 * 1)
   const old = plan({ clockH: 14.83 + 8, energyH: 3 + 8 }), fix = plan({ clockH: wake, energyH: eAfter })
-  const ok12 = h12 === 10 && old === 'sleep' && fix === null && sleepHours(14.83, NEED, 3, 2) === 8 && sleepHours(14.83) === 8 && sleepHours(2, NEED, 16) === 4
+  const ok12 = h12 === 10 && old === 'sleep' && fix === null && sleepHours(14.83, NEED, 3, 2) === 8 && sleepHours(14.83) === 8 && sleepHours(16.83) + 16.83 >= 24 + 6 && sleepHours(16.83) <= 14 && sleepHours(2, NEED, 16) === 4
   // run 5a fixes 2, 3, 5, 6: eat and fuel BETWEEN jobs; a job's fit; a sleep that stops at 13 h, not full
   const pj = o => plan({ jobs: true, ...o }), Jq = (par, e, c) => jobFits(par, e, c)
   const okPre = pj({ fedLeftH: 6.5 }) === 'eat' && pj({ fedLeftH: 7.5 }) === null && pj({ fedLeftH: 9, fuelFrac: 0.35 }) === 'fuel' && pj({ fedLeftH: 9, fuelFrac: 0.45 }) === null &&
