@@ -71,7 +71,7 @@ const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window'
 // --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
 // package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
 const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
-const RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
+const NAP_JUMP_MS = 30000, RUNLOG_EVERY_MS = 90000, POLL_MS = 5000, CAPTURE_GAP_S = 20, CAPTURES_MAX = 300, FROZEN_S = 180
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', PLAYTEST ? join(ROOT, 'wip', 'playtest', stamp) : join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
 const BIN = arg('chrome', CHROME)
@@ -1310,17 +1310,22 @@ async function world (seed, seconds) {
   const jobsRec = createJobsRec({ emit })   // FEAT-393 stage 3: only fed under --jobs
   const needsRec = createNeedsRec({ emit })   // FEAT-393 stage 2: only fed under --needs
   const status = { tows: 0, reseats: 0, ended: 0, hung: 0 }
+  // Run 5j item 4: the wall clock jumping (a 1 s timer that fires late: the machine slept) is not the game's. A playtest ends there, and a boot that failed
+  // after frames exist ends it too: a restart would film a second tutorial into the same package.
+  const napped = { n: 0, s: 0 }; let lastTick = Date.now(), over = false
+  const checkNap = () => { const n = Date.now(); if (n - lastTick > NAP_JUMP_MS) { napped.n++; napped.s += (n - lastTick) / 1000 } lastTick = n }
+  const napTimer = setInterval(checkNap, 1000); napTimer.unref()
   // A boot that fails (the CDP socket dropped — the machine slept —, the renderer crashed, the page hung, Chrome would not
   // start) is logged as a bootFailed event and the SAME world boots again; only the world's time running out ends it.
   // After a failure it waits 30 s (Vite checked, restarted if down), so a broken host cannot spin.
   let failed = 0
-  while (Date.now() < end - 60000) {
+  while (Date.now() < end - 60000 && !over) {
     boots++
     if (failed) { await sleep(30000); if (!await viteUp()) console.log('   vite is down and would not restart') }
     let client = null, cleanup = () => {}, js = async () => null
     const errors = []
     const saveRunLog = async () => { try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {} }
-    let why = 'time'
+    let why = 'time'; const nap0 = napped.n
     try {
       const cdp = await freePort()
       ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed'), windowSize: WINDOW, extraArgs: [`--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
@@ -1425,6 +1430,7 @@ async function world (seed, seconds) {
         for (const e of batch.sort((a, b) => a.t - b.t)) writeEvent(e)
         tPrev = tDrain
         if (batch.some(e => e.capture)) { await js('window.__ap.quiet()'); tPrev = Date.now() }   // §1.3: the look and the captures are not the game's frames
+        if (PLAYTEST && napped.n > nap0) { why = 'the machine slept'; over = true; pt.tl.line({ ev: 'harness', why: `the recording stopped here (the machine went to sleep for ${Math.round(napped.s / 60)} min): not the game's doing` }); break }
         if (d.ended) { why = 'the run ended'; break }
         // FROZEN (§4.5): the driver drives and its route arc has not gained 30 m in FROZEN_S (rolling back and forth is not progress)
         if (frozen) { why = 'frozen'; writeEvent({ t: Date.now(), x: Math.round(last?.x ?? 0), z: Math.round(last?.z ?? 0), v: 0, rec: 'undrivable', kind: 'frozen', mode: d.mode, trail: rec.trailRows(), capture: null }); break }
@@ -1434,10 +1440,13 @@ async function world (seed, seconds) {
       failed = 0
     } catch (e) {
       why = `failed: ${e.message}`
-      status.hung++; failed++
+      checkNap(); const slept = napped.n > nap0
+      if (!slept) status.hung++
+      failed++
+      if (PLAYTEST && (slept || pt.tl.frames > 0)) over = true   // run 5j item 4
       if (client && /CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
-      writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), capture: null })
-      if (PLAYTEST) pt.tl.line({ ev: 'harness', why: `the recording stopped here (the machine or the browser went away: ${e.message.slice(0, 160)}): not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
+      writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), ...(slept ? { machineSlept: true } : {}), capture: null })
+      if (PLAYTEST) pt.tl.line({ ev: 'harness', why: slept ? `the recording stopped here (the machine went to sleep for ${Math.round(napped.s / 60)} min): not the game's doing` : `the recording stopped here (the machine or the browser went away: ${e.message.slice(0, 160)}): not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
     await saveRunLog()
@@ -1450,7 +1459,7 @@ async function world (seed, seconds) {
   const pct = q => { const n = frameHist.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < frameHist.length; i++) { c += frameHist[i]; if (c >= q * n) return i } return null }
   const r = rec.summary()
   const by = {}; for (const e of evLines) by[`${e.rec}.${e.kind}`] = (by[`${e.rec}.${e.kind}`] ?? 0) + 1
-  const sum = { ...meta, driver: DRIVER ? { name: DRIVER_ARG, ...DRIVER } : { name: 'pace', pace: PACE }, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), boots, ...status, ...r,
+  const sum = { ...meta, driver: DRIVER ? { name: DRIVER_ARG, ...DRIVER } : { name: 'pace', pace: PACE }, solo: meta.solo === null ? null : meta.solo && mach.harnessMax === 0, machine: mach, wallS: Math.round((Date.now() - t0) / 1000), machineSleptS: Math.round(napped.s), boots, ...status, ...r,
     ...(NEEDS || JOBS ? { needs: needsRec.summary() } : {}),
     ...(JOBS ? { jobs: jobsRec.summary() } : {}),
     events: by, worldDamage: evLines.filter(e => e.rec === 'damage' && e.world).length,
