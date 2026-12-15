@@ -1088,7 +1088,8 @@ async function ptTutorial (client, ctl, pt, end) {
   // FEAT-400 run-2 fixes 2 and 3: the marked spot, where the truck stands or the line ends (the Driving AI cannot steer into a parking box).
   const seatHere = async (S, at) => {
     const place = await js('window.__pt.seatPlace()')
-    if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S) }
+    if (place) { await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S)
+      await sleep(2300); await js('window.__pt.want = "the first card after the arrival #" + (window.__ptArr = (window.__ptArr ?? 0) + 1)'); await sleep(1300) }   // run 5g fix 20: the seat's 2 s no-frame window swallowed the arrival card (Mom's $5 line, Larry at 2 / 5): framed explicitly once it has passed
     return place
   }
   const clickSeen = new Set(), tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
