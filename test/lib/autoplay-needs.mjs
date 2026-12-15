@@ -5,13 +5,13 @@
 /** When a need is due. Knobs, not rulings: measure a run, then move them. */
 export const NEED = {
   fuelFrac: 0.25,   // refuel below this share of a full tank (a 16.5 gal tank: ~4 gal, ~40 km at the truck's burn)
-  fedLeftH: 1,      // eat when the last meal's hold has under this many hours left (it goes hungry at 0, DAY_PARAMS.hungerGraceH)
+  fedLeftH: 2,      // eat when the last meal's hold has under this many hours left (it goes hungry at 0, DAY_PARAMS.hungerGraceH). Run 5g fix 11: 2 = the 'peckish' word's band (0..2), so a reader sees it (was 1, and 7 between jobs: nine meals at 3 to 6.8 h left, no hunger word ever)
   energyH: 3,       // sleep at or below this energy (DAY_PARAMS.sleepyAtH is 4, tiredAtH 2: sleep before TIRED)
   minMeal$: 2,      // less money than this and no food aboard: the meal cannot be bought (a finding, not a chore)
   minFuel$: 3,      // likewise for a pump
   minService$: 20,  // an oil change costs a few dollars: below this the visit is not tried
   jobFedLeftH: 0,   // run 5a fix 2: with a job in hand a meal waits for the hold to run OUT (a mid-job stop runs the rank clock: seven of them in run 5a)
-  preJobFedH: 7,    // run 5a fix 2: BETWEEN jobs (jobs mode) eat when under this many hours are left, so a whole job fits in the hold
+  preJobFedH: 2,    // run 5a fix 2 (7), run 5g fix 11 (2: peckish): BETWEEN jobs (jobs mode) eat under this many hours left; the meal then fills to preJobFillH, so a whole job still fits
   preJobFillH: 8,   // run 5c fix 3: a meal between jobs fills the hold to this (a 6.7 h par ran out of food mid-job on a 5 h loaf); the cap is 12
   minFreshH: 16,    // run 5c fix 6: food bought has at least this long to spoil when a row like it exists (a salad has 12 h)
   dayLengthSec: 1440, // DAY_PARAMS.dayLengthSec: 1 s of par = 1 game minute (a par is REAL seconds: run 5c fix 4 read it as game seconds)
@@ -223,7 +223,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const ok12 = h12 === 10 && old === 'sleep' && fix === null && sleepHours(14.83, NEED, 3, 2) === 8 && sleepHours(14.83) === 8 && sleepHours(16.83) + 16.83 >= 24 + 6 && sleepHours(16.83) <= 14 && sleepHours(2, NEED, 16) === 4
   // run 5a fixes 2, 3, 5, 6: eat and fuel BETWEEN jobs; a job's fit; a sleep that stops at 13 h, not full
   const pj = o => plan({ jobs: true, ...o }), Jq = (par, e, c) => jobFits(par, e, c)
-  const okPre = pj({ fedLeftH: 6.5 }) === 'eat' && pj({ fedLeftH: 7.5 }) === null && pj({ fedLeftH: 9, fuelFrac: 0.35 }) === 'fuel' && pj({ fedLeftH: 9, fuelFrac: 0.45 }) === null &&
+  const okPre = pj({ fedLeftH: 1.9 }) === 'eat' && pj({ fedLeftH: 2.1 }) === null && pj({ fedLeftH: 3 }) === null && plan({ fedLeftH: 1.9 }) === 'eat'   // run 5g fix 11: peckish, never earlier && pj({ fedLeftH: 9, fuelFrac: 0.35 }) === 'fuel' && pj({ fedLeftH: 9, fuelFrac: 0.45 }) === null &&
     plan({ fedLeftH: 3.5 }) === null && jb({ jobs: true, fedLeftH: 0.5, fuelFrac: 0.3 }) === null   // the old thresholds without jobs mode; never mid-job until out
   const okFit = Jq(60, 6, 9) && !Jq(420, 6, 9) && !Jq(60, 6, 20.5) && !Jq(60, 6, 2) && Jq(60, 6, 5) && !Jq(60, 1.5, 9) &&
     jobMissIsEnergy(420, 6) && !jobMissIsEnergy(60, 6) && !jobMissIsEnergy(300, 20) &&
