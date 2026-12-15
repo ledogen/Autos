@@ -29,3 +29,5 @@ The world ends about 160 m out on Normal (FEAT-188's survey). The owner wants a 
 
 ## Log
 - 2026-12-14: minted from the owner's inbox note.
+- 2026-12-14: options card perf59-far-draw answered: A → C → B → D (DEC-726). A built on land/perf-59-far-draw (CarGame-content): far ring to the haze (Normal 494 m, Ultra 989 m), trees/POIs/roads fade over the last 64 m, +6–7 % GPU on Normal, +2–3 % High/Ultra, −8 % Low, one draw call; boulders, bushes and logs still pop. Waiting on card perf59-far-ring-look (shots page in the card).
+- 2026-12-15: owner refined the request (chat): "I'm hoping for better perf, to be able to see further and for better billboards and terrain lods". So the goal is three things, not only distance: a lower frame cost, a further horizon, and better far trees/props (billboards) and terrain LODs. A–D cover the horizon only; billboards and near/mid terrain LOD for perf are not yet options.
