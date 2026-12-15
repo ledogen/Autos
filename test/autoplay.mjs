@@ -206,11 +206,13 @@ const PAGE = (seed) => String.raw`(async () => {
     key('x', 'KeyX')
     if (!await until(() => shown('recovery-card'), 3000)) return 'no card'
     const card = document.getElementById('recovery-card'), pick = a => card.querySelector('[data-act="' + a + '"]:not([disabled])')
+    await frame('the Recovery card, before the choice', 300)   // run 5g fix 3: all four readers wrote "no bill": the card is framed before the choice and before the confirm
     const b = pick('towShop') ?? pick('towFuel')
     if (!b) { key('x', 'KeyX'); return 'no tow offered' }
     const p0 = { x: vs.position.x, z: vs.position.z }
     b.click()
     if (!await until(() => pick('towGo'), 2000)) return 'no confirm'
+    await frame('the tow confirm, with its price', 300)
     pick('towGo').click()
     if (!await until(() => Math.hypot(vs.position.x - p0.x, vs.position.z - p0.z) > 30, 15000)) return 'never moved'
     await wait(2500)
@@ -242,7 +244,7 @@ const PAGE = (seed) => String.raw`(async () => {
     reseatTimes = reseatTimes.filter(x => t - x < 300000)
     const disabled = document.getElementById('stranded-hint')?.style.opacity === '1' || /roof|side|seized|flat|start|fuel/.test(why) || reseatTimes.length >= 3
     let action = 'reseat', fail = null
-    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; restore(); A.towed = !!A.job; A.jobPoly = null; await nearestRoad() } }   // A6: the tow seats the truck in the shop's lot, which has a building in it; the nearest road is the driveway's mouth
+    if (disabled) { A.mode = 'tow'; fail = await tow(); if (!fail) { action = 'tow'; A.tows++; if (!PT) restore(); A.towed = !!A.job; A.jobPoly = null; await nearestRoad() } }   // A6: the tow seats the truck in the shop's lot, which has a building in it; the nearest road is the driveway's mouth
     if (action !== 'tow') {
       A.mode = 'reseat'
       // §4.4: at a dead end resume(40) clamps at the route's end and seats the truck back at it (three reseats = a tow). Grow the
@@ -289,6 +291,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const rollingBack = () => { const h = heading(); return vs.velocity.x * -Math.sin(h) + vs.velocity.z * -Math.cos(h) < -0.5 }   // run 5g fix 1: the brake key reverses a truck rolling back
   const slowAI = () => HL.slowStop({ sp: spd, brake: footBrake, until, back: rollingBack, hand: handKey })
   const halt = () => HL.halt({ sp: spd, brake: footBrake, until, wait, back: rollingBack, hand: handKey })
+  const heldFrame = async (what, ms) => { handKey(true); try { await frame(what, ms) } finally { handKey(false) } }   // run 5g fix 2: the handbrake holds the truck under a result card (it rolled back to 11 km/h)
   const stopAI = async () => { await slowAI(); AD.setOn(false); await wait(300) }   // the Driving AI off only once the truck is slow
   // Space until the UI that parking opens is up (a teleport seats the brake latched: one press lets go, the next parks).
   const park = async ok => { for (let i = 0; i < 3 && !ok(); i++) { if (vs.parked && i) { await tap(' ', 'Space'); await wait(500) } if (!vs.parked) await tap(' ', 'Space'); if (await cu(ok, 3000)) break } return ok() }
@@ -414,10 +417,14 @@ const PAGE = (seed) => String.raw`(async () => {
         // run 5d fix 2: every row for the part, cheapest first; the first that opens a fit button for THIS corner is bought (a spare has none)
         const all = [...document.querySelectorAll('#svc-screen [data-act=node][data-slot]')].map(r => ({ r, text: r.textContent, price: +(r.querySelector('.sv-each')?.textContent.replace(/[^0-9.]/g, '') || 1e9) }))
         for (const { r: row, price } of NP.wearRows(all, id, econ.money - spent)) {
-          row.click(); await wait(NP.NEED.shelfMs)
-          const slot = row.dataset.slot, b = q('[data-act=buy][data-slot="' + slot + '"][data-socket="' + id + '"]') ?? (id === 'airFilter' ? q('[data-act=buy][data-slot="' + slot + '"]') : null)
+          // Run 5g fix 5 ("nothing affordable in the cart for tireRR" with $21.89 and a $7.20 tire): a row clicked while it was already open CLOSED, and a shop-locked row's
+          // buy button is disabled (a click does nothing, yet it counted as bought and ended the search). Look first, open only if no button shows, skip a disabled one, and go on to the next row until the cart takes one.
+          const slot = row.dataset.slot, find = () => q('[data-act=buy]:not([disabled])[data-slot="' + slot + '"][data-socket="' + id + '"]') ?? (id === 'airFilter' ? q('[data-act=buy]:not([disabled])[data-slot="' + slot + '"]') : null)
+          let b = find(); if (!b) { row.click(); await wait(NP.NEED.shelfMs); b = find() }
           if (!b) continue
-          spent += price; b.click(); await wait(300); break
+          b.click(); await wait(300)
+          if (!q('[data-act=checkout]:not([disabled])')) continue
+          spent += price; break
         }
       }
     }
@@ -479,7 +486,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const resultGo = async () => { const a = document.getElementById('mp-accept'), c = NP?.dinnerChoice(a.textContent, window.__day().fedLeftH()) ?? 'accept'; document.getElementById(c === 'decline' ? 'mp-decline' : 'mp-accept').click(); if (!/^continue/i.test(a.textContent)) await frame((c === 'decline' ? 'declined: ' : 'taken: ') + a.textContent.slice(0, 40), 300) }   // run 4 fix 15; run 5b fix 6 (5a fix 11): a choice other than 'continue' is framed AFTER the click, so the readers see what was taken
   const chore = async kind => {
     const t = Date.now(); A.mode = 'chore'; await stopAI()
-    if (window.__mission?.().state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); await resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
+    if (window.__mission?.().state === 'done' && vis('mp-accept')) { await heldFrame('the result card', 2000); await resultGo(); await wait(600) }   // run 2 fix 17: a shop opens no further than the result card's continue
     // FEAT-400: the harness reads the meal clock and the energy as numbers; a player has only what the HUD says
     const said = document.body.innerText
     if (kind === 'eat' && !/hungry|starving|peckish/i.test(said)) hk('that a meal was due', 'the harness read the meal clock (under 1 h left); the screen named no hunger')
@@ -618,7 +625,7 @@ const PAGE = (seed) => String.raw`(async () => {
           await cu(() => m.state === 'done', 3000)
         }
       }
-      if (m.state === 'done' && vis('mp-accept')) { await frame('the result card', 2000); await resultGo(); await wait(500) }   // 'continue', after its lines drew and a frame (run 2 fix 11)
+      if (m.state === 'done' && vis('mp-accept')) { await heldFrame('the result card', 2000); await resultGo(); await wait(500) }   // 'continue', after its lines drew and a frame (run 2 fix 11)
     } catch (e) { A.jb.push({ k: 'fail', t, id: j.id, why: 'endJob threw: ' + e.message }) }
     A.job = null; A.jobPoly = null; A.fast = false; jobAfter = Date.now() + 5000
     if (vs.parked) await tap(' ', 'Space')
@@ -1346,6 +1353,7 @@ async function world (seed, seconds) {
           const par = pts && parWindow(pts, st.a, st.b)
           if (par > 0) { rec.parStretch(st, par); appendFileSync(join(dir, 'stretches.jsonl'), JSON.stringify(rec.stretches.at(-1)) + '\n') }
         }
+        if (PLAYTEST) for (const e of lines) if (e.e === 'tow') { pt.tl.input(`(harness) the tow: $${(+e.price).toFixed(2)}, ${(+e.hours).toFixed(1)} h, to the ${e.to}`); pt.tl.line({ ev: 'input', why: 'the tow bill' }) }   // run 5g fix 3
         for (const e of lines) { if (e.e === 'tow' || e.e === 'lifeLost' || e.e === 'runEnd') pending.push({ t: e.real, x: e.pos?.[0], z: e.pos?.[2], v: +((e.spd ?? 0) * 3.6).toFixed(1), rec: 'run', kind: e.e, ...(e.e === 'tow' ? { to: e.to, towKm: e.km } : {}), capture: false }) }
         for (const r of d.out) rec.trouble(r)
         for (const r of d.sur) rec.surprise(r)
