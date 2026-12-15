@@ -238,7 +238,9 @@ export const armKeyOpened = (label, S) => /^n$/i.test(label) ? { card: S.dlg?.te
 export function stepKeyOpened (ko, S) {
   if (!ko) return { ko: null, close: false }
   if (ko.opened === null) { const opened = (S.screens ?? []).filter(x => !ko.before.includes(x)); return opened.length ? { ko: { ...ko, opened }, close: false } : { ko: null, close: false } }
-  if (!(S.dlg?.typed && S.dlg.text !== ko.card)) return { ko, close: false }
+  // run 5j item 7: the card the key answered has GONE with no next card (4 steps, ~2 s, so the sheet is read): closed too (the job card sat open for the whole pack run)
+  if (!S.dlg) { const gone = (ko.gone ?? 0) + 1; if (gone < 4) return { ko: { ...ko, gone }, close: false } }
+  else if (!(S.dlg.typed && S.dlg.text !== ko.card)) return { ko: ko.gone ? { ...ko, gone: 0 } : ko, close: false }
   return { ko: null, close: ko.opened.some(x => (S.screens ?? []).includes(x)) }
 }
 /** Run 4 fix 10: when to press Z to switch the camp hunt off. Z is a toggle and is ignored while the tent row (campRow) is hidden, so:
@@ -423,6 +425,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ko = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }).ko; ok(ko?.opened?.join() === 'job-sheet', 'fix 2: records the screen N opened')
     const keep = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }); ok(!keep.close && keep.ko, 'fix 2: same card: kept')
     ok(stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'next' } }).close, 'fix 2: the card turned and N\'s screen is up: close it')
+    { let g = ko; const sc = { screens: ['job-sheet'] }; for (let i = 0; i < 3; i++) { const r = stepKeyOpened(g, sc); g = r.ko; ok(!r.close, 'run 5j item 7: the sheet is read 2 s first') }
+      ok(stepKeyOpened(g, sc).close && !stepKeyOpened(g, { screens: [] }).close, 'run 5j item 7: the card gone, no next card: the sheet is closed after 4 steps')
+      const back = stepKeyOpened(stepKeyOpened(ko, { screens: ['job-sheet'] }).ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }); ok(!back.ko.gone, 'run 5j item 7: the same card back resets the count') }
     const shop = stepKeyOpened(ko, { screens: ['svc-screen'], dlg: { typed: true, text: 'Pick the peanuts off the shelf' } }); ok(!shop.close && shop.ko === null, 'fix 2: run 4 shop stall: a different screen is NEVER closed')
     ok(stepKeyOpened(armKeyOpened('N', { screens: ['inv'] }), { screens: ['inv'] }).ko === null, 'fix 2: N opened nothing new: disarmed') }
   { const tried = new Map([['A', new Set(['drive'])]]), dt = new Map([['A', 4]])
