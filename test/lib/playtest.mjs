@@ -62,7 +62,7 @@ export function keyPlan (text, labels) {
 export const cardStopsDrive = d => !!d && (d.typed ? !keyOnlyCard(d) : /\bstop\b|handbrake|\bpark\b/i.test(d.text ?? ''))
 export const keyOnlyCard = d => !!d && !!d.waits && !!d.typed && (d.keys?.length ?? 0) > 0 && d.keys.every(k => keyOf(k)) && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '')
 /** Run 5g fix 6: a key-only card ("Press N to see the job again") on the drive is answered: its key is pressed ONCE per card text (it covered the rank meter for 3 min 38 s). */
-export const keyToPress = (d, pressed) => keyOnlyCard(d) && !pressed.has(d.text) ? d.keys[0] : null
+export const keyToPress = (d, pressed) => !d || pressed.has(d.text) ? null : keyOnlyCard(d) ? d.keys[0] : d.any && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '') ? 'Enter' : null   // run 5h fix 12: a "press any key" card (a ringing phone sat 45 s over the drive) is answered with Enter, once
 /** Run 5c fix 10: a click that left the screen unchanged is made once more at once (the shop's "Esc back" waited 17 s for the 15 s retry). seen: Set of 'sig|index'. */
 /** Run 5e fix 5b: a screen's signature with its button labels in it (digits dropped: prices tick). The shop's shelf and the station menu share every other part
  *  of the signature, so "Esc back" on the menu counted as tried on the shelf and waited 15 s. */
@@ -424,6 +424,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide({ ...pump, strings: ['20 ft Take the pack to Larry\'s'] }).do === 'park' && decide({ ...pump, gps: false }).do === 'park', 'fix 4: near the objective or without a line: park') }
   { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
   ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
+  ok(keyToPress({ any: true, text: 'Ring ring ring' }, new Set()) === 'Enter' && keyToPress({ any: true, text: 'Ring ring ring' }, new Set(['Ring ring ring'])) === null && keyToPress({ any: true, text: 'Stop here' }, new Set()) === null, 'run 5h fix 12: a press-any-key card is answered once on the drive')
   ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
   ok(seatAtLineEnd(9.1) && seatAtLineEnd(30) && !seatAtLineEnd(31) && !seatAtLineEnd(null), 'fix 1 (run 5b): at the line end, objective within 30 m seats; none or far does not')
   ok(preSkipStep({ campRow: true, campOn: true }, false, false) === 'z' && preSkipStep({ campRow: true, campOn: true }, true, false) === 'esc' && preSkipStep({ campRow: false, campOn: true }, false, false) === 'esc' && preSkipStep({}, false, true) === 'skip', 'run 5g fixes 17/21: before the skip Z (hunt lit), then Esc, then the skip')
