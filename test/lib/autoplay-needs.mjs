@@ -144,6 +144,7 @@ export function createNeedsRec ({ emit = () => {} } = {}) {
   const n = { fuel: { n: 0, gal: 0, $: 0 }, eat: { n: 0, byItem: {} }, sleep: { n: 0, h: 0, gained: 0 }, purchase: { n: 0, $: 0, earn: 0 }, drink: 0, camp: 0 }
   const chores = {}   // kind → { ok, fail, why: { reason: count } }
   const blocked = {}
+  const buys = []   // { t, net }: every purchase, so money.start can add back what was spent before the first sample
   let hungryH = 0, minFuel = Infinity, minEnergy = Infinity, minMoney = Infinity, minFed = Infinity
   function sample (r) {
     const p = rows.at(-1)
@@ -158,7 +159,7 @@ export function createNeedsRec ({ emit = () => {} } = {}) {
     else if (e.e === 'eat') { n.eat.n++; emit({ ...x, kind: 'ate', satietyH: e.satietyH, fedLeftH0: e.fedLeftH0, hungry: e.hungry }) }
     else if (e.e === 'item' && e.act === 'use') n.eat.byItem[e.id] = (n.eat.byItem[e.id] ?? 0) + 1   // every use, food or not: the table reads it with `ate`
     else if (e.e === 'sleep') { n.sleep.n++; n.sleep.h += e.hours; n.sleep.gained += e.energyH1 - e.energyH0; emit({ ...x, kind: 'slept', hours: e.hours, vibe: e.vibe, energyH0: e.energyH0, energyH1: e.energyH1 }) }
-    else if (e.e === 'purchase') { n.purchase.n++; n.purchase.$ += e.spend ?? 0; n.purchase.earn += e.earn ?? 0; emit({ ...x, kind: 'purchase', spend: e.spend ?? 0, earn: e.earn ?? 0, lines: (e.lines ?? []).map(l => l.label ?? l.m) }) }
+    else if (e.e === 'purchase') { n.purchase.n++; n.purchase.$ += e.spend ?? 0; n.purchase.earn += e.earn ?? 0; buys.push({ t: e.real, net: (e.spend ?? 0) - (e.earn ?? 0) }); emit({ ...x, kind: 'purchase', spend: e.spend ?? 0, earn: e.earn ?? 0, lines: (e.lines ?? []).map(l => l.label ?? l.m) }) }
     else if (e.e === 'drink') n.drink++
     else if (e.e === 'camp' && e.act === 'make') n.camp++
   }
@@ -171,7 +172,8 @@ export function createNeedsRec ({ emit = () => {} } = {}) {
   const noteBlocked = k => { blocked[k] = (blocked[k] ?? 0) + 1 }
   function summary () {
     const f = rows[0], l = rows.at(-1), r2 = x => Math.round(x * 100) / 100
-    return { samples: rows.length, hungryH: r2(hungryH), minFuelGal: r2(minFuel), minEnergyH: r2(minEnergy), minFedLeftH: r2(minFed), money: { start: f?.money ?? null, end: l?.money ?? null, min: r2(minMoney) },
+    return { samples: rows.length, hungryH: r2(hungryH), minFuelGal: r2(minFuel), minEnergyH: r2(minEnergy), minFedLeftH: r2(minFed), money: { start: f ? r2(f.money + buys.filter(b => b.t <= f.t).reduce((a, b) => a + b.net, 0)) : null,   // run 5g fix 22: the wallet at the run's start, not after the first purchase
+      end: l?.money ?? null, min: r2(minMoney) },
       refuels: { n: n.fuel.n, gal: r2(n.fuel.gal), $: r2(n.fuel.$) }, meals: { n: n.eat.n, uses: n.eat.byItem }, sleeps: { n: n.sleep.n, hours: n.sleep.h, energyGainedH: r2(n.sleep.gained) },
       purchases: { n: n.purchase.n, spend: r2(n.purchase.$), earn: r2(n.purchase.earn) }, drinks: n.drink, camps: n.camp, chores, blockedPolls: blocked }
   }
@@ -186,15 +188,15 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   for (let i = 0; i < 10; i++) R.sample({ t: i * 10000, money: 20 - i, gal: 16 - i, tank: 16.5, fedLeftH: 2 - i * 0.5, energyH: 12 - i, clockH: 7 + i * 0.5 })   // fedLeftH crosses 0 at i=4: 5 hungry steps of 0.5 h
   R.logLine({ e: 'fuel', gal: 10, sale: 30, pricePerGal: 3, real: 1 }); R.logLine({ e: 'fuel', act: 'pourCan', gal: 2 })   // a can pour is not a refuel
   R.logLine({ e: 'eat', satietyH: 8, fedLeftH0: -1, hungry: true, real: 2 }); R.logLine({ e: 'item', act: 'use', id: 'burger' })
-  R.logLine({ e: 'sleep', hours: 8, vibe: 'truck', energyH0: 2, energyH1: 14, real: 3 }); R.logLine({ e: 'purchase', spend: 5.5, earn: 0, lines: [{ label: 'Burger' }], real: 4 })
+  R.logLine({ e: 'sleep', hours: 8, vibe: 'truck', energyH0: 2, energyH1: 14, real: 3 }); R.logLine({ e: 'purchase', spend: 5.5, earn: 0, lines: [{ label: 'Burger' }], real: 4 }); R.logLine({ e: 'purchase', spend: 1.5, earn: 0, lines: [], real: -5 })   // a buy before the first sample (t 0): the start adds it back
   R.chore({ t: 5, kind: 'eat', ok: true, ms: 9000 }); R.chore({ t: 6, kind: 'fuel', ok: false, why: 'no pump', ms: 100, ui: { cards: ['pump'] } }); R.noteBlocked('eat')
   const s = R.summary()
   const ok = plan({}) === null && plan({ fuelFrac: 0.2 }) === 'fuel' && plan({ fuelFrac: 0.2, money: 1 }) === null && needBlocked({ ...base, fuelFrac: 0.2, money: 1 }) === 'fuel' &&
     plan({ fedLeftH: 0.5 }) === 'eat' && plan({ fedLeftH: 0.5, money: 0, hasFood: true }) === 'eat' && plan({ fedLeftH: 0.5, money: 0 }) === null &&
     needBlocked({ ...base, fedLeftH: 0.5, money: 0 }) === 'eat' && plan({ energyH: 3 }) === 'sleep' && plan({ energyH: 3.1 }) === null &&
     plan({ fuelFrac: 0.1, fedLeftH: 0, energyH: 0 }) === 'fuel' && plan({ fedLeftH: 0, energyH: 0 }) === 'eat' &&
-    s.samples === 10 && s.hungryH === 2.5 && s.minFuelGal === 7 && s.minEnergyH === 3 && s.money.end === 11 && s.refuels.n === 1 && s.refuels.gal === 10 && s.refuels.$ === 30 &&
-    s.meals.n === 1 && s.meals.uses.burger === 1 && s.sleeps.hours === 8 && s.sleeps.energyGainedH === 12 && s.purchases.spend === 5.5 &&
+    s.samples === 10 && s.hungryH === 2.5 && s.minFuelGal === 7 && s.minEnergyH === 3 && s.money.end === 11 && s.money.start === 21.5 && s.refuels.n === 1 && s.refuels.gal === 10 && s.refuels.$ === 30 &&
+    s.meals.n === 1 && s.meals.uses.burger === 1 && s.sleeps.hours === 8 && s.sleeps.energyGainedH === 12 && s.purchases.spend === 7 &&
     s.chores.eat.ok === 1 && s.chores.fuel.why['no pump'] === 1 && s.blockedPolls.eat === 1 &&
     ['refuel', 'ate', 'slept', 'purchase', 'eat', 'fuelFailed'].every(k => ev.some(e => e.kind === k)) && ev.length === 6
   // run 5b fix 4: a worn part sends the truck to the shop between jobs only, with money, benched or tried-lately parts left alone
