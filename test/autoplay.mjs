@@ -271,7 +271,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const NP = NEEDS ? await import('/test/lib/autoplay-needs.mjs') : null
   const ITEMS = NEEDS || JOBS ? (await import('/data/items.js')).ITEMS : null
   const inv = window.__inv, econ = window.__econ
-  A.nd = []; A.ch = []; A.wearTried = {}
+  A.nd = []; A.ch = []; A.tl = []; A.wearTried = {}
   const wornNow = () => NP.wornParts(Object.fromEntries(Object.keys(NP.NEED.wearAt).map(id => [id, D.get(id)])), A.wearTried, Date.now())
   let choreAfter = 0, nBlocked = 0
   const fails = {}   // run 3 fix 8: kind → { n: failures in a row, until: wall ms }; a chore failed NEED.benchAfter times in a row sits out NEED.benchedMs
@@ -281,7 +281,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
-  const seatAt = async q => { hk('where the nearest ' + q.type + ' is, and the drive there', 'the Driving AI has no destination, so the truck is seated at it (travel-free); a player reads the map and drives'); const s = window.__towSeat(q); await window.__teleport(s.x, s.z, s.heading); await wait(1500) }
+  const seatAt = async q => { hk('where the nearest ' + q.type + ' is, and the drive there', 'the Driving AI has no destination, so the truck is seated at it (travel-free); a player reads the map and drives'); const s = window.__towSeat(q); A.tl.push('cut: the drive to the ' + q.type + ' was not filmed; the truck was seated at it'); await window.__teleport(s.x, s.z, s.heading); await wait(1500); await cu(() => !/spawn point/i.test(document.body.innerText), 4000) }   // run 5g fix 7: the cut is written on the timeline, and the frame waits for the "spawn point set" toast to go
   // Run 5c fix 1 (run 5a's halt held the handbrake at road speed with nobody steering: a 36 m bank, a spin): stop as a driver does, on the foot brake with the
   // Driving AI still steering (A.slow), the handbrake only under HL.HAND_MAX m/s. slowAI is that first half; halt = it, then the handbrake until the truck stands.
   const spd = () => Math.hypot(vs.velocity.x, vs.velocity.y, vs.velocity.z)
@@ -603,11 +603,13 @@ const PAGE = (seed) => String.raw`(async () => {
     try { r = await takeJob() } catch (e) { r = { why: 'threw: ' + e.message } }
     if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
     if (r.why && A.job) A.job = null, A.jobPoly = null
-    if (r.dark && !A.job) {   // run 5d fix 3: parked at the giver until it is light, a need is due, or 10 min of wall time
-      const until = Date.now() + Math.min(r.dark * 60000 + 30000, 600000)
-      while (Date.now() < until && NP.untilDawnH(window.__day().clockH()) > 0 && !(NEEDS && NP.needPlan(needState()))) await wait(2000)
+    // Run 5g fix 8: no job taken and nothing due: the truck waits parked (10 min of free play had the Driving AI roam with no destination: a bank, six handbrake cycles, dusk)
+    const idle = PT && !A.job && !r.dark && !r.more
+    if ((r.dark && !A.job) || idle) {   // run 5d fix 3: parked at the giver until it is light, a need is due, or 10 min of wall time
+      const until = Date.now() + (idle ? JB.JOB.retryAfterS * 1000 : Math.min(r.dark * 60000 + 30000, 600000))
+      while (Date.now() < until && (idle || NP.untilDawnH(window.__day().clockH()) > 0) && !(NEEDS && NP.needPlan(needState()))) await wait(2000)
     }
-    jobAfter = Date.now() + (A.job || r.dark ? 0 : (r.more ? 2000 : JB.JOB.retryAfterS * 1000))   // run 2 fix 8: a skipped giver with another one left: that one at once
+    jobAfter = Date.now() + (A.job || r.dark || idle ? 0 : (r.more ? 2000 : JB.JOB.retryAfterS * 1000))   // run 2 fix 8: a skipped giver with another one left: that one at once
     if (vs.parked) await tap(' ', 'Space')
     await resume()
   }
@@ -771,8 +773,8 @@ const PAGE = (seed) => String.raw`(async () => {
       hitches: (h?.hitches ?? []).map(x => ({ t: Math.round(Date.now() - (Pd.sinceLoadMs - x.t)), ms: x.ms, cpu: x.cpu, unattr: x.unattr, prog: x.prog, ev: x.ev, top: x.top })),   // t: the hitch's own wall time
       heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), chunks: T._chunkMap.size, pending: T._pendingWorker.size + T._pendingQueue.length,
       tris: ri?.triangles, calls: ri?.calls }
-    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, jb: A.jb, hk: A.hk, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
-    A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []; A.jb = []; A.hk = []
+    const o = { s: A.q, logs: A.logs, out: A.out, sur: A.sur, nd: A.nd, ch: A.ch, bl: A.blocked, jb: A.jb, hk: A.hk, tl: A.tl, perf, ended: A.ended, mode: A.mode, tows: A.tows, reseats: A.reseats }
+    A.q = []; A.logs = []; A.out = []; A.sur = []; A.nd = []; A.ch = []; A.blocked = []; A.jb = []; A.hk = []; A.tl = []
     return o
   }
   // Recorder 7: the freecam 30 m behind the place along the truck's heading there and 12 m up, looking at it; unlook() gives
@@ -872,6 +874,7 @@ const PT_PAGE = () => String.raw`(async () => {
     } else S.dlg = null
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(vis).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.id || '').slice(0, 60),
       range: e.matches('input[type=range]'), row: e.matches('.ml-row'), inv: !!e.closest('#inv-screen'), on: e.classList.contains('on'), hint: !e.matches(CTRL), disp: e.matches('.ds-part') || getComputedStyle(e).cursor === 'help' }))   // disp (run 5e fix 1): a display highlight, not a control the card asks for
+    S.picking = !!document.querySelector('#dmg-screen.picking')   // run 5g item 0
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
     S.menus = window.__openMenus?.() ?? []
@@ -1343,6 +1346,7 @@ async function world (seed, seconds) {
         for (const j of d.jb ?? []) { const { k, ...x } = j; if (k === 'read') jobsRec.read(x.found, x.takeable); else jobsRec[k === 'take' ? 'take' : k === 'done' ? 'done' : 'fail'](x) }
         if (PLAYTEST) {   // FEAT-400: the chores and jobs in words, and what they had to know, onto the timeline
           for (const h of d.hk ?? []) await pt.hidden(h.what, h.why)
+          for (const w of d.tl ?? []) { pt.tl.input(`(harness) ${w}`); pt.tl.line({ ev: 'input', why: 'a cut' }) }   // run 5g fix 7
           for (const c of d.ch ?? []) { pt.tl.input(`(harness) ${CHORE_WORDS[c.kind] ?? c.kind}${c.ok ? '' : ` (failed: ${c.why})`}`); pt.tl.line({ ev: 'input', why: `a need came due: ${c.kind}` }) }
           for (const j of d.jb ?? []) if (j.k !== 'read') { pt.tl.input(`(harness) ${jobWords(j)}`); pt.tl.line({ ev: 'input', why: 'jobs' }) }
         }

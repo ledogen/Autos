@@ -123,7 +123,9 @@ export function decide (S, tried = new Set()) {
   // run 5f: Katie's shelf card ("↑ ↓ to the row, Enter to open it") came up with the truck still rolling in, "park Space to shop" on the HUD
   // and no shop open: ↑ ↓ Enter had nothing to act on, 11 min. A card's menu keys with no screen up and a park prompt in reach: park first.
   if (!S.parked && /\bpark\b/i.test(S.prompt ?? '') && !(S.screens?.length) && /[↑↓]|\benter\b|\bshelf\b|\bcart\b/i.test(text)) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
-  const invUp = S.screens?.includes('inv-screen')
+  // run 5g item 0: "use" on the spare opens the Vehicle condition screen in PICKING mode over the bag ("Pick a tire"): the bag is no longer the target, the ringed
+  // .ds-pbtn is (the walker re-clicked slot + use x6, then the skip). While picking, the bag's confirm and its ring filter step aside.
+  const invUp = S.screens?.includes('inv-screen') && !S.picking
   // run 5g: an item's own confirm ("eat") goes FIRST while the bag is open. Selecting the slot brings up eat / drop, which changes the screen
   // signature (button labels joined it in 43624449), so the slot click was forgotten and clicked again, deselecting it: "2" ×10, then the skip.
   if (invUp) for (const b of S.buttons ?? []) if (b.inv && CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
@@ -134,7 +136,7 @@ export function decide (S, tried = new Set()) {
     if (invUp && !r.inv) continue   // run 5b: the inventory is open, so the ringed "inventory" button under it is not the target (clicking it again shut the bag, ten times); the slot and its use button are
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
     else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
-    else (r.disp && namesKey ? late : c).push({ do: 'click', i: r.i, text: r.text, ring: true })
+    else (r.disp && namesKey && !S.picking ? late : c).push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
     const rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
@@ -459,6 +461,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide(cond).do === 'key' && decide(cond).label === 'Esc', 'fix 1: a display ring (condition-screen part) waits behind the key the card names')
     ok(decide({ ...cond, dlg: { ...cond.dlg, keys: [], text: 'Look at the tire.' } }).do === 'click', 'fix 1: no key named: the ring is still clicked')
     ok(decide({ ...cond, rings: [{ i: 7, text: 'shelf', disp: false }] }).do === 'click', 'fix 1: a ring that is the target (shelf, slot, row) stays first')
+    { const pk = { dlg: { typed: true, waits: true, text: 'Now put your spare on: Tab, then the mounted tire', keys: ['Tab'] }, screens: ['inv-screen', 'dmg-screen'],
+        rings: [{ i: 5, text: 'Front left', inv: false }, { i: 6, text: '1', inv: true }], buttons: [{ i: 9, text: 'use', act: 'use', inv: true }] }
+      ok(decide({ ...pk, picking: true }).i === 5 && decide({ ...pk, picking: false }).i === 9 && decide({ ...pk, picking: true, rings: [{ i: 5, text: 'Front left', disp: true }] }).i === 5, 'run 5g item 0: the picking screen\'s ring beats the bag\'s use') }
     ok(!cardStopsDrive({ typed: false, waits: true, text: 'Forget where you\'re going? Press', keys: [] }) && cardStopsDrive({ typed: false, text: 'Now stop the truck' }) && !cardStopsDrive({ typed: true, waits: true, text: 'Press N to see the job again.', keys: ['N'] }) && cardStopsDrive({ typed: true, waits: true, text: 'Press N and park', keys: ['N'] }), 'fix 5: a card still typing does not stop the drive; a finished non-key card does')
     { const d = { waits: true, typed: true, keys: ['N'], text: 'Press N to see the job again' }, seen = new Set()
       ok(keyToPress(d, seen) === 'N' && keyToPress(d, new Set([d.text])) === null && keyToPress({ ...d, text: 'Press N and park' }, seen) === null && keyToPress(null, seen) === null, 'run 5g fix 6: a key-only card is pressed once') }
