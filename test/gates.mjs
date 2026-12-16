@@ -168,7 +168,7 @@ export const GATES = [
     desc: 'FEAT-06: prop geometry is sane, scatter is deterministic and window-invariant, slots account' },
   { file: 'terrain-texture.mjs', subsystem: 'terrain', cost: 'fast', extraDeps: [],
     desc: 'FEAT-84: procedural grass/dirt/rock maps are deterministic and tile without a wrap seam' },
-  { file: 'roadside-cover.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],
+  { file: 'roadside-cover.mjs', subsystem: 'props', cost: 'fast', extraDeps: ['src/main.js'],
     desc: 'FEAT-85: roadside cover clump geometry is sane and the wall stands only in the beat-back band' },
   { file: 'prop-road-clearance.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],
     desc: 'BUG-23: no hard-collidable prop stands on the road footprint' },

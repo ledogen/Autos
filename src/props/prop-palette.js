@@ -233,6 +233,10 @@ export function buildCoverMaterial(cover = {}) {
   const coverMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   coverMaterial.onBeforeCompile = (shader) => patchCover(shader, fadeGLSL(1.0))
   coverMaterial.customProgramCacheKey = () => 'feat85-cover'
+  // PERF-59 A': skip sky.js's built-edge screen-door `discard` (a discarding shader switches off hidden-surface removal
+  // on Apple GPUs). INVARIANT: the cover's end distance (the tier's coverFade[1], main.js) stays below the dissolve
+  // band's start (built edge - 64 m, sky.js setContentEdge) on every tier; test/roadside-cover.mjs pins it.
+  coverMaterial.defines = { NO_EDGE_DISSOLVE: '' }
   // The sun-shadow depth pass for the near cover pools (customDepthMaterial): the SAME wind, so a
   // blade's shadow sways with the blade and the blade never walks through its own stale shadow.
   // NO distance fade: in the shadow pass `cameraPosition` is the LIGHT's camera (~hundreds of m
@@ -256,5 +260,6 @@ export function buildCoverMaterial(cover = {}) {
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>` + fadeGLSL(0.7))
   }
   groundMaterial.customProgramCacheKey = () => 'feat85-ground'
+  groundMaterial.defines = { NO_EDGE_DISSOLVE: '' }   // ends at 0.7 x the cover's end: same invariant as the cover (above)
   return { coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms }
 }

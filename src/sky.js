@@ -570,7 +570,7 @@ float fogFactor = smoothstep(fogNear, fogFar, -vFogView.z);
 #endif
 if (skyGlare.w > 0.5) {
   vec3 fogW = vFogView * mat3(viewMatrix);   // view → world (the rotation's transpose)
-  #ifndef FOG_LAND
+  #if !defined(FOG_LAND) && !defined(NO_EDGE_DISSOLVE)   // NO_EDGE_DISSOLVE: ground cover + litter, which end inside the band (prop-palette.js)
   // PERF-59 THE BUILT EDGE: the land (FOG_LAND: chunks, far ring) runs on to the fog's close; everything that
   // stands on the built chunks (trees, POIs, road tiles, water…) ends at the built edge, dissolving over its last
   // stretch (screen-door: interleaved gradient noise against the ramp) so it fades in rather than pops.
