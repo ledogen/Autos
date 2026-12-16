@@ -14,11 +14,11 @@ previous run's `SYNTHESIS.md` (the last one is `wip/feat-400/SYNTHESIS.md`). Run
 1. **Prep** (copies only the persona-visible part to an isolated scratch folder, renders the prompts):
    `node tools/playtest-review-prep.mjs <package> [--previous=<older SYNTHESIS.md>]`
    It prints one JSON line: `{scratch, pkg, prompts: {blank, racing-fan, sim, open-world, synthesis}, out}`.
-2. **Readers**: in ONE message spawn four agents (Agent tool, `model: fable`, `run_in_background: true`), one per
+2. **Readers**: in ONE message spawn four agents (Agent tool, `model: opus` per DEC-730 — never fable, `run_in_background: true`), one per
    `prompts.<id>` file. The prompt is "Read <that file> and do exactly what it says." Do not add context about the game. Each writes its report into `<pkg>/reports/`.
 3. **Wait** until all four report back, then `node tools/playtest-review-prep.mjs <package> --collect=<scratch>` (copies the reports into `<package>/reports/`).
    A reader that failed: rerun that one only.
-4. **Synthesis**: spawn one agent (`model: fable`) with "Read <prompts.synthesis> and do exactly what it says." It writes `<package>/SYNTHESIS.md`.
+4. **Synthesis**: spawn one agent (`model: opus`, DEC-730) with "Read <prompts.synthesis> and do exactly what it says." It writes `<package>/SYNTHESIS.md`.
 5. **Publish** the synthesis as a page (Artifact tool, quickstart intent `other`). Run 1 is https://claude.ai/artifact/K8oM3cstgrW6PVFa1m8h9F; for a later run
    republish to that URL or make a new page, and say which. Give the owner the link and the headline.
 6. **File the findings** (label on each finding: GAME / HARNESS / BOTH):
