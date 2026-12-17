@@ -1,5 +1,5 @@
 ---
-id: DEC-749
+id: DEC-751
 status: standing
 decided: 2026-12-17
 area: physics
@@ -7,7 +7,7 @@ governs: FEAT-397, src/exhaust-ir.js, data/parts.js, the open headers
 supersedes: 
 ---
 
-# DEC-749: Open headers: round 3's clip, harder, and louder at full throttle
+# DEC-751: Open headers: round 3's clip, harder, and louder at full throttle
 
 **Ruling.** Owner, card feat397-listen-3, 2026-12-17: "Round 3, but louder at full throttle to match round 2", note "more distortion and more volume".
 
