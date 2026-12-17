@@ -33,8 +33,8 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 
 ## Tracker
 - [ ] New-game page renamed for casual/sim players
-- [ ] "talk to the spirits (wip)" button removed; "fish (coming soon)"
-- [ ] Camp card button reads "break camp"
+- [x] "talk to the spirits (wip)" button removed; "fish (coming soon)"
+- [x] Camp card button reads "break camp"
 - [ ] Shop list: no duplicate place, no stray "Work" row
 - [ ] Night price-rise notice readable
 - [ ] Energy-bar triangle identified and labelled or removed
@@ -51,3 +51,4 @@ src/menu*.js · src/hud.js · src/shop*.js · src/map2d.js
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17 orchestrator: on main — spirits button gone, "fish (coming soon)", confirm card's Space reads "break camp" (DEC-747).
