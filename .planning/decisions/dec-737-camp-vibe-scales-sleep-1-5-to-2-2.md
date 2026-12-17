@@ -1,6 +1,6 @@
 ---
 id: DEC-737
-status: standing
+status: superseded
 decided: 2026-12-17
 area: economy
 governs: src/day-params.js, src/day.js, sleepRateWorstH, sleepRateBestH, camp vibe, sleep recovery, test/day-clock.mjs
