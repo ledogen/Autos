@@ -12,8 +12,8 @@ lane: unplaced
 # PERF-59: render much further at no added cost (options for the owner)
 
 ## Next steps
-- Orchestrator: run the two BROWSER JOBS in § 5 (GPU A/B per tier, before/after shots) and cdp-smoke, then put the shots to the owner as a look card (colour match, forest tint, the facets, the fade at the built edge).
-- After the look: tune `terrainFarForest` / `terrainFarCanopyColor` if asked, bench with PERF-40, land. Then option C (FEAT-188) per DEC-726.
+- Orchestrator (DEC-732, option F built): run the F BROWSER JOBS (Log 2026-12-16) — GPU A/B vs main and F on/off inside the branch per tier, before/after shots, cdp-smoke. Then an owner look card on the shots (trees to the haze, no band at the built edge).
+- If Normal's F cost (Normal vs Normal-noF) is over the budget DEC-729 allows: trim the far reach (`farTrees` in QUALITY_PRESETS) or build the canopy shell (dive § 3d) past ~300 m. Then bench with PERF-40 and land. Then C → B → D (DEC-732).
 
 ## Summary
 Today the world ends at 184 m on Normal: a fog edge closes there, because that is where the built terrain ends.
@@ -330,6 +330,9 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - [x] the pick built: option A, far ring to the haze (§ 5), gate `terrain-far`
 - [ ] BROWSER JOBS run: GPU A/B per tier, before/after shots, cdp-smoke
 - [ ] owner look on the shots (colour, forest tint, facets, the fade)
+- [x] option F built (DEC-732): far-forest billboards past the billboard ring to 0.9 × the far ring's reach, trees out of the content dissolve, gate `far-forest`
+- [ ] BROWSER JOBS run for F: GPU on Normal (vs main, and F on/off), shots, cdp-smoke
+- [ ] owner look on F's shots (trees to the haze, no seam at the built edge)
 - [ ] benched (PERF-40) and landed
 
 ## Decisions
@@ -357,6 +360,7 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - `test/perf59-shots.mjs` — BROWSER JOB: before/after shots, 3 random seeds × Normal and Ultra, one pose.
 - `src/terrain-far.js`, `src/terrain-worker.js`, `src/terrain.js`, `src/sky.js`, `src/main.js`, `data/ranger.js`.
 - `test/terrain-far.mjs` — the gate: heights, seam, never in the built square, the swap rule.
+- F: `src/terrain-far.js` (farTreesOfChunk), `src/terrain-worker.js` ('farTrees'), `src/terrain.js` (requestFarTrees), `src/props/prop-system.js` (the far set), `src/props/prop-impostor.js` + `prop-palette.js` (trees skip the dissolve), `src/main.js` (farTrees per tier, `__farTrees`); gate `test/far-forest.mjs`.
 
 ## Log
 - 2026-12-14: minted from the owner's inbox note.
@@ -368,3 +372,6 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - 2026-12-15: A′ part 1 c646b80a (land/perf-59-far-draw): NO_EDGE_DISSOLVE on the cover and litter materials (they end below the band on every tier: Normal 110 vs 120 m, High 150 vs 312, Ultra 190 vs 440; Low has no cover); roadside-cover gate section 6 holds the invariant (extraDeps main.js). 16 gates green, fingerprint identical. Not benched yet.
 - 2026-12-14 (lane p59): research and options written. Probes 1c7db4bf. Nothing built. GPU half unmeasured (BROWSER JOB).
 - 2026-12-15 (lane, stripe): owner's "terrain stripe" (seed 194162654, Normal) = the far ring's 40 m SKIRT bared. terrain-bake.js's material clones dropped `defines` (Material.clone() never copies them), so baked chunks lost FOG_LAND and took the content dissolve over the built edge's last 64 m (152–216 m on Normal; every edge chunk is in the bake window there, half of High's, none of Ultra's). Headless ray-cast with the land present: skirt shows ≤ 0.02 m. Fix: clones keep `live.defines`; terrain-bake-slots now asserts FOG_LAND. Fingerprint identical to main. After-shots: BROWSER JOB.
+- 2026-12-16 (lane p59f): option F built on land/perf-59-far-draw. Worker runs the near tree pass on raw height() (0.05 ms/chunk, ~0.7 ms per 64 m step on Normal); main thread commits 3 chunks/frame with the road/pad/pond/stream/tunnel keep-outs; trees go into the PERF-21 pools (cap ×2), hidden per chunk while the near system holds it; past 300 m ±16 one in two at ×1.2. Reach 0.9 × far ring: Low 222, Normal 445, High 659, Ultra 890 m (~1.6–2.4 k far trees on Normal before thinning). 3D trees and billboards skip the content dissolve. Gate far-forest green (mutation-checked). Known limit: in a chunk a road/water touches, the far layout differs from the near one (rng shift), so those trees re-shuffle at the hand-off (≥ 160 m). GPU unmeasured: BROWSER JOBS
+  `node test/perf59-view-cost.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Low,Normal,Normal-noF,High,Ultra --reps=2 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost-f`
+  `node test/perf59-shots.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Normal,High --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/shots-f`
