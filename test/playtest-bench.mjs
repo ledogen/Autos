@@ -58,12 +58,12 @@
 // A run is ~7 min per seed per build per rep. Wants a quiet machine: one bench at a time, not while lanes run heavy
 // gates (the shared-CPU rule). The load average is printed with every session.
 import { spawn, execFileSync } from 'node:child_process'
-import { createServer } from 'node:net'
 import { existsSync, mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadavg, cpus } from 'node:os'
 import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
+import { freePort, until, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues } from './lib/story-boot.mjs'   // FEAT-390: shared with test/autoplay.mjs
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(HERE)
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
@@ -88,10 +88,6 @@ const OUT = resolve(arg('out', join(ROOT, 'perf-runs', `bench-${stamp}`)))
 if (!existsSync(CHROME)) { console.log(`SKIP (no Chrome at ${CHROME})`); process.exit(0) }
 for (const b of BUILDS) if (!existsSync(join(b.dir, 'node_modules/vite/bin/vite.js'))) { console.error(`no vite in ${b.dir}`); process.exit(1) }
 mkdirSync(OUT, { recursive: true })
-
-const freePort = () => new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) })
-const until = async (fn, ms, every = 200) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn().catch(() => null); if (v) return v; await sleep(every) } return null }
-const git = (dir, ...a) => { try { return execFileSync('git', ['-C', dir, ...a]).toString().trim() } catch { return '?' } }
 
 // ── the samplers that run beside the page: power (ioreport.py) and CPU per process (ps) ───────────────────────────────
 const power = []
@@ -138,10 +134,9 @@ const shutdown = () => { clearInterval(psTimer); try { io.kill() } catch {} try 
 process.on('exit', shutdown)
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { shutdown(); process.exit(1) })
 for (const b of BUILDS) {
-  b.port = await freePort()
-  const v = spawn(process.execPath, [join(b.dir, 'node_modules/vite/bin/vite.js'), '--port', String(b.port), '--strictPort'], { cwd: b.dir, stdio: 'ignore' })
-  vites.push(v)
-  if (!await until(() => fetch(`http://localhost:${b.port}/`).then(r => r.ok), 20000)) { console.error(`vite never served ${b.dir}`); process.exit(1) }
+  const v = await startVite(b.dir)
+  if (!v) { console.error(`vite never served ${b.dir}`); process.exit(1) }
+  vites.push(v.proc); b.port = v.port
   b.commit = git(b.dir, 'rev-parse', '--short', 'HEAD'); b.branch = git(b.dir, 'rev-parse', '--abbrev-ref', 'HEAD')
   b.dirty = git(b.dir, 'status', '--porcelain', '--', 'src', 'data') !== ''
 }
@@ -149,11 +144,8 @@ for (const b of BUILDS) {
 // ── the page side: the virtual pad, the autopilot, the 1 Hz probe ─────────────────────────────────────────────────────
 // Injected once a story run is live. window.__bench.phase drives it: 'drive' (pursuit), 'home' (re-seat at the drive's start, idle, parked), 'map'
 // (stick pan/zoom), 'idle' (hands off). Everything it records is read back by the harness per phase.
-// autopilot.js imports clutch-assist, suspension, tire and drivetrain (and drivetrain imports data/transmissions and ignition); a
-// data: URL has no base to resolve a relative import against, so every relative import is inlined, recursively.
-const inlineModule = (file) => readFileSync(file, 'utf8').replace(/from '(\.{1,2}\/[^']+)'/g, (_, rel) =>
-  `from 'data:text/javascript;base64,${Buffer.from(inlineModule(join(dirname(file), rel))).toString('base64')}'`)
-const AUTOPILOT = Buffer.from(inlineModule(join(HERE, '../src/autopilot.js'))).toString('base64')
+// autopilot.js with its two imports inlined, as a data: URL (lib/story-boot.mjs autopilotB64).
+const AUTOPILOT = autopilotB64()
 const PAGE = String.raw`(async () => {
   // The autopilot is src/autopilot.js (pure: state in, controls out), in the bench's old mode: centreline, no recovery
   // (every trouble is a re-seat), a dead end jumps. This is its consumer: the controls go onto
@@ -421,26 +413,11 @@ async function session (build, seed, rep) {
     return [Date.now(), g('RecalcStyleCount'), g('RecalcStyleDuration') * 1000] }
   const errors = []
   client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text))
-  const js = async e => { const m = await client.cmd('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 400)); return m.result?.result?.value }
-  const key = (k, down) => client.cmd('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k, code: k === ' ' ? 'Space' : k.length === 1 ? `Key${k.toUpperCase()}` : k, windowsVirtualKeyCode: k === ' ' ? 32 : k === 'Enter' ? 13 : k.toUpperCase().charCodeAt(0) })
-  const tap = async k => { await key(k, true); await sleep(150); await key(k, false) }
+  const ctl = pageCtl(client), { js, tap } = ctl
   const load = +(loadavg()[0] / cpus().length).toFixed(2)
   const tag = `${build.name} seed ${seed} rep ${rep + 1}`
   try {
-    await client.cmd('Page.navigate', { url: `http://localhost:${build.port}/index.html?prof=1${build.query}` })
-    if (!await until(() => js('!!document.getElementById("pm-story") && window.__rsReady === true'), 90000)) throw new Error('the menu never came up')
-    await js('document.getElementById("pm-story").click()')
-    await js(`document.getElementById("su-seed").value = "${seed}"; document.getElementById("su-start").click()`)
-    const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
-    if (!await until(() => js(live), 180000)) throw new Error('story never went live')
-    // PERF-47: the host's audio output must be pulling samples. When CoreAudio wedges (2026-11-13: afplay hung too) a
-    // running AudioContext's clock stands still, every per-frame setTargetAtTime piles onto its param's timeline, and
-    // main-thread ms/s climbs ~2 ms/s per second of session: a cost of the host, not the build. F24 is a key the game
-    // ignores; it gives the fresh context the user activation it needs to run.
-    for (const type of ['keyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type, key: 'F24', code: 'F24', windowsVirtualKeyCode: 135 })
-    const audioS = await js(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), c = new AudioContext()
-      await Promise.race([c.resume(), wait(1000)]); const t = c.currentTime; await wait(1000); const d = c.currentTime - t; c.close(); return d })()`)
-    if (!(audioS > 0.5)) throw new Error(`the host's audio clock is stalled (${(audioS ?? 0).toFixed(3)} s per 1 s wall): restart coreaudiod, then rerun`)
+    await goLive(client, ctl, { port: build.port, seed, query: build.query })   // menu → story → live, the audio clock checked
     // PERF-55: the preset, then the bigger ring left to stream in (both queues empty twice running, 90 s cap) so the drive
     // does not open on the ring's fill. Without --quality nothing is applied: the boot tier (Normal), as before PERF-55.
     let calm = 0
@@ -449,22 +426,10 @@ async function session (build, seed, rep) {
       await until(async () => (await js('(T => T._pendingWorker.size === 0 && T._pendingQueue.length === 0)(window.__terrain())') ? ++calm : (calm = 0)) >= 2, 90000, 1000)
     }
     const canvas = await js('(c => [c.width, c.height])(window.__renderer().domElement)')
-    const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
-    for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
-    // FEAT-184/289: the firing ends on the tutorial card, which holds the sim; a player who skips clicks skip (twice on a
-    // fresh profile: "are you sure?"), which lands at 07:00 day 0 with Larry's call to close.
-    // PERF-56: a build from before the card (1b4cfd7c) has no #tut-card: nothing to skip.
-    const tut = '(e => !!e && getComputedStyle(e).display !== "none")(document.getElementById("tut-card"))'
-    for (let i = 0; i < 5 && await js(tut); i++) { await js('document.getElementById("tc-skip").click()'); await sleep(1000) }
-    if (await js(tut)) throw new Error('the tutorial card would not skip')
-    await sleep(1000)
-    for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
-    await sleep(2000)
-    if (await js('window.__vs.ignition?.state') !== 'running') { await key('i', true); await until(() => js('window.__vs.ignition?.state === "running"'), 8000); await key('i', false) }
-    if (await js('!!window.__vs.parked')) await tap(' ')
+    await skipOpening(ctl)   // dialogues, the tutorial card, the engine, the park brake
     // PERF-56 --hour=H: the run clock pushed forward to that hour (night: lamps, headlights, the lit places) before the drive.
     if (arg('hour')) await js(`(D => D.advanceMinutes(Math.round(((${+arg('hour')} - D.hour() + 24) % 24) * 60)))(window.__day())`)
-    for (let i = 0; i < 30 && await dlg(); i++) { await tap('Enter'); await sleep(300) }
+    await closeDialogues(ctl)
     await js(`window.__seed = ${seed}`)
     if (has('probe')) await js('window.__benchProbe = true')
     // BUG-317 --split: Vite serves the app's own module at this URL, so the prototype patch reaches the live engine.

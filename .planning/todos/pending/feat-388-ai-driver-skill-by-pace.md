@@ -11,12 +11,11 @@ relates: FEAT-386, BUG-324, DEC-681, src/autopilot.js
 # FEAT-388: AI drivers as two sliders, skill × pace, with four named presets
 
 ## Next steps
-- Owner watches touge again on land/feat-388-line-2 (DEC-699 follow-up, 2026-12-13): tight right-handers and hairpins
-  now apex on the right; the tank slapper is damped; the power band on a manual. latMax stays 1.7.
-- Touge S rank (≤ 0.652 × par) is still not reached: 0.705 (A) on six random worlds. Next lever: count engine braking in
-  the brake plan (then latMax 1.85 holds on the manual too: 0.695 on the automatic), or a min-time line.
-- Drunk went 3.3 → 16.9 s off the deck in 9 km (one spin, two rejoins) with the shared changes; check whether that is
-  wanted (bold and sloppy) or trim its latMax back.
+- Touge S (≤ 0.652 × par) not reached: manual 0.664 (A), auto 0.681 (A), 0 trouble.
+- The automatic's WOT gap (0.52 of the plan-limit model) is the box's, not the driver's (f388j, Log 2026-12-14): an owner call on
+  the 4R44E model (kickdown projection, load read from a traction-capped pedal, no converter lockup) before more auto driver work.
+- The 24 % hairpin crawl was autoplay's job route (2D 25 m map line), fixed in test/autoplay.mjs; re-read in the next FEAT-400 run.
+- Drunk off-deck around 30 s is its character (DEC-708).
 
 ## Summary
 DEC-681: skill (precise ↔ sloppy, 0–1) × pace (slow ↔ fast, 0–1) replace FEAT-386's 3×3 steps. Presets: grandma (low skill,
@@ -109,3 +108,45 @@ Owner rulings (DEC-681):
 - 2026-12-13: engine braking landed on main (15d1e04e; 5 gates, smoke, pad green; 8002 rebuilt). Next lane f388d (land/feat-388-min-time, CarGame-p50pad): DIAG_PAR split of the gap to S (0.652): braking phases +44 s, accelerating +27 s, holding +11 s; a min-time line energy (d5a54f4a) being soaked.
 - 2026-12-13: owner watch (card feat388-watch-2, 8002 = DEC-699 follow-up build): "touge (and others) is hesistant to upshift esp driving uphill. I suspect it's worried that the next gear will bog but it's too conservative about that. otherwise very good" → next for lane f388d after the brake feed-forward fix.
 - 2026-12-13: landed on main (merge of land/feat-388-min-time b6ac7a67; 5 gates, smoke, pad green; 8002 rebuilt): brake feed-forward reads only the next 1 s of the plan (skill-scaled: drunk 4.2 s, grandma 7.5 s), full-lock ease-off lifts to the envelope speed, manual upshifts when the next gear gives the asked wheel torque +15 % (> 2000 rpm). Touge 0.677 auto / 0.673 manual (A), 0 trouble; today/grandma/lawful faster and clean; drunk 28 s off deck auto (3 spins, 2 stuck), 53 s manual. Plan-limit with the truck's real accel 0.630, so S (0.652) needs tighter tracking still. Next: the remaining feed-forward loss (20 s) and part-throttle (36 s).
+- 2026-12-14 (f388e, land/feat-388-track baf28afd, not landed): main d09b5b46 re-measured after road.js changed: auto 0.682 (1 lost-the-road) /
+  manual 0.682 (1 rejoin). Branch: throttle cap = the rear axle's friction circle, from the gear's pull at the operating point (torque ×
+  ratio, × the converter on the automatic), not 1.3(1−x²) of the pace budget; the oversteer lift only once the rear is past 0.3 αopt
+  (it fired at 55 % of peak); the brake capped by the circle of the bend it steers for; ff lead 0.25 s. Manual 0.671 (A), 0 trouble;
+  automatic 0.697 (seed 1057705805 0.852, seed 909892992 cannot turn round). Logs wip/feat-388e/b7-*.log, a0-* (baseline).
+- 2026-12-14 (f388f, land/feat-388-track f3025cc8): seed 1057705805 had three causes: (1) a phantom bend: the 3-point radius on the
+  8 m grid read 0.1 m of line drift as R 314 → 138 at 35 m, full brake on a crest; the line is now held 1 s past the look-ahead
+  (HOLD_T); (2) the oversteer lift fired on 0.009 rad of balance at 31 m/s (fixed 0.1 rad/s margin), now 0.03 rad of slip above 9.5 m/s;
+  (3) the steering's slip off the tire curve's inverse asked 0.19 rad light over a crest; corrections now go through the small-slip
+  slope. Seed 909892992: the plan stopped AT the end, the speed loop 8 m short, so it overshot to 3.8 m; the plan now stops 8 m short.
+- 2026-12-14 (f388h, 0b5f62c8): dropped the bend friction-circle brake cap and the 0.25 s + reaction brake lead (back to main's
+  0.5 s). Together (neither alone) they ran the drunk off the road: its steering limit cycle (~1.3 s, ±0.2 rad at 25 m/s) grows into
+  a fishtail, the circle read the pursuit's correction curvature (huge while sliding) and cut the brake 0.59 → 0 mid-slide, after a
+  later lead. Drunk 6 seeds: 1 int / 31.8 s (main 3 / 54.9). The bend circle is a dead end unless it reads the LINE's bend and is
+  re-proved on drunk over 6+ seeds (kLineNow alone, tried: 4 int / 108 s). Logs wip/feat-388h/.
+- 2026-12-14: LANDED land/feat-388-track (83e4627b) on main: touge auto 0.682 → 0.681 (A), manual 0.682 → 0.676 (A), trouble
+  1 → 0 (9 seeds); drunk 0 int / 16.8 s (main 1 / 20.2 s), grandma bend p99 2.92 (main 2.82), today/lawful = main. Kept: rear-axle
+  throttle cap, oversteer gate, 1 s line hold, slip-balance margin, small-slip steering, dead-end stop 8 m short. Dropped: the
+  bend friction-circle brake cap and the extended brake lead (drunk fishtail). 5 gates, smoke PASS, pad OK; 8002 rebuilt.
+  S (0.652) not reached; remaining manual leaks: part throttle ~50 s, braking ~23 s, full throttle ~26 s per 27 km.
+- 2026-12-14 (from FEAT-400 runs 2 and 3, for the next driver step): on the 24 % hairpin at x −1047, z −585 (seed 3260616168) the DEFAULT
+  driver (pace 0.4 → thrMax 0.64) held exactly 0.64 throttle, first gear, 1806 rpm, 2–13 km/h, and fell off the inside of the bend three
+  times. The climb rule at src/autopilot.js:569 should lift the cap to 0.27 + 3 × 0.24 = 0.99 there, so either `gr` is not reading that
+  grade (smoothed / sign / sampled ahead of the bend) or `u` / `cap` / the foot rate holds it. Worth a repro at that pose before S work
+  touches throttle. Runs: wip/feat-400/pc-60min-2 and pc-60min-3 (SYNTHESIS § 2, blind spots 7 and 5).
+- 2026-12-14 (f388i, land/feat-388-s): split on main, manual per 27 km vs the feasible plan: part throttle 43 s (circle 30, loop 7,
+  foot 4, oversteer 2), brake 31, full 19. The circle's 23 s sat at 10–15 m/s, 0.16 g: 1st on a 10 % climb on the limiter (5600 rpm),
+  the road speed reading 4700 (the drive tire runs 10–16 % slip), under the 5335 upshift. Now a band driver reads the tach (road rpm ×
+  the measured slip, held through a shift; band > 0.5 only: read by all, drunk 3 → 7 int in 6 seeds). Manual 0.676 → 0.664, circle
+  loss 30 → 7 s, 0 trouble; auto 0.681 = main. 5 gates green. Logs wip/feat-388i/.
+- 2026-12-14: LANDED land/feat-388-s (b54f011c, merge c83e57ea): the manual's upshift, power-band downshift and rear-circle throttle cap
+  read the tach (road rpm × measured drive-wheel slip, held through a shift), for band > 0.5 drivers (touge). Touge manual 0.676 → 0.664 (A),
+  auto 0.681 unchanged, trouble 0; presets byte-identical. 5 gates, smoke PASS, pad OK; 8002 rebuilt. NEXT: the automatic (its WOT accel
+  is 0.52 of the plan's; WOT shifts + converter), then the 24 % hairpin throttle repro above.
+- 2026-12-14 (f388j, land/feat-388-climb): the 24 % hairpin crawl was the HARNESS. autoplay drove a job on the mission's map line
+  (mission.js samplePoly: x, z every 25 m, no y), so every grade read 0 (cap = pace's 0.64) and the R 19.5 m hairpin's 25 m chords cut
+  the inside. Now it drives mi.segments every 4 m with deck heights. Repro `drive-ai-soak --seed=3260616168 --from=-1010.6,-446.9,2.4,-7.7
+  --params=<capture> --pacex=1.3 --job=map|deck`: map 0.64, off the road, rejoin fails, 103 s / 0.4 km; deck 0.95 up 25 %, on deck, 45 s.
+  Auto WOT gap = the box's: 1→2 at ~4060 coupled (load from the traction-capped 0.75 pedal), then 2→1 kickdown refused by the 4 s
+  projection (29 % of WOT in 2nd where 1st is in band), converter SR 0.86 forever (14 %). Lookahead 1 s tried: 0.54 → 0.46. src unchanged.
+
+- 2026-12-15: **LANDED the climb fix** (land/feat-388-climb 002c8da8 merged on main): autoplay drives board jobs on the priced route (4 m, real road heights) instead of the 25 m height-less map line; drive-ai-soak gains --from/--params/--job/--pacex. Gates 3/3 green, smoke PASS, pad OK, 8002 rebuilt. Proven in the PC's run 5c (0 hairpin reseats, 186 s under 20 km/h vs 545). The automatic's 0.52 gap is the 4R44E model: owed card feat388-auto-box.

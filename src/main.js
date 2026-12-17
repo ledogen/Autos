@@ -6010,6 +6010,7 @@ gpsSystem = new GpsSystem(scene, {
     return _waypointOn() ? _tutLine(_waypoint.route) : null   // FEAT-211: last in line — a job's guide always wins
   },
   getCar: () => vehicleState.position,
+  getSpeed: () => Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z),   // BUG-332
   getFwd: () => { _gpsFwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion); const m = Math.hypot(_gpsFwd.x, _gpsFwd.z) || 1; return { x: _gpsFwd.x / m, z: _gpsFwd.z / m } },   // FEAT-215
   // Read at BAKE time only (once per mission, plus while the bake is still partial): the design
   // profile the carve, the ribbon mesh and the physics all read. Without it the overlay bakes the
@@ -8312,7 +8313,7 @@ const _BACK_HTML = `${keycap('Esc')}Back`
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, condition = null, gate = null, deedNeed = null, site = null }) {
+function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, condition = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8327,6 +8328,7 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
   const deed = points > 0
     ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${points >= 1 ? '1' : '1/2'} deed</span>`
         + (points < 1 && deedNeed ? ` <span class="mp-dim">(1 needed ${deedNeed})</span>` : '') + ` ${tally}`)
+    : offBooks ? beat(`<br><span class="mp-dim">off the books &middot; no deed on offer</span>`)   // BUG-332: deeds:'none' never offered one
     : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(needed ${deedNeed})</span> ${tally}`) : ''
   // FEAT-88: the load's count, answered — and N-08: what became of the rest, so a short count has a cause.
   const spilled = haul ? haul.loaded - haul.aboard : 0
@@ -8532,7 +8534,7 @@ function _renderMissionUI () {
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
                        condition: r.health ?? null, gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
-                       deedNeed: _missionDeedNeed(m.mission) })
+                       deedNeed: _missionDeedNeed(m.mission), offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))
       if (paid && !r.line) _revealResult(body, r.letter)   // N-04: the staged reveal — tip count-up, deed tally tick
       // The result card is two actions: retry · continue (R-31, owner 2026-10-24: no "back to free roam"

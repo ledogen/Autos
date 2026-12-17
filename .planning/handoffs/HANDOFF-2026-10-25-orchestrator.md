@@ -881,8 +881,15 @@ smoke + pad-e2e through chrome-slot, 8002 rebuild, ff the lanes, close the ticke
   land/feat-399-rigs; card questions defaulted). PC: 60 min FEAT-400 playtest, package arrives by Taildrop -> 4 persona agents +
   synthesis. QUEUE: FEAT-379 rock slide sounds (UNBLOCKED: Part 5 sorted into wip/sonniss) · DEC-725 LT reward row (offers.js) ·
   FEAT-397 more distortion (DEC-722) · PERF-59 browser bench after the owner's pick (card perf59-far-draw).
+- 12-14 evening: LANDED FEAT-388 tracking (83e4627b) + tach-reading manual (c83e57ea; touge manual 0.664 A), BUG-332 playtest text
+  (off-the-books line, Wrong way parked; smoke step drives off per DEC-287 "going"; RUN_INTRO typos on card bug332-larry-typos), the
+  autoplay branch twice (f60868cd + run 2–4 harness fixes; test-only). FEAT-400 runs 2–4 reviewed through the playtest-review skill
+  (pages H5gV3RPbxdPzuNFGypqVDi, WVcQF6kHNPRq7TfuPtE1Sr, 9Ha9oprvwkzAMS44M1wvCc; logs on FEAT-400); GAME findings HELD for the owner's
+  thoughts. PERF-59 far ring built + green on land/perf-59-far-draw (CarGame-content), card perf59-far-ring-look (shots page 4KM1Ahq5dXcnogHzL6YGCM).
+  RUNNING: FEAT-388 f388j hairpin + automatic (Opus, CarGame-p50pad, land/feat-388-climb). PC: run-5 rerun at df3c55af (pump-loop fix +
+  loop guard); its package → playtest-review skill. autoplay branch df3c55af not on main yet (lands after run 5 proves it).
 - ~~Blocked~~ FEAT-379 (unblocked 12-14): rock slide sounds (re-download Sonniss GDC 2018 part 5 of 8).
 - Cleanup 12-09 done: 84 worktrees retired (wip/ copied to wip/_retired/<name>/), 146 merged branches deleted, 32 unmerged
   archived as refs/archive/<branch>. 8003 = 9a211a8a (owner OK'd).
-- 2026-12-09: owner killed the hourly inbox watcher ("I can manually ping or ask for intake"): do NOT re-create it. The ping watcher stays; the :47 night-queue runner (4af2da49) only starts queued lanes and lands green work.
+- 2026-12-09: owner killed the hourly inbox watcher ("I can manually ping or ask for intake"): do NOT re-create it. The ping watcher stays; the :47 night-queue runner (4af2da49) only starts queued lanes and lands green work. 2026-12-15: owner STOPPED the night-queue runner ("stop the runner", after asking about usage); do NOT re-create it unless asked.
 - 11:00 12-09 state: LANDED on main FEAT-372 (8002 rebuilt). Merged, in main-check: FEAT-377, FEAT-380, BUG-316 (+ pad-e2e re-arm fix 746fb9b6), FEAT-373 (df5b903d). BUG-318 REVERTED (browser shows a 10 m roll; ticket Log has the evidence) → back in slot A after FEAT-374, on Opus. FEAT-374 built on land/feat-374-doze-throttle but stacked on the BUG-318 commits: rebase its 2 commits onto main (`git rebase --onto main bbe1233b`) once its run-all ends. Then slot A: BUG-318 → FEAT-375 → FEAT-376 (FEAT-381 waits on the owner's two cards). Slot B: FEAT-378 (FEAT-373 now merged) → BUG-317.
