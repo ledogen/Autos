@@ -1,5 +1,5 @@
 // FEAT-414/415 picture driver (rainy-day script, not a gate): node test/feat414-shots.mjs --out=<dir> [--cdp=<port>] [--headed]
-// Serves THIS checkout with its own Vite, boots ?nomenu=1&seed=6 (the test seed: pictures, not "the world"), and shoots
+// Serves THIS checkout with its own Vite, boots ?nomenu=1&seed=6 and starts a story run on seed 6 with the tutorial skipped (the test seed: pictures, not "the world"; free roam posts no jobs), and shoots
 // every guidance look (gps.js GUIDE_LOOKS: flat, wind, wind-earthy) at the same framings, so the sheet compares like with
 // like: a pump's zone, a job giver's parking spot, the start circle after accepting (with the flat start arrow), the job's
 // guidance from the chase cam (chevrons + junction arrow), the junction arrow up close, the camera passing THROUGH it
@@ -50,8 +50,22 @@ try {
   await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false })
   await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?nomenu=1&seed=6` })
   if (!await until(() => js('window.__rsReady === true'), 240000)) throw new Error('__rsReady never set')
+  // Free roam posts no jobs, so no POI carries `jobs` and no orange curtain stands: start a story run the way
+  // test/cdp-smoke.mjs 'story' does (pm-story → seed 6 → hold M to skip the tutorial → close the skip's cards).
+  const key = (k, down) => client.cmd('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k,
+    code: k.length === 1 ? `Key${k.toUpperCase()}` : k, windowsVirtualKeyCode: k.length === 1 ? k.toUpperCase().charCodeAt(0) : (k === 'Enter' ? 13 : 0) })
+  const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
+  await js('window.__settings.playedBefore = true')   // FEAT-184: a played-before browser skips on one hold, no confirm
+  await js('document.getElementById("pm-story").click()')
+  await js('document.getElementById("su-seed").value = "6"; document.getElementById("su-start").click()')
+  const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
+  if (!await until(() => js(live), 240000)) throw new Error('the story run never went live')
+  await until(dlg, 10000)   // the firing
+  for (let i = 0; i < 3 && !await js('window.__tutorial().phase === "free"'); i++) { await key('m', true); await sleep(1400); await key('m', false); await sleep(800) }
+  if (!await until(() => js('window.__tutorial().phase === "free"'), 10000)) throw new Error(`holding M did not skip the tutorial (phase ${await js('window.__tutorial().phase')})`)
+  for (let i = 0; i < 30 && (await dlg() || await until(dlg, 800)); i++) { await key('Enter', true); await sleep(80); await key('Enter', false); await sleep(250) }
   await hour(13)
-  step('booted')
+  step(`story run live, tutorial skipped, ${await js('window.__map2d()._getPois().filter(q => q.jobs).length')} job givers`)
 
   // A pump: the blue zones beside the island, from the road.
   const pump = await js(`(() => { const q = window.__poi().list().find(q => q.type === 'gasStation' && !q.hidden); return q && { x: q.x, z: q.z, rx: q.roadX, rz: q.roadZ } })()`)
