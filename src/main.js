@@ -99,7 +99,7 @@ import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_M
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
@@ -8309,7 +8309,7 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
   const goal = (h) => `${formatDeeds(h)} / ${ECONOMY_PARAMS.campDeeds}`
   const tally = `<span class="mp-dim" data-tally="${goal(halfNow)}">· ${goal(halfNow - points * 2)}</span>`
   const deed = points > 0
-    ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${points >= 1 ? '1' : '1/2'} deed</span>`
+    ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${deedLabel(points)} deed</span>`
         + (points < 1 && deedNeed ? ` <span class="mp-dim">(1 needed ${deedNeed})</span>` : '') + ` ${tally}`)
     : offBooks ? beat(`<br><span class="mp-dim">off the books &middot; no deed on offer</span>`)   // BUG-332: deeds:'none' never offered one
     : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(needed ${deedNeed})</span> ${tally}`) : ''
@@ -8468,7 +8468,7 @@ function _renderMissionUI () {
       if (r.expired) {   // FEAT-113: signed off past the deadline — no letter, no pay
         // DEC-403: a board demolition job keeps its shares (a requisition line's pay nothing: plain "no pay").
         const site = m.mission?.targets && !m.mission.line ? _siteCount(m.mission) : null
-        body.innerHTML = _expiredCard(r.dueH, site, r.payout ?? 0)
+        body.innerHTML = _expiredCard(r.dueH, site, r.payout ?? 0, r.cleanupH)
         panel.dataset.trouble = ''   // FEAT-342 (DEC-560): a failed or expired card wears the red band (an abandoned one stays olive)
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', false)
         btn('mp-regen', false); btn('mp-prev', false); btn('mp-next', false)
@@ -8681,7 +8681,7 @@ function _renderPaperUI () {
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
       if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
-      if (r.expired) { body.innerHTML = _expiredCard(r.dueH); break }   // FEAT-113: no letter, no pay
+      if (r.expired) { body.innerHTML = _expiredCard(r.dueH, null, 0, r.cleanupH); break }   // FEAT-113: no letter, no pay
       if (r.outOfPapers) {   // FEAT-141: short of N with the truck empty — settled like a passed deadline
         body.innerHTML = `<span class="mp-big mp-bad">out of papers</span>`
           + `<br><b>${r.delivered}</b> of <b>${r.customers}</b> delivered &nbsp;<span class="mp-dim">&middot; no fare &mdash; the accuracy money you banked is yours</span>`
@@ -10447,9 +10447,13 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   if (!vehicleState.parked) return
   if (_expiredJob()) {   // FEAT-113: one click — an acknowledgement, not a choice
     _disarmJobCancel()
-    if (_strappedJob()) daySystem.advanceMinutes(CLEANUP_H * 60)
+    const cleanupH = _strappedJob() ? CLEANUP_H : 0
+    if (cleanupH) daySystem.advanceMinutes(cleanupH * 60)
     // No abandon(): the board already locked the slot at the deadline itself.
-    if (paperRouteSystem.isCarrying()) paperRouteSystem.expire(); else missionSystem.expire()
+    const paper = paperRouteSystem.isCarrying()
+    if (paper) paperRouteSystem.expire(); else missionSystem.expire()
+    const res = paper ? paperRouteSystem.result : missionSystem.result
+    if (res?.expired) res.cleanupH = cleanupH   // BUG-335: the card names the hour the clock just spent
     return
   }
   if (!_jobCancelArm) {

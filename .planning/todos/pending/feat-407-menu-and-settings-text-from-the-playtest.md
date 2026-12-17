@@ -36,7 +36,7 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 - [x] "talk to the spirits (wip)" button removed; "fish (coming soon)"
 - [x] Camp card button reads "break camp"
 - [ ] Shop list: no duplicate place, no stray "Work" row
-- [ ] Night price-rise notice readable
+- [x] Night price-rise notice readable
 - [ ] Energy-bar triangle identified and labelled or removed
 - [ ] Teleport disabled before the alpha cut (DEC-740)
 
@@ -52,3 +52,4 @@ src/menu*.js · src/hud.js · src/shop*.js · src/map2d.js
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17 orchestrator: on main — spirits button gone, "fish (coming soon)", confirm card's Space reads "break camp" (DEC-747).
+- 2026-12-17 lane tx1217: night notice colour --text-bright (dark ink since the Roamer palette) -> --r-paper. Triangle: not found in code (the only triangles are the scroller arrow --r-ink and a hollow ghost; .energy-bar CSS is dead) — needs a screenshot. New-game renames need the owner's words. Shop-list and teleport rows untouched.
