@@ -644,7 +644,9 @@ export class GpsSystem {
   _updateWrongWay (route, s) {
     const f = this._getFwd?.()
     if (!f || route.length - s < 30 || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; return }   // BUG-332: a parked truck points nowhere in particular
-    const t = sampleRoute(route, s + 8)
+    // FEAT-406: the route's direction UNDER the truck, not 8 m on: a route's own 130-160° junction turn read 8 m ahead points
+    // against a truck that is driving it correctly.
+    const t = sampleRoute(route, s)
     const c = f.x * t.dx + f.z * t.dz
     this._uturn = c < UT_ON || (this._uturn && c < UT_OFF)
   }
