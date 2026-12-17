@@ -1,0 +1,313 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FEAT-402 lighting features</title>
+<!-- Dive for FEAT-402 (DEC-736, bounded by DEC-729 and DEC-733): a paper study of the lighting features the owner
+     misses. Built from main @ e59c5afb, the three r184 source in node_modules, the measured numbers already in the repo
+     (DEC-300, BUG-175, the FEAT-224 SSAO card, the PERF-59 dive) and two pure-node probes run for this page
+     (test/feat402-sky-fill.mjs, test/feat402-glb-materials.mjs). The browser probe test/feat402-light-probe.mjs is
+     written and not yet run; its numbers replace the cells marked "(probe)". Every number is labelled
+     measured, read (from source), external (a web source) or estimate. Public repo: design questions only.
+     Rules for the prose: CLAUDE.md, Communicating with the owner. -->
+<h1>FEAT-402: more lights, reflections, ambient occlusion: brick by brick, or one big switch?</h1>
+<p>You asked whether the missing lighting features should be built one at a time, or whether there is one easy,
+elegant move. The elegant move would be switching to three.js's newer renderer, <code>WebGPURenderer</code>. This
+page prices both routes against today's frame and the Air's budget. It ends with a build order you can pick from.</p>
+<p><b>The short answer.</b></p>
+<ul>
+<li><b>Brick by brick, inside today's renderer.</b> The big switch is not elegant for us yet. It means rewriting about
+900 lines of shader code and the tuned shadow system. It runs slower than today for every player whose browser
+lacks WebGPU. It also does not make any effect cheaper on this GPU (section 6).</li>
+<li><b>Two bricks are nearly free and carry most of the gain.</b> Both come from the sky we already simulate:
+  <ul>
+  <li>a sky fill that varies with direction, about 0 % GPU (section 1);</li>
+  <li>sky reflections on water, glass, the truck and every model, estimated +1 to +3 % on Normal (section 2).</li>
+  </ul>
+  These are the "reflections driven by an image field" you described. The image is our own sky.</li>
+<li><b>Many point lights are possible</b>, but not the way the first answer put it. A fixed pool inside three's own
+lighting pays for every slot on every pixel, about +3 to +4 % per light (measured, one light). Our own pool, with a
+live count and a range test, pays only for the lights near what is drawn (section 3).</li>
+<li><b>Ambient occlusion is already priced.</b> You dropped it in November (DEC-516) after the screen-space version
+measured +16 % GPU on High, which took 60 fps to 49. The part of its look you liked, the soft shadow under the
+truck, can be had for under 1 % (section 4).</li>
+<li><b>Screen-space reflections, bloom and the other "modern" post effects</b> all pay a measured +13 to +18 % entry fee
+before the effect itself. That does not fit Normal or High on the Air (section 5).</li>
+</ul>
+<p>Where this touches the PERF-59 LOD study: both spend the <b>same +5 % of headroom on High</b> before the Air
+throttles. The far forest (DEC-733) spends it first. The two nearly free bricks here are chosen so they fit beside
+it.</p>
+
+<h2>0. Today's lighting, mapped (read from main)</h2>
+<table>
+<tr><th>piece</th><th>what it is</th><th>where</th></tr>
+<tr><td>Key light</td><td>Two directional lights, <code>sun</code> and <code>sunFar</code>: the same sun, its intensity split 40 / 60.
+Two lights, because in three a shadow is drawn by removing one light's share, so two shadow scales need two lights.</td><td>main.js</td></tr>
+<tr><td>Shadow cascades</td><td>Near: a 2048² map over ±40 m that follows the truck, with the QUAL-18 edge fade. Far: a 2048² map
+over ±256 m (0.25 m per texel) so hills shade valleys, redrawn only every 64 m of travel (PERF-16). The truck is kept
+out of the far map and the two maps are coupled in the shader (BUG-78, BUG-217).</td><td>main.js, shadow-fade.js</td></tr>
+<tr><td>Baked prop shadows</td><td>The shadows of trees and props, baked into a texture atlas under the terrain once per area
+(PERF-07), applied to the far cascade's share only.</td><td>terrain.js, prop-shadow-bake.js</td></tr>
+<tr><td>Fill</td><td>One <code>HemisphereLight</code>: one sky colour from above, one ground colour from below, blended by how
+much a surface faces up. Its two colours are integrated from the simulated sky each time the clock moves the
+look.</td><td>sky.js</td></tr>
+<tr><td>The sky and the fog cube</td><td>A 64 × 32 sky table (a LUT, look-up table) from a Rayleigh + Mie scattering
+simulation. The fog reads a 128² cube map baked from it. That cube is already <i>graded</i>: it holds display-ready
+colour, not light, and it is re-baked whenever the live exposure moves.</td><td>sky.js</td></tr>
+<tr><td>Tone mapping</td><td>Two curves: the land through ACES filmic, the sky and fog through their own grade
+(owner, 11-08). Live exposure on top (DEC-262).</td><td>sky.js, exposure.js</td></tr>
+<tr><td>Night lights</td><td>Eight local lights in five groups: 2 headlight spots with beam cookies (a texture that shapes
+the beam), 2 tail spots, 2 reverse spots, the campfire's point light, and one shared point light that moves to the
+nearest lit station or service bay. None casts shadows (DEC-227).</td><td>vehicle-model.js, campfire.js, main.js</td></tr>
+<tr><td>Materials</td><td>Terrain and roads: Phong. Props and trees: Lambert, vertex colours. Every <code>.glb</code> model,
+water and the truck: Standard (three's physically based material). The sky, moon, dust, clouds and billboards: hand-written
+shaders.</td><td>—</td></tr>
+<tr><td>Not present</td><td>environment map, light probe, post-processing chain, bloom, ambient occlusion.</td><td>—</td></tr>
+</table>
+<p><b>Why lights are "limited" today.</b> Three compiles the number of lights into every lit material's shader. A
+shader is the small program the GPU runs per pixel, and each light count is a separately compiled version of it, a
+<i>program variant</i>. A light appearing for the first time therefore makes the GPU driver build new programs mid-drive.
+Measured (BUG-175): adding the bay light built 128 programs and froze one frame for 216 to 1133 ms. The fix was to
+pre-compile every variant at load and to never add or remove that light. Every new light multiplies the variants
+again. That, more than GPU cost, is what caps the count today.</p>
+
+<h2>1. A sky fill that varies with direction</h2>
+<p>The hemisphere light gives every wall the same fill, whichever way it faces. The real sky is brighter and warmer
+on the sun's side. I measured how much, from the game's own sky table (pure node, <code>test/feat402-sky-fill.mjs</code>).
+These numbers are the sky's half of the fill on a wall, with the sun's direct light and its glare left out:</p>
+<table>
+<tr><th>hour</th><th>sun height</th><th>wall facing the sun ÷ wall facing away</th><th>red ÷ blue, facing the sun</th><th>red ÷ blue, facing away</th></tr>
+<tr><td>07:30</td><td>21°</td><td>1.38</td><td>0.40</td><td>0.30</td></tr>
+<tr><td>12:00</td><td>72°</td><td>1.16</td><td>0.27</td><td>0.26</td></tr>
+<tr><td>17:00</td><td>36°</td><td>1.41</td><td>0.35</td><td>0.27</td></tr>
+<tr><td>19:00</td><td>13°</td><td>1.53</td><td>0.54</td><td>0.33</td></tr>
+<tr><td>20:15</td><td>0°</td><td>1.19</td><td>1.08</td><td>0.75</td></tr>
+</table>
+<p>(measured) So in the evening, a shaded wall facing the sunset should get about 1.5 times the sky light of one facing
+away, and visibly warmer light. Today both get the same. The real gap is a little larger, because the sun's glare is
+drawn by the sky shader and is not in the table.</p>
+<p><b>The cheap way to do it: a light probe.</b> A light probe stores the light arriving from every direction as 9
+colour numbers (L2 spherical harmonics: a smooth function on a sphere, the 3-D version of keeping the first few terms
+of a Fourier series). The GPU turns them into the fill for any facing with about 9 multiply-adds per pixel. That is
+about what the hemisphere light costs now, so swapping one for the other is about 0 % (estimate; the probe run
+measures it).</p>
+<ul>
+<li>It works on <b>every material we use</b>, the Lambert props and the Phong terrain too.</li>
+<li>The 9 numbers come from the sky table on the CPU, the same table that sets the hemisphere's two colours now.
+Measured in node: 4.7 ms per look change. The fit matches the real sky's fill within 3.2 % on every wall at every
+hour tested (measured).</li>
+<li>Scaled per colour channel, a roof keeps today's fill to within 3 to 10 % (measured at 19:00). Only the
+direction-dependence is new. The fit makes the underside of things about a third brighter than the hemisphere's
+ground colour (measured: 9 numbers cannot follow a sharp horizon). Both are small tuning items.</li>
+</ul>
+<p><b>Why not the fog cube, as first proposed.</b> The fog cube holds graded, display-ready colour and is re-baked
+whenever the exposure moves. Lighting from it would grade the light twice, and would re-blur the cube many times a
+minute. The sky table holds light, in the units the land already uses. It is the right source.</p>
+<p><b>BUG-333 sits right here.</b> The tree billboards are a hand-written shader that copies the sun and the
+hemisphere's two colours by hand, so that they match the 3-D trees. If the fill changes, the billboard shader must
+change with it, or BUG-333 gets worse. So this brick and BUG-333 are one piece of work. The billboard would take the
+same 9 numbers, through the same function the 3-D trees use.</p>
+<p><b>FEAT-180</b> (the time-of-day look) sits upstream. The 9 numbers are refitted from whatever the sky table holds,
+so every FEAT-180 retune of the sky carries into the fill with no second set of sliders. It does not fix FEAT-180's
+"mountain shade is extremely dark". Inside a ridge's shadow the ridge also blocks part of the sky, so honest fill
+there is lower, not higher.</p>
+<dive-q id="fill" options="build the sky fill as a light probe, with BUG-333 in the same change (recommended) | build it, BUG-333 separately | skip it"></dive-q>
+
+<h2>2. Sky reflections: water, glass, the truck, every model</h2>
+<p>This is the "reflections driven by an image field". The technique is image-based lighting (IBL): a picture of
+everything around the scene is pre-blurred at several strengths, and each glossy surface reads the blur that matches
+its roughness. Three's step for the pre-blur is PMREM (pre-filtered, mip-mapped radiance environment map). Our
+picture is the simulated sky in the land's light units, with the ground below the horizon. No new art is needed.</p>
+<p><b>What would start to reflect</b> (measured, <code>test/feat402-glb-materials.mjs</code>, all 183 shipped models, 807 materials):</p>
+<table>
+<tr><th>roughness</th><th>materials</th><th>what a sky reflection does to them</th></tr>
+<tr><td>glass, see-through</td><td>11</td><td>the windscreen, the RV and car windows show the sky: the biggest single change on models</td></tr>
+<tr><td>under 0.4</td><td>64</td><td>a clear sky sheen: the Airstream skin, the truck's chrome (0.26), its lenses</td></tr>
+<tr><td>0.4 to 0.6</td><td>274</td><td>a soft sheen at grazing angles; the truck paint is 0.55</td></tr>
+<tr><td>0.6 to 0.8</td><td>109</td><td>faint</td></tr>
+<tr><td>0.8 and up</td><td>349</td><td>none visible</td></tr>
+</table>
+<p>Water is a Standard material at roughness 0.15. Today ponds and streams reflect nothing but the sun's highlight.
+With a sky map they take the sky's colour at a low angle, the strongest real-world cue that something is water. This
+is the change I expect you to notice most. At metalness 0 a surface reflects about 4 % head-on and nearly all the
+light at a grazing angle (Fresnel), so the effect stays subtle except on water and glass.</p>
+<p><b>A side effect for the art style.</b> ART-STYLE.md says "keep metalness at 0". In three, a metal with no
+environment map renders nearly black apart from the sun's highlight, which is probably why that rule exists. With a sky
+map, chrome and bare steel could be metal and read as metal. That is a style call, and it can wait until you have seen
+the look sheet.</p>
+<p><b>Cost.</b> Only the Standard materials sample the map: models, water, the truck. The terrain and the Lambert props,
+most of the screen, never read it. Estimate: +1 to +3 % GPU on Normal, more when a building fills the screen (probe).
+The pre-blur runs on a look change, not per frame (estimate 1 to 3 ms of GPU each time; the probe measures it).</p>
+<p><b>The traps, both handled by the design.</b></p>
+<ul>
+<li>Three r184 also feeds a scene-wide environment map to Lambert and Phong, as fill (read, WebGLPrograms.js). Set
+scene-wide, it would put the terrain on the map too, and double the fill on top of the probe. So the map goes on the
+Standard materials only.</li>
+<li>Those Standard materials would then take fill from both the map and the probe. A one-line shader patch on them
+removes the map's fill part and keeps its reflection. It joins the existing patches.</li>
+</ul>
+<dive-q id="reflections" options="sky reflections on the Standard materials, every tier (recommended: water and glass matter on Low too) | Normal and up only | skip"></dive-q>
+<dive-q id="metal" options="decide after the look sheet (recommended) | allow metal for chrome and bare steel now | keep metalness 0 everywhere"></dive-q>
+
+<h2>3. More point lights</h2>
+<p>What one light costs today is measured (DEC-300). The station light, switched on with nothing near it to light,
+cost 3.1 to 4.1 % of the GPU. BUG-175 records that keeping the truck's six spots always in the scene, dark, would cost
+about 3.5 to 5 ms of GPU per frame. Both come from how three draws lights. Every lit pixel runs the full maths of
+every light in the scene, even a light 200 m away. There is no early exit.</p>
+<p>So the "fixed pool" in the first answer, a set number of three's own lights that never changes so nothing
+recompiles, would pay for every slot on every pixel. Estimate: 8 slots ≈ +25 to +30 % on Normal (the probe measures 8).
+That does not fit.</p>
+<p><b>Our own pool, done properly</b>, is one more shader patch:</p>
+<ul>
+<li>The lights live in a fixed-size list handed to the shader, say 16 slots.</li>
+<li>A live count says how many are in use, so the shader never changes and nothing recompiles.</li>
+<li>Each light is first tested against its range. A pixel out of range skips the light's maths. GPUs run pixels in
+small groups, so the skip is cheap when a whole group agrees, which is the usual case for a light 30 m away.</li>
+<li>The CPU fills the list each frame with the lights nearest the camera.</li>
+</ul>
+<p>Estimate: a light that covers 10 % of the screen costs about 10 % of today's per-light price, and a far light costs
+almost nothing. Sixteen street lamps along a road at night might cost +2 to +6 % on Normal. A campfire at a
+forecourt stops being a special case, and the variant juggling behind BUG-175 retires. WebGPURenderer ships exactly
+this design as <code>DynamicLighting</code> (read, r184 source: point and spot slots, a live count). On WebGL it is
+ours to write, about the size of the fog patch.</p>
+<p>Two limits stay:</p>
+<ul>
+<li>Shadows from these lights stay off (DEC-227).</li>
+<li>The billboards light themselves by hand. They would take the pool's nearest few lights too, the way they already
+take the headlights (BUG-133).</li>
+</ul>
+<dive-q id="lights" options="build our own pool with a live count and a range test, after the sky bricks (recommended) | keep today's variants until a feature needs more lights | wait for WebGPURenderer"></dive-q>
+
+<h2>4. Ambient occlusion</h2>
+<p>Ambient occlusion (AO) is the darkening in creases and contact points, where less of the sky can reach. It has been
+built twice already:</p>
+<ul>
+<li>Baked into the truck's vertices: you drove it and declined it ("im not a fan", "closer to cell shading than ao").</li>
+<li>As a screen-space pass (GTAO, a pass after the frame that reads the depth image): measured on the Air at your
+canvas. High dropped from 60 to 49 fps, with the GPU already 82 to 88 % busy before it. Normal held 60 fps at +44 % GPU
+cycles. The look gain was "the wheel arches go darker and there is a soft contact shadow under the truck".</li>
+</ul>
+<p>You dropped it (DEC-516). DEC-736 asks again, so the choice is yours. Nothing here changes the screen-space numbers.</p>
+<p>The part you liked can be had much more cheaply. A <b>contact shadow</b> is a soft dark patch drawn on the ground
+under the truck, and under props if wanted. It is one blurred quad per object, sized from its footprint. It does not
+reach into the bed, which was the complaint about the baked version. Estimate: under 1 % GPU.</p>
+<p>A second cheap option, untested: <b>sky occlusion in valleys and gullies</b>. The terrain Worker would compute, per
+vertex, how much sky each point of ground can see, from <code>height()</code>. The fill is then dimmed by that share.
+It is landscape-scale, not crease-scale, and free per frame. That code is the PERF-59 lane's (the terrain Worker and
+terrain.js), so it waits until that lane is done.</p>
+<dive-q id="ao" options="keep DEC-516 for screen-space AO; add a contact shadow under the truck (recommended) | contact shadow under the truck and the props | also try valley sky occlusion after PERF-59 | reopen screen-space AO"></dive-q>
+
+<h2>5. Screen-space reflections, bloom and the other post effects</h2>
+<p>A post effect runs on the finished frame: screen-space reflections (SSR), bloom (bright things glow), screen-space AO,
+god rays. All of them need the frame drawn into an off-screen image first and copied out after. The FEAT-224 run
+measured that step alone, with the effect switched to zero: <b>+13 to +18 % GPU per frame</b>. Apple's GPUs work tile
+by tile in on-chip memory (TBDR, tile-based deferred rendering). An off-screen image forces every tile out to main
+memory and back in, and that traffic is the entry fee.</p>
+<table>
+<tr><th>effect</th><th>gain for this art style</th><th>cost on Normal</th></tr>
+<tr><td>SSR</td><td>reflects hills and trees in ponds. Only what is on screen can be reflected, so the edges break.</td><td>estimate +25 to +40 % (entry fee + ray marching, more than GTAO)</td></tr>
+<tr><td>bloom</td><td>headlights, signs, the campfire glow</td><td>estimate +16 to +24 % (entry fee + blur chain)</td></tr>
+<tr><td>GTAO</td><td>section 4</td><td>measured +44 % cycles at half resolution</td></tr>
+</table>
+<p>Two cheaper substitutes exist or are in this plan. The sky reflection (section 2) gives water most of its look. The
+sprite halos and emissive lenses already do bloom's job for lamps. Ultra, on machines bigger than the Air, could take
+a post pack later. That is not a near-term item.</p>
+<dive-q id="post" options="no post effects now; revisit as an Ultra-only pack after the sky reflections land (recommended) | never | prototype bloom on Ultra now"></dive-q>
+
+<h2>6. The big switch: WebGPURenderer and TSL</h2>
+<p><code>WebGPURenderer</code> is three's newer renderer. It talks to the GPU through WebGPU, the browser's modern
+graphics API, and falls back to WebGL2 where WebGPU is missing. Its materials are built from nodes in TSL (three's
+shading language, written in JavaScript and translated to the GPU's language). It ships the features you listed
+ready-made: <code>GTAONode</code>, <code>SSRNode</code>, <code>SSGINode</code> (screen-space bounce light),
+<code>BloomNode</code>, <code>TRAANode</code> (temporal anti-aliasing), <code>TiledLighting</code> and
+<code>DynamicLighting</code> (read, all in r184).</p>
+<p><b>What would have to be rewritten</b> (read, main):</p>
+<ul>
+<li>About 914 lines of GLSL (the GPU language today's renderer uses) in 17 files, the largest being terrain 221, sky
+145, billboards 108 and moon 87. Three's own page says patched built-in materials (<code>onBeforeCompile</code>) and
+<code>ShaderMaterial</code> "are not supported … must be ported to node materials and TSL" (external).</li>
+<li>The sky's global fog replacement, which every material inherits.</li>
+<li>The shadow system. The QUAL-18 edge fade and the BUG-78 near/far coupling are patches of three's shadow code, and
+the far cascade's wrapped pass reaches into WebGL's shadow renderer. All three are tuned behaviours that would be
+rebuilt and retuned.</li>
+<li>The GPU bakes: the prop-shadow atlas, the billboard atlas, the terrain bake and the light pre-warm.</li>
+</ul>
+<p><b>Who has WebGPU</b> (external, web.dev, November 2025):</p>
+<ul>
+<li>Chrome and Edge 113+ on Windows, macOS and ChromeOS. Chrome 121+ on Android 12+. Not yet on Linux.</li>
+<li>Safari only on macOS and iOS 26. Older macOS gets WebGL2.</li>
+<li>Firefox 141+ on Windows, 145+ on Apple-silicon Macs with macOS 26. Not yet on Linux, Android or Intel Macs.</li>
+</ul>
+<p><b>How good the fallback is.</b> Three's own page: "you will encounter missing features or a better performance with
+<code>WebGLRenderer</code>" (external). A forum benchmark on r183 with 4000 meshes: WebGLRenderer 4.5 ms of CPU per
+frame, WebGPURenderer 9.7 ms on WebGPU and 10.3 ms on its WebGL2 fallback. The first frame was 5 to 10 times slower
+(external, one report). Tiled lighting reads storage buffers (large GPU-side arrays) from the pixel shader, which WebGL2
+cannot do, so it is WebGPU-only (read, r184 source). Every player on the fallback, including Safari before macOS 26,
+would get a slower game than today, with no new features.</p>
+<p><b>Frame cost on the Air</b> (estimate). GPU about the same, ±10 %: the pixel shaders end up as the same Metal code
+either way, and the frame is per-pixel bound. CPU +0.2 to +0.5 ms at our 120 to 220 draw calls, scaled from the
+benchmark above. Shader compiles at load: worse, which matters because the light pre-warm exists to hide them. None of
+the effects gets cheaper: the post-effect entry fee (section 5) is the GPU's tile memory, not the renderer.</p>
+<p><b>So the switch buys</b> cleaner shader code, and a light pool and post stack we would not have to write. It costs
+a large rewrite and a worse game for fallback players. "Anybody should be able to play" (DEC-733) weighs against it now.
+Triggers worth watching: Safari's WebGPU reaching older macOS, Linux Chrome shipping it, and three's fallback matching
+<code>WebGLRenderer</code>. Three also says it is "investigating … limited node material support to
+<code>WebGLRenderer</code>" (external), which would open a gradual path.</p>
+<dive-q id="webgpu" options="stay on WebGLRenderer; revisit when the triggers above are met (recommended) | prototype a WebGPU branch now to measure it | migrate"></dive-q>
+
+<h2>7. Pitfalls specific to this game</h2>
+<ul>
+<li><b>Recompile hitches.</b> Every brick here keeps the program set fixed from load. The probe, the map and the pool
+are each one permanent switch, compiled once, never toggled mid-drive (BUG-175's lesson).</li>
+<li><b><code>discard</code> on Apple GPUs.</b> A shader that can throw a pixel away stops the GPU's hidden-surface
+removal (HSR: skipping pixels a nearer surface will cover) for that draw. Nothing here adds one. The terrain's tunnel
+cut already has one, and the PERF-59 dive plans to scope it to the chunks that need it.</li>
+<li><b>Lambert and IBL.</b> Lambert does take the probe's fill and, in r184, a map's fill (read). It takes no
+reflections. That is right for rocks and bark, which have none.</li>
+<li><b>The tuned shadows</b> (QUAL-18, PERF-41) are untouched. The probe and the map change only the fill and the
+reflections. The shadow passes stay as they are.</li>
+<li><b>Two tone curves.</b> The map is built in the land's light units, so a reflected sky goes through the land's ACES
+curve, while the sky above it goes through the sky's own grade. A reflection will read slightly flatter than the sky
+it mirrors, roughly as a real one does. It is a look item for the sheet.</li>
+</ul>
+
+<h2>8. Build order and budget</h2>
+<table>
+<tr><th>step</th><th>Low</th><th>Normal</th><th>High (the Air)</th><th>Ultra</th></tr>
+<tr><td>1. sky fill probe + BUG-333</td><td>~0 %</td><td>~0 %</td><td>~0 %</td><td>~0 %</td></tr>
+<tr><td>2. sky reflections</td><td>+0 to +1 %</td><td>+1 to +3 %</td><td>+1 to +3 %</td><td>+1 to +3 %</td></tr>
+<tr><td>3. contact shadow (truck)</td><td>&lt; 1 %</td><td>&lt; 1 %</td><td>&lt; 1 %</td><td>&lt; 1 %</td></tr>
+<tr><td>4. light pool</td><td>0 by day; +2 to +6 % at a lit place at night</td><td>same</td><td>same</td><td>same</td></tr>
+</table>
+<p>All estimates. Steps 1 to 3 together come to about +1 to +4 % on Normal, which keeps Normal nearer Low than High
+(DEC-733). On High they share the +5 % headroom with PERF-59's far forest, which comes first. If the two together go
+over, High's far forest shortens, as you already ruled. The light pool costs only at night near lights, and Low can
+cap it at fewer slots.</p>
+<dive-q id="order" options="1 → 2 → 3, then 4 when a feature needs more lights (recommended) | 2 first (water and glass), then 1 → 3 → 4 | 1 → 2 → 4 → 3"></dive-q>
+
+<h2>9. Anything this misses</h2>
+<dive-q id="misses"></dive-q>
+
+<h2>Appendix: the browser run that turns the estimates into measurements</h2>
+<p>One command, run from the lane's worktree. It starts its own Vite and Chrome, takes about 12 minutes and wants a
+quiet machine:</p>
+<pre>cd /Users/ledogen/CodeShit/CarGame-l402 &amp;&amp; node test/feat402-light-probe.mjs</pre>
+<p>It boots the real game on two random seeds at your canvas. At Normal and High, near and vista views, it swaps the
+lighting in place without touching <code>src/</code>:</p>
+<ul>
+<li>base;</li>
+<li>the sky fill as a light probe;</li>
+<li>a scene-wide sky map, no probe;</li>
+<li>the probe plus the map on Standard materials only (the recommended pair);</li>
+<li>eight of three's point lights.</li>
+</ul>
+<p>For each it records GPU active cycles (busy share × clock), draw calls, programs and the worst frame after the
+switch. Once per page it times the probe fit and the pre-blur. Look sheet: base, probe and map side by side at 07:30,
+12:00 and 19:00. All of it goes to <code>/Users/ledogen/CodeShit/CarGame/wip/feat-402/</code>.</p>
+<p>The pure-node probes behind sections 1 and 2: <code>node test/feat402-sky-fill.mjs</code> and
+<code>node test/feat402-glb-materials.mjs</code>.</p>
+<p>Sources: <a href="https://threejs.org/manual/pages/webgpurenderer.html">three.js manual, WebGPURenderer</a> ·
+<a href="https://web.dev/blog/webgpu-supported-major-browsers">web.dev, WebGPU in major browsers (2025-11-25)</a> ·
+<a href="https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904">three.js forum, r183 CPU and first-frame benchmark</a> ·
+<a href="https://threejs.org/docs/pages/TiledLighting.html">three.js docs, TiledLighting</a> · in repo: DEC-300, BUG-175,
+DEC-516 and the answered card <code>feat224-ssao</code>, the PERF-59 dive.</p>
+
+<script src="/dive.js"></script>
