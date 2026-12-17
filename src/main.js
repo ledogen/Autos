@@ -2698,6 +2698,8 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // Range cost is smaller than the extent numbers suggest: QUAL-18's edge fade already dissolved
 // shadows over the outer band, so the old ±220 was only fully shadowed to ~158 m anyway.
 // shadowTilePx: baked prop-shadow atlas resolution, texels per 64 m chunk (prop-shadow-bake.js).
+// farTrees (PERF-59 F, DEC-732): the far forest's reach as a share of the far ring's (Low 222, Normal 445, High 659,
+//   Ultra 890 m); 0 = no far forest. The Low and the High-on-the-Air calls are open on the PERF-59 dive.
 //   Low = 0 → baked shadows OFF entirely (the tier already kills the realtime sun pass; the atlas is
 //   freed, not just hidden). Normal 256 (0.25 m/texel, the shipped look); High 384 and Ultra 512 are
 //   the 1.5×/2× density steps the GPU-to-burn tiers can afford (atlas VRAM 85 / 151 MB vs 37 MB —
@@ -2726,10 +2728,10 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // clouds (FEAT-335): the instanced cumulus layer (src/clouds.js). Off on Low. cloudFade (m): where a cloud has sunk
 //   fully into the horizon haze, nearer on the nearer-fogged tiers [DEFAULT, owner 11-29 "bring the fog in closer"; was 9000 on all].
 const QUALITY_PRESETS = {
-  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0 },
-  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000 },
-  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500 },
-  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000 },
+  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0, farTrees: 0.9 },
+  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000, farTrees: 0.9 },
+  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500, farTrees: 0.9 },
+  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000, farTrees: 0.9 },
 }
 
 // PERF-07: set once the bake system exists (browser only — headless never constructs it), so
@@ -9283,6 +9285,11 @@ const applyPropImpostors = () => {
   // PropSystem (GUI rebuild, reseed) or switches tier lands here.
   const C = FLORA_PARAMS.scatter?.cover
   if (C) { propSystem.setCoverFade(C.fadeStart, C.fadeEnd); propSystem.setCoverWind(C.windStrength) }
+  // PERF-59 F (DEC-732): the far forest, billboards past the billboard ring out to farTrees × the far ring's reach (the
+  // tier preset; 0.9 = where the haze is ~97 % closed). Trees from the terrain Worker, committed only once the far land is drawn.
+  const farR = terrainSystem?._far.R ?? 0
+  propSystem.setFarForest((chunks, params, cb) => terrainSystem.requestFarTrees(chunks, params, cb),
+    farR * (QUALITY_PRESETS[_qualityName].farTrees ?? 0), () => !!terrainSystem._far.mesh)
 }
 _syncImpostors = applyPropImpostors
 applyPropImpostors()

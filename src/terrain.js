@@ -570,6 +570,8 @@ export class TerrainSystem {
         // offset pushes it behind the near chunks where both draw (a new row built before the ring re-centres).
         this._far = { R: 0, mesh: null, hx: 0, hz: 0, key: '', epoch: -1, look: 0, wantKey: '', wantLook: 0, pending: false, seq: 0, ms: 0 }
         this._chunksHidden = false   // setChunksVisible(false) (the lab) — wins over the far ring's visibility rule
+        this._farTreeCb = new Map()  // PERF-59 F: requestFarTrees seq → callback
+        this._farTreeSeq = 0
         this._farMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true,
             polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
         this._farMaterial.defines = { FOG_LAND: '' }
@@ -598,6 +600,12 @@ export class TerrainSystem {
         // FIFO of pre-init generates before it reaches the new init).
         const onMsg = (e) => {
             if (e.data.type === 'far') { this._onFarReply(e.data); return }   // PERF-59: not a generate (not in _inFlight)
+            if (e.data.type === 'farTrees') {   // PERF-59 F: the far forest's records, back to PropSystem
+                const cb = this._farTreeCb.get(e.data.seq)
+                this._farTreeCb.delete(e.data.seq)
+                cb?.(e.data.chunks, e.data.offs, e.data.data)
+                return
+            }
             const { key, cx, cz, heights, epoch } = e.data
             this._inFlight = Math.max(0, this._inFlight - 1)
             if (epoch !== this._epoch) return
@@ -726,6 +734,20 @@ export class TerrainSystem {
         this._rrCursor = (this._rrCursor + 1) % this._workers.length
         w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
             hx: ccx, hz: ccz, k, E, s: farSpacing(k) })
+    }
+
+    /**
+     * PERF-59 F (DEC-732): the far forest's trees for chunks [cx0, cz0, cx1, cz1, …], built in the Worker pool
+     * (terrain-far.js farTreesOfChunk, based on the far ring's grid at this tier's spacing). cb(chunks, offs, data)
+     * runs on the reply. No Worker (headless): never called back, so no far forest.
+     */
+    requestFarTrees(chunks, params, cb) {
+        if (!this._workers.length) return
+        const seq = ++this._farTreeSeq
+        this._farTreeCb.set(seq, cb)
+        const w = this._workers[this._rrCursor]
+        this._rrCursor = (this._rrCursor + 1) % this._workers.length
+        w.postMessage({ type: 'farTrees', seq, chunks, params, s: farSpacing(this._ringRadius + this._warmMargin) }, [chunks.buffer])
     }
 
     /** PERF-59: a far ring from the Worker — swap it in if it still fits where the stream is. @private */

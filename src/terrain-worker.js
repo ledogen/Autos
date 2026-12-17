@@ -11,6 +11,8 @@
  *   out { key, cx, cz, heights, epoch }           — heights.buffer transferred (zero-copy)
  *   in  { type: 'far', seq, epoch, key, hx, hz, k, E, s, look }  — PERF-59: build the far ring (terrain-far.js)
  *   out { type: 'far', seq, epoch, key, hx, hz, k, pos, col, idx, ox, oz, ms }  — buffers transferred
+ *   in  { type: 'farTrees', seq, chunks, params, s }   — PERF-59 F: the far forest (terrain-far.js farTreesOfChunk)
+ *   out { type: 'farTrees', seq, chunks, offs, data, ms } — chunk c's records are data[offs[c] .. offs[c + 1]]
  *
  * Heights are RAW (pre-amplitude, pre-carve): the road carve never enters the Worker. The main
  * thread's _flushPendingQueue builds the carve table and applies the blend after receiving these.
@@ -18,7 +20,7 @@
  */
 
 import { height, makeTerrainNoise, CHUNK_SIZE, GRID_SAMPLES } from './terrain-height.js'
-import { buildFarRing } from './terrain-far.js'
+import { buildFarRing, farTreesOfChunk } from './terrain-far.js'
 
 const CELL_SIZE    = CHUNK_SIZE / (GRID_SAMPLES - 1)
 
@@ -40,6 +42,17 @@ self.onmessage = function (e) {
             { hx: d.hx, hz: d.hz, k: d.k, E: d.E, s: d.s, seed: worldSeed, look: d.look })
         self.postMessage({ type: 'far', seq: d.seq, epoch: d.epoch, key: d.key, hx: d.hx, hz: d.hz, k: d.k, ...r, ms: performance.now() - t0 },
             [r.pos.buffer, r.col.buffer, r.idx.buffer])
+        return
+    }
+    if (e.data.type === 'farTrees' && noise) {
+        const t0 = performance.now()
+        const { seq, chunks, params: fp, s } = e.data
+        const h = (x, z) => height(x, z, noise.noiseCoarse, noise.noiseFine, noise.noiseRegional, params)
+        const n = chunks.length / 2, parts = [], offs = new Int32Array(n + 1)
+        for (let c = 0; c < n; c++) { parts.push(farTreesOfChunk(h, chunks[2 * c], chunks[2 * c + 1], worldSeed, s, fp)); offs[c + 1] = offs[c] + parts[c].length }
+        const data = new Float32Array(offs[n])
+        parts.forEach((a, c) => data.set(a, offs[c]))
+        self.postMessage({ type: 'farTrees', seq, chunks, offs, data, ms: performance.now() - t0 }, [chunks.buffer, offs.buffer, data.buffer])
         return
     }
     if (e.data.type !== 'generate') return

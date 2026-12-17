@@ -184,8 +184,12 @@ export function buildPalette(worldSeed, params = FLORA_PARAMS) {
   if (params.rye)   variants.ryeLo   = bakeCover(params.rye, makeRyeLo)
   if (params.sage)  variants.sageLo  = bakeCover(params.sage, makeSageLo)
   const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  // PERF-59 F (DEC-732): the 3D trees (aspen, pine) skip the content dissolve, like their billboards: the forest runs
+  // on past the built edge. Rocks, boulders, bushes and logs keep it (they end at the prop ring, inside the band).
+  const treeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true })
+  treeMaterial.defines = { NO_EDGE_DISSOLVE: '' }
   const { coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms } = buildCoverMaterial(params.scatter?.cover)
-  return { variants, material, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms, params }
+  return { variants, material, treeMaterial, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms, params }
 }
 
 /**
