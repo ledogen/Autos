@@ -1,0 +1,308 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FEAT-400 playtest: game findings</title>
+<!-- Dive for FEAT-400 (DEC-728). Built from the 13 synthesis files of the AI playtest reviews. GAME and BOTH findings only,
+     with the bot's own faults left out. Public repo: no private details. Rules for the prose: CLAUDE.md, Communicating with the owner. -->
+<h1>FEAT-400 playtest: every game finding</h1>
+<p>This is the list of game findings from 13 AI playtest runs, merged where several runs saw the same problem. Each entry says what a player sees, how many runs saw it and which run saw it last. Pick one answer per entry: <em>make it work</em>, <em>later</em> or <em>not a problem</em>. Answers save as you go, so you can do this over days.</p>
+<p>The bot's own faults are left out. Where the bot and the game share a fault, only the game half is here. Counts are runs out of 13, taken from the synthesis files. A few early runs did not mark every repeat, so a count may be one or two low.</p>
+
+<h2>1. The goal and the opening</h2>
+<h3>The goal comes late and has no picture</h3>
+<p>The counter <q>0 / 6 good deeds</q> is on screen from the first minute. No card says what six deeds buy until the uncle's or Katie's speech: <q>they'd take anyone with 6 good deeds to their name</q>. The camp is never shown or marked on the map, so the player has no reason to want it.</p>
+<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="goal-late" options="make it work | later | not a problem"></dive-q>
+<h3>The handbrake key is never named before it is needed</h3>
+<p>The truck starts with the handbrake on. Mom's first card names W, S, A and D and not Space, so a new player sits still.</p>
+<p><small>Seen in 11 runs (3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="handbrake-key" options="make it work | later | not a problem"></dive-q>
+<h3>The $5 appears at Mom's with no word</h3>
+<p>The wallet goes from $0 to $5 at Mom's and no line says where it came from. The clock also jumps from 7 am to 8 am there.</p>
+<p><small>Seen in 7 runs (3, 4, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="moms-five-dollars" options="make it work | later | not a problem"></dive-q>
+<h3>The hour has no second act and nothing to spend on</h3>
+<p>After the tutorial the player runs courier errands, and the shops sell food, tents and parts with no stated reason to buy them. Money piles up (about $54 by the hour's end) with nothing it is for.</p>
+<p><small>Seen in 7 runs (2, 5a, 5b, 5c, 5d, 5g, 5h). Last: run 5h. Readers: 4 of 4.</small></p>
+<dive-q id="no-second-act" options="make it work | later | not a problem"></dive-q>
+<h3>Skipping the tutorial wipes the day with no recap</h3>
+<p>Holding M jumps to <q>Day 1, 7 am</q> at the burger stand with $15. The flat tire and the camp are gone with no line saying what was dropped, and the uncle repeats Katie's speech almost word for word.</p>
+<p><small>Seen in 6 runs (1, 2, 5c, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="skip-wipes-day" options="make it work | later | not a problem"></dive-q>
+<h3>The fuel needle sits on E with the lamp lit for 14 minutes before anyone speaks</h3>
+<p>The tank starts at 2.06 gal. Mom's <q>plumb outta gas</q> comes at 14:58, after the shop.</p>
+<p><small>Seen in 5 runs (2, 3, 5e, 5g, 5j). Last: run 5j. Readers: 3 of 4 (run 5e).</small></p>
+<dive-q id="fuel-lamp" options="make it work | later | not a problem"></dive-q>
+<h3>The first drive has no clock, no talk and nothing to do</h3>
+<p>Ten dialogue cards play before the first control (0:51 to 1:37). The first drive then runs about four minutes. All four readers listed it as dead time.</p>
+<p><small>Seen in 2 runs (5e, 5h). Last: run 5h. Readers: 4 of 4 (run 5e).</small></p>
+<dive-q id="first-drive-quiet" options="make it work | later | not a problem"></dive-q>
+
+<h2>2. The tutorial</h2>
+<h3>The rules arrive after the score</h3>
+<p>The meter's lesson, <q>This meter shows you your current mission rank. These are the times to beat.</q>, comes at about 9 minutes with the rank already at C. A card, <q>Forget where you're going? Press N to see the job again.</q>, also covers the job panel after the clock has started. The player learns how the score works after losing it.</p>
+<p><small>Seen in 10 runs (3, 4, 5a, 5b, 5c, 5d, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="rules-after-score" options="make it work | later | not a problem"></dive-q>
+<h3>Where to stop, and when a step is finished</h3>
+<p>Mom's card fires 440 ft out and no marked spot can be seen from the lane. A parked truck still reads <q>70 ft Drive to Mom's</q> with no nudge. At Larry's the job pays before arrival, and the objective stays <q>30 ft Take the pack to Larry's</q> with no word to park.</p>
+<p><small>Seen in 5 runs (1, 2, 4, 5b, 5c). Last: run 5c. Readers: 4 of 4; two quit on it in 5b.</small></p>
+<dive-q id="where-to-park" options="make it work | later | not a problem"></dive-q>
+<h3>The flat tire shows the trouble and hides the fix</h3>
+<p>Mom's first words on the condition screen are <q>Back out with Esc.</q>, and her card covers half the screen. The spare reads <q>holding air</q> and then <q>flat</q> with no swap. <q>Swap it on — 2h 00m</q> is under her card in every frame. All four readers left asking how a flat is fixed.</p>
+<p><small>Seen in 4 runs (5e, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="flat-tire-fix" options="make it work | later | not a problem"></dive-q>
+<h3>The pump lesson says two different things</h3>
+<p>The pump says <q>mom says fill it up · hold F till the money's gone</q> while Mom wants three dollars. After <q>Not yet, honey — put the whole three dollars in</q> nothing shows how much is in. Esc opens the pause menu over the pump, and <q>release the handbrake Space to pay</q> does not read as how to leave.</p>
+<p><small>Seen in 3 runs (3, 4, 5b). Last: run 5b. Readers: 4 of 4 (run 3).</small></p>
+<dive-q id="pump-three-dollars" options="make it work | later | not a problem"></dive-q>
+
+<h2>3. Jobs and result cards</h2>
+<h3>The result card hides how you did</h3>
+<p>The card shows a time such as <q>3:29.9</q> and no rank letter, no target times and no gap to the next rank. Its heading is <q>STORY MODE</q>. The racing reader's first complaint in most runs: a player cannot learn from it.</p>
+<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="result-card-no-letter" options="make it work | later | not a problem"></dive-q>
+<h3>Two clocks in two time scales, and the scale is never stated</h3>
+<p><q>Due in 6h 48m</q> is game time and <q>Clock S rank − 02:13</q> is real time, on one panel. One real second is one game minute and nothing says so. In the tutorial the game clock also stands still for long stretches.</p>
+<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="two-clocks" options="make it work | later | not a problem"></dive-q>
+<h3>Choice cards do not say what you get</h3>
+<p><q>Optional item: Dinner invitation (−$1.60) — if C or better</q> reads like a cost. <q>take $6.65</q> against <q>take 3.55 final drive + $0.65</q> gives no value for the part. A tick on an earned item reads as taken.</p>
+<p><small>Seen in 12 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<dive-q id="choice-cards" options="make it work | later | not a problem"></dive-q>
+<h3>Modifier tags with a [+] nobody opens</h3>
+<p>GENEROUS, STINGY, IMPATIENT, THE RIGHT THING TO DO and OFF THE BOOKS each carry a [+] box. Nothing invites the player to open one. Readers could not say what any of them changes.</p>
+<p><small>Seen in 10 runs (1, 2, 3, 4, 5a, 5b, 5c, 5g, 5h, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="modifier-tags" options="make it work | later | not a problem"></dive-q>
+<h3>"Wrong way. Turn around" fires on the route's own sharp junction turns</h3>
+<p>The toast comes up as the truck slows and turns 130 to 160 degrees at the same few junctions on the marked route. Readers stopped trusting it. When the player really is going the wrong way, no arrow points back. (The bot's driving is a share of the cause: a person's turn may differ.)</p>
+<p><small>Seen in 9 runs (4, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="wrong-way" options="make it work | later | not a problem"></dive-q>
+<h3>Nothing shows what a good run looks like</h3>
+<p>Every early courier job ends at C or D, which pays half a deed or none. The rank bar's tip arrives after S and A are gone. Readers read the half deeds as <q>I keep failing</q>. (Whether B is too hard for a person is not known from these runs.)</p>
+<p><small>Seen in 6 runs (1, 2, 5d, 5g, 5h, 5i). Last: run 5i. Readers: 4 of 4.</small></p>
+<dive-q id="no-picture-good-run" options="make it work | later | not a problem"></dive-q>
+<h3>Failure cards say what to do and not how</h3>
+<p><q>OUT OF TIME · park and sign the job off</q> and <q>CARGO DESTROYED · park and clean up</q> do not say which key, how long it takes or what it costs. Cargo shown as <q>Abandoned</q> when it was destroyed adds to the confusion.</p>
+<p><small>Seen in 5 runs (2, 3, 4, 5a, 5b). Last: run 5b. Readers: 4 of 4.</small></p>
+<dive-q id="failure-cards-no-how" options="make it work | later | not a problem"></dive-q>
+<h3>The sleep card does not warn that a job will expire</h3>
+<p>The slider reads <q>8 h · wake 04:00</q> next to a job panel reading <q>Due in 1h 37m</q> and nothing joins them. The rank clock also runs through sleep. A red line such as <q>your job is due before you wake</q> would stop a silent expiry.</p>
+<p><small>Seen in 5 runs (1, 2, 5a, 5c, 5d). Last: run 5d. Readers: 4 of 4.</small></p>
+<dive-q id="sleep-card-job" options="make it work | later | not a problem"></dive-q>
+<h3>A hit to the cargo gives no flash and no number</h3>
+<p>Fragile cargo falls from 90% to 0% and the player cannot tell which bump did it. The Shock meter has marks at 1%, 10% and 100% and no words.</p>
+<p><small>Seen in 5 runs (3, 4, 5a, 5b, 5g). Last: run 5g. Readers: 4 of 4.</small></p>
+<dive-q id="cargo-hit-silent" options="make it work | later | not a problem"></dive-q>
+<h3>"+1 deed" moves the counter by 1.5</h3>
+<p>The card prints <q>+1 deed</q> while the corner goes 0 to 1.5 / 6. <q>docked for damage</q> shows no amount. The deed lines such as <q>1 if 52%+ intact · 1/2 at 44%+ · +1/2 at C or better</q> need a calculator.</p>
+<p><small>Seen in 4 runs (4, 5g, 5h, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<dive-q id="plus-one-deed" options="make it work | later | not a problem"></dive-q>
+<h3>Fragile jobs say they pay on speed and show no clock</h3>
+<p><q>Pays $7.70 – $15.40 based on speed</q> sits on a job scored on the cargo. The panel shows cargo and shock and no clock. <q>How do I know how fast I need to be?</q></p>
+<p><small>Seen in 3 runs (3, 5d, 5j). Last: run 5j. Readers: 2 of 4 (run 3).</small></p>
+<dive-q id="fragile-pays-on-speed" options="make it work | later | not a problem"></dive-q>
+<h3>A delivery ends on the open road</h3>
+<p>The game completes a delivery when the truck crosses the end of the line, moving, with no building in view. The player gets no place to stop and no word from the client.</p>
+<p><small>Seen in 2 runs (4, 5b). Last: run 5b. Readers: 3 of 4 (run 4).</small></p>
+<dive-q id="delivery-no-ending" options="make it work | later | not a problem"></dive-q>
+<h3>The first job pays $1.00 and a $0.00 tip</h3>
+<p>The tutorial job reads <q>Base pay $1.00 · Speed tip $0.00 · off the books · no deed on offer</q> after a D. The first thing earned is nothing.</p>
+<p><small>Seen in 2 runs (5e, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="first-job-tip" options="make it work | later | not a problem"></dive-q>
+<h3>The demolition job shows no target</h3>
+<p><q>Smashed 0 / 11</q> and no drum, ring or marker in view for nine minutes. The offer says <q>old drums</q> and the HUD says <q>the old sign line</q>.</p>
+<p><small>Seen in 1 run (3). Last: run 3. Readers: 4 of 4.</small></p>
+<dive-q id="demolition-no-target" options="make it work | later | not a problem"></dive-q>
+<h3>At expiry the clock jumps an hour and nothing says why</h3>
+<p>The clock reads 6:36 pm at expiry and 7:46 pm on the card.</p>
+<p><small>Seen in 1 run (5c). Last: run 5c. Readers: 2 of 4.</small></p>
+<dive-q id="expiry-clock-jump" options="make it work | later | not a problem"></dive-q>
+
+<h2>4. Text, labels and what covers the screen</h2>
+<h3>The loading line is a developer note</h3>
+<p><q>the whole region is routed once, up front — after this the roads are frozen and no routing runs while you drive.</q> The load also takes about 32 s.</p>
+<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="loading-note" options="make it work | later | not a problem"></dive-q>
+<h3>Cards sit on the thing they teach</h3>
+<p>Mom's card covers the Accept button and the lower half of the condition screen. The rank lesson stacks three panels. <q>check the fuel gauge</q> is drawn over the gauge. The camp card sits under Katie's.</p>
+<p><small>Seen in 10 runs (1, 2, 4, 5b, 5c, 5d, 5e, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<dive-q id="cards-cover" options="make it work | later | not a problem"></dive-q>
+<h3>The side strip of keys is never introduced</h3>
+<p>V, Tab, hold B, Z, X, N and J sit in a strip with no labels. V, X and hold B are not taught in the first hour.</p>
+<p><small>Seen in 9 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e). Last: run 5e. Readers: 4 of 4.</small></p>
+<dive-q id="key-strip" options="make it work | later | not a problem"></dive-q>
+<h3>"spawn point set" is never explained</h3>
+<p>The words appear after a tow, a respawn and the off-road put-back. A player sees them with no meaning attached.</p>
+<p><small>Seen in 8 runs (1, 2, 3, 4, 5a, 5g, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="spawn-point-set" options="make it work | later | not a problem"></dive-q>
+<h3>"double click to teleport" is printed on the map</h3>
+<p>Readers asked whether it is a debug leftover. If it is real, they asked why anyone would drive.</p>
+<p><small>Seen in 6 runs (3, 4, 5a, 5g, 5i, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<dive-q id="double-click-teleport" options="make it work | later | not a problem"></dive-q>
+<h3>The new-game page asks developer questions</h3>
+<p><q>POI spacing</q>, <q>terrain relief</q>, <q>road climbs</q>, <q>world code: random/K</q> and <q>free tows</q> come before the first second of play.</p>
+<p><small>Seen in 6 runs (1, 2, 3, 4, 5a, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<dive-q id="new-game-page" options="make it work | later | not a problem"></dive-q>
+<h3>Mixed units</h3>
+<p>Speedo in mph with a small km/h ring, distances in miles and feet, loads in kg, fuel in gallons and a <q>20 lb</q> tank.</p>
+<p><small>Seen in 5 runs (2, 4, 5g, 5h, 5j). Last: run 5j. Readers: 1 to 3 of 4.</small></p>
+<dive-q id="mixed-units" options="make it work | later | not a problem"></dive-q>
+<h3>"(wip)" text on the camp card</h3>
+<p><q>talk to the spirits (wip)</q> is on the camp card a new player reaches in the tutorial.</p>
+<p><small>Seen in 4 runs (5e, 5g, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="wip-text" options="make it work | later | not a problem"></dive-q>
+<h3>Typos on Katie's and Larry's cards</h3>
+<p><q>say, i hear theres an expedition camp</q>, <q>its your uncle</q> and <q>an new supply route</q>. The phone-call typo is fixed (BUG-332). The three in the skip's four cards wait on your word, because they sit inside your quoted text.</p>
+<p><small>Seen in 3 runs (3, 5e, 5j). Last: run 5j. Readers: 1 to 2 of 4.</small></p>
+<dive-q id="typos" options="make it work | later | not a problem"></dive-q>
+<h3>The shop list repeats a place under two names</h3>
+<p><q>The gas station 1.0 mi</q> and, under it, <q>Gas 1.0 mi</q> at a different price. A plain <q>Work</q> row sits beside the real ones.</p>
+<p><small>Seen in 2 runs (3, 5j). Last: run 5j. Readers: 2 of 4.</small></p>
+<dive-q id="shop-list-duplicates" options="make it work | later | not a problem"></dive-q>
+<h3>The price-rise notice is near-invisible, and pay never rises</h3>
+<p><q>Supplies are drying up / costs keep rising</q> is dark grey on black. Bread climbs from $1.08 to $1.31 over five days while pay stays flat.</p>
+<p><small>Seen in 2 runs (1, 5a). Last: run 5a. Readers: 2 of 4.</small></p>
+<dive-q id="supplies-drying-up" options="make it work | later | not a problem"></dive-q>
+<h3>A warning triangle on the energy bar has no words</h3>
+<p>A yellow triangle shows even on a rested morning (energy 14.7 h). Readers asked what it is.</p>
+<p><small>Seen in 2 runs (5c, 5g). Last: run 5g. Readers: 2 of 4.</small></p>
+<dive-q id="warning-triangle" options="make it work | later | not a problem"></dive-q>
+<h3>"Space abandon" on the camp card reads as abandoning the job</h3>
+<p>With a job running, the camp card's cancel button reads <q>Space abandon</q>.</p>
+<p><small>Seen in 1 run (5a). Last: run 5a. Readers: 1 of 4.</small></p>
+<dive-q id="space-abandon" options="make it work | later | not a problem"></dive-q>
+<h3>"Fragile type Fragile"</h3>
+<p>The type word repeats on the job panel.</p>
+<p><small>Seen in 1 run (5j). Last: run 5j. Readers: 1 of 4.</small></p>
+<dive-q id="fragile-type" options="make it work | later | not a problem"></dive-q>
+<h3>Prices with no year given</h3>
+<p><q>gas at $0.45, a V6 for $54</q>: is it a period or a placeholder?</p>
+<p><small>Seen in 1 run (5i). Last: run 5i. Readers: 1 of 4.</small></p>
+<dive-q id="prices-no-year" options="make it work | later | not a problem"></dive-q>
+
+<h2>5. The world</h2>
+<h3>Nobody lives here</h3>
+<p>Every speaker is an empty portrait square. No client speaks on delivery, and no person, car or animal was seen on 22 minutes of driving in run 5j. The open-world reader scores the game lowest on this every run.</p>
+<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="nobody-lives-here" options="make it work | later | not a problem"></dive-q>
+<h3>The same road spots hit the truck again and again</h3>
+<p>Run logs show repeated bump-stop hits at the same few places: one pull-off (four hits at about 20 km/h) and one dip near a farm (13 to 30 kN at 50 km/h). No toast followed any of them. Worth a look at the road there.</p>
+<p><small>Seen in 3 runs (1, 2, 3). Last: run 3. Readers: not a reader finding.</small></p>
+<dive-q id="repeat-damage-spots" options="make it work | later | not a problem"></dive-q>
+<h3>Leaving the road starts a countdown with no explanation</h3>
+<p><q>off the road · back on it in 4</q> then a put-back with <q>spawn point set</q>. The reader asked: <q>Am I not allowed off the road? In a game called The Roamer?</q></p>
+<p><small>Seen in 2 runs (3, 4). Last: run 4. Readers: open-world reader.</small></p>
+<dive-q id="off-road-countdown" options="make it work | later | not a problem"></dive-q>
+
+<h2>6. Camp, needs and the truck</h2>
+<h3>Wear toasts lead nowhere</h3>
+<p><q>the air filter is dirty</q>, <q>the rear-right tire is worn</q> and <q>the front-left wheel is bent</q> fade in seconds. None names the effect, the fix, the place or the price, and no dash lamp stays lit.</p>
+<p><small>Seen in 12 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<dive-q id="wear-toasts" options="make it work | later | not a problem"></dive-q>
+<h3>Hunger and energy have no visible teeth</h3>
+<p>Past empty on both bars, no screen shows a cost. Readers asked: <q>If there is none, the bars are clutter.</q> The pacing is yours to judge: a loaf holds about 5 game hours, which is 5 real minutes.</p>
+<p><small>Seen in 8 runs (1, 3, 5a, 5c, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="hunger-energy" options="make it work | later | not a problem"></dive-q>
+<h3>Nobody can say what "vibe" is</h3>
+<p><q>vibe 14% · hilly · open outlook · 0 trees</q> has no scale. The run log shows it sets rest speed (1.0 in the truck, 1.5 to 1.8 in a camp), and no card says so.</p>
+<p><small>Seen in 6 runs (2, 3, 5a, 5c, 5g, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="vibe" options="make it work | later | not a problem"></dive-q>
+<h3>Parts and power mods show a price and no effect</h3>
+<p>The Power mods rows read <q>Stock</q> with no price or power figure. Shelf rows read <q>3.45 final drive 43% $4.59</q> with no number for what the part changes. <q>No visible reason to want a better truck.</q></p>
+<p><small>Seen in 6 runs (5a, 5c, 5d, 5g, 5h, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<dive-q id="parts-no-numbers" options="make it work | later | not a problem"></dive-q>
+<h3>The camp cannot be seen</h3>
+<p><q>camp is made. vibe 26%</q> shows bare ground, no tent, no fire, no Katie. The hint <q>Cook, relight the fire or break camp from the camp card.</q> has no cook or fire button.</p>
+<p><small>Seen in 4 runs (2, 5c, 5e, 5g). Last: run 5g. Readers: 4 of 4.</small></p>
+<dive-q id="camp-not-visible" options="make it work | later | not a problem"></dive-q>
+<h3>After a crash or a tow the game says nothing</h3>
+<p>After a tow the next frame is the shop with the wallet $13.20 lower and no line about the bill, the distance or the time. A rear hit that took a third of the armor raised no alert.</p>
+<p><small>Seen in 3 runs (5g, 5h, 5i). Last: run 5i. Readers: 4 of 4.</small></p>
+<dive-q id="after-crash-silent" options="make it work | later | not a problem"></dive-q>
+<h3>"campsites provide more rest than your truck" gives no number</h3>
+<p>A truck night restores 1 hour of energy per hour slept, so a full night is 12 to 14 hours. A camp restores up to 1.77.</p>
+<p><small>Seen in 3 runs (1, 4, 5a). Last: run 5a. Readers: 2 of 4.</small></p>
+<dive-q id="truck-rest-number" options="make it work | later | not a problem"></dive-q>
+<h3>The campsite lesson cannot be read</h3>
+<p><q>not flat · park on the shoulder to sleep in the truck</q> and <q>no camping here</q> do not say how flat is flat or which way to go. The map's <q>Camping area</q> lines match nothing on the road.</p>
+<p><small>Seen in 3 runs (3, 5a, 5g). Last: run 5g. Readers: 4 of 4.</small></p>
+<dive-q id="camp-lesson-unreadable" options="make it work | later | not a problem"></dive-q>
+<h3>The engine row shows three unlabelled figures</h3>
+<p><q>filter 55% oil 69% 79%</q> and no word on which is bad. The screen names no worn part.</p>
+<p><small>Seen in 3 runs (4, 5a, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<dive-q id="engine-row" options="make it work | later | not a problem"></dive-q>
+<h3>Sleep is a black frame with no morning line</h3>
+<p>No line says how long you slept or how good the night was. A 2:59 am wake-up looks the same as a sunrise.</p>
+<p><small>Seen in 2 runs (5c, 5d). Last: run 5d. Readers: 4 of 4.</small></p>
+<dive-q id="sleep-black-frame" options="make it work | later | not a problem"></dive-q>
+<h3>Eating at the picnic makes you hungrier</h3>
+<p>The peanuts add 3 hours of food, then a 279-minute time skip leaves you at 1 hour. Nothing says <q>you spent the afternoon</q>.</p>
+<p><small>Seen in 1 run (5e). Last: run 5e. Readers: 4 of 4.</small></p>
+<dive-q id="picnic-hungrier" options="make it work | later | not a problem"></dive-q>
+<h3>Food rots with no warning</h3>
+<p>Three items rotted, one of them a packed lunch that said <q>spoils in 19h 35m</q>. Nothing on the HUD warns when food is about to go.</p>
+<p><small>Seen in 1 run (5c). Last: run 5c. Readers: 1 of 4.</small></p>
+<dive-q id="rotten-food" options="make it work | later | not a problem"></dive-q>
+
+<h2>7. To check</h2>
+<p>These are things I could not prove from the recordings. Some may be the recording tool (a small headless window, dark frames). Each needs one look in the real game.</p>
+<h3>Night looks black and no headlight beam shows</h3>
+<p>From about 8 pm the road ahead is near black. No key for lights is named. Brake lights do light the road, so lamps cast light. Tunnels read the same by day.</p>
+<p><small>Seen in 10 runs (1, 3, 4, 5a, 5b, 5c, 5d, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<dive-q id="night-dark" options="make it work | later | not a problem"></dive-q>
+<h3>The dash covers the lower right quarter</h3>
+<p><q>right where the road ahead is on left-hand bends.</q> The recordings use a 960 by 600 window, so check the share at a real size.</p>
+<p><small>Seen in 9 runs (1, 2, 3, 4, 5a, 5b, 5e, 5h, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<dive-q id="dash-covers" options="make it work | later | not a problem"></dive-q>
+<h3>The junction arrow fills the sky and reads as a glitch</h3>
+<p>A white and pale-blue slab fills a third of the frame when the camera passes through a junction's turn arrow.</p>
+<p><small>Seen in 6 runs (2, 3, 5c, 5e, 5h, 5j). Last: run 5j. Readers: 2 to 3 of 4.</small></p>
+<dive-q id="arrow-slab" options="make it work | later | not a problem"></dive-q>
+<h3>Screen titles are cut off at the left edge</h3>
+<p><q>HICLE CONDITION</q> and <q>T THE MOUNTED TIRE</q>. May be the 960 px window.</p>
+<p><small>Seen in 4 runs (5e, 5h, 5i, 5j). Last: run 5j. Readers: 1 to 2 of 4.</small></p>
+<dive-q id="title-cut" options="make it work | later | not a problem"></dive-q>
+<h3>A 24 percent hill sits on ordinary job routes</h3>
+<p><q>road climbs: normal</q> still puts a hairpin climb of about 24 percent on job routes. The bot crawled it at 13 km/h. Does a floored Ranger hold it, and does par count the grade?</p>
+<p><small>Seen in 3 runs (2, 3, 5a). Last: run 5a. Readers: 3 of 4.</small></p>
+<dive-q id="steep-hill" options="make it work | later | not a problem"></dive-q>
+<h3>The phone rings over the drive for 47 seconds</h3>
+<p><q>Ring ring ring</q> sits on screen while the truck rolls. The bot does not stop for it. A player might.</p>
+<p><small>Seen in 3 runs (5h, 5i, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<dive-q id="phone-ring" options="make it work | later | not a problem"></dive-q>
+<h3>The stranded motorist's prompt has no car and nobody</h3>
+<p>The prompt appears at a bare shoulder with nothing there.</p>
+<p><small>Seen in 2 runs (5i, 5j). Last: run 5j. Readers: 1 of 4.</small></p>
+<dive-q id="stranded-motorist" options="make it work | later | not a problem"></dive-q>
+<h3>An amber engine lamp at the pump with no word</h3>
+<p>The tach reads zero, so it is probably the key-on lamp check. Nothing on screen says so.</p>
+<p><small>Seen in 1 run (5j). Last: run 5j. Readers: 1 of 4.</small></p>
+<dive-q id="amber-lamp" options="make it work | later | not a problem"></dive-q>
+<h3>Light blue shapes on the cab at job start</h3>
+<p>They look like both doors open and are gone in the next frame.</p>
+<p><small>Seen in 1 run (5j). Last: run 5j. Readers: 1 of 4.</small></p>
+<dive-q id="doors-fins" options="make it work | later | not a problem"></dive-q>
+<h3>A turquoise wedge fills part of the first frames</h3>
+<p>Flat turquoise with a straight diagonal edge. It reads as a broken polygon. Possibly the lake at a low sun.</p>
+<p><small>Seen in 1 run (5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<dive-q id="turquoise-wedge" options="make it work | later | not a problem"></dive-q>
+
+<h2>8. Fixed since</h2>
+<p>These stay on the list so you can see they are done. Answer them only if you disagree.</p>
+<h3>"Wrong way. Turn around" showed on a parked truck</h3>
+<p>Fixed after run 4 (BUG-332, shown only above 1 m/s). Not seen in runs 5a to 5j. Not yet exercised in a browser.</p>
+<p><small>Seen in 4 runs (1, 2, 3, 4). Last: run 4. Readers: 2 of 4.</small></p>
+<dive-q id="fixed-wrong-way-parked" options="make it work | later | not a problem"></dive-q>
+<h3>The result card said "no deed (needed B or better)" on an off-the-books job</h3>
+<p>Fixed in run 4. The card now reads <q>off the books · no deed on offer</q> (BUG-332).</p>
+<p><small>Seen in 3 runs (1, 2, 3). Last: run 3. Readers: 3 of 4.</small></p>
+<dive-q id="fixed-off-books-card" options="make it work | later | not a problem"></dive-q>
+<h3>"no camping here" stayed on screen after the skip</h3>
+<p>Fixed in run 5a. The camp hunt no longer stays armed after the skip.</p>
+<p><small>Seen in 2 runs (3, 4). Last: run 4. Readers: not a reader finding.</small></p>
+<dive-q id="fixed-camp-hunt-skip" options="make it work | later | not a problem"></dive-q>
+
+<h2>9. Anything this misses</h2>
+<p>Type anything you noticed in these runs that is not on this list, or anything on it that should be split.</p>
+<dive-q id="misses"></dive-q>
+
+<script src="/dive.js"></script>

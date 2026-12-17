@@ -201,7 +201,7 @@ export function _updateJobDue () {
     if (m?.isOnJob() && !m.mission?.expired) h = m.mission?.dueH
     else if (p?.isCarrying() && !p.run?.expired) h = p.run?.dueH
   }
-  _jobDueText = Number.isFinite(h) ? formatGameDuration(h - daySystem.clockH()) : ''
+  _jobDueText = Number.isFinite(h) ? formatGameDuration(Math.max(0, h - daySystem.clockH())) : ''   // FEAT-395: a noFail job past due reads 0, not below
 }
 export function _updateRankTimer () {
   if (!_rtEls) {

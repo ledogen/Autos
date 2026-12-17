@@ -1,7 +1,7 @@
 ---
 id: FEAT-326
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-11-23
 source: owner, 2026-11-23 — "Then we'll have to come up with a better boss fight."
@@ -428,6 +428,7 @@ FEAT-325 (the arc trial build) · FEAT-103 (the 5-mission expedition camp, kept 
   through the freight path: welded to the chassis, so the 300 kg is rigidly part of the truck (a freight job's load aboard is left alone).
   Gates green: boss-prep (pins 300 kg), freight-strap, load-verdict, fragile-cargo, model-palette, model-variant, dist-assets, tow-seat,
   demolition-site. Not run: the other ~67 affected gates (gates.mjs + main.js select 76), cdp-smoke. Unverified: in game (owner look on :3889).
+- 2026-12-17: CLOSED by the owner ("close 325 and 326"). The blasting run is on main (src/boss-slide.js, slices 1–15; BUG-329 still tunes its sites). Unticked boxes NOT carried here: the par census, the rock-size assets, the charge DEFAULTs, the go-live cost, the 30 km/h ram call, slide placement; their live follow-ups stand on FEAT-340 (tire strength), FEAT-341 (charge juice) and BUG-281 (AT pops on rubble).
 
 ## Research: rigid-body ceiling
 2026-11-23/24, branch `scratch/feat-326-rigid-body-ceiling`, nothing in `src/` changed. Harness: `test/rigid-body-ceiling.mjs`

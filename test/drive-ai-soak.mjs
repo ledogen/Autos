@@ -29,7 +29,7 @@
 // was 2.86 / 2.92 before the default got the lane fixes, when the near-hairpin junction ran ~3 m wide at full lock).
 
 import * as THREE from 'three'
-import { mkdirSync, appendFileSync } from 'node:fs'
+import { mkdirSync, appendFileSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -92,8 +92,28 @@ function planLimit (rec, tr, parT, curve = null, key = 'planLim') {
 }
 const clamp01 = (f) => f < 0 ? 0 : f > 1 ? 1 : f
 const AT = arg('at', PROFILES ? '296,-101' : null)?.split(',').map(Number)   // --at=x,z: off-deck seconds within 30 m of it (BUG-323's junction)
-const PROF = arg('skill') || arg('pace') ? { skill: +arg('skill', 1), pace: +arg('pace', 0.4) } : null   // --skill=0.3 --pace=0.9: one driver (FEAT-388)
+const PROF = arg('skill') || arg('pace') ? { skill: +arg('skill', 1), pace: +arg('pace', 0.4) } : null
+  ?? (arg('pacex') ? {   // --pacex=1.3: test/autoplay.mjs's baseline driver, the default's budgets × 1.3 (corner and brake × 1.3²)
+     vMax: 24 * +arg('pacex'), kLat: 0.42 * arg('pacex') ** 2, kBrake: 0.38 * arg('pacex') ** 2 } : null)   // --skill=0.3 --pace=0.9: one driver (FEAT-388)
 const seeds = PROFILES && !arg('seed') ? [909892992, 1385724447, 220671609] : GATE ? [+arg('seed', 909892992)] : arg('seed') ? arg('seed').split(',').map(Number) : Array.from({ length: +arg('seeds', 4) }, () => (Math.random() * 2 ** 31) >>> 0)
+// --from=x,z,dx,dz: the route starts at the network point nearest (x, z), heading (dx, dz) (a repro at a place: FEAT-388's
+// 24 % hairpin is --seed=3260616168 --from=-1010.6,-446.9,2.4,-7.7). --params=<capture.json>: the truck as the capture had it.
+const FROM = arg('from', null)?.split(',').map(Number), PARAMS = arg('params', null)
+// --job=map|deck (with --from): drive a one-edge route made from the network route the way test/autoplay.mjs drives a board job.
+// map: the mission's map line as autoplay took it before FEAT-388 f388j (src/mission.js samplePoly: x, z every 25 m, no height,
+// so every grade reads 0 and a tight hairpin is a polygon); deck: what autoplay drives now (every 4 m, heights off the deck).
+const JOB = arg('job', null)
+function jobRoute (net, road) {
+  while (net.path.at(-1).s < KM * 1000 + 300 && net.extend()) { /* grow */ }
+  const P = net.path, i0 = P.reduce((b, q, i) => Math.hypot(q.x - FROM[0], q.z - FROM[1]) < Math.hypot(P[b].x - FROM[0], P[b].z - FROM[1]) ? i : b, 0)
+  const step = JOB === 'map' ? 25 : 4, pts = []
+  for (let s = P[i0].s, j = i0; j < P.length - 1; s += step) {
+    while (j < P.length - 1 && P[j + 1].s < s) j++
+    const a = P[j], b = P[Math.min(j + 1, P.length - 1)], t = b.s > a.s ? clamp01((s - a.s) / (b.s - a.s)) : 0, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
+    pts.push(JOB === 'map' ? { x, y: 0, z } : { x, y: road.sampleRoadTopY(x, z) ?? 0, z })
+  }
+  return makeRoute([{ points: pts }], () => 0.5, { x: pts[0].x, z: pts[0].z, dir: { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z } })
+}
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
 const band = g => BANDS.findIndex(b => Math.abs(g) < b)
 
@@ -118,7 +138,7 @@ const pedStr = (rs) => {
 const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))] }
 
 async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {}) {
-  const P = { ...RANGER_PARAMS, clutchAssist: assist }
+  const P = { ...RANGER_PARAMS, ...(PARAMS && JSON.parse(readFileSync(PARAMS, 'utf8')).world.params), clutchAssist: assist }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]; P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
   let s = seed >>> 0
   const rng = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32)
@@ -130,7 +150,8 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const keep = (x, z) => Math.hypot(x, z) < RADIUS - 150
   const clutch = makeClutchAssist()
   const deck = deckOf(w.road, P.roadHalfWidth ?? 5)   // BUG-323: the real deck, junction pads included (the off-deck test)
-  const route = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
+  let route = makeRoute(() => w.road._network.values(), rng, FROM ? { x: FROM[0], z: FROM[1], dir: { x: FROM[2], z: FROM[3] } } : { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
+  if (JOB && FROM) route = jobRoute(route, w.road)
   const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
   const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
   const seat = (i) => {
@@ -197,7 +218,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     const a = path[Math.max(0, i - 3)], b = path[Math.min(path.length - 1, i + 3)]
     const grade = (b.y - a.y) / Math.max(1, b.s - a.s)
     if (c.state !== prevState) { if (c.state !== 'drive' && c.state !== 'stopped') rec.manoeuvres[c.state] = (rec.manoeuvres[c.state] ?? 0) + 1; prevState = c.state }
-    if (process.env.SOAK_LOG && Math.round(t * 60) % (t > +(process.env.SOAK_T0 ?? 1e9) && t < +(process.env.SOAK_T1 ?? 0) ? 6 : 60) === 0) console.log(`  t ${t.toFixed(0)} ${c.state} v ${v.toFixed(1)}/${ap.vT.toFixed(1)} lat ${ap.lat.toFixed(2)} lane ${ap.lane} off ${ap.offset.toFixed(2)} steer ${c.steer.toFixed(3)}/${vs.steerAngle.toFixed(3)} yawr ${vs.angularVelocity.y.toFixed(3)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} grade ${(grade * 100).toFixed(1)} R ${ap.dbg?.rNear?.toFixed(0)} thR ${ap.dbg?.thR?.toFixed(3)} k ${ap.dbg?.k?.toFixed(4)} at (${vs.position.x.toFixed(0)}, ${vs.position.z.toFixed(0)})`)
+    if (process.env.SOAK_LOG && Math.round(t * 60) % (t > +(process.env.SOAK_T0 ?? 1e9) && t < +(process.env.SOAK_T1 ?? 0) ? 6 : 60) === 0) console.log(`  t ${t.toFixed(0)} ${c.state} v ${v.toFixed(1)}/${ap.vT.toFixed(1)} lat ${ap.lat.toFixed(2)} lane ${ap.lane} off ${ap.offset.toFixed(2)} steer ${c.steer.toFixed(3)}/${vs.steerAngle.toFixed(3)} yawr ${vs.angularVelocity.y.toFixed(3)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} grade ${(grade * 100).toFixed(1)} R ${ap.dbg?.rNear?.toFixed(0)} thR ${ap.dbg?.thR?.toFixed(3)} k ${ap.dbg?.k?.toFixed(4)} at (${vs.position.x.toFixed(1)}, ${vs.position.z.toFixed(1)})${c.state === 'turn' ? (() => { const E = route.path.at(-1), B = route.path.at(-4), l = Math.hypot(E.x - B.x, E.z - B.z) || 1, ux = (E.x - B.x) / l, uz = (E.z - B.z) / l, px = vs.position.x - E.x, pz = vs.position.z - E.z; return ` E(${E.x.toFixed(1)},${E.z.toFixed(1)}) EB ${l.toFixed(1)} along ${(px * ux + pz * uz).toFixed(1)} latE ${(px * -uz + pz * ux).toFixed(1)}` })() : ''}`)
     if (DIAG_PAR && c.state === 'drive' && settle <= 0 && ap.dbg?.vC > 3) {
       // the drive against its own plan at the car (ap.dbg.vC): phase by the plan's slope aP (m/s², + = braking there)
       const d = ap.dbg, T = rec.trk ??= { brk: [0, 0, 0, 0, 0], acc: [0, 0, 0, 0, 0], flat: [0, 0, 0, 0, 0], onset: [], apex: [], was: false, vp: v }
@@ -208,7 +229,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
         if (c.throttle > 0.98 && v > 5) { (T.wot ??= []).push([-aAct, aM]) }
         if (Math.abs(c.steer) >= 0.95 * c.steerLimit && c.steerLimit > 0) { T.lockT = (T.lockT ?? 0) + DT; if (!T.lockW) { T.lockN = (T.lockN ?? 0) + 1; (T.lockV ??= []).push(v) }; T.lockW = true } else T.lockW = false
         T.wotG = (T.wotG ?? []); if (c.throttle > 0.98 && v > 5) T.wotG.push([v, -aAct + 9.81 * grade / Math.sqrt(1 + grade * grade)])
-        if (process.env.DIAG_PAR === '4' && t > +(process.env.T0 ?? 0) && t < +(process.env.T1 ?? 1e9) && Math.round(t * 60) % 6 === 0) { const P = d.plan; let line = ''; for (let i = 0; i < P.n; i += 2) if (P.ss[i] > d.s - 8 && P.ss[i] < d.s + 90) line += ` ${(P.ss[i] - d.s).toFixed(0)}:${P.sv[i].toFixed(1)}`
+        if (process.env.DIAG_PAR === '4' && t > +(process.env.T0 ?? 0) && t < +(process.env.T1 ?? 1e9) && Math.round(t * 60) % 6 === 0) { const P = d.plan; let line = ''; for (let i = 0; i < P.n; i += process.env.PLANX ? 1 : 2) if (P.ss[i] > d.s - 8 && P.ss[i] < d.s + (process.env.PLANX ? +process.env.PLANX : 90)) line += ` ${(P.ss[i] - d.s).toFixed(0)}:${P.sv[i].toFixed(1)}${process.env.PLANX ? `/R${Math.min(999, P.sr[i]).toFixed(0)}/d${P.sd[i].toFixed(2)}/c${P.cx[i].toFixed(1)},${P.cz[i].toFixed(1)}` : ''}`
           console.log(`  t ${t.toFixed(2)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} brk ${c.brake.toFixed(2)} ff ${(d.ff ?? 0).toFixed(2)} crit ${d.ffS != null ? (d.ffS - d.s).toFixed(0) + 'm@' + d.ffV.toFixed(1) : '-'} a ${(-aAct).toFixed(2)} gr ${(grade * 100).toFixed(0)} |${line}`) }
         if (process.env.DIAG_PAR === '3') {   // follow 4 critical stations: their planned speed and radius every 0.25 s until the car is there
           T.fol ??= []
@@ -220,7 +241,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
         // the feed-forward's critical station: the speed it braked for then, against the plan there when the car arrives
         if (d.ffS != null && c.brake > 0.05 && (d.ff ?? 0) >= c.brake - 0.01) (T.ffq ??= []).push([d.ffS, d.ffV, d.ffS - d.s, v])
         if (T.ffq) while (T.ffq.length && T.ffq[0][0] <= d.s) { const [, v0, dd, vAt] = T.ffq.shift(); (T.ffm ??= []).push([d.vC - v0, dd, vAt]) }
-        if (process.env.DIAG_PAR === '2' && Math.round(t * 60) % 30 === 0) console.log(`  t ${t.toFixed(1)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} aP ${d.aP.toFixed(2)} ff ${d.ff.toFixed(2)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} a ${(-aAct).toFixed(2)} aModel ${aM.toFixed(2)} gear ${vs.drivetrain?.mGear ?? vs.drivetrain?.gear} rpm ${Math.round(vs.drivetrain?.engineRPM ?? 0)} grade ${(grade * 100).toFixed(1)}`) }
+        if (process.env.DIAG_PAR === '2' && Math.round(t * 60) % +(process.env.EVERY ?? 30) === 0 && t > +(process.env.T0 ?? 0) && t < +(process.env.T1 ?? 1e9)) console.log(`  t ${t.toFixed(1)} v ${v.toFixed(1)} vC ${d.vC.toFixed(1)} vT ${d.vT.toFixed(1)} aP ${d.aP.toFixed(2)} ff ${d.ff.toFixed(2)} thr ${c.throttle.toFixed(2)} brk ${c.brake.toFixed(2)} a ${(-aAct).toFixed(2)} aModel ${aM.toFixed(2)} gear ${vs.drivetrain?.mGear ?? vs.drivetrain?.gear} rpm ${Math.round(vs.drivetrain?.engineRPM ?? 0)} grade ${(grade * 100).toFixed(1)} by ${d.thrBy} lat ${d.lat.toFixed(2)} thR ${d.thR.toFixed(3)} k ${d.k.toFixed(4)} steer ${c.steer.toFixed(3)}/${c.steerLimit.toFixed(3)} y ${vs.position.y.toFixed(2)} pyv ${(()=>{ const f = (ds) => { let k = i; const s0 = path[i].s + ds; while (k < path.length - 1 && path[k + 1].s < s0) k++; while (k > 0 && path[k].s > s0) k--; const A = path[k], B = path[Math.min(path.length - 1, k + 1)], u = B.s > A.s ? (s0 - A.s) / (B.s - A.s) : 0; return A.y + (B.y - A.y) * Math.max(0, Math.min(1, u)) }; return [-20, -10, 0, 10, 20, 30].map(f).map(q => q.toFixed(2)).join(',') })()} cR ${Math.round(vs.drivetrain?.coupledRPM ?? 0)} wd ${(vs.wheelDebug ?? []).map(w => `${((w.omega ?? 0) * RANGER_PARAMS.wheelRadius - (w.vLong ?? 0)).toFixed(1)}/${Math.round(w.fn ?? 0)}`).join(' ')}`) }
       if (d.aP > 0.5) { (T.pz ??= []).push(d.aP / d.aB); T.pzA = (T.pzA ?? 0) + DT * aAct; T.pzT = (T.pzT ?? 0) + DT; T.pzP = (T.pzP ?? 0) + DT * d.aP; T.pzB = (T.pzB ?? 0) + DT * d.aB }
       if (on && !T.was) T.onset.push(v - d.vC)
       if (!on && T.was) T.apex.push(v - d.vC)
@@ -229,6 +250,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (c.trouble && settle <= 0) {
       const R = ap.dbg?.rNear
       rec.interventions.push({ why: c.trouble, at: [Math.round(vs.position.x), Math.round(vs.position.z)], v: +v.toFixed(1), grade: +(grade * 100).toFixed(1), R: R && isFinite(R) ? Math.round(R) : null, t: +t.toFixed(0) })
+      if (DIAG_PAR) console.log(`  intervention seed ${seed}: ${JSON.stringify(rec.interventions.at(-1))}`)
       rec.bandInt[band(grade)]++
       closeStretch()
       ap.resume(40); seat(ap.idx); settle = 1.5; damage.setAll(1); damage.flat.fill(false); damage.publish(P)
@@ -262,9 +284,9 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     else {
       st ??= { legs: [], t: 0, tr: [[0, 0]] }
       st.t += DT
-      if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT, c.state === 'drive' && ap.dbg?.vC > 0 ? ap.dbg.vC : v, grade, v, c.brake > 0.05 ? 0 : c.throttle < 0.05 ? 1 : c.throttle < 0.95 ? 2 : 3, c.brake <= 0.05 ? -1 : c.steerLimit > 0 && Math.abs(c.steer) >= 0.95 * c.steerLimit ? 2 : (ap.dbg?.ff ?? 0) >= c.brake - 0.01 ? 0 : 1, c.brake])
+      if (DIAG_PAR) st.tr.push([st.t, st.tr.at(-1)[1] + v * DT, c.state === 'drive' && ap.dbg?.vC > 0 ? ap.dbg.vC : v, grade, v, c.brake > 0.05 ? 0 : c.throttle < 0.05 ? 1 : c.throttle < 0.95 ? 2 : 3, c.brake <= 0.05 ? -1 : c.steerLimit > 0 && Math.abs(c.steer) >= 0.95 * c.steerLimit ? 2 : (ap.dbg?.ff ?? 0) >= c.brake - 0.01 ? 0 : 1, c.brake, ap.dbg?.thrBy ?? -1, ap.dbg?.lat ?? 0, Math.abs(ap.dbg?.thR ?? 0)])
       const q = path[i], L = st.legs.at(-1)
-      if (q.e) {
+      if (q.e && !JOB) {   // a --job route's one edge is no network edge: no par
         const A = arcOf(q.e), s = A[q.ei], end = (e, ed) => ed === 0 ? arcOf(e).at(-1) : 0
         if (!L || L.e !== q.e || L.ed !== q.ed) {
           if (L) L.s1 = end(L.e, L.ed)
@@ -426,7 +448,7 @@ if (PROFILES) {
       const LM = { t: 0, par: 0 }; for (const r of rs) for (const [tr, pT] of r.stretches ?? []) { const x = {}; planLimit(x, tr, pT, curve); LM.t += x.planLim.t; LM.par += pT }
       // the drive against the feasible plan (vC under the measured full-throttle forward pass): seconds lost, and the gap
       // v_feasible − v opened (m/s summed over its rises), by pedal: brake / coast / part throttle / full throttle
-      const G4 = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], GB = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], EP = { pre: 0, n: 0 }
+      const G4 = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], GB = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], PT = Array.from({ length: 6 }, () => [0, 0, 0]), CV = Array.from({ length: 8 }, () => [0, 0, 0]), OV = [], EP = { pre: 0, n: 0 }
       for (const r of rs) for (const [tr] of r.stretches ?? []) {
         let vf = tr[1]?.[4] ?? 0, gap = 0
         for (let i = 1; i < tr.length; i++) {
@@ -435,6 +457,9 @@ if (PROFILES) {
           const vv = Math.max(0.5, tr[i][4]), g2 = vf - vv
           q[0] += tr[i][0] - tr[i - 1][0]; q[1] += ds / vv - ds / vf; if (g2 > gap) q[2] += g2 - gap
           const b = GB[tr[i][6]]; if (b) { b[0] += tr[i][0] - tr[i - 1][0]; b[1] += ds / vv - ds / vf; if (g2 > gap) b[2] += g2 - gap; b[3] += (tr[i][0] - tr[i - 1][0]) * tr[i][7] }
+          if (tr[i][5] === 2 && tr[i][8] === 2) { const q2 = CV[Math.min(7, Math.floor(tr[i][4] / 5))]; q2[0] += tr[i][0] - tr[i - 1][0]; q2[1] += ds / vv - ds / vf; q2[2] += (tr[i][0] - tr[i - 1][0]) * (tr[i][9] ?? 0) }
+          if (tr[i][5] === 2 && tr[i][8] === 4) OV.push(tr[i][10] ?? 0)
+          if (tr[i][5] === 2) { const b = PT[tr[i][8]] ?? PT[5]; b[0] += tr[i][0] - tr[i - 1][0]; b[1] += ds / vv - ds / vf; if (g2 > gap) b[2] += g2 - gap }
           if (tr[i][5] === 0 && tr[i - 1][5] !== 0) { EP.pre += g2; EP.n++ }
           gap = g2
         }
@@ -442,6 +467,9 @@ if (PROFILES) {
       const ffm = rs.flatMap(r => r.trk?.ffm ?? []), near = ffm.filter(x => x[1] < 40), far = ffm.filter(x => x[1] >= 80)
       console.log(`${''.padEnd(16)} feed-forward's critical station, plan there on arrival − the speed braked for (m/s) p10/p50/p90: all ${f(pct(ffm.map(x => x[0]), 0.1), 2)}/${f(pct(ffm.map(x => x[0]), 0.5), 2)}/${f(pct(ffm.map(x => x[0]), 0.9), 2)} (${ffm.length} frames) · < 40 m ${f(pct(near.map(x => x[0]), 0.5), 2)} (${near.length}) · ≥ 80 m ${f(pct(far.map(x => x[0]), 0.5), 2)} (${far.length}) · distance p50 ${f(pct(ffm.map(x => x[1]), 0.5))} m`)
       console.log(`${''.padEnd(16)} braking by source (s, s lost, gap opened m/s, mean pedal): ${['feed-forward', 'speed loop', 'full lock'].map((k, i) => `${k} ${f(GB[i][0])} ${f(GB[i][1])} ${f(GB[i][2], 0)} ${f(GB[i][3] / Math.max(1e-9, GB[i][0]), 2)}`).join(' · ')} | gap at pedal on: mean ${f(EP.pre / Math.max(1, EP.n), 2)} m/s over ${EP.n}`)
+      console.log(`${''.padEnd(16)} part throttle by what held it (s, s lost, gap opened m/s): ${['loop', 'travel', 'circle', 'foot', 'oversteer', '?'].map((k, i) => `${k} ${f(PT[i][0])} ${f(PT[i][1])} ${f(PT[i][2], 0)}`).join(' · ')}`)
+      console.log(`${''.padEnd(16)} circle-held throttle by 5 m/s bin (s, s lost, mean lateral g): ${CV.map((q, i) => `${i * 5}: ${f(q[0])} ${f(q[1])} ${f(q[2] / Math.max(1e-9, q[0]) / 9.81, 2)}`).join(' · ')}`)
+      console.log(`${''.padEnd(16)} oversteer lift: rear slip angle p10/p50/p90 ${f(pct(OV, 0.1), 3)}/${f(pct(OV, 0.5), 3)}/${f(pct(OV, 0.9), 3)} rad (${OV.length} samples)`)
       console.log(`${''.padEnd(16)} vs the feasible plan (s, s lost, gap opened m/s): ${['brake', 'coast', 'part thr', 'full thr'].map((k, i) => `${k} ${f(G4[i][0])} ${f(G4[i][1])} ${f(G4[i][2], 0)}`).join(' · ')}`)
       console.log(`${''.padEnd(16)} plan-limit time/par with the truck's measured full-throttle accel: ${f(LM.t / Math.max(1e-9, LM.par), 3)} · accel by 2 m/s bin from 6 m/s: ${curve.slice(3, 18).map(a => f(a, 2)).join(' ')}`)
       console.log(`${''.padEnd(16)} full throttle (v > 5): ${f(wot.length * DT)} s, mean accel ${f(wa / Math.max(1, wot.length), 2)} vs the plan-limit model's ${f(wm / Math.max(1, wot.length), 2)} m/s² (ratio ${f(wa / Math.max(1e-9, wm), 2)})`)

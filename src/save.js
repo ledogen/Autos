@@ -91,8 +91,8 @@ export const loadTruck = (i, storage = globalThis.localStorage) => loadTrucks(st
 // every mutator once, where the board is built, log the calls that took (a truthy return), and a
 // resume rebuilds the board and replays them. Every caller is covered without touching one — a new
 // mutator only has to be named here and return truthy when it changed something.
-const BOARD_OPS = ['take', 'complete', 'abandon', 'openLines', 'spend']   // spend: DEC-289
-const TIME_ARG = { take: 1, complete: 1, abandon: 1, openLines: 0 }   // where each op carries its clock stamp
+const BOARD_OPS = ['postTutorial', 'take', 'complete', 'abandon', 'openLines', 'spend']   // spend: DEC-289; postTutorial: FEAT-395
+const TIME_ARG = { postTutorial: 3, take: 1, complete: 1, abandon: 1, openLines: 0 }   // where each op carries its clock stamp
 
 /** Wrap `board`'s mutators to log into the returned { t0H, events }, after replaying `events` onto it. */
 export function logBoard (board, t0H, events = []) {
