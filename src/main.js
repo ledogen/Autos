@@ -46,6 +46,7 @@ import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFre
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
 window.__view = placeFreecam
+window.__chase = exitFreecam   // FEAT-414: test/feat414-shots.mjs hands the camera back to the chase cam between framed shots
 // PERF-07 measurement handles (lazy getters — survive seed rebuilds): the headless CDP perf
 // harness toggles prop shadow casting and reads renderer.info through these.
 window.__props = () => propSystem
@@ -10664,7 +10665,7 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
                           site: _site && _site.targets.map(t => ({ x: t.pos.x, z: t.pos.z, body: t.body, smashed: t.smashed })) })   // FEAT-65
 // dev handle — test/cdp-smoke.mjs fells a demolition site's targets and reads the GPS's pick (FEAT-65 slice 2)
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
-window.__guideLook = (v) => gpsSystem.setLook(v)   // FEAT-414: test/feat414-shots.mjs flips the arrow + zone look
+window.__gpsSys = () => gpsSystem   // FEAT-414: test/feat414-shots.mjs flips the look (setLook) and frames the arrows
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
 window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed
