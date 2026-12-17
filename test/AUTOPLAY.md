@@ -118,6 +118,8 @@ folders merge the same way.
   override it.
 - **Comparing machines:** frame times from the Windows PC are that machine's numbers. Compare them only with other runs
   on the same machine.
+- **The overnight gate queue (INFRA-01, DEC-735) shares the PC.** A perf run always runs ALONE: before starting one, wait
+  until `..\autos-pc-test\running.lock` is gone. The queue (`tools/pc-test-runner.mjs`) yields to any perf run it sees.
 
 ## The loop's tools (FEAT-393, DEC-691)
 

@@ -136,6 +136,16 @@ GPU — §C-2's `--use-angle=d3d11`). Register it `cost: heavy` behind a `--brow
 **Split:** Air = `npm test` (affected gates, inner loop). Ryzen runner = `test:all` + `cdp-smoke` on
 every push to a feature branch, required before merging to main. Actions cloud = deploy only.
 
+## Update 2026-12-17 — DEC-735: Taildrop bundles + a scheduled task (supersedes the runner)
+
+`tools/pc-test.sh [ref]` (Mac) bundles the commits past origin/main and Taildrops them to the PC; `tools/pc-test.sh --get` collects
+logs into main's `wip/pc-test/results/`. `tools/pc-test-runner.mjs` (PC, Task Scheduler hourly from 02:05) runs `run-all --all` per
+bundle in its own worktree (`..\autos-pc-test\wt`), only 02:00–18:00, never while a perf run is live, and Taildrops the log back.
+Perf runs wait on `..\autos-pc-test\running.lock` (test/AUTOPLAY.md). Nothing is pushed; no test branch.
+
+- [ ] PC set up: this checkout pulled to the commit carrying the runner, `mac-host` written, the scheduled task created
+- [ ] First full run on Windows: which gates are red only on Windows (POSIX paths, shell, python helpers), fixed or marked
+
 ## Acceptance
 
 - [x] **(no infra, adopt now)** Inner-loop testing runs only the affected gates — DONE 2026-09 via
