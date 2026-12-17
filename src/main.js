@@ -2864,6 +2864,8 @@ if (_HITCH) {
 }
 if (_PROF) {
   window.__q = (name) => applyQuality(name)
+  // PERF-59 F: the far forest's reach share on the live tier (0 = off), for test/perf59-view-cost.mjs's A/B within one build
+  window.__farTrees = (k) => { QUALITY_PRESETS[_qualityName].farTrees = k; _syncImpostors?.(); return true }
   window.__barrelCube = (side, count) => { if (!_labActive) enterLab(); _buildBarrelCube(side, count); return debrisSystem.count }   // test/bench-barrels.mjs
   // renderer.info snapshot — draw calls / triangles / programs / GPU memory handles.
   window.__ri = () => ({
@@ -2924,6 +2926,7 @@ if (_PROF) {
     pos:    { x: vehicleState.position.x, y: vehicleState.position.y, z: vehicleState.position.z },
     speed:  Math.hypot(vehicleState.velocity.x, vehicleState.velocity.y, vehicleState.velocity.z),
     propChunks: propSystem ? propSystem.liveChunkCount() : 0,
+    farTrees:   propSystem ? propSystem.farForestStats().trees : 0,   // PERF-59 F: far-forest billboards drawn
     // PERF-33: chunk keys live around a world XZ (the teleport-fill harness polls these)
     hasProps:   (cx, cz) => !!propSystem && propSystem.hasChunk(cx, cz),
     hasGround:  (cx, cz) => !!terrainSystem && terrainSystem._chunkMap.has(cx + ',' + cz),

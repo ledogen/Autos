@@ -17,7 +17,9 @@ const SEEDS = arg('seeds', '2654449719,1172941705').split(','), REPS = +arg('rep
 const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost')
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const B = arg('b', '')
-const CONFIGS = Object.fromEntries(arg('tiers', 'Low,Normal,High,Ultra').split(',').map(t => [t, `window.__q('${t}')`]))
+// A tier suffixed -noF (e.g. Normal-noF) turns the far forest (PERF-59 F) off on top: its own cost inside one build.
+const CONFIGS = Object.fromEntries(arg('tiers', 'Low,Normal,High,Ultra').split(',').map(t => [t,
+  t.endsWith('-noF') ? `window.__q('${t.slice(0, -4)}'); window.__farTrees?.(0)` : `window.__q('${t}')`]))
 const VIEWS = [['near', 7, 2.6, -0.18], ['vista', 30, 45, -0.45]]   // [name, m back along the nose, m up, pitch]
 mkdirSync(OUT, { recursive: true })
 const pw = []; const io = spawn('python3', ['-I', `${ROOT}/test/lib/ioreport.py`, '0.5'])
@@ -63,8 +65,8 @@ for (let rep = 0; rep < REPS; rep++) for (const seed of SEEDS) for (const [cfg, 
     if (!ri) { console.log(`${seed} ${vn.padEnd(5)} ${cfg.padEnd(7)} ${build} r${rep + 1}: INVALID — no scene-pass read of renderer.info in 40 tries, dropped`); rows.push({ seed, view: vn, cfg, build, rep: rep + 1, invalid: true }); continue }
     const shot = await client.cmd('Page.captureScreenshot', { format: 'png' })
     const f = `${OUT}/${seed}-${vn}-${cfg}-${build}-r${rep + 1}.png`; writeFileSync(f, Buffer.from(shot.result?.data ?? shot.data, 'base64'))
-    rows.push({ seed, view: vn, cfg, build, rep: rep + 1, ...g, calls: ri.calls, tris: ri.triangles, chunks: w.chunks, shot: f })
-    console.log(`${seed} ${vn.padEnd(5)} ${cfg.padEnd(7)} ${build} r${rep + 1}: GPU ${g.mcyc} Mcyc/s · ${ri.calls} calls · ${(ri.triangles / 1e3).toFixed(0)} k tris · ${w.chunks} chunks`)
+    rows.push({ seed, view: vn, cfg, build, rep: rep + 1, ...g, calls: ri.calls, tris: ri.triangles, chunks: w.chunks, farTrees: w.farTrees ?? 0, shot: f })
+    console.log(`${seed} ${vn.padEnd(5)} ${cfg.padEnd(7)} ${build} r${rep + 1}: GPU ${g.mcyc} Mcyc/s · ${ri.calls} calls · ${(ri.triangles / 1e3).toFixed(0)} k tris · ${w.chunks} chunks · ${w.farTrees ?? 0} far trees`)
   }
 }
 writeFileSync(`${OUT}/results.json`, JSON.stringify(rows, null, 1))
