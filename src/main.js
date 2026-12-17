@@ -8980,18 +8980,33 @@ function _renderRunHud () {
   // time — "Day 3, 2:15 am" — so this is where the player looks to read a deadline (owner,
   // 2026-10-15). Whole minutes, which also keeps the snapshot key from re-writing the DOM at 10 Hz.
   const clock = formatDue(Math.floor(daySystem.clockH() * 60) / 60)
-  const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}`
+  const goal = _goalLine(s.halfPoints)
+  const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}|${goal}`
   if (key === _runHudKey && el.style.display === 'block') return
   _runHudKey = key
   const deeds = formatDeeds(s.halfPoints)
   el.innerHTML = `<span class="rh-money">$${formatMoney(s.money)}</span><br>`
     // R-02: the tally reads against the camp's gate, so the carrot is on the HUD from minute one.
-    + `<span class="rh-deeds">${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds</span><br>`
+    + `<span class="rh-deeds">${goal ?? `${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds`}</span><br>`
     + (reqText ? `<span class="rh-deeds">${reqText}</span><br>` : '')
     + `<span class="rh-clock">${clock}</span>`
   el.style.display = 'block'
 }
 
+/**
+ * FEAT-406 (owner 2026-12-17): the goal line atop the run readout, one per story beat, in his words: get N good deeds >
+ * visit the expedition camp > join the expedition party (parked at the camp) > drive past the rock-slides. N is the deed gate
+ * (ECONOMY_PARAMS.campDeeds), never a literal. Null once the party is reached: the plain tally stands. With no boss road yet, the deed beat still shows.
+ */
+function _goalLine (halfPoints) {
+  const n = ECONOMY_PARAMS.campDeeds, o = _campOffer()
+  if (o === 'done') return null
+  if (o === 'taken') return 'drive past the rock-slides'
+  if (!o && halfPoints >= 2 * n) return null
+  if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${formatDeeds(halfPoints)} / ${n}`
+  const camp = poiSystem.list().find(q => q.type === 'expeditionCamp')
+  return camp && _inPoiSpot(camp) ? 'join the expedition party' : 'visit the expedition camp'
+}
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode
 // (#story-seed-modal), and offering it again in the job panel meant a full world rebuild could fire
