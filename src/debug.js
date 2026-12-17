@@ -262,6 +262,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   driveFolder.add(params, 'kickdownDelay', 0, 1.5, 0.05).name('Kickdown delay (s)')
   driveFolder.add(params, 'shiftDownRPM', 800, 3500, 50).name('Downshift RPM (cruise)')
   driveFolder.add(params, 'kickdownRPM', 1200, 4000, 50).name('Downshift RPM (WOT kickdown)')
+  driveFolder.add(params, 'lockupRPM', 0, 3000, 50).name('Converter lock-up RPM (0 = off)')   // DEC-740
   driveFolder.add(params, 'shiftHysteresis', 200, 2000, 50).name('Shift Hysteresis (RPM)')
   driveFolder.add(params, 'shiftHysteresisLight', 0, 1500, 50).name('Shift Hysteresis, light foot (RPM)')
   driveFolder.add(params, 'shiftHoldTime', 0.1, 1.5, 0.05).name('Shift Hold (s)')

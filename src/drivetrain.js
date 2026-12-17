@@ -233,6 +233,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   const reverse = autoReverse(vehicleState, vForward)
   st.shiftTimer = Math.max(0, (st.shiftTimer || 0) - dt)
   if (st.upDwell) st.upDwell = Math.max(0, st.upDwell - dt)   // BUG-244, see the downshift below
+  if (st.kickDwell) st.kickDwell = Math.max(0, st.kickDwell - dt)   // FEAT-388, see the downshift below
 
   // Clamp forward gear index into range.
   if (st.gear < 1) st.gear = 1
@@ -323,7 +324,17 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   const pedalEff  = Math.max(pedal, params.engineIdleThrottle || 0)
   st.pedal = pedalEff   // FEAT-50: the load the fuel map reads (src/fuel.js) — the same number the torque uses
   const stallRPM  = idle + pedalEff * (stallRPMwot - idle)
-  const coupled   = turbineRPM / couplingSR
+  // FEAT-388 (DEC-740): converter LOCK-UP. In 2nd and up, once the converter is past its multiplication phase (the
+  // turbine at or above the stall speed: the engine would sit at turbine / couplingSR with TR = 1, 14 % of its power lost
+  // in slip) and above lockupRPM, the lock-up clutch applies over lockupTime and the engine turns with the turbine. It
+  // drops the moment the turbine falls below the stall speed (a tip-in at low speed gets the converter's multiplication
+  // back) or lockupRPM. st.lock ∈ [0, 1] is the applied share: the slip ratio runs couplingSR → 1.
+  // ponytail: held through a shift, where a real TCC releases: the hard-cut shift keeps the old gear's ratio until it lands
+  // (beginShift), so a release would flare the engine 16 % over the WOT point mid-shift instead of pulling it down.
+  const lockable  = !reverse && st.gear >= 2 && params.lockupRPM > 0 && turbineRPM >= Math.max(stallRPM, params.lockupRPM)
+  st.lock = lockable ? Math.min(1, (st.lock || 0) + dt / params.lockupTime) : 0
+  const slip      = couplingSR + st.lock * (1 - couplingSR)
+  const coupled   = turbineRPM / slip
   let engineTarget = Math.max(idle, stallRPM, coupled)
   if (engineTarget > redline + 200) engineTarget = redline + 200   // rev-limiter ceiling
 
@@ -384,9 +395,14 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // KICKDOWN, and only once it has been held at the floor for kickdownDelay. A feathered W tap is
   // momentarily a floored pedal, and reading it raw kicked the box down on every tap, then the
   // release let it straight back up (2-3-2-3 hunting).
+  // FEAT-388 (DEC-740): the schedule reads the driver's DEMAND, vehicleState.throttleDemand, when a driver sets one: the
+  // pedal it asks for before its own traction trim (the AI holds the delivered pedal to what the rear tires carry, ~0.75
+  // off a launch, and the box read that as part load and shifted 1→2 at ~4060 rpm instead of 5400). Absent (the player,
+  // the gates), it is the throttle: traction.js already trims only the delivered pedal, so the player's box reads demand.
+  const demand = vehicleState.throttleDemand ?? throttle
   const tauAvg = params.shiftThrottleTau
-  st.throttleAvg = st.throttleAvg === undefined ? throttle : st.throttleAvg + (throttle - st.throttleAvg) * (1 - Math.exp(-dt / tauAvg))
-  st.floorTime = throttle >= 0.95 ? (st.floorTime || 0) + dt : 0
+  st.throttleAvg = st.throttleAvg === undefined ? demand : st.throttleAvg + (demand - st.throttleAvg) * (1 - Math.exp(-dt / tauAvg))
+  st.floorTime = demand >= 0.95 ? (st.floorTime || 0) + dt : 0
   // BUG-244: a held floor (kickdown) holds off the upshift for the lookahead after the pedal leaves it, as a
   // part-pedal downshift does (below). A keyboard feathering W at 70 % — the floor held 0.7 s of every second —
   // kicked down on every press and shifted back on every release: a reversal every 0.6 s, 34 a minute.
@@ -443,8 +459,11 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       return (trG * engineOut(eng, pAvg) * g * finalDrive - tLoad) / mEffR2 * g * finalDrive * toCoupled * lookahead
     }
     // At the WOT upshift point the ENGINE is out of rpm, spinning or not: those tests read the driven axle.
+    // FEAT-388 (DEC-740): `coupled` is the engine's own speed in gear, locked up or not. A held floor (kick) upshifts on it
+    // alone: the schedule's points are road speed (rpm through the slipping converter), and a locked 2nd or 3rd reached
+    // the 5400 point with the engine at 4640.
     const outOfRpm = coupled >= shiftUpWot
-    if (st.gear < nGears && (roadCoupled > shiftUp || outOfRpm) && (!st.upDwell || outOfRpm)) {
+    if (st.gear < nGears && ((!kick && roadCoupled > shiftUp) || outOfRpm) && (!st.upDwell || outOfRpm)) {
       // Anti-hunt (the key hysteresis lever): only upshift if the higher gear can HOLD — its coupled rpm
       // must stay a `hysteresis` band above the point where it would shift back down. FEAT-150: judged on
       // where the next gear is GOING, not where it lands: its rpm projected `shiftLookahead` s ahead at
@@ -468,10 +487,10 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       // to land above its own downshift point (the old rule's floored bar, 2400 + 800, was no stricter).
       const band        = outOfRpm ? 0 : hysteresis
       // The hold counts from the LANDING (st.shiftT): the anti-hunt dwell is what it was with instant shifts.
-      if (nextProj > downNext + band) { beginShift(st, st.gear + 1, params.autoShiftTime); st.shiftTimer = holdTime + st.shiftT }
+      if (nextProj > downNext + band) { beginShift(st, st.gear + 1, params.autoShiftTime); st.shiftTimer = holdTime + st.shiftT; st.kickDwell = lookahead + st.shiftT }
     } else if (st.gear > 1 && roadCoupled < shiftDownEff
                && roadCoupled * gears[st.gear - 2] / gears[st.gear - 1] < shiftUp - hysteresis
-               && roadCoupled * gears[st.gear - 2] / gears[st.gear - 1] + gain(gears[st.gear - 2]) < shiftUpWot) {
+               && ((kick && !st.kickDwell) || roadCoupled * gears[st.gear - 2] / gears[st.gear - 1] + gain(gears[st.gear - 2]) < shiftUpWot)) {
       // FEAT-150: the mirror of the upshift rule — never drop into a gear that would land within the band
       // of its own upshift point (it would only shift straight back). That makes the kickdown point
       // per-gear: floored in 3rd the box drops to 2nd below kickdownRPM, while 2nd → 1st waits until 1st
@@ -483,7 +502,11 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       // keyboard's W pulses drop the gear between presses, and the box shifts on their average (FEAT-124).
       // Nor does the box drop into a gear Newton puts on the limiter within the lookahead: W feathered at 70 %
       // at 58 km/h on 15 % kicked 2→1 on every press (1st lands at 4480 rpm and pulls ~360 rpm/s), revved out
-      // 0.7 s later and kicked again, a 2-1-2 every 3 s.
+      // 0.7 s later and kicked again, a 2-1-2 every 3 s. FEAT-388 (DEC-740): a held floor (kick) waives that projection,
+      // the real box's WOT kickdown: it refused 2→1 on a floored hairpin exit with 1st in the band (29 % of the AI's WOT time
+      // in 2nd), and revving 1st out to the WOT point is the floored schedule anyway. The landing band still holds, and an
+      // upshift holds the waiver off for the lookahead (st.kickDwell, a TCM's time-since-upshift inhibit): floored on 15 %
+      // 1st revved out, 2nd bogged under the kickdown point a second later and it kicked back, a 1-2-1 every 2 s.
       beginShift(st, st.gear - 1, params.autoShiftTime)
       st.shiftTimer = holdTime + st.shiftT
       st.upDwell = lookahead + st.shiftT   // from the landing too
@@ -493,7 +516,9 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // Expose the gear the model is actually delivering (0 = reverse) for HUD/log without losing the
   // persisted forward gear (st.gear stays the forward index so we resume in-gear after reversing).
   st.activeGear = reverse ? 0 : st.gear
-  st.coupledRPM = roadCoupled   // the road-speed-in-gear proxy the shift schedule keys off (logged for tuning)
+  // The road-speed-in-gear proxy the shift schedule keys off (logged for tuning), as the engine turns it through the converter
+  // as it is now (DEC-740: × couplingSR / slip, so a locked gear reads the engine's rpm and the gates' "shifted at" stays rpm).
+  st.coupledRPM = roadCoupled * couplingSR / slip
 }
 
 /**

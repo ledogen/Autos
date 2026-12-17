@@ -376,7 +376,7 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   const upshifts = (P) => {
     const vs = { throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], ignition: makeIgnitionState(RUNNING) }, rpms = []
     let g = 1
-    for (let i = 0; i * DT < 130; i++) {   // test/shift-schedule.mjs's ramp: 1 mph per second to 130 mph
+    for (let i = 0; i * DT < 150; i++) {   // test/shift-schedule.mjs's ramp: 1 mph per second to 150 mph (the race ECU's 3→4 locked up, DEC-740: ~143)
       const v = i * DT * 0.44704
       vs.wheelOmega.fill(v / P.wheelRadius)
       const before = vs.drivetrain?.coupledRPM ?? 0

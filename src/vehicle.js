@@ -212,6 +212,9 @@ export function updateVehicle (vehicleState, params, dt) {
       vehicleState.smoothBrake = Math.max(vehicleState.smoothBrake - params.releaseRampRate * dt, rawBrake)
   }
   vehicleState.throttle  = vehicleState.smoothThrottle
+  // FEAT-388 (DEC-740): the AI's asked pedal, ahead of its own traction trim; the automatic schedules on it. Absent for a
+  // human (their traction assist trims inside the drivetrain, so the box reads their pedal as the demand already).
+  vehicleState.throttleDemand = ai && rawThrottle > 0 ? Math.max(rawThrottle, (ai.throttleDemand ?? 0) * _throttleAtten) : undefined
   // S key: brake above walking pace, reverse below it (drivetrain.js decides which; REV_THRESHOLD).
   vehicleState.brake     = vehicleState.smoothBrake
   // ABS dumped a cylinder last step: the pedal kicks back — on a pad, felt in the trigger.

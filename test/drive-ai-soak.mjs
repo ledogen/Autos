@@ -261,6 +261,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     if (c.trouble) { closeStretch(); rec.reseats++; rec.reseatWhy[c.trouble] = (rec.reseatWhy[c.trouble] ?? 0) + 1; t += 0.5; ap.resume(40); seat(ap.idx); damage.setAll(1); damage.flat.fill(false); damage.publish(P); continue }
     // the player's control path (src/vehicle.js, the pad branch)
     vs.throttle = vs.smoothThrottle = c.throttle; vs.brake = vs.smoothBrake = c.brake; vs.handbrake = c.hand
+    vs.throttleDemand = Math.max(c.throttle, c.throttleDemand ?? 0)   // DEC-740: the asked pedal, as vehicle.js hands it on
     const lim = P.maxSteerAngle / (1 + v / P.speedSteerRef)
     vs.steerAngle = Math.max(-lim, Math.min(lim, vs.steerAngle + Math.max(-SLEW * DT, Math.min(SLEW * DT, c.steer - vs.steerAngle))))
     vs.wheelSteerAngles = ackermann(vs.steerAngle, P)
