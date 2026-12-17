@@ -56,8 +56,10 @@ try {
   // A pump: the blue zones beside the island, from the road.
   const pump = await js(`(() => { const q = window.__poi().list().find(q => q.type === 'gasStation' && !q.hidden); return q && { x: q.x, z: q.z, rx: q.roadX, rz: q.roadZ } })()`)
   // A job giver with a parking spot: the orange curtain.
-  const giver = await js(`(() => { const q = window.__poi().list().find(q => q.jobs && q.park && !q.drop && !q.hidden && q.type !== 'gasStation' && q.type !== 'expeditionCamp')
-    if (!q) return null; const s = window.__towSeat(q); return { id: q.id, x: q.x, z: q.z, rx: q.roadX, rz: q.roadZ, sx: s.x, sz: s.z, h: s.heading } })()`)
+  const giver = await js(`(() => { const all = window.__map2d?.()._getPois?.() ?? window.__poi().list()   // the smoke's list: it carries jobs
+    const ok = q => q.jobs && !q.drop && !q.hidden && q.type !== 'gasStation' && q.type !== 'expeditionCamp'
+    const q = all.find(q => ok(q) && q.park) ?? all.find(ok)
+    if (!q) return null; const s = q.park ? window.__towSeat(q) : { x: q.roadX, z: q.roadZ, heading: 0 }; return { id: q.id, x: q.x, z: q.z, rx: q.roadX, rz: q.roadZ, sx: s.x, sz: s.z, h: s.heading } })()`)
   if (!giver) throw new Error('no job giver with a parking spot in this region')
 
   for (const [name, p, tx, tz] of [['pump', pump, pump?.x, pump?.z], ['park-spot', giver, giver.sx, giver.sz]]) {
@@ -71,7 +73,7 @@ try {
   // Accept a job at the giver: the green start circle and the flat start arrow behind the truck.
   await js('window.__chase()')
   await seat(giver.sx, giver.sz, giver.h)
-  const took = await js(`(() => { const M = window.__mission(), g = window.__poi().list().find(q => q.id === ${JSON.stringify(giver.id)})
+  const took = await js(`(() => { const M = window.__mission(), g = (window.__map2d?.()._getPois?.() ?? window.__poi().list()).find(q => q.id === ${JSON.stringify(giver.id)})
     const m = M.planOffer(g, { rng: Math.random }); if (!m) return false
     M.enterFromPoi(g, [{ id: 'feat414' }], () => m); M.accept(); window.__gpsSys().markStart(); return M.state })()`)
   if (!took) throw new Error('no job planned at the giver')
