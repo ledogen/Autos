@@ -163,31 +163,32 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-17 01:40; REWRITE this block, never append: the 11-24..12-14 blocks were pruned 12-17, git has them)
+## Current state (2026-12-17 ~03:30; REWRITE this block, never append)
 
-**Budget (owner 12-17 01:00):** 18 % of the week left for ~23 h. Pace: two agents at a time, Sonnet for bookkeeping/UI/text,
-Opus only for physics/world/shaders. The owner said "a good queue to burn through tonight".
+**Budget (owner 12-17 01:00):** 18 % of the week for ~23 h. Spent so far ≈ 900k subagent tokens (4 Opus + 1 Sonnet). Spawn only
+when an owner answer opens work; Sonnet for text/UI.
 
-**Running agents**
-- f388k (Opus) FEAT-388 auto box: demand-based shifts, WOT kickdown to 1st, converter lock-up (owner card feat388-auto-box,
-  answered + filed). CarGame-land-feat-388-box, land/feat-388-box, :3887.
-- t1217 (Sonnet) tickets + DEC records from the submitted FEAT-400 playtest dive AND the artpass-5k picks. CarGame-land-tickets-1217,
-  land/tickets-1217. When it reports: merge, `touch dives/FEAT-400-playtest-game-findings.taken`, move owed playtest-game-findings +
-  artpass-5k pairs to answered/, then dispatch builds from its ticket list.
-- Background (mine): PERF-59 4-rep view-cost rerun -> wip/perf-59/view-cost-f4b.log (the first f4 died on a CDP timeout).
+**Waiting on the owner (cards):** feat414-arrow-look (flat vs wind; sheet PWydT8XrnwbTUwJsGeG3Yj) · perf59-far-forest-look (sheet
+PgNNezGD1aoFJL1LVnUoKc) · feat397-listen-4 · feat398-squeal-listen-4 · feat402-lighting-dive · feat400-prices-period · plus the older
+feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, givers-lines.
 
-**Queue after those** (owner answers in each ticket's Log 12-17): FEAT-397 headers r4 (more distortion AND louder) + FEAT-398 squeal r4
-(keep the sustained synth, add chaotic skipping at the thresholds, a tearing/sliding timbre) as ONE audio agent; PERF-59: set the
-reaches per DEC-733 from f4b, owner look at F, PERF-40 bench, land (owner said "bench and land" for A/stripe); then the art-pass /
-playtest builds from t1217's tickets (arrows wind+opaque, UI scale first).
+**Ready / in flight**
+- FEAT-388 auto box: land/feat-388-box @ 7c3f4a29 (CarGame-land-feat-388-box), DEC-749. Touge auto 0.681 -> 0.675 of par, 0 trouble.
+  64 affected gates --serial + fingerprint-physics running -> wip/feat-388k/gates-64.log, fp-*.json. Green -> merge --no-ff, then the
+  batch smoke (main also has 18651e25 camp-card labels, main.js).
+- FEAT-414/415 arrows+zones: land/feat-414-arrows @ c8ceca98, 17 gates green; after the pick delete the losing look, re-gate, land.
+- FEAT-397 r4 land/feat-397-distortion @ cf354373 (DEC-751) · FEAT-398 r4 land/feat-398-squeal @ 5d447dbd (DEC-752; DEC-749/750 were
+  renumbered for a clash). Land on the owner's ear.
+- PERF-59 (A + stripe + F) land/perf-59-far-draw: after the look card -> PERF-40 bench (quiet machine) -> land. Then option B.
+- FEAT-416 capture fix 6df9b9a5 on land/feat-390-autoplay (1440x900 viewport, 960 px frames): verify on the next capture.
 
-**Landed today:** 35feb494 BUG-332 RUN_INTRO typos (DEC-739) · c3818e28 FEAT-402 dive with probe numbers (card feat402-lighting-dive).
+**Landed today:** 35feb494 BUG-332 typos (DEC-739) · c3818e28 FEAT-402 dive · 635014ac tickets FEAT-403..419, BUG-334/335, QUAL-42,
+DEC-740..748 · 18651e25 FEAT-407 camp-card labels (unsmoked).
 
-**Branches with unmerged work:** land/perf-59-far-draw (CarGame-content :3774) · land/feat-390-autoplay (61) · land/feat-398-squeal (9) ·
-land/feat-397-distortion (1) · land/feat-379-rock-slide (1, card) · land/asset-96-rotten-bag (5) · land/feat180-next (18) · perf/57-alloc (1)
-· land/w1-recovery-grade (1). CarGame-run-shape has 17 UNCOMMITTED files: commit them on its branch, never discard.
+**Free-lane backlog from today's tickets** (Sonnet): FEAT-407 rest, FEAT-406 objective block, FEAT-405 card text, BUG-334 deed +1.5,
+BUG-335 expiry clock, FEAT-409 needs arrows. Opus: FEAT-418 nature look, FEAT-419 night look, FEAT-411 shop dyno.
 
-**Owed cards open:** artpass-5k (t1217 reading) · playtest-game-findings (t1217) · feat120-clips · feat167-descs · feat379-rock-slide-listen ·
-feat399-try-rigs · feat402-lighting-dive · givers-lines. Open inbox questions: yisu (idea text missing), uran (which camp number).
+**Other unmerged branches:** land/feat-390-autoplay (62) · land/feat-379-rock-slide (1, card) · land/asset-96-rotten-bag (5) ·
+land/feat180-next (18) · perf/57-alloc (1) · land/w1-recovery-grade (1). Open inbox questions: yisu, uran.
 
 **Standing:** no hourly inbox cron, no night-queue runner. The ping watcher stays armed: re-arm after every intake and compaction.
