@@ -197,28 +197,14 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
   `test/assert-m4-*.mjs` — rainy-day manual scripts; each needs a recorded scenario log. Not in
   `npm test`.
 - **Refactor identity proof:** `node test/fingerprint-world.mjs --out=a.json [--compare=b.json]` — hashes the network, profiles, junctions, POIs, surface, carve, road tiles, water and props for six windows; run on main and the branch, require PASS.
-- **Playtest power bench (PERF-40):** `node test/playtest-bench.mjs [--b=<other checkout>] [--reps=2] [--record]` — plays
-  the real game unattended (story mode: a ~5 min road drive with one off-road leg, the map open 30 s, parked 30 s) in
-  headless Chrome at the owner's canvas, on three pinned random seeds. It reports per phase: fps, main-thread ms/s by
-  bucket, CPU % per Chrome process, and CPU / GPU / DRAM watts with GPU active cycles from `test/lib/ioreport.py` (no
-  sudo). Compare GPU load by active cycles (busy % × MHz), never by GPU ms or raw watts; compare main-thread cost by its
-  retired instructions (`mainMi`, physics `physMi*`, from `test/lib/threadcounts.py`, no sudo), never by ms/s alone, which
-  on this Mac follows the core clock macOS picks (2–5× on the same work). A drive that did not stream
-  (≥ 2.5 km at the default 300 s, new chunks) is INVALID, never a number. `--b` alternates A-B-A-B to cancel heat drift; `--record` appends to
-  `.planning/perf/history.jsonl` (the health check). About 7 min a session; wants a quiet machine. Not in `npm test`.
-  The driver is `src/autopilot.js` (FEAT-293, also the debug panel's Driving AI): pure, state in → controls out, meant to grow into in-game AI cars.
-- **Run logger (FEAT-242, DEC-481, DEC-659 — the one diagnostic that ships in `src/`, ON by default):** a story run logs from its go-live
-  (tutorial included) with nothing to tick; the debug panel (backtick) → *Run logging (FEAT-242)* → *Run logging* switches it off.
-  `src/run-log.js` records the run's events (the start state as rolled, missions with their terms and rank, every damage event with its
-  measured force/speed and the threshold it was read against, wear by cause, purchases, every item grant with its SOURCE, fuel, eating,
-  sleep, camp, tows, resets, alerts, the exit/run-end state) plus a 1 s route sample, and keeps the log as JSON Lines parts in IndexedDB.
-  **The log stays with the save (FEAT-376):** save & exit stores the held lines and downloads NOTHING; the save slot carries the series key
-  (`runLog`, `<start>|<seed>`) and a resume appends to that series. ONE file, `autos-run-<seed>-<start>.jsonl`, downloads at the run's END
-  (the run-end card's buttons, inside the click: BUG-199) and clears that series. The debug panel's *Save log now* downloads the current
-  series on demand and keeps it, so the end file stays whole. A run abandoned without a save or an end (crash, closed tab) stays stored
-  under its own key (three newest series kept). Read it with
-  `node tools/run-log-summary.mjs <file…>` (several files of one run are stitched by first timestamp; a log that does not start at the
-  run's start gets a WARNING); for one event, `grep`/`jq` it.
+- **Playtest power bench (PERF-40):** `node test/playtest-bench.mjs [--b=<other checkout>] [--reps=2] [--record]` — plays the
+  real game unattended and reports fps, main-thread work, CPU % and CPU/GPU/DRAM watts per phase. Its header is the measurement
+  doctrine: GPU by active cycles, main thread by retired instructions, never ms/s or raw watts; a drive that did not stream is
+  INVALID. ~7 min, wants a quiet machine. Not in `npm test`. Driver: `src/autopilot.js` (FEAT-293).
+- **Run logger (FEAT-242, DEC-481, DEC-659 — the one diagnostic that ships in `src/`, ON by default):** a story run logs its
+  events and a 1 s route sample to IndexedDB; ONE `autos-run-<seed>-<start>.jsonl` downloads at the run's end, and the save slot
+  carries the series so a resume appends. Storage, download and retention rules: the `src/run-log.js` header. Read a log with
+  `node tools/run-log-summary.mjs <file…>`; for one event, `grep`/`jq` it.
 - **Save from a run log:** `node tools/save-from-log.mjs <log.jsonl> --base=<save.json> --out=<file>` rebuilds the one save slot at the log's end (EXACT/DERIVED/BASE table on stdout); header explains the base.
 - **Physics identity proof:** `node test/fingerprint-physics.mjs --out=a.json [--compare=b.json]` — running full-state hash over 900 steps on bumpy ground, round and out-of-round tires.
 - **Regression gates (registered in `test/gates.mjs`):** `npm test` runs **only the AFFECTED gates** — those
@@ -233,28 +219,12 @@ not pick is random too (owner, 2026-11-06): free roam, the world built behind th
 
 ### Workers — the no-mirror fence
 
-Every Worker is a real ES module that **imports** the code the main thread runs. Nothing is pasted
-into a source string and there is no `SYNC RULE` to keep: worker/main parity is by construction.
-
-- **Terrain:** `src/terrain-worker.js` (a small pool, spun from `src/terrain.js`) builds chunk
-  heightmaps with the same `height()` from `src/terrain-height.js` that the main thread's
-  `analyticHeight`, `road.js` and the headless gates import. It returns RAW heights — the road and
-  stream carves are main-thread blends and never enter the Worker.
-
-**Routing does NOT live in the terrain Worker, and there is no route mirror.** The road workers are real ES modules that **import** the
-same `routeEdgeV2` the synchronous path calls, so worker/sync parity is by construction — the
-**no-mirror fence**. Two of them, both spun from `src/`:
-
-- `src/road-network-worker.js` (PERF-30) runs the WHOLE build — corridor routing, the BUG-56 plan
-  layer, assembly — inside its own private `RoadSystem`; the main thread adopts finished networks
-  atomically between frames via `src/road-network-client.js`. It spins its own **nested** pool of
-  `src/road-route-worker.js` workers (the `RoadRouteWorker` pool in `src/road-worker.js`) to fan a
-  build's route demand across cores (PERF-31 W2.2). The main thread has no route pool of its own.
-
-Gates: `road-worker-parity`
-and `network-worker-parity` pin the seams that could still drift (height-field rebuild, params
-snapshot, pond-disc reconstruction). Without a Worker at all — headless gates — routing is fully
-synchronous, which is the same code path.
+Every Worker is a real ES module that **imports** the code the main thread runs; nothing is pasted into a source string, so
+worker/main parity is by construction. The terrain pool (`src/terrain-worker.js`) builds RAW heights with the same `height()`
+(`src/terrain-height.js`) the main thread and gates use; road and stream carves stay main-thread blends. Routing never runs in
+the terrain Worker: `src/road-network-worker.js` (PERF-30) runs the whole network build in its own `RoadSystem` with a nested
+`road-route-worker.js` pool, and the main thread adopts finished networks via `src/road-network-client.js`. Headless gates run
+the same code synchronously. Gates `road-worker-parity` and `network-worker-parity` pin the seams that could still drift.
 
 ## Story Mode
 
@@ -297,37 +267,16 @@ the norm.
   **deep dive** (INFRA-12): an explainer page in `.planning/dives/<TICKET-ID>-<slug>.html` whose `<dive-q>` tags
   are the answer form (copy `TEMPLATE.html` there; `tools/dashboard/dive.js` does the form), linked from an
   owed card and from its ticket. For tickets it is a
-  read-only viewer: it normalises the tracker's drifted `type`/`status` vocabulary for filtering and
-  reports the offenders, but never edits a ticket. The frontmatter files stay the source of truth.
-  It also **synthesises the story milestones as pseudo-tickets** (`SM-1`…`SM-5`, type `milestone`)
-  by parsing the `## SM-N — …` sections of `.planning/story-mode/MILESTONES.md`, so a milestone
-  cross-links with the tickets that cite it and its `Requires:` gate is shown up front. They have no
-  severity, and their status is derived (shipped / active / planned), not declared.
-  Its **Sounds** tab reads FEAT-120's body the same way: every sound effect grouped by source
-  (synthesize / record / library / engine bake). ▶ plays the game's own `src/*-audio.js` code. Takes
-  in `wip/audio/<slug>/` play inline, and dropping a file onto a card uploads it there.
-  A ticket's **lane** (free lane / SM-N / SM-3's halves / engine & world) is likewise read from the ticket tables
-  in MILESTONES.md; open features no table lists show under the **unplaced** chip. **MILESTONES.md
-  stays the only place they are edited** — nothing is ever written back.
+  read-only viewer: the frontmatter files stay the source of truth. Its vocabulary normalising, the milestone
+  pseudo-tickets, the Sounds tab and the lane chips are described in the `tools/dashboard/index.mjs` header.
   Classes: `feature` (FEAT-NN) · `bug` (BUG-NN) · `perf` (PERF-NN) · `quality` (QUAL-NN) ·
   `infra` (INFRA-NN) · **`asset` (ASSET-NN, files `asset-*.md`)** — one hand-modelled `.glb` per
   ticket, authored per `.planning/research/ASSETS.md`; each carries a tri/texture budget, real-world
   size, origin + forward convention, and collision metadata, loaded via `src/model-service.js` (FEAT-59).
-  Assets come in five roles, stated in the ticket under its title: **POI models** (ASSET-09..21)
-  anchor a zone; **lawn furniture** (ASSET-01..08) is scattered *with* a POI so it inherits that
-  POI's provenance (on bare ground it reads as litter, not habitation); **camp gear** (ASSET-23..26)
-  renders at the player's campsite under items.md's visible-kit rule, sharing one anchor convention
-  and fitting the 6 m camp pad; **cargo** (ASSET-27..30) is visible load, real mass, never a scoring
-  axis; **road furniture** (ASSET-22, ASSET-31) repeats along the network, placed from road geometry.
-  **An asset ticket closes when the `.glb` ships** (owner, 2026-08-24). Getting it into the world is
-  a separate, consolidated ticket *per role* — FEAT-71 POI-satellite placement (lawn furniture AND
-  yard clutter: one zone solver, different pools) · FEAT-66 camp gear slots · FEAT-72 road furniture
-  · FEAT-74 POI pools — so the tracker shows the one system that is actually missing rather than a
-  row of finished models held open behind it.
-  Do not re-open an asset ticket because nothing places its model, and do not re-tag an asset into
+  Assets come in five roles (POI models, lawn furniture, camp gear, cargo, road furniture; `.planning/research/ASSETS.md`
+  § Asset roles). **An asset ticket closes when the `.glb` ships** (owner, 2026-08-24); placing it in the world is that role's
+  one consolidated ticket. Do not re-open an asset ticket because nothing places its model, and do not re-tag an asset into
   an existing pool to make it appear.
-  Most of `.planning/story-mode/items.md` is **2D art, not models** — only camp gear, bed/dragged
-  cargo, and the beacon (a shader) have a world presence.
 - **Decision records** (INFRA-10): every standing ruling is one short file, `.planning/decisions/dec-NNN-<slug>.md`
   (`DEC-NNN`). Frontmatter `id`, `status` (`draft` = not yet the owner's: its sources conflict, or its wording is an agent's and awaits approval ·
   `standing` · `superseded`), `decided`, `area`, `governs` (ticket ids, file paths, subsystem words), `supersedes`;
