@@ -1,6 +1,6 @@
 ---
 id: DEC-726
-status: standing
+status: superseded
 decided: 2026-12-14
 area: perf
 governs: PERF-59, FEAT-188, src/terrain.js, far terrain, view distance, fog
