@@ -12,8 +12,8 @@ lane: unplaced
 # PERF-59: render much further at no added cost (options for the owner)
 
 ## Next steps
-- Orchestrator (DEC-732, option F built): run the F BROWSER JOBS (Log 2026-12-16) — GPU A/B vs main and F on/off inside the branch per tier, before/after shots, cdp-smoke. Then an owner look card on the shots (trees to the haze, no band at the built edge).
-- If Normal's F cost (Normal vs Normal-noF) is over the budget DEC-729 allows: trim the far reach (`farTrees` in QUALITY_PRESETS) or build the canopy shell (dive § 3d) past ~300 m. Then bench with PERF-40 and land. Then C → B → D (DEC-732).
+- Orchestrator (DEC-732/733, option F built with the canopy shell): run the F BROWSER JOBS (Log 2026-12-16, second entry) — GPU vs main per tier, plus far-billboard reaches inside the branch (`Normal@0/300`, `High@550`), shots, cdp-smoke. Then an owner look card on the shots.
+- Set the reaches from the numbers (DEC-733): High's `farTrees` down until High is within +5 % of main on the Air; Normal's cost nearer Low's than High's (`Normal@300` or shell-only if 450 is not). Then bench with PERF-40 and land. Then C → B → D (DEC-732).
 
 ## Summary
 Today the world ends at 184 m on Normal: a fog edge closes there, because that is where the built terrain ends.
@@ -331,7 +331,9 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - [ ] BROWSER JOBS run: GPU A/B per tier, before/after shots, cdp-smoke
 - [ ] owner look on the shots (colour, forest tint, facets, the fade)
 - [x] option F built (DEC-732): far-forest billboards past the billboard ring to 0.9 × the far ring's reach, trees out of the content dissolve, gate `far-forest`
-- [ ] BROWSER JOBS run for F: GPU on Normal (vs main, and F on/off), shots, cdp-smoke
+- [x] canopy shell past the far billboards; Low shell-only (DEC-733)
+- [ ] BROWSER JOBS run for F: GPU per tier vs main and per reach, shots, cdp-smoke
+- [ ] reaches set from the numbers: High ≤ +5 % on the Air, Normal nearer Low than High (DEC-733)
 - [ ] owner look on F's shots (trees to the haze, no seam at the built edge)
 - [ ] benched (PERF-40) and landed
 
@@ -375,3 +377,7 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - 2026-12-16 (lane p59f): option F built on land/perf-59-far-draw. Worker runs the near tree pass on raw height() (0.05 ms/chunk, ~0.7 ms per 64 m step on Normal); main thread commits 3 chunks/frame with the road/pad/pond/stream/tunnel keep-outs; trees go into the PERF-21 pools (cap ×2), hidden per chunk while the near system holds it; past 300 m ±16 one in two at ×1.2. Reach 0.9 × far ring: Low 222, Normal 445, High 659, Ultra 890 m (~1.6–2.4 k far trees on Normal before thinning). 3D trees and billboards skip the content dissolve. Gate far-forest green (mutation-checked). Known limit: in a chunk a road/water touches, the far layout differs from the near one (rng shift), so those trees re-shuffle at the hand-off (≥ 160 m). GPU unmeasured: BROWSER JOBS
   `node test/perf59-view-cost.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Low,Normal,Normal-noF,High,Ultra --reps=2 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost-f`
   `node test/perf59-shots.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Normal,High --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/shots-f`
+- 2026-12-16 (lane p59f, DEC-733 folded in, f7078123): far billboards to the dive's table (`farTrees` m: Low 0, Normal 450, High 700, Ultra 1000, capped at the far ring), CANOPY SHELL beyond on the far ring (terrain-far.js: forest share × 10 ± 2 m rise + canopy colour, risen in the vertex shader over the billboards' last 50 m; kept down inside the current built square so the new row stays under). Trees (3D + billboards) take their own dissolve TREE_EDGE (sky.js setTreeEdge) at the billboards' reach. Low: no far billboards; near trees run to the built square (no earlier dissolve than before) and the shell takes over at its edge. Gates far-forest (+ shell attribute) and terrain-far green; fingerprint identical. BUG-333 (billboard lighting) left alone. BROWSER JOBS:
+  `node test/perf59-view-cost.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Low,Normal,Normal@300,Normal@0,High,High@550,Ultra --reps=2 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost-f`
+  `node test/perf59-shots.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Low,Normal,High --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/shots-f`
+  `node test/cdp-smoke.mjs`
