@@ -11,9 +11,10 @@ relates: PERF-40, FEAT-386, FEAT-388, FEAT-242, DEC-682, DEC-630
 # FEAT-390: autoplay — the game drives itself for hours and records what a driver experiences
 
 ## Next steps
-- Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): build test/autoplay.mjs v1. Lanes never run Chrome (DEC-630): the
-  lane hands the orchestrator browser jobs (a short --minutes=10 trial first), the orchestrator runs them and sends back the
-  output.
+- Lane (Opus, CarGame-autoplay, land/feat-390-autoplay): round 2 built (recorders 4 and 7, pace redefined); the
+  orchestrator runs the pace A/B (--pace=1 vs 1.25 on one world) and the 240 s bench check; then set --pace's default
+  from the A/B and run the 5-world baseline. Owner: autoplay runs wait until after midnight. Windows: test/AUTOPLAY.md (untested
+  there).
 
 ## Summary
 Story mode, one baseline driver, infinite hunger and energy, no shopping or parts. Drive a random story world for hours,
@@ -42,9 +43,9 @@ Output: one folder per session (JSONL events + a summary JSON); a summary tool t
 per-10-km rates.
 
 ## Tracker
-- [ ] v1 harness: story, baseline driver, infinite needs, reseed, tow on disable, runs for hours unattended
-- [ ] recorders 1–6
-- [ ] summary tool and the incident art board (7)
+- [ ] v1 harness: story, baseline driver, infinite needs, reseed, tow on disable, runs for hours unattended (built, untried in Chrome)
+- [ ] recorders 1–6 (all built; 4 and 7 untried in Chrome)
+- [ ] summary tool and the incident art board (7) (built)
 - [ ] the baseline: events per world, over at least 5 worlds
 
 ## Decisions
@@ -56,7 +57,30 @@ per-10-km rates.
 - PERF-40, FEAT-386, FEAT-388, FEAT-242
 
 ## Files
-- test/autoplay.mjs (new), tools/autoplay-summary.mjs (new)
+- test/autoplay.mjs, test/lib/autoplay-rec.mjs, test/lib/story-boot.mjs (shared with the bench), tools/autoplay-summary.mjs
 
 ## Log
 - 2026-12-10: minted.
+- 2026-12-10 round 1 (7c7d0605): harness + recorders (self-check PASS) + summary tool; the bench's boot moved to
+  test/lib/story-boot.mjs. Driver = the game's Driving AI with the default profile's budgets × 1.25. Infinite fuel and
+  wallet too (no shopping). Unverified in Chrome.
+- 2026-12-11 round 2 (9ca1b298): trial-1 ran (8.1 km, 52.8 km/h, pace ×1.25 on the budgets bought ~2.5 %). --pace now
+  scales speed: vMax × K, corner/brake budgets × K²; summary `pace` = what held the speed. Rates in sim time; hitches at
+  their own time; a brake application needs 0.3 s off first; recorder 4 (page-side sight lines) and 7 (shots, artboard.html).
+- 2026-12-11 (35b901b6): Windows support (owner: "a windows harness, then i can leave that on too"): Chrome discovery +
+  --chrome, d3d11, PowerShell solo check, load average marked off; a dropped world (sleep, renderer crash) reboots with 30 s
+  backoff and a Vite check; test/AUTOPLAY.md. Untested on Windows; cdp-smoke/pad-e2e affected by lib/cdp.mjs (browser job).
+- 2026-12-11 round 2 results: pace 1 → 47.9 km/h, 1.25 → 57.5 (+20 %, same world, shared); bench 240 s valid. --pace
+  default 1.3. Surprise: 'blind' (seen < reaction + 5 m) flagged apart, never unfair; 4 of 8 / 5 of 9 unfair survive.
+  Overnight baseline: one session, 5 worlds (owner).
+- 2026-12-12: WINDOWS PASSED (Remote Control session; land/feat-390-autoplay @ c6c44f62, Node 22.20, Chrome found unaided, d3d11,
+  PowerShell). Trial 10.08 km 59.8 fps; overnight 8 h: 6 worlds, 416.6 km at 56 km/h, 59.9 fps (vsync-capped: read p99 22 ms and
+  1.3 hitches ≥ 100 ms/h), tows 0.19 and reseats 0.53 per 10 km. Crash-restart proven by accident: a 26 s PC sleep hung the page
+  (no disconnect) → CDP timeout 120 s → bootFailed → boot 2 driving ~5.5 min after wake. Folder on the PC:
+  perf-runs\autoplay-2026-12-12T08-01-42 (~45 MB; owner copies it to the Mac). Findings for the loop's logging audit: (1) on Windows
+  every perf.jsonl line has chrome/node null, so the per-poll process check does not run there and `solo` rests on the start check;
+  (2) the solo check does not count the owner's own Chrome (18 idle processes all night).
+- 2026-12-12 night: the Windows overnight folder is on the Mac (perf-runs/windows-2026-12-12/, git-ignored). It predates FEAT-393's
+  par recorder (no time/par) and FEAT-388's steering (default driver at pace 1.3). Against the Mac cycle-1 default run (new
+  steering, pace 0.4, 89 km): tightExit 0.62 → 0, trouble 0.77 → 0.11, tows 0.19 → 0, reseats 0.53 → 0.11 per 10 km, at 56 vs
+  45 km/h on different worlds — read as direction, not a measurement.

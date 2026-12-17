@@ -15,6 +15,19 @@
  * it never touches a ticket. The one other thing it writes is the lane
  * tracker's data folder, OUTSIDE the repo (INFRA-11, see DATA below). Vocabulary drift in the tracker is normalized here
  * (see CANON_*) and reported back through stats.drift rather than rewritten.
+ *
+ * What the ticket view does beyond listing (moved here from CLAUDE.md, 2026-12-17): it normalises the tracker's drifted `type`/`status` vocabulary for filtering and
+ * reports the offenders, but never edits a ticket. The frontmatter files stay the source of truth.
+ * It also **synthesises the story milestones as pseudo-tickets** (`SM-1`…`SM-5`, type `milestone`)
+ * by parsing the `## SM-N — …` sections of `.planning/story-mode/MILESTONES.md`, so a milestone
+ * cross-links with the tickets that cite it and its `Requires:` gate is shown up front. They have no
+ * severity, and their status is derived (shipped / active / planned), not declared.
+ * Its **Sounds** tab reads FEAT-120's body the same way: every sound effect grouped by source
+ * (synthesize / record / library / engine bake). ▶ plays the game's own `src/*-audio.js` code. Takes
+ * in `wip/audio/<slug>/` play inline, and dropping a file onto a card uploads it there.
+ * A ticket's **lane** (free lane / SM-N / SM-3's halves / engine & world) is likewise read from the ticket tables
+ * in MILESTONES.md; open features no table lists show under the **unplaced** chip. **MILESTONES.md
+ * stays the only place they are edited** — nothing is ever written back.
  */
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';

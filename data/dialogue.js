@@ -38,14 +38,14 @@ export const PAPER_ROUTE_INTRO = [
 export const RUN_INTRO = [
     {
         speaker: 'Uncle Larry', phone: true,
-        text: `Heyyo Billy, its your uncle Larry! Listen, I heard ol' <i>greasebeard</i> let you go. Just remember if you need a little cash `
+        text: `Heyyo Billy, it's your uncle Larry! Listen, I heard ol' <i>greasebeard</i> let you go. Just remember if you need a little cash `
             + `you can always sling a few papers on the route for me. If you prove you can deliver fast enough I can even expand the route.`,
     },
     {
         speaker: 'Uncle Larry', phone: true,
-        text: `Speaking of work, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make an new supply route. `
+        text: `Speaking of work, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name. Don't expect it to be easy if you join up with them, `
-            + `but it might be the best way to get connected back up with the outside world`,
+            + `but it might be the best way to get connected back up with the outside world.`,
     },
     {
         speaker: 'Uncle Larry', phone: true,
@@ -96,7 +96,7 @@ export const MOM_CALL = [
 /** DEC-326: Larry's call once the played tutorial's last paycheck is in hand — two cards, how to beat the game. A skip
  *  (which never meets Larry or hears Katie's call) gets RUN_INTRO's four instead. */
 export const LARRY_CALL = [
-    { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, its your uncle Larry! Take a look on the map and find yourself some work.` },
+    { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, it's your uncle Larry! Take a look on the map and find yourself some work.` },
     { speaker: 'Uncle Larry', phone: true, text: `And collect those good deeds, so you can join up with the expedition camp and start looking for a new supply route.` },
 ]
 
@@ -122,7 +122,9 @@ export const LARRY_PACK = [
     { speaker: 'Uncle Larry', text: `Tell ya what though, there's always work around here. Everybody needs something hauled somewhere.` },
     { speaker: 'Uncle Larry', text: `Open up your map and you'll see who's asking. Park at their place and they'll tell ya what the job is.` },
     { speaker: 'Uncle Larry', text: `It ain't all the same work, neither. Some loads just need to get there quick. Some are fragile and need to show up in one piece. Some are heavy freight. And some folks just want old junk knocked down.` },
-    { speaker: 'Uncle Larry', text: `What's that? You brought my old pack? Ah well, thanks kiddo. Say, I think it would be a great idea if you hang onto it. I think it could come in handy while you're out and about.` },
+    // FEAT-395 (DEC-713: "larry has to give us the pack, too. not just cash"): his gift, the bedroll named (DEC-322's "mentions
+    // bedroll, etc."); the sentence about it is an agent's.
+    { speaker: 'Uncle Larry', text: `What's that? You brought my old pack? Ah well, thanks kiddo. Say, I think it would be a great idea if you hang onto it. There's a bedroll rolled up in there and everything. I think it could come in handy while you're out and about.` },
 ]
 
 /**
@@ -190,10 +192,11 @@ export const TUT = {
     // stays on the line through the fill-up (`holds`), and her send-off (tut-snackcamp) hangs up.
     'tut-gas': [
         { speaker: 'Mom', phone: true, text: `Hey, is everything alright? I almost forgot, when I looked over the truck last night I noticed it was plumb outta gas.` },
-        { speaker: 'Mom', phone: true, holds: true, text: `You're right there, honey. Back out of that spot, pull up at a pump and fill her up. You can check how much is in the tank on the fuel gauge on the dashboard.` },
+        // DEC-719: three dollars of gas, the same for every player (the owner's words, but "fill her up" → the $3).
+        { speaker: 'Mom', phone: true, holds: true, text: `You're right there, honey. Back out of that spot, pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
     ],
     // FEAT-184 (DEC-151): the handbrake held at the station's pump while money is left. PLACEHOLDER words.
-    'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; fill it right up. Every last dollar: you won't get far on fumes.` }],
+    'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; put the whole three dollars in. You won't get far on fumes.` }],   // DEC-719
     // FEAT-184 stage 4, the worst day: the flat halfway home, the screen it shows on, the spare that's flat too, the tow,
     // and the shop it lands at (main.js _eveningBeats, _pickSpare, _toggleRecovery, _updateParkTriggers).
     // FEAT-288 P3a (DEC-422: "force them out of the diagnostics menu and into the inventory, force them to select the correct
@@ -275,7 +278,22 @@ export const TUT = {
     // door — then the pick-up lesson. The hand-over is the owner's words (tidied only in capitals and punctuation); "a
     // couple bucks" is the peanuts' price plus the gas money she does not mention (DEC-306). The pick-up lesson is a
     // PLACEHOLDER; its keys are the game's (D-pad ↓ / G).
-    'tut-handover': [{ speaker: 'Mom', text: `Take this pack over to your uncle. He left it behind. Also, here's a couple bucks for food.` }],
+    // FEAT-395 (DEC-713): the errand is her job now, and she dangles the reward (the owner's words, in full sentences; DEC-714).
+    'tut-handover': [{ speaker: 'Mom', text: `Your uncle Larry left his pack here. I'll give you some spending money if you take it over to him. Also, here's a couple bucks for food.` }],
+    // FEAT-395 part 1 (DEC-713, DEC-705): her job's card is up (main.js _openTutJob) — the clock and the rank (the owner's
+    // words), then take it; only accept acts (DEC-443), and a decline just opens it again.
+    'tut-joboffer': [{ speaker: 'Mom', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
+        text: `If you want to maximize your reward, watch the clock. The rank shows you what kind of tip you'll get. `
+        + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
+    // …taken: dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
+    // (gamepad.js: J twice parked, or the B list's last row), and dropping is locked in the tutorial (src/tut-gate.js).
+    'tut-abandon': [{ speaker: 'Mom', text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
+        + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job.</span>` }],
+    // …and on the road, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
+    'tut-details': [{ speaker: 'Mom', until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
+        text: `Forget where you're going? <span class="kc-kb">Press <span class="dlg-key">N</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and pick job details</span> to see the job again.` }],
+    // The morning after, at hers: she gives the difference up to the starting money (DEC-713), when there is one. [DEFAULT] words.
+    'tut-topup': [{ speaker: 'Mom', text: `And here's a little extra spending money, honey, so you've got something to start out with.` }],
     'tut-pickup': [{ speaker: 'Mom', until: 'pickup', allow: [], hi: ['#poi-prompt'], quest: 'pack', text: `<span class="dlg-key">Park</span> next to it and `
         + `<span class="kc-kb">press <span class="dlg-key">G</span></span><span class="kc-pad">press <span class="dlg-key">D-pad ↓</span></span> `
         + `to load anything loose nearby. Then run it over to Larry's.` }],
@@ -288,8 +306,9 @@ export const TUT = {
     // the line through the hunt (`holds`) and the vibe cards hang up. The vibe cards are PLACEHOLDER words.
     'tut-ranch': [
         { speaker: KATIE, phone: true, text: `Oh, you're already there? I'm just a couple minutes out. Go ahead and find a good spot. I'll just pull over where I see your truck.` },
+        // FEAT-395 (DEC-713): the owner's line; the pad learns the B list, the keyboard its hotkey.
         { speaker: KATIE, phone: true, holds: true, until: 'campmenu', allow: ['camp'], hi: ['#hud-b-hint', '#camp-icon'], text: `<span class="kc-kb">Press <span class="dlg-key">Z</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and select the camping menu</span> `
-            + `to look for a campsite. Then drive slowly down the road to find the best site nearby. Anything flat enough will do!` },
+            + `to look for a campsite. Then drive slowly down the road and look for the best site. Anything flat enough will do!` },
     ],
     'tut-vibe': [
         { speaker: KATIE, phone: true, answered: true, text: `See that bar? That's the vibe. The yellow is how flat it is &mdash; that counts the most, you don't want to roll out of the tent.` },

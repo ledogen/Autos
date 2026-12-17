@@ -381,6 +381,7 @@ export const REWARDS = [
     { id: 'tireStandard', name: 'Tire',      kind: 'part',       gates: ['C', 'B', 'A'], cat: 'tires' },
     { id: 'tireSport',  name: 'Sport tire',  kind: 'part',       gates: ['A', 'S'], cat: 'tires' },
     { id: 'tireOffroad', name: 'All-terrain tire', kind: 'part', gates: ['A', 'S'], cat: 'tires' },
+    { id: 'tireLT',      name: 'Load-range E tire', kind: 'part', gates: ['A', 'S'], cat: 'tires' },   // FEAT-401 / DEC-725: a reward at A and S like the all-terrain
     { id: 'wheelSteel', name: 'Steel wheel', kind: 'part',       gates: ['B', 'A'], cat: 'tires' },
     { id: 'liftKit',    name: 'Lift kit',    kind: 'part',       gates: ['B', 'A'], cat: 'suspension' },
     // FEAT-331 [DEFAULT]: the lift kit's gates (DEC-518: a package with it), in the springs-and-shocks pool (DEC-476).

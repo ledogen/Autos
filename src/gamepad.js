@@ -114,7 +114,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 // mouseLive (FEAT-255): false from any pad button / stick input until the mouse actually MOVES (or a real key is
 // pressed). While false, hover is ignored — menu-nav.js's pointer highlight, map2d.js's list rows and its mouse cursor —
 // so a mouse left resting on the UI cannot hold a highlight or the map's center while the pad drives.
-export const pad = { active: false, present: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
+export const pad = { filming: null, active: false, present: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
   abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
@@ -301,7 +301,7 @@ function poll () {
   const L = LAYOUT_KEYS[PAD_PARAMS.padLayout] ?? LAYOUT_KEYS.Professor
   const menuBtn = roleBtn(1), rbMenu = menuBtn === RB   // DEC-431: the side menu's button; RB's drive role is the menu
   const rbKey = L.drive[RB]   // RB's drive key: Space (Professor), E (do not be late), none (Ventura Highway: the menu)
-  let keys = menu ? MENU_KEYS
+  let keys = pad.filming ? [] : menu ? MENU_KEYS   // FEAT-399: filming mode (src/film-cam.js) reads A / B / the sticks itself; no button is a drive or menu key
     : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_MAP_KEYS : map ? CARD_MAP_KEYS : L.card)
     : map ? MAP_KEYS : L.drive
   const drive = keys === L.drive
@@ -356,6 +356,7 @@ function poll () {
   // The sticks and triggers are a holding menu's; on the map only the left stick is (its pan), never the pedals.
   if (menuHolds) thr = brk = steer = 0
   else if (map) steer = 0
+  if (pad.filming === 'fly') thr = brk = steer = 0   // FEAT-399: the free-fly rig owns both sticks and the triggers
   pad.throttle = thr
   pad.brake = ltPump ? 0 : brk
   if ((ltPump && brk > 0.2) !== ltF) { ltF = !ltF; sendKey(ltF ? 'keydown' : 'keyup', 'f'); if (ltF) pad.active = true }
