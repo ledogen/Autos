@@ -165,10 +165,10 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
 
 ## Current state (2026-12-17 ~03:30; REWRITE this block, never append)
 
-**Budget (owner 12-17 01:00):** 18 % of the week for ~23 h. Spent so far ≈ 900k subagent tokens (4 Opus + 1 Sonnet). Spawn only
+**Budget (owner 12-17 01:00):** 18 % of the week for ~23 h. Spent so far ≈ 1.25M subagent tokens (4 Opus + 3 Sonnet). Spawn only
 when an owner answer opens work; Sonnet for text/UI.
 
-**Waiting on the owner (cards):** feat414-arrow-look (flat vs wind; sheet PWydT8XrnwbTUwJsGeG3Yj) · perf59-far-forest-look (sheet
+**Waiting on the owner (cards):** feat406-objective-words · feat406-uturn-arrow · feat407-new-game-words · bug334-docked-amount · feat414-arrow-look (flat vs wind; sheet PWydT8XrnwbTUwJsGeG3Yj) · perf59-far-forest-look (sheet
 PgNNezGD1aoFJL1LVnUoKc) · feat397-listen-4 · feat398-squeal-listen-4 · feat402-lighting-dive · feat400-prices-period · plus the older
 feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, givers-lines.
 
@@ -182,11 +182,11 @@ feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, giver
 - PERF-59 (A + stripe + F) land/perf-59-far-draw: after the look card -> PERF-40 bench (quiet machine) -> land. Then option B.
 - FEAT-416 capture fix 6df9b9a5 on land/feat-390-autoplay (1440x900 viewport, 960 px frames): verify on the next capture.
 
-**Landed today:** 83faae8f BUG-334/335 + FEAT-407 contrast (smoke PASS) · f7af5cf4 FEAT-388 box (smoke PASS) · 35feb494 BUG-332 typos (DEC-739) · c3818e28 FEAT-402 dive · 635014ac tickets FEAT-403..419, BUG-334/335, QUAL-42,
+**Landed today:** 587c00aa FEAT-406 objective block (smoke + pad PASS; smoke checks loosened to place/task) · 83faae8f BUG-334/335 + FEAT-407 contrast (smoke PASS) · f7af5cf4 FEAT-388 box (smoke PASS) · 35feb494 BUG-332 typos (DEC-739) · c3818e28 FEAT-402 dive · 635014ac tickets FEAT-403..419, BUG-334/335, QUAL-42,
 DEC-740..748 · 18651e25 FEAT-407 camp-card labels (unsmoked).
 
-**Free-lane backlog from today's tickets** (Sonnet): FEAT-407 rest, FEAT-406 objective block, FEAT-405 card text, BUG-334 deed +1.5,
-BUG-335 expiry clock, FEAT-409 needs arrows. Opus: FEAT-418 nature look, FEAT-419 night look, FEAT-411 shop dyno.
+**Free-lane backlog from today's tickets** (Sonnet): FEAT-405 card text, FEAT-409 needs arrows, FEAT-410 camp/sleep/crash feedback.
+PC run 4d297314 reached the tutorial end (FEAT-400 Log); review held: captured at the old 960x600 viewport. Opus: FEAT-418 nature look, FEAT-419 night look, FEAT-411 shop dyno.
 
 **Other unmerged branches:** land/feat-390-autoplay (62) · land/feat-379-rock-slide (1, card) · land/asset-96-rotten-bag (5) ·
 land/feat180-next (18) · perf/57-alloc (1) · land/w1-recovery-grade (1). Open inbox questions: yisu, uran.
