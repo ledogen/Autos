@@ -4,8 +4,8 @@
 <!-- Dive for FEAT-402 (DEC-736, bounded by DEC-729 and DEC-733): a paper study of the lighting features the owner
      misses. Built from main @ e59c5afb, the three r184 source in node_modules, the measured numbers already in the repo
      (DEC-300, BUG-175, the FEAT-224 SSAO card, the PERF-59 dive) and two pure-node probes run for this page
-     (test/feat402-sky-fill.mjs, test/feat402-glb-materials.mjs). The browser probe test/feat402-light-probe.mjs is
-     written and not yet run; its numbers replace the cells marked "(probe)". Every number is labelled
+     (test/feat402-sky-fill.mjs, test/feat402-glb-materials.mjs). The browser probe test/feat402-light-probe.mjs ran
+     on 2026-12-17 (seeds 2654449719 and 1172941705, Normal and High, wip/feat-402/probe.log); its numbers are marked "(probe)". Every number is labelled
      measured, read (from source), external (a web source) or estimate. Public repo: design questions only.
      Rules for the prose: CLAUDE.md, Communicating with the owner. -->
 <h1>FEAT-402: more lights, reflections, ambient occlusion: brick by brick, or one big switch?</h1>
@@ -24,7 +24,7 @@ lacks WebGPU. It also does not make any effect cheaper on this GPU (section 6).<
   </ul>
   These are the "reflections driven by an image field" you described. The image is our own sky.</li>
 <li><b>Many point lights are possible</b>, but not the way the first answer put it. A fixed pool inside three's own
-lighting pays for every slot on every pixel, about +3 to +4 % per light (measured, one light). Our own pool, with a
+lighting pays for every slot on every pixel, about +3 to +4 % per light (measured, one light; the probe's eight lights cost +26 to +33 %). Our own pool, with a
 live count and a range test, pays only for the lights near what is drawn (section 3).</li>
 <li><b>Ambient occlusion is already priced.</b> You dropped it in November (DEC-516) after the screen-space version
 measured +16 % GPU on High, which took 60 fps to 49. The part of its look you liked, the soft shadow under the
@@ -87,8 +87,8 @@ drawn by the sky shader and is not in the table.</p>
 <p><b>The cheap way to do it: a light probe.</b> A light probe stores the light arriving from every direction as 9
 colour numbers (L2 spherical harmonics: a smooth function on a sphere, the 3-D version of keeping the first few terms
 of a Fourier series). The GPU turns them into the fill for any facing with about 9 multiply-adds per pixel. That is
-about what the hemisphere light costs now, so swapping one for the other is about 0 % (estimate; the probe run
-measures it).</p>
+about what the hemisphere light costs now, so swapping one for the other is about +3 % GPU (probe: +3.0 % Normal, +3.2 % High, at the vista view; the near
+view's numbers are polluted by the recompile below). Fitting the probe in the browser took 0.3 to 0.4 ms (probe).</p>
 <ul>
 <li>It works on <b>every material we use</b>, the Lambert props and the Phong terrain too.</li>
 <li>The 9 numbers come from the sky table on the CPU, the same table that sets the hemisphere's two colours now.
@@ -134,8 +134,10 @@ environment map renders nearly black apart from the sun's highlight, which is pr
 map, chrome and bare steel could be metal and read as metal. That is a style call, and it can wait until you have seen
 the look sheet.</p>
 <p><b>Cost.</b> Only the Standard materials sample the map: models, water, the truck. The terrain and the Lambert props,
-most of the screen, never read it. Estimate: +1 to +3 % GPU on Normal, more when a building fills the screen (probe).
-The pre-blur runs on a look change, not per frame (estimate 1 to 3 ms of GPU each time; the probe measures it).</p>
+most of the screen, never read it. Probe: +4.1 % GPU on Normal and on High with the map on the Standard materials only, +4.8 to +6.1 % with it on every
+material. The pre-blur runs on a look change, not per frame: 0.1 to 0.2 ms of GPU each time (probe).</p>
+<p><b>Measured hitch.</b> Switching any of these on mid-session recompiled the shaders and froze one frame for 150 to
+2283 ms (probe, near view). That is why every brick here has to be in the program set from load, never toggled live.</p>
 <p><b>The traps, both handled by the design.</b></p>
 <ul>
 <li>Three r184 also feeds a scene-wide environment map to Lambert and Phong, as fill (read, WebGLPrograms.js). Set
