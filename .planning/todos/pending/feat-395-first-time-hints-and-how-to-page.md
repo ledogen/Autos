@@ -31,6 +31,7 @@ becomes relevant. (3) The pause menu gets a "how to" page listing the hints seen
 3. **"How to" page** in the pause menu: every hint seen, and the controls chart now in settings.
 
 ## Tracker
+- [ ] Loading-screen hints replace the developer loading note ("the whole region is routed once, up front..."): delete the note, show hints from the same table (DEC-746). Also first-time hints and handbook entries for: the hunger/energy rate arrows and "Camp Vibe" (FEAT-409). Owner 2026-12-17: "We will want to replace it with loading screen hints. This is another source where players can learn about the game mechanics that aren't explained super well or only once."
 - [~] tutorial job lesson: mom's forced, no-fail job to Larry's, paid by rank, her top-up the morning after (DEC-713); built, browser walk unrun
 - [x] hint table + trigger hooks (5 of the list) + per-player seen/used store + settings switch and reset
 - [x] "how to" page in the pause menu
