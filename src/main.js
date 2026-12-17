@@ -8341,6 +8341,8 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
 }
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
+/** FEAT-406: the objective's two lines — "[distance] - [place]", then the task in its own (dim, lighter) style. */
+const _objectiveHtml = (dist, place, task) => `${_esc(dist)} - ${_esc(place)}<br><span class="mh-task">${_esc(task)}</span>`
 function _renderMissionUI () {
   const panel = document.getElementById('mission-panel')
   if (panel) { delete panel.dataset.result; delete panel.dataset.trouble }   // BUG-109: set again below while it shows a result (FEAT-342: and a red-band card)
@@ -8455,7 +8457,9 @@ function _renderMissionUI () {
       // FEAT-320 (owner 11-21): until the truck reaches the line (_updateSite's `arrived`), the road distance to its nearer
       // end, in his words — whichever way the truck comes in. Then the running total.
       const toLine = site && _site?.mission === m.mission ? _siteApproachM() : null
-      hudText.textContent = beat ?? (toLine != null ? `${km(toLine)} to the old sign line` : site ? `${site.smashed} / ${site.of} smashed` : toGo())
+      // FEAT-406 (owner 2026-12-17): "drive to the old drums until you're near them, then the quantities" — two lines, like every objective.
+      if (!beat && site) { _hudHtml(hudText, toLine != null ? _objectiveHtml(km(toLine), 'the old drums', 'drive there') : `${site.smashed} / ${site.of} <span class="mh-task">smashed</span>`); break }
+      hudText.textContent = beat ?? toGo()
         + (!m.mission?.legs ? '' : m.mission.fetch ? (m.leg === 0 ? '   · to pickup' : `   · back to ${_fetchHomeLabel(m.mission)}`)
           : ` · stop ${m.leg + 1} of ${m.mission.legs.length}: ${_legLabel(m.mission, m.curLeg())}`)   // FEAT-89; FEAT-291: the stop the GPS leads to
         + _dueSuffix()
@@ -8563,12 +8567,12 @@ function _renderMissionUI () {
         else if (q) {
           const left = km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z))
           const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
-          // DEC-570: the distance, then a verb phrase for the stop (tutorial only; jobs keep their card rows). The verbs are an
-          // agent's wording (the owner edits them here): only 'Drive to' and 'Camp at' / 'Pump gas' were his examples.
-          const todo = { joint: `Collect your last paycheck at ${place}`, mom: `Drive to ${place}`, pack: `Pick up the pack at ${place}`, offer: `Park at ${place} for the job`, larry: `Take the pack to ${place}`,
-            snack: `Buy peanuts at ${place}`, pump: `Pump gas at ${place}`, camp: `Camp at ${place}`, home: `Drive home to ${place}` }[_dayStop()] ?? `Drive to ${place}`
-          hudText.textContent = _tutRanchPin() ? `${left} Drive out to the old McGill ranch`   // DEC-345's guiding place
-            : `${left} ${todo}`
+          // FEAT-406 (owner 2026-12-17): [distance] - [place] on line 1, the task in its own style on line 2, always two lines
+          // (supersedes DEC-570's one-line "1.5 mi Drive to Mom's"). The task words are an agent's (the owner edits them here).
+          const task = { joint: 'collect your last paycheck', mom: 'drive there', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
+            snack: 'buy peanuts', pump: 'pump gas', camp: 'camp for the night', home: 'drive home' }[_dayStop()] ?? 'drive there'
+          _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch', 'drive out')   // DEC-345's guiding place
+            : _objectiveHtml(left, place, task))
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
@@ -8577,7 +8581,7 @@ function _renderMissionUI () {
         // BUG-205 (owner 11-17): along the line the GPS shows (its re-plan when the truck strays), DEC-270's rule; it was
         // crow-flies, so on a winding road it read short and grew while the line was driven correctly.
         const vp = vehicleState.position, line = _tutLine(_waypoint.route)
-        hudText.textContent = `${km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(_waypoint.x - vp.x, _waypoint.z - vp.z))} to the waypoint`
+        _hudHtml(hudText, _objectiveHtml(km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(_waypoint.x - vp.x, _waypoint.z - vp.z)), 'your waypoint', 'drive there'))
       }
       break
   }
