@@ -8468,7 +8468,7 @@ function _renderMissionUI () {
       if (r.expired) {   // FEAT-113: signed off past the deadline — no letter, no pay
         // DEC-403: a board demolition job keeps its shares (a requisition line's pay nothing: plain "no pay").
         const site = m.mission?.targets && !m.mission.line ? _siteCount(m.mission) : null
-        body.innerHTML = _expiredCard(r.dueH, site, r.payout ?? 0)
+        body.innerHTML = _expiredCard(r.dueH, site, r.payout ?? 0, r.cleanupH)
         panel.dataset.trouble = ''   // FEAT-342 (DEC-560): a failed or expired card wears the red band (an abandoned one stays olive)
         btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', false)
         btn('mp-regen', false); btn('mp-prev', false); btn('mp-next', false)
@@ -8681,7 +8681,7 @@ function _renderPaperUI () {
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
       if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
-      if (r.expired) { body.innerHTML = _expiredCard(r.dueH); break }   // FEAT-113: no letter, no pay
+      if (r.expired) { body.innerHTML = _expiredCard(r.dueH, null, 0, r.cleanupH); break }   // FEAT-113: no letter, no pay
       if (r.outOfPapers) {   // FEAT-141: short of N with the truck empty — settled like a passed deadline
         body.innerHTML = `<span class="mp-big mp-bad">out of papers</span>`
           + `<br><b>${r.delivered}</b> of <b>${r.customers}</b> delivered &nbsp;<span class="mp-dim">&middot; no fare &mdash; the accuracy money you banked is yours</span>`
@@ -10447,9 +10447,13 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   if (!vehicleState.parked) return
   if (_expiredJob()) {   // FEAT-113: one click — an acknowledgement, not a choice
     _disarmJobCancel()
-    if (_strappedJob()) daySystem.advanceMinutes(CLEANUP_H * 60)
+    const cleanupH = _strappedJob() ? CLEANUP_H : 0
+    if (cleanupH) daySystem.advanceMinutes(cleanupH * 60)
     // No abandon(): the board already locked the slot at the deadline itself.
-    if (paperRouteSystem.isCarrying()) paperRouteSystem.expire(); else missionSystem.expire()
+    const paper = paperRouteSystem.isCarrying()
+    if (paper) paperRouteSystem.expire(); else missionSystem.expire()
+    const res = paper ? paperRouteSystem.result : missionSystem.result
+    if (res?.expired) res.cleanupH = cleanupH   // BUG-335: the card names the hour the clock just spent
     return
   }
   if (!_jobCancelArm) {
