@@ -182,7 +182,7 @@ feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, giver
 - PERF-59 (A + stripe + F) land/perf-59-far-draw: after the look card -> PERF-40 bench (quiet machine) -> land. Then option B.
 - FEAT-416 capture fix 6df9b9a5 on land/feat-390-autoplay (1440x900 viewport, 960 px frames): verify on the next capture.
 
-**Landed today:** 35feb494 BUG-332 typos (DEC-739) · c3818e28 FEAT-402 dive · 635014ac tickets FEAT-403..419, BUG-334/335, QUAL-42,
+**Landed today:** 83faae8f BUG-334/335 + FEAT-407 contrast (smoke PASS) · f7af5cf4 FEAT-388 box (smoke PASS) · 35feb494 BUG-332 typos (DEC-739) · c3818e28 FEAT-402 dive · 635014ac tickets FEAT-403..419, BUG-334/335, QUAL-42,
 DEC-740..748 · 18651e25 FEAT-407 camp-card labels (unsmoked).
 
 **Free-lane backlog from today's tickets** (Sonnet): FEAT-407 rest, FEAT-406 objective block, FEAT-405 card text, BUG-334 deed +1.5,
