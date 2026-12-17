@@ -1,6 +1,6 @@
 ---
 name: playtest-review
-description: Close an autoplay session with the blind playtest review (DEC-728, FEAT-400). Only for a session whose tutorial reached its end on its own. Give it the package path (wip/playtest/<stamp>/). Spawns four blind reader agents and one synthesis agent, publishes the result, files the findings. Use when an autoplay --playtest capture has landed, or the owner says "review the playtest".
+description: Close an autoplay session with the blind playtest review (DEC-728, FEAT-400). Only for a session whose tutorial reached its end on its own. Give it the package path (wip/playtest/<stamp>/). Spawns two blind reader agents (sim fan, survival-sandbox fan; DEC-731) and one synthesis agent, publishes the result, files the findings. Use when an autoplay --playtest capture has landed, or the owner says "review the playtest".
 ---
 
 # Playtest review (DEC-728)
@@ -14,9 +14,9 @@ previous run's `SYNTHESIS.md` (the last one is `wip/feat-400/SYNTHESIS.md`). Run
 1. **Prep** (copies only the persona-visible part to an isolated scratch folder, renders the prompts):
    `node tools/playtest-review-prep.mjs <package> [--previous=<older SYNTHESIS.md>]`
    It prints one JSON line: `{scratch, pkg, prompts: {blank, racing-fan, sim, open-world, synthesis}, out}`.
-2. **Readers**: in ONE message spawn four agents (Agent tool, `model: opus` per DEC-730 — never fable, `run_in_background: true`), one per
+2. **Readers**: in ONE message spawn the reader agents (two: sim, sandbox) (Agent tool, `model: opus` per DEC-730 — never fable, `run_in_background: true`), one per
    `prompts.<id>` file. The prompt is "Read <that file> and do exactly what it says." Do not add context about the game. Each writes its report into `<pkg>/reports/`.
-3. **Wait** until all four report back, then `node tools/playtest-review-prep.mjs <package> --collect=<scratch>` (copies the reports into `<package>/reports/`).
+3. **Wait** until both report back, then `node tools/playtest-review-prep.mjs <package> --collect=<scratch>` (copies the reports into `<package>/reports/`).
    A reader that failed: rerun that one only.
 4. **Synthesis**: spawn one agent (`model: opus`, DEC-730) with "Read <prompts.synthesis> and do exactly what it says." It writes `<package>/SYNTHESIS.md`.
 5. **Publish** the synthesis as a page (Artifact tool, quickstart intent `other`). Run 1 is https://claude.ai/artifact/K8oM3cstgrW6PVFa1m8h9F; for a later run

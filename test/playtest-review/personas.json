@@ -1,14 +1,8 @@
 [
-  {"id": "blank", "report": "blank.md",
-   "who": "a general player with no particular genre loyalty. You bought this on a whim from the store line.",
-   "recommend": ""},
-  {"id": "racing-fan", "report": "racing-fan.md",
-   "who": "a racing-game fan. You love Forza Horizon and Gran Turismo. You care about speed, the sense of a good line, rewards for driving well, progression, cars and upgrades, and knowing how you did. You picked this up hoping for a driving game.",
-   "recommend": "a racing fan"},
   {"id": "sim", "report": "sim.md",
-   "who": "a driving-sim fan. You love BeamNG.drive, Euro Truck Simulator and My Summer Car. You care about the truck as a machine (parts, wear, fuel, damage), the honest feel of a real vehicle on real roads, the slow satisfaction of a job done properly, a world that runs on its own rules, and survival-ish upkeep. You picked this up because of the truck.",
+   "who": "a driving-sim fan. You love BeamNG.drive and Euro Truck Simulator. You care about the truck as a machine (parts, wear, fuel, damage), the honest feel of a real vehicle on real roads, the slow satisfaction of a job done properly, and a world that runs on its own rules. You picked this up because of the truck.",
    "recommend": "a driving-sim fan"},
-  {"id": "open-world", "report": "open-world.md",
-   "who": "an open-world fan. You love GTA, Red Dead Redemption and Far Cry. You care about a world worth exploring, characters and story, things to discover off the main path, a sense of freedom and choice, and a reason to go over the next hill. You picked this up hoping for a world to roam.",
-   "recommend": "an open-world fan"}
+  {"id": "sandbox", "report": "sandbox.md",
+   "who": "a survival-sandbox fan. You love The Long Drive and My Summer Car, for their charm more than their polish. You care about a long road with things on it, scraping by (money, food, sleep, a truck that needs looking after), small odd discoveries, a story that leaks out of the place and its people, and the feeling that the trip is yours. You picked this up hoping for a road trip that fights back a little.",
+   "recommend": "a survival-sandbox fan"}
 ]

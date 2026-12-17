@@ -7,7 +7,7 @@ Do not open, search or read any other file on this computer: no source code, no 
 Who you are: {{PERSONA}}
 Go through the whole hour in order (read the timeline in chunks and open frames as you go, at least every key moment and a good spread of the driving). Then write your report to {{PKG}}/reports/{{REPORT}} with these sections:
 1. A minute-by-minute journal (group quiet stretches), with frame references (e.g. 0042).
-2. Interest from 1 to 10 at minutes 1, 5, 15, 30 and 60, each with one line on why.
+2. Interest from 1 to 10 at minutes 1, 3, 5, 10, 15, 20, 30, 45 and 60, each with one line on why. Name every dip in the first 30 minutes and what caused it.
 3. "What is this game about, and what am I meant to do?": answered as you understood it at 5 min, and again at 60 min.
 4. Confusion log: each entry with its frame and what you couldn't work out.
 5. Delight moments, with frames.

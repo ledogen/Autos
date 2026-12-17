@@ -2,7 +2,7 @@
 //
 //   node tools/playtest-review-prep.mjs <package> [--scratch=<dir>] [--previous=<older SYNTHESIS.md>]
 //       copies the persona-visible part of the package (frames/, timeline.jsonl, store.md) into <scratch>/pkg, makes
-//       <scratch>/pkg/reports/, renders the prompts into <scratch>/prompts/<id>.md (blank, racing-fan, sim, open-world,
+//       <scratch>/pkg/reports/, renders the prompts into <scratch>/prompts/<id>.md (sim, sandbox,
 //       synthesis) and prints one JSON line: { scratch, pkg, prompts: {id: path}, out }. The synthesis writes <package>/SYNTHESIS.md.
 //   node tools/playtest-review-prep.mjs <package> --collect=<scratch>
 //       copies <scratch>/pkg/reports/*.md back into <package>/reports/ (after the readers are done).
@@ -38,7 +38,7 @@ export function prep(pkgIn, { scratch, previous } = {}) {
     PKG: pkg, WITHHELD: join(src, '_withheld', 'autoplay'), OUT: out,
     REPORTS: personas.map(p => join(pkg, 'reports', p.report)).join(', '),
     PREVIOUS: prev ? `- The previous run's synthesis: ${prev}` : '',
-    COMPARE: prev ? "13. Compared with the previous run's synthesis: what got fixed, what is new, what got worse." : '',
+    COMPARE: prev ? "11. Compared with the previous run's synthesis: what got fixed, what is new, what got worse." : '',
   }))
   return { scratch, pkg, prompts, out }
 }
@@ -57,12 +57,12 @@ function check() {
   const r = prep(pk, { scratch: join(d, 's'), previous: join(d, 'old.md') })
   const ok = (c, m) => { if (!c) { console.error('FAIL ' + m); process.exit(1) } }
   ok(existsSync(join(r.pkg, 'frames', '0001.jpg')) && !existsSync(join(r.pkg, '_withheld')), 'copy leaks or misses')
-  ok(Object.keys(r.prompts).length === 5, 'five prompts')
+  ok(Object.keys(r.prompts).length === 3, 'three prompts: two readers + the synthesis (DEC-731)')
   const all = Object.values(r.prompts).map(p => readFileSync(p, 'utf8'))
   ok(all.every(t => !/\{\{/.test(t)), 'unfilled placeholder')
-  ok(!all.slice(0, 4).some(t => t.includes('_withheld')), 'a reader prompt names _withheld')
-  ok(!readFileSync(r.prompts.blank, 'utf8').includes('10. One paragraph') && readFileSync(r.prompts.sim, 'utf8').includes('10. One paragraph'), 'section 10')
-  ok(readFileSync(r.prompts.synthesis, 'utf8').includes('13. Compared'), 'compare')
+  ok(!Object.entries(r.prompts).filter(([k]) => k !== 'synthesis').some(([, p]) => readFileSync(p, 'utf8').includes('_withheld')), 'a reader prompt names _withheld')
+  ok(readFileSync(r.prompts.sandbox, 'utf8').includes('10. One paragraph') && readFileSync(r.prompts.sim, 'utf8').includes('10. One paragraph'), 'section 10')
+  ok(readFileSync(r.prompts.synthesis, 'utf8').includes('11. Compared'), 'compare')
   writeFileSync(join(r.pkg, 'reports', 'sim.md'), 'r'); collect(pk, r.scratch)
   ok(existsSync(join(pk, 'reports', 'sim.md')), 'collect')
   rmSync(d, { recursive: true, force: true }); console.log('playtest-review-prep self-check PASS')
