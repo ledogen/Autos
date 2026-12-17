@@ -8104,7 +8104,6 @@ function _renderCampUI () {
   show('cp-shop', st.exped && st.mode === 'moms')
   show('cp-cook-groceries', st.mode === 'camp' && _kitAtCamp() && inventorySystem.list().some(r => r.id === 'groceries'))   // FEAT-230 slice 3: only with the cooking kit deployed
   show('cp-map',    isHome)
-  show('cp-spirits', st.mode === 'camp')
   show('cp-prep-go', st.mode === 'prep' && takeSkipH(daySystem.hour(), _bossStartH()) !== null)   // DEC-529: shown at any hour, taken only in the window
   show('cp-prep-back', st.mode === 'prep')
   show('cp-sleep-go',   isSleep)
@@ -8117,7 +8116,7 @@ function _renderCampUI () {
   // DEC-465: Ventura Highway's RB is silent on a card; its pad half is B (back).
   const back = 'B'   // BUG-316: B on every layout; RB is silent on a card
   html('cp-break', st.moms || st.truck ? `${keycap('Space', back)}leave` : 'break camp')
-  html('cp-cancel', `${keycap('Space', back)}abandon`)
+  html('cp-cancel', `${keycap('Space', back)}break camp`)   // DEC-747
   html('cp-sleep-back', `${keycap('Space', back)}back`)
   html('cp-prep-back', `${keycap('Space', back)}${PREP_TEXT.back}`)
   set('cp-prep-go', PREP_TEXT.go)
