@@ -1,6 +1,6 @@
 ---
 id: DEC-732
-status: standing
+status: superseded
 decided: 2026-12-16
 area: perf
 governs: PERF-59, src/terrain-far.js, src/terrain.js, src/props/prop-impostor.js, src/props/prop-system.js, src/props/prop-scatter.js, sky.js, far terrain, far forest, billboards, impostors, view distance, fog
