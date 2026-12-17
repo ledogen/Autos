@@ -163,29 +163,31 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-17 01:30; REWRITE this block, never append: the 11-24..12-14 blocks were pruned 12-17, git has them)
+## Current state (2026-12-17 01:40; REWRITE this block, never append: the 11-24..12-14 blocks were pruned 12-17, git has them)
 
-**Live work**
-- PERF-59 far forest (DEC-732/733/734): land/perf-59-far-draw, CarGame-content :3774 (owner looks there). Gates 85/85 green, smoke PASS,
-  shots wip/perf-59/shots-f/. The first cost A/B (wip/perf-59/view-cost-f.log) was too noisy (main's own baseline swung ±16 %). A 4-rep
-  rerun is queued after the FEAT-402 probe → wip/perf-59/view-cost-f4.log. Then: set the reaches per DEC-733 (High ≤ +5 % on the Air,
-  Normal nearer Low than High), the owner's look, a PERF-40 bench, land. After F: B → C → D (DEC-734).
-- FEAT-402 lighting study (DEC-736): dive .planning/dives/FEAT-402-lighting.html on land/feat-402-lighting (CarGame-l402). Its browser
-  probe is running → wip/feat-402/. Next: a fresh agent folds the probe numbers into the dive, lands the branch, then an owed card.
-- INFRA-01 PC gate queue (DEC-735): tools/pc-test.sh + tools/pc-test-runner.mjs on main. The PC session ("Autodrive /rc setup on
-  Windows") HOLDS the setup until the owner confirms there; recommended (a): the queued 4d297314 autoplay run first, then the task.
-  The first bundle (main@966719cc) is already in the PC's Taildrop inbox.
-- BUG-333 billboards lit unlike 3D trees: filed, unplaced; FEAT-402 says it rides with the SH-probe change.
+**Budget (owner 12-17 01:00):** 18 % of the week left for ~23 h. Pace: two agents at a time, Sonnet for bookkeeping/UI/text,
+Opus only for physics/world/shaders. The owner said "a good queue to burn through tonight".
 
-**Branches with unmerged work** (from `bash tools/lanes.sh`): land/feat-390-autoplay (61) · land/feat-398-squeal (9, card) ·
-land/feat-397-distortion (1, card) · land/feat-379-rock-slide (1, card) · land/asset-96-rotten-bag (5) · land/feat180-next (18) ·
-perf/57-alloc (1) · land/w1-recovery-grade (1). CarGame-run-shape has 17 UNCOMMITTED files: commit them on its branch, never discard.
-About 25 worktrees are fully merged: a cleanup candidate (copy wip/ out first).
+**Running agents**
+- f388k (Opus) FEAT-388 auto box: demand-based shifts, WOT kickdown to 1st, converter lock-up (owner card feat388-auto-box,
+  answered + filed). CarGame-land-feat-388-box, land/feat-388-box, :3887.
+- t1217 (Sonnet) tickets + DEC records from the submitted FEAT-400 playtest dive AND the artpass-5k picks. CarGame-land-tickets-1217,
+  land/tickets-1217. When it reports: merge, `touch dives/FEAT-400-playtest-game-findings.taken`, move owed playtest-game-findings +
+  artpass-5k pairs to answered/, then dispatch builds from its ticket list.
+- Background (mine): PERF-59 4-rep view-cost rerun -> wip/perf-59/view-cost-f4b.log (the first f4 died on a CDP timeout).
 
-**Owed cards open:** artpass-5k · bug332-larry-typos · feat120-clips · feat167-descs · feat379-rock-slide-listen · feat388-auto-box ·
-feat397-listen-3 · feat398-squeal-listen-3 · feat399-try-rigs · givers-lines · perf59-stripe-look · playtest-game-findings.
-Open owner question: the inbox note "camp quality (vibe) should scale rest from 1.5-2.2 instead of 1.8": the vibe range was reverted
-(DEC-738); which number the note meant is asked on its reply.
+**Queue after those** (owner answers in each ticket's Log 12-17): FEAT-397 headers r4 (more distortion AND louder) + FEAT-398 squeal r4
+(keep the sustained synth, add chaotic skipping at the thresholds, a tearing/sliding timbre) as ONE audio agent; PERF-59: set the
+reaches per DEC-733 from f4b, owner look at F, PERF-40 bench, land (owner said "bench and land" for A/stripe); then the art-pass /
+playtest builds from t1217's tickets (arrows wind+opaque, UI scale first).
 
-**Standing:** no hourly inbox cron, no night-queue runner (both stopped by the owner). The ping watcher (tools/ping-watch.sh) stays
-armed: re-arm it after every intake and every compaction. Inbox replies are {status, reply, handledAt}.
+**Landed today:** 35feb494 BUG-332 RUN_INTRO typos (DEC-739) · c3818e28 FEAT-402 dive with probe numbers (card feat402-lighting-dive).
+
+**Branches with unmerged work:** land/perf-59-far-draw (CarGame-content :3774) · land/feat-390-autoplay (61) · land/feat-398-squeal (9) ·
+land/feat-397-distortion (1) · land/feat-379-rock-slide (1, card) · land/asset-96-rotten-bag (5) · land/feat180-next (18) · perf/57-alloc (1)
+· land/w1-recovery-grade (1). CarGame-run-shape has 17 UNCOMMITTED files: commit them on its branch, never discard.
+
+**Owed cards open:** artpass-5k (t1217 reading) · playtest-game-findings (t1217) · feat120-clips · feat167-descs · feat379-rock-slide-listen ·
+feat399-try-rigs · feat402-lighting-dive · givers-lines. Open inbox questions: yisu (idea text missing), uran (which camp number).
+
+**Standing:** no hourly inbox cron, no night-queue runner. The ping watcher stays armed: re-arm after every intake and compaction.
