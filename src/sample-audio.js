@@ -28,7 +28,6 @@ const NAMES = [
   ...['small', 'med', 'big'].flatMap(s => sets(`hits/${s}`, 2)), ...sets('hits/debris', 2),
   'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
   'engine/keyoff', 'engine/starter-take',
-  'tire/breakaway', 'tire/slide', 'tire/squeal',
   'money/paid', 'money/paying', 'ambience/camp-zip',
   'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
   ...SHOP_TOOLS.flat(),

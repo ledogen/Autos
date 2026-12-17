@@ -11,17 +11,26 @@
  * so straddling the shoulder splits the level across the two engines instead of flipping between
  * them. Airspeed-driven wind noise is a separate module: src/wind-audio.js.
  *
- *  1) SQUEAL (asphalt, FEAT-398 / DEC-723): RECORDED skids, not synthesis. Three mono loops from the Sonniss
- *     GDC 2018 Part 5 tarmac takes (assets/audio/tire/, cut by tools/audio-proto/squeal-r3-cut.mjs, credited in
- *     assets/audio/CREDITS.md) play on every wheel and are crossfaded by that wheel's combined slip speed:
- *     BREAKAWAY (chirp, catch, chirp: low slip), SLIDE (the steady scrub) and SQUEAL (the tonal peak).
- *     squealLayers() holds the curves; the playback rate follows road speed. Every studio writeup found blends
- *     recorded samples by slip; DEC-712 asked for tearing and sliding, not a sung tone.
+ *  1) SCREECH (asphalt): tire squeal is STICK-SLIP oscillation — the tread block grips, deflects,
+ *     releases and snaps back at an audible rate, the same physics family as a bowed string. So it
+ *     is a TONAL sound: one pitched note ~600-1300 Hz with harmonically related partials, not a
+ *     dissonant clash. We build f0 (triangle) + 2·f0 + 3·f0 so they FUSE into a single squeal, then
+ *     sell it with the two things that make real squeal recognisable: the pitch is never steady
+ *     (vibrato LFO + a slow random wander → the waver/chirp) and the amplitude judders fast and
+ *     irregularly (~28 Hz AM). Pitch rises with slip and drops slightly under load. A resonant
+ *     bandpass gives it a body/formant; a lowpass keeps it from getting shrill.
+ *     BUT the tone alone is a SUNG note — it read as an opera "oooohh", because a shallow steady
+ *     vibrato on a harmonic stack is exactly a trained voice. So the tone is mixed at half level
+ *     against a noise bed that carries most of the energy: a brown-noise SCRUB (rubber dragging over
+ *     aggregate) whose cutoff breathes on two very slow sweeps. The vibrato is correspondingly
+ *     shallow; the irregular random walk carries the pitch instability now. (A white-noise SIZZLE
+ *     band sat on top until 2026-10-02; it had been silenced for diagnosis and was never brought
+ *     back, so it is gone.)
  *  2) DIRT (loose surface): looped brown noise (white through a leaky integrator, normalized) →
  *     lowpass whose cutoff opens with slip = a low roar that gets angrier, plus a quiet bandpassed
  *     white-noise "spray" layer for thrown-gravel texture.
  *
- * GATING: the dirt tear: per-wheel combined slip |(vLong, vLat)| is silent below DIRT_SLIP_FLOOR and ramps (smoothstep)
+ * GATING: per-wheel combined slip |(vLong, vLat)| is silent below SLIP_FLOOR and ramps (smoothstep)
  * to full at SLIP_MAX, weighted by wheel load, and split by a paved weight per wheel — a wheel half
  * on the shoulder feeds both generators. Every param moves via setTargetAtTime so nothing clicks.
  *
@@ -34,10 +43,9 @@
 
 import { getAudioContext, getWorldBus, whiteNoiseBuffer, loopNoise, audioClockLive, setT } from './engine-audio.js'
 import { wheelRadiusOf } from './suspension.js'
-import { loopSample } from './sample-audio.js'
 
 // ── Gating constants (user spec) ──────────────────────────────────────────────────────────
-const DIRT_SLIP_FLOOR = 4.0 // m/s — the dirt tear is silent below this combined slip
+const SLIP_FLOOR = 4.0     // m/s — combined slip below this is silent
 const SLIP_MAX   = 12.0    // m/s — combined slip at/above this is full volume
 const FN_MIN     = 50      // N — normal force below this ⇒ wheel airborne (fn is 0 in the air)
 // Per-wheel load → volume weight, shared by EVERY voice (slip and rolling, both surfaces). Was a
@@ -51,21 +59,44 @@ const LOAD_CAP   = 1.8     // ceiling on that push (landings can spike fn well p
 const LOAD_REF_G = 9.81    // m/s² — nominal static per-wheel load = mass·g/4
 const TC         = 0.06    // s — setTargetAtTime time constant for every modulated param
 
-// ── Squeal voicing (recorded loops; FEAT-398) ──────────────────────────────────────────────
-const SQUEAL_FLOOR = 0.3       // m/s — combined slip where the breakaway chirps start (was 4.0 for the synth)
-const SQUEAL_FILES = ['tire/breakaway', 'tire/slide', 'tire/squeal']
-const SQUEAL_GAIN = [0.4, 0.28, 0.15]   // per wheel and layer at screechVol 1, full load; r3-donut matches the old synth RMS on the same slip trace
-const SQUEAL_RATE_LO = 0.85    // playback rate at a standstill
-const SQUEAL_RATE_HI = 1.25    // ... at SQUEAL_V_REF road speed (faster tarmac = higher, quicker scrub)
-const SQUEAL_V_REF = 40        // m/s
-
-/** The player constants, for the offline renderer (tools/audio-proto/squeal-r3-render.mjs). */
-export const SQUEAL_PLAYER = { GAIN: SQUEAL_GAIN, RATE_LO: SQUEAL_RATE_LO, RATE_HI: SQUEAL_RATE_HI, V_REF: SQUEAL_V_REF }
-const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u) }
-/** Layer levels 0..1 for a combined slip speed (m/s): [breakaway, slide, squeal]. The crossfade, in one place. */
-export function squealLayers (slip) {
-  return [smooth(SQUEAL_FLOOR, 1.2, slip) * (1 - smooth(3, 7, slip)), smooth(1.5, 6, slip), smooth(5, 12, slip)]
-}
+// ── Screech voicing (stick-slip squeal) ───────────────────────────────────────────────────
+const SCREECH_F0     = 750     // Hz — stick-slip fundamental at the slip floor
+const SCREECH_F_RISE = 300     // Hz — added at full slip (bigger slip angle ⇒ more aggressive tone)
+const SCREECH_F_MIN  = 600     // Hz — clamp: squeal energy lives in ~500-1500 Hz
+const SCREECH_F_MAX  = 1300
+const SCREECH_LOAD_PULL = 0.10 // heavier tire ⇒ LOWER pitch; max 10% down at full load
+const SCREECH_TILT   = 3800    // Hz — anti-shrill lowpass above the formant
+// Vibrato is deliberately SHALLOW and slightly slow. A 7 Hz / 18 Hz-deep sine on a harmonic stack is
+// literally the recipe for an operatic vibrato, and that is what it sounded like. The waver a real
+// squeal has is irregular, so most of the instability budget now goes to the random walk below.
+const VIB_HZ         = 5.2     // Hz — pitch-instability LFO (the waver in a real squeal)
+const VIB_DEPTH      = 7       // Hz peak deviation on f0 (×2, ×3 on the partials → stays harmonic)
+const WANDER_MAX     = 45      // Hz — slow random-walk pitch drift, ± this
+const WANDER_STEP    = 6.0     // Hz per frame — random-walk increment
+// ── Screech noise bed ─────────────────────────────────────────────────────────────────────
+// The tonal stick-slip note is only PART of a squeal — the rest is the tread scrubbing the road, and
+// with the tone alone the voice read as a sung "oooohh". So the tone is now mixed at SCREECH_TONE_MIX
+// against a noise layer that carries most of the energy:
+//   · SCRUB — brown noise through a resonant lowpass: the gritty body of rubber dragging over
+//     aggregate. Its cutoff breathes on two very slow LFOs — held static at first, which made it read
+//     as undifferentiated "noise"; a surface needs motion to be identifiable. Named SCRUB rather than
+//     "tear" so it is never confused with the dirt-slip tear (DIRT_LP) below.
+const SCREECH_TONE_MIX = 0.5   // tonal core level into the screech bus (was implicitly 1.0)
+const SCRUB_LP       = 700     // Hz — center of the scrub lowpass
+const SCRUB_Q        = 1.6     // up from 0.9: enough resonance that the moving corner below is
+                               // AUDIBLE. A flat lowpass on brown noise sweeps inaudibly — it just
+                               // gets duller and brighter, which reads as "noise", not as a surface.
+const SCRUB_MIX      = 0.85    // relative to the screech level. This bed sits UNDER the voice.
+// The scrub cutoff moves on two very slow incommensurate sweeps and nothing else: no random walk, no
+// level AM. Everything is sub-0.3 Hz, so it CANNOT shudder by construction — the band breathes over
+// seconds, it does not flutter. (Three stacked modulators on one filter read as shudder — that was
+// the retired sizzle band's failure.)
+const SCRUB_SWEEP_A_HZ = 0.23  // Hz \ incommensurate, so the pair never settles into a loop
+const SCRUB_SWEEP_B_HZ = 0.11  // Hz /
+const SCRUB_SWEEP_A    = 180   // Hz — depth of the slow sweep
+const SCRUB_SWEEP_B    = 110   // Hz — depth of the slower one (±290 Hz total ⇒ ~410-990 Hz)
+const JUDDER_HZ      = 28      // Hz — amplitude-judder LFO (re-rolled 24-34 Hz as it runs)
+const JUDDER_DEPTH   = 0.30    // fraction of current level — depth scales with level, so 0 stays 0
 
 // ── Dirt voicing ──────────────────────────────────────────────────────────────────────────
 // The sweep sits deliberately LOW. Opening the cutoff toward ~1.3 kHz made a spinning tire get
@@ -157,8 +188,14 @@ let dirtVol = 0.3
 let roadVol = 0.4
 
 let master = null
-// squeal: 4 wheels x 3 recorded loops, created once the samples have decoded
-let squealVoices = null
+// screech chain
+let osc1 = null, osc2 = null, osc3 = null   // f0, 2·f0, 3·f0 — one fused squeal note
+let screechBp = null                        // resonant body/formant, tracks f0
+let breathBp = null                         // noise band, tracks f0
+let screechGain = null                      // level (judder LFO sums into this AudioParam)
+let judderLfo = null, judderDepth = null
+let scrubGain = null                        // steady brown grit bed (deliberately off the judder bus)
+let _wander = 0                             // Hz — smoothed random-walk pitch drift
 // dirt chains — same brown-noise source, one tap for the slip tear and one for rolling gravel
 let dirtLp = null, dirtGain = null, sprayGain = null
 let rollDirtLp = null, rollDirtGain = null
@@ -204,8 +241,95 @@ export function ensureTireAudio () {
   master.gain.value = 1
   master.connect(getWorldBus())
 
-  const brown = _brownNoise(ctx)
+  // ── Screech: tonal core (f0 + 2f0 + 3f0) + the scrub noise bed → gain ──
   const white = whiteNoiseBuffer(ctx, NOISE_SECONDS)
+  const brown = _brownNoise(ctx)
+
+  screechGain = ctx.createGain()
+  screechGain.gain.value = 0
+  screechGain.connect(master)
+
+  // The tonal core is only half the voice now — it lands on the bus at SCREECH_TONE_MIX, with the
+  // noise bed (built after the oscillators) making up the rest.
+  const toneMix = ctx.createGain()
+  toneMix.gain.value = SCREECH_TONE_MIX
+  toneMix.connect(screechGain)
+
+  const tilt = ctx.createBiquadFilter()
+  tilt.type = 'lowpass'
+  tilt.frequency.value = SCREECH_TILT
+  tilt.Q.value = 0.7
+  tilt.connect(toneMix)
+
+  screechBp = ctx.createBiquadFilter()     // body/formant — resonant, sits just above f0
+  screechBp.type = 'bandpass'
+  screechBp.frequency.value = SCREECH_F0 * 1.2
+  screechBp.Q.value = 2.5
+  screechBp.connect(tilt)
+
+  // Harmonic core. Triangle f0 carries the note; sine partials at exactly 2× and 3× (−8 dB, −14 dB)
+  // thicken it without adding a second pitch — they must fuse, not beat.
+  osc1 = ctx.createOscillator(); osc1.type = 'triangle'; osc1.frequency.value = SCREECH_F0
+  osc2 = ctx.createOscillator(); osc2.type = 'sine';     osc2.frequency.value = SCREECH_F0 * 2
+  osc3 = ctx.createOscillator(); osc3.type = 'sine';     osc3.frequency.value = SCREECH_F0 * 3
+  const g1 = ctx.createGain(); g1.gain.value = 0.55
+  const g2 = ctx.createGain(); g2.gain.value = 0.22     // ≈ −8 dB rel f0
+  const g3 = ctx.createGain(); g3.gain.value = 0.11     // ≈ −14 dB rel f0
+  osc1.connect(g1); g1.connect(screechBp)
+  osc2.connect(g2); g2.connect(screechBp)
+  osc3.connect(g3); g3.connect(screechBp)
+  osc1.start(); osc2.start(); osc3.start()
+
+  // Pitch instability, half 1: a vibrato LFO summed into each osc's frequency AudioParam. Depths are
+  // scaled ×1/×2/×3 so the partials stay locked to the fundamental while it wavers.
+  const vib = ctx.createOscillator(); vib.type = 'sine'; vib.frequency.value = VIB_HZ
+  for (const [osc, mult] of [[osc1, 1], [osc2, 2], [osc3, 3]]) {
+    const d = ctx.createGain(); d.gain.value = VIB_DEPTH * mult
+    vib.connect(d); d.connect(osc.frequency)
+  }
+  vib.start()
+
+  // Amplitude judder: a fast LFO summed into the level param. judderDepth is set per frame to a
+  // fraction of the current level, so silence stays silent (depth 0 ⇒ no offset).
+  judderLfo = ctx.createOscillator(); judderLfo.type = 'sine'; judderLfo.frequency.value = JUDDER_HZ
+  judderDepth = ctx.createGain(); judderDepth.gain.value = 0
+  judderLfo.connect(judderDepth); judderDepth.connect(screechGain.gain)
+  judderLfo.start()
+
+  // Breathiness: a quiet noise band that TRACKS f0 — the air/scrub around the tone, mixed ≈ −18 dB.
+  breathBp = ctx.createBiquadFilter()
+  breathBp.type = 'bandpass'
+  breathBp.frequency.value = SCREECH_F0
+  breathBp.Q.value = 5
+  const breathGain = ctx.createGain(); breathGain.gain.value = 0.07
+  loopNoise(ctx, white).connect(breathBp)
+  breathBp.connect(breathGain)
+  breathGain.connect(screechBp)
+
+  // ── Screech noise bed, layer 1: SCRUB — brown grit under the tone. Bypasses the formant/tilt so
+  // it is broad grit rather than another voice of the note, and — importantly — it goes to MASTER
+  // rather than to screechGain. On the screech bus it inherited the judder AM (28 Hz, rate re-rolled
+  // at random), which is life on a tonal squeal but pure shudder on a low brown bed. Its level is
+  // driven directly per frame instead, so this layer is the one steady thing in the voice.
+  scrubGain = ctx.createGain()
+  scrubGain.gain.value = 0
+  scrubGain.connect(master)
+  const scrubLp = ctx.createBiquadFilter()
+  scrubLp.type = 'lowpass'
+  scrubLp.frequency.value = SCRUB_LP
+  scrubLp.Q.value = SCRUB_Q
+  scrubLp.connect(scrubGain)
+  loopNoise(ctx, brown).connect(scrubLp)
+
+  // Two very slow sweeps summed into the cutoff. Deliberately LFOs only — a random walk on a
+  // filter cutoff is what reads as twitching, so there is none here.
+  for (const [hz, depth] of [[SCRUB_SWEEP_A_HZ, SCRUB_SWEEP_A], [SCRUB_SWEEP_B_HZ, SCRUB_SWEEP_B]]) {
+    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = hz
+    const d = ctx.createGain(); d.gain.value = depth
+    lfo.connect(d); d.connect(scrubLp.frequency)
+    lfo.start()
+  }
+
 
   // ── Dirt: brown noise → lowpass (cutoff tracks slip) → gain; + bandpassed white "spray" ──
   const dirtBrown = brown
@@ -254,7 +378,7 @@ export function ensureTireAudio () {
   loopNoise(ctx, roadBrown).connect(roadLp)
 
   // Impact bus: a resonant band around the carcass ring, hard-AM'd by the block-passage pulse.
-  // Same LFO-summed-into-the-gain-param trick as the rim grind below — see the note on _muteAll.
+  // Same LFO-summed-into-the-gain-param trick the screech judder uses — see the note on _muteAll.
   roadSlamGain = ctx.createGain()
   roadSlamGain.gain.value = 0
   roadSlamGain.connect(master)
@@ -310,34 +434,10 @@ function rotateByQuat (x, y, z, q) {
 
 /** 0 below floor, 1 above max, smoothstep between — the user-specified slip gate. */
 function _slipRamp (slip) {
-  const u = (slip - DIRT_SLIP_FLOOR) / (SLIP_MAX - DIRT_SLIP_FLOOR)
+  const u = (slip - SLIP_FLOOR) / (SLIP_MAX - SLIP_FLOOR)
   if (u <= 0) return 0
   if (u >= 1) return 1
   return u * u * (3 - 2 * u)
-}
-
-/** The 12 loops start once their takes have decoded (sample-audio.js); each wheel at its own offset so the four never phase-lock. */
-function _ensureSquealVoices () {
-  if (squealVoices) return
-  const w = []
-  for (let i = 0; i < 4; i++) {
-    const row = SQUEAL_FILES.map(n => loopSample(n, { gain: 0, from: Math.random() * 5 }))
-    if (row.includes(null)) { for (const v of row) v?.src.stop(); return }   // not decoded yet: try again next frame
-    w.push(row)
-  }
-  squealVoices = w
-}
-
-/** One wheel's squeal: layer levels from its slip (squealLayers), the weight carries load x paved, the rate follows road speed. */
-function squealWheel (i, slip, weight, roadSpeed, now) {
-  const v = squealVoices?.[i]
-  if (!v) return
-  const lv = squealLayers(slip)
-  const rate = SQUEAL_RATE_LO + (SQUEAL_RATE_HI - SQUEAL_RATE_LO) * Math.min(1, roadSpeed / SQUEAL_V_REF)
-  for (let k = 0; k < 3; k++) {
-    setT(v[k].gain.gain, screechVol * SQUEAL_GAIN[k] * lv[k] * weight, now, TC)
-    setT(v[k].src.playbackRate, rate, now, TC)
-  }
 }
 
 /**
@@ -356,9 +456,7 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   const hubY = params.wheelRadius - params.cgHeight
   const fzRef = (params.mass * LOAD_REF_G) / 4
 
-  const roadSpeed = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z)
-  _ensureSquealVoices()
-  let dirtLvl = 0, maxSlip = 0
+  let screechLvl = 0, dirtLvl = 0, maxSlip = 0, fnSum = 0
   let rollPaved = 0, rollLoose = 0                   // rolling noise, summed per wheel then averaged
   let grindLvl = 0, grindRev = 0                     // the loudest wheel down to its rim, and its rev/s
 
@@ -367,6 +465,7 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
     if (!wd) continue
     const fn = wd.fn || 0
     if (fn <= FN_MIN) continue                       // airborne ⇒ no contact noise
+    fnSum += fn                                      // total tire load — pulls squeal pitch down
 
     // Load weight — see LOAD_EXP/LOAD_CAP. Feeds the slip voices AND the rolling voices below.
     const load = Math.min(LOAD_CAP, Math.pow(fn / fzRef, LOAD_EXP))
@@ -393,24 +492,58 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
 
     const vLong = wd.vLong || 0, vLat = wd.vLat || 0
     const slip = Math.hypot(vLong, vLat)
-    squealWheel(i, slip, load * paved, roadSpeed, now)
-
     const ramp = _slipRamp(slip)
     if (ramp <= 0) continue
     if (slip > maxSlip) maxSlip = slip
-    if (ramp * load * loose > dirtLvl) dirtLvl = ramp * load * loose
+
+    const lvl = ramp * load
+
+    if (lvl * paved > screechLvl) screechLvl = lvl * paved
+    if (lvl * loose > dirtLvl) dirtLvl = lvl * loose
   }
   rollPaved *= 0.25
   rollLoose *= 0.25
 
   // Road speed drives both rolling engines. XZ ground speed (not the 3-D airspeed wind-audio.js
   // uses): what a tire hears is how fast the contact patch is traveling over the surface.
+  const roadSpeed = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z)
   let ru = (roadSpeed - ROLL_V_FLOOR) / (ROLL_V_REF - ROLL_V_FLOOR)
   if (ru < 0) ru = 0
   else if (ru > 1) ru = 1
   const roll = Math.pow(ru, ROLL_EXP)
 
+  // ── Screech: stick-slip note. Pitch climbs with the worst slipping wheel and is pulled DOWN by
+  // total tire load (a loaded tread block sticks longer ⇒ slower slip cycle). Clamped to the band
+  // where real squeal energy lives.
   const t = _slipRamp(maxSlip)
+  const loadNorm = fnSum / (params.mass * LOAD_REF_G)              // 1.0 ≈ static weight on 4 wheels
+  const pull = 1 - SCREECH_LOAD_PULL * Math.min(1, Math.max(0, (loadNorm - 0.8) / 0.8))
+
+  // Pitch instability, half 2: a slow mean-reverting random walk on top of the vibrato LFO. This is
+  // the chirp/waver that stops the squeal reading as a synth tone. setTargetAtTime smooths the steps.
+  _wander = _wander * 0.97 + (Math.random() * 2 - 1) * WANDER_STEP
+  if (_wander > WANDER_MAX) _wander = WANDER_MAX
+  else if (_wander < -WANDER_MAX) _wander = -WANDER_MAX
+
+  let f = (SCREECH_F0 + SCREECH_F_RISE * t) * pull + _wander
+  if (f < SCREECH_F_MIN) f = SCREECH_F_MIN
+  else if (f > SCREECH_F_MAX) f = SCREECH_F_MAX
+  setT(osc1.frequency, f, now, TC)
+  setT(osc2.frequency, f * 2, now, TC)
+  setT(osc3.frequency, f * 3, now, TC)
+  setT(screechBp.frequency, f * 1.2, now, TC)            // formant rides just above f0
+  setT(breathBp.frequency, f, now, TC)
+
+  // 0.26 → 0.20: the bus now carries the noise bed as well as the tone, so the per-voice coefficient
+  // comes down to keep the tuned loudness roughly where it was.
+  const scLevel = screechVol * 0.20 * screechLvl
+  setT(screechGain.gain, scLevel, now, TC)
+  setT(judderDepth.gain, JUDDER_DEPTH * scLevel, now, TC) // AM depth follows the level
+  // The scrub bed tracks the same level but is NOT on the juddered bus — see the note in the build.
+  setT(scrubGain.gain, SCRUB_MIX * scLevel, now, TC)
+  // Irregular judder: re-roll the rate a couple of times a second so the tremolo never sounds metered.
+  if (Math.random() < 0.03) setT(judderLfo.frequency, 24 + Math.random() * 10, now, 0.2)
+
 
   // ── Dirt slip: the tear. Low sweep + resonance — see the DIRT_ constants.
   setT(dirtLp.frequency, DIRT_LP_BASE + DIRT_LP_RISE * t, now, TC)
@@ -452,16 +585,18 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   setT(grindDepth.gain, GRIND_DEPTH * grindLevel, now, TC)
 }
 
-/** Ramp every voice to silence. The AM depth gains (slamDepth, grindDepth) MUST go to 0 too, or their LFOs
- *  keep swinging the level around zero (i.e. still audible at a 0 base level). */
+/** Ramp every voice to silence. judderDepth MUST go to 0 too, or the AM LFO keeps swinging the
+ *  screech gain around zero (i.e. it would still be audible at a 0 base level). */
 function _muteAll (now) {
-  if (squealVoices) for (const w of squealVoices) for (const v of w) setT(v.gain.gain, 0, now, TC)
+  setT(screechGain.gain, 0, now, TC)
+  setT(judderDepth.gain, 0, now, TC)
+  setT(scrubGain.gain, 0, now, TC)   // now its own bus, so it needs its own mute
   setT(dirtGain.gain, 0, now, TC)
   setT(sprayGain.gain, 0, now, TC)
   setT(rollDirtGain.gain, 0, now, TC)
   setT(roadHumGain.gain, 0, now, TC)
   setT(roadSlamGain.gain, 0, now, TC)
-  setT(slamDepth.gain, 0, now, TC)   // same rule as grindDepth: a live AM depth would
+  setT(slamDepth.gain, 0, now, TC)   // same rule as judderDepth: a live AM depth would
                                                // keep swinging the impact gain around zero
   setT(grindGain.gain, 0, now, TC)
   setT(grindDepth.gain, 0, now, TC)
