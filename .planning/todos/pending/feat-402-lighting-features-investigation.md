@@ -12,8 +12,9 @@ lane: unplaced
 # FEAT-402: Lighting features investigation: many lights, reflections, AO, and whether WebGPURenderer is the elegant route
 
 ## Next steps
-Lane l402 (paper study, no build): write the deep dive `.planning/dives/FEAT-402-lighting.html` with measured costs where a probe can
-measure them, and hand back the browser jobs it needs.
+Orchestrator: run the browser probe (`cd /Users/ledogen/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs`, ~12 min,
+quiet machine, out to main's `wip/feat-402/`), fold its numbers into the dive's "(probe)" cells, then put the dive
+`FEAT-402-lighting` on the owner's page. Owner: answer the dive.
 
 ## Summary
 The owner feels the look is limited by the lighting: a fixed handful of point lights, no reflections (not even sky-driven), no ambient
@@ -27,13 +28,19 @@ files (`onBeforeCompile` / `ShaderChunk`) + 10 ShaderMaterials (the WebGPU migra
 change (sky.js), the obvious IBL source.
 
 ## Tracker
-- [ ] Today's lighting stack mapped (lights, shadow cascades, hemisphere, fog cube, tone mapping, the baked prop shadows)
-- [ ] Each feature priced per tier on the Air: IBL, baked AO (models + terrain), screen-space AO, SSR, a light pool / tiled lights, bloom
-- [ ] The WebGPURenderer route priced: the migration surface, browser coverage, its WebGL2 fallback, frame cost
-- [ ] A recommended order the owner can pick from (deep dive)
+- [x] Today's lighting stack mapped (lights, shadow cascades, hemisphere, fog cube, tone mapping, the baked prop shadows)
+- [x] Each feature priced per tier (estimates; browser probe written, not run) on the Air: IBL, baked AO (models + terrain), screen-space AO, SSR, a light pool / tiled lights, bloom
+- [x] The WebGPURenderer route priced: the migration surface, browser coverage, its WebGL2 fallback, frame cost
+- [x] A recommended order the owner can pick from (deep dive)
+- [ ] Browser probe run, estimates replaced by measurements
+- [ ] Owner has answered the dive
 
 ## Decisions
 - 2026-12-17, owner: DEC-736 (investigate, alongside PERF-59). Bounded by DEC-729 and DEC-733.
+- Standing and in tension with the ask: DEC-516 (AO dropped, SSAO measured), DEC-227 (no realtime light shadows). The dive asks; it changes neither.
 
 ## Log
 - 2026-12-17: minted by the orchestrator.
+- 2026-12-17, l402: dive `.planning/dives/FEAT-402-lighting.html` (brick by brick, stay on WebGLRenderer: SH sky fill + BUG-333,
+  sky reflections on Standard materials, contact shadow, own light pool). Pure-node probes measured: sky fill sun-side/away 1.16–1.53,
+  SH fit ≤ 3.2 %, 4.7 ms CPU; 807 GLB materials, 75 glossy/glass. Browser probe `test/feat402-light-probe.mjs` written, not run (DEC-630).
