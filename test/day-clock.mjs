@@ -37,8 +37,8 @@ check('pinned: dayLengthSec 1440', DAY_PARAMS.dayLengthSec === 1440)
 check('pinned: energy ladder 16/4/2, debt floor 8', DAY_PARAMS.fullEnergyH === 16 && DAY_PARAMS.sleepyAtH === 4
   && DAY_PARAMS.tiredAtH === 2 && DAY_PARAMS.sleepDebtMaxH === 8)
 check('pinned: coffee +5/−1 (DEC-378)', DAY_PARAMS.coffeeReliefH === 5 && DAY_PARAMS.coffeeDebtH === 1)
-check('pinned: sleep rates 4/3 and 8/3 (mean 2.0, best exactly 2× worst)',
-  DAY_PARAMS.sleepRateWorstH === 4 / 3 && DAY_PARAMS.sleepRateBestH === 8 / 3)
+check('pinned: sleep rates 1.5 and 2.2 (DEC-737)',
+  DAY_PARAMS.sleepRateWorstH === 1.5 && DAY_PARAMS.sleepRateBestH === 2.2)
 check('pinned: hunger ×1.25 → ×1.5 over 4 h, a standard meal holds 8 h', DAY_PARAMS.hungryRate === 1.25
   && DAY_PARAMS.starvingRate === 1.5 && DAY_PARAMS.hungryRampH === 4 && DAY_PARAMS.mealHoldH === 8)
 // Sections 1–9 pin the arithmetic of a FED driver; hunger (section 10) is a rate on top of it.
@@ -222,18 +222,16 @@ const mkDay = () => {
   check('…a sleep before it sleeps it off: the night is the preview, and nothing lands after',
     Math.abs(sys.energyH() - (wake - 5)) < 1e-9, `e=${sys.energyH()} wake=${wake}`)
   check('sleeping gear: recovery ×(1 + rest) at a camp; the cab keeps its own rate',
-    Math.abs(sys.recoveryRate(0.5, 0.15) - 2.0 * 1.15) < 1e-9 && sys.recoveryRate('truck', 0.15) === DAY_PARAMS.truckSleepRateH)
+    Math.abs(sys.recoveryRate(0.5, 0.15) - 1.85 * 1.15) < 1e-9 && sys.recoveryRate('truck', 0.15) === DAY_PARAMS.truckSleepRateH)
   DAY_PARAMS.dayLengthSec = 1440
 }
 
-// ── 7. Sleep: the ratified recovery arithmetic + the loan settled at wake ───────────────────────
+// ── 7. Sleep: the recovery arithmetic (DEC-737) + the loan settled at wake ───────────────────────
 {
   const { sys } = mkDay()
   sys.start()
-  // 4/3 and 8/3 are not FP-exact, so the mean-rate checks carry an epsilon; the exact-2× ratio
-  // check stays ===, which holds in FP because doubling is exact.
-  check('r(0.5) = 2.0 h/h (average site: 8 h = full from empty)', Math.abs(sys.recoveryRate(0.5) - 2.0) < 1e-9)
-  check('r(1) = 2 × r(0) (best site is exactly twice the worst)', sys.recoveryRate(1) === 2 * sys.recoveryRate(0))
+  check('r(0.5) = 1.85 h/h (average site)', Math.abs(sys.recoveryRate(0.5) - 1.85) < 1e-9)
+  check('r(0) = 1.5, r(1) = 2.2 (worst and best site)', sys.recoveryRate(0) === 1.5 && sys.recoveryRate(1) === 2.2)
   check('truck = 1 h/h, below the worst campsite', sys.recoveryRate('truck') === 1 && sys.recoveryRate('truck') < sys.recoveryRate(0))
 
   const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps
@@ -242,41 +240,41 @@ const mkDay = () => {
   sys.update(16)                                 // exactly empty, 23:00, still day 1
   check('16 h awake is exactly empty', sys.energyH() === 0)
   const d0 = runState.day
-  sys.sleep(8, 0.5)                              // the ratified headline: average site, 8 h
-  check('empty + 8 h at an average site = a full tank', near(sys.energyH(), DAY_PARAMS.fullEnergyH),
+  sys.sleep(8, 0.5)                              // average site, 8 h: 8 × 1.85 = 14.8 h of the 16 h tank
+  check('empty + 8 h at an average site = 14.8 h', near(sys.energyH(), 14.8),
     `e=${sys.energyH()}`)
   check('sleep advances the clock 8 h (23:00 → 07:00)', near(sys.hour(), 7), `hour=${sys.hour()}`)
   check('a midnight inside the sleep increments the day', runState.day === d0 + 1)
 
   // Sleep debt (owner 2026-08-02): the same ratified night from −2 wakes you SHORT — 0 h and −2 h
   // are different nights now, which is the entire point of the floor moving off zero.
-  sys.update(18)                                 // 07:00 + 18 h = 01:00 next day, energy −2
-  check('staying up past empty accrues debt', near(sys.energyH(), -2), `e=${sys.energyH()}`)
+  sys.update(18)                                 // 07:00 + 18 h = 01:00 next day, energy 14.8 − 18 = −3.2
+  check('staying up past empty accrues debt', near(sys.energyH(), -3.2), `e=${sys.energyH()}`)
   sys.sleep(8, 0.5)
-  check('the debt comes off the night: −2 + 16 = 14, not full', near(sys.energyH(), 14), `e=${sys.energyH()}`)
+  check('the debt comes off the night: −3.2 + 14.8 = 11.6, not full', near(sys.energyH(), 11.6), `e=${sys.energyH()}`)
 
   sys.update(12)                                 // 09:00 + 12 h = 21:00, 2 h left
   sys.drinkCoffee()                              // 7 h left, debt 1
   const d2 = runState.day
   sys.sleep(9, 0.5)                              // 21:00 + 9 h crosses midnight; recovery uncapped, THEN −debt
   check('a midnight inside the sleep increments the day (again)', runState.day === d2 + 1)
-  // settled = 7 + 2.0·9 − 1 = 24 → clamps to 16: sleeping in DID pay the loan off.
+  // settled = 7 + r·9 − 1 > 16 → clamps to 16: sleeping in DID pay the loan off.
   check('the loan is settled before the clamp (sleep-in offsets it)', sys.energyH() === DAY_PARAMS.fullEnergyH)
   check('the loan is cleared at wake', sys.coffeeDebt() === 0)
 
   // Short sleep with a debt: charged once, exactly.
   sys.update(14)                                 // 2 h left
   sys.drinkCoffee()                              // 7 h left, debt 1 (DEC-378)
-  sys.sleep(2, 0)                                // settled = 7 + (4/3)·2 − 1 = 8⅔
-  check('short sleep charges the debt once, uncapped', near(sys.energyH(), 26 / 3), `e=${sys.energyH()}`)
+  sys.sleep(2, 0)                                // settled = 7 + 1.5·2 − 1 = 9
+  check('short sleep charges the debt once, uncapped', near(sys.energyH(), 9), `e=${sys.energyH()}`)
   check('debt does not survive the wake', sys.coffeeDebt() === 0)
 
   // Deep debt: a short night can wake you STILL exhausted — the debt is real, not cosmetic.
   sys.update(30)                                 // way past empty — floors at −8
   check('sleep-debt floor holds through a long binge', sys.energyH() === -DAY_PARAMS.sleepDebtMaxH)
-  sys.sleep(4, 0)                                // −8 + (4/3)·4 = −8/3
+  sys.sleep(4, 0)                                // −8 + 1.5·4 = −2
   check('a short night from deep debt wakes you still exhausted',
-    near(sys.energyH(), -8 / 3) && sys.stage() === 'exhausted', `e=${sys.energyH()}`)
+    near(sys.energyH(), -2) && sys.stage() === 'exhausted', `e=${sys.energyH()}`)
   DAY_PARAMS.dayLengthSec = 1440
 }
 

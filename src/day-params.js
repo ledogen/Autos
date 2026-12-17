@@ -67,15 +67,12 @@ export const DAY_PARAMS = {
     hungerWords:  [[6, 'stuffed'], [4, 'full'], [2, 'content'], [0, 'peckish']],
 
     // ── Sleep recovery (FEAT-45 Phase D) — hours of energy bought per hour slept ───────────────
-    // THE ARITHMETIC (ratified 2026-07-30; rescaled 2026-08-02 with the 16 h tank).
-    // r(vibe) = lerp(worst, best, vibe), so:
-    //   • an AVERAGE site (vibe 0.5) gives r = (4/3 + 8/3)/2 = 2.0 h/h ⇒ 8 h × 2.0 = 16 h = FULL
-    //     from empty. Eight hours at a decent site is the whole night, exactly as ratified.
-    //   • the BEST site is exactly 2× the worst (8/3 / 4/3), so full-from-empty runs 6 h at best
-    //     and 12 h at worst — unchanged by the rescale.
-    // Change these two together or the "average = full in 8 h" contract quietly breaks.
-    sleepRateWorstH: 4 / 3,
-    sleepRateBestH:  8 / 3,
+    // r(vibe) = lerp(worst, best, vibe) × (1 + gear rest). DEC-737 (owner, 2026-12-17): "camp quality (vibe) should scale
+    // rest from 1.5-2.2" — a narrower spread than the 07-30 arithmetic (4/3 … 8/3, best = 2× worst, average = full in 8 h).
+    // Now, with no gear: an AVERAGE site (vibe 0.5) gives 1.85 h/h ⇒ 8 h buys 14.8 h of the 16 h tank; full from empty
+    // takes 7.3 h at the best site and 10.7 h at the worst.
+    sleepRateWorstH: 1.5,
+    sleepRateBestH:  2.2,
     // Sleeping in the truck (owner, 2026-10-19): allowed ANYWHERE, even off campable ground, at a
     // flat rate below the worst campsite's 4/3 — 8 h in the cab buys 8 h, waking half a tank from
     // empty. Not a vibe: the truck has no site to grade. Callers pass the 'truck' sentinel.
