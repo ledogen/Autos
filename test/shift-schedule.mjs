@@ -58,7 +58,7 @@ const boxes = [
 
 console.log('1. floored = today: every upshift at shiftUpRPM')
 for (const [name, P] of boxes) {
-  const { shifts } = ramp(P, () => 1, { toMph: 145 })   // the I4's 4→5 at 6000 rpm is ~138 mph locked up (DEC-740; a pinned ramp, not a top speed)
+  const { shifts } = ramp(P, () => 1, { toMph: 145 })   // the I4's 4→5 at 6000 rpm is ~138 mph locked up (DEC-749; a pinned ramp, not a top speed)
   const n = P.gearRatios.length - 1
   check(shifts.length === n && shifts.every(s => s.to === s.from + 1 && Math.abs(s.rpm - P.shiftUpRPM) < 60),
     `${name}: ${n} upshifts, each at ~${P.shiftUpRPM} rpm (${shifts.map(s => `${Math.round(s.rpm)}@${s.mph.toFixed(0)}mph`).join(', ')})`)
@@ -131,7 +131,7 @@ console.log('\n5. a shift takes time (owner 2026-11-20: "the shifts are too inst
     `1→2 takes ${dur.toFixed(3)} s (autoShiftTime ${P.autoShiftTime} s), drive torque ${maxT} N·m throughout`)
 }
 
-console.log('\n6. FEAT-388 (DEC-740): lock-up, the WOT kickdown to 1st, and the schedule on the driver\'s demand')
+console.log('\n6. FEAT-388 (DEC-749): lock-up, the WOT kickdown to 1st, and the schedule on the driver\'s demand')
 {
   const P = { ...RANGER_PARAMS }
   // Held at a road speed in a gear at a pedal for `s` seconds; demand (optional) is the asked pedal ahead of a trim.

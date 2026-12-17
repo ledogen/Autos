@@ -587,7 +587,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     const cap = over && vF > 3 ? 0.15 : circle
     thrCap = Math.min(1, Math.max(D.thrMax, 0.27 + 3 * gr))   // DEC-690: the pace's travel, or what the climb needs + 0.15
     out.throttle = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), cap, thrLast + D.foot * dt)
-    // FEAT-388 (DEC-740): what the foot ASKS for, before the rear circle and the oversteer lift trim it (the same loop, travel
+    // FEAT-388 (DEC-749): what the foot ASKS for, before the rear circle and the oversteer lift trim it (the same loop, travel
     // and foot rate): the automatic schedules its shifts on it, as a box reads the pedal ahead of traction control.
     const ask = vT < 0.3 ? 0 : Math.min(clamp(u, 0, thrCap), askLast + D.foot * dt)
     { const L = [clamp(u, 0, 1), thrCap, cap, thrLast + D.foot * dt]; thrBy = L.indexOf(Math.min(...L)); if (thrBy === 2 && over && vF > 3) thrBy = 4 }   // what held the throttle: loop / travel / circle / foot / oversteer (ap.dbg)

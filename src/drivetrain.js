@@ -324,7 +324,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   const pedalEff  = Math.max(pedal, params.engineIdleThrottle || 0)
   st.pedal = pedalEff   // FEAT-50: the load the fuel map reads (src/fuel.js) — the same number the torque uses
   const stallRPM  = idle + pedalEff * (stallRPMwot - idle)
-  // FEAT-388 (DEC-740): converter LOCK-UP. In 2nd and up, once the converter is past its multiplication phase (the
+  // FEAT-388 (DEC-749): converter LOCK-UP. In 2nd and up, once the converter is past its multiplication phase (the
   // turbine at or above the stall speed: the engine would sit at turbine / couplingSR with TR = 1, 14 % of its power lost
   // in slip) and above lockupRPM, the lock-up clutch applies over lockupTime and the engine turns with the turbine. It
   // drops the moment the turbine falls below the stall speed (a tip-in at low speed gets the converter's multiplication
@@ -395,7 +395,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // KICKDOWN, and only once it has been held at the floor for kickdownDelay. A feathered W tap is
   // momentarily a floored pedal, and reading it raw kicked the box down on every tap, then the
   // release let it straight back up (2-3-2-3 hunting).
-  // FEAT-388 (DEC-740): the schedule reads the driver's DEMAND, vehicleState.throttleDemand, when a driver sets one: the
+  // FEAT-388 (DEC-749): the schedule reads the driver's DEMAND, vehicleState.throttleDemand, when a driver sets one: the
   // pedal it asks for before its own traction trim (the AI holds the delivered pedal to what the rear tires carry, ~0.75
   // off a launch, and the box read that as part load and shifted 1→2 at ~4060 rpm instead of 5400). Absent (the player,
   // the gates), it is the throttle: traction.js already trims only the delivered pedal, so the player's box reads demand.
@@ -459,7 +459,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       return (trG * engineOut(eng, pAvg) * g * finalDrive - tLoad) / mEffR2 * g * finalDrive * toCoupled * lookahead
     }
     // At the WOT upshift point the ENGINE is out of rpm, spinning or not: those tests read the driven axle.
-    // FEAT-388 (DEC-740): `coupled` is the engine's own speed in gear, locked up or not. A held floor (kick) upshifts on it
+    // FEAT-388 (DEC-749): `coupled` is the engine's own speed in gear, locked up or not. A held floor (kick) upshifts on it
     // alone: the schedule's points are road speed (rpm through the slipping converter), and a locked 2nd or 3rd reached
     // the 5400 point with the engine at 4640.
     const outOfRpm = coupled >= shiftUpWot
@@ -502,7 +502,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
       // keyboard's W pulses drop the gear between presses, and the box shifts on their average (FEAT-124).
       // Nor does the box drop into a gear Newton puts on the limiter within the lookahead: W feathered at 70 %
       // at 58 km/h on 15 % kicked 2→1 on every press (1st lands at 4480 rpm and pulls ~360 rpm/s), revved out
-      // 0.7 s later and kicked again, a 2-1-2 every 3 s. FEAT-388 (DEC-740): a held floor (kick) waives that projection,
+      // 0.7 s later and kicked again, a 2-1-2 every 3 s. FEAT-388 (DEC-749): a held floor (kick) waives that projection,
       // the real box's WOT kickdown: it refused 2→1 on a floored hairpin exit with 1st in the band (29 % of the AI's WOT time
       // in 2nd), and revving 1st out to the WOT point is the floored schedule anyway. The landing band still holds, and an
       // upshift holds the waiver off for the lookahead (st.kickDwell, a TCM's time-since-upshift inhibit): floored on 15 %
@@ -517,7 +517,7 @@ export function stepDrivetrain (vehicleState, params, dt, vForward) {
   // persisted forward gear (st.gear stays the forward index so we resume in-gear after reversing).
   st.activeGear = reverse ? 0 : st.gear
   // The road-speed-in-gear proxy the shift schedule keys off (logged for tuning), as the engine turns it through the converter
-  // as it is now (DEC-740: × couplingSR / slip, so a locked gear reads the engine's rpm and the gates' "shifted at" stays rpm).
+  // as it is now (DEC-749: × couplingSR / slip, so a locked gear reads the engine's rpm and the gates' "shifted at" stays rpm).
   st.coupledRPM = roadCoupled * couplingSR / slip
 }
 

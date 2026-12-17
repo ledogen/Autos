@@ -97,7 +97,7 @@ check(gap >= 2 && gap <= 4.5, `…and cruises ${gap.toFixed(1)} mpg better than 
 const I45 = Object.assign({ ...I4 }, TRANSMISSIONS['5r55e'])
 const ramp = { throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], ignition: makeIgnitionState(RUNNING) }
 const shifts = []
-for (let mph = 0, g = 1; mph < 100; mph += 0.02) {   // the 3→4 at 6000 rpm is ~94 mph locked up (DEC-740)
+for (let mph = 0, g = 1; mph < 100; mph += 0.02) {   // the 3→4 at 6000 rpm is ~94 mph locked up (DEC-749)
   const v = mph * 0.44704; ramp.wheelOmega.fill(v / I45.wheelRadius); stepDrivetrain(ramp, I45, DT, v)
   const d = ramp.drivetrain, sel = d.shifting ? d.shiftTo : d.gear   // the box's decision; autoShiftTime runs on top
   if (sel !== g) { shifts.push(d.coupledRPM); g = sel }

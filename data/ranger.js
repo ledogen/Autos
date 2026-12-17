@@ -200,9 +200,9 @@ export const RANGER_PARAMS = {
   // once; on a grade it cannot pull, it does not. A part-pedal downshift holds off the upshift back as long.
   // A calibration (a TCM's shift-busyness window), not physics: 1 s let 2nd fall back to 1st 3.3 s later.
   shiftLookahead:       4.0,  // s
-  // FEAT-388 (DEC-740): torque-converter lock-up (drivetrain.js): from 2nd, above lockupRPM of turbine speed and past the
+  // FEAT-388 (DEC-749): torque-converter lock-up (drivetrain.js): from 2nd, above lockupRPM of turbine speed and past the
   // converter's multiplication phase, the clutch applies over lockupTime; a shift or a tip-in below the stall speed drops it.
-  // The shift schedule reads 2nd and up as locked. 0 = no lock-up (the pre-DEC-740 box).
+  // The shift schedule reads 2nd and up as locked. 0 = no lock-up (the pre-DEC-749 box).
   lockupRPM:            1300, // rpm(turbine)
   lockupTime:           0.4,  // s — apply ramp
   shiftAccelTau:        0.25, // s
