@@ -12,7 +12,7 @@ lane: Opus (render/shader)
 # FEAT-414: Guidance arrows: build BOTH a wind-trail version and a flat opaque version; owner chooses
 
 ## Next steps
-Opus lane builds both, behind one switch, plus a screenshot sheet; orchestrator puts the choice on an owed card. Browser job for the pictures (no Chrome in lanes).
+Built on `land/feat-414-arrows`. Orchestrator runs the browser job (`node test/feat414-shots.mjs --out=/Users/ledogen/CodeShit/CarGame/wip/feat-414/shots`) and puts the choice on an owed card. On the owner's pick: delete the other look (GUIDE_LOOKS row, its geometry, and `wind-trail.js` if flat wins; the GUI row goes either way).
 
 ## Summary
 The chevrons, turn arrows and wrong-way arrows are translucent, speckled, and flood the screen cyan from inside (art fixes 1, 2; direction A; the dive's [arrow-slab] check: "a white and pale-blue slab fills a third of the frame"). Build two replacements and let the owner pick.
@@ -27,10 +27,10 @@ The same treatment may carry to zone marking: FEAT-415.
 Open: which arrow types (turn, chevron, wrong-way, destination) each version covers; budget (fill rate, draw calls).
 
 ## Tracker
-- [ ] Wind-trail version (cheap shader or animated line art), translucent white or earthy
-- [ ] Flat opaque version
-- [ ] Both fade out within ~3 m of the camera
-- [ ] Switch to flip between them; screenshot sheet for the owner
+- [x] Wind-trail version (cheap shader or animated line art), translucent white or earthy
+- [x] Flat opaque version
+- [x] Both fade out within ~3 m of the camera
+- [x] Switch to flip between them (debug menu: GPS (FEAT-39) → Arrow + zone look); screenshot script for the owner (sheet itself: browser job)
 - [ ] Owner picks one; the other is deleted (no dead code)
 
 ## Decisions
@@ -46,4 +46,5 @@ the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed
 src/guidance*.js · src/road-arrows*.js · ART-STYLE.md
 
 ## Log
+- 2026-12-17 lane f414: both looks behind `GpsSystem.setLook` (flat · wind · wind-earthy), every glyph type (chevron, junction board, start arrow, ring, objective marker). Wind = `src/wind-trail.js` ribbons + comet shader, no texture, reusable. Near fade per fragment, gone inside 1.5 m, full past 3 m. Switch is a uniform: no recompile (gate wind-trail). Draw calls unchanged. Pictures unverified (browser job).
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
