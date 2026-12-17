@@ -52,12 +52,15 @@ export function exhaustKernel (spec, fs) {
  * y = tanh(k·x)/k with k = kp for x > 0 and kn for x < 0 (null when the exhaust has no drive). Gain 1 for small x, |y| <= |x|
  * everywhere: it can only take level away, so it never breaks the loudness cap, and it bites only on the loud peaks (full
  * throttle), not at idle. kn > kp is an asymmetric clip (DEC-722): the rarefaction half-cycle clips harder, which adds even
- * harmonics, the crackle of an open header. engine-audio.js puts it after the compressor.
+ * harmonics, the crackle of an open header. engine-audio.js puts it after the compressor. `spec.driveDb` (default 0) is a
+ * makeup gain on the curve's output, y = m·tanh(k·x)/k with m = 10^(driveDb/20): the clip takes level off the loud end, the
+ * makeup gives it back (owner, card feat397-listen-3: "more distortion and more volume"). It is after the compressor, so it
+ * lifts every throttle by the same dB, idle included.
  */
 export function driveCurve (spec) {
   if (!spec?.drive) return null
-  const c = new Float32Array(2049), kn = spec.driveNeg ?? spec.drive
-  for (let i = 0; i < c.length; i++) { const x = i / 1024 - 1, k = x < 0 ? kn : spec.drive; c[i] = Math.tanh(k * x) / k }
+  const c = new Float32Array(2049), kn = spec.driveNeg ?? spec.drive, m = Math.pow(10, (spec.driveDb ?? 0) / 20)
+  for (let i = 0; i < c.length; i++) { const x = i / 1024 - 1, k = x < 0 ? kn : spec.drive; c[i] = m * Math.tanh(k * x) / k }
   return c
 }
 
