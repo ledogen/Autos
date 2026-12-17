@@ -27,10 +27,10 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 5. [off-road-countdown] "off the road - back on it in 4" then a put-back with "spawn point set"; the reader: "Am I not allowed off the road? In a game called The Roamer?" Owner (blank choice): "we could just robustify the 'press xxx to reset if you're stuck' prompt + mechanic. technically the player can do all the offroad driving they want." So: no countdown for ordinary off-road; a stuck detector offers the key.
 
 ## Tracker
-- [ ] Goal line chain: get 6 good deeds > visit the expedition camp > join the expedition party > drive past the rock-slides
-- [ ] Objective is always two lines: [distance] [place] / task (task in its own style)
-- [ ] Demolition shows "drive to the old drums" until near, then the counts
-- [ ] Wrong-way toast does not fire on the route's own turns; an arrow points back when truly wrong
+- [x] Goal line chain: get 6 good deeds > visit the expedition camp > join the expedition party > drive past the rock-slides
+- [x] Objective is always two lines: [distance] [place] / task (task in its own style)
+- [x] Demolition shows "drive to the old drums" until near, then the counts
+- [x] Wrong-way toast does not fire on the route's own turns (reads the route under the truck, not 8 m ahead); [ ] an arrow points back when truly wrong
 - [ ] Off-road countdown removed; stuck prompt (press key to reset) shows only when stuck
 
 ## Decisions
@@ -44,3 +44,4 @@ src/hud.js · src/mission*.js · src/off-road*.js · data/dialogue.js
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17: lane f406 built rows 1-3 (DEC-750) and the wrong-way fix of row 4 (gps.js tangent under the truck). Not done: the arrow (DEC-287 dropped the U-turn arrow on purpose) and row 5 (stuck detector + key; DEC-321/DEC-281 govern the tutorial countdown). Questions in the lane report. Look: BROWSER JOB handed back.
