@@ -384,6 +384,8 @@ export const GATES = [
     desc: 'BUG-260: a freight job\'s GPS recalculates when the truck leaves the path' },
   { file: 'gps-route.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-39: GPS route bake has correct travel order and turn sign' },
+  { file: 'wind-trail.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-414: the guidance looks\' shader patches land in this three, ribbons are sane, the look switch never recompiles' },
   { file: 'sky-ephemeris.mjs', subsystem: 'sky', cost: 'fast', extraDeps: [],
     desc: 'Lighting redesign: sunrise, sunset, noon sun elevation and total darkness match the ephemeris' },
   { file: 'particle-shade.mjs', subsystem: 'sky', cost: 'fast', extraDeps: [],

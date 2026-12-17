@@ -23,6 +23,7 @@
  */
 
 import * as THREE from 'three'
+import { WIND, patchGuide, trailRibbon } from './wind-trail.js'
 
 // ── tuning ──────────────────────────────────────────────────────────────────────────────────
 const BAKE_DS      = 6      // m between baked route vertices
@@ -78,6 +79,17 @@ const FWD_V        = 15
 const BACK_V       = 8
 // The overlay's one color — chevrons, junction arrow and destination ring share the material.
 export const GPS_COLOR = 0x66e0ff
+// FEAT-414: two looks behind one switch, for the owner to choose (the loser is deleted). Both are normal alpha blending
+// (the old ADDITIVE cyan flooded the screen from inside the junction board) and fade inside 3 m of the camera.
+//   flat  — art direction A: one flat faceted colour, opaque, lit by the sun and the headlights like road paint.
+//   wind  — "currents in the wind, swoopy magical trails": thin ribbons with comets running along them (wind-trail.js),
+//           translucent white, or `wind-earthy`, the owner's other colour. Self-lit like the old overlay.
+// lit = the diffuse share by day (flat paint 1, wind 0), glow = the emissive share; setNight trades them (DEC-329).
+export const GUIDE_LOOKS = {
+  flat:          { color: GPS_COLOR, lit: 1, glow: 0.35, wind: 0, opacity: 1 },
+  wind:          { color: 0xf2efe6, lit: 0, glow: 1.0,  wind: 1, opacity: 0.85 },
+  'wind-earthy': { color: 0xcdb48c, lit: 0, glow: 1.0,  wind: 1, opacity: 0.85 },
+}
 // FEAT-238 / DEC-329: at night the overlay's OWN glow drops to this fraction of its day value (a faint
 // trace so the far chevrons stay findable) and the headlights light the glyphs instead.
 export const GPS_NIGHT_FLOOR = 0.12
@@ -359,6 +371,65 @@ function _markerGeometry () {
   return [new THREE.ShapeGeometry(s), new THREE.ShapeGeometry(s).rotateY(Math.PI / 2)]
 }
 
+// ── FEAT-414 wind-look geometry: the same glyphs drawn as trails (wind-trail.js), in the same frames as the flat ones ──
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+const bez = (a, b, c, d, n = 20) => new THREE.CubicBezierCurve3(a, b, c, d).getPoints(n)
+const UP = V(0, 1, 0), FACE = V(0, 0, 1)
+const radial = (p) => V(p.x, 0, p.z).normalize()
+const TRAIL_W = 0.32   // m: a strand's width at its widest
+
+/** The chevron as two swooping arms that cross just past the apex, plus a short centre thread. XZ, apex +Z. */
+function _windChevron () {
+  const arm = (s) => ({ pts: bez(V(-1.9 * s, 0, -1.8), V(-1.3 * s, 0, -0.2), V(-0.6 * s, 0, 0.5), V(0.25 * s, 0, 1.0)),
+    normal: UP, w: TRAIL_W, seed: s > 0 ? 0 : 0.5 })
+  return trailRibbon([arm(1), arm(-1),
+    { pts: bez(V(0, 0, -2.2), V(0.25, 0, -1.4), V(-0.25, 0, -0.6), V(0, 0, 0.1)), normal: UP, w: TRAIL_W * 0.7, seed: 0.25 }])
+}
+
+/** The junction board as three swaying shaft threads and two head strands sweeping into the tip. XY, tip +X, bottom y = 0. */
+function _windArrow () {
+  const cy = 1.6, strands = []
+  for (const [k, dy] of [[0, -0.5], [1, 0], [2, 0.5]]) {
+    const pts = []
+    for (let i = 0; i <= 24; i++) {
+      const x = -3.75 + 6.4 * i / 24
+      pts.push(V(x, cy + dy + 0.22 * Math.sin(x * 1.1 + k * 2.1), 0))
+    }
+    strands.push({ pts, normal: FACE, w: TRAIL_W, seed: k * 0.31 })
+  }
+  for (const s of [1, -1]) strands.push({ pts: bez(V(0.2, cy + 1.9 * s, 0), V(1.6, cy + 1.4 * s, 0), V(2.9, cy + 0.5 * s, 0), V(3.85, cy, 0)),
+    normal: FACE, w: TRAIL_W, seed: s > 0 ? 0.6 : 0.85 })
+  return trailRibbon(strands)
+}
+
+/** The objective marker as three threads spiralling down a cone onto its tip (y = 0), running downward. */
+function _windMarker () {
+  const L = OBJ_ARROW_H, strands = []
+  for (let k = 0; k < 3; k++) {
+    const pts = []
+    for (let i = 0; i <= 30; i++) {
+      const u = i / 30, r = 0.05 + 0.85 * (1 - u), a = k * 2.0944 + u * 1.25 * 6.2832
+      pts.push(V(r * Math.cos(a), 0.1 + (L - 0.1) * (1 - u), r * Math.sin(a)))
+    }
+    strands.push({ pts, normal: radial, w: TRAIL_W * 0.8, seed: k / 3 })
+  }
+  return trailRibbon(strands)
+}
+
+/** The destination ring as three currents circling it, each rising and falling once round (radius 6, like the torus). */
+function _windRing () {
+  const strands = []
+  for (let k = 0; k < 3; k++) {
+    const pts = []
+    for (let i = 0; i <= 64; i++) {
+      const a = k * 2.0944 + i / 64 * 6.2832 * 0.8
+      pts.push(V(6 * Math.cos(a), 0.6 * Math.sin(a * 2 + k), 6 * Math.sin(a)))
+    }
+    strands.push({ pts, normal: radial, w: TRAIL_W * 1.2, seed: k / 3 })
+  }
+  return trailRibbon(strands)
+}
+
 /** DEC-287: the start board goes once the truck is START_GONE_M from where it accepted, either way. */
 export const startBoardGone = (at, car) => Math.hypot(car.x - at.x, car.z - at.z) > START_GONE_M
 
@@ -396,21 +467,15 @@ export class GpsSystem {
     this.group.renderOrder = 3
     scene.add(this.group)
 
-    // Additive so the distance fade is honest (a brightness ramp on an opaque glyph just reads as
-    // a different color) and so the overlay never hides the road under it.
-    // FEAT-238: Lambert, not Basic, so the headlight spots can reach it. By day the diffuse term is 0 and
-    // the emissive term is the whole look (identical to the old Basic); setNight() trades them.
+    // FEAT-414: normal alpha blending (additive flooded the screen from inside the board), one material per glyph so
+    // each fades on its own opacity, all patched by wind-trail.js (near fade, instance fade, the wind strand). Every
+    // state the look switch touches is a uniform or a GL state (colour, opacity, depthWrite), never a define, so the
+    // program set is fixed from load. FEAT-238: Lambert so the headlights reach it; setNight trades lit for glow.
     this._mats = []
     const mat = () => {
-      const m = new THREE.MeshLambertMaterial({
-        color: 0x000000, emissive: GPS_COLOR, transparent: true, depthWrite: false, toneMapped: false,
-        side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      })
-      // Instance colour (the chevrons' distance fade) multiplies the diffuse term only; make it scale the glow too.
-      m.onBeforeCompile = (sh) => {
-        sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;',
-          '#ifdef USE_COLOR\nvec3 totalEmissiveRadiance = emissive * vColor.rgb;\n#else\nvec3 totalEmissiveRadiance = emissive;\n#endif')
-      }
+      const m = patchGuide(new THREE.MeshLambertMaterial({
+        color: GPS_COLOR, emissive: GPS_COLOR, transparent: true, side: THREE.DoubleSide, flatShading: true,
+      }))
       this._mats.push(m)
       return m
     }
@@ -446,7 +511,8 @@ export class GpsSystem {
 
     this._startMat = mat()
     // DEC-287/DEC-303: the same arrow, fixed at the mission's start, laid FLAT (a copy of the geometry: xy -> xz, centered)
-    this._startArrow = new THREE.Mesh(this._arrowGeo.clone().translate(0, -1.6, 0).rotateX(-Math.PI / 2), this._startMat)
+    const laid = (g) => g.clone().translate(0, -1.6, 0).rotateX(-Math.PI / 2)
+    this._startArrow = new THREE.Mesh(laid(this._arrowGeo), this._startMat)
     this._startArrow.rotation.order = 'YZX'   // yaw, then pitch with the grade, then roll with the bank
     this._startArrow.frustumCulled = false
     this._startArrow.renderOrder = 3
@@ -462,9 +528,35 @@ export class GpsSystem {
     this._ring.visible = false
     this.group.add(this._ring)
 
+    // FEAT-414: both looks' geometry, built once; setLook swaps which one each mesh draws.
+    const windArrow = _windArrow()
+    this._geos = {
+      flat: { chev: this._chevGeo, arrow: this._arrowGeo, start: this._startArrow.geometry, ring: this._ringGeo,
+        obj: this._objArrow.children.map(c => c.geometry) },
+      wind: { chev: _windChevron(), arrow: windArrow, start: laid(windArrow), ring: _windRing(), obj: [_windMarker(), null] },
+    }
+
     this._dummy = new THREE.Object3D()
     this._col = new THREE.Color()
+    this._night = 0
     this.enabled = true
+    this.setLook('flat')
+  }
+
+  /** FEAT-414: 'flat' | 'wind' | 'wind-earthy' (GUIDE_LOOKS). Also flips the zone curtains (WIND.uWind, FEAT-415). */
+  setLook (name) {
+    const L = GUIDE_LOOKS[name] ?? GUIDE_LOOKS.flat, G = this._geos[L.wind ? 'wind' : 'flat']
+    this._look = L
+    this.lookName = GUIDE_LOOKS[name] ? name : 'flat'
+    WIND.uWind.value = L.wind
+    this._chev.geometry = G.chev
+    this._arrow.geometry = G.arrow
+    this._startArrow.geometry = G.start
+    this._ring.geometry = G.ring
+    this._objArrow.children.forEach((c, i) => { c.visible = !!G.obj[i]; if (G.obj[i]) c.geometry = G.obj[i] })
+    for (const m of this._mats) m.depthWrite = !L.wind   // the flat look is opaque paint; the trails are see-through
+    this._chevMat.opacity = this._startMat.opacity = L.opacity
+    this.setNight(this._night)
   }
 
   /** FEAT-41 seam: the story-mode assists page flips this. */
@@ -475,10 +567,12 @@ export class GpsSystem {
 
   /** FEAT-238: n = night factor 0..1 (1 = dark). Own glow falls to GPS_NIGHT_FLOOR, lit term (headlights) rises. */
   setNight (n) {
-    const glow = 1 - n * (1 - GPS_NIGHT_FLOOR)
+    this._night = n
+    const L = this._look, glow = (1 - n * (1 - GPS_NIGHT_FLOOR)) * L.glow
     for (const m of this._mats) {
+      m.emissive.set(L.color)
       m.emissiveIntensity = glow
-      m.color.set(GPS_COLOR).multiplyScalar(n * GPS_LIT_GAIN)
+      m.color.set(L.color).multiplyScalar(L.lit + n * (GPS_LIT_GAIN - L.lit))
     }
   }
 
@@ -637,7 +731,7 @@ export class GpsSystem {
     // Board stands upright, aimed straight down the EXIT road: rotY maps local +X onto
     // (cos, -sin), so yaw = atan2(-oz, ox) puts the tip on the outgoing direction.
     this._arrow.rotation.set(0, Math.atan2(-j.oz, j.ox), 0)
-    this._arrowMat.opacity = Math.max(0, Math.min(1, fade))
+    this._arrowMat.opacity = Math.max(0, Math.min(1, fade)) * this._look.opacity
     this._arrow.visible = this._arrowMat.opacity > 0.02
   }
 
@@ -719,14 +813,14 @@ export class GpsSystem {
       const top = this._getObjectiveTopY?.(o) ?? route.py[n] + OBJ_NO_TOP
       this._objArrow.position.set(o.x, top + OBJ_MARGIN + Math.sin(this._t * 2.4) * OBJ_BOB, o.z)   // depth-tested (DEC-462): walls and props still hide it
       this._objArrow.rotation.y = this._t * OBJ_SPIN
-      this._objMat.opacity = fade
+      this._objMat.opacity = fade * this._look.opacity
       this._objArrow.visible = true
       return
     }
     if (this._src?.noRing) return
     this._ring.position.set(route.px[n], route.py[n] + RING_HOVER, route.pz[n])
     this._ring.rotation.y = this._t * 0.5
-    this._ringMat.opacity = fade
+    this._ringMat.opacity = fade * this._look.opacity
     this._ring.visible = true
   }
 
@@ -739,7 +833,9 @@ export class GpsSystem {
 export function addGpsGui (gui, gps) {
   const f = gui.addFolder('GPS (FEAT-39)')
   f.close()
-  const state = { enabled: true }
+  const state = { enabled: true, look: gps.lookName }
   f.add(state, 'enabled').name('Navigation arrows').onChange(v => gps.setEnabled(v))
+  // FEAT-414: the owner's choice between the two looks (flips the zone curtains too, FEAT-415). Temporary: the loser goes.
+  f.add(state, 'look', Object.keys(GUIDE_LOOKS)).name('Arrow + zone look').onChange(v => gps.setLook(v))
   return f
 }
