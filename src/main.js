@@ -99,7 +99,7 @@ import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_M
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, formatDeeds, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
@@ -8309,7 +8309,7 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
   const goal = (h) => `${formatDeeds(h)} / ${ECONOMY_PARAMS.campDeeds}`
   const tally = `<span class="mp-dim" data-tally="${goal(halfNow)}">· ${goal(halfNow - points * 2)}</span>`
   const deed = points > 0
-    ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${points >= 1 ? '1' : '1/2'} deed</span>`
+    ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${deedLabel(points)} deed</span>`
         + (points < 1 && deedNeed ? ` <span class="mp-dim">(1 needed ${deedNeed})</span>` : '') + ` ${tally}`)
     : offBooks ? beat(`<br><span class="mp-dim">off the books &middot; no deed on offer</span>`)   // BUG-332: deeds:'none' never offered one
     : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(needed ${deedNeed})</span> ${tally}`) : ''

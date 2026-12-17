@@ -633,6 +633,11 @@ export class EconomySystem {
  * designed half, not a rounding artifact" (SM-INV-14 — a C keeps a weak run moving), but at the
  * HUD's font size it renders as a smudge. A number has to be legible before it can be expressive.
  */
+/** BUG-334: the result card's "+N deed" — the FULL award (a C-or-better bonus makes 1.5), never a rounded 1. */
+export function deedLabel(points) {
+    return points === 0.5 ? '1/2' : formatDeeds(points * 2)
+}
+
 export function formatDeeds(halfPoints) {
     const whole = Math.floor(halfPoints / 2)
     return `${whole}${halfPoints % 2 === 1 ? '.5' : ''}`
