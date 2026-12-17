@@ -116,7 +116,7 @@ export class PropSystem {
     const { variants, material, treeMaterial, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms } = buildPalette(this._seed, params)
     this._samplers = { ...samplers, blobRadius: blobRadii(variants) }   // BUG-54: each rock sinks by its own size
     this._material = material
-    this._treeMaterial = treeMaterial   // PERF-59 F: aspen + pine, no content dissolve
+    this._treeMaterial = treeMaterial   // PERF-59 F: aspen + pine, the trees' own dissolve (TREE_EDGE)
     this._coverMaterial = coverMaterial   // FEAT-85: wind + distance fade (uniforms shared below)
     this._coverDepthMaterial = coverDepthMaterial   // near-cover shadow pass: the same wind, no fade
     this._groundMaterial = groundMaterial // small/medium rocks: the fade alone
@@ -428,7 +428,7 @@ export class PropSystem {
    * Turn the far forest on (reach > 0, and impostors active) or off. Re-armed by main.js on every tier change.
    * @param {(chunks: Int32Array, params: object, cb: (chunks: Int32Array, offs: Int32Array, data: Float32Array) => void) => void} source
    *        asks the terrain Worker for chunks [cx0, cz0, cx1, cz1, …]; cb gets per-chunk spans of data (offs: n + 1 float offsets)
-   * @param {number} reach  m from the camera chunk's centre to the farthest far chunk's centre; 0 = off
+   * @param {number} reach  m from the camera: trees out to here (the chunks whose corner reaches it are held); 0 = off
    * @param {() => boolean} ready  the far LAND is drawn (terrain far ring up): no commits before, so no tree stands on sky
    */
   setFarForest(source, reach, ready = () => true) {
@@ -440,10 +440,10 @@ export class PropSystem {
   _syncFarForest(wx, wz, ccx, ccz, inner) {
     const F = this._far
     if (!F || !this._impMeshes) return
-    const cs = this._chunkSize, K = Math.ceil(F.reach / cs)
+    const cs = this._chunkSize, R = F.reach + cs * Math.SQRT1_2, K = Math.ceil(R / cs)   // + half a chunk diagonal: trees to `reach`
     const wanted = (cx, cz) => {
       const dx = cx - ccx, dz = cz - ccz
-      return Math.max(Math.abs(dx), Math.abs(dz)) >= inner && Math.hypot(dx, dz) * cs <= F.reach
+      return Math.max(Math.abs(dx), Math.abs(dz)) >= inner && Math.hypot(dx, dz) * cs <= R
     }
     const scanKey = ccx + ',' + ccz + ',' + inner
     if (scanKey !== F.scanKey) {

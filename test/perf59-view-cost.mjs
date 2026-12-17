@@ -17,9 +17,10 @@ const SEEDS = arg('seeds', '2654449719,1172941705').split(','), REPS = +arg('rep
 const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost')
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const B = arg('b', '')
-// A tier suffixed -noF (e.g. Normal-noF) turns the far forest (PERF-59 F) off on top: its own cost inside one build.
-const CONFIGS = Object.fromEntries(arg('tiers', 'Low,Normal,High,Ultra').split(',').map(t => [t,
-  t.endsWith('-noF') ? `window.__q('${t.slice(0, -4)}'); window.__farTrees?.(0)` : `window.__q('${t}')`]))
+// <Tier>@<m> (e.g. Normal@0, High@550) sets the far billboards' reach (PERF-59 F) on top: 0 = canopy shell only. Its cost
+// inside one build; on a build without the hook (main) it is the plain tier.
+const CONFIGS = Object.fromEntries(arg('tiers', 'Low,Normal,High,Ultra').split(',').map(t => { const [q, m] = t.split('@')
+  return [t, m === undefined ? `window.__q('${q}')` : `window.__q('${q}'); window.__farTrees?.(${+m})`] }))
 const VIEWS = [['near', 7, 2.6, -0.18], ['vista', 30, 45, -0.45]]   // [name, m back along the nose, m up, pitch]
 mkdirSync(OUT, { recursive: true })
 const pw = []; const io = spawn('python3', ['-I', `${ROOT}/test/lib/ioreport.py`, '0.5'])

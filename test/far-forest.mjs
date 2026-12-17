@@ -6,7 +6,8 @@
 //             tint, species and variant, bit-exact — the near samplers off any road/water ARE these (normalAt checked
 //             against TerrainSystem.analyticNormal);
 //   base      y is the far ring's own drawn triangle under the trunk (buildFarRing's mesh), less groundSink;
-//   axis      the trunk axis is the instance matrix's +Y column as prop-system _buildPlaces composes it (THREE).
+//   axis      the trunk axis is the instance matrix's +Y column as prop-system _buildPlaces composes it (THREE);
+//   shell     the far ring's canopy attribute: rise = forest share × (CANOPY_H ± CANOPY_JIT), bare land never lifts.
 // Part 2, Worker parity: src/terrain-worker.js itself (stub `self`) answers 'farTrees' with the same records.
 // Part 3, PropSystem (fake billboard pools, synchronous source) on a 640 m drive: a chunk's far trees never draw while
 //   the near system holds it; every wanted chunk is drawn by one or the other in EVERY frame (the hand-off has no gap);
@@ -14,7 +15,7 @@
 //   pool slots add up.
 import * as THREE from 'three'
 import { height, makeTerrainNoise, CHUNK_SIZE as C } from '../src/terrain-height.js'
-import { buildFarRing, farLook, farSpacing, farTreesOfChunk, FAR_TREE_STRIDE as ST } from '../src/terrain-far.js'
+import { buildFarRing, farLook, farSpacing, farTreesOfChunk, FAR_TREE_STRIDE as ST, CANOPY_H, CANOPY_JIT } from '../src/terrain-far.js'
 import { scatterChunk } from '../src/props/prop-scatter.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -37,6 +38,16 @@ for (const seed of SEEDS) {
   // A Normal far ring around (0, 0); the trees of chunks just outside its hole, read against its mesh.
   const k = 3, s = farSpacing(k)
   const ring = buildFarRing(h, { hx: 0, hz: 0, k, E: 600, s, seed, look: farLook(P) })
+  // The canopy shell's per-vertex [rise, share]: rise = share × (CANOPY_H ± CANOPY_JIT), so bare land never lifts; some forest rises.
+  { const nv = ring.pos.length / 3
+    check(ring.can.length === nv * 2, `seed ${seed}: canopy attribute ${ring.can.length} for ${nv} vertices`)
+    let bad = 0, risen = 0
+    for (let v = 0; v < nv; v++) { const r = ring.can[2 * v], f = ring.can[2 * v + 1]
+      if (!(f >= 0 && f <= 1) || r < f * (CANOPY_H - CANOPY_JIT) - 1e-4 || r > f * (CANOPY_H + CANOPY_JIT) + 1e-4) bad++
+      if (r > 1) risen++ }
+    check(bad === 0, `seed ${seed}: ${bad} canopy vertices off share × (${CANOPY_H} ± ${CANOPY_JIT})`)
+    check(risen > nv * 0.02, `seed ${seed}: only ${risen} of ${nv} far vertices carry canopy`)
+    if (seed === SEEDS[0]) console.log(`  canopy shell: ${(100 * risen / nv).toFixed(0)} % of far-ring vertices rise`) }
   const tri = new Map()   // cell "i,j" (world / s) → its two triangles' vertex indices
   for (let t = 0; t < ring.idx.length; t += 3) {
     const v = [ring.idx[t], ring.idx[t + 1], ring.idx[t + 2]]
@@ -140,7 +151,7 @@ console.log('Part 3: PropSystem hand-off, thinning, keep-out')
     let gaps = 0
     for (let dz = -7; dz <= 7; dz++) for (let dx = -7; dx <= 7; dx++) {
       const ck = (ccx + dx) + ',' + (ccz + dz), fc = F.chunks.get(ck), shown = !!fc?.owned.length
-      if (Math.max(Math.abs(dx), Math.abs(dz)) < RING || Math.hypot(dx, dz) * C > reach) continue
+      if (Math.max(Math.abs(dx), Math.abs(dz)) < RING || Math.hypot(dx, dz) * C > reach + C * Math.SQRT1_2) continue
       if (shown && sys._chunks.has(ck)) doubles++
       if (!shown && !sys._chunks.has(ck) && !F.pending.has(ck)) gaps++
     }

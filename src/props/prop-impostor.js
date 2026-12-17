@@ -395,9 +395,9 @@ export class PropImpostors {
           #include <fog_fragment>
           #include <dithering_fragment>   // BUG-228: last, after fog (main.js)
         }`,
-      // PERF-59 F (DEC-732): trees run on past the built edge (the far forest), so the billboards never take the
-      // content dissolve; the haze alone closes them.
-      defines: { NO_EDGE_DISSOLVE: '' },
+      // PERF-59 F (DEC-732): trees run on past the built edge (the far forest), so the billboards take the TREES'
+      // dissolve (sky.js setTreeEdge: where the canopy shell takes over), not the content one.
+      defines: { TREE_EDGE: '' },
       transparent: false,
       alphaToCoverage: true,         // smooth cutout edges via MSAA coverage (opaque pass, depth intact)
       fog: true,

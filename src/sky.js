@@ -536,6 +536,7 @@ const U = {
   skyGlare: { value: shared(new THREE.Vector4(0, 0, 0, 0)) },   // w starts OFF (Vector4 defaults w to 1)
   skyFog: { value: shared(new THREE.Vector4(1e8, 1e9, 1, 0)) },
   skyEdge: { value: shared(new THREE.Vector2(0, 0)) },          // PERF-59: the content dissolve (setContentEdge); y ≤ x = off
+  skyTreeEdge: { value: shared(new THREE.Vector2(0, 0)) },      // PERF-59 F: where the trees dissolve (setTreeEdge); y ≤ x = off
   skyAE: { value: shared(new THREE.Vector2(1, 0)) },            // see GRADE_GLSL; a Vector so it stays shared
   skyFogCube: { value: shared(FOG_CUBE.texture) },
 }
@@ -556,6 +557,7 @@ uniform float fogFar;
 uniform vec4 skyGlare;           // w: 1 while the world scene renders
 uniform vec4 skyFog;             // x, y: the world-edge fog's start and full radius (m, horizontal)
 uniform vec2 skyEdge;            // PERF-59: x, y: where content (all but FOG_LAND) starts and ends dissolving (m, horizontal)
+uniform vec2 skyTreeEdge;        // PERF-59 F: the same for the trees (TREE_EDGE materials: 3D trees + billboards)
 uniform samplerCube skyFogCube;  // skyGrade(skyHaze(d)) by world direction d (THE FOG CUBE)
 #endif
 `
@@ -570,7 +572,11 @@ float fogFactor = smoothstep(fogNear, fogFar, -vFogView.z);
 #endif
 if (skyGlare.w > 0.5) {
   vec3 fogW = vFogView * mat3(viewMatrix);   // view → world (the rotation's transpose)
-  #if !defined(FOG_LAND) && !defined(NO_EDGE_DISSOLVE)   // NO_EDGE_DISSOLVE: ground cover + litter, which end inside the band (prop-palette.js)
+  #if defined(TREE_EDGE)
+  // PERF-59 F (DEC-732, DEC-733): the trees end at their OWN edge — where the far billboards hand off to the far ring's
+  // canopy shell (setTreeEdge), not at the built edge; same screen-door dissolve.
+  if (skyTreeEdge.y > skyTreeEdge.x && smoothstep(skyTreeEdge.x, skyTreeEdge.y, length(fogW.xz)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  #elif !defined(FOG_LAND) && !defined(NO_EDGE_DISSOLVE)   // NO_EDGE_DISSOLVE: ground cover + litter, which end inside the band (prop-palette.js)
   // PERF-59 THE BUILT EDGE: the land (FOG_LAND: chunks, far ring) runs on to the fog's close; everything that
   // stands on the built chunks (trees, POIs, road tiles, water…) ends at the built edge, dissolving over its last
   // stretch (screen-door: interleaved gradient noise against the ramp) so it fades in rather than pops.
@@ -790,6 +796,9 @@ export class SkySystem {
     if (!(r > 0) || !isFinite(r)) { e.set(0, 0); return }
     e.set(Math.max(r * 0.5, r - 64), r)
   }
+
+  /** PERF-59 F: the trees dissolve over [a, b] m (horizontal); b ≤ a: never. */
+  setTreeEdge (a, b) { U.skyTreeEdge.value.set(a, b) }
 
   /** Horizontal radius (m) at which the land is fully fogged — where the far ring's fog closes (PERF-59). Infinity: no edge. */
   setWorldRadius (r) {

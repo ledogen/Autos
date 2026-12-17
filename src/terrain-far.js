@@ -23,7 +23,7 @@
  */
 
 import { CHUNK_SIZE } from './terrain-height.js'
-import { smooth01 } from './seed.js'
+import { smooth01, hash2 } from './seed.js'
 import { biomeAt, BIOME } from './biome.js'
 import { BIOME_PARAMS } from '../data/biomes.js'
 import { scatterTreePositions } from './props/prop-scatter.js'
@@ -55,6 +55,11 @@ export function farLook(p) {
     }
 }
 
+// PERF-59 F, THE CANOPY SHELL (dive § 3d, DEC-733): past the far billboards, forest vertices rise by CANOPY_H ± CANOPY_JIT m
+// (a fixed per-node jitter: a broken top) and turn canopy green, so a far forest reads as forest, and a ridge carries a
+// fringe of treetops against the sky. The rise is per vertex in the far material's shader by distance (terrain.js
+// setFarShell): over the band where the billboards dissolve out, the shell rises in, so nothing pops.
+export const CANOPY_H = 10, CANOPY_JIT = 2
 export const FAR_SKIRT = 40   // m the skirt hangs below the inner edge (> coarse error max 16 m + a deep road cut)
 const BIOME_STEP = 64         // m between forest-vs-meadow samples, bilinear between (its relief ring is 320 m, its mask ~450 m);
                               // the ROCK half of biomeAt (slope ≥ rockSlopeMin) is applied per vertex
@@ -71,7 +76,8 @@ const BIOME_STEP = 64         // m between forest-vs-meadow samples, bilinear be
  * @param {number} o.seed      world seed (biomeAt's meadow mask)
  * @param {object} o.look      colour rule: linear rgb [r,g,b] dirt/grass/meadow/rock/canopy, the biome
  *                             thresholds (terrain.js _farLook) and forest (tint strength 0..1)
- * @returns {{pos: Float32Array, col: Float32Array, idx: Uint32Array, ox: number, oz: number}}
+ * @returns {{pos: Float32Array, col: Float32Array, can: Float32Array, idx: Uint32Array, ox: number, oz: number}}
+ *          can: per vertex [rise m, forest share 0..1] for the canopy shell (CANOPY_H)
  *          positions are relative to (ox, 0, oz), the hole's min corner — the mesh's position
  */
 export function buildFarRing(h, o) {
@@ -124,7 +130,7 @@ export function buildFarRing(h, o) {
     // Forest share on a coarser lattice (every bStep nodes), bilinear between: biomeAt costs 5 height()s.
     const BN = Math.ceil((NN - 1) / bStep) + 1
     const forest = new Float32Array(BN * BN)
-    if (L.forest > 0) for (let bj = 0; bj < BN; bj++) for (let bi = 0; bi < BN; bi++) {
+    for (let bj = 0; bj < BN; bj++) for (let bi = 0; bi < BN; bi++) {   // the tint (L.forest) and the canopy shell
         const i = Math.min(NN - 1, bi * bStep), j = Math.min(NN - 1, bj * bStep)
         if (!need[at(i, j)]) continue
         const hc = H[at(i, j)]
@@ -146,7 +152,7 @@ export function buildFarRing(h, o) {
     // Emit cells: outside the hole, centre within E. Vertices on demand (shared, indexed).
     const vid = new Int32Array(NN * NN).fill(-1)
     const maxV = NN * NN + 8 * holeN
-    const P = new Float32Array(maxV * 3), Cl = new Float32Array(maxV * 3), I = []
+    const P = new Float32Array(maxV * 3), Cl = new Float32Array(maxV * 3), Cn = new Float32Array(maxV * 2), I = []
     let nv = 0
     const vert = (i, j) => {
         const n = at(i, j)
@@ -157,7 +163,8 @@ export function buildFarRing(h, o) {
         const rockShare = Math.max(smooth01(L.cliffLo, L.cliffHi, slope), smooth01(L.treeLo, L.treeHi, hh),
             smooth01(L.knollLo, L.knollHi, rel) * L.knollRock)
         const rockW = Math.pow(rockShare, L.gamma)
-        const fW = slope >= BIOME_PARAMS.rockSlopeMin ? 0 : forestAt(i, j) * L.forest
+        const fS = slope >= BIOME_PARAMS.rockSlopeMin ? 0 : forestAt(i, j), fW = fS * L.forest
+        Cn[nv * 2] = fS * (CANOPY_H + CANOPY_JIT * (2 * hash2(i - pad + ox / s, j - pad + oz / s, seed) - 1)); Cn[nv * 2 + 1] = fS
         for (let c = 0; c < 3; c++) {
             const vg = L.grass[c] + (L.meadow[c] - L.grass[c]) * md
             let v = L.dirt[c] + (vg - L.dirt[c]) * veg
@@ -184,6 +191,7 @@ export function buildFarRing(h, o) {
     const skirtVert = (v) => {
         P[nv * 3] = P[v * 3]; P[nv * 3 + 1] = P[v * 3 + 1] - FAR_SKIRT; P[nv * 3 + 2] = P[v * 3 + 2]
         for (let c = 0; c < 3; c++) Cl[nv * 3 + c] = Cl[v * 3 + c]
+        Cn[nv * 2] = Cn[v * 2]; Cn[nv * 2 + 1] = Cn[v * 2 + 1]   // the skirt rises with its edge
         return nv++
     }
     for (const [i0, j0, i1, j1] of edge) {
@@ -194,7 +202,7 @@ export function buildFarRing(h, o) {
         if (facing) I.push(p, q, pb, q, qb, pb)
         else I.push(q, p, pb, qb, q, pb)
     }
-    return { pos: P.slice(0, nv * 3), col: Cl.slice(0, nv * 3), idx: new Uint32Array(I), ox, oz }
+    return { pos: P.slice(0, nv * 3), col: Cl.slice(0, nv * 3), can: Cn.slice(0, nv * 2), idx: new Uint32Array(I), ox, oz }
 }
 
 /**

@@ -575,6 +575,24 @@ export class TerrainSystem {
         this._farMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true,
             polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
         this._farMaterial.defines = { FOG_LAND: '' }
+        // PERF-59 F (DEC-733): THE CANOPY SHELL (terrain-far.js CANOPY_H). aCanopy = [rise m, forest share] per vertex; the
+        // rise and the canopy colour come in over uShell (setFarShell: where the far billboards dissolve out), by horizontal
+        // distance from the camera, so the shell grows in as the trees go and nothing pops. Flat shading re-facets it for free.
+        // uNoShell: the built square around the CURRENT stream chunk (_updateFar). Inside it the shell stays down: the new row is
+        // built before the ring re-centres, and the far ring overlapping it must stay under it (the polygon offset), not 10 m over it.
+        this._farShellU = { uShell: { value: new THREE.Vector2(1e8, 1e9) }, uCanopyC: { value: new THREE.Vector3(0, 0, 0) },
+            uNoShell: { value: new THREE.Vector4(0, 0, 0, 0) } }
+        this._farMaterial.onBeforeCompile = (sh) => {
+            Object.assign(sh.uniforms, this._farShellU)
+            sh.vertexShader = sh.vertexShader
+                .replace('#include <common>', '#include <common>\nattribute vec2 aCanopy;\nuniform vec2 uShell;\nuniform vec3 uCanopyC;\nuniform vec4 uNoShell;')
+                .replace('#include <begin_vertex>', `#include <begin_vertex>
+                vec2 shellW = (modelMatrix * vec4(transformed, 1.0)).xz;
+                float shellRise = smoothstep(uShell.x, uShell.y, length(shellW - cameraPosition.xz));
+                if (all(greaterThan(shellW, uNoShell.xy)) && all(lessThan(shellW, uNoShell.zw))) shellRise = 0.0;
+                transformed.y += aCanopy.x * shellRise;
+                vColor.rgb = mix(vColor.rgb, uCanopyC, aCanopy.y * shellRise);`)
+        }
 
         // PERF-19.2: spawn a small POOL of identical workers (was a single worker). The
         // ready→ring-complete fill is bound by the SERIAL per-chunk `generate` cadence, not the
@@ -721,6 +739,7 @@ export class TerrainSystem {
         const k = this._ringRadius + this._warmMargin
         const E = f.R + CHUNK_SIZE   // past the fog's close: the camera sits up to ~a chunk off the hole centre
         const want = f.R > (k + 0.5) * CHUNK_SIZE && this._workers.length > 0
+        this._farShellU.uNoShell.value.set((ccx - k) * CHUNK_SIZE, (ccz - k) * CHUNK_SIZE, (ccx + k + 1) * CHUNK_SIZE, (ccz + k + 1) * CHUNK_SIZE)
         f.wantKey = want ? `${k}|${E}` : ''
         if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch || Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) > 1)) this._setFar(null)
         if (!want || f.pending) return
@@ -734,6 +753,11 @@ export class TerrainSystem {
         this._rrCursor = (this._rrCursor + 1) % this._workers.length
         w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
             hx: ccx, hz: ccz, k, E, s: farSpacing(k) })
+    }
+
+    /** PERF-59 F (DEC-733): the canopy shell rises in over [a, b] m from the camera (the far billboards' dissolve band). */
+    setFarShell(a, b) {
+        this._farShellU.uShell.value.set(a, b > a ? b : a + 1)
     }
 
     /**
@@ -761,6 +785,8 @@ export class TerrainSystem {
         const g = new THREE.BufferGeometry()
         g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
         g.setAttribute('color', new THREE.BufferAttribute(d.col, 3))
+        g.setAttribute('aCanopy', new THREE.BufferAttribute(d.can, 2))
+        this._farShellU.uCanopyC.value.fromArray(farLook(this._params).canopy)
         g.setIndex(new THREE.BufferAttribute(d.idx, 1))
         g.computeBoundingSphere()
         this._setFar(g, d)
