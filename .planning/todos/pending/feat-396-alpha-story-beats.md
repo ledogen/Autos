@@ -33,6 +33,7 @@ Delivery: the chat pane over gameplay where it can (DEC-011); a blocking card on
 once, from the same per-player store as FEAT-395's hints.
 
 ## Tracker
+- [ ] Second act (FEAT-400 [no-second-act]): Katie mentions offhand better camping supplies; Larry pushes the player toward upgrading the truck. Owner 2026-12-17: "The tutorial definitely explains what food does. We should definitely add Katie mentioning something offhand about better camping supplies. Maybe Larry can be the one who pushes you towards upgrading your truck?"
 - [ ] beat list + lines workshopped with the owner (deep dive)
 - [ ] triggers: run events (fired, job, morning n, camp, deeds = 6, road to camp, at camp, final start), first-of item
       classes, first shop-type visit
