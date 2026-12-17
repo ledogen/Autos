@@ -26,6 +26,16 @@
  *     shallow; the irregular random walk carries the pitch instability now. (A white-noise SIZZLE
  *     band sat on top until 2026-10-02; it had been silenced for diagnosis and was never brought
  *     back, so it is gone.)
+ *     ROUND 4 (FEAT-398, owner 2026-12-17: keep the sustained squeal, but it "sings a little too much"; what is missing is
+ *     "that chaotic skipping at the thresholds" and a timbre of "tearing and sliding", not pure harmonics):
+ *       · SKIPPING: near the grip threshold the squeal is chopped by a random stick/slip process (exponential dwell
+ *         times: short sounding chirps, silent catches). Its strength n is 1 at the screech floor and 0 by SKIP_END, so
+ *         breakaway and recovery skip while a held slide is the sustained stock squeal.
+ *       · ROUGH TIMBRE, on the same harmonic stack: audio-rate noise FM on the partials (each partial smears into a band,
+ *         the higher ones most: a hoarse voice, not a sung one), noise AM in place of the 28 Hz sine judder (a sine
+ *         tremolo IS a singer's vibrato), and the breath band widened into a TEAR band over the upper partials.
+ *       The earlier rounds threw the tone away (round 2: tearing noise only; round 3: recorded skids) or swapped it for
+ *       another tone (round 1: formants / inharmonic lines). Round 4 keeps the stock tone and roughens it.
  *  2) DIRT (loose surface): looped brown noise (white through a leaky integrator, normalized) →
  *     lowpass whose cutoff opens with slip = a low roar that gets angrier, plus a quiet bandpassed
  *     white-noise "spray" layer for thrown-gravel texture.
@@ -95,8 +105,20 @@ const SCRUB_SWEEP_A_HZ = 0.23  // Hz \ incommensurate, so the pair never settles
 const SCRUB_SWEEP_B_HZ = 0.11  // Hz /
 const SCRUB_SWEEP_A    = 180   // Hz — depth of the slow sweep
 const SCRUB_SWEEP_B    = 110   // Hz — depth of the slower one (±290 Hz total ⇒ ~410-990 Hz)
-const JUDDER_HZ      = 28      // Hz — amplitude-judder LFO (re-rolled 24-34 Hz as it runs)
-const JUDDER_DEPTH   = 0.30    // fraction of current level — depth scales with level, so 0 stays 0
+// ── Screech round 4 (FEAT-398): skipping at the threshold + rough timbre — see the header ─────────────────────────
+const SCREECH_FLOOR  = 1.0     // m/s — the screech's own floor (dirt keeps SLIP_FLOOR): squeal starts at breakaway
+const SCREECH_FULL   = 6.0     // m/s — screech at full level (smoothstep between); = SKIP_END: the skipping ends at full voice
+const SKIP_END       = 6.0     // m/s — skip strength n: 1 at SCREECH_FLOOR, 0 here and above (a held slide sustains)
+const SKIP_SOUND_S   = 0.06    // s — mean sounding chirp at n = 1; longer as n falls (mean / n)
+const SKIP_STICK_S   = 0.05    // s — mean silent catch at n = 1; shorter as n falls (mean · n)
+const SKIP_EDGE_TC   = 0.006   // s — time constant of a chirp's on/off edge
+const SCREECH_JIT    = 0.035   // fraction of f — rms noise FM on the partials (×1, ×2, ×3: the upper ones smear most)
+const JIT_LP         = 250     // Hz — bandwidth of that FM noise
+const SHIMMER_DEPTH  = 0.40    // fraction of current level — rms noise AM (replaces the 28 Hz sine judder)
+const SHIMMER_LP     = 90      // Hz — bandwidth of the AM noise
+const TEAR_MULT      = 2.2     // × f — centre of the tear band (the breath band, widened)
+const TEAR_Q         = 0.9
+const TEAR_GAIN      = 0.25    // tear band level into the tilt (the breath band was 0.07, into the formant)
 
 // ── Dirt voicing ──────────────────────────────────────────────────────────────────────────
 // The sweep sits deliberately LOW. Opening the cutoff toward ~1.3 kHz made a spinning tire get
@@ -191,10 +213,13 @@ let master = null
 // screech chain
 let osc1 = null, osc2 = null, osc3 = null   // f0, 2·f0, 3·f0 — one fused squeal note
 let screechBp = null                        // resonant body/formant, tracks f0
-let breathBp = null                         // noise band, tracks f0
-let screechGain = null                      // level (judder LFO sums into this AudioParam)
-let judderLfo = null, judderDepth = null
-let scrubGain = null                        // steady brown grit bed (deliberately off the judder bus)
+let tearBp = null                           // the tear band: wide noise band over the upper partials, tracks f0
+let screechGain = null                      // level (the shimmer noise AM sums into this AudioParam)
+let shimmerDepth = null                     // GainNode — noise AM depth, set per frame to a fraction of the level
+let jitDepth = null                         // [GainNode ×3] — noise FM depth into osc1..3 frequency, set per frame ∝ f
+const _skip = { on: true, left: 0 }         // the threshold stick/slip process (skipStep)
+let _skipNow = 0                            // ctx time of the last skipStep
+let scrubGain = null                        // steady brown grit bed (deliberately off the shimmer bus)
 let _wander = 0                             // Hz — smoothed random-walk pitch drift
 // dirt chains — same brown-noise source, one tap for the slip tear and one for rolling gravel
 let dirtLp = null, dirtGain = null, sprayGain = null
@@ -289,22 +314,30 @@ export function ensureTireAudio () {
   }
   vib.start()
 
-  // Amplitude judder: a fast LFO summed into the level param. judderDepth is set per frame to a
-  // fraction of the current level, so silence stays silent (depth 0 ⇒ no offset).
-  judderLfo = ctx.createOscillator(); judderLfo.type = 'sine'; judderLfo.frequency.value = JUDDER_HZ
-  judderDepth = ctx.createGain(); judderDepth.gain.value = 0
-  judderLfo.connect(judderDepth); judderDepth.connect(screechGain.gain)
-  judderLfo.start()
+  // Round 4 (header): one looped white source feeds three things. (1) SHIMMER: lowpassed noise summed into the level
+  // param, depth set per frame to a fraction of the level, so silence stays silent (depth 0 ⇒ no offset). (2) JITTER:
+  // lowpassed noise summed into each partial's frequency, depth ∝ f × the partial's number. (3) the TEAR band.
+  // _lpNorm: 1 / the rms of uniform white noise (0.577) through a 2-pole lowpass at fc (noise bandwidth ≈ π/2 · fc), so a
+  // depth constant is an rms fraction.
+  const air = loopNoise(ctx, white)
+  const _lpNorm = fc => 1 / (0.577 * Math.sqrt(Math.PI * fc / ctx.sampleRate))
+  const lp = fc => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = fc; f.Q.value = -3; air.connect(f); return f }
+  const shimmerLp = lp(SHIMMER_LP), jitLp = lp(JIT_LP)
+  shimmerDepth = ctx.createGain(); shimmerDepth.gain.value = 0; shimmerDepth._norm = _lpNorm(SHIMMER_LP)
+  shimmerLp.connect(shimmerDepth); shimmerDepth.connect(screechGain.gain)
+  jitDepth = [osc1, osc2, osc3].map(osc => { const d = ctx.createGain(); d.gain.value = 0; jitLp.connect(d); d.connect(osc.frequency); return d })
+  jitDepth._norm = _lpNorm(JIT_LP)
 
-  // Breathiness: a quiet noise band that TRACKS f0 — the air/scrub around the tone, mixed ≈ −18 dB.
-  breathBp = ctx.createBiquadFilter()
-  breathBp.type = 'bandpass'
-  breathBp.frequency.value = SCREECH_F0
-  breathBp.Q.value = 5
-  const breathGain = ctx.createGain(); breathGain.gain.value = 0.07
-  loopNoise(ctx, white).connect(breathBp)
-  breathBp.connect(breathGain)
-  breathGain.connect(screechBp)
+  // TEAR: the old breath band (Q 5 at f0, ≈ −18 dB, into the formant) widened over the upper partials and routed past
+  // the formant, so it is a band of torn rubber noise under the note rather than a second voice of it.
+  tearBp = ctx.createBiquadFilter()
+  tearBp.type = 'bandpass'
+  tearBp.frequency.value = SCREECH_F0 * TEAR_MULT
+  tearBp.Q.value = TEAR_Q
+  const tearGain = ctx.createGain(); tearGain.gain.value = TEAR_GAIN
+  air.connect(tearBp)
+  tearBp.connect(tearGain)
+  tearGain.connect(tilt)
 
   // ── Screech noise bed, layer 1: SCRUB — brown grit under the tone. Bypasses the formant/tilt so
   // it is broad grit rather than another voice of the note, and — importantly — it goes to MASTER
@@ -378,7 +411,7 @@ export function ensureTireAudio () {
   loopNoise(ctx, roadBrown).connect(roadLp)
 
   // Impact bus: a resonant band around the carcass ring, hard-AM'd by the block-passage pulse.
-  // Same LFO-summed-into-the-gain-param trick the screech judder uses — see the note on _muteAll.
+  // Same LFO-summed-into-the-gain-param trick the screech shimmer uses — see the note on _muteAll.
   roadSlamGain = ctx.createGain()
   roadSlamGain.gain.value = 0
   roadSlamGain.connect(master)
@@ -440,6 +473,30 @@ function _slipRamp (slip) {
   return u * u * (3 - 2 * u)
 }
 
+/** Screech level ramp: smoothstep from SCREECH_FLOOR to SCREECH_FULL (round 4; dirt keeps _slipRamp). */
+function _screechRamp (slip) {
+  const u = (slip - SCREECH_FLOOR) / (SCREECH_FULL - SCREECH_FLOOR)
+  return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
+}
+
+/** Skip strength n at combined slip `slip`: 1 at SCREECH_FLOOR, 0 at SKIP_END and above. */
+export function skipStrength (slip) {
+  const u = (slip - SCREECH_FLOOR) / (SKIP_END - SCREECH_FLOOR)
+  return u <= 0 ? 1 : u >= 1 ? 0 : 1 - u * u * (3 - 2 * u)
+}
+
+/**
+ * The threshold stick/slip process, one step of `dt` s at strength `n` (pure; `s` = {on, left} is mutated). Two states
+ * with exponential dwell times: sounding, mean SKIP_SOUND_S / n, and caught (stuck), mean SKIP_STICK_S · n. At n = 0 it
+ * stays sounding. Returns the gate: 1 sounding, 1 − n caught.
+ */
+export function skipStep (s, n, dt, rnd = Math.random) {
+  if (n <= 0) { s.on = true; s.left = 0; return 1 }
+  s.left -= dt
+  if (s.left <= 0) { s.on = !s.on; s.left = -Math.log(1 - rnd()) * (s.on ? SKIP_SOUND_S / n : SKIP_STICK_S * n) }
+  return s.on ? 1 : 1 - n
+}
+
 /**
  * Per-frame update. `pavedFactorAt(x, z)` returns ~0 on asphalt … 1 off-road (the same helper the
  * dust system uses); the paved WEIGHT for screech is 1 − that, so a wheel on the shoulder blends.
@@ -492,14 +549,12 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
 
     const vLong = wd.vLong || 0, vLat = wd.vLat || 0
     const slip = Math.hypot(vLong, vLat)
-    const ramp = _slipRamp(slip)
-    if (ramp <= 0) continue
+    const ramp = _slipRamp(slip), sRamp = _screechRamp(slip)
+    if (sRamp <= 0) continue                         // the screech floor is the lower one (round 4)
     if (slip > maxSlip) maxSlip = slip
 
-    const lvl = ramp * load
-
-    if (lvl * paved > screechLvl) screechLvl = lvl * paved
-    if (lvl * loose > dirtLvl) dirtLvl = lvl * loose
+    if (sRamp * load * paved > screechLvl) screechLvl = sRamp * load * paved
+    if (ramp * load * loose > dirtLvl) dirtLvl = ramp * load * loose
   }
   rollPaved *= 0.25
   rollLoose *= 0.25
@@ -525,24 +580,28 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   if (_wander > WANDER_MAX) _wander = WANDER_MAX
   else if (_wander < -WANDER_MAX) _wander = -WANDER_MAX
 
-  let f = (SCREECH_F0 + SCREECH_F_RISE * t) * pull + _wander
+  let f = (SCREECH_F0 + SCREECH_F_RISE * _screechRamp(maxSlip)) * pull + _wander
   if (f < SCREECH_F_MIN) f = SCREECH_F_MIN
   else if (f > SCREECH_F_MAX) f = SCREECH_F_MAX
   setT(osc1.frequency, f, now, TC)
   setT(osc2.frequency, f * 2, now, TC)
   setT(osc3.frequency, f * 3, now, TC)
   setT(screechBp.frequency, f * 1.2, now, TC)            // formant rides just above f0
-  setT(breathBp.frequency, f, now, TC)
+  setT(tearBp.frequency, f * TEAR_MULT, now, TC)
+  const jit = SCREECH_JIT * f * jitDepth._norm
+  for (let k = 0; k < 3; k++) setT(jitDepth[k].gain, jit * (k + 1), now, TC)
 
   // 0.26 → 0.20: the bus now carries the noise bed as well as the tone, so the per-voice coefficient
   // comes down to keep the tuned loudness roughly where it was.
   const scLevel = screechVol * 0.20 * screechLvl
-  setT(screechGain.gain, scLevel, now, TC)
-  setT(judderDepth.gain, JUDDER_DEPTH * scLevel, now, TC) // AM depth follows the level
-  // The scrub bed tracks the same level but is NOT on the juddered bus — see the note in the build.
+  // Round 4: the threshold skip chops the note and its tear band (the screech bus); a gate edge moves fast, anything else at TC.
+  const wasOn = _skip.on
+  const gate = screechLvl > 0 ? skipStep(_skip, skipStrength(maxSlip), Math.min(0.1, now - _skipNow)) : 1
+  _skipNow = now
+  setT(screechGain.gain, scLevel * gate, now, _skip.on !== wasOn ? SKIP_EDGE_TC : TC)
+  setT(shimmerDepth.gain, SHIMMER_DEPTH * shimmerDepth._norm * scLevel * gate, now, TC) // AM depth follows the level
+  // The scrub bed tracks the same level but is NOT on the shimmer bus (nor skipped) — see the note in the build.
   setT(scrubGain.gain, SCRUB_MIX * scLevel, now, TC)
-  // Irregular judder: re-roll the rate a couple of times a second so the tremolo never sounds metered.
-  if (Math.random() < 0.03) setT(judderLfo.frequency, 24 + Math.random() * 10, now, 0.2)
 
 
   // ── Dirt slip: the tear. Low sweep + resonance — see the DIRT_ constants.
@@ -585,18 +644,18 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   setT(grindDepth.gain, GRIND_DEPTH * grindLevel, now, TC)
 }
 
-/** Ramp every voice to silence. judderDepth MUST go to 0 too, or the AM LFO keeps swinging the
+/** Ramp every voice to silence. shimmerDepth MUST go to 0 too, or the AM noise keeps swinging the
  *  screech gain around zero (i.e. it would still be audible at a 0 base level). */
 function _muteAll (now) {
   setT(screechGain.gain, 0, now, TC)
-  setT(judderDepth.gain, 0, now, TC)
+  setT(shimmerDepth.gain, 0, now, TC)
   setT(scrubGain.gain, 0, now, TC)   // now its own bus, so it needs its own mute
   setT(dirtGain.gain, 0, now, TC)
   setT(sprayGain.gain, 0, now, TC)
   setT(rollDirtGain.gain, 0, now, TC)
   setT(roadHumGain.gain, 0, now, TC)
   setT(roadSlamGain.gain, 0, now, TC)
-  setT(slamDepth.gain, 0, now, TC)   // same rule as judderDepth: a live AM depth would
+  setT(slamDepth.gain, 0, now, TC)   // same rule as shimmerDepth: a live AM depth would
                                                // keep swinging the impact gain around zero
   setT(grindGain.gain, 0, now, TC)
   setT(grindDepth.gain, 0, now, TC)

@@ -476,6 +476,8 @@ export const GATES = [
     desc: 'FEAT-25: the cobble bed ribbon drapes the carved channel below the waterline' },
   { file: 'reverse-whine.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
     desc: 'FEAT-345: reverse whine mesh rate from shaft speed and tooth count; silent unless a manual is in reverse' },
+  { file: 'tire-squeal-skip.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-398: the screech skips at the grip threshold and sustains above it (skipStep / skipStrength)' },
   { file: 'audio-clock-guard.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
     desc: 'PERF-47: every per-frame audio update is guarded against a bad clock' },
   { file: 'crank-sounds.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
