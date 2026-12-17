@@ -12,7 +12,7 @@ lane: Spare, Sonnet, UI/text (harness + a layout pass)
 # FEAT-416: UI scale: fix the capture scale first, then re-check the bottom-of-screen overlaps (direction B)
 
 ## Next steps
-FIRST: the capture. `test/autoplay.mjs --playtest` uses window 960x600 at UI scale 100, so the UI fills the frame. Fix the scale or the window for every agent package. THEN the orchestrator re-runs a capture and an art pass; only then do the overlap rows below get fixed.
+FIRST (done, unverified): the capture now renders a 1440x900 viewport and shrinks frames to 960 px (land/feat-390-autoplay 6df9b9a5); confirm on the next capture that frames are 960x600 and the HUD reads at laptop proportion. THEN the orchestrator re-runs a capture and an art pass; only then do the overlap rows below get fixed.
 
 ## Summary
 The AI playtest and art-pass frames are 960x600 at UI scale 100. The owner calls the UI enormous: the capture is not the real game. Fix it, and make the default scale a sane proportion of screen real estate. Many overlap findings may vanish.
@@ -45,3 +45,4 @@ test/autoplay.mjs · src/settings.js · src/main.js _applyUiScale · src/hud.js
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17 orchestrator: harness fix 6df9b9a5 on land/feat-390-autoplay (FRAME_CLIP; viewport 1440x900, frame width 960 kept for the readers). A viewport-relative default scale is NOT built: judge after one capture whether 100 % at a laptop viewport is already sane.
