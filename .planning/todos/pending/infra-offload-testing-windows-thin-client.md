@@ -186,3 +186,4 @@ Perf runs wait on `..\autos-pc-test\running.lock` (test/AUTOPLAY.md). Nothing is
   The PC being set up here doubles as PERF-04's measurement rig.
 - Not a game/runtime change — pure dev-infrastructure. `src/` (the product) is untouched except via
   the tiny `test/` attach-mode edits, consistent with CLAUDE.md "diagnostics live in test/, not src/".
+- 2026-12-18 orchestrator: PC runner live (schtasks "Autos pc-test", hourly, stock runner at d1f24fb1; free-until honoured; DEC-761: the orchestrator schedules it). First full runs 220–223/226. PC-only failures: tut-gate (CRLF — fixed by .gitattributes eol=lf, d1f24fb1), steer-assist (float trace hash; PC node v22.20 vs Mac v25.8.2), drive-ai (prints PASS, exits non-zero), menu-bake (fresh build differs from data/menu-network.json — not CRLF: node version, or a machine-dependent input to world-gen). Node v25 install awaits the owner; then re-run menu-bake + steer-assist first.
