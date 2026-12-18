@@ -60,6 +60,18 @@ function _next () {
   setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
 }
 
+/** FEAT-403 slice 1 (DEC-746): one hint line for the loading screen, never the same one twice running. Anchored hints ("this meter")
+ *  point at HUD that is not up yet, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
+let _lastLoad = -1
+export function hintLoadingHtml (pad) {
+  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && (h.text || (pad ? h.pad : h.kb)))
+  if (!ok.length) return ''
+  const pool = ok.length > 1 ? ok.filter(([, i]) => i !== _lastLoad) : ok
+  const [h, i] = pool[Math.floor(Math.random() * pool.length)]
+  _lastLoad = i
+  return _html(h)
+}
+
 /** Wire the toast element and the settings switch. Call once at boot. */
 export function initHints (el, enabled) { _el = el; _enabled = enabled }
 
