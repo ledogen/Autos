@@ -10,7 +10,8 @@
 //   reach     the ring reaches E in every direction (the fog closes inside it), surface normals point up.
 // Part 2, the swap rule (TerrainSystem with a stub Worker pool): a ring is requested only when the whole square
 //   around the stream chunk is built; the old ring stays while the new row builds; after the swap the kept band
-//   behind is hidden; a stream jump drops the ring and every chunk draws.
+//   behind is hidden; a fast run keeps the old ring and its hole until the new square is built; a stream jump drops
+//   the ring and every chunk draws.
 import { height, makeTerrainNoise, CHUNK_SIZE as C } from '../src/terrain-height.js'
 import { buildFarRing, farLook, farSpacing, FAR_HAZE_K, FAR_SKIRT } from '../src/terrain-far.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -120,7 +121,7 @@ console.log('Part 2: the swap rule')
   ts.setRingRadius(2, 1)   // Normal
   ts.setFarRadius(494)
   const k = 3
-  const add = (cx, cz) => ts._chunkMap.set(ts._chunkKey(cx, cz), { cx, cz, mesh: { visible: true } })
+  const add = (cx, cz) => ts._chunkMap.set(ts._chunkKey(cx, cz), { cx, cz, mesh: { visible: true, geometry: { dispose () {} } } })
   const answer = () => {   // the pool answers every far request
     for (const [w, m] of posted.splice(0)) {
       if (m.type !== 'far') continue
@@ -144,9 +145,19 @@ console.log('Part 2: the swap rule')
   check(ts._far.hx === 1 && ts._far.hz === 0, 'the ring did not re-centre once the new square was built')
   check(vis(-3, 0) === false && vis(-3, 3) === false, 'the kept band behind the new hole still draws under the far ring')
   check(vis(-2, 0) === true && vis(4, 0) === true, 'a chunk of the new hole is hidden')
-  // A stream jump: the ring is more than a chunk off — drop it, every chunk draws.
+  // A fast run (owner 2026-12-17, free-cam backwards on High): the stream races two chunks on before the new rows build.
+  // The old ring must stay up (it used to drop at two chunks off: the whole far ring vanished for ~a second), and the
+  // chunk ring must keep its hole's trailing row past the keep ring, so the hole never opens over missing ground.
+  step(2, 0); step(3, 0)
+  check(ts._far.mesh && ts._far.hx === 1, 'a fast run two chunks past the ring dropped the far ring (the far-ring pop)')
+  ts._updateChunkRing(3, 0)
+  check(ts._chunkMap.has(ts._chunkKey(-2, 0)) && !ts._chunkMap.has(ts._chunkKey(-3, 0)), 'the chunk ring disposed the live far ring\'s hole (or kept past it)')
+  for (const x of [5, 6]) for (let z = -k; z <= k; z++) add(x, z)
+  step(3, 0)
+  check(ts._far.hx === 3, 'the ring did not re-centre once the run\'s square was built')
+  // A stream jump: the ring's hole no longer overlaps the square — drop it, every chunk draws.
   step(9, 9)
-  check(!ts._far.mesh && vis(-3, 0) === true, 'a stream jump left the ring up (or a chunk hidden)')
+  check(!ts._far.mesh && vis(-1, 0) === true, 'a stream jump left the ring up (or a chunk hidden)')
   // The lab hides everything, whatever the ring says.
   step(1, 0); ts.setChunksVisible(false)
   check(vis(0, 0) === false && (!ts._far.mesh || ts._far.mesh.visible === false), 'setChunksVisible(false) left land drawn')

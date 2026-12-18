@@ -729,8 +729,11 @@ export class TerrainSystem {
      * PERF-59: request, swap and retire the far ring. Its HOLE is the built square around hole chunk (hx, hz);
      * a new ring is requested only once every chunk of the square around the CURRENT stream chunk is built, so
      * the hole never opens over missing ground. Until it lands, the old ring stays: its square is still built
-     * (kept chunks reach one chunk past the square, RING_KEEP_MARGIN). A ring more than one chunk off (a stream
-     * jump), for another seed (epoch) or another ring size is dropped at once: the chunks then draw alone.
+     * (_updateChunkRing keeps every chunk of the ring's hole while the ring is up, however far the stream has run on).
+     * A ring more than k chunks off (a stream jump: the hole no longer overlaps the square), for another seed (epoch) or
+     * another ring size is dropped at once: the chunks then draw alone. Fast travel (a free-cam run outpacing the
+     * build) used to drop it at two chunks off: the whole far ring vanished until the new square was built and the
+     * Worker answered, about a second (owner, 2026-12-17). Now the old ring and its hole stay up until then.
      * Main-thread cost: a few hundred map lookups while waiting, and one buffer upload per swap (every 64 m).
      * @private
      */
@@ -741,18 +744,24 @@ export class TerrainSystem {
         const want = f.R > (k + 0.5) * CHUNK_SIZE && this._workers.length > 0
         this._farShellU.uNoShell.value.set((ccx - k) * CHUNK_SIZE, (ccz - k) * CHUNK_SIZE, (ccx + k + 1) * CHUNK_SIZE, (ccz + k + 1) * CHUNK_SIZE)
         f.wantKey = want ? `${k}|${E}` : ''
-        if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch || Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) > 1)) this._setFar(null)
+        if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch || Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) > k)) this._setFar(null)
         if (!want || f.pending) return
         if (f.mesh && f.hx === ccx && f.hz === ccz && f.look === f.wantLook) return
-        for (let dx = -k; dx <= k; dx++) for (let dz = -k; dz <= k; dz++) {
-            if (!this._chunkMap.has(this._chunkKey(ccx + dx, ccz + dz))) return
-        }
+        if (!this._squareBuilt(ccx, ccz, k)) return
         f.pending = true
         f.reqLook = f.wantLook
         const w = this._workers[this._rrCursor]
         this._rrCursor = (this._rrCursor + 1) % this._workers.length
         w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
             hx: ccx, hz: ccz, k, E, s: farSpacing(k) })
+    }
+
+    /** PERF-59: is every chunk of the (2k+1)² square around (cx, cz) built? @private */
+    _squareBuilt(cx, cz, k) {
+        for (let dx = -k; dx <= k; dx++) for (let dz = -k; dz <= k; dz++) {
+            if (!this._chunkMap.has(this._chunkKey(cx + dx, cz + dz))) return false
+        }
+        return true
     }
 
     /** PERF-59 F (DEC-733): the canopy shell rises in over [a, b] m from the camera (the far billboards' dissolve band). */
@@ -781,7 +790,9 @@ export class TerrainSystem {
         f.pending = false
         f.ms = d.ms
         if (d.epoch !== this._epoch || d.key !== f.wantKey || this._enabled === false) return
-        if (Math.max(Math.abs(d.hx - (this._lastCcx ?? d.hx)), Math.abs(d.hz - (this._lastCcz ?? d.hz))) > 1) return
+        // The stream ran on while the Worker built it: still swap it in if its hole is whole (only the live ring's hole is
+        // kept past the keep ring, so a trailing row of this one may be gone) and it is no further off than a kept ring.
+        if (Math.max(Math.abs(d.hx - (this._lastCcx ?? d.hx)), Math.abs(d.hz - (this._lastCcz ?? d.hz))) > d.k || !this._squareBuilt(d.hx, d.hz, d.k)) return
         const g = new THREE.BufferGeometry()
         g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
         g.setAttribute('color', new THREE.BufferAttribute(d.col, 3))
@@ -1360,8 +1371,10 @@ export class TerrainSystem {
         // (Chebyshev distance), not the instant it leaves the build ring. Without the margin, idling
         // on a chunk boundary dispose↔rebuilds the edge row every frame (a stutter that feels random).
         const keepRadius = buildRadius + RING_KEEP_MARGIN
+        const far = this._far.mesh ? this._far : null   // PERF-59: the far ring's hole stays built while the ring is up (_updateFar)
         for (const [key, chunk] of this._chunkMap) {
-            if (Math.max(Math.abs(chunk.cx - ccx), Math.abs(chunk.cz - ccz)) > keepRadius) {
+            if (Math.max(Math.abs(chunk.cx - ccx), Math.abs(chunk.cz - ccz)) > keepRadius
+                && !(far && Math.max(Math.abs(chunk.cx - far.hx), Math.abs(chunk.cz - far.hz)) <= buildRadius)) {
                 this._scene.remove(chunk.mesh)
                 this._releaseChunkGeometry(chunk.mesh.geometry)  // PERF-05: recycle (was T-06-03 dispose)
                 this._chunkMap.delete(key)
