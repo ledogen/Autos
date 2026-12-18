@@ -1,7 +1,7 @@
 ---
 id: BUG-337
 type: bug
-status: open
+status: done
 severity: minor
 opened: 2026-12-18
 source: orchestrator, FEAT-411 shop pictures 2026-12-18
@@ -38,3 +38,4 @@ FEAT-411
 - 2026-12-18: lane b337 wrote test/bug337-shop.mjs (+ `window.__scene` dev handle in main.js); awaiting the browser run. Not the exhaust IR (audio). Suspects read: dirt-spray sparks (needs speed > 6.7 m/s, so unlikely parked), campfire flames (hidden unless a camp is up).
 - 2026-12-18: cause = poi-markers group's park-box curtain (patchCurtain strands) drawn while the truck is parked inside it. Fix: hidden while serviceScreen.isOpen. Probe script and dev handle removed.
 - 2026-12-18: filed from the FEAT-411 pictures.
+- 2026-12-18 (orchestrator): proof shot clean (wip/bug-337/maint-engine-row.png), smoke + pad green; landed.
