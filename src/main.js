@@ -4239,7 +4239,8 @@ function _updateMissionRings () {
   const showR = poiRingShowR()
   for (const [id, ring] of _poiRings) {
     const near = Math.hypot(ring.position.x - vp.x, ring.position.z - vp.z) <= showR
-    ring.visible = pickIds.includes(id) || (near && id !== activeId && !onMission && !ring.userData.hidden)
+    // BUG-337: parked on the shop's lift you stand INSIDE its orange curtain; its strands streaked across the truck in the service view.
+    ring.visible = !serviceScreen.isOpen && (pickIds.includes(id) || (near && id !== activeId && !onMission && !ring.userData.hidden))
   }
   // FEAT-50: pump zones show on a job too — running low mid-route is exactly when you need them —
   // and drop away while the pump is open (you are already in one).
