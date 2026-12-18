@@ -35,7 +35,8 @@
  *     FOG CUBE: the sky's color in that direction). Fully faded fragments are discarded, so a cloud past the
  *     edge never hides the sun disc or the stars. Cells enter and leave beyond RANGE, where nothing is drawn.
  * LIGHT: MeshLambertMaterial under the scene's own sun / sunFar / hemisphere lights, which sky.js drives, so the
- * clouds take the sun's color at dusk and go dark at night like the land. No shadows cast or received.
+ * clouds take the sun's color at dusk. Those lights carry the LAND's eye; after dark the albedo is scaled by
+ * SkySystem.cloudLight onto the night SKY's (FEAT-419), so a cloud is never a lamp over a dark sky. No shadows cast or received.
  *
  * NOT BUILT: cloud shadows on the ground. They would need either the far shadow cascade (sunFar) to cover km and
  * take the clouds as casters (texel size collapses) or a separate top-down cloud-mask texture sampled by the
@@ -69,6 +70,9 @@ const CLOUD_FAR = 12000       // m, beyond the furthest cloud vertex (RANGE + re
 const FLAT_DEPTH = 1 - 2e-6   // NDC z of the flattened cloud pixels: ~16 steps short of the sky box's 1.0, behind
                               // every terrain fragment (≤ ~780 m on Ultra sits at depth ≤ 1 − 1.3e-4)
 const SHAPE_COUNT = 6
+// Albedo above 1 on purpose: a cloud is lit by the whole sky and by light scattered through it, so it reads brighter
+// than any ground under the same sun. Exported for test/feat419-cloud-night.mjs.
+export const CLOUD_ALBEDO = 2.15
 const BASE_SQUASH = 0.3       // [DEFAULT] the underside's depth below the base plane, × the unsquashed blobs' (top: 1)
 const REACH = Math.ceil((RANGE + CELL * Math.SQRT1_2 + SIZE_MAX_LIMIT * 0.6) / CELL)   // cells each side
 const CAPACITY = (2 * REACH + 1) ** 2
@@ -164,10 +168,9 @@ export class CloudSystem {
     const n = CLOUD_NEAR, f = CLOUD_FAR
     this._uDepth = { value: new THREE.Vector2(-(f + n) / (f - n), -2 * f * n / (f - n)) }
     this._uFade = { value: new THREE.Vector2() }
-    // Albedo above 1 on purpose: a cloud is lit by the whole sky and by light scattered through it, so it reads
-    // brighter than any ground under the same sun. It still scales with the lights, so it goes dark at night.
     this.material = new THREE.MeshLambertMaterial()
-    this.material.color.setRGB(2.1, 2.15, 2.25)
+    this._albedo = new THREE.Color().setRGB(CLOUD_ALBEDO - 0.05, CLOUD_ALBEDO, CLOUD_ALBEDO + 0.1)   // a touch blue
+    this.material.color.copy(this._albedo)
     this.material.onBeforeCompile = (sh) => {
       sh.uniforms.cloudDepth = this._uDepth
       sh.uniforms.cloudFade = this._uFade
@@ -218,10 +221,12 @@ export class CloudSystem {
   /** Re-place on the next update (a slider moved). */
   invalidate () { this._ci = NaN }
 
-  update (camera, dt) {
+  /** `light`: SkySystem.cloudLight, the night sky's scale against the land's (1 by day; FEAT-419). A uniform, no recompile. */
+  update (camera, dt, light = 1) {
     const P = CLOUD_PARAMS
     this.group.visible = P.enabled
     if (!P.enabled) return
+    this.material.color.copy(this._albedo).multiplyScalar(light)
     this._off.addScaledVector(this._wind, P.drift * dt)
     this.group.position.set(this._off.x, 0, this._off.y)
     this._uFade.value.set(FADE_START * P.fadeEnd, P.fadeEnd)

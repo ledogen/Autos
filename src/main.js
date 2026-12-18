@@ -12131,7 +12131,7 @@ function loop (t) {
 
   // The sky box and the moon billboard follow the posed camera; a playing debug cycle advances.
   skySystem.update(camera)
-  cloudSystem.update(camera, frameTime)   // FEAT-335: drift; re-places only when the camera crosses a cell
+  cloudSystem.update(camera, frameTime, skySystem.cloudLight)   // FEAT-335: drift; re-places only when the camera crosses a cell; FEAT-419 night level
   // Unlit particles get the look's irradiance as a flat multiplier (see SkySystem.particleLight).
   // Pushed here, once, rather than threaded through three different update() signatures.
   skySystem.particleLight(_particleLight)

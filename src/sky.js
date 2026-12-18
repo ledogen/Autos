@@ -50,6 +50,7 @@
  */
 import * as THREE from 'three'
 import { MoonSystem, MOON_PARAMS } from './moon.js'
+import { CLOUD_ALBEDO } from './clouds.js'
 
 const D2R = Math.PI / 180
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -138,6 +139,7 @@ export const SKY_PARAMS = {
   landTwilight: 2.0,  // …and how fast it gets there (e-folding, decades of light). Smaller = darker golden hour and dusk
   warmth: 0.28,       // the land's white balance against the sky's: 0 = the same, 0.2 = sunlit ground warm like the legacy's
   landCast: 1.0,      // how much of the light's color cast the land keeps that the sky's white balance takes out (0–1)
+  cloudNight: 0.8,   // [DEFAULT] FEAT-419: after dark a cloud's underside displays at this × the zenith sky (≤ 1: never brighter)
   nightFog: 0.55,     // at night the fog (and the sky glow) is this × flat ground under it
   nightBlue: 1.5,     // color saturation of the land's light under rod vision (the sky's drains to gray)
   bounce: 0.35,       // × the ground's bounce light (the hemisphere fill from below). The fill has no occlusion: at 1 the
@@ -683,6 +685,11 @@ const STAR_L = 0.167
 const TEAL = [0.56, 1.12, 1.12], WARM_LO = 0.65, WARM_HI = 0.9, TEAL_EL0 = Math.sin(3 * D2R), TEAL_EL1 = Math.sin(15 * D2R)
 const WB_STRENGTH = 0.5
 /** three's ACESFilmicToneMapping on a gray input (its color matrices are identity on gray), already × exposure / 0.6. */
+/** acesGrey's inverse: the input (× exposure / 0.6) that displays as y, 0 ≤ y < 1/0.983729. */
+const acesGreyInv = (y) => {
+  const A = 1 - 0.983729 * y, B = 0.0245786 - 0.4329510 * y, C = -(0.000090537 + 0.238081 * y)
+  return (-B + Math.sqrt(B * B - 4 * A * C)) / (2 * A)
+}
 const acesGrey = (v) => Math.max(0, (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081))
 // The land's camera exposure (renderer.toneMappingExposure, into ACES): the legacy's day and night values, which
 // the headlights, the campfire and every emissive were tuned against.
@@ -919,7 +926,7 @@ export class SkySystem {
       }
       en = ls > 0 ? lm * wsum / ls : 1
     }
-    let hr = 0, hg = 0, hb = 0
+    let hr = 0, hg = 0, hb = 0, zl = 0
     for (let i = 0, n = LUT_W * LUT_H; i < n; i++) {
       const k = i * 3, ls = lum(L[k], L[k + 1], L[k + 2]), fe = ev > 0 && ls > 0 ? g0 * en * Math.pow(lm / ls, ev) : g0
       const r = L[k] * fe + N[k] * gN, g = L[k + 1] * fe + N[k + 1] * gN, b = L[k + 2] * fe + N[k + 2] * gN
@@ -943,9 +950,23 @@ export class SkySystem {
       LUT_DATA[i * 4 + 2] = THREE.DataUtils.toHalfFloat(t3[2])
       LUT_DATA[i * 4 + 3] = 0x3c00
       if (i < LUT_W) { hr += t3[0]; hg += t3[1]; hb += t3[2] }
+      if (i >= LUT_W * (LUT_H - 1)) zl += lum(t3[0], t3[1], t3[2])
     }
     LUT_TEX.needsUpdate = true
     this._fogK = NaN                                 // every fog input moves here: re-bake the cube
+    // THE CLOUDS' NIGHT (FEAT-419, owner 12-17: "theyre just way brighter than the sky esp right over the player. Is
+    // something lighting them?"). The clouds are lit by the scene's own lights (clouds.js), and those carry the LAND's eye,
+    // which levels off after dark, while the night sky is drawn at its own, far lower level (nightScale above). So after
+    // twilight a cloud overhead read ~75× the zenith on a new moon and ~200× on a full one (test/feat419-cloud-night.mjs):
+    // moon + sky fill at the land's level × albedo 2.15 through ACES, and unfaded overhead (the fade is by distance).
+    // Now, as the dark comes in (sunset to DARK_EL), the clouds' light is scaled so the underside (the face seen from
+    // below: sky fill + the key's wrap) displays at cloudNight × the zenith sky. A moonlit top stays brighter than its
+    // base; no cloud outshines the sky it hangs in. The live exposure only stops down at night (exposure.js), which
+    // takes the clouds through ACES's toe faster than the linear sky: still at or under it.
+    const kl = (this.sun.intensity + (this.sunFar ? this.sunFar.intensity : 0)) * lum(this.sun.color.r, this.sun.color.g, this.sun.color.b)
+    const under = CLOUD_ALBEDO / Math.PI * (lum(this.ambient.color.r, this.ambient.color.g, this.ambient.color.b) + kl * Math.max(0, 0.5 - 0.5 * this.sunDirection.y))
+    const cNight = acesGreyInv(p.cloudNight * zl / LUT_W) / Math.max(under * this.renderer.toneMappingExposure / 0.6, 1e-12)
+    this.cloudLight = 1 + (Math.min(1, cNight) - 1) * (1 - smooth(DARK_EL, 0, st.sun.el))
     // Fallback flat fog color for any material without the sky uniforms: the mean horizon, crudely mapped.
     if (this.scene.fog) this.scene.fog.color.setRGB(Math.min(1, hr / LUT_W), Math.min(1, hg / LUT_W), Math.min(1, hb / LUT_W), THREE.LinearSRGBColorSpace)
 
