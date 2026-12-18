@@ -11,8 +11,9 @@ relates: FEAT-120, src/tire-audio.js, DEC-209
 # FEAT-398: a better tire squeal (library takes, better synthesis, or the literature)
 
 ## Next steps
-- **Owner's ear on round 4** (DEC-752, card feat398-squeal-listen-4): `r4-` and `r4b-{breakaway,slide,donut}.wav` beside `r4-control-*` (the stock synth, same sweeps) and the r3 takes, Sounds tab row "Tyre screech". The code is IN `src/tire-audio.js` on land/feat-398-squeal (not landed); unheard in game.
-- After the pick: land (drop the r3 sample assets + CREDITS lines if the owner retires them), then drive it: SCREECH_FLOOR 1 m/s makes the squeal start much earlier than stock's 4 m/s.
+- **Owner's ear on round 5** (DEC-764): `r5-` and `r5b-{breakaway,slide,donut}.wav` (Sounds tab row "Tyre screech", beside r4/r4b/r3). The threshold is now a continuous carcass stick-slip cycle, no gate. r5b = 4b's timbre (more jitter, louder tear band). Code IN `src/tire-audio.js` on land/feat-398-squeal (not landed); unheard in game.
+- Open from DEC-764: "r3 is decent for the steady state big slide". Round 5 still holds the slide on the synth; bringing r3's recorded slide back as the layer above SKIP_END (6 m/s) is the next build if the owner confirms that reading.
+- After the pick: land (drop the r3 sample assets + CREDITS lines if retired), then drive it: SCREECH_FLOOR 1 m/s starts the squeal much earlier than stock's 4 m/s.
 
 ## Summary
 The asphalt screech in `src/tire-audio.js` (stick-slip oscillation built from f0 + 2·f0 + 3·f0 with a wandering pitch) does
@@ -35,11 +36,12 @@ Round 2 (DEC-712) treats slip noise as tearing + sliding, not a tone. What a gam
 - [ ] the owner's pick
 - [x] round 3 (DEC-723): three Sonniss loops (assets/audio/tire/), per-wheel slip crossfade, SLIP floor 0.3 m/s, synth deleted
 - [x] round 4 (DEC-752): stock synth + threshold skipping + noise FM / noise AM / tear band; renders from the real module in node (tools/audio-proto/squeal-r4-render.mjs)
+- [x] round 5 (DEC-764): the threshold is a continuous stick-slip cycle (AM + FM from one smooth wave, rate = slip / (2·μFn/k)), shimmer ≤ 0.3 rms; gate tire-squeal-continuous (offline render: no cuts, no sign flips)
 - [ ] the pick in game, driven by slip ratio and slip angle, at a level matched to the mix
 
 ## Decisions
 - DEC-209 (the Sonniss library)
-- DEC-712 (tearing, not a sung tone), DEC-723 (samples; paused), DEC-752 (stock synth + skipping + tearing)
+- DEC-712 (tearing, not a sung tone), DEC-723 (samples; paused), DEC-752 (stock synth + skipping + tearing), DEC-764 (the threshold is continuous: stick-slip, never a cut)
 
 ## Links
 - FEAT-120 (the sound effects pass)
@@ -75,3 +77,5 @@ Round 2 (DEC-712) treats slip noise as tearing + sliding, not a tone. What a gam
 - 2026-12-14 (lane f398c, round 3): layers breakaway (t3 wet-tyre bursts), slide (t4 20.5-27 s), squeal (t4 108-114 s); 1.26 MB FLAC; tools/audio-proto/squeal-r3-{cut,render}.mjs; takes r3-*.wav. Unverified: in-browser sound, smoke.
 - 2026-12-17 owner, card feat398-squeal-listen-3: "Not yet: other (note box)" — note: "There's too much tire noise in R3 Slip and R3 Donut. The only one that actually is clean is R3 Breakaway, but I just don't like how chittery and skipping it sounds. I would describe it as the sound of cold tires in a cold parking lot. It kind of goes into and out of screeching like it's skipping. It's just the nature of that tire sound. I still prefer our stock, sustained screeching. It sounds a lot more like warm tires on a warm road, but obviously it still sounds like singing a little too much. Continue pursuing a solution. I think the main thing that our sound is missing is that chaotic skipping at the thresholds and the actual timbre is too pure harmonic and should be more of a tearing and sliding. I think we've tried to build that in the past and failed though."
 - 2026-12-17 (lane au1217, round 4, DEC-752): back to the stock synth (sample player out of src). Skipping: a two-state stick/slip process (exponential dwells, 60 ms sounding / 50 ms caught at the floor) whose strength fades from 1 at SCREECH_FLOOR 1 m/s to 0 at SKIP_END 6 m/s. Timbre: noise FM on the partials (3.5 % rms of f), noise AM in place of the 28 Hz sine judder, breath band → tear band (2.2 f, Q 0.9). Differs from rounds 1-3: they replaced the tone; this keeps it and roughens it. Donut hold -31.8 dBFS vs stock -32.1 (no render gain), strongest line 61.6 → 35.7 dB over the spectrum median, flatness 0.000 → 0.021 (r4b 0.048). Renders: the real module on a node Web Audio stand-in (stock donut within 0.5 dB / 18 Hz centroid of the Chrome control). Gate tire-squeal-skip. Unverified: in game.
+- 2026-12-18 owner, card feat398-squeal-listen-4, "Not yet" (DEC-764): the skipping "sounds like static"; the soundform must be continuous, the carcass breaking free and hooking up at high frequency; r3 decent for the held slide, 4b a good attempt at the threshold.
+- 2026-12-18 (lane sq1218, round 5, 406c35a9): skipStep gate deleted. One smooth wave (sin φ + 0.35 sin 2φ) AMs the screech bus (depth 0.7·n, never to 0) and FMs the partials (±5 %·n, in phase: breaks free = louder + higher); rate stickSlipHz = slip / (2·μ·Fn/k), 18.7 Hz at 1 m/s, 56 at 3 (static load; k = the radial carcass rate standing in for the lateral one), rate wander 30 % rms; noise shimmer 0.4 → 0.3 rms and × (1 − n). Static detector on the screech gain (cut ≥ 20 dB below both sides / sign flips): r4b breakaway 9.4 % / 23.2 per s, r4 6.0 % / 13.6, r5 and r5b 0.00 % / 0.0 (held slide 0.07 % / 0.3, stock 0 / 0). Audio band 600 Hz-4 kHz dips > 15 dB: r4b 20 / 54 / 32 (breakaway / slide / donut), r5b 0 / 1 / 1. Unverified: in game, the owner's ear.
