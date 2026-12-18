@@ -1418,8 +1418,6 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
   if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k === 'q') hintUse('mapShop') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
 })
-// FEAT-395: the pad drove for the first time (gamepad.js sets body.pad-on): its three partly taught gestures.
-new MutationObserver(() => { if (document.body.classList.contains('pad-on') && storySystem.isActive() && !_inTutorial()) { hintFire('padMap'); hintFire('padDrive'); hintFire('holdB') } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 window.__openMenus = () => _menus.filter(m => m.isOpen()).map(m => m.name)   // dev handle — test/cdp-smoke.mjs skipMenus
 
 // ── "spawn point set" toast (feature/teleport) ────────────────────────────────────────────
@@ -10163,6 +10161,8 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
+// FEAT-395: the pad drove for the first time (gamepad.js sets body.pad-on): its three partly taught gestures. Below storySystem: an observer above it fired in its TDZ (pad-e2e console error).
+new MutationObserver(() => { if (document.body.classList.contains('pad-on') && storySystem.isActive() && !_inTutorial()) { hintFire('padMap'); hintFire('padDrive'); hintFire('holdB') } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
