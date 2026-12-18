@@ -22,8 +22,8 @@
  *
  * THE WORLD EDGE. Terrain is drawn to a square ring around the stream center, and past it the coarse far
  * ring (PERF-59, terrain-far.js) to where the haze is 98 % opaque. Fog has two terms: an exp² haze (density
- * owned by main.js's quality tiers) and an edge term that reaches 100 % at the far ring's reach
- * (setWorldRadius). Fully fogged land IS the background, so the edge is invisible from every vantage.
+ * owned by main.js's quality tiers, thin near the player) and an edge term that ramps from the far ring's inner edge to
+ * 100 % by the far ring's reach (setWorldRadius). Fully fogged land IS the background, so the edge is invisible from every vantage.
  * Everything standing on the built chunks ends at the built edge instead: it DISSOLVES there
  * (setContentEdge, skipped by FOG_LAND materials: the land). A later far-ridge layer (FEAT-188) belongs
  * beyond the far ring with the haze term only — see skyFog.x/y.
@@ -585,7 +585,7 @@ if (skyGlare.w > 0.5) {
   #ifdef FOG_EXP2
   fogFactor = fogDensity > 0.0 ? max(fogFactor, smoothstep(skyFog.x, skyFog.y, length(fogW.xz))) : 0.0;
   #endif
-  // Under one 8-bit step of fog (the near field: < ~20 m on Normal) skips the sky lookup — most of the screen.
+  // Under one 8-bit step of fog (the near field: < ~30 m on Normal, DEC-759) skips the sky lookup — most of the screen.
   if (fogFactor > 0.004) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(textureCube(skyFogCube, fogW).rgb, 1.0)).rgb, fogFactor);
 } else {
   #ifdef FOG_EXP2
@@ -800,13 +800,16 @@ export class SkySystem {
   /** PERF-59 F: the trees dissolve over [a, b] m (horizontal); b ≤ a: never. */
   setTreeEdge (a, b) { U.skyTreeEdge.value.set(a, b) }
 
-  /** Horizontal radius (m) at which the land is fully fogged — where the far ring's fog closes (PERF-59). Infinity: no edge. */
-  setWorldRadius (r) {
+  /**
+   * Horizontal radius r (m) at which the land is fully fogged — where the far ring's fog closes (PERF-59). Infinity: no
+   * edge. The edge term ramps (smoothstep) from `start` to full at `end` (≤ r). Without a far ring it starts at 0.4 r
+   * (round 2, owner: "i might prefer if it fades in a little closer to the player"; 0.6 r read as a sudden wall). With
+   * one, main.js starts it at the far ring's inner edge and thins the haze near the player instead (DEC-759).
+   */
+  setWorldRadius (r, start = r * 0.4, end = r) {
     const f = U.skyFog.value
     if (!(r > 0) || !isFinite(r)) { f.x = 1e8; f.y = 1e9; return }
-    // The edge ramp starts at 0.4 r (round 2, owner: "i might prefer if it fades in a little closer to the player";
-    // 0.6 r read as a sudden wall). With Normal's haze: ~15 % fogged at 100 m, 37 % at 120, 65 % at 140, 89 % at 160.
-    f.x = r * 0.4; f.y = r
+    f.x = start; f.y = Math.min(end, r)
   }
 
   /** The cycle's single entry point: put the sky, its lights and the moon at clock `hour` (0..24, wraps). */
