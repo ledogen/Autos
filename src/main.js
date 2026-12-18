@@ -8078,7 +8078,7 @@ const CAMP_VIEW_OK  = 0.3   // …and at/above this it is at least open; below, 
 // The truck's disclaimer (owner, 2026-10-19), on its face and its sleep timer.
 // FEAT-409: the numbers (h of energy per h asleep: day.js recoveryRate), live from the params so a slider edit shows.
 const _rate = (v) => (+daySystem.recoveryRate(v)).toFixed(2).replace(/\.?0+$/, '')
-const TRUCK_SLEEP_NOTE = () => `<span class="cp-dim">your truck rests ${_rate('truck')} h per hour; campsites ${_rate(0)} to ${_rate(1)}</span>`
+const TRUCK_SLEEP_NOTE = () => `<span class="cp-dim">campsites provide more rest than your truck (truck ${_rate('truck')} h per hour, campsites ${_rate(0)} to ${_rate(1)})</span>`   // the owner's 10-19 line, numbers after it (FEAT-409)
 
 /**
  * Render the camp dialogue. day.js/camp.js stay renderer-agnostic (the mission-panel pattern) —
