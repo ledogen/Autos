@@ -67,6 +67,8 @@ the art-pass artifact [link removed] and owed card artpass-5k
 src/terrain*.js · src/materials*.js · ART-STYLE.md
 
 ## Log
+- 2026-12-18: cost run, look 3 vs 0: High +2.2 % / +2.0 % GPU (chase / ground, drift ≤ 1.1 %), Low +0.3 % / −0.9 %:
+  not free on High. Added look 5 Sharp rock (rock only at 512) to price; 35c534cc. Shots fixed (__world is ?prof=1 only).
 - 2026-12-18: lane gl1218: DEC-769; test/feat418-cost.mjs (look 0 vs 3, A-B-A-B, active cycles, High + Low, boot bake);
   test/feat418-spots.mjs + shots rewritten for meadow / field / mountain on two random seeds. BROWSER JOBS from the worktree:
   `node test/feat418-cost.mjs --out=$HOME/CodeShit/CarGame/wip/feat-418/cost` then
