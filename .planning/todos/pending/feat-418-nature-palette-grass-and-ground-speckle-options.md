@@ -12,8 +12,9 @@ lane: Opus (world render)
 # FEAT-418: Nature look: pull the grass toward the foliage greens, ground speckle options (direction D)
 
 ## Next steps
-Built on `land/feat-418-nature` (lane f418). Orchestrator runs the browser job (`node test/feat418-shots.mjs`, see Log), then the
-owner picks one ground look from the sheet. The pick becomes the default (`terrainGroundLook`) and the other options are deleted.
+Owner 12-18 (DEC-769): sharp maps if truly free, else sharper only near the camera; bands + grass judged on a meadow, an open
+field and a mountain. Two browser jobs (Log 12-18): `test/feat418-cost.mjs` (is look 3 free?), then `test/feat418-shots.mjs`
+(the three views, two random seeds, every look + grass BEFORE/AFTER). Then the owner picks bands yes/no and the grass.
 
 ## Summary
 Lime grass is the most saturated colour on screen; ground speckle reads like a noise texture. Owner wants the grass nudged only, and wants options for the ground.
@@ -27,7 +28,9 @@ Options to produce: (a) grass nudge only; (b) colour bands on the ground, checke
 ## Tracker
 - [x] Grass nudged toward bush/canopy greens, still saturated (0xbfc219 → 0x99b217)
 - [ ] Options sheet: bands vs bump vs scatter, with cost (built; screenshots are the browser job)
-- [ ] Owner picks one
+- [ ] Look 3 frame cost measured (GPU active cycles, High + Low, near ground) and the boot delta
+- [ ] Owner sheet: meadow, open field, mountain into the sky; two random seeds; every look; grass BEFORE/AFTER pairs
+- [ ] Owner picks one (DEC-769: sharp maps if free; bands + grass after the new sheet)
 
 ## Decisions
 - Grass, linear HSV (terrain colours are linear): hue 61° → 70°, value 0.76 → 0.70, saturation 0.87 kept. Foliage for
@@ -45,6 +48,14 @@ Options to produce: (a) grass nudge only; (b) colour bands on the ground, checke
   triangles per litter chunk, scatter +4–5 ms per chunk on the main thread (test/bench-scatter.mjs), 0 draw calls
   (the 3 existing instanced meshes). Visual only, so the Low-tier collider concern does not apply.
 - World fingerprint identical to main with the default look (gravel = 0 is byte-unchanged output).
+- DEC-769 (owner 12-18): sharp maps if truly free, else higher res within ~5 m of the camera. Note for that fallback: the maps
+  are trilinear-mipmapped, so the GPU already reads the 512 map's top level only where the 256 map would be magnified
+  (rock: texel 15.6 mm, so within ~10-16 m at the owner's canvas; dirt: 4.7 mm, within ~5 m). A hand-built 5 m blend would
+  sample both maps (two more taps) to get what the mip chain does for free; it can save neither the 4.2 MB nor the boot bake.
+- Spots (test/feat418-spots.mjs, pure node): seeds 1896405408 + 3494015367 (crypto random). Grass only grows below the 60 m
+  treeline, i.e. in valleys, and the fine layer rolls ±5-10 m per 60 m there, so no "flat field" exists: the open field is
+  the longest line of sight from 3 m (700-920 m) over a grass foreground; the mountain is the steepest skyline 600 m+ out
+  standing 200+ m above the eye (19-21°). Candidates per seed are in the finder's stdout and the shot run's spots.json.
 
 ## Open questions
 - Which ground option?
@@ -56,8 +67,10 @@ the art-pass artifact [link removed] and owed card artpass-5k
 src/terrain*.js · src/materials*.js · ART-STYLE.md
 
 ## Log
+- 2026-12-18: lane gl1218: DEC-769; test/feat418-cost.mjs (look 0 vs 3, A-B-A-B, active cycles, High + Low, boot bake);
+  test/feat418-spots.mjs + shots rewritten for meadow / field / mountain on two random seeds. BROWSER JOBS from the worktree:
+  `node test/feat418-cost.mjs --out=~/CodeShit/CarGame/wip/feat-418/cost` then
+  `node test/feat418-shots.mjs --out=~/CodeShit/CarGame/wip/feat-418/views`. Unverified: both need the browser.
 - 2026-12-17: lane f418 built the grass nudge + the five-way ground-look switch (commits 19dffc54..). Fingerprint
-  identical to main. BROWSER JOB: `node test/feat418-shots.mjs --out=/Users/ledogen/CodeShit/CarGame/wip/feat-418/branch`
-  and `node test/feat418-shots.mjs --root=/Users/ledogen/CodeShit/CarGame --looks=0 --out=/Users/ledogen/CodeShit/CarGame/wip/feat-418/main`
-  (grass before). Unverified: the GLSL compiles (no browser on a lane); GPU ms not measured (stats.json has calls/tris).
+  identical to main. Browser job: test/feat418-shots.mjs (the old roadside/rock/grass framing, since replaced). Unverified: the GLSL compiles (no browser on a lane); GPU ms not measured (stats.json has calls/tris).
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
