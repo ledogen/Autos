@@ -11333,6 +11333,25 @@ function _menuShow (on, dt) {
   _drag.update(camera, _show.eye, _show.target, vehicleState.position, vehicleState.quaternion, dt)
 }
 
+// FEAT-411 (owner, art pass item 24: "put the shop on one side of the screen and show the truck on the other side"): while an
+// auto shop's screen is open, a lens shift puts the view's look point (the truck: the bay's views and the orbit all look at
+// it, onView above) in the middle of the screen left of the card, so a hovered part's live fit (ServiceCenter.preview: the
+// lift kit, sport springs, a tire) shows on a truck the card does not cover. The same optics as the menu's shift
+// (data/menu-places.js menuLensShiftMm): three.js moves the frustum by filmOffset / filmWidth of the near plane, so putting
+// the axis at a fraction c of the frame width is (0.5 - c) x filmWidth x 2 tan(fov / 2) x aspect mm. Measured off the card
+// each frame, so a resize, the UI size and the narrow chooser card all follow. A card that leaves under a quarter of the
+// screen (a narrow window) keeps the centred view. The dyno panel (power items only: nothing on the truck changes) sits over
+// the free half's right side. Off: back to 0, once (the menu show owns the lens while it is up).
+let _shopLensOn = false
+function _shopLens () {
+  const on = serviceScreen.isOpen && !serviceScreen.store && !_menuWorldShown()
+  if (!on && !_shopLensOn) return
+  _shopLensOn = on
+  const left = on ? serviceScreen.card.getBoundingClientRect().left : 0, w = window.innerWidth
+  const lens = left > 0.25 * w ? (0.5 - left / 2 / w) * camera.getFilmWidth() * 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect : 0
+  if (camera.filmOffset !== lens) { camera.filmOffset = lens; camera.updateProjectionMatrix() }
+}
+
 function loop (t) {
   requestAnimationFrame(loop)
   if (!_frameDue(t, _settings.frameCap)) return
@@ -12159,6 +12178,7 @@ function loop (t) {
   vehicleState.quaternion = _physQuat
   // FEAT-365: the truck show + fixed camera (over the chase camera) while the menu shows the menu world. AFTER the restore:
   // it steps the PHYSICS pose (the held sim copies it into the render pose next frame, one frame behind, like any step).
+  _shopLens()
   _menuShow(_menuWorldShown(), frameTime)
 
   // Collider wireframes: follow dynamic bodies, cull far statics (no-op while disabled). The
@@ -12169,7 +12189,7 @@ function loop (t) {
 
   // The sky box and the moon billboard follow the posed camera; a playing debug cycle advances.
   skySystem.update(camera)
-  cloudSystem.update(camera, frameTime)   // FEAT-335: drift; re-places only when the camera crosses a cell
+  cloudSystem.update(camera, frameTime, skySystem.cloudLight)   // FEAT-335: drift; re-places only when the camera crosses a cell; FEAT-419 night level
   // Unlit particles get the look's irradiance as a flat multiplier (see SkySystem.particleLight).
   // Pushed here, once, rather than threaded through three different update() signatures.
   skySystem.particleLight(_particleLight)
