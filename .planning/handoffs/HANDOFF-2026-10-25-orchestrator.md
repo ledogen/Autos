@@ -163,7 +163,7 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-18 ~03:45; REWRITE this block, never append)
+## Current state (2026-12-18 ~05:00; REWRITE this block, never append)
 
 **Landed overnight 12-17/18 (main green: smoke + pad at 4cd50a82):** BUG-332, FEAT-402 brief, FEAT-407, FEAT-388, BUG-334/335,
 FEAT-406, QUAL-42, INFRA-23 (DEC-754 privacy scrub + gate), PERF-58 step 3 (menu bake: 4.24 s → 2.60 s), FEAT-414/415 arrows,
@@ -189,5 +189,6 @@ in the PC window).
 
 **Open bugs filed tonight:** BUG-336 (smoke opening step, Maintenance click lost on world 3260616168, not reproduced).
 
-**Next free work:** FEAT-411 rows 3–4 (name scroll on hover, engine-row labels; dyno axis numbers under the 12 px floor);
-FEAT-402 brick 2 after the brick-1 card; FEAT-403 slices after the dive. Leftover from INFRA-23: two .glb files embed a Blender /Users/ path.
+**Also landed 12-18 morning:** FEAT-411 items 3–4 (ec4eece1), BUG-337 shop curtain (cf08961f, closed), BUG-336 hardened smoke step (0da32161; ticket open for a recurrence). main@f854c724 queued on the PC.
+
+**Next free work:** FEAT-402 brick 2 after the brick-1 card; FEAT-403 slices after the dive. (INFRA-23 .glb leftovers fixed 03efcd0a; the scrub gate now checks binaries.)
