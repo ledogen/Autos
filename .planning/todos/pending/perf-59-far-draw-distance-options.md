@@ -395,3 +395,4 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
   High   100 m 7→2 · 300 m 48→15 · far ring 376 m 64→23 · billboard→shell 650 m 95→94, 700 m 98→100 · haze 733 m 100
   Ultra  100 m 4→1 · 300 m 30→9 · far ring 504 m 64→22 · billboard→shell 939 m 98→97 · haze 989 m 100
   No shader program change (uniform values only). Free-cam pop BROWSER job: test/perf59-freecam-pop.mjs (3319197e).
+  Gates: affected set of main.js/sky.js/terrain.js --serial, RUN-ALL all 80 green (wip/perf-59/gates-p59g.log).
